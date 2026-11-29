@@ -67,6 +67,7 @@ import type {
 } from '../../types/league';
 import type { Player } from '../../types/player';
 import type { UclKnockoutTie } from '../../types/ucl';
+import { generateRelegationBuyoutPool } from '../../engine/offseasonEngine';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -91,7 +92,11 @@ import {
   type TeamArchiveHonorBadge,
   TeamSeasonArchiveTab,
 } from '../common/TeamSeasonArchiveTab';
-import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import {
+  getSeenTrophyCount,
+  markTrophiesSeen,
+  TrophyCabinetModal,
+} from '../common/TrophyCabinetView';
 import { SeasonBridgeStoryModal } from '../dynasty/SeasonBridgeStoryModal';
 import { DynastyArchiveDetailView } from '../legacy/DynastyArchiveDetailView';
 import { GlobalTop15CelebrationModal } from '../legacy/GlobalTop15CelebrationModal';
@@ -285,6 +290,10 @@ export function SeasonSummary() {
     leagueId?: LeagueId;
   } | null>(null);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
+  const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
+  const [seenTrophyCount, setSeenTrophyCount] = useState<number>(() =>
+    getSeenTrophyCount(trophySeenKey),
+  );
   const [bridgeStoryOpen, setBridgeStoryOpen] = useState(false);
   const season = state.season;
 
@@ -533,6 +542,44 @@ export function SeasonSummary() {
       ? ga.worldBestXi.filter((x) => x.stats.isUserTeam).length
       : 0;
 
+    let relegationBuyoutSpoiler: {
+      clubName: string;
+      clubColor?: string;
+      playerName: string;
+      playerId?: string;
+      playerOvr: number;
+      playerPosition?: Player['position'];
+      buyoutFeeM: number;
+    } | null = null;
+    if (!state.storyMode && currentSeasonNumber < 3) {
+      const ownedIds = new Set(
+        [...state.starters, ...state.bench]
+          .filter((p): p is Player => p !== null)
+          .map((p) => p.id),
+      );
+      const buyoutPreview = generateRelegationBuyoutPool({
+        userLeagueId: season.leagueId,
+        userLeagueClubs: season.clubs,
+        userLeagueStandings: season.standings,
+        userAiRosters: season.aiRosters ?? {},
+        otherLeagues: season.otherLeagues ?? {},
+        excludedPlayerIds: ownedIds,
+        rng: () => 0.42,
+      });
+      const leadBuyout = buyoutPreview[0];
+      if (leadBuyout) {
+        relegationBuyoutSpoiler = {
+          clubName: leadBuyout.club.name,
+          clubColor: leadBuyout.club.primaryColor,
+          playerName: leadBuyout.player.name,
+          playerId: leadBuyout.player.id,
+          playerOvr: leadBuyout.player.ovr,
+          playerPosition: leadBuyout.player.position,
+          buyoutFeeM: leadBuyout.buyoutFeeM,
+        };
+      }
+    }
+
     return generateSeasonEndNewsFeed({
       prevFeed: season.newsFeed,
       stage: season.ucl?.completed ? 'season_final' : 'league_end',
@@ -603,9 +650,11 @@ export function SeasonSummary() {
           }
         : null,
       worldBestXiUserCount,
+      relegationBuyoutSpoiler,
     });
   }, [
     season,
+    state.storyMode,
     state.dynasty?.seasonSnapshots,
     state.userClub.name,
     state.userClub.primaryColor,
@@ -931,15 +980,37 @@ export function SeasonSummary() {
                   </div>
                 )}
 
-              {/* v11.1.0: Pixel-Art Trophy Cabinet Button */}
-              <button
-                type="button"
-                onClick={() => setTrophyCabinetOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/12 px-3.5 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/22 cursor-pointer whitespace-nowrap tabular-nums"
-              >
-                <Trophy className="w-3.5 h-3.5 text-amber-300" />
-                트로피 보관함 ({liveTrophyItems.length})
-              </button>
+              {/* High-Visibility Golden Trophy Cabinet Button */}
+              {(() => {
+                const hasNewTrophies = liveTrophyItems.length > seenTrophyCount;
+                return (
+                  <button
+                    id="summary-trophy-cabinet-btn"
+                    type="button"
+                    onClick={() => {
+                      markTrophiesSeen(trophySeenKey, liveTrophyItems.length);
+                      setSeenTrophyCount(liveTrophyItems.length);
+                      setTrophyCabinetOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-black transition cursor-pointer whitespace-nowrap tabular-nums ${
+                      hasNewTrophies
+                        ? 'border-amber-300 bg-gradient-to-r from-[#3a280d] via-[#4f3612] to-[#3a280d] text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.4)] hover:brightness-115'
+                        : 'border-amber-400/75 bg-gradient-to-r from-[#281d0d] via-[#34250f] to-[#281d0d] text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.2)] hover:border-amber-300 hover:brightness-110'
+                    }`}
+                  >
+                    <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span>트로피함</span>
+                    <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight">
+                      {liveTrophyItems.length}
+                    </span>
+                    {hasNewTrophies && (
+                      <span className="rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight animate-pulse">
+                        NEW
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
 
               {/* Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}
               {!isStoryMode &&
@@ -1375,6 +1446,9 @@ export function SeasonSummary() {
           <NewsFeedPanel
             feed={seasonEndNewsFeed}
             clubName={state.userClub.name}
+            managerAvatar={state.manager.avatar}
+            clubPrimaryColor={state.userClub.primaryColor}
+            clubSecondaryColor={state.userClub.secondaryColor}
             embedded
           />
         </section>

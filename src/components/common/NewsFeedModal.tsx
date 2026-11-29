@@ -20,6 +20,7 @@ import type {
   SeasonNewsFeedState,
   SeasonNewsItem,
 } from '../../types/dynasty';
+import type { ManagerAvatarConfig } from '../../types/game';
 import { InfoHelpButton } from './InfoHelpButton';
 import { NewsHeroVisualSvg } from './NewsHeroVisualSvg';
 
@@ -27,6 +28,9 @@ interface NewsFeedModalProps {
   open: boolean;
   feed: SeasonNewsFeedState | undefined;
   clubName: string;
+  managerAvatar?: Partial<ManagerAvatarConfig> | null;
+  clubPrimaryColor?: string;
+  clubSecondaryColor?: string;
   onClose: () => void;
   onMarkRead: () => void;
 }
@@ -72,9 +76,60 @@ function buildFallbackHeroVisual(
   if (item.visualMeta) return item.visualMeta;
   const h = item.headline;
   const seed = item.id || h;
+  if (/친정팀|배신|라이벌행|충격 이적/.test(h)) {
+    return {
+      kind: 'rival_betrayal',
+      leftLabel: clubName,
+      rightLabel: 'RIVAL',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'SHOCK RIVAL MOVE',
+    };
+  }
+  if (/하이재킹|쟁탈전|입찰/.test(h)) {
+    return {
+      kind: 'transfer_war_hijack',
+      leftLabel: clubName,
+      rightLabel: 'BIG CLUB',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'BIDDING WAR',
+    };
+  }
+  if (/계약 만료|재계약|협상/.test(h)) {
+    return {
+      kind: 'fa_contract_drama',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'CONTRACT DRAMA',
+    };
+  }
+  if (/보스만|바이아웃|자유계약/.test(h)) {
+    return {
+      kind: 'summer_bosman',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'SUMMER MARKET',
+    };
+  }
+  if (/극장골|90\+|역전승/.test(h)) {
+    return {
+      kind: 'dramatic_comeback',
+      leftLabel: clubName,
+      rightLabel: 'RIVAL',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'LATE WINNER',
+    };
+  }
+  if (/트레블|우승|빅이어|퍼레이드/.test(h)) {
+    return {
+      kind: 'title_parade',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'CHAMPIONS',
+    };
+  }
   if (/은퇴|라스트 댄스|작별|고별/.test(h)) {
     return {
-      kind: 'last_dance',
+      kind: 'veteran_farewell',
       playerName: item.spoilerTag ?? clubName,
       playerSeed: seed,
       playerAge: 36,
@@ -82,59 +137,51 @@ function buildFallbackHeroVisual(
       badgeText: item.spoilerTag ?? 'LAST DANCE',
     };
   }
-  if (item.category === 'transfer_spoiler' || /이적|빅딜|NFS|하이재킹|영입/.test(h)) {
+  if (item.category === 'transfer_spoiler' || /이적|빅딜|NFS|영입/.test(h)) {
     return {
-      kind: 'transfer_deal',
+      kind: 'transfer_here_we_go',
       leftLabel: 'MARKET',
       rightLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'TRANSFER SCOOP',
+      badgeText: item.spoilerTag ?? 'HERE WE GO',
     };
   }
-  if (/충격패|덜미|패배|침묵/.test(h)) {
+  if (/충격패|덜미|패배|침묵|위기/.test(h)) {
     return {
-      kind: 'shock_defeat',
+      kind: 'crisis_press',
       leftLabel: clubName,
       rightLabel: 'RIVAL',
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'UPSET SHOCK',
-    };
-  }
-  if (/대파|완승|제압|승리|승점 3/.test(h)) {
-    return {
-      kind: 'big_win',
-      leftLabel: clubName,
-      rightLabel: 'RIVAL',
-      playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'MATCHDAY WIN',
+      badgeText: item.spoilerTag ?? 'PRESSURE ON',
     };
   }
   if (item.category === 'training' || /각성|꿈틀|훈련장/.test(h)) {
     return {
-      kind: 'training_boom',
+      kind: 'training_awakening',
       leftLabel: clubName,
       playerSeed: seed,
       badgeText: item.spoilerTag ?? '⚡ TRAINING REPORT',
     };
   }
-  if (/득점왕|골든부츠|발롱|평점/.test(h)) {
+  if (/득점왕|골든부츠|발롱|평점|시상식/.test(h)) {
     return {
-      kind: 'golden_race',
+      kind: 'awards_gala',
       leftLabel: clubName,
       playerSeed: seed,
-      badgeText: item.spoilerTag ?? 'GOLDEN RACE',
+      badgeText: item.spoilerTag ?? 'AWARDS GALA',
     };
   }
-  if (item.category === 'tactics' || /전술|패턴|노출/.test(h)) {
+  if (item.category === 'tactics' || /대파|완승|제압|승리|전술|패턴|노출/.test(h)) {
     return {
-      kind: 'tactics_alert',
+      kind: 'tactical_bigmatch',
       leftLabel: clubName,
+      rightLabel: 'RIVAL',
       playerSeed: seed,
       badgeText: item.spoilerTag ?? 'TACTICAL BRIEF',
     };
   }
   return {
-    kind: 'rising_star',
+    kind: 'wonderkid_rising',
     leftLabel: clubName,
     playerSeed: seed,
     badgeText: item.spoilerTag ?? 'BREAKING NEWS',
@@ -144,11 +191,17 @@ function buildFallbackHeroVisual(
 export function NewsFeedPanel({
   feed,
   clubName,
+  managerAvatar,
+  clubPrimaryColor,
+  clubSecondaryColor,
   onMarkRead,
   embedded = false,
 }: {
   feed: SeasonNewsFeedState | undefined;
   clubName: string;
+  managerAvatar?: Partial<ManagerAvatarConfig> | null;
+  clubPrimaryColor?: string;
+  clubSecondaryColor?: string;
   onMarkRead?: () => void;
   embedded?: boolean;
 }) {
@@ -275,16 +328,35 @@ export function NewsFeedPanel({
           ) : (
             <>
               {/* ═══ TOP FEATURED HEADLINE CARD (Illustrated + Comments) ═══ */}
-              <article className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-[#131b29] to-[#0c121c] shadow-lg shadow-amber-950/15">
+              {(() => {
+                const heroMeta = buildFallbackHeroVisual(headlineItem, clubName);
+                const isRivalShock = heroMeta.kind === 'rival_betrayal';
+                return (
+              <article
+                className={`overflow-hidden rounded-2xl border bg-gradient-to-b shadow-lg ${
+                  isRivalShock
+                    ? 'border-rose-500/75 from-[#230e15] to-[#0f0a10] shadow-rose-950/35'
+                    : 'border-amber-400/45 from-[#131b29] to-[#0c121c] shadow-amber-950/15'
+                }`}
+              >
                 {/* Pixel-Art Visual Banner */}
                 <div className="relative border-b border-slate-800">
                   <NewsHeroVisualSvg
-                    meta={buildFallbackHeroVisual(headlineItem, clubName)}
+                    meta={heroMeta}
+                    managerAvatar={managerAvatar}
+                    clubPrimaryColor={clubPrimaryColor}
+                    clubSecondaryColor={clubSecondaryColor}
                   />
                   <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/60 bg-rose-950/90 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                        isRivalShock
+                          ? 'border-amber-300/80 bg-rose-700/95 text-amber-100 shadow-md shadow-rose-950/60'
+                          : 'border-rose-400/60 bg-rose-950/90 text-rose-200'
+                      }`}
+                    >
                       <Flame className="w-3 h-3 text-orange-400 shrink-0" />
-                      TOP HEADLINE
+                      {isRivalShock ? '⚡ SHOCK RIVAL MOVE' : 'TOP HEADLINE'}
                     </span>
                     <span className="rounded-md border border-slate-600/70 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
                       {formatRoundBadge(headlineItem.round, headlineItem.competition)}
@@ -366,6 +438,8 @@ export function NewsFeedPanel({
                     )}
                   </div>
                 </article>
+                );
+              })()}
 
                 {/* ═══ LOWER SECTION: OTHER NEWS (Scroll down) ═══ */}
                 {otherNewsItems.length > 0 && (
@@ -400,9 +474,7 @@ export function NewsFeedPanel({
                               </span>
                             </div>
                             <span className="font-mono text-slate-500">
-                              {item.competition === 'ucl'
-                                ? `UCL ${item.round}R`
-                                : `${item.round}R`}
+                              {formatRoundBadge(item.round, item.competition)}
                             </span>
                           </div>
 
@@ -576,6 +648,9 @@ export function NewsFeedModal({
   open,
   feed,
   clubName,
+  managerAvatar,
+  clubPrimaryColor,
+  clubSecondaryColor,
   onClose,
   onMarkRead,
 }: NewsFeedModalProps) {
@@ -611,9 +686,9 @@ export function NewsFeedModal({
               align="left"
               guideTab="legacy"
               items={[
-                '📰 주요 뉴스: 매 라운드 가장 큰 사건(거물 이적 화살표 · 우리 팀 빅매치 · 훈련장 각성 · 전술 경고)이 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
-                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 스포일러를 미리 확인할 수 있습니다.',
-                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(라이벌 이적 갈드컵 · 대승 찬양 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
+                '📰 주요 뉴스: 매 라운드 가장 큰 사건(우리 팀 출신 라이벌 이적 · 타 구단 대형 이적 · 빅매치 · 훈련장 각성 · 계약 만료 루머)이 13종 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
+                '이적시장 1~3라운드 전과 시즌 막판에는 타 구단 핵심 에이스 NFS 해제·재계약 난항·여름 바이아웃 스포일러를 미리 확인할 수 있습니다.',
+                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(친정팀 배신 갈드컵 · 극장골 환호 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
               ]}
             />
           </div>
@@ -630,6 +705,9 @@ export function NewsFeedModal({
         <NewsFeedPanel
           feed={feed}
           clubName={clubName}
+          managerAvatar={managerAvatar}
+          clubPrimaryColor={clubPrimaryColor}
+          clubSecondaryColor={clubSecondaryColor}
           onMarkRead={onMarkRead}
         />
       </div>

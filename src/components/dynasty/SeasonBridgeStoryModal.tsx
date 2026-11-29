@@ -267,28 +267,19 @@ export function SeasonBridgeStoryModal({
         role="dialog"
         aria-modal="true"
         aria-label={`시즌 ${seasonNumber} 종료 · 왕조 브릿지`}
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0b111b] shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+        className="modal-panel relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0b111b] shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Pixel Scene (Step 1 full scene, Step 2 slim compact header) */}
+        {/* Fixed Header on Step 2; Floating Close Button on Step 1 */}
         {step === 1 ? (
-          <div className="relative shrink-0">
-            <SeasonBridgePixelSceneSvg
-              mood={narrative.mood}
-              userClub={userClub}
-              managerAvatar={managerAvatar}
-              managerName={managerName}
-              seasonNumber={seasonNumber}
-            />
-            <button
-              type="button"
-              onClick={onClose}
-              className="absolute top-2.5 right-2.5 rounded-lg border border-slate-700/80 bg-slate-950/80 p-1.5 text-slate-300 hover:text-white cursor-pointer"
-              aria-label="닫기"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-2.5 right-2.5 z-10 rounded-lg border border-slate-700/80 bg-slate-950/85 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+            aria-label="닫기"
+          >
+            <X className="w-4 h-4" />
+          </button>
         ) : (
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-gradient-to-r from-[#16140f] via-[#101723] to-[#0c121c] px-4 py-3">
             <div className="flex items-center gap-2 min-w-0">
@@ -315,13 +306,23 @@ export function SeasonBridgeStoryModal({
           </div>
         )}
 
-        {/* Scrollable Content */}
+        {/* Single Unified Scrollable Content */}
         <div
-          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep"
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y break-keep"
           onClick={() => {
             if (step === 2 && revealedCount < 3) setRevealedCount(3);
           }}
         >
+          {step === 1 && (
+            <SeasonBridgePixelSceneSvg
+              mood={narrative.mood}
+              userClub={userClub}
+              managerAvatar={managerAvatar}
+              managerName={managerName}
+              seasonNumber={seasonNumber}
+            />
+          )}
+          <div className="p-4 sm:p-5 space-y-4">
           {step === 1 ? (
             <>
               <div className="space-y-2">
@@ -529,6 +530,7 @@ export function SeasonBridgeStoryModal({
               )}
             </div>
           )}
+          </div>
         </div>
 
         {/* Clean Footer Navigation */}

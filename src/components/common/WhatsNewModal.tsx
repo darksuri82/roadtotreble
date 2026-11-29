@@ -47,7 +47,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.1.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -83,6 +83,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1120'
   | 'v1110'
   | 'v1100'
   | 'v1030'
@@ -103,6 +104,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
   { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
   { id: 'v1030', label: '각성·훈련장 · 예산 €850M', badge: '10.3.6', icon: Sparkles },
@@ -130,7 +132,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1110');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1120');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -244,6 +246,58 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1120' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-rose-400/45 bg-gradient-to-b from-rose-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-rose-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                    <ArrowLeftRight className="h-3 w-3 text-rose-300 shrink-0" />
+                    v11.2.0 재계약 · FA · 이적 뉴스 · 보관함 개편
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW UPDATE
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  우승팀도 매 여름 뼈아픈 선택을! 재계약·FA 이탈 · 보스만/바이아웃 · 라이벌행 헤드라인
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-amber-200">1. 계약 만료 · FA 이탈 &amp; 상금 상향</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 리그·컵·UCL 성적 상금 대폭 상향(트레블 시 약 <strong className="text-white">€100M+</strong>)<br />
+                      • 오프시즌 Step 2에 이적생·에이스·출전 불만·베테랑 등 <strong className="text-white">3~5명 계약 만료</strong> (직접 각성시킨 선수 충성도 -30%, 출전 불만 +20%)<br />
+                      • 떠나보낸 선수는 실제 경쟁 빅클럽에 입단해 다음 시즌 적으로 등장
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-emerald-200">2. 여름 이적시장 3대 신규 영입</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • <strong className="text-white">자유계약 FA</strong> 탭: 이적료 €0, 계약금만으로 베테랑·원석·보스만 대어(빅클럽 입찰 전쟁) 영입<br />
+                      • <strong className="text-white">🎯 포지션 스카우팅 (€8M)</strong>: GK/DF/MF/FW 집중 룰렛<br />
+                      • <strong className="text-white">🔥 강등·추락 구단 바이아웃</strong>: 정가 지불 시 협상 100% 통과, 대신 하이재킹 경쟁 치열
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-sky-200">3. 타 구단 대형 이적 &amp; 라이벌행 헤드라인</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터에 반영되고 뉴스로 보도<br />
+                      • 우리 팀 출신 선수가 라이벌로 향하면 <strong className="text-white">⚡ SHOCK RIVAL MOVE</strong> 메인 헤드라인으로 승격
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-violet-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-violet-200">4. 뉴스 도트 일러스트 13종 · 트로피함 시인성 강화</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 메인 뉴스 도트 씬 13종 고급화 + 막판 역전·유스 데뷔·전술 등 기사·커뮤니티 반응 대폭 확충<br />
+                      • 대시보드에 황금 <strong className="text-white">트로피함</strong> 버튼(개수·NEW 배지), 고대비 진열장과 시즌 필터<br />
+                      • 시즌 사이 화면 전환 시 스크롤이 잠기던 문제 수정
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1110' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">

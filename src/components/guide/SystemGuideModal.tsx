@@ -1280,10 +1280,11 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 2 · 재정 정산 · 클래식 재계약 · 코치 교체</div>
+                  <div className="font-bold text-white">Step 2 · 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
                   <div className="text-slate-300">
-                    상금 vs 유지비 정산(<strong className="text-emerald-300">각성 OVR 상승분 유지비 50% 감면</strong> · 적자 시 추가 현금 €0M).
-                    시대별 클래식은 노화 대신 <strong className="text-amber-300">1시즌 재계약</strong> 여부 선택, 빅클럽의 현금 매각 오퍼 및 <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>을 진행합니다.
+                    상향된 성적 상금(트레블 시 약 <strong className="text-emerald-300">€100M+</strong>) vs 유지비 정산(<strong className="text-emerald-300">각성 OVR 상승분 유지비 50% 감면</strong> · 적자 시 추가 현금 €0M).
+                    클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성시킨 선수 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
+                    FA로 떠나보낸 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단해 다음 시즌 적</strong>이 됩니다(유스 콜업·21세 이하·OVR 80 이하·유일 GK는 면제). <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
@@ -1293,14 +1294,16 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 4 · 여름 이적시장 통합 &amp; 결산 뉴스·트로피 보관함</div>
+                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (FA · 스카우팅 · 바이아웃)</div>
                   <div className="text-slate-300">
                     정규 시즌과 동일한 양방향 피치·시너지 프리뷰 이적시장으로 15명 이하 <strong className="text-sky-300">빈자리 현금 단독 영입</strong> → 16명 충족 시 즉시 트레이드 전환(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>).
-                    리그·챔스 결산에서도 <strong className="text-amber-200">📰 뉴스·여론</strong>과 <strong className="text-amber-300">🏆 픽셀 트로피 보관함</strong>(개인상 5종 포함)을 상시 열람할 수 있습니다.
+                    <strong className="text-emerald-300">자유계약 FA</strong>(이적료 €0 · 보스만 대어는 빅클럽 입찰 전쟁), <strong className="text-amber-300">🎯 포지션 스카우팅 €8M</strong>(GK/DF/MF/FW 집중 룰렛), <strong className="text-rose-300">🔥 강등·추락 구단 바이아웃</strong>(협상 100% 통과 · 하이재킹 55~70%)이 추가됩니다.
                   </div>
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
+                • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-rose-300">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
+                • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
                 • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.
               </div>
             </div>

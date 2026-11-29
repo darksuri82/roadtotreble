@@ -1,22 +1,31 @@
 import {
   ADAPTING_FLOP_TEMPLATES,
   BIG_WIN_TEMPLATES,
+  BOSMAN_BUYOUT_TEMPLATES,
   COMMUNITY_HANDLES,
+  DRAMATIC_COMEBACK_TEMPLATES,
+  FA_CONTRACT_DRAMA_TEMPLATES,
   GOLDEN_RACE_TEMPLATES,
+  josa,
   LOSS_TEMPLATES,
   NORMAL_MATCH_TEMPLATES,
+  RIVAL_BETRAYAL_TEMPLATES,
   RIVAL_SLUMP_TEMPLATES,
   TACTICS_ALERT_TEMPLATES,
   TITLE_RACE_TEMPLATES,
+  TOUCHLINE_TACTICS_TEMPLATES,
   TRAINING_AND_VET_TEMPLATES,
   TRANSFER_DEAL_TEMPLATES,
   UNSUNG_HERO_TEMPLATES,
+  WORLD_BIG_TRANSFER_TEMPLATES,
+  YOUTH_DEBUT_TEMPLATES,
   type CommunityPostTemplate,
   type CommunityTemplateContext,
 } from '../data/newsTemplates';
 import type {
   AiOffseasonTransferLog,
   CommunityBoardPost,
+  RivalBetrayalTransferEvent,
   SeasonNewsFeedState,
   SeasonNewsItem,
 } from '../types/dynasty';
@@ -34,16 +43,16 @@ import type {
   StandingRow,
   TacticId,
 } from '../types/league';
-import type { Player } from '../types/player';
+import type { Player, Position } from '../types/player';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { TACTICS } from './tacticEngine';
 import { evaluateTacticalExposure } from './tacticalAdaptationEngine';
 import { getClubCoreAceIds, getNextTransferWindowRound } from './transferEngine';
 
-const NEWS_ENGINE_SCHEMA_VERSION = 'v2';
-const MAX_STORED_NEWS_ITEMS = 14;
-const MAX_STORED_COMMUNITY_POSTS = 15;
+const NEWS_ENGINE_SCHEMA_VERSION = 'v3';
+const MAX_STORED_NEWS_ITEMS = 16;
+const MAX_STORED_COMMUNITY_POSTS = 16;
 
 const MEDIA_OUTLETS: Record<LeagueId, readonly string[]> = {
   epl: ['BBC Sport', 'Sky Sports', 'The Athletic UK'],
@@ -92,7 +101,7 @@ function instantiateCommunityPost(params: {
   ctx: CommunityTemplateContext;
   id: string;
   round: number;
-  competition: 'league' | 'cup' | 'ucl';
+  competition: 'league' | 'cup' | 'ucl' | 'offseason';
   topicKey: string;
   seed: string;
 }): CommunityBoardPost {
@@ -129,6 +138,7 @@ export function createInitialNewsFeedState(): SeasonNewsFeedState {
     communityPosts: [],
     lastGeneratedKey: '',
     unreadCount: 0,
+    usedTemplateIds: [],
   };
 }
 
@@ -159,6 +169,9 @@ export interface GenerateRoundNewsParams {
   playerAdaptationMatches?: Record<string, number>;
   recentUserTrades?: TransferHistoryEntry[];
   recentAiTransfers?: AiOffseasonTransferLog[];
+  rivalBetrayalEvents?: RivalBetrayalTransferEvent[];
+  youthGraduateIds?: string[];
+  dynastyUsedTemplateIds?: string[];
 }
 
 /**
@@ -196,6 +209,9 @@ export function generateRoundNewsFeed(
     playerAdaptationMatches = {},
     recentUserTrades = [],
     recentAiTransfers = [],
+    rivalBetrayalEvents = [],
+    youthGraduateIds = [],
+    dynastyUsedTemplateIds = [],
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -203,28 +219,33 @@ export function generateRoundNewsFeed(
     return prevFeed;
   }
 
-  // If upgrading from legacy v1 feed (missing v2 prefix), discard stale repetitive entries cleanly
+  // If upgrading from legacy feed (missing v3 prefix), discard stale repetitive entries cleanly
   const isLegacyFeed = Boolean(
     prevFeed && prevFeed.lastGeneratedKey && !prevFeed.lastGeneratedKey.startsWith(`${NEWS_ENGINE_SCHEMA_VERSION}-`),
   );
   const existingItems = isLegacyFeed ? [] : (prevFeed?.items ?? []);
   const existingPosts = isLegacyFeed ? [] : (prevFeed?.communityPosts ?? []);
 
-  // Collect recently used topicKeys and templateIds (last 4 rounds) to guarantee zero repetition!
+  // Collect recently used topicKeys and dynasty-wide templateIds to suppress repetition across Seasons 1..3!
   const recentPostTopicKeys = new Set<string>(
     existingPosts
       .filter((p) => Math.abs(round - p.round) <= 4 && p.topicKey)
       .map((p) => p.topicKey!),
   );
-  const recentPostTemplateIds = new Set<string>(
-    existingPosts
-      .filter((p) => Math.abs(round - p.round) <= 5 && p.templateId)
+  const recentPostTemplateIds = new Set<string>([
+    ...dynastyUsedTemplateIds.slice(-36),
+    ...(prevFeed?.usedTemplateIds ?? []).slice(-36),
+    ...existingPosts
+      .filter((p) => Math.abs(round - p.round) <= 6 && p.templateId)
       .map((p) => p.templateId!),
-  );
+  ]);
   const recentNewsTopicKeys = new Set<string>(
     existingItems
       .filter((it) => Math.abs(round - it.round) <= 3 && it.topicKey)
       .map((it) => it.topicKey!),
+  );
+  const allSeenNewsTopicKeys = new Set<string>(
+    existingItems.filter((it) => it.topicKey).map((it) => it.topicKey!),
   );
 
   const outlet = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, `${genKey}-outlet`);
@@ -358,7 +379,119 @@ export function generateRoundNewsFeed(
     streak: Math.max(3, exposure.consecutiveExactStreak),
   };
 
-  // ── A) REAL COMPLETED BIG TRANSFER (User recent trade OR Offseason AI Big Deal) ──
+  // ── 0) FORMER USER PLAYER JOINING RIVAL CLUB → UNCONDITIONAL #1 MAIN HEADLINE (priority 115!) ──
+  const unseenBetrayal = rivalBetrayalEvents.find(
+    (ev) => !allSeenNewsTopicKeys.has(`betrayal-${ev.id}`),
+  );
+  if (unseenBetrayal) {
+    const rec = unseenBetrayal.formerRecord;
+    const topicKey = `betrayal-${unseenBetrayal.id}`;
+    const [h1, h2, h3, h4, h5] = pickDistinctHandles(`${genKey}-betrayal`, 5);
+
+    const legacyBits: string[] = [];
+    if (rec.wasYouthGraduate) legacyBits.push(`${userClubName} 성골 유스 출신`);
+    if (rec.wasAwakenedByUser) legacyBits.push(`직접 각성시켜 키워낸 에이스`);
+    if (rec.goals >= 10) legacyBits.push(`우리 팀에서 ${rec.goals}골 ${rec.assists}도움을 터뜨린 핵심 공격수`);
+    else if (rec.cleanSheets >= 8) legacyBits.push(`우리 팀 골문을 지키며 클린시트 ${rec.cleanSheets}회를 기록한 주축`);
+    else if (rec.appearances >= 12) legacyBits.push(`우리 팀에서 ${rec.appearances}경기를 뛴 주전 멤버`);
+    if (rec.wonTrophyWithUser) legacyBits.push(`우승 트로피를 함께 들어 올린 주역`);
+    const formerSummary =
+      legacyBits.length > 0
+        ? legacyBits.slice(0, 2).join(' · ')
+        : `${userClubName} 유니폼을 입고 활약했던 전력`;
+
+    const moveLabel =
+      unseenBetrayal.transferKind === 'fa_departure'
+        ? 'FA 자유계약 직행'
+        : unseenBetrayal.transferKind === 'direct_sale'
+          ? `€${unseenBetrayal.feeM}M 대형 이적`
+          : unseenBetrayal.transferKind === 'trade'
+            ? '충격 맞트레이드 합류'
+            : `타 구단 경유 끝 €${unseenBetrayal.feeM}M 라이벌행`;
+
+    newItems.push({
+      id: `${genKey}-rival-betrayal-${unseenBetrayal.playerId}`,
+      round,
+      competition,
+      category: 'transfer_spoiler',
+      sourceLabel: '타블로이드 긴급 속보 · 친정 배신',
+      priority: 115,
+      topicKey,
+      headline: `⚡ [충격 배신 속보] ${userClubName} 출신 ${unseenBetrayal.playerName}(OVR ${unseenBetrayal.ovr}), 라이벌 ${unseenBetrayal.toClubName} 전격 입단!`,
+      body: `${formerSummary}이었던 ${josa(unseenBetrayal.playerName, '이/가')} 끝내 경쟁 구단 ${unseenBetrayal.toClubName}의 유니폼을 입었습니다(${moveLabel}). ${userClubName} 팬덤은 충격과 분노로 들끓고 있으며, 다가오는 맞대결에서 거센 야유와 치열한 복수전이 예고되고 있습니다.`,
+      spoilerTag: `⚡ 친정 배신 · ${unseenBetrayal.toClubName} 합류 (${moveLabel})`,
+      visualMeta: {
+        kind: 'rival_betrayal',
+        leftLabel: userClubName,
+        rightLabel: unseenBetrayal.toClubName,
+        leftColor: userClubPrimaryColor,
+        rightColor: unseenBetrayal.toClubPrimaryColor ?? '#ef4444',
+        playerName: unseenBetrayal.playerName,
+        playerSeed: unseenBetrayal.playerId,
+        playerOvr: unseenBetrayal.ovr,
+        playerPosition: unseenBetrayal.position,
+        badgeText: '⚡ SHOCK RIVAL MOVE · 친정 배신',
+      },
+      comments: [
+        {
+          author: h1,
+          text: `우리 팀에서 키워놨더니 하필 ${unseenBetrayal.toClubName}으로 가냐 ㅋㅋㅋㅋ 역대급 배신자 등극이네`,
+          likes: 412 + (stableHash(`${genKey}-bl1`) % 280),
+        },
+        {
+          author: h2,
+          text: `다음 맞대결 야유 예약 완료!! 2D 중계 때 전담 마크 걸어서 아예 경기장에서 지워버려라`,
+          likes: 318 + (stableHash(`${genKey}-bl2`) % 210),
+        },
+        {
+          author: h3,
+          text: `ㄴ ${rec.wasAwakenedByUser ? '직접 각성까지 시켜줬는데 은혜를 원수로 갚네 ㄹㅇ' : '등번호 마킹한 유니폼 바로 서랍 깊숙이 봉인했다 ㅠㅠ'}`,
+          likes: 204 + (stableHash(`${genKey}-bl3`) % 150),
+          isReply: true,
+        },
+        {
+          author: h4,
+          text: `${unseenBetrayal.toClubName} 팬인데 ${unseenBetrayal.playerName} 잘 쓰겠습니다~ 친정팀 상대로 골 넣으면 개꿀잼일 듯 ㅋ`,
+          likes: 129 + (stableHash(`${genKey}-bl4`) % 110),
+        },
+        {
+          author: h5,
+          text: `ㄴ 어어 어그로 컷. 우리가 우승컵 들고 ${unseenBetrayal.playerName} 이적 후회하게 만들어주자`,
+          likes: 176 + (stableHash(`${genKey}-bl5`) % 120),
+          isReply: true,
+        },
+      ],
+    });
+
+    const postTopic = `post-betrayal-${unseenBetrayal.id}`;
+    if (!recentPostTopicKeys.has(postTopic)) {
+      const tpl = pickUnusedTemplate(
+        RIVAL_BETRAYAL_TEMPLATES,
+        recentPostTemplateIds,
+        `${genKey}-pbet`,
+      );
+      recentPostTemplateIds.add(tpl.id);
+      newPosts.push(
+        instantiateCommunityPost({
+          template: tpl,
+          ctx: {
+            ...baseCtx,
+            player: unseenBetrayal.playerName,
+            playerOvr: unseenBetrayal.ovr,
+            otherClub: unseenBetrayal.toClubName,
+            formerSummary,
+          },
+          id: `${genKey}-post-betrayal`,
+          round,
+          competition,
+          topicKey: postTopic,
+          seed: `${genKey}-post-betrayal`,
+        }),
+      );
+    }
+  }
+
+  // ── A) REAL COMPLETED BIG TRANSFER (User recent trade OR World Mid-Season / Offseason Big Deal) ──
   const latestUserTrade = recentUserTrades[recentUserTrades.length - 1];
   const isFreshUserTrade =
     Boolean(latestUserTrade) &&
@@ -371,20 +504,20 @@ export function generateRoundNewsFeed(
     const fromClub = starIn.club || 'FA';
     const topicKey = `user-trade-${starIn.id}`;
     if (!recentNewsTopicKeys.has(topicKey)) {
-      const [h1, h2, h3] = pickDistinctHandles(`${genKey}-utrade`, 3);
+      const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-utrade`, 4);
       newItems.push({
         id: `${genKey}-big-user-transfer`,
         round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: `${outlet} · 오피셜 분석`,
+        sourceLabel: `이적 전문 기자 · Here We Go`,
         priority: starIn.ovr >= 85 ? 100 : 90,
         topicKey,
-        headline: `[오피셜 여파] ${fromClub} ➔ ${userClubName} · ${starIn.name}(OVR ${starIn.ovr}) 합류에 리그 판도 들썩`,
-        body: `${userClubName}이 ${fromClub}에서 ${starIn.name}을 전격 영입하며 스쿼드 체급을 끌어올렸습니다. 현지 전문가들은 "적응기만 무사히 넘기면 우승 레이스의 결정적 게임체인저"라고 평가했습니다.`,
+        headline: `[Here We Go] ${fromClub} ➔ ${userClubName} · ${starIn.name}(OVR ${starIn.ovr}) 전격 합류에 리그 판도 들썩`,
+        body: `${josa(userClubName, '이/가')} ${fromClub}에서 ${josa(starIn.name, '을/를')} 품으며 스쿼드 체급을 한 단계 끌어올렸습니다. 현지 전문가들은 "적응기만 무사히 넘기면 우승 레이스의 결정적 게임체인저"라고 평가했습니다.`,
         spoilerTag: `${fromClub} ➔ ${userClubName} · OVR ${starIn.ovr} 빅딜`,
         visualMeta: {
-          kind: 'transfer_deal',
+          kind: 'transfer_here_we_go',
           leftLabel: fromClub,
           rightLabel: userClubName,
           leftColor: '#38bdf8',
@@ -398,7 +531,7 @@ export function generateRoundNewsFeed(
         comments: [
           {
             author: h1,
-            text: `아니 ${starIn.name}을 진짜 데려오네 ㅋㅋ 프런트 일 미쳤다 ㄹㅇ`,
+            text: `아니 ${josa(starIn.name, '을/를')} 진짜 데려오네 ㅋㅋ 프런트 협상력 미쳤다 ㄹㅇ`,
             likes: 284 + (stableHash(`${genKey}-utl1`) % 190),
           },
           {
@@ -408,9 +541,14 @@ export function generateRoundNewsFeed(
           },
           {
             author: h3,
-            text: `적응기만 무사히 넘기면 리그 씹어먹는다. 우승컵 닦아놔라`,
+            text: `ㄴ 적응기만 무사히 넘기면 리그 씹어먹는다. 우승컵 닦아놔라`,
             likes: 98 + (stableHash(`${genKey}-utl3`) % 90),
             isReply: true,
+          },
+          {
+            author: h4,
+            text: `오버페이 아니냐는 말도 있는데 스탯이랑 포지션 궁합 보면 무조건 이득 딜임`,
+            likes: 81 + (stableHash(`${genKey}-utl4`) % 65),
           },
         ],
       });
@@ -441,94 +579,209 @@ export function generateRoundNewsFeed(
         }),
       );
     }
-  } else if (recentAiTransfers.length > 0 && (round <= 3 || round % 6 === 0)) {
-    const bigAiMove = pick(recentAiTransfers.slice(0, 8), `${genKey}-aimove`);
-    const topicKey = `ai-trade-${bigAiMove.playerId}`;
-    if (!recentNewsTopicKeys.has(topicKey)) {
-      const [h1, h2, h3] = pickDistinctHandles(`${genKey}-aimove`, 3);
+  } else if (recentAiTransfers.length > 0) {
+    const unseenBigMove = recentAiTransfers.find(
+      (t) => t.ovr >= 82 && !allSeenNewsTopicKeys.has(`world-trade-${t.playerId}-${t.toClubName}`),
+    );
+    const shouldBroadcast =
+      Boolean(unseenBigMove) &&
+      (round <= 3 || completedWindows.length > 0 || round % 4 === 0);
+
+    if (shouldBroadcast && unseenBigMove) {
+      const topicKey = `world-trade-${unseenBigMove.playerId}-${unseenBigMove.toClubName}`;
+      const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-wmove`, 4);
+      const feeText = unseenBigMove.feeM > 0 ? `추정 이적료 €${unseenBigMove.feeM}M` : '자유계약 FA';
       newItems.push({
-        id: `${genKey}-ai-bigdeal`,
+        id: `${genKey}-world-bigdeal`,
         round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: `${outlet} · 빅딜 브리핑`,
-        priority: 87,
+        sourceLabel: '이적 전문 기자 · Here We Go',
+        priority: unseenBigMove.ovr >= 85 ? 95 : 88,
         topicKey,
-        headline: `[라이벌 빅딜] ${bigAiMove.fromClubName} ➔ ${bigAiMove.toClubName}, ${bigAiMove.playerName}(OVR ${bigAiMove.ovr}) 전격 합류`,
-        body: `${bigAiMove.toClubName}이 ${bigAiMove.fromClubName}의 핵심 자원 ${bigAiMove.playerName}(${bigAiMove.age}세 · OVR ${bigAiMove.ovr})을 품으며 전력을 대폭 보강했습니다.`,
-        spoilerTag: `${bigAiMove.fromClubName} ➔ ${bigAiMove.toClubName} · AI 빅딜`,
+        headline: `[Here We Go] ${unseenBigMove.fromClubName} ➔ ${unseenBigMove.toClubName}, ${unseenBigMove.playerName}(OVR ${unseenBigMove.ovr}) 대형 오피셜!`,
+        body: `${josa(unseenBigMove.toClubName, '이/가')} ${feeText} 조건으로 ${unseenBigMove.fromClubName}의 핵심 자원 ${unseenBigMove.playerName}(${unseenBigMove.age}세 · OVR ${unseenBigMove.ovr})을 전격 영입하며 전력을 대폭 끌어올렸습니다.`,
+        spoilerTag: `${unseenBigMove.fromClubName} ➔ ${unseenBigMove.toClubName} · ${unseenBigMove.feeM > 0 ? `€${unseenBigMove.feeM}M` : 'FA'} 빅딜`,
         visualMeta: {
-          kind: 'transfer_deal',
-          leftLabel: bigAiMove.fromClubName,
-          rightLabel: bigAiMove.toClubName,
+          kind: 'transfer_here_we_go',
+          leftLabel: unseenBigMove.fromClubName,
+          rightLabel: unseenBigMove.toClubName,
           leftColor: '#f43f5e',
           rightColor: '#38bdf8',
-          playerName: bigAiMove.playerName,
-          playerSeed: bigAiMove.playerId,
-          playerOvr: bigAiMove.ovr,
-          playerPosition: bigAiMove.position,
-          badgeText: 'RIVAL BLOCKBUSTER',
+          playerName: unseenBigMove.playerName,
+          playerSeed: unseenBigMove.playerId,
+          playerOvr: unseenBigMove.ovr,
+          playerPosition: unseenBigMove.position,
+          badgeText: `HERE WE GO · ${unseenBigMove.feeM > 0 ? `€${unseenBigMove.feeM}M` : 'FREE'}`,
         },
         comments: [
           {
             author: h1,
-            text: `${bigAiMove.toClubName} 미쳤네 ㅋㅋㅋ ${bigAiMove.playerName}까지 줏어가냐`,
-            likes: 196 + (stableHash(`${genKey}-ail1`) % 140),
+            text: `${unseenBigMove.toClubName} 또 핵심 포지션 긁어가네 ㅋㅋㅋ 이번 시즌 우승 작정했냐`,
+            likes: 214 + (stableHash(`${genKey}-ail1`) % 150),
           },
           {
             author: h2,
-            text: `${bigAiMove.fromClubName} 팬들 오열 중 ㅋㅋㅋ 대체 누구로 메우려고 팔았냐`,
-            likes: 132 + (stableHash(`${genKey}-ail2`) % 95),
+            text: `${unseenBigMove.fromClubName} 팬들 오열 중 ㅋㅋㅋ 대체 누구로 메우려고 팔았냐`,
+            likes: 146 + (stableHash(`${genKey}-ail2`) % 105),
           },
           {
             author: h3,
-            text: `우리 팀이랑 맞대결할 때 저 선수 전담 마크 걸어야겠네 ㄷㄷ`,
-            likes: 88 + (stableHash(`${genKey}-ail3`) % 70),
+            text: `ㄴ 우리 팀이랑 맞대결할 때 저 선수 전담 마크 딱 걸어놔야겠네 ㄷㄷ`,
+            likes: 98 + (stableHash(`${genKey}-ail3`) % 75),
             isReply: true,
+          },
+          {
+            author: h4,
+            text: `유럽 이적시장 진짜 치열하게 돌아가네. 전력 수치 바로 뛰었을 듯`,
+            likes: 76 + (stableHash(`${genKey}-ail4`) % 60),
           },
         ],
       });
-    }
 
-    const postTopic = `post-aitrade-${bigAiMove.playerId}`;
-    if (!recentPostTopicKeys.has(postTopic)) {
-      const tpl = TRANSFER_DEAL_TEMPLATES[2];
-      newPosts.push(
-        instantiateCommunityPost({
-          template: tpl,
-          ctx: {
-            ...baseCtx,
-            otherClub: bigAiMove.toClubName,
-            otherPlayer: bigAiMove.playerName,
-            playerOvr: bigAiMove.ovr,
+      const postTopic = `post-worldtrade-${unseenBigMove.playerId}`;
+      if (!recentPostTopicKeys.has(postTopic)) {
+        const tpl = pickUnusedTemplate(
+          WORLD_BIG_TRANSFER_TEMPLATES,
+          recentPostTemplateIds,
+          `${genKey}-pwt`,
+        );
+        recentPostTemplateIds.add(tpl.id);
+        newPosts.push(
+          instantiateCommunityPost({
+            template: tpl,
+            ctx: {
+              ...baseCtx,
+              fromClub: unseenBigMove.fromClubName,
+              otherClub: unseenBigMove.toClubName,
+              otherPlayer: unseenBigMove.playerName,
+              playerOvr: unseenBigMove.ovr,
+              feeM: unseenBigMove.feeM,
+            },
+            id: `${genKey}-post-wmove`,
+            round,
+            competition,
+            topicKey: postTopic,
+            seed: `${genKey}-post-wmove`,
+          }),
+        );
+      }
+    }
+  }
+
+  // ── B0) LATE-SEASON EXPIRING CONTRACT SPOILER (Round 28+ / final 10 rounds) ──
+  const lateSeasonContractWindow =
+    competition === 'league' &&
+    seasonNumber < 3 &&
+    round >= Math.max(24, totalRounds - 10);
+  if (lateSeasonContractWindow && round % 3 === 1) {
+    const youthSet = new Set(youthGraduateIds);
+    const likelyExpiring = validSquad
+      .filter(
+        (p) =>
+          !p.isYouthAcademy &&
+          !youthSet.has(p.id) &&
+          !isPlayerRetiringLocked(p) &&
+          (p.isLegend || (getPlayerAge(p) >= 22 && p.ovr >= 84)),
+      )
+      .sort((a, b) => b.ovr - a.ovr);
+    const targetExp = likelyExpiring.find(
+      (p) => !allSeenNewsTopicKeys.has(`fa-exp-${p.id}`),
+    );
+    if (targetExp) {
+      const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-faexp`, 4);
+      newItems.push({
+        id: `${genKey}-fa-contract-spoiler`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: '구단 전담 기자 · 라커룸 속보',
+        priority: 91,
+        topicKey: `fa-exp-${targetExp.id}`,
+        headline: `[재계약 비상] ${targetExp.name}(OVR ${targetExp.ovr}), 시즌 종료 후 계약 만료… 재계약 협상 난항`,
+        body: `시즌 막바지에 접어든 가운데 ${userClubName} 핵심 자원 ${josa(targetExp.name, '과/와')}의 재계약 협상이 난항을 겪고 있습니다.${targetExp.awakening ? ' 다행히 직접 각성시켜 키워낸 선수라 충성도 30% 할인이 기대되지만,' : ''} 오프시즌 재계약 자금을 미리 확보하지 못하면 FA로 경쟁 구단에 빼앗길 수 있습니다.`,
+        spoilerTag: `오프시즌 재계약 대상 유력 · 현금 자금 준비 권장`,
+        visualMeta: {
+          kind: 'fa_contract_drama',
+          leftLabel: userClubName,
+          rightLabel: 'FA RISK',
+          leftColor: userClubPrimaryColor,
+          rightColor: '#f59e0b',
+          playerName: targetExp.name,
+          playerSeed: targetExp.id,
+          playerOvr: targetExp.ovr,
+          playerPosition: targetExp.position,
+          badgeText: 'CONTRACT EXPIRING · 재계약 경고',
+        },
+        comments: [
+          {
+            author: h1,
+            text: `제발 현금 아껴놔라!! ${targetExp.name} FA로 라이벌 가면 진짜 억장 무너진다 ㅠㅠ`,
+            likes: 238 + (stableHash(`${genKey}-fal1`) % 150),
           },
-          id: `${genKey}-post-aimove`,
-          round,
-          competition,
-          topicKey: postTopic,
-          seed: `${genKey}-post-aimove`,
-        }),
-      );
+          {
+            author: h2,
+            text: `우승 상금 최대로 타야 오프시즌 재계약 방어할 수 있겠네… 남은 경기 다 이기자`,
+            likes: 162 + (stableHash(`${genKey}-fal2`) % 110),
+          },
+          {
+            author: h3,
+            text: `ㄴ ${targetExp.awakening ? '각성시킨 애는 충성도 30% 할인 들어가서 그나마 다행임 ㅋㅋ' : '에이스 몇 명 동시에 만료되면 결국 선택과 집중해야 됨 ㄹㅇ'}`,
+            likes: 118 + (stableHash(`${genKey}-fal3`) % 85),
+            isReply: true,
+          },
+          {
+            author: h4,
+            text: `타 구단 단장들이 벌써 에이전트랑 접촉 중이라는 루머 도네 ㄷㄷ`,
+            likes: 91 + (stableHash(`${genKey}-fal4`) % 70),
+          },
+        ],
+      });
+
+      const postTopic = `post-faexp-${targetExp.id}`;
+      if (!recentPostTopicKeys.has(postTopic)) {
+        const tpl = pickUnusedTemplate(
+          FA_CONTRACT_DRAMA_TEMPLATES,
+          recentPostTemplateIds,
+          `${genKey}-pfa`,
+        );
+        recentPostTemplateIds.add(tpl.id);
+        newPosts.push(
+          instantiateCommunityPost({
+            template: tpl,
+            ctx: {
+              ...baseCtx,
+              player: targetExp.name,
+              playerOvr: targetExp.ovr,
+            },
+            id: `${genKey}-post-faexp`,
+            round,
+            competition,
+            topicKey: postTopic,
+            seed: `${genKey}-post-faexp`,
+          }),
+        );
+      }
     }
   }
 
   // ── B) TRANSFER WINDOW NFS SPOILER OR GOLDEN RACE / WONDERKID / LAST DANCE ──
   if (nearTransferWindow && slumpingAceClubs.length > 0) {
     const target = pick(slumpingAceClubs, `${genKey}-nfs`);
-    const [h1, h2, h3] = pickDistinctHandles(`${genKey}-nfs`, 3);
+    const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-nfs`, 4);
     newItems.push({
       id: `${genKey}-transfer-nfs`,
       round,
       competition,
       category: 'transfer_spoiler',
-      sourceLabel: '이적시장 단독 속보',
+      sourceLabel: '이적 전문 기자 · 단독 속보',
       priority: 93,
       topicKey: `nfs-${target.ace.id}`,
       headline: `[단독] ${target.clubName}(${target.rank}위) 추락… 핵심 에이스 ${target.ace.name}(OVR ${target.ace.ovr}) NFS 흔들린다`,
       body: `${nextWinRound}R 이적시장 개장을 앞두고 성적 부진에 빠진 ${target.clubName}의 에이스 ${target.ace.name}에 대한 협상 문이 열릴 조짐입니다. 구단 내부에서도 급매·대형 딜 검토설이 흘러나옵니다.`,
       spoilerTag: `${nextWinRound}R 이적창 · ${target.clubName} NFS 해제 유력`,
       visualMeta: {
-        kind: 'transfer_deal',
+        kind: 'transfer_war_hijack',
         leftLabel: target.clubName,
         rightLabel: `${userClubName}?`,
         leftColor: '#ef4444',
@@ -555,6 +808,11 @@ export function generateRoundNewsFeed(
           text: `ㄴ 다른 빅클럽이 하이재킹 걸어올 듯 ㅋㅋ 현금 넉넉하게 쟁여놔라`,
           likes: 112 + (stableHash(`${genKey}-nfsl3`) % 85),
           isReply: true,
+        },
+        {
+          author: h4,
+          text: `만약 끝까지 강등권 떨어지면 여름에 바이아웃 세일까지 열릴 수도 있음 ㄷㄷ`,
+          likes: 88 + (stableHash(`${genKey}-nfsl4`) % 65),
         },
       ],
     });
@@ -593,7 +851,7 @@ export function generateRoundNewsFeed(
         body: `매 라운드 날카로운 결정력을 뽐내는 ${ourTopScorer.p.name}(${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움 · 평점 ${ourTopScorer.st!.avgRating.toFixed(2)})이 올 시즌 골든부트와 최우수 선수 유력 후보로 떠올랐습니다.`,
         spoilerTag: `${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움 · 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}`,
         visualMeta: {
-          kind: 'golden_race',
+          kind: 'awards_gala',
           leftLabel: userClubName,
           leftColor: userClubPrimaryColor,
           playerName: ourTopScorer.p.name,
@@ -630,10 +888,10 @@ export function generateRoundNewsFeed(
           priority: 64,
           topicKey,
           headline: `"라스트 댄스" ${vet.clubName} 베테랑 ${vet.player.name}(${getPlayerAge(vet.player)}세), 올 시즌 끝으로 은퇴 시사`,
-          body: `${vet.player.name}가 현지 인터뷰에서 이번 시즌을 끝으로 축구화를 벗겠다는 뜻을 밝혔습니다. 이에 따라 이적시장 매물에서도 제외됩니다.`,
+          body: `${josa(vet.player.name, '이/가')} 현지 인터뷰에서 이번 시즌을 끝으로 축구화를 벗겠다는 뜻을 밝혔습니다. 이에 따라 이적시장 매물에서도 제외됩니다.`,
           spoilerTag: `은퇴 예정 · 이적 불가`,
           visualMeta: {
-            kind: 'last_dance',
+            kind: 'veteran_farewell',
             leftLabel: vet.clubName,
             leftColor: vet.clubColor || '#ef4444',
             playerName: vet.player.name,
@@ -674,7 +932,7 @@ export function generateRoundNewsFeed(
           body: `${star.clubName}의 어린 재능 ${star.player.name}(OVR ${star.player.ovr})이 연일 압도적 경기력을 선보이며 빅클럽 스카우트들의 레이더망을 뜨겁게 달구고 있습니다.`,
           spoilerTag: `차기 시즌 폭풍 성장 후보`,
           visualMeta: {
-            kind: 'rising_star',
+            kind: 'wonderkid_rising',
             leftLabel: star.clubName,
             leftColor: star.clubColor || '#38bdf8',
             playerName: star.player.name,
@@ -733,10 +991,10 @@ export function generateRoundNewsFeed(
       priority: 96,
       topicKey: `mega-${megaAwakened.id}`,
       headline: `🔥 "+${megaAwakened.awakening!.ovrGain} 초대박 대각성" ${megaAwakened.name}, 유럽 최고의 육성 신화`,
-      body: `OVR ${megaAwakened.awakening!.originalOvr}에서 ${awkAfterOvr}로 폭풍 성장한 ${megaAwakened.name}을 두고 현지 언론은 "${userClubName} 감독의 육성 안목이 이적시장을 뒤흔들었다"고 극찬했습니다.`,
-      spoilerTag: `대각성 +${megaAwakened.awakening!.ovrGain} · 오프시즌 유지비 50% 감면`,
+      body: `OVR ${megaAwakened.awakening!.originalOvr}에서 ${awkAfterOvr}로 폭풍 성장한 ${josa(megaAwakened.name, '을/를')} 두고 현지 언론은 "${userClubName} 감독의 육성 안목이 이적시장을 뒤흔들었다"고 극찬했습니다.`,
+      spoilerTag: `대각성 +${megaAwakened.awakening!.ovrGain} · 재계약 충성도 -30%`,
       visualMeta: {
-        kind: 'training_boom',
+        kind: 'training_awakening',
         leftColor: userClubPrimaryColor,
         playerName: megaAwakened.name,
         playerSeed: megaAwakened.id,
@@ -758,7 +1016,7 @@ export function generateRoundNewsFeed(
         },
         {
           author: h3,
-          text: `심지어 각성분 유지비 50% 감면이라며? 진짜 날먹 육성 레전드네 ㅋㅋㅋㅋ`,
+          text: `심지어 직접 키운 각성 선수라 재계약 충성도 -30% 할인까지 붙는다며? 진짜 육성 레전드네 ㅋㅋㅋㅋ`,
           likes: 151 + (stableHash(`${genKey}-mgl3`) % 110),
           isReply: true,
         },
@@ -779,7 +1037,7 @@ export function generateRoundNewsFeed(
       body: `코칭스태프에 따르면 잠재력이 꿈틀대고 있는 ${p.name}(OVR ${p.ovr})이 강팀전이나 결정적 무대에서 한 방을 터뜨리면 초대형 도약이 임박한 상태입니다.`,
       spoilerTag: `⚡꿈틀 활성 · 선발 기용 & 시너지 4선+ 유지`,
       visualMeta: {
-        kind: 'training_boom',
+        kind: 'training_awakening',
         leftColor: userClubPrimaryColor,
         playerName: p.name,
         playerSeed: p.id,
@@ -821,7 +1079,7 @@ export function generateRoundNewsFeed(
       body: `${userClubName} 훈련장에서 ${p.name}의 날카로운 움직임이 화제입니다. 주포지션과 시너지 4선 이상을 유지하면 곧 ⚡잠재력 꿈틀 전조가 열릴 전망입니다.`,
       spoilerTag: `육성 ${pct}% · ⚡꿈틀 임박`,
       visualMeta: {
-        kind: 'training_boom',
+        kind: 'training_awakening',
         leftColor: userClubPrimaryColor,
         playerName: p.name,
         playerSeed: p.id,
@@ -850,7 +1108,7 @@ export function generateRoundNewsFeed(
       body: `최근 ${exposure.consecutiveExactStreak}경기 연속 동일 전술이 이어지면서 강팀 감독들이 하프타임 전부터 맞춤형 카운터 전술을 꺼내 들 가능성이 커졌습니다.`,
       spoilerTag: `전술 노출도 ${Math.round(exposure.exposureScore)} · 포메이션/전술 변주 권장`,
       visualMeta: {
-        kind: 'tactics_alert',
+        kind: 'tactical_bigmatch',
         leftColor: userClubPrimaryColor,
         playerName: momPlayerObj?.name ?? userClubName,
         playerSeed: momPlayerObj?.id ?? 'tac-player',
@@ -878,11 +1136,78 @@ export function generateRoundNewsFeed(
     });
   }
 
+  const hasLateWinner = Boolean(
+    lastUserMatch &&
+      uGoals > oGoals &&
+      uGoals - oGoals <= 2 &&
+      (lastUserMatch.events ?? []).some(
+        (ev) =>
+          ev.type === 'goal' &&
+          ev.teamId === USER_CLUB_ID &&
+          ev.minute >= 85,
+      ),
+  );
+
   if (lastUserMatch) {
     const oppClubColor = clubsById.get(oppId)?.primaryColor ?? '#64748b';
-    const [h1, h2, h3] = pickDistinctHandles(`${genKey}-match`, 3);
+    const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-match`, 4);
 
-    if (uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)) {
+    if (hasLateWinner) {
+      const lateGoal = (lastUserMatch.events ?? [])
+        .filter((ev) => ev.type === 'goal' && ev.teamId === USER_CLUB_ID && ev.minute >= 85)
+        .sort((a, b) => b.minute - a.minute)[0];
+      const heroName = lateGoal?.scorerName ?? lastUserMatch.momPlayerName;
+      const lateMin = lateGoal?.minute ?? 89;
+      newItems.push({
+        id: `${genKey}-our-comeback`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: `${outlet} · 극장 매치 리포트`,
+        priority: 96,
+        topicKey: `comeback-r${round}`,
+        headline: `⚡ [${lateMin}' 극장 결승골!!] ${heroName} 종료 직전 폭발… ${userClubName}, ${oppName}에 ${scoreText} 짜릿한 승리!`,
+        body: `패색 혹은 무승부 그림자가 짙어지던 ${lateMin}분, ${josa(heroName, '이/가')} 경기장을 뒤흔드는 극장골을 터뜨리며 승점 3점을 낚아챘습니다. 팬들은 코너플래그 세리머니에 열광하며 우승의 기운을 외쳤습니다.`,
+        spoilerTag: `${lateMin}' 극장골 · 리그 ${userRank}위`,
+        visualMeta: {
+          kind: 'dramatic_comeback',
+          leftLabel: userClubName,
+          rightLabel: oppName,
+          leftColor: userClubPrimaryColor,
+          rightColor: oppClubColor,
+          scoreText,
+          playerName: heroName,
+          playerSeed: momPlayerObj?.id ?? heroName,
+          playerOvr: momPlayerObj?.ovr,
+          playerPosition: momPlayerObj?.position,
+          badgeText: `${lateMin}+' LATE WINNER · 극장골`,
+          isWin: true,
+        },
+        comments: [
+          {
+            author: h1,
+            text: `${lateMin}분에 이걸 꽂아버리네 ㅋㅋㅋㅋㅋ 새벽에 소리 질렀다 진짜 미쳤다!!`,
+            likes: 342 + (stableHash(`${genKey}-cml1`) % 220),
+          },
+          {
+            author: h2,
+            text: `${heroName} 코너플래그 슬라이딩할 때 소름 돋았다… 이게 우승팀 위닝 멘탈리티지`,
+            likes: 214 + (stableHash(`${genKey}-cml2`) % 150),
+          },
+          {
+            author: h3,
+            text: `ㄴ ${oppName} 팬들 지금 TV 끄고 이불 뒤집어썼을 듯 ㅋㅋㅋ`,
+            likes: 138 + (stableHash(`${genKey}-cml3`) % 95),
+            isReply: true,
+          },
+          {
+            author: h4,
+            text: `막판 총공세 승부수랑 교체 타이밍이 신의 한 수였네 ㄹㅇ`,
+            likes: 96 + (stableHash(`${genKey}-cml4`) % 70),
+          },
+        ],
+      });
+    } else if (uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)) {
       const winHeadlines = [
         `"완벽한 화력쇼" ${userClubName}, ${oppName} ${scoreText} 대파… ${lastUserMatch.momPlayerName} 원맨쇼`,
         `"명장의 수싸움" ${userClubName}, ${oppName}(${oppRank}위) 상대로 ${scoreText} 완승`,
@@ -893,14 +1218,14 @@ export function generateRoundNewsFeed(
         round,
         competition,
         category: 'tactics',
-        sourceLabel: `${outlet} · 매치 리포트`,
+        sourceLabel: `전술 분석 칼럼 · ${outlet}`,
         priority: uGoals >= oGoals + 3 ? 94 : 85,
         topicKey: `bigwin-r${round}`,
         headline: pick(winHeadlines, `${genKey}-wh`),
-        body: `치밀한 경기 운영과 압도적 공격 전개로 ${oppName}을 무력화했습니다. MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})의 활약으로 리그 ${userRank}위를 질주 중입니다.`,
+        body: `치밀한 경기 운영과 압도적 공격 전개로 ${josa(oppName, '을/를')} 무력화했습니다. MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})의 활약으로 리그 ${userRank}위를 질주 중입니다.`,
         spoilerTag: `리그 ${userRank}위 · MOM ${lastUserMatch.momPlayerName} (${lastUserMatch.momRating.toFixed(1)})`,
         visualMeta: {
-          kind: 'big_win',
+          kind: oppRank <= 6 ? 'tactical_bigmatch' : 'big_win',
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -926,16 +1251,21 @@ export function generateRoundNewsFeed(
           },
           {
             author: h3,
-            text: `이 폼이면 트레블에 3시즌 왕조까지 그냥 각 잡히는데? ㄷㄷ`,
+            text: `ㄴ 이 폼이면 트레블에 3시즌 왕조까지 그냥 각 잡히는데? ㄷㄷ`,
             likes: 112 + (stableHash(`${genKey}-wl3`) % 95),
             isReply: true,
+          },
+          {
+            author: h4,
+            text: `중원 압박이랑 전담 마크 수싸움이 완벽했음. 명장 인정`,
+            likes: 88 + (stableHash(`${genKey}-wl4`) % 65),
           },
         ],
       });
     } else if (uGoals < oGoals) {
       const lossHeadlines = [
         `"충격의 ${oppName}전 ${scoreText} 패배"… ${userClubName}, 우승 레이스 비상등 켜졌나`,
-        `"무너진 수비 라인" ${userClubName}, ${oppName} 원정/홈에서 뼈아픈 ${scoreText} 패배`,
+        `"무너진 수비 라인" ${userClubName}, ${oppName}전에서 뼈아픈 ${scoreText} 패배`,
         `${oppName}의 맞춤 카운터에 당했다… ${userClubName}, ${scoreText} 패배로 분위기 반전 시급`,
       ];
       newItems.push({
@@ -943,14 +1273,14 @@ export function generateRoundNewsFeed(
         round,
         competition,
         category: 'media',
-        sourceLabel: `${outlet} · 긴급 진단`,
+        sourceLabel: `타블로이드 속보 · 긴급 진단`,
         priority: oGoals - uGoals >= 2 ? 92 : 83,
         topicKey: `loss-r${round}`,
         headline: pick(lossHeadlines, `${genKey}-lh`),
         body: `${oppName}에게 뼈아픈 패배를 당하며 분위기가 가라앉았습니다. 현지 언론은 "전술 변화와 로테이션으로 빠르게 반등하지 못하면 순위표 경쟁에서 밀릴 수 있다"고 지적했습니다.`,
         spoilerTag: `리그 ${userRank}위 · 전술/라인업 재정비 필요`,
         visualMeta: {
-          kind: 'shock_defeat',
+          kind: 'crisis_press',
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -960,7 +1290,7 @@ export function generateRoundNewsFeed(
           playerSeed: momPlayerObj?.id ?? 'loss-player',
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
-          badgeText: 'SHOCK DEFEAT · 반등 시급',
+          badgeText: 'PRESSURE ON · 반등 시급',
           isLoss: true,
         },
         comments: [
@@ -980,6 +1310,11 @@ export function generateRoundNewsFeed(
             likes: 94 + (stableHash(`${genKey}-ll3`) % 75),
             isReply: true,
           },
+          {
+            author: h4,
+            text: `후반 체력 바닥난 주전들 교체 타이밍 좀 당겨라 제발 ㅠㅠ`,
+            likes: 76 + (stableHash(`${genKey}-ll4`) % 55),
+          },
         ],
       });
     } else {
@@ -994,11 +1329,11 @@ export function generateRoundNewsFeed(
         headline:
           uGoals > oGoals
             ? `${userClubName}, ${oppName} ${scoreText} 꺾고 승점 3점 수확… 리그 ${userRank}위 순항`
-            : `${userClubName}, ${oppName}과 치열한 접전 끝 ${scoreText} 무승부`,
-        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${userClubName}이 ${round}라운드를 마무리했습니다.`,
+            : `${userClubName}, ${josa(oppName, '과/와')} 치열한 접전 끝 ${scoreText} 무승부`,
+        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${josa(userClubName, '이/가')} ${round}라운드를 마무리했습니다.`,
         spoilerTag: `리그 ${userRank}위 · ${scoreText}`,
         visualMeta: {
-          kind: 'big_win',
+          kind: uGoals > oGoals ? 'big_win' : 'tactical_bigmatch',
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -1025,16 +1360,23 @@ export function generateRoundNewsFeed(
             text: `현재 ${userRank}위면 페이스 괜찮음. 훈련장 원석들도 슬슬 출전 시간 챙겨주자`,
             likes: 74 + (stableHash(`${genKey}-nl2`) % 65),
           },
+          {
+            author: h3,
+            text: `ㄴ 다음 강팀전 대비해서 로테이션이랑 전술 변주 잘 챙기자`,
+            likes: 51 + (stableHash(`${genKey}-nl3`) % 45),
+            isReply: true,
+          },
         ],
       });
     }
   }
 
   // ── E) DIVERSE NON-REPETITIVE COMMUNITY BOARD POSTS (2~3 Fresh Angles Every Round!) ──
-  // Slot 1: Match reaction post (Big win / Shock loss / Normal match) — guaranteed unique template
+  // Slot 1: Match reaction post (Late winner / Big win / Shock loss / Normal match) — guaranteed unique template
   if (lastUserMatch) {
-    const matchPool =
-      uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)
+    const matchPool = hasLateWinner
+      ? DRAMATIC_COMEBACK_TEMPLATES
+      : uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)
         ? BIG_WIN_TEMPLATES
         : uGoals < oGoals
           ? LOSS_TEMPLATES
@@ -1107,6 +1449,32 @@ export function generateRoundNewsFeed(
         playerOvr: premonitionPlayers[0].ovr,
       },
       weight: 84,
+    });
+  }
+
+  // 2b) Homegrown youth graduate hype post
+  const youthGrad = validSquad.find((p) => youthGraduateIds.includes(p.id));
+  if (youthGrad) {
+    secondaryCandidates.push({
+      topicKey: `youth-grad-${youthGrad.id}`,
+      pool: YOUTH_DEBUT_TEMPLATES,
+      ctx: {
+        ...baseCtx,
+        player: youthGrad.name,
+        playerAge: getPlayerAge(youthGrad),
+        playerOvr: youthGrad.ovr,
+      },
+      weight: 79,
+    });
+  }
+
+  // 2c) Touchline tactics / substitution debate post
+  if (lastUserMatch && uGoals >= oGoals) {
+    secondaryCandidates.push({
+      topicKey: `touchline-r${Math.floor(round / 2)}`,
+      pool: TOUCHLINE_TACTICS_TEMPLATES,
+      ctx: baseCtx,
+      weight: 74,
     });
   }
 
@@ -1244,6 +1612,7 @@ export function generateRoundNewsFeed(
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
     unreadCount: Math.min(9, (isLegacyFeed ? 0 : prevFeed?.unreadCount ?? 0) + sortedNewItems.length),
+    usedTemplateIds: Array.from(recentPostTemplateIds).slice(-90),
   };
 }
 
@@ -1282,13 +1651,23 @@ export interface GenerateSeasonEndNewsParams {
   topAssister?: { playerName: string; isUser: boolean; assists: number } | null;
   bestDefender?: { playerName: string; isUser: boolean; cleanSheets: number; avgRating: number } | null;
   worldBestXiUserCount?: number;
+  /** Relegation/struggling club buyout spoiler surfaced at season end for upcoming summer window */
+  relegationBuyoutSpoiler?: {
+    clubName: string;
+    clubColor?: string;
+    playerName: string;
+    playerId?: string;
+    playerOvr: number;
+    playerPosition?: Position;
+    buyoutFeeM: number;
+  } | null;
 }
 
 /**
  * Generates rich, varied Season-End (league finish & UCL final) media articles and
  * realistic fan community threads covering title/treble/underdog/heartbreak outcomes,
  * Ballon d'Or & individual awards, awakenings, signing verdicts, veteran farewells,
- * and next-season Dynasty expectations.
+ * relegation buyout spoilers, and next-season Dynasty expectations.
  */
 export function generateSeasonEndNewsFeed(
   params: GenerateSeasonEndNewsParams,
@@ -1328,6 +1707,7 @@ export function generateSeasonEndNewsFeed(
     topAssister,
     bestDefender,
     worldBestXiUserCount = 0,
+    relegationBuyoutSpoiler = null,
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-end-${stage}`;
@@ -1380,10 +1760,10 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 시즌 결산 특집`,
       priority: 100,
       headline,
-      body: `${userClubName}이 ${leagueKoreanName}(${leaguePoints}점)·${cupName}·UEFA 챔피언스리그 빅이어를 한 시즌에 모두 들어 올렸습니다. ${managerName} 감독의 전술적 완성도와 선수단의 집중력이 유럽 축구사에 길이 남을 대기록을 써 내려갔습니다.`,
+      body: `${josa(userClubName, '이/가')} ${leagueKoreanName}(${leaguePoints}점)·${cupName}·UEFA 챔피언스리그 빅이어를 한 시즌에 모두 들어 올렸습니다. ${managerName} 감독의 전술적 완성도와 선수단의 집중력이 유럽 축구사에 길이 남을 대기록을 써 내려갔습니다.`,
       spoilerTag: `시즌 ${seasonNumber} 트레블 달성`,
       visualMeta: {
-        kind: 'big_win',
+        kind: 'title_parade',
         leftLabel: userClubName,
         rightLabel: 'TREBLE',
         leftColor: userClubPrimaryColor,
@@ -1397,6 +1777,7 @@ export function generateSeasonEndNewsFeed(
         { text: `와 이걸 진짜 트레블로 끝내네 ㄷㄷ ${managerName} 감독 종신 계약서 당장 가져와라` },
         { text: `동상 세울 자리부터 알아봐라 ㅋㅋ 구단 역사상 최고 시즌 확정` },
         { text: `다음 시즌 방어전까지 성공하면 진짜 전설의 왕조 각이다`, isReply: true },
+        { text: `우승 상금 두둑하긴 한데 오프시즌 재계약 러시 버틸 수 있으려나 ㄷㄷ` },
       ]),
     });
 
@@ -1414,7 +1795,7 @@ export function generateSeasonEndNewsFeed(
       comments: mkComments(`${genKey}-pt-c`, [
         { text: `타팀 팬인데 이건 인정 안 할 수가 없다... 그냥 압도적이었음` },
         { text: `${topUserPlayer?.p.name ?? '주장'} 오늘 폼 보고 눈물 났다 진짜` },
-        { text: `이제 여름 오프시즌에 노화랑 유지비 버티고 2연패 가면 레전드`, isReply: true },
+        { text: `이제 여름 오프시즌에 재계약 전쟁 버티고 2연패 가면 레전드`, isReply: true },
       ]),
     });
   } else if (stage === 'season_final' && uclWon) {
@@ -1428,10 +1809,10 @@ export function generateSeasonEndNewsFeed(
       headline: isDouble
         ? `🏆 [더블 위업] ${userClubName}, 유럽 챔피언스리그 빅이어까지 품에 안았다!`
         : `⭐ [유럽의 왕] ${userClubName}, 극적인 토너먼트 제패로 빅이어 번쩍!`,
-      body: `${managerName} 감독이 이끈 ${userClubName}이 36팀 대장정 끝에 챔피언스리그 우승 트로피를 거머쥐었습니다. 큰 무대에서 빛난 집중력과 교체 카드가 결정적인 차이를 만들었습니다.`,
+      body: `${managerName} 감독이 이끈 ${josa(userClubName, '이/가')} 36팀 대장정 끝에 챔피언스리그 우승 트로피를 거머쥐었습니다. 큰 무대에서 빛난 집중력과 교체 카드가 결정적인 차이를 만들었습니다.`,
       spoilerTag: isDouble ? '시즌 더블 · 유럽 정상' : 'UEFA 챔피언스리그 우승',
       visualMeta: {
-        kind: 'big_win',
+        kind: 'title_parade',
         leftLabel: userClubName,
         rightLabel: 'UCL CHAMP',
         leftColor: userClubPrimaryColor,
@@ -1443,6 +1824,7 @@ export function generateSeasonEndNewsFeed(
       comments: mkComments(`${genKey}-ucl-c`, [
         { text: `빅이어 든 순간 소리 질렀다 ㅋㅋㅋㅋ 역시 큰 경기는 ${userClubName}이지` },
         { text: `리그에서 조금 흔들려도 챔스 먹으면 모든 게 용서된다 ㄹㅇ` },
+        { text: `유럽 정상 상금으로 여름 이적시장 제대로 불태우자`, isReply: true },
       ]),
     });
 
@@ -1478,10 +1860,10 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 리그 최종 결산`,
       priority: 98,
       headline: titleTone,
-      body: `${managerName} 감독의 ${userClubName}이 ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 시즌을 마감했습니다.${cupWon ? ` 자국 컵(${cupName})까지 거머쥐며 국내 더블을 완성했습니다.` : ''}${uclRunnerUp ? ' 다만 UCL 결승에서의 석패는 다음 시즌 설욕 과제로 남았습니다.' : ''}`,
+      body: `${managerName} 감독의 ${josa(userClubName, '이/가')} ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 시즌을 마감했습니다.${cupWon ? ` 자국 컵(${cupName})까지 거머쥐며 국내 더블을 완성했습니다.` : ''}${uclRunnerUp ? ' 다만 UCL 결승에서의 석패는 다음 시즌 설욕 과제로 남았습니다.' : ''}`,
       spoilerTag: isUnbeaten ? '역사적 무패 우승' : isDouble ? '국내 더블 달성' : `${leagueKoreanName} 챔피언`,
       visualMeta: {
-        kind: 'big_win',
+        kind: 'title_parade',
         leftLabel: userClubName,
         rightLabel: '#1 CHAMP',
         leftColor: userClubPrimaryColor,
@@ -1503,6 +1885,9 @@ export function generateSeasonEndNewsFeed(
             ? `챔스 결승만 잡았으면 완벽했는데 아쉽다 ㅠㅠ 다음 시즌 빅이어 가자`
             : `우승 세리머니 보니까 감동이 밀려온다 진짜`,
           isReply: true,
+        },
+        {
+          text: `트로피 보관함에 황금 컵 올라가는 거 보니까 뿌듯하네 ㅋㅋ`,
         },
       ]),
     });
@@ -1538,10 +1923,10 @@ export function generateSeasonEndNewsFeed(
       headline: uclRunnerUp
         ? `💔 [결승의 눈물] ${userClubName}, 빅이어 문턱에서 석패… 그러나 빛난 투혼`
         : `🥈 [한 끗 차 준우승] ${userClubName}, 승점 ${leaguePoints}점 2위 마감 — "다음 시즌 반드시 되찾는다"`,
-      body: `${userClubName}이 마지막까지 우승 경쟁을 펼쳤으나 정상 문턱에서 아쉽게 고배를 마셨습니다. 현지 매체는 "뼈대는 완성됐다. 여름 이적시장 한두 곳만 보강하면 다음 시즌 가장 유력한 우승 후보"라고 평가했습니다.`,
+      body: `${josa(userClubName, '이/가')} 마지막까지 우승 경쟁을 펼쳤으나 정상 문턱에서 아쉽게 고배를 마셨습니다. 현지 매체는 "뼈대는 완성됐다. 여름 이적시장 한두 곳만 보강하면 다음 시즌 가장 유력한 우승 후보"라고 평가했습니다.`,
       spoilerTag: cupWon ? `${cupName} 우승 위안` : '아쉬운 준우승 · 반격 예고',
       visualMeta: {
-        kind: 'shock_defeat',
+        kind: 'crisis_press',
         leftLabel: userClubName,
         rightLabel: 'RUNNER-UP',
         leftColor: userClubPrimaryColor,
@@ -1553,6 +1938,7 @@ export function generateSeasonEndNewsFeed(
       comments: mkComments(`${genKey}-ru-c`, [
         { text: `아 진짜 한 끗 차이였는데 너무 아쉽다... 선수들 고생 많았다 ㅠㅠ` },
         { text: `그래도 준우승이면 챔스 티켓 확보했고 상금도 두둑함. 여름에 딱 에이스 하나만 데려오자` },
+        { text: `보스만 FA랑 강등팀 바이아웃만 잘 노려도 바로 우승 스쿼드 완성됨`, isReply: true },
       ]),
     });
 
@@ -1588,10 +1974,10 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 시즌 총평`,
       priority: 94,
       headline,
-      body: `${userClubName}이 승점 ${leaguePoints}점, 리그 ${finalLeagueRank}위로 시즌을 마무리했습니다.${cupWon ? ` 비록 리그 순위는 아쉬웠으나 ${cupName} 우승으로 팬들에게 귀중한 트로피를 선물했습니다.` : ' 현지 언론은 여름 이적시장 리빌딩과 전술 재정비가 다음 시즌 도약의 열쇠라고 짚었습니다.'}`,
+      body: `${josa(userClubName, '이/가')} 승점 ${leaguePoints}점, 리그 ${finalLeagueRank}위로 시즌을 마무리했습니다.${cupWon ? ` 비록 리그 순위는 아쉬웠으나 ${cupName} 우승으로 팬들에게 귀중한 트로피를 선물했습니다.` : ' 현지 언론은 여름 이적시장 리빌딩과 전술 재정비가 다음 시즌 도약의 열쇠라고 짚었습니다.'}`,
       spoilerTag: cupWon ? `${cupName} 우승` : `리그 ${finalLeagueRank}위 결산`,
       visualMeta: {
-        kind: cupWon || isUnderdogMiracle ? 'big_win' : 'tactics_alert',
+        kind: cupWon ? 'title_parade' : isUnderdogMiracle ? 'tactical_bigmatch' : 'crisis_press',
         leftLabel: userClubName,
         rightLabel: `#${finalLeagueRank}`,
         leftColor: userClubPrimaryColor,
@@ -1642,7 +2028,7 @@ export function generateSeasonEndNewsFeed(
       body: `${userClubName}의 ${ballonDorWinner.playerName}(${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움 · 평점 ${ballonDorWinner.avgRating.toFixed(2)})이 전 세계 축구 기자단 투표 끝에 황금 공 발롱도르를 수상했습니다.${worldBestXiUserCount >= 3 ? ` 월드베스트 XI에도 ${userClubName} 선수가 ${worldBestXiUserCount}명이나 이름을 올렸습니다.` : ''}`,
       spoilerTag: `발롱도르 수상 · 월드베스트 ${worldBestXiUserCount}명`,
       visualMeta: {
-        kind: 'golden_race',
+        kind: 'awards_gala',
         leftLabel: userClubName,
         leftColor: userClubPrimaryColor,
         playerName: ballonDorWinner.playerName,
@@ -1652,6 +2038,7 @@ export function generateSeasonEndNewsFeed(
       comments: mkComments(`${genKey}-bd-c`, [
         { text: `우리 팀에서 발롱도르 위너가 나오다니 ㄷㄷ 진짜 레전드 그 자체` },
         { text: `평점 ${ballonDorWinner.avgRating.toFixed(2)}에 ${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움이면 이견 0% 만장일치지` },
+        { text: `근데 발롱도르 탔으니 오프시즌 재계약 때 연봉 요구 빡셀 듯 ㄷㄷ`, isReply: true },
       ]),
     });
   } else if (leagueMvp?.isUser || topScorer?.isUser || topAssister?.isUser || bestDefender?.isUser) {
@@ -1681,7 +2068,7 @@ export function generateSeasonEndNewsFeed(
       body: `${leagueKoreanName} 시즌 공식 시상식에서 ${awardLines.join(', ')} 등 ${userClubName} 소속 선수들이 개인 트로피를 대거 수상하며 최고의 시즌을 빛냈습니다.`,
       spoilerTag: `개인상 ${awardLines.length}관왕 · 보관함 진열`,
       visualMeta: {
-        kind: 'golden_race',
+        kind: 'awards_gala',
         leftLabel: userClubName,
         leftColor: userClubPrimaryColor,
         playerName: starName,
@@ -1693,6 +2080,82 @@ export function generateSeasonEndNewsFeed(
         { text: `개인상 휩쓰는 거 보니까 팀 전술이 선수들 장점을 200% 뽑아낸 듯`, isReply: true },
       ]),
     });
+  }
+
+  // ── 2.5) RELEGATION / STRUGGLING CLUB BUYOUT SPOILER FOR UPCOMING SUMMER WINDOW ──
+  if (relegationBuyoutSpoiler && seasonNumber < 3) {
+    const sp = relegationBuyoutSpoiler;
+    endItems.push({
+      id: `${genKey}-buyout-spoiler`,
+      round: roundNum,
+      competition: 'offseason',
+      category: 'transfer_spoiler',
+      sourceLabel: `이적시장 속보 · 바이아웃 스포일러`,
+      priority: 93,
+      headline: `🔥 [여름 바이아웃 예고] 추락한 ${sp.clubName} 에이스 ${sp.playerName}, 바이아웃 €${sp.buyoutFeeM}M 발동 예정!`,
+      body: `하위권으로 추락한 ${sp.clubName}의 핵심 자원 ${sp.playerName}(OVR ${sp.playerOvr})에게 걸려 있던 강등·부진 방출 조항(€${sp.buyoutFeeM}M)이 이번 여름 프리시즌 시장에서 풀릴 전망입니다. 원소속 구단 동의 없이 영입 가능하지만 유럽 빅클럽들의 하이재킹 쟁탈전이 치열할 것으로 보입니다.`,
+      spoilerTag: `여름 바이아웃 €${sp.buyoutFeeM}M · NFS 잠금 해제`,
+      visualMeta: {
+        kind: 'summer_bosman',
+        leftLabel: sp.clubName,
+        rightLabel: `€${sp.buyoutFeeM}M`,
+        leftColor: sp.clubColor ?? '#f59e0b',
+        rightColor: userClubPrimaryColor,
+        playerName: sp.playerName,
+        playerSeed: sp.playerId ?? `buyout-${sp.playerName}`,
+        playerOvr: sp.playerOvr,
+        playerPosition: sp.playerPosition,
+        statChip: `바이아웃 €${sp.buyoutFeeM}M`,
+        badgeText: `🔥 BUYOUT CLAUSE €${sp.buyoutFeeM}M`,
+      },
+      comments: mkComments(`${genKey}-buy-c`, [
+        { text: `와 ${sp.playerName}(OVR ${sp.playerOvr})가 €${sp.buyoutFeeM}M 바이아웃이라고?? 여름 열리자마자 바로 질러야지!!` },
+        { text: `강등권 팀 에이스라 NFS도 풀린다던데 이거 못 먹으면 배 아플 듯` },
+        { text: `근데 꿀매물이라 빅클럽들 하이재킹 확률 빡셀 거임. 재계약비 아껴서 실탄 챙겨둬라`, isReply: true },
+        { text: `보스만 FA 대어랑 같이 노리면 이번 여름 역대급 꿀시장 각이네 ㅋㅋ` },
+      ]),
+    });
+
+    const buyoutTpl = pick(BOSMAN_BUYOUT_TEMPLATES, `${genKey}-buy-post`);
+    endPosts.push(
+      instantiateCommunityPost({
+        template: buyoutTpl,
+        ctx: {
+          club: userClubName,
+          opp: sp.clubName,
+          score: '0 - 0',
+          rank: finalLeagueRank,
+          points: leaguePoints,
+          round: roundNum,
+          mom: topUserPlayer?.p.name ?? sp.playerName,
+          momRating: '8.0',
+          formation: '4-3-3',
+          tacticName: '균형',
+          player: sp.playerName,
+          playerOvr: sp.playerOvr,
+          playerAge: 25,
+          playerRating: '7.50',
+          goals: 10,
+          assists: 5,
+          cleanSheets: 5,
+          otherClub: sp.clubName,
+          otherRank: 18,
+          otherPlayer: sp.playerName,
+          otherGoals: 10,
+          ovrBefore: sp.playerOvr,
+          ovrGain: 0,
+          remAdapt: 0,
+          nextWinRound: 1,
+          streak: 0,
+          feeM: sp.buyoutFeeM,
+        },
+        id: `${genKey}-post-buyout`,
+        round: roundNum,
+        competition: 'offseason',
+        topicKey: `buyout-${sp.playerName}`,
+        seed: `${genKey}-post-buyout`,
+      }),
+    );
   }
 
   // ── 3) THIS-SEASON AWAKENING & TRANSFER VERDICT COMMUNITY POST ──
@@ -1711,7 +2174,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '개념글',
       title: `올 시즌 최고의 수확: ${hero.name} 포텐 각성 (${awk.originalOvr}→${afterOvr}, +${awk.ovrGain}) 결산`,
       author: pickDistinctHandles(`${genKey}-pawk`, 1)[0],
-      body: `시즌 초엔 그냥 평범한 자원이었는데 ${managerName} 감독이 훈련장 돌리고 시너지 맞춰주더니 단숨에 OVR ${afterOvr} 월드클래스로 진화함 ㅋㅋㅋ 오프시즌 유지비도 50% 감면이라니 효자 그 자체.`,
+      body: `시즌 초엔 그냥 평범한 자원이었는데 ${managerName} 감독이 훈련장 돌리고 시너지 맞춰주더니 단숨에 OVR ${afterOvr} 월드클래스로 진화함 ㅋㅋㅋ 직접 키운 선수라 오프시즌 재계약 충성도 -30% 할인까지 받는다니 효자 그 자체.`,
       views: 7400 + (stableHash(`${genKey}-va`) % 2800),
       upvotes: 480 + (stableHash(`${genKey}-ua`) % 210),
       downvotes: 9,
@@ -1757,10 +2220,10 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 헌정 칼럼`,
       priority: 89,
       headline: `👏 [굿바이 레전드] ${retiringVet.name}(${getPlayerAge(retiringVet)}세), 팬들의 기립박수 속 마지막 시즌 마무리`,
-      body: `${userClubName}의 라커룸을 지탱한 베테랑 ${retiringVet.name}이 관중들의 뜨거운 환호 속에 시즌을 마쳤습니다. 오프시즌 은퇴 여부에 모든 시선이 쏠리고 있습니다.`,
+      body: `${userClubName}의 라커룸을 지탱한 베테랑 ${josa(retiringVet.name, '이/가')} 관중들의 뜨거운 환호 속에 시즌을 마쳤습니다. 오프시즌 은퇴 여부에 모든 시선이 쏠리고 있습니다.`,
       spoilerTag: '베테랑 라스트 댄스',
       visualMeta: {
-        kind: 'last_dance',
+        kind: 'veteran_farewell',
         leftLabel: userClubName,
         leftColor: userClubPrimaryColor,
         playerName: retiringVet.name,
@@ -1791,10 +2254,10 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet2} · 오프시즌 프리뷰`,
       priority: 88,
       headline: hypeTitle,
-      body: `시즌 ${seasonNumber}의 여운이 채 가시기도 전에, 축구계는 벌써 ${userClubName}의 시즌 ${nextNum} 구상에 주목하고 있습니다. 베테랑 에이징, 유스 아카데미 콜업, 그리고 여름 프리시즌 이적시장이 왕조의 향방을 가를 전망입니다.`,
+      body: `시즌 ${seasonNumber}의 여운이 채 가시기도 전에, 축구계는 벌써 ${userClubName}의 시즌 ${nextNum} 구상에 주목하고 있습니다. 핵심 선수 재계약 협상, 유스 아카데미 콜업, 보스만 FA 및 바이아웃 사냥이 왕조의 향방을 가를 전망입니다.`,
       spoilerTag: `시즌 ${nextNum}/3 왕조 예고`,
       visualMeta: {
-        kind: 'rising_star',
+        kind: 'wonderkid_rising',
         leftLabel: userClubName,
         leftColor: userClubPrimaryColor,
         playerName: topUserPlayer?.p.name ?? managerName,
@@ -1806,9 +2269,9 @@ export function generateSeasonEndNewsFeed(
           text:
             seasonNumber === 2 && (totalL === 2 || totalU === 2)
               ? `2연패 찍었으니 시즌 3 쓰리핏만 하면 진짜 역대 최강 왕조 등극이다 ㄷㄷ`
-              : `오프시즌에 유지비 계산 잘해서 알짜 영입 하나만 터뜨리면 다음 시즌도 씹어먹는다`,
+              : `오프시즌에 재계약비 계산 잘해서 보스만 FA 대어 하나만 낚아도 다음 시즌 씹어먹는다`,
         },
-        { text: `유스 아카데미에서 80대 초신성 하나만 튀어나와라 제발 🙏`, isReply: true },
+        { text: `유스 아카데미에서 80대 성골 초신성 하나만 튀어나와라 제발 🙏`, isReply: true },
       ]),
     });
   }
@@ -1825,5 +2288,6 @@ export function generateSeasonEndNewsFeed(
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
     unreadCount: Math.min(9, (prevFeed?.unreadCount ?? 0) + sortedEndItems.length),
+    usedTemplateIds: prevFeed?.usedTemplateIds,
   };
 }

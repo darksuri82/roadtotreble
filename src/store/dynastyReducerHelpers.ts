@@ -1,9 +1,12 @@
 import type {
+  AiOffseasonTransferLog,
   DynastyCareerState,
   DynastyHallOfFameEntry,
+  DynastySeasonNumber,
   DynastySeasonSnapshot,
   OffseasonStep,
   OffseasonWizardState,
+  RivalBetrayalTransferEvent,
 } from '../types/dynasty';
 import type {
   ChemistryResult,
@@ -15,7 +18,7 @@ import type {
   TeamRatings,
 } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
-import type { Player } from '../types/player';
+import type { Player, Position } from '../types/player';
 import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
 import {
   createDefaultSeasonBudgetState,
@@ -33,7 +36,11 @@ import {
   getLeagueById,
   pickReplacementForAiClub,
 } from '../engine/dataLoader';
-import { runOffseasonWorldEvolution } from '../engine/dynastyAgingEngine';
+import {
+  getPlayerAge,
+  recalculateClubStrengthFromRoster,
+  runOffseasonWorldEvolution,
+} from '../engine/dynastyAgingEngine';
 import {
   computeUserSeasonManagerRating,
   isFullFiveLeagueDraftPool,
@@ -48,15 +55,22 @@ import {
   accumulateDynastyUserClubStats,
   buildClassicContractsList,
   buildDynastyBestXi,
+  buildExpiringContractsList,
+  buildFormerUserPlayerRecord,
   computeDynastyScore,
   computeOffseasonFinanceSummary,
   countSquadGoalkeepers,
   countSquadPlayers,
+  findFaDestinationClub,
   generateBigClubCashBids,
   generateEmergencyBackupPlayer,
+  generateRelegationBuyoutPool,
+  generateSummerBosmanPool,
   generateYouthAcademyCandidates,
   insertPlayerIntoEmptySlot,
+  isRivalClub,
   OFFSEASON_SUMMER_MAX_ATTEMPTS,
+  POSITION_SCOUT_COST_M,
   PRESEASON_ADAPTATION_MATCHES,
   removePlayerFromSquadById,
   validateSquad16Integrity,
@@ -245,8 +259,12 @@ export function addPlayerToAiClubRoster(params: {
       formation: targetClub.formation,
       managerTraitId: targetClub.manager?.traitId ?? null,
     });
+    const nextClubs = season.clubs.map((c) =>
+      c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+    );
     return {
       ...season,
+      clubs: nextClubs,
       aiRosters: {
         ...season.aiRosters,
         [targetClub.id]: optimized,
@@ -263,12 +281,16 @@ export function addPlayerToAiClubRoster(params: {
     formation: targetClub.formation,
     managerTraitId: targetClub.manager?.traitId ?? null,
   });
+  const nextBgClubs = bg.clubs.map((c) =>
+    c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+  );
   return {
     ...season,
     otherLeagues: {
       ...season.otherLeagues,
       [targetLeagueId]: {
         ...bg,
+        clubs: nextBgClubs,
         aiRosters: {
           ...bg.aiRosters,
           [targetClub.id]: optimized,
@@ -444,7 +466,7 @@ export function handleEnterDynastyOffseason(
         )
       : nextSnapshots;
 
-  // Step 2: Finance settlement, Classic renewals, AI big-club cash bids, Staff coach 3-pick
+  // Step 2: Finance settlement, Expiring contracts (Classics + active stars), Big-club cash bids, Staff coach 3-pick
   const leagueRank = getUserRank(season.standings, USER_CLUB_ID);
   const postSquad = [...evolution.nextUserStarters, ...evolution.nextUserBench];
   const finance = computeOffseasonFinanceSummary({
@@ -454,6 +476,36 @@ export function handleEnterDynastyOffseason(
     ucl: season.ucl,
     squad: postSquad,
     carryOverCashM: season.budgetState?.transferCashM ?? 0,
+  });
+
+  const prevSeasonSignedIds = Array.from(
+    new Set([
+      ...(season.transferMarket.history ?? []).map((h) => h.inPlayer.id),
+      ...(season.transferMarket.tradeHistory ?? []).flatMap((t) =>
+        t.receivedPlayers.map((p) => p.id),
+      ),
+    ]),
+  );
+  const awardWinnerIds: string[] = [];
+  if (season.awards?.poty?.isUserTeam) awardWinnerIds.push(season.awards.poty.playerId);
+  if (season.awards?.topScorers?.[0]?.isUserTeam) awardWinnerIds.push(season.awards.topScorers[0].playerId);
+  if (season.awards?.topAssisters?.[0]?.isUserTeam) awardWinnerIds.push(season.awards.topAssisters[0].playerId);
+  if (season.awards?.bestDefender?.isUserTeam) awardWinnerIds.push(season.awards.bestDefender.playerId);
+  if (season.globalAwards?.ballonDorWinner?.stats.isUserTeam) {
+    awardWinnerIds.push(season.globalAwards.ballonDorWinner.stats.playerId);
+  }
+  for (const wxi of season.globalAwards?.worldBestXi ?? []) {
+    if (wxi.stats.isUserTeam) awardWinnerIds.push(wxi.stats.playerId);
+  }
+
+  const userClubStatsOnly = projectStatsMapForClub(combinedStats, USER_CLUB_ID);
+  const expiringContracts = buildExpiringContractsList({
+    squad: postSquad,
+    combinedStats: userClubStatsOnly,
+    youthGraduateIds: baseDynasty.youthGraduateIds,
+    prevSeasonSignedIds,
+    awardWinnerIds,
+    totalTeamMatches: season.totalRounds,
   });
 
   const classicContracts = buildClassicContractsList(postSquad);
@@ -480,6 +532,84 @@ export function handleEnterDynastyOffseason(
     rng,
   });
 
+  // Step 4: Summer Bosman Free Agents (5~7 unique) & Relegation/Bottom-3 Buyout Sale (2~3)
+  const globallyUsedIds = new Set<string>([
+    ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
+    ...evolution.nextRetiredIds,
+  ]);
+  for (const r of Object.values(evolution.nextUserAiRosters)) {
+    for (const p of r) globallyUsedIds.add(p.id);
+  }
+  for (const bg of Object.values(evolution.nextOtherLeagues)) {
+    if (!bg?.aiRosters) continue;
+    for (const r of Object.values(bg.aiRosters)) {
+      for (const p of r) globallyUsedIds.add(p.id);
+    }
+  }
+  for (const r of Object.values(evolution.nextUclExternalRosters)) {
+    for (const p of r) globallyUsedIds.add(p.id);
+  }
+
+  const bosmanPool = generateSummerBosmanPool({
+    excludedPlayerIds: globallyUsedIds,
+    seasonNumber: targetSeasonNumber,
+    rng,
+  });
+  const buyoutTargets = generateRelegationBuyoutPool({
+    userLeagueId: season.leagueId,
+    userLeagueClubs: evolution.nextUserLeagueClubs,
+    userLeagueStandings: season.standings,
+    userAiRosters: evolution.nextUserAiRosters,
+    otherLeagues: evolution.nextOtherLeagues,
+    excludedPlayerIds: new Set<string>([
+      ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
+      ...evolution.nextRetiredIds,
+    ]),
+    rng,
+  });
+
+  // Detect any former user players who transferred to rival clubs during offseason world rebuilding
+  const existingFormer = baseDynasty.formerUserPlayers ?? {};
+  const offseasonBetrayals: RivalBetrayalTransferEvent[] = [];
+  const allClubsWithLeague: Array<{ club: Club; leagueId: LeagueId }> = [
+    ...evolution.nextUserLeagueClubs.filter((c) => !c.isUser).map((c) => ({ club: c, leagueId: season.leagueId })),
+    ...Object.entries(evolution.nextOtherLeagues).flatMap(([lid, bg]) =>
+      bg ? bg.clubs.map((c) => ({ club: c, leagueId: lid as LeagueId })) : [],
+    ),
+  ];
+  for (const move of evolution.report.aiTransfers) {
+    const former = existingFormer[move.playerId];
+    if (!former) continue;
+    const destEntry = allClubsWithLeague.find((x) => x.club.name === move.toClubName);
+    if (
+      destEntry &&
+      isRivalClub({
+        club: destEntry.club,
+        clubLeagueId: destEntry.leagueId,
+        userLeagueId: season.leagueId,
+        userLeagueStandings: season.standings,
+      })
+    ) {
+      offseasonBetrayals.push({
+        id: `betrayal-off-s${targetSeasonNumber}-${move.playerId}`,
+        playerId: move.playerId,
+        playerName: move.playerName,
+        position: move.position,
+        ovr: move.ovr,
+        age: move.age,
+        fromClubName: move.fromClubName,
+        toClubName: move.toClubName,
+        toClubPrimaryColor: destEntry.club.primaryColor,
+        toLeagueId: destEntry.leagueId,
+        transferKind: 'subsequent_rival_move',
+        feeM: move.feeM,
+        formerRecord: former,
+        round: 1,
+        seasonNumber: targetSeasonNumber,
+      });
+    }
+  }
+
   const wizard: OffseasonWizardState = {
     targetSeasonNumber,
     step: 1,
@@ -488,6 +618,7 @@ export function handleEnterDynastyOffseason(
     agingReport: evolution.report,
     finance,
     classicContracts,
+    expiringContracts,
     bigClubBids,
     offeredStaffCoachIds,
     selectedStaffCoachId: null,
@@ -499,6 +630,9 @@ export function handleEnterDynastyOffseason(
     summerMaxAttempts: OFFSEASON_SUMMER_MAX_ATTEMPTS,
     summerHasSpun: false,
     summerRolledClubs: [],
+    scoutedPosition: null,
+    bosmanPool,
+    buyoutTargets,
     summerAttemptedPlayerIds: [],
     summerSignedPlayerIds: [],
     summerLastMessage: null,
@@ -531,6 +665,11 @@ export function handleEnterDynastyOffseason(
       lifetimeAwakenedPlayerIds: Array.from(lifetimeAwakenedSet),
       retiredPlayerIds: evolution.nextRetiredIds,
       uclExternalRosters: evolution.nextUclExternalRosters,
+      recentWorldTransfers: evolution.report.aiTransfers.slice(0, 8),
+      rivalBetrayalEvents: [
+        ...offseasonBetrayals,
+        ...(baseDynasty.rivalBetrayalEvents ?? []),
+      ].slice(0, 10),
       offseason: wizard,
     },
   };
@@ -553,55 +692,200 @@ export function handleOffseasonSetStep(
   };
 }
 
-export function handleOffseasonDecideClassic(
+/**
+ * v11.2.0: Resolves any expiring contract (Era Classic or active key/signing/unhappy/veteran player).
+ * - 'renewed': deducts renewalCostM and retains player on squad.
+ * - 'released': removes player from squad (sole GK guarded), records in `formerUserPlayers`,
+ *   places active FA directly into a Big-5 rival/top club's real `aiRosters` (updating att/mid/def),
+ *   and logs a `RivalBetrayalTransferEvent` if destination is a rival club!
+ */
+export function handleOffseasonDecideExpiringContract(
   state: GameState,
   playerId: string,
   decision: 'renewed' | 'released',
+  rng: () => number = Math.random,
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
   const off = state.dynasty.offseason;
-  const item = off.classicContracts.find((c) => c.player.id === playerId);
-  if (!item || item.decision !== 'pending') return state;
+  const expiringList = off.expiringContracts ?? [];
+  const expItem = expiringList.find((c) => c.player.id === playerId);
+  const classicItem = off.classicContracts.find((c) => c.player.id === playerId);
 
+  if (!expItem && !classicItem) return state;
+  if (expItem && expItem.decision !== 'pending') return state;
+  if (!expItem && classicItem && classicItem.decision !== 'pending') return state;
+
+  const targetPlayer = expItem?.player ?? classicItem!.player;
+  const renewalCostM = expItem?.renewalCostM ?? classicItem!.renewalCostM;
   const cashM = state.season.budgetState?.transferCashM ?? 0;
+
   if (decision === 'renewed') {
-    if (cashM < item.renewalCostM) return state;
-    const nextContracts = off.classicContracts.map((c) =>
+    if (cashM < renewalCostM) return state;
+    const nextExpiring = expiringList.map((c) =>
+      c.player.id === playerId ? { ...c, decision: 'renewed' as const } : c,
+    );
+    const nextClassics = off.classicContracts.map((c) =>
       c.player.id === playerId ? { ...c, decision: 'renewed' as const } : c,
     );
     return {
       ...state,
       season: {
         ...state.season,
-        budgetState: deductTransferCash(state.season.budgetState, item.renewalCostM),
+        budgetState: deductTransferCash(state.season.budgetState, renewalCostM),
       },
       dynasty: {
         ...state.dynasty,
         offseason: {
           ...off,
-          classicContracts: nextContracts,
+          expiringContracts: nextExpiring,
+          classicContracts: nextClassics,
         },
       },
     };
   }
 
-  // Released to FA -> leaves empty slot
+  // Sole GK guard
+  const gkCount = countSquadGoalkeepers(state.starters, state.bench);
+  if (targetPlayer.position === 'GK' && gkCount <= 1) return state;
+
   const removed = removePlayerFromSquadById(state.starters, state.bench, playerId);
-  const nextContracts = off.classicContracts.map((c) =>
+  const departedPlayer = removed.removed ?? targetPlayer;
+
+  let nextSeason = state.season;
+  let signedByClubName: string | undefined;
+  let signedByLeagueId: LeagueId | undefined;
+  const nextWorldTransfers: AiOffseasonTransferLog[] = [
+    ...(state.dynasty.recentWorldTransfers ?? []),
+  ];
+  const nextBetrayals: RivalBetrayalTransferEvent[] = [
+    ...(state.dynasty.rivalBetrayalEvents ?? []),
+  ];
+
+  const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
+  const wonTrophy = Boolean(prevSnap && prevSnap.trophies.length > 0);
+  const curSeasonNum = (off.targetSeasonNumber - 1) as DynastySeasonNumber;
+
+  if (!departedPlayer.isLegend) {
+    const dest = findFaDestinationClub({
+      player: departedPlayer,
+      userLeagueId: state.season.leagueId,
+      userLeagueClubs: state.season.clubs,
+      userAiRosters: state.season.aiRosters,
+      userLeagueStandings: state.season.standings,
+      otherLeagues: state.season.otherLeagues,
+      rng,
+    });
+    if (dest) {
+      signedByClubName = dest.club.name;
+      signedByLeagueId = dest.leagueId;
+      nextSeason = addPlayerToAiClubRoster({
+        season: nextSeason,
+        targetClub: dest.club,
+        targetLeagueId: dest.leagueId,
+        player: departedPlayer,
+      });
+      nextWorldTransfers.unshift({
+        playerId: departedPlayer.id,
+        playerName: departedPlayer.name,
+        ovr: departedPlayer.ovr,
+        age: getPlayerAge(departedPlayer),
+        position: departedPlayer.position,
+        fromClubName: state.userClub.name,
+        toClubName: dest.club.name,
+        leagueId: dest.leagueId,
+        feeM: 0,
+      });
+
+      const formerRec = buildFormerUserPlayerRecord({
+        player: departedPlayer,
+        departedSeason: curSeasonNum,
+        departureType: 'fa_release',
+        cumulativeStats: state.dynasty.cumulativeUserClubStats,
+        wonTrophyWithUser: wonTrophy,
+        youthGraduateIds: state.dynasty.youthGraduateIds,
+        initialDestinationClubName: dest.club.name,
+      });
+
+      if (dest.isRival) {
+        nextBetrayals.unshift({
+          id: `betrayal-fa-s${off.targetSeasonNumber}-${departedPlayer.id}`,
+          playerId: departedPlayer.id,
+          playerName: departedPlayer.name,
+          position: departedPlayer.position,
+          ovr: departedPlayer.ovr,
+          age: getPlayerAge(departedPlayer),
+          fromClubName: state.userClub.name,
+          toClubName: dest.club.name,
+          toClubPrimaryColor: dest.club.primaryColor,
+          toLeagueId: dest.leagueId,
+          transferKind: 'fa_departure',
+          feeM: 0,
+          formerRecord: formerRec,
+          round: 1,
+          seasonNumber: off.targetSeasonNumber,
+        });
+      }
+    }
+  }
+
+  const formerRecFinal = buildFormerUserPlayerRecord({
+    player: departedPlayer,
+    departedSeason: curSeasonNum,
+    departureType: 'fa_release',
+    cumulativeStats: state.dynasty.cumulativeUserClubStats,
+    wonTrophyWithUser: wonTrophy,
+    youthGraduateIds: state.dynasty.youthGraduateIds,
+    initialDestinationClubName: signedByClubName,
+  });
+
+  const nextExpiring = expiringList.map((c) =>
+    c.player.id === playerId
+      ? {
+          ...c,
+          decision: 'released' as const,
+          ...(signedByClubName ? { signedByClubName, signedByLeagueId } : {}),
+        }
+      : c,
+  );
+  const nextClassics = off.classicContracts.map((c) =>
     c.player.id === playerId ? { ...c, decision: 'released' as const } : c,
   );
+  // Also auto-dismiss any pending big-club bid for the same player who just left on FA
+  const nextBids = off.bigClubBids.map((b) =>
+    b.player.id === playerId && b.status === 'pending'
+      ? { ...b, status: 'rejected' as const }
+      : b,
+  );
+
   return {
     ...state,
     starters: removed.starters,
     bench: removed.bench,
+    season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      formerUserPlayers: {
+        ...state.dynasty.formerUserPlayers,
+        [departedPlayer.id]: formerRecFinal,
+      },
+      recentWorldTransfers: nextWorldTransfers.slice(0, 12),
+      rivalBetrayalEvents: nextBetrayals.slice(0, 10),
       offseason: {
         ...off,
-        classicContracts: nextContracts,
+        expiringContracts: nextExpiring,
+        classicContracts: nextClassics,
+        bigClubBids: nextBids,
       },
     },
   };
+}
+
+export function handleOffseasonDecideClassic(
+  state: GameState,
+  playerId: string,
+  decision: 'renewed' | 'released',
+): GameState {
+  return handleOffseasonDecideExpiringContract(state, playerId, decision);
 }
 
 export function handleOffseasonDecideBigClubBid(
@@ -651,6 +935,74 @@ export function handleOffseasonDecideBigClubBid(
     transferCashM: prevCash + bid.offerCashM,
   };
 
+  // Mark any pending expiring contract for this sold player as resolved
+  const nextExpiring = (off.expiringContracts ?? []).map((c) =>
+    c.player.id === bid.player.id && c.decision === 'pending'
+      ? {
+          ...c,
+          decision: 'released' as const,
+          signedByClubName: bid.buyingClub.name,
+          signedByLeagueId: bid.buyingLeagueId,
+        }
+      : c,
+  );
+
+  const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
+  const formerRec = buildFormerUserPlayerRecord({
+    player: removed.removed,
+    departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+    departureType: 'big_club_sale',
+    cumulativeStats: state.dynasty.cumulativeUserClubStats,
+    wonTrophyWithUser: Boolean(prevSnap && prevSnap.trophies.length > 0),
+    youthGraduateIds: state.dynasty.youthGraduateIds,
+    initialDestinationClubName: bid.buyingClub.name,
+  });
+
+  const nextWorldTransfers: AiOffseasonTransferLog[] = [
+    {
+      playerId: removed.removed.id,
+      playerName: removed.removed.name,
+      ovr: removed.removed.ovr,
+      age: getPlayerAge(removed.removed),
+      position: removed.removed.position,
+      fromClubName: state.userClub.name,
+      toClubName: bid.buyingClub.name,
+      leagueId: bid.buyingLeagueId,
+      feeM: bid.offerCashM,
+    },
+    ...(state.dynasty.recentWorldTransfers ?? []),
+  ].slice(0, 12);
+
+  const nextBetrayals: RivalBetrayalTransferEvent[] = [
+    ...(state.dynasty.rivalBetrayalEvents ?? []),
+  ];
+  if (
+    isRivalClub({
+      club: bid.buyingClub,
+      clubLeagueId: bid.buyingLeagueId,
+      userLeagueId: state.season.leagueId,
+      userLeagueStandings: state.season.standings,
+    })
+  ) {
+    nextBetrayals.unshift({
+      id: `betrayal-sale-s${off.targetSeasonNumber}-${removed.removed.id}`,
+      playerId: removed.removed.id,
+      playerName: removed.removed.name,
+      position: removed.removed.position,
+      ovr: removed.removed.ovr,
+      age: getPlayerAge(removed.removed),
+      fromClubName: state.userClub.name,
+      toClubName: bid.buyingClub.name,
+      toClubPrimaryColor: bid.buyingClub.primaryColor,
+      toLeagueId: bid.buyingLeagueId,
+      transferKind: 'direct_sale',
+      feeM: bid.offerCashM,
+      formerRecord: formerRec,
+      round: 1,
+      seasonNumber: off.targetSeasonNumber,
+    });
+  }
+
   return {
     ...state,
     starters: removed.starters,
@@ -661,8 +1013,15 @@ export function handleOffseasonDecideBigClubBid(
     },
     dynasty: {
       ...state.dynasty,
+      formerUserPlayers: {
+        ...state.dynasty.formerUserPlayers,
+        [removed.removed.id]: formerRec,
+      },
+      recentWorldTransfers: nextWorldTransfers,
+      rivalBetrayalEvents: nextBetrayals.slice(0, 10),
       offseason: {
         ...off,
+        expiringContracts: nextExpiring,
         bigClubBids: nextBids,
       },
     },
@@ -753,11 +1112,27 @@ export function handleOffseasonDecideYouth(
 
 export function handleOffseasonSpinSummerClubs(
   state: GameState,
+  preferredPosition?: Position,
   rng: () => number = Math.random,
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
   const off = state.dynasty.offseason;
   const season = state.season;
+
+  const availableCashM = season.budgetState?.transferCashM ?? 0;
+  if (preferredPosition && availableCashM < POSITION_SCOUT_COST_M) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `포지션 집중 스카우팅 자금이 부족합니다. (필요 €${POSITION_SCOUT_COST_M}M / 보유 €${availableCashM}M)`,
+        },
+      },
+    };
+  }
+
   const ownedIds = new Set<string>(
     [...state.starters, ...state.bench]
       .filter((p): p is Player => p !== null)
@@ -782,18 +1157,30 @@ export function handleOffseasonSpinSummerClubs(
     aiRosters: season.aiRosters,
     allPlayerStats: season.allPlayerStats,
     championBonusActive: userRank === 1,
+    preferredPosition,
     rng,
   });
 
+  const nextBudget = preferredPosition
+    ? deductTransferCash(season.budgetState, POSITION_SCOUT_COST_M)
+    : season.budgetState;
+
   return {
     ...state,
+    season: {
+      ...season,
+      budgetState: nextBudget,
+    },
     dynasty: {
       ...state.dynasty,
       offseason: {
         ...off,
         summerHasSpun: true,
         summerRolledClubs: clubs,
-        summerLastMessage: null,
+        scoutedPosition: preferredPosition ?? null,
+        summerLastMessage: preferredPosition
+          ? `🎯 ${preferredPosition} 집중 스카우팅 완료 (-€${POSITION_SCOUT_COST_M}M) · 해당 포지션 강호 3구단이 추첨되었습니다!`
+          : null,
       },
     },
   };
@@ -1130,6 +1517,51 @@ export function handleOffseasonAttemptSummerTrade(
     });
   }
 
+  const nextFormer = { ...state.dynasty.formerUserPlayers };
+  const nextBetrayals: RivalBetrayalTransferEvent[] = [
+    ...(state.dynasty.rivalBetrayalEvents ?? []),
+  ];
+  const prevSnap =
+    state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
+  const tradedToRival = isRivalClub({
+    club: clubOffer.club,
+    clubLeagueId: clubOffer.leagueId as LeagueId,
+    userLeagueId: state.season.leagueId,
+    userLeagueStandings: state.season.standings,
+  });
+
+  for (const p of userSent) {
+    const rec = buildFormerUserPlayerRecord({
+      player: p,
+      departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+      departureType: 'trade',
+      cumulativeStats: state.dynasty.cumulativeUserClubStats,
+      wonTrophyWithUser: Boolean(prevSnap && prevSnap.trophies.length > 0),
+      youthGraduateIds: state.dynasty.youthGraduateIds,
+      initialDestinationClubName: clubOffer.club.name,
+    });
+    nextFormer[p.id] = rec;
+    if (tradedToRival && p.ovr >= 82) {
+      nextBetrayals.unshift({
+        id: `betrayal-trade-s${off.targetSeasonNumber}-${p.id}`,
+        playerId: p.id,
+        playerName: p.name,
+        position: p.position,
+        ovr: p.ovr,
+        age: getPlayerAge(p),
+        fromClubName: state.userClub.name,
+        toClubName: clubOffer.club.name,
+        toClubPrimaryColor: clubOffer.club.primaryColor,
+        toLeagueId: clubOffer.leagueId as LeagueId,
+        transferKind: 'trade',
+        feeM: 0,
+        formerRecord: rec,
+        round: 1,
+        seasonNumber: off.targetSeasonNumber,
+      });
+    }
+  }
+
   return {
     ...state,
     starters: nextStarters,
@@ -1137,6 +1569,8 @@ export function handleOffseasonAttemptSummerTrade(
     season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      formerUserPlayers: nextFormer,
+      rivalBetrayalEvents: nextBetrayals.slice(0, 10),
       offseason: {
         ...off,
         summerAttemptsRemaining: nextAttempts,
@@ -1151,7 +1585,327 @@ export function handleOffseasonAttemptSummerTrade(
 }
 
 /**
- * Resolves a pending AI Big-Club Transfer Hijack during Offseason Step 4.
+ * v11.2.0: Signs a Summer Bosman Free Agent (€0 transfer fee, signing bonus only).
+ * - If archetype === 'bosman_marquee', GUARANTEES a 2~3 Big-Club signing-bonus bidding war (pendingHijack)!
+ * - Supports empty slot insertion (< 16) OR 1-player release swap (16/16, sole GK protected).
+ */
+export function handleOffseasonSignBosman(
+  state: GameState,
+  bosmanTargetId: string,
+  releasePlayerId?: string,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  if (off.pendingHijack || off.summerAttemptsRemaining <= 0) return state;
+
+  const bosmanList = off.bosmanPool ?? [];
+  const target = bosmanList.find((b) => b.id === bosmanTargetId);
+  if (!target || target.status !== 'available') return state;
+
+  const availableCashM = state.season.budgetState?.transferCashM ?? 0;
+  if (availableCashM < target.signingBonusM) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `계약금 부족: 필요 €${target.signingBonusM}M / 보유 €${availableCashM}M`,
+        },
+      },
+    };
+  }
+
+  const totalCount = countSquadPlayers(state.starters, state.bench);
+  if (totalCount >= 16) {
+    if (!releasePlayerId) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            summerLastMessage: '16명 만석 상태입니다. 방출할 선수 1명을 선택한 뒤 영입을 확정하세요.',
+          },
+        },
+      };
+    }
+    const all = [...state.starters, ...state.bench].filter((p): p is Player => p !== null);
+    const rel = all.find((p) => p.id === releasePlayerId);
+    if (!rel) return state;
+    const gkCount = countSquadGoalkeepers(state.starters, state.bench);
+    if (rel.position === 'GK' && target.player.position !== 'GK' && gkCount <= 1) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 방출할 수 없습니다.',
+          },
+        },
+      };
+    }
+  }
+
+  const nextAttempts = Math.max(0, off.summerAttemptsRemaining - 1);
+
+  // Bosman Marquee GUARANTEES a Big-Club signing-bonus hijack auction!
+  if (target.archetype === 'bosman_marquee') {
+    const hijack = rollTransferHijackingEvent({
+      targetPlayer: target.player,
+      sellingClubName: '자유계약 FA',
+      sellingLeagueId: state.season.leagueId,
+      originalCashOfferM: target.signingBonusM,
+      isOffseasonCashOnly: totalCount < 16,
+      isBosmanAuction: true,
+      bosmanTargetId: target.id,
+      releaseUserPlayerId: totalCount >= 16 ? releasePlayerId : undefined,
+      rng,
+    });
+    if (hijack) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            summerAttemptsRemaining: nextAttempts,
+            pendingHijack: hijack,
+            summerLastMessage: hijack.headline,
+          },
+        },
+      };
+    }
+  }
+
+  // Execute clean Bosman FA signing
+  let nextStarters = [...state.starters];
+  let nextBench = [...state.bench];
+  let nextFormer = { ...state.dynasty.formerUserPlayers };
+  const signedPlayer: Player = {
+    ...target.player,
+    club: state.userClub.name,
+    leagueId: state.season.leagueId,
+  };
+
+  if (totalCount < 16) {
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    nextStarters = ins.starters;
+    nextBench = ins.bench;
+  } else if (releasePlayerId) {
+    const removed = removePlayerFromSquadById(nextStarters, nextBench, releasePlayerId);
+    if (removed.removed) {
+      nextFormer = {
+        ...nextFormer,
+        [removed.removed.id]: buildFormerUserPlayerRecord({
+          player: removed.removed,
+          departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+          departureType: 'released',
+          cumulativeStats: state.dynasty.cumulativeUserClubStats,
+          youthGraduateIds: state.dynasty.youthGraduateIds,
+        }),
+      };
+    }
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    nextStarters = ins.starters;
+    nextBench = ins.bench;
+  }
+
+  const nextBosman = bosmanList.map((b) =>
+    b.id === bosmanTargetId ? { ...b, status: 'signed' as const } : b,
+  );
+
+  return {
+    ...state,
+    starters: nextStarters,
+    bench: nextBench,
+    season: {
+      ...state.season,
+      budgetState: deductTransferCash(state.season.budgetState, target.signingBonusM),
+    },
+    dynasty: {
+      ...state.dynasty,
+      formerUserPlayers: nextFormer,
+      offseason: {
+        ...off,
+        bosmanPool: nextBosman,
+        summerAttemptsRemaining: nextAttempts,
+        summerSignedPlayerIds: [...off.summerSignedPlayerIds, target.player.id],
+        summerLastMessage: `✅ 자유계약 FA 영입 확정! ${target.player.name}(OVR ${target.player.ovr}) 이적료 €0M · 계약금 €${target.signingBonusM}M 합류!`,
+      },
+    },
+  };
+}
+
+/**
+ * v11.2.0: Triggers a Relegation / Bottom-3 Club Buyout Clause.
+ * - 100% bypasses selling-club negotiation (never rejected by original club!).
+ * - Rolls high-probability Big-Club Hijack (55~70%) because of bargain price!
+ * - Supports empty slot (< 16) or 1-player release swap (16/16, sole GK guarded).
+ */
+export function handleOffseasonTriggerBuyout(
+  state: GameState,
+  buyoutTargetId: string,
+  releasePlayerId?: string,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  if (off.pendingHijack || off.summerAttemptsRemaining <= 0) return state;
+
+  const buyoutList = off.buyoutTargets ?? [];
+  const target = buyoutList.find((b) => b.id === buyoutTargetId);
+  if (!target || target.status !== 'available') return state;
+
+  const availableCashM = state.season.budgetState?.transferCashM ?? 0;
+  if (availableCashM < target.buyoutFeeM) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `바이아웃 자금 부족: 필요 €${target.buyoutFeeM}M / 보유 €${availableCashM}M`,
+        },
+      },
+    };
+  }
+
+  const totalCount = countSquadPlayers(state.starters, state.bench);
+  if (totalCount >= 16) {
+    if (!releasePlayerId) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            summerLastMessage: '16명 만석 상태입니다. 방출할 선수 1명을 선택한 뒤 바이아웃을 발동하세요.',
+          },
+        },
+      };
+    }
+    const all = [...state.starters, ...state.bench].filter((p): p is Player => p !== null);
+    const rel = all.find((p) => p.id === releasePlayerId);
+    if (!rel) return state;
+    const gkCount = countSquadGoalkeepers(state.starters, state.bench);
+    if (rel.position === 'GK' && target.player.position !== 'GK' && gkCount <= 1) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 방출할 수 없습니다.',
+          },
+        },
+      };
+    }
+  }
+
+  const nextAttempts = Math.max(0, off.summerAttemptsRemaining - 1);
+
+  // High-probability (55~70%) Big-Club Hijack on bargain buyout clauses!
+  const hijack = rollTransferHijackingEvent({
+    targetPlayer: target.player,
+    sellingClubName: target.club.name,
+    sellingLeagueId: target.leagueId,
+    originalCashOfferM: target.buyoutFeeM,
+    isOffseasonCashOnly: totalCount < 16,
+    forcedProbOverride: target.hijackChancePct / 100,
+    isBuyoutDeal: true,
+    buyoutTargetId: target.id,
+    releaseUserPlayerId: totalCount >= 16 ? releasePlayerId : undefined,
+    rng,
+  });
+
+  if (hijack) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerAttemptsRemaining: nextAttempts,
+          pendingHijack: hijack,
+          summerLastMessage: hijack.headline,
+        },
+      },
+    };
+  }
+
+  // Direct buyout success!
+  let nextStarters = [...state.starters];
+  let nextBench = [...state.bench];
+  let nextFormer = { ...state.dynasty.formerUserPlayers };
+  const signedPlayer: Player = {
+    ...target.player,
+    club: state.userClub.name,
+    leagueId: state.season.leagueId,
+  };
+
+  if (totalCount < 16) {
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    nextStarters = ins.starters;
+    nextBench = ins.bench;
+  } else if (releasePlayerId) {
+    const removed = removePlayerFromSquadById(nextStarters, nextBench, releasePlayerId);
+    if (removed.removed) {
+      nextFormer = {
+        ...nextFormer,
+        [removed.removed.id]: buildFormerUserPlayerRecord({
+          player: removed.removed,
+          departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+          departureType: 'released',
+          cumulativeStats: state.dynasty.cumulativeUserClubStats,
+          youthGraduateIds: state.dynasty.youthGraduateIds,
+        }),
+      };
+    }
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    nextStarters = ins.starters;
+    nextBench = ins.bench;
+  }
+
+  const ownedIds = new Set(
+    [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
+  );
+  const nextSeason = removePlayerFromSellingAiClub({
+    season: {
+      ...state.season,
+      budgetState: deductTransferCash(state.season.budgetState, target.buyoutFeeM),
+    },
+    playerId: target.player.id,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+  });
+
+  const nextBuyouts = buyoutList.map((b) =>
+    b.id === buyoutTargetId ? { ...b, status: 'signed' as const } : b,
+  );
+
+  return {
+    ...state,
+    starters: nextStarters,
+    bench: nextBench,
+    season: nextSeason,
+    dynasty: {
+      ...state.dynasty,
+      formerUserPlayers: nextFormer,
+      offseason: {
+        ...off,
+        buyoutTargets: nextBuyouts,
+        summerAttemptsRemaining: nextAttempts,
+        summerSignedPlayerIds: [...off.summerSignedPlayerIds, target.player.id],
+        summerLastMessage: `🔥 바이아웃 조항 발동 완료! ${target.club.name} 에이스 ${target.player.name}(OVR ${target.player.ovr}) €${target.buyoutFeeM}M 영입 확정!`,
+      },
+    },
+  };
+}
+
+/**
+ * Resolves a pending Big-Club Transfer Hijack / Bosman Auction / Buyout Race during Offseason Step 4.
  */
 export function handleOffseasonResolveHijack(
   state: GameState,
@@ -1168,13 +1922,32 @@ export function handleOffseasonResolveHijack(
 
     let nextStarters = [...state.starters];
     let nextBench = [...state.bench];
+    let nextFormer = { ...state.dynasty.formerUserPlayers };
     const signedPlayer: Player = {
       ...hijack.targetPlayer,
       club: state.userClub.name,
+      leagueId: state.season.leagueId,
     };
 
-    if (hijack.isOffseasonCashOnly) {
+    if (hijack.isOffseasonCashOnly && countSquadPlayers(nextStarters, nextBench) < 16) {
       const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+      nextStarters = ins.starters;
+      nextBench = ins.bench;
+    } else if (hijack.releaseUserPlayerId) {
+      const removed = removePlayerFromSquadById(nextStarters, nextBench, hijack.releaseUserPlayerId);
+      if (removed.removed) {
+        nextFormer = {
+          ...nextFormer,
+          [removed.removed.id]: buildFormerUserPlayerRecord({
+            player: removed.removed,
+            departedSeason: (off.targetSeasonNumber - 1) as DynastySeasonNumber,
+            departureType: 'released',
+            cumulativeStats: state.dynasty.cumulativeUserClubStats,
+            youthGraduateIds: state.dynasty.youthGraduateIds,
+          }),
+        };
+      }
+      const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
       nextStarters = ins.starters;
       nextBench = ins.bench;
     } else if (hijack.userSentPlayerIds.length > 0) {
@@ -1190,14 +1963,28 @@ export function handleOffseasonResolveHijack(
     const ownedIds = new Set(
       [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
     );
-    const nextSeason = removePlayerFromSellingAiClub({
-      season: {
-        ...state.season,
-        budgetState: deductTransferCash(state.season.budgetState, totalCost),
-      },
-      playerId: hijack.targetPlayer.id,
-      excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-    });
+    const baseSeasonWithBudget = {
+      ...state.season,
+      budgetState: deductTransferCash(state.season.budgetState, totalCost),
+    };
+    const nextSeason = hijack.isBosmanAuction
+      ? baseSeasonWithBudget
+      : removePlayerFromSellingAiClub({
+          season: baseSeasonWithBudget,
+          playerId: hijack.targetPlayer.id,
+          excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+        });
+
+    const nextBosman = (off.bosmanPool ?? []).map((b) =>
+      hijack.bosmanTargetId && b.id === hijack.bosmanTargetId
+        ? { ...b, status: 'signed' as const }
+        : b,
+    );
+    const nextBuyouts = (off.buyoutTargets ?? []).map((b) =>
+      hijack.buyoutTargetId && b.id === hijack.buyoutTargetId
+        ? { ...b, status: 'signed' as const }
+        : b,
+    );
 
     return {
       ...state,
@@ -1206,11 +1993,16 @@ export function handleOffseasonResolveHijack(
       season: nextSeason,
       dynasty: {
         ...state.dynasty,
+        formerUserPlayers: nextFormer,
         offseason: {
           ...off,
+          bosmanPool: nextBosman,
+          buyoutTargets: nextBuyouts,
           pendingHijack: null,
           summerSignedPlayerIds: [...off.summerSignedPlayerIds, hijack.targetPlayer.id],
-          summerLastMessage: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+          summerLastMessage: hijack.isBosmanAuction
+            ? `🔥 보스만 대어 입찰 전쟁 승리! ${hijack.hijackingClub.name} 등을 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 계약금 €${totalCost}M)`
+            : `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
         },
       },
     };
@@ -1220,11 +2012,13 @@ export function handleOffseasonResolveHijack(
   const ownedIds = new Set(
     [...state.starters, ...state.bench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  let nextSeason = removePlayerFromSellingAiClub({
-    season: state.season,
-    playerId: hijack.targetPlayer.id,
-    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-  });
+  let nextSeason = hijack.isBosmanAuction
+    ? state.season
+    : removePlayerFromSellingAiClub({
+        season: state.season,
+        playerId: hijack.targetPlayer.id,
+        excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+      });
   nextSeason = addPlayerToAiClubRoster({
     season: nextSeason,
     targetClub: hijack.hijackingClub,
@@ -1232,16 +2026,47 @@ export function handleOffseasonResolveHijack(
     player: hijack.targetPlayer,
   });
 
+  const nextBosman = (off.bosmanPool ?? []).map((b) =>
+    hijack.bosmanTargetId && b.id === hijack.bosmanTargetId
+      ? { ...b, status: 'lost' as const, lostToClubName: hijack.hijackingClub.name }
+      : b,
+  );
+  const nextBuyouts = (off.buyoutTargets ?? []).map((b) =>
+    hijack.buyoutTargetId && b.id === hijack.buyoutTargetId
+      ? { ...b, status: 'lost' as const, lostToClubName: hijack.hijackingClub.name }
+      : b,
+  );
+
+  const nextWorldTransfers: AiOffseasonTransferLog[] = [
+    {
+      playerId: hijack.targetPlayer.id,
+      playerName: hijack.targetPlayer.name,
+      ovr: hijack.targetPlayer.ovr,
+      age: getPlayerAge(hijack.targetPlayer),
+      position: hijack.targetPlayer.position,
+      fromClubName: hijack.sellingClubName,
+      toClubName: hijack.hijackingClub.name,
+      leagueId: hijack.hijackingLeagueId,
+      feeM: hijack.isBosmanAuction ? 0 : hijack.originalCashOfferM + hijack.matchCashRequiredM,
+    },
+    ...(state.dynasty.recentWorldTransfers ?? []),
+  ].slice(0, 12);
+
   return {
     ...state,
     season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      recentWorldTransfers: nextWorldTransfers,
       offseason: {
         ...off,
+        bosmanPool: nextBosman,
+        buyoutTargets: nextBuyouts,
         pendingHijack: null,
         summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, hijack.targetPlayer.id],
-        summerLastMessage: `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
+        summerLastMessage: hijack.isBosmanAuction
+          ? `💸 입찰 철회: ${hijack.hijackingClub.name}이(가) 보스만 대어 ${hijack.targetPlayer.name}을(를) 품었습니다!`
+          : `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
       },
     },
   };
@@ -1489,7 +2314,14 @@ export function handleStartNextDynastySeason(
     awakeningPremonitions: {},
     pendingPremonitionAlerts: [],
     playerAdaptationMatches,
-    newsFeed: createInitialNewsFeedState(),
+    newsFeed: {
+      ...createInitialNewsFeedState(),
+      usedTemplateIds: [...(state.dynasty.usedNewsTemplateIds ?? [])],
+    },
+    worldTransferLogs: [...(state.dynasty.recentWorldTransfers ?? [])].slice(0, 12),
+    rivalBetrayalEvents: [...(state.dynasty.rivalBetrayalEvents ?? [])]
+      .filter((e) => e.seasonNumber === off.targetSeasonNumber)
+      .slice(0, 6),
   };
 
   return {

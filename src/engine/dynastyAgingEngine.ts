@@ -1,7 +1,10 @@
 import type {
   AiOffseasonTransferLog,
+  DynastySeasonNumber,
+  FormerUserPlayerRecord,
   OffseasonAgingReport,
   PlayerOffseasonChange,
+  RivalBetrayalTransferEvent,
 } from '../types/dynasty';
 import type {
   AwakeningPremonitionRecord,
@@ -12,6 +15,7 @@ import type {
   Club,
   LeagueId,
   PlayerSeasonStats,
+  StandingRow,
 } from '../types/league';
 import type { Player, PlayerAttributes, Position } from '../types/player';
 import { getPlayerAttributes } from './attributeEngine';
@@ -1124,5 +1128,316 @@ export function runOffseasonWorldEvolution(params: {
       prevStarterAvgOvr,
       postAgingStarterAvgOvr,
     },
+  };
+}
+
+/**
+ * v11.2.0: Executes 2~4 notable real inter-club transfers across the Big-5 European leagues
+ * whenever a mid-season transfer window (1st/2nd/3rd) closes.
+ * - Strictly excludes all user-owned & retired players; guarantees zero global duplicates.
+ * - Immediately re-optimizes both clubs' rosters and recalculates `att/mid/def`.
+ * - If any former user-club player moves to a rival contender (Top 6 in user league or UCL powerhouse),
+ *   emits a `RivalBetrayalTransferEvent` promoted to #1 Main Headline!
+ */
+export function executeMidSeasonWorldTransfers(params: {
+  userLeagueId: LeagueId;
+  userLeagueClubs: Club[];
+  userAiRosters: Record<string, Player[]>;
+  userLeagueStandings: StandingRow[];
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  userOwnedIds: ReadonlySet<string>;
+  retiredPlayerIds?: readonly string[];
+  formerUserPlayers?: Record<string, FormerUserPlayerRecord>;
+  round: number;
+  seasonNumber: DynastySeasonNumber;
+  rng?: () => number;
+}): {
+  nextUserLeagueClubs: Club[];
+  nextUserAiRosters: Record<string, Player[]>;
+  nextOtherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  transfers: AiOffseasonTransferLog[];
+  rivalBetrayals: RivalBetrayalTransferEvent[];
+} {
+  const {
+    userLeagueId,
+    userLeagueClubs,
+    userAiRosters,
+    userLeagueStandings,
+    otherLeagues,
+    userOwnedIds,
+    retiredPlayerIds = [],
+    formerUserPlayers = {},
+    round,
+    seasonNumber,
+    rng = Math.random,
+  } = params;
+
+  const retiredSet = new Set(retiredPlayerIds);
+  const nextUserRosters: Record<string, Player[]> = {};
+  for (const [cid, r] of Object.entries(userAiRosters)) {
+    nextUserRosters[cid] = [...r];
+  }
+  const nextOther: Partial<Record<LeagueId, OtherLeagueSeasonState>> = {};
+  for (const [lid, bg] of Object.entries(otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    const copyRosters: Record<string, Player[]> = {};
+    for (const [cid, r] of Object.entries(bg.aiRosters ?? {})) {
+      copyRosters[cid] = [...r];
+    }
+    nextOther[lid] = {
+      ...bg,
+      clubs: bg.clubs.map((c) => ({ ...c })),
+      aiRosters: copyRosters,
+    };
+  }
+
+  const nextUserClubs = userLeagueClubs.map((c) => ({ ...c }));
+
+  type ClubSlotRef = {
+    club: Club;
+    leagueId: LeagueId;
+    rostersRef: Record<string, Player[]>;
+    clubsArr: Club[];
+    strength: number;
+    isRival: boolean;
+  };
+
+  const checkRival = (club: Club, leagueId: LeagueId): boolean => {
+    const str = (club.att + club.mid + club.def) / 3;
+    if (str >= 82.5) return true;
+    if (leagueId === userLeagueId) {
+      const idx = userLeagueStandings.findIndex((r) => r.teamId === club.id);
+      if (idx !== -1 && idx < 6) return true;
+      if (str >= 79.5) return true;
+    }
+    return false;
+  };
+
+  const allClubRefs: ClubSlotRef[] = [
+    ...nextUserClubs
+      .filter((c) => !c.isUser)
+      .map((club) => ({
+        club,
+        leagueId: userLeagueId,
+        rostersRef: nextUserRosters,
+        clubsArr: nextUserClubs,
+        strength: (club.att + club.mid + club.def) / 3,
+        isRival: checkRival(club, userLeagueId),
+      })),
+    ...Object.entries(nextOther).flatMap(([lid, bg]) => {
+      if (!bg || !bg.aiRosters) return [];
+      return bg.clubs.map((club) => ({
+        club,
+        leagueId: lid as LeagueId,
+        rostersRef: bg.aiRosters!,
+        clubsArr: bg.clubs,
+        strength: (club.att + club.mid + club.def) / 3,
+        isRival: checkRival(club, lid as LeagueId),
+      }));
+    }),
+  ];
+
+  const transfers: AiOffseasonTransferLog[] = [];
+  const rivalBetrayals: RivalBetrayalTransferEvent[] = [];
+  const movedPlayerIds = new Set<string>();
+  const touchedClubIds = new Set<string>();
+  const targetDeals = 2 + Math.floor(rng() * 3); // 2..4 real deals per window
+
+  const executeSwap = (
+    buyer: ClubSlotRef,
+    seller: ClubSlotRef,
+    incoming: Player,
+    outgoing: Player,
+  ) => {
+    const bRoster = buyer.rostersRef[buyer.club.id] ?? [];
+    const sRoster = seller.rostersRef[seller.club.id] ?? [];
+
+    const movedIn: Player = {
+      ...incoming,
+      club: buyer.club.name,
+      leagueId: buyer.leagueId,
+    };
+    const movedOut: Player = {
+      ...outgoing,
+      club: seller.club.name,
+      leagueId: seller.leagueId,
+    };
+
+    const optBuyer = reoptimizeAiClubRoster({
+      roster: [...bRoster.filter((p) => p.id !== outgoing.id && p.id !== incoming.id), movedIn],
+      formation: buyer.club.formation,
+      managerTraitId: buyer.club.manager?.traitId ?? null,
+    });
+    const optSeller = reoptimizeAiClubRoster({
+      roster: [...sRoster.filter((p) => p.id !== incoming.id && p.id !== outgoing.id), movedOut],
+      formation: seller.club.formation,
+      managerTraitId: seller.club.manager?.traitId ?? null,
+    });
+
+    buyer.rostersRef[buyer.club.id] = optBuyer;
+    seller.rostersRef[seller.club.id] = optSeller;
+
+    const updatedBuyerClub = recalculateClubStrengthFromRoster(buyer.club, optBuyer);
+    const updatedSellerClub = recalculateClubStrengthFromRoster(seller.club, optSeller);
+
+    const bIdx = buyer.clubsArr.findIndex((c) => c.id === buyer.club.id);
+    if (bIdx !== -1) buyer.clubsArr[bIdx] = updatedBuyerClub;
+    const sIdx = seller.clubsArr.findIndex((c) => c.id === seller.club.id);
+    if (sIdx !== -1) seller.clubsArr[sIdx] = updatedSellerClub;
+
+    movedPlayerIds.add(incoming.id);
+    movedPlayerIds.add(outgoing.id);
+    touchedClubIds.add(buyer.club.id);
+    touchedClubIds.add(seller.club.id);
+
+    const feeM = computePlayerMarketValueM(incoming);
+    transfers.push({
+      playerId: incoming.id,
+      playerName: incoming.name,
+      ovr: incoming.ovr,
+      age: getPlayerAge(incoming),
+      position: incoming.position,
+      fromClubName: seller.club.name,
+      toClubName: buyer.club.name,
+      leagueId: buyer.leagueId,
+      feeM,
+    });
+
+    const formerRec = formerUserPlayers[incoming.id];
+    if (formerRec && buyer.isRival) {
+      rivalBetrayals.push({
+        id: `betrayal-mid-s${seasonNumber}-r${round}-${incoming.id}`,
+        playerId: incoming.id,
+        playerName: incoming.name,
+        position: incoming.position,
+        ovr: incoming.ovr,
+        age: getPlayerAge(incoming),
+        fromClubName: seller.club.name,
+        toClubName: buyer.club.name,
+        toClubPrimaryColor: buyer.club.primaryColor,
+        toLeagueId: buyer.leagueId,
+        transferKind: 'subsequent_rival_move',
+        feeM,
+        formerRecord: formerRec,
+        round,
+        seasonNumber,
+      });
+    }
+  };
+
+  // Priority dramatic pass: check if any former user-club player on a non-rival club can be poached by a rival!
+  const formerIds = Object.keys(formerUserPlayers);
+  if (formerIds.length > 0 && rng() < 0.55) {
+    for (const seller of allClubRefs) {
+      if (seller.isRival) continue;
+      const sRoster = seller.rostersRef[seller.club.id] ?? [];
+      const formerStar = sRoster.find(
+        (p) =>
+          Boolean(formerUserPlayers[p.id]) &&
+          !userOwnedIds.has(p.id) &&
+          !retiredSet.has(p.id) &&
+          !isPlayerRetiringLocked(p) &&
+          p.ovr >= 81,
+      );
+      if (!formerStar) continue;
+      const rivalBuyers = allClubRefs
+        .filter(
+          (b) =>
+            b.isRival &&
+            b.club.id !== seller.club.id &&
+            !touchedClubIds.has(b.club.id),
+        )
+        .sort(() => rng() - 0.5);
+      for (const buyer of rivalBuyers) {
+        const bRoster = buyer.rostersRef[buyer.club.id] ?? [];
+        const swapOut = [...bRoster]
+          .filter(
+            (p) =>
+              p.position === formerStar.position &&
+              !userOwnedIds.has(p.id) &&
+              !movedPlayerIds.has(p.id) &&
+              p.ovr < formerStar.ovr,
+          )
+          .sort((a, b) => a.ovr - b.ovr)[0];
+        if (swapOut) {
+          executeSwap(buyer, seller, formerStar, swapOut);
+          break;
+        }
+      }
+      if (transfers.length >= 1) break;
+    }
+  }
+
+  // Standard notable mid-season Big-5 deals (prioritize user's league & top European contenders)
+  const buyerPool = [...allClubRefs]
+    .filter((c) => c.strength >= 79 && !touchedClubIds.has(c.club.id))
+    .sort((a, b) => {
+      const aBoost = a.leagueId === userLeagueId ? 2.5 : 0;
+      const bBoost = b.leagueId === userLeagueId ? 2.5 : 0;
+      return b.strength + bBoost - (a.strength + aBoost) + (rng() - 0.5) * 5;
+    })
+    .slice(0, 14);
+
+  for (const buyer of buyerPool) {
+    if (transfers.length >= targetDeals) break;
+    if (touchedClubIds.has(buyer.club.id)) continue;
+    const bRoster = buyer.rostersRef[buyer.club.id] ?? [];
+    if (bRoster.length < 11) continue;
+
+    const starters11 = bRoster.slice(0, 11);
+    const weakest = [...starters11]
+      .filter((p) => !movedPlayerIds.has(p.id) && !userOwnedIds.has(p.id))
+      .sort((a, b) => a.ovr - b.ovr)[0];
+    if (!weakest) continue;
+
+    const needPos = weakest.position;
+    const minTargetOvr = Math.max(81, weakest.ovr + 2);
+    const maxTargetOvr = Math.min(89, Math.round(buyer.strength) + 5);
+
+    const sellers = allClubRefs
+      .filter(
+        (s) =>
+          s.club.id !== buyer.club.id &&
+          !touchedClubIds.has(s.club.id) &&
+          s.strength <= buyer.strength + 1,
+      )
+      .sort(() => rng() - 0.5)
+      .slice(0, 18);
+
+    for (const seller of sellers) {
+      const sRoster = seller.rostersRef[seller.club.id] ?? [];
+      const gkCount = sRoster.filter((p) => p.position === 'GK').length;
+      const target = sRoster
+        .filter(
+          (p) =>
+            !p.isLegend &&
+            !userOwnedIds.has(p.id) &&
+            !retiredSet.has(p.id) &&
+            !movedPlayerIds.has(p.id) &&
+            !isPlayerRetiringLocked(p) &&
+            p.position === needPos &&
+            p.ovr >= minTargetOvr &&
+            p.ovr <= maxTargetOvr &&
+            getPlayerAge(p) <= 31 &&
+            (needPos !== 'GK' || gkCount >= 2 || sRoster.length >= 12),
+        )
+        .sort((a, b) => b.ovr - a.ovr)[0];
+
+      if (target) {
+        executeSwap(buyer, seller, target, weakest);
+        break;
+      }
+    }
+  }
+
+  return {
+    nextUserLeagueClubs: nextUserClubs,
+    nextUserAiRosters: nextUserRosters,
+    nextOtherLeagues: nextOther,
+    transfers,
+    rivalBetrayals,
   };
 }

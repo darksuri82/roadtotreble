@@ -26,6 +26,26 @@ interface ShelfSlotDef {
   match: (item: TrophyCabinetItem) => boolean;
 }
 
+export function getSeenTrophyCount(runId: string): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(`rtt_trophy_seen_${runId}`);
+    const parsed = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function markTrophiesSeen(runId: string, count: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`rtt_trophy_seen_${runId}`, String(count));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function TrophyCabinetView({
   clubName,
   leagueId,
@@ -141,30 +161,36 @@ export function TrophyCabinetView({
 
   return (
     <div className="space-y-3 break-keep">
-      {/* Header Controls: Total count & Season Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
+      {/* High-Visibility Top Summary Banner + Season Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-400/35 bg-gradient-to-r from-[#1c150b] via-[#131823] to-[#0d121b] px-3.5 py-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-400/20 text-amber-300 shadow-sm shadow-amber-500/20">
             <Trophy className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-black text-white truncate">
-              {clubName} 트로피 보관함
+            <div className="text-xs sm:text-sm font-black text-amber-100 truncate">
+              총 획득 트로피{' '}
+              <span className="text-amber-300 tabular-nums">
+                {filteredItems.length}개
+              </span>{' '}
+              <span className="text-[11px] font-bold text-slate-300">
+                (메이저 <strong className="text-amber-200">{clubCount}</strong> · 개인상{' '}
+                <strong className="text-sky-300">{indCount}</strong>)
+              </span>
             </div>
-            <div className="text-[10.5px] text-slate-400 tabular-nums">
-              구단 트로피 <strong className="text-amber-300">{clubCount}</strong> · 개인상{' '}
-              <strong className="text-sky-300">{indCount}</strong>
+            <div className="text-[10.5px] text-slate-400 truncate">
+              {clubName} 명예의 전당 · 트로피를 클릭해 수상 기록을 확인하세요
             </div>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1 text-[10.5px]">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-amber-500/30 bg-[#090d14] p-1 text-[10.5px]">
           <button
             type="button"
             onClick={() => setSeasonFilter('all')}
-            className={`rounded-lg px-2 py-1 font-extrabold transition cursor-pointer whitespace-nowrap ${
+            className={`rounded-lg px-2.5 py-1 font-black transition cursor-pointer whitespace-nowrap ${
               seasonFilter === 'all'
-                ? 'bg-amber-400/20 text-amber-200 border border-amber-400/50'
+                ? 'bg-amber-400 text-slate-950 shadow-sm'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -177,9 +203,9 @@ export function TrophyCabinetView({
                 key={sn}
                 type="button"
                 onClick={() => setSeasonFilter(sn)}
-                className={`rounded-lg px-2 py-1 font-extrabold transition cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`rounded-lg px-2 py-1 font-black transition cursor-pointer whitespace-nowrap tabular-nums ${
                   seasonFilter === sn
-                    ? 'bg-amber-400/20 text-amber-200 border border-amber-400/50'
+                    ? 'bg-amber-400 text-slate-950 shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -190,34 +216,35 @@ export function TrophyCabinetView({
         </div>
       </div>
 
-      {/* ═══ PIXEL-ART CLUB DISPLAY CABINET ═══ */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-[#5c432c] bg-gradient-to-b from-[#17120e] via-[#10131b] to-[#0a0d14] shadow-[inset_0_1px_0_rgba(253,224,71,0.18),0_12px_32px_rgba(0,0,0,0.55)]">
-        {/* Top Wood Molding + Ceiling Pixel Spotlights SVG */}
-        <div className="relative h-7 w-full border-b border-[#4a3525]/80 bg-gradient-to-b from-[#2b1f16] to-[#1a130e]">
+      {/* ═══ HIGH-CONTRAST GOLDEN-FRAMED PIXEL-ART CLUB DISPLAY CABINET ═══ */}
+      <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/55 ring-1 ring-amber-200/20 bg-gradient-to-b from-[#1a130c] via-[#0f131c] to-[#080b12] shadow-[inset_0_1px_0_rgba(253,224,71,0.35),0_16px_40px_rgba(0,0,0,0.68)]">
+        {/* Top Dark Mahogany & Brass Molding + Bright Ceiling Pixel Spotlights SVG */}
+        <div className="relative h-8 w-full border-b-2 border-amber-500/45 bg-gradient-to-b from-[#332215] via-[#24180f] to-[#170f0a]">
           <svg
-            viewBox="0 0 320 28"
+            viewBox="0 0 320 32"
             preserveAspectRatio="none"
             shapeRendering="crispEdges"
             className="h-full w-full"
             aria-hidden="true"
           >
-            {/* Wood trim lines */}
-            <rect x="0" y="0" width="320" height="3" fill="#4f3724" />
-            <rect x="0" y="3" width="320" height="1" fill="#7c5736" opacity="0.7" />
-            {/* 4 recessed brass ceiling spotlights */}
+            {/* Outer gold-brass trim */}
+            <rect x="0" y="0" width="320" height="3" fill="#b45309" />
+            <rect x="0" y="3" width="320" height="1" fill="#fde047" opacity="0.85" />
+            <rect x="0" y="29" width="320" height="2" fill="#78350f" />
+            {/* 4 bright brass ceiling spotlight housings */}
             {[46, 120, 198, 272].map((lx) => (
               <g key={lx}>
-                <rect x={lx - 8} y="16" width="16" height="4" fill="#334155" />
-                <rect x={lx - 6} y="20" width="12" height="3" fill="#fef08a" />
-                <rect x={lx - 4} y="21" width="8" height="1" fill="#ffffff" />
+                <rect x={lx - 10} y="16" width="20" height="5" fill="#451a03" />
+                <rect x={lx - 8} y="21" width="16" height="4" fill="#fde047" />
+                <rect x={lx - 5} y="22" width="10" height="2" fill="#ffffff" />
               </g>
             ))}
           </svg>
         </div>
 
-        {/* Soft volumetric glass sheen overlay */}
+        {/* Crisp Glass Cabinet Diagonal Highlight Reflection */}
         <div
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(120deg,rgba(255,255,255,0.035)_0%,transparent_28%,rgba(255,255,255,0.02)_46%,transparent_64%)]"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(122deg,rgba(255,255,255,0.065)_0%,transparent_24%,rgba(253,224,71,0.035)_42%,transparent_58%,rgba(255,255,255,0.03)_84%,transparent_100%)]"
           aria-hidden="true"
         />
 
@@ -226,23 +253,23 @@ export function TrophyCabinetView({
           {/* ─── UPPER SHELF: MAJOR CLUB TROPHIES (League · Cup · UCL) ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-amber-300/90 uppercase">
-                <Crown className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-amber-300 uppercase">
+                <Crown className="w-3.5 h-3.5 text-amber-400" />
                 상단 선반 · 메이저 구단 트로피
               </span>
-              <span className="text-[10px] text-slate-500">
-                클릭하여 수상 기록 확인
+              <span className="text-[10px] font-bold text-amber-200/75 tabular-nums">
+                메이저 {clubCount}개 진열
               </span>
             </div>
 
-            <div className="relative rounded-xl border border-[#3a2d21]/70 bg-gradient-to-b from-[#131722]/90 via-[#0e131e]/95 to-[#15120f] pt-4 pb-2 px-2 sm:px-3">
-              {/* Soft spotlight glow cones */}
+            <div className="relative rounded-xl border border-amber-500/30 bg-gradient-to-b from-[#141824] via-[#0c111b] to-[#1a140d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
+              {/* Intense Volumetric Golden & UCL Spotlight Cones */}
               <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.12),transparent_60%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.12),transparent_60%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.13),transparent_60%)]"
+                className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.25),transparent_62%)]"
                 aria-hidden="true"
               />
 
-              <div className="relative grid grid-cols-3 gap-2 sm:gap-3 items-end">
+              <div className="relative grid grid-cols-3 gap-2 sm:gap-3.5 items-end">
                 {clubSlots.map((slot) => {
                   const earned = filteredItems.filter(slot.match);
                   const hasEarned = earned.length > 0;
@@ -257,41 +284,48 @@ export function TrophyCabinetView({
                       className="flex flex-col items-center justify-end"
                     >
                       {hasEarned ? (
-                        <div className="flex flex-col items-center w-full">
+                        <div className="relative flex flex-col items-center w-full">
+                          {/* Golden Floor Glow Halo under Earned Trophy */}
+                          <div
+                            className="pointer-events-none absolute bottom-1 h-4 w-16 rounded-full bg-amber-400/25 blur-md"
+                            aria-hidden="true"
+                          />
                           {/* Display up to 3 trophies side-by-side when won multiple seasons! */}
-                          <div className="flex items-end justify-center gap-0.5 sm:gap-1 min-h-[62px]">
+                          <div className="relative flex items-end justify-center gap-0.5 sm:gap-1 min-h-[70px]">
                             {earned.slice(0, 3).map((item, idx) => {
                               const active = selectedItem?.id === item.id;
                               const trophySize =
                                 earned.length >= 3
                                   ? compact
-                                    ? 32
-                                    : 38
+                                    ? 36
+                                    : 42
                                   : earned.length === 2
                                     ? compact
-                                      ? 38
-                                      : 44
+                                      ? 42
+                                      : 48
                                     : compact
-                                      ? 44
-                                      : 52;
+                                      ? 48
+                                      : 58;
                               return (
                                 <button
                                   key={item.id}
                                   type="button"
                                   onClick={() => setSelectedItemId(item.id)}
-                                  className={`group relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
+                                  className={`group relative flex flex-col items-center rounded-xl p-1 transition cursor-pointer ${
                                     active
-                                      ? 'bg-amber-400/15 ring-1 ring-amber-400/70'
-                                      : 'hover:bg-white/5'
+                                      ? 'bg-amber-400/20 ring-2 ring-amber-300/85 shadow-lg shadow-amber-500/20'
+                                      : 'hover:bg-amber-400/10'
                                   }`}
                                   title={`시즌 ${item.seasonNumber} · ${item.title}`}
                                 >
-                                  <PixelTrophySvg
-                                    variant={item.variant}
-                                    size={trophySize}
-                                    animate={idx === earned.length - 1}
-                                  />
-                                  <span className="mt-0.5 rounded bg-slate-950/90 border border-amber-400/35 px-1 text-[8.5px] font-black text-amber-200 tabular-nums leading-tight">
+                                  <div className="drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]">
+                                    <PixelTrophySvg
+                                      variant={item.variant}
+                                      size={trophySize}
+                                      animate={idx === earned.length - 1}
+                                    />
+                                  </div>
+                                  <span className="mt-0.5 rounded bg-amber-950/95 border border-amber-400/60 px-1.5 text-[9px] font-black text-amber-200 tabular-nums leading-tight">
                                     S{item.seasonNumber}
                                   </span>
                                 </button>
@@ -299,38 +333,42 @@ export function TrophyCabinetView({
                             })}
                           </div>
                           {earned.length > 1 && (
-                            <span className="mt-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 px-1.5 py-px text-[9px] font-black text-amber-200 tabular-nums">
+                            <span className="mt-0.5 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 tabular-nums shadow">
                               ×{earned.length}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-end min-h-[62px] opacity-25 grayscale">
+                        <div className="flex flex-col items-center justify-end min-h-[70px] opacity-15 brightness-50 grayscale">
                           <PixelTrophySvg
                             variant={slot.variant}
-                            size={compact ? 38 : 44}
+                            size={compact ? 38 : 46}
                           />
                         </div>
                       )}
 
-                      {/* Metallic Pedestal & Label */}
+                      {/* High-Contrast Gilded Pedestal vs Recessed Dark Empty Slot */}
                       <div
                         className={`mt-1.5 w-full rounded-md border px-1.5 py-1 text-center transition ${
                           isSelected
-                            ? 'border-amber-400/60 bg-amber-500/15'
+                            ? 'border-amber-300 bg-gradient-to-b from-amber-500/30 to-amber-950/60 shadow-sm shadow-amber-500/25'
                             : hasEarned
-                              ? 'border-[#5b462e] bg-[#1c1610]'
-                              : 'border-slate-800/80 bg-[#0d1118]'
+                              ? 'border-amber-500/55 bg-gradient-to-b from-[#2f2213] to-[#19120a]'
+                              : 'border-slate-800/70 bg-[#080b11]'
                         }`}
                       >
                         <div
-                          className={`text-[10px] font-extrabold truncate ${
-                            hasEarned ? 'text-amber-100' : 'text-slate-500'
+                          className={`text-[10.5px] font-black truncate ${
+                            hasEarned ? 'text-amber-100' : 'text-slate-600'
                           }`}
                         >
                           {slot.label}
                         </div>
-                        <div className="text-[9px] text-slate-400 truncate">
+                        <div
+                          className={`text-[9px] font-bold truncate ${
+                            hasEarned ? 'text-amber-300/90' : 'text-slate-600'
+                          }`}
+                        >
                           {latest ? `시즌 ${latest.seasonNumber} 획득` : '미획득'}
                         </div>
                       </div>
@@ -339,25 +377,29 @@ export function TrophyCabinetView({
                 })}
               </div>
 
-              {/* Wooden Shelf Ledge */}
-              <div className="mt-2 h-2 w-full rounded-sm bg-gradient-to-b from-[#69492e] via-[#4a321f] to-[#2c1d12] shadow-md" />
+              {/* Heavy Polished Mahogany + Gold Trim Shelf Ledge */}
+              <div className="mt-2.5 h-2.5 w-full rounded-sm border-t border-amber-400/45 bg-gradient-to-b from-[#7c5331] via-[#4f341e] to-[#26180d] shadow-md" />
             </div>
           </div>
 
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-sky-300/90 uppercase">
-                <Award className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-sky-300 uppercase">
+                <Award className="w-3.5 h-3.5 text-sky-400" />
                 하단 선반 · 개인상 트로피 (우리 팀 배출)
               </span>
-              <span className="text-[10px] text-slate-500 tabular-nums">
-                {indCount}개 진열
+              <span className="text-[10px] font-bold text-sky-200/75 tabular-nums">
+                개인상 {indCount}개 진열
               </span>
             </div>
 
-            <div className="relative rounded-xl border border-[#3a2d21]/70 bg-gradient-to-b from-[#111622]/90 via-[#0d121c]/95 to-[#14110e] pt-3.5 pb-2 px-2 sm:px-3">
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 items-end">
+            <div className="relative rounded-xl border border-amber-500/25 bg-gradient-to-b from-[#111622] via-[#0b1019] to-[#17120c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
+              <div
+                className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_25%_0%,rgba(253,224,71,0.14),transparent_65%),radial-gradient(ellipse_at_75%_0%,rgba(56,189,248,0.15),transparent_65%)]"
+                aria-hidden="true"
+              />
+              <div className="relative grid grid-cols-3 sm:grid-cols-6 gap-2 items-end">
                 {individualSlots.map((slot) => {
                   const earned = filteredItems.filter(slot.match);
                   const hasEarned = earned.length > 0;
@@ -375,7 +417,6 @@ export function TrophyCabinetView({
                         <button
                           type="button"
                           onClick={() => {
-                            // Cycle through multiple wins if already selected
                             if (earned.length > 1 && selectedItem) {
                               const curIdx = earned.findIndex(
                                 (e) => e.id === selectedItem.id,
@@ -389,17 +430,19 @@ export function TrophyCabinetView({
                             }
                             setSelectedItemId(primary.id);
                           }}
-                          className={`relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
+                          className={`relative flex flex-col items-center rounded-xl p-1 transition cursor-pointer ${
                             isSelected
-                              ? 'bg-amber-400/15 ring-1 ring-amber-400/70'
-                              : 'hover:bg-white/5'
+                              ? 'bg-amber-400/20 ring-2 ring-amber-300/80'
+                              : 'hover:bg-amber-400/10'
                           }`}
                           title={`${primary.title} — ${primary.recipientName}`}
                         >
-                          <PixelTrophySvg
-                            variant={slot.variant}
-                            size={compact ? 32 : 36}
-                          />
+                          <div className="drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]">
+                            <PixelTrophySvg
+                              variant={slot.variant}
+                              size={compact ? 36 : 42}
+                            />
+                          </div>
                           {earned.length > 1 && (
                             <span className="absolute -top-0.5 -right-0.5 rounded-full bg-amber-400 px-1 text-[8.5px] font-black text-slate-950 tabular-nums shadow">
                               ×{earned.length}
@@ -407,7 +450,7 @@ export function TrophyCabinetView({
                           )}
                         </button>
                       ) : (
-                        <div className="flex flex-col items-center justify-end p-1 opacity-20 grayscale">
+                        <div className="flex flex-col items-center justify-end p-1 opacity-15 brightness-50 grayscale">
                           <PixelTrophySvg
                             variant={slot.variant}
                             size={compact ? 30 : 34}
@@ -418,21 +461,25 @@ export function TrophyCabinetView({
                       <div
                         className={`mt-1 w-full rounded border px-1 py-0.5 text-center ${
                           isSelected
-                            ? 'border-amber-400/60 bg-amber-500/15'
+                            ? 'border-amber-300 bg-amber-500/25'
                             : hasEarned
-                              ? 'border-[#54402b] bg-[#1a1510]'
-                              : 'border-slate-800/80 bg-[#0c1017]'
+                              ? 'border-amber-500/45 bg-gradient-to-b from-[#2b2013] to-[#17110a]'
+                              : 'border-slate-800/70 bg-[#080b11]'
                         }`}
                       >
                         <div
-                          className={`text-[9.5px] font-extrabold truncate ${
-                            hasEarned ? 'text-amber-100' : 'text-slate-500'
+                          className={`text-[9.5px] font-black truncate ${
+                            hasEarned ? 'text-amber-100' : 'text-slate-600'
                           }`}
                         >
                           {slot.label}
                         </div>
-                        <div className="text-[8.5px] text-slate-400 truncate">
-                          {primary ? primary.recipientName : '빈 받침대'}
+                        <div
+                          className={`text-[8.5px] font-bold truncate ${
+                            hasEarned ? 'text-sky-200/90' : 'text-slate-600'
+                          }`}
+                        >
+                          {primary ? primary.recipientName : '미획득'}
                         </div>
                       </div>
                     </div>
@@ -441,13 +488,13 @@ export function TrophyCabinetView({
               </div>
 
               {/* Wooden Shelf Ledge */}
-              <div className="mt-2 h-2 w-full rounded-sm bg-gradient-to-b from-[#69492e] via-[#4a321f] to-[#2c1d12] shadow-md" />
+              <div className="mt-2.5 h-2.5 w-full rounded-sm border-t border-amber-400/40 bg-gradient-to-b from-[#7c5331] via-[#4f341e] to-[#26180d] shadow-md" />
             </div>
           </div>
 
-          {/* Brass Bottom Plaque */}
+          {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/45 bg-gradient-to-r from-[#3a2a14] via-[#543c1b] to-[#3a2a14] px-3 py-1 text-[10px] font-black tracking-widest text-amber-200 uppercase shadow">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/65 bg-gradient-to-r from-[#452f14] via-[#6b491c] to-[#452f14] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
               <Sparkles className="w-3 h-3 text-amber-300" />
               <span>{clubName} · TROPHY ROOM</span>
             </div>
@@ -457,21 +504,21 @@ export function TrophyCabinetView({
 
       {/* Selected Trophy Detail Plaque Card */}
       {selectedItem ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-gradient-to-r from-[#18140d] via-[#121722] to-[#0d131d] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-gradient-to-r from-[#1d160c] via-[#131924] to-[#0d131d] px-3.5 py-2.5 shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-500/10">
-              <PixelTrophySvg variant={selectedItem.variant} size={30} />
+            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 shadow-inner">
+              <PixelTrophySvg variant={selectedItem.variant} size={34} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-amber-400/20 border border-amber-400/45 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
+                <span className="rounded bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 whitespace-nowrap">
                   시즌 {selectedItem.seasonNumber}
                 </span>
                 <span className="text-xs sm:text-sm font-black text-white truncate">
                   {selectedItem.title}
                 </span>
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-300">
+              <div className="mt-0.5 text-[11px] text-slate-200">
                 수상:{' '}
                 <strong className="text-amber-200">
                   {selectedItem.recipientName}

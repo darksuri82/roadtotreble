@@ -5,6 +5,24 @@
 
 ---
 
+## v11.2.0 — 오프시즌 재계약·FA 이탈 · 여름 이적시장 3대 영입 · 타 구단 대형 이적/라이벌행 헤드라인 · 뉴스 도트 13종 · 트로피함 시인성 강화
+
+- **1. 계약 만료(재계약/FA 이탈) & 우승 상금 리밸런싱 (`offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`, `types/dynasty.ts`)**:
+  - 리그·컵·UCL 성적 상금 상향(트레블 합산 약 €100M+). `computeActiveRenewalCostM`으로 재계약비를 시장가치 50~65%(OVR 88+는 66~72%)로 책정, 충성도 -30% / 출전 불만 +20% 반영.
+  - `buildExpiringContractsList`: 클래식 전원 + 즉시전력 영입생(OVR 83+·22세+, ≤2) + 핵심 에이스(≤2) + 출전 불만 백업 또는 31~33세 베테랑(≤1). 유스 콜업·21세 이하·OVR 80 이하·유일 GK 면제.
+  - FA로 떠나보낸 선수는 `findFaDestinationClub`으로 5대 리그 경쟁 구단 `aiRosters`에 편입 후 전력 재계산, `formerUserPlayers`로 추적. 28R 이후 재계약 난항 루머 뉴스.
+- **2. 여름 이적시장 3대 영입 (`transferEngine.ts`, `offseasonEngine.ts`, `TransferMarketModal.tsx`, `GameContext.tsx`)**:
+  - `generateSummerBosmanPool`: FA 5~7명(베테랑·원석·보스만 대어 1명, 대어는 빅클럽 계약금 입찰 전쟁 확정).
+  - `spinTransferClubs({ preferredPosition })` + `POSITION_SCOUT_COST_M = 8`: 포지션 집중 스카우팅 룰렛.
+  - `generateRelegationBuyoutPool`: 각 리그 하위 3팀 핵심 2~3명 바이아웃(협상 100% 통과, 하이재킹 55~70%), 시즌 종료 뉴스로 사전 예고.
+- **3. 타 구단 대형 이적 & 라이벌행 헤드라인 (`dynastyAgingEngine.ts`, `GameContext.tsx`, `newsEngine.ts`, `NewsFeedModal.tsx`)**:
+  - `executeMidSeasonWorldTransfers`: 이적창 종료마다 2~4건 실제 로스터 반영(중복 0, 유저 스쿼드 불변). 우리 팀 출신 선수 라이벌행은 priority 115 `rival_betrayal` 메인 헤드라인(`⚡ SHOCK RIVAL MOVE`).
+- **4. 뉴스 도트 일러스트 13종 & 반응 다양화 (`NewsHeroVisualSvg.tsx`, `newsTemplates.ts`, `newsEngine.ts`)**:
+  - 280×112 도트 씬 13종 재제작(구단 컬러·감독 아바타), 신규 템플릿 뱅크 7종, 왕조 단위 템플릿 중복 방지, 메타 용어 전면 제거.
+- **5. 트로피 보관함 시인성 & 스크롤 버그 (`TrophyCabinetView.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `SeasonSummary.tsx`, `useBodyScrollLock.ts`, `App.tsx`, `OffseasonWizard.tsx`, `SeasonBridgeStoryModal.tsx`)**:
+  - 황금 `트로피함` 버튼(개수·NEW 배지), 고대비 진열장·요약 바·시즌 필터. 단계 전환 시 `resetBodyScrollOnPhaseChange()`로 스크롤 잠금 초기화, 중첩 스크롤 함정 제거.
+- **테스트**: `src/__tests__/v112FaMarketNewsTrophy.test.ts` 추가.
+
 ## v11.1.0 — 3시즌 왕조·오프시즌·뉴스 9대 완성도 개편 (트로피 보관함 · 시즌 전환 도트 스토리 · 시즌별 스냅샷/Diff · 이적/유스 피치 통합)
 
 - **1. 시즌별 포텐 각성 분리 & OVR 증가폭 정합화 · 스쿼드 기본 탭 [훈련장] (`types/player.ts`, `awakeningEngine.ts`, `GameContext.tsx`, `TrainingGroundTab.tsx`, `TeamSeasonArchiveTab.tsx`, `PlayerDetailModal.tsx`, `SquadManagerModal.tsx`, `UclDashboard.tsx`)**:

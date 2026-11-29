@@ -6,10 +6,16 @@ import type {
   DynastyCareerPlayerStats,
   DynastyGrade,
   DynastyScoreBreakdown,
+  DynastySeasonNumber,
   DynastySeasonSnapshot,
+  ExpiringContractReasonType,
+  FormerUserPlayerRecord,
   OffseasonBigClubBid,
   OffseasonClassicContractItem,
+  OffseasonExpiringContractItem,
   OffseasonFinanceSummary,
+  RelegationBuyoutTarget,
+  SummerBosmanTarget,
   YouthAcademyCandidate,
   YouthProspectTier,
 } from '../types/dynasty';
@@ -18,22 +24,26 @@ import type {
   Club,
   LeagueId,
   PlayerSeasonStats,
+  StandingRow,
 } from '../types/league';
 import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { getPlayerAttributes } from './attributeEngine';
 import { computePlayerDraftCostM } from './budgetEngine';
 import { didUserWinCup } from './cupEngine';
+import { ACTIVE_PLAYERS, getLeagueById } from './dataLoader';
+import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { projectStatsMapForClub } from './standingsEngine';
 import { computePlayerMarketValueM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
 
-export const OFFSEASON_CASH_CARRY_CAP_M = 350;
+export const OFFSEASON_CASH_CARRY_CAP_M = 400;
 export const OFFSEASON_UPKEEP_RATE = 0.235; // ~€200M upkeep on an €850M squad
 export const OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE = 0.5; // 50% discount on awakened OVR gain cost
 export const OFFSEASON_SUMMER_MAX_ATTEMPTS = 4;
 export const PRESEASON_ADAPTATION_MATCHES = 1;
+export const POSITION_SCOUT_COST_M = 8;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -134,11 +144,11 @@ export function removePlayerFromSquadById(
 }
 
 /**
- * Computes Offseason Step 2 Prize Money vs Squad Upkeep settlement.
- * Calibrated to the €850M draft budget economy:
- * - High-OVR / multi-superstar squads incur heavy upkeep, creating real cash pressure.
- * - Players developed & awakened by the user receive a 50% upkeep discount on their awakened OVR gain cost!
- * - Deficit never causes bankruptcy/negative cash; instead net offseason inflow clamps to €0M.
+ * Computes Offseason Step 2 Prize Money vs Squad Upkeep settlement (v11.2.0 rebalanced).
+ * - Trophy & finish prizes are boosted as survival war-chest funding (Treble yields ~€105~125M net on a champion squad),
+ *   paired with Step 2 Expiring Contract Renewals (50~65%+ of MV) so even treble winners face tough retention choices.
+ * - Players developed & awakened by the user receive a 50% upkeep discount on their awakened OVR gain cost.
+ * - Deficit never causes bankruptcy/negative cash; net offseason inflow clamps to €0M.
  */
 export function computeOffseasonFinanceSummary(params: {
   leagueRank: number;
@@ -150,31 +160,31 @@ export function computeOffseasonFinanceSummary(params: {
 }): OffseasonFinanceSummary {
   const { leagueRank, leagueSize, cup, ucl, squad, carryOverCashM } = params;
 
-  let leaguePrizeM = 65;
-  if (leagueRank === 1) leaguePrizeM = 155;
-  else if (leagueRank === 2) leaguePrizeM = 140;
-  else if (leagueRank === 3) leaguePrizeM = 130;
-  else if (leagueRank === 4) leaguePrizeM = 120;
-  else if (leagueRank <= 6) leaguePrizeM = 105;
-  else if (leagueRank <= 10) leaguePrizeM = 90;
-  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 78;
+  let leaguePrizeM = 72;
+  if (leagueRank === 1) leaguePrizeM = 185;
+  else if (leagueRank === 2) leaguePrizeM = 162;
+  else if (leagueRank === 3) leaguePrizeM = 148;
+  else if (leagueRank === 4) leaguePrizeM = 136;
+  else if (leagueRank <= 6) leaguePrizeM = 118;
+  else if (leagueRank <= 10) leaguePrizeM = 100;
+  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 86;
 
   let cupPrizeM = 0;
   if (cup) {
-    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 30;
-    else if (cup.userEliminatedAt === 'final') cupPrizeM = 15;
-    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 8;
+    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 40;
+    else if (cup.userEliminatedAt === 'final') cupPrizeM = 20;
+    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 10;
   }
 
   let uclPrizeM = 0;
   if (ucl && ucl.userParticipated) {
-    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclPrizeM = 95;
-    else if (ucl.userEliminatedAt === 'final') uclPrizeM = 65;
-    else if (ucl.userEliminatedAt === 'sf') uclPrizeM = 45;
-    else if (ucl.userEliminatedAt === 'qf') uclPrizeM = 30;
-    else if (ucl.userEliminatedAt === 'r16') uclPrizeM = 18;
-    else if (ucl.userEliminatedAt === 'playoff') uclPrizeM = 14;
-    else uclPrizeM = 10;
+    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclPrizeM = 115;
+    else if (ucl.userEliminatedAt === 'final') uclPrizeM = 78;
+    else if (ucl.userEliminatedAt === 'sf') uclPrizeM = 54;
+    else if (ucl.userEliminatedAt === 'qf') uclPrizeM = 36;
+    else if (ucl.userEliminatedAt === 'r16') uclPrizeM = 22;
+    else if (ucl.userEliminatedAt === 'playoff') uclPrizeM = 16;
+    else uclPrizeM = 12;
   }
 
   const totalPrizeM = leaguePrizeM + cupPrizeM + uclPrizeM;
@@ -892,4 +902,616 @@ function computeMaxStreak(flags: boolean[]): number {
     }
   }
   return max;
+}
+
+// =============================================================================
+// v11.2.0 EXPIRING CONTRACTS (RENEWAL / FA DEPARTURE), BOSMAN FA & BUYOUT SALE
+// =============================================================================
+
+/**
+ * Computes active player contract renewal fee (50~65% of market value, steeper for OVR 88+ superstars).
+ * - Loyalty Discount (-30%): applied to players directly awakened/developed by the user.
+ * - Unhappy Backup Surcharge (+20%): applied to OVR 81+ players dissatisfied with low playing time.
+ */
+export function computeActiveRenewalCostM(params: {
+  player: Player;
+  loyaltyDiscountPct?: number;
+  surchargePct?: number;
+}): { baseMarketValueM: number; renewalCostM: number } {
+  const { player, loyaltyDiscountPct = 0, surchargePct = 0 } = params;
+  const mv = computePlayerMarketValueM(player);
+  if (player.isLegend) {
+    const cost = player.ovr >= 95 ? 85 : player.ovr >= 92 ? 75 : 65;
+    return { baseMarketValueM: mv, renewalCostM: cost };
+  }
+
+  let ratio = 0.52;
+  if (player.ovr >= 90) ratio = 0.72;
+  else if (player.ovr >= 88) ratio = 0.66;
+  else if (player.ovr >= 85) ratio = 0.58;
+  else if (player.ovr >= 83) ratio = 0.54;
+
+  const mult = (1 - loyaltyDiscountPct / 100) * (1 + surchargePct / 100);
+  const rawCost = Math.round(mv * ratio * mult);
+  return {
+    baseMarketValueM: mv,
+    renewalCostM: Math.max(14, rawCost),
+  };
+}
+
+/**
+ * Builds the Offseason Step 2 Expiring Contracts list (3~5 active players + all Era Classics):
+ * 1) Era Classics (60s~10s): all owned classics (1-season special contract).
+ * 2) Mid-season immediate-impact signings (up to 2): signed in prior season, OVR >= 83 & age >= 22.
+ * 3) Core Aces (1~2): highest OVR (86+) or individual award winner or awakened star (Loyalty -30% if awakened by user).
+ * 4) Unhappy Backup (OVR 81+, low appearances -> +20%) or Veteran Starter (31~33yo, OVR 82+).
+ *
+ * Strict Exemptions (NEVER asked to renew):
+ * - Youth Academy graduates (protected all 3 seasons)
+ * - Age <= 21 or OVR <= 80 active prospects
+ * - Sole Goalkeeper on the squad (softlock prevention)
+ * - Retiring veterans
+ */
+export function buildExpiringContractsList(params: {
+  squad: readonly (Player | null)[];
+  combinedStats: Record<string, PlayerSeasonStats>;
+  youthGraduateIds?: readonly string[];
+  prevSeasonSignedIds?: readonly string[];
+  awardWinnerIds?: readonly string[];
+  totalTeamMatches?: number;
+}): OffseasonExpiringContractItem[] {
+  const {
+    squad,
+    combinedStats,
+    youthGraduateIds = [],
+    prevSeasonSignedIds = [],
+    awardWinnerIds = [],
+    totalTeamMatches = 38,
+  } = params;
+
+  const valid = squad.filter((p): p is Player => p !== null);
+  const gkCount = valid.filter((p) => p.position === 'GK').length;
+  const youthSet = new Set(youthGraduateIds);
+  const signedSet = new Set(prevSeasonSignedIds);
+  const awardSet = new Set(awardWinnerIds);
+
+  const items: OffseasonExpiringContractItem[] = [];
+  const usedIds = new Set<string>();
+
+  const isExempt = (p: Player): boolean => {
+    if (p.position === 'GK' && gkCount <= 1) return true;
+    if (p.isLegend) return false;
+    if (p.isYouthAcademy || youthSet.has(p.id)) return true;
+    if (p.isRetiringThisSeason || isPlayerRetiringLocked(p)) return true;
+    const age = getPlayerAge(p);
+    if (age <= 21 || p.ovr <= 80) return true;
+    return false;
+  };
+
+  const pushItem = (
+    p: Player,
+    reasonType: ExpiringContractReasonType,
+    reasonBadge: string,
+    loyaltyDiscountPct = 0,
+    surchargePct = 0,
+  ) => {
+    if (usedIds.has(p.id)) return;
+    usedIds.add(p.id);
+    const { baseMarketValueM, renewalCostM } = computeActiveRenewalCostM({
+      player: p,
+      loyaltyDiscountPct,
+      surchargePct,
+    });
+    items.push({
+      player: p,
+      reasonType,
+      reasonBadge,
+      loyaltyDiscountPct,
+      surchargePct,
+      baseMarketValueM,
+      renewalCostM,
+      decision: 'pending',
+    });
+  };
+
+  // ① Era Classics (all owned classics, unless sole GK)
+  for (const p of valid) {
+    if (!p.isLegend) continue;
+    if (p.position === 'GK' && gkCount <= 1) continue;
+    pushItem(p, 'classic_special', `${p.classicEra ?? '클래식'} 특별 계약 만료`, 0, 0);
+  }
+
+  const eligibleActive = valid.filter((p) => !p.isLegend && !isExempt(p));
+  let activeAdded = 0;
+  const MAX_ACTIVE_EXPIRING = 5;
+
+  // ② Mid-season immediate-impact signings (max 2): OVR 83+ & age 22+
+  const midSignings = eligibleActive
+    .filter((p) => signedSet.has(p.id) && p.ovr >= 83 && getPlayerAge(p) >= 22)
+    .sort((a, b) => b.ovr - a.ovr)
+    .slice(0, 2);
+  for (const p of midSignings) {
+    if (activeAdded >= MAX_ACTIVE_EXPIRING) break;
+    const loyalty = p.awakening ? 30 : 0;
+    pushItem(
+      p,
+      'midseason_signing',
+      loyalty > 0 ? '이적생 계약 만료 · 충성도 -30%' : '이적생 계약 만료',
+      loyalty,
+      0,
+    );
+    activeAdded += 1;
+  }
+
+  // ③ Core Aces (1~2): OVR 86+ or award winner or awakened star (Loyalty -30% if awakened by user)
+  const aceCandidates = eligibleActive
+    .filter((p) => !usedIds.has(p.id))
+    .filter((p) => p.ovr >= 86 || awardSet.has(p.id) || Boolean(p.awakening))
+    .sort((a, b) => {
+      const aScore =
+        a.ovr * 2 +
+        (awardSet.has(a.id) ? 10 : 0) +
+        (a.awakening ? 5 : 0) +
+        (combinedStats[a.id]?.avgRating ?? 0);
+      const bScore =
+        b.ovr * 2 +
+        (awardSet.has(b.id) ? 10 : 0) +
+        (b.awakening ? 5 : 0) +
+        (combinedStats[b.id]?.avgRating ?? 0);
+      return bScore - aScore;
+    });
+  const aceQuota = activeAdded >= 2 ? 1 : 2;
+  for (const p of aceCandidates.slice(0, aceQuota)) {
+    if (activeAdded >= MAX_ACTIVE_EXPIRING) break;
+    const loyalty = p.awakening ? 30 : 0;
+    const badge =
+      loyalty > 0
+        ? '각성 에이스 · 충성도 -30%'
+        : awardSet.has(p.id)
+          ? '개인상 에이스 인상 요구'
+          : '핵심 에이스 인상 요구';
+    pushItem(p, 'core_ace', badge, loyalty, 0);
+    activeAdded += 1;
+  }
+
+  // ④ Unhappy backup (OVR 81+, low playing time -> +20%) OR Veteran starter (31~33yo)
+  const lowAppCutoff = Math.max(8, Math.round(totalTeamMatches * 0.42));
+  const unhappyBackup = eligibleActive
+    .filter((p) => !usedIds.has(p.id) && p.ovr >= 81)
+    .filter((p) => {
+      const st = combinedStats[p.id];
+      return !st || st.appearances < lowAppCutoff || st.starts < Math.max(6, Math.round(totalTeamMatches * 0.3));
+    })
+    .sort((a, b) => b.ovr - a.ovr)[0];
+
+  if (unhappyBackup && activeAdded < MAX_ACTIVE_EXPIRING) {
+    pushItem(unhappyBackup, 'unhappy_backup', '출전 불만 +20%', 0, 20);
+    activeAdded += 1;
+  } else {
+    const vetStarter = eligibleActive
+      .filter((p) => !usedIds.has(p.id) && p.ovr >= 82)
+      .filter((p) => {
+        const age = getPlayerAge(p);
+        return age >= 31 && age <= 33;
+      })
+      .sort((a, b) => b.ovr - a.ovr)[0];
+    if (vetStarter && activeAdded < MAX_ACTIVE_EXPIRING) {
+      const loyalty = vetStarter.awakening ? 30 : 0;
+      pushItem(
+        vetStarter,
+        'veteran_last_deal',
+        loyalty > 0 ? '베테랑 대형 계약 · 충성도 -30%' : '베테랑 마지막 대형 계약',
+        loyalty,
+        0,
+      );
+      activeAdded += 1;
+    }
+  }
+
+  // Ensure at least 3 active expiring contracts whenever enough eligible players exist
+  const TARGET_MIN_ACTIVE = 3;
+  if (activeAdded < TARGET_MIN_ACTIVE) {
+    const fillers = eligibleActive
+      .filter((p) => !usedIds.has(p.id))
+      .sort((a, b) => b.ovr - a.ovr);
+    for (const p of fillers) {
+      if (activeAdded >= TARGET_MIN_ACTIVE) break;
+      const loyalty = p.awakening ? 30 : 0;
+      pushItem(
+        p,
+        'core_ace',
+        loyalty > 0 ? '주전 재계약 · 충성도 -30%' : '주전 재계약 협상',
+        loyalty,
+        0,
+      );
+      activeAdded += 1;
+    }
+  }
+
+  return items;
+}
+
+/**
+ * Determines whether a destination club counts as a Rival Club for our club
+ * (Top 6 in our league OR a major European UCL contender with avg rating >= 82.5).
+ */
+export function isRivalClub(params: {
+  club: Club;
+  clubLeagueId: LeagueId;
+  userLeagueId: LeagueId;
+  userLeagueStandings?: StandingRow[];
+}): boolean {
+  const { club, clubLeagueId, userLeagueId, userLeagueStandings } = params;
+  if (club.isUser) return false;
+  const strength = (club.att + club.mid + club.def) / 3;
+  if (strength >= 82.5) return true;
+  if (clubLeagueId === userLeagueId) {
+    if (userLeagueStandings && userLeagueStandings.length > 0) {
+      const idx = userLeagueStandings.findIndex((r) => r.teamId === club.id);
+      if (idx !== -1 && idx < 6) return true;
+    }
+    if (strength >= 79.5) return true;
+  }
+  return false;
+}
+
+/**
+ * Picks a realistic Big-5 rival / top European club needing the departed FA player's position.
+ */
+export function findFaDestinationClub(params: {
+  player: Player;
+  userLeagueId: LeagueId;
+  userLeagueClubs: Club[];
+  userAiRosters: Record<string, Player[]>;
+  userLeagueStandings: StandingRow[];
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  rng?: () => number;
+}): { club: Club; leagueId: LeagueId; isRival: boolean } | null {
+  const {
+    player,
+    userLeagueId,
+    userLeagueClubs,
+    userAiRosters,
+    userLeagueStandings,
+    otherLeagues,
+    rng = Math.random,
+  } = params;
+
+  const candidates: Array<{
+    club: Club;
+    leagueId: LeagueId;
+    score: number;
+    isRival: boolean;
+  }> = [];
+
+  const evaluateClub = (club: Club, leagueId: LeagueId, roster: Player[]) => {
+    if (club.isUser) return;
+    const strength = (club.att + club.mid + club.def) / 3;
+    if (strength < 78.5) return;
+    const posPlayers = roster
+      .filter((p) => p.position === player.position)
+      .sort((a, b) => b.ovr - a.ovr);
+    const bestAtPos = posPlayers[0]?.ovr ?? 75;
+    const upgradeNeed = Math.max(-2, player.ovr - bestAtPos);
+    const rival = isRivalClub({
+      club,
+      clubLeagueId: leagueId,
+      userLeagueId,
+      userLeagueStandings,
+    });
+    const sameLeagueBonus = leagueId === userLeagueId ? 3.5 : 0;
+    const score =
+      strength * 0.7 +
+      upgradeNeed * 2.2 +
+      (rival ? 4.5 : 0) +
+      sameLeagueBonus +
+      rng() * 5;
+    candidates.push({ club, leagueId, score, isRival: rival });
+  };
+
+  for (const club of userLeagueClubs) {
+    if (club.isUser) continue;
+    evaluateClub(club, userLeagueId, userAiRosters[club.id] ?? []);
+  }
+  for (const [lid, bg] of Object.entries(otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    for (const club of bg.clubs) {
+      evaluateClub(club, lid, bg.aiRosters?.[club.id] ?? []);
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.score - a.score);
+  const topSlice = candidates.slice(0, Math.min(4, candidates.length));
+  const picked = topSlice[Math.floor(rng() * topSlice.length)];
+  return { club: picked.club, leagueId: picked.leagueId, isRival: picked.isRival };
+}
+
+/**
+ * Builds a persistent FormerUserPlayerRecord capturing the player's actual stint at our club.
+ */
+export function buildFormerUserPlayerRecord(params: {
+  player: Player;
+  departedSeason: DynastySeasonNumber;
+  departureType: FormerUserPlayerRecord['departureType'];
+  combinedStats?: Record<string, PlayerSeasonStats>;
+  cumulativeStats?: Record<string, DynastyCareerPlayerStats>;
+  wonTrophyWithUser?: boolean;
+  youthGraduateIds?: readonly string[];
+  initialDestinationClubName?: string;
+}): FormerUserPlayerRecord {
+  const {
+    player,
+    departedSeason,
+    departureType,
+    combinedStats,
+    cumulativeStats,
+    wonTrophyWithUser = false,
+    youthGraduateIds = [],
+    initialDestinationClubName,
+  } = params;
+
+  const cum = cumulativeStats?.[player.id];
+  const st = combinedStats?.[player.id];
+  const appearances = Math.max(cum?.appearances ?? 0, st?.appearances ?? 0);
+  const goals = Math.max(cum?.goals ?? 0, st?.goals ?? 0);
+  const assists = Math.max(cum?.assists ?? 0, st?.assists ?? 0);
+  const cleanSheets = Math.max(cum?.cleanSheets ?? 0, st?.cleanSheets ?? 0);
+
+  return {
+    playerId: player.id,
+    playerName: player.name,
+    position: player.position,
+    ovrAtDeparture: player.ovr,
+    departedSeason,
+    departureType,
+    appearances,
+    goals,
+    assists,
+    cleanSheets,
+    wonTrophyWithUser,
+    wasAwakenedByUser: Boolean(player.awakening),
+    wasYouthGraduate: Boolean(
+      player.isYouthAcademy || youthGraduateIds.includes(player.id),
+    ),
+    ...(initialDestinationClubName ? { initialDestinationClubName } : {}),
+  };
+}
+
+/**
+ * Generates 5~7 strictly globally unique Summer Bosman Free Agents (€0 transfer fee, signing bonus only):
+ * - 2~3 Veteran Stars (age 31~34, OVR 83~86, signing bonus 35~45% of MV)
+ * - 2~3 Rebound Prospects (age 22~25, OVR 78~82, bargain signing bonus 30~38% of MV)
+ * - 1 Bosman Marquee (OVR 86~88, triggers guaranteed big-club signing-bonus bidding war!)
+ */
+export function generateSummerBosmanPool(params: {
+  excludedPlayerIds: ReadonlySet<string>;
+  seasonNumber: 2 | 3;
+  rng?: () => number;
+}): SummerBosmanTarget[] {
+  const { excludedPlayerIds, seasonNumber, rng = Math.random } = params;
+  const usedIds = new Set<string>(excludedPlayerIds);
+  const pool: SummerBosmanTarget[] = [];
+
+  const ageShift = Math.max(1, seasonNumber - 1);
+  const freeActive = ACTIVE_PLAYERS.filter(
+    (p) => !p.isLegend && !usedIds.has(p.id),
+  );
+
+  const shuffle = <T,>(arr: T[]): T[] => [...arr].sort(() => rng() - 0.5);
+
+  const makeClonedFa = (base: Player, targetAge: number, targetOvr: number): Player => {
+    const ovrDiff = targetOvr - base.ovr;
+    const cloned: Player = {
+      ...base,
+      age: targetAge,
+      ovr: targetOvr,
+      att: clamp(base.att + ovrDiff, 40, 94),
+      mid: clamp(base.mid + ovrDiff, 40, 94),
+      def: clamp(base.def + ovrDiff, 40, 94),
+      club: '자유계약 FA',
+    };
+    return { ...cloned, attrs: getPlayerAttributes(cloned) };
+  };
+
+  // 1) Bosman Marquee (1 per summer, OVR 86~88)
+  const marqueeCandidates = shuffle(
+    freeActive.filter((p) => {
+      const a = getPlayerAge(p) + ageShift;
+      return p.ovr >= 85 && p.ovr <= 89 && a >= 25 && a <= 31;
+    }),
+  );
+  const fallbackMarquee =
+    marqueeCandidates[0] ??
+    shuffle(freeActive.filter((p) => p.ovr >= 83 && getPlayerAge(p) + ageShift <= 32))[0];
+
+  if (fallbackMarquee) {
+    usedIds.add(fallbackMarquee.id);
+    const targetOvr = clamp(Math.max(86, fallbackMarquee.ovr), 86, 88);
+    const targetAge = clamp(getPlayerAge(fallbackMarquee) + ageShift, 25, 31);
+    const faPlayer = makeClonedFa(fallbackMarquee, targetAge, targetOvr);
+    const mv = computePlayerMarketValueM(faPlayer);
+    const signingBonusM = Math.max(32, Math.round(mv * (0.42 + rng() * 0.08)));
+    pool.push({
+      id: `bosman-marquee-s${seasonNumber}-${faPlayer.id}`,
+      player: faPlayer,
+      archetype: 'bosman_marquee',
+      archetypeLabel: '⭐ 보스만 대어 · 경매 확정',
+      signingBonusM,
+      marketValueM: mv,
+      scoutPitch: `이적료 €0M 초특급 자유계약 매물! 영입 시도 시 유럽 빅클럽 2~3곳과의 계약금 입찰 전쟁이 확정 발동됩니다.`,
+      status: 'available',
+    });
+  }
+
+  // 2) Veteran Stars (2~3 players, age 31~34, OVR 83~86, signing bonus 35~45% MV)
+  const vetTargetCount = rng() < 0.5 ? 2 : 3;
+  const vetPool = shuffle(
+    freeActive.filter((p) => {
+      if (usedIds.has(p.id)) return false;
+      const a = getPlayerAge(p) + ageShift;
+      return a >= 30 && a <= 34 && p.ovr >= 81 && p.ovr <= 87;
+    }),
+  );
+  const vetFallback = shuffle(
+    freeActive.filter((p) => !usedIds.has(p.id) && p.ovr >= 80 && p.ovr <= 86),
+  );
+  for (const cand of [...vetPool, ...vetFallback]) {
+    if (pool.filter((x) => x.archetype === 'veteran_star').length >= vetTargetCount) break;
+    if (usedIds.has(cand.id)) continue;
+    usedIds.add(cand.id);
+    const targetAge = clamp(getPlayerAge(cand) + ageShift, 31, 34);
+    const targetOvr = clamp(cand.ovr, 83, 86);
+    const faPlayer = makeClonedFa(cand, targetAge, targetOvr);
+    const mv = computePlayerMarketValueM(faPlayer);
+    const signingBonusM = Math.max(18, Math.round(mv * (0.35 + rng() * 0.1)));
+    pool.push({
+      id: `bosman-vet-s${seasonNumber}-${faPlayer.id}`,
+      player: faPlayer,
+      archetype: 'veteran_star',
+      archetypeLabel: '베테랑 네임드 FA',
+      signingBonusM,
+      marketValueM: mv,
+      scoutPitch: `즉시 주전급 노련한 베테랑(${targetAge}세). 시세의 35~45% 계약금으로 합류하지만 노화·체력 관리는 감독의 몫입니다.`,
+      status: 'available',
+    });
+  }
+
+  // 3) Rebound Prospects (2~3 players, age 22~25, OVR 78~82, bargain signing bonus)
+  const rebTargetCount = pool.length >= 4 ? 2 : 3;
+  const rebPool = shuffle(
+    freeActive.filter((p) => {
+      if (usedIds.has(p.id)) return false;
+      const a = getPlayerAge(p) + ageShift;
+      return a >= 21 && a <= 25 && p.ovr >= 76 && p.ovr <= 82;
+    }),
+  );
+  const rebFallback = shuffle(
+    freeActive.filter((p) => !usedIds.has(p.id) && p.ovr >= 75 && p.ovr <= 82),
+  );
+  for (const cand of [...rebPool, ...rebFallback]) {
+    if (pool.filter((x) => x.archetype === 'rebound_prospect').length >= rebTargetCount) break;
+    if (usedIds.has(cand.id)) continue;
+    usedIds.add(cand.id);
+    const targetAge = clamp(getPlayerAge(cand) + ageShift, 22, 25);
+    const targetOvr = clamp(cand.ovr, 78, 82);
+    const faPlayer = makeClonedFa(cand, targetAge, targetOvr);
+    const mv = computePlayerMarketValueM(faPlayer);
+    const signingBonusM = Math.max(7, Math.round(mv * (0.3 + rng() * 0.1)));
+    pool.push({
+      id: `bosman-reb-s${seasonNumber}-${faPlayer.id}`,
+      player: faPlayer,
+      archetype: 'rebound_prospect',
+      archetypeLabel: '재기 유망주 FA',
+      signingBonusM,
+      marketValueM: mv,
+      scoutPitch: `헐값 계약금으로 데려와 훈련장 집중 육성·포텐 각성을 노릴 수 있는 ${targetAge}세 미완의 대기.`,
+      status: 'available',
+    });
+  }
+
+  return pool;
+}
+
+/**
+ * Generates 2~3 Relegation / Bottom-3 Club Buyout Sale targets across all 5 European leagues.
+ * - Strictly selects core aces from bottom-3 clubs in final standings with NFS unlocked!
+ * - Fixed buyout cash guarantees 100% selling-club acceptance, paired with 55~70% big-club hijack competition.
+ */
+export function generateRelegationBuyoutPool(params: {
+  userLeagueId: LeagueId;
+  userLeagueClubs: Club[];
+  userLeagueStandings: StandingRow[];
+  userAiRosters: Record<string, Player[]>;
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  excludedPlayerIds: ReadonlySet<string>;
+  rng?: () => number;
+}): RelegationBuyoutTarget[] {
+  const {
+    userLeagueId,
+    userLeagueClubs,
+    userLeagueStandings,
+    userAiRosters,
+    otherLeagues,
+    excludedPlayerIds,
+    rng = Math.random,
+  } = params;
+
+  const candidates: Array<{
+    player: Player;
+    club: Club;
+    leagueId: LeagueId;
+    finalRank: number;
+    leagueSize: number;
+  }> = [];
+
+  const scanLeague = (
+    leagueId: LeagueId,
+    clubs: Club[],
+    standings: StandingRow[],
+    rosters: Record<string, Player[]>,
+  ) => {
+    const clubMap = new Map(clubs.map((c) => [c.id, c]));
+    const leagueSize = standings.length || clubs.length;
+    const bottomRows = standings.slice(Math.max(0, leagueSize - 3));
+    for (let i = 0; i < bottomRows.length; i += 1) {
+      const row = bottomRows[i];
+      if (row.isUser) continue;
+      const club = clubMap.get(row.teamId);
+      if (!club) continue;
+      const roster = rosters[club.id] ?? [];
+      const best = [...roster]
+        .filter(
+          (p) =>
+            !p.isLegend &&
+            !excludedPlayerIds.has(p.id) &&
+            !isPlayerRetiringLocked(p) &&
+            p.ovr >= 79,
+        )
+        .sort((a, b) => b.ovr - a.ovr)[0];
+      if (best) {
+        candidates.push({
+          player: best,
+          club,
+          leagueId,
+          finalRank: leagueSize - bottomRows.length + i + 1,
+          leagueSize,
+        });
+      }
+    }
+  };
+
+  scanLeague(userLeagueId, userLeagueClubs, userLeagueStandings, userAiRosters);
+  for (const [lid, bg] of Object.entries(otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    scanLeague(lid, bg.clubs, bg.standings, bg.aiRosters ?? {});
+  }
+
+  candidates.sort((a, b) => b.player.ovr - a.player.ovr);
+  const picked = candidates.slice(0, 3);
+  return picked.map((entry, idx) => {
+    const mv = computePlayerMarketValueM(entry.player);
+    const buyoutFeeM = Math.max(16, Math.round(mv * (0.72 + (idx % 2) * 0.05)));
+    const hijackChancePct = 55 + Math.floor(rng() * 16); // 55..70%
+    const leagueMeta = getLeagueById(entry.leagueId);
+    return {
+      id: `buyout-${entry.club.id}-${entry.player.id}`,
+      player: entry.player,
+      club: entry.club,
+      leagueId: entry.leagueId,
+      leagueKoreanName: leagueMeta.koreanName,
+      finalRank: entry.finalRank,
+      leagueSize: entry.leagueSize,
+      buyoutFeeM,
+      marketValueM: mv,
+      hijackChancePct,
+      status: 'available',
+    };
+  });
 }

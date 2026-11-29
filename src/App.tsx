@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AwakeningCelebrationModal } from './components/common/AwakeningCelebrationModal';
 import { AwakeningPremonitionModal } from './components/common/AwakeningPremonitionModal';
 import { FfpOpeningNoticeModal } from './components/common/FfpOpeningNoticeModal';
@@ -22,6 +23,7 @@ import { TitleScreen } from './components/setup/TitleScreen';
 import { StoryModeHub } from './components/story/StoryModeHub';
 import { StorySetupScreen } from './components/story/StorySetupScreen';
 import { UclDashboard } from './components/ucl/UclDashboard';
+import { resetBodyScrollOnPhaseChange } from './hooks/useBodyScrollLock';
 import { GameProvider, useGame } from './store/GameContext';
 
 function GameRouter() {
@@ -45,6 +47,11 @@ function GameRouter() {
     dismissAwakeningAlert,
     dismissPremonitionAlert,
   } = useGame();
+
+  // Guarantee body scroll lock is cleanly released and viewport scrolls to top on phase transitions (e.g. season_end -> offseason -> season)
+  useEffect(() => {
+    resetBodyScrollOnPhaseChange();
+  }, [state.phase]);
 
   const isPlayableSeason =
     !dreamMatchOpen &&

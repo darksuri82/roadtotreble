@@ -76,7 +76,11 @@ import {
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { NewsFeedModal } from '../common/NewsFeedModal';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
-import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import {
+  getSeenTrophyCount,
+  markTrophiesSeen,
+  TrophyCabinetModal,
+} from '../common/TrophyCabinetView';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -145,6 +149,16 @@ export function SeasonDashboard() {
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
+  const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
+  const [seenTrophyCount, setSeenTrophyCount] = useState<number>(() =>
+    getSeenTrophyCount(trophySeenKey),
+  );
+  const hasNewTrophies = liveTrophyItems.length > seenTrophyCount;
+  const handleOpenTrophyCabinet = () => {
+    markTrophiesSeen(trophySeenKey, liveTrophyItems.length);
+    setSeenTrophyCount(liveTrophyItems.length);
+    setTrophyCabinetOpen(true);
+  };
   const [recordTab, setRecordTab] = useState<RecordSubTab>('goals');
   const [skipFlowState, setSkipFlowState] = useState<SkipFlowState>('idle');
   const [quickSkipModalOpen, setQuickSkipModalOpen] = useState(false);
@@ -696,29 +710,44 @@ export function SeasonDashboard() {
     season.awakeningPremonitions ?? {},
   ).length;
 
-  const navTabs: { id: SeasonTab; label: string; icon: React.ReactNode; badge?: string }[] = [
+  const navTabs: {
+    id: SeasonTab;
+    label: string;
+    mobileLabel: string;
+    icon: React.ReactNode;
+    badge?: string;
+  }[] = [
     {
       id: 'match',
       label: '경기장/일정',
+      mobileLabel: '경기',
       icon: <Play className="w-3.5 h-3.5" />,
       badge: isNextCupMatch ? 'CUP' : undefined,
     },
     {
       id: 'cup',
       label: season.cup?.meta.koreanName ?? '자국 컵',
+      mobileLabel: '컵',
       icon: <Award className="w-3.5 h-3.5" />,
       badge: isNextCupMatch ? 'NOW' : undefined,
     },
     {
       id: 'squad',
       label: '스쿼드/전술',
+      mobileLabel: '전술',
       icon: <Users className="w-3.5 h-3.5" />,
       badge: activePremonitionCount > 0 ? '⚡' : undefined,
     },
-    { id: 'standings', label: '순위/기록', icon: <Trophy className="w-3.5 h-3.5" /> },
+    {
+      id: 'standings',
+      label: '순위/기록',
+      mobileLabel: '순위',
+      icon: <Trophy className="w-3.5 h-3.5" />,
+    },
     {
       id: 'transfer',
       label: '이적시장',
+      mobileLabel: '이적',
       icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
       badge: season.transferMarket.isOpen ? 'OPEN' : undefined,
     },
@@ -727,7 +756,7 @@ export function SeasonDashboard() {
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-3 sm:space-y-5">
       {state.storyMode && <StoryChecklistTracker />}
-      {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Community tab) */}
+      {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Golden Trophy Cabinet) */}
       <section className="rounded-xl sm:rounded-2xl border border-slate-800 bg-[#111822] p-3 sm:p-4 space-y-2.5 sm:space-y-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
@@ -755,14 +784,6 @@ export function SeasonDashboard() {
                 🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => setTrophyCabinetOpen(true)}
-              title="구단 픽셀 트로피 보관함 열기"
-              className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/12 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/22 transition cursor-pointer whitespace-nowrap tabular-nums"
-            >
-              🏆 보관함 ({liveTrophyItems.length})
-            </button>
             <InfoHelpButton
               title="시즌 진행 · 자동진행 · 스킵 안내"
               align="left"
@@ -882,68 +903,92 @@ export function SeasonDashboard() {
           </div>
         </div>
 
-        {/* Full-Width Navigation Bar (6-Tab with prominent News & Community tab in solo career) */}
+        {/* Full-Width Navigation Dock: Core 5 Tabs + Prominent News & Golden Trophy Cabinet Bar */}
         {(() => {
           const showNewsTab = !state.storyMode;
           const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
           return (
-            <nav
-              className={
-                showNewsTab
-                  ? 'grid grid-cols-3 sm:grid-cols-6 gap-1.5 rounded-xl border border-slate-800 bg-[#0b1018] p-1.5'
-                  : 'flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018] p-1 sm:grid sm:grid-cols-5'
-              }
-            >
-              {navTabs.map((t) => {
-                const active = activeTab === t.id;
-                return (
+            <div className="space-y-1.5">
+              <nav className="grid grid-cols-5 gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
+                {navTabs.map((t) => {
+                  const active = activeTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveTab(t.id)}
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                        active
+                          ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
+                          : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
+                      }`}
+                    >
+                      <span className={`hidden sm:inline-flex shrink-0 ${active ? 'text-emerald-300' : ''}`}>
+                        {t.icon}
+                      </span>
+                      <span className="sm:hidden truncate">{t.mobileLabel}</span>
+                      <span className="hidden sm:inline truncate">{t.label}</span>
+                      {t.badge && (
+                        <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200 shrink-0">
+                          {t.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div
+                className={`grid gap-1.5 ${
+                  showNewsTab ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {showNewsTab && (
                   <button
-                    key={t.id}
+                    id="season-news-feed-btn"
                     type="button"
-                    onClick={() => setActiveTab(t.id)}
-                    className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
-                      !showNewsTab ? 'shrink-0 flex-1' : ''
-                    } ${
-                      active
-                        ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
-                        : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
+                    onClick={() => setNewsModalOpen(true)}
+                    title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      unreadNewsCount > 0
+                        ? 'border-sky-400/75 bg-gradient-to-r from-sky-500/22 via-indigo-500/18 to-sky-500/22 text-sky-100 hover:brightness-115 shadow-[0_0_14px_rgba(56,189,248,0.18)]'
+                        : 'border-slate-700/90 bg-[#101826] text-slate-200 hover:border-sky-400/50 hover:text-white'
                     }`}
                   >
-                    <span className={`hidden sm:inline-flex shrink-0 ${active ? 'text-emerald-300' : ''}`}>
-                      {t.icon}
-                    </span>
-                    <span className="truncate">{t.label}</span>
-                    {t.badge && (
-                      <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200 shrink-0">
-                        {t.badge}
+                    <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span className="truncate">뉴스 · 커뮤</span>
+                    {unreadNewsCount > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9.5px] font-black text-white leading-tight shrink-0">
+                        N{unreadNewsCount}
                       </span>
                     )}
                   </button>
-                );
-              })}
-              {showNewsTab && (
+                )}
+
                 <button
-                  id="season-news-feed-btn"
+                  id="season-trophy-cabinet-btn"
                   type="button"
-                  onClick={() => setNewsModalOpen(true)}
-                  title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
-                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
-                    unreadNewsCount > 0
-                      ? 'border-amber-400/85 bg-gradient-to-r from-amber-500/28 via-orange-500/22 to-amber-500/24 text-amber-100 hover:brightness-115 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
-                      : 'border-amber-400/55 bg-amber-500/14 text-amber-200 hover:border-amber-300 hover:bg-amber-500/22'
+                  onClick={handleOpenTrophyCabinet}
+                  title="구단 픽셀 트로피 보관함 열기"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums ${
+                    hasNewTrophies
+                      ? 'border-amber-300 bg-gradient-to-r from-[#3a280d] via-[#4d3512] to-[#3a280d] text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.38)] hover:brightness-115'
+                      : 'border-amber-400/70 bg-gradient-to-r from-[#261c0c] via-[#31230f] to-[#261c0c] text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.18)] hover:border-amber-300 hover:brightness-110'
                   }`}
                 >
-                  <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="sm:hidden">뉴스</span>
-                  <span className="hidden sm:inline">뉴스·커뮤</span>
-                  {unreadNewsCount > 0 && (
-                    <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9px] font-black text-white leading-tight shrink-0">
-                      N{unreadNewsCount}
+                  <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">트로피함</span>
+                  <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight shrink-0">
+                    {liveTrophyItems.length}
+                  </span>
+                  {hasNewTrophies && (
+                    <span className="rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0 animate-pulse">
+                      NEW
                     </span>
                   )}
                 </button>
-              )}
-            </nav>
+              </div>
+            </div>
           );
         })()}
 
@@ -2179,6 +2224,9 @@ export function SeasonDashboard() {
           open={newsModalOpen}
           feed={season.newsFeed}
           clubName={state.userClub.name}
+          managerAvatar={state.manager.avatar}
+          clubPrimaryColor={state.userClub.primaryColor}
+          clubSecondaryColor={state.userClub.secondaryColor}
           onClose={() => setNewsModalOpen(false)}
           onMarkRead={markNewsRead}
         />

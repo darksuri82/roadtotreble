@@ -1,5 +1,27 @@
 import type { CommunityBoardTag } from '../types/dynasty';
 
+/**
+ * Natural Korean particle helper (`은/는`, `이/가`, `을/를`, `과/와`).
+ */
+export function josa(
+  word: string,
+  pair: '은/는' | '이/가' | '을/를' | '과/와',
+): string {
+  const trimmed = (word ?? '').trim();
+  if (!trimmed) return pair.split('/')[1];
+  const lastChar = trimmed.charCodeAt(trimmed.length - 1);
+  let hasBatchim = false;
+  if (lastChar >= 0xac00 && lastChar <= 0xd7a3) {
+    hasBatchim = (lastChar - 0xac00) % 28 !== 0;
+  } else {
+    // Digits / Latin endings
+    const ch = trimmed[trimmed.length - 1].toLowerCase();
+    hasBatchim = /[013678lmnr]/.test(ch);
+  }
+  const [withB, withoutB] = pair.split('/');
+  return `${trimmed}${hasBatchim ? withB : withoutB}`;
+}
+
 export const COMMUNITY_HANDLES = [
   'ㅇㅇ(223.38)',
   'ㅇㅇ(118.235)',
@@ -33,6 +55,14 @@ export const COMMUNITY_HANDLES = [
   'xG신봉자',
   '골키퍼만본다',
   '역습딸깍단',
+  '유스맘단장',
+  '보드진사퇴추진위',
+  '낭만축구수호자',
+  '이적시장새벽반',
+  '재계약협상단장',
+  '등번호불태움',
+  '90분극장단',
+  '히어위고속보통',
 ] as const;
 
 export interface CommunityTemplateContext {
@@ -62,6 +92,9 @@ export interface CommunityTemplateContext {
   remAdapt: number;
   nextWinRound: number;
   streak: number;
+  feeM?: number;
+  fromClub?: string;
+  formerSummary?: string;
 }
 
 export interface CommunityPostTemplate {
@@ -200,7 +233,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `이게 진짜 뼈 때리는 정론이네 ㅇㅈ 개추 박고 간다` },
       { text: `다음 라운드는 포메이션이라도 한 번 비틀어서 노출도 좀 빼자` },
-      { text: `ㄴ ㄹㅇ 1경기만 변주해도 AI 파훼 확 줄어드는데 왜 고집을 부리냐`, isReply: true },
+      { text: `ㄴ ㄹㅇ 1경기만 변주해도 상대 팀 파훼가 확 줄어드는데 왜 고집을 부리냐`, isReply: true },
     ],
   },
   {
@@ -607,25 +640,26 @@ export const TRAINING_AND_VET_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: (c) =>
       `나이 ${c.playerAge}살에 벌써 OVR ${c.playerOvr} 찍고 주전 뛰는 거 실화냐 ㅋㅋㅋ 다음 오프시즌 지나면 몸값 천정부지로 뛸 텐데 지금 노려봐야 되는 거 아님?`,
     comments: () => [
-      { text: `저런 놈은 AI도 절대 쉽게 안 놔줌 ㅋㅋ 하이재킹 각오하고 찔러야 됨` },
+      { text: `저런 놈은 원소속 구단도 절대 쉽게 안 놔줌 ㅋㅋ 하이재킹 각오하고 찔러야 됨` },
       { text: `우리 팀 유스 아카데미에서도 80초반 초신성 한 명만 떠줬으면 좋겠다 ㅠㅠ` },
     ],
   },
 ];
 
-/** 10. Official Transfer / AI Big Deal (4 angles) */
+/** 10. Official Transfer / World Big Deal (4 angles) */
 export const TRANSFER_DEAL_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'td-1',
     boardTag: '갈드컵',
     hotWeight: 2,
-    title: (c) => `[오피셜 반응] ${c.club}, ${c.otherClub}에서 ${c.player}(${c.playerOvr}) 빼온 거 밸붕 아니냐??`,
+    title: (c) => `[오피셜 반응] ${c.club}, ${c.otherClub}에서 ${josa(c.player, '을/를')} 빼온 거 밸붕 아니냐??`,
     body: (c) =>
-      `아니 이적시장 열리자마자 ${c.player}을 털어가네 ㅋㅋㅋ ${c.otherClub} 보드진 대체 뭐함? 이 정도면 리그 우승 경쟁 끝난 거 아니냐고 ㄹㅇ`,
+      `아니 이적시장 열리자마자 ${josa(c.player, '을/를')} 털어가네 ㅋㅋㅋ ${c.otherClub} 보드진 대체 뭐함? 이 정도면 리그 우승 경쟁 끝난 거 아니냐고 ㄹㅇ`,
     comments: () => [
       { text: `돈으로 다 찍어누르네 ㅋㅋ FFP 조사 들어가야 되는 거 아님?` },
       { text: `ㄴ 배아프면 너네도 데려오든가 ㅋㅋ 어림도 없지`, isReply: true },
       { text: `적응기 동안 폼 안 올라오면 바로 먹튀각 잡힘 두고 보자 ㅋ` },
+      { text: `솔직히 스쿼드 빈자리 정확히 메운 프런트 완승임` },
     ],
   },
   {
@@ -637,18 +671,20 @@ export const TRANSFER_DEAL_TEMPLATES: readonly CommunityPostTemplate[] = [
       `진짜 데려올 줄은 몰랐는데 프런트 협상력 미쳤네 ㅋㅋㅋ 기존 스쿼드에 ${c.player}까지 얹어놓으면 상대 수비수들 어쩌라는 거임`,
     comments: (c) => [
       { text: `${c.otherClub} 팬들 지금 뒷목 잡고 쓰러졌을 듯 ㅋㅋㅋㅋㅋ` },
-      { text: `어서 와라 ${c.player}!! 적응기 3경기만 빨리 털고 리그 찢어보자` },
+      { text: `어서 와라 ${c.player}!! 적응기만 빨리 털고 리그 찢어보자` },
+      { text: `ㄴ 유니폼 마킹 바로 주문 넣었다 ㄹㅇ`, isReply: true },
     ],
   },
   {
     id: 'td-3',
     boardTag: '이적루머',
-    title: (c) => `[라이벌 빅딜] ${c.otherClub}으로 ${c.otherPlayer}(OVR ${c.playerOvr}) 이적 실화냐 ㅋㅋ`,
+    title: (c) => `[경쟁 구단 빅딜] ${c.otherClub}, ${josa(c.otherPlayer, '을/를')}(OVR ${c.playerOvr}) 전격 영입 실화냐 ㅋㅋ`,
     body: (c) =>
-      `아니 라이벌 구단이 기어코 ${c.otherPlayer}를 품어버렸네 ㄷㄷ 이제 쟤네랑 맞대결할 때마다 골치 아파지겠다 진심`,
+      `아니 경쟁 구단이 기어코 ${josa(c.otherPlayer, '을/를')} 품어버렸네 ㄷㄷ 이제 쟤네랑 맞대결할 때마다 골치 아파지겠다 진심`,
     comments: () => [
       { text: `전담 마크 걸고 중원부터 압박하면 충분히 막음 쫄지 마라` },
-      { text: `ㄴ 그래도 라이벌 구단들이 진짜 리빌딩하는 거 보니까 3시즌 왕조 맛 확 사네 ㅋㅋ`, isReply: true },
+      { text: `ㄴ 그래도 경쟁 구단들이 진짜 전력 보강하는 거 보니까 3시즌 왕조 맛 확 사네 ㅋㅋ`, isReply: true },
+      { text: `저 팀 이번 시즌 우승 작정했네 ㄷㄷ` },
     ],
   },
 ];
@@ -660,10 +696,11 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '실시간',
     title: (c) => `야 ${c.streak}경기째 ${c.formation}·${c.tacticName}만 돌리는데 상대가 모를 수가 있냐??`,
     body: () =>
-      `현지 분석 칼럼 보니까 라이벌 감독들이 이미 우리 빌드업 루트 다 외워놨다더라 ㅋㅋㅋ 강팀 만나서 전반부터 카운터 쳐맞기 전에 한 번만 변주하자 제발`,
+      `현지 분석 칼럼 보니까 경쟁 구단 감독들이 이미 우리 빌드업 루트 다 외워놨다더라 ㅋㅋㅋ 강팀 만나서 전반부터 카운터 쳐맞기 전에 한 번만 변주하자 제발`,
     comments: () => [
       { text: `ㄹㅇ 포메이션이나 전술 딱 1경기만 바꿔도 노출도 확 떨어지던데` },
-      { text: `명장 AI 만나서 파훼 터지면 진짜 답도 없더라 미리미리 돌려라` },
+      { text: `상대 명장 만나서 전술 파훼 터지면 진짜 답도 없더라 미리미리 돌려라` },
+      { text: `ㄴ 후반 2D 중계에서 템포랑 전담 마크라도 꼭 손대라`, isReply: true },
     ],
   },
   {
@@ -671,10 +708,221 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '개념글',
     title: (c) => `[경고] ${c.club} 전술 패턴 완전 노출… 다음 강팀전 카운터 주의보`,
     body: (c) =>
-      `${c.tacticName} 위력이 좋은 건 맞는데 ${c.streak}연속 똑같이 쓰면 AI가 학습하고 들어옴. 하위권 상대로 플랜 B 한 번 시험해 보는 게 이득임`,
+      `${c.tacticName} 위력이 좋은 건 맞는데 ${c.streak}연속 똑같이 쓰면 상대 분석팀이 완벽히 대비하고 들어옴. 하위권 상대로 플랜 B 한 번 시험해 보는 게 이득임`,
     comments: () => [
       { text: `3-2-4-1이나 4-2-3-1로 한 경기만 돌려도 숨통 트이더라` },
       { text: `전술 마스터리 수석 코치 데려오면 노출도 부담도 확 줄어들던데 꿀팁` },
+      { text: `ㄴ 플랜 B 없는 팀은 38라운드 끝까지 못 버틴다 ㅇㅈ`, isReply: true },
+    ],
+  },
+];
+
+/** 12. Rival Betrayal (Former User Player Joining Rival Club — Explosive Main Drama) */
+export const RIVAL_BETRAYAL_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'rb-1',
+    boardTag: '갈드컵',
+    hotWeight: 2,
+    title: (c) => `[충격 배신] ${c.club} 출신 ${c.player}, 하필 ${c.otherClub} 유니폼 입었다 ㄷㄷㄷ`,
+    body: (c) =>
+      `아니 갈 데가 없어서 하필 라이벌 ${c.otherClub}으로 가냐?? ${c.formerSummary ?? `${c.club}에서 한솥밥 먹던 핵심`}이었는데 배신감 미쳤네 진짜. 다음 홈경기 야유 예약 완료다`,
+    comments: (c) => [
+      { text: `우리 팀에서 키워놨더니 라이벌로 가네 ㅋㅋㅋ 역대급 배신자 등극` },
+      { text: `야유 예약 완료. 다음 맞대결 때 전담 마크로 아예 지워버려라!!` },
+      { text: `ㄴ 등번호 마킹한 유니폼 당장 옷장 구석에 쳐박았다 ㄹㅇ`, isReply: true },
+      { text: `${c.otherClub} 팬인데 꿀매물 감사합니다~ 친정팀 상대로 골 넣으면 개꿀잼이겠네 ㅋ` },
+      { text: `ㄴ 어어 어그로 차단 ㅅㄱ. 우리 경기장 오면 90분 내내 야유 맛 좀 봐라`, isReply: true },
+    ],
+  },
+  {
+    id: 'rb-2',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `${josa(c.player, '이/가')} ${c.otherClub}으로 갔다는 소식 듣고 멘탈 나간 ${c.club} 팬들.txt`,
+    body: (c) =>
+      `${c.formerSummary ?? `우리 팀 유니폼 입고 뛰던 선수`}가 결국 ${c.otherClub} 오피셜 띄웠음. 이제 우승 경쟁 직접 맞대결에서 적으로 만나야 된다는 게 제일 빡친다`,
+    comments: (c) => [
+      { text: `재계약비 아끼다 라이벌 전력만 올려준 거 아니냐 보드진 반성해라;;` },
+      { text: `ㄴ 에휴 샐러리·재계약비 감당 안 돼서 보낸 건데 하필 ${c.otherClub}이 낚아채네 ㅠㅠ`, isReply: true },
+      { text: `프로 세계라 이해는 하는데 친정팀 상대로 세리머니만 하지 마라 진심` },
+      { text: `다음 맞대결 시청률 폭발 예약이네 ㅋㅋㅋ 복수전 간다` },
+    ],
+  },
+  {
+    id: 'rb-3',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `솔직히 ${c.player} ➔ ${c.otherClub} 이적, 우리 팀이 손해냐 이득이냐?`,
+    body: (c) =>
+      `감정적으로는 개빡치는데 냉정하게 스탯이랑 나이·계약 조건 따져보자. ${c.formerSummary ?? `${c.club} 시절 활약`} 생각하면 아깝긴 한데, 이 돈으로 더 젊은 에이스 키우면 우리가 이길 수도 있음`,
+    comments: (c) => [
+      { text: `냉정한 척하지 마라 ㅋㅋㅋ ${c.otherClub} 유니폼 입은 사진 보자마자 혈압 올랐잖아` },
+      { text: `우리가 더 좋은 성적 내서 ${c.player} 이적 후회하게 만드는 게 최고의 복수임` },
+      { text: `ㄴ 맞말 개추! 맞대결 때 ${c.player} 평점 5점대 만들어주자`, isReply: true },
+      { text: `근데 ${c.otherClub} 전술이랑 ${c.player} 스타일 은근 잘 맞아서 경계해야 됨` },
+    ],
+  },
+];
+
+/** 13. World Inter-Club Blockbuster Transfers (Mid-season & Offseason) */
+export const WORLD_BIG_TRANSFER_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'wbt-1',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `[유럽 빅딜] ${c.otherClub}, ${c.fromClub ?? '타 구단'}에서 ${c.otherPlayer}(OVR ${c.playerOvr}) 전격 영입!`,
+    body: (c) =>
+      `추정 이적료 ${c.feeM && c.feeM > 0 ? `€${c.feeM}M` : 'FA 자유계약'} 규모로 ${josa(c.otherPlayer, '이/가')} ${c.otherClub} 유니폼을 입었다. 이적시장 마감 직전 터진 대형 오피셜에 유럽 전역이 들썩이는 중`,
+    comments: (c) => [
+      { text: `${c.otherClub} 또 핵심 포지션 긁어가네 ㅋㅋㅋ 이번 시즌 우승 작정했냐` },
+      { text: `${c.fromClub ?? '전 소속팀'} 팬들 지금 뒷목 잡고 쓰러졌을 듯 ㅠㅠ` },
+      { text: `ㄴ 이적료 두둑하게 챙겼으니 유망주 리빌딩 들어가겠지 뭐`, isReply: true },
+      { text: `우리 팀이랑 챔스나 리그에서 만나면 진짜 빡세겠네 ㄷㄷ` },
+    ],
+  },
+  {
+    id: 'wbt-2',
+    boardTag: '이적루머',
+    title: (c) => `[이적 결산] ${c.otherClub}에 ${c.otherPlayer}(OVR ${c.playerOvr}) 합류… 판도 흔들리나`,
+    body: (c) =>
+      `취약 포지션이던 자리를 단숨에 ${c.otherPlayer}로 채워버렸네. 단순 이름값이 아니라 팀 밸런스 자체가 한 단계 올라갈 영입이라 상위권 판도 요동칠 각`,
+    comments: (c) => [
+      { text: `저런 알짜 보강 보니까 우리도 가만히 있으면 안 되겠다` },
+      { text: `스탯 보니까 ${c.otherClub} 전술에 딱 들어맞는 유형이더라 무섭네` },
+      { text: `ㄴ 그래도 시너지랑 조직력은 우리 팀이 한 수 위임 쫄지 마라`, isReply: true },
+    ],
+  },
+  {
+    id: 'wbt-3',
+    boardTag: '갈드컵',
+    title: (c) => `야 ${c.otherClub} ${josa(c.otherPlayer, '을/를')} 데려왔던데 우리 팀보다 세졌냐?`,
+    body: (c) =>
+      `이적시장 끝나고 로스터 업데이트된 거 보니까 ${c.otherClub} 라인업 장난 아니네 ㅋㅋㅋ ${c.club} 입장에서 제일 까다로운 대항마 등극한 듯`,
+    comments: (c) => [
+      { text: `이름값만 보면 무서운데 결국 경기장에서 붙어봐야 앎` },
+      { text: `맞대결 때 ${c.otherPlayer} 전담 마크 딱 걸어주면 알아서 잠잠해짐` },
+      { text: `ㄴ 타 구단들도 이렇게 계속 강해져야 왕조 도전할 맛 나지 ㄹㅇ`, isReply: true },
+    ],
+  },
+];
+
+/** 14. Late-Season Expiring Contract Drama & Loyalty Discount */
+export const FA_CONTRACT_DRAMA_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'fa-1',
+    boardTag: '이적루머',
+    hotWeight: 2,
+    title: (c) => `[재계약 비보] ${c.club} 핵심 ${c.player}, 시즌 종료 후 계약 만료… 빅클럽들 군침`,
+    body: (c) =>
+      `현지 소식통에 따르면 ${josa(c.player, '과/와')} 구단 간 재계약 협상이 아직 타결되지 않았다. 오프시즌 재계약비를 미리 확보해두지 않으면 공짜 FA로 라이벌 구단에 뺏길 수도 있다는 경고`,
+    comments: (c) => [
+      { text: `제발 현금 아껴놔라!! ${c.player} 공짜로 라이벌한테 뺏기면 진짜 피눈물 난다` },
+      { text: `직접 각성시켜 키운 선수면 충성도 30% 할인 들어가서 그나마 숨통 트인다더라` },
+      { text: `ㄴ 그래도 핵심 4~5명 동시에 만료되면 1~2명은 눈물 머금고 포기해야 됨 ㅠㅠ`, isReply: true },
+      { text: `우승 상금 많이 타서 여름 재계약 실탄부터 채우자!!` },
+    ],
+  },
+  {
+    id: 'fa-2',
+    boardTag: '실시간',
+    title: (c) => `솔직히 오프시즌 재계약 때 ${c.player} 무조건 잡아야 됨 vs 보내고 리빌딩`,
+    body: () =>
+      `시즌 막판으로 갈수록 재계약 협상 얘기가 슬슬 나오네. 우승 상금으로 다 잡으면 여름 이적 자금이 바닥날 텐데 감독의 선택이 제일 중요할 듯`,
+    comments: () => [
+      { text: `에이스는 무조건 잡아야지! 대체자 구하는 게 더 비쌈` },
+      { text: `아님 노장이나 출전 불만 있는 애는 과감히 FA로 보내고 보스만·바이아웃 노리는 게 이득` },
+      { text: `ㄴ 근데 보낸 선수가 같은 리그 라이벌로 들어가면 멘탈 터진다 조심해라 ㅋㅋ`, isReply: true },
+    ],
+  },
+];
+
+/** 15. Summer Bosman FA & Relegation Buyout Sale */
+export const BOSMAN_BUYOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'bb-1',
+    boardTag: '이적루머',
+    hotWeight: 2,
+    title: (c) => `[여름 특가 예고] 추락한 ${c.otherClub} 에이스 ${c.otherPlayer}, 바이아웃 €${c.feeM ?? 45}M 발동 임박!`,
+    body: (c) =>
+      `리그 최하위권으로 추락한 ${c.otherClub}의 핵심 ${c.otherPlayer}(OVR ${c.playerOvr})에게 방출 조항이 열린다. 정가보다 훨씬 싼 꿀매물이라 유럽 빅클럽 간 하이재킹 전쟁이 불가피할 전망`,
+    comments: (c) => [
+      { text: `NFS 풀리고 바이아웃 €${c.feeM ?? 45}M이면 진짜 미친 혜자 매물이네 ㄷㄷ` },
+      { text: `원소속 구단 협상 100% 통과 대신 빅클럽 하이재킹 확률 개높다더라 현금 여유 챙겨라` },
+      { text: `ㄴ 여름 이적시장 열리자마자 바이아웃 탭부터 달려간다 ㅋㅋ`, isReply: true },
+    ],
+  },
+  {
+    id: 'bb-2',
+    boardTag: '개념글',
+    title: () => `이번 여름 보스만 자유계약 FA 시장 대어 떴다던데 누구 노릴 거임?`,
+    body: () =>
+      `이적료 €0M에 계약금만 내고 데려오는 보스만 FA 시장이 열린다. 베테랑 즉시전력감부터 재기 노리는 20대 초반 원석, 그리고 빅클럽 2~3곳과 경매 붙는 초특급 보스만 대어까지 라인업 빵빵함`,
+    comments: () => [
+      { text: `재계약비로 현금 빠듯할 때 베테랑 FA나 20대 원석 주워오면 개꿀이더라` },
+      { text: `보스만 대어는 무조건 입찰 전쟁 붙던데 현금 넉넉할 때만 들어가라 ㅋㅋ` },
+      { text: `ㄴ 취약 포지션은 €8M 포지션 스카우팅 돌리는 것도 은근 꿀팁임`, isReply: true },
+    ],
+  },
+];
+
+/** 16. Dramatic Comeback / 85'+ Late Winner */
+export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'dc-1',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `[극장골 미쳤다!!] ${c.opp}전 ${c.score} 종료 직전 대폭발에 경기장 지붕 날아감 ㄷㄷ`,
+    body: (c) =>
+      `다 끝난 줄 알고 TV 끄려는데 ${josa(c.mom, '이/가')} 막판 극장골 꽂아넣네 ㅋㅋㅋㅋ 진짜 심장 멎는 줄 알았다. 이게 바로 우승하는 팀의 위닝 멘탈리티지`,
+    comments: () => [
+      { text: `새벽에 소리 질렀다가 옆집에서 벽 두드림 ㅋㅋㅋㅋㅋ 죄송합니다!!` },
+      { text: `후반 막판 총공세 누른 감독 승부수가 그대로 적중했네 ㄹㅇ` },
+      { text: `ㄴ 상대 팬들 지금 바닥에 주저앉아 있을 듯 ㅋㅋㅋ 꿀잠 잔다`, isReply: true },
+      { text: `이런 경기 한 번 이기면 팀 사기 하늘 뚫고 올라감` },
+    ],
+  },
+  {
+    id: 'dc-2',
+    boardTag: '실시간',
+    hotWeight: 2,
+    title: (c) => `오늘 ${c.club} vs ${c.opp} (${c.score}) 올해 최고의 명경기 선정 완료`,
+    body: (c) =>
+      `끝까지 포기 안 하고 몰아붙여서 결국 승점 3점 낚아채네 ㅋㅋㅋ ${c.mom}(평점 ${c.momRating}) 코너플래그 슬라이딩 세리머니 보고 소름 돋았다`,
+    comments: () => [
+      { text: `진짜 영화 시나리오 써도 이 정도로는 못 쓴다 ㄷㄷ` },
+      { text: `우승 다큐멘터리 찍으면 오늘 경기가 무조건 하이라이트 1번임` },
+      { text: `ㄴ 다음 시즌 트로피 보관함에 컵 하나 더 추가할 기세다`, isReply: true },
+    ],
+  },
+];
+
+/** 17. Youth Graduate Debut & Touchline Tactics */
+export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'yd-1',
+    boardTag: '개념글',
+    title: (c) => `[유스 맘 오열] 성골 아카데미 출신 ${c.player}(${c.playerAge}세), 1군 무대 완벽 안착!`,
+    body: (c) =>
+      `구단 유스 출신 ${josa(c.player, '이/가')} 벌써 1군에서 당당히 자기 몫을 해내고 있다. 심지어 성골 유스는 3시즌 내내 재계약 압박도 면제라 왕조 구단의 진짜 보물임`,
+    comments: () => [
+      { text: `역시 남의 팀 선수 사 오는 것보다 직접 키운 성골이 제일 낭만 있지 ㅠㅠ` },
+      { text: `훈련장 슬롯 하나 박아주고 시너지 4선 맞춰주면 +8 대각성도 노릴 만함!` },
+      { text: `ㄴ 성골 유스 각성 터지면 구단 레전드 등극 확정이지 ㄹㅇ`, isReply: true },
+    ],
+  },
+];
+
+export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'tt-1',
+    boardTag: '개념글',
+    title: (c) => `[전술 칼럼] ${c.club} 감독의 터치라인 수싸움, ${c.opp} 에이스를 완벽히 지우다`,
+    body: (c) =>
+      `${c.formation} 기반 ${c.tacticName} 운영에 경기 중 전담 마크와 템포 조절이 칼같이 들어갔다. 체력 소모 타이밍에 맞춘 교체 카드까지 교과서적인 지휘`,
+    comments: () => [
+      { text: `상대 핵심 에이스 공 한 번 제대로 못 잡는 거 보고 감탄했음` },
+      { text: `후반 65분쯤 리드 잡자마자 잠그기 전환하는 판단력 지렸네` },
+      { text: `ㄴ 괜히 총공세 유지하다 동점골 먹히는 초보 감독들이랑 급이 다름`, isReply: true },
     ],
   },
 ];

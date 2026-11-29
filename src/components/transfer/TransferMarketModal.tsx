@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Crown,
   Dices,
+  Flame,
   Handshake,
   Inbox,
   Info,
@@ -13,6 +14,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
+  Target,
   TrendingDown,
   TrendingUp,
   Users,
@@ -39,6 +41,7 @@ import {
   isPlayerActivelyInjured,
 } from '../../engine/conditionEngine';
 import { ALL_CLUBS_WITH_LEAGUE } from '../../engine/dataLoader';
+import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import {
   evaluatePositionFit,
@@ -55,7 +58,11 @@ import {
   evaluateTradePackage,
   selectAutoFillerPlayers,
 } from '../../engine/transferEngine';
-import { validateSquad16Integrity } from '../../engine/offseasonEngine';
+import {
+  countSquadGoalkeepers,
+  POSITION_SCOUT_COST_M,
+  validateSquad16Integrity,
+} from '../../engine/offseasonEngine';
 import { useGame } from '../../store/GameContext';
 import type {
   FormationId,
@@ -92,7 +99,7 @@ interface TransferMarketModalProps {
   mode?: 'season' | 'offseason';
 }
 
-type MarketTab = 'explore' | 'incoming' | 'tactics';
+type MarketTab = 'explore' | 'bosman' | 'buyout' | 'incoming' | 'tactics';
 type PosFilter = 'ALL' | Position;
 type PickerViewMode = 'formation' | 'list';
 
@@ -285,6 +292,8 @@ function TransferMarketModalInner({
     offseasonAttemptSummerTrade,
     offseasonResolveHijack,
     offseasonEmergencyFill,
+    offseasonSignBosman,
+    offseasonTriggerBuyout,
   } = useGame();
 
   const isOffseasonMode = mode === 'offseason';
@@ -317,6 +326,7 @@ function TransferMarketModalInner({
               success:
                 off.summerLastMessage.startsWith('✅') ||
                 off.summerLastMessage.startsWith('🔥') ||
+                off.summerLastMessage.startsWith('🎯') ||
                 off.summerLastMessage.startsWith('긴급'),
               targetPlayer: dummyPlayer,
               outPlayer: dummyPlayer,
@@ -360,6 +370,11 @@ function TransferMarketModalInner({
   ).length;
 
   const [activeTab, setActiveTab] = useState<MarketTab>('explore');
+  const [scoutPos, setScoutPos] = useState<Position>('FW');
+  const [selectedBosmanId, setSelectedBosmanId] = useState<string | null>(null);
+  const [selectedBuyoutId, setSelectedBuyoutId] = useState<string | null>(null);
+  const [specialReleaseSlot, setSpecialReleaseSlot] = useState<SlotRef | null>(null);
+  const [specialSoleGkNotice, setSpecialSoleGkNotice] = useState<string | null>(null);
   const [tacticsSelectedSlot, setTacticsSelectedSlot] =
     useState<SlotRef | null>(null);
   const [pickerViewMode, setPickerViewMode] =
@@ -914,6 +929,129 @@ function TransferMarketModalInner({
     ],
   );
 
+  const bosmanPool = useMemo(
+    () => (isOffseasonMode && off?.bosmanPool ? off.bosmanPool : []),
+    [isOffseasonMode, off?.bosmanPool],
+  );
+  const buyoutTargets = useMemo(
+    () => (isOffseasonMode && off?.buyoutTargets ? off.buyoutTargets : []),
+    [isOffseasonMode, off?.buyoutTargets],
+  );
+  const availableBosmanCount = useMemo(
+    () => bosmanPool.filter((b) => b.status === 'available').length,
+    [bosmanPool],
+  );
+  const availableBuyoutCount = useMemo(
+    () => buyoutTargets.filter((b) => b.status === 'available').length,
+    [buyoutTargets],
+  );
+  const selectedBosman = useMemo(
+    () =>
+      bosmanPool.find(
+        (b) => b.id === selectedBosmanId && b.status === 'available',
+      ) ?? null,
+    [bosmanPool, selectedBosmanId],
+  );
+  const selectedBuyout = useMemo(
+    () =>
+      buyoutTargets.find(
+        (b) => b.id === selectedBuyoutId && b.status === 'available',
+      ) ?? null,
+    [buyoutTargets, selectedBuyoutId],
+  );
+
+  const activeSpecialTarget: {
+    kind: 'bosman' | 'buyout';
+    player: Player;
+    costM: number;
+  } | null = useMemo(() => {
+    if (activeTab === 'bosman' && selectedBosman) {
+      return {
+        kind: 'bosman',
+        player: selectedBosman.player,
+        costM: selectedBosman.signingBonusM,
+      };
+    }
+    if (activeTab === 'buyout' && selectedBuyout) {
+      return {
+        kind: 'buyout',
+        player: selectedBuyout.player,
+        costM: selectedBuyout.buyoutFeeM,
+      };
+    }
+    return null;
+  }, [activeTab, selectedBosman, selectedBuyout]);
+
+  const specialSwapPreview = useMemo(() => {
+    if (!activeSpecialTarget) return null;
+    const outSlot = isOffseasonEmptySlotMode
+      ? firstEmptySlotRef
+      : specialReleaseSlot;
+    if (!outSlot) return null;
+    return computeTradeSwapPreview({
+      formationId: state.formation,
+      starters: state.starters,
+      bench: state.bench,
+      outSlots: [outSlot],
+      inItems: [{ player: activeSpecialTarget.player, isFiller: false }],
+      tactic: activeTactic,
+      managerTraitId: state.manager.traitId,
+      staffCoachId,
+      ffpChemPenalty,
+      beforeChemistry: chemistry,
+      beforeRatings: teamRatings,
+      cashBeforeM: availableCashM,
+      cashOfferM: activeSpecialTarget.costM,
+      allowEmptySlotInsert: isOffseasonEmptySlotMode,
+    });
+  }, [
+    activeSpecialTarget,
+    isOffseasonEmptySlotMode,
+    firstEmptySlotRef,
+    specialReleaseSlot,
+    state.formation,
+    state.starters,
+    state.bench,
+    activeTactic,
+    state.manager.traitId,
+    staffCoachId,
+    ffpChemPenalty,
+    chemistry,
+    teamRatings,
+    availableCashM,
+  ]);
+
+  const userGkCount = useMemo(
+    () => countSquadGoalkeepers(state.starters, state.bench),
+    [state.starters, state.bench],
+  );
+
+  const handleSpecialPitchSlotClick = (
+    area: 'starter' | 'bench',
+    index: number,
+  ) => {
+    const clicked = area === 'starter' ? state.starters[index] : state.bench[index];
+    if (!clicked) return;
+    if (isOffseasonEmptySlotMode || !activeSpecialTarget) {
+      setInspectedPlayer(clicked);
+      return;
+    }
+    const isSoleGkLocked =
+      clicked.position === 'GK' &&
+      userGkCount <= 1 &&
+      activeSpecialTarget.player.position !== 'GK';
+    if (isSoleGkLocked) {
+      setSpecialSoleGkNotice('팀의 유일한 골키퍼(GK)는 방출할 수 없습니다.');
+      return;
+    }
+    setSpecialSoleGkNotice(null);
+    setSpecialReleaseSlot((prev) =>
+      prev && prev.area === area && prev.index === index
+        ? null
+        : { area, index },
+    );
+  };
+
   const inspectedBreakdown = useMemo(() => {
     if (!inspectedPlayer) return null;
     return buildPlayerCompetitionBreakdown(inspectedPlayer.id, season, null);
@@ -947,6 +1085,16 @@ function TransferMarketModalInner({
     } else {
       transferSpinClubs();
     }
+    setActiveReelIdx(0);
+    setCounterOfferClub(null);
+    resetTradeBuilder();
+  };
+
+  const handlePositionScoutSpin = (pos: Position) => {
+    if (!isOffseasonMode || animating || availableCashM < POSITION_SCOUT_COST_M) return;
+    setLockedCount(0);
+    setAnimating(true);
+    offseasonSpinSummerClubs(pos);
     setActiveReelIdx(0);
     setCounterOfferClub(null);
     resetTradeBuilder();
@@ -1148,10 +1296,10 @@ function TransferMarketModalInner({
 
   const shellContent = (
     <div
-      className={`flex flex-col overflow-hidden bg-[#0e1522] border border-slate-800 shadow-2xl ${
+      className={`flex flex-col bg-[#0e1522] border border-slate-800 shadow-2xl ${
         embedded
           ? 'w-full rounded-2xl'
-          : 'modal-panel w-full max-w-6xl rounded-2xl'
+          : 'modal-panel overflow-hidden w-full max-w-6xl rounded-2xl'
       }`}
     >
       {/* Top Header */}
@@ -1302,6 +1450,50 @@ function TransferMarketModalInner({
             </span>
           )}
         </button>
+        {isOffseasonMode && (
+          <>
+            <button
+              id="offseason-bosman-tab"
+              type="button"
+              onClick={() => {
+                setSpecialReleaseSlot(null);
+                setSpecialSoleGkNotice(null);
+                setActiveTab('bosman');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeTab === 'bosman'
+                  ? 'bg-teal-950/80 text-teal-100 border border-teal-400/60 shadow-sm'
+                  : 'bg-slate-900/70 text-slate-300 border border-slate-800 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-teal-300" />
+              자유계약 FA
+              <span className="rounded-full bg-teal-500/20 border border-teal-400/40 px-1.5 py-px text-[10px] font-black text-teal-200 tabular-nums">
+                {availableBosmanCount}
+              </span>
+            </button>
+            <button
+              id="offseason-buyout-tab"
+              type="button"
+              onClick={() => {
+                setSpecialReleaseSlot(null);
+                setSpecialSoleGkNotice(null);
+                setActiveTab('buyout');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                activeTab === 'buyout'
+                  ? 'bg-orange-950/80 text-orange-100 border border-orange-400/60 shadow-sm'
+                  : 'bg-slate-900/70 text-slate-300 border border-slate-800 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5 text-orange-400" />
+              강등·추락 바이아웃
+              <span className="rounded-full bg-orange-500/20 border border-orange-400/40 px-1.5 py-px text-[10px] font-black text-orange-200 tabular-nums">
+                {availableBuyoutCount}
+              </span>
+            </button>
+          </>
+        )}
         {!isOffseasonMode && (
           <button
             id="incoming-trade-offers-tab"
@@ -1361,12 +1553,33 @@ function TransferMarketModalInner({
         </div>
       </div>
 
-      {/* Scrollable Body */}
-      <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4">
-        {/* Big-Club Transfer Hijacking Intercept Banner */}
+      {/* Scrollable Body (Unwrapped when embedded inside OffseasonWizard to prevent double scroll traps!) */}
+      <div
+        className={
+          embedded
+            ? 'p-3.5 sm:p-5 space-y-4'
+            : 'modal-scroll flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4'
+        }
+      >
+        {/* Big-Club Transfer Hijacking / Bosman Bidding War Banner */}
         {tm.pendingHijack && (
           <div className="rounded-2xl border-2 border-rose-500/75 bg-rose-950/45 px-4 py-3.5 space-y-2.5">
             <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-rose-600/90 px-2 py-0.5 text-[10px] font-black text-white whitespace-nowrap">
+                  {tm.pendingHijack.isBosmanAuction
+                    ? '🔥 보스만 대어 입찰 전쟁'
+                    : tm.pendingHijack.isBuyoutDeal
+                      ? '⚡ 바이아웃 하이재킹'
+                      : '🚨 빅클럽 하이재킹'}
+                </span>
+                {tm.pendingHijack.competingClubNames &&
+                  tm.pendingHijack.competingClubNames.length > 0 && (
+                    <span className="text-[11px] font-bold text-amber-200">
+                      경쟁 구단: {tm.pendingHijack.competingClubNames.join(' · ')}
+                    </span>
+                  )}
+              </div>
               <div className="text-xs sm:text-sm font-black text-rose-200 break-keep">
                 {tm.pendingHijack.headline}
               </div>
@@ -1389,8 +1602,11 @@ function TransferMarketModalInner({
                 }
                 className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
-                🔥 +€{tm.pendingHijack.matchCashRequiredM}M 추가 현금 맞불 (보유 €
-                {availableCashM}M)
+                🔥 +€{tm.pendingHijack.matchCashRequiredM}M 추가{' '}
+                {tm.pendingHijack.isBosmanAuction ? '계약금 맞불' : '현금 맞불'} (총 €
+                {tm.pendingHijack.originalCashOfferM +
+                  tm.pendingHijack.matchCashRequiredM}
+                M / 보유 €{availableCashM}M)
               </button>
               <button
                 type="button"
@@ -1432,6 +1648,477 @@ function TransferMarketModalInner({
                   </p>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ═══════════════ OFFSEASON SPECIAL TAB A: BOSMAN FREE AGENTS ═══════════════ */}
+        {isOffseasonMode && activeTab === 'bosman' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left: Our Squad Pitch + Live Swap Preview */}
+            <div className="lg:col-span-5 space-y-3">
+              <div className="rounded-xl border border-teal-500/35 bg-[#0a131b] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-black text-teal-200">
+                    {isOffseasonEmptySlotMode
+                      ? `빈자리 ${16 - userSquadPlayers.length}석 · 이적료 €0 즉시 합류`
+                      : selectedBosman
+                        ? '16/16 만석 · 방출할 선수를 피치/벤치에서 클릭하세요'
+                        : '우측 자유계약 FA 선수를 클릭해 시너지 프리뷰 확인'}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+                    {userSquadPlayers.length}/16명 · GK {userGkCount}
+                  </span>
+                </div>
+                {specialSoleGkNotice && (
+                  <div className="rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-200">
+                    ⚠️ {specialSoleGkNotice}
+                  </div>
+                )}
+                <PitchBoard
+                  formation={state.formation}
+                  starters={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.previewStarters
+                      : state.starters
+                  }
+                  bench={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.previewBench
+                      : state.bench
+                  }
+                  chemistry={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.afterChemistry
+                      : chemistry
+                  }
+                  managerTraitId={state.manager.traitId}
+                  tactic={activeTactic}
+                  selectedSlot={specialReleaseSlot}
+                  onSlotClick={handleSpecialPitchSlotClick}
+                  onInspectPlayer={(p) => setInspectedPlayer(p)}
+                />
+                {specialSwapPreview && (
+                  <TradeSwapPreviewCard
+                    preview={specialSwapPreview}
+                    showOnPitch={showSwapPreviewOnPitch}
+                    onToggleShowOnPitch={() =>
+                      setShowSwapPreviewOnPitch((v) => !v)
+                    }
+                    onResetPreview={() => {
+                      setSelectedBosmanId(null);
+                      setSpecialReleaseSlot(null);
+                      setSpecialSoleGkNotice(null);
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Right: Bosman FA Candidate Cards */}
+            <div className="lg:col-span-7 space-y-3">
+              <div className="rounded-xl border border-teal-500/35 bg-teal-950/20 px-3.5 py-2.5 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-black text-teal-200">
+                    🤝 여름 보스만 자유계약 FA 마켓 (이적료 €0 · 계약금만 지불)
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-300 tabular-nums">
+                    보유 자금 €{availableCashM}M
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 break-keep">
+                  베테랑 네임드(즉시 전력 · 저비용) · 미완의 대기(헐값 원석 · 훈련장 각성 추천) ·
+                  <strong className="text-amber-200"> 보스만 대어(영입 시 빅클럽 2~3곳 입찰 전쟁 확정!)</strong>
+                </p>
+              </div>
+
+              {bosmanPool.length === 0 ? (
+                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-6 text-center text-xs text-slate-400">
+                  이번 여름 이적시장에 등록된 보스만 자유계약 선수가 없습니다.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {bosmanPool.map((item) => {
+                    const isSelected = selectedBosmanId === item.id;
+                    const isAvail = item.status === 'available';
+                    const isMarquee = item.archetype === 'bosman_marquee';
+                    const age = getPlayerAge(item.player);
+                    const canAfford = availableCashM >= item.signingBonusM;
+                    const releasePlayer =
+                      !isOffseasonEmptySlotMode && specialReleaseSlot
+                        ? specialReleaseSlot.area === 'starter'
+                          ? state.starters[specialReleaseSlot.index]
+                          : state.bench[specialReleaseSlot.index]
+                        : null;
+                    const canConfirm =
+                      isAvail &&
+                      !tm.pendingHijack &&
+                      tm.attemptsRemaining > 0 &&
+                      canAfford &&
+                      (isOffseasonEmptySlotMode || Boolean(releasePlayer));
+
+                    const archStyle =
+                      isMarquee
+                        ? 'border-amber-400/60 bg-amber-500/18 text-amber-200'
+                        : item.archetype === 'veteran_star'
+                          ? 'border-sky-400/50 bg-sky-500/18 text-sky-200'
+                          : 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200';
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          if (!isAvail) return;
+                          setSelectedBosmanId((prev) =>
+                            prev === item.id ? null : item.id,
+                          );
+                          setSpecialReleaseSlot(null);
+                          setSpecialSoleGkNotice(null);
+                        }}
+                        className={`rounded-xl border p-3.5 space-y-2.5 transition ${
+                          !isAvail
+                            ? 'border-slate-800 bg-slate-950/60 opacity-60'
+                            : isSelected
+                              ? 'border-teal-400 bg-teal-950/35 shadow-md shadow-teal-950/40 cursor-pointer'
+                              : isMarquee
+                                ? 'border-amber-400/45 bg-gradient-to-r from-[#1a150b] to-[#101723] hover:border-amber-300 cursor-pointer'
+                                : 'border-slate-800 bg-[#101723] hover:border-teal-500/50 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <CountryFlagSvg
+                                code={item.player.nationalityCode}
+                                nationality={item.player.nationality}
+                                size="xs"
+                              />
+                              <span onClick={(e) => e.stopPropagation()}>
+                                <PlayerNameButton
+                                  onClick={() => setInspectedPlayer(item.player)}
+                                  className="text-xs sm:text-sm font-black text-white"
+                                >
+                                  {item.player.name}
+                                </PlayerNameButton>
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-px text-[10px] font-black whitespace-nowrap ${archStyle}`}
+                              >
+                                {item.archetypeLabel}
+                              </span>
+                              {renderMyManagerFitBadge(
+                                item.player,
+                                state.manager.traitId,
+                                'short',
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 tabular-nums">
+                              <span className="font-bold text-white">
+                                {formatMainPositions(item.player)}
+                              </span>
+                              <span>OVR {item.player.ovr}</span>
+                              <span>{age}세</span>
+                              <span>체력 {item.player.stamina}</span>
+                              <span className="text-slate-400">
+                                시세 €{item.marketValueM}M
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-400 break-keep">
+                              {item.scoutPitch}
+                            </p>
+                          </div>
+
+                          <div className="text-right shrink-0 tabular-nums">
+                            <div className="text-[10px] font-bold text-teal-300">
+                              이적료 €0 · 계약금
+                            </div>
+                            <div className="text-base font-black text-amber-300">
+                              €{item.signingBonusM}M
+                            </div>
+                            {isMarquee && isAvail && (
+                              <div className="text-[9.5px] font-extrabold text-rose-300">
+                                🔥 빅클럽 입찰전 확정
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {!isAvail ? (
+                          <div className="text-[11px] font-extrabold text-slate-400 border-t border-slate-800/80 pt-1.5">
+                            {item.status === 'signed'
+                              ? '✅ 우리 팀 FA 영입 완료!'
+                              : `⚡ ${item.lostToClubName ?? '경쟁 빅클럽'} FA 입단 완료`}
+                          </div>
+                        ) : (
+                          isSelected && (
+                            <div
+                              className="flex flex-wrap items-center justify-between gap-2 border-t border-teal-500/25 pt-2.5"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="text-[11px] text-slate-300 break-keep">
+                                {isOffseasonEmptySlotMode
+                                  ? '빈 슬롯에 계약금만 내고 즉시 합류합니다.'
+                                  : releasePlayer
+                                    ? `방출 선택됨: ${releasePlayer.name} (${releasePlayer.position} · OVR ${releasePlayer.ovr})`
+                                    : '← 좌측 피치/벤치에서 방출할 선수 1명을 먼저 클릭하세요'}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!canConfirm}
+                                onClick={() => {
+                                  offseasonSignBosman(
+                                    item.id,
+                                    releasePlayer?.id,
+                                  );
+                                  setSelectedBosmanId(null);
+                                  setSpecialReleaseSlot(null);
+                                }}
+                                className="rounded-xl bg-teal-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-teal-300 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                              >
+                                {isMarquee
+                                  ? `🔥 보스만 입찰 참여 (-€${item.signingBonusM}M)`
+                                  : `✓ 자유계약 FA 영입 확정 (-€${item.signingBonusM}M)`}
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ═══════════════ OFFSEASON SPECIAL TAB B: RELEGATION / STRUGGLING CLUB BUYOUTS ═══════════════ */}
+        {isOffseasonMode && activeTab === 'buyout' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left: Our Squad Pitch + Live Swap Preview */}
+            <div className="lg:col-span-5 space-y-3">
+              <div className="rounded-xl border border-orange-500/35 bg-[#150e0a] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-black text-orange-200">
+                    {isOffseasonEmptySlotMode
+                      ? `빈자리 ${16 - userSquadPlayers.length}석 · 바이아웃 즉시 합류`
+                      : selectedBuyout
+                        ? '16/16 만석 · 방출할 선수를 피치/벤치에서 클릭하세요'
+                        : '우측 바이아웃 매물을 클릭해 시너지 프리뷰 확인'}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+                    {userSquadPlayers.length}/16명 · GK {userGkCount}
+                  </span>
+                </div>
+                {specialSoleGkNotice && (
+                  <div className="rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-200">
+                    ⚠️ {specialSoleGkNotice}
+                  </div>
+                )}
+                <PitchBoard
+                  formation={state.formation}
+                  starters={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.previewStarters
+                      : state.starters
+                  }
+                  bench={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.previewBench
+                      : state.bench
+                  }
+                  chemistry={
+                    specialSwapPreview && showSwapPreviewOnPitch
+                      ? specialSwapPreview.afterChemistry
+                      : chemistry
+                  }
+                  managerTraitId={state.manager.traitId}
+                  tactic={activeTactic}
+                  selectedSlot={specialReleaseSlot}
+                  onSlotClick={handleSpecialPitchSlotClick}
+                  onInspectPlayer={(p) => setInspectedPlayer(p)}
+                />
+                {specialSwapPreview && (
+                  <TradeSwapPreviewCard
+                    preview={specialSwapPreview}
+                    showOnPitch={showSwapPreviewOnPitch}
+                    onToggleShowOnPitch={() =>
+                      setShowSwapPreviewOnPitch((v) => !v)
+                    }
+                    onResetPreview={() => {
+                      setSelectedBuyoutId(null);
+                      setSpecialReleaseSlot(null);
+                      setSpecialSoleGkNotice(null);
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Right: Relegation Buyout Sale Cards */}
+            <div className="lg:col-span-7 space-y-3">
+              <div className="rounded-xl border border-orange-500/40 bg-orange-950/20 px-3.5 py-2.5 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-black text-orange-200">
+                    🔥 강등·하위권 추락 구단 에이스 바이아웃 세일 (NFS 잠금 해제!)
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-300 tabular-nums">
+                    보유 자금 €{availableCashM}M
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 break-keep">
+                  방출 조항(바이아웃) 현금을 지불하면 <strong>원소속 구단 협상 100% 즉시 통과!</strong>{' '}
+                  단, 정가보다 저렴한 꿀매물인 만큼 <strong className="text-rose-300">타 빅클럽 하이재킹 확률(55~70%)</strong>이 높습니다.
+                </p>
+              </div>
+
+              {buyoutTargets.length === 0 ? (
+                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-6 text-center text-xs text-slate-400">
+                  이번 여름 이적시장에 발동된 강등·추락 구단 바이아웃 매물이 없습니다.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {buyoutTargets.map((item) => {
+                    const isSelected = selectedBuyoutId === item.id;
+                    const isAvail = item.status === 'available';
+                    const age = getPlayerAge(item.player);
+                    const canAfford = availableCashM >= item.buyoutFeeM;
+                    const discountPct = Math.max(
+                      10,
+                      Math.round(
+                        ((item.marketValueM - item.buyoutFeeM) /
+                          Math.max(1, item.marketValueM)) *
+                          100,
+                      ),
+                    );
+                    const releasePlayer =
+                      !isOffseasonEmptySlotMode && specialReleaseSlot
+                        ? specialReleaseSlot.area === 'starter'
+                          ? state.starters[specialReleaseSlot.index]
+                          : state.bench[specialReleaseSlot.index]
+                        : null;
+                    const canConfirm =
+                      isAvail &&
+                      !tm.pendingHijack &&
+                      tm.attemptsRemaining > 0 &&
+                      canAfford &&
+                      (isOffseasonEmptySlotMode || Boolean(releasePlayer));
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          if (!isAvail) return;
+                          setSelectedBuyoutId((prev) =>
+                            prev === item.id ? null : item.id,
+                          );
+                          setSpecialReleaseSlot(null);
+                          setSpecialSoleGkNotice(null);
+                        }}
+                        className={`rounded-xl border p-3.5 space-y-2.5 transition ${
+                          !isAvail
+                            ? 'border-slate-800 bg-slate-950/60 opacity-60'
+                            : isSelected
+                              ? 'border-orange-400 bg-orange-950/35 shadow-md shadow-orange-950/40 cursor-pointer'
+                              : 'border-orange-500/35 bg-gradient-to-r from-[#19110c] to-[#101723] hover:border-orange-400 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <CountryFlagSvg
+                                code={item.player.nationalityCode}
+                                nationality={item.player.nationality}
+                                size="xs"
+                              />
+                              <span onClick={(e) => e.stopPropagation()}>
+                                <PlayerNameButton
+                                  onClick={() => setInspectedPlayer(item.player)}
+                                  className="text-xs sm:text-sm font-black text-white"
+                                >
+                                  {item.player.name}
+                                </PlayerNameButton>
+                              </span>
+                              <span className="rounded border border-orange-400/60 bg-orange-500/20 px-1.5 py-px text-[10px] font-black text-orange-200 whitespace-nowrap">
+                                🔥 바이아웃 -{discountPct}%
+                              </span>
+                              <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+                                NFS 해제 · 협상 100%
+                              </span>
+                              {renderMyManagerFitBadge(
+                                item.player,
+                                state.manager.traitId,
+                                'short',
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 tabular-nums">
+                              <span className="font-bold text-amber-200">
+                                {item.club.name} ({item.leagueKoreanName}{' '}
+                                {item.finalRank}위 추락)
+                              </span>
+                              <span>·</span>
+                              <span className="font-bold text-white">
+                                {formatMainPositions(item.player)}
+                              </span>
+                              <span>OVR {item.player.ovr}</span>
+                              <span>{age}세</span>
+                            </div>
+                            <div className="text-[10.5px] text-rose-300/90 font-bold">
+                              ⚠️ 예상 빅클럽 하이재킹 경쟁 위험: {item.hijackChancePct}%
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0 tabular-nums">
+                            <div className="text-[10px] text-slate-400 line-through">
+                              정가 €{item.marketValueM}M
+                            </div>
+                            <div className="text-base font-black text-orange-300">
+                              €{item.buyoutFeeM}M
+                            </div>
+                          </div>
+                        </div>
+
+                        {!isAvail ? (
+                          <div className="text-[11px] font-extrabold text-slate-400 border-t border-slate-800/80 pt-1.5">
+                            {item.status === 'signed'
+                              ? '✅ 바이아웃 영입 완료!'
+                              : `⚡ ${item.lostToClubName ?? '경쟁 빅클럽'} 하이재킹 영입 완료`}
+                          </div>
+                        ) : (
+                          isSelected && (
+                            <div
+                              className="flex flex-wrap items-center justify-between gap-2 border-t border-orange-500/25 pt-2.5"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="text-[11px] text-slate-300 break-keep">
+                                {isOffseasonEmptySlotMode
+                                  ? '빈 슬롯에 바이아웃 현금으로 즉시 합류합니다.'
+                                  : releasePlayer
+                                    ? `방출 선택됨: ${releasePlayer.name} (${releasePlayer.position} · OVR ${releasePlayer.ovr})`
+                                    : '← 좌측 피치/벤치에서 방출할 선수 1명을 먼저 클릭하세요'}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!canConfirm}
+                                onClick={() => {
+                                  offseasonTriggerBuyout(
+                                    item.id,
+                                    releasePlayer?.id,
+                                  );
+                                  setSelectedBuyoutId(null);
+                                  setSpecialReleaseSlot(null);
+                                }}
+                                className="rounded-xl bg-orange-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-orange-300 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                              >
+                                🔥 바이아웃 조항 발동 (-€{item.buyoutFeeM}M)
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1998,25 +2685,116 @@ function TransferMarketModalInner({
                     type="button"
                     disabled={animating || ffpEmbargoActive}
                     onClick={handleSpin}
-                    className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-6 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-sky-300 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-6 py-3 text-sm font-black text-slate-950 shadow-lg hover:bg-sky-300 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <Dices className="h-4 w-4" />
-                    {animating ? '협상 구단 추첨 중...' : '협상 구단 3곳 추첨하기'}
+                    {animating
+                      ? '협상 구단 추첨 중...'
+                      : isOffseasonMode
+                        ? '무료 3구단 룰렛 추첨'
+                        : '협상 구단 3곳 추첨하기'}
                   </button>
                   {pendingIncomingCount > 0 && (
                     <button
                       type="button"
                       onClick={() => setActiveTab('incoming')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-3 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-3 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
                     >
                       <Inbox className="h-4 w-4" />
                       도착한 제안 {pendingIncomingCount}건 먼저 보기
                     </button>
                   )}
                 </div>
+
+                {/* Offseason-only Position-Focused Paid Scouting (€8M) */}
+                {isOffseasonMode && (
+                  <div className="mx-auto max-w-xl rounded-xl border border-emerald-500/35 bg-emerald-950/18 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold text-emerald-200">
+                      <Target className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>포지션 집중 스카우팅 (€{POSITION_SCOUT_COST_M}M)</span>
+                      <span className="text-[10.5px] font-normal text-slate-300">
+                        — 원하는 포지션 강호 3구단 확정 등장
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#080d15] p-1">
+                        {(['GK', 'DF', 'MF', 'FW'] as Position[]).map((pos) => (
+                          <button
+                            key={`pre-scout-${pos}`}
+                            type="button"
+                            onClick={() => setScoutPos(pos)}
+                            className={`rounded-md px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
+                              scoutPos === pos
+                                ? 'bg-emerald-400 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {pos}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        id="offseason-position-scout-btn"
+                        type="button"
+                        disabled={
+                          animating || availableCashM < POSITION_SCOUT_COST_M
+                        }
+                        onClick={() => handlePositionScoutSpin(scoutPos)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-emerald-300 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      >
+                        <Target className="h-3.5 w-3.5" />
+                        🎯 {scoutPos} 집중 스카우팅 (-€{POSITION_SCOUT_COST_M}M)
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <>
+                {isOffseasonMode && !counterOfferClub && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-[#0a141c] px-3 py-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-200">
+                      <Target className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                      <span>
+                        포지션 집중 스카우팅 (€{POSITION_SCOUT_COST_M}M)
+                      </span>
+                      {off?.scoutedPosition && (
+                        <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-px text-[10px] font-black text-emerald-200">
+                          현재: {off.scoutedPosition} 특화
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#070b12] p-0.5">
+                        {(['GK', 'DF', 'MF', 'FW'] as Position[]).map((pos) => (
+                          <button
+                            key={`post-scout-${pos}`}
+                            type="button"
+                            onClick={() => setScoutPos(pos)}
+                            className={`rounded px-2 py-0.5 text-[10.5px] font-black transition cursor-pointer ${
+                              scoutPos === pos
+                                ? 'bg-emerald-400 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {pos}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={
+                          animating || availableCashM < POSITION_SCOUT_COST_M
+                        }
+                        onClick={() => handlePositionScoutSpin(scoutPos)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-emerald-300 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      >
+                        🎯 {scoutPos} 재스카우팅 (-€{POSITION_SCOUT_COST_M}M)
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {isStoryMode &&
                   selectedUserPlayers.some((p) => missionKeySet.has(p.id)) && (
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/50 bg-rose-500/15 px-3 py-2 text-[11px] font-extrabold text-rose-200">

@@ -84,7 +84,11 @@ import {
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { NewsFeedModal } from '../common/NewsFeedModal';
-import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import {
+  getSeenTrophyCount,
+  markTrophiesSeen,
+  TrophyCabinetModal,
+} from '../common/TrophyCabinetView';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import {
   LiveMatchBroadcast,
@@ -198,6 +202,16 @@ export function UclDashboard() {
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
+  const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
+  const [seenTrophyCount, setSeenTrophyCount] = useState<number>(() =>
+    getSeenTrophyCount(trophySeenKey),
+  );
+  const hasNewTrophies = liveTrophyItems.length > seenTrophyCount;
+  const handleOpenTrophyCabinet = () => {
+    markTrophiesSeen(trophySeenKey, liveTrophyItems.length);
+    setSeenTrophyCount(liveTrophyItems.length);
+    setTrophyCabinetOpen(true);
+  };
   const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('training');
   const [showLpSummary, setShowLpSummary] = useState(false);
   const [lpFastSimOpen, setLpFastSimOpen] = useState(false);
@@ -960,14 +974,6 @@ export function UclDashboard() {
                         ]
                   }
                 />
-                <button
-                  type="button"
-                  onClick={() => setTrophyCabinetOpen(true)}
-                  title="구단 픽셀 트로피 보관함 열기"
-                  className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/12 px-1.5 sm:px-2 py-0.5 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/22 transition cursor-pointer whitespace-nowrap tabular-nums"
-                >
-                  🏆 보관함 ({liveTrophyItems.length})
-                </button>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-base sm:text-xl font-black text-white">
@@ -1047,65 +1053,90 @@ export function UclDashboard() {
                   { id: 'stats', label: '개인기록' },
                   { id: 'squad', label: '스쿼드' },
                 ];
-          const gridColsCls = ucl.isDirectR16
-            ? showNewsTab
-              ? 'grid-cols-3 sm:grid-cols-5'
-              : 'grid-cols-2 sm:grid-cols-4'
-            : showNewsTab
-              ? 'grid-cols-3 sm:grid-cols-6'
-              : 'grid-cols-3 sm:grid-cols-5';
+          const gridColsCls = ucl.isDirectR16 ? 'grid-cols-4' : 'grid-cols-5';
           return (
-            <div
-              className={`mt-3.5 grid gap-1.5 rounded-xl border border-slate-800/90 bg-[#090e18] p-1.5 ${gridColsCls}`}
-            >
-              {uclNavTabs.map(({ id, label, mobileLabel }) => (
+            <div className="mt-3.5 space-y-1.5">
+              <div
+                className={`grid gap-1 rounded-xl border border-slate-800/90 bg-[#090e18] p-1 ${gridColsCls}`}
+              >
+                {uclNavTabs.map(({ id, label, mobileLabel }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      tab === id
+                        ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
+                        : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
+                    }`}
+                  >
+                    {mobileLabel ? (
+                      <>
+                        <span className="sm:hidden truncate">{mobileLabel}</span>
+                        <span className="hidden sm:inline truncate">{label}</span>
+                      </>
+                    ) : (
+                      <span className="truncate">{label}</span>
+                    )}
+                    {id === 'squad' && activePremonitionCount > 0 && (
+                      <span className="rounded bg-gradient-to-r from-violet-500 to-cyan-400 px-1 py-px text-[9px] font-black text-white leading-none shrink-0">
+                        ⚡
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className={`grid gap-1.5 ${
+                  showNewsTab ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {showNewsTab && (
+                  <button
+                    id="ucl-news-feed-btn"
+                    type="button"
+                    onClick={() => setNewsModalOpen(true)}
+                    title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      unreadNewsCount > 0
+                        ? 'border-sky-400/75 bg-gradient-to-r from-sky-500/22 via-indigo-500/18 to-sky-500/22 text-sky-100 hover:brightness-115 shadow-[0_0_14px_rgba(56,189,248,0.18)]'
+                        : 'border-slate-700/90 bg-[#101826] text-slate-200 hover:border-sky-400/50 hover:text-white'
+                    }`}
+                  >
+                    <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span className="truncate">뉴스 · 커뮤</span>
+                    {unreadNewsCount > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9.5px] font-black text-white leading-tight shrink-0">
+                        N{unreadNewsCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+
                 <button
-                  key={id}
+                  id="ucl-trophy-cabinet-btn"
                   type="button"
-                  onClick={() => setTab(id)}
-                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
-                    tab === id
-                      ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
-                      : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
+                  onClick={handleOpenTrophyCabinet}
+                  title="구단 픽셀 트로피 보관함 열기"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums ${
+                    hasNewTrophies
+                      ? 'border-amber-300 bg-gradient-to-r from-[#3a280d] via-[#4d3512] to-[#3a280d] text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.38)] hover:brightness-115'
+                      : 'border-amber-400/70 bg-gradient-to-r from-[#261c0c] via-[#31230f] to-[#261c0c] text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.18)] hover:border-amber-300 hover:brightness-110'
                   }`}
                 >
-                  {mobileLabel ? (
-                    <>
-                      <span className="sm:hidden truncate">{mobileLabel}</span>
-                      <span className="hidden sm:inline truncate">{label}</span>
-                    </>
-                  ) : (
-                    <span className="truncate">{label}</span>
-                  )}
-                  {id === 'squad' && activePremonitionCount > 0 && (
-                    <span className="rounded bg-gradient-to-r from-violet-500 to-cyan-400 px-1 py-px text-[9px] font-black text-white leading-none shrink-0">
-                      ⚡
+                  <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">트로피함</span>
+                  <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight shrink-0">
+                    {liveTrophyItems.length}
+                  </span>
+                  {hasNewTrophies && (
+                    <span className="rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0 animate-pulse">
+                      NEW
                     </span>
                   )}
                 </button>
-              ))}
-              {showNewsTab && (
-                <button
-                  id="ucl-news-feed-btn"
-                  type="button"
-                  onClick={() => setNewsModalOpen(true)}
-                  title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
-                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
-                    unreadNewsCount > 0
-                      ? 'border-amber-400/85 bg-gradient-to-r from-amber-500/28 via-orange-500/22 to-amber-500/24 text-amber-100 hover:brightness-115 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
-                      : 'border-amber-400/55 bg-amber-500/14 text-amber-200 hover:border-amber-300 hover:bg-amber-500/22'
-                  }`}
-                >
-                  <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="sm:hidden">뉴스</span>
-                  <span className="hidden sm:inline">뉴스·커뮤</span>
-                  {unreadNewsCount > 0 && (
-                    <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9px] font-black text-white leading-tight shrink-0">
-                      N{unreadNewsCount}
-                    </span>
-                  )}
-                </button>
-              )}
+              </div>
             </div>
           );
         })()}
@@ -3026,6 +3057,9 @@ export function UclDashboard() {
           open={newsModalOpen}
           feed={season.newsFeed}
           clubName={state.userClub.name}
+          managerAvatar={state.manager.avatar}
+          clubPrimaryColor={state.userClub.primaryColor}
+          clubSecondaryColor={state.userClub.secondaryColor}
           onClose={() => setNewsModalOpen(false)}
           onMarkRead={markNewsRead}
         />

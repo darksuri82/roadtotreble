@@ -645,6 +645,10 @@ export interface SeasonState {
   defendingChampionLeague?: boolean;
   /** v11.0.0: Rolling 3-round news & community reaction feed */
   newsFeed?: import('./dynasty').SeasonNewsFeedState;
+  /** v11.2.0: Inter-club transfers completed during this season's transfer windows & prior offseason */
+  worldTransferLogs?: import('./dynasty').AiOffseasonTransferLog[];
+  /** v11.2.0: Former user-club players who transferred to rival clubs (promoted to Main Headline) */
+  rivalBetrayalEvents?: import('./dynasty').RivalBetrayalTransferEvent[];
 }
 
 export interface SeasonStoryInjuryLogEntry {

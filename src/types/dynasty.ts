@@ -82,6 +82,90 @@ export interface OffseasonClassicContractItem {
   decision: 'pending' | 'renewed' | 'released';
 }
 
+export type ExpiringContractReasonType =
+  | 'classic_special'
+  | 'midseason_signing'
+  | 'core_ace'
+  | 'unhappy_backup'
+  | 'veteran_last_deal';
+
+export interface OffseasonExpiringContractItem {
+  player: Player;
+  reasonType: ExpiringContractReasonType;
+  reasonBadge: string;
+  loyaltyDiscountPct: number;
+  surchargePct: number;
+  baseMarketValueM: number;
+  renewalCostM: number;
+  decision: 'pending' | 'renewed' | 'released';
+  signedByClubName?: string;
+  signedByLeagueId?: LeagueId;
+}
+
+export type BosmanArchetype = 'veteran_star' | 'rebound_prospect' | 'bosman_marquee';
+
+export interface SummerBosmanTarget {
+  id: string;
+  player: Player;
+  archetype: BosmanArchetype;
+  archetypeLabel: string;
+  signingBonusM: number;
+  marketValueM: number;
+  scoutPitch: string;
+  status: 'available' | 'signed' | 'lost';
+  lostToClubName?: string;
+}
+
+export interface RelegationBuyoutTarget {
+  id: string;
+  player: Player;
+  club: Club;
+  leagueId: LeagueId;
+  leagueKoreanName: string;
+  finalRank: number;
+  leagueSize: number;
+  buyoutFeeM: number;
+  marketValueM: number;
+  hijackChancePct: number;
+  status: 'available' | 'signed' | 'lost';
+  lostToClubName?: string;
+}
+
+export interface FormerUserPlayerRecord {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovrAtDeparture: number;
+  departedSeason: DynastySeasonNumber;
+  departureType: 'fa_release' | 'big_club_sale' | 'trade' | 'released';
+  appearances: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  wonTrophyWithUser: boolean;
+  wasAwakenedByUser: boolean;
+  wasYouthGraduate: boolean;
+  initialDestinationClubName?: string;
+}
+
+export interface RivalBetrayalTransferEvent {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  age: number;
+  fromClubName: string;
+  toClubName: string;
+  toClubPrimaryColor?: string;
+  toLeagueId: LeagueId;
+  transferKind: 'fa_departure' | 'direct_sale' | 'trade' | 'subsequent_rival_move';
+  feeM: number;
+  formerRecord: FormerUserPlayerRecord;
+  round: number;
+  seasonNumber: DynastySeasonNumber;
+}
+
 export interface OffseasonBigClubBid {
   id: string;
   player: Player;
@@ -116,6 +200,15 @@ export interface PendingTransferHijack {
   userSentPlayerIds: string[];
   originalCashOfferM: number;
   isOffseasonCashOnly: boolean;
+  /** v11.2.0: Special Bosman Marquee FA signing-bonus bidding war */
+  isBosmanAuction?: boolean;
+  bosmanTargetId?: string;
+  competingClubNames?: string[];
+  /** v11.2.0: Relegation buyout clause hijack */
+  isBuyoutDeal?: boolean;
+  buyoutTargetId?: string;
+  /** When squad is 16/16 during Bosman/Buyout signing, player ID selected for release */
+  releaseUserPlayerId?: string;
   headline: string;
   detail: string;
 }
@@ -128,6 +221,8 @@ export interface OffseasonWizardState {
   agingReport: OffseasonAgingReport;
   finance: OffseasonFinanceSummary;
   classicContracts: OffseasonClassicContractItem[];
+  /** v11.2.0: Full expiring contract list (Classics + mid-season signings + aces + unhappy/veterans) */
+  expiringContracts?: OffseasonExpiringContractItem[];
   bigClubBids: OffseasonBigClubBid[];
   offeredStaffCoachIds: StaffCoachId[];
   selectedStaffCoachId: StaffCoachId | null;
@@ -139,6 +234,12 @@ export interface OffseasonWizardState {
   summerMaxAttempts: number;
   summerHasSpun: boolean;
   summerRolledClubs: import('./game').TransferClubOffer[];
+  /** v11.2.0: Position targeted via paid €8M scouting spin */
+  scoutedPosition?: Position | null;
+  /** v11.2.0: Summer Bosman Free Agent pool (5~7 unique players) */
+  bosmanPool?: SummerBosmanTarget[];
+  /** v11.2.0: Relegated / bottom-3 clubs buyout clause targets (2~3 aces) */
+  buyoutTargets?: RelegationBuyoutTarget[];
   summerAttemptedPlayerIds: string[];
   summerSignedPlayerIds: string[];
   summerLastMessage: string | null;
@@ -287,11 +388,34 @@ export interface DynastyCareerState {
   offseason?: OffseasonWizardState | null;
   /** True once completed 3-season Dynasty has been archived locally */
   dynastyArchived?: boolean;
+  /** v11.2.0: Former user-club players tracked across Seasons 1..3 for rival betrayal headlines */
+  formerUserPlayers?: Record<string, FormerUserPlayerRecord>;
+  /** v11.2.0: Recent inter-club big transfers carried from offseason & mid-season windows */
+  recentWorldTransfers?: AiOffseasonTransferLog[];
+  /** v11.2.0: Pending/recent former-user-player moves to rival clubs (promoted to Main Headline) */
+  rivalBetrayalEvents?: RivalBetrayalTransferEvent[];
+  /** v11.2.0: Dynasty-wide used news/community template IDs to suppress repetition across 3 seasons */
+  usedNewsTemplateIds?: string[];
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';
 
 export type NewsHeroVisualKind =
+  // v11.2.0 13 dedicated high-density pixel scenes
+  | 'transfer_here_we_go'
+  | 'rival_betrayal'
+  | 'transfer_war_hijack'
+  | 'fa_contract_drama'
+  | 'training_awakening'
+  | 'tactical_bigmatch'
+  | 'title_parade'
+  | 'awards_gala'
+  | 'crisis_press'
+  | 'veteran_farewell'
+  | 'wonderkid_rising'
+  | 'summer_bosman'
+  | 'dramatic_comeback'
+  // Backward-compatible v11.0/v11.1 scene kinds
   | 'transfer_deal'
   | 'big_match'
   | 'big_win'
@@ -378,6 +502,8 @@ export interface SeasonNewsFeedState {
   communityPosts?: CommunityBoardPost[];
   lastGeneratedKey: string;
   unreadCount: number;
+  /** v11.2.0: Track used template IDs across rounds/seasons */
+  usedTemplateIds?: string[];
 }
 
 export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';

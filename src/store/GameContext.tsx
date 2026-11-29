@@ -181,18 +181,31 @@ import {
   handleOffseasonAttemptSummerTrade,
   handleOffseasonDecideBigClubBid,
   handleOffseasonDecideClassic,
+  handleOffseasonDecideExpiringContract,
   handleOffseasonDecideYouth,
   handleOffseasonEmergencyFill,
   handleOffseasonResolveHijack,
   handleOffseasonSelectStaffCoach,
   handleOffseasonSetStep,
+  handleOffseasonSignBosman,
   handleOffseasonSpinSummerClubs,
+  handleOffseasonTriggerBuyout,
   handleStartNextDynastySeason,
 } from './dynastyReducerHelpers';
+import {
+  executeMidSeasonWorldTransfers,
+  getPlayerAge,
+} from '../engine/dynastyAgingEngine';
+import {
+  buildFormerUserPlayerRecord,
+  isRivalClub,
+} from '../engine/offseasonEngine';
 import type {
   DynastyHallOfFameEntry,
+  DynastySeasonNumber,
   GlobalDynastySubmitResult,
   OffseasonStep,
+  RivalBetrayalTransferEvent,
 } from '../types/dynasty';
 import {
   advanceUclKnockoutLeg,
@@ -271,7 +284,7 @@ import {
   type SeasonAchievementTrackers,
 } from '../types/legacy';
 import { formatPlayerRecordName } from '../types/player';
-import type { Player, PlayerAwakeningRecord } from '../types/player';
+import type { Player, PlayerAwakeningRecord, Position } from '../types/player';
 import {
   hasCelebratedGlobalTop15,
   markGlobalTop15Celebrated,
@@ -2148,6 +2161,10 @@ type GameAction =
       payload: { playerId: string; decision: 'renewed' | 'released' };
     }
   | {
+      type: 'OFFSEASON_DECIDE_EXPIRING_CONTRACT';
+      payload: { playerId: string; decision: 'renewed' | 'released' };
+    }
+  | {
       type: 'OFFSEASON_DECIDE_BIG_CLUB_BID';
       payload: { bidId: string; decision: 'accepted' | 'rejected' };
     }
@@ -2159,7 +2176,18 @@ type GameAction =
       type: 'OFFSEASON_DECIDE_YOUTH';
       payload: { candidatePlayerId: string | null; releasePlayerId?: string };
     }
-  | { type: 'OFFSEASON_SPIN_SUMMER_CLUBS' }
+  | {
+      type: 'OFFSEASON_SPIN_SUMMER_CLUBS';
+      payload?: { preferredPosition?: Position };
+    }
+  | {
+      type: 'OFFSEASON_SIGN_BOSMAN';
+      payload: { bosmanTargetId: string; releasePlayerId?: string };
+    }
+  | {
+      type: 'OFFSEASON_TRIGGER_BUYOUT';
+      payload: { buyoutTargetId: string; releasePlayerId?: string };
+    }
   | {
       type: 'OFFSEASON_ATTEMPT_CASH_SIGNING';
       payload: { targetPlayerId: string; extraCashOfferM?: number };
@@ -3408,9 +3436,70 @@ function executeBidirectionalTrade(params: {
     delete nextAwakeningProgress[pid];
   }
 
+  // v11.2.0: Track departed user players & rival betrayal events across Dynasty
+  let nextDynastyForTrade = state.dynasty;
+  let nextSeasonBetrayals = season.rivalBetrayalEvents;
+  if (!state.storyMode && userSentPlayers.length > 0) {
+    const curSeasonNum = (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as DynastySeasonNumber;
+    const baseDyn = state.dynasty ?? createInitialDynastyState(state.draftLeaguePool);
+    const nextFormer = { ...baseDyn.formerUserPlayers };
+    const newBetrayals: RivalBetrayalTransferEvent[] = [];
+    const movedToRival = isRivalClub({
+      club: partnerClub,
+      clubLeagueId: partnerLeagueId,
+      userLeagueId: season.leagueId,
+      userLeagueStandings: season.standings,
+    });
+    for (const sp of userSentPlayers) {
+      const rec = buildFormerUserPlayerRecord({
+        player: sp,
+        departedSeason: curSeasonNum,
+        departureType: 'trade',
+        combinedStats: season.allPlayerStats,
+        cumulativeStats: baseDyn.cumulativeUserClubStats,
+        wonTrophyWithUser: baseDyn.seasonSnapshots.some((sn) => sn.trophies.length > 0),
+        youthGraduateIds: baseDyn.youthGraduateIds,
+        initialDestinationClubName: partnerClub.name,
+      });
+      nextFormer[sp.id] = rec;
+      if (movedToRival && sp.ovr >= 82) {
+        newBetrayals.push({
+          id: `betrayal-trade-s${curSeasonNum}-r${season.currentRound}-${sp.id}`,
+          playerId: sp.id,
+          playerName: sp.name,
+          position: sp.position,
+          ovr: sp.ovr,
+          age: getPlayerAge(sp),
+          fromClubName: state.userClub.name,
+          toClubName: partnerClub.name,
+          toClubPrimaryColor: partnerClub.primaryColor,
+          toLeagueId: partnerLeagueId,
+          transferKind: 'trade',
+          feeM: 0,
+          formerRecord: rec,
+          round: Math.max(1, season.currentRound),
+          seasonNumber: curSeasonNum,
+        });
+      }
+    }
+    nextSeasonBetrayals = [
+      ...newBetrayals,
+      ...(season.rivalBetrayalEvents ?? []),
+    ].slice(0, 8);
+    nextDynastyForTrade = {
+      ...baseDyn,
+      formerUserPlayers: nextFormer,
+      rivalBetrayalEvents: [
+        ...newBetrayals,
+        ...(baseDyn.rivalBetrayalEvents ?? []),
+      ].slice(0, 10),
+    };
+  }
+
   return {
     ...state,
     ...(nextStoryMode ? { storyMode: nextStoryMode } : {}),
+    ...(nextDynastyForTrade !== state.dynasty ? { dynasty: nextDynastyForTrade } : {}),
     starters: nextStarters,
     bench: nextBench,
     season: {
@@ -3430,6 +3519,7 @@ function executeBidirectionalTrade(params: {
       awakeningProgressByPlayerId: nextAwakeningProgress,
       playerAdaptationMatches: nextPlayerAdaptationMatches,
       achievementTrackers: nextTrackers,
+      ...(nextSeasonBetrayals ? { rivalBetrayalEvents: nextSeasonBetrayals } : {}),
       transferMarket: {
         ...tm,
         attemptsRemaining: effectiveNextAttempts,
@@ -7088,8 +7178,61 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             }
           : state.season.ucl;
 
+      // v11.2.0: Execute 2~4 real inter-club mid-season deals across Big-5 leagues on regular window close
+      let nextClubs = state.season.clubs;
+      let nextAiRosters = state.season.aiRosters;
+      let nextOtherLeagues = state.season.otherLeagues;
+      let nextWorldLogs = state.season.worldTransferLogs ?? [];
+      let nextSeasonBetrayals = state.season.rivalBetrayalEvents ?? [];
+      let nextDynasty = state.dynasty;
+
+      if (!tm.isUclSpecial && !state.storyMode) {
+        const userOwnedIds = new Set<string>(
+          [...state.starters, ...state.bench]
+            .filter((p): p is Player => p !== null)
+            .map((p) => p.id),
+        );
+        const curSeasonNum = (state.season.seasonNumber ??
+          state.dynasty?.currentSeasonNumber ??
+          1) as DynastySeasonNumber;
+        const midRes = executeMidSeasonWorldTransfers({
+          userLeagueId: state.season.leagueId,
+          userLeagueClubs: state.season.clubs,
+          userAiRosters: state.season.aiRosters,
+          userLeagueStandings: state.season.standings,
+          otherLeagues: state.season.otherLeagues,
+          userOwnedIds,
+          retiredPlayerIds: state.dynasty?.retiredPlayerIds ?? [],
+          formerUserPlayers: state.dynasty?.formerUserPlayers ?? {},
+          round: Math.max(1, state.season.currentRound),
+          seasonNumber: curSeasonNum,
+        });
+        nextClubs = midRes.nextUserLeagueClubs;
+        nextAiRosters = midRes.nextUserAiRosters;
+        nextOtherLeagues = midRes.nextOtherLeagues;
+        nextWorldLogs = [...midRes.transfers, ...nextWorldLogs].slice(0, 14);
+        nextSeasonBetrayals = [
+          ...midRes.rivalBetrayals,
+          ...nextSeasonBetrayals,
+        ].slice(0, 8);
+        if (nextDynasty && (midRes.transfers.length > 0 || midRes.rivalBetrayals.length > 0)) {
+          nextDynasty = {
+            ...nextDynasty,
+            recentWorldTransfers: [
+              ...midRes.transfers,
+              ...(nextDynasty.recentWorldTransfers ?? []),
+            ].slice(0, 14),
+            rivalBetrayalEvents: [
+              ...midRes.rivalBetrayals,
+              ...(nextDynasty.rivalBetrayalEvents ?? []),
+            ].slice(0, 10),
+          };
+        }
+      }
+
       return {
         ...state,
+        ...(nextDynasty !== state.dynasty ? { dynasty: nextDynasty } : {}),
         ...(state.storyMode
           ? {
               storyMode: {
@@ -7100,6 +7243,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : {}),
         season: {
           ...state.season,
+          clubs: nextClubs,
+          aiRosters: nextAiRosters,
+          otherLeagues: nextOtherLeagues,
+          worldTransferLogs: nextWorldLogs,
+          rivalBetrayalEvents: nextSeasonBetrayals,
           ucl: nextUcl,
           transferMarket: createClosedTransferState(
             nextCompleted,
@@ -8145,6 +8293,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
     }
 
+    case 'OFFSEASON_DECIDE_EXPIRING_CONTRACT': {
+      return handleOffseasonDecideExpiringContract(
+        state,
+        action.payload.playerId,
+        action.payload.decision,
+      );
+    }
+
     case 'OFFSEASON_DECIDE_BIG_CLUB_BID': {
       return handleOffseasonDecideBigClubBid(
         state,
@@ -8166,7 +8322,26 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'OFFSEASON_SPIN_SUMMER_CLUBS': {
-      return handleOffseasonSpinSummerClubs(state);
+      return handleOffseasonSpinSummerClubs(
+        state,
+        action.payload?.preferredPosition,
+      );
+    }
+
+    case 'OFFSEASON_SIGN_BOSMAN': {
+      return handleOffseasonSignBosman(
+        state,
+        action.payload.bosmanTargetId,
+        action.payload.releasePlayerId,
+      );
+    }
+
+    case 'OFFSEASON_TRIGGER_BUYOUT': {
+      return handleOffseasonTriggerBuyout(
+        state,
+        action.payload.buyoutTargetId,
+        action.payload.releasePlayerId,
+      );
     }
 
     case 'OFFSEASON_ATTEMPT_CASH_SIGNING': {
@@ -8336,6 +8511,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const roundNum = isUcl ? (s.ucl?.leaguePhaseRound ?? 1) : s.currentRound;
       if (roundNum <= 0) return state;
       const comp: 'league' | 'cup' | 'ucl' = isUcl ? 'ucl' : 'league';
+      const worldMoves =
+        s.worldTransferLogs && s.worldTransferLogs.length > 0
+          ? s.worldTransferLogs
+          : state.dynasty?.recentWorldTransfers ??
+            state.dynasty?.offseason?.agingReport?.aiTransfers ??
+            [];
+      const betrayals =
+        s.rivalBetrayalEvents && s.rivalBetrayalEvents.length > 0
+          ? s.rivalBetrayalEvents
+          : state.dynasty?.rivalBetrayalEvents ?? [];
       const nextFeed = generateRoundNewsFeed({
         prevFeed: s.newsFeed,
         seasonNumber: s.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
@@ -8362,11 +8547,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         awakeningPremonitions: s.awakeningPremonitions,
         playerAdaptationMatches: s.playerAdaptationMatches,
         recentUserTrades: s.transferMarket.history,
-        recentAiTransfers: state.dynasty?.offseason?.agingReport?.aiTransfers,
+        recentAiTransfers: worldMoves,
+        rivalBetrayalEvents: betrayals,
+        youthGraduateIds: state.dynasty?.youthGraduateIds ?? [],
+        dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
       });
       if (nextFeed === s.newsFeed) return state;
       return {
         ...state,
+        ...(state.dynasty && nextFeed.usedTemplateIds
+          ? {
+              dynasty: {
+                ...state.dynasty,
+                usedNewsTemplateIds: nextFeed.usedTemplateIds.slice(-90),
+              },
+            }
+          : {}),
         season: {
           ...s,
           newsFeed: nextFeed,
@@ -9737,10 +9933,16 @@ interface GameContextValue {
   enterDynastyOffseason: () => void;
   offseasonSetStep: (step: OffseasonStep) => void;
   offseasonDecideClassic: (playerId: string, decision: 'renewed' | 'released') => void;
+  offseasonDecideExpiringContract: (
+    playerId: string,
+    decision: 'renewed' | 'released',
+  ) => void;
   offseasonDecideBigClubBid: (bidId: string, decision: 'accepted' | 'rejected') => void;
   offseasonSelectStaffCoach: (coachId: StaffCoachId | null) => void;
   offseasonDecideYouth: (candidatePlayerId: string | null, releasePlayerId?: string) => void;
-  offseasonSpinSummerClubs: () => void;
+  offseasonSpinSummerClubs: (preferredPosition?: Position) => void;
+  offseasonSignBosman: (bosmanTargetId: string, releasePlayerId?: string) => void;
+  offseasonTriggerBuyout: (buyoutTargetId: string, releasePlayerId?: string) => void;
   offseasonAttemptCashSigning: (targetPlayerId: string, extraCashOfferM?: number) => void;
   offseasonAttemptSummerTrade: (payload: {
     clubReelIndex: number;
@@ -10690,6 +10892,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
           type: 'OFFSEASON_DECIDE_CLASSIC',
           payload: { playerId, decision },
         }),
+      offseasonDecideExpiringContract: (playerId, decision) =>
+        dispatch({
+          type: 'OFFSEASON_DECIDE_EXPIRING_CONTRACT',
+          payload: { playerId, decision },
+        }),
       offseasonDecideBigClubBid: (bidId, decision) =>
         dispatch({
           type: 'OFFSEASON_DECIDE_BIG_CLUB_BID',
@@ -10705,8 +10912,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
           type: 'OFFSEASON_DECIDE_YOUTH',
           payload: { candidatePlayerId, releasePlayerId },
         }),
-      offseasonSpinSummerClubs: () =>
-        dispatch({ type: 'OFFSEASON_SPIN_SUMMER_CLUBS' }),
+      offseasonSpinSummerClubs: (preferredPosition) =>
+        dispatch({
+          type: 'OFFSEASON_SPIN_SUMMER_CLUBS',
+          ...(preferredPosition ? { payload: { preferredPosition } } : {}),
+        }),
+      offseasonSignBosman: (bosmanTargetId, releasePlayerId) =>
+        dispatch({
+          type: 'OFFSEASON_SIGN_BOSMAN',
+          payload: { bosmanTargetId, releasePlayerId },
+        }),
+      offseasonTriggerBuyout: (buyoutTargetId, releasePlayerId) =>
+        dispatch({
+          type: 'OFFSEASON_TRIGGER_BUYOUT',
+          payload: { buyoutTargetId, releasePlayerId },
+        }),
       offseasonAttemptCashSigning: (targetPlayerId, extraCashOfferM) =>
         dispatch({
           type: 'OFFSEASON_ATTEMPT_CASH_SIGNING',

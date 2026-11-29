@@ -801,12 +801,15 @@ export interface SpinTransferClubsParams {
   allowedLeagueIds?: LeagueId[];
   /** When provided (Story Mode), roulette spins 3 unique clubs strictly from this historical era pool with 0% Legend FA slots. */
   storyTransferPool?: StoryTransferPoolClub[];
+  /** v11.2.0: Optional position-focused scouting spin (guarantees 3 Big-5 clubs strong at this position). */
+  preferredPosition?: Position;
   rng?: () => number;
 }
 
 /**
  * Spins the V5 3-Club Transfer Market Roulette:
  * - In regular mode, draws 3 unique clubs from `draftLeaguePool` (default 96 European Top-5 clubs) with 2.5%/reel Era Classic FA chance.
+ * - When `preferredPosition` is supplied (Summer Position Scouting), filters for clubs strong/deep in that position and skips Legend FA slots.
  * - In Story Mode (`storyTransferPool`), draws 3 unique clubs strictly from the scenario's historical era pool
  *   (same-season domestic league AI clubs + Top 4 of the other 4 leagues) with 0% Legend FA and strict era rosters.
  */
@@ -828,6 +831,7 @@ export function spinTransferClubs(
     championBonusActive = false,
     allowedLeagueIds,
     storyTransferPool,
+    preferredPosition,
     rng = Math.random,
   } = params;
 
@@ -836,8 +840,9 @@ export function spinTransferClubs(
     storyTransferPool && storyTransferPool.length >= 3,
   );
 
-  // Story Mode strictly rolls historical era clubs (0% Legend FA); regular mode uses fixed 2.5%/reel
-  const legendRate = isStoryRoulette ? 0 : TRANSFER_ROULETTE_LEGEND_RATE;
+  // Story Mode or Position-focused scouting strictly rolls real clubs (0% Legend FA)
+  const legendRate =
+    isStoryRoulette || preferredPosition ? 0 : TRANSFER_ROULETTE_LEGEND_RATE;
   const userLeagueSize = standings.length || 20;
 
   type RoulettePoolEntry = {
@@ -863,6 +868,43 @@ export function spinTransferClubs(
       : ALL_CLUBS_WITH_LEAGUE;
     clubPool =
       filteredClubPool.length >= 3 ? filteredClubPool : ALL_CLUBS_WITH_LEAGUE;
+
+    if (preferredPosition) {
+      const scored = clubPool
+        .map((entry) => {
+          const liveRoster =
+            entry.leagueId === userLeagueId
+              ? aiRosters[entry.club.id]
+              : otherLeagues?.[entry.leagueId]?.aiRosters?.[entry.club.id];
+          const roster =
+            liveRoster && liveRoster.length > 0
+              ? liveRoster
+              : buildAiClubSquad16({
+                  club: entry.club,
+                  leagueId: entry.leagueId,
+                  ownedIds,
+                  excludeIds,
+                }).all16;
+          const posPlayers = roster
+            .filter(
+              (p) =>
+                p.position === preferredPosition &&
+                !excludeIds.has(p.id) &&
+                !p.isRetiringThisSeason,
+            )
+            .sort((a, b) => b.ovr - a.ovr);
+          const topOvr = posPlayers[0]?.ovr ?? 0;
+          const secondOvr = posPlayers[1]?.ovr ?? 0;
+          const strongCount = posPlayers.filter((p) => p.ovr >= 80).length;
+          const score = topOvr * 1.4 + secondOvr * 0.6 + strongCount * 3;
+          return { entry, topOvr, score };
+        })
+        .filter((x) => x.topOvr >= 80)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length >= 3) {
+        clubPool = scored.slice(0, Math.min(24, scored.length)).map((x) => x.entry);
+      }
+    }
   }
 
   const pickedClubIds = new Set<string>();
@@ -2113,6 +2155,12 @@ export function rollTransferHijackingEvent(params: {
   originalCashOfferM?: number;
   isOffseasonCashOnly?: boolean;
   isStoryMode?: boolean;
+  forcedProbOverride?: number;
+  isBosmanAuction?: boolean;
+  bosmanTargetId?: string;
+  isBuyoutDeal?: boolean;
+  buyoutTargetId?: string;
+  releaseUserPlayerId?: string;
   rng?: () => number;
 }): PendingTransferHijack | null {
   const {
@@ -2124,19 +2172,36 @@ export function rollTransferHijackingEvent(params: {
     originalCashOfferM = 0,
     isOffseasonCashOnly = false,
     isStoryMode = false,
+    forcedProbOverride,
+    isBosmanAuction = false,
+    bosmanTargetId,
+    isBuyoutDeal = false,
+    buyoutTargetId,
+    releaseUserPlayerId,
     rng = Math.random,
   } = params;
 
   if (isStoryMode || targetPlayer.isLegend) return null;
-  if (!isShockBargain && targetPlayer.ovr < HIJACK_MIN_OVR) return null;
+  if (
+    forcedProbOverride === undefined &&
+    !isBosmanAuction &&
+    !isBuyoutDeal &&
+    !isShockBargain &&
+    targetPlayer.ovr < HIJACK_MIN_OVR
+  ) {
+    return null;
+  }
 
-  // Probability: 28~35% for OVR 87+ or shock bargain, 16~22% for OVR 84..86
-  const baseProb =
-    isShockBargain || targetPlayer.ovr >= 87
-      ? 0.30
-      : targetPlayer.ovr >= 85
-        ? 0.21
-        : 0.16;
+  // Probability: Bosman marquee = 100%, Buyout = forcedProbOverride (55~70%), standard = 16~30%
+  const baseProb = isBosmanAuction
+    ? 1.0
+    : typeof forcedProbOverride === 'number'
+      ? clamp(forcedProbOverride, 0, 1)
+      : isShockBargain || targetPlayer.ovr >= 87
+        ? 0.30
+        : targetPlayer.ovr >= 85
+          ? 0.21
+          : 0.16;
 
   if (rng() >= baseProb) return null;
 
@@ -2148,9 +2213,30 @@ export function rollTransferHijackingEvent(params: {
   );
   if (bigClubs.length === 0) return null;
 
-  const picked = bigClubs[Math.floor(rng() * bigClubs.length)];
+  const shuffled = [...bigClubs].sort(() => rng() - 0.5);
+  const picked = shuffled[0];
+  const competingClubs = isBosmanAuction
+    ? shuffled.slice(0, Math.min(3, shuffled.length)).map((e) => e.club.name)
+    : [picked.club.name];
+
   const mv = computePlayerMarketValueM(targetPlayer, { isShockBargain });
-  const matchCashRequiredM = clamp(Math.round(mv * (0.22 + rng() * 0.12)), 15, 38);
+  const matchCashRequiredM = isBosmanAuction
+    ? clamp(Math.round(mv * (0.24 + rng() * 0.12)), 18, 38)
+    : isBuyoutDeal
+      ? clamp(Math.round(mv * (0.18 + rng() * 0.12)), 14, 34)
+      : clamp(Math.round(mv * (0.22 + rng() * 0.12)), 15, 38);
+
+  const headline = isBosmanAuction
+    ? `🔥 보스만 대어 입찰 전쟁! ${competingClubs.join(' · ')}, ${targetPlayer.name} 계약금 경매 참전!`
+    : isBuyoutDeal
+      ? `🚨 바이아웃 하이재킹! ${picked.club.name}, ${targetPlayer.name} 방출 조항 동시 발동!`
+      : `🚨 하이재킹 경보! ${picked.club.name}, ${targetPlayer.name} 영입전 전격 참전!`;
+
+  const detail = isBosmanAuction
+    ? `이적료 €0M 초특급 FA ${targetPlayer.name}을(를) 두고 ${competingClubs.join(', ')}이(가) 계약금 입찰에 뛰어들었습니다. +€${matchCashRequiredM}M 추가 계약금 맞불로 영입을 확정하거나 철회(${picked.club.name} 입단)를 선택하세요.`
+    : isBuyoutDeal
+      ? `강등 구단 바이아웃 꿀매물 소식에 ${picked.club.name}이(가) +€${matchCashRequiredM}M 추가 조건으로 가로채기에 나섰습니다. 맞불을 놓거나 철회(${picked.club.name} 이적)를 결정하세요.`
+      : `${picked.club.name}이(가) 계약 직전 €${matchCashRequiredM}M 추가 현금을 얹어 가로채기를 시도했습니다. 맞불을 놓아 영입을 확정하거나 철회(경쟁 구단 영입)를 선택하세요.`;
 
   return {
     id: `hijack-${targetPlayer.id}-${picked.club.id}-${Math.floor(rng() * 1e6)}`,
@@ -2163,8 +2249,11 @@ export function rollTransferHijackingEvent(params: {
     userSentPlayerIds,
     originalCashOfferM,
     isOffseasonCashOnly,
-    headline: `🚨 하이재킹 경보! ${picked.club.name}, ${targetPlayer.name} 영입전 전격 참전!`,
-    detail: `${picked.club.name}이(가) 계약 직전 €${matchCashRequiredM}M 추가 현금을 얹어 가로채기를 시도했습니다. 맞불을 놓아 영입을 확정하거나 철회(라이벌 영입)를 선택하세요.`,
+    ...(isBosmanAuction ? { isBosmanAuction: true, bosmanTargetId, competingClubNames: competingClubs } : {}),
+    ...(isBuyoutDeal ? { isBuyoutDeal: true, buyoutTargetId } : {}),
+    ...(releaseUserPlayerId ? { releaseUserPlayerId } : {}),
+    headline,
+    detail,
   };
 }
 

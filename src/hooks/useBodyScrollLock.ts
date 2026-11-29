@@ -48,7 +48,7 @@ function acquireBodyScrollLock(): void {
   }
 }
 
-function releaseBodyScrollLock(): void {
+function releaseBodyScrollLock(skipScrollRestore = false): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (activeLockCount <= 0) return;
   activeLockCount -= 1;
@@ -66,8 +66,54 @@ function releaseBodyScrollLock(): void {
     body.style.paddingRight = prevStyles.bodyPaddingRight;
     body.style.overscrollBehavior = prevStyles.bodyOverscroll;
     prevStyles = null;
+  } else {
+    body.style.position = '';
+    body.style.top = '';
+    body.style.left = '';
+    body.style.right = '';
+    body.style.width = '';
+    body.style.overflow = '';
+    body.style.paddingRight = '';
+    body.style.overscrollBehavior = '';
+    documentElement.style.overscrollBehavior = '';
   }
-  window.scrollTo(0, savedScrollY);
+  if (!skipScrollRestore) {
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
+/**
+ * Emergency safeguard called on major phase transitions (e.g. season_end -> offseason -> season)
+ * to guarantee document scrolling is never stuck fixed/locked when a modal unmounts mid-transition.
+ */
+export function resetBodyScrollOnPhaseChange(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  activeLockCount = 0;
+  savedScrollY = 0;
+  const { body, documentElement } = document;
+  if (prevStyles) {
+    documentElement.style.overscrollBehavior = prevStyles.htmlOverscroll;
+    body.style.position = prevStyles.bodyPosition;
+    body.style.top = prevStyles.bodyTop;
+    body.style.left = prevStyles.bodyLeft;
+    body.style.right = prevStyles.bodyRight;
+    body.style.width = prevStyles.bodyWidth;
+    body.style.overflow = prevStyles.bodyOverflow;
+    body.style.paddingRight = prevStyles.bodyPaddingRight;
+    body.style.overscrollBehavior = prevStyles.bodyOverscroll;
+    prevStyles = null;
+  } else if (body.style.position === 'fixed' || body.style.overflow === 'hidden') {
+    body.style.position = '';
+    body.style.top = '';
+    body.style.left = '';
+    body.style.right = '';
+    body.style.width = '';
+    body.style.overflow = '';
+    body.style.paddingRight = '';
+    body.style.overscrollBehavior = '';
+    documentElement.style.overscrollBehavior = '';
+  }
+  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
 }
 
 /**
