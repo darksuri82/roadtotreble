@@ -198,22 +198,23 @@ const BENCH_LINE_ORDER: Record<Player['position'], number> = {
   FW: 3,
 };
 
-function organizeBenchSlots(benchPlayers: Player[]): (Player | null)[] {
-  const sorted = [...benchPlayers]
-    .sort(
-      (a, b) =>
-        (BENCH_LINE_ORDER[a.position] ?? 9) - (BENCH_LINE_ORDER[b.position] ?? 9) ||
-        b.ovr - a.ovr,
-    )
-    .slice(0, 5);
-  const nextBench: (Player | null)[] = Array.from({ length: 5 }, (_, i) => sorted[i] ?? null);
-  return nextBench;
+function organizeBenchSlots(
+  benchPlayers: Player[],
+  minSlots = 5,
+): (Player | null)[] {
+  const sorted = [...benchPlayers].sort(
+    (a, b) =>
+      (BENCH_LINE_ORDER[a.position] ?? 9) - (BENCH_LINE_ORDER[b.position] ?? 9) ||
+      b.ovr - a.ovr,
+  );
+  const slotCount = Math.max(minSlots, sorted.length);
+  return Array.from({ length: slotCount }, (_, i) => sorted[i] ?? null);
 }
 
 /**
  * One-Click Auto-Optimal Best XI + Bench (`[빠른 선발]`):
- * Evaluates all owned players (up to 16) for the current formation, tactic, and manager trait,
- * maximizing Effective OVR (main/secondary position fit) + Chemistry (club, nation, playstyle/tactic synergy).
+ * Evaluates all owned players (16 standard or larger Story Mode squads) for the current formation,
+ * tactic, and manager trait, maximizing Effective OVR + Chemistry without dropping any bench player.
  */
 export function optimizeBestLineup(
   currentStarters: (Player | null)[],
@@ -222,6 +223,7 @@ export function optimizeBestLineup(
   tactic: TacticId,
   managerTraitId: ManagerTraitId | null = null,
 ): { starters: (Player | null)[]; bench: (Player | null)[] } {
+  const targetBenchSize = Math.max(5, currentBench.length);
   const pool: Player[] = [];
   const seen = new Set<string>();
 
@@ -235,7 +237,7 @@ export function optimizeBestLineup(
   if (pool.length === 0) {
     return {
       starters: Array.from({ length: 11 }, () => null),
-      bench: Array.from({ length: 5 }, () => null),
+      bench: Array.from({ length: targetBenchSize }, () => null),
     };
   }
 
@@ -341,7 +343,7 @@ export function optimizeBestLineup(
 
   return {
     starters,
-    bench: organizeBenchSlots(benchPool),
+    bench: organizeBenchSlots(benchPool, targetBenchSize),
   };
 }
 

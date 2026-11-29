@@ -2044,7 +2044,7 @@ export function UclDashboard() {
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
-                    onAutoOptimize={state.storyMode ? undefined : autoOptimizeLineup}
+                    onAutoOptimize={autoOptimizeLineup}
                     onInspectPlayer={(player, slotSubPosition) =>
                       setInspected({ player, slotSubPosition })
                     }
@@ -2553,16 +2553,14 @@ export function UclDashboard() {
                         <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
                         <strong className="text-white">{ratings.effectiveDef}</strong>
                       </span>
-                      {!state.storyMode && (
-                        <button
-                          type="button"
-                          disabled={uclEditLocked}
-                          onClick={autoOptimizeLineup}
-                          className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                          자동 최적 배치
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={uclEditLocked}
+                        onClick={autoOptimizeLineup}
+                        className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        자동 최적 배치
+                      </button>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">

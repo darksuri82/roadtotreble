@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.5.0 ~ v10.1.8';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.5.0 ~ v10.1.9';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -97,8 +97,8 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1018', label: '감독 · 유니폼 커스텀', badge: '10.1.8', icon: Palette },
-  { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.6', icon: BookOpen },
+  { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
+  { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
   { id: 'v910', label: '난이도 상승!', badge: '9.10', icon: Flame },
   { id: 'v99', label: '타이틀 도트 · 빠른 시작', badge: '9.9', icon: SlidersHorizontal },
   { id: 'v98', label: '멀티리그 대규모 정비', badge: '9.8', icon: Users },
@@ -462,7 +462,7 @@ export function WhatsNewModal({
                     수동 지휘 · 라이벌 밸런스
                   </div>
                   <p className="text-slate-400 leading-relaxed">
-                    [빠른 선발] 없이 직접 전술·라인업을 지휘하며, 맨유·아스널 라이벌 전력 보정으로 7종 모두 팽팽한 긴장감을 제공합니다.
+                    [빠른 선발]과 수동 배치·전술 로테이션을 모두 지원하며, 맨유·아스널 라이벌 전력 보정으로 7종 모두 팽팽한 긴장감을 제공합니다.
                   </p>
                 </div>
                 <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-1">

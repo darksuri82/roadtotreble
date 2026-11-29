@@ -1076,14 +1076,10 @@ export function SeasonDashboard() {
                   swapSquadPositions(a, b);
                   handleIntermissionTacticTouch();
                 }}
-                onAutoOptimize={
-                  state.storyMode
-                    ? undefined
-                    : () => {
-                        autoOptimizeLineup();
-                        handleIntermissionTacticTouch();
-                      }
-                }
+                onAutoOptimize={() => {
+                  autoOptimizeLineup();
+                  handleIntermissionTacticTouch();
+                }}
                 onInspectPlayer={(p) =>
                   setInspectedPlayer({ playerId: p.id })
                 }

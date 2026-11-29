@@ -1340,7 +1340,7 @@ export function SystemGuideContent({
             </div>
             <div className="text-[11px] text-slate-300 space-y-1">
               <div>
-                • <strong className="text-white">드래프트 생략 · 수동 지휘 전용:</strong> 실제 그 시절 자국 리그(18~20팀) 로스터와 감독·전술로 즉시 개막하며, <strong className="text-rose-300">[빠른 선발]이 전면 제거</strong>되어 유저가 직접 선발·전술·로테이션을 운영합니다.
+                • <strong className="text-white">드래프트 생략 · 즉시 개막:</strong> 실제 그 시절 자국 리그(18~20팀) 로스터와 감독·전술로 즉시 개막하며, <strong className="text-emerald-300">[빠른 선발]과 수동 배치·전술 로테이션</strong>을 모두 지원합니다.
               </div>
               <div>
                 • <strong className="text-white">그 시절 5대 리그 룰렛 이적시장 (시즌 3회 + UCL 직전 1회):</strong> 싱글플레이와 동일하게 시즌 중 3회(10·19·28R / 분데스리가 9·17·25R) + UCL 진출 시 16강 직전 1회(총 4회 · 창당 3회 협상) 3구단 룰렛으로 진행되며, 룰렛 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다.

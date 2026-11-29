@@ -187,7 +187,7 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
     expect(ucl.ties.r16).toHaveLength(8);
   });
 
-  it('disables AUTO_OPTIMIZE_LINEUP in Story Mode while allowing manual START_STORY_SEASON', async () => {
+  it('allows AUTO_OPTIMIZE_LINEUP in Story Mode while preserving all 16 squad players and START_STORY_SEASON', async () => {
     const bundle = await loadStoryScenarioBundle('1516_leicester');
     const setupState = gameReducer({} as GameState, {
       type: 'ENTER_STORY_SETUP',
@@ -196,9 +196,21 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
     expect(setupState.phase).toBe('story_setup');
     expect(setupState.storyMode?.scenarioId).toBe('1516_leicester');
 
-    // Quick lineup must be a strict no-op in Story Mode
+    // Quick lineup optimizes starters/bench while preserving the exact 16-player story squad
+    const beforeIds = [...setupState.starters, ...setupState.bench]
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => p.id)
+      .sort();
     const afterOpt = gameReducer(setupState, { type: 'AUTO_OPTIMIZE_LINEUP' });
-    expect(afterOpt).toBe(setupState);
+    const afterIds = [...afterOpt.starters, ...afterOpt.bench]
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => p.id)
+      .sort();
+    expect(afterOpt.starters.filter(Boolean)).toHaveLength(11);
+    expect(afterOpt.bench.filter(Boolean)).toHaveLength(
+      setupState.bench.filter(Boolean).length,
+    );
+    expect(afterIds).toEqual(beforeIds);
 
     // Start season directly without draft
     const seasonState = gameReducer(setupState, {

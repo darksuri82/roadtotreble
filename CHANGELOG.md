@@ -5,6 +5,13 @@
 
 ---
 
+## v10.1.9 — 스토리 모드 전 구간 [빠른 선발] 지원
+
+- **스토리 모드 [빠른 선발] 해금 (`src/store/GameContext.tsx`, `src/components/story/StorySetupScreen.tsx`, `src/components/league/SeasonDashboard.tsx`, `src/components/league/SquadManagerModal.tsx`, `src/components/league/LiveMatchBroadcast.tsx`, `src/components/transfer/TransferMarketModal.tsx`, `src/components/ucl/UclDashboard.tsx`, `src/components/story/StoryModeHub.tsx`, `src/components/guide/SystemGuideModal.tsx`, `src/__tests__/storyModePhase1.test.ts`)**:
+  - `AUTO_OPTIMIZE_LINEUP`의 스토리 모드 차단 가드를 제거하고 개막 전술실(`StorySetupScreen`) 피치 헤더 및 리그·컵·스쿼드 관리·이적시장·하프타임·UCL 전 구간에서 `[빠른 선발]`을 지원하도록 통일했습니다.
+
+---
+
 ## v10.1.8 — 감독 외형 커스텀 대폭 확장(남녀 헤어·의상·머리색) & 구단 유니폼 12종 패턴 · 자유 컬러 피커
 
 - **감독 외형 다양성 확대 (`src/types/game.ts`, `src/components/common/PixelManagerAvatar.tsx`, `src/components/common/ProfileCustomizerModal.tsx`)**:

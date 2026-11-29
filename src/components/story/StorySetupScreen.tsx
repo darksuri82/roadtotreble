@@ -6,6 +6,7 @@ import {
   ShieldAlert,
   Sparkles,
   Star,
+  Wand2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
@@ -28,6 +29,7 @@ export function StorySetupScreen() {
     changeFormation,
     setDefaultTactic,
     swapSquadPositions,
+    autoOptimizeLineup,
     setStoryManagerTrait,
     startStorySeason,
     openStoryHub,
@@ -118,7 +120,7 @@ export function StorySetupScreen() {
             <div className="flex items-center gap-2 text-slate-300">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span style={{ wordBreak: 'keep-all' }}>
-                <strong className="text-white">{meta.transferRuleLabel}</strong> · 빠른 선발 비활성화 (직접 선발·교체 배치)
+                <strong className="text-white">{meta.transferRuleLabel}</strong> · 빠른 선발 및 수동 배치 지원
               </span>
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-emerald-300 whitespace-nowrap">
@@ -128,7 +130,7 @@ export function StorySetupScreen() {
           </div>
         </section>
 
-        {/* Main 2-Column Layout: Left = Pitch (Manual Lineup), Right = Philosophy / Tactics / Checklist */}
+        {/* Main 2-Column Layout: Left = Pitch (Lineup), Right = Philosophy / Tactics / Checklist */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-7 space-y-3">
             <PitchBoard
@@ -151,11 +153,26 @@ export function StorySetupScreen() {
               showBench
               showManagerFitStrip
               showChemBreakdown
-              headerLabel={`${meta.clubName} 개막 스쿼드 (클릭·드래그로 직접 배치)`}
+              headerLabel={`${meta.clubName} 개막 스쿼드`}
               headerRight={
-                <span className="font-mono text-[11px] font-bold text-slate-300 whitespace-nowrap">
-                  OVR <strong className="text-white">{ratings.ovr}</strong> · A{ratings.effectiveAtt}/M{ratings.effectiveMid}/D{ratings.effectiveDef}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    id="story-quick-best-xi-btn"
+                    type="button"
+                    onClick={() => {
+                      setSelectedSlot(null);
+                      autoOptimizeLineup();
+                    }}
+                    title="16명 전체 선수 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    빠른 선발
+                  </button>
+                  <span className="font-mono text-[11px] font-bold text-slate-300 whitespace-nowrap">
+                    OVR <strong className="text-white">{ratings.ovr}</strong> · A{ratings.effectiveAtt}/M{ratings.effectiveMid}/D{ratings.effectiveDef}
+                  </span>
+                </div>
               }
             />
           </div>

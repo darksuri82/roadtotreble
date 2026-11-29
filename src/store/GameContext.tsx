@@ -3395,10 +3395,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'AUTO_OPTIMIZE_LINEUP': {
-      // Story Mode removes Quick Lineup entirely so tactical selection is 100% player skill
-      if (state.storyMode) {
-        return state;
-      }
       // Anti-exploit: never allow quick lineup optimize to reset an already-spun draft roulette
       if (state.phase === 'draft' && !state.draft.completed && state.draft.hasSpun) {
         return state;

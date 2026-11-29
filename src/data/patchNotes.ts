@@ -12,15 +12,32 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.1.8';
+export const CURRENT_APP_VERSION = 'v10.1.9';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.1.9',
+    codename: '스토리 모드 전 구간 [빠른 선발] 지원',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '스토리 모드 개막 전술실, 리그/컵 경기 전술실, 스쿼드 관리, 이적시장, 하프타임, UCL 토너먼트 전 구간에서 원클릭 [빠른 선발] 기능을 사용할 수 있도록 해금했습니다.',
+    sections: [
+      {
+        category: '1. 스토리 모드 [빠른 선발] 전 구간 해금 (`GameContext.tsx`, `StorySetupScreen.tsx`, `SeasonDashboard.tsx`, `SquadManagerModal.tsx`, `LiveMatchBroadcast.tsx`, `TransferMarketModal.tsx`, `UclDashboard.tsx`)',
+        items: [
+          '**엔진 & UI 전 구간 개방**: `AUTO_OPTIMIZE_LINEUP`의 스토리 모드 차단을 해제하고 개막 전술실(`StorySetupScreen`) 피치 헤더에도 `[빠른 선발]` 버튼을 추가했습니다.',
+          '**리그 · 컵 · 이적 · 하프타임 · UCL 일관 지원**: 일반 싱글플레이와 동일하게 포메이션·전술·감독 특성 기준 최적 베스트 11을 원클릭으로 배치한 뒤, 원하는 선수(미션 핵심 선수 등)만 자유롭게 미세 조정할 수 있습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.1.8',
     codename:
       '감독 외형 커스텀 대폭 확장(남녀 헤어·의상·머리색) & 구단 유니폼 12종 패턴 · 자유 컬러 피커',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '나만의 감독과 구단 유니폼을 더욱 개성 있게 제작할 수 있도록 남녀 헤어스타일·의상·머리색을 대폭 추가하고, 구단 유니폼 패턴 12종·추천 컬러 확대·자유 RGB/HEX 컬러 피커·색상 반전·랜덤 조합·10슬롯 프리셋을 지원합니다.',
     sections: [
