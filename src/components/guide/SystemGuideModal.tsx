@@ -1304,7 +1304,10 @@ export function SystemGuideContent({
               <div className="text-[10.5px] text-slate-400">
                 • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-rose-300">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
                 • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
-                • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.
+                • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.<br />
+                • <strong className="text-amber-200">이번 시즌 포텐 각성</strong> 목록에는 그 시즌에 새로 각성한 선수만 표시되고, 이전 시즌 각성 선수는 상승한 능력치·불꽃 테두리를 유지한 채 <strong className="text-slate-200">이전 시즌 각성 보유</strong>로 구분됩니다.<br />
+                • 뉴스·커뮤에서 <strong className="text-emerald-300">자국 컵대회</strong>(자이언트 킬링·결승·승부차기)와 <strong className="text-sky-300">우승 레이스</strong>(우승 경쟁팀 맞대결·선두 탈환·매직넘버·최종 라운드) 기사와 팬 반응을 볼 수 있습니다.<br />
+                • 시즌 3을 마치면 지난 3년의 결정적 장면을 도트 씬 4~5막으로 돌아보는 <strong className="text-amber-200">🎬 왕조 에필로그</strong>가 열리며, 왕조 결산과 명예의 전당 왕조 아카이브에서 다시 볼 수 있습니다.
               </div>
             </div>
 

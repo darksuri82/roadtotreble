@@ -1,6 +1,17 @@
 import type { CommunityBoardTag } from '../types/dynasty';
 import { josa } from './newsTemplates';
 
+/**
+ * Picks 로/으로 after a number or score read aloud in Korean ("2-0으로", "3-1로", "승점 76으로").
+ * 1·7·8 end in ㄹ and 2·4·5·9 end in a vowel (→ 로); 0·3·6 end in another consonant (→ 으로).
+ */
+export function withRo(value: string | number): string {
+  const text = String(value).trim();
+  const lastDigit = text.match(/(\d)\D*$/)?.[1];
+  const useEuro = lastDigit !== undefined && ['0', '3', '6'].includes(lastDigit);
+  return `${text}${useEuro ? '으로' : '로'}`;
+}
+
 type JosaPair = '은/는' | '이/가' | '을/를' | '과/와';
 
 /** Returns only the particle for `word` (e.g. `이`/`가`) so it can follow a parenthesised stat. */
@@ -168,7 +179,7 @@ export type CupStoryKind =
 export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTemplate<CupStoryContext>[]> = {
   giant_kill_win: articles<CupStoryContext>('cup-a-gkw', [
     [
-      (c) => `[${c.cup} ${c.stage}] 이변의 주인공 ${c.club}! 리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} ${c.score}로 잡았다`,
+      (c) => `[${c.cup} ${c.stage}] 이변의 주인공 ${c.club}! 리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} ${withRo(c.score)} 잡았다`,
       (c) => `리그 ${c.userRank}위 ${josa(c.club, '이/가')} 순위표에서 ${c.rankGap}계단 위에 있는 ${josa(c.opp, '을/를')} 꺾는 파란을 일으켰습니다. ${c.hero}(평점 ${c.heroRating})의 활약 속에 ${c.nextStep}에 성공했습니다.`,
     ],
     [
@@ -185,7 +196,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.opp} 팬들 침묵… ${c.club}, ${c.cup} ${c.stage}에서 짜릿한 업셋`,
-      (c) => `${josa(c.oppStar, '을/를')} 앞세운 ${c.opp}의 공세를 견뎌낸 ${josa(c.club, '이/가')} ${c.score}로 승리했습니다. 컵대회 특유의 낭만이 고스란히 담긴 한 판이었습니다.`,
+      (c) => `${josa(c.oppStar, '을/를')} 앞세운 ${c.opp}의 공세를 견뎌낸 ${josa(c.club, '이/가')} ${withRo(c.score)} 승리했습니다. 컵대회 특유의 낭만이 고스란히 담긴 한 판이었습니다.`,
     ],
   ]),
   giant_kill_victim: articles<CupStoryContext>('cup-a-gkv', [
@@ -199,17 +210,17 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `자이언트 킬링 당했다… ${c.club}, ${c.cup} ${c.stage}에서 ${c.oppRank}위 팀에 발목`,
-      (c) => `우승 후보로 꼽히던 ${josa(c.club, '이/가')} ${c.score}로 패하며 일찌감치 ${c.cup} 무대에서 내려왔습니다. 팬들은 경기 운영에 대한 아쉬움을 쏟아내고 있습니다.`,
+      (c) => `우승 후보로 꼽히던 ${josa(c.club, '이/가')} ${withRo(c.score)} 패하며 일찌감치 ${c.cup} 무대에서 내려왔습니다. 팬들은 경기 운영에 대한 아쉬움을 쏟아내고 있습니다.`,
     ],
     [
       (c) => `${c.opp} 팬들 열광, ${c.club} 침묵… ${c.cup} ${c.stage} 최대 이변`,
-      (c) => `${c.oppRank}위 ${josa(c.opp, '이/가')} ${c.userRank}위 ${josa(c.club, '을/를')} ${c.score}로 꺾었습니다. 트로피 하나를 잃은 ${josa(c.club, '은/는')} 이제 리그와 유럽 무대에 집중해야 합니다.`,
+      (c) => `${c.oppRank}위 ${josa(c.opp, '이/가')} ${c.userRank}위 ${josa(c.club, '을/를')} ${withRo(c.score)} 꺾었습니다. 트로피 하나를 잃은 ${josa(c.club, '은/는')} 이제 리그와 유럽 무대에 집중해야 합니다.`,
     ],
   ]),
   other_upset: articles<CupStoryContext>('cup-a-ups', [
     [
       (c) => `[${c.cup} ${c.stage}] 리그 ${c.winnerRank}위 ${c.winner}, ${c.loserRank}위 ${c.loser} 격파 이변`,
-      (c) => `${c.cup} ${c.stage}에서 순위표 ${c.rankGap}계단 차이를 뒤집는 이변이 나왔습니다. ${josa(c.winner, '이/가')} ${c.score}로 ${josa(c.loser, '을/를')} 꺾고 다음 라운드에 올랐습니다.${c.decider}`,
+      (c) => `${c.cup} ${c.stage}에서 순위표 ${c.rankGap}계단 차이를 뒤집는 이변이 나왔습니다. ${josa(c.winner, '이/가')} ${withRo(c.score)} ${josa(c.loser, '을/를')} 꺾고 다음 라운드에 올랐습니다.${c.decider}`,
     ],
     [
       (c) => `${c.cup} 이변 속출! ${c.loser}, ${c.winner}에 ${c.score} 충격패`,
@@ -221,7 +232,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.loser} 팬들 망연자실… ${c.cup} ${c.stage}서 ${c.winner}에 덜미`,
-      (c) => `${josa(c.loser, '이/가')} 리그 ${c.winnerRank}위 ${c.winner}에 ${c.score}로 패하며 ${c.cup}에서 탈락했습니다.${c.decider}`,
+      (c) => `${josa(c.loser, '이/가')} 리그 ${c.winnerRank}위 ${c.winner}에 ${withRo(c.score)} 패하며 ${c.cup}에서 탈락했습니다.${c.decider}`,
     ],
   ]),
   sf_preview: articles<CupStoryContext>('cup-a-sfp', [
@@ -253,7 +264,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `"빅매치 강자" ${c.club}, ${c.cup} 4강서 ${c.opp} 꺾고 결승행`,
-      (c) => `리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} 상대로 침착한 경기 운영이 빛났습니다. ${josa(c.club, '은/는')} ${c.score}로 승리하며 결승 진출을 확정했습니다.`,
+      (c) => `리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} 상대로 침착한 경기 운영이 빛났습니다. ${josa(c.club, '은/는')} ${withRo(c.score)} 승리하며 결승 진출을 확정했습니다.`,
     ],
     [
       (c) => `${c.hero} 날았다! ${c.club}, ${c.opp} 넘어 ${c.cup} 결승 무대로`,
@@ -271,11 +282,11 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.oppStar} 앞세운 ${c.opp} 벽 높았다, ${c.club} ${c.cup} 결승행 무산`,
-      (c) => `상대 에이스 ${josa(c.oppStar, '을/를')} 앞세운 ${josa(c.opp, '이/가')} ${c.score}로 승리했습니다. ${josa(c.club, '은/는')} 트로피 하나를 내려놓고 리그 레이스에 집중합니다.`,
+      (c) => `상대 에이스 ${josa(c.oppStar, '을/를')} 앞세운 ${josa(c.opp, '이/가')} ${withRo(c.score)} 승리했습니다. ${josa(c.club, '은/는')} 트로피 하나를 내려놓고 리그 레이스에 집중합니다.`,
     ],
     [
       (c) => `"트로피 하나가 날아갔다" ${c.club}, ${c.cup} 4강서 ${c.opp}에 무릎`,
-      (c) => `리그 ${c.userRank}위 ${josa(c.club, '이/가')} ${c.oppRank}위 ${c.opp}에 ${c.score}로 패했습니다. 팬들은 결승 문턱에서의 탈락에 깊은 아쉬움을 드러냈습니다.`,
+      (c) => `리그 ${c.userRank}위 ${josa(c.club, '이/가')} ${c.oppRank}위 ${c.opp}에 ${withRo(c.score)} 패했습니다. 팬들은 결승 문턱에서의 탈락에 깊은 아쉬움을 드러냈습니다.`,
     ],
   ]),
   final_preview: articles<CupStoryContext>('cup-a-fnp', [
@@ -307,7 +318,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.club}, ${c.cup} 챔피언! ${c.trophyTag}`,
-      (c) => `${josa(c.opp, '을/를')} 상대로 한 결승에서 ${c.score}로 승리했습니다.${c.decider} ${c.ambition}`,
+      (c) => `${josa(c.opp, '을/를')} 상대로 한 결승에서 ${withRo(c.score)} 승리했습니다.${c.decider} ${c.ambition}`,
     ],
     [
       (c) => `"${c.hero}의 밤" ${c.club}, ${c.cup} 결승서 ${c.opp} 제압하고 우승`,
@@ -329,7 +340,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.opp} 우승 세리머니 지켜본 ${c.club}, 설욕 다짐`,
-      (c) => `${c.cup} 결승에서 ${c.score}로 패한 ${josa(c.club, '은/는')} 상대의 우승 세리머니를 지켜봐야 했습니다.${c.decider}`,
+      (c) => `${c.cup} 결승에서 ${withRo(c.score)} 패한 ${josa(c.club, '은/는')} 상대의 우승 세리머니를 지켜봐야 했습니다.${c.decider}`,
     ],
     [
       (c) => `"한 경기가 모자랐다" ${c.club}, ${c.cup} 준우승에 그쳐`,
@@ -339,7 +350,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
   shootout_win: articles<CupStoryContext>('cup-a-pkw', [
     [
       (c) => `[${c.cup} ${c.stage}] 승부차기 ${c.pens} 혈투! ${c.club}, ${c.opp} 꺾고 ${c.nextStep}`,
-      (c) => `120분 동안 ${c.score}로 승부를 가리지 못한 끝에 승부차기에서 웃었습니다. ${josa(c.club, '은/는')} 승부차기 ${c.pens}로 ${c.nextStep}에 성공했습니다.`,
+      (c) => `120분 동안 ${withRo(c.score)} 승부를 가리지 못한 끝에 승부차기에서 웃었습니다. ${josa(c.club, '은/는')} 승부차기 ${withRo(c.pens)} ${c.nextStep}에 성공했습니다.`,
     ],
     [
       (c) => `11m 러시안룰렛의 승자는 ${c.club}! ${c.cup} ${c.stage} 승부차기 ${c.pens}`,
@@ -347,29 +358,29 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `심장 터지는 줄… ${c.club}, ${josa(c.opp, '과/와')} 승부차기 끝 ${c.nextStep}`,
-      (c) => `정규시간과 연장전을 합쳐 ${c.score}. 승부차기 ${c.pens}로 ${josa(c.club, '이/가')} 다음 무대로 향합니다.`,
+      (c) => `정규시간과 연장전을 합쳐 ${c.score}. 승부차기 ${withRo(c.pens)} ${josa(c.club, '이/가')} 다음 무대로 향합니다.`,
     ],
     [
-      (c) => `"강심장" ${c.club} 키커들, 승부차기 ${c.pens}로 ${c.cup} 생존`,
+      (c) => `"강심장" ${c.club} 키커들, 승부차기 ${withRo(c.pens)} ${c.cup} 생존`,
       (c) => `${josa(c.opp, '과/와')} 120분 혈투(${c.score}) 끝에 키커들이 흔들림 없이 승리를 완성했습니다.`,
     ],
   ]),
   shootout_loss: articles<CupStoryContext>('cup-a-pkl', [
     [
       (c) => `[${c.cup} ${c.stage}] 승부차기 ${c.pens} 석패… ${c.club}, 11m 앞에서 눈물`,
-      (c) => `120분 동안 ${c.score}로 맞섰지만 승부차기에서 무너졌습니다. ${c.cup} 여정은 ${c.stage}에서 마침표를 찍었습니다.`,
+      (c) => `120분 동안 ${withRo(c.score)} 맞섰지만 승부차기에서 무너졌습니다. ${c.cup} 여정은 ${c.stage}에서 마침표를 찍었습니다.`,
     ],
     [
       (c) => `120분 버텼지만… ${c.club}, ${c.opp}에 승부차기 패배로 ${c.cup} 탈락`,
-      (c) => `연장까지 ${c.score}. 승부차기 ${c.pens}로 승리는 ${c.opp}에게 돌아갔습니다.`,
+      (c) => `연장까지 ${c.score}. 승부차기 ${withRo(c.pens)} 승리는 ${c.opp}에게 돌아갔습니다.`,
     ],
     [
       (c) => `잔인한 승부차기, ${c.club}의 ${c.cup} 여정 ${c.stage}에서 멈췄다`,
-      (c) => `${josa(c.opp, '과/와')} 120분 혈투(${c.score}) 끝에 승부차기 ${c.pens}로 고개를 숙였습니다.`,
+      (c) => `${josa(c.opp, '과/와')} 120분 혈투(${c.score}) 끝에 승부차기 ${withRo(c.pens)} 고개를 숙였습니다.`,
     ],
     [
-      (c) => `11m 룰렛에서 졌다… ${c.club}, 승부차기 ${c.pens}로 ${c.cup} 퇴장`,
-      (c) => `패하지 않고도 탈락했습니다. ${josa(c.club, '은/는')} 120분 동안 ${c.score}로 맞선 뒤 승부차기에서 밀렸습니다.`,
+      (c) => `11m 룰렛에서 졌다… ${c.club}, 승부차기 ${withRo(c.pens)} ${c.cup} 퇴장`,
+      (c) => `패하지 않고도 탈락했습니다. ${josa(c.club, '은/는')} 120분 동안 ${withRo(c.score)} 맞선 뒤 승부차기에서 밀렸습니다.`,
     ],
   ]),
   extra_time_win: articles<CupStoryContext>('cup-a-etw', [
@@ -379,7 +390,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `120분 체력전의 승자는 ${c.club}… ${c.cup} ${c.nextStep} 확정`,
-      (c) => `${c.opp}와의 연장 승부에서 끝까지 집중력을 유지한 ${josa(c.club, '이/가')} ${c.score}로 승리했습니다.`,
+      (c) => `${c.opp}와의 연장 승부에서 끝까지 집중력을 유지한 ${josa(c.club, '이/가')} ${withRo(c.score)} 승리했습니다.`,
     ],
     [
       (c) => `"연장까지 간 극장" ${c.hero} 활약 ${c.club}, ${c.opp} 제압`,
@@ -397,11 +408,11 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `120분 혈투 끝 무릎… ${c.club}, ${c.opp}에 연장 패배`,
-      (c) => `연장전 집중력 싸움에서 밀렸습니다. 최종 스코어 ${c.score}로 ${c.cup} ${c.stage} 탈락이 확정됐습니다.`,
+      (c) => `연장전 집중력 싸움에서 밀렸습니다. 최종 스코어 ${withRo(c.score)} ${c.cup} ${c.stage} 탈락이 확정됐습니다.`,
     ],
     [
       (c) => `연장전 체력 싸움서 밀렸다, ${c.club} ${c.cup} 여정 마감`,
-      (c) => `${josa(c.opp, '과/와')} 연장까지 가는 접전 끝에 ${c.score}로 패했습니다. 리그 일정이 이어지는 만큼 체력 회복이 급선무입니다.`,
+      (c) => `${josa(c.opp, '과/와')} 연장까지 가는 접전 끝에 ${withRo(c.score)} 패했습니다. 리그 일정이 이어지는 만큼 체력 회복이 급선무입니다.`,
     ],
     [
       (c) => `90분은 버텼는데… ${c.club}, ${c.cup} ${c.stage} 연장 패배로 퇴장`,
@@ -415,7 +426,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.club}의 ${c.cup} 도전, ${c.stage}에서 멈췄다`,
-      (c) => `리그 ${c.oppRank}위 ${c.opp}에 ${c.score}로 패했습니다. ${josa(c.hero, '이/가')} 분전했지만 흐름을 바꾸지 못했습니다.`,
+      (c) => `리그 ${c.oppRank}위 ${c.opp}에 ${withRo(c.score)} 패했습니다. ${josa(c.hero, '이/가')} 분전했지만 흐름을 바꾸지 못했습니다.`,
     ],
     [
       (c) => `트로피 하나 증발… ${c.club}, ${c.opp} 벽 못 넘고 ${c.cup} 퇴장`,
@@ -423,7 +434,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `"리그에 집중하라는 뜻?" ${c.club}, ${c.cup} ${c.stage} 탈락`,
-      (c) => `${josa(c.opp, '이/가')} ${c.score}로 승리하며 다음 라운드에 올랐습니다. ${josa(c.club, '은/는')} 일정 부담을 덜게 됐지만 트로피 하나를 잃었습니다.`,
+      (c) => `${josa(c.opp, '이/가')} ${withRo(c.score)} 승리하며 다음 라운드에 올랐습니다. ${josa(c.club, '은/는')} 일정 부담을 덜게 됐지만 트로피 하나를 잃었습니다.`,
     ],
   ]),
   cup_exit_rotation: articles<CupStoryContext>('cup-a-rot', [
@@ -441,7 +452,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.rotatedNames} 벤치 대기 속 ${c.club} ${c.cup} 탈락, 선수 기용 논란`,
-      (c) => `${josa(c.opp, '을/를')} 상대로 힘을 아낀 ${josa(c.club, '은/는')} ${c.score}로 패했습니다. 리그 레이스가 이어지는 가운데 결과로 증명해야 할 부담이 커졌습니다.`,
+      (c) => `${josa(c.opp, '을/를')} 상대로 힘을 아낀 ${josa(c.club, '은/는')} ${withRo(c.score)} 패했습니다. 리그 레이스가 이어지는 가운데 결과로 증명해야 할 부담이 커졌습니다.`,
     ],
   ]),
   other_champion: articles<CupStoryContext>('cup-a-och', [
@@ -451,7 +462,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.cup} 트로피는 ${c.winner}에게… ${c.loser} 준우승`,
-      (c) => `결승에서 ${josa(c.winner, '이/가')} ${c.score}로 웃었습니다.${c.decider} ${c.club} 팬들은 씁쓸한 마음으로 결승을 지켜봤습니다.`,
+      (c) => `결승에서 ${josa(c.winner, '이/가')} ${withRo(c.score)} 웃었습니다.${c.decider} ${c.club} 팬들은 씁쓸한 마음으로 결승을 지켜봤습니다.`,
     ],
     [
       (c) => `${c.winner}, ${c.cup} 제패! 리그 ${c.winnerRank}위 팀의 컵 우승`,
@@ -459,7 +470,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `${c.cup} 막 내렸다: 챔피언 ${c.winner}, 리그에서 만날 ${c.club}도 긴장`,
-      (c) => `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} ${c.score}로 제압하고 ${josa(c.cup, '을/를')} 품었습니다.${c.decider} 기세가 오른 우승팀과의 리그 맞대결도 관심을 모읍니다.`,
+      (c) => `${josa(c.winner, '이/가')} ${josa(c.loser, '을/를')} ${withRo(c.score)} 제압하고 ${josa(c.cup, '을/를')} 품었습니다.${c.decider} 기세가 오른 우승팀과의 리그 맞대결도 관심을 모읍니다.`,
     ],
   ]),
 };
@@ -924,7 +935,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
     ],
     [
       (t) => `뼈아픈 맞대결 패배, ${t.club} 우승 레이스 빨간불`,
-      (t) => `${josa(t.rival, '을/를')} 상대로 ${t.score}로 졌습니다. ${t.gapLine} 최근 5경기 흐름은 ${t.form}입니다.`,
+      (t) => `${josa(t.rival, '을/를')} 상대로 ${withRo(t.score)} 졌습니다. ${t.gapLine} 최근 5경기 흐름은 ${t.form}입니다.`,
     ],
     [
       (t) => `${t.rival} 기세 올랐다… ${t.club}, 승점 6점짜리 경기서 ${t.score} 무릎`,
@@ -945,7 +956,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `치열했던 선두 싸움에서 다시 앞서기 시작했습니다. 현재 승점 ${t.points}점, 2위 ${josa(t.chaser, '과/와')} ${t.leadTag}입니다.`,
     ],
     [
-      (t) => `순위표 맨 위에 다시 ${t.club}… 승점 ${t.points}로 선두`,
+      (t) => `순위표 맨 위에 다시 ${t.club}… 승점 ${withRo(t.points)} 선두`,
       (t) => `${t.round}R 종료 기준 ${josa(t.club, '이/가')} 1위로 올라섰습니다. 최근 5경기 ${t.form}의 상승세가 순위로 이어졌습니다.`,
     ],
     [
@@ -1017,7 +1028,7 @@ export const TITLE_ARTICLE_TEMPLATES: Record<TitleStoryKind, readonly StoryArtic
       (t) => `더 이상 누구도 따라올 수 없습니다. ${t.ourStar}(${t.ourStarStat})${pt(t.ourStar, '을/를')} 중심으로 쌓아 올린 승점 ${t.points}점이 트로피로 돌아왔습니다.`,
     ],
     [
-      (t) => `"왕관의 주인" ${t.club}, 승점 ${t.points}로 리그 제패`,
+      (t) => `"왕관의 주인" ${t.club}, 승점 ${withRo(t.points)} 리그 제패`,
       (t) => `${t.clinchTag} 우승을 확정한 ${josa(t.club, '이/가')} 리그 챔피언에 올랐습니다. 팬들은 경기장 안팎에서 우승을 자축했습니다.`,
     ],
     [
@@ -1396,7 +1407,7 @@ export const TITLE_POST_TEMPLATES: Record<TitlePostFamily, readonly StoryPostTem
       id: 'trc-p-sixup-6',
       boardTag: '실시간',
       title: (t) => `${t.round}R ${t.rival}전 승리 = 올 시즌 최고 경기 인정?`,
-      body: (t) => `결과도 결과인데 ${t.score}로 이긴 과정이 완벽했음. 우승 경쟁팀 상대로 이렇게 하는 거 처음 본다`,
+      body: (t) => `결과도 결과인데 ${withRo(t.score)} 이긴 과정이 완벽했음. 우승 경쟁팀 상대로 이렇게 하는 거 처음 본다`,
       comments: () => [
         { text: `인정. 시즌 베스트 경기 확정` },
         { text: `아직 시즌 남았다 더 좋은 경기 나올 거다` },

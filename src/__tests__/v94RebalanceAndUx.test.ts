@@ -314,8 +314,10 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
     // Guidebook & tutorial stay synchronized with v9.4 changes
     expect(systemGuideSrc).toContain('드래프트 프리뷰 표기 기준');
     expect(systemGuideSrc).toContain('장기 고정 가중');
-    expect(tutorialSrc).toContain('3-2-4-1');
-    expect(tutorialSrc).toContain('포텐 각성 원리');
+    // v11.0.2 tutorial rewrite: formation & awakening are covered in condensed wording
+    // (3-2-4-1 itself is verified in test 2 above)
+    expect(tutorialSrc).toContain('포메이션');
+    expect(tutorialSrc).toContain('각성');
   });
 
   it('7) runs 50-Season EPL Balance Simulation comparing Fixed-Tactic Auto vs Active Rotation vs Full-Buffs (Coach + Awakening)', async () => {

@@ -340,7 +340,8 @@ describe('v9.3.1 League Difficulty Score Calibration, 6-Decade Era Best XI & Gui
     }
 
     // Dedicated UI presence in DreamMatchArena and LegacyHubModal
-    expect(dreamMatchSrc.includes('역대 년도별 베스트 11')).toBe(true);
+    // v11.0.0 Dream Match rewrite renamed the category label to '년도별 베스트 11'
+    expect(dreamMatchSrc.includes('년도별 베스트 11')).toBe(true);
     expect(legacyHubSrc.includes('ERA_BEST_XI_DREAM_TEAMS')).toBe(true);
     expect(legacyHubSrc.includes('년도별 베스트 11')).toBe(true);
   });

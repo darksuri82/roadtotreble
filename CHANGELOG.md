@@ -5,6 +5,23 @@
 
 ---
 
+## v11.3.0 — 3시즌 왕조 도트 에필로그 · 자국 컵대회 & 우승 레이스 뉴스/커뮤 · 시즌마다 다른 팀 스토리 · 이전 시즌 각성 혼입 버그 근본 수정
+
+- **1. 이전 시즌 각성 혼입 버그 근본 수정 (`awakeningEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `TrainingGroundTab.tsx`, `SeasonSummary.tsx`, `TeamSeasonArchiveTab.tsx`, `newsEngine.ts`, `teamStoryEngine.ts`)**:
+  - 원인: `loadSavedGameState`가 스쿼드 전원의 평생 각성 기록(`p.awakening`)으로 `season.awakenedPlayers`(당해 시즌 목록)를 재구성해, 시즌 2·3 새로고침 시 1시즌 각성자가 당해 목록에 재삽입되고 시즌당 각성 한도까지 소모. 훈련장·결산·아카이브 탭은 시즌 스탬프보다 이 목록 포함 여부를 우선했고, `generateSoloSeasonTeamStory`는 `p.awakening` 보유자 전원을 이번 시즌 각성으로 서술.
+  - 수정: `isAwakenedThisSeason` / `getThisSeasonAwakenedPlayers` / `filterAwakenedMapToSeason` / `inferAwakeningSeasonFromSnapshots` 단일 헬퍼로 통일(시즌 스탬프 우선), 로드 시 이전 시즌 각성은 영구 보정만 유지하고 당해 목록에서 제외, 스탬프 없는 구 기록은 시즌 종료 스냅샷·왕조 평생 목록으로 시즌 복원. 시즌 스냅샷·커리어 프로필의 시즌 각성 수도 필터 적용.
+- **2. 자국 컵대회 & 우승 레이스 뉴스·커뮤니티 (`src/data/cupTitleRaceTemplates.ts`, `src/engine/cupTitleRaceNews.ts`, `newsEngine.ts`, `GameContext.tsx`)**:
+  - 컵 16종(자이언트 킬링 승/패·타 구단 이변, 4강/결승 프리뷰·결과, 연장·승부차기 승패, 컵 탈락·로테이션 논란, 타 구단 우승) + 우승 레이스 11종(맞대결 프리뷰·승/무/패, 선두 탈환, 독주, 추격 허용, 매직넘버, 우승 확정, 최종 라운드 역전 우승/눈물). 기사당 4~5개 댓글(열혈 팬·라이벌 팬·분석가·드립).
+  - `REFRESH_ROUND_NEWS`에서 라운드 피드(우승 레이스, 라운드당 최대 2건)와 컵 스테이지 피드(최대 2건)로 생성. `cup-`·`trc-`·커버리지 id는 왕조 단위로 최대 700개 보존(`mergeUsedNewsTemplateIds`), 소진 시 가장 오래된 템플릿부터 재사용. 컵 경기를 리그 라운드 기사로 쓰던 문제 수정, 최종 라운드 결과 기사는 시즌 결산 화면에서도 생성.
+- **3. 팀 스토리 어휘·전개 다양화 (`teamStoryEngine.ts`)**: `SoloSeasonStoryInput.seasonNumber`·`isTitleDefense`·`newSigningPlayerIds`, `CompactTeamIntroInput.franchiseAwakenedNames` 추가. 시즌 1/2/3·왕조 방어·연승/슬럼프·컵·우승 확정·영입생·유스 분기 문장 풀 확장, 이전 시즌 각성자는 프랜차이즈 스타 비트로 서술, 조사 보정 확대.
+- **4. 3시즌 왕조 도트 에필로그 (`PixelDynastyEpilogueSvg.tsx`, `DynastyEpilogueModal.tsx`, `dynastyEpilogueEngine.ts`, `DynastyArchiveDetailView.tsx`, `SeasonSummary.tsx`, `DynastyRankingPanel.tsx`, `dynastyReducerHelpers.ts`, `types/dynasty.ts`)**:
+  - 280×118 `crispEdges` 도트 씬 12종(`dynasty_genesis`·`breakout`·`youth_star`·`title_clash`·`rival_betrayal`·`cup_night`·`rebuild_winter`·`ucl_summit`·`threepeat_parade`·`trophy_hall`·`bittersweet_sunset`·`monument`).
+  - `buildDynastyEpilogueChapters`: 실제 3시즌 데이터로 4~5막 선별(중복 씬 없음, 시작은 genesis, 결말은 성적에 따라 퍼레이드/박물관/기념비/석양), 시드 고정으로 다시 보기 시 동일.
+  - 시즌 3 결산 자동 재생 + 왕조 결산·명예의 전당 왕조 아카이브 `🎬 왕조 에필로그 다시 보기`. 선택 필드 `DynastySeasonSnapshot.epilogueFacts`, `DynastyHallOfFameEntry.epilogueBetrayals` 추가(구 기록은 3막 폴백).
+- **테스트**: `v113AwakeningSeasonScope`, `v113CupTitleRaceNews`, `v113TeamStoryVariety`, `v113DynastyEpilogue` 추가.
+
+---
+
 ## v11.2.0 — 오프시즌 재계약·FA 이탈 · 여름 이적시장 3대 영입 · 타 구단 대형 이적/라이벌행 헤드라인 · 뉴스 도트 13종 · 트로피함 시인성 강화
 
 - **1. 계약 만료(재계약/FA 이탈) & 우승 상금 리밸런싱 (`offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`, `types/dynasty.ts`)**:

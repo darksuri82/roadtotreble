@@ -3,6 +3,7 @@ import {
   BookOpen,
   Calendar,
   Check,
+  Clapperboard,
   Crown,
   Flame,
   Globe,
@@ -47,7 +48,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.3.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -83,6 +84,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1130'
   | 'v1120'
   | 'v1110'
   | 'v1100'
@@ -104,6 +106,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1130', label: '🎬 왕조 에필로그 · 컵/우승 레이스', badge: '11.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
   { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
@@ -132,7 +135,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1120');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1130');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -246,6 +249,57 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1130' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                    <Clapperboard className="h-3 w-3 text-amber-300 shrink-0" />
+                    v11.3.0 왕조 에필로그 · 컵/우승 레이스 · 각성 정리
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW UPDATE
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  3년의 왕조를 도트 시네마로 회고! 컵대회·우승 레이스 기사와 매 시즌 다른 팀 스토리
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-amber-200">1. 3시즌 왕조 도트 에필로그</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 시즌 3 완주 시 지난 3년의 결정적 장면을 <strong className="text-white">12종 도트 씬 중 4~5막</strong>으로 회고<br />
+                      • 실제 각성 선수·유스·라이벌·컵/챔스 결승·트로피 수로 매번 다른 구성<br />
+                      • 왕조 결산·명예의 전당 왕조 아카이브에서 <strong className="text-white">🎬 다시 보기</strong>
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-emerald-200">2. 컵대회 · 우승 레이스 뉴스 &amp; 커뮤</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 자이언트 킬링·4강 빅매치·결승 프리뷰·연장/승부차기·컵 우승/탈락 기사<br />
+                      • 우승 경쟁팀 맞대결 프리뷰·결과, 선두 탈환·독주·매직넘버·최종 라운드 드라마<br />
+                      • 기사마다 열혈 팬·라이벌 팬·분석가·드립 댓글, 3시즌 내내 같은 문구 반복 방지
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-sky-200">3. 시즌마다 다른 팀 스토리</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 시즌 1·2·3, 왕조 방어 여부, 연승·슬럼프·컵·영입생·유스에 따라 도입·전환·결말 문장 대폭 확장<br />
+                      • 이전 시즌 각성 선수는 <strong className="text-white">이미 팀의 기둥이 된 에이스</strong>로 서술
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-rose-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-rose-200">4. 이전 시즌 각성 선수 표시 버그 수정</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 시즌 2·3에 1시즌 각성 선수가 훈련장·결산·이번 시즌의 수확·팀 스토리에 다시 나오던 문제 수정<br />
+                      • 상승한 능력치와 불꽃 카드 테두리는 그대로 유지
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1120' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-rose-400/45 bg-gradient-to-b from-rose-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-rose-950/20 p-4 space-y-3">
@@ -254,8 +308,8 @@ export function WhatsNewModal({
                     <ArrowLeftRight className="h-3 w-3 text-rose-300 shrink-0" />
                     v11.2.0 재계약 · FA · 이적 뉴스 · 보관함 개편
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW UPDATE
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.2.0
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
