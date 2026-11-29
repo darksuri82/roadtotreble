@@ -57,6 +57,11 @@ export const TEAM_CHEMISTRY_MAX_RAW_BONUS = 2.5;
 export const TEAM_CHEMISTRY_ORG_BONUS_CAP = 0.8;
 export const TEAM_CHEMISTRY_SYNERGY_DEDUCT_RATIO = 0.75;
 
+/** v10.3.0 Newly transferred player adaptation period (matches to play before full integration) */
+export const REGULAR_TRANSFER_ADAPTATION_MATCHES = 3;
+export const UCL_TRANSFER_ADAPTATION_MATCHES = 2;
+export const ADAPTATION_OVR_PENALTY = -1;
+
 export const COMPLEMENTARY_STYLE_PAIRS: [PlaystyleId, PlaystyleId][] = [
   ['playmaker_10', 'line_breaker'],
   ['playmaker_10', 'poacher'],
@@ -184,6 +189,7 @@ export function calculateChemistry(
   options?: {
     staffCoachId?: StaffCoachId | null;
     ffpChemPenalty?: number;
+    adaptationMatches?: Record<string, number> | null;
   },
 ): ChemistryResult {
   const formation = FORMATIONS[formationId] ?? FORMATIONS['4-3-3'];
@@ -332,9 +338,19 @@ export function calculateChemistry(
     else if (lineCount >= 2) slotQuality[i] = 'weak';
     else slotQuality[i] = 'none';
 
-    // 1) Universal line-count Player Synergy Bonus (2 -> +1, 4 -> +2, 8 -> +3)
-    const neighborBonus =
+    const adaptationRemaining = Math.max(
+      0,
+      Math.floor(options?.adaptationMatches?.[p.id] ?? 0),
+    );
+    const isAdapting = adaptationRemaining > 0;
+    const adaptationPenalty = isAdapting ? ADAPTATION_OVR_PENALTY : 0;
+
+    // 1) Universal line-count Player Synergy Bonus (2 -> +1, 4 -> +2, 8 -> +3); halved while adapting
+    const rawNeighborBonus =
       lineCount >= 8 ? 3 : lineCount >= 4 ? 2 : lineCount >= 2 ? 1 : 0;
+    const neighborBonus = isAdapting
+      ? Math.floor(rawNeighborBonus / 2)
+      : rawNeighborBonus;
 
     // 2) Decoupled flat +1 Manager Style Compatibility Bonus (never capped by neighborBonus)
     const mgrEval = evaluateManagerPlayerSynergy(p, managerTraitId, managerOvr);
@@ -343,7 +359,7 @@ export function calculateChemistry(
     const totalBonus = neighborBonus + managerBonus;
 
     const playerReasons: string[] = [];
-    if (neighborBonus > 0) {
+    if (rawNeighborBonus > 0) {
       const linkTags: string[] = [];
       if (entry.clubHits > 0) linkTags.push(`구단 ${entry.clubHits}`);
       if (entry.formerClubHits > 0) linkTags.push(`전소속 ${entry.formerClubHits}`);
@@ -351,13 +367,20 @@ export function calculateChemistry(
       if (entry.styleHits > 0) linkTags.push(`스타일 ${entry.styleHits}`);
       if (entry.eliteHits > 0) linkTags.push(`엘리트 ${entry.eliteHits}`);
       const detail = linkTags.length > 0 ? ` (${linkTags.join('·')})` : '';
-      playerReasons.push(`연결 ${lineCount}선 → +${neighborBonus}${detail}`);
+      playerReasons.push(
+        isAdapting
+          ? `연결 ${lineCount}선 → +${neighborBonus} (적응기 절반${detail})`
+          : `연결 ${lineCount}선 → +${neighborBonus}${detail}`,
+      );
     }
 
     const managerReason = managerBonus > 0 ? `감독 궁합 +1` : undefined;
     const reasons: string[] = [];
     if (playerReasons.length > 0) reasons.push(...playerReasons);
     if (managerReason) reasons.push(managerReason);
+    if (isAdapting) {
+      reasons.push(`신규 영입 적응기 (${adaptationRemaining}경기 남음 · 실효 ${adaptationPenalty})`);
+    }
 
     const fit = evaluatePositionFit(
       p,
@@ -366,7 +389,10 @@ export function calculateChemistry(
       slot.alternateSubPositions,
     );
     const baseEffectiveOvr = fit.effectiveOvr;
-    const effectiveOvrWithSynergy = Math.min(99, baseEffectiveOvr + totalBonus);
+    const effectiveOvrWithSynergy = Math.min(
+      99,
+      Math.max(30, baseEffectiveOvr + totalBonus + adaptationPenalty),
+    );
 
     slotSynergies[i] = {
       slotIndex: i,
@@ -380,6 +406,7 @@ export function calculateChemistry(
       managerReason,
       baseEffectiveOvr,
       effectiveOvrWithSynergy,
+      ...(isAdapting ? { adaptationRemaining, adaptationPenalty } : {}),
     };
   }
 
@@ -403,7 +430,7 @@ export function calculateChemistry(
 }
 
 /**
- * Returns a copy of starter players with their individual slotSynergy (+ dev-coach) OVR boosts
+ * Returns a copy of starter players with their individual slotSynergy (+ dev-coach + adaptation) OVR deltas
  * applied directly to ovr/att/mid/def AND sub-attributes (`attrs`) so match simulation engines
  * (scorer/assister selection & individual impact) reflect exact pitch-displayed stats.
  */
@@ -417,39 +444,41 @@ export function applySlotSynergiesToStarters(
     const p = starters[i];
     if (!p) continue;
     const synBonus = slotSynergies?.[i]?.totalBonus ?? 0;
+    const adaptPenalty = slotSynergies?.[i]?.adaptationPenalty ?? 0;
     const devLift = staffCoachId ? getDevCoachPlayerBonus(p, staffCoachId) : 0;
-    const bonus = synBonus + devLift;
-    if (bonus <= 0) {
+    const bonus = synBonus + devLift + adaptPenalty;
+    if (bonus === 0) {
       out.push(p);
     } else {
       const baseAttrs = getPlayerAttributes(p);
       const lift = Math.round(bonus);
+      const clampAttr = (v: number) => Math.max(30, Math.min(99, v));
       const liftedAttrs = {
-        sho: Math.min(99, baseAttrs.sho + lift),
-        pas: Math.min(99, baseAttrs.pas + lift),
-        cro: Math.min(99, baseAttrs.cro + lift),
-        dri: Math.min(99, baseAttrs.dri + lift),
-        aer: Math.min(99, baseAttrs.aer + lift),
-        def: Math.min(99, baseAttrs.def + lift),
-        phy: Math.min(99, baseAttrs.phy + lift),
+        sho: clampAttr(baseAttrs.sho + lift),
+        pas: clampAttr(baseAttrs.pas + lift),
+        cro: clampAttr(baseAttrs.cro + lift),
+        dri: clampAttr(baseAttrs.dri + lift),
+        aer: clampAttr(baseAttrs.aer + lift),
+        def: clampAttr(baseAttrs.def + lift),
+        phy: clampAttr(baseAttrs.phy + lift),
         ...(baseAttrs.gk
           ? {
               gk: {
-                div: Math.min(99, baseAttrs.gk.div + lift),
-                han: Math.min(99, baseAttrs.gk.han + lift),
-                kic: Math.min(99, baseAttrs.gk.kic + lift),
-                ref: Math.min(99, baseAttrs.gk.ref + lift),
-                pos: Math.min(99, baseAttrs.gk.pos + lift),
+                div: clampAttr(baseAttrs.gk.div + lift),
+                han: clampAttr(baseAttrs.gk.han + lift),
+                kic: clampAttr(baseAttrs.gk.kic + lift),
+                ref: clampAttr(baseAttrs.gk.ref + lift),
+                pos: clampAttr(baseAttrs.gk.pos + lift),
               },
             }
           : {}),
       };
       out.push({
         ...p,
-        ovr: Math.min(99, p.ovr + bonus),
-        att: Math.min(99, p.att + bonus),
-        mid: Math.min(99, p.mid + bonus),
-        def: Math.min(99, p.def + bonus),
+        ovr: clampAttr(p.ovr + bonus),
+        att: clampAttr(p.att + bonus),
+        mid: clampAttr(p.mid + bonus),
+        def: clampAttr(p.def + bonus),
         attrs: liftedAttrs,
       });
     }
@@ -459,7 +488,8 @@ export function applySlotSynergiesToStarters(
 
 /**
  * Computes position-fit-adjusted ATT/MID/DEF/OVR incorporating:
- *  - Individual player link synergy (+0..+3) & decoupled manager compatibility (+1)
+ *  - Individual player link synergy (+0..+3, halved during adaptation) & decoupled manager compatibility (+1)
+ *  - Newly signed player adaptation adjustment (-1 effective OVR while adapting)
  *  - Non-double-counted team chemistry organization bonus (capped +0.8)
  *  - Real-time Manager Philosophy (1..8 progressive) & Recommended Tactic team bonuses
  */
@@ -494,22 +524,24 @@ export function calculateTeamRatings(
       slot.alternateSubPositions,
     );
     const synBonus = slotSynergies?.[i]?.totalBonus ?? 0;
+    const adaptPen = slotSynergies?.[i]?.adaptationPenalty ?? 0;
     const devCoachLift = getDevCoachPlayerBonus(p, staffCoachId);
+    const netSlotDelta = synBonus + devCoachLift + adaptPen;
     adjusted.push({
       player: p,
       slotPos: slot.position,
-      effectiveOvr: Math.min(99, fit.effectiveOvr + synBonus + devCoachLift),
+      effectiveOvr: Math.min(99, Math.max(30, fit.effectiveOvr + netSlotDelta)),
       effectiveAtt: Math.min(
         99,
-        Math.max(30, p.att + fit.penalty + synBonus + devCoachLift),
+        Math.max(30, p.att + fit.penalty + netSlotDelta),
       ),
       effectiveMid: Math.min(
         99,
-        Math.max(30, p.mid + fit.penalty + synBonus + devCoachLift),
+        Math.max(30, p.mid + fit.penalty + netSlotDelta),
       ),
       effectiveDef: Math.min(
         99,
-        Math.max(30, p.def + fit.penalty + synBonus + devCoachLift),
+        Math.max(30, p.def + fit.penalty + netSlotDelta),
       ),
       synergyBonus: synBonus,
     });

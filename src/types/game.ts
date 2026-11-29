@@ -173,13 +173,17 @@ export interface PlayerSlotSynergy {
   playerId: string;
   totalBonus: number; // 0..4 (neighborBonus 0..3 + independent managerBonus 0..1)
   managerBonus: number; // 0 or 1 independent Manager Style direct player boost
-  neighborBonus: number; // 0..3 strictly by connected line count (2->+1, 4->+2, 8->+3)
+  neighborBonus: number; // 0..3 strictly by connected line count (2->+1, 4->+2, 8->+3), halved during transfer adaptation
   lineCount?: number; // total active lines connected to this player
   reasons: string[];
   playerReasons?: string[];
   managerReason?: string;
   baseEffectiveOvr: number; // base OVR + position fit penalty
-  effectiveOvrWithSynergy: number; // base OVR + position fit penalty + totalBonus
+  effectiveOvrWithSynergy: number; // base OVR + position fit penalty + totalBonus + adaptationPenalty
+  /** Remaining matches for a newly transferred player's adaptation period (0/undefined = fully adapted) */
+  adaptationRemaining?: number;
+  /** Temporary effective OVR adjustment (-1) while adapting */
+  adaptationPenalty?: number;
 }
 
 export interface ChemistryResult {
@@ -328,6 +332,12 @@ export interface TransferTargetPlayer {
   isShockBargain?: boolean;
   bargainDiscountPct?: number;
   bargainReason?: string;
+  /** True when AI club's top 1~2 OVR 87+ core ace is locked as Not For Sale */
+  isCoreAceNfs?: boolean;
+  /** Human-readable NFS lock or unlock reason */
+  nfsReason?: string;
+  /** True when a core ace is unlocked solely via user top-table prestige (requires core starter package) */
+  nfsUnlockedByPrestige?: boolean;
 }
 
 export interface ClubPositionNeeds {
@@ -530,6 +540,30 @@ export interface AwakeningAlertItem {
   reason?: string;
 }
 
+export interface AwakeningPremonitionRecord {
+  playerId: string;
+  playerName: string;
+  triggeredRound: number;
+  competition: 'league' | 'cup' | 'ucl';
+  progressScore: number;
+  hintText: string;
+}
+
+export interface AwakeningPremonitionAlertItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  mainPosition: SubPosition;
+  nationality: string;
+  nationalityCode: string;
+  ovr: number;
+  expectedGainText: string;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+  hintText: string;
+}
+
 export interface OtherLeagueSeasonState {
   leagueId: LeagueId;
   clubs: Club[];
@@ -590,6 +624,12 @@ export interface SeasonState {
   staffCoach?: StaffCoachState;
   awakenedPlayers?: Record<string, import('./player').PlayerAwakeningRecord>;
   pendingAwakeningAlerts?: AwakeningAlertItem[];
+  // v10.3.0: Focused Development (max 2), Premonition -> Awakening trigger, Transfer Adaptation Period
+  focusedDevelopmentPlayerIds?: string[];
+  awakeningProgressByPlayerId?: Record<string, number>;
+  awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
+  pendingPremonitionAlerts?: AwakeningPremonitionAlertItem[];
+  playerAdaptationMatches?: Record<string, number>;
   // v9.7: Compact chronological adversity log for documentary season storytelling
   storyCrisisLog?: SeasonStoryCrisisLog;
   /** Optional Story Mode mission development focus player IDs */

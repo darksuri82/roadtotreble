@@ -31,6 +31,7 @@ import type { Player } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { USER_CLUB_ID } from './matchEngine';
 import { STAFF_COACHES } from './staffCoachEngine';
+import { projectStatsMapForClub } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
 
 // =============================================================================
@@ -1125,8 +1126,12 @@ export function generateSoloSeasonTeamStory(
       ? aiOvrs.filter((v) => v > input.baseAvgOvr + 0.1).length + 1
       : undefined;
 
-  const userStats = Object.values(input.combinedStatsMap).filter(
-    (s) => s.teamId === userClubId && s.appearances >= 3,
+  const clubOnlyStatsMap = projectStatsMapForClub(
+    input.combinedStatsMap,
+    userClubId,
+  );
+  const userStats = Object.values(clubOnlyStatsMap).filter(
+    (s) => s.appearances >= 3,
   );
   const sortedByGA = [...userStats].sort(
     (a, b) =>
@@ -1730,7 +1735,7 @@ export function generateSoloSeasonTeamStory(
     const awk = hero.awakening!;
     const afterOvr = awk.originalOvr + awk.ovrGain;
     const heroName = formatPlayerRecordName(hero);
-    const st = input.combinedStatsMap[hero.id];
+    const st = clubOnlyStatsMap[hero.id] ?? input.combinedStatsMap[hero.id];
     const awkOrder =
       awk.competition === 'ucl'
         ? input.totalRounds + 2.5

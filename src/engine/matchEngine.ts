@@ -22,6 +22,7 @@ import type {
   HighlightPatternId,
   LiveHalftimeState,
   LiveSubRecord,
+  LiveTouchlineDirectives,
   MatchCompetitionType,
   MatchEvent,
   MatchPlayerRating,
@@ -95,6 +96,128 @@ export interface UserMatchContext {
   firstHalfStarters?: Player[];
   liveSubs?: LiveSubRecord[];
   allowAutoSubs?: boolean;
+  /** v10.3.0 Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
+  touchlineDirectives?: LiveTouchlineDirectives;
+}
+
+export interface LiveTouchlineImpactResult {
+  attDelta: number;
+  midDelta: number;
+  defDelta: number;
+  xgBonus: number;
+  oppXgPenalty: number;
+  possessionBonus: number;
+  /** Opponent playerId being shadowed 1v1 (null if inactive or player off pitch) */
+  markedTargetId: string | null;
+  /** Weight multiplier (0.42..0.58) applied to the marked ace's goal/assist/chance share */
+  markedTargetMult: number;
+}
+
+/**
+ * Evaluates realistic match-engine effects & tradeoffs of live manager touchline directives:
+ * 1) Tempo 3-step switch:
+ *    - 'park' (잠그기): drops line & compresses block -> both teams xG fall; early parking (<65') invites extra pressure
+ *    - 'balanced' (균형): neutral
+ *    - 'all_out' (총공세): pushes line & box runs -> big attack/xG surge, but exposes space behind for counters (+ extra stamina drain)
+ * 2) 1v1 Ace Man-Marking:
+ *    - Suppresses marked ace's chance/goal share (x0.42..0.58) and trims opponent xG proportional to ace threat
+ *    - Tradeoff: marker burns x1.32 stamina (in staminaEngine) and leaves slight zone-cover opening (-0.65 def) for other attackers
+ */
+export function evaluateLiveTouchlineImpact(params: {
+  directives?: LiveTouchlineDirectives | null;
+  userRoster: Player[];
+  oppRoster: Player[];
+  evalMinute?: number;
+}): LiveTouchlineImpactResult {
+  const { directives, userRoster, oppRoster, evalMinute = 70 } = params;
+  const zero: LiveTouchlineImpactResult = {
+    attDelta: 0,
+    midDelta: 0,
+    defDelta: 0,
+    xgBonus: 0,
+    oppXgPenalty: 0,
+    possessionBonus: 0,
+    markedTargetId: null,
+    markedTargetMult: 1.0,
+  };
+  if (!directives) return zero;
+
+  let attDelta = 0;
+  let midDelta = 0;
+  let defDelta = 0;
+  let xgBonus = 0;
+  let oppXgPenalty = 0;
+  let possessionBonus = 0;
+
+  if (directives.tempo === 'park') {
+    attDelta -= 1.6;
+    midDelta -= 0.6;
+    defDelta += 1.8;
+    xgBonus -= 0.26;
+    // Parking the bus too early (<65') invites sustained pressure / set-pieces, reducing defensive payoff
+    oppXgPenalty += evalMinute < 65 ? 0.17 : 0.26;
+    possessionBonus -= 3.5;
+  } else if (directives.tempo === 'all_out') {
+    attDelta += 2.2;
+    midDelta += 0.6;
+    defDelta -= 1.8;
+    xgBonus += 0.34;
+    oppXgPenalty -= 0.28; // space behind for opponent counter-attacks
+    possessionBonus += 2.5;
+  }
+
+  let markedTargetId: string | null = null;
+  let markedTargetMult = 1.0;
+
+  if (directives.manMark) {
+    const marker = userRoster.find(
+      (p) => p.id === directives.manMark!.markerPlayerId,
+    );
+    const target = oppRoster.find(
+      (p) => p.id === directives.manMark!.targetPlayerId,
+    );
+    if (marker && target && marker.position !== 'GK' && target.position !== 'GK') {
+      const markerAttrs = getPlayerAttributes(marker);
+      const targetAttrs = getPlayerAttributes(target);
+      const markerDefScore =
+        marker.def * 0.55 + markerAttrs.def * 0.25 + markerAttrs.phy * 0.2;
+      const targetThreatScore =
+        target.att * 0.55 + targetAttrs.dri * 0.25 + target.ovr * 0.2;
+      const duelEdge = clamp((markerDefScore - targetThreatScore) / 14, -1, 1);
+
+      markedTargetId = target.id;
+      // Strong defender shuts down target's share to ~0.42; weaker mismatch still limits to ~0.58
+      markedTargetMult = Math.round(clamp(0.49 - duelEdge * 0.08, 0.41, 0.58) * 100) / 100;
+
+      // Team xG suppression scales with how much of a star threat the marked ace is
+      const oppOutfield = oppRoster.filter((p) => p.position !== 'GK');
+      const oppAvgAtt =
+        oppOutfield.length > 0
+          ? oppOutfield.reduce((s, p) => s + p.ovr, 0) / oppOutfield.length
+          : 80;
+      const targetStarPremium = clamp((target.ovr - oppAvgAtt + 4) / 12, 0.25, 1.35);
+      const teamXgSuppress = clamp(
+        (0.14 + duelEdge * 0.045) * targetStarPremium,
+        0.05,
+        0.24,
+      );
+
+      oppXgPenalty += teamXgSuppress;
+      // Realistic zone-cover tradeoff: committing 1 defender to shadow a target opens slight space elsewhere
+      defDelta -= 0.65;
+    }
+  }
+
+  return {
+    attDelta: Math.round(attDelta * 100) / 100,
+    midDelta: Math.round(midDelta * 100) / 100,
+    defDelta: Math.round(defDelta * 100) / 100,
+    xgBonus: Math.round(xgBonus * 100) / 100,
+    oppXgPenalty: Math.round(oppXgPenalty * 100) / 100,
+    possessionBonus: Math.round(possessionBonus * 100) / 100,
+    markedTargetId,
+    markedTargetMult,
+  };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -312,6 +435,12 @@ function resolveMatchStrengths(params: {
   homePossession: number;
   unifiedMatchup: UnifiedTacticalMatchup | null;
   aiPreMatchCounter: AiPreMatchCounterInfo | null;
+  /** Opponent player on away team being man-marked by home manager */
+  awayMarkedTargetId: string | null;
+  awayMarkedTargetMult: number;
+  /** Opponent player on home team being man-marked by away manager */
+  homeMarkedTargetId: string | null;
+  homeMarkedTargetMult: number;
 } {
   const {
     homeClub,
@@ -743,6 +872,8 @@ function resolveMatchStrengths(params: {
       enteredAtMinute: entryMap,
       managerTraitId: ctx.managerTraitId,
       staffCoachId: ctx.staffCoachId,
+      tempoMode: ctx.touchlineDirectives?.tempo ?? 'balanced',
+      manMarkMarkerId: ctx.touchlineDirectives?.manMark?.markerPlayerId ?? null,
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;
@@ -896,6 +1027,20 @@ function resolveMatchStrengths(params: {
     (homePreMatchCounter ? homePreMatchCounter.matchupOvrPenalty : 0) -
     (awayPreMatchCounter ? awayPreMatchCounter.matchupOvrPenalty : 0);
 
+  // v10.3.0 Live Manager Touchline Directives (Tempo 3-step switch + 1v1 Ace Man-Marking)
+  const homeTouchline = evaluateLiveTouchlineImpact({
+    directives: homeUserCtx?.touchlineDirectives,
+    userRoster: effectiveHomeRoster,
+    oppRoster: effectiveAwayRoster,
+    evalMinute,
+  });
+  const awayTouchline = evaluateLiveTouchlineImpact({
+    directives: awayUserCtx?.touchlineDirectives,
+    userRoster: effectiveAwayRoster,
+    oppRoster: effectiveHomeRoster,
+    evalMinute,
+  });
+
   const home: EffectiveTeamStrength = {
     att:
       homeBase.att +
@@ -905,7 +1050,8 @@ function resolveMatchStrengths(params: {
       homeHumanAttDelta +
       homeAiAttDelta +
       (homeStaminaMod ? homeStaminaMod.attDelta : 0) +
-      homeAdaptAttPenalty,
+      homeAdaptAttPenalty +
+      homeTouchline.attDelta,
     mid:
       homeBase.mid +
       homeMidTac +
@@ -913,7 +1059,8 @@ function resolveMatchStrengths(params: {
       homeHumanMidDelta +
       homeAiMidDelta +
       (homeStaminaMod ? homeStaminaMod.midDelta : 0) +
-      homeAdaptMidPenalty,
+      homeAdaptMidPenalty +
+      homeTouchline.midDelta,
     def:
       homeBase.def +
       homeDefTac +
@@ -922,7 +1069,8 @@ function resolveMatchStrengths(params: {
       homeHumanDefDelta +
       homeAiDefDelta +
       (homeStaminaMod ? homeStaminaMod.defDelta : 0) +
-      homeAdaptDefPenalty,
+      homeAdaptDefPenalty +
+      homeTouchline.defDelta,
     tacticBonus:
       Math.round(
         ((unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) +
@@ -937,19 +1085,22 @@ function resolveMatchStrengths(params: {
       (unifiedMatchup ? unifiedMatchup.xgBonus : 0) +
       homeSubMod.xgDelta +
       (homePreMatchCounter ? homePreMatchCounter.aiXgBonus : 0) -
-      (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0),
+      (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
+      homeTouchline.xgBonus,
     oppXgPenalty:
       (homeHumanTraitMod ? homeHumanTraitMod.oppXgPenalty : 0) +
       (!homeIsHuman && homeAiTraitMod ? homeAiTraitMod.oppXgPenalty * homeAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.oppXgPenalty : 0) +
       (homeIndiv ? homeIndiv.gkSaveMod * 0.28 : 0) +
-      (homePreMatchCounter ? homePreMatchCounter.aiOppXgPenalty : 0),
+      (homePreMatchCounter ? homePreMatchCounter.aiOppXgPenalty : 0) +
+      homeTouchline.oppXgPenalty,
     possessionBonus:
       (homeHumanTraitMod ? homeHumanTraitMod.possessionBonus : 0) +
       (!homeIsHuman && homeAiTraitMod ? homeAiTraitMod.possessionBonus * homeAiScale : 0) +
       homeSubMod.possessionDelta +
       (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) -
-      (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0),
+      (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) +
+      homeTouchline.possessionBonus,
   };
 
   const away: EffectiveTeamStrength = {
@@ -961,7 +1112,8 @@ function resolveMatchStrengths(params: {
       awayHumanAttDelta +
       awayAiAttDelta +
       (awayStaminaMod ? awayStaminaMod.attDelta : 0) +
-      awayAdaptAttPenalty,
+      awayAdaptAttPenalty +
+      awayTouchline.attDelta,
     mid:
       awayBase.mid +
       awayMidTac +
@@ -969,7 +1121,8 @@ function resolveMatchStrengths(params: {
       awayHumanMidDelta +
       awayAiMidDelta +
       (awayStaminaMod ? awayStaminaMod.midDelta : 0) +
-      awayAdaptMidPenalty,
+      awayAdaptMidPenalty +
+      awayTouchline.midDelta,
     def:
       awayBase.def +
       awayDefTac +
@@ -978,7 +1131,8 @@ function resolveMatchStrengths(params: {
       awayHumanDefDelta +
       awayAiDefDelta +
       (awayStaminaMod ? awayStaminaMod.defDelta : 0) +
-      awayAdaptDefPenalty,
+      awayAdaptDefPenalty +
+      awayTouchline.defDelta,
     tacticBonus:
       Math.round(
         (-(unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) -
@@ -993,19 +1147,22 @@ function resolveMatchStrengths(params: {
       (unifiedMatchup ? unifiedMatchup.awayXgBonus : 0) +
       awaySubMod.xgDelta +
       (awayPreMatchCounter ? awayPreMatchCounter.aiXgBonus : 0) -
-      (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0),
+      (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
+      awayTouchline.xgBonus,
     oppXgPenalty:
       (awayHumanTraitMod ? awayHumanTraitMod.oppXgPenalty : 0) +
       (!awayIsHuman && awayAiTraitMod ? awayAiTraitMod.oppXgPenalty * awayAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.awayOppXgPenalty : 0) +
       (awayIndiv ? awayIndiv.gkSaveMod * 0.28 : 0) +
-      (awayPreMatchCounter ? awayPreMatchCounter.aiOppXgPenalty : 0),
+      (awayPreMatchCounter ? awayPreMatchCounter.aiOppXgPenalty : 0) +
+      awayTouchline.oppXgPenalty,
     possessionBonus:
       (awayHumanTraitMod ? awayHumanTraitMod.possessionBonus : 0) +
       (!awayIsHuman && awayAiTraitMod ? awayAiTraitMod.possessionBonus * awayAiScale : 0) +
       awaySubMod.possessionDelta +
       (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) -
-      (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0),
+      (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) +
+      awayTouchline.possessionBonus,
   };
 
   const rawPoss =
@@ -1079,6 +1236,10 @@ function resolveMatchStrengths(params: {
     homePossession,
     unifiedMatchup,
     aiPreMatchCounter,
+    awayMarkedTargetId: homeTouchline.markedTargetId,
+    awayMarkedTargetMult: homeTouchline.markedTargetMult,
+    homeMarkedTargetId: awayTouchline.markedTargetId,
+    homeMarkedTargetMult: awayTouchline.markedTargetMult,
   };
 }
 
@@ -1323,6 +1484,8 @@ function generateHalfGoalEvents(params: {
   maxMinute?: number;
   freshSubEntryMinute?: Map<string, number>;
   rosterAtMinute?: (minute: number) => Player[];
+  markedTargetId?: string | null;
+  markedTargetMult?: number;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -1338,6 +1501,8 @@ function generateHalfGoalEvents(params: {
     maxMinute = half === 1 ? 44 : 89,
     freshSubEntryMinute,
     rosterAtMinute,
+    markedTargetId = null,
+    markedTargetMult = 1.0,
     rng,
   } = params;
   const span = Math.max(1, maxMinute - minStart + 1);
@@ -1371,12 +1536,16 @@ function generateHalfGoalEvents(params: {
       route: attackRoute,
       freshSubIds: activeFreshIds,
       defendingRoster,
+      markedTargetId,
+      markedTargetMult,
       rng,
     });
     const assister = pickChainAssister({
       roster: activeRoster,
       scorerId: scorer.id,
       route: attackRoute,
+      markedTargetId,
+      markedTargetMult,
       rng,
     });
     const finishType = pickFinishType({
@@ -1492,6 +1661,10 @@ function generateHalfFlavorEvents(params: {
   awayXg?: number;
   homeGoals?: number;
   awayGoals?: number;
+  homeMarkedTargetId?: string | null;
+  homeMarkedTargetMult?: number;
+  awayMarkedTargetId?: string | null;
+  awayMarkedTargetMult?: number;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -1515,6 +1688,10 @@ function generateHalfFlavorEvents(params: {
     awayXg,
     homeGoals,
     awayGoals,
+    homeMarkedTargetId = null,
+    homeMarkedTargetMult = 1.0,
+    awayMarkedTargetId = null,
+    awayMarkedTargetMult = 1.0,
     rng,
   } = params;
   const span = Math.max(4, maxMinute - minStart);
@@ -1583,6 +1760,8 @@ function generateHalfFlavorEvents(params: {
       route: attackRoute,
       freshSubIds: new Set(),
       defendingRoster: oppRoster,
+      markedTargetId: chanceIsHome ? homeMarkedTargetId : awayMarkedTargetId,
+      markedTargetMult: chanceIsHome ? homeMarkedTargetMult : awayMarkedTargetMult,
       rng,
     });
     const finishType = pickFinishType({
@@ -1695,6 +1874,8 @@ function generateHalfFlavorEvents(params: {
         route: attackRoute,
         freshSubIds: new Set(),
         defendingRoster: defRoster,
+        markedTargetId: defIsHome ? awayMarkedTargetId : homeMarkedTargetId,
+        markedTargetMult: defIsHome ? awayMarkedTargetMult : homeMarkedTargetMult,
         rng,
       });
       const finishType = pickFinishType({
@@ -1779,6 +1960,8 @@ function generateHalfFlavorEvents(params: {
       route: vRoute,
       freshSubIds: new Set(),
       defendingRoster: vDefRoster,
+      markedTargetId: varIsHome ? homeMarkedTargetId : awayMarkedTargetId,
+      markedTargetMult: varIsHome ? homeMarkedTargetMult : awayMarkedTargetMult,
       rng,
     });
     const minute = clamp(
@@ -2294,6 +2477,8 @@ export function simulateFirstHalf(params: {
       tactic: resolved.homeTactic,
       managerTraitId: homeTraitForGoals,
       isUser: isHomeUser,
+      markedTargetId: resolved.homeMarkedTargetId,
+      markedTargetMult: resolved.homeMarkedTargetMult,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -2305,6 +2490,8 @@ export function simulateFirstHalf(params: {
       tactic: resolved.awayTactic,
       managerTraitId: awayTraitForGoals,
       isUser: isAwayUser,
+      markedTargetId: resolved.awayMarkedTargetId,
+      markedTargetMult: resolved.awayMarkedTargetMult,
       rng,
     }),
     ...generateHalfFlavorEvents({
@@ -2326,6 +2513,10 @@ export function simulateFirstHalf(params: {
       awayXg: a1Xg,
       homeGoals,
       awayGoals,
+      homeMarkedTargetId: resolved.homeMarkedTargetId,
+      homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+      awayMarkedTargetId: resolved.awayMarkedTargetId,
+      awayMarkedTargetMult: resolved.awayMarkedTargetMult,
       rng,
     }),
     {
@@ -2732,6 +2923,8 @@ export function simulateSecondHalf(params: {
           ? opponentFreshSubEntryMap
           : undefined,
       rosterAtMinute: isHomeUser ? userRosterAtMin : undefined,
+      markedTargetId: resolved.homeMarkedTargetId,
+      markedTargetMult: resolved.homeMarkedTargetMult,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -2751,6 +2944,8 @@ export function simulateSecondHalf(params: {
           ? opponentFreshSubEntryMap
           : undefined,
       rosterAtMinute: isAwayUser ? userRosterAtMin : undefined,
+      markedTargetId: resolved.awayMarkedTargetId,
+      markedTargetMult: resolved.awayMarkedTargetMult,
       rng,
     }),
     ...generateHalfFlavorEvents({
@@ -2772,6 +2967,10 @@ export function simulateSecondHalf(params: {
       awayXg: a2Xg,
       homeGoals: h2Goals,
       awayGoals: a2Goals,
+      homeMarkedTargetId: resolved.homeMarkedTargetId,
+      homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+      awayMarkedTargetId: resolved.awayMarkedTargetId,
+      awayMarkedTargetMult: resolved.awayMarkedTargetMult,
       rng,
     }),
     {
@@ -2982,6 +3181,8 @@ export function resimulateRemainingSecondHalf(params: {
       minStart: remStart,
       maxMinute: 89,
       freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+      markedTargetId: resolved.homeMarkedTargetId,
+      markedTargetMult: resolved.homeMarkedTargetMult,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -2996,6 +3197,8 @@ export function resimulateRemainingSecondHalf(params: {
       minStart: remStart,
       maxMinute: 89,
       freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+      markedTargetId: resolved.awayMarkedTargetId,
+      markedTargetMult: resolved.awayMarkedTargetMult,
       rng,
     }),
     ...(remainingMinutes >= 10
@@ -3012,6 +3215,10 @@ export function resimulateRemainingSecondHalf(params: {
           managerTraitId: userContext.managerTraitId,
           minStart: remStart,
           maxMinute: 89,
+          homeMarkedTargetId: resolved.homeMarkedTargetId,
+          homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+          awayMarkedTargetId: resolved.awayMarkedTargetId,
+          awayMarkedTargetMult: resolved.awayMarkedTargetMult,
           rng,
         })
       : []),
@@ -3091,6 +3298,9 @@ export function resimulateRemainingSecondHalf(params: {
     awayGoals90: totalAwayGoals,
     homeXg: totalHomeXg,
     awayXg: totalAwayXg,
+    homePossession: Math.round(
+      currentResult.homePossession * 0.6 + resolved.homePossession * 0.4,
+    ),
     homeShots: Math.max(
       totalHomeGoals + 1,
       Math.round(totalHomeXg * 6.5 + 2),
@@ -3112,6 +3322,359 @@ export function resimulateRemainingSecondHalf(params: {
     halftimeAwayGoals: halftime.awayGoals,
     events: allEvents,
     ...ratingsInfo,
+  };
+}
+
+/**
+ * Re-simulates the remaining portion of the 1st half (fromMinute+1 .. 45) when the manager
+ * issues live touchline orders (tempo switch / 1v1 ace man-marking) during 1st-half broadcast.
+ */
+export function resimulateRemainingFirstHalf(params: {
+  halftime: LiveHalftimeState;
+  fromMinute: number;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  userContext: UserMatchContext;
+  rng?: () => number;
+}): LiveHalftimeState {
+  const {
+    halftime,
+    fromMinute,
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    userContext,
+    rng = Math.random,
+  } = params;
+
+  const isHomeUser = halftime.isUserHome;
+  const isAwayUser = !isHomeUser;
+  const safeFrom = clamp(Math.floor(fromMinute), 1, 44);
+
+  const keptEvents = halftime.firstHalfEvents.filter(
+    (ev) => ev.type !== 'halftime' && ev.minute <= safeFrom,
+  );
+  const elapsedHomeGoals = keptEvents.filter(
+    (e) => e.type === 'goal' && e.teamId === homeClub.id,
+  ).length;
+  const elapsedAwayGoals = keptEvents.filter(
+    (e) => e.type === 'goal' && e.teamId === awayClub.id,
+  ).length;
+
+  const remainingMinutes = Math.max(1, 45 - safeFrom);
+  const remainingFraction = remainingMinutes / 90;
+  const midRemaining = Math.min(44, Math.round((safeFrom + 45) / 2));
+
+  const resolved = resolveMatchStrengths({
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    isHomeUser,
+    isAwayUser,
+    userContext,
+    isSecondHalf: false,
+    scoreDiffHome: elapsedHomeGoals - elapsedAwayGoals,
+    evalMinute: midRemaining,
+  });
+
+  const { lambdaHome, lambdaAway } = computeExpectedGoals(
+    resolved.home,
+    resolved.away,
+  );
+
+  const remHomeXg = Math.round(lambdaHome * remainingFraction * 0.96 * 100) / 100;
+  const remAwayXg = Math.round(lambdaAway * remainingFraction * 0.96 * 100) / 100;
+  const remHomeGoals = samplePoisson(remHomeXg, rng);
+  const remAwayGoals = samplePoisson(remAwayXg, rng);
+
+  const homeEventRoster = isHomeUser
+    ? applyUserSynergyToRoster(homeRoster, userContext)
+    : homeRoster;
+  const awayEventRoster = isAwayUser
+    ? applyUserSynergyToRoster(awayRoster, userContext)
+    : awayRoster;
+
+  const remStart = Math.min(44, safeFrom + 1);
+  const remEvents: MatchEvent[] = [
+    ...generateHalfGoalEvents({
+      goals: remHomeGoals,
+      half: 1,
+      club: homeClub,
+      roster: homeEventRoster,
+      defendingRoster: awayEventRoster,
+      tactic: resolved.homeTactic,
+      managerTraitId: userContext.managerTraitId,
+      isUser: isHomeUser,
+      minStart: remStart,
+      maxMinute: 44,
+      markedTargetId: resolved.homeMarkedTargetId,
+      markedTargetMult: resolved.homeMarkedTargetMult,
+      rng,
+    }),
+    ...generateHalfGoalEvents({
+      goals: remAwayGoals,
+      half: 1,
+      club: awayClub,
+      roster: awayEventRoster,
+      defendingRoster: homeEventRoster,
+      tactic: resolved.awayTactic,
+      managerTraitId: userContext.managerTraitId,
+      isUser: isAwayUser,
+      minStart: remStart,
+      maxMinute: 44,
+      markedTargetId: resolved.awayMarkedTargetId,
+      markedTargetMult: resolved.awayMarkedTargetMult,
+      rng,
+    }),
+    ...(remainingMinutes >= 10
+      ? generateHalfFlavorEvents({
+          half: 1,
+          homeClub,
+          awayClub,
+          homeRoster: homeEventRoster,
+          awayRoster: awayEventRoster,
+          homeTactic: resolved.homeTactic,
+          awayTactic: resolved.awayTactic,
+          isHomeUser,
+          isAwayUser,
+          managerTraitId: userContext.managerTraitId,
+          minStart: remStart,
+          maxMinute: 44,
+          homeMarkedTargetId: resolved.homeMarkedTargetId,
+          homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+          awayMarkedTargetId: resolved.awayMarkedTargetId,
+          awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+          rng,
+        })
+      : []),
+  ];
+
+  const totalHomeGoals = elapsedHomeGoals + remHomeGoals;
+  const totalAwayGoals = elapsedAwayGoals + remAwayGoals;
+  const elapsedFrac = safeFrom / 45;
+  const totalHomeXg =
+    Math.round((halftime.homeXg * elapsedFrac + remHomeXg) * 100) / 100;
+  const totalAwayXg =
+    Math.round((halftime.awayXg * elapsedFrac + remAwayXg) * 100) / 100;
+
+  const firstHalfEvents: MatchEvent[] = [
+    ...keptEvents,
+    ...remEvents,
+    {
+      minute: 45,
+      half: 1,
+      type: 'halftime',
+      teamId: homeClub.id,
+      description: `전반전 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName}.`,
+    },
+  ];
+  firstHalfEvents.sort((a, b) => {
+    if (a.minute !== b.minute) return a.minute - b.minute;
+    if (a.type === 'kickoff') return -1;
+    if (b.type === 'kickoff') return 1;
+    if (a.type === 'halftime') return 1;
+    if (b.type === 'halftime') return -1;
+    return 0;
+  });
+
+  return {
+    ...halftime,
+    homeGoals: totalHomeGoals,
+    awayGoals: totalAwayGoals,
+    homeXg: totalHomeXg,
+    awayXg: totalAwayXg,
+    homePossession: Math.round(
+      halftime.homePossession * elapsedFrac +
+        resolved.homePossession * (1 - elapsedFrac),
+    ),
+    homeShots: Math.max(totalHomeGoals + 1, Math.round(totalHomeXg * 6.4 + 1)),
+    awayShots: Math.max(totalAwayGoals + 1, Math.round(totalAwayXg * 6.2 + 1)),
+    homeShotsOnTarget: Math.max(
+      totalHomeGoals,
+      Math.round(totalHomeXg * 2.5 + 0.5),
+    ),
+    awayShotsOnTarget: Math.max(
+      totalAwayGoals,
+      Math.round(totalAwayXg * 2.4 + 0.5),
+    ),
+    firstHalfEvents,
+    touchlineDirectives: userContext.touchlineDirectives,
+  };
+}
+
+/**
+ * Re-simulates the remaining portion of Extra Time (91..105 for ET1 or 106..120 for ET2)
+ * when the manager issues live touchline orders during extra-time broadcast.
+ */
+export function resimulateRemainingExtraTime(params: {
+  halftime: LiveHalftimeState;
+  currentResult: MatchResult;
+  fromMinute: number;
+  endMinute: 105 | 120;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  userContext: UserMatchContext;
+  rng?: () => number;
+}): MatchResult {
+  const {
+    halftime,
+    currentResult,
+    fromMinute,
+    endMinute,
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    userContext,
+    rng = Math.random,
+  } = params;
+
+  const isHomeUser = halftime.isUserHome;
+  const isAwayUser = !isHomeUser;
+  const safeFrom = clamp(
+    Math.floor(fromMinute),
+    endMinute === 105 ? 91 : 106,
+    endMinute - 1,
+  );
+  const keptEvents = currentResult.events.filter(
+    (ev) => ev.type !== 'fulltime' && ev.minute <= safeFrom,
+  );
+  const keptHomeGoals = keptEvents.filter(
+    (e) => e.type === 'goal' && e.teamId === homeClub.id,
+  ).length;
+  const keptAwayGoals = keptEvents.filter(
+    (e) => e.type === 'goal' && e.teamId === awayClub.id,
+  ).length;
+
+  const remainingMinutes = Math.max(1, endMinute - safeFrom);
+  const remainingFraction = remainingMinutes / 90;
+
+  const resolved = resolveMatchStrengths({
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    isHomeUser,
+    isAwayUser,
+    userContext: { ...userContext, halftimeAdjusted: true },
+    isSecondHalf: true,
+    scoreDiffHome: keptHomeGoals - keptAwayGoals,
+    evalMinute: Math.min(118, safeFrom + Math.round(remainingMinutes / 2)),
+  });
+
+  const { lambdaHome, lambdaAway } = computeExpectedGoals(
+    resolved.home,
+    resolved.away,
+  );
+
+  const remHomeXg = Math.round(lambdaHome * remainingFraction * 1.1 * 100) / 100;
+  const remAwayXg = Math.round(lambdaAway * remainingFraction * 1.1 * 100) / 100;
+  const remHomeGoals = samplePoisson(remHomeXg, rng);
+  const remAwayGoals = samplePoisson(remAwayXg, rng);
+
+  const homeEventRoster = isHomeUser
+    ? applyUserSynergyToRoster(homeRoster, userContext)
+    : homeRoster;
+  const awayEventRoster = isAwayUser
+    ? applyUserSynergyToRoster(awayRoster, userContext)
+    : awayRoster;
+
+  const remStart = Math.min(endMinute - 1, safeFrom + 1);
+  const remEvents: MatchEvent[] = [
+    ...generateHalfGoalEvents({
+      goals: remHomeGoals,
+      half: 2,
+      club: homeClub,
+      roster: homeEventRoster,
+      defendingRoster: awayEventRoster,
+      tactic: resolved.homeTactic,
+      managerTraitId: userContext.managerTraitId,
+      isUser: isHomeUser,
+      minStart: remStart,
+      maxMinute: endMinute - 1,
+      markedTargetId: resolved.homeMarkedTargetId,
+      markedTargetMult: resolved.homeMarkedTargetMult,
+      rng,
+    }),
+    ...generateHalfGoalEvents({
+      goals: remAwayGoals,
+      half: 2,
+      club: awayClub,
+      roster: awayEventRoster,
+      defendingRoster: homeEventRoster,
+      tactic: resolved.awayTactic,
+      managerTraitId: userContext.managerTraitId,
+      isUser: isAwayUser,
+      minStart: remStart,
+      maxMinute: endMinute - 1,
+      markedTargetId: resolved.awayMarkedTargetId,
+      markedTargetMult: resolved.awayMarkedTargetMult,
+      rng,
+    }),
+  ];
+
+  const totalHomeGoals = keptHomeGoals + remHomeGoals;
+  const totalAwayGoals = keptAwayGoals + remAwayGoals;
+  const homeGoals90 = currentResult.homeGoals90 ?? currentResult.homeGoals;
+  const awayGoals90 = currentResult.awayGoals90 ?? currentResult.awayGoals;
+  const homeEtGoals = Math.max(0, totalHomeGoals - homeGoals90);
+  const awayEtGoals = Math.max(0, totalAwayGoals - awayGoals90);
+
+  const allEvents = [...keptEvents, ...remEvents];
+  allEvents.sort((a, b) => a.minute - b.minute);
+  const etEvents = allEvents.filter((e) => e.minute > 90 && e.type !== 'fulltime');
+
+  let penalties = currentResult.extraTime?.penalties;
+  let winnerTeamId = currentResult.extraTime?.winnerTeamId ?? homeClub.id;
+  if (endMinute === 120) {
+    const aggHome = (halftime.aggHomeBeforeMatch ?? 0) + totalHomeGoals;
+    const aggAway = (halftime.aggAwayBeforeMatch ?? 0) + totalAwayGoals;
+    if (aggHome > aggAway) {
+      winnerTeamId = homeClub.id;
+      penalties = undefined;
+    } else if (aggAway > aggHome) {
+      winnerTeamId = awayClub.id;
+      penalties = undefined;
+    } else {
+      const pkRes = simulatePenaltyShootoutOnly({
+        homeClub,
+        awayClub,
+        homeRoster,
+        awayRoster,
+        rng,
+      });
+      penalties = pkRes;
+      winnerTeamId = pkRes.winnerTeamId;
+    }
+    allEvents.push({
+      minute: 120,
+      half: 2,
+      type: 'fulltime',
+      teamId: homeClub.id,
+      description: `연장 종료! ${homeClub.shortName} ${totalHomeGoals} - ${totalAwayGoals} ${awayClub.shortName}.`,
+    });
+  }
+
+  return {
+    ...currentResult,
+    homeGoals: totalHomeGoals,
+    awayGoals: totalAwayGoals,
+    homeXg: Math.round((currentResult.homeXg + remHomeXg * 0.5) * 100) / 100,
+    awayXg: Math.round((currentResult.awayXg + remAwayXg * 0.5) * 100) / 100,
+    events: allEvents,
+    extraTime: {
+      homeEtGoals,
+      awayEtGoals,
+      etEvents,
+      penalties,
+      winnerTeamId,
+    },
   };
 }
 

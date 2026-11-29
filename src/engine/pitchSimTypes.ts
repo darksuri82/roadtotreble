@@ -3,6 +3,9 @@ import type {
   AttackRouteId,
   HighlightOutcomeType,
   HighlightPatternId,
+  LiveManMarkAssignment,
+  LiveTempoMode,
+  LiveTouchlineDirectives,
   MatchEvent,
   ShotAngleType,
   TacticId,
@@ -111,6 +114,10 @@ export interface TeamTacticalDoctrine {
   protectUrgency: number;
   /** True when minute >= 85 (or ET >= 115) and trailing by 1 goal: high-AER CB joins box */
   cbBoxJoin: boolean;
+  /** Live manager touchline tempo switch ('park' | 'balanced' | 'all_out') */
+  tempoMode?: LiveTempoMode;
+  /** Live 1v1 man-marking assignment (markerPlayerId shadowing targetPlayerId) */
+  manMark?: LiveManMarkAssignment | null;
 }
 
 export interface PlayerAgentProfile {
@@ -306,6 +313,8 @@ export interface PitchSimTeamInput {
   halftimeAdjusted?: boolean;
   /** 0..1 intensity of opponent's pre-match tactical read countering this team's repeated pattern */
   tacticalCounterSeverity?: number;
+  /** Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
+  touchlineDirectives?: LiveTouchlineDirectives;
 }
 
 export interface PitchSimInitConfig {

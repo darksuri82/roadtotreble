@@ -205,9 +205,19 @@ export function pickChainScorer(params: {
   route: AttackRouteId;
   freshSubIds: Set<string>;
   defendingRoster?: Player[];
+  markedTargetId?: string | null;
+  markedTargetMult?: number;
   rng: () => number;
 }): Player {
-  const { roster, route, freshSubIds, defendingRoster, rng } = params;
+  const {
+    roster,
+    route,
+    freshSubIds,
+    defendingRoster,
+    markedTargetId = null,
+    markedTargetMult = 1.0,
+    rng,
+  } = params;
   const outfield = roster.filter((p) => p.position !== 'GK');
   const pool = outfield.length > 0 ? outfield : roster;
 
@@ -319,9 +329,12 @@ export function pickChainScorer(params: {
       }
     }
 
+    const markMod =
+      markedTargetId && p.id === markedTargetId ? markedTargetMult : 1.0;
+
     return {
       item: p,
-      weight: Math.max(0.01, boxMult * attrScore * jokerBoost),
+      weight: Math.max(0.01, boxMult * attrScore * jokerBoost * markMod),
     };
   });
 
@@ -389,9 +402,18 @@ export function pickChainAssister(params: {
   roster: Player[];
   scorerId: string;
   route: AttackRouteId;
+  markedTargetId?: string | null;
+  markedTargetMult?: number;
   rng: () => number;
 }): Player | null {
-  const { roster, scorerId, route, rng } = params;
+  const {
+    roster,
+    scorerId,
+    route,
+    markedTargetId = null,
+    markedTargetMult = 1.0,
+    rng,
+  } = params;
 
   // Routes that never have a direct assist
   if (
@@ -484,9 +506,12 @@ export function pickChainAssister(params: {
         break;
     }
 
+    const markMod =
+      markedTargetId && p.id === markedTargetId ? markedTargetMult : 1.0;
+
     return {
       item: p,
-      weight: Math.max(0.01, roleMult * skillScore),
+      weight: Math.max(0.01, roleMult * skillScore * markMod),
     };
   });
 

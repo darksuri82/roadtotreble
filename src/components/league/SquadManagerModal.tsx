@@ -13,6 +13,10 @@ import { useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import {
+  isEligibleForFocusedDevelopment,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
+} from '../../engine/awakeningEngine';
+import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
   getMoraleLabel,
@@ -23,7 +27,9 @@ import {
   evaluatePositionFit,
   formatMainPositions,
 } from '../../engine/positionEngine';
+import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
+import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
@@ -66,6 +72,7 @@ export function SquadManagerModal({
     autoOptimizeLineup,
     setDefaultTactic,
     swapSquadPositions,
+    toggleFocusedDevelopmentPlayer,
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
@@ -76,6 +83,9 @@ export function SquadManagerModal({
 
   const editLocked = Boolean(liveAutoEdit && !liveAutoEdit.editing);
   const allStats = state.season?.allPlayerStats ?? {};
+  const focusedIds = state.season?.focusedDevelopmentPlayerIds ?? [];
+  const premonitions = state.season?.awakeningPremonitions ?? {};
+  const adaptationMatches = state.season?.playerAdaptationMatches ?? {};
   const formationSlots = FORMATIONS[state.formation].slots;
 
   const handleSlotClick = (area: 'starter' | 'bench', index: number) => {
@@ -120,7 +130,11 @@ export function SquadManagerModal({
       } => x.p !== null,
     )
     .map(({ p, label, slotSubPosition }) => {
-      const st = allStats[p.id] ?? allStats[`user::${p.id}`];
+      const rawSt = allStats[p.id] ?? allStats[`user::${p.id}`];
+      const st = rawSt
+        ? extractClubStintAsSeasonStats(rawSt, USER_CLUB_ID) ??
+          (rawSt.clubStints ? null : rawSt)
+        : null;
       return {
         player: p,
         label,
@@ -354,9 +368,16 @@ export function SquadManagerModal({
       {/* Right: Sortable Team Squad Stats Table */}
       <div className="lg:col-span-7 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-slate-300">
-            선수단 시즌 스탯 ({rows.length}명 · 행 클릭 시 상세 보기)
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xs font-bold text-slate-300">
+              선수단 시즌 스탯 ({rows.length}명 · 행 클릭 시 상세 보기)
+            </h3>
+            {state.season && (
+              <span className="inline-flex items-center rounded-md border border-teal-500/35 bg-teal-500/12 px-2 py-0.5 text-[10px] font-bold text-teal-200 whitespace-nowrap">
+                집중 육성 {focusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+              </span>
+            )}
+          </div>
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
             <ArrowUpDown className="w-3 h-3" />
             정렬: {sortBy.toUpperCase()}
@@ -420,6 +441,15 @@ export function SquadManagerModal({
                 const cond = state.season?.playerConditions?.[r.player.id];
                 const injured = isPlayerActivelyInjured(cond);
                 const mTier = cond ? getMoraleTier(cond.morale) : 'normal';
+                const isFocused = focusedIds.includes(r.player.id);
+                const canFocus =
+                  Boolean(state.season) &&
+                  isEligibleForFocusedDevelopment(
+                    r.player,
+                    state.season?.awakenedPlayers,
+                  );
+                const hasPremonition = Boolean(premonitions[r.player.id]);
+                const adaptRem = adaptationMatches[r.player.id] ?? 0;
                 const fit = r.slotSubPosition
                   ? evaluatePositionFit(
                       r.player,
@@ -443,7 +473,7 @@ export function SquadManagerModal({
                     className="hover:bg-slate-800/35 transition-colors"
                   >
                     <td className="py-2 px-3">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <CountryFlagSvg
                           code={r.player.nationalityCode}
                           nationality={r.player.nationality}
@@ -465,6 +495,40 @@ export function SquadManagerModal({
                         )}
                         {tier === 'superstar' && (
                           <Diamond className="w-3 h-3 text-cyan-300 shrink-0" />
+                        )}
+                        {hasPremonition && (
+                          <span className="rounded bg-amber-500/20 border border-amber-400/45 px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
+                            꿈틀
+                          </span>
+                        )}
+                        {adaptRem > 0 && (
+                          <span className="rounded bg-sky-500/15 border border-sky-400/35 px-1 py-px text-[9px] font-bold text-sky-200 whitespace-nowrap">
+                            적응 {adaptRem}G
+                          </span>
+                        )}
+                        {canFocus && !editLocked && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isFocused &&
+                              focusedIds.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS
+                            }
+                            onClick={() => toggleFocusedDevelopmentPlayer(r.player.id)}
+                            className={`rounded border px-1.5 py-px text-[9px] font-bold whitespace-nowrap transition-colors ${
+                              isFocused
+                                ? 'border-teal-400/60 bg-teal-500/20 text-teal-200 hover:bg-teal-500/30 cursor-pointer'
+                                : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
+                                  ? 'border-slate-700 bg-slate-900 text-slate-400 hover:border-teal-400/50 hover:text-teal-200 cursor-pointer'
+                                  : 'border-slate-800 bg-slate-900/50 text-slate-600 cursor-not-allowed'
+                            }`}
+                            title={
+                              isFocused
+                                ? '집중 육성 해제'
+                                : '집중 육성 지정 (OVR 84 이하 최대 2명)'
+                            }
+                          >
+                            {isFocused ? '✓ 육성' : '+ 육성'}
+                          </button>
                         )}
                         {injured && cond?.injury && (
                           <span

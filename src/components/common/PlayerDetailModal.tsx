@@ -2,7 +2,11 @@ import { ArrowRight, Crown, Diamond, Flame, Shield, Sparkles, Star, TrendingUp, 
 import { useEffect } from 'react';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
-import { evaluateSquadAwakeningReadiness } from '../../engine/awakeningEngine';
+import {
+  evaluateSquadAwakeningReadiness,
+  isEligibleForFocusedDevelopment,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
+} from '../../engine/awakeningEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryOvrPenalty,
@@ -63,7 +67,7 @@ export function PlayerDetailModal({
   ignoreSeasonCondition = false,
   onClose,
 }: PlayerDetailModalProps) {
-  const { state } = useGame();
+  const { state, toggleFocusedDevelopmentPlayer } = useGame();
   useBodyScrollLock(Boolean(player));
   const condition = ignoreSeasonCondition
     ? conditionProp
@@ -80,6 +84,23 @@ export function PlayerDetailModal({
   }, [player, onClose]);
 
   if (!player) return null;
+
+  const isInUserCurrentSquad =
+    !ignoreSeasonCondition &&
+    Boolean(state.season) &&
+    [...state.starters, ...state.bench].some((p) => p?.id === player.id);
+  const focusedIds = state.season?.focusedDevelopmentPlayerIds ?? [];
+  const isFocusedDev = isInUserCurrentSquad && focusedIds.includes(player.id);
+  const canToggleFocusedDev =
+    isInUserCurrentSquad &&
+    isEligibleForFocusedDevelopment(player, state.season?.awakenedPlayers) &&
+    (isFocusedDev || focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS);
+  const premonitionRec = isInUserCurrentSquad
+    ? (state.season?.awakeningPremonitions?.[player.id] ?? null)
+    : null;
+  const adaptationRem = isInUserCurrentSquad
+    ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
+    : 0;
 
   const tier = getCardTier(player);
   const isLegend = tier === 'legend';
@@ -456,18 +477,71 @@ export function PlayerDetailModal({
             )}
           </div>
 
+          {/* v10.3.0: Compact Adaptation Period Notice */}
+          {adaptationRem > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-950/20 px-3 py-2 text-[11px]">
+              <span className="font-bold text-sky-200 whitespace-nowrap">
+                팀 적응기 · 남은 {adaptationRem}경기
+              </span>
+              <span className="text-[10px] text-slate-400 break-keep text-right">
+                인접 시너지 절반 · 실효 OVR -1 (출전 시 해소)
+              </span>
+            </div>
+          )}
+
           {/* Compact Awakening Readiness Strip (eligible unawakened active players < 88) */}
           {awakeningReadiness && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[11px]">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                <span className="font-bold text-emerald-200 whitespace-nowrap">
-                  포텐 각성 {awakeningReadiness.expectedGainText}
-                </span>
-                <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                  · {awakeningReadiness.tierLabel}
-                </span>
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[11px] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="font-bold text-emerald-200 whitespace-nowrap">
+                    포텐 각성 {awakeningReadiness.expectedGainText}
+                  </span>
+                  <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                    · {awakeningReadiness.tierLabel}
+                  </span>
+                </div>
+                {isInUserCurrentSquad &&
+                  isEligibleForFocusedDevelopment(
+                    player,
+                    state.season?.awakenedPlayers,
+                  ) && (
+                    <button
+                      type="button"
+                      disabled={!canToggleFocusedDev}
+                      onClick={() => toggleFocusedDevelopmentPlayer(player.id)}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors ${
+                        isFocusedDev
+                          ? 'border-teal-400/60 bg-teal-500/20 text-teal-200 hover:bg-teal-500/30 cursor-pointer'
+                          : canToggleFocusedDev
+                            ? 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-teal-400/60 hover:text-teal-200 cursor-pointer'
+                            : 'border-slate-800 bg-slate-900/50 text-slate-500 cursor-not-allowed'
+                      }`}
+                      title={
+                        isFocusedDev
+                          ? '클릭하여 집중 육성 지정 해제'
+                          : canToggleFocusedDev
+                            ? `집중 육성 선수로 지정 (${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`
+                            : `집중 육성은 최대 ${MAX_FOCUSED_DEVELOPMENT_PLAYERS}명까지 지정 가능합니다`
+                      }
+                    >
+                      {isFocusedDev
+                        ? '✓ 집중 육성 중'
+                        : `+ 집중 육성 (${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
+                    </button>
+                  )}
               </div>
+              {premonitionRec && (
+                <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[10.5px]">
+                  <span className="font-extrabold text-amber-300 whitespace-nowrap">
+                    잠재력 꿈틀
+                  </span>
+                  <span className="text-slate-300 ml-1.5 break-keep">
+                    {premonitionRec.hintText}
+                  </span>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1">
                 {awakeningReadiness.checks.map((chk) => (
                   <span
@@ -641,6 +715,113 @@ export function PlayerDetailModal({
 
           {/* Detailed Sub-Attributes (Radar + Stat Bars + Archetype) */}
           <PlayerSubAttributesCard player={player} effectiveOvr={displayOvr} />
+
+          {/* Per-Club Stint Split Table for Mid-Season Transferred Players (v10.3.0) */}
+          {competitionStats &&
+            (competitionStats.clubStints.length >= 2 ||
+              (transferHistory.length > 0 &&
+                competitionStats.clubStints.length >= 1)) &&
+            competitionStats.total && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-slate-200">
+                    <TrendingUp className="w-3.5 h-3.5 text-sky-400" />
+                    구단별 시즌 기록 (이적 분리)
+                  </span>
+                  <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                    이전 구단 · 현 소속팀 · 합산
+                  </span>
+                </div>
+                <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b1018]">
+                  <table className="w-full text-left text-[11px] tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-[10px] text-slate-400">
+                        <th className="py-2 pl-3 pr-2">구단</th>
+                        <th className="py-2 px-1.5 text-center">출전</th>
+                        <th className="py-2 px-1.5 text-center">골</th>
+                        <th className="py-2 px-1.5 text-center">도움</th>
+                        <th className="py-2 px-1.5 text-center">
+                          {isDefenderOrGk ? 'CS' : 'xG'}
+                        </th>
+                        <th className="py-2 pl-1.5 pr-3 text-right">평점</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {competitionStats.clubStints.map((stint) => (
+                        <tr
+                          key={stint.teamId}
+                          className={
+                            stint.isUserTeam
+                              ? 'bg-sky-500/8 text-slate-100'
+                              : 'text-slate-300'
+                          }
+                        >
+                          <td className="py-2 pl-3 pr-2 font-bold">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: stint.teamPrimaryColor }}
+                              />
+                              <span className="truncate max-w-[120px]">
+                                {stint.teamName || stint.teamShortName}
+                              </span>
+                              {stint.isUserTeam && (
+                                <span className="rounded bg-emerald-500/18 border border-emerald-500/35 px-1 py-px text-[9px] font-black text-emerald-300 whitespace-nowrap shrink-0">
+                                  우리 팀
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-1.5 text-center">
+                            {stint.appearances}
+                          </td>
+                          <td className="py-2 px-1.5 text-center font-bold text-emerald-300">
+                            {stint.goals}
+                          </td>
+                          <td className="py-2 px-1.5 text-center font-semibold text-sky-300">
+                            {stint.assists}
+                          </td>
+                          <td className="py-2 px-1.5 text-center text-slate-300">
+                            {isDefenderOrGk
+                              ? stint.cleanSheets
+                              : stint.xgSum.toFixed(1)}
+                          </td>
+                          <td className="py-2 pl-1.5 pr-3 text-right font-display font-bold text-amber-300">
+                            {stint.appearances > 0
+                              ? stint.avgRating.toFixed(2)
+                              : '-'}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="bg-emerald-500/10 font-bold text-white">
+                        <td className="py-2 pl-3 pr-2 font-extrabold whitespace-nowrap">
+                          시즌 합산
+                        </td>
+                        <td className="py-2 px-1.5 text-center">
+                          {competitionStats.total.appearances}
+                        </td>
+                        <td className="py-2 px-1.5 text-center font-bold text-emerald-300">
+                          {competitionStats.total.goals}
+                        </td>
+                        <td className="py-2 px-1.5 text-center font-semibold text-sky-300">
+                          {competitionStats.total.assists}
+                        </td>
+                        <td className="py-2 px-1.5 text-center text-slate-200">
+                          {isDefenderOrGk
+                            ? competitionStats.total.cleanSheets
+                            : competitionStats.total.xgSum.toFixed(1)}
+                        </td>
+                        <td className="py-2 pl-1.5 pr-3 text-right font-display font-bold text-amber-300">
+                          {competitionStats.total.appearances > 0
+                            ? competitionStats.total.avgRating.toFixed(2)
+                            : '-'}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
           {/* Competition-Split Detailed Season Stats Table (v2.5) */}
           {hasBreakdown ? (

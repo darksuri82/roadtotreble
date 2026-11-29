@@ -466,6 +466,7 @@ export function advanceCupStage(params: {
     stageResults,
     clubsById,
     userClubId,
+    'cup',
   );
 
   return {

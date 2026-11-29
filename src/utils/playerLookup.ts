@@ -7,12 +7,20 @@ import {
   LEGEND_PLAYERS,
 } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
-import { getPlayerStatById } from '../engine/standingsEngine';
+import {
+  getPlayerStatById,
+  hasPlayerEarnedCompetitionTrophy,
+  mergeClubStintMaps,
+  mergeRegisteredCompetitions,
+  synthesizeClubStintsFromEntry,
+} from '../engine/standingsEngine';
 import { UCL_EXTERNAL_TEAMS } from '../engine/uclEngine';
 import type { SeasonState } from '../types/game';
 import type {
   Club,
   LeagueId,
+  MatchCompetitionType,
+  PlayerClubStintStats,
   PlayerSeasonStats,
   PlayerTransferRecord,
 } from '../types/league';
@@ -24,6 +32,8 @@ export interface PlayerCompetitionStatsBreakdown {
   ucl: PlayerSeasonStats | null;
   total: PlayerSeasonStats | null;
   transferHistory: PlayerTransferRecord[];
+  /** Chronologically ordered per-club stint breakdown (previous clubs -> current club) */
+  clubStints: PlayerClubStintStats[];
   currentClubName?: string;
   clubSeasonHonors?: string[];
 }
@@ -163,6 +173,13 @@ function mergeTwoStats(
     const sub = k as SubPosition;
     posCounts[sub] = (posCounts[sub] ?? 0) + (v ?? 0);
   }
+  const aStints = a.clubStints ?? (a.appearances > 0 ? synthesizeClubStintsFromEntry(a) : undefined);
+  const bStints = b.clubStints ?? (b.appearances > 0 ? synthesizeClubStintsFromEntry(b) : undefined);
+  const clubStints = mergeClubStintMaps(aStints, bStints);
+  const registeredCompetitionsByClub = mergeRegisteredCompetitions(
+    a.registeredCompetitionsByClub,
+    b.registeredCompetitionsByClub,
+  );
   return {
     ...latest,
     appearances,
@@ -180,71 +197,111 @@ function mergeTwoStats(
         ? Math.round((ratingSum / appearances) * 100) / 100
         : 0,
     positionCounts: posCounts,
+    ...(clubStints ? { clubStints } : {}),
+    ...(registeredCompetitionsByClub ? { registeredCompetitionsByClub } : {}),
   };
 }
 
-function collectClubSeasonHonors(
-  teamId: string | undefined,
-  season: SeasonState | null | undefined,
-): string[] {
-  if (!teamId || !season) return [];
-  const honors: string[] = [];
+function collectPlayerEarnedSeasonHonors(params: {
+  totalStats: PlayerSeasonStats | null;
+  fallbackTeamId: string | undefined;
+  transferHistory: PlayerTransferRecord[];
+  season: SeasonState | null | undefined;
+}): string[] {
+  const { totalStats, fallbackTeamId, transferHistory, season } = params;
+  if (!season) return [];
 
-  // User league placement
-  const uIdx = season.standings.findIndex((r) => r.teamId === teamId);
-  if (uIdx >= 0) {
-    const leagueMeta = getLeagueById(season.leagueId);
-    if (uIdx === 0) honors.push(`${leagueMeta.koreanName} 우승 (1위)`);
-    else honors.push(`${leagueMeta.koreanName} ${uIdx + 1}위`);
-  }
-  if (season.cup?.completed && season.cup.championTeamId === teamId) {
-    honors.push(`${season.cup.meta.koreanName} 우승`);
-  }
-
-  // Other 4 Big-5 leagues placement + cup
-  if (season.otherLeagues) {
-    for (const bg of Object.values(season.otherLeagues)) {
-      if (!bg) continue;
-      const idx = bg.standings.findIndex((r) => r.teamId === teamId);
-      if (idx >= 0) {
-        const meta = getLeagueById(bg.leagueId);
-        if (idx === 0) honors.push(`${meta.koreanName} 우승 (1위)`);
-        else honors.push(`${meta.koreanName} ${idx + 1}위`);
-      }
-      if (bg.cup?.completed && bg.cup.championTeamId === teamId) {
-        honors.push(`${bg.cup.meta.koreanName} 우승`);
-      }
+  const candidateClubIds = new Set<string>();
+  if (totalStats?.clubStints) {
+    for (const cid of Object.keys(totalStats.clubStints)) {
+      candidateClubIds.add(cid);
     }
   }
+  if (totalStats?.registeredCompetitionsByClub) {
+    for (const cid of Object.keys(totalStats.registeredCompetitionsByClub)) {
+      candidateClubIds.add(cid);
+    }
+  }
+  if (fallbackTeamId) candidateClubIds.add(fallbackTeamId);
 
-  // UCL honors
-  if (season.ucl?.completed) {
-    if (season.ucl.championTeamId === teamId) {
-      honors.push('UEFA 챔피언스리그 우승');
-    } else if (
-      season.ucl.ties.final.some(
-        (t) => t.teamAId === teamId || t.teamBId === teamId,
-      )
+  const honors: string[] = [];
+  const pushUnique = (label: string) => {
+    if (!honors.includes(label)) honors.push(label);
+  };
+
+  const canClaim = (clubId: string, competition: MatchCompetitionType): boolean =>
+    hasPlayerEarnedCompetitionTrophy({
+      stats: totalStats,
+      clubId,
+      competition,
+      transferHistory,
+    });
+
+  for (const teamId of candidateClubIds) {
+    // User league placement
+    const uIdx = season.standings.findIndex((r) => r.teamId === teamId);
+    if (uIdx >= 0 && canClaim(teamId, 'league')) {
+      const leagueMeta = getLeagueById(season.leagueId);
+      if (uIdx === 0) pushUnique(`${leagueMeta.koreanName} 우승 (1위)`);
+      else if (teamId === fallbackTeamId) pushUnique(`${leagueMeta.koreanName} ${uIdx + 1}위`);
+    }
+    if (
+      season.cup?.completed &&
+      season.cup.championTeamId === teamId &&
+      canClaim(teamId, 'cup')
     ) {
-      honors.push('UCL 준우승');
-    } else if (
-      season.ucl.ties.sf.some(
-        (t) => t.teamAId === teamId || t.teamBId === teamId,
-      )
-    ) {
-      honors.push('UCL 4강');
-    } else if (
-      season.ucl.ties.qf.some(
-        (t) => t.teamAId === teamId || t.teamBId === teamId,
-      )
-    ) {
-      honors.push('UCL 8강');
-    } else if (
-      season.ucl.ties.r16.some(
-        (t) => t.teamAId === teamId || t.teamBId === teamId,
-      )
-    ) {
-      honors.push('UCL 16강');
+      pushUnique(`${season.cup.meta.koreanName} 우승`);
+    }
+
+    // Other 4 Big-5 leagues placement + cup
+    if (season.otherLeagues) {
+      for (const bg of Object.values(season.otherLeagues)) {
+        if (!bg) continue;
+        const idx = bg.standings.findIndex((r) => r.teamId === teamId);
+        if (idx >= 0 && canClaim(teamId, 'league')) {
+          const meta = getLeagueById(bg.leagueId);
+          if (idx === 0) pushUnique(`${meta.koreanName} 우승 (1위)`);
+          else if (teamId === fallbackTeamId) pushUnique(`${meta.koreanName} ${idx + 1}위`);
+        }
+        if (
+          bg.cup?.completed &&
+          bg.cup.championTeamId === teamId &&
+          canClaim(teamId, 'cup')
+        ) {
+          pushUnique(`${bg.cup.meta.koreanName} 우승`);
+        }
+      }
+    }
+
+    // UCL honors
+    if (season.ucl?.completed && canClaim(teamId, 'ucl')) {
+      if (season.ucl.championTeamId === teamId) {
+        pushUnique('UEFA 챔피언스리그 우승');
+      } else if (
+        season.ucl.ties.final.some(
+          (t) => t.teamAId === teamId || t.teamBId === teamId,
+        )
+      ) {
+        pushUnique('UCL 준우승');
+      } else if (
+        season.ucl.ties.sf.some(
+          (t) => t.teamAId === teamId || t.teamBId === teamId,
+        )
+      ) {
+        pushUnique('UCL 4강');
+      } else if (
+        season.ucl.ties.qf.some(
+          (t) => t.teamAId === teamId || t.teamBId === teamId,
+        )
+      ) {
+        pushUnique('UCL 8강');
+      } else if (
+        season.ucl.ties.r16.some(
+          (t) => t.teamAId === teamId || t.teamBId === teamId,
+        )
+      ) {
+        pushUnique('UCL 16강');
+      }
     }
   }
 
@@ -323,7 +380,8 @@ export function mergeCrossLeaguePlayerStats(
 
 /**
  * Builds the 4-row competition breakdown (League / Domestic Cup / UCL / Season Total),
- * club season honors, and deduplicated mid-season transfer history for ANY player across all 5 leagues.
+ * chronologically ordered per-club stints, strictly earned club season honors,
+ * and deduplicated mid-season transfer history for ANY player across all 5 leagues.
  */
 export function buildPlayerCompetitionBreakdown(
   playerId: string,
@@ -367,6 +425,21 @@ export function buildPlayerCompetitionBreakdown(
     total = fallbackStats;
   }
 
+  // Carry over registeredCompetitionsByClub from any 0-app map (e.g. player signed for UCL but hasn't played yet)
+  const mergedRegAll = mergeRegisteredCompetitions(
+    mergeRegisteredCompetitions(
+      leagueRaw?.registeredCompetitionsByClub,
+      cupRaw?.registeredCompetitionsByClub,
+    ),
+    mergeRegisteredCompetitions(
+      uclRaw?.registeredCompetitionsByClub,
+      fallbackStats?.registeredCompetitionsByClub,
+    ),
+  );
+  if (total && mergedRegAll) {
+    total = { ...total, registeredCompetitionsByClub: mergedRegAll };
+  }
+
   const historyPool: PlayerTransferRecord[] = [
     ...(leagueRaw?.transferHistory ?? []),
     ...(cupRaw?.transferHistory ?? []),
@@ -394,7 +467,48 @@ export function buildPlayerCompetitionBreakdown(
     league ??
     fallbackStats ??
     null;
-  const clubSeasonHonors = collectClubSeasonHonors(latestStat?.teamId, season);
+
+  // Build chronologically ordered per-club stints (previous clubs -> current club)
+  const stintMap = total?.clubStints ?? {};
+  const clubOrder: string[] = [];
+  for (const tr of transferHistory) {
+    if (tr.fromClubId && !clubOrder.includes(tr.fromClubId)) {
+      clubOrder.push(tr.fromClubId);
+    }
+    if (tr.toClubId && !clubOrder.includes(tr.toClubId)) {
+      clubOrder.push(tr.toClubId);
+    }
+  }
+  const currentTeamId =
+    leagueRaw?.teamId ?? uclRaw?.teamId ?? latestStat?.teamId;
+  if (currentTeamId && !clubOrder.includes(currentTeamId)) {
+    clubOrder.push(currentTeamId);
+  }
+  for (const cid of Object.keys(stintMap)) {
+    if (!clubOrder.includes(cid)) clubOrder.push(cid);
+  }
+
+  const clubStints: PlayerClubStintStats[] = [];
+  for (const cid of clubOrder) {
+    const stint = stintMap[cid];
+    if (stint && stint.appearances > 0) {
+      clubStints.push(stint);
+    }
+  }
+  // Ensure user club stint sits last when player transferred TO user club
+  clubStints.sort((a, b) => {
+    const aIsCurrent = a.teamId === currentTeamId ? 1 : 0;
+    const bIsCurrent = b.teamId === currentTeamId ? 1 : 0;
+    if (aIsCurrent !== bIsCurrent) return aIsCurrent - bIsCurrent;
+    return clubOrder.indexOf(a.teamId) - clubOrder.indexOf(b.teamId);
+  });
+
+  const clubSeasonHonors = collectPlayerEarnedSeasonHonors({
+    totalStats: total ?? leagueRaw ?? uclRaw ?? fallbackStats ?? null,
+    fallbackTeamId: currentTeamId,
+    transferHistory,
+    season,
+  });
 
   return {
     league,
@@ -402,6 +516,7 @@ export function buildPlayerCompetitionBreakdown(
     ucl,
     total,
     transferHistory,
+    clubStints,
     currentClubName: latestStat?.teamName || undefined,
     clubSeasonHonors,
   };

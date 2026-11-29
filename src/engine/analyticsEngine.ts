@@ -11,7 +11,14 @@ import type { Player, SubPosition } from '../types/player';
 import { USER_CLUB_ID } from './matchEngine';
 import { getPrimaryPosition } from './positionEngine';
 import { getPlayerStaminaStat } from './staminaEngine';
-import { getUserRank } from './standingsEngine';
+import {
+  extractClubStintAsSeasonStats,
+  getPlayerAllStintsTotal,
+  getUserRank,
+  mergeClubStintMaps,
+  mergeRegisteredCompetitions,
+  synthesizeClubStintsFromEntry,
+} from './standingsEngine';
 
 /**
  * Computes comprehensive end-of-season team metrics for the user's club:
@@ -164,17 +171,27 @@ export function computeTeamSeasonAnalytics(params: {
 
 /**
  * Builds sortable individual analytics rows for all 16 user squad players (starters + bench).
+ * Strictly aggregates only appearances/goals/assists/ratings recorded while playing for `clubId`
+ * (when `clubStints` are tracked), while exposing `seasonTotal*` metadata for mid-season transfers.
  */
 export function computeSquadPlayerAnalytics(params: {
   starters: (Player | null)[];
   bench: (Player | null)[];
   allPlayerStats: Record<string, PlayerSeasonStats>;
+  clubId?: string;
 }): SquadPlayerAnalyticsRow[] {
-  const { starters, bench, allPlayerStats } = params;
+  const { starters, bench, allPlayerStats, clubId = USER_CLUB_ID } = params;
   const squad = [...starters, ...bench].filter((p): p is Player => p !== null);
 
   return squad.map((player) => {
-    const st = allPlayerStats[player.id] ?? allPlayerStats[`user::${player.id}`];
+    const raw = allPlayerStats[player.id] ?? allPlayerStats[`user::${player.id}`];
+    const hasStintMap = Boolean(
+      raw?.clubStints && Object.keys(raw.clubStints).length > 0,
+    );
+    const st = hasStintMap
+      ? extractClubStintAsSeasonStats(raw, clubId)
+      : raw;
+    const allStintsTotal = raw ? getPlayerAllStintsTotal(raw) : null;
 
     let primaryDeployedPosition: SubPosition = getPrimaryPosition(player);
     if (st && st.positionCounts) {
@@ -189,6 +206,13 @@ export function computeSquadPlayerAnalytics(params: {
 
     const goals = st?.goals ?? 0;
     const assists = st?.assists ?? 0;
+    const appearances = st?.appearances ?? 0;
+    const hasOtherClubStats = Boolean(
+      allStintsTotal &&
+        (allStintsTotal.appearances > appearances ||
+          allStintsTotal.goals > goals ||
+          allStintsTotal.assists > assists),
+    );
 
     return {
       playerId: player.id,
@@ -200,7 +224,7 @@ export function computeSquadPlayerAnalytics(params: {
       position: player.position,
       mainPositions: [...player.mainPositions],
       primaryDeployedPosition,
-      appearances: st?.appearances ?? 0,
+      appearances,
       starts: st?.starts ?? 0,
       subAppearances: st?.subAppearances ?? 0,
       minutesPlayed: st?.minutesPlayed ?? 0,
@@ -211,13 +235,21 @@ export function computeSquadPlayerAnalytics(params: {
       cleanSheets: st?.cleanSheets ?? 0,
       momCount: st?.momCount ?? 0,
       avgRating: st?.avgRating ?? 0,
+      ...(hasOtherClubStats && allStintsTotal
+        ? {
+            seasonTotalAppearances: allStintsTotal.appearances,
+            seasonTotalGoals: allStintsTotal.goals,
+            seasonTotalAssists: allStintsTotal.assists,
+          }
+        : {}),
     };
   });
 }
 
 /**
  * Merges multiple PlayerSeasonStats maps (e.g. League + Domestic Cup + UCL) into a single
- * combined season total map keyed strictly by `playerId`, preserving final club metadata & transfer history.
+ * combined season total map keyed strictly by `playerId`, preserving final club metadata,
+ * transfer history, per-club stints (`clubStints`), and competition registrations.
  */
 export function mergePlayerStatsMaps(
   ...maps: Record<string, PlayerSeasonStats>[]
@@ -228,12 +260,23 @@ export function mergePlayerStatsMaps(
     for (const st of Object.values(map)) {
       const key = st.playerId;
       const existing = merged[key];
+      const stStints = st.clubStints
+        ? mergeClubStintMaps(st.clubStints, undefined)
+        : st.appearances > 0
+          ? synthesizeClubStintsFromEntry(st)
+          : undefined;
+      const stReg = st.registeredCompetitionsByClub
+        ? mergeRegisteredCompetitions(st.registeredCompetitionsByClub, undefined)
+        : undefined;
+
       if (!existing) {
         merged[key] = {
           ...st,
           mainPositions: [...st.mainPositions],
           positionCounts: { ...st.positionCounts },
           transferHistory: st.transferHistory ? [...st.transferHistory] : undefined,
+          ...(stStints ? { clubStints: stStints } : {}),
+          ...(stReg ? { registeredCompetitionsByClub: stReg } : {}),
         };
       } else {
         existing.appearances += st.appearances;
@@ -255,6 +298,17 @@ export function mergePlayerStatsMaps(
         for (const [pos, cnt] of Object.entries(st.positionCounts)) {
           existing.positionCounts[pos as SubPosition] =
             (existing.positionCounts[pos as SubPosition] ?? 0) + (cnt ?? 0);
+        }
+        const mergedStints = mergeClubStintMaps(existing.clubStints, stStints);
+        if (mergedStints) {
+          existing.clubStints = mergedStints;
+        }
+        const mergedReg = mergeRegisteredCompetitions(
+          existing.registeredCompetitionsByClub,
+          stReg,
+        );
+        if (mergedReg) {
+          existing.registeredCompetitionsByClub = mergedReg;
         }
         // Keep latest club metadata (later competition map or user club after transfer)
         if (st.isUserTeam || (st.appearances > 0 && st.teamId !== existing.teamId)) {

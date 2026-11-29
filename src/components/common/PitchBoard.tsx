@@ -76,6 +76,10 @@ interface PitchBoardProps {
   highlightedPlayerIds?: Set<string>;
   /** Optional Story Mode mission-key players highlighted with amber ★ 미션 badge (never red injury badge) */
   missionHighlightPlayerIds?: Set<string>;
+  /** v10.3.0: Optional focused development, premonition, and adaptation overrides (defaults to active season) */
+  focusedPlayerIds?: string[];
+  premonitionPlayerIds?: string[];
+  adaptationMatches?: Record<string, number>;
   disabledBenchIds?: Set<string>;
   onSlotClick?: (area: 'starter' | 'bench', index: number) => void;
   onSlotSwap?: (from: SlotRef, to: SlotRef) => void;
@@ -158,6 +162,9 @@ export const PitchBoard = memo(function PitchBoard({
   conditionByPlayerId: conditionProp,
   highlightedPlayerIds,
   missionHighlightPlayerIds,
+  focusedPlayerIds: focusedProp,
+  premonitionPlayerIds: premonitionProp,
+  adaptationMatches: adaptationProp,
   disabledBenchIds,
   onSlotClick,
   onSlotSwap,
@@ -182,6 +189,14 @@ export const PitchBoard = memo(function PitchBoard({
     gameState.season?.nextMatchTactic ??
     gameState.season?.defaultTactic ??
     gameState.defaultTactic;
+  const focusedIdSet = new Set(
+    focusedProp ?? gameState.season?.focusedDevelopmentPlayerIds ?? [],
+  );
+  const premonitionIdSet = new Set(
+    premonitionProp ?? Object.keys(gameState.season?.awakeningPremonitions ?? {}),
+  );
+  const adaptationMap =
+    adaptationProp ?? gameState.season?.playerAdaptationMatches ?? {};
   const config = FORMATIONS[formation];
   const [draggingFrom, setDraggingFrom] = useState<SlotRef | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotRef | null>(null);
@@ -832,6 +847,27 @@ export const PitchBoard = memo(function PitchBoard({
                   </span>
                 ) : player?.awakening ? (
                   <Flame className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 text-orange-400 drop-shadow" />
+                ) : player && premonitionIdSet.has(player.id) ? (
+                  <span
+                    title="잠재력 꿈틀 — 결정적 활약 시 각성 발동"
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-500/95 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
+                  >
+                    꿈틀
+                  </span>
+                ) : player && focusedIdSet.has(player.id) ? (
+                  <span
+                    title="감독 집중 육성 지정 선수"
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
+                  >
+                    육성
+                  </span>
+                ) : player && (adaptationMap[player.id] ?? 0) > 0 ? (
+                  <span
+                    title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-sky-500/90 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
+                  >
+                    적응 {adaptationMap[player.id]}
+                  </span>
                 ) : isLegend && eraMeta ? (
                   <span
                     title={`${eraMeta.fullLabel} (${player?.classicSeasonTag ?? eraMeta.shortLabel})`}
@@ -842,6 +878,20 @@ export const PitchBoard = memo(function PitchBoard({
                 ) : isSuperstar ? (
                   <Diamond className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-3 h-3 text-cyan-300 drop-shadow" />
                 ) : null}
+
+                {player &&
+                  !isSelected &&
+                  (adaptationMap[player.id] ?? 0) > 0 &&
+                  (premonitionIdSet.has(player.id) ||
+                    focusedIdSet.has(player.id) ||
+                    Boolean(player.awakening)) && (
+                    <span
+                      title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
+                      className="absolute -bottom-2 -left-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/50 px-1 py-px text-[7px] font-bold text-sky-200 shadow"
+                    >
+                      적응{adaptationMap[player.id]}
+                    </span>
+                  )}
 
                 {hasPenalty && fit && (
                   <span
@@ -1347,6 +1397,18 @@ export const PitchBoard = memo(function PitchBoard({
                   ) : isMissionKey && player ? (
                     <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">
                       ★ 미션
+                    </span>
+                  ) : player && premonitionIdSet.has(player.id) ? (
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-500/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">
+                      꿈틀
+                    </span>
+                  ) : player && focusedIdSet.has(player.id) ? (
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7px] font-black text-slate-950 shadow">
+                      육성
+                    </span>
+                  ) : player && (adaptationMap[player.id] ?? 0) > 0 ? (
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-sky-500/90 px-1 py-px text-[7px] font-black text-slate-950 shadow">
+                      적응 {adaptationMap[player.id]}
                     </span>
                   ) : isLegend && eraMeta ? (
                     <span

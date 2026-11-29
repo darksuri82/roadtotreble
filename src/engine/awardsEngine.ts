@@ -12,6 +12,12 @@ import type {
 import type { Position, SubPosition } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { getLeagueById, LEAGUES } from './dataLoader';
+import {
+  hasPlayerEarnedCompetitionTrophy,
+  mergeClubStintMaps,
+  mergeRegisteredCompetitions,
+  synthesizeClubStintsFromEntry,
+} from './standingsEngine';
 
 function computeAwardScore(
   st: PlayerSeasonStats,
@@ -193,12 +199,20 @@ function mergeStatsMaps(
       // Strictly key by unique worldwide playerId so mid-season transfers merge into a single player!
       const key = st.playerId;
       const cur = merged.get(key);
+      const stStints = st.clubStints
+        ? mergeClubStintMaps(st.clubStints, undefined)
+        : synthesizeClubStintsFromEntry(st);
+      const stReg = st.registeredCompetitionsByClub
+        ? mergeRegisteredCompetitions(st.registeredCompetitionsByClub, undefined)
+        : undefined;
       if (!cur) {
         merged.set(key, {
           ...st,
           mainPositions: [...st.mainPositions],
           positionCounts: { ...st.positionCounts },
           transferHistory: st.transferHistory ? [...st.transferHistory] : undefined,
+          ...(stStints ? { clubStints: stStints } : {}),
+          ...(stReg ? { registeredCompetitionsByClub: stReg } : {}),
         });
       } else {
         const appearances = cur.appearances + st.appearances;
@@ -221,6 +235,11 @@ function mergeStatsMaps(
             mergedHistory.push(rec);
           }
         }
+        const mergedStints = mergeClubStintMaps(cur.clubStints, stStints);
+        const mergedReg = mergeRegisteredCompetitions(
+          cur.registeredCompetitionsByClub,
+          stReg,
+        );
         // Latest competition map (e.g. UCL) or user club holds the final club at season end
         const useLaterClub =
           st.isUserTeam || (st.teamId !== cur.teamId && !cur.isUserTeam);
@@ -253,6 +272,8 @@ function mergeStatsMaps(
           positionCounts: mergedPos,
           transferHistory:
             mergedHistory.length > 0 ? mergedHistory : undefined,
+          ...(mergedStints ? { clubStints: mergedStints } : {}),
+          ...(mergedReg ? { registeredCompetitionsByClub: mergedReg } : {}),
         });
       }
     }
@@ -260,11 +281,19 @@ function mergeStatsMaps(
   return merged;
 }
 
+interface ClubHonorEntry {
+  competition: 'league' | 'cup' | 'ucl';
+  label: string;
+  pts: number;
+  isDisplayTrophy: boolean;
+}
+
 /**
  * Computes global end-of-season awards ONCE at full season completion:
  * Ballon d'Or (Winner + TOP 5) and 4-3-3 World Best XI using 100% IDENTICAL evaluation criteria
  * across all 5 European Big-5 leagues (User League + Other 4 Leagues), all 5 Domestic Cups, and UCL.
- * Uses strictly real simulated player stats with zero synthetic fabrication or user-team bias.
+ * Individual stats aggregate full-season output across all clubs fairly, while club trophies are
+ * attributed strictly for competitions where the player played or was registered.
  */
 export function computeGlobalSeasonAwards(params: {
   allLeaguePlayerStats: Record<string, PlayerSeasonStats>;
@@ -289,41 +318,36 @@ export function computeGlobalSeasonAwards(params: {
     userLeagueId,
   } = params;
 
-  // 1) Collect trophy & league placement honors identically across ALL 5 leagues, ALL 5 cups, and UCL
-  const teamTrophies = new Map<string, string[]>();
-  const teamTrophyPoints = new Map<string, number>();
+  // 1) Collect competition-tagged honors identically across ALL 5 leagues, ALL 5 cups, and UCL
+  const teamHonors = new Map<string, ClubHonorEntry[]>();
 
   const addHonor = (
     teamId: string | null | undefined,
+    competition: 'league' | 'cup' | 'ucl',
     label: string,
     pts: number,
     isDisplayTrophy = true,
   ) => {
     if (!teamId) return;
-    if (isDisplayTrophy) {
-      const list = teamTrophies.get(teamId) ?? [];
-      if (!list.includes(label)) {
-        list.push(label);
-        teamTrophies.set(teamId, list);
-        teamTrophyPoints.set(teamId, (teamTrophyPoints.get(teamId) ?? 0) + pts);
-      }
-    } else {
-      teamTrophyPoints.set(teamId, (teamTrophyPoints.get(teamId) ?? 0) + pts);
+    const list = teamHonors.get(teamId) ?? [];
+    if (!list.some((h) => h.label === label)) {
+      list.push({ competition, label, pts, isDisplayTrophy });
+      teamHonors.set(teamId, list);
     }
   };
 
   // User's league honors
   const userLeague = getLeagueById(userLeagueId);
-  addHonor(leagueStandings[0]?.teamId, `${userLeague.koreanName} 우승`, 18);
+  addHonor(leagueStandings[0]?.teamId, 'league', `${userLeague.koreanName} 우승`, 18);
   if (leagueStandings[1]?.teamId) {
-    addHonor(leagueStandings[1].teamId, `${userLeague.koreanName} 준우승`, 6, false);
+    addHonor(leagueStandings[1].teamId, 'league', `${userLeague.koreanName} 준우승`, 6, false);
   }
   leagueStandings.slice(2, 4).forEach((row) => {
-    addHonor(row.teamId, `${userLeague.koreanName} TOP 4`, 3, false);
+    addHonor(row.teamId, 'league', `${userLeague.koreanName} TOP 4`, 3, false);
   });
 
   if (cup?.completed && cup.championTeamId) {
-    addHonor(cup.championTeamId, `${cup.meta.koreanName} 우승`, 9);
+    addHonor(cup.championTeamId, 'cup', `${cup.meta.koreanName} 우승`, 9);
   }
 
   // Other 4 Big-5 leagues' identical honors (League title/runner-up/TOP4 + Domestic Cup champion)
@@ -335,16 +359,16 @@ export function computeGlobalSeasonAwards(params: {
     const bg = otherLeagues[league.id];
     if (!bg || bg.standings.length === 0) continue;
 
-    addHonor(bg.standings[0]?.teamId, `${league.koreanName} 우승`, 18);
+    addHonor(bg.standings[0]?.teamId, 'league', `${league.koreanName} 우승`, 18);
     if (bg.standings[1]?.teamId) {
-      addHonor(bg.standings[1].teamId, `${league.koreanName} 준우승`, 6, false);
+      addHonor(bg.standings[1].teamId, 'league', `${league.koreanName} 준우승`, 6, false);
     }
     bg.standings.slice(2, 4).forEach((row) => {
-      addHonor(row.teamId, `${league.koreanName} TOP 4`, 3, false);
+      addHonor(row.teamId, 'league', `${league.koreanName} TOP 4`, 3, false);
     });
 
     if (bg.cup?.completed && bg.cup.championTeamId) {
-      addHonor(bg.cup.championTeamId, `${bg.cup.meta.koreanName} 우승`, 9);
+      addHonor(bg.cup.championTeamId, 'cup', `${bg.cup.meta.koreanName} 우승`, 9);
     }
 
     if (bg.playerStats) {
@@ -357,36 +381,28 @@ export function computeGlobalSeasonAwards(params: {
 
   // UCL honors (identical for all 36 participating clubs)
   if (ucl?.completed && ucl.championTeamId) {
-    addHonor(ucl.championTeamId, 'UEFA 챔피언스리그 우승', 32);
+    addHonor(ucl.championTeamId, 'ucl', 'UEFA 챔피언스리그 우승', 32);
     const finalTie = ucl.ties.final[0];
     if (finalTie) {
       const runnerUp =
         finalTie.teamAId === ucl.championTeamId
           ? finalTie.teamBId
           : finalTie.teamAId;
-      addHonor(runnerUp, 'UCL 준우승', 12);
+      addHonor(runnerUp, 'ucl', 'UCL 준우승', 12);
     }
     for (const sfTie of ucl.ties.sf) {
       if (sfTie.winnerId) {
         const sfLoser =
           sfTie.teamAId === sfTie.winnerId ? sfTie.teamBId : sfTie.teamAId;
-        addHonor(sfLoser, 'UCL 4강', 6, false);
+        addHonor(sfLoser, 'ucl', 'UCL 4강', 6, false);
       }
     }
     for (const qfTie of ucl.ties.qf) {
       if (qfTie.winnerId) {
         const qfLoser =
           qfTie.teamAId === qfTie.winnerId ? qfTie.teamBId : qfTie.teamAId;
-        addHonor(qfLoser, 'UCL 8강', 3, false);
+        addHonor(qfLoser, 'ucl', 'UCL 8강', 3, false);
       }
-    }
-  }
-
-  // Treble bonus check (identical across all 5 leagues: League + Domestic Cup + UCL = 3 major titles)
-  for (const [tid, list] of teamTrophies.entries()) {
-    const majorWins = list.filter((t) => t.endsWith('우승')).length;
-    if (majorWins >= 3) {
-      teamTrophyPoints.set(tid, (teamTrophyPoints.get(tid) ?? 0) + 16);
     }
   }
 
@@ -438,6 +454,48 @@ export function computeGlobalSeasonAwards(params: {
   }
   const cupMerged = mergeStatsMaps([...otherCupStatsMaps, cupPlayerStats]);
 
+  // Helper: evaluate strictly earned trophies & trophy points across every club the player represented
+  const resolveEarnedTrophiesForPlayer = (
+    st: PlayerSeasonStats,
+  ): { trophies: string[]; trophyPts: number } => {
+    const clubIds = new Set<string>();
+    if (st.clubStints) {
+      for (const cid of Object.keys(st.clubStints)) clubIds.add(cid);
+    }
+    if (st.registeredCompetitionsByClub) {
+      for (const cid of Object.keys(st.registeredCompetitionsByClub)) clubIds.add(cid);
+    }
+    if (st.teamId) clubIds.add(st.teamId);
+
+    const trophies: string[] = [];
+    let trophyPts = 0;
+    const seenLabels = new Set<string>();
+
+    for (const cid of clubIds) {
+      const honors = teamHonors.get(cid);
+      if (!honors) continue;
+      for (const h of honors) {
+        if (seenLabels.has(h.label)) continue;
+        const earned = hasPlayerEarnedCompetitionTrophy({
+          stats: st,
+          clubId: cid,
+          competition: h.competition,
+        });
+        if (!earned) continue;
+        seenLabels.add(h.label);
+        if (h.isDisplayTrophy) trophies.push(h.label);
+        trophyPts += h.pts;
+      }
+    }
+
+    const majorWins = trophies.filter((t) => t.endsWith('우승')).length;
+    if (majorWins >= 3) {
+      trophyPts += 16;
+    }
+
+    return { trophies, trophyPts };
+  };
+
   // 3) Score every candidate globally with 100% identical formula (zero user bias)
   const allCandidates = Array.from(merged.values()).filter(
     (p) => p.appearances >= 12,
@@ -446,8 +504,7 @@ export function computeGlobalSeasonAwards(params: {
     allCandidates.length >= 11 ? allCandidates : Array.from(merged.values());
 
   const scored = pool.map((st) => {
-    const trophies = teamTrophies.get(st.teamId) ?? [];
-    const trophyPts = teamTrophyPoints.get(st.teamId) ?? 0;
+    const { trophies, trophyPts } = resolveEarnedTrophiesForPlayer(st);
     const uclSt = uclById.get(st.playerId);
     const cupSt = cupMerged.get(st.playerId);
 

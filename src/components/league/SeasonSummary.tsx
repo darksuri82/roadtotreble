@@ -36,7 +36,11 @@ import {
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { buildFiveLeagueUclQualifiers } from '../../engine/otherLeaguesEngine';
 import { formatMainPositions } from '../../engine/positionEngine';
-import { getUserRank } from '../../engine/standingsEngine';
+import {
+  getUserRank,
+  hasPlayerEarnedCompetitionTrophy,
+  projectStatsMapForClub,
+} from '../../engine/standingsEngine';
 import { generateSoloSeasonTeamStory } from '../../engine/teamStoryEngine';
 import { didUserWinUcl, getUserUclResultLabel } from '../../engine/uclEngine';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
@@ -1080,9 +1084,18 @@ export function SeasonSummary() {
         const scopeStatsMap = uclCompleted
           ? combinedStatsMap
           : mergePlayerStatsMaps(season.allPlayerStats, season.cupPlayerStats);
-        const myTeamStats = Object.values(scopeStatsMap).filter(
-          (st) => st.isUserTeam || st.teamId === USER_CLUB_ID,
+        const myTeamStats = Object.values(
+          projectStatsMapForClub(scopeStatsMap, USER_CLUB_ID),
         );
+        const playedLeagueForUser = (st: PlayerSeasonStats | null | undefined) =>
+          Boolean(
+            st &&
+              hasPlayerEarnedCompetitionTrophy({
+                stats: st,
+                clubId: USER_CLUB_ID,
+                competition: 'league',
+              }),
+          );
         const honors: TeamArchiveHonorBadge[] = [];
         if (isTreble) honors.push({ label: '👑 역사적 트레블', tone: 'gold' });
         if (finalRank === 1) {
@@ -1105,13 +1118,16 @@ export function SeasonSummary() {
             tone: 'gold',
           });
         }
-        if (awards?.poty?.isUserTeam) {
+        if (awards?.poty?.isUserTeam && playedLeagueForUser(awards.poty)) {
           honors.push({
             label: `리그 올해의 선수 · ${awards.poty.playerName}`,
             tone: 'gold',
           });
         }
-        if (awards?.topScorers[0]?.isUserTeam) {
+        if (
+          awards?.topScorers[0]?.isUserTeam &&
+          playedLeagueForUser(awards.topScorers[0])
+        ) {
           honors.push({
             label: `리그 득점왕 · ${awards.topScorers[0].playerName}`,
             tone: 'emerald',
@@ -1122,7 +1138,11 @@ export function SeasonSummary() {
           awards?.topCleanSheets.find((p) => p.position === 'GK') ??
           awards?.bestXi.find((x) => x.slotLabel === 'GK')?.stats ??
           null;
-        if (bestGoalkeeper?.isUserTeam && bestGoalkeeper.position === 'GK') {
+        if (
+          bestGoalkeeper?.isUserTeam &&
+          bestGoalkeeper.position === 'GK' &&
+          playedLeagueForUser(bestGoalkeeper)
+        ) {
           honors.push({
             label: `최고 GK · ${bestGoalkeeper.playerName}`,
             tone: 'sky',
@@ -1132,7 +1152,11 @@ export function SeasonSummary() {
           awards?.bestDefender ??
           awards?.bestXi.find((x) => x.stats.position === 'DF')?.stats ??
           null;
-        if (bestDefender?.isUserTeam && bestDefender.position === 'DF') {
+        if (
+          bestDefender?.isUserTeam &&
+          bestDefender.position === 'DF' &&
+          playedLeagueForUser(bestDefender)
+        ) {
           honors.push({
             label: `최우수 수비수 · ${bestDefender.playerName}`,
             tone: 'emerald',

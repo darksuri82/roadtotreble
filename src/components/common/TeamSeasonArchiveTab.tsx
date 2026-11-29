@@ -29,6 +29,7 @@ import {
   calculateTeamRatings,
 } from '../../engine/chemistryEngine';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
+import { getPlayerAllStintsTotal } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { generateMpClubTeamStory } from '../../engine/teamStoryEngine';
 import type {
@@ -697,27 +698,54 @@ export function TeamSeasonArchiveTab({
             </h3>
             <div className="space-y-2 text-xs tabular-nums">
               {[
-                {
-                  title: '팀 최다 득점',
-                  stat: topScorer,
-                  value: topScorer ? `${topScorer.goals}골` : '-',
-                  sub: topScorer ? `${topScorer.appearances}경기 · ${topScorer.assists}도움` : '',
-                  accent: 'text-emerald-300',
-                },
-                {
-                  title: '팀 최다 도움',
-                  stat: topAssister,
-                  value: topAssister ? `${topAssister.assists}도움` : '-',
-                  sub: topAssister ? `${topAssister.appearances}경기 · ${topAssister.goals}골` : '',
-                  accent: 'text-sky-300',
-                },
-                {
-                  title: '팀 최고 평점',
-                  stat: topRated,
-                  value: topRated ? topRated.avgRating.toFixed(2) : '-',
-                  sub: topRated ? `${topRated.appearances}경기 · MOM ${topRated.momCount}회` : '',
-                  accent: 'text-amber-300',
-                },
+                (() => {
+                  const tot = topScorer ? getPlayerAllStintsTotal(topScorer) : null;
+                  const extra =
+                    topScorer && tot && tot.goals > topScorer.goals
+                      ? ` · 시즌 총 ${tot.goals}골`
+                      : '';
+                  return {
+                    title: '팀 최다 득점',
+                    stat: topScorer,
+                    value: topScorer ? `${topScorer.goals}골` : '-',
+                    sub: topScorer
+                      ? `${topScorer.appearances}경기 · ${topScorer.assists}도움${extra}`
+                      : '',
+                    accent: 'text-emerald-300',
+                  };
+                })(),
+                (() => {
+                  const tot = topAssister ? getPlayerAllStintsTotal(topAssister) : null;
+                  const extra =
+                    topAssister && tot && tot.assists > topAssister.assists
+                      ? ` · 시즌 총 ${tot.assists}도움`
+                      : '';
+                  return {
+                    title: '팀 최다 도움',
+                    stat: topAssister,
+                    value: topAssister ? `${topAssister.assists}도움` : '-',
+                    sub: topAssister
+                      ? `${topAssister.appearances}경기 · ${topAssister.goals}골${extra}`
+                      : '',
+                    accent: 'text-sky-300',
+                  };
+                })(),
+                (() => {
+                  const tot = topRated ? getPlayerAllStintsTotal(topRated) : null;
+                  const extra =
+                    topRated && tot && tot.appearances > topRated.appearances
+                      ? ` · 시즌 총 ${tot.appearances}경기`
+                      : '';
+                  return {
+                    title: '팀 최고 평점',
+                    stat: topRated,
+                    value: topRated ? topRated.avgRating.toFixed(2) : '-',
+                    sub: topRated
+                      ? `${topRated.appearances}경기 · MOM ${topRated.momCount}회${extra}`
+                      : '',
+                    accent: 'text-amber-300',
+                  };
+                })(),
               ].map((item) => (
                 <div
                   key={item.title}

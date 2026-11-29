@@ -554,12 +554,102 @@ export function evaluateShockBargainStatus(params: {
   return { isShockBargain: false, bargainDiscountPct: 0 };
 }
 
+export const NFS_MIN_OVR = 87;
+export const NFS_CORE_ACE_COUNT = 2;
+
+export interface CoreAceNfsResult {
+  isCoreAce: boolean;
+  isLockedNfs: boolean;
+  unlockedByPrestige: boolean;
+  reason?: string;
+}
+
+/**
+ * Returns the IDs of an AI club's top 1~2 core aces (`OVR >= 87`, non-legend).
+ */
+export function getClubCoreAceIds(roster: Player[]): Set<string> {
+  const aces = roster
+    .filter((p) => !p.isLegend && p.ovr >= NFS_MIN_OVR)
+    .sort((a, b) => b.ovr - a.ovr || b.att + b.mid + b.def - (a.att + a.mid + a.def))
+    .slice(0, NFS_CORE_ACE_COUNT);
+  return new Set(aces.map((p) => p.id));
+}
+
+/**
+ * Evaluates whether an AI club's core ace (`OVR >= 87`, top 1~2 on squad) is locked as Not For Sale (NFS).
+ * Exception unlock conditions:
+ * 1) Selling AI club is struggling in the lower half (`clubRank >= ceil(leagueSize * 0.55)`)
+ * 2) Rare `🚨 충격 급매물` (Shock Bargain) triggered for this player
+ * 3) User club holds top-table / title-contender prestige (`userRank <= 2` or `championBonusActive`)
+ */
+export function evaluateCoreAceNfsStatus(params: {
+  player: Player;
+  coreAceIds: ReadonlySet<string>;
+  clubRank: number;
+  leagueSize: number;
+  userRank: number;
+  isShockBargain?: boolean;
+  championBonusActive?: boolean;
+}): CoreAceNfsResult {
+  const {
+    player,
+    coreAceIds,
+    clubRank,
+    leagueSize,
+    userRank,
+    isShockBargain = false,
+    championBonusActive = false,
+  } = params;
+
+  if (player.isLegend || player.ovr < NFS_MIN_OVR || !coreAceIds.has(player.id)) {
+    return { isCoreAce: false, isLockedNfs: false, unlockedByPrestige: false };
+  }
+
+  if (isShockBargain) {
+    return {
+      isCoreAce: true,
+      isLockedNfs: false,
+      unlockedByPrestige: false,
+      reason: '🚨 충격 급매물 · 핵심 에이스 협상 개방',
+    };
+  }
+
+  const slumpRankThreshold = Math.max(10, Math.ceil(Math.max(12, leagueSize) * 0.55));
+  const isClubSlumping = clubRank >= slumpRankThreshold;
+  if (isClubSlumping) {
+    return {
+      isCoreAce: true,
+      isLockedNfs: false,
+      unlockedByPrestige: false,
+      reason: '구단 성적 부진 · 핵심 에이스 협상 개방',
+    };
+  }
+
+  const hasTopPrestige = (userRank > 0 && userRank <= 2) || championBonusActive;
+  if (hasTopPrestige) {
+    return {
+      isCoreAce: true,
+      isLockedNfs: false,
+      unlockedByPrestige: true,
+      reason: '선두권 위상 · 핵심 주전 포함 패키지 필요',
+    };
+  }
+
+  return {
+    isCoreAce: true,
+    isLockedNfs: true,
+    unlockedByPrestige: false,
+    reason: '핵심 에이스 · 판매 불가 (구단 중하위권 추락·급매물·우리 팀 선두권 시 해제)',
+  };
+}
+
 /**
  * Builds an AI club's standardized 16-player browseable 2026-27 squad matching the user's 16-man structure:
  * - Starting 11 assigned to `club.formation` slots (`isStarter: true`)
  * - Core Bench 5 sorted by highest OVR: 1 GK + 2 DF + 2 FW/MF (`isStarter: false`)
  * - Guarantees Top-3 OVR real players per position are included while excluding globally owned/departed players.
  * - Rolls rare (~4.5%, max 1 per club) "Dončić-style" Shock Bargain discount (-35%).
+ * - Evaluates Core Ace NFS locks (top 1~2 OVR 87+ players) unless unlocked by club slump, shock bargain, or user top prestige.
  */
 export function buildTransferClubSquad(params: {
   club: Club;
@@ -607,6 +697,8 @@ export function buildTransferClubSquad(params: {
     strictRosterOnly,
   });
 
+  const coreAceIds = getClubCoreAceIds(squad16.all16);
+
   let shockCount = 0;
   const buildEntry = (
     player: Player,
@@ -642,6 +734,16 @@ export function buildTransferClubSquad(params: {
       shockCount += 1;
     }
 
+    const nfs = evaluateCoreAceNfsStatus({
+      player,
+      coreAceIds,
+      clubRank,
+      leagueSize,
+      userRank,
+      isShockBargain: shock.isShockBargain,
+      championBonusActive,
+    });
+
     return {
       ...baseTarget,
       isStarter,
@@ -649,6 +751,9 @@ export function buildTransferClubSquad(params: {
       isShockBargain: shock.isShockBargain,
       bargainDiscountPct: shock.bargainDiscountPct,
       bargainReason: shock.bargainReason,
+      isCoreAceNfs: nfs.isLockedNfs,
+      nfsReason: nfs.reason,
+      nfsUnlockedByPrestige: nfs.unlockedByPrestige,
     };
   };
 
@@ -1347,11 +1452,45 @@ export function evaluateTradePackage(
     Boolean(shockBargainIds?.has(p.id)),
   );
 
-  // Anti-Cheese Star Quality Penalty (waived on Shock Bargains; large €80M+ cash relaxes OVR-7 guard by 1)
+  // v10.3.0 Core Ace Not-For-Sale (NFS) Lock Guard
+  const clubRosterForNfs = aiRoster.length > 0 ? aiRoster : aiTargetPlayers;
+  const clubCoreAceIds = getClubCoreAceIds(clubRosterForNfs);
+  let lockedNfsAce: Player | null = null;
+  let prestigeUnlockedAce: Player | null = null;
+  for (const target of aiTargetPlayers) {
+    const nfs = evaluateCoreAceNfsStatus({
+      player: target,
+      coreAceIds: clubCoreAceIds,
+      clubRank: aiClubRank,
+      leagueSize: aiLeagueSize,
+      userRank,
+      isShockBargain: Boolean(shockBargainIds?.has(target.id)),
+      championBonusActive,
+    });
+    if (nfs.isLockedNfs && !lockedNfsAce) {
+      lockedNfsAce = target;
+    } else if (nfs.unlockedByPrestige && !prestigeUnlockedAce) {
+      prestigeUnlockedAce = target;
+    }
+  }
+  if (lockedNfsAce) {
+    return makeBlocked(
+      `${lockedNfsAce.name}(OVR ${lockedNfsAce.ovr})은(는) ${aiClub.name}의 핵심 에이스 · 판매 불가(NFS) 상태입니다. (상대 구단 중하위권 추락 · 급매물 발동 · 우리 팀 선두권 진입 시 협상 개방)`,
+      `${aiClub.shortName} 단장: "${lockedNfsAce.name}은(는) 구단의 상징이자 절대 판매 불가(NFS) 핵심 에이스입니다. 협상 테이블에 올릴 수 없습니다."`,
+    );
+  }
+
+  // Anti-Cheese Star Quality Penalty (waived on Shock Bargains; large €80M+ cash relaxes OVR-7 guard by 1;
+  // Prestige-unlocked Core Aces require a genuine comparable-tier core starter within OVR-5)
   const maxAiTargetOvr = Math.max(...aiTargetPlayers.map((p) => p.ovr));
   const maxUserSentOvr = Math.max(...userSentPlayers.map((p) => p.ovr));
-  const starOvrGapLimit =
-    safeCashOfferM >= CASH_STAR_GUARD_RELIEF_THRESHOLD_M ? 8 : 7;
+  const starOvrGapLimit = prestigeUnlockedAce
+    ? safeCashOfferM >= CASH_STAR_GUARD_RELIEF_THRESHOLD_M
+      ? 6
+      : 5
+    : safeCashOfferM >= CASH_STAR_GUARD_RELIEF_THRESHOLD_M
+      ? 8
+      : 7;
   const starQualityMismatch =
     !hasShockBargainTarget &&
     maxAiTargetOvr >= 87 &&
@@ -1761,12 +1900,16 @@ export function generateIncomingTradeOffers(
     // Rare (~8%, max 1 per window) "Luka Dončić trade" shock bargain offer!
     const isBlockbusterTry = blockbusterCount === 0 && rng() < 0.08;
     const aiGkCount = clubRoster.filter((p) => p.position === 'GK').length;
+    const incomingCoreAceIds = getClubCoreAceIds(clubRoster);
 
     const findChipsFor = (target: Player, targetVal: ReturnType<typeof computePlayerTradePoints>) =>
       clubRoster
         .filter((p) => {
           if (p.position === target.position) return false;
           if (p.position === topNeedPos) return false;
+          if (!isBlockbusterTry && incomingCoreAceIds.has(p.id) && (resolvedUserRank ?? 10) > 2) {
+            return false;
+          }
           if (
             p.position === 'GK' &&
             (aiGkCount <= 2 || clubNeeds.neededPositions.includes('GK'))

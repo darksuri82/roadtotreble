@@ -264,6 +264,20 @@ export interface LiveSubRecord {
   slotIndex: number;
 }
 
+export type LiveTempoMode = 'park' | 'balanced' | 'all_out';
+
+export interface LiveManMarkAssignment {
+  markerPlayerId: string;
+  markerPlayerName: string;
+  targetPlayerId: string;
+  targetPlayerName: string;
+}
+
+export interface LiveTouchlineDirectives {
+  tempo: LiveTempoMode;
+  manMark: LiveManMarkAssignment | null;
+}
+
 export interface LiveHalftimeState {
   fixtureId: string;
   round: number;
@@ -301,6 +315,8 @@ export interface LiveHalftimeState {
   userFormationAtKickoff: FormationId;
   aiPreMatchCounter?: AiPreMatchCounterInfo;
   aiHalftimeAdjustment?: AiHalftimeAdjustment;
+  /** Live touchline orders (tempo 3-step switch + 1v1 man-marking) */
+  touchlineDirectives?: LiveTouchlineDirectives;
   phase:
     | 'first_half'
     | 'halftime'
@@ -359,6 +375,42 @@ export interface PlayerTransferRecord {
   windowLabel?: string;
 }
 
+export interface PlayerCompetitionStintStats {
+  appearances: number;
+  starts: number;
+  subAppearances: number;
+  minutesPlayed: number;
+  goals: number;
+  assists: number;
+  xgSum: number;
+  cleanSheets: number;
+  momCount: number;
+  ratingSum: number;
+  avgRating: number;
+}
+
+export interface PlayerClubStintStats {
+  teamId: string;
+  teamName: string;
+  teamShortName: string;
+  teamPrimaryColor: string;
+  teamSecondaryColor: string;
+  isUserTeam: boolean;
+  appearances: number;
+  starts: number;
+  subAppearances: number;
+  minutesPlayed: number;
+  goals: number;
+  assists: number;
+  xgSum: number;
+  cleanSheets: number;
+  momCount: number;
+  ratingSum: number;
+  avgRating: number;
+  positionCounts: Partial<Record<SubPosition, number>>;
+  byCompetition?: Partial<Record<MatchCompetitionType, PlayerCompetitionStintStats>>;
+}
+
 export interface PlayerSeasonStats {
   playerId: string;
   playerName: string;
@@ -386,6 +438,10 @@ export interface PlayerSeasonStats {
   isLegend: boolean;
   classicEra?: import('./player').ClassicEra;
   transferHistory?: PlayerTransferRecord[];
+  /** Per-club stint breakdown keyed by clubId (separates previous club vs user club stats) */
+  clubStints?: Record<string, PlayerClubStintStats>;
+  /** Competitions in which this player was officially registered for each clubId (controls trophy attribution) */
+  registeredCompetitionsByClub?: Record<string, MatchCompetitionType[]>;
 }
 
 export interface BestXiEntry {
@@ -476,4 +532,8 @@ export interface SquadPlayerAnalyticsRow {
   cleanSheets: number;
   momCount: number;
   avgRating: number;
+  /** Optional full-season totals across all clubs when player transferred mid-season */
+  seasonTotalAppearances?: number;
+  seasonTotalGoals?: number;
+  seasonTotalAssists?: number;
 }

@@ -40,6 +40,8 @@ import {
   remapStartersForFormation,
 } from '../../engine/lineupOptimizer';
 import {
+  resimulateRemainingExtraTime,
+  resimulateRemainingFirstHalf,
   resimulateRemainingSecondHalf,
   simulateExtraTimeAndPenalties,
   simulateExtraTimeFirstHalf,
@@ -67,6 +69,7 @@ import type {
   LeagueId,
   LiveHalftimeState,
   LiveSubRecord,
+  LiveTouchlineDirectives,
   MatchResult,
   TacticId,
 } from '../../types/league';
@@ -704,6 +707,7 @@ export function DreamMatchArena() {
       firstHalfStarters?: Player[];
       liveSubs?: LiveSubRecord[];
       allowAutoSubs?: boolean;
+      touchlineDirectives?: LiveTouchlineDirectives;
     }) => {
       const tacticToUse = overrides?.tactic ?? activeTactic;
       const currentStarters = starters.filter((p): p is Player => p !== null);
@@ -738,6 +742,7 @@ export function DreamMatchArena() {
         firstHalfStarters: overrides?.firstHalfStarters,
         liveSubs: overrides?.liveSubs ?? [],
         allowAutoSubs: overrides?.allowAutoSubs ?? true,
+        touchlineDirectives: overrides?.touchlineDirectives,
         opponentRank: 1,
       };
     },
@@ -910,6 +915,7 @@ export function DreamMatchArena() {
             firstHalfStarters,
             liveSubs: liveHalftime.liveSubs,
             allowAutoSubs: false,
+            touchlineDirectives: liveHalftime.touchlineDirectives,
           }),
         });
         setLiveHalftime((prev) =>
@@ -1013,6 +1019,7 @@ export function DreamMatchArena() {
             halftimeSubIds,
             firstHalfStarters,
             liveSubs: allSubsSoFar,
+            touchlineDirectives: liveHalftime.touchlineDirectives,
             allowAutoSubs: false,
             opponentRank: 1,
           },
@@ -1031,6 +1038,120 @@ export function DreamMatchArena() {
               }
             : prev,
         );
+      },
+      applyLiveTouchlineDirectives: ({
+        minute,
+        directives,
+        firstHalfStarters,
+        halftimeSubIds,
+      }) => {
+        if (
+          liveHalftime.phase === 'halftime' ||
+          liveHalftime.phase === 'extra_time_break' ||
+          liveHalftime.phase === 'extra_time_ht' ||
+          liveHalftime.phase === 'penalties'
+        ) {
+          setLiveHalftime((prev) =>
+            prev ? { ...prev, touchlineDirectives: directives } : prev,
+          );
+          return;
+        }
+        const curTactic = liveHalftime.homeTactic ?? activeTactic;
+        const userCtx = buildUserContext({
+          tactic: curTactic,
+          halftimeAdjusted: liveHalftime.phase !== 'first_half',
+          halftimeSubsMade: liveHalftime.halftimeSubsMade,
+          halftimeSubIds: halftimeSubIds ?? [],
+          firstHalfStarters,
+          liveSubs: liveHalftime.liveSubs ?? [],
+          allowAutoSubs: false,
+          touchlineDirectives: directives,
+        });
+        if (liveHalftime.phase === 'first_half') {
+          const updatedHt = resimulateRemainingFirstHalf({
+            halftime: liveHalftime,
+            fromMinute: minute,
+            homeClub: userMatchClub,
+            awayClub: oppMatchBundle.club,
+            homeRoster: filledStarters,
+            awayRoster: oppMatchBundle.starters,
+            userContext: userCtx,
+          });
+          setLiveHalftime({
+            ...updatedHt,
+            touchlineDirectives: directives,
+          });
+          return;
+        }
+        if (liveHalftime.phase === 'second_half' && liveHalftime.fullMatchResult) {
+          const updatedRes = resimulateRemainingSecondHalf({
+            halftime: { ...liveHalftime, touchlineDirectives: directives },
+            currentResult: liveHalftime.fullMatchResult,
+            fromMinute: minute,
+            newSubs: [],
+            allSubsSoFar: liveHalftime.liveSubs ?? [],
+            homeClub: userMatchClub,
+            awayClub: oppMatchBundle.club,
+            homeRoster: filledStarters,
+            awayRoster: oppMatchBundle.starters,
+            userContext: userCtx,
+          });
+          setLiveHalftime((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  touchlineDirectives: directives,
+                  fullMatchResult: {
+                    ...updatedRes,
+                    competition: 'ucl',
+                    competitionLabel: prev.competitionLabel,
+                  },
+                }
+              : prev,
+          );
+          return;
+        }
+        if (
+          (liveHalftime.phase === 'extra_time' ||
+            liveHalftime.phase === 'extra_time_2') &&
+          liveHalftime.fullMatchResult
+        ) {
+          const endMinute: 105 | 120 =
+            liveHalftime.phase === 'extra_time' ? 105 : 120;
+          const updatedEt = resimulateRemainingExtraTime({
+            halftime: { ...liveHalftime, touchlineDirectives: directives },
+            currentResult: liveHalftime.fullMatchResult,
+            fromMinute: minute,
+            endMinute,
+            homeClub: userMatchClub,
+            awayClub: oppMatchBundle.club,
+            homeRoster: filledStarters,
+            awayRoster: oppMatchBundle.starters,
+            userContext: userCtx,
+          });
+          setLiveHalftime((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  touchlineDirectives: directives,
+                  ...(prev.phase === 'extra_time'
+                    ? {
+                        etFirstHalfResult: {
+                          ...updatedEt,
+                          competition: 'ucl',
+                          competitionLabel: prev.competitionLabel,
+                        },
+                      }
+                    : {}),
+                  fullMatchResult: {
+                    ...updatedEt,
+                    competition: 'ucl',
+                    competitionLabel: prev.competitionLabel,
+                  },
+                }
+              : prev,
+          );
+        }
       },
       enterExtraTimeBreak: () => {
         setLiveHalftime((prev) =>
@@ -1072,6 +1193,7 @@ export function DreamMatchArena() {
               firstHalfStarters: params?.firstHalfStarters,
               liveSubs: liveHalftime.liveSubs ?? [],
               allowAutoSubs: false,
+              touchlineDirectives: liveHalftime.touchlineDirectives,
             }),
             starters: activeXI,
           },
@@ -1118,6 +1240,7 @@ export function DreamMatchArena() {
             firstHalfStarters: params?.firstHalfStarters,
             liveSubs: liveHalftime.liveSubs ?? [],
             allowAutoSubs: false,
+            touchlineDirectives: liveHalftime.touchlineDirectives,
           }),
           extraTimeSubIds: etSubIds,
         });

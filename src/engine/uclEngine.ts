@@ -407,6 +407,7 @@ export function createUclTournamentState(params: {
     userClub,
     userSquad: userParticipated ? userSquad : [],
     aiRosters,
+    initialCompetitions: ['ucl'],
   });
 
   const ucl: UclTournamentState = {
@@ -518,6 +519,7 @@ export function createStoryUclR16State(params: {
     userClub,
     userSquad,
     aiRosters,
+    initialCompetitions: ['ucl'],
   });
 
   const ucl: UclTournamentState = {
@@ -895,6 +897,7 @@ export function simulateUclLeaguePhaseRound(params: {
     clubsById,
     uclPlayerStats,
     userClubId,
+    'ucl',
   );
 
   let nextStage: UclPhaseStage = 'league_phase';
@@ -1471,6 +1474,7 @@ export function advanceUclKnockoutLeg(params: {
     legResults,
     clubsById,
     userClubId,
+    'ucl',
   );
 
   const nextTies: Record<UclKnockoutStage, UclKnockoutTie[]> = {

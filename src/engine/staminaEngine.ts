@@ -1,6 +1,6 @@
 import { FORMATIONS } from '../data/formations';
 import type { FormationId, ManagerTraitId, StaffCoachId } from '../types/game';
-import type { LiveSubRecord, TacticId } from '../types/league';
+import type { LiveSubRecord, LiveTempoMode, TacticId } from '../types/league';
 import type { Player, SubPosition } from '../types/player';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
 import {
@@ -10,6 +10,9 @@ import {
 } from './staffCoachEngine';
 
 export const MAX_MATCH_SUBS = 5;
+export const TEMPO_ALL_OUT_STAMINA_MULT = 1.28;
+export const TEMPO_PARK_STAMINA_MULT = 0.9;
+export const MAN_MARK_STAMINA_MULT = 1.32;
 
 export const TACTIC_STAMINA_MULT: Record<TacticId, number> = {
   gegenpressing: 1.35,
@@ -53,7 +56,8 @@ export function getPlayerStaminaStat(player: Pick<Player, 'stamina'> | null | un
 
 /**
  * Computes a player's remaining in-match stamina percentage (15..100)
- * given their STA attribute, deployed subPosition, team tactic, and minutes played on the pitch.
+ * given their STA attribute, deployed subPosition, team tactic, touchline tempo/man-marking,
+ * and minutes played on the pitch.
  */
 export function computePlayerStaminaPct(params: {
   staminaStat: number;
@@ -64,6 +68,8 @@ export function computePlayerStaminaPct(params: {
   managerTraitId?: ManagerTraitId | null;
   staffCoachId?: StaffCoachId | null;
   currentMinute?: number;
+  tempoMode?: LiveTempoMode;
+  isManMarking?: boolean;
 }): number {
   const {
     staminaStat,
@@ -74,6 +80,8 @@ export function computePlayerStaminaPct(params: {
     managerTraitId = null,
     staffCoachId = null,
     currentMinute,
+    tempoMode = 'balanced',
+    isManMarking = false,
   } = params;
   const startCap = Math.max(50, Math.min(100, Math.round(initialStaminaCap)));
   if (minutesPlayed <= 0) return startCap;
@@ -88,7 +96,15 @@ export function computePlayerStaminaPct(params: {
     tacticMult = 1.15;
   }
 
-  const drainPerMin = 0.44 * statFactor * posMult * tacticMult;
+  const tempoMult =
+    tempoMode === 'all_out'
+      ? TEMPO_ALL_OUT_STAMINA_MULT
+      : tempoMode === 'park'
+        ? TEMPO_PARK_STAMINA_MULT
+        : 1.0;
+  const markMult = isManMarking && subPosition !== 'GK' ? MAN_MARK_STAMINA_MULT : 1.0;
+
+  const drainPerMin = 0.44 * statFactor * posMult * tacticMult * tempoMult * markMult;
   let effectiveMinutes = minutesPlayed;
   // Physical/Super-Sub Assistant Coach mitigates stamina drain after minute 65 by 25%
   if (staffCoachId === 'sys_supersub_phys') {
@@ -136,6 +152,8 @@ export function computeLineupStaminaImpact(params: {
   enteredAtMinute?: Record<string, number>;
   managerTraitId?: ManagerTraitId | null;
   staffCoachId?: StaffCoachId | null;
+  tempoMode?: LiveTempoMode;
+  manMarkMarkerId?: string | null;
 }): {
   attDelta: number;
   midDelta: number;
@@ -151,6 +169,8 @@ export function computeLineupStaminaImpact(params: {
     enteredAtMinute = {},
     managerTraitId = null,
     staffCoachId = null,
+    tempoMode = 'balanced',
+    manMarkMarkerId = null,
   } = params;
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
 
@@ -178,6 +198,8 @@ export function computeLineupStaminaImpact(params: {
       managerTraitId,
       staffCoachId,
       currentMinute: minute,
+      tempoMode,
+      isManMarking: Boolean(manMarkMarkerId && manMarkMarkerId === player.id),
     });
     const penalty = getStaminaPenalty(pct).ovrPenalty;
     totalPct += pct;

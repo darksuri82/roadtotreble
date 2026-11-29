@@ -788,6 +788,8 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
   };
 
   const handleToggleAiPlayer = (playerId: string) => {
+    const targetEntry = activeClubOffer?.squad.find((t) => t.player.id === playerId);
+    if (targetEntry?.isCoreAceNfs) return;
     setCustomFillerIds(null);
     setSelectedAiPlayerIds((prev) => {
       if (prev.includes(playerId)) return prev.filter((id) => id !== playerId);
@@ -2646,25 +2648,33 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                           title={
                                             mirroredPair
                                               ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제 (우클릭 상세)`
-                                              : t.isShockBargain
-                                                ? `${origP.name} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)} · ${t.bargainReason ?? '프런트 급매 -35%'}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
-                                                : `${origP.name} (주전 ${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
-                                          }
-                                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-[60px] sm:w-[74px] rounded-lg border px-1 py-0.5 sm:px-1.5 sm:py-0.5 text-center transition-colors cursor-pointer select-none touch-manipulation ${
-                                            mirroredPair
-                                              ? 'border-rose-400 bg-rose-950/95 ring-2 ring-rose-400/65 shadow-md z-25'
-                                              : isPicked
-                                                ? 'border-emerald-300 bg-emerald-950/95 ring-1 ring-emerald-400/70 shadow-md z-20'
+                                              : t.isCoreAceNfs
+                                                ? `${origP.name} (OVR ${origP.ovr}) · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
                                                 : t.isShockBargain
-                                                  ? 'border-rose-400/80 bg-rose-950/90 ring-1 ring-rose-400/45 hover:border-emerald-400 z-15'
-                                                  : myFit.bonus > 0
-                                                    ? 'border-amber-400/55 bg-slate-950/90 hover:border-emerald-400/70 z-10'
-                                                    : 'border-slate-700/85 bg-slate-950/90 hover:border-emerald-400/60 z-10'
+                                                  ? `${origP.name} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)} · ${t.bargainReason ?? '프런트 급매 -35%'}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
+                                                  : `${origP.name} (주전 ${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${t.nfsUnlockedByPrestige ? ' · 상위권 위상으로 협상 개방' : ''}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
+                                          }
+                                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-[60px] sm:w-[74px] rounded-lg border px-1 py-0.5 sm:px-1.5 sm:py-0.5 text-center transition-colors select-none touch-manipulation ${
+                                            mirroredPair
+                                              ? 'border-rose-400 bg-rose-950/95 ring-2 ring-rose-400/65 shadow-md z-25 cursor-pointer'
+                                              : t.isCoreAceNfs
+                                                ? 'border-slate-700/70 bg-slate-950/80 opacity-75 cursor-not-allowed z-10'
+                                                : isPicked
+                                                  ? 'border-emerald-300 bg-emerald-950/95 ring-1 ring-emerald-400/70 shadow-md z-20 cursor-pointer'
+                                                  : t.isShockBargain
+                                                    ? 'border-rose-400/80 bg-rose-950/90 ring-1 ring-rose-400/45 hover:border-emerald-400 z-15 cursor-pointer'
+                                                    : myFit.bonus > 0
+                                                      ? 'border-amber-400/55 bg-slate-950/90 hover:border-emerald-400/70 z-10 cursor-pointer'
+                                                      : 'border-slate-700/85 bg-slate-950/90 hover:border-emerald-400/60 z-10 cursor-pointer'
                                           }`}
                                         >
                                           {mirroredPair ? (
                                             <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 max-w-[76px] truncate whitespace-nowrap rounded bg-rose-500 px-1 py-px text-[7px] font-black text-white shadow">
                                               ↔{shortPitchName(origP.name)}
+                                            </span>
+                                          ) : t.isCoreAceNfs ? (
+                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 py-px text-[7px] font-black text-slate-300 shadow">
+                                              🔒판매불가
                                             </span>
                                           ) : t.isShockBargain ? (
                                             <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-rose-600 px-1 py-px text-[7px] font-black text-white shadow">
@@ -2797,18 +2807,22 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                           title={
                                             mirroredPair
                                               ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                              : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                                              : t.isCoreAceNfs
+                                                ? `${origP.name} · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
+                                                : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
                                           }
-                                          className={`rounded-lg border px-2 py-1.5 transition-colors cursor-pointer select-none touch-manipulation ${
+                                          className={`rounded-lg border px-2 py-1.5 transition-colors select-none touch-manipulation ${
                                             mirroredPair
-                                              ? 'border-rose-400 bg-rose-950/50 ring-1 ring-rose-400/60'
-                                              : isPicked
-                                                ? 'border-emerald-400 bg-emerald-950/45 ring-1 ring-emerald-400/50'
-                                                : t.isShockBargain
-                                                  ? 'border-rose-400/70 bg-rose-950/30 hover:border-emerald-400'
-                                                  : myFit.bonus > 0
-                                                    ? 'border-amber-400/45 bg-[#101826] hover:border-emerald-400/70'
-                                                    : 'border-slate-800 bg-[#101826] hover:border-slate-600'
+                                              ? 'border-rose-400 bg-rose-950/50 ring-1 ring-rose-400/60 cursor-pointer'
+                                              : t.isCoreAceNfs
+                                                ? 'border-slate-800 bg-slate-950/70 opacity-70 cursor-not-allowed'
+                                                : isPicked
+                                                  ? 'border-emerald-400 bg-emerald-950/45 ring-1 ring-emerald-400/50 cursor-pointer'
+                                                  : t.isShockBargain
+                                                    ? 'border-rose-400/70 bg-rose-950/30 hover:border-emerald-400 cursor-pointer'
+                                                    : myFit.bonus > 0
+                                                      ? 'border-amber-400/45 bg-[#101826] hover:border-emerald-400/70 cursor-pointer'
+                                                      : 'border-slate-800 bg-[#101826] hover:border-slate-600 cursor-pointer'
                                           }`}
                                         >
                                           <div className="flex items-center justify-between text-[9px] tabular-nums">
@@ -2844,7 +2858,12 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                                 {p.name}
                                               </span>
                                             </div>
-                                            {!mirroredPair && t.isShockBargain && (
+                                            {!mirroredPair && t.isCoreAceNfs && (
+                                              <span className="whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 text-[8px] font-black text-slate-300 shrink-0">
+                                                🔒불가
+                                              </span>
+                                            )}
+                                            {!mirroredPair && !t.isCoreAceNfs && t.isShockBargain && (
                                               <span className="whitespace-nowrap rounded bg-rose-500/25 px-1 text-[8px] font-black text-rose-200 shrink-0">
                                                 급매
                                               </span>
@@ -3145,15 +3164,22 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                         handleToggleAiPlayer(origP.id);
                                       }
                                     }}
-                                    className={`w-full rounded-xl border px-2.5 py-1.5 sm:px-3 sm:py-2 text-left transition-colors cursor-pointer touch-manipulation flex items-center justify-between gap-2 ${
+                                    className={`w-full rounded-xl border px-2.5 py-1.5 sm:px-3 sm:py-2 text-left transition-colors touch-manipulation flex items-center justify-between gap-2 ${
                                       mirroredPair
-                                        ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50'
-                                        : isPicked
-                                          ? 'border-emerald-400 bg-emerald-950/35 ring-1 ring-emerald-400/40'
-                                          : target.isShockBargain
-                                            ? 'border-rose-400/60 bg-rose-950/25 hover:border-emerald-400'
-                                            : 'border-slate-800 bg-[#101826] hover:border-slate-600'
+                                        ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50 cursor-pointer'
+                                        : target.isCoreAceNfs
+                                          ? 'border-slate-800/80 bg-slate-950/70 opacity-70 cursor-not-allowed'
+                                          : isPicked
+                                            ? 'border-emerald-400 bg-emerald-950/35 ring-1 ring-emerald-400/40 cursor-pointer'
+                                            : target.isShockBargain
+                                              ? 'border-rose-400/60 bg-rose-950/25 hover:border-emerald-400 cursor-pointer'
+                                              : 'border-slate-800 bg-[#101826] hover:border-slate-600 cursor-pointer'
                                     }`}
+                                    title={
+                                      target.isCoreAceNfs
+                                        ? (target.nfsReason ?? '핵심 에이스 · 판매 불가')
+                                        : undefined
+                                    }
                                   >
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-1">
@@ -3184,13 +3210,25 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                         {tier === 'superstar' && (
                                           <Sparkles className="h-3 w-3 text-cyan-300 shrink-0" />
                                         )}
+                                        {!mirroredPair && target.isCoreAceNfs && (
+                                          <span className="whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 py-px text-[9px] font-black text-slate-300">
+                                            🔒 판매 불가
+                                          </span>
+                                        )}
+                                        {!mirroredPair &&
+                                          !target.isCoreAceNfs &&
+                                          target.nfsUnlockedByPrestige && (
+                                            <span className="whitespace-nowrap rounded bg-amber-500/15 border border-amber-400/40 px-1 py-px text-[9px] font-bold text-amber-200">
+                                              협상 개방
+                                            </span>
+                                          )}
                                         {!mirroredPair &&
                                           renderMyManagerFitBadge(
                                             p,
                                             state.manager.traitId,
                                             'pill',
                                           )}
-                                        {!mirroredPair && target.isShockBargain && (
+                                        {!mirroredPair && !target.isCoreAceNfs && target.isShockBargain && (
                                           <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
                                             🚨-35%
                                           </span>

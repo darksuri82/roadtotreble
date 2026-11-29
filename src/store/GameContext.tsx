@@ -25,7 +25,9 @@ import {
   applyAwakeningToPlayer,
   AWAKENING_MAX_VALID_PER_TEAM,
   evaluatePostMatchAwakening,
+  isEligibleForFocusedDevelopment,
   isValidAwakeningRecord,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../engine/awakeningEngine';
 import { computeGlobalSeasonAwards, computeSeasonAwards } from '../engine/awardsEngine';
 import {
@@ -36,7 +38,12 @@ import {
   getFfpWindowMaxAttempts,
   isFfpEmbargoWindow,
 } from '../engine/budgetEngine';
-import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import {
+  calculateChemistry,
+  calculateTeamRatings,
+  REGULAR_TRANSFER_ADAPTATION_MATCHES,
+  UCL_TRANSFER_ADAPTATION_MATCHES,
+} from '../engine/chemistryEngine';
 import { generateSoloSeasonTeamStory } from '../engine/teamStoryEngine';
 import {
   applyConditionToPlayers,
@@ -98,6 +105,8 @@ import {
   reoptimizeAiClubRoster,
 } from '../engine/lineupOptimizer';
 import {
+  resimulateRemainingExtraTime,
+  resimulateRemainingFirstHalf,
   resimulateRemainingSecondHalf,
   simulateExtraTimeAndPenalties,
   simulateExtraTimeFirstHalf,
@@ -131,7 +140,9 @@ import {
   createInitialPlayerStatsMap,
   createInitialStandings,
   getUserRank,
+  mergeRegisteredCompetitions,
   normalizeLegacyPlayerStatsMap,
+  synthesizeClubStintsFromEntry,
 } from '../engine/standingsEngine';
 import {
   createInitialTacticalAdaptationState,
@@ -192,6 +203,8 @@ import {
   DEFAULT_MANAGER_AVATAR,
   DEFAULT_MANAGER_NAME,
   type AwakeningAlertItem,
+  type AwakeningPremonitionAlertItem,
+  type AwakeningPremonitionRecord,
   type ChemistryResult,
   type FormationId,
   type GameState,
@@ -209,6 +222,7 @@ import type {
   Club,
   LeagueId,
   LiveSubRecord,
+  LiveTouchlineDirectives,
   MatchResult,
   PlayerSeasonStats,
   PlayerTransferRecord,
@@ -438,13 +452,14 @@ function computeUserChemAndRatings(params: {
 }) {
   const staffCoachId = params.season?.staffCoach?.hiredCoachId ?? null;
   const ffpChemPenalty = params.season?.budgetState?.chemPenalty ?? 0;
+  const adaptationMatches = params.season?.playerAdaptationMatches;
   const chem = calculateChemistry(
     params.formation,
     params.starters,
     params.tactic,
     params.managerTraitId,
     undefined,
-    { staffCoachId, ffpChemPenalty },
+    { staffCoachId, ffpChemPenalty, adaptationMatches },
   );
   const ratings = calculateTeamRatings(
     params.formation,
@@ -456,6 +471,112 @@ function computeUserChemAndRatings(params: {
     staffCoachId,
   );
   return { chem, ratings, staffCoachId };
+}
+
+/**
+ * v10.3.0: Shared helper for recording a player transfer inside a competition stats map
+ * while strictly separating per-club stints and competition trophy registration.
+ */
+function applyPlayerTransferToStatsEntry(params: {
+  sourceMap: Record<string, PlayerSeasonStats>;
+  player: Player;
+  toClub: {
+    id: string;
+    name: string;
+    shortName: string;
+    primaryColor: string;
+    secondaryColor: string;
+  };
+  isToUser: boolean;
+  record: PlayerTransferRecord;
+  mapCompetition: 'league' | 'cup' | 'ucl';
+  registerCompetitions: ('league' | 'cup' | 'ucl')[];
+  seedFromStats?: PlayerSeasonStats | null;
+}): Record<string, PlayerSeasonStats> {
+  const {
+    sourceMap,
+    player,
+    toClub,
+    isToUser,
+    record,
+    mapCompetition,
+    registerCompetitions,
+    seedFromStats,
+  } = params;
+
+  const nextMap = { ...sourceMap };
+  const existing =
+    nextMap[player.id] ??
+    nextMap[`user::${player.id}`] ??
+    seedFromStats ??
+    null;
+  delete nextMap[`user::${player.id}`];
+
+  const newClubReg: Record<string, ('league' | 'cup' | 'ucl')[]> =
+    registerCompetitions.length > 0
+      ? { [toClub.id]: [...registerCompetitions] }
+      : {};
+
+  if (existing) {
+    const prevHist = existing.transferHistory ?? [];
+    const preservedStints = existing.clubStints
+      ? { ...existing.clubStints }
+      : existing.appearances > 0
+        ? synthesizeClubStintsFromEntry(existing, mapCompetition)
+        : undefined;
+    const prevReg: Record<string, ('league' | 'cup' | 'ucl')[]> = existing.registeredCompetitionsByClub
+      ? { ...existing.registeredCompetitionsByClub }
+      : existing.appearances > 0
+        ? { [existing.teamId]: [mapCompetition] }
+        : {};
+    const mergedReg = mergeRegisteredCompetitions(prevReg, newClubReg);
+
+    nextMap[player.id] = {
+      ...existing,
+      teamId: toClub.id,
+      teamName: toClub.name,
+      teamShortName: toClub.shortName,
+      teamPrimaryColor: toClub.primaryColor,
+      teamSecondaryColor: toClub.secondaryColor,
+      isUserTeam: isToUser,
+      transferHistory: [...prevHist, record],
+      ...(preservedStints ? { clubStints: preservedStints } : {}),
+      ...(mergedReg ? { registeredCompetitionsByClub: mergedReg } : {}),
+    };
+  } else {
+    nextMap[player.id] = {
+      playerId: player.id,
+      playerName: formatPlayerRecordName(player),
+      teamId: toClub.id,
+      teamName: toClub.name,
+      teamShortName: toClub.shortName,
+      teamPrimaryColor: toClub.primaryColor,
+      teamSecondaryColor: toClub.secondaryColor,
+      isUserTeam: isToUser,
+      position: player.position,
+      mainPositions: [...player.mainPositions],
+      ovr: player.ovr,
+      appearances: 0,
+      starts: 0,
+      subAppearances: 0,
+      minutesPlayed: 0,
+      goals: 0,
+      assists: 0,
+      xgSum: 0,
+      cleanSheets: 0,
+      momCount: 0,
+      ratingSum: 0,
+      avgRating: 0,
+      positionCounts: {},
+      isLegend: player.isLegend,
+      classicEra: player.classicEra,
+      transferHistory: [record],
+      ...(Object.keys(newClubReg).length > 0
+        ? { registeredCompetitionsByClub: newClubReg }
+        : {}),
+    };
+  }
+  return nextMap;
 }
 
 function applyAwakenedPlayersToSlots(
@@ -472,6 +593,42 @@ function applyAwakenedPlayersToSlots(
     return applyAwakeningToPlayer(p, rec);
   });
   return changed ? next : slots;
+}
+
+interface PostUserMatchUpdateResult {
+  playerConditions: PlayerConditionMap;
+  managerEvents: ManagerEventsState;
+  pendingInjuryAlerts: InjuryAlertItem[];
+  tacticalAdaptation: TacticalAdaptationState;
+  awakenedPlayers: Record<string, PlayerAwakeningRecord>;
+  pendingAwakeningAlerts: AwakeningAlertItem[];
+  focusedDevelopmentPlayerIds: string[];
+  awakeningProgressByPlayerId: Record<string, number>;
+  awakeningPremonitions: Record<string, AwakeningPremonitionRecord>;
+  pendingPremonitionAlerts: AwakeningPremonitionAlertItem[];
+  playerAdaptationMatches: Record<string, number>;
+  storyCrisisLog: SeasonStoryCrisisLog;
+}
+
+function mergePostMatchUpdatesToSeason(
+  season: SeasonState,
+  postCond: PostUserMatchUpdateResult,
+): SeasonState {
+  return {
+    ...season,
+    playerConditions: postCond.playerConditions,
+    managerEvents: postCond.managerEvents,
+    pendingInjuryAlerts: postCond.pendingInjuryAlerts,
+    tacticalAdaptation: postCond.tacticalAdaptation,
+    awakenedPlayers: postCond.awakenedPlayers,
+    pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
+    focusedDevelopmentPlayerIds: postCond.focusedDevelopmentPlayerIds,
+    awakeningProgressByPlayerId: postCond.awakeningProgressByPlayerId,
+    awakeningPremonitions: postCond.awakeningPremonitions,
+    pendingPremonitionAlerts: postCond.pendingPremonitionAlerts,
+    playerAdaptationMatches: postCond.playerAdaptationMatches,
+    storyCrisisLog: postCond.storyCrisisLog,
+  };
 }
 
 function applyPostUserMatchConditionAndEvents(params: {
@@ -491,15 +648,7 @@ function applyPostUserMatchConditionAndEvents(params: {
   allowEventTrigger?: boolean;
   liveSubs?: LiveSubRecord[];
   halftimeSubIds?: string[];
-}): {
-  playerConditions: PlayerConditionMap;
-  managerEvents: ManagerEventsState;
-  pendingInjuryAlerts: InjuryAlertItem[];
-  tacticalAdaptation: TacticalAdaptationState;
-  awakenedPlayers: Record<string, PlayerAwakeningRecord>;
-  pendingAwakeningAlerts: AwakeningAlertItem[];
-  storyCrisisLog: SeasonStoryCrisisLog;
-} {
+}): PostUserMatchUpdateResult {
   const {
     season,
     workingConditions,
@@ -525,6 +674,11 @@ function applyPostUserMatchConditionAndEvents(params: {
     season.tacticalAdaptation ?? createInitialTacticalAdaptationState();
   const prevAwakened = season.awakenedPlayers ?? {};
   const prevAwakeningAlerts = season.pendingAwakeningAlerts ?? [];
+  const prevFocusedIds = season.focusedDevelopmentPlayerIds ?? [];
+  const prevAwakeningProgress = season.awakeningProgressByPlayerId ?? {};
+  const prevPremonitions = season.awakeningPremonitions ?? {};
+  const prevPremonitionAlerts = season.pendingPremonitionAlerts ?? [];
+  const prevAdaptationMatches = season.playerAdaptationMatches ?? {};
   const prevCrisisLog: SeasonStoryCrisisLog = season.storyCrisisLog ?? {
     keyInjuries: [],
     tacticalCrises: [],
@@ -541,6 +695,11 @@ function applyPostUserMatchConditionAndEvents(params: {
       tacticalAdaptation: prevAdaptation,
       awakenedPlayers: prevAwakened,
       pendingAwakeningAlerts: prevAwakeningAlerts,
+      focusedDevelopmentPlayerIds: prevFocusedIds,
+      awakeningProgressByPlayerId: prevAwakeningProgress,
+      awakeningPremonitions: prevPremonitions,
+      pendingPremonitionAlerts: prevPremonitionAlerts,
+      playerAdaptationMatches: prevAdaptationMatches,
       storyCrisisLog: prevCrisisLog,
     };
   }
@@ -681,6 +840,8 @@ function applyPostUserMatchConditionAndEvents(params: {
   const oppStandIdx = season.standings.findIndex((r) => r.teamId === oppId);
   const isBigMatch =
     competition !== 'league' || (oppStandIdx !== -1 && oppStandIdx < 4);
+  const isStrongOpponent =
+    competition !== 'league' || (oppStandIdx !== -1 && oppStandIdx < 6);
 
   const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
   const staffEffect = evaluateStaffCoachEffect(staffCoachId, tactic);
@@ -790,9 +951,52 @@ function applyPostUserMatchConditionAndEvents(params: {
           tacticalCrises: nextTacticalCrises,
         };
 
-  // v9.0 Evaluate post-match Permanent Potential Awakening
+  // v10.3.0: Decrement new-signing adaptation period only for players who actually played
+  const nextAdaptationMatches: Record<string, number> = {};
+  for (const [pid, remaining] of Object.entries(prevAdaptationMatches)) {
+    if (remaining <= 0) continue;
+    const played = (minutesByPlayerId[pid] ?? 0) > 0;
+    const updated = played ? remaining - 1 : remaining;
+    if (updated > 0) {
+      nextAdaptationMatches[pid] = updated;
+    }
+  }
+
+  // v10.3.0: Detect consecutive G+A from the user's immediately preceding match
+  const hadPreviousMatchGaByPlayerId: Record<string, boolean> = {};
+  const priorHistoryPool =
+    competition === 'ucl'
+      ? season.userUclMatchHistory
+      : competition === 'cup'
+        ? season.userCupMatchHistory
+        : season.userMatchHistory;
+  const fallbackPool = [
+    ...season.userMatchHistory,
+    ...season.userCupMatchHistory,
+    ...season.userUclMatchHistory,
+  ];
+  const prevMatchCandidate =
+    [...priorHistoryPool]
+      .reverse()
+      .find((m) => m.fixtureId !== userMatchResult.fixtureId) ??
+    [...fallbackPool]
+      .reverse()
+      .find((m) => m.fixtureId !== userMatchResult.fixtureId);
+  if (prevMatchCandidate) {
+    for (const pr of prevMatchCandidate.playerRatings) {
+      if (pr.teamId === USER_CLUB_ID && pr.goals + pr.assists > 0) {
+        hadPreviousMatchGaByPlayerId[pr.playerId] = true;
+      }
+    }
+  }
+
+  // v9.0 / v10.3.0 Evaluate post-match Permanent Potential Awakening & Premonition
   let nextAwakenedPlayers = prevAwakened;
   let nextPendingAwakeningAlerts = prevAwakeningAlerts;
+  let nextFocusedIds = prevFocusedIds;
+  let nextPremonitions = prevPremonitions;
+  let nextPendingPremonitionAlerts = prevPremonitionAlerts;
+
   const totalUserMatchesPlayed =
     season.userMatchHistory.length +
     season.userCupMatchHistory.length +
@@ -803,7 +1007,11 @@ function applyPostUserMatchConditionAndEvents(params: {
     tactic,
     managerTraitId,
     undefined,
-    { staffCoachId, ffpChemPenalty: season.budgetState?.chemPenalty ?? 0 },
+    {
+      staffCoachId,
+      ffpChemPenalty: season.budgetState?.chemPenalty ?? 0,
+      adaptationMatches: prevAdaptationMatches,
+    },
   );
   // Combine League + Cup + UCL stats for user players so multi-competition heroics count toward sustained form
   const combinedAwakeningStats: Record<string, PlayerSeasonStats> = {
@@ -849,6 +1057,9 @@ function applyPostUserMatchConditionAndEvents(params: {
     assistsByPlayerId,
     minutesByPlayerId,
     cleanSheet: oppGoals === 0,
+    momPlayerId,
+    isStrongOpponent,
+    hadPreviousMatchGaByPlayerId,
     allPlayerStats: combinedAwakeningStats,
     slotSynergies: chemForAwakening.slotSynergies,
     conditionMap: mergedConditions,
@@ -856,21 +1067,51 @@ function applyPostUserMatchConditionAndEvents(params: {
     staffCoachId,
     existingAwakenedPlayers: prevAwakened,
     storyFocusPlayerIds: season.storyFocusPlayerIds,
+    focusedPlayerIds: prevFocusedIds,
+    existingPremonitions: prevPremonitions,
+    awakeningProgressByPlayerId: prevAwakeningProgress,
   });
+
+  const nextAwakeningProgress = {
+    ...(awakeningResult.nextProgressByPlayerId ?? prevAwakeningProgress),
+  };
+
+  if (awakeningResult.newPremonition && awakeningResult.premonitionAlert) {
+    nextPremonitions = {
+      ...nextPremonitions,
+      [awakeningResult.newPremonition.playerId]: awakeningResult.newPremonition,
+    };
+    nextPendingPremonitionAlerts = [
+      ...nextPendingPremonitionAlerts,
+      awakeningResult.premonitionAlert,
+    ];
+  }
+
   if (
     awakeningResult.triggered &&
     awakeningResult.awakenedPlayer &&
     awakeningResult.record &&
     awakeningResult.alert
   ) {
+    const awakenedId = awakeningResult.awakenedPlayer.id;
     nextAwakenedPlayers = {
       ...prevAwakened,
-      [awakeningResult.awakenedPlayer.id]: awakeningResult.record,
+      [awakenedId]: awakeningResult.record,
     };
     nextPendingAwakeningAlerts = [
       ...prevAwakeningAlerts,
       awakeningResult.alert,
     ];
+    // Clear premonition & release focused-dev slot once awakened
+    if (nextPremonitions[awakenedId]) {
+      const cleanedPrem = { ...nextPremonitions };
+      delete cleanedPrem[awakenedId];
+      nextPremonitions = cleanedPrem;
+    }
+    delete nextAwakeningProgress[awakenedId];
+    if (nextFocusedIds.includes(awakenedId)) {
+      nextFocusedIds = nextFocusedIds.filter((id) => id !== awakenedId);
+    }
   }
 
   let nextEventsState: ManagerEventsState = {
@@ -889,6 +1130,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     !nextEventsState.activeEvent &&
     nextPendingAlerts.length === 0 &&
     nextPendingAwakeningAlerts.length === 0 &&
+    nextPendingPremonitionAlerts.length === 0 &&
     !nextTacticalAdaptation.pendingAlert
   ) {
     const nextOpp = findNextOpponentInfo(season, competition);
@@ -935,6 +1177,11 @@ function applyPostUserMatchConditionAndEvents(params: {
     tacticalAdaptation: nextTacticalAdaptation,
     awakenedPlayers: nextAwakenedPlayers,
     pendingAwakeningAlerts: nextPendingAwakeningAlerts,
+    focusedDevelopmentPlayerIds: nextFocusedIds,
+    awakeningProgressByPlayerId: nextAwakeningProgress,
+    awakeningPremonitions: nextPremonitions,
+    pendingPremonitionAlerts: nextPendingPremonitionAlerts,
+    playerAdaptationMatches: nextAdaptationMatches,
     storyCrisisLog: nextStoryCrisisLog,
   };
 }
@@ -1179,16 +1426,7 @@ function simulateFullSingleRound(
     allowEventTrigger: options?.allowEventTrigger ?? false,
   });
 
-  return {
-    ...interimSeason,
-    playerConditions: postCond.playerConditions,
-    managerEvents: postCond.managerEvents,
-    pendingInjuryAlerts: postCond.pendingInjuryAlerts,
-    tacticalAdaptation: postCond.tacticalAdaptation,
-    awakenedPlayers: postCond.awakenedPlayers,
-    pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
-    storyCrisisLog: postCond.storyCrisisLog,
-  };
+  return mergePostMatchUpdatesToSeason(interimSeason, postCond);
 }
 
 function updateTrackersForUserMatch(
@@ -1386,16 +1624,7 @@ function syncCupAfterRound(params: {
         managerName,
         allowEventTrigger,
       });
-      current = {
-        ...interimCupSeason,
-        playerConditions: postCond.playerConditions,
-        managerEvents: postCond.managerEvents,
-        pendingInjuryAlerts: postCond.pendingInjuryAlerts,
-        tacticalAdaptation: postCond.tacticalAdaptation,
-        awakenedPlayers: postCond.awakenedPlayers,
-        pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
-    storyCrisisLog: postCond.storyCrisisLog,
-      };
+      current = mergePostMatchUpdatesToSeason(interimCupSeason, postCond);
     } else {
       current = interimCupSeason;
     }
@@ -1753,6 +1982,15 @@ type GameAction =
         halftimeSubIds: string[];
       };
     }
+  | {
+      type: 'APPLY_LIVE_TOUCHLINE_DIRECTIVES';
+      payload: {
+        minute: number;
+        directives: LiveTouchlineDirectives;
+        firstHalfStarters?: Player[];
+        halftimeSubIds?: string[];
+      };
+    }
   | { type: 'ENTER_EXTRA_TIME_BREAK' }
   | {
       type: 'START_EXTRA_TIME_BROADCAST';
@@ -1844,6 +2082,8 @@ type GameAction =
   | { type: 'EXIT_STORY_TO_TITLE' }
   | { type: 'MARK_STORY_CODEX_RECORDED' }
   | { type: 'DISMISS_AWAKENING_ALERT' }
+  | { type: 'DISMISS_PREMONITION_ALERT' }
+  | { type: 'TOGGLE_FOCUSED_DEVELOPMENT_PLAYER'; payload: { playerId: string } }
   | { type: 'MARK_CUP_CELEBRATED' }
   | { type: 'ENTER_UCL_MODE' }
   | { type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }
@@ -2076,16 +2316,10 @@ function commitLiveMatchResult(
       allowEventTrigger: true,
       liveSubs: halftime.liveSubs,
     });
-    const nextSeason: SeasonState = {
-      ...interimCupSeason,
-      playerConditions: postCond.playerConditions,
-      managerEvents: postCond.managerEvents,
-      pendingInjuryAlerts: postCond.pendingInjuryAlerts,
-      tacticalAdaptation: postCond.tacticalAdaptation,
-      awakenedPlayers: postCond.awakenedPlayers,
-      pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
-    storyCrisisLog: postCond.storyCrisisLog,
-    };
+    const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
+      interimCupSeason,
+      postCond,
+    );
     return {
       ...state,
       formation: restoredFormation,
@@ -2162,16 +2396,10 @@ function commitLiveMatchResult(
       allowEventTrigger: true,
       liveSubs: halftime.liveSubs,
     });
-    const nextSeason: SeasonState = {
-      ...interimUclSeason,
-      playerConditions: postCond.playerConditions,
-      managerEvents: postCond.managerEvents,
-      pendingInjuryAlerts: postCond.pendingInjuryAlerts,
-      tacticalAdaptation: postCond.tacticalAdaptation,
-      awakenedPlayers: postCond.awakenedPlayers,
-      pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
-    storyCrisisLog: postCond.storyCrisisLog,
-    };
+    const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
+      interimUclSeason,
+      postCond,
+    );
     return {
       ...state,
       formation: restoredFormation,
@@ -2339,16 +2567,7 @@ function commitLiveMatchResult(
     liveSubs: halftime.liveSubs,
   });
 
-  nextSeason = {
-    ...nextSeason,
-    playerConditions: postCond.playerConditions,
-    managerEvents: postCond.managerEvents,
-    pendingInjuryAlerts: postCond.pendingInjuryAlerts,
-    tacticalAdaptation: postCond.tacticalAdaptation,
-    awakenedPlayers: postCond.awakenedPlayers,
-    pendingAwakeningAlerts: postCond.pendingAwakeningAlerts,
-    storyCrisisLog: postCond.storyCrisisLog,
-  };
+  nextSeason = mergePostMatchUpdatesToSeason(nextSeason, postCond);
 
   nextSeason = syncCupAfterRound({
     season: nextSeason,
@@ -2680,66 +2899,15 @@ function executeBidirectionalTrade(params: {
     secondaryColor: partnerClub.secondaryColor,
   };
 
-  const applyRecordToStats = (
-    sourceMap: Record<string, PlayerSeasonStats>,
-    player: Player,
-    toClub: typeof userClubMeta,
-    isToUser: boolean,
-    record: PlayerTransferRecord,
-    seedFromStats?: PlayerSeasonStats | null,
-  ): Record<string, PlayerSeasonStats> => {
-    const nextMap = { ...sourceMap };
-    const existing =
-      nextMap[player.id] ??
-      nextMap[`user::${player.id}`] ??
-      seedFromStats ??
-      null;
-    delete nextMap[`user::${player.id}`];
-
-    if (existing) {
-      const prevHist = existing.transferHistory ?? [];
-      nextMap[player.id] = {
-        ...existing,
-        teamId: toClub.id,
-        teamName: toClub.name,
-        teamShortName: toClub.shortName,
-        teamPrimaryColor: toClub.primaryColor,
-        teamSecondaryColor: toClub.secondaryColor,
-        isUserTeam: isToUser,
-        transferHistory: [...prevHist, record],
-      };
-    } else {
-      nextMap[player.id] = {
-        playerId: player.id,
-        playerName: formatPlayerRecordName(player),
-        teamId: toClub.id,
-        teamName: toClub.name,
-        teamShortName: toClub.shortName,
-        teamPrimaryColor: toClub.primaryColor,
-        teamSecondaryColor: toClub.secondaryColor,
-        isUserTeam: isToUser,
-        position: player.position,
-        mainPositions: [...player.mainPositions],
-        ovr: player.ovr,
-        appearances: 0,
-        starts: 0,
-        subAppearances: 0,
-        minutesPlayed: 0,
-        goals: 0,
-        assists: 0,
-        xgSum: 0,
-        cleanSheets: 0,
-        momCount: 0,
-        ratingSum: 0,
-        avgRating: 0,
-        positionCounts: {},
-        isLegend: player.isLegend,
-        classicEra: player.classicEra,
-        transferHistory: [record],
-      };
-    }
-    return nextMap;
-  };
+  const isUclWindow = transferComp === 'ucl';
+  const leagueRegForTransfer: ('league' | 'cup' | 'ucl')[] = isUclWindow
+    ? []
+    : ['league'];
+  const cupRegForTransfer: ('league' | 'cup' | 'ucl')[] =
+    !isUclWindow && season.cup && !season.cup.completed ? ['cup'] : [];
+  const uclRegForTransfer: ('league' | 'cup' | 'ucl')[] = season.ucl
+    ? ['ucl']
+    : [];
 
   let nextStats = { ...season.allPlayerStats };
   let nextCupStats = { ...season.cupPlayerStats };
@@ -2789,29 +2957,35 @@ function executeBidirectionalTrade(params: {
         };
       }
     }
-    nextStats = applyRecordToStats(
-      nextStats,
-      incomingPlayer,
-      userClubMeta,
-      true,
-      rec,
-      otherLeaguePrior,
-    );
-    nextCupStats = applyRecordToStats(
-      nextCupStats,
-      incomingPlayer,
-      userClubMeta,
-      true,
-      rec,
-    );
+    nextStats = applyPlayerTransferToStatsEntry({
+      sourceMap: nextStats,
+      player: incomingPlayer,
+      toClub: userClubMeta,
+      isToUser: true,
+      record: rec,
+      mapCompetition: 'league',
+      registerCompetitions: leagueRegForTransfer,
+      seedFromStats: otherLeaguePrior,
+    });
+    nextCupStats = applyPlayerTransferToStatsEntry({
+      sourceMap: nextCupStats,
+      player: incomingPlayer,
+      toClub: userClubMeta,
+      isToUser: true,
+      record: rec,
+      mapCompetition: 'cup',
+      registerCompetitions: cupRegForTransfer,
+    });
     if (season.ucl) {
-      nextUclStats = applyRecordToStats(
-        nextUclStats,
-        incomingPlayer,
-        userClubMeta,
-        true,
-        rec,
-      );
+      nextUclStats = applyPlayerTransferToStatsEntry({
+        sourceMap: nextUclStats,
+        player: incomingPlayer,
+        toClub: userClubMeta,
+        isToUser: true,
+        record: rec,
+        mapCompetition: 'ucl',
+        registerCompetitions: uclRegForTransfer,
+      });
     }
   }
 
@@ -2830,41 +3004,49 @@ function executeBidirectionalTrade(params: {
     const userPriorStats =
       nextStats[sentPlayer.id] ?? nextStats[`user::${sentPlayer.id}`] ?? null;
     if (updatedPartnerOtherStats && partnerLeagueId !== season.leagueId) {
-      updatedPartnerOtherStats = applyRecordToStats(
-        updatedPartnerOtherStats,
-        sentPlayer,
-        partnerClubMeta,
-        false,
-        rec,
-        userPriorStats,
-      );
+      updatedPartnerOtherStats = applyPlayerTransferToStatsEntry({
+        sourceMap: updatedPartnerOtherStats,
+        player: sentPlayer,
+        toClub: partnerClubMeta,
+        isToUser: false,
+        record: rec,
+        mapCompetition: 'league',
+        registerCompetitions: leagueRegForTransfer,
+        seedFromStats: userPriorStats,
+      });
       // Remove from user league stats map since prior stats were migrated to partner's league map
       delete nextStats[sentPlayer.id];
       delete nextStats[`user::${sentPlayer.id}`];
     } else {
-      nextStats = applyRecordToStats(
-        nextStats,
-        sentPlayer,
-        partnerClubMeta,
-        false,
-        rec,
-      );
+      nextStats = applyPlayerTransferToStatsEntry({
+        sourceMap: nextStats,
+        player: sentPlayer,
+        toClub: partnerClubMeta,
+        isToUser: false,
+        record: rec,
+        mapCompetition: 'league',
+        registerCompetitions: leagueRegForTransfer,
+      });
     }
-    nextCupStats = applyRecordToStats(
-      nextCupStats,
-      sentPlayer,
-      partnerClubMeta,
-      false,
-      rec,
-    );
+    nextCupStats = applyPlayerTransferToStatsEntry({
+      sourceMap: nextCupStats,
+      player: sentPlayer,
+      toClub: partnerClubMeta,
+      isToUser: false,
+      record: rec,
+      mapCompetition: 'cup',
+      registerCompetitions: cupRegForTransfer,
+    });
     if (season.ucl) {
-      nextUclStats = applyRecordToStats(
-        nextUclStats,
-        sentPlayer,
-        partnerClubMeta,
-        false,
-        rec,
-      );
+      nextUclStats = applyPlayerTransferToStatsEntry({
+        sourceMap: nextUclStats,
+        player: sentPlayer,
+        toClub: partnerClubMeta,
+        isToUser: false,
+        record: rec,
+        mapCompetition: 'ucl',
+        registerCompetitions: uclRegForTransfer,
+      });
     }
   }
 
@@ -3120,6 +3302,34 @@ function executeBidirectionalTrade(params: {
 
   const effectiveNextAttempts = nextAttempts;
 
+  // v10.3.0: Assign adaptation period to newly arrived trade players & prune departed players
+  const incomingAdaptDuration = isUclWindow
+    ? UCL_TRANSFER_ADAPTATION_MATCHES
+    : REGULAR_TRANSFER_ADAPTATION_MATCHES;
+  const nextPlayerAdaptationMatches: Record<string, number> = {
+    ...season.playerAdaptationMatches,
+  };
+  for (const pid of sentIds) {
+    delete nextPlayerAdaptationMatches[pid];
+  }
+  for (const p of allIncomingRaw) {
+    nextPlayerAdaptationMatches[p.id] = incomingAdaptDuration;
+  }
+
+  const nextFocusedIds = (season.focusedDevelopmentPlayerIds ?? []).filter(
+    (id) => !sentIds.has(id),
+  );
+  const nextPremonitions: Record<string, AwakeningPremonitionRecord> = {
+    ...season.awakeningPremonitions,
+  };
+  const nextAwakeningProgress: Record<string, number> = {
+    ...season.awakeningProgressByPlayerId,
+  };
+  for (const pid of sentIds) {
+    delete nextPremonitions[pid];
+    delete nextAwakeningProgress[pid];
+  }
+
   return {
     ...state,
     ...(nextStoryMode ? { storyMode: nextStoryMode } : {}),
@@ -3137,6 +3347,10 @@ function executeBidirectionalTrade(params: {
       ucl: nextUcl,
       uclPlayerStats: nextUclStats,
       injuryAutoReturns: nextInjuryAutoReturns,
+      focusedDevelopmentPlayerIds: nextFocusedIds,
+      awakeningPremonitions: nextPremonitions,
+      awakeningProgressByPlayerId: nextAwakeningProgress,
+      playerAdaptationMatches: nextPlayerAdaptationMatches,
       achievementTrackers: nextTrackers,
       transferMarket: {
         ...tm,
@@ -4178,6 +4392,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           halftimeSubIds: subPlayerIds,
           firstHalfStarters,
           liveSubs: halftime.liveSubs ?? [],
+          touchlineDirectives: halftime.touchlineDirectives,
         },
       });
 
@@ -4383,6 +4598,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           halftimeSubIds,
           firstHalfStarters,
           liveSubs: allSubsSoFar,
+          touchlineDirectives: halftime.touchlineDirectives,
         },
       });
 
@@ -4397,6 +4613,228 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             halftimeSubsMade: halftime.halftimeSubsMade + newSubRecords.length,
             liveSubs: allSubsSoFar,
             fullMatchResult: updatedResult,
+          },
+        },
+      };
+    }
+
+    case 'APPLY_LIVE_TOUCHLINE_DIRECTIVES': {
+      const season = state.season;
+      const halftime = season?.liveHalftime ?? null;
+      if (
+        (state.phase !== 'season' && state.phase !== 'ucl') ||
+        !season ||
+        !halftime
+      ) {
+        return state;
+      }
+
+      const { minute, directives, firstHalfStarters, halftimeSubIds } =
+        action.payload;
+
+      // In locker rooms (halftime / ET breaks), just persist the directive for kickoff
+      if (
+        halftime.phase === 'halftime' ||
+        halftime.phase === 'extra_time_break' ||
+        halftime.phase === 'extra_time_ht' ||
+        halftime.phase === 'penalties'
+      ) {
+        return {
+          ...state,
+          season: {
+            ...season,
+            liveHalftime: {
+              ...halftime,
+              touchlineDirectives: directives,
+            },
+          },
+        };
+      }
+
+      const filledStarters = state.starters.filter(
+        (p): p is Player => p !== null,
+      );
+      const filledBench = state.bench.filter((p): p is Player => p !== null);
+      const activeClubs =
+        halftime.competition === 'ucl' && season.ucl
+          ? season.ucl.clubs
+          : season.clubs;
+      const activeAiRosters =
+        halftime.competition === 'ucl' && season.ucl
+          ? season.ucl.aiRosters
+          : season.aiRosters;
+      const activeStandings =
+        halftime.competition === 'ucl' && season.ucl
+          ? season.ucl.standings
+          : season.standings;
+
+      const userTactic =
+        halftime.fullMatchResult
+          ? halftime.isUserHome
+            ? halftime.fullMatchResult.homeTactic
+            : halftime.fullMatchResult.awayTactic
+          : halftime.userTacticAtKickoff;
+
+      const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        formation: state.formation,
+        starters: filledStarters,
+        tactic: userTactic,
+        managerTraitId: state.manager.traitId,
+        season,
+      });
+
+      const clubsById: Record<string, Club> = {};
+      for (const c of activeClubs) {
+        clubsById[c.id] =
+          c.id === USER_CLUB_ID
+            ? {
+                ...c,
+                formation: state.formation,
+                att: ratings.att,
+                mid: ratings.mid,
+                def: ratings.def,
+              }
+            : c;
+      }
+
+      const oppId = halftime.isUserHome
+        ? halftime.awayTeamId
+        : halftime.homeTeamId;
+      const oppIdx = activeStandings.findIndex((r) => r.teamId === oppId);
+      const { ownedIds: tlOwnedIds, excludeIds: tlExcludeIds } =
+        buildUserExclusionSets(
+          filledStarters,
+          filledBench,
+          season.departedPlayerIds,
+        );
+      const safeOppRoster = buildSafeOpponentLiveRoster({
+        club: clubsById[oppId],
+        baseRoster: activeAiRosters[oppId] ?? [],
+        conditionMap: season.playerConditions,
+        ownedIds: tlOwnedIds,
+        excludeIds: tlExcludeIds,
+      });
+
+      const allSubsSoFar = halftime.liveSubs ?? [];
+      const userContext = {
+        userClubId: USER_CLUB_ID,
+        starters: filledStarters,
+        bench: filledBench,
+        formation: state.formation,
+        tactic: userTactic,
+        chemistry: chem.total,
+        ratings,
+        slotSynergies: chem.slotSynergies,
+        managerTraitId: state.manager.traitId,
+        staffCoachId,
+        tacticalHistory: season.tacticalAdaptation?.history,
+        competition: halftime.competition,
+        opponentRank: oppIdx === -1 ? undefined : oppIdx + 1,
+        isBigKnockout:
+          (halftime.competition === 'cup' &&
+            /(준결승|결승)/.test(halftime.competitionLabel ?? '')) ||
+          (halftime.competition === 'ucl' &&
+            /(16강|8강|4강|준결승|결승|플레이오프)/.test(
+              halftime.competitionLabel ?? '',
+            )),
+        halftimeSubIds,
+        firstHalfStarters,
+        liveSubs: allSubsSoFar,
+        touchlineDirectives: directives,
+      };
+
+      const homeClub = clubsById[halftime.homeTeamId];
+      const awayClub = clubsById[halftime.awayTeamId];
+      const homeRoster = halftime.isUserHome ? filledStarters : safeOppRoster;
+      const awayRoster = halftime.isUserHome ? safeOppRoster : filledStarters;
+
+      if (halftime.phase === 'first_half') {
+        const updatedHalftime = resimulateRemainingFirstHalf({
+          halftime,
+          fromMinute: minute,
+          homeClub,
+          awayClub,
+          homeRoster,
+          awayRoster,
+          userContext,
+        });
+        return {
+          ...state,
+          season: {
+            ...season,
+            liveHalftime: {
+              ...updatedHalftime,
+              touchlineDirectives: directives,
+            },
+          },
+        };
+      }
+
+      if (halftime.phase === 'second_half' && halftime.fullMatchResult) {
+        const updatedResult = resimulateRemainingSecondHalf({
+          halftime: { ...halftime, touchlineDirectives: directives },
+          currentResult: halftime.fullMatchResult,
+          fromMinute: minute,
+          newSubs: [],
+          allSubsSoFar,
+          homeClub,
+          awayClub,
+          homeRoster,
+          awayRoster,
+          userContext,
+        });
+        return {
+          ...state,
+          season: {
+            ...season,
+            liveHalftime: {
+              ...halftime,
+              touchlineDirectives: directives,
+              fullMatchResult: updatedResult,
+            },
+          },
+        };
+      }
+
+      if (
+        (halftime.phase === 'extra_time' || halftime.phase === 'extra_time_2') &&
+        halftime.fullMatchResult
+      ) {
+        const endMinute: 105 | 120 = halftime.phase === 'extra_time' ? 105 : 120;
+        const updatedEtResult = resimulateRemainingExtraTime({
+          halftime: { ...halftime, touchlineDirectives: directives },
+          currentResult: halftime.fullMatchResult,
+          fromMinute: minute,
+          endMinute,
+          homeClub,
+          awayClub,
+          homeRoster,
+          awayRoster,
+          userContext,
+        });
+        return {
+          ...state,
+          season: {
+            ...season,
+            liveHalftime: {
+              ...halftime,
+              touchlineDirectives: directives,
+              ...(halftime.phase === 'extra_time'
+                ? { etFirstHalfResult: updatedEtResult }
+                : {}),
+              fullMatchResult: updatedEtResult,
+            },
+          },
+        };
+      }
+
+      return {
+        ...state,
+        season: {
+          ...season,
+          liveHalftime: {
+            ...halftime,
+            touchlineDirectives: directives,
           },
         },
       };
@@ -4457,20 +4895,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         action.payload?.etTactic ??
         (halftime.isUserHome ? baseResult.homeTactic : baseResult.awayTactic);
 
-      const chem = calculateChemistry(
-        state.formation,
-        filledStarters,
-        userTactic,
-        state.manager.traitId,
-      );
-      const ratings = calculateTeamRatings(
-        state.formation,
-        filledStarters,
-        chem.total,
-        state.manager.traitId,
-        chem.slotSynergies,
-        userTactic,
-      );
+      const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        formation: state.formation,
+        starters: filledStarters,
+        tactic: userTactic,
+        managerTraitId: state.manager.traitId,
+        season,
+      });
 
       const activeClubs =
         halftime.competition === 'ucl' && season.ucl
@@ -4528,10 +4959,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ratings,
           slotSynergies: chem.slotSynergies,
           managerTraitId: state.manager.traitId,
+          staffCoachId,
           competition: halftime.competition,
           halftimeSubIds: action.payload?.halftimeSubIds,
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
+          touchlineDirectives: halftime.touchlineDirectives,
         },
         extraTimeSubIds: extraSubIds,
       });
@@ -4583,20 +5016,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         action.payload?.etTactic ??
         (halftime.isUserHome ? et1Result.homeTactic : et1Result.awayTactic);
 
-      const chem = calculateChemistry(
-        state.formation,
-        filledStarters,
-        userTactic,
-        state.manager.traitId,
-      );
-      const ratings = calculateTeamRatings(
-        state.formation,
-        filledStarters,
-        chem.total,
-        state.manager.traitId,
-        chem.slotSynergies,
-        userTactic,
-      );
+      const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        formation: state.formation,
+        starters: filledStarters,
+        tactic: userTactic,
+        managerTraitId: state.manager.traitId,
+        season,
+      });
 
       const activeClubs =
         halftime.competition === 'ucl' && season.ucl
@@ -4658,10 +5084,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ratings,
           slotSynergies: chem.slotSynergies,
           managerTraitId: state.manager.traitId,
+          staffCoachId,
           competition: halftime.competition,
           halftimeSubIds: action.payload?.halftimeSubIds,
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
+          touchlineDirectives: halftime.touchlineDirectives,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -4957,6 +5385,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         Boolean(state.season.staffCoach?.pendingSelection) ||
         (state.season.pendingInjuryAlerts?.length ?? 0) > 0 ||
         (state.season.pendingAwakeningAlerts?.length ?? 0) > 0 ||
+        (state.season.pendingPremonitionAlerts?.length ?? 0) > 0 ||
         Boolean(state.season.tacticalAdaptation?.pendingAlert) ||
         Boolean(state.season.managerEvents?.activeEvent) ||
         Boolean(state.season.managerEvents?.lastResolution)
@@ -5285,22 +5714,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
         return {
           ...state,
-          season: {
-            ...interimSeason,
-            playerConditions: postCond?.playerConditions ?? workingConditions,
-            managerEvents: postCond?.managerEvents ?? interimSeason.managerEvents,
-            pendingInjuryAlerts:
-              postCond?.pendingInjuryAlerts ?? interimSeason.pendingInjuryAlerts,
-            tacticalAdaptation:
-              postCond?.tacticalAdaptation ?? interimSeason.tacticalAdaptation,
-            awakenedPlayers:
-              postCond?.awakenedPlayers ?? interimSeason.awakenedPlayers,
-            pendingAwakeningAlerts:
-              postCond?.pendingAwakeningAlerts ??
-              interimSeason.pendingAwakeningAlerts,
-            storyCrisisLog:
-              postCond?.storyCrisisLog ?? interimSeason.storyCrisisLog,
-          },
+          season: postCond
+            ? mergePostMatchUpdatesToSeason(interimSeason, postCond)
+            : {
+                ...interimSeason,
+                playerConditions: workingConditions,
+              },
         };
       }
 
@@ -5397,6 +5816,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         Boolean(state.season.staffCoach?.pendingSelection) ||
         (state.season.pendingInjuryAlerts?.length ?? 0) > 0 ||
         (state.season.pendingAwakeningAlerts?.length ?? 0) > 0 ||
+        (state.season.pendingPremonitionAlerts?.length ?? 0) > 0 ||
         Boolean(state.season.tacticalAdaptation?.pendingAlert) ||
         Boolean(state.season.managerEvents?.activeEvent) ||
         Boolean(state.season.managerEvents?.lastResolution)
@@ -5531,6 +5951,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.liveHalftime ||
         Boolean(state.season.staffCoach?.pendingSelection) ||
         (state.season.pendingAwakeningAlerts?.length ?? 0) > 0 ||
+        (state.season.pendingPremonitionAlerts?.length ?? 0) > 0 ||
         Boolean(state.season.managerEvents?.activeEvent) ||
         Boolean(state.season.managerEvents?.lastResolution)
       ) {
@@ -5559,7 +5980,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           workingBenchSlots,
           currentSeason.awakenedPlayers,
         );
-        if ((currentSeason.pendingAwakeningAlerts?.length ?? 0) > 0) {
+        if (
+          (currentSeason.pendingAwakeningAlerts?.length ?? 0) > 0 ||
+          (currentSeason.pendingPremonitionAlerts?.length ?? 0) > 0
+        ) {
           return finalizeSeasonIfEnded({
             ...state,
             starters: workingStartersSlots,
@@ -5631,7 +6055,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           break;
         }
 
-        if ((currentSeason.pendingAwakeningAlerts?.length ?? 0) > 0) {
+        if (
+          (currentSeason.pendingAwakeningAlerts?.length ?? 0) > 0 ||
+          (currentSeason.pendingPremonitionAlerts?.length ?? 0) > 0
+        ) {
           break;
         }
       }
@@ -5788,6 +6215,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : state.bench[outSlot.index];
       if (!outPlayer) return state;
 
+      // v10.3.0: Core Ace NFS lock guard
+      if (target.isCoreAceNfs) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastOfferResult: {
+                success: false,
+                targetPlayer: target.player,
+                outPlayer,
+                probability: 0,
+                marketValueM: target.marketValueM,
+                message:
+                  target.nfsReason ??
+                  `${target.clubName}의 핵심 에이스 ${target.player.name}는 현재 판매 불가(NFS) 상태입니다.`,
+              },
+            },
+          },
+        };
+      }
+
       const availableCashM = state.season.budgetState?.transferCashM ?? 0;
       const safeCashOfferM = Math.max(
         0,
@@ -5898,67 +6348,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         competition: transferComp,
       };
 
-      const applyTransferToStatsMap = (
-        sourceMap: Record<string, PlayerSeasonStats>,
-        player: Player,
-        toClub: {
-          id: string;
-          name: string;
-          shortName: string;
-          primaryColor: string;
-          secondaryColor: string;
-        },
-        isToUser: boolean,
-        record: PlayerTransferRecord,
-      ): Record<string, PlayerSeasonStats> => {
-        const nextMap = { ...sourceMap };
-        const existing = nextMap[player.id] ?? nextMap[`user::${player.id}`];
-        delete nextMap[`user::${player.id}`];
-
-        if (existing) {
-          const prevHist = existing.transferHistory ?? [];
-          nextMap[player.id] = {
-            ...existing,
-            teamId: toClub.id,
-            teamName: toClub.name,
-            teamShortName: toClub.shortName,
-            teamPrimaryColor: toClub.primaryColor,
-            teamSecondaryColor: toClub.secondaryColor,
-            isUserTeam: isToUser,
-            transferHistory: [...prevHist, record],
-          };
-        } else {
-          nextMap[player.id] = {
-            playerId: player.id,
-            playerName: formatPlayerRecordName(player),
-            teamId: toClub.id,
-            teamName: toClub.name,
-            teamShortName: toClub.shortName,
-            teamPrimaryColor: toClub.primaryColor,
-            teamSecondaryColor: toClub.secondaryColor,
-            isUserTeam: isToUser,
-            position: player.position,
-            mainPositions: [...player.mainPositions],
-            ovr: player.ovr,
-            appearances: 0,
-            starts: 0,
-            subAppearances: 0,
-            minutesPlayed: 0,
-            goals: 0,
-            assists: 0,
-            xgSum: 0,
-            cleanSheets: 0,
-            momCount: 0,
-            ratingSum: 0,
-            avgRating: 0,
-            positionCounts: {},
-            isLegend: player.isLegend,
-            classicEra: player.classicEra,
-            transferHistory: [record],
-          };
-        }
-        return nextMap;
-      };
+      const isUclWindow = transferComp === 'ucl';
+      const leagueRegForTransfer: ('league' | 'cup' | 'ucl')[] = isUclWindow
+        ? []
+        : ['league'];
+      const cupRegForTransfer: ('league' | 'cup' | 'ucl')[] =
+        !isUclWindow && state.season.cup && !state.season.cup.completed
+          ? ['cup']
+          : [];
+      const uclRegForTransfer: ('league' | 'cup' | 'ucl')[] = state.season.ucl
+        ? ['ucl']
+        : [];
 
       const userClubMeta = {
         id: USER_CLUB_ID,
@@ -5968,28 +6368,49 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         secondaryColor: state.userClub.secondaryColor,
       };
 
-      let nextStats = applyTransferToStatsMap(
-        state.season.allPlayerStats,
-        incomingPlayer,
-        userClubMeta,
-        true,
-        incomingTransferRecord,
-      );
-      let nextCupStats = applyTransferToStatsMap(
-        state.season.cupPlayerStats,
-        incomingPlayer,
-        userClubMeta,
-        true,
-        incomingTransferRecord,
-      );
+      // Extract prior stats from otherLeagues if target came from a foreign league
+      let foreignPriorStats: PlayerSeasonStats | null = null;
+      if (state.season.otherLeagues) {
+        for (const ol of Object.values(state.season.otherLeagues)) {
+          const hit =
+            ol?.playerStats?.[incomingPlayer.id] ??
+            ol?.playerStats?.[`user::${incomingPlayer.id}`];
+          if (hit) {
+            foreignPriorStats = hit;
+            break;
+          }
+        }
+      }
+
+      let nextStats = applyPlayerTransferToStatsEntry({
+        sourceMap: state.season.allPlayerStats,
+        player: incomingPlayer,
+        toClub: userClubMeta,
+        isToUser: true,
+        record: incomingTransferRecord,
+        mapCompetition: 'league',
+        registerCompetitions: leagueRegForTransfer,
+        seedFromStats: foreignPriorStats,
+      });
+      let nextCupStats = applyPlayerTransferToStatsEntry({
+        sourceMap: state.season.cupPlayerStats,
+        player: incomingPlayer,
+        toClub: userClubMeta,
+        isToUser: true,
+        record: incomingTransferRecord,
+        mapCompetition: 'cup',
+        registerCompetitions: cupRegForTransfer,
+      });
       let nextUclStats = state.season.ucl
-        ? applyTransferToStatsMap(
-            state.season.uclPlayerStats,
-            incomingPlayer,
-            userClubMeta,
-            true,
-            incomingTransferRecord,
-          )
+        ? applyPlayerTransferToStatsEntry({
+            sourceMap: state.season.uclPlayerStats,
+            player: incomingPlayer,
+            toClub: userClubMeta,
+            isToUser: true,
+            record: incomingTransferRecord,
+            mapCompetition: 'ucl',
+            registerCompetitions: uclRegForTransfer,
+          })
         : { ...state.season.uclPlayerStats };
 
       if (swappedToOriginClub) {
@@ -6001,21 +6422,46 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           round: state.season.currentRound,
           competition: transferComp,
         };
-        nextStats = applyTransferToStatsMap(
-          nextStats,
-          outPlayer,
-          swappedToOriginClub,
-          false,
-          swapRecord,
-        );
-        nextCupStats = applyTransferToStatsMap(
-          nextCupStats,
-          outPlayer,
-          swappedToOriginClub,
-          false,
-          swapRecord,
-        );
+        nextStats = applyPlayerTransferToStatsEntry({
+          sourceMap: nextStats,
+          player: outPlayer,
+          toClub: swappedToOriginClub,
+          isToUser: false,
+          record: swapRecord,
+          mapCompetition: 'league',
+          registerCompetitions: leagueRegForTransfer,
+        });
+        nextCupStats = applyPlayerTransferToStatsEntry({
+          sourceMap: nextCupStats,
+          player: outPlayer,
+          toClub: swappedToOriginClub,
+          isToUser: false,
+          record: swapRecord,
+          mapCompetition: 'cup',
+          registerCompetitions: cupRegForTransfer,
+        });
       }
+
+      // v10.3.0: Assign adaptation period to newly arrived player & prune departed player
+      const nextPlayerAdaptationMatches: Record<string, number> = {
+        ...state.season.playerAdaptationMatches,
+      };
+      delete nextPlayerAdaptationMatches[outPlayer.id];
+      nextPlayerAdaptationMatches[incomingPlayer.id] = isUclWindow
+        ? UCL_TRANSFER_ADAPTATION_MATCHES
+        : REGULAR_TRANSFER_ADAPTATION_MATCHES;
+
+      const nextFocusedIds = (
+        state.season.focusedDevelopmentPlayerIds ?? []
+      ).filter((id) => id !== outPlayer.id);
+      const nextPremonitions: Record<string, AwakeningPremonitionRecord> = {
+        ...state.season.awakeningPremonitions,
+      };
+      delete nextPremonitions[outPlayer.id];
+      const nextAwakeningProgress: Record<string, number> = {
+        ...state.season.awakeningProgressByPlayerId,
+      };
+      delete nextAwakeningProgress[outPlayer.id];
 
       // If UCL is active (e.g. UCL Special Transfer Window), sync UCL clubs & AI rosters immediately!
       let nextUcl = state.season.ucl;
@@ -6048,12 +6494,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             updatedRoster[idx] = replacement;
             nextUclAiRosters[cid] = updatedRoster;
             if (replacement.id === outPlayer.id) {
-              nextUclStats = applyTransferToStatsMap(
-                nextUclStats,
-                outPlayer,
-                uclOriginClub,
-                false,
-                {
+              nextUclStats = applyPlayerTransferToStatsEntry({
+                sourceMap: nextUclStats,
+                player: outPlayer,
+                toClub: uclOriginClub,
+                isToUser: false,
+                record: {
                   fromClubId: USER_CLUB_ID,
                   fromClubName: state.userClub.name,
                   toClubId: uclOriginClub.id,
@@ -6061,25 +6507,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   round: state.season.currentRound,
                   competition: 'ucl',
                 },
-              );
+                mapCompetition: 'ucl',
+                registerCompetitions: ['ucl'],
+              });
             }
           }
         }
 
-        const chemAfter = calculateChemistry(
-          state.formation,
-          nextFilledStarters,
-          state.season.defaultTactic,
-          state.manager.traitId,
-        );
-        const ratingsAfter = calculateTeamRatings(
-          state.formation,
-          nextFilledStarters,
-          chemAfter.total,
-          state.manager.traitId,
-          chemAfter.slotSynergies,
-          state.season.defaultTactic,
-        );
+        const { ratings: ratingsAfter } = computeUserChemAndRatings({
+          formation: state.formation,
+          starters: nextFilledStarters,
+          tactic: state.season.defaultTactic,
+          managerTraitId: state.manager.traitId,
+          season: {
+            ...state.season,
+            playerAdaptationMatches: nextPlayerAdaptationMatches,
+          },
+        });
         nextUcl = {
           ...nextUcl,
           aiRosters: nextUclAiRosters,
@@ -6148,6 +6592,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           cupPlayerStats: nextCupStats,
           ucl: nextUcl,
           uclPlayerStats: nextUclStats,
+          focusedDevelopmentPlayerIds: nextFocusedIds,
+          awakeningPremonitions: nextPremonitions,
+          awakeningProgressByPlayerId: nextAwakeningProgress,
+          playerAdaptationMatches: nextPlayerAdaptationMatches,
           achievementTrackers: nextTrackers,
           transferMarket: {
             ...tm,
@@ -6574,6 +7022,53 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'DISMISS_PREMONITION_ALERT': {
+      if (!state.season?.pendingPremonitionAlerts?.length) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          pendingPremonitionAlerts: state.season.pendingPremonitionAlerts.slice(1),
+        },
+      };
+    }
+
+    case 'TOGGLE_FOCUSED_DEVELOPMENT_PLAYER': {
+      if (!state.season) return state;
+      const { playerId } = action.payload;
+      const prevIds = state.season.focusedDevelopmentPlayerIds ?? [];
+      if (prevIds.includes(playerId)) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            focusedDevelopmentPlayerIds: prevIds.filter((id) => id !== playerId),
+          },
+        };
+      }
+      if (prevIds.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS) {
+        return state;
+      }
+      const allSquad = [
+        ...state.starters.filter((p): p is Player => p !== null),
+        ...state.bench.filter((p): p is Player => p !== null),
+      ];
+      const target = allSquad.find((p) => p.id === playerId);
+      if (
+        !target ||
+        !isEligibleForFocusedDevelopment(target, state.season.awakenedPlayers)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          focusedDevelopmentPlayerIds: [...prevIds, playerId],
+        },
+      };
+    }
+
     case 'ENTER_UCL_MODE': {
       if (!state.season || state.phase !== 'season_end') return state;
       const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
@@ -6836,16 +7331,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           managerName: state.manager.name,
           allowEventTrigger: false,
         });
-        rollingSeason = {
-          ...rollingSeason,
-          playerConditions: post.playerConditions,
-          managerEvents: post.managerEvents,
-          pendingInjuryAlerts: post.pendingInjuryAlerts,
-          tacticalAdaptation: post.tacticalAdaptation,
-          awakenedPlayers: post.awakenedPlayers,
-          pendingAwakeningAlerts: post.pendingAwakeningAlerts,
-          storyCrisisLog: post.storyCrisisLog,
-        };
+        rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
       }
 
       return {
@@ -6914,20 +7400,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         filledBench,
         state.season.departedPlayerIds,
       );
-      const chem = calculateChemistry(
-        state.formation,
-        filledStarters,
-        activeTactic,
-        state.manager.traitId,
-      );
-      const ratings = calculateTeamRatings(
-        state.formation,
-        filledStarters,
-        chem.total,
-        state.manager.traitId,
-        chem.slotSynergies,
-        activeTactic,
-      );
+      const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        formation: state.formation,
+        starters: filledStarters,
+        tactic: activeTactic,
+        managerTraitId: state.manager.traitId,
+        season: state.season,
+      });
       const syncedUcl = {
         ...state.season.ucl,
         clubs: state.season.ucl.clubs.map((c) =>
@@ -6964,6 +7443,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ratings,
           slotSynergies: chem.slotSynergies,
           managerTraitId: state.manager.traitId,
+          staffCoachId,
           competition: 'ucl',
           allowAutoSubs: true,
         },
@@ -7004,16 +7484,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           managerName: state.manager.name,
           allowEventTrigger: false,
         });
-        rollingSeason = {
-          ...rollingSeason,
-          playerConditions: post.playerConditions,
-          managerEvents: post.managerEvents,
-          pendingInjuryAlerts: post.pendingInjuryAlerts,
-          tacticalAdaptation: post.tacticalAdaptation,
-          awakenedPlayers: post.awakenedPlayers,
-          pendingAwakeningAlerts: post.pendingAwakeningAlerts,
-          storyCrisisLog: post.storyCrisisLog,
-        };
+        rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
         rollingStarters = applyAwakenedPlayersToSlots(
           rollingStarters,
           rollingSeason.awakenedPlayers,
@@ -7040,20 +7511,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
       const activeTactic = state.season.defaultTactic;
-      const chem = calculateChemistry(
-        state.formation,
-        filledStarters,
-        activeTactic,
-        state.manager.traitId,
-      );
-      const ratings = calculateTeamRatings(
-        state.formation,
-        filledStarters,
-        chem.total,
-        state.manager.traitId,
-        chem.slotSynergies,
-        activeTactic,
-      );
+      const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        formation: state.formation,
+        starters: filledStarters,
+        tactic: activeTactic,
+        managerTraitId: state.manager.traitId,
+        season: state.season,
+      });
       const userClubEntry = buildUserClubEntry(
         state.userClub,
         state.formation,
@@ -7153,7 +7617,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   tactic: activeTactic,
                   chemistry: chem.total,
                   ratings,
+                  slotSynergies: chem.slotSynergies,
                   managerTraitId: state.manager.traitId,
+                  staffCoachId,
                   allowAutoSubs: true,
                 }
               : undefined,
@@ -7195,16 +7661,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           allowEventTrigger: false,
         });
         workingConditions = post.playerConditions;
-        rollingSeason = {
-          ...rollingSeason,
-          playerConditions: post.playerConditions,
-          managerEvents: post.managerEvents,
-          pendingInjuryAlerts: post.pendingInjuryAlerts,
-          tacticalAdaptation: post.tacticalAdaptation,
-          awakenedPlayers: post.awakenedPlayers,
-          pendingAwakeningAlerts: post.pendingAwakeningAlerts,
-          storyCrisisLog: post.storyCrisisLog,
-        };
+        rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
         rollingStarters = applyAwakenedPlayersToSlots(
           rollingStarters,
           rollingSeason.awakenedPlayers,
@@ -8300,6 +8757,32 @@ export function loadSavedStoryGameState(): GameState | null {
         };
       }
     }
+    // v10.3.0: Backfill focused-dev, premonition, adaptation, and stint fields for legacy story saves
+    if (!Array.isArray(parsed.season.focusedDevelopmentPlayerIds)) {
+      parsed.season.focusedDevelopmentPlayerIds = [];
+    }
+    if (!parsed.season.awakeningProgressByPlayerId) {
+      parsed.season.awakeningProgressByPlayerId = {};
+    }
+    if (!parsed.season.awakeningPremonitions) {
+      parsed.season.awakeningPremonitions = {};
+    }
+    if (!Array.isArray(parsed.season.pendingPremonitionAlerts)) {
+      parsed.season.pendingPremonitionAlerts = [];
+    }
+    if (!parsed.season.playerAdaptationMatches) {
+      parsed.season.playerAdaptationMatches = {};
+    }
+    parsed.season.allPlayerStats = normalizeLegacyPlayerStatsMap(
+      parsed.season.allPlayerStats,
+    );
+    parsed.season.cupPlayerStats = normalizeLegacyPlayerStatsMap(
+      parsed.season.cupPlayerStats,
+    );
+    parsed.season.uclPlayerStats = normalizeLegacyPlayerStatsMap(
+      parsed.season.uclPlayerStats,
+    );
+
     if (parsed.season.liveHalftime) {
       const committed = gameReducer(parsed, { type: 'COMMIT_LIVE_MATCH' });
       persistGameStateToStorage(committed);
@@ -8464,7 +8947,23 @@ export function loadSavedGameState(): GameState {
         if (!Array.isArray(parsed.season.pendingAwakeningAlerts)) {
           parsed.season.pendingAwakeningAlerts = [];
         }
-        // Migrate legacy v2.4 `user::${id}` stat keys into unified single-player keys
+        // Backfill v10.3.0 Core Depth fields for legacy saves (zero-breakage fallback)
+        if (!Array.isArray(parsed.season.focusedDevelopmentPlayerIds)) {
+          parsed.season.focusedDevelopmentPlayerIds = [];
+        }
+        if (!parsed.season.awakeningProgressByPlayerId) {
+          parsed.season.awakeningProgressByPlayerId = {};
+        }
+        if (!parsed.season.awakeningPremonitions) {
+          parsed.season.awakeningPremonitions = {};
+        }
+        if (!Array.isArray(parsed.season.pendingPremonitionAlerts)) {
+          parsed.season.pendingPremonitionAlerts = [];
+        }
+        if (!parsed.season.playerAdaptationMatches) {
+          parsed.season.playerAdaptationMatches = {};
+        }
+        // Migrate legacy v2.4 `user::${id}` stat keys into unified single-player keys & backfill clubStints
         parsed.season.allPlayerStats = normalizeLegacyPlayerStatsMap(
           parsed.season.allPlayerStats,
         );
@@ -8590,6 +9089,12 @@ interface GameContextValue {
     firstHalfStarters: Player[];
     halftimeSubIds: string[];
   }) => void;
+  applyLiveTouchlineDirectives: (params: {
+    minute: number;
+    directives: LiveTouchlineDirectives;
+    firstHalfStarters?: Player[];
+    halftimeSubIds?: string[];
+  }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {
     etTactic?: TacticId;
@@ -8640,6 +9145,8 @@ interface GameContextValue {
   dismissFfpOpeningNotice: () => void;
   dismissAdaptationAlert: () => void;
   dismissAwakeningAlert: () => void;
+  dismissPremonitionAlert: () => void;
+  toggleFocusedDevelopmentPlayer: (playerId: string) => void;
   markCupCelebrated: () => void;
   enterUclMode: () => void;
   simulateUclLeaguePhaseToEnd: () => void;
@@ -8746,6 +9253,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     state.defaultTactic;
   const activeStaffCoachId = state.season?.staffCoach?.hiredCoachId ?? null;
   const activeFfpChemPenalty = state.season?.budgetState?.chemPenalty ?? 0;
+  const activeAdaptationMatches = state.season?.playerAdaptationMatches;
 
   const chemistry = useMemo(
     () =>
@@ -8758,6 +9266,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         {
           staffCoachId: activeStaffCoachId,
           ffpChemPenalty: activeFfpChemPenalty,
+          adaptationMatches: activeAdaptationMatches,
         },
       ),
     [
@@ -8767,6 +9276,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       state.manager.traitId,
       activeStaffCoachId,
       activeFfpChemPenalty,
+      activeAdaptationMatches,
     ],
   );
 
@@ -9341,6 +9851,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'START_SECOND_HALF_BROADCAST', payload }),
       applySecondHalfLiveSub: (payload) =>
         dispatch({ type: 'APPLY_SECOND_HALF_LIVE_SUB', payload }),
+      applyLiveTouchlineDirectives: (payload) =>
+        dispatch({ type: 'APPLY_LIVE_TOUCHLINE_DIRECTIVES', payload }),
       enterExtraTimeBreak: () => dispatch({ type: 'ENTER_EXTRA_TIME_BREAK' }),
       startExtraTimeBroadcast: (payload) =>
         dispatch({ type: 'START_EXTRA_TIME_BROADCAST', payload }),
@@ -9400,6 +9912,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'DISMISS_ADAPTATION_ALERT' }),
       dismissAwakeningAlert: () =>
         dispatch({ type: 'DISMISS_AWAKENING_ALERT' }),
+      dismissPremonitionAlert: () =>
+        dispatch({ type: 'DISMISS_PREMONITION_ALERT' }),
+      toggleFocusedDevelopmentPlayer: (playerId) =>
+        dispatch({
+          type: 'TOGGLE_FOCUSED_DEVELOPMENT_PLAYER',
+          payload: { playerId },
+        }),
       markCupCelebrated: () => dispatch({ type: 'MARK_CUP_CELEBRATED' }),
       enterUclMode: () => dispatch({ type: 'ENTER_UCL_MODE' }),
       simulateUclLeaguePhaseToEnd: () =>

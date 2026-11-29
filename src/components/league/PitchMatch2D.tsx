@@ -20,6 +20,7 @@ import type {
   AttackRouteId,
   Club,
   HighlightPatternId,
+  LiveTouchlineDirectives,
   MatchEvent,
   TacticId,
 } from '../../types/league';
@@ -58,6 +59,8 @@ export interface PitchMatch2DProps {
   awayHalftimeAdjusted?: boolean;
   homeTacticalCounterSeverity?: number;
   awayTacticalCounterSeverity?: number;
+  homeTouchlineDirectives?: LiveTouchlineDirectives;
+  awayTouchlineDirectives?: LiveTouchlineDirectives;
   startMinute: number;
   endMinute: number;
   half: 1 | 2;
@@ -162,6 +165,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayHalftimeAdjusted = false,
   homeTacticalCounterSeverity = 0,
   awayTacticalCounterSeverity = 0,
+  homeTouchlineDirectives,
+  awayTouchlineDirectives,
   startMinute,
   endMinute,
   half,
@@ -300,6 +305,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayGoalsSoFar,
   ]);
 
+  const homeTouchlineSig = `${homeTouchlineDirectives?.tempo ?? 'balanced'}|${homeTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${homeTouchlineDirectives?.manMark?.targetPlayerId ?? ''}`;
+  const awayTouchlineSig = `${awayTouchlineDirectives?.tempo ?? 'balanced'}|${awayTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${awayTouchlineDirectives?.manMark?.targetPlayerId ?? ''}`;
+
   // Initialize or hot-sync structural simulation state ONLY when tactical/roster/session props change
   useEffect(() => {
     const homeTeamInput: PitchSimTeamInput = {
@@ -312,6 +320,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       enteredAtMinute: homeEnteredAtMinute,
       halftimeAdjusted: homeHalftimeAdjusted,
       tacticalCounterSeverity: homeTacticalCounterSeverity,
+      touchlineDirectives: homeTouchlineDirectives,
     };
     const awayTeamInput: PitchSimTeamInput = {
       formation: awayFormation,
@@ -323,6 +332,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       enteredAtMinute: awayEnteredAtMinute,
       halftimeAdjusted: awayHalftimeAdjusted,
       tacticalCounterSeverity: awayTacticalCounterSeverity,
+      touchlineDirectives: awayTouchlineDirectives,
     };
     const t = targetsRef.current;
 
@@ -393,6 +403,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayHalftimeAdjusted,
     homeTacticalCounterSeverity,
     awayTacticalCounterSeverity,
+    homeTouchlineSig,
+    awayTouchlineSig,
+    homeTouchlineDirectives,
+    awayTouchlineDirectives,
     startMinute,
     endMinute,
     half,
@@ -951,6 +965,48 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       const markerR = Math.max(7.2, Math.min(10.2, width / 68));
       const shirtFont = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
+
+      // v10.3.0: Subtle amber man-marking tether & target highlight on 2D pitch
+      const drawManMarkLink = (
+        markingHome: boolean,
+        manMark: { markerPlayerId: string; targetPlayerId: string } | null | undefined,
+      ) => {
+        if (!manMark) return;
+        const markers = markingHome ? sim.homeAgents : sim.awayAgents;
+        const targets = markingHome ? sim.awayAgents : sim.homeAgents;
+        const mAgent = markers.find(
+          (a) => a.profile.playerId === manMark.markerPlayerId,
+        );
+        const tAgent = targets.find(
+          (a) => a.profile.playerId === manMark.targetPlayerId,
+        );
+        if (!mAgent || !tAgent) return;
+        const mp = toPx({
+          x: lerp(mAgent.prevX, mAgent.x, alpha),
+          y: lerp(mAgent.prevY, mAgent.y, alpha),
+        });
+        const tp = toPx({
+          x: lerp(tAgent.prevX, tAgent.x, alpha),
+          y: lerp(tAgent.prevY, tAgent.y, alpha),
+        });
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(mp.x, mp.y);
+        ctx.lineTo(tp.x, tp.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, markerR + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawManMarkLink(true, sim.homeDoctrine.manMark);
+      drawManMarkLink(false, sim.awayDoctrine.manMark);
 
       const drawPlayer = (
         agentIdx: number,

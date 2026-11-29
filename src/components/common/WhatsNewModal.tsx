@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -81,6 +81,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1030'
   | 'v1020'
   | 'v1018'
   | 'v100'
@@ -98,6 +99,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1030', label: '코어 깊화 4대 개편', badge: '10.3.0', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
@@ -122,7 +124,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1020');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1030');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const previewPlayers = useMemo(() => {
@@ -235,6 +237,68 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1030' && (
+            <div className="space-y-3.5">
+              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-emerald-200">
+                    <Sparkles className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
+                    코어 깊화 4대 개편
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
+                    v10.3.0 CORE DEPTH
+                  </span>
+                </div>
+                <p className="text-[11.5px] leading-relaxed text-slate-300">
+                  구단별 스탯·트로피 귀속 분리, 감독이 의도해 키우는 3단계 집중 육성, 이적시장 현실화,
+                  그리고 2D 라이브 중계 터치라인 전술 지시까지 핵심 플레이 루프를 전면 고도화했습니다.
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-sky-300">
+                      1. 구단별 스탯(Stint) &amp; 트로피 귀속 분리
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• 시즌 중 이적 선수의 이전 구단 / 우리 팀 / 시즌 합산 기록 분리 표기</li>
+                      <li>• 내 팀 리더·서사는 우리 팀 기록만, 발롱도르·베스트 XI는 전체 합산 평가</li>
+                      <li>• 리그·컵·UCL 트로피는 실제 출전 또는 대회 등록 선수에게만 엄격 귀속</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-amber-300">
+                      2. 집중 육성(최대 2명) &amp; 잠재력 꿈틀 → 각성
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• OVR 84 이하 현역 최대 2명을 <strong className="text-white">[집중 육성]</strong> 지정</li>
+                      <li>• 출전·시너지·활약 축적 시 <strong className="text-white">잠재력 꿈틀</strong> 1회 전조 팝업</li>
+                      <li>• 전조 상태서 강팀전·MOM·연속 공격포인트 활약 시 높은 신뢰도로 각성 폭발</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-rose-300">
+                      3. 핵심 에이스 판매 불가(NFS) &amp; 적응기
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• AI 구단 최상위 1~2옵션(OVR 87+) 기본 <strong className="text-white">판매 불가(NFS)</strong> 잠금</li>
+                      <li>• 구단 추락 · 충격 급매물 · 우리 팀 선두권 위상 시에만 협상 해제</li>
+                      <li>• 시즌 중 신규 영입 3경기(UCL 특별창 2경기) 적응기 적용(원년 드래프트 면제)</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-emerald-300">
+                      4. 2D 라이브 중계 터치라인 전술 지시
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• 원탭 템포 스위치: <strong className="text-white">🔒 잠그기 | ⚖️ 균형 | 🔥 총공세</strong></li>
+                      <li>• <strong className="text-white">상대 에이스 1:1 전담 마크</strong>(체력·커버 트레이드오프 반영)</li>
+                      <li>• 2D 피치 밀착 추적·라인 변화와 잔여 시간 경기 엔진 실시간 직결</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1020' && (
             <div className="space-y-3.5">
               <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-sky-950/25 p-4 space-y-3">

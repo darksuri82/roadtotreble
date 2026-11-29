@@ -4346,6 +4346,34 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         continue;
       }
 
+      // v10.3.0 Dedicated 1v1 Man-Marking: stick tightly goal-side of the designated opponent ace
+      if (
+        state.possessionIsHome !== isHome &&
+        doctrine.manMark &&
+        agent.profile.playerId === doctrine.manMark.markerPlayerId
+      ) {
+        const oppAgentsForMark = isHome ? state.awayAgents : state.homeAgents;
+        const markedTarget = oppAgentsForMark.find(
+          (opp) => opp.profile.playerId === doctrine.manMark!.targetPlayerId,
+        );
+        if (markedTarget) {
+          agent.roleAction = 'mark';
+          const goalSideOffset = isHome ? -0.026 : 0.026;
+          const shadowX = clamp(markedTarget.x + goalSideOffset, 0.05, 0.95);
+          const shadowY = clamp(lerp(markedTarget.y, 0.5, 0.06), 0.06, 0.94);
+          applyAgentSteering({
+            agent,
+            targetX: shadowX,
+            targetY: shadowY,
+            sprintDemand: 0.94,
+            teammates: agents,
+            doctrine,
+            dt: effDt,
+          });
+          continue;
+        }
+      }
+
       // Defending presser pursues ball carrier with Cover Shadow angle on nearest safe outlet!
       if (presserIndices.has(i)) {
         agent.roleAction = 'press';

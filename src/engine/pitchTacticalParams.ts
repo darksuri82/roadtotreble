@@ -205,11 +205,13 @@ export function applyGameStateUrgencyToDoctrine(
   urgency: GameStateUrgency,
 ): TeamTacticalDoctrine {
   const { attackUrgency, protectUrgency, cbBoxJoin } = urgency;
+  const mergedAttackUrgency = Math.max(base.attackUrgency ?? 0, attackUrgency);
+  const mergedProtectUrgency = Math.max(base.protectUrgency ?? 0, protectUrgency);
   if (attackUrgency <= 0.001 && protectUrgency <= 0.001 && !cbBoxJoin) {
     return {
       ...base,
-      attackUrgency: 0,
-      protectUrgency: 0,
+      attackUrgency: mergedAttackUrgency,
+      protectUrgency: mergedProtectUrgency,
       cbBoxJoin: false,
     };
   }
@@ -264,8 +266,8 @@ export function applyGameStateUrgencyToDoctrine(
     defensiveCompactness: clamp(defensiveCompactness, 0.64, 1.08),
     counterSprintUrgency: clamp(counterSprintUrgency, 0.18, 0.99),
     flankBias: clamp(flankBias, 0.18, 0.96),
-    attackUrgency,
-    protectUrgency,
+    attackUrgency: mergedAttackUrgency,
+    protectUrgency: mergedProtectUrgency,
     cbBoxJoin,
   };
 }
@@ -560,6 +562,31 @@ export function buildTeamTacticalDoctrine(params: {
   lineDiscipline += (chemNorm - 0.5) * 0.14;
   composure += (chemNorm - 0.5) * 0.14;
 
+  // v10.3.0 Live Manager Touchline Directives (Tempo 3-step switch + 1v1 Man-Marking)
+  const tempoMode = my.touchlineDirectives?.tempo ?? 'balanced';
+  const manMark = my.touchlineDirectives?.manMark ?? null;
+  let baseAttackUrgency = 0;
+  let baseProtectUrgency = 0;
+  if (tempoMode === 'park') {
+    defensiveLineOffset -= 0.082;
+    defensiveCompactness -= 0.12;
+    pressTriggerRadius -= 0.05;
+    pressersCount = Math.min(pressersCount, 1);
+    buildUpPatience += 0.18;
+    tempo -= 0.14;
+    lineDiscipline += 0.1;
+    baseProtectUrgency = 0.72;
+  } else if (tempoMode === 'all_out') {
+    defensiveLineOffset += 0.09;
+    pressTriggerRadius += 0.095;
+    pressersCount = 3;
+    buildUpPatience -= 0.34;
+    tempo += 0.24;
+    passLengthBias += 0.3;
+    counterSprintUrgency += 0.24;
+    baseAttackUrgency = 0.74;
+  }
+
   const baseDoctrine: TeamTacticalDoctrine = {
     formation: my.formation,
     tactic: my.tactic,
@@ -567,18 +594,18 @@ export function buildTeamTacticalDoctrine(params: {
     managerOvr: my.managerOvr,
     teamChemistry: myChem.total,
     tacticalFit: matchup?.myProfile.tacticalFit ?? 80,
-    buildUpPatience: clamp(buildUpPatience, 0.12, 0.96),
-    tempo: clamp(tempo, 0.72, 1.42),
-    passLengthBias: clamp(passLengthBias, -0.95, 0.95),
-    defensiveLineOffset: clamp(defensiveLineOffset, -0.11, 0.11),
-    pressTriggerRadius: clamp(pressTriggerRadius, 0.14, 0.36),
+    buildUpPatience: clamp(buildUpPatience, 0.08, 0.98),
+    tempo: clamp(tempo, 0.68, 1.55),
+    passLengthBias: clamp(passLengthBias, -0.95, 0.98),
+    defensiveLineOffset: clamp(defensiveLineOffset, -0.15, 0.16),
+    pressTriggerRadius: clamp(pressTriggerRadius, 0.12, 0.44),
     pressersCount: Math.max(1, Math.min(3, pressersCount)),
     attackWidthScale: clamp(attackWidthScale, 0.78, 1.18),
-    defensiveCompactness: clamp(defensiveCompactness, 0.70, 1.08),
-    flankBias: clamp(flankBias, 0.18, 0.95),
+    defensiveCompactness: clamp(defensiveCompactness, 0.62, 1.08),
+    flankBias: clamp(flankBias, 0.18, 0.96),
     centralBias: clamp(centralBias, 0.20, 0.95),
     thirdManFreq: clamp(thirdManFreq, 0.18, 0.95),
-    counterSprintUrgency: clamp(counterSprintUrgency, 0.18, 0.98),
+    counterSprintUrgency: clamp(counterSprintUrgency, 0.18, 0.99),
     gkBuildupSupport: clamp(gkBuildupSupport, 0.08, 0.95),
     positionSwitching: clamp(positionSwitching, 0.10, 0.92),
     lineDiscipline: clamp(lineDiscipline, 0.30, 0.98),
@@ -591,9 +618,11 @@ export function buildTeamTacticalDoctrine(params: {
     zoneTransitionEdge: zoneMap.get('transition') ?? 0,
     zoneBoxEdge: zoneMap.get('box') ?? 0,
     zonePressEdge: zoneMap.get('pressing') ?? 0,
-    attackUrgency: 0,
-    protectUrgency: 0,
+    attackUrgency: baseAttackUrgency,
+    protectUrgency: baseProtectUrgency,
     cbBoxJoin: false,
+    tempoMode,
+    manMark,
   };
 
   if (!applyUrgency) {
@@ -845,12 +874,17 @@ export function computeAgentLiveStamina(
   minute: number,
 ): number {
   const minsPlayed = Math.max(0, minute - profile.enteredAtMinute);
+  const isManMarking = Boolean(
+    doctrine.manMark && doctrine.manMark.markerPlayerId === profile.playerId,
+  );
   return computePlayerStaminaPct({
     staminaStat: profile.staminaStat,
     subPosition: profile.subPosition,
     tactic: doctrine.tactic,
     minutesPlayed: minsPlayed,
     managerTraitId: doctrine.managerTraitId,
+    tempoMode: doctrine.tempoMode ?? 'balanced',
+    isManMarking,
   });
 }
 

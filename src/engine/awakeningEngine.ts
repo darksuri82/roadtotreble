@@ -3,6 +3,8 @@ import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
 import type { PlayerConditionMap } from '../types/condition';
 import type {
   AwakeningAlertItem,
+  AwakeningPremonitionAlertItem,
+  AwakeningPremonitionRecord,
   FormationId,
   ManagerTraitId,
   PlayerSlotSynergy,
@@ -14,6 +16,7 @@ import type {
   Player,
   PlayerAttributes,
   PlayerAwakeningRecord,
+  Position,
 } from '../types/player';
 import {
   FIELD_ATTR_META,
@@ -31,12 +34,10 @@ import { STAFF_COACH_DEV_AWAKENING_MULT } from './staffCoachEngine';
  * Strict Balance & Integrity Rules:
  * - Era Classics (`isLegend === true`): 0% (NEVER awaken).
  * - Superstars / Top Worldclass (`baseOvr >= 88`): ultra-rare (`x0.04` = 1/25), fixed `+2` OVR cap (max 94).
- * - Low & Mid OVR Gems (`baseOvr <= 84`): meaningfully boosted trigger rate (`x1.35..x1.75`) and wider
- *   permanent growth (`+3..+8`) so developing mid-table aces & underrated gems is a genuine winning strategy.
- * - Comprehensive Performance + Utilization Model:
- *   Rewards players who deliver strong match/season output (rating, goals, assists, clean sheets,
- *   appearances/minutes) AND are utilized effectively by the manager (neighbor synergy, manager fit,
- *   morale, condition/rotation care without overload/injury, natural position fit).
+ * - Low & Mid OVR Gems (`baseOvr <= 84`): manager-designated Focused Development (up to 2 players)
+ *   follows a 3-stage intentional arc: Designation -> Cultivation Progress & "Potential Stirring" Premonition
+ *   -> High-confidence Awakening explosion on decisive performances.
+ * - Unfocused players are strongly suppressed unless delivering a historic League MVP-caliber season.
  * - Season Target Distribution: 0~3 players/season (1st x1.00, 2nd x0.78, 3rd x0.48, 4th+ x0.05).
  * - Permanent pure OVR +2..+8 growth + position-tailored sub-attribute growth applied ONLY to
  *   freshly cloned player instances — static DB is NEVER mutated.
@@ -57,6 +58,29 @@ export const AWAKENING_MAX_VALID_PER_TEAM = 4;
 export const AWAKENING_BASE_ELIGIBLE_PROB = 0.0026;
 export const AWAKENING_MAX_CANDIDATE_PROB = 0.044;
 export const AWAKENING_LOW_OVR_MAX_CANDIDATE_PROB = 0.052;
+export const MAX_FOCUSED_DEVELOPMENT_PLAYERS = 2;
+export const FOCUSED_DEVELOPMENT_MAX_OVR = 84;
+export const PREMONITION_PROGRESS_THRESHOLD = 100;
+
+export function isEligibleForFocusedDevelopment(
+  player: Pick<Player, 'id' | 'ovr' | 'isLegend' | 'awakening'> | null | undefined,
+  existingAwakenedPlayers?: Record<string, PlayerAwakeningRecord>,
+): boolean {
+  if (!player) return false;
+  return (
+    !player.isLegend &&
+    !player.awakening &&
+    !existingAwakenedPlayers?.[player.id] &&
+    player.ovr <= FOCUSED_DEVELOPMENT_MAX_OVR
+  );
+}
+
+export function buildPremonitionTriggerHint(position: Position): string {
+  if (position === 'GK' || position === 'DF') {
+    return '강팀전 고평점 · MOM · 클린시트 활약 시 포텐 각성 폭발!';
+  }
+  return '강팀전 고평점 · MOM · 연속 공격포인트 활약 시 포텐 각성 폭발!';
+}
 
 export function getAwakeningTierRateMultiplier(baseOvr: number): number {
   if (baseOvr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) {
@@ -392,6 +416,18 @@ export interface CheckPostMatchAwakeningParams {
   existingAwakenedPlayers?: Record<string, PlayerAwakeningRecord>;
   /** Optional Story Mode mission focus player IDs (e.g. Park Ji-sung, Leicester trio) */
   storyFocusPlayerIds?: string[];
+  /** Manager-designated Focused Development player IDs (max 2, OVR <= 84 active) */
+  focusedPlayerIds?: string[];
+  /** Existing players currently in "Potential Stirring" premonition state */
+  existingPremonitions?: Record<string, AwakeningPremonitionRecord>;
+  /** Cumulative focused cultivation gauge (0..100) by playerId */
+  awakeningProgressByPlayerId?: Record<string, number>;
+  /** Match MOM playerId (helps ignite premonition -> awakening explosion) */
+  momPlayerId?: string | null;
+  /** True when facing a strong opponent (e.g. Top 6, Cup SF/Final, or UCL opponent) */
+  isStrongOpponent?: boolean;
+  /** Optional map of playerIds who recorded G/A in the immediately preceding match */
+  hadPreviousMatchGaByPlayerId?: Record<string, boolean>;
   rng?: () => number;
 }
 
@@ -410,6 +446,12 @@ export interface PostMatchAwakeningResult {
   awakenedPlayer: Player | null;
   record: PlayerAwakeningRecord | null;
   alert: AwakeningAlertItem | null;
+  /** Updated cumulative cultivation progress map for focused development players */
+  nextProgressByPlayerId?: Record<string, number>;
+  /** True when a focused player crosses 100% cultivation and enters premonition state */
+  premonitionTriggered?: boolean;
+  newPremonition?: AwakeningPremonitionRecord | null;
+  premonitionAlert?: AwakeningPremonitionAlertItem | null;
 }
 
 /**
@@ -656,9 +698,16 @@ export function computeAwakeningCandidateProbability(params: {
 }
 
 /**
- * Evaluates post-match awakening eligibility and rolls at most 1 breakthrough per match.
- * Combines real match/season performance + comprehensive utilization (synergy, manager fit,
- * morale, stamina/condition, position fit, potential coach).
+ * Evaluates post-match awakening progress, "Potential Stirring" premonition triggers,
+ * and permanent breakthrough rolls (at most 1 awakening per match).
+ *
+ * 3-Stage Intentional Cultivation (v10.3.0):
+ * 1) Manager designates up to 2 Focused Development prospects (`OVR <= 84`, active).
+ * 2) Playing in natural position + synergy + manager fit + solid form accumulates cultivation gauge
+ *    until `>= 100`, firing a 1-time "Potential Stirring" premonition alert.
+ * 3) Once in premonition, a decisive match (big-match high rating, MOM, consecutive G/A, or
+ *    DF/GK clean-sheet display) ignites permanent awakening with high confidence.
+ * Meanwhile, unfocused players are strongly suppressed unless delivering a historic League MVP season.
  */
 export function evaluatePostMatchAwakening(
   params: CheckPostMatchAwakeningParams,
@@ -682,6 +731,12 @@ export function evaluatePostMatchAwakening(
     staffCoachId = null,
     existingAwakenedPlayers = {},
     storyFocusPlayerIds,
+    focusedPlayerIds,
+    existingPremonitions = {},
+    awakeningProgressByPlayerId = {},
+    momPlayerId = null,
+    isStrongOpponent = false,
+    hadPreviousMatchGaByPlayerId = {},
     rng = Math.random,
   } = params;
 
@@ -689,36 +744,17 @@ export function evaluatePostMatchAwakening(
     storyFocusPlayerIds && storyFocusPlayerIds.length > 0
       ? new Set(storyFocusPlayerIds)
       : null;
-
-  const none: PostMatchAwakeningResult = {
-    triggered: false,
-    awakenedPlayer: null,
-    record: null,
-    alert: null,
+  const focusedModeActive = focusedPlayerIds !== undefined;
+  const focusedSet = new Set(
+    (focusedPlayerIds ?? []).slice(0, MAX_FOCUSED_DEVELOPMENT_PLAYERS),
+  );
+  const nextProgressByPlayerId: Record<string, number> = {
+    ...awakeningProgressByPlayerId,
   };
 
-  if (matchPlayedNumber < AWAKENING_MIN_SEASON_MATCH) return none;
-
-  const alreadyCount = Object.keys(existingAwakenedPlayers).length;
-  if (alreadyCount >= AWAKENING_MAX_VALID_PER_TEAM) return none;
-
-  // Team-level count scaling for 0~3 players/season:
-  // 1st x1.00, 2nd x0.78, 3rd x0.48, 4th+ x0.05 strong attenuation
-  const teamCountMult =
-    alreadyCount === 0
-      ? 1.0
-      : alreadyCount === 1
-        ? AWAKENING_SECOND_COUNT_MULT
-        : alreadyCount === 2
-          ? AWAKENING_THIRD_COUNT_MULT
-          : AWAKENING_FOURTH_PLUS_MULT;
-
-  const coachMult =
-    staffCoachId === 'sys_potential_dev' && alreadyCount < 3
-      ? STAFF_COACH_DEV_AWAKENING_MULT
-      : 1.0;
-
-  const hasSynergyContext = Boolean(slotSynergies && Object.keys(slotSynergies).length > 0);
+  const hasSynergyContext = Boolean(
+    slotSynergies && Object.keys(slotSynergies).length > 0,
+  );
   const synergyByPlayerId = new Map<string, PlayerSlotSynergy>();
   if (slotSynergies) {
     for (const s of Object.values(slotSynergies)) {
@@ -749,7 +785,138 @@ export function evaluatePostMatchAwakening(
     ...bench.filter((p): p is Player => p !== null),
   ];
 
-  // Evaluate candidates in order of highest OVR-relative performance so deserving gems get a fair shot
+  // Stage 1 -> 2: Accumulate cultivation progress for Focused Development prospects
+  let premonitionTriggered = false;
+  let newPremonition: AwakeningPremonitionRecord | null = null;
+  let premonitionAlert: AwakeningPremonitionAlertItem | null = null;
+
+  const alreadyCount = Object.keys(existingAwakenedPlayers).length;
+
+  if (focusedSet.size > 0 && alreadyCount < AWAKENING_MAX_VALID_PER_TEAM) {
+    for (const p of allPlayers) {
+      if (!focusedSet.has(p.id)) continue;
+      if (!isEligibleForFocusedDevelopment(p)) continue;
+      if (existingAwakenedPlayers[p.id]) continue;
+      if (existingPremonitions[p.id]) continue;
+
+      const mins = minutesByPlayerId[p.id] ?? 0;
+      if (mins < 30) continue;
+
+      const rating = ratingsByPlayerId[p.id] ?? 6.5;
+      const goals = goalsByPlayerId[p.id] ?? 0;
+      const assists = assistsByPlayerId[p.id] ?? 0;
+      const syn = synergyByPlayerId.get(p.id);
+      const posPen = positionPenaltyByPlayerId.get(p.id) ?? 0;
+      const mgrFit = evaluateManagerPlayerSynergy(p, managerTraitId);
+      const cond = conditionMap?.[p.id];
+
+      let delta = mins >= 65 ? 11 : 7;
+      if (posPen === 0) delta += 6;
+      else if (posPen >= -3) delta += 1;
+      else delta -= 4;
+
+      const nb = syn?.neighborBonus ?? 0;
+      if (nb >= 3) delta += 9;
+      else if (nb === 2) delta += 7;
+      else if (nb === 1) delta += 4;
+
+      if (mgrFit.isMatch) delta += 5;
+      if (rating >= 7.8) delta += 10;
+      else if (rating >= 7.4) delta += 7;
+      else if (rating >= 7.0) delta += 4;
+      else if (rating < 6.4) delta -= 2;
+
+      if (
+        goals + assists >= 1 ||
+        (cleanSheet && (p.position === 'GK' || p.position === 'DF'))
+      ) {
+        delta += 5;
+      }
+      if (cond?.injury) delta = Math.round(delta * 0.4);
+      if (staffCoachId === 'sys_potential_dev') {
+        delta = Math.round(delta * 1.25);
+      }
+      if (p.ovr <= 78) delta = Math.round(delta * 1.18);
+      else if (p.ovr <= 81) delta = Math.round(delta * 1.1);
+
+      const prevProg = nextProgressByPlayerId[p.id] ?? 0;
+      const updatedProg = clamp(
+        prevProg + Math.max(2, delta),
+        0,
+        PREMONITION_PROGRESS_THRESHOLD,
+      );
+      nextProgressByPlayerId[p.id] = updatedProg;
+
+      if (
+        !premonitionTriggered &&
+        updatedProg >= PREMONITION_PROGRESS_THRESHOLD &&
+        matchPlayedNumber >= 4
+      ) {
+        const hintText = buildPremonitionTriggerHint(p.position);
+        const range = getAwakeningExpectedGainRange(p.ovr);
+        const expectedGainText =
+          range.min === range.max
+            ? `+${range.min}`
+            : `+${range.min}~+${range.max}`;
+        newPremonition = {
+          playerId: p.id,
+          playerName: p.name,
+          triggeredRound: round,
+          competition,
+          progressScore: updatedProg,
+          hintText,
+        };
+        premonitionAlert = {
+          id: `prem-${competition}-r${round}-${p.id}`,
+          playerId: p.id,
+          playerName: p.name,
+          position: p.position,
+          mainPosition:
+            p.mainPositions[0] ?? (p.position === 'GK' ? 'GK' : 'CM'),
+          nationality: p.nationality,
+          nationalityCode: p.nationalityCode,
+          ovr: p.ovr,
+          expectedGainText,
+          round,
+          competition,
+          hintText,
+        };
+        premonitionTriggered = true;
+      }
+    }
+  }
+
+  const none: PostMatchAwakeningResult = {
+    triggered: false,
+    awakenedPlayer: null,
+    record: null,
+    alert: null,
+    nextProgressByPlayerId,
+    premonitionTriggered,
+    newPremonition,
+    premonitionAlert,
+  };
+
+  if (matchPlayedNumber < AWAKENING_MIN_SEASON_MATCH) return none;
+  if (alreadyCount >= AWAKENING_MAX_VALID_PER_TEAM) return none;
+
+  // Team-level count scaling for 0~3 players/season:
+  // 1st x1.00, 2nd x0.78, 3rd x0.48, 4th+ x0.05 strong attenuation
+  const teamCountMult =
+    alreadyCount === 0
+      ? 1.0
+      : alreadyCount === 1
+        ? AWAKENING_SECOND_COUNT_MULT
+        : alreadyCount === 2
+          ? AWAKENING_THIRD_COUNT_MULT
+          : AWAKENING_FOURTH_PLUS_MULT;
+
+  const coachMult =
+    staffCoachId === 'sys_potential_dev' && alreadyCount < 3
+      ? STAFF_COACH_DEV_AWAKENING_MULT
+      : 1.0;
+
+  // Evaluate candidates: prioritize premonition players first, then highest match rating
   const candidates = allPlayers
     .filter((p) => {
       if (p.isLegend) return false; // Hard guard: Era Classics 0%
@@ -764,17 +931,25 @@ export function evaluatePostMatchAwakening(
       const wellUtilized =
         mgrFit.isMatch && (syn?.neighborBonus ?? 0) >= 1 && posPen === 0;
       const isStoryFocus = Boolean(storyFocusSet?.has(p.id) && posPen === 0);
+      const inPremonition = Boolean(existingPremonitions[p.id]);
       const baseMinRating = getAwakeningMinMatchRating(p.ovr, wellUtilized);
-      const minRating = isStoryFocus
-        ? Math.max(6.6, baseMinRating - 0.15)
-        : baseMinRating;
+      const minRating = inPremonition
+        ? Math.max(6.8, baseMinRating - 0.15)
+        : isStoryFocus
+          ? Math.max(6.6, baseMinRating - 0.15)
+          : baseMinRating;
       if (rating < minRating) return false;
       const st = allPlayerStats[p.id];
       const apps = st?.appearances ?? matchPlayedNumber;
-      if (apps < AWAKENING_MIN_APPEARANCES) return false;
+      if (!inPremonition && apps < AWAKENING_MIN_APPEARANCES) return false;
       return true;
     })
-    .sort((a, b) => (ratingsByPlayerId[b.id] ?? 0) - (ratingsByPlayerId[a.id] ?? 0));
+    .sort((a, b) => {
+      const aPrem = existingPremonitions[a.id] ? 1 : 0;
+      const bPrem = existingPremonitions[b.id] ? 1 : 0;
+      if (aPrem !== bPrem) return bPrem - aPrem;
+      return (ratingsByPlayerId[b.id] ?? 0) - (ratingsByPlayerId[a.id] ?? 0);
+    });
 
   for (const player of candidates) {
     const rating = ratingsByPlayerId[player.id] ?? 7.4;
@@ -788,9 +963,12 @@ export function evaluatePostMatchAwakening(
     const positionPenalty = positionPenaltyByPlayerId.get(player.id) ?? 0;
     const wellUtilized =
       mgrFit.isMatch && (syn?.neighborBonus ?? 0) >= 1 && positionPenalty === 0;
+    const isFocused = focusedSet.has(player.id);
+    const inPremonition = Boolean(existingPremonitions[player.id]);
+    const isMom = Boolean(momPlayerId && momPlayerId === player.id);
 
-    // v10.1.3 Protect historic MVP-caliber seasons on well-utilized eligible (<88) players
-    // from being choked off simply because 2~3 teammates awakened earlier in the season.
+    // Check historic MVP-caliber season status
+    let isHistoricMvpSeason = false;
     let candidateTeamCountMult = teamCountMult;
     if (
       st &&
@@ -807,7 +985,7 @@ export function evaluatePostMatchAwakening(
       const csRate = st.cleanSheets / Math.max(1, st.appearances);
       const isAttOrMid = player.position === 'FW' || player.position === 'MF';
       const isDefOrGk = player.position === 'GK' || player.position === 'DF';
-      const isHistoricMvpSeason =
+      isHistoricMvpSeason =
         seasonAdjAvg >= 7.95 ||
         (isAttOrMid && totalGA >= 20 && seasonAdjAvg >= 7.75) ||
         ((st.momCount ?? 0) >= 8 && seasonAdjAvg >= 7.75) ||
@@ -845,9 +1023,57 @@ export function evaluatePostMatchAwakening(
     const isStoryFocus = Boolean(
       storyFocusSet?.has(player.id) && positionPenalty === 0,
     );
-    const effectiveProb = isStoryFocus
+
+    let effectiveProb = isStoryFocus
       ? clamp(evalRes.finalProb * 1.75, 0, 0.085)
       : evalRes.finalProb;
+
+    let decisivePremonitionReason: string | null = null;
+
+    if (inPremonition && alreadyCount < 3) {
+      // Stage 2 -> 3: Premonition state -> decisive performance ignites high-confidence awakening!
+      const isAttOrMid = player.position === 'FW' || player.position === 'MF';
+      const isDefOrGk = player.position === 'GK' || player.position === 'DF';
+      const directGA = goals + assists;
+      const consecutiveGA =
+        directGA >= 1 && Boolean(hadPreviousMatchGaByPlayerId[player.id]);
+      const decisiveBigMatch = isStrongOpponent && rating >= 7.5;
+      const decisiveAttack =
+        isAttOrMid &&
+        (directGA >= 2 || consecutiveGA || (directGA >= 1 && rating >= 7.6));
+      const decisiveDefense =
+        isDefOrGk && ((cleanSheet && rating >= 7.25) || rating >= 7.75);
+      const isDecisive =
+        isMom || decisiveBigMatch || decisiveAttack || decisiveDefense;
+
+      if (isDecisive && positionPenalty >= -3 && !cond?.injury) {
+        const baseIgnite = 0.46;
+        const fitBoost = (mgrFit.isMatch ? 0.1 : 0) + ((syn?.neighborBonus ?? 0) >= 1 ? 0.08 : 0);
+        const coachBoost = staffCoachId === 'sys_potential_dev' ? 0.1 : 0;
+        const momBonus = isMom ? 0.12 : 0;
+        effectiveProb = clamp(
+          (baseIgnite + fitBoost + coachBoost + momBonus) *
+            Math.max(0.65, teamCountMult),
+          0.35,
+          0.82,
+        );
+        if (isMom) decisivePremonitionReason = 'MOM 맹활약으로 잠재력 폭발';
+        else if (decisiveBigMatch) decisivePremonitionReason = '강팀전 고평점 활약으로 잠재력 폭발';
+        else if (consecutiveGA) decisivePremonitionReason = '연속 공격포인트로 잠재력 폭발';
+        else if (decisiveDefense) decisivePremonitionReason = '철벽 수비·무실점 활약으로 잠재력 폭발';
+      } else if (rating >= 7.4 && positionPenalty === 0 && !cond?.injury) {
+        effectiveProb = clamp(0.16 * Math.max(0.65, teamCountMult), 0.1, 0.24);
+      }
+    } else if (focusedModeActive) {
+      if (isFocused && !inPremonition && !isHistoricMvpSeason) {
+        // Focused prospect still building up to premonition: keep direct pre-premonition pop low
+        // so the 3-stage arc (cultivation -> premonition popup -> explosion) plays out reliably.
+        effectiveProb *= 0.25;
+      } else if (!isFocused && !isStoryFocus && !isHistoricMvpSeason) {
+        // Suppress random unfocused players from stealing awakening slots!
+        effectiveProb *= focusedSet.size > 0 ? 0.16 : 0.26;
+      }
+    }
 
     if (rng() < effectiveProb) {
       const ovrGain = rollAwakeningOvrGain(player.ovr, rng);
@@ -862,7 +1088,9 @@ export function evaluatePostMatchAwakening(
       const awakenedPlayer = applyAwakeningToPlayer(player, draftRecord);
       const finalRecord = awakenedPlayer.awakening!;
       const reasonParts: string[] = [];
-      if (goals >= 2) reasonParts.push(`${goals}골 맹활약`);
+      if (decisivePremonitionReason) {
+        reasonParts.push(decisivePremonitionReason);
+      } else if (goals >= 2) reasonParts.push(`${goals}골 맹활약`);
       else if (goals >= 1 && assists >= 1) reasonParts.push(`${goals}골 ${assists}도움`);
       else if (goals >= 1) reasonParts.push('결정적인 득점');
       else if (assists >= 1) reasonParts.push('날카로운 어시스트');
@@ -908,6 +1136,10 @@ export function evaluatePostMatchAwakening(
         awakenedPlayer,
         record: finalRecord,
         alert,
+        nextProgressByPlayerId,
+        premonitionTriggered,
+        newPremonition,
+        premonitionAlert,
       };
     }
   }
@@ -925,7 +1157,7 @@ export interface DraftAwakeningPotentialHint {
 /**
  * Computes a concise, restrained awakening-potential hint for draft candidate cards.
  * Returns null for Classics (`isLegend`), already-awakened players, or high-OVR stars (`>= 85`)
- * so cards stay clean and clutter-free.
+ * so cards stay clean and clutter-free while clearly flagging high-efficiency Focused Development gems.
  */
 export function evaluateDraftAwakeningPotential(
   player: Pick<
@@ -946,7 +1178,7 @@ export function evaluateDraftAwakeningPotential(
     isBenchSlot?: boolean;
   },
 ): DraftAwakeningPotentialHint | null {
-  if (player.isLegend || player.awakening || player.ovr > 84) return null;
+  if (player.isLegend || player.awakening || player.ovr > FOCUSED_DEVELOPMENT_MAX_OVR) return null;
   if (options.isBenchSlot) return null;
 
   const { managerTraitId, targetSubPosition, expectedLinkCount = 0 } = options;
@@ -974,13 +1206,13 @@ export function evaluateDraftAwakeningPotential(
   if (expectedLinkCount >= 2) reasons.push(`인접 ${expectedLinkCount}선 ✓`);
   if (posFit) reasons.push('주포지션 ✓');
 
-  // High tier: low/mid OVR + natural fit + manager match + (2+ links or <=81 raw gem)
+  // High tier: low/mid OVR + natural fit + manager match + (2+ links or <=81 raw gem) -> top Focused Dev pick
   if (mgrFit.isMatch && (expectedLinkCount >= 2 || player.ovr <= 81)) {
     return {
       level: 'high',
       shortLabel: '포텐↑',
       expectedGainText,
-      tooltip: `포텐 각성 유망 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
+      tooltip: `집중 육성 최상 원석 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
     };
   }
 
@@ -990,7 +1222,7 @@ export function evaluateDraftAwakeningPotential(
       level: 'good',
       shortLabel: '육성',
       expectedGainText,
-      tooltip: `육성 적합 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
+      tooltip: `집중 육성 적합 (예상 ${expectedGainText}) · ${reasons.join(' · ')}`,
     };
   }
 
@@ -999,6 +1231,7 @@ export function evaluateDraftAwakeningPotential(
 
 export interface SquadAwakeningReadinessSummary {
   eligible: boolean;
+  canDesignateFocused: boolean;
   tierLabel: string;
   expectedGainText: string;
   checks: { label: string; ok: boolean }[];
@@ -1041,6 +1274,7 @@ export function evaluateSquadAwakeningReadiness(params: {
 
   return {
     eligible: true,
+    canDesignateFocused: isEligibleForFocusedDevelopment(player),
     tierLabel,
     expectedGainText,
     checks: [

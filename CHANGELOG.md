@@ -5,6 +5,24 @@
 
 ---
 
+## v10.3.0 — 코어 깊화 4대 개편 (구단별 스탯·트로피 분리 · 집중 육성·전조 각성 · 핵심 에이스 NFS·적응기 · 2D 터치라인 개입)
+
+- **1. 이적 선수 구단별 스탯(Stint) & 트로피 귀속 엄격 분리 (`types/league.ts`, `standingsEngine.ts`, `cupEngine.ts`, `uclEngine.ts`, `analyticsEngine.ts`, `awardsEngine.ts`, `teamStoryEngine.ts`, `playerLookup.ts`, `GameContext.tsx`, `PlayerDetailModal.tsx`, `SeasonSummary.tsx`, `TeamSeasonArchiveTab.tsx`, `SquadManagerModal.tsx`)**:
+  - 선수 시즌 스탯에 구단별·대회별 체류 기록(`clubStints`)과 등록 대회(`registeredCompetitionsByClub`)를 분리 누적하고 기존 세이브 하위 호환 마이그레이션(`normalizeLegacyPlayerStatsMap`, `synthesizeClubStintsFromEntry`)을 추가했습니다.
+  - `PlayerDetailModal`에서 시즌 중 이적 선수의 이전 구단 / 우리 팀 / `시즌 합산` 행을 분리 표시하며, `SeasonSummary` · `TeamSeasonArchiveTab` · `teamStoryEngine` · `SquadManagerModal`의 팀 내 리더와 서사는 오직 우리 팀 소속 기록만 집계합니다(발롱도르·월드베스트 XI는 전체 시즌 합산 유지).
+  - 리그·자국 컵·UCL 트로피 귀속을 해당 대회 실제 출전/등록 조건(`hasPlayerEarnedCompetitionTrophy`)으로 엄격 분리해 UCL 특별창 영입 선수가 리그·컵 우승 메달을 받지 않도록 교정했습니다.
+- **2. 감독 집중 육성 지정(최대 2명) & 잠재력 꿈틀 전조 팝업 → 각성 트리거 (`awakeningEngine.ts`, `types/game.ts`, `AwakeningPremonitionModal.tsx`, `GameContext.tsx`, `App.tsx`, `SquadManagerModal.tsx`, `PitchBoard.tsx`, `PlayerDetailModal.tsx`)**:
+  - `OVR 84 이하 현역` 중 최대 2명을 `[집중 육성]` 지정·해제 가능하며, 피치/벤치/스쿼드 카드에 절제된 `육성`/`꿈틀` 배지를 표시합니다.
+  - 육성 축적 게이지 도달 시 1회성 전조 팝업(`"OOO의 잠재력이 꿈틀대고 있습니다"` + 1줄 힌트)을 단일 팝업 큐로 노출하고, 전조 상태에서 강팀전 고평점·MOM·연속 공격포인트(수비/GK 클린시트·고평점) 시 높은 신뢰도로 포텐 각성이 발동하며 미지정 선수의 뜬금 각성을 크게 억제했습니다(클래식 0% · 시즌 0~3명 상한 유지).
+- **3. 타 구단 핵심 에이스 판매 불가(NFS) 잠금 & 신규 영입 팀 적응기 (`transferEngine.ts`, `chemistryEngine.ts`, `GameContext.tsx`, `TransferMarketModal.tsx`, `PitchBoard.tsx`)**:
+  - 각 AI 구단 최상위 1~2옵션(`OVR 87+`)을 기본 `🔒 판매 불가(NFS)` 상태로 잠그고, ① AI 구단 중하위권 추락, ② `🚨 충격 급매물`, ③ 유저 구단 리그 선두권/우승 위상 시에만 협상 테이블을 개방합니다(동급 핵심 주전 패키지 요구 유지 · 이적시장 몸값/가치 공식 무변경).
+  - 시즌 중 정규 이적시장 합류 선수 3경기(UCL 특별창 2경기) 동안 `적응 N` 상태(인접 시너지 절반 · 실효 OVR -1)를 적용하고 실제 출전 경기마다 자연 해소되도록 구현했습니다(초기 드래프트 원년 멤버 미적용).
+- **4. 2D 라이브 중계 터치라인 개입 — 상대 에이스 전담 마크 & 템포 3단 스위치 (`pitchSimTypes.ts`, `pitchTacticalParams.ts`, `pitchSimEngine.ts`, `attackChainEngine.ts`, `matchEngine.ts`, `staminaEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`, `GameContext.tsx`)**:
+  - 2D 중계 하단 슬림 터치라인 바(및 하프타임·연장 라커룸)에서 `🔒 잠그기 | ⚖️ 균형 | 🔥 총공세` 3단 원탭 전환과 상대 FW/MF 1명 ↔ 우리 DF/CDM 1명 전담 마크를 지원합니다(싱글 리그·컵·UCL 및 드림 매치 공통).
+  - 전담 마크 시 타깃의 위협도·슈팅/골/도움 비중·xG 억제 및 2D 피치 밀착 추적과 함께 담당자 체력 소모 증가(`×1.32`)·타 구역 커버 소폭 이완 트레이드오프를 적용했으며, 3단 템포 역시 2D 물리 및 잔여 구간(`1H/2H/ET1/ET2`) 재산출에 즉각 연동됩니다.
+
+---
+
 ## v10.2.0 — 전 모드 자가 감사 버그 수정 · 모바일(360px~430px) UI · 터치 · 성능 전면 최적화
 
 - **1. 스토리 모드 · 싱글 코어 · 커스텀 아바타 · 글로벌 랭킹 버그 수정 (`uclEngine.ts`, `GameContext.tsx`, `awakeningEngine.ts`, `storyStatsService.ts`, `clubPresets.ts`, `PixelManagerAvatar.tsx`, `MpPostMatchManagerPopup.tsx`, `globalRankingService.ts`, `DreamMatchArena.tsx`, `TransferMarketModal.tsx`, `SeasonSummary.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `FastSimModal.tsx`, `UclLeaguePhaseFastSimModal.tsx`, `App.tsx`)**:

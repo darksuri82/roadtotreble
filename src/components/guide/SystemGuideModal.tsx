@@ -906,7 +906,12 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-0.5">
+            <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-1">
+              <div>
+                <strong className="text-teal-300">집중 육성 지정 (최대 2명 · OVR 84 이하 현역) &amp; 전조 팝업:</strong>{' '}
+                스쿼드 관리 또는 선수 상세 모달에서 원석 최대 2명을 지정하면 주포지션·시너지·감독 궁합·출전 활약이 축적되어 1회성{' '}
+                <strong className="text-amber-300">잠재력 꿈틀</strong> 전조가 발동합니다. 전조 상태에서 강팀전 고평점·MOM·연속 공격포인트(수비/GK 클린시트·고평점)를 기록하면 높은 신뢰도로 각성이 폭발하며, 미지정 선수의 무작위 각성은 억제됩니다.
+              </div>
               <div>
                 <strong className="text-amber-200">드래프트 프리뷰 표기 기준:</strong>{' '}
                 미선택 카드에는 미리 노출되지 않으며, 후보를 클릭해 <strong className="text-white">선발 슬롯에 프리뷰 배치</strong>했을 때
@@ -1053,6 +1058,16 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
+              <div className="rounded-lg border border-amber-500/25 bg-amber-950/15 px-3 py-2 text-slate-300">
+                <strong className="text-amber-300">핵심 에이스 판매 불가 (🔒 NFS):</strong>{' '}
+                각 AI 구단 최상위 1~2옵션(OVR 87+)은 기본 협상 불가이며, ① 상대 구단 중하위권 추락, ② 급매물 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 동급 핵심 주전 패키지로 협상이 개방됩니다.
+              </div>
+              <div className="rounded-lg border border-sky-500/25 bg-sky-950/15 px-3 py-2 text-slate-300">
+                <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
+                시즌 중 영입 선수는 <strong className="text-white">3경기(UCL창 2경기)</strong> 동안 인접 시너지 절반·실효 OVR -1 적응기를 거치며, 이전 구단과 우리 팀의 스탯·트로피 귀속은 엄격히 분리됩니다.
+              </div>
+            </div>
             <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[10.5px] text-slate-300">
               <strong className="text-emerald-300">가상 교체(스왑) 시너지 프리뷰 → 제안 확정:</strong>{' '}
               내 스쿼드 선수와 상대·클래식 선수를 선택하면 즉시 거래가 진행되지 않고, 내 포메이션 피치에 임시 투입된{' '}
@@ -1157,10 +1172,11 @@ export function SystemGuideContent({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
-                <div className="font-bold text-white">직접 2D 지휘</div>
+                <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
                 <div className="mt-0.5 text-slate-400">
-                  하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·
-                  후반·연장 막판 긴박도 AI 및 6야드 세컨찬스/혼전 연출
+                  하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·{' '}
+                  <strong className="text-slate-200">🔒 잠그기 / ⚖️ 균형 / 🔥 총공세</strong> 원탭 전환 및{' '}
+                  <strong className="text-amber-300">상대 에이스 1:1 전담 마크</strong>(담당자 체력↑·타 구역 소폭 이완)
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">

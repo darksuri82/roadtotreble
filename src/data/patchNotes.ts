@@ -12,14 +12,53 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.2.0';
+export const CURRENT_APP_VERSION = 'v10.3.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.3.0',
+    codename: '코어 깊화 4대 개편 — 구단별 스탯·트로피 분리 · 집중 육성·전조 각성 · 핵심 에이스 NFS·적응기 · 2D 터치라인 개입',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '이적 선수 구단별 Stint·트로피 귀속 엄격 분리, 감독이 직접 지정하는 집중 육성(최대 2명)·잠재력 꿈틀 전조 팝업→각성 폭발 3단계 구조, 타 구단 핵심 에이스 판매 불가(NFS) 잠금·신규 영입 적응기, 2D 라이브 중계 1:1 전담 마크·템포 3단 스위치를 도입했습니다.',
+    sections: [
+      {
+        category: '1. 이적 선수 구단별 스탯(Stint) & 트로피 귀속 엄격 분리 (`standingsEngine.ts`, `analyticsEngine.ts`, `awardsEngine.ts`, `teamStoryEngine.ts`, `playerLookup.ts`, `GameContext.tsx`, `PlayerDetailModal.tsx`, `SeasonSummary.tsx`, `TeamSeasonArchiveTab.tsx`)',
+        items: [
+          '**구단별·대회별 Stint 분리 & 하위 호환 마이그레이션**: 선수 시즌 스탯에 `clubStints` 및 `registeredCompetitionsByClub`을 분리 누적하고 기존 세이브 파일도 안전하게 마이그레이션합니다.',
+          '**선수 상세 카드 · 내 팀 결산 엄격 분리**: 시즌 중 이적 선수는 `PlayerDetailModal`에서 이전 구단 / 우리 팀 / `시즌 합산` 행을 분리 표시하며, 팀 내 득점·도움·평점 리더와 팀 스토리는 우리 팀 소속 기록만 집계합니다(발롱도르·월드베스트 XI는 전체 시즌 합산 유지).',
+          '**대회별 트로피 귀속**: 리그·자국 컵·UCL 트로피와 메달은 해당 대회에서 우리 팀 소속으로 실제 출전 또는 등록된 선수에게만 귀속됩니다(UCL 특별창 영입 선수는 UCL 트로피만 귀속).',
+        ],
+      },
+      {
+        category: '2. 감독 집중 육성(최대 2명) & 잠재력 꿈틀 전조 → 각성 트리거 (`awakeningEngine.ts`, `AwakeningPremonitionModal.tsx`, `GameContext.tsx`, `SquadManagerModal.tsx`, `PitchBoard.tsx`, `PlayerDetailModal.tsx`, `App.tsx`)',
+        items: [
+          '**집중 육성 지정 (OVR 84 이하 현역 최대 2명)**: 스쿼드 관리 및 선수 상세 모달에서 원석 선수를 지정·해제할 수 있으며, 피치와 카드에 절제된 `육성`/`꿈틀` 배지가 표시됩니다.',
+          '**3단계 육성 구조 & 뜬금 각성 억제**: 집중 육성 선수가 주포지션·인접 시너지·감독 궁합·활약을 축적해 궤도에 오르면 1회성 전조 팝업("잠재력이 꿈틀대고 있습니다" + 각성 조건 1줄 힌트)이 노출되고, 이후 강팀전 고평점·MOM·연속 공격포인트(수비/GK 클린시트·고평점)에서 높은 신뢰도로 포텐이 폭발합니다(미지정 선수 무작위 각성 억제 · 클래식 0% · 시즌 0~3명 상한 유지).',
+        ],
+      },
+      {
+        category: '3. 타 구단 핵심 에이스 판매 불가(NFS) 잠금 & 신규 영입 적응기 (`transferEngine.ts`, `chemistryEngine.ts`, `GameContext.tsx`, `TransferMarketModal.tsx`, `PitchBoard.tsx`)',
+        items: [
+          '**핵심 에이스 NFS 잠금 & 3대 예외 해제**: 각 AI 구단의 최상위 1~2옵션(OVR 87+)은 기본 `🔒 판매 불가` 상태로 잠기며, ① 해당 구단 중하위권 추락, ② `🚨 충격 급매물` 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 협상 테이블이 열립니다(동급 핵심 주전 패키지 요구 유지 · 이적시장 몸값/가치 공식 현행 유지).',
+          '**신규 영입 팀 적응기**: 정규 이적시장 합류 선수는 3경기, UCL 특별창 합류 선수는 2경기 동안 `적응 N` 상태(인접 시너지 절반 · 실효 OVR -1)가 적용되며 실제 출전 시 해소됩니다(초기 드래프트 원년 멤버 미적용).',
+        ],
+      },
+      {
+        category: '4. 2D 라이브 중계 터치라인 개입 — 1:1 에이스 전담 마크 & 템포 3단 스위치 (`pitchSimEngine.ts`, `pitchTacticalParams.ts`, `matchEngine.ts`, `staminaEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`)',
+        items: [
+          '**상대 에이스 1:1 전담 마크**: 2D 중계 하단 슬림 터치라인 바(및 하프타임·연장 라커룸)에서 상대 FW/MF 1명과 우리 DF/CDM 1명을 지정하면 타깃의 위협도·득점/도움 비중·xG가 억제되고 2D 피치에서 밀착 추적합니다(트레이드오프: 담당자 체력 소모 증가 · 타 구역 수비 커버 소폭 이완).',
+          '**실시간 템포 3단 스위치 (`🔒 잠그기 | ⚖️ 균형 | 🔥 총공세`)**: 싱글 리그·컵·UCL 및 드림 매치 전반·후반·연장 전 구간에서 원탭 전환이 가능하며, 2D 에이전트 움직임과 잔여 경기 결과 재산출에 즉각 연동됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.2.0',
     codename: '전 모드 안정성 QA 마감 & 모바일(360px~430px) UI · 터치 · 성능 전면 최적화',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '스토리 모드·싱글·멀티플레이·일일/주간 랭킹·커스텀 감독/유니폼 전 영역의 잠재 버그와 엣지케이스를 전수 감사해 수정하고, 작은 스마트폰(360px~430px) 기준 가로 넘침·모달 스크롤·팝오버 위치·2D 캔버스/중계 렌더링 성능을 전면 최적화했습니다.',
     sections: [

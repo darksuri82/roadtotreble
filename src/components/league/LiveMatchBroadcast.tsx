@@ -12,6 +12,7 @@ import {
   Radio,
   Sparkles,
   Star,
+  Target,
   UserCheck,
   Wand2,
   X,
@@ -56,6 +57,8 @@ import type {
   Club,
   LiveHalftimeState,
   LiveSubRecord,
+  LiveTempoMode,
+  LiveTouchlineDirectives,
   MatchEvent,
   PlayerSeasonStats,
   TacticId,
@@ -131,6 +134,12 @@ export interface LiveMatchBroadcastOverride {
     nextBench?: (Player | null)[];
     firstHalfStarters: Player[];
     halftimeSubIds: string[];
+  }) => void;
+  applyLiveTouchlineDirectives?: (params: {
+    minute: number;
+    directives: LiveTouchlineDirectives;
+    firstHalfStarters?: Player[];
+    halftimeSubIds?: string[];
   }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {
@@ -208,6 +217,9 @@ export function LiveMatchBroadcast({
   const applySecondHalfLiveSub = override
     ? override.applySecondHalfLiveSub
     : gameCtx.applySecondHalfLiveSub;
+  const applyLiveTouchlineDirectives = override
+    ? override.applyLiveTouchlineDirectives
+    : gameCtx.applyLiveTouchlineDirectives;
   const enterExtraTimeBreak = override
     ? override.enterExtraTimeBreak
     : gameCtx.enterExtraTimeBreak;
@@ -265,6 +277,9 @@ export function LiveMatchBroadcast({
 
   // Live 2nd-half pause & manual PitchBoard substitution overlay state
   const [liveSubOpen, setLiveSubOpen] = useState(false);
+  const [manMarkPickerOpen, setManMarkPickerOpen] = useState(false);
+  const [draftMarkTargetId, setDraftMarkTargetId] = useState<string>('');
+  const [draftMarkMarkerId, setDraftMarkMarkerId] = useState<string>('');
   const [liveSubPick, setLiveSubPick] = useState<SlotRef | null>(null);
   const [draftStarters, setDraftStarters] = useState<(Player | null)[]>([]);
   const [draftBench, setDraftBench] = useState<(Player | null)[]>([]);
@@ -951,6 +966,12 @@ export function LiveMatchBroadcast({
     }
   }
 
+  const currentTouchline: LiveTouchlineDirectives =
+    halftime.touchlineDirectives ?? {
+      tempo: 'balanced',
+      manMark: null,
+    };
+
   const starterStaminaRows = state.starters.map((player, idx) => {
     const slot = formationSlots[idx];
     if (!player) {
@@ -972,6 +993,8 @@ export function LiveMatchBroadcast({
       tactic: userActiveTactic,
       minutesPlayed: minsOnPitch,
       managerTraitId: state.manager.traitId,
+      tempoMode: currentTouchline.tempo,
+      isManMarking: currentTouchline.manMark?.markerPlayerId === player.id,
     });
     return {
       index: idx,
@@ -1447,6 +1470,246 @@ export function LiveMatchBroadcast({
   const awayStartersForPitch: (Player | null)[] =
     override?.awayStartersOverride ??
     (halftime.isUserHome ? oppActiveStarters : state.starters);
+
+  // v10.3.0: Live Touchline Directives (Tempo 3-step switch + 1v1 Ace Man-Marking)
+  const canUseTouchline =
+    !isSpectator &&
+    !isSecondHalfDone &&
+    Boolean(applyLiveTouchlineDirectives);
+  const myOnPitchStarters = (
+    halftime.isUserHome ? homeStartersForPitch : awayStartersForPitch
+  ).filter((p): p is Player => p !== null);
+  const oppOnPitchStarters = (
+    halftime.isUserHome ? awayStartersForPitch : homeStartersForPitch
+  ).filter((p): p is Player => p !== null);
+
+  const markableOppCandidates = [...oppOnPitchStarters]
+    .filter((p) => p.position === 'FW' || p.position === 'MF')
+    .sort((a, b) => b.ovr - a.ovr);
+  const userMarkerCandidates = [...myOnPitchStarters]
+    .filter(
+      (p) =>
+        p.position === 'DF' ||
+        p.mainPositions.includes('CDM') ||
+        p.position === 'MF',
+    )
+    .sort((a, b) => {
+      const aPri = a.position === 'DF' || a.mainPositions.includes('CDM') ? 1 : 0;
+      const bPri = b.position === 'DF' || b.mainPositions.includes('CDM') ? 1 : 0;
+      return bPri - aPri || b.ovr - a.ovr;
+    });
+
+  const activeManMark = currentTouchline.manMark ?? null;
+  const activeMarkTarget = activeManMark
+    ? oppOnPitchStarters.find((p) => p.id === activeManMark.targetPlayerId) ??
+      null
+    : null;
+  const activeMarkMarker = activeManMark
+    ? myOnPitchStarters.find((p) => p.id === activeManMark.markerPlayerId) ??
+      null
+    : null;
+
+  const handleSetTouchlineTempo = (nextTempo: LiveTempoMode) => {
+    if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
+    if (currentTouchline.tempo === nextTempo) return;
+    applyLiveTouchlineDirectives({
+      minute,
+      directives: {
+        tempo: nextTempo,
+        manMark: currentTouchline.manMark ?? null,
+      },
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+    });
+  };
+
+  const handleOpenManMarkPicker = () => {
+    if (!canUseTouchline) return;
+    if (manMarkPickerOpen) {
+      setManMarkPickerOpen(false);
+      return;
+    }
+    setDraftMarkTargetId(
+      activeMarkTarget?.id ?? markableOppCandidates[0]?.id ?? '',
+    );
+    setDraftMarkMarkerId(
+      activeMarkMarker?.id ?? userMarkerCandidates[0]?.id ?? '',
+    );
+    setManMarkPickerOpen(true);
+  };
+
+  const handleConfirmManMark = () => {
+    if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
+    if (!draftMarkTargetId || !draftMarkMarkerId) return;
+    const tPlayer = markableOppCandidates.find((p) => p.id === draftMarkTargetId);
+    const mPlayer = userMarkerCandidates.find((p) => p.id === draftMarkMarkerId);
+    if (!tPlayer || !mPlayer) return;
+    applyLiveTouchlineDirectives({
+      minute,
+      directives: {
+        tempo: currentTouchline.tempo,
+        manMark: {
+          markerPlayerId: mPlayer.id,
+          markerPlayerName: mPlayer.name,
+          targetPlayerId: tPlayer.id,
+          targetPlayerName: tPlayer.name,
+        },
+      },
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+    });
+    setManMarkPickerOpen(false);
+  };
+
+  const handleClearManMark = () => {
+    if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
+    applyLiveTouchlineDirectives({
+      minute,
+      directives: {
+        tempo: currentTouchline.tempo,
+        manMark: null,
+      },
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+    });
+    setManMarkPickerOpen(false);
+  };
+
+  const touchlineBarNode = canUseTouchline ? (
+    <div className="mt-1.5 rounded-xl border border-slate-800 bg-[#0b1018] px-2 py-1.5 sm:px-2.5 space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#090d13] p-0.5">
+          {(
+            [
+              {
+                id: 'park' as LiveTempoMode,
+                label: '🔒 잠그기',
+                title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
+                activeCls:
+                  'bg-sky-500/20 text-sky-200 border border-sky-400/50',
+              },
+              {
+                id: 'balanced' as LiveTempoMode,
+                label: '⚖️ 균형',
+                title: '기본 전술 템포 유지',
+                activeCls:
+                  'bg-slate-700/70 text-white border border-slate-500/60',
+              },
+              {
+                id: 'all_out' as LiveTempoMode,
+                label: '🔥 총공세',
+                title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
+                activeCls:
+                  'bg-rose-500/20 text-rose-200 border border-rose-400/50',
+              },
+            ] as const
+          ).map((opt) => {
+            const isActive = currentTouchline.tempo === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.title}
+                onClick={() => handleSetTouchlineTempo(opt.id)}
+                className={`rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? opt.activeCls
+                    : 'border border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5 min-w-0">
+          {activeMarkTarget && activeMarkMarker && (
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+              {activeMarkMarker.name} → {activeMarkTarget.name}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleOpenManMarkPicker}
+            title="상대 공격수/미드필더 1명 전담 마크 (담당자 체력 소모↑)"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              activeMarkTarget && activeMarkMarker
+                ? 'border-amber-400/55 bg-amber-500/18 text-amber-200 hover:bg-amber-500/25'
+                : 'border-slate-700 bg-[#111822] text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
+            }`}
+          >
+            <Target className="w-3 h-3 shrink-0" />
+            {activeMarkTarget && activeMarkMarker
+              ? `마크 중`
+              : '에이스 마크'}
+          </button>
+        </div>
+      </div>
+
+      {manMarkPickerOpen && (
+        <div className="rounded-lg border border-slate-700/80 bg-[#0e141d] p-2 space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+            <label className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
+                상대 타깃
+              </span>
+              <select
+                value={draftMarkTargetId}
+                onChange={(e) => setDraftMarkTargetId(e.target.value)}
+                className="flex-1 min-w-0 rounded-md border border-slate-700 bg-[#090d13] px-2 py-1 text-[11px] text-slate-100"
+              >
+                {markableOppCandidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.position} · {p.ovr})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                마크 담당
+              </span>
+              <select
+                value={draftMarkMarkerId}
+                onChange={(e) => setDraftMarkMarkerId(e.target.value)}
+                className="flex-1 min-w-0 rounded-md border border-slate-700 bg-[#090d13] px-2 py-1 text-[11px] text-slate-100"
+              >
+                {userMarkerCandidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.mainPositions[0] ?? p.position} · {p.ovr})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <span className="text-slate-400 break-keep">
+              타깃 위협도·xG 억제 / 담당자 체력 소모↑ · 타 구역 소폭 이완
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeManMark && (
+                <button
+                  type="button"
+                  onClick={handleClearManMark}
+                  className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+                >
+                  해제
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleConfirmManMark}
+                className="rounded-md bg-amber-400 px-2.5 py-1 text-[10px] font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+              >
+                전담 마크 적용
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : null;
 
   const homeManagerTraitForPitch = halftime.isUserHome
     ? state.manager.traitId
@@ -2120,12 +2383,18 @@ export function LiveMatchBroadcast({
                         )
                       : 0
                   }
+                  homeTouchlineDirectives={
+                    halftime.isUserHome ? currentTouchline : undefined
+                  }
+                  awayTouchlineDirectives={
+                    !halftime.isUserHome ? currentTouchline : undefined
+                  }
                   startMinute={phaseClockBounds.startMinute}
                   endMinute={phaseClockBounds.endMinute}
                   half={phaseClockBounds.half}
                   phase={pitchPhase}
                   isFullTime={isSecondHalfDone}
-                  paused={liveSubOpen}
+                  paused={liveSubOpen || manMarkPickerOpen}
                   speed={effectiveSpeed}
                   homePossession={targetHomePoss}
                   homeShots={targetHomeShots}
@@ -2150,6 +2419,7 @@ export function LiveMatchBroadcast({
                   onLiveMetricsChange={handleSimLiveMetricsChange}
                   onHalfComplete={handleSimHalfComplete}
                 />
+                {touchlineBarNode}
               </div>
 
               {/* 2) Live Commentary: directly below 2D pitch on mobile, right column on desktop */}
@@ -2223,6 +2493,8 @@ export function LiveMatchBroadcast({
                 <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-6 gap-1 sm:gap-1.5 tabular-nums">
                   {starterStaminaRows.map((row) => {
                     if (!row.player) return null;
+                    const isMarker =
+                      activeManMark?.markerPlayerId === row.player.id;
                     return (
                       <div
                         key={`live-stam-${row.index}`}
@@ -2231,7 +2503,9 @@ export function LiveMatchBroadcast({
                             ? 'border-rose-500/45 bg-rose-950/20'
                             : row.staminaPct < 55
                               ? 'border-orange-500/35 bg-orange-950/15'
-                              : 'border-slate-800 bg-[#111822]'
+                              : isMarker
+                                ? 'border-amber-400/40 bg-[#14171f]'
+                                : 'border-slate-800 bg-[#111822]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-0.5 text-[9px] sm:text-[10px]">
@@ -2246,6 +2520,11 @@ export function LiveMatchBroadcast({
                         </div>
                         <div className="truncate text-[9px] sm:text-[10px] font-bold text-slate-100">
                           {row.player.name}
+                          {isMarker && (
+                            <span className="ml-0.5 text-[8px] font-black text-amber-300">
+                              마크
+                            </span>
+                          )}
                           {row.isFreshSub && (
                             <span className="ml-0.5 text-[8px] font-black text-sky-300">
                               IN
@@ -2360,6 +2639,8 @@ export function LiveMatchBroadcast({
                     )}
                   </div>
                 </div>
+
+                {touchlineBarNode}
 
                 {/* Assistant Coach Tactical Analysis + Recommended Subs (HT or ET Briefing) */}
                 <div className="rounded-xl border border-amber-500/30 bg-amber-950/15 p-3 space-y-2.5">

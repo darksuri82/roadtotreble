@@ -1,4 +1,5 @@
 import { AwakeningCelebrationModal } from './components/common/AwakeningCelebrationModal';
+import { AwakeningPremonitionModal } from './components/common/AwakeningPremonitionModal';
 import { FfpOpeningNoticeModal } from './components/common/FfpOpeningNoticeModal';
 import { HeaderNav } from './components/common/HeaderNav';
 import { InjuryAlertModal } from './components/common/InjuryAlertModal';
@@ -41,6 +42,7 @@ function GameRouter() {
     dismissFfpOpeningNotice,
     dismissAdaptationAlert,
     dismissAwakeningAlert,
+    dismissPremonitionAlert,
   } = useGame();
 
   const isPlayableSeason =
@@ -70,11 +72,17 @@ function GameRouter() {
     canShowAwakeningPhase && !hasPendingFfpNotice
       ? (state.season?.pendingAwakeningAlerts?.[0] ?? null)
       : null;
+  // v10.3.0: Premonition pops right after awakening (1-time concise notification, never overlapping)
+  const pendingPremonitionAlert =
+    canShowAwakeningPhase && !hasPendingFfpNotice && !pendingAwakeningAlert
+      ? (state.season?.pendingPremonitionAlerts?.[0] ?? null)
+      : null;
   const hasPendingStaffCoach = Boolean(
     isPlayableSeason &&
       !isTransferOpen &&
       !hasPendingFfpNotice &&
       !pendingAwakeningAlert &&
+      !pendingPremonitionAlert &&
       state.season?.staffCoach?.pendingSelection &&
       state.season.staffCoach.offeredCoachIds.length > 0,
   );
@@ -82,6 +90,7 @@ function GameRouter() {
     isPlayableSeason &&
     !hasPendingFfpNotice &&
     !pendingAwakeningAlert &&
+    !pendingPremonitionAlert &&
     !hasPendingStaffCoach &&
     !isTransferOpen
       ? (state.season?.pendingInjuryAlerts ?? [])
@@ -92,6 +101,7 @@ function GameRouter() {
     isPlayableSeason &&
     !hasPendingFfpNotice &&
     !pendingAwakeningAlert &&
+    !pendingPremonitionAlert &&
     !hasPendingStaffCoach &&
     !isTransferOpen &&
     pendingInjuryAlerts.length === 0
@@ -101,6 +111,7 @@ function GameRouter() {
     isPlayableSeason &&
     !hasPendingFfpNotice &&
     !pendingAwakeningAlert &&
+    !pendingPremonitionAlert &&
     !hasPendingStaffCoach &&
     !isTransferOpen &&
     pendingInjuryAlerts.length === 0 &&
@@ -111,6 +122,7 @@ function GameRouter() {
     isPlayableSeason &&
     !hasPendingFfpNotice &&
     !pendingAwakeningAlert &&
+    !pendingPremonitionAlert &&
     !hasPendingStaffCoach &&
     !isTransferOpen &&
     pendingInjuryAlerts.length === 0 &&
@@ -180,6 +192,12 @@ function GameRouter() {
         <AwakeningCelebrationModal
           alert={pendingAwakeningAlert}
           onDismiss={dismissAwakeningAlert}
+        />
+      )}
+      {pendingPremonitionAlert && (
+        <AwakeningPremonitionModal
+          alert={pendingPremonitionAlert}
+          onDismiss={dismissPremonitionAlert}
         />
       )}
       {pendingAdaptationAlert && (
