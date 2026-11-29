@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.3.2';
+export const CURRENT_APP_VERSION = 'v10.3.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.3.3',
+    codename: 'UCL 스쿼드 탭 포메이션 연동 [목록/기록 ↔ 훈련장] & 도트 픽셀 훈련장 통일',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      'UEFA 챔피언스리그(UCL) 대시보드의 [스쿼드] 탭도 정규 리그 [스쿼드/전술] 화면과 동일한 좌측 포메이션·전술 피치 + 우측 [목록 / 기록 ↔ 훈련장] 전환 양식으로 통일해, 챔스 진행 중에도 도트 픽셀 훈련장에서 집중 육성 선수를 실시간 배치·관리할 수 있도록 확장했습니다.',
+    sections: [
+      {
+        category: 'UCL [스쿼드] 탭 포메이션 연동 훈련장 통합 (`UclDashboard.tsx`, `SystemGuideModal.tsx`)',
+        items: [
+          '**리그·UCL 동일 스쿼드/훈련장 양식 통일**: UCL `스쿼드` 탭 좌측에 감독 특성·포메이션·기본 전술·라이브 `PitchBoard`를 배치하고, 우측 상단에 `[목록 / 기록 ↔ 훈련장]` 전환 탭을 추가해 리그와 똑같은 조작감으로 도트 픽셀 훈련장(`TrainingGroundTab`)을 이용할 수 있습니다.',
+          '**UCL 기록 목록 빠른 육성 & 전조 알림 연동**: UCL `목록 / 기록` 카드에도 `⚡꿈틀`·`적응 NG` 배지와 `+ 육성 / ✓ 육성` 원탭 토글을 적용했으며, 전조 활성 선수가 있을 때 상단 UCL `스쿼드` 탭에 `⚡` 알림 배지가 표시됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.3.2',
     codename: '포메이션 연동 [목록/기록 ↔ 훈련장] 우측 탭 통합 & 도트 픽셀 훈련장 배너',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '상단 별도 탭 대신 [스쿼드/전술] 우측 패널을 [목록 / 기록]과 [훈련장]으로 전환할 수 있게 통합해 좌측 포메이션·시너지선을 보면서 실시간으로 집중 육성 원석을 배치할 수 있도록 개편하고, 구단 컬러·감독·훈련 선수 도트 스프라이트가 반영되는 픽셀 훈련장 장면을 추가했습니다.',
     sections: [

@@ -5,6 +5,14 @@
 
 ---
 
+## v10.3.3 — UCL 스쿼드 탭 포메이션 연동 [목록/기록 ↔ 훈련장] & 도트 픽셀 훈련장 통일
+
+- **`UclDashboard.tsx` · `SystemGuideModal.tsx` · `WhatsNewModal.tsx` · `patchNotes.ts`**:
+  - UEFA 챔피언스리그 `스쿼드` 탭을 정규 리그 `SquadManagerModal`과 동일한 좌측 `감독 특성 · 포메이션/전술 · PitchBoard` + 우측 **`[목록 / 기록 ↔ 훈련장]`** 전환 구조로 통일해 챔스 진행 중에도 도트 픽셀 `TrainingGroundTab`에서 집중 육성 선수 2명을 실시간 배치·확인할 수 있도록 확장했습니다.
+  - UCL `목록 / 기록` 카드에 `⚡꿈틀`·`적응 NG` 배지 및 `+ 육성 / ✓ 육성` 원탭 토글을 추가하고, 전조 활성 시 상단 `스쿼드` 탭에 `⚡` 배지를 표시합니다.
+
+---
+
 ## v10.3.2 — 포메이션 연동 [목록/기록 ↔ 훈련장] 우측 패널 통합 & 도트 픽셀 훈련장 장면
 
 - **`SquadManagerModal.tsx` · `TrainingGroundTab.tsx` · `SeasonDashboard.tsx` · `SystemGuideModal.tsx`**:

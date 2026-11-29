@@ -1,6 +1,8 @@
 import {
   Award,
+  Dumbbell,
   FastForward,
+  ListOrdered,
   Loader2,
   Play,
   Radio,
@@ -17,6 +19,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import {
+  isEligibleForFocusedDevelopment,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
+} from '../../engine/awakeningEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -81,6 +87,7 @@ import {
   shouldRenderLiveMatchBroadcast,
 } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
+import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
@@ -170,6 +177,7 @@ export function UclDashboard() {
     setDefaultTactic,
     setNextMatchTactic,
     swapSquadPositions,
+    toggleFocusedDevelopmentPlayer,
     startLiveMatch,
     startSoloStreamMatch,
     cancelSoloStreamMatch,
@@ -182,6 +190,7 @@ export function UclDashboard() {
   } = useGame();
 
   const [tab, setTab] = useState<UclTab>('match');
+  const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('stats');
   const [showLpSummary, setShowLpSummary] = useState(false);
   const [lpFastSimOpen, setLpFastSimOpen] = useState(false);
   const [lpStandingsModalOpen, setLpStandingsModalOpen] = useState(false);
@@ -996,6 +1005,9 @@ export function UclDashboard() {
 
         {/* Clean Unified Navigation Tabs */}
         {(() => {
+          const activePremonitionCount = Object.keys(
+            season.awakeningPremonitions ?? {},
+          ).length;
           const uclNavTabs: [UclTab, string][] = ucl.isDirectR16
             ? [
                 ['match', '경기'],
@@ -1021,13 +1033,18 @@ export function UclDashboard() {
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`shrink-0 flex-1 rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                  className={`shrink-0 flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                     tab === id
                       ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
                       : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
                   }`}
                 >
-                  {label}
+                  <span>{label}</span>
+                  {id === 'squad' && activePremonitionCount > 0 && (
+                    <span className="rounded bg-gradient-to-r from-violet-500 to-cyan-400 px-1 py-px text-[9px] font-black text-white leading-none">
+                      ⚡
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -2526,14 +2543,117 @@ export function UclDashboard() {
         </div>
       )}
 
-      {/* TAB 5: SQUAD & TACTICS (Normalized Pitch Proportions matching Regular League SquadManagerModal) */}
+      {/* TAB 5: SQUAD & TACTICS (Unified Layout matching Regular League SquadManagerModal + Training Ground) */}
       {tab === 'squad' && (() => {
         const uclEditLocked = false;
+        const focusedIds = season.focusedDevelopmentPlayerIds ?? [];
+        const premonitions = season.awakeningPremonitions ?? {};
+        const premonitionCount = Object.keys(premonitions).length;
+        const adaptationMatches = season.playerAdaptationMatches ?? {};
+        const squadPlayers = [...state.starters, ...state.bench].filter(
+          (p): p is Player => p !== null,
+        );
         return (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {/* Left: Compact Formation Pitch (5 cols, max-w-[440px]) */}
-              <div className="lg:col-span-5">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-start">
+              {/* Left: Manager Trait + Formation/Tactic Controls + Live Formation Pitch (5 cols) */}
+              <div className="lg:col-span-5 space-y-3">
+                <ManagerTraitBadgeCard
+                  traitId={state.manager.traitId}
+                  starters={state.starters}
+                  tactic={season.defaultTactic}
+                  formation={state.formation}
+                  compact
+                />
+
+                <div
+                  className={`rounded-xl border border-slate-800 bg-[#0b1018] p-3 space-y-2.5 ${
+                    uclEditLocked ? 'opacity-60' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
+                      <Users className="h-3.5 w-3.5 text-sky-400" />
+                      포메이션 &amp; 기본 전술
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        id="ucl-squad-line-ovr"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2 py-0.5 text-[10.5px] font-bold text-slate-300 tabular-nums"
+                      >
+                        <Zap className="h-3 w-3 text-emerald-400" />
+                        A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
+                        <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
+                        <strong className="text-white">{ratings.effectiveDef}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={uclEditLocked}
+                        onClick={autoOptimizeLineup}
+                        className="rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                      >
+                        자동 최적 배치
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+                    {FORMATION_LIST.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        disabled={uclEditLocked}
+                        title={f.name}
+                        onClick={() => changeFormation(f.id)}
+                        className={`rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed truncate transition-colors ${
+                          state.formation === f.id
+                            ? 'border-sky-400/55 bg-sky-500/18 text-white'
+                            : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                        }`}
+                      >
+                        {f.id === '4-4-2-diamond'
+                          ? '4-4-2◇'
+                          : f.id === '3-5-2-dm'
+                            ? '3-5-2 DM'
+                            : f.id}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pt-1.5 border-t border-slate-800/80 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+                      <Shield className="h-3 w-3 text-amber-400" />
+                      기본 전술
+                    </div>
+                    <div className="grid grid-cols-5 gap-1">
+                      {TACTIC_LIST.map((t) => {
+                        const isMgrPreferred = state.manager.traitId
+                          ? MANAGER_TRAITS[state.manager.traitId]?.synergyTactic === t.id
+                          : false;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            disabled={uclEditLocked}
+                            title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
+                            onClick={() => setDefaultTactic(t.id as TacticId)}
+                            className={`rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                              season.defaultTactic === t.id
+                                ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
+                                : isMgrPreferred
+                                  ? 'border-slate-700 bg-[#111822] text-slate-200 hover:border-slate-500 hover:text-white'
+                                  : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                            }`}
+                          >
+                            {isMgrPreferred && (
+                              <span className="text-amber-300 mr-0.5">★</span>
+                            )}
+                            {t.shortName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="mx-auto max-w-[440px]">
                   <PitchBoard
                     formation={state.formation}
@@ -2569,250 +2689,272 @@ export function UclDashboard() {
                 </div>
               </div>
 
-              {/* Right: Formation & Tactic Controls + Manager Trait + 16-Player UCL Squad Summary (7 cols) */}
-              <div className="lg:col-span-7 space-y-4">
-                <div
-                  className={`rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-3 ${
-                    uclEditLocked ? 'opacity-60' : ''
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-white">
-                      <Users className="h-4 w-4 text-sky-400" />
-                      포메이션 &amp; 기본 전술
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        id="ucl-squad-line-ovr"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1 text-xs font-bold text-slate-300 tabular-nums"
-                      >
-                        <Zap className="h-3.5 w-3.5 text-emerald-400" />
-                        A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
-                        <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
-                        <strong className="text-white">{ratings.effectiveDef}</strong>
+              {/* Right: Switchable [목록 / 기록 | 훈련장] Panel beside Live Formation (7 cols) */}
+              <div className="lg:col-span-7 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setSquadRightTab('stats')}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'stats'
+                          ? 'border-sky-400/50 bg-slate-800 text-white shadow-xs'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <ListOrdered className="w-3.5 h-3.5 text-sky-400" />
+                      목록 / 기록
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                        ({squadPlayers.length})
                       </span>
-                      <button
-                        type="button"
-                        disabled={uclEditLocked}
-                        onClick={autoOptimizeLineup}
-                        className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        자동 최적 배치
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                    {FORMATION_LIST.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        disabled={uclEditLocked}
-                        title={f.name}
-                        onClick={() => changeFormation(f.id)}
-                        className={`rounded-lg border py-1.5 px-1 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed truncate transition-colors ${
-                          state.formation === f.id
-                            ? 'border-sky-400/55 bg-sky-500/18 text-white'
-                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSquadRightTab('training')}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'training'
+                          ? premonitionCount > 0
+                            ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100 shadow-[0_0_12px_-3px_rgba(139,92,246,0.65)]'
+                            : 'border-teal-400/50 bg-teal-950/60 text-teal-100 shadow-xs'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Dumbbell
+                        className={`w-3.5 h-3.5 ${
+                          premonitionCount > 0 ? 'text-cyan-300' : 'text-teal-300'
+                        }`}
+                      />
+                      훈련장
+                      <span
+                        className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
+                          premonitionCount > 0
+                            ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
+                            : 'bg-teal-500/20 text-teal-200'
                         }`}
                       >
-                        {f.id === '4-4-2-diamond'
-                          ? '4-4-2◇'
-                          : f.id === '3-5-2-dm'
-                            ? '3-5-2 DM'
-                            : f.id}
-                      </button>
-                    ))}
+                        {premonitionCount > 0
+                          ? `⚡${premonitionCount}`
+                          : `${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS}`}
+                      </span>
+                    </button>
                   </div>
-                  <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300">
-                      <Shield className="h-3.5 w-3.5 text-amber-400" />
-                      기본 전술
+
+                  {squadRightTab === 'stats' && (
+                    <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                      이름 클릭 시 대회별 상세 기록
+                    </span>
+                  )}
+                </div>
+
+                {squadRightTab === 'training' ? (
+                  <TrainingGroundTab
+                    starters={state.starters}
+                    bench={state.bench}
+                    formation={state.formation}
+                    chemistry={chemistry}
+                    managerTraitId={state.manager.traitId}
+                    managerName={state.manager.name}
+                    managerAvatar={state.manager.avatar}
+                    userClub={state.userClub}
+                    staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                    focusedPlayerIds={focusedIds}
+                    awakeningProgressByPlayerId={
+                      season.awakeningProgressByPlayerId ?? {}
+                    }
+                    awakeningPremonitions={premonitions}
+                    awakenedPlayers={season.awakenedPlayers ?? {}}
+                    allPlayerStats={season.allPlayerStats ?? {}}
+                    editLocked={uclEditLocked}
+                    onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
+                    onInspectPlayer={(playerId) => openPlayerById(playerId)}
+                  />
+                ) : (
+                  /* 16-Player UCL Squad Stats List */
+                  <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-black text-white">
+                        내 16인 스쿼드 UCL 기록 요약
+                      </span>
+                      <span className="text-[10.5px] text-slate-400 tabular-nums">
+                        집중 육성 {focusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-5 gap-1">
-                      {TACTIC_LIST.map((t) => {
-                        const isMgrPreferred = state.manager.traitId
-                          ? MANAGER_TRAITS[state.manager.traitId]?.synergyTactic === t.id
-                          : false;
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {squadPlayers.map((p, idx) => {
+                        const st =
+                          season.uclPlayerStats[p.id] ??
+                          season.uclPlayerStats[`${USER_CLUB_ID}::${p.id}`];
+                        const isStarter = idx < 11;
+                        const slotSyn = isStarter
+                          ? chemistry.slotSynergies[idx]
+                          : undefined;
+                        const cond = season.playerConditions?.[p.id] ?? null;
+                        const ovrBreakdown = computeFullPlayerOvrBreakdown({
+                          baseOvr: p.ovr,
+                          synergyBonus: slotSyn?.totalBonus ?? 0,
+                          condition: cond,
+                        });
+                        const isFocused = focusedIds.includes(p.id);
+                        const hasPremonition = Boolean(premonitions[p.id]);
+                        const adaptRem = adaptationMatches[p.id] ?? 0;
+                        const canFocus = isEligibleForFocusedDevelopment(
+                          p,
+                          season.awakenedPlayers,
+                        );
                         return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            disabled={uclEditLocked}
-                            title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
-                            onClick={() => setDefaultTactic(t.id as TacticId)}
-                            className={`rounded-lg border py-1.5 text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed transition-colors ${
-                              season.defaultTactic === t.id
-                                ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
-                                : isMgrPreferred
-                                  ? 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500 hover:text-white'
-                                  : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
+                          <div
+                            key={`ucl-sq-${p.id}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-2 text-xs tabular-nums"
                           >
-                            {isMgrPreferred && (
-                              <span className="text-amber-300 mr-0.5">★</span>
-                            )}
-                            {t.shortName}
-                          </button>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold shrink-0 ${
+                                  isStarter
+                                    ? 'bg-sky-500/20 text-sky-300'
+                                    : 'bg-slate-800 text-slate-400'
+                                }`}
+                              >
+                                {isStarter ? '선발' : '벤치'}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <CountryFlagSvg
+                                    code={p.nationalityCode}
+                                    nationality={p.nationality}
+                                    size="xs"
+                                  />
+                                  <PlayerNameButton
+                                    onClick={() => openPlayerById(p.id, st)}
+                                    className="font-bold text-slate-100"
+                                  >
+                                    {p.name}
+                                  </PlayerNameButton>
+                                  {hasPremonition && (
+                                    <span className="rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
+                                      ⚡꿈틀
+                                    </span>
+                                  )}
+                                  {adaptRem > 0 && (
+                                    <span className="rounded bg-sky-500/15 border border-sky-400/35 px-1 py-px text-[9px] font-bold text-sky-200 whitespace-nowrap">
+                                      적응 {adaptRem}G
+                                    </span>
+                                  )}
+                                  {canFocus && !uclEditLocked && (
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        !isFocused &&
+                                        focusedIds.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS
+                                      }
+                                      onClick={() => toggleFocusedDevelopmentPlayer(p.id)}
+                                      className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap transition-colors ${
+                                        isFocused
+                                          ? 'border-teal-400/60 bg-teal-500/20 text-teal-200 hover:bg-teal-500/30 cursor-pointer'
+                                          : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
+                                            ? 'border-slate-700 bg-slate-900 text-slate-400 hover:border-teal-400/50 hover:text-teal-200 cursor-pointer'
+                                            : 'border-slate-800 bg-slate-900/50 text-slate-600 cursor-not-allowed'
+                                      }`}
+                                      title={
+                                        isFocused
+                                          ? '집중 육성 해제'
+                                          : '집중 육성 지정 (OVR 84 이하 최대 2명)'
+                                      }
+                                    >
+                                      {isFocused ? '✓ 육성' : '+ 육성'}
+                                    </button>
+                                  )}
+                                  {(() => {
+                                    if (!cond) return null;
+                                    const inj = isPlayerActivelyInjured(cond);
+                                    const mt = getMoraleTier(cond.morale);
+                                    return (
+                                      <>
+                                        {inj && cond.injury && (
+                                          <PixelStatusIcon
+                                            variant="injury"
+                                            size={11}
+                                            title={getInjuryTooltip(cond.injury)}
+                                          />
+                                        )}
+                                        {mt === 'ecstatic' && (
+                                          <PixelStatusIcon
+                                            variant="morale_high"
+                                            size={11}
+                                            title={`사기 ${getMoraleLabel(cond.morale)}`}
+                                          />
+                                        )}
+                                        {mt === 'frozen' && (
+                                          <PixelStatusIcon
+                                            variant="morale_low"
+                                            size={11}
+                                            title={`사기 ${getMoraleLabel(cond.morale)}`}
+                                          />
+                                        )}
+                                      </>
+                                    );
+                                  })()}
+                                </div>
+                                <div
+                                  className="text-[10px] text-slate-500 flex flex-wrap items-center gap-1"
+                                  title={ovrBreakdown.summaryLine}
+                                >
+                                  <span>
+                                    {formatMainPositions(p)} · OVR {p.ovr}
+                                  </span>
+                                  {ovrBreakdown.synergyBonus > 0 && (
+                                    <span className="font-bold text-emerald-300">
+                                      +{ovrBreakdown.synergyBonus}
+                                    </span>
+                                  )}
+                                  {ovrBreakdown.moraleBonus !== 0 && (
+                                    <span
+                                      className={`font-bold ${
+                                        ovrBreakdown.moraleBonus > 0
+                                          ? 'text-amber-300'
+                                          : 'text-sky-300'
+                                      }`}
+                                    >
+                                      {ovrBreakdown.moraleBonus > 0
+                                        ? `+${ovrBreakdown.moraleBonus}`
+                                        : ovrBreakdown.moraleBonus}
+                                    </span>
+                                  )}
+                                  {ovrBreakdown.isUnavailableInjured ? (
+                                    <span className="font-bold text-rose-400">
+                                      (결장)
+                                    </span>
+                                  ) : (
+                                    ovrBreakdown.injuryPenalty < 0 && (
+                                      <span className="font-bold text-rose-400">
+                                        {ovrBreakdown.injuryPenalty}
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right text-[11px] text-slate-300 shrink-0">
+                              <div>
+                                {st?.appearances ?? 0}경기 ·{' '}
+                                <strong className="text-amber-300">
+                                  {st?.goals ?? 0}G {st?.assists ?? 0}A
+                                </strong>
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                평점{' '}
+                                {st && st.appearances > 0
+                                  ? st.avgRating.toFixed(1)
+                                  : '-'}
+                              </div>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
                   </div>
-                </div>
-
-            <ManagerTraitBadgeCard
-              traitId={state.manager.traitId}
-              starters={state.starters}
-              tactic={season.defaultTactic}
-              formation={state.formation}
-              compact
-            />
-
-            {/* Compact 16-Player UCL Squad Stats List */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-black text-white">
-                  내 16인 스쿼드 UCL 기록 요약
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  이름 클릭 시 대회별 상세 기록
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 max-h-72 overflow-y-auto pr-1">
-                {[...state.starters, ...state.bench]
-                  .filter((p): p is Player => p !== null)
-                  .map((p, idx) => {
-                    const st =
-                      season.uclPlayerStats[p.id] ??
-                      season.uclPlayerStats[`${USER_CLUB_ID}::${p.id}`];
-                    const isStarter = idx < 11;
-                    const slotSyn = isStarter
-                      ? chemistry.slotSynergies[idx]
-                      : undefined;
-                    const cond = season.playerConditions?.[p.id] ?? null;
-                    const ovrBreakdown = computeFullPlayerOvrBreakdown({
-                      baseOvr: p.ovr,
-                      synergyBonus: slotSyn?.totalBonus ?? 0,
-                      condition: cond,
-                    });
-                    return (
-                      <div
-                        key={`ucl-sq-${p.id}-${idx}`}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-1.5 text-xs tabular-nums"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
-                              isStarter
-                                ? 'bg-sky-500/20 text-sky-300'
-                                : 'bg-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {isStarter ? '선발' : '벤치'}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <CountryFlagSvg
-                                code={p.nationalityCode}
-                                nationality={p.nationality}
-                                size="xs"
-                              />
-                              <PlayerNameButton
-                                onClick={() => openPlayerById(p.id, st)}
-                                className="font-bold text-slate-100"
-                              >
-                                {p.name}
-                              </PlayerNameButton>
-                              {(() => {
-                                if (!cond) return null;
-                                const inj = isPlayerActivelyInjured(cond);
-                                const mt = getMoraleTier(cond.morale);
-                                return (
-                                  <>
-                                    {inj && cond.injury && (
-                                      <PixelStatusIcon
-                                        variant="injury"
-                                        size={11}
-                                        title={getInjuryTooltip(cond.injury)}
-                                      />
-                                    )}
-                                    {mt === 'ecstatic' && (
-                                      <PixelStatusIcon
-                                        variant="morale_high"
-                                        size={11}
-                                        title={`사기 ${getMoraleLabel(cond.morale)}`}
-                                      />
-                                    )}
-                                    {mt === 'frozen' && (
-                                      <PixelStatusIcon
-                                        variant="morale_low"
-                                        size={11}
-                                        title={`사기 ${getMoraleLabel(cond.morale)}`}
-                                      />
-                                    )}
-                                  </>
-                                );
-                              })()}
-                            </div>
-                            <div
-                              className="text-[10px] text-slate-500 flex flex-wrap items-center gap-1"
-                              title={ovrBreakdown.summaryLine}
-                            >
-                              <span>
-                                {formatMainPositions(p)} · OVR {p.ovr}
-                              </span>
-                              {ovrBreakdown.synergyBonus > 0 && (
-                                <span className="font-bold text-emerald-300">
-                                  +{ovrBreakdown.synergyBonus}
-                                </span>
-                              )}
-                              {ovrBreakdown.moraleBonus !== 0 && (
-                                <span
-                                  className={`font-bold ${
-                                    ovrBreakdown.moraleBonus > 0
-                                      ? 'text-amber-300'
-                                      : 'text-sky-300'
-                                  }`}
-                                >
-                                  {ovrBreakdown.moraleBonus > 0
-                                    ? `+${ovrBreakdown.moraleBonus}`
-                                    : ovrBreakdown.moraleBonus}
-                                </span>
-                              )}
-                              {ovrBreakdown.isUnavailableInjured ? (
-                                <span className="font-bold text-rose-400">
-                                  (결장)
-                                </span>
-                              ) : (
-                                ovrBreakdown.injuryPenalty < 0 && (
-                                  <span className="font-bold text-rose-400">
-                                    {ovrBreakdown.injuryPenalty}
-                                  </span>
-                                )
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-right text-[11px] text-slate-300 shrink-0">
-                          <div>
-                            {st?.appearances ?? 0}경기 ·{' '}
-                            <strong className="text-amber-300">
-                              {st?.goals ?? 0}G {st?.assists ?? 0}A
-                            </strong>
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            평점{' '}
-                            {st && st.appearances > 0
-                              ? st.avgRating.toFixed(1)
-                              : '-'}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                )}
               </div>
             </div>
-          </div>
-        </div>
           </div>
         );
       })()}
