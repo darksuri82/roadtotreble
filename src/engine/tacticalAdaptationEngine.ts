@@ -47,6 +47,25 @@ export function createInitialTacticalAdaptationState(): TacticalAdaptationState 
   };
 }
 
+/**
+ * Seeds mild initial tactical exposure (~3 recent matches equivalent) for a defending league champion
+ * entering Dynasty Season 2 or 3, reflecting opponents studying the champion's title-winning blueprint.
+ */
+export function createDefendingChampionTacticalAdaptationState(
+  formation: FormationId,
+  tactic: TacticId,
+): TacticalAdaptationState {
+  return {
+    history: [
+      { formation, tactic, round: 0, competition: 'league' },
+      { formation, tactic, round: 0, competition: 'league' },
+      { formation, tactic, round: 0, competition: 'league' },
+    ],
+    highestAlertedTier: 'low',
+    pendingAlert: null,
+  };
+}
+
 export interface TacticalExposureEvaluation {
   rawExposureScore: number; // 0..100 before coach mitigation
   exposureScore: number; // 0..100 effective exposure

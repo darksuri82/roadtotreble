@@ -27,6 +27,8 @@ import {
   normalizeClubProfile,
   saveClubPreset,
 } from '../../utils/clubPresets';
+import { loadLegacyState } from '../../engine/legacyEngine';
+import { ManagerCareerBanner } from '../legacy/ManagerCareerBanner';
 import { JerseySvg } from './JerseySvg';
 import {
   GENDER_OPTIONS,
@@ -804,6 +806,11 @@ export function ProfileCustomizerModal({
               </div>
             </div>
           </div>
+
+          <ManagerCareerBanner
+            profile={loadLegacyState().careerProfile}
+            compact
+          />
         </div>
 
         {/* Footer */}

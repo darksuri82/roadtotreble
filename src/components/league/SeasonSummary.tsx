@@ -50,6 +50,7 @@ import {
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
+import { buildDynastyHallOfFameEntryFromState } from '../../store/dynastyReducerHelpers';
 import type {
   BestXiEntry,
   Club,
@@ -236,8 +237,10 @@ export function SeasonSummary() {
     globalTop15Celebration,
     dismissGlobalTop15Celebration,
     lastGlobalSubmitResult,
+    lastDynastySubmitResult,
     globalRankingsVersion,
     archiveCurrentSeasonNow,
+    enterDynastyOffseason,
     markCupCelebrated,
     resetGame,
   } = useGame();
@@ -721,6 +724,7 @@ export function SeasonSummary() {
               )}
 
               {!isStoryMode &&
+                (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 1 &&
                 (season.legacyArchived ? (
                   <button
                     type="button"
@@ -739,9 +743,41 @@ export function SeasonSummary() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
                   >
                     <Crown className="w-3.5 h-3.5 text-amber-300" />
-                    명예의 전당 수동 등록
+                    명예의 전당 수동 등록 (시즌 1 단판)
                   </button>
                 ) : null)}
+
+              {/* v11.0.0: 3-Season Dynasty Continuation CTA (after Season 1 or Season 2 UCL completion) */}
+              {!isStoryMode &&
+                !canStartUcl &&
+                Boolean(season.ucl?.completed) &&
+                (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) < 3 && (
+                  <button
+                    id="continue-dynasty-offseason-btn"
+                    type="button"
+                    onClick={enterDynastyOffseason}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
+                  >
+                    <Crown className="w-4 h-4" />
+                    다음 시즌 왕조 이어가기 (시즌{' '}
+                    {(season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) + 1}
+                    /3)
+                  </button>
+                )}
+
+              {/* v11.0.0: Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}
+              {!isStoryMode &&
+                Boolean(season.ucl?.completed) &&
+                (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 3 && (
+                  <button
+                    type="button"
+                    onClick={() => openLegacyModal('dynasty_ranking')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
+                  >
+                    <Crown className="w-4 h-4 text-amber-300" />
+                    👑 글로벌 왕조 랭킹 보기 →
+                  </button>
+                )}
 
               {!isStoryMode && (
                 <button
@@ -799,6 +835,130 @@ export function SeasonSummary() {
           </div>
         </div>
       </section>
+
+      {/* v11.0.0: Season 3 Dynasty Final Summary Card */}
+      {!isStoryMode &&
+        Boolean(season.ucl?.completed) &&
+        (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 3 &&
+        (() => {
+          const dynEntry = buildDynastyHallOfFameEntryFromState({
+            state,
+            ratings,
+            chemistry,
+          });
+          if (!dynEntry) return null;
+          const submitRes =
+            lastDynastySubmitResult?.dynastyRunId === dynEntry.dynastyRunId
+              ? lastDynastySubmitResult.result
+              : null;
+          return (
+            <section className="rounded-2xl border border-amber-400/45 bg-gradient-to-br from-amber-950/25 via-[#111822] to-[#0b1018] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-lg font-black text-slate-950 shadow-md">
+                    {dynEntry.dynastyScore.grade}
+                  </span>
+                  <div>
+                    <div className="text-[11px] font-extrabold text-amber-300">
+                      👑 3시즌 왕조 최종 결산 · {dynEntry.totalTrophies}관왕
+                      {dynEntry.hasLeagueThreepeat ? ' · 리그 쓰리핏' : ''}
+                      {dynEntry.hasUclThreepeat ? ' · UCL 쓰리핏' : ''}
+                    </div>
+                    <div className="font-display text-2xl sm:text-3xl font-black text-white tabular-nums">
+                      {dynEntry.dynastyScore.totalScore.toLocaleString()} PTS
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {submitRes?.ok && submitRes.entered && submitRes.rank && (
+                    <span className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 font-extrabold text-emerald-200">
+                      🌍 글로벌 주간 왕조 랭킹 #{submitRes.rank} 등재!
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openLegacyModal('dynasty_ranking')}
+                    className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+                  >
+                    👑 주간 왕조 랭킹 TOP 30 →
+                  </button>
+                </div>
+              </div>
+
+              {/* 3-Season Progress Chips */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {dynEntry.seasonSnapshots.map((sn) => (
+                  <div
+                    key={sn.seasonNumber}
+                    className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-amber-300">
+                        시즌 {sn.seasonNumber}/3
+                      </span>
+                      <span className="font-bold text-white tabular-nums">
+                        {sn.seasonScore.totalScore.toLocaleString()} PTS
+                      </span>
+                    </div>
+                    <div className="text-slate-200 font-bold">
+                      리그 {sn.finalLeagueRank}위 ({sn.leaguePoints}점) · 컵 {sn.cupResultLabel} · UCL {sn.uclResultLabel}
+                    </div>
+                    <div className="text-[10.5px] text-slate-400">
+                      평균 OVR {sn.teamAvgOvr.toFixed(1)} · 각성 {sn.awakenedCountThisSeason}명
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Dynasty Continuity Bonuses */}
+              {dynEntry.dynastyScore.bonusDetails.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {dynEntry.dynastyScore.bonusDetails.map((b) => (
+                    <span
+                      key={b}
+                      className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200"
+                    >
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* 3-Season Cumulative User-Club Best XI */}
+              {dynEntry.dynastyBestXi.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-white">
+                    ⭐ 3시즌 통산 베스트 11 (우리 팀 소속 누적 기록 기준)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
+                    {dynEntry.dynastyBestXi.map((slot) => (
+                      <div
+                        key={`dxi-${slot.slotIndex}-${slot.stats.playerId}`}
+                        className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate">
+                            <span className="text-amber-300 mr-1">{slot.slotLabel}</span>
+                            {slot.stats.playerName}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {slot.stats.seasonsPlayed}시즌 · {slot.stats.appearances}경기 ·{' '}
+                            {slot.stats.position === 'GK' || slot.stats.position === 'DF'
+                              ? `${slot.stats.cleanSheets}CS`
+                              : `${slot.stats.goals}G ${slot.stats.assists}A`}
+                          </div>
+                        </div>
+                        <span className="font-display text-sm font-black text-emerald-300 tabular-nums shrink-0">
+                          {slot.stats.avgRating.toFixed(1)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
       {/* Season Score Breakdown Card (with Individual Awards Bonus!) */}
       {score && (

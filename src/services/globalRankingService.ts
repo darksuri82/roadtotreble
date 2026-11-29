@@ -25,6 +25,15 @@ import type {
 import { DEFAULT_MANAGER_AVATAR, DEFAULT_MANAGER_NAME } from '../types/game';
 import type { Club, JerseyPattern, LeagueId, TacticId } from '../types/league';
 import type {
+  DynastyBestXiSlot,
+  DynastyGrade,
+  DynastyHallOfFameEntry,
+  DynastyScoreBreakdown,
+  DynastySeasonSnapshot,
+  GlobalDynastyRankingEntry,
+  GlobalDynastySubmitResult,
+} from '../types/dynasty';
+import type {
   GlobalHofRankingEntry,
   GlobalRankingSubmitResult,
   GlobalSquadSnapshot,
@@ -37,6 +46,8 @@ import type { Player, PlaystyleId, Position, SubPosition } from '../types/player
 export const GLOBAL_DAILY_TOP_LIMIT = 20;
 export const GLOBAL_WEEKLY_TOP_LIMIT = 10;
 export const GLOBAL_PAST_DAY_ARCHIVE_LIMIT = 3;
+export const GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT = 30;
+export const GLOBAL_DYNASTY_RULE_ERA = 'v11.0';
 /** Backward-compatible alias now equal to GLOBAL_DAILY_TOP_LIMIT (20). */
 export const GLOBAL_TOP15_LIMIT = GLOBAL_DAILY_TOP_LIMIT;
 export const GLOBAL_RANKING_RULE_ERA = HOF_RULE_ERA_V9;
@@ -1607,3 +1618,588 @@ export function markGlobalTop15Celebrated(runId: string): void {
     // Ignore storage errors
   }
 }
+
+// =============================================================================
+// v11.0.0 Global 3-Season Dynasty Rankings (Weekly Reset Monday 00:00 KST · TOP 30)
+// Completely isolated from single-season `global_hof_rankings`.
+// =============================================================================
+
+export function compareGlobalDynastyEntries(
+  a: Pick<
+    GlobalDynastyRankingEntry,
+    'dynastyScore' | 'trebleCount' | 'uclTitles' | 'totalTrophies' | 'achievedAt' | 'id'
+  >,
+  b: Pick<
+    GlobalDynastyRankingEntry,
+    'dynastyScore' | 'trebleCount' | 'uclTitles' | 'totalTrophies' | 'achievedAt' | 'id'
+  >,
+): number {
+  if (b.dynastyScore !== a.dynastyScore) return b.dynastyScore - a.dynastyScore;
+  if (b.trebleCount !== a.trebleCount) return b.trebleCount - a.trebleCount;
+  if (b.uclTitles !== a.uclTitles) return b.uclTitles - a.uclTitles;
+  if (b.totalTrophies !== a.totalTrophies) return b.totalTrophies - a.totalTrophies;
+  const aMs = Date.parse(a.achievedAt);
+  const bMs = Date.parse(b.achievedAt);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && aMs !== bMs) {
+    return aMs - bMs;
+  }
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * Pure mirror of the PostgreSQL `submit_global_dynasty_ranking` Weekly TOP 30 cap & auto-prune rules.
+ */
+export function applyWeeklyDynastyTop30Logic(
+  existing: readonly GlobalDynastyRankingEntry[],
+  candidate: GlobalDynastyRankingEntry,
+  activeWeekStartKey: string,
+): {
+  nextEntries: GlobalDynastyRankingEntry[];
+  result: GlobalDynastySubmitResult;
+} {
+  const weekExisting = existing
+    .filter((e) => e.rankingWeekStart === activeWeekStartKey)
+    .sort(compareGlobalDynastyEntries)
+    .slice(0, GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT)
+    .map((e, idx) => ({ ...e, rank: idx + 1 }));
+
+  const existingCutoff =
+    weekExisting.length > 0
+      ? weekExisting[weekExisting.length - 1].dynastyScore
+      : null;
+
+  if (candidate.seasonSummaries.length !== 3) {
+    return {
+      nextEntries: weekExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: weekExisting.length,
+        prunedCount: 0,
+        weekStartKey: activeWeekStartKey,
+        error: '3시즌 완주 기록만 글로벌 왕조 랭킹에 등록할 수 있습니다.',
+      },
+    };
+  }
+
+  if (candidate.finalSquadSnapshot.fullFiveLeaguePool !== true) {
+    return {
+      nextEntries: weekExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: weekExisting.length,
+        prunedCount: 0,
+        weekStartKey: activeWeekStartKey,
+        error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+      },
+    };
+  }
+
+  const dup = weekExisting.find((e) => e.dynastyRunId === candidate.dynastyRunId);
+  if (dup) {
+    return {
+      nextEntries: weekExisting,
+      result: {
+        ok: true,
+        entered: dup.rank <= GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT,
+        rank: dup.rank,
+        alreadyExists: true,
+        cutoffScore: existingCutoff,
+        totalCount: weekExisting.length,
+        prunedCount: 0,
+        weekStartKey: activeWeekStartKey,
+      },
+    };
+  }
+
+  const normalizedCandidate: GlobalDynastyRankingEntry = {
+    ...candidate,
+    rankingWeekStart: activeWeekStartKey,
+  };
+  const combined = [...weekExisting, normalizedCandidate].sort(
+    compareGlobalDynastyEntries,
+  );
+  const top30 = combined
+    .slice(0, GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT)
+    .map((e, idx) => ({ ...e, rank: idx + 1 }));
+  const placed = top30.find((e) => e.dynastyRunId === candidate.dynastyRunId);
+  const prunedCount = placed ? Math.max(0, combined.length - top30.length) : 0;
+  const cutoffScore =
+    top30.length > 0 ? top30[top30.length - 1].dynastyScore : null;
+
+  return {
+    nextEntries: top30,
+    result: {
+      ok: true,
+      entered: Boolean(placed),
+      rank: placed ? placed.rank : null,
+      alreadyExists: false,
+      cutoffScore,
+      totalCount: top30.length,
+      prunedCount,
+      weekStartKey: activeWeekStartKey,
+    },
+  };
+}
+
+export function buildDynastySubmissionPayload(entry: DynastyHallOfFameEntry) {
+  const starters = entry.finalStarters
+    .slice(0, 11)
+    .map((p) => serializePlayerForSnapshot(p));
+  const bench = entry.finalBench
+    .slice(0, 5)
+    .map((p) => serializePlayerForSnapshot(p));
+
+  return {
+    dynasty_run_id: entry.dynastyRunId,
+    rule_era: entry.ruleEra || GLOBAL_DYNASTY_RULE_ERA,
+    dynasty_score: Math.round(entry.dynastyScore.totalScore),
+    grade: entry.dynastyScore.grade,
+    club_name: entry.userClub.name,
+    manager_name: entry.managerName || DEFAULT_MANAGER_NAME,
+    league_id: entry.leagueId,
+    league_korean_name: entry.leagueKoreanName,
+    total_trophies: entry.totalTrophies,
+    league_titles: entry.leagueTitles,
+    cup_titles: entry.cupTitles,
+    ucl_titles: entry.uclTitles,
+    treble_count: entry.trebleCount,
+    has_league_threepeat: entry.hasLeagueThreepeat,
+    has_ucl_threepeat: entry.hasUclThreepeat,
+    awakened_count: entry.awakenedCount,
+    youth_awakened_count: entry.youthAwakenedCount,
+    formation: entry.formation,
+    default_tactic: entry.defaultTactic,
+    manager_trait_id: entry.managerTraitId,
+    manager_rating: Math.round(entry.managerRating || 88),
+    team_avg_ovr: Math.round(entry.finalTeamAvgOvr * 10) / 10,
+    chemistry: Math.round(entry.finalChemistry),
+    club_profile: entry.userClub,
+    manager_avatar: entry.managerAvatar ?? DEFAULT_MANAGER_AVATAR,
+    season_summaries: entry.seasonSnapshots,
+    dynasty_best_xi: entry.dynastyBestXi,
+    score_breakdown: entry.dynastyScore,
+    final_squad_snapshot: {
+      ruleEra: entry.ruleEra || GLOBAL_DYNASTY_RULE_ERA,
+      fullFiveLeaguePool: entry.fullFiveLeaguePool,
+      starters,
+      bench,
+    },
+    achieved_at: entry.completedAt,
+  };
+}
+
+interface RawGlobalDynastyRow {
+  id: string;
+  dynasty_run_id: string;
+  rule_era?: string | null;
+  ranking_week_start?: string | null;
+  dynasty_score: number;
+  grade: string;
+  club_name: string;
+  manager_name: string;
+  league_id: string;
+  league_korean_name: string;
+  total_trophies: number;
+  league_titles: number;
+  cup_titles: number;
+  ucl_titles: number;
+  treble_count: number;
+  has_league_threepeat: boolean;
+  has_ucl_threepeat: boolean;
+  awakened_count: number;
+  youth_awakened_count: number;
+  formation: string;
+  default_tactic: string;
+  manager_trait_id: string | null;
+  manager_rating: number;
+  team_avg_ovr: number | string;
+  chemistry: number;
+  club_profile: unknown;
+  manager_avatar: unknown;
+  season_summaries: unknown;
+  dynasty_best_xi: unknown;
+  score_breakdown: unknown;
+  final_squad_snapshot: unknown;
+  achieved_at: string;
+}
+
+function mapRawDynastyRow(
+  row: RawGlobalDynastyRow,
+  rank: number,
+): GlobalDynastyRankingEntry {
+  const clubProfile = sanitizeClubProfile(row.club_profile, row.club_name || '구단');
+  const rawAvatar =
+    row.manager_avatar && typeof row.manager_avatar === 'object'
+      ? (row.manager_avatar as Partial<ManagerAvatarConfig>)
+      : {};
+  const managerAvatar = normalizeAvatarForGender({
+    ...DEFAULT_MANAGER_AVATAR,
+    ...rawAvatar,
+  });
+  const leagueId: LeagueId = isValidLeagueId(row.league_id) ? row.league_id : 'epl';
+  const formation: FormationId = isValidFormation(row.formation) ? row.formation : '4-3-3';
+  const defaultTactic: TacticId = isValidTactic(row.default_tactic) ? row.default_tactic : 'balanced';
+  const managerTraitId: ManagerTraitId | null = isValidManagerTrait(row.manager_trait_id)
+    ? row.manager_trait_id
+    : null;
+
+  const snapRaw =
+    row.final_squad_snapshot && typeof row.final_squad_snapshot === 'object'
+      ? (row.final_squad_snapshot as Partial<GlobalSquadSnapshot>)
+      : {};
+  const finalSquadSnapshot: GlobalSquadSnapshot = {
+    ruleEra: typeof snapRaw.ruleEra === 'string' ? snapRaw.ruleEra : GLOBAL_DYNASTY_RULE_ERA,
+    fullFiveLeaguePool: snapRaw.fullFiveLeaguePool === true,
+    starters: Array.isArray(snapRaw.starters) ? snapRaw.starters : [],
+    bench: Array.isArray(snapRaw.bench) ? snapRaw.bench : [],
+  };
+
+  const validGrades = new Set<DynastyGrade>(['S++', 'S+', 'S', 'A+', 'A', 'B+', 'B', 'C']);
+  const grade: DynastyGrade = validGrades.has(row.grade as DynastyGrade)
+    ? (row.grade as DynastyGrade)
+    : 'A';
+
+  return {
+    id: row.id,
+    dynastyRunId: row.dynasty_run_id,
+    ruleEra: row.rule_era || GLOBAL_DYNASTY_RULE_ERA,
+    rankingWeekStart: row.ranking_week_start || getKstWeekStartKey(row.achieved_at),
+    rank,
+    dynastyScore: Number(row.dynasty_score) || 0,
+    grade,
+    clubName: row.club_name || clubProfile.name,
+    managerName: row.manager_name || DEFAULT_MANAGER_NAME,
+    leagueId,
+    leagueKoreanName: row.league_korean_name || '프리미어리그',
+    totalTrophies: Number(row.total_trophies) || 0,
+    leagueTitles: Number(row.league_titles) || 0,
+    cupTitles: Number(row.cup_titles) || 0,
+    uclTitles: Number(row.ucl_titles) || 0,
+    trebleCount: Number(row.treble_count) || 0,
+    hasLeagueThreepeat: Boolean(row.has_league_threepeat),
+    hasUclThreepeat: Boolean(row.has_ucl_threepeat),
+    awakenedCount: Number(row.awakened_count) || 0,
+    youthAwakenedCount: Number(row.youth_awakened_count) || 0,
+    formation,
+    defaultTactic,
+    managerTraitId,
+    managerRating: Number(row.manager_rating) || 88,
+    teamAvgOvr: Number(row.team_avg_ovr) || 82.0,
+    chemistry: Number(row.chemistry) || 60,
+    clubProfile,
+    managerAvatar,
+    seasonSummaries: Array.isArray(row.season_summaries)
+      ? (row.season_summaries as DynastySeasonSnapshot[])
+      : [],
+    dynastyBestXi: Array.isArray(row.dynasty_best_xi)
+      ? (row.dynasty_best_xi as DynastyBestXiSlot[])
+      : [],
+    scoreBreakdown:
+      row.score_breakdown && typeof row.score_breakdown === 'object'
+        ? (row.score_breakdown as DynastyScoreBreakdown)
+        : {
+            season1Score: 0,
+            season2Score: 0,
+            season3Score: 0,
+            seasonsTotal: Number(row.dynasty_score) || 0,
+            leagueStreakBonus: 0,
+            uclStreakBonus: 0,
+            trebleStreakBonus: 0,
+            trophiesBonus: 0,
+            developmentBonus: 0,
+            bonusDetails: [],
+            totalScore: Number(row.dynasty_score) || 0,
+            grade,
+          },
+    finalSquadSnapshot,
+    achievedAt: row.achieved_at,
+  };
+}
+
+export function reconstructSquadFromDynastyRanking(
+  entry: GlobalDynastyRankingEntry,
+): { starters: Player[]; bench: Player[] } {
+  const starters = (entry.finalSquadSnapshot?.starters ?? [])
+    .slice(0, 11)
+    .map((p) => rebuildPlayerFromSnapshot(p, entry.leagueId, entry.clubProfile.name));
+  while (starters.length < 11) {
+    const fallback = ACTIVE_PLAYERS.find((p) => !starters.some((s) => s.id === p.id));
+    if (!fallback) break;
+    starters.push({ ...fallback, attrs: getPlayerAttributes(fallback) });
+  }
+  const bench = (entry.finalSquadSnapshot?.bench ?? [])
+    .slice(0, 5)
+    .map((p) => rebuildPlayerFromSnapshot(p, entry.leagueId, entry.clubProfile.name));
+  return { starters, bench };
+}
+
+/**
+ * Converts a Global Dynasty Ranking entry into a standard GlobalHofRankingEntry adapter
+ * so DreamMatchArena can challenge any Global Dynasty TOP 30 team seamlessly.
+ */
+export function adaptDynastyRankingToDreamOpponent(
+  entry: GlobalDynastyRankingEntry,
+): GlobalHofRankingEntry {
+  const s3 = entry.seasonSummaries[2] ?? entry.seasonSummaries[entry.seasonSummaries.length - 1];
+  return {
+    id: `dynasty-${entry.id}`,
+    runId: entry.dynastyRunId,
+    ruleEra: entry.ruleEra,
+    rankingWeekStart: entry.rankingWeekStart,
+    boardSource: 'weekly',
+    rank: entry.rank,
+    seasonScore: entry.dynastyScore,
+    grade: entry.grade === 'S++' ? 'S+' : entry.grade,
+    clubName: `${entry.clubName} (왕조 S3)`,
+    managerName: entry.managerName,
+    leagueId: entry.leagueId,
+    leagueKoreanName: entry.leagueKoreanName,
+    finalLeagueRank: s3?.finalLeagueRank ?? 1,
+    leaguePoints: s3?.leaguePoints ?? 85,
+    leagueTotalRounds: s3?.leagueTotalRounds ?? 38,
+    leagueRecord: s3?.leagueRecord ?? `3시즌 ${entry.totalTrophies}관왕`,
+    cupName: s3?.cupName ?? '자국 컵',
+    cupResultLabel: s3?.cupResultLabel ?? '-',
+    cupWon: entry.cupTitles > 0,
+    uclResultLabel: s3?.uclResultLabel ?? '-',
+    uclWon: entry.uclTitles > 0,
+    isLeagueChampion: entry.leagueTitles > 0,
+    isTreble: entry.trebleCount > 0,
+    trophies: [
+      `왕조 3시즌 ${entry.totalTrophies}관왕`,
+      ...(entry.hasLeagueThreepeat ? ['리그 쓰리핏'] : []),
+      ...(entry.hasUclThreepeat ? ['UCL 쓰리핏'] : []),
+    ],
+    formation: entry.formation,
+    defaultTactic: entry.defaultTactic,
+    managerTraitId: entry.managerTraitId,
+    managerRating: entry.managerRating,
+    teamAvgOvr: entry.teamAvgOvr,
+    chemistry: entry.chemistry,
+    avgSynergyOvrBonus: 1.5,
+    managerSynergyCount: 6,
+    topScorerSummary: s3?.topScorerSummary ?? '-',
+    clubProfile: entry.clubProfile,
+    managerAvatar: entry.managerAvatar,
+    scoreBreakdown: s3?.seasonScore ?? {
+      leagueConvertedScore: 0,
+      leagueRankBonus: 0,
+      cupBonus: 0,
+      uclBonus: 0,
+      honorsBonus: 0,
+      underdogBonus: 0,
+      totalScore: entry.dynastyScore,
+      grade: 'S+',
+    },
+    squadSnapshot: entry.finalSquadSnapshot,
+    achievedAt: entry.achievedAt,
+  };
+}
+
+export async function fetchGlobalDynastyRankings(): Promise<{
+  ok: boolean;
+  entries: GlobalDynastyRankingEntry[];
+  weekStartKey: string;
+  weekEndKey: string;
+  cutoffScore: number | null;
+  error?: string;
+}> {
+  const weekStartKey = getKstWeekStartKey();
+  const weekEndKey = getKstWeekEndKey();
+
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      entries: [],
+      weekStartKey,
+      weekEndKey,
+      cutoffScore: null,
+      error: '오프라인 환경(Supabase 미연결)입니다.',
+    };
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        entries: [],
+        weekStartKey,
+        weekEndKey,
+        cutoffScore: null,
+        error: 'Supabase 클라이언트 초기화 실패',
+      };
+    }
+
+    // Best-effort weekly prune before read (safe if RPC not yet deployed)
+    try {
+      await supabase.rpc('prune_global_dynasty_rankings');
+    } catch {
+      // Ignore prune errors gracefully
+    }
+
+    const { data, error } = await supabase
+      .from('global_dynasty_rankings')
+      .select('*')
+      .eq('ranking_week_start', weekStartKey)
+      .order('dynasty_score', { ascending: false })
+      .order('treble_count', { ascending: false })
+      .order('ucl_titles', { ascending: false })
+      .order('total_trophies', { ascending: false })
+      .order('achieved_at', { ascending: true })
+      .limit(GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT);
+
+    if (error) {
+      return {
+        ok: false,
+        entries: [],
+        weekStartKey,
+        weekEndKey,
+        cutoffScore: null,
+        error: error.message,
+      };
+    }
+
+    const mapped = ((data ?? []) as RawGlobalDynastyRow[])
+      .map((row, idx) => mapRawDynastyRow(row, idx + 1))
+      .sort(compareGlobalDynastyEntries)
+      .slice(0, GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT)
+      .map((e, idx) => ({ ...e, rank: idx + 1 }));
+
+    return {
+      ok: true,
+      entries: mapped,
+      weekStartKey,
+      weekEndKey,
+      cutoffScore: mapped.length > 0 ? mapped[mapped.length - 1].dynastyScore : null,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      entries: [],
+      weekStartKey,
+      weekEndKey,
+      cutoffScore: null,
+      error: err instanceof Error ? err.message : '네트워크 오류',
+    };
+  }
+}
+
+export async function submitGlobalDynastyRanking(
+  entry: DynastyHallOfFameEntry,
+): Promise<GlobalDynastySubmitResult> {
+  if (entry.seasonSnapshots.length !== 3) {
+    return {
+      ok: false,
+      entered: false,
+      rank: null,
+      alreadyExists: false,
+      cutoffScore: null,
+      totalCount: 0,
+      prunedCount: 0,
+      error: '3시즌 완주 기록만 글로벌 왕조 랭킹에 등록할 수 있습니다.',
+    };
+  }
+  if (!entry.fullFiveLeaguePool) {
+    return {
+      ok: false,
+      entered: false,
+      rank: null,
+      alreadyExists: false,
+      cutoffScore: null,
+      totalCount: 0,
+      prunedCount: 0,
+      error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+    };
+  }
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      entered: false,
+      rank: null,
+      alreadyExists: false,
+      cutoffScore: null,
+      totalCount: 0,
+      prunedCount: 0,
+      error: '오프라인 환경(Supabase 미연결)',
+    };
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: null,
+        totalCount: 0,
+        prunedCount: 0,
+        error: 'Supabase 클라이언트 초기화 실패',
+      };
+    }
+
+    const payload = buildDynastySubmissionPayload(entry);
+    const { data, error } = await supabase.rpc('submit_global_dynasty_ranking', {
+      p_entry: payload,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: null,
+        totalCount: 0,
+        prunedCount: 0,
+        error: error.message,
+      };
+    }
+
+    const parsed = (data ?? {}) as {
+      entered?: boolean;
+      rank?: number | null;
+      already_exists?: boolean;
+      cutoff_score?: number | null;
+      total_count?: number;
+      pruned_count?: number;
+      week_start_kst?: string | null;
+    };
+
+    return {
+      ok: true,
+      entered: Boolean(parsed.entered),
+      rank: typeof parsed.rank === 'number' ? parsed.rank : null,
+      alreadyExists: Boolean(parsed.already_exists),
+      cutoffScore:
+        typeof parsed.cutoff_score === 'number' ? parsed.cutoff_score : null,
+      totalCount: typeof parsed.total_count === 'number' ? parsed.total_count : 0,
+      prunedCount: typeof parsed.pruned_count === 'number' ? parsed.pruned_count : 0,
+      ...(typeof parsed.week_start_kst === 'string' && parsed.week_start_kst.trim()
+        ? { weekStartKey: parsed.week_start_kst.trim() }
+        : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      entered: false,
+      rank: null,
+      alreadyExists: false,
+      cutoffScore: null,
+      totalCount: 0,
+      prunedCount: 0,
+      error: err instanceof Error ? err.message : '네트워크 오류',
+    };
+  }
+}
+

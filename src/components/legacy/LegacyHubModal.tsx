@@ -70,6 +70,8 @@ import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
+import { DynastyRankingPanel } from './DynastyRankingPanel';
+import { ManagerCareerBanner } from './ManagerCareerBanner';
 
 type HofFilterTab = 'all' | 'user' | 'historical' | 'era_xi';
 type HofSortBy = 'score' | 'date';
@@ -515,6 +517,24 @@ function LegacyHubModalContent({
                 🌍 일일·주간 랭킹
               </button>
               <button
+                id="legacy-tab-dynasty-ranking"
+                type="button"
+                onClick={() => {
+                  setTab('dynasty_ranking');
+                  setSelectedEntry(null);
+                  setSelectedHistorical(null);
+                  setSelectedGlobal(null);
+                  setChallengeNotice(null);
+                }}
+                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                  tab === 'dynasty_ranking'
+                    ? 'bg-slate-800 text-white border border-amber-400/55 shadow-sm'
+                    : 'text-slate-400 border border-transparent hover:text-white'
+                }`}
+              >
+                👑 왕조 랭킹
+              </button>
+              <button
                 type="button"
                 onClick={() => {
                   setTab('achievements');
@@ -546,8 +566,11 @@ function LegacyHubModalContent({
 
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
+          {tab === 'dynasty_ranking' && <DynastyRankingPanel />}
+
           {tab === 'hof' && !isViewingDetail && (
             <div className="space-y-4">
+              <ManagerCareerBanner profile={legacyState.careerProfile} />
               <div className="rounded-lg border border-slate-800/90 bg-[#0b1018] px-3 py-1.5 text-[11px] text-slate-400 break-keep">
                 {HOF_RESET_NOTICE_TEXT}
               </div>

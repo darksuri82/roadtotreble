@@ -846,6 +846,355 @@ $$;
 
 grant execute on function public.record_story_mode_event(text, text, text, integer) to anon, authenticated;
 
+-- =============================================================================
+-- v11.0.0 Global 3-Season Dynasty Rankings (Weekly Reset: Monday 00:00 KST, TOP 30)
+-- Completely isolated from single-season `global_hof_rankings`.
+-- Safe to run more than once in Supabase Dashboard -> SQL Editor.
+-- =============================================================================
+
+create table if not exists public.global_dynasty_rankings (
+  id uuid primary key default gen_random_uuid(),
+  dynasty_run_id text unique not null,
+  dynasty_score int not null check (dynasty_score >= 0 and dynasty_score <= 100000),
+  grade text not null,
+  club_name text not null,
+  manager_name text not null,
+  league_id text not null,
+  league_korean_name text not null,
+  total_trophies int not null default 0,
+  league_titles int not null default 0,
+  cup_titles int not null default 0,
+  ucl_titles int not null default 0,
+  treble_count int not null default 0,
+  has_league_threepeat boolean not null default false,
+  has_ucl_threepeat boolean not null default false,
+  awakened_count int not null default 0,
+  youth_awakened_count int not null default 0,
+  formation text not null,
+  default_tactic text not null,
+  manager_trait_id text,
+  manager_rating int not null default 88,
+  team_avg_ovr numeric(4,1) not null default 82.0,
+  chemistry int not null default 60,
+  club_profile jsonb not null default '{}'::jsonb,
+  manager_avatar jsonb not null default '{}'::jsonb,
+  season_summaries jsonb not null default '[]'::jsonb,
+  dynasty_best_xi jsonb not null default '[]'::jsonb,
+  score_breakdown jsonb not null default '{}'::jsonb,
+  final_squad_snapshot jsonb not null default '{}'::jsonb,
+  rule_era text not null default 'v11.0',
+  ranking_week_start text not null default to_char(date_trunc('week', (now() at time zone 'Asia/Seoul')), 'YYYY-MM-DD'),
+  achieved_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_global_dynasty_rankings_week_order
+  on public.global_dynasty_rankings (
+    ranking_week_start,
+    dynasty_score desc,
+    treble_count desc,
+    ucl_titles desc,
+    total_trophies desc,
+    achieved_at asc,
+    id asc
+  );
+
+alter table public.global_dynasty_rankings enable row level security;
+
+-- Public read-only SELECT policy; all writes go strictly through SECURITY DEFINER RPC
+drop policy if exists "global_dynasty_rankings_public_select" on public.global_dynasty_rankings;
+create policy "global_dynasty_rankings_public_select"
+  on public.global_dynasty_rankings for select to anon, authenticated
+  using (true);
+
+create or replace function public.prune_global_dynasty_rankings()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_now_kst timestamp := now() at time zone 'Asia/Seoul';
+  v_week_start_kst text := to_char(date_trunc('week', v_now_kst), 'YYYY-MM-DD');
+  v_deleted_weeks int := 0;
+  v_deleted_overflow int := 0;
+begin
+  perform pg_advisory_xact_lock(hashtext('global_dynasty_rankings_weekly_top30'));
+
+  -- 1) Weekly Reset (Monday 00:00 KST): purge previous week rows
+  delete from public.global_dynasty_rankings
+  where ranking_week_start is distinct from v_week_start_kst;
+  get diagnostics v_deleted_weeks = row_count;
+
+  -- 2) Retain strictly TOP 30 for the active KST week
+  with weekly_top30 as (
+    select id
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst
+    order by dynasty_score desc, treble_count desc, ucl_titles desc, total_trophies desc, achieved_at asc, id asc
+    limit 30
+  )
+  delete from public.global_dynasty_rankings
+  where ranking_week_start = v_week_start_kst
+    and id not in (select id from weekly_top30);
+  get diagnostics v_deleted_overflow = row_count;
+
+  return jsonb_build_object(
+    'week_start_kst', v_week_start_kst,
+    'deleted_weeks', v_deleted_weeks,
+    'deleted_overflow', v_deleted_overflow
+  );
+end;
+$$;
+
+grant execute on function public.prune_global_dynasty_rankings() to anon, authenticated;
+
+create or replace function public.submit_global_dynasty_ranking(p_entry jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_now_kst timestamp := now() at time zone 'Asia/Seoul';
+  v_week_start_kst text := to_char(date_trunc('week', v_now_kst), 'YYYY-MM-DD');
+  v_run_id text;
+  v_rule_era text;
+  v_score int;
+  v_treble_count int;
+  v_ucl_titles int;
+  v_total_trophies int;
+  v_achieved_at timestamptz;
+  v_team_avg_ovr numeric(4,1);
+  v_existing_rank int;
+  v_total_before int;
+  v_cutoff_row record;
+  v_new_rank int;
+  v_pruned_count int := 0;
+  v_cutoff_score int;
+  v_total_after int;
+  v_starter_legends int := 0;
+  v_total_legends int := 0;
+  v_total_players int := 0;
+  v_distinct_players int := 0;
+begin
+  v_run_id := trim(coalesce(p_entry->>'dynasty_run_id', ''));
+  v_rule_era := coalesce(nullif(trim(coalesce(p_entry->>'rule_era', '')), ''), 'v11.0');
+  v_score := coalesce((p_entry->>'dynasty_score')::int, -1);
+  v_treble_count := greatest(0, least(3, coalesce((p_entry->>'treble_count')::int, 0)));
+  v_ucl_titles := greatest(0, least(3, coalesce((p_entry->>'ucl_titles')::int, 0)));
+  v_total_trophies := greatest(0, least(9, coalesce((p_entry->>'total_trophies')::int, 0)));
+  v_team_avg_ovr := coalesce((p_entry->>'team_avg_ovr')::numeric(4,1), 82.0);
+
+  if nullif(trim(coalesce(p_entry->>'achieved_at', '')), '') is null then
+    raise exception 'Missing achieved_at timestamp';
+  end if;
+  v_achieved_at := (p_entry->>'achieved_at')::timestamptz;
+
+  if v_run_id = '' or length(v_run_id) > 120 then
+    raise exception 'Invalid dynasty_run_id';
+  end if;
+  if lower(v_rule_era) !~ '^v(1[1-9]|[2-9][0-9]+)(\.|$)' then
+    raise exception 'Invalid dynasty rule_era';
+  end if;
+  if jsonb_typeof(p_entry->'season_summaries') <> 'array'
+     or jsonb_array_length(p_entry->'season_summaries') <> 3 then
+    raise exception 'Dynasty ranking requires exactly 3 completed seasons';
+  end if;
+  if coalesce((p_entry->'final_squad_snapshot'->>'fullFiveLeaguePool')::boolean, false) is not true then
+    raise exception 'All 5 major leagues must be enabled from Season 1 for Dynasty rankings';
+  end if;
+  if v_score < 0 or v_score > 100000 then
+    raise exception 'Invalid dynasty_score';
+  end if;
+  if v_team_avg_ovr > 96.5 then
+    raise exception 'Invalid team_avg_ovr';
+  end if;
+  if jsonb_typeof(p_entry->'final_squad_snapshot'->'starters') <> 'array'
+     or jsonb_array_length(p_entry->'final_squad_snapshot'->'starters') < 11 then
+    raise exception 'Invalid final_squad_snapshot starters';
+  end if;
+
+  -- Anti-exploit validation: no duplicate player IDs, no impossible Classic spam
+  select count(*) filter (where elem->>'isLegend' = 'true')
+    into v_starter_legends
+  from jsonb_array_elements(p_entry->'final_squad_snapshot'->'starters') as elem;
+
+  with all_squad as (
+    select elem from jsonb_array_elements(p_entry->'final_squad_snapshot'->'starters') as elem
+    union all
+    select elem from jsonb_array_elements(
+      case
+        when jsonb_typeof(p_entry->'final_squad_snapshot'->'bench') = 'array'
+        then p_entry->'final_squad_snapshot'->'bench'
+        else '[]'::jsonb
+      end
+    ) as elem
+  )
+  select
+    count(*),
+    count(distinct nullif(trim(coalesce(elem->>'id', '')), '')),
+    count(*) filter (where elem->>'isLegend' = 'true')
+    into v_total_players, v_distinct_players, v_total_legends
+  from all_squad;
+
+  if v_distinct_players < v_total_players then
+    raise exception 'Duplicate players in final_squad_snapshot';
+  end if;
+  if v_starter_legends > 5 or v_total_legends > 6 then
+    raise exception 'Invalid classic count in final_squad_snapshot';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('global_dynasty_rankings_weekly_top30'));
+
+  -- Weekly Reset (Monday 00:00 KST)
+  delete from public.global_dynasty_rankings
+  where ranking_week_start is distinct from v_week_start_kst;
+
+  -- Duplicate dynasty_run_id guard
+  select ranked.rk into v_existing_rank
+  from (
+    select dynasty_run_id,
+           row_number() over (
+             order by dynasty_score desc, treble_count desc, ucl_titles desc, total_trophies desc, achieved_at asc, id asc
+           ) as rk
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst
+  ) ranked
+  where ranked.dynasty_run_id = v_run_id;
+
+  if v_existing_rank is not null then
+    select count(*), min(dynasty_score) into v_total_after, v_cutoff_score
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst;
+
+    return jsonb_build_object(
+      'entered', v_existing_rank <= 30,
+      'rank', v_existing_rank,
+      'already_exists', true,
+      'cutoff_score', v_cutoff_score,
+      'total_count', v_total_after,
+      'pruned_count', 0,
+      'week_start_kst', v_week_start_kst
+    );
+  end if;
+
+  -- Check against current 30th cutoff
+  select count(*) into v_total_before
+  from public.global_dynasty_rankings
+  where ranking_week_start = v_week_start_kst;
+
+  if v_total_before >= 30 then
+    select dynasty_score, treble_count, ucl_titles, total_trophies, achieved_at
+      into v_cutoff_row
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst
+    order by dynasty_score desc, treble_count desc, ucl_titles desc, total_trophies desc, achieved_at asc, id asc
+    offset 29 limit 1;
+
+    if (
+      v_score < v_cutoff_row.dynasty_score
+      or (v_score = v_cutoff_row.dynasty_score and v_treble_count < v_cutoff_row.treble_count)
+      or (v_score = v_cutoff_row.dynasty_score and v_treble_count = v_cutoff_row.treble_count and v_ucl_titles < v_cutoff_row.ucl_titles)
+      or (v_score = v_cutoff_row.dynasty_score and v_treble_count = v_cutoff_row.treble_count and v_ucl_titles = v_cutoff_row.ucl_titles and v_total_trophies < v_cutoff_row.total_trophies)
+      or (v_score = v_cutoff_row.dynasty_score and v_treble_count = v_cutoff_row.treble_count and v_ucl_titles = v_cutoff_row.ucl_titles and v_total_trophies = v_cutoff_row.total_trophies and v_achieved_at >= v_cutoff_row.achieved_at)
+    ) then
+      return jsonb_build_object(
+        'entered', false,
+        'rank', null,
+        'already_exists', false,
+        'cutoff_score', v_cutoff_row.dynasty_score,
+        'total_count', least(v_total_before, 30),
+        'pruned_count', 0,
+        'week_start_kst', v_week_start_kst
+      );
+    end if;
+  end if;
+
+  insert into public.global_dynasty_rankings (
+    dynasty_run_id, dynasty_score, grade, club_name, manager_name,
+    league_id, league_korean_name, total_trophies, league_titles, cup_titles, ucl_titles,
+    treble_count, has_league_threepeat, has_ucl_threepeat, awakened_count, youth_awakened_count,
+    formation, default_tactic, manager_trait_id, manager_rating, team_avg_ovr, chemistry,
+    club_profile, manager_avatar, season_summaries, dynasty_best_xi, score_breakdown,
+    final_squad_snapshot, rule_era, ranking_week_start, achieved_at
+  ) values (
+    v_run_id,
+    v_score,
+    coalesce(p_entry->>'grade', 'A'),
+    left(coalesce(nullif(trim(p_entry->>'club_name'), ''), '구단'), 30),
+    left(coalesce(nullif(trim(p_entry->>'manager_name'), ''), '감독'), 24),
+    coalesce(p_entry->>'league_id', 'epl'),
+    coalesce(p_entry->>'league_korean_name', '프리미어리그'),
+    v_total_trophies,
+    greatest(0, least(3, coalesce((p_entry->>'league_titles')::int, 0))),
+    greatest(0, least(3, coalesce((p_entry->>'cup_titles')::int, 0))),
+    v_ucl_titles,
+    v_treble_count,
+    coalesce((p_entry->>'has_league_threepeat')::boolean, false),
+    coalesce((p_entry->>'has_ucl_threepeat')::boolean, false),
+    greatest(0, least(30, coalesce((p_entry->>'awakened_count')::int, 0))),
+    greatest(0, least(10, coalesce((p_entry->>'youth_awakened_count')::int, 0))),
+    coalesce(p_entry->>'formation', '4-3-3'),
+    coalesce(p_entry->>'default_tactic', 'balanced'),
+    nullif(p_entry->>'manager_trait_id', ''),
+    coalesce((p_entry->>'manager_rating')::int, 88),
+    v_team_avg_ovr,
+    coalesce((p_entry->>'chemistry')::int, 60),
+    coalesce(p_entry->'club_profile', '{}'::jsonb),
+    coalesce(p_entry->'manager_avatar', '{}'::jsonb),
+    p_entry->'season_summaries',
+    coalesce(p_entry->'dynasty_best_xi', '[]'::jsonb),
+    coalesce(p_entry->'score_breakdown', '{}'::jsonb),
+    p_entry->'final_squad_snapshot',
+    v_rule_era,
+    v_week_start_kst,
+    v_achieved_at
+  );
+
+  -- Prune rank 31+ in same transaction
+  with weekly_top30 as (
+    select id
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst
+    order by dynasty_score desc, treble_count desc, ucl_titles desc, total_trophies desc, achieved_at asc, id asc
+    limit 30
+  )
+  delete from public.global_dynasty_rankings
+  where ranking_week_start = v_week_start_kst
+    and id not in (select id from weekly_top30);
+  get diagnostics v_pruned_count = row_count;
+
+  select ranked.rk into v_new_rank
+  from (
+    select dynasty_run_id,
+           row_number() over (
+             order by dynasty_score desc, treble_count desc, ucl_titles desc, total_trophies desc, achieved_at asc, id asc
+           ) as rk
+    from public.global_dynasty_rankings
+    where ranking_week_start = v_week_start_kst
+  ) ranked
+  where ranked.dynasty_run_id = v_run_id;
+
+  select count(*), min(dynasty_score) into v_total_after, v_cutoff_score
+  from public.global_dynasty_rankings
+  where ranking_week_start = v_week_start_kst;
+
+  return jsonb_build_object(
+    'entered', v_new_rank is not null and v_new_rank <= 30,
+    'rank', v_new_rank,
+    'already_exists', false,
+    'cutoff_score', v_cutoff_score,
+    'total_count', v_total_after,
+    'pruned_count', v_pruned_count,
+    'week_start_kst', v_week_start_kst
+  );
+end;
+$$;
+
+grant execute on function public.submit_global_dynasty_ranking(jsonb) to anon, authenticated;
+
+
 
 
 

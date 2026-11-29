@@ -5,6 +5,7 @@ import {
   Check,
   FastForward,
   Globe,
+  Newspaper,
   Play,
   Radio,
   SkipForward,
@@ -73,6 +74,7 @@ import {
   SoloLiveScoreboard,
 } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
+import { NewsFeedModal } from '../common/NewsFeedModal';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -134,9 +136,11 @@ export function SeasonDashboard() {
     commitLiveMatch,
     simulateSingleMatchInstant,
     markCupCelebrated,
+    markNewsRead,
   } = useGame();
 
   const [activeTab, setActiveTab] = useState<SeasonTab>('match');
+  const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [recordTab, setRecordTab] = useState<RecordSubTab>('goals');
   const [skipFlowState, setSkipFlowState] = useState<SkipFlowState>('idle');
   const [quickSkipModalOpen, setQuickSkipModalOpen] = useState(false);
@@ -847,6 +851,21 @@ export function SeasonDashboard() {
                   activeTactic={activeTactic}
                   compact
                 />
+              )}
+              {!state.storyMode && (
+                <button
+                  id="season-news-feed-btn"
+                  type="button"
+                  onClick={() => setNewsModalOpen(true)}
+                  className="relative inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b1018] px-2 py-0.5 text-[10.5px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-emerald-200 transition cursor-pointer whitespace-nowrap"
+                  title="현지 매체 속보 · 이적/훈련장 스포일러 · 팬 여론 보기"
+                >
+                  <Newspaper className="w-3 h-3 text-emerald-400" />
+                  <span>뉴스</span>
+                  {(season.newsFeed?.unreadCount ?? 0) > 0 && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  )}
+                </button>
               )}
               <InfoHelpButton
                 title="시즌 진행 · 자동진행 · 스킵 안내"
@@ -2122,6 +2141,16 @@ export function SeasonDashboard() {
           />
         );
       })()}
+
+      {!state.storyMode && (
+        <NewsFeedModal
+          open={newsModalOpen}
+          feed={season.newsFeed}
+          clubName={state.userClub.name}
+          onClose={() => setNewsModalOpen(false)}
+          onMarkRead={markNewsRead}
+        />
+      )}
     </div>
   );
 }

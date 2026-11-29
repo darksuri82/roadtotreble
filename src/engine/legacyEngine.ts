@@ -1,6 +1,10 @@
 import { HIDDEN_ACHIEVEMENTS } from '../data/achievements';
 import type { DomesticCupState } from '../types/cup';
 import type {
+  DynastyHallOfFameEntry,
+  ManagerCareerProfile,
+} from '../types/dynasty';
+import type {
   FfpTier,
   FormationId,
   ManagerAvatarConfig,
@@ -296,12 +300,83 @@ export function computeLegacyHofSummaryCache(
   };
 }
 
+export function createEmptyManagerCareerProfile(): ManagerCareerProfile {
+  return {
+    totalSeasonsManaged: 0,
+    totalWins: 0,
+    totalDraws: 0,
+    totalLosses: 0,
+    leagueTitlesByLeague: {},
+    totalCupTitles: 0,
+    totalUclTitles: 0,
+    totalTrebles: 0,
+    totalAwakenedPlayers: 0,
+    totalDynastiesCompleted: 0,
+    bestSingleSeasonScore: 0,
+    bestDynastyScore: 0,
+    recordedRunIds: [],
+    recordedDynastyIds: [],
+  };
+}
+
+function parseLeagueRecordWdl(record: string): { w: number; d: number; l: number } {
+  const m = /(\d+)\s*승\s*(\d+)\s*무\s*(\d+)\s*패/.exec(record || '');
+  if (!m) return { w: 0, d: 0, l: 0 };
+  return { w: Number(m[1]) || 0, d: Number(m[2]) || 0, l: Number(m[3]) || 0 };
+}
+
+export function deriveCareerProfileFromLegacy(
+  hallOfFame: readonly HallOfFameEntry[],
+  dynastyArchive: readonly DynastyHallOfFameEntry[],
+): ManagerCareerProfile {
+  const profile = createEmptyManagerCareerProfile();
+  const seenRun = new Set<string>();
+  const seenDyn = new Set<string>();
+
+  for (const h of hallOfFame) {
+    const rid = h.runId ?? h.id;
+    if (seenRun.has(rid)) continue;
+    seenRun.add(rid);
+    profile.recordedRunIds.push(rid);
+    profile.totalSeasonsManaged += 1;
+    const wdl = parseLeagueRecordWdl(h.leagueRecord);
+    profile.totalWins += wdl.w;
+    profile.totalDraws += wdl.d;
+    profile.totalLosses += wdl.l;
+    if (h.isLeagueChampion) {
+      profile.leagueTitlesByLeague[h.leagueId] =
+        (profile.leagueTitlesByLeague[h.leagueId] ?? 0) + 1;
+    }
+    if (h.cupWon) profile.totalCupTitles += 1;
+    if (h.uclWon) profile.totalUclTitles += 1;
+    if (h.isTreble) profile.totalTrebles += 1;
+    const awakenedInRun = [...h.starters, ...h.bench].filter((m) => Boolean(m.awakening)).length;
+    profile.totalAwakenedPlayers += awakenedInRun;
+    const sc = h.seasonScore?.totalScore ?? 0;
+    if (sc > profile.bestSingleSeasonScore) profile.bestSingleSeasonScore = sc;
+  }
+
+  for (const d of dynastyArchive) {
+    if (seenDyn.has(d.dynastyRunId)) continue;
+    seenDyn.add(d.dynastyRunId);
+    profile.recordedDynastyIds.push(d.dynastyRunId);
+    profile.totalDynastiesCompleted += 1;
+    if (d.dynastyScore.totalScore > profile.bestDynastyScore) {
+      profile.bestDynastyScore = d.dynastyScore.totalScore;
+    }
+  }
+
+  return profile;
+}
+
 export function createEmptyLegacyState(): LegacyStorageState {
   return {
     version: 1,
     hofMigrationEra: HOF_RULE_ERA_V9,
     hofSummaryCache: { count: 0, bestScore: 0, trebleCount: 0, uclWins: 0 },
     hallOfFame: [],
+    dynastyArchive: [],
+    careerProfile: createEmptyManagerCareerProfile(),
     unlockedAchievements: {},
     dreamMatchRecords: {},
   };
@@ -351,6 +426,27 @@ export function loadLegacyState(): LegacyStorageState {
       };
     });
 
+    const dynastyArchive: DynastyHallOfFameEntry[] = Array.isArray(parsed.dynastyArchive)
+      ? parsed.dynastyArchive.filter((d) => d && typeof d.dynastyRunId === 'string')
+      : [];
+
+    const careerProfile: ManagerCareerProfile =
+      parsed.careerProfile && typeof parsed.careerProfile.totalSeasonsManaged === 'number'
+        ? {
+            ...createEmptyManagerCareerProfile(),
+            ...parsed.careerProfile,
+            leagueTitlesByLeague: {
+              ...parsed.careerProfile.leagueTitlesByLeague,
+            },
+            recordedRunIds: Array.isArray(parsed.careerProfile.recordedRunIds)
+              ? parsed.careerProfile.recordedRunIds
+              : [],
+            recordedDynastyIds: Array.isArray(parsed.careerProfile.recordedDynastyIds)
+              ? parsed.careerProfile.recordedDynastyIds
+              : [],
+          }
+        : deriveCareerProfileFromLegacy(hallOfFame, dynastyArchive);
+
     const hofSummaryCache = computeLegacyHofSummaryCache(hallOfFame);
 
     const nextState: LegacyStorageState = {
@@ -358,6 +454,8 @@ export function loadLegacyState(): LegacyStorageState {
       hofMigrationEra: HOF_RULE_ERA_V9,
       hofSummaryCache,
       hallOfFame,
+      dynastyArchive,
+      careerProfile,
       unlockedAchievements:
         parsed.unlockedAchievements &&
         typeof parsed.unlockedAchievements === 'object'
@@ -370,7 +468,7 @@ export function loadLegacyState(): LegacyStorageState {
           : {},
     };
 
-    if (needsV9ResetMigration || prunedUndatedAny || recalibratedAny) {
+    if (needsV9ResetMigration || prunedUndatedAny || recalibratedAny || !parsed.careerProfile) {
       saveLegacyState(nextState);
     }
 
@@ -1507,3 +1605,123 @@ export function getAchievementProgress(state: LegacyStorageState): {
   ).length;
   return { unlocked, total };
 }
+
+export const MAX_LOCAL_DYNASTY_ARCHIVE = 20;
+
+/**
+ * Records a completed season into the permanent Manager Career Profile (deduplicated by runKey).
+ */
+export function recordSeasonInCareerProfile(params: {
+  runKey: string;
+  leagueId: LeagueId;
+  won: number;
+  drawn: number;
+  lost: number;
+  isLeagueChampion: boolean;
+  cupWon: boolean;
+  uclWon: boolean;
+  isTreble: boolean;
+  awakenedCountThisSeason: number;
+  seasonScore: number;
+}): LegacyStorageState {
+  const current = loadLegacyState();
+  const base = current.careerProfile ?? createEmptyManagerCareerProfile();
+  if (base.recordedRunIds.includes(params.runKey)) {
+    return current;
+  }
+
+  const nextTitles = { ...base.leagueTitlesByLeague };
+  if (params.isLeagueChampion) {
+    nextTitles[params.leagueId] = (nextTitles[params.leagueId] ?? 0) + 1;
+  }
+
+  const nextProfile: ManagerCareerProfile = {
+    ...base,
+    totalSeasonsManaged: base.totalSeasonsManaged + 1,
+    totalWins: base.totalWins + Math.max(0, params.won),
+    totalDraws: base.totalDraws + Math.max(0, params.drawn),
+    totalLosses: base.totalLosses + Math.max(0, params.lost),
+    leagueTitlesByLeague: nextTitles,
+    totalCupTitles: base.totalCupTitles + (params.cupWon ? 1 : 0),
+    totalUclTitles: base.totalUclTitles + (params.uclWon ? 1 : 0),
+    totalTrebles: base.totalTrebles + (params.isTreble ? 1 : 0),
+    totalAwakenedPlayers:
+      base.totalAwakenedPlayers + Math.max(0, params.awakenedCountThisSeason),
+    bestSingleSeasonScore: Math.max(
+      base.bestSingleSeasonScore,
+      Math.round(params.seasonScore),
+    ),
+    recordedRunIds: [params.runKey, ...base.recordedRunIds].slice(0, 200),
+  };
+
+  const updated: LegacyStorageState = {
+    ...current,
+    careerProfile: nextProfile,
+  };
+  saveLegacyState(updated);
+  return updated;
+}
+
+/**
+ * Archives a completed 3-season Dynasty run into `legacyState.dynastyArchive` (strictly isolated
+ * from single-season `hallOfFame`) and updates the permanent Manager Career Profile.
+ */
+export function archiveDynastyRun(
+  entry: DynastyHallOfFameEntry,
+): LegacyStorageState {
+  const current = loadLegacyState();
+  const prevArchive = current.dynastyArchive ?? [];
+  const existsIdx = prevArchive.findIndex(
+    (d) => d.dynastyRunId === entry.dynastyRunId,
+  );
+  const nextArchive =
+    existsIdx >= 0
+      ? prevArchive.map((d, i) => (i === existsIdx ? entry : d))
+      : [entry, ...prevArchive].slice(0, MAX_LOCAL_DYNASTY_ARCHIVE);
+
+  const baseProfile = current.careerProfile ?? createEmptyManagerCareerProfile();
+  const alreadyCounted = baseProfile.recordedDynastyIds.includes(entry.dynastyRunId);
+  const nextProfile: ManagerCareerProfile = alreadyCounted
+    ? {
+        ...baseProfile,
+        bestDynastyScore: Math.max(
+          baseProfile.bestDynastyScore,
+          entry.dynastyScore.totalScore,
+        ),
+      }
+    : {
+        ...baseProfile,
+        totalDynastiesCompleted: baseProfile.totalDynastiesCompleted + 1,
+        bestDynastyScore: Math.max(
+          baseProfile.bestDynastyScore,
+          entry.dynastyScore.totalScore,
+        ),
+        recordedDynastyIds: [
+          entry.dynastyRunId,
+          ...baseProfile.recordedDynastyIds,
+        ].slice(0, 100),
+      };
+
+  const updated: LegacyStorageState = {
+    ...current,
+    dynastyArchive: nextArchive,
+    careerProfile: nextProfile,
+  };
+  saveLegacyState(updated);
+  return updated;
+}
+
+export function deleteDynastyArchiveEntry(
+  dynastyRunId: string,
+): LegacyStorageState {
+  const current = loadLegacyState();
+  const updated: LegacyStorageState = {
+    ...current,
+    dynastyArchive: (current.dynastyArchive ?? []).filter(
+      (d) => d.dynastyRunId !== dynastyRunId,
+    ),
+  };
+  saveLegacyState(updated);
+  return updated;
+}
+

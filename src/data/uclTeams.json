@@ -41,7 +41,9 @@
           "shot_stopper"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 87
       },
       {
         "id": "ucl-benfica-p2",
@@ -66,7 +68,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 84
       },
       {
         "id": "ucl-benfica-p3",
@@ -91,7 +95,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 86
       },
       {
         "id": "ucl-benfica-p4",
@@ -114,7 +120,9 @@
           "stopper_cb"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 38,
+        "potentialCap": 80
       },
       {
         "id": "ucl-benfica-p5",
@@ -139,7 +147,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 81
       },
       {
         "id": "ucl-benfica-p6",
@@ -163,7 +173,9 @@
           "ball_winner"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 79
       },
       {
         "id": "ucl-benfica-p7",
@@ -190,7 +202,9 @@
           "box_to_box"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 82
       },
       {
         "id": "ucl-benfica-p8",
@@ -215,7 +229,9 @@
           "inverted_winger"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 79
       },
       {
         "id": "ucl-benfica-p9",
@@ -241,7 +257,9 @@
           "playmaker_10"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 87
       },
       {
         "id": "ucl-benfica-p10",
@@ -266,7 +284,9 @@
           "inverted_winger"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 86
       },
       {
         "id": "ucl-benfica-p11",
@@ -289,7 +309,9 @@
           "complete_forward"
         ],
         "scoutNote": "SL 벤피카 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 84
       }
     ]
   },
@@ -335,7 +357,9 @@
           "sweeper_keeper"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 89
       },
       {
         "id": "ucl-porto-p2",
@@ -360,7 +384,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 79
       },
       {
         "id": "ucl-porto-p3",
@@ -383,7 +409,9 @@
           "stopper_cb"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 83
       },
       {
         "id": "ucl-porto-p4",
@@ -408,7 +436,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 86
       },
       {
         "id": "ucl-porto-p5",
@@ -433,7 +463,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 81
       },
       {
         "id": "ucl-porto-p6",
@@ -459,7 +491,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 86
       },
       {
         "id": "ucl-porto-p7",
@@ -483,7 +517,9 @@
           "box_to_box"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 80
       },
       {
         "id": "ucl-porto-p8",
@@ -510,7 +546,9 @@
           "box_to_box"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 82
       },
       {
         "id": "ucl-porto-p9",
@@ -536,7 +574,9 @@
           "classic_winger"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 81
       },
       {
         "id": "ucl-porto-p10",
@@ -560,7 +600,9 @@
           "box_to_box"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 81
       },
       {
         "id": "ucl-porto-p11",
@@ -584,7 +626,9 @@
           "poacher"
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 89
       }
     ]
   },
@@ -630,7 +674,9 @@
           "shot_stopper"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 81
       },
       {
         "id": "ucl-sporting-p2",
@@ -655,7 +701,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 82
       },
       {
         "id": "ucl-sporting-p3",
@@ -680,7 +728,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 87
       },
       {
         "id": "ucl-sporting-p4",
@@ -704,7 +754,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 86
       },
       {
         "id": "ucl-sporting-p5",
@@ -728,7 +780,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 80
       },
       {
         "id": "ucl-sporting-p6",
@@ -752,7 +806,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 85
       },
       {
         "id": "ucl-sporting-p7",
@@ -776,7 +832,9 @@
           "box_to_box"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 81
       },
       {
         "id": "ucl-sporting-p8",
@@ -802,7 +860,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 80
       },
       {
         "id": "ucl-sporting-p9",
@@ -828,7 +888,9 @@
           "inverted_winger"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 84
       },
       {
         "id": "ucl-sporting-p10",
@@ -852,7 +914,9 @@
           "classic_winger"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 79
       },
       {
         "id": "ucl-sporting-p11",
@@ -875,7 +939,9 @@
           "complete_forward"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 85
       }
     ]
   },
@@ -921,7 +987,9 @@
           "sweeper_keeper"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 85
       },
       {
         "id": "ucl-ajax-p2",
@@ -946,7 +1014,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 78
       },
       {
         "id": "ucl-ajax-p3",
@@ -971,7 +1041,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 81
       },
       {
         "id": "ucl-ajax-p4",
@@ -995,7 +1067,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 79
       },
       {
         "id": "ucl-ajax-p5",
@@ -1020,7 +1094,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 84
       },
       {
         "id": "ucl-ajax-p6",
@@ -1045,7 +1121,9 @@
           "ball_winner"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 82
       },
       {
         "id": "ucl-ajax-p7",
@@ -1069,7 +1147,9 @@
           "playmaker_10"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 83
       },
       {
         "id": "ucl-ajax-p8",
@@ -1093,7 +1173,9 @@
           "playmaker_10"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 87
       },
       {
         "id": "ucl-ajax-p9",
@@ -1118,7 +1200,9 @@
           "inverted_winger"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 79
       },
       {
         "id": "ucl-ajax-p10",
@@ -1141,7 +1225,9 @@
           "inverted_winger"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 82
       },
       {
         "id": "ucl-ajax-p11",
@@ -1164,7 +1250,9 @@
           "poacher"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 80
       }
     ]
   },
@@ -1210,7 +1298,9 @@
           "sweeper_keeper"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 81
       },
       {
         "id": "ucl-psv-p2",
@@ -1236,7 +1326,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 83
       },
       {
         "id": "ucl-psv-p3",
@@ -1261,7 +1353,9 @@
           "stopper_cb"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 79
       },
       {
         "id": "ucl-psv-p4",
@@ -1286,7 +1380,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 84
       },
       {
         "id": "ucl-psv-p5",
@@ -1312,7 +1408,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 85
       },
       {
         "id": "ucl-psv-p6",
@@ -1338,7 +1436,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 83
       },
       {
         "id": "ucl-psv-p7",
@@ -1362,7 +1462,9 @@
           "box_to_box"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 80
       },
       {
         "id": "ucl-psv-p8",
@@ -1386,7 +1488,9 @@
           "box_to_box"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 82
       },
       {
         "id": "ucl-psv-p9",
@@ -1410,7 +1514,9 @@
           "inverted_winger"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 82
       },
       {
         "id": "ucl-psv-p10",
@@ -1436,7 +1542,9 @@
           "classic_winger"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 37,
+        "potentialCap": 80
       },
       {
         "id": "ucl-psv-p11",
@@ -1459,7 +1567,9 @@
           "poacher"
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 86
       }
     ]
   },
@@ -1505,7 +1615,9 @@
           "shot_stopper"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 79
       },
       {
         "id": "ucl-feyenoord-p2",
@@ -1530,7 +1642,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 83
       },
       {
         "id": "ucl-feyenoord-p3",
@@ -1553,7 +1667,9 @@
           "stopper_cb"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 80
       },
       {
         "id": "ucl-feyenoord-p4",
@@ -1576,7 +1692,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 79
       },
       {
         "id": "ucl-feyenoord-p5",
@@ -1600,7 +1718,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 79
       },
       {
         "id": "ucl-feyenoord-p6",
@@ -1624,7 +1744,9 @@
           "playmaker_10"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 85
       },
       {
         "id": "ucl-feyenoord-p7",
@@ -1648,7 +1770,9 @@
           "playmaker_10"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 19,
+        "potentialCap": 89
       },
       {
         "id": "ucl-feyenoord-p8",
@@ -1672,7 +1796,9 @@
           "ball_winner"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 85
       },
       {
         "id": "ucl-feyenoord-p9",
@@ -1697,7 +1823,9 @@
           "inverted_winger"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 80
       },
       {
         "id": "ucl-feyenoord-p10",
@@ -1721,7 +1849,9 @@
           "classic_winger"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 82
       },
       {
         "id": "ucl-feyenoord-p11",
@@ -1744,7 +1874,9 @@
           "poacher"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 78
       }
     ]
   },
@@ -1790,7 +1922,9 @@
           "shot_stopper"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 79
       },
       {
         "id": "ucl-celtic-p2",
@@ -1815,7 +1949,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 35,
+        "potentialCap": 79
       },
       {
         "id": "ucl-celtic-p3",
@@ -1838,7 +1974,9 @@
           "stopper_cb"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 83
       },
       {
         "id": "ucl-celtic-p4",
@@ -1861,7 +1999,9 @@
           "stopper_cb"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 80
       },
       {
         "id": "ucl-celtic-p5",
@@ -1886,7 +2026,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 88
       },
       {
         "id": "ucl-celtic-p6",
@@ -1910,7 +2052,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 80
       },
       {
         "id": "ucl-celtic-p7",
@@ -1935,7 +2079,9 @@
           "box_to_box"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 80
       },
       {
         "id": "ucl-celtic-p8",
@@ -1959,7 +2105,9 @@
           "box_to_box"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 80
       },
       {
         "id": "ucl-celtic-p9",
@@ -1983,7 +2131,9 @@
           "classic_winger"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 77
       },
       {
         "id": "ucl-celtic-p10",
@@ -2007,7 +2157,9 @@
           "inverted_winger"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 79
       },
       {
         "id": "ucl-celtic-p11",
@@ -2030,7 +2182,9 @@
           "poacher"
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 85
       }
     ]
   },
@@ -2076,7 +2230,9 @@
           "shot_stopper"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 78
       },
       {
         "id": "ucl-rangers-p2",
@@ -2101,7 +2257,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 82
       },
       {
         "id": "ucl-rangers-p3",
@@ -2124,7 +2282,9 @@
           "stopper_cb"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 81
       },
       {
         "id": "ucl-rangers-p4",
@@ -2147,7 +2307,9 @@
           "stopper_cb"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 80
       },
       {
         "id": "ucl-rangers-p5",
@@ -2172,7 +2334,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 77
       },
       {
         "id": "ucl-rangers-p6",
@@ -2196,7 +2360,9 @@
           "ball_winner"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 91
       },
       {
         "id": "ucl-rangers-p7",
@@ -2220,7 +2386,9 @@
           "box_to_box"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 79
       },
       {
         "id": "ucl-rangers-p8",
@@ -2245,7 +2413,9 @@
           "inverted_winger"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 81
       },
       {
         "id": "ucl-rangers-p9",
@@ -2270,7 +2440,9 @@
           "playmaker_10"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 78
       },
       {
         "id": "ucl-rangers-p10",
@@ -2296,7 +2468,9 @@
           "playmaker_10"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 79
       },
       {
         "id": "ucl-rangers-p11",
@@ -2319,7 +2493,9 @@
           "poacher"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 87
       }
     ]
   },
@@ -2365,7 +2541,9 @@
           "shot_stopper"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 86
       },
       {
         "id": "ucl-galatasaray-p2",
@@ -2391,7 +2569,9 @@
           "stopper_cb"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 78
       },
       {
         "id": "ucl-galatasaray-p3",
@@ -2414,7 +2594,9 @@
           "stopper_cb"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 83
       },
       {
         "id": "ucl-galatasaray-p4",
@@ -2439,7 +2621,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 79
       },
       {
         "id": "ucl-galatasaray-p5",
@@ -2464,7 +2648,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 19,
+        "potentialCap": 87
       },
       {
         "id": "ucl-galatasaray-p6",
@@ -2489,7 +2675,9 @@
           "box_to_box"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 84
       },
       {
         "id": "ucl-galatasaray-p7",
@@ -2513,7 +2701,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 82
       },
       {
         "id": "ucl-galatasaray-p8",
@@ -2539,7 +2729,9 @@
           "classic_winger"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 81
       },
       {
         "id": "ucl-galatasaray-p9",
@@ -2565,7 +2757,9 @@
           "playmaker_10"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 80
       },
       {
         "id": "ucl-galatasaray-p10",
@@ -2591,7 +2785,9 @@
           "inverted_winger"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 85
       },
       {
         "id": "ucl-galatasaray-p11",
@@ -2615,7 +2811,9 @@
           "complete_forward"
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 89
       }
     ]
   },
@@ -2661,7 +2859,9 @@
           "shot_stopper"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 84
       },
       {
         "id": "ucl-fenerbahce-p2",
@@ -2686,7 +2886,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 79
       },
       {
         "id": "ucl-fenerbahce-p3",
@@ -2709,7 +2911,9 @@
           "stopper_cb"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 83
       },
       {
         "id": "ucl-fenerbahce-p4",
@@ -2732,7 +2936,9 @@
           "stopper_cb"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 84
       },
       {
         "id": "ucl-fenerbahce-p5",
@@ -2756,7 +2962,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 82
       },
       {
         "id": "ucl-fenerbahce-p6",
@@ -2780,7 +2988,9 @@
           "ball_winner"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 82
       },
       {
         "id": "ucl-fenerbahce-p7",
@@ -2804,7 +3014,9 @@
           "box_to_box"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 82
       },
       {
         "id": "ucl-fenerbahce-p8",
@@ -2829,7 +3041,9 @@
           "inverted_winger"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 80
       },
       {
         "id": "ucl-fenerbahce-p9",
@@ -2853,7 +3067,9 @@
           "classic_winger"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 25,
+        "potentialCap": 79
       },
       {
         "id": "ucl-fenerbahce-p10",
@@ -2879,7 +3095,9 @@
           "playmaker_10"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 37,
+        "potentialCap": 81
       },
       {
         "id": "ucl-fenerbahce-p11",
@@ -2902,7 +3120,9 @@
           "poacher"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 83
       }
     ]
   },
@@ -2948,7 +3168,9 @@
           "shot_stopper"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 76
       },
       {
         "id": "ucl-salzburg-p2",
@@ -2971,7 +3193,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 76
       },
       {
         "id": "ucl-salzburg-p3",
@@ -2994,7 +3218,9 @@
           "stopper_cb"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 77
       },
       {
         "id": "ucl-salzburg-p4",
@@ -3017,7 +3243,9 @@
           "stopper_cb"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 82
       },
       {
         "id": "ucl-salzburg-p5",
@@ -3041,7 +3269,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 76
       },
       {
         "id": "ucl-salzburg-p6",
@@ -3065,7 +3295,9 @@
           "box_to_box"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 76
       },
       {
         "id": "ucl-salzburg-p7",
@@ -3088,7 +3320,9 @@
           "ball_winner"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 78
       },
       {
         "id": "ucl-salzburg-p8",
@@ -3098,7 +3332,9 @@
           "CAM",
           "LW"
         ],
-        "secondaryPositions": ["RW"],
+        "secondaryPositions": [
+          "RW"
+        ],
         "ovr": 76,
         "nationality": "가나",
         "nationalityCode": "GH",
@@ -3112,7 +3348,9 @@
           "playmaker_10"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 76
       },
       {
         "id": "ucl-salzburg-p9",
@@ -3138,7 +3376,9 @@
           "line_breaker"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 82
       },
       {
         "id": "ucl-salzburg-p10",
@@ -3162,7 +3402,9 @@
           "inverted_winger"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 78
       },
       {
         "id": "ucl-salzburg-p11",
@@ -3185,7 +3427,9 @@
           "line_breaker"
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 87
       }
     ]
   },
@@ -3231,7 +3475,9 @@
           "shot_stopper"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 79
       },
       {
         "id": "ucl-shakhtar-p2",
@@ -3254,7 +3500,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 77
       },
       {
         "id": "ucl-shakhtar-p3",
@@ -3277,7 +3525,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 78
       },
       {
         "id": "ucl-shakhtar-p4",
@@ -3302,7 +3552,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 79
       },
       {
         "id": "ucl-shakhtar-p5",
@@ -3327,7 +3579,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 77
       },
       {
         "id": "ucl-shakhtar-p6",
@@ -3351,7 +3605,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 78
       },
       {
         "id": "ucl-shakhtar-p7",
@@ -3375,7 +3631,9 @@
           "box_to_box"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 79
       },
       {
         "id": "ucl-shakhtar-p8",
@@ -3400,7 +3658,9 @@
           "box_to_box"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 84
       },
       {
         "id": "ucl-shakhtar-p9",
@@ -3425,7 +3685,9 @@
           "inverted_winger"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 78
       },
       {
         "id": "ucl-shakhtar-p10",
@@ -3449,7 +3711,9 @@
           "line_breaker"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 80
       },
       {
         "id": "ucl-shakhtar-p11",
@@ -3472,7 +3736,9 @@
           "complete_forward"
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 78
       }
     ]
   },
@@ -3518,7 +3784,9 @@
           "shot_stopper"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 37,
+        "potentialCap": 83
       },
       {
         "id": "ucl-brugge-p2",
@@ -3542,7 +3810,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 78
       },
       {
         "id": "ucl-brugge-p3",
@@ -3565,7 +3835,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 86
       },
       {
         "id": "ucl-brugge-p4",
@@ -3588,7 +3860,9 @@
           "stopper_cb"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 84
       },
       {
         "id": "ucl-brugge-p5",
@@ -3611,7 +3885,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 82
       },
       {
         "id": "ucl-brugge-p6",
@@ -3635,7 +3911,9 @@
           "ball_winner"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 28,
+        "potentialCap": 78
       },
       {
         "id": "ucl-brugge-p7",
@@ -3659,7 +3937,9 @@
           "box_to_box"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 84
       },
       {
         "id": "ucl-brugge-p8",
@@ -3683,7 +3963,9 @@
           "classic_winger"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 81
       },
       {
         "id": "ucl-brugge-p9",
@@ -3707,7 +3989,9 @@
           "playmaker_10"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 81
       },
       {
         "id": "ucl-brugge-p10",
@@ -3731,7 +4015,9 @@
           "line_breaker"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 77
       },
       {
         "id": "ucl-brugge-p11",
@@ -3754,7 +4040,9 @@
           "poacher"
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 34,
+        "potentialCap": 78
       }
     ]
   },
@@ -3800,7 +4088,9 @@
           "sweeper_keeper"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 82
       },
       {
         "id": "ucl-olympiacos-p2",
@@ -3825,7 +4115,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 84
       },
       {
         "id": "ucl-olympiacos-p3",
@@ -3850,7 +4142,9 @@
           "stopper_cb"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 87
       },
       {
         "id": "ucl-olympiacos-p4",
@@ -3873,7 +4167,9 @@
           "stopper_cb"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 79
       },
       {
         "id": "ucl-olympiacos-p5",
@@ -3898,7 +4194,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 30,
+        "potentialCap": 78
       },
       {
         "id": "ucl-olympiacos-p6",
@@ -3922,7 +4220,9 @@
           "ball_winner"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 85
       },
       {
         "id": "ucl-olympiacos-p7",
@@ -3946,7 +4246,9 @@
           "box_to_box"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 18,
+        "potentialCap": 85
       },
       {
         "id": "ucl-olympiacos-p8",
@@ -3971,7 +4273,9 @@
           "classic_winger"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 35,
+        "potentialCap": 79
       },
       {
         "id": "ucl-olympiacos-p9",
@@ -3995,7 +4299,9 @@
           "playmaker_10"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 80
       },
       {
         "id": "ucl-olympiacos-p10",
@@ -4019,7 +4325,9 @@
           "inverted_winger"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 80
       },
       {
         "id": "ucl-olympiacos-p11",
@@ -4042,7 +4350,9 @@
           "poacher"
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 81
       }
     ]
   },
@@ -4088,7 +4398,9 @@
           "shot_stopper"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 78
       },
       {
         "id": "ucl-sparta-p2",
@@ -4112,7 +4424,9 @@
           "ball_winner"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 80
       },
       {
         "id": "ucl-sparta-p3",
@@ -4135,7 +4449,9 @@
           "ball_playing_cb"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 77
       },
       {
         "id": "ucl-sparta-p4",
@@ -4158,7 +4474,9 @@
           "stopper_cb"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 78
       },
       {
         "id": "ucl-sparta-p5",
@@ -4184,7 +4502,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 80
       },
       {
         "id": "ucl-sparta-p6",
@@ -4208,7 +4528,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 85
       },
       {
         "id": "ucl-sparta-p7",
@@ -4233,7 +4555,9 @@
           "box_to_box"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 29,
+        "potentialCap": 77
       },
       {
         "id": "ucl-sparta-p8",
@@ -4259,7 +4583,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 24,
+        "potentialCap": 79
       },
       {
         "id": "ucl-sparta-p9",
@@ -4285,7 +4611,9 @@
           "inverted_winger"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 79
       },
       {
         "id": "ucl-sparta-p10",
@@ -4310,7 +4638,9 @@
           "inverted_winger"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 19,
+        "potentialCap": 86
       },
       {
         "id": "ucl-sparta-p11",
@@ -4333,7 +4663,9 @@
           "complete_forward"
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 77
       }
     ]
   },
@@ -4379,7 +4711,9 @@
           "shot_stopper"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 26,
+        "potentialCap": 79
       },
       {
         "id": "ucl-dinamo-p2",
@@ -4404,7 +4738,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 33,
+        "potentialCap": 77
       },
       {
         "id": "ucl-dinamo-p3",
@@ -4427,7 +4763,9 @@
           "stopper_cb"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 21,
+        "potentialCap": 82
       },
       {
         "id": "ucl-dinamo-p4",
@@ -4450,7 +4788,9 @@
           "stopper_cb"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 79
       },
       {
         "id": "ucl-dinamo-p5",
@@ -4474,7 +4814,9 @@
           "attacking_wingback"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 23,
+        "potentialCap": 80
       },
       {
         "id": "ucl-dinamo-p6",
@@ -4498,7 +4840,9 @@
           "deep_playmaker"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 22,
+        "potentialCap": 82
       },
       {
         "id": "ucl-dinamo-p7",
@@ -4522,7 +4866,9 @@
           "box_to_box"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 20,
+        "potentialCap": 87
       },
       {
         "id": "ucl-dinamo-p8",
@@ -4546,7 +4892,9 @@
           "inverted_winger"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 27,
+        "potentialCap": 78
       },
       {
         "id": "ucl-dinamo-p9",
@@ -4570,7 +4918,9 @@
           "playmaker_10"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 79
       },
       {
         "id": "ucl-dinamo-p10",
@@ -4595,7 +4945,9 @@
           "classic_winger"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 32,
+        "potentialCap": 77
       },
       {
         "id": "ucl-dinamo-p11",
@@ -4620,7 +4972,9 @@
           "complete_forward"
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
-        "isLegend": false
+        "isLegend": false,
+        "age": 31,
+        "potentialCap": 80
       }
     ]
   }

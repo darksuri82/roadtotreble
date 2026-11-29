@@ -173,9 +173,10 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   ],
   legacy: [
     { id: 'guide-legacy-competitions', label: '5대 리그·컵·UCL' },
-    { id: 'guide-legacy-story', label: '스토리 모드 (5종)' },
-    { id: 'guide-legacy-hof', label: '명전·리그 보정·시대 XI' },
-    { id: 'guide-legacy-reset', label: 'v9.0 기록 초기화' },
+    { id: 'guide-legacy-dynasty', label: '3시즌 왕조·오프시즌·뉴스' },
+    { id: 'guide-legacy-story', label: '스토리 모드 (7종)' },
+    { id: 'guide-legacy-hof', label: '명전·주간 왕조·셀프 매치' },
+    { id: 'guide-legacy-reset', label: '랭킹 격리·주간 초기화' },
     { id: 'guide-legacy-multi', label: '멀티 리그·1대1' },
   ],
 };
@@ -1087,6 +1088,12 @@ export function SystemGuideContent({
                 로스터 16인·GK 최소 1명 규칙이 항상 유지됩니다.
               </div>
               <div>
+                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; 은퇴 예정 잠금:</strong> OVR 84+ 핵심 자원·급매 타깃 협상 시 라이벌 빅클럽이 기습 개입할 수 있으며, 추가 현금(+€15~35M) 맞불로 지켜내거나 철수 시 해당 선수가 실제 라이벌 AI 로스터로 합류합니다(몸값 나이 할인 미적용 · 올 시즌 은퇴 예정 노장은 영입 불가 잠금).
+              </div>
+              <div>
+                • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 16명 미만 빈자리가 있을 때는 선수 방출 없이 <strong className="text-white">현금 단독 영입</strong>이 가능하며, 프리시즌 영입생의 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 충원 가능).
+              </div>
+              <div>
                 • 리그 순위가 높을수록 타 구단의 AI 영입 제안 수신 확률·건수가 증가합니다 (1위 최소 2건·2~4위 최소 1건 보장 / 이적시장 룰렛 클래식 출현율 {transferLegendPct}% 고정 · 클래식 FA 기본 성사율 15~30%, 우승 시 최대 34% + 현금 최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p).
               </div>
             </div>
@@ -1250,40 +1257,85 @@ export function SystemGuideContent({
             </div>
           </div>
 
-          {/* 6-2. Hall of Fame, League Difficulty Calibration & Era Best XI */}
+          {/* 6-2. 3-Season Dynasty Career, 4-Step Offseason & League News */}
           <div
-            id="guide-legacy-hof"
-            className="scroll-mt-2 rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2.5"
+            id="guide-legacy-dynasty"
+            className="scroll-mt-2 rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-950/15 via-[#0b1018] to-emerald-950/10 p-3.5 space-y-2.5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-bold text-white">
-                <Crown className="w-4 h-4 text-amber-400 shrink-0" />
-                명예의 전당 ({historicalCount}팀) · 일일 TOP 20 · 주간 TOP 10 · 년도별 베스트 11 ({eraBestXiCount}팀)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold text-amber-200">
+                  <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+                  3시즌 왕조(Dynasty) 커리어 · 4단계 오프시즌 &amp; 리그 뉴스/여론
+                </div>
+                <span className="rounded bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                  딱 3시즌 완결 · 전력 약화 리스크
+                </span>
               </div>
-              <span className="rounded bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                자동 등재 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ 7,200+
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] tabular-nums">
-              <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                <div className="font-bold text-white">시즌 스코어 · 팀 스토리 &amp; FFP 감점</div>
-                <div className="text-slate-300">
-                  리그 환산·리그 난이도 보정 순위·컵·UCL·영예(트레블/무패)·언더독·스쿼드 완성도·개인상 8항목 합산 + 1~2줄 팀 소개 및 시즌 팀 스토리 자동 기록.
-                  FFP 1단계 <strong className="text-amber-300">-{FFP_TIER1_SCORE_PENALTY_PCT}%</strong> ·
-                  2단계 <strong className="text-rose-300">-{FFP_TIER2_SCORE_PENALTY_PCT}%</strong> 감점.
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
+                  <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; AI 리빌딩</div>
+                  <div className="text-slate-300">
+                    전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결됩니다.
+                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, AI도 유망주 폭풍 성장·AI 각성·AI↔AI 이적으로 세대교체를 진행합니다.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
+                  <div className="font-bold text-white">Step 2 · 재정 정산 · 클래식 재계약 · 코치 교체</div>
+                  <div className="text-slate-300">
+                    상금 vs 유지비 정산(<strong className="text-emerald-300">각성 OVR 상승분 유지비 50% 감면</strong> · 적자 시 추가 현금 €0M).
+                    시대별 클래식은 노화 대신 <strong className="text-amber-300">1시즌 재계약</strong> 여부 선택, AI 빅클럽의 현금 매각 오퍼 및 <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>을 진행합니다.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
+                  <div className="font-bold text-white">Step 3 · 광폭 성골 유스 (OVR 66~82)</div>
+                  <div className="text-slate-300">
+                    17~18세 성골 유스 원석 3명 중 1명 콜업(16명 만석 시 방출 1명 선택 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
+                    60대 로테이션 원석부터 드문 확률의 <strong className="text-cyan-300">80~82 초신성</strong>까지 폭넓게 등장합니다.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
+                  <div className="font-bold text-white">Step 4 · 여름 이적시장 &amp; 매 라운드 📰 뉴스</div>
+                  <div className="text-slate-300">
+                    빈자리 현금 단독 영입 · 프리시즌 <strong className="text-sky-300">적응기 1경기</strong> · 자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 개막.
+                    시즌 중 상단 <strong className="text-amber-200">📰 뉴스</strong> 버튼에서 이적 스포일러·훈련 근접·전술 경고·현지 언론·팬 댓글을 확인할 수 있습니다.
+                  </div>
                 </div>
               </div>
-              <div className="rounded-lg border border-sky-500/25 bg-sky-950/15 p-2.5 space-y-1">
-                <div className="font-bold text-sky-300">KST 일일·주간 랭킹 &amp; 드림 매치</div>
-                <div className="text-slate-300">
-                  당일 <strong className="text-sky-200">일일 TOP 20</strong> 실시간 경쟁 · 월~일 통합{' '}
-                  <strong className="text-amber-300">주간 TOP 10</strong> 유지 · 지난 날짜{' '}
-                  <strong className="text-slate-200">TOP 3</strong> 아카이브 ·{' '}
-                  <strong className="text-slate-200">매주 월요일 00:00(KST)</strong> 초기화.
-                  역대 클럽 {historicalCount}팀·일일·주간 랭킹·<strong className="text-cyan-300">년도별 베스트 11 (1960s~2010s · {eraBestXiCount}팀)</strong> 2D 대결 지원
-                </div>
+              <div className="text-[10.5px] text-slate-400">
+                • 시즌 3 완료 시 3시즌 누적 트로피·연속 우승/쓰리핏·<strong className="text-slate-200">clubStints 우리 팀 누적 3시즌 통산 베스트 11</strong>·왕조 종합 점수로 최종 결산되며, 매 시즌 훈련장 2슬롯 감쇠·부상·사기·FFP는 초기화됩니다(동일 선수 평생 1회 각성 · 전 시즌 5대 리그 TOP 4 차기 UCL 36팀 자동 승계).
               </div>
             </div>
+
+            {/* 6-3. Hall of Fame, Weekly Dynasty Top 30 & Self Dream Match */}
+            <div
+              id="guide-legacy-hof"
+              className="scroll-mt-2 rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold text-white">
+                  <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+                  명예의 전당 ({historicalCount}팀) · 일일 TOP 20 · 주간 TOP 10 · 주간 왕조 TOP 30 · 년도별 XI ({eraBestXiCount}팀)
+                </div>
+                <span className="rounded bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                  자동 등재 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ 7,200+
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
+                  <div className="font-bold text-white">단일 시즌 스코어 &amp; 3시즌 왕조 스코어</div>
+                  <div className="text-slate-300">
+                    단일 시즌은 리그 환산·난이도 보정 순위·컵·UCL·영예·언더독·스쿼드·개인상 8항목 합산(FFP 1단계 <strong className="text-amber-300">-{FFP_TIER1_SCORE_PENALTY_PCT}%</strong> · 2단계 <strong className="text-rose-300">-{FFP_TIER2_SCORE_PENALTY_PCT}%</strong>).
+                    3시즌 왕조는 <strong className="text-amber-200">3시즌 점수 합산 + 연속 우승/쓰리핏/트레블/각성 왕조 보너스</strong>로 산출됩니다.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-sky-500/25 bg-sky-950/15 p-2.5 space-y-1">
+                  <div className="font-bold text-sky-300">드림 매치 (셀프 매치 포함) &amp; 영구 커리어 프로필</div>
+                  <div className="text-slate-300">
+                    역대 클럽 {historicalCount}팀·일일/주간 랭킹·주간 왕조 TOP 30·년도별 베스트 11 ({eraBestXiCount}팀)뿐 아니라{' '}
+                    <strong className="text-amber-300">🏆 내 명전 팀(셀프 드림 매치)</strong>으로 과거 내 명전/왕조 시즌 3 팀과 1대1 대결이 가능하며, 5대 리그 우승·UCL·트레블·왕조 기록이 영구 감독 커리어 프로필에 누적됩니다.
+                  </div>
+                </div>
+              </div>
 
             {/* 5-League Difficulty Score Calibration Table */}
             <div className="rounded-lg border border-emerald-500/25 bg-[#0a1019] p-2.5 space-y-2">
@@ -1322,26 +1374,29 @@ export function SystemGuideContent({
             </div>
           </div>
 
-          {/* 6-3. v9.0 Reset & Weekly Daily Ranking Policy */}
+          {/* 6-4. Ranking Isolation & Weekly Reset Policy */}
           <div
             id="guide-legacy-reset"
             className="scroll-mt-2 rounded-xl border border-amber-500/30 bg-amber-950/12 p-3.5 space-y-1.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-bold text-amber-200">
-                {HOF_RULE_ERA_V9}+ 기록 집계 &amp; 주간 일일 랭킹 초기화 기준
+                단일 시즌 vs 3시즌 왕조 랭킹 엄격 격리 &amp; 주간 초기화 기준
               </div>
               <span className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                {HOF_RULE_ERA_V9}+ · 주간 순환
+                {HOF_RULE_ERA_V9}+ · 매주 월 00:00 KST
               </span>
             </div>
             <p className="text-[11px] text-slate-300">{HOF_RESET_NOTICE_TEXT}</p>
             <div className="text-[10.5px] text-slate-400 space-y-1">
               <div>
-                • 로컬 명전은 개인 시즌 기록을 영구 보존하며, 글로벌 랭킹은 <strong className="text-slate-200">KST 기준 당일 일일 TOP 20 · 주간(월~일) 통합 TOP 10 · 지난 날짜 TOP 3 아카이브 · 매주 월요일 00:00 주간 전체 초기화</strong>로 공정한 최신 메타 경쟁을 유지합니다(히든 업적·드림매치 전적 보존).
+                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
               </div>
               <div>
-                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>하고 <strong className="text-slate-200">오늘(KST) 완료한 시즌</strong>만 오늘의 일일 랭킹에 제출할 수 있습니다(일부 리그 풀 선택 시즌·지난 날짜 기록은 개인 명예의 전당 보관만 가능).
+                • <strong className="text-amber-200">글로벌 주간 왕조 랭킹 (TOP 30 · 3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">매주 월요일 00:00(KST) 초기화 · 주간 TOP 30</strong>으로 경쟁합니다.
+              </div>
+              <div>
+                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 정상 커리어만 글로벌 단일·왕조 랭킹에 제출할 수 있습니다(스토리 모드·부분 풀은 개인 아카이브 보관 전용).
               </div>
             </div>
           </div>

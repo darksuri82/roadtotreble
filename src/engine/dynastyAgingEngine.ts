@@ -1,0 +1,1128 @@
+import type {
+  AiOffseasonTransferLog,
+  OffseasonAgingReport,
+  PlayerOffseasonChange,
+} from '../types/dynasty';
+import type {
+  AwakeningPremonitionRecord,
+  OtherLeagueSeasonState,
+  SeasonStoryCrisisLog,
+} from '../types/game';
+import type {
+  Club,
+  LeagueId,
+  PlayerSeasonStats,
+} from '../types/league';
+import type { Player, PlayerAttributes, Position } from '../types/player';
+import { getPlayerAttributes } from './attributeEngine';
+import { ACTIVE_PLAYERS, pickReplacementForAiClub } from './dataLoader';
+import { reoptimizeAiClubRoster } from './lineupOptimizer';
+import { computePlayerMarketValueM } from './transferEngine';
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+function round1(val: number): number {
+  return Math.round(val * 10) / 10;
+}
+
+export function getPlayerAge(player: Pick<Player, 'age' | 'ovr' | 'position'>): number {
+  if (typeof player.age === 'number' && Number.isFinite(player.age)) {
+    return clamp(Math.round(player.age), 16, 45);
+  }
+  return player.position === 'GK' ? 27 : 25;
+}
+
+export function getPlayerPotentialCap(player: Pick<Player, 'age' | 'ovr' | 'potentialCap'>): number {
+  if (typeof player.potentialCap === 'number' && Number.isFinite(player.potentialCap)) {
+    return clamp(Math.round(player.potentialCap), player.ovr, 95);
+  }
+  const age = typeof player.age === 'number' ? player.age : 25;
+  if (age <= 19) return Math.min(92, player.ovr + 9);
+  if (age <= 21) return Math.min(91, player.ovr + 7);
+  if (age <= 23) return Math.min(90, player.ovr + 4);
+  if (age <= 26) return Math.min(91, player.ovr + 2);
+  return player.ovr;
+}
+
+/**
+ * Returns true if a veteran player is locked from transfer because they are scheduled to retire.
+ */
+export function isPlayerRetiringLocked(
+  player: Pick<Player, 'age' | 'position' | 'isLegend' | 'isRetiringThisSeason'>,
+): boolean {
+  if (player.isLegend) return false;
+  if (player.isRetiringThisSeason) return true;
+  const age = typeof player.age === 'number' ? player.age : 25;
+  const effAge = player.position === 'GK' ? age - 2 : age;
+  return effAge >= 37;
+}
+
+type SeasonPerformanceTier = 'elite' | 'strong' | 'average' | 'poor' | 'benched';
+
+function classifySeasonPerformance(
+  stats: PlayerSeasonStats | undefined,
+  position: Position,
+): { tier: SeasonPerformanceTier; avgRating: number; appearances: number } {
+  if (!stats || stats.appearances < 5) {
+    return {
+      tier: 'benched',
+      avgRating: stats?.avgRating ?? 0,
+      appearances: stats?.appearances ?? 0,
+    };
+  }
+  const app = stats.appearances;
+  const rating = stats.avgRating || 6.8;
+  const ga = stats.goals + stats.assists;
+  const cs = stats.cleanSheets;
+
+  const isElite =
+    (app >= 14 && rating >= 7.45) ||
+    (position === 'FW' && ga >= 22) ||
+    (position === 'MF' && ga >= 18 && rating >= 7.2) ||
+    ((position === 'GK' || position === 'DF') && cs >= 15 && rating >= 7.2);
+
+  if (isElite) {
+    return { tier: 'elite', avgRating: rating, appearances: app };
+  }
+  if (app >= 10 && rating >= 7.12) {
+    return { tier: 'strong', avgRating: rating, appearances: app };
+  }
+  if (rating < 6.55) {
+    return { tier: 'poor', avgRating: rating, appearances: app };
+  }
+  return { tier: 'average', avgRating: rating, appearances: app };
+}
+
+function isLongLivedProfile(player: Player): boolean {
+  if (player.position === 'GK') return true;
+  if (
+    player.mainPositions.includes('CB') ||
+    player.mainPositions.includes('CDM')
+  ) {
+    return true;
+  }
+  if (
+    player.playstyles.includes('deep_playmaker') ||
+    player.playstyles.includes('poacher') ||
+    player.playstyles.includes('complete_forward') ||
+    player.playstyles.includes('playmaker_10')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Pure helper that applies OVR, stamina, and physical/sub-attribute deltas to a cloned Player instance.
+ */
+export function applyOffseasonDeltaToPlayer(params: {
+  player: Player;
+  newAge: number;
+  ovrDelta: number;
+  staminaDelta: number;
+  phyDelta: number;
+  markRetiringNextSeason?: boolean;
+}): Player {
+  const {
+    player,
+    newAge,
+    ovrDelta,
+    staminaDelta,
+    phyDelta,
+    markRetiringNextSeason = false,
+  } = params;
+
+  const newOvr = clamp(Math.round(player.ovr + ovrDelta), 58, 95);
+  const actualOvrDelta = newOvr - player.ovr;
+  const newStamina = clamp(Math.round(player.stamina + staminaDelta), 55, 99);
+
+  const baseAttrs = getPlayerAttributes(player);
+  const scaleAttr = (val: number, weight: number) =>
+    clamp(Math.round(val + actualOvrDelta * weight), 40, 99);
+
+  const nextAttrs: PlayerAttributes = {
+    sho: scaleAttr(baseAttrs.sho, player.position === 'FW' ? 1.15 : player.position === 'MF' ? 0.9 : 0.6),
+    pas: scaleAttr(baseAttrs.pas, player.position === 'MF' ? 1.15 : 0.85),
+    cro: scaleAttr(baseAttrs.cro, 0.85),
+    dri: scaleAttr(baseAttrs.dri, player.position === 'FW' || player.position === 'MF' ? 1.05 : 0.7),
+    aer: scaleAttr(baseAttrs.aer, player.position === 'DF' || player.position === 'FW' ? 0.9 : 0.6),
+    def: scaleAttr(baseAttrs.def, player.position === 'DF' ? 1.15 : player.position === 'MF' ? 0.9 : 0.5),
+    phy: clamp(Math.round(baseAttrs.phy + phyDelta), 40, 99),
+    ...(baseAttrs.gk
+      ? {
+          gk: {
+            div: scaleAttr(baseAttrs.gk.div, 1.05),
+            han: scaleAttr(baseAttrs.gk.han, 1.0),
+            ref: scaleAttr(baseAttrs.gk.ref, 1.05),
+            kic: scaleAttr(baseAttrs.gk.kic, 0.85),
+            pos: scaleAttr(baseAttrs.gk.pos, 1.0),
+          },
+        }
+      : {}),
+  };
+
+  const attDelta =
+    player.position === 'FW'
+      ? actualOvrDelta
+      : player.position === 'MF'
+        ? Math.round(actualOvrDelta * 0.85)
+        : Math.round(actualOvrDelta * 0.5);
+  const midDelta =
+    player.position === 'MF'
+      ? actualOvrDelta
+      : Math.round(actualOvrDelta * 0.75);
+  const defDelta =
+    player.position === 'DF' || player.position === 'GK'
+      ? actualOvrDelta
+      : player.position === 'MF'
+        ? Math.round(actualOvrDelta * 0.8)
+        : Math.round(actualOvrDelta * 0.45);
+
+  return {
+    ...player,
+    age: newAge,
+    ovr: newOvr,
+    att: clamp(player.att + attDelta, 30, 97),
+    mid: clamp(player.mid + midDelta, 35, 97),
+    def: clamp(player.def + defDelta, 30, 97),
+    stamina: newStamina,
+    attrs: nextAttrs,
+    isRetiringThisSeason: markRetiringNextSeason ? true : undefined,
+  };
+}
+
+/**
+ * Evaluates a single active player's offseason aging, performance-driven growth/defense,
+ * guaranteed premonition step-up, and retirement check.
+ * Era Classics (`isLegend === true`) never age or retire (handled via contract renewal).
+ */
+export function evaluatePlayerOffseasonEvolution(params: {
+  player: Player;
+  clubId: string;
+  clubName: string;
+  seasonStats?: PlayerSeasonStats;
+  hadPremonitionUnawakened?: boolean;
+  hadSevereInjury?: boolean;
+  rng?: () => number;
+}): {
+  updatedPlayer: Player | null; // null if retired
+  change: PlayerOffseasonChange;
+} {
+  const {
+    player,
+    clubId,
+    clubName,
+    seasonStats,
+    hadPremonitionUnawakened = false,
+    hadSevereInjury = false,
+    rng = Math.random,
+  } = params;
+
+  const oldAge = getPlayerAge(player);
+  const oldOvr = player.ovr;
+  const oldStamina = player.stamina;
+
+  if (player.isLegend) {
+    return {
+      updatedPlayer: { ...player },
+      change: {
+        playerId: player.id,
+        playerName: player.name,
+        clubId,
+        clubName,
+        position: player.position,
+        oldAge,
+        newAge: oldAge,
+        oldOvr,
+        newOvr: oldOvr,
+        ovrDelta: 0,
+        oldStamina,
+        newStamina: oldStamina,
+        retired: false,
+        reason: '시대별 클래식 특별 계약 대상',
+      },
+    };
+  }
+
+  const newAge = oldAge + 1;
+  const potCap = getPlayerPotentialCap(player);
+  const headroom = Math.max(0, potCap - oldOvr);
+  const perf = classifySeasonPerformance(seasonStats, player.position);
+  const longLived = isLongLivedProfile(player);
+  const isWorldclass = oldOvr >= 87;
+
+  // 1) Guaranteed Premonition Step-Up (+2..+3) for focused players who reached ⚡꿈틀 but did not awaken
+  if (hadPremonitionUnawakened && !player.awakening) {
+    const stepUp =
+      oldOvr <= 79
+        ? rng() < 0.65
+          ? 3
+          : 2
+        : oldOvr <= 84
+          ? rng() < 0.45
+            ? 3
+            : 2
+          : 2;
+    const cappedDelta = Math.min(stepUp, Math.max(2, 93 - oldOvr));
+    const updated = applyOffseasonDeltaToPlayer({
+      player,
+      newAge,
+      ovrDelta: cappedDelta,
+      staminaDelta: newAge <= 26 ? 2 : 0,
+      phyDelta: Math.max(1, cappedDelta),
+    });
+    return {
+      updatedPlayer: updated,
+      change: {
+        playerId: player.id,
+        playerName: player.name,
+        clubId,
+        clubName,
+        position: player.position,
+        oldAge,
+        newAge,
+        oldOvr,
+        newOvr: updated.ovr,
+        ovrDelta: updated.ovr - oldOvr,
+        oldStamina,
+        newStamina: updated.stamina,
+        retired: false,
+        fromPremonition: true,
+        reason: `직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr} 스텝업)`,
+      },
+    };
+  }
+
+  // 2) Retirement roll (strongly modified by prior-season performance!)
+  const effAge = player.position === 'GK' ? newAge - 2 : newAge;
+  let retireProb = 0;
+  if (effAge === 35) retireProb = 0.12;
+  else if (effAge === 36) retireProb = 0.30;
+  else if (effAge === 37) retireProb = 0.55;
+  else if (effAge === 38) retireProb = 0.78;
+  else if (effAge >= 39) retireProb = 0.92;
+
+  if (retireProb > 0) {
+    if (perf.tier === 'elite') retireProb *= 0.4; // Great form keeps veterans playing!
+    else if (perf.tier === 'strong') retireProb *= 0.65;
+    else if (perf.tier === 'poor' || perf.tier === 'benched') retireProb = Math.min(0.97, retireProb + 0.25);
+    if (hadSevereInjury) retireProb = Math.min(0.98, retireProb + 0.20);
+    if (player.isRetiringThisSeason) retireProb = 1.0;
+
+    if (rng() < retireProb) {
+      return {
+        updatedPlayer: null,
+        change: {
+          playerId: player.id,
+          playerName: player.name,
+          clubId,
+          clubName,
+          position: player.position,
+          oldAge,
+          newAge,
+          oldOvr,
+          newOvr: oldOvr,
+          ovrDelta: 0,
+          oldStamina,
+          newStamina: oldStamina,
+          retired: true,
+          reason:
+            perf.tier === 'elite' || perf.tier === 'strong'
+              ? `${newAge}세 현역 은퇴 (박수 속에 커리어 마무리)`
+              : `${newAge}세 현역 은퇴`,
+        },
+      };
+    }
+  }
+
+  // 3) Age-Curve Growth / Performance-Driven Decline
+  let ovrDelta = 0;
+  let staminaDelta = 0;
+  let phyDelta = 0;
+  let reason = '전력 유지';
+
+  if (newAge <= 21) {
+    // Youth high-growth window (17..21) — heavily amplified by actual playing time & form
+    if (perf.tier === 'elite') {
+      const raw = newAge <= 19 ? 4 + Math.floor(rng() * 3) : 3 + Math.floor(rng() * 3); // +4..+6 or +3..+5
+      ovrDelta = Math.min(Math.max(2, headroom + 1), raw);
+      staminaDelta = 2 + Math.floor(rng() * 2);
+      phyDelta = ovrDelta;
+      reason = `초신성 시즌 대활약 (${perf.avgRating.toFixed(2)}) 폭풍 성장`;
+    } else if (perf.tier === 'strong') {
+      const raw = newAge <= 19 ? 3 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * 2); // +3..+4 or +2..+3
+      ovrDelta = Math.min(Math.max(1, headroom), raw);
+      staminaDelta = 2;
+      phyDelta = ovrDelta;
+      reason = `주전 활약 (${perf.avgRating.toFixed(2)}) 유망주 성장`;
+    } else if (perf.tier === 'average') {
+      const raw = 1 + (headroom >= 5 && rng() < 0.65 ? 1 : 0) + (newAge <= 19 && headroom >= 7 && rng() < 0.4 ? 1 : 0);
+      ovrDelta = Math.min(headroom, raw);
+      staminaDelta = 1;
+      phyDelta = Math.max(1, ovrDelta);
+      reason = ovrDelta >= 2 ? '유망주 자연 성장' : '소폭 성장';
+    } else {
+      // benched or poor: still tiny chance +1 if very young with huge headroom, otherwise stalled
+      ovrDelta = headroom >= 6 && perf.tier === 'benched' && rng() < 0.45 ? 1 : 0;
+      staminaDelta = 0;
+      phyDelta = ovrDelta;
+      reason = perf.tier === 'poor' ? '직전 시즌 부진으로 성장 정체' : '출전 기회 부족으로 성장 지연';
+    }
+  } else if (newAge <= 25) {
+    // Developing window (22..25)
+    if (perf.tier === 'elite') {
+      const raw = 2 + (headroom >= 4 && rng() < 0.55 ? 1 : 0);
+      ovrDelta = Math.min(Math.max(1, headroom + 1), raw);
+      staminaDelta = 1;
+      phyDelta = ovrDelta;
+      reason = `커리어 하이 시즌 (${perf.avgRating.toFixed(2)}) 도약`;
+    } else if (perf.tier === 'strong') {
+      ovrDelta = headroom > 0 ? Math.min(headroom, 1 + (headroom >= 4 && rng() < 0.35 ? 1 : 0)) : rng() < 0.35 ? 1 : 0;
+      staminaDelta = 1;
+      phyDelta = ovrDelta;
+      reason = ovrDelta > 0 ? '꾸준한 활약으로 상승세' : '전력 유지';
+    } else if (perf.tier === 'average') {
+      ovrDelta = headroom >= 3 && rng() < 0.45 ? 1 : 0;
+      phyDelta = ovrDelta;
+      reason = ovrDelta > 0 ? '완만한 성장' : '전력 유지';
+    } else if (perf.tier === 'poor') {
+      ovrDelta = rng() < 0.55 ? -1 : 0;
+      phyDelta = ovrDelta;
+      reason = ovrDelta < 0 ? '직전 시즌 극심한 부진 (-1)' : '성장 정체';
+    } else {
+      ovrDelta = 0;
+      reason = '출전 부족으로 제자리';
+    }
+  } else if (newAge <= 29) {
+    // Prime window (26..29)
+    if (perf.tier === 'elite' && oldOvr <= 91 && rng() < 0.65) {
+      ovrDelta = 1;
+      phyDelta = 1;
+      reason = `전성기 절정 폼 (${perf.avgRating.toFixed(2)}) +1`;
+    } else if (perf.tier === 'poor' && rng() < 0.6) {
+      ovrDelta = -1;
+      staminaDelta = -1;
+      phyDelta = -1;
+      reason = `직전 시즌 부진 (${perf.avgRating.toFixed(2)}) 폼 저하`;
+    } else if (hadSevereInjury && rng() < 0.55) {
+      ovrDelta = -1;
+      staminaDelta = -2;
+      phyDelta = -2;
+      reason = '장기 부상 여파로 소폭 하락';
+    } else {
+      ovrDelta = 0;
+      reason = '전성기 기량 유지';
+    }
+  } else if (newAge <= 31) {
+    // Veteran Defense Zone (30..31): high form defends decline completely!
+    const defendProfile = isWorldclass || longLived;
+    if (perf.tier === 'elite') {
+      ovrDelta = oldOvr <= 88 && rng() < 0.15 ? 1 : 0;
+      staminaDelta = defendProfile ? 0 : -1;
+      phyDelta = defendProfile ? 0 : -1;
+      reason =
+        ovrDelta > 0
+          ? `노련미 절정 (${perf.avgRating.toFixed(2)}) 깜짝 반등`
+          : `고평점(${perf.avgRating.toFixed(2)}) 활약으로 에이징 완전 방어`;
+    } else if (perf.tier === 'strong') {
+      ovrDelta = 0;
+      staminaDelta = defendProfile ? -1 : -2;
+      phyDelta = defendProfile ? 0 : -1;
+      reason = `꾸준한 활약(${perf.avgRating.toFixed(2)})으로 OVR 유지`;
+    } else if (perf.tier === 'average') {
+      ovrDelta = defendProfile ? (rng() < 0.35 ? -1 : 0) : rng() < 0.7 ? -1 : 0;
+      staminaDelta = defendProfile ? -2 : -3;
+      phyDelta = defendProfile ? -1 : -2;
+      reason = ovrDelta < 0 ? '30대 진입 · 체력/스피드 소폭 하락' : '기량 유지 (체력 소폭 감소)';
+    } else {
+      // poor or benched
+      ovrDelta = -(1 + (rng() < 0.5 ? 1 : 0));
+      staminaDelta = -4;
+      phyDelta = -3;
+      reason = '직전 시즌 부진 + 에이징 겹침';
+    }
+    if (hadSevereInjury) {
+      ovrDelta -= 1;
+      staminaDelta -= 2;
+      phyDelta -= 2;
+      reason = '30대 장기 부상 여파';
+    }
+  } else if (newAge <= 34) {
+    // Active Aging Zone (32..34): form still dramatically separates graceful aging vs sharp drop
+    if (perf.tier === 'elite') {
+      const holdChance = longLived ? 0.72 : 0.45;
+      ovrDelta = rng() < holdChance ? 0 : -1;
+      staminaDelta = -2;
+      phyDelta = -1;
+      reason =
+        ovrDelta === 0
+          ? `클래스 입증 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
+          : `맹활약 (${perf.avgRating.toFixed(2)})으로 노화 최소화`;
+    } else if (perf.tier === 'strong') {
+      ovrDelta = longLived && rng() < 0.3 ? 0 : -1;
+      staminaDelta = -(2 + (rng() < 0.5 ? 1 : 0));
+      phyDelta = -2;
+      reason = `양호한 시즌 (${perf.avgRating.toFixed(2)}) · 완만한 에이징`;
+    } else if (perf.tier === 'average') {
+      ovrDelta = -(1 + (newAge >= 33 && rng() < 0.65 ? 1 : 0));
+      staminaDelta = -(3 + Math.floor(rng() * 3));
+      phyDelta = -(2 + Math.floor(rng() * 2));
+      reason = `${newAge}세 에이징 커브 진행`;
+    } else {
+      ovrDelta = -(2 + (rng() < 0.5 ? 1 : 0));
+      staminaDelta = -(5 + Math.floor(rng() * 2));
+      phyDelta = -(4 + Math.floor(rng() * 2));
+      reason = `${newAge}세 부진·출전 저조로 급격한 에이징`;
+    }
+    if (hadSevereInjury) {
+      ovrDelta -= 1;
+      staminaDelta -= 2;
+      phyDelta -= 2;
+    }
+  } else {
+    // Twilight Zone (35+): strong performance mitigates drop; poor form triggers steep decline
+    if (perf.tier === 'elite') {
+      ovrDelta = -(1 + (rng() < 0.4 ? 1 : 0));
+      staminaDelta = -3;
+      phyDelta = -2;
+      reason = `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 대폭 억제`;
+    } else if (perf.tier === 'strong') {
+      ovrDelta = -2;
+      staminaDelta = -4;
+      phyDelta = -3;
+      reason = `${newAge}세 노련한 활약 · 완만한 하락`;
+    } else if (perf.tier === 'average') {
+      ovrDelta = -(2 + (rng() < 0.6 ? 1 : 0));
+      staminaDelta = -(5 + Math.floor(rng() * 3));
+      phyDelta = -(4 + Math.floor(rng() * 3));
+      reason = `${newAge}세 황혼기 체력·기량 하락`;
+    } else {
+      ovrDelta = -(3 + (rng() < 0.5 ? 1 : 0));
+      staminaDelta = -(6 + Math.floor(rng() * 3));
+      phyDelta = -(5 + Math.floor(rng() * 3));
+      reason = `${newAge}세 급격한 노화`;
+    }
+    if (hadSevereInjury) {
+      ovrDelta -= 1;
+      staminaDelta -= 2;
+    }
+  }
+
+  // Flag players approaching certain retirement next season
+  const nextEffAge = player.position === 'GK' ? newAge - 2 : newAge;
+  const markRetiringNextSeason = nextEffAge >= 37 || (nextEffAge === 36 && perf.tier === 'poor');
+
+  const updated = applyOffseasonDeltaToPlayer({
+    player,
+    newAge,
+    ovrDelta,
+    staminaDelta,
+    phyDelta,
+    markRetiringNextSeason,
+  });
+
+  return {
+    updatedPlayer: updated,
+    change: {
+      playerId: player.id,
+      playerName: player.name,
+      clubId,
+      clubName,
+      position: player.position,
+      oldAge,
+      newAge,
+      oldOvr,
+      newOvr: updated.ovr,
+      ovrDelta: updated.ovr - oldOvr,
+      oldStamina,
+      newStamina: updated.stamina,
+      retired: false,
+      reason,
+    },
+  };
+}
+
+/**
+ * Recomputes a club's aggregate `att`, `mid`, `def`, and `topScorers` from its evolved 11+ roster.
+ */
+export function recalculateClubStrengthFromRoster(club: Club, roster: Player[]): Club {
+  if (roster.length === 0) return club;
+  const starters = roster.slice(0, Math.min(11, roster.length));
+
+  const fw = starters.filter((p) => p.position === 'FW');
+  const mf = starters.filter((p) => p.position === 'MF');
+  const df = starters.filter((p) => p.position === 'DF' || p.position === 'GK');
+
+  const avgOf = (arr: Player[], key: 'att' | 'mid' | 'def', fallback: number) =>
+    arr.length > 0
+      ? Math.round(arr.reduce((s, p) => s + p[key], 0) / arr.length)
+      : fallback;
+
+  const rawAtt = avgOf(fw.length > 0 ? fw : starters, 'att', club.att);
+  const rawMid = avgOf(mf.length > 0 ? mf : starters, 'mid', club.mid);
+  const rawDef = avgOf(df.length > 0 ? df : starters, 'def', club.def);
+
+  // Smooth blend (70% actual roster, 30% club identity) so clubs evolve noticeably without wild jumps
+  const nextAtt = clamp(Math.round(rawAtt * 0.75 + club.att * 0.25), 65, 92);
+  const nextMid = clamp(Math.round(rawMid * 0.75 + club.mid * 0.25), 65, 92);
+  const nextDef = clamp(Math.round(rawDef * 0.75 + club.def * 0.25), 65, 92);
+
+  const sortedScorers = [...starters]
+    .sort((a, b) => b.att - a.att || b.ovr - a.ovr)
+    .slice(0, 3)
+    .map((p) => p.name);
+
+  return {
+    ...club,
+    att: nextAtt,
+    mid: nextMid,
+    def: nextDef,
+    topScorers: [
+      sortedScorers[0] ?? club.topScorers[0],
+      sortedScorers[1] ?? club.topScorers[1],
+      sortedScorers[2] ?? club.topScorers[2],
+    ],
+  };
+}
+
+function getLeagueClubsAndRosters(params: {
+  userLeagueId: LeagueId;
+  userLeagueClubs: Club[];
+  userAiRosters: Record<string, Player[]>;
+  userAllPlayerStats: Record<string, PlayerSeasonStats>;
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+}): Array<{
+  leagueId: LeagueId;
+  clubs: Club[];
+  rosters: Record<string, Player[]>;
+  statsMap: Record<string, PlayerSeasonStats>;
+}> {
+  const bundles: Array<{
+    leagueId: LeagueId;
+    clubs: Club[];
+    rosters: Record<string, Player[]>;
+    statsMap: Record<string, PlayerSeasonStats>;
+  }> = [
+    {
+      leagueId: params.userLeagueId,
+      clubs: params.userLeagueClubs.filter((c) => !c.isUser),
+      rosters: { ...params.userAiRosters },
+      statsMap: params.userAllPlayerStats,
+    },
+  ];
+
+  for (const [lid, bg] of Object.entries(params.otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    bundles.push({
+      leagueId: lid,
+      clubs: [...bg.clubs],
+      rosters: { ...bg.aiRosters },
+      statsMap: bg.playerStats ?? {},
+    });
+  }
+  return bundles;
+}
+
+/**
+ * Runs complete Offseason Step 1 evolution for:
+ * 1) User's 16-player squad (aging, performance growth/defense, premonition step-up, retirement)
+ * 2) All 96 AI clubs across Europe's Big 5 leagues (aging, youth surges, AI breakouts, reserve promotion, AI-to-AI transfers, club strength recalculation)
+ * 3) External 16 UCL clubs' rosters
+ */
+export function runOffseasonWorldEvolution(params: {
+  userClubName: string;
+  userLeagueId: LeagueId;
+  userStarters: (Player | null)[];
+  userBench: (Player | null)[];
+  userLeagueClubs: Club[];
+  userAiRosters: Record<string, Player[]>;
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  uclExternalRosters?: Record<string, Player[]>;
+  combinedUserStats: Record<string, PlayerSeasonStats>;
+  userAllPlayerStats: Record<string, PlayerSeasonStats>;
+  awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
+  storyCrisisLog?: SeasonStoryCrisisLog;
+  existingRetiredIds?: string[];
+  seasonNumberCompleted: 1 | 2;
+  rng?: () => number;
+}): {
+  nextUserStarters: (Player | null)[];
+  nextUserBench: (Player | null)[];
+  nextUserLeagueClubs: Club[];
+  nextUserAiRosters: Record<string, Player[]>;
+  nextOtherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  nextUclExternalRosters: Record<string, Player[]>;
+  nextRetiredIds: string[];
+  report: OffseasonAgingReport;
+} {
+  const rng = params.rng ?? Math.random;
+  const retiredSet = new Set<string>(params.existingRetiredIds ?? []);
+  const severeInjurySet = new Set<string>(
+    (params.storyCrisisLog?.keyInjuries ?? [])
+      .filter((k) => k.severity === 'severe')
+      .map((k) => k.playerId),
+  );
+
+  // ── 1) Evolve User Squad ──
+  const prevStarterValid = params.userStarters.filter((p): p is Player => p !== null);
+  const prevStarterAvgOvr =
+    prevStarterValid.length > 0
+      ? round1(prevStarterValid.reduce((s, p) => s + p.ovr, 0) / prevStarterValid.length)
+      : 80.0;
+
+  const userChanges: PlayerOffseasonChange[] = [];
+  const userRetirements: PlayerOffseasonChange[] = [];
+
+  const evolveUserSlot = (p: Player | null): Player | null => {
+    if (!p) return null;
+    const hadPremonition = Boolean(
+      params.awakeningPremonitions?.[p.id] && !p.awakening,
+    );
+    const { updatedPlayer, change } = evaluatePlayerOffseasonEvolution({
+      player: p,
+      clubId: 'user-club',
+      clubName: params.userClubName,
+      seasonStats: params.combinedUserStats[p.id],
+      hadPremonitionUnawakened: hadPremonition,
+      hadSevereInjury: severeInjurySet.has(p.id),
+      rng,
+    });
+    userChanges.push(change);
+    if (!updatedPlayer) {
+      retiredSet.add(p.id);
+      userRetirements.push(change);
+      return null;
+    }
+    return updatedPlayer;
+  };
+
+  const nextUserStarters = params.userStarters.map(evolveUserSlot);
+  const nextUserBench = params.userBench.map(evolveUserSlot);
+
+  const postStarterValid = nextUserStarters.filter((p): p is Player => p !== null);
+  const postAgingStarterAvgOvr =
+    postStarterValid.length > 0
+      ? round1(postStarterValid.reduce((s, p) => s + p.ovr, 0) / postStarterValid.length)
+      : prevStarterAvgOvr;
+
+  const userOwnedIds = new Set<string>(
+    [...nextUserStarters, ...nextUserBench]
+      .filter((p): p is Player => p !== null)
+      .map((p) => p.id),
+  );
+
+  // ── 2) Evolve All 96 Big-5 AI Clubs + AI Youth Breakouts ──
+  const worldNotableRetirements: PlayerOffseasonChange[] = [];
+  const worldYouthBreakouts: PlayerOffseasonChange[] = [];
+  const allBundles = getLeagueClubsAndRosters({
+    userLeagueId: params.userLeagueId,
+    userLeagueClubs: params.userLeagueClubs,
+    userAiRosters: params.userAiRosters,
+    userAllPlayerStats: params.userAllPlayerStats,
+    otherLeagues: params.otherLeagues,
+  });
+
+  // Track globally assigned AI player IDs to guarantee zero duplicates
+  const assignedAiIds = new Set<string>(userOwnedIds);
+
+  for (const bundle of allBundles) {
+    // Collect AI youth breakout candidates across this league
+    const breakoutCandidates: Array<{
+      club: Club;
+      player: Player;
+      score: number;
+    }> = [];
+
+    for (const club of bundle.clubs) {
+      const roster = bundle.rosters[club.id] ?? [];
+      const nextRoster: Player[] = [];
+
+      for (const p of roster) {
+        if (userOwnedIds.has(p.id) || retiredSet.has(p.id)) continue;
+        const { updatedPlayer, change } = evaluatePlayerOffseasonEvolution({
+          player: p,
+          clubId: club.id,
+          clubName: club.name,
+          seasonStats: bundle.statsMap[p.id],
+          rng,
+        });
+
+        if (!updatedPlayer) {
+          retiredSet.add(p.id);
+          if (p.ovr >= 79) {
+            worldNotableRetirements.push(change);
+          }
+          continue;
+        }
+
+        nextRoster.push(updatedPlayer);
+        assignedAiIds.add(updatedPlayer.id);
+
+        if (change.ovrDelta >= 3 && updatedPlayer.ovr >= 80) {
+          worldYouthBreakouts.push(change);
+        }
+
+        // Check eligibility for AI breakout awakening (youngsters <= 22, OVR <= 84)
+        const age = getPlayerAge(updatedPlayer);
+        const st = bundle.statsMap[p.id];
+        if (!updatedPlayer.isLegend && !updatedPlayer.awakening && age <= 22 && updatedPlayer.ovr <= 84) {
+          const potGap = getPlayerPotentialCap(updatedPlayer) - updatedPlayer.ovr;
+          const formScore = st && st.appearances >= 12 ? (st.avgRating - 6.6) * 10 : 1.5;
+          breakoutCandidates.push({
+            club,
+            player: updatedPlayer,
+            score: potGap * 1.6 + formScore + (age <= 20 ? 3.5 : 0) + rng() * 4,
+          });
+        }
+      }
+
+      // Also scan club's real reserves (unplayed 16..21 wonderkids like Max Dowman, Nwaneri, Bernal, etc.)
+      const reserveWonderkids = ACTIVE_PLAYERS.filter(
+        (ap) =>
+          ap.club === club.name &&
+          !assignedAiIds.has(ap.id) &&
+          !retiredSet.has(ap.id) &&
+          !userOwnedIds.has(ap.id) &&
+          getPlayerAge(ap) <= 21 &&
+          getPlayerPotentialCap(ap) >= 85,
+      );
+      for (const rk of reserveWonderkids) {
+        const evolvedAge = getPlayerAge(rk) + params.seasonNumberCompleted;
+        const boost = 2 + Math.floor(rng() * 4); // +2..+5 reserve surge
+        const pot = getPlayerPotentialCap(rk);
+        const newOvr = Math.min(pot, rk.ovr + boost);
+        if (newOvr > rk.ovr) {
+          const promoted = applyOffseasonDeltaToPlayer({
+            player: rk,
+            newAge: evolvedAge,
+            ovrDelta: newOvr - rk.ovr,
+            staminaDelta: 2,
+            phyDelta: newOvr - rk.ovr,
+          });
+          // Promote directly into club roster if strong enough
+          if (promoted.ovr >= 78 && nextRoster.length < 18) {
+            nextRoster.push(promoted);
+            assignedAiIds.add(promoted.id);
+            breakoutCandidates.push({
+              club,
+              player: promoted,
+              score: (pot - promoted.ovr) * 1.8 + 6 + rng() * 4,
+            });
+          }
+        }
+      }
+
+      bundle.rosters[club.id] = nextRoster;
+    }
+
+    // Trigger 2..4 AI Breakout Awakenings per league so 85..90+ young stars emerge!
+    breakoutCandidates.sort((a, b) => b.score - a.score);
+    const breakoutQuota = 2 + Math.floor(rng() * 3); // 2..4 per league
+    const triggeredIds = new Set<string>();
+
+    for (const cand of breakoutCandidates) {
+      if (triggeredIds.size >= breakoutQuota) break;
+      if (triggeredIds.has(cand.player.id)) continue;
+      const roster = bundle.rosters[cand.club.id];
+      if (!roster) continue;
+      const idx = roster.findIndex((p) => p.id === cand.player.id);
+      if (idx === -1) continue;
+
+      const cur = roster[idx];
+      const potCap = Math.min(92, getPlayerPotentialCap(cur) + 2);
+      const gain = clamp(4 + Math.floor(rng() * 4), 4, Math.max(4, potCap - cur.ovr)); // +4..+7
+      const newOvr = Math.min(92, cur.ovr + gain);
+      const actualGain = newOvr - cur.ovr;
+      if (actualGain < 3) continue;
+
+      const boosted = applyOffseasonDeltaToPlayer({
+        player: cur,
+        newAge: getPlayerAge(cur),
+        ovrDelta: actualGain,
+        staminaDelta: 3,
+        phyDelta: actualGain,
+      });
+      const awakenedPlayer: Player = {
+        ...boosted,
+        awakening: {
+          originalOvr: cur.ovr,
+          ovrGain: actualGain,
+          round: 0,
+          competition: 'league',
+          statDeltas: [],
+        },
+      };
+      roster[idx] = awakenedPlayer;
+      triggeredIds.add(cur.id);
+
+      worldYouthBreakouts.push({
+        playerId: cur.id,
+        playerName: cur.name,
+        clubId: cand.club.id,
+        clubName: cand.club.name,
+        position: cur.position,
+        oldAge: getPlayerAge(cur) - 1,
+        newAge: getPlayerAge(cur),
+        oldOvr: cur.ovr,
+        newOvr: awakenedPlayer.ovr,
+        ovrDelta: actualGain,
+        oldStamina: cur.stamina,
+        newStamina: awakenedPlayer.stamina,
+        retired: false,
+        isAiBreakout: true,
+        reason: `AI 초신성 자체 브레이크아웃 (+${actualGain} 대도약!)`,
+      });
+    }
+
+    // Replenish any depleted AI club rosters back to at least 11 playable players
+    for (const club of bundle.clubs) {
+      let roster = bundle.rosters[club.id] ?? [];
+      while (roster.length < 11) {
+        const hasGk = roster.some((p) => p.position === 'GK');
+        const needPos: Position = !hasGk
+          ? 'GK'
+          : roster.filter((p) => p.position === 'DF').length < 4
+            ? 'DF'
+            : roster.filter((p) => p.position === 'MF').length < 3
+              ? 'MF'
+              : 'FW';
+        const dummyDeparted: Player = {
+          id: `need-${club.id}-${roster.length}`,
+          name: '결원',
+          position: needPos,
+          mainPositions: [needPos === 'GK' ? 'GK' : needPos === 'DF' ? 'CB' : needPos === 'MF' ? 'CM' : 'ST'],
+          secondaryPositions: [],
+          ovr: Math.max(72, Math.round((club.att + club.mid + club.def) / 3) - 2),
+          nationality: '유럽',
+          nationalityCode: 'EU',
+          leagueId: bundle.leagueId,
+          club: club.name,
+          att: 70,
+          mid: 70,
+          def: 70,
+          stamina: 80,
+          playstyles: [needPos === 'GK' ? 'shot_stopper' : needPos === 'DF' ? 'stopper_cb' : needPos === 'MF' ? 'box_to_box' : 'complete_forward'],
+          scoutNote: '오프시즌 내부 승격',
+          isLegend: false,
+          age: 20,
+        };
+        const rep = pickReplacementForAiClub({
+          club,
+          leagueId: bundle.leagueId,
+          departedPlayer: dummyDeparted,
+          currentRoster: roster,
+          excludeIds: new Set([...assignedAiIds, ...retiredSet]),
+        });
+        roster = [...roster, { ...rep, club: club.name }];
+        assignedAiIds.add(rep.id);
+      }
+      bundle.rosters[club.id] = roster;
+    }
+  }
+
+  // ── 3) Realistic AI-to-AI Offseason Rebuilding Transfers (12..18 deals across Big 5) ──
+  const aiTransfers: AiOffseasonTransferLog[] = [];
+  const allClubsFlat = allBundles.flatMap((b) =>
+    b.clubs.map((club) => ({
+      club,
+      leagueId: b.leagueId,
+      rostersRef: b.rosters,
+      strength: (club.att + club.mid + club.def) / 3,
+    })),
+  );
+
+  // Buyers: stronger clubs with a weak position (or aging starter)
+  const sortedBuyers = [...allClubsFlat]
+    .filter((entry) => entry.strength >= 78.5)
+    .sort((a, b) => b.strength - a.strength + (rng() - 0.5) * 4)
+    .slice(0, 18);
+
+  const movedPlayerIds = new Set<string>();
+  const targetDealCount = 12 + Math.floor(rng() * 6); // 12..17 real AI deals
+
+  for (const buyer of sortedBuyers) {
+    if (aiTransfers.length >= targetDealCount) break;
+    const buyerRoster = buyer.rostersRef[buyer.club.id] ?? [];
+    if (buyerRoster.length < 11) continue;
+
+    // Identify weakest starter slot on buyer
+    const starters11 = buyerRoster.slice(0, 11);
+    const weakest = [...starters11].sort((a, b) => a.ovr - b.ovr)[0];
+    if (!weakest) continue;
+
+    const needPos = weakest.position;
+    const minTargetOvr = Math.max(79, weakest.ovr + 2);
+    const maxTargetOvr = Math.min(89, Math.round(buyer.strength) + 5);
+
+    // Search mid/lower-tier selling clubs for a standout in that exact position
+    const sellerPool = allClubsFlat
+      .filter(
+        (s) =>
+          s.club.id !== buyer.club.id &&
+          s.strength <= buyer.strength + 1.5,
+      )
+      .sort(() => rng() - 0.5)
+      .slice(0, 18);
+
+    let chosenSeller: (typeof allClubsFlat)[number] | null = null;
+    let chosenPlayer: Player | null = null;
+
+    for (const seller of sellerPool) {
+      const sRoster = seller.rostersRef[seller.club.id] ?? [];
+      const gkCount = sRoster.filter((p) => p.position === 'GK').length;
+      const candidates = sRoster.filter(
+        (p) =>
+          !p.isLegend &&
+          !movedPlayerIds.has(p.id) &&
+          !isPlayerRetiringLocked(p) &&
+          p.position === needPos &&
+          p.ovr >= minTargetOvr &&
+          p.ovr <= maxTargetOvr &&
+          getPlayerAge(p) <= 30 &&
+          (needPos !== 'GK' || gkCount >= 2 || sRoster.length >= 12),
+      );
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.ovr - a.ovr);
+        chosenSeller = seller;
+        chosenPlayer = candidates[0];
+        break;
+      }
+    }
+
+    if (!chosenSeller || !chosenPlayer) continue;
+
+    // Execute real swap/transfer: move chosenPlayer to buyer, send buyer's weakest (or replacement) to seller
+    const sellerRoster = chosenSeller.rostersRef[chosenSeller.club.id] ?? [];
+    const sellerWithoutTarget = sellerRoster.filter((p) => p.id !== chosenPlayer!.id);
+    const buyerWithoutWeakest = buyerRoster.filter((p) => p.id !== weakest.id);
+
+    const movedIn: Player = {
+      ...chosenPlayer,
+      club: buyer.club.name,
+      leagueId: buyer.leagueId,
+    };
+    const movedOut: Player = {
+      ...weakest,
+      club: chosenSeller.club.name,
+      leagueId: chosenSeller.leagueId,
+    };
+
+    buyer.rostersRef[buyer.club.id] = [...buyerWithoutWeakest, movedIn];
+    chosenSeller.rostersRef[chosenSeller.club.id] = [...sellerWithoutTarget, movedOut];
+    movedPlayerIds.add(chosenPlayer.id);
+    movedPlayerIds.add(weakest.id);
+
+    aiTransfers.push({
+      playerId: chosenPlayer.id,
+      playerName: chosenPlayer.name,
+      ovr: chosenPlayer.ovr,
+      age: getPlayerAge(chosenPlayer),
+      position: chosenPlayer.position,
+      fromClubName: chosenSeller.club.name,
+      toClubName: buyer.club.name,
+      leagueId: buyer.leagueId,
+      feeM: computePlayerMarketValueM(chosenPlayer),
+    });
+  }
+
+  // ── 4) Re-optimize every AI club roster & recalculate club att/mid/def ──
+  const nextClubsByLeague: Partial<Record<LeagueId, Club[]>> = {};
+  const nextRostersByLeague: Partial<Record<LeagueId, Record<string, Player[]>>> = {};
+
+  for (const bundle of allBundles) {
+    const updatedClubs: Club[] = [];
+    const updatedRosters: Record<string, Player[]> = {};
+
+    for (const club of bundle.clubs) {
+      const rawRoster = bundle.rosters[club.id] ?? [];
+      const optimized = reoptimizeAiClubRoster({
+        roster: rawRoster,
+        formation: club.formation,
+        managerTraitId: club.manager?.traitId ?? null,
+      });
+      updatedRosters[club.id] = optimized;
+      updatedClubs.push(recalculateClubStrengthFromRoster(club, optimized));
+    }
+    nextClubsByLeague[bundle.leagueId] = updatedClubs;
+    nextRostersByLeague[bundle.leagueId] = updatedRosters;
+  }
+
+  // Reconstruct userLeagueClubs keeping user club intact
+  const userClubEntry = params.userLeagueClubs.find((c) => c.isUser);
+  const nextUserLeagueClubs: Club[] = [
+    ...(userClubEntry ? [userClubEntry] : []),
+    ...(nextClubsByLeague[params.userLeagueId] ?? []),
+  ];
+  const nextUserAiRosters = nextRostersByLeague[params.userLeagueId] ?? {};
+
+  const nextOtherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>> = {};
+  for (const [lid, bg] of Object.entries(params.otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    nextOtherLeagues[lid] = {
+      ...bg,
+      clubs: nextClubsByLeague[lid] ?? bg.clubs,
+      aiRosters: nextRostersByLeague[lid] ?? bg.aiRosters,
+    };
+  }
+
+  // ── 5) Evolve External 16 UCL Clubs ──
+  const nextUclExternalRosters: Record<string, Player[]> = {};
+  if (params.uclExternalRosters) {
+    for (const [cid, roster] of Object.entries(params.uclExternalRosters)) {
+      const nextR: Player[] = [];
+      for (const p of roster) {
+        if (userOwnedIds.has(p.id) || retiredSet.has(p.id)) continue;
+        const { updatedPlayer } = evaluatePlayerOffseasonEvolution({
+          player: p,
+          clubId: cid,
+          clubName: p.club,
+          rng,
+        });
+        if (updatedPlayer) {
+          nextR.push(updatedPlayer);
+        } else {
+          retiredSet.add(p.id);
+        }
+      }
+      nextUclExternalRosters[cid] = nextR;
+    }
+  }
+
+  // Sort report highlights by impact
+  worldNotableRetirements.sort((a, b) => b.oldOvr - a.oldOvr);
+  worldYouthBreakouts.sort(
+    (a, b) =>
+      (b.isAiBreakout ? 10 : 0) +
+      b.ovrDelta * 2 +
+      b.newOvr * 0.2 -
+      ((a.isAiBreakout ? 10 : 0) + a.ovrDelta * 2 + a.newOvr * 0.2),
+  );
+  aiTransfers.sort((a, b) => b.ovr - a.ovr || b.feeM - a.feeM);
+
+  return {
+    nextUserStarters,
+    nextUserBench,
+    nextUserLeagueClubs,
+    nextUserAiRosters,
+    nextOtherLeagues,
+    nextUclExternalRosters,
+    nextRetiredIds: Array.from(retiredSet),
+    report: {
+      userChanges,
+      userRetirements,
+      worldNotableRetirements: worldNotableRetirements.slice(0, 8),
+      worldYouthBreakouts: worldYouthBreakouts.slice(0, 10),
+      aiTransfers: aiTransfers.slice(0, 10),
+      prevStarterAvgOvr,
+      postAgingStarterAvgOvr,
+    },
+  };
+}

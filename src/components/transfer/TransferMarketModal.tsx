@@ -255,6 +255,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
     tradeAcceptIncoming,
     tradeRejectIncoming,
     transferCloseWindow,
+    transferResolveHijack,
   } = useGame();
 
   const season = state.season!;
@@ -789,7 +790,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
 
   const handleToggleAiPlayer = (playerId: string) => {
     const targetEntry = activeClubOffer?.squad.find((t) => t.player.id === playerId);
-    if (targetEntry?.isCoreAceNfs) return;
+    if (targetEntry?.isCoreAceNfs || targetEntry?.isRetiringLocked) return;
     setCustomFillerIds(null);
     setSelectedAiPlayerIds((prev) => {
       if (prev.includes(playerId)) return prev.filter((id) => id !== playerId);
@@ -1108,6 +1109,42 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
 
       {/* Scrollable Body */}
       <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+        {/* v11.0.0: AI Big-Club Transfer Hijacking Intercept Banner */}
+        {tm.pendingHijack && (
+          <div className="rounded-2xl border-2 border-rose-500/75 bg-rose-950/45 px-4 py-3.5 space-y-2.5">
+            <div className="space-y-1">
+              <div className="text-xs sm:text-sm font-black text-rose-200 break-keep">
+                {tm.pendingHijack.headline}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-200 break-keep">
+                {tm.pendingHijack.detail}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={
+                  (season.budgetState?.transferCashM ?? 0) <
+                  tm.pendingHijack.originalCashOfferM +
+                    tm.pendingHijack.matchCashRequiredM
+                }
+                onClick={() => transferResolveHijack(true)}
+                className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                🔥 +€{tm.pendingHijack.matchCashRequiredM}M 추가 현금 맞불 (보유 €
+                {season.budgetState?.transferCashM ?? 0}M)
+              </button>
+              <button
+                type="button"
+                onClick={() => transferResolveHijack(false)}
+                className="rounded-xl border border-rose-400/50 bg-rose-500/15 px-3.5 py-2 text-xs font-extrabold text-rose-200 hover:bg-rose-500/25 cursor-pointer whitespace-nowrap"
+              >
+                영입 철회 ({tm.pendingHijack.hijackingClub.name} 영입 허용)
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Last Negotiation Result Banner */}
         {tm.lastOfferResult && activeTab !== 'tactics' && (
           <div
@@ -2648,16 +2685,18 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                           title={
                                             mirroredPair
                                               ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제 (우클릭 상세)`
-                                              : t.isCoreAceNfs
-                                                ? `${origP.name} (OVR ${origP.ovr}) · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
-                                                : t.isShockBargain
-                                                  ? `${origP.name} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)} · ${t.bargainReason ?? '프런트 급매 -35%'}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
-                                                  : `${origP.name} (주전 ${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${t.nfsUnlockedByPrestige ? ' · 상위권 위상으로 협상 개방' : ''}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
+                                              : t.isRetiringLocked
+                                                ? `${origP.name} (OVR ${origP.ovr}) · 올 시즌 은퇴 예정 (영입 불가)`
+                                                : t.isCoreAceNfs
+                                                  ? `${origP.name} (OVR ${origP.ovr}) · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
+                                                  : t.isShockBargain
+                                                    ? `${origP.name} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)} · ${t.bargainReason ?? '프런트 급매 -35%'}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
+                                                    : `${origP.name} (주전 ${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${t.nfsUnlockedByPrestige ? ' · 상위권 위상으로 협상 개방' : ''}${myFit.bonus > 0 ? ` · ★ 내 감독 궁합 일치` : ''} (우클릭 상세)`
                                           }
                                           className={`absolute -translate-x-1/2 -translate-y-1/2 w-[60px] sm:w-[74px] rounded-lg border px-1 py-0.5 sm:px-1.5 sm:py-0.5 text-center transition-colors select-none touch-manipulation ${
                                             mirroredPair
                                               ? 'border-rose-400 bg-rose-950/95 ring-2 ring-rose-400/65 shadow-md z-25 cursor-pointer'
-                                              : t.isCoreAceNfs
+                                              : t.isCoreAceNfs || t.isRetiringLocked
                                                 ? 'border-slate-700/70 bg-slate-950/80 opacity-75 cursor-not-allowed z-10'
                                                 : isPicked
                                                   ? 'border-emerald-300 bg-emerald-950/95 ring-1 ring-emerald-400/70 shadow-md z-20 cursor-pointer'
@@ -2671,6 +2710,10 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                           {mirroredPair ? (
                                             <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 max-w-[76px] truncate whitespace-nowrap rounded bg-rose-500 px-1 py-px text-[7px] font-black text-white shadow">
                                               ↔{shortPitchName(origP.name)}
+                                            </span>
+                                          ) : t.isRetiringLocked ? (
+                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 py-px text-[7px] font-black text-amber-200 shadow">
+                                              은퇴예정
                                             </span>
                                           ) : t.isCoreAceNfs ? (
                                             <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 py-px text-[7px] font-black text-slate-300 shadow">
@@ -2807,14 +2850,16 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                           title={
                                             mirroredPair
                                               ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                              : t.isCoreAceNfs
-                                                ? `${origP.name} · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
-                                                : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                                              : t.isRetiringLocked
+                                                ? `${origP.name} · 올 시즌 은퇴 예정 (영입 불가)`
+                                                : t.isCoreAceNfs
+                                                  ? `${origP.name} · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
+                                                  : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
                                           }
                                           className={`rounded-lg border px-2 py-1.5 transition-colors select-none touch-manipulation ${
                                             mirroredPair
                                               ? 'border-rose-400 bg-rose-950/50 ring-1 ring-rose-400/60 cursor-pointer'
-                                              : t.isCoreAceNfs
+                                              : t.isCoreAceNfs || t.isRetiringLocked
                                                 ? 'border-slate-800 bg-slate-950/70 opacity-70 cursor-not-allowed'
                                                 : isPicked
                                                   ? 'border-emerald-400 bg-emerald-950/45 ring-1 ring-emerald-400/50 cursor-pointer'
@@ -2858,12 +2903,17 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                                 {p.name}
                                               </span>
                                             </div>
-                                            {!mirroredPair && t.isCoreAceNfs && (
+                                            {!mirroredPair && t.isRetiringLocked && (
+                                              <span className="whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 text-[8px] font-black text-amber-200 shrink-0">
+                                                은퇴예정
+                                              </span>
+                                            )}
+                                            {!mirroredPair && !t.isRetiringLocked && t.isCoreAceNfs && (
                                               <span className="whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 text-[8px] font-black text-slate-300 shrink-0">
                                                 🔒불가
                                               </span>
                                             )}
-                                            {!mirroredPair && !t.isCoreAceNfs && t.isShockBargain && (
+                                            {!mirroredPair && !t.isRetiringLocked && !t.isCoreAceNfs && t.isShockBargain && (
                                               <span className="whitespace-nowrap rounded bg-rose-500/25 px-1 text-[8px] font-black text-rose-200 shrink-0">
                                                 급매
                                               </span>
@@ -3167,7 +3217,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                     className={`w-full rounded-xl border px-2.5 py-1.5 sm:px-3 sm:py-2 text-left transition-colors touch-manipulation flex items-center justify-between gap-2 ${
                                       mirroredPair
                                         ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50 cursor-pointer'
-                                        : target.isCoreAceNfs
+                                        : target.isCoreAceNfs || target.isRetiringLocked
                                           ? 'border-slate-800/80 bg-slate-950/70 opacity-70 cursor-not-allowed'
                                           : isPicked
                                             ? 'border-emerald-400 bg-emerald-950/35 ring-1 ring-emerald-400/40 cursor-pointer'
@@ -3176,9 +3226,11 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                               : 'border-slate-800 bg-[#101826] hover:border-slate-600 cursor-pointer'
                                     }`}
                                     title={
-                                      target.isCoreAceNfs
-                                        ? (target.nfsReason ?? '핵심 에이스 · 판매 불가')
-                                        : undefined
+                                      target.isRetiringLocked
+                                        ? '올 시즌 은퇴 예정 · 영입 불가'
+                                        : target.isCoreAceNfs
+                                          ? (target.nfsReason ?? '핵심 에이스 · 판매 불가')
+                                          : undefined
                                     }
                                   >
                                     <div className="min-w-0">
@@ -3210,12 +3262,18 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                         {tier === 'superstar' && (
                                           <Sparkles className="h-3 w-3 text-cyan-300 shrink-0" />
                                         )}
-                                        {!mirroredPair && target.isCoreAceNfs && (
+                                        {!mirroredPair && target.isRetiringLocked && (
+                                          <span className="whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 py-px text-[9px] font-black text-amber-200">
+                                            은퇴 예정
+                                          </span>
+                                        )}
+                                        {!mirroredPair && !target.isRetiringLocked && target.isCoreAceNfs && (
                                           <span className="whitespace-nowrap rounded bg-slate-800 border border-slate-600/80 px-1 py-px text-[9px] font-black text-slate-300">
                                             🔒 판매 불가
                                           </span>
                                         )}
                                         {!mirroredPair &&
+                                          !target.isRetiringLocked &&
                                           !target.isCoreAceNfs &&
                                           target.nfsUnlockedByPrestige && (
                                             <span className="whitespace-nowrap rounded bg-amber-500/15 border border-amber-400/40 px-1 py-px text-[9px] font-bold text-amber-200">
@@ -3228,7 +3286,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                             state.manager.traitId,
                                             'pill',
                                           )}
-                                        {!mirroredPair && !target.isCoreAceNfs && target.isShockBargain && (
+                                        {!mirroredPair && !target.isRetiringLocked && !target.isCoreAceNfs && target.isShockBargain && (
                                           <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
                                             🚨-35%
                                           </span>

@@ -9,6 +9,7 @@ import { StaffCoachHireModal } from './components/common/StaffCoachHireModal';
 import { TacticalAdaptationModal } from './components/common/TacticalAdaptationModal';
 import { DraftScreen } from './components/draft/DraftScreen';
 import { DreamMatchArena } from './components/dream/DreamMatchArena';
+import { OffseasonWizard } from './components/dynasty/OffseasonWizard';
 import { LeagueSelect } from './components/league/LeagueSelect';
 import { SeasonDashboard } from './components/league/SeasonDashboard';
 import { SeasonSummary } from './components/league/SeasonSummary';
@@ -151,6 +152,7 @@ function GameRouter() {
             {state.phase === 'season' && <SeasonDashboard />}
             {state.phase === 'ucl' && <UclDashboard />}
             {state.phase === 'season_end' && <SeasonSummary />}
+            {state.phase === 'offseason' && <OffseasonWizard />}
           </>
         )}
       </main>

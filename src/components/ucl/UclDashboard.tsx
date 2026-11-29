@@ -4,6 +4,7 @@ import {
   FastForward,
   ListOrdered,
   Loader2,
+  Newspaper,
   Play,
   Radio,
   Shield,
@@ -82,6 +83,7 @@ import {
 } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
+import { NewsFeedModal } from '../common/NewsFeedModal';
 import {
   LiveMatchBroadcast,
   shouldRenderLiveMatchBroadcast,
@@ -187,9 +189,11 @@ export function UclDashboard() {
     simulateUclPlayoffBye,
     simulateUclToEnd,
     finishUclToSummary,
+    markNewsRead,
   } = useGame();
 
   const [tab, setTab] = useState<UclTab>('match');
+  const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('stats');
   const [showLpSummary, setShowLpSummary] = useState(false);
   const [lpFastSimOpen, setLpFastSimOpen] = useState(false);
@@ -997,6 +1001,23 @@ export function UclDashboard() {
                     activeTactic={activeTactic}
                     compact
                   />
+                </div>
+              )}
+              {!state.storyMode && (
+                <div className="mt-1 flex justify-center">
+                  <button
+                    id="ucl-news-feed-btn"
+                    type="button"
+                    onClick={() => setNewsModalOpen(true)}
+                    className="relative inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b1018] px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-emerald-200 transition cursor-pointer whitespace-nowrap"
+                    title="현지 매체 속보 · 스포일러 · 팬 여론 보기"
+                  >
+                    <Newspaper className="w-3 h-3 text-emerald-400" />
+                    <span>뉴스</span>
+                    {(season.newsFeed?.unreadCount ?? 0) > 0 && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    )}
+                  </button>
                 </div>
               )}
             </div>
@@ -2958,6 +2979,16 @@ export function UclDashboard() {
           </div>
         );
       })()}
+
+      {!state.storyMode && (
+        <NewsFeedModal
+          open={newsModalOpen}
+          feed={season.newsFeed}
+          clubName={state.userClub.name}
+          onClose={() => setNewsModalOpen(false)}
+          onMarkRead={markNewsRead}
+        />
+      )}
     </div>
   );
 }

@@ -317,6 +317,10 @@ export interface LegacyStorageState {
   hofMigrationEra?: string;
   hofSummaryCache?: LegacyHofSummaryCache;
   hallOfFame: HallOfFameEntry[];
+  /** Completed 3-season Dynasty archive entries (isolated from single-season HOF) */
+  dynastyArchive?: import('./dynasty').DynastyHallOfFameEntry[];
+  /** Permanent manager career resume aggregated across all completed seasons & dynasties */
+  careerProfile?: import('./dynasty').ManagerCareerProfile;
   unlockedAchievements: Record<string, UnlockedAchievementRecord>;
   dreamMatchRecords?: Record<string, DreamMatchRecord>;
 }

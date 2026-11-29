@@ -239,6 +239,8 @@ export function createUclTournamentState(params: {
   ownedIds?: Set<string>;
   humanClubIds?: Set<string>;
   userParticipated?: boolean;
+  /** Optional evolved rosters for the 16 non-Top-5 UCL clubs (Dynasty Season 2..3) */
+  externalRostersOverride?: Record<string, Player[]>;
   rng?: () => number;
 }): {
   ucl: UclTournamentState;
@@ -256,6 +258,7 @@ export function createUclTournamentState(params: {
     ownedIds,
     humanClubIds,
     userParticipated = true,
+    externalRostersOverride,
     rng = Math.random,
   } = params;
 
@@ -369,10 +372,17 @@ export function createUclTournamentState(params: {
     });
   }
 
-  // 3) 16 non-Top-5 European Clubs from uclTeams.json
+  // 3) 16 non-Top-5 European Clubs from uclTeams.json (or Dynasty-evolved override)
   for (const ext of UCL_EXTERNAL_TEAMS) {
     if (qualifiedEntries.length >= 36) break;
-    pushClub(ext.club, 'other', ext.country, false, ext.roster);
+    const evolvedRoster = externalRostersOverride?.[ext.club.id];
+    pushClub(
+      ext.club,
+      'other',
+      ext.country,
+      false,
+      evolvedRoster && evolvedRoster.length >= 11 ? evolvedRoster : ext.roster,
+    );
   }
 
   // Safety fill if fewer than 36 (should never happen since 20 + 16 = 36)

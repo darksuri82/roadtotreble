@@ -74,6 +74,7 @@ export type GamePhase =
   | 'season'
   | 'ucl'
   | 'season_end'
+  | 'offseason'
   | 'dream_match';
 
 export interface FormationSlot {
@@ -338,6 +339,8 @@ export interface TransferTargetPlayer {
   nfsReason?: string;
   /** True when a core ace is unlocked solely via user top-table prestige (requires core starter package) */
   nfsUnlockedByPrestige?: boolean;
+  /** True when a veteran is retiring at season's end and cannot be transferred */
+  isRetiringLocked?: boolean;
 }
 
 export interface ClubPositionNeeds {
@@ -450,6 +453,8 @@ export interface TransferMarketState {
   completedWindows: number[];
   /** FFP Tier 2 embargo active for the current regular transfer window (Window 1 & Window 3) */
   ffpEmbargoActive?: boolean;
+  /** v11.0.0: Pending AI big-club hijacking bid when user is about to sign OVR 84+ or shock bargain */
+  pendingHijack?: import('./dynasty').PendingTransferHijack | null;
 }
 
 // =============================================================================
@@ -634,6 +639,12 @@ export interface SeasonState {
   storyCrisisLog?: SeasonStoryCrisisLog;
   /** Optional Story Mode mission development focus player IDs */
   storyFocusPlayerIds?: string[];
+  /** v11.0.0: Current Dynasty season number (1..3) */
+  seasonNumber?: import('./dynasty').DynastySeasonNumber;
+  /** v11.0.0: True when defending the league title (starts with mild tactical exposure) */
+  defendingChampionLeague?: boolean;
+  /** v11.0.0: Rolling 3-round news & community reaction feed */
+  newsFeed?: import('./dynasty').SeasonNewsFeedState;
 }
 
 export interface SeasonStoryInjuryLogEntry {
@@ -672,4 +683,6 @@ export interface GameState {
   season: SeasonState | null;
   phase2Handoff: Phase2HandoffState | null;
   storyMode?: import('./storyMode').StoryModeRuntimeState | null;
+  /** v11.0.0: 3-Season Dynasty Career state (null/undefined for legacy or Story Mode runs) */
+  dynasty?: import('./dynasty').DynastyCareerState | null;
 }

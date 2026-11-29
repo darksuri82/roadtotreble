@@ -1,4 +1,5 @@
 import type { PlayerConditionMap } from '../types/condition';
+import type { PendingTransferHijack } from '../types/dynasty';
 import type {
   ClubPositionNeeds,
   IncomingTradeOffer,
@@ -744,6 +745,12 @@ export function buildTransferClubSquad(params: {
       championBonusActive,
     });
 
+    const retiringLocked =
+      !player.isLegend &&
+      (Boolean(player.isRetiringThisSeason) ||
+        (typeof player.age === 'number' &&
+          (player.position === 'GK' ? player.age - 2 : player.age) >= 37));
+
     return {
       ...baseTarget,
       isStarter,
@@ -754,6 +761,7 @@ export function buildTransferClubSquad(params: {
       isCoreAceNfs: nfs.isLockedNfs,
       nfsReason: nfs.reason,
       nfsUnlockedByPrestige: nfs.unlockedByPrestige,
+      isRetiringLocked: retiringLocked,
     };
   };
 
@@ -1452,6 +1460,21 @@ export function evaluateTradePackage(
     Boolean(shockBargainIds?.has(p.id)),
   );
 
+  // v11.0.0 Retiring Veteran Transfer Lock Guard
+  const retiringTarget = aiTargetPlayers.find(
+    (p) =>
+      !p.isLegend &&
+      (Boolean(p.isRetiringThisSeason) ||
+        (typeof p.age === 'number' &&
+          (p.position === 'GK' ? p.age - 2 : p.age) >= 37)),
+  );
+  if (retiringTarget) {
+    return makeBlocked(
+      `${retiringTarget.name}(${retiringTarget.age ?? 37}세)은(는) 올 시즌 끝으로 현역 은퇴를 예고해 이적 협상이 불가합니다.`,
+      `${aiClub.shortName} 단장: "${retiringTarget.name}은(는) 이번 시즌을 마지막으로 우리 구단에서 은퇴하기로 약속되어 있습니다."`,
+    );
+  }
+
   // v10.3.0 Core Ace Not-For-Sale (NFS) Lock Guard
   const clubRosterForNfs = aiRoster.length > 0 ? aiRoster : aiTargetPlayers;
   const clubCoreAceIds = getClubCoreAceIds(clubRosterForNfs);
@@ -2073,4 +2096,153 @@ export function generateIncomingTradeOffers(
 
   return offers;
 }
+
+export const HIJACK_MIN_OVR = 84;
+
+/**
+ * Rolls whether a rival European big club intercepts (hijacks) an imminent signing of an
+ * OVR 84+ star or Shock Bargain player, demanding an extra cash counter-bid to win the race.
+ * Never triggers on Era Classics or Story Mode.
+ */
+export function rollTransferHijackingEvent(params: {
+  targetPlayer: Player;
+  sellingClubName: string;
+  sellingLeagueId: LeagueId | 'LEGEND';
+  isShockBargain?: boolean;
+  userSentPlayerIds?: string[];
+  originalCashOfferM?: number;
+  isOffseasonCashOnly?: boolean;
+  isStoryMode?: boolean;
+  rng?: () => number;
+}): PendingTransferHijack | null {
+  const {
+    targetPlayer,
+    sellingClubName,
+    sellingLeagueId,
+    isShockBargain = false,
+    userSentPlayerIds = [],
+    originalCashOfferM = 0,
+    isOffseasonCashOnly = false,
+    isStoryMode = false,
+    rng = Math.random,
+  } = params;
+
+  if (isStoryMode || targetPlayer.isLegend) return null;
+  if (!isShockBargain && targetPlayer.ovr < HIJACK_MIN_OVR) return null;
+
+  // Probability: 28~35% for OVR 87+ or shock bargain, 16~22% for OVR 84..86
+  const baseProb =
+    isShockBargain || targetPlayer.ovr >= 87
+      ? 0.30
+      : targetPlayer.ovr >= 85
+        ? 0.21
+        : 0.16;
+
+  if (rng() >= baseProb) return null;
+
+  // Pick a European big club (strength >= 81) different from the selling club
+  const bigClubs = ALL_CLUBS_WITH_LEAGUE.filter(
+    (entry) =>
+      entry.club.name !== sellingClubName &&
+      (entry.club.att + entry.club.mid + entry.club.def) / 3 >= 81,
+  );
+  if (bigClubs.length === 0) return null;
+
+  const picked = bigClubs[Math.floor(rng() * bigClubs.length)];
+  const mv = computePlayerMarketValueM(targetPlayer, { isShockBargain });
+  const matchCashRequiredM = clamp(Math.round(mv * (0.22 + rng() * 0.12)), 15, 38);
+
+  return {
+    id: `hijack-${targetPlayer.id}-${picked.club.id}-${Math.floor(rng() * 1e6)}`,
+    targetPlayer,
+    sellingClubName,
+    sellingLeagueId,
+    hijackingClub: picked.club,
+    hijackingLeagueId: picked.leagueId,
+    matchCashRequiredM,
+    userSentPlayerIds,
+    originalCashOfferM,
+    isOffseasonCashOnly,
+    headline: `🚨 하이재킹 경보! ${picked.club.name}, ${targetPlayer.name} 영입전 전격 참전!`,
+    detail: `${picked.club.name}이(가) 계약 직전 €${matchCashRequiredM}M 추가 현금을 얹어 가로채기를 시도했습니다. 맞불을 놓아 영입을 확정하거나 철회(라이벌 영입)를 선택하세요.`,
+  };
+}
+
+/**
+ * Evaluates a cash-only signing during Offseason Step 4 when the user has open squad slots (< 16).
+ * Enforces NFS lock, retiring lock, and market-value cash affordability without age discounts.
+ */
+export function evaluateOffseasonCashSigning(params: {
+  target: TransferTargetPlayer;
+  availableCashM: number;
+  extraCashOfferM?: number;
+  userRankAtPrevSeason: number;
+  championBonusActive?: boolean;
+}): {
+  canAttempt: boolean;
+  blockedReason: string | null;
+  totalCostM: number;
+  signingChance: number;
+} {
+  const {
+    target,
+    availableCashM,
+    extraCashOfferM = 0,
+    userRankAtPrevSeason,
+    championBonusActive = false,
+  } = params;
+
+  if (target.isRetiringLocked) {
+    return {
+      canAttempt: false,
+      blockedReason: `${target.player.name}은(는) 올 시즌 은퇴 예정이라 영입할 수 없습니다.`,
+      totalCostM: 0,
+      signingChance: 0,
+    };
+  }
+  if (target.isCoreAceNfs) {
+    return {
+      canAttempt: false,
+      blockedReason:
+        target.nfsReason ??
+        `${target.player.name}은(는) 상대 구단 핵심 에이스 · 판매 불가(NFS) 상태입니다.`,
+      totalCostM: 0,
+      signingChance: 0,
+    };
+  }
+
+  const baseCostM = target.isLegendFa
+    ? Math.max(85, Math.min(130, Math.round(target.marketValueM * 0.72)))
+    : target.marketValueM;
+  const safeExtra = Math.max(0, Math.round(extraCashOfferM));
+  const totalCostM = baseCostM + safeExtra;
+
+  if (totalCostM > availableCashM) {
+    return {
+      canAttempt: false,
+      blockedReason: `자금 부족 (필요 €${totalCostM}M / 보유 €${availableCashM}M)`,
+      totalCostM,
+      signingChance: 0,
+    };
+  }
+
+  let chance = target.successChance;
+  if (target.isLegendFa) {
+    chance = clamp(chance + Math.round((safeExtra / 10) * 1.5), 18, 42);
+  } else {
+    // Paying full market value in preseason cash deal yields realistic 45~92% base odds + extra cash boost
+    const prestigeBoost =
+      championBonusActive ? 6 : userRankAtPrevSeason <= 4 ? 4 : 0;
+    const extraBoost = Math.min(20, Math.round((safeExtra / Math.max(15, baseCostM)) * 45));
+    chance = clamp(chance + 14 + prestigeBoost + extraBoost, 24, 95);
+  }
+
+  return {
+    canAttempt: true,
+    blockedReason: null,
+    totalCostM,
+    signingChance: chance,
+  };
+}
+
 

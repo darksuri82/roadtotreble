@@ -5,6 +5,26 @@
 
 ---
 
+## v11.0.0 — 3시즌 왕조 커리어 · 글로벌 주간 왕조 랭킹 · AI 세대교체/영입전쟁 · 리그 뉴스/여론 · 셀프 드림매치
+
+- **1. 3시즌 왕조(Dynasty) 커리어 & 4단계 오프시즌 위저드 (`types/dynasty.ts`, `offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`, `SeasonSummary.tsx`, `HeaderNav.tsx`, `App.tsx`, `GameContext.tsx`)**:
+  - 시즌 1·2 완료 시 `[다음 시즌 왕조 이어가기 (시즌 2/3)]`로 3시즌 완결형 왕조 커리어를 이어가고, 시즌 3 완료 시 3시즌 누적 트로피·연속 우승/쓰리핏·`clubStints` 우리 팀 누적 3시즌 통산 베스트 11·왕조 종합 점수/등급으로 최종 결산합니다.
+  - 상단 고정 4단계 스텝바(`OffseasonWizard`)로 16인·GK 1명+ 무결성과 전력 약화 리스크가 공존하는 오프시즌을 구현했습니다: Step 1(전 리그 나이 +1 · 성적 연동 성장/노화/은퇴 · `⚡꿈틀` 미각성 `+2~+3` 스텝업 · AI 리빌딩 리포트) → Step 2(`€850M` 기준 상금 vs 유지비 · **각성 OVR 상승분 유지비 50% 감면** · 적자 시 추가 현금 `€0M` · 클래식 1시즌 재계약 · AI 빅클럽 거액 매각 오퍼 · 수석 코치 시즌별 3택1 재선임) → Step 3(**OVR 66~82 광폭 스펙트럼** 유스 아카데미 3명 중 1명 콜업, 유일 GK 방출 금지) → Step 4(빈자리 현금 단독 영입 · 16명 충족 후 NBA 트레이드 · 프리시즌 `적응기 1경기` · 소프트락 방지 무료 `OVR 73~75` 긴급 백업 충원).
+  - 매 시즌 훈련장 2슬롯 감쇠 초기화(동일 선수 평생 1회 각성 유지), 부상·사기·적응기·FFP·단일 시즌 스탯/`clubStints` 초기화, 전 시즌 5대 리그 TOP 4 차기 UCL 36팀 자동 승계, 디펜딩 챔피언 초반 전술 노출도 소폭 시작을 적용했습니다.
+- **2. 글로벌 주간 왕조 랭킹(TOP 30) 신설 & 단일 시즌 랭킹 완전 격리 (`supabase/schema.sql`, `globalRankingService.ts`, `DynastyRankingPanel.tsx`, `LegacyHubModal.tsx`, `GameContext.tsx`)**:
+  - 기존 `global_hof_rankings`(일일 TOP 20 · 주간 TOP 10)는 **오직 시즌 1(단판) 결과만 등록**되도록 엄격 격리했습니다.
+  - 3시즌 완주 전용 `public.global_dynasty_rankings` 테이블·`prune_global_dynasty_rankings()`·원자적 `submit_global_dynasty_ranking(jsonb)` RPC를 신설해 **매주 월요일 00:00(KST) 주간 리셋 · 주간 TOP 30**(시즌 1부터 5대 리그 전체 드래프트 풀 필수)으로 운영하며, `LegacyHubModal` `👑 왕조 랭킹` 탭에서 시즌 3 피치 열람과 1대1 드림 매치 도전을 지원합니다.
+- **3. 전 선수 실존 나이/포텐 보강 · 성적 연동 에이징 & AI 세대교체/하이재킹 (`activePlayers.json`, `uclTeams.json`, `dynastyAgingEngine.ts`, `transferEngine.ts`, `TransferMarketModal.tsx`)**:
+  - 5대 리그 현역 2,204명 + UCL 외부 16구단 176명 전원에게 2026-27 개막 나이(`age`)와 포텐 캡(`potentialCap`)을 100% 보강했습니다.
+  - 유망주 성장뿐 아니라 30~31세·32~34세·35세+ 전 연령의 OVR 하락 방어·노화폭·은퇴 확률에 직전 시즌 경기력(평점·출전·공격P·클린시트·중상)을 강하게 연동했습니다.
+  - 오프시즌 5대 리그 AI 유망주 성장·AI 포텐 각성(리그당 2~4명)·AI↔AI 실전 이적(12~17건)으로 구단 전력이 역동적으로 변동하며, OVR 84+/급매 타깃 협상 시 라이벌 빅클럽의 `🚨 하이재킹`(+€15~35M 맞불 vs 철수 시 실제 AI 로스터 합류)과 올 시즌 은퇴 예정 노장 `은퇴 예정` 잠금(몸값 나이 할인 미적용)을 추가했습니다.
+- **4. 매 라운드 리그 뉴스 & 팬 커뮤니티 여론 (`newsEngine.ts`, `NewsFeedModal.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`)**:
+  - 360px 5탭 바를 유지한 채 상단 상태 헤더에 미읽음 뱃지 `📰 뉴스` 버튼을 배치해, 리그별 현지 언론 매체 기반 이적시장 직전 NFS 해제/급매 스포일러, 훈련장 `⚡꿈틀`/대각성, AI 전술 분석 경고, 팬 커뮤니티 베스트 댓글을 제공합니다.
+- **5. 영구 감독 커리어 프로필 & 셀프 드림 매치 (`legacyEngine.ts`, `ManagerCareerBanner.tsx`, `ProfileCustomizerModal.tsx`, `LegacyHubModal.tsx`, `DreamMatchArena.tsx`)**:
+  - 통산 시즌·전적·5대 리그별 우승·컵·UCL·트레블·각성·왕조 완주/쓰리핏을 누적하는 `ManagerCareerProfile`을 추가하고, `DreamMatchArena`에 `🏆 내 명전 팀` 카테고리를 신설해 과거 자신의 단일 시즌 명전 팀·왕조 시즌 3 최종 팀과 1대1 2D 대결을 지원합니다.
+
+---
+
 ## v10.3.6 — 드래프트 초반 예산 소프트 캡 €900M → €850M 하향
 
 - **초반 드래프트 예산 소프트 캡 하향 (`budgetEngine.ts`, `WhatsNewModal.tsx`, `patchNotes.ts`)**:

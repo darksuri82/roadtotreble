@@ -53,7 +53,11 @@ import {
 } from '../../engine/matchEngine';
 import { appendTouchlineSegment } from '../../engine/staminaEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
-import { buildGlobalClubForMatch } from '../../services/globalRankingService';
+import {
+  adaptDynastyRankingToDreamOpponent,
+  buildGlobalClubForMatch,
+  buildSquadSnapshotFromHofEntry,
+} from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
 import type {
   DraftState,
@@ -133,12 +137,15 @@ export function DreamMatchArena() {
   const [selectedOpponentId, setSelectedOpponentId] = useState<string>(
     initialOpponent?.id ?? HISTORICAL_BENCHMARK_TEAMS[0].id,
   );
-  const [opponentCategory, setOpponentCategory] = useState<'historical' | 'era_xi'>(
-    () =>
-      initialOpponent &&
-      ERA_BEST_XI_DREAM_TEAMS.some((t) => t.id === initialOpponent.id)
-        ? 'era_xi'
-        : 'historical',
+  const [selectedSelfOpponent, setSelectedSelfOpponent] =
+    useState<import('../../types/legacy').GlobalHofRankingEntry | null>(null);
+  const [opponentCategory, setOpponentCategory] = useState<
+    'historical' | 'era_xi' | 'my_hof'
+  >(() =>
+    initialOpponent &&
+    ERA_BEST_XI_DREAM_TEAMS.some((t) => t.id === initialOpponent.id)
+      ? 'era_xi'
+      : 'historical',
   );
   const [knockoutRules, setKnockoutRules] = useState<boolean>(true);
   const [challengerSourceLabel, setChallengerSourceLabel] =
@@ -209,7 +216,116 @@ export function DreamMatchArena() {
     [selectedOpponentId],
   );
 
-  const activeGlobalOpponent = useGlobalOpponent ? dreamMatchGlobalOpponent : null;
+  const selfHofOpponents = useMemo(() => {
+    const list: import('../../types/legacy').GlobalHofRankingEntry[] = [];
+    for (const d of legacyState.dynastyArchive ?? []) {
+      const asGlobal: import('../../types/dynasty').GlobalDynastyRankingEntry = {
+        id: `self-dyn-${d.dynastyRunId}`,
+        dynastyRunId: d.dynastyRunId,
+        ruleEra: d.ruleEra,
+        rankingWeekStart: 'local',
+        rank: 1,
+        dynastyScore: d.dynastyScore.totalScore,
+        grade: d.dynastyScore.grade,
+        clubName: d.userClub.name,
+        managerName: d.managerName,
+        leagueId: d.leagueId,
+        leagueKoreanName: d.leagueKoreanName,
+        totalTrophies: d.totalTrophies,
+        leagueTitles: d.leagueTitles,
+        cupTitles: d.cupTitles,
+        uclTitles: d.uclTitles,
+        trebleCount: d.trebleCount,
+        hasLeagueThreepeat: d.hasLeagueThreepeat,
+        hasUclThreepeat: d.hasUclThreepeat,
+        awakenedCount: d.awakenedCount,
+        youthAwakenedCount: d.youthAwakenedCount,
+        formation: d.formation,
+        defaultTactic: d.defaultTactic,
+        managerTraitId: d.managerTraitId,
+        managerRating: d.managerRating,
+        teamAvgOvr: d.finalTeamAvgOvr,
+        chemistry: d.finalChemistry,
+        clubProfile: d.userClub,
+        managerAvatar: d.managerAvatar,
+        seasonSummaries: d.seasonSnapshots,
+        dynastyBestXi: d.dynastyBestXi,
+        scoreBreakdown: d.dynastyScore,
+        finalSquadSnapshot: {
+          ruleEra: d.ruleEra,
+          fullFiveLeaguePool: d.fullFiveLeaguePool,
+          starters: d.finalStarters.map((p) => ({
+            id: p.id,
+            name: p.name,
+            ovr: p.ovr,
+            position: p.position,
+            mainPositions: [...p.mainPositions],
+            isLegend: p.isLegend,
+            ...(p.classicEra ? { classicEra: p.classicEra } : {}),
+            ...(p.awakening ? { awakening: p.awakening } : {}),
+          })),
+          bench: d.finalBench.map((p) => ({
+            id: p.id,
+            name: p.name,
+            ovr: p.ovr,
+            position: p.position,
+            mainPositions: [...p.mainPositions],
+            isLegend: p.isLegend,
+            ...(p.classicEra ? { classicEra: p.classicEra } : {}),
+            ...(p.awakening ? { awakening: p.awakening } : {}),
+          })),
+        },
+        achievedAt: d.completedAt,
+      };
+      list.push(adaptDynastyRankingToDreamOpponent(asGlobal));
+    }
+    for (const h of legacyState.hallOfFame) {
+      const snap = buildSquadSnapshotFromHofEntry(h);
+      list.push({
+        id: `self-hof-${h.id}`,
+        runId: h.runId ?? h.id,
+        ruleEra: h.ruleEra,
+        boardSource: 'daily',
+        rank: 1,
+        seasonScore: h.seasonScore.totalScore,
+        grade: h.seasonScore.grade,
+        clubName: h.userClub.name,
+        managerName: h.managerName ?? DEFAULT_MANAGER_NAME,
+        leagueId: h.leagueId,
+        leagueKoreanName: h.leagueKoreanName,
+        finalLeagueRank: h.finalLeagueRank,
+        leaguePoints: h.leaguePoints,
+        leagueTotalRounds: h.leagueTotalRounds,
+        leagueRecord: h.leagueRecord,
+        cupName: h.cupName,
+        cupResultLabel: h.cupResultLabel,
+        cupWon: h.cupWon,
+        uclResultLabel: h.uclResultLabel,
+        uclWon: h.uclWon,
+        isLeagueChampion: h.isLeagueChampion,
+        isTreble: h.isTreble,
+        trophies: h.trophies,
+        formation: h.formation,
+        defaultTactic: h.defaultTactic,
+        managerTraitId: h.managerTraitId,
+        managerRating: h.managerRating ?? 88,
+        teamAvgOvr: h.teamAvgOvr,
+        chemistry: h.chemistry,
+        avgSynergyOvrBonus: h.avgSynergyOvrBonus ?? 0,
+        managerSynergyCount: h.managerSynergyCount ?? 0,
+        topScorerSummary: h.topScorerSummary,
+        clubProfile: h.userClub,
+        managerAvatar: h.managerAvatar ?? DEFAULT_MANAGER_AVATAR,
+        scoreBreakdown: h.seasonScore,
+        squadSnapshot: snap,
+        achievedAt: h.completedAt,
+      });
+    }
+    return list;
+  }, [legacyState.hallOfFame, legacyState.dynastyArchive]);
+
+  const activeGlobalOpponent =
+    selectedSelfOpponent ?? (useGlobalOpponent ? dreamMatchGlobalOpponent : null);
 
   const oppMatchBundle = useMemo(() => {
     if (activeGlobalOpponent) {
@@ -1484,12 +1600,15 @@ export function DreamMatchArena() {
       {/* ================================================================= */}
       {stage === 'select_opponent' && (
         <div className="space-y-4">
-          {/* Dedicated 2-Mode Arena Selector: Historical 24 Clubs vs Decade Best XI (60s~10s) */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {/* Dedicated 3-Mode Arena Selector: Historical 24 Clubs vs Decade Best XI vs Self Dream Match (My HOF & Dynasty) */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <button
               type="button"
-              onClick={() => setOpponentCategory('historical')}
-              className={`group flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+              onClick={() => {
+                setSelectedSelfOpponent(null);
+                setOpponentCategory('historical');
+              }}
+              className={`group flex items-start justify-between gap-2.5 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                 opponentCategory === 'historical'
                   ? 'border-amber-400/75 bg-gradient-to-br from-amber-500/15 via-[#151512] to-[#0d1118] shadow-lg shadow-amber-500/10'
                   : 'border-slate-800 bg-[#0d121a] hover:border-slate-700 hover:bg-[#111824]'
@@ -1505,27 +1624,25 @@ export function DreamMatchArena() {
                     }`}
                   />
                   <span className="text-sm font-black text-white">
-                    역대 최강 클럽 ({HISTORICAL_BENCHMARK_TEAMS.length}팀)
+                    역대 최강 ({HISTORICAL_BENCHMARK_TEAMS.length})
                   </span>
-                  {opponentCategory === 'historical' && (
-                    <span className="rounded bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[9px] font-black text-amber-200">
-                      선택됨
-                    </span>
-                  )}
                 </div>
                 <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
-                  14-15 바르사 · 19-20 바이에른 · 22-23 맨시티 · 71-72 아약스 등 실제 역사 속 단일 시즌 최강 클럽 24팀
+                  역사 속 단일 시즌 최강 클럽 24팀
                 </p>
               </div>
-              <span className="shrink-0 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 font-mono text-[11px] font-black text-amber-300">
-                24 CLUBS
+              <span className="shrink-0 rounded-lg border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300">
+                24
               </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setOpponentCategory('era_xi')}
-              className={`group flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+              onClick={() => {
+                setSelectedSelfOpponent(null);
+                setOpponentCategory('era_xi');
+              }}
+              className={`group flex items-start justify-between gap-2.5 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                 opponentCategory === 'era_xi'
                   ? 'border-cyan-400/75 bg-gradient-to-br from-cyan-500/15 via-[#0f1722] to-[#0c1118] shadow-lg shadow-cyan-500/10'
                   : 'border-slate-800 bg-[#0d121a] hover:border-slate-700 hover:bg-[#111824]'
@@ -1541,20 +1658,47 @@ export function DreamMatchArena() {
                     }`}
                   />
                   <span className="text-sm font-black text-white">
-                    역대 년도별 베스트 11 ({ERA_BEST_XI_DREAM_TEAMS.length}팀)
+                    시대별 XI ({ERA_BEST_XI_DREAM_TEAMS.length})
                   </span>
-                  {opponentCategory === 'era_xi' && (
-                    <span className="rounded bg-cyan-400/20 border border-cyan-400/40 px-1.5 py-0.5 text-[9px] font-black text-cyan-200">
-                      선택됨
-                    </span>
-                  )}
                 </div>
                 <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
-                  1960s · 1970s · 1980s · 1990s · 2000s · 2010s — 룰렛 외 전설들까지 총출동하는 시대별 올스타 베스트 11
+                  60s~10s 전설 총출동 올스타 6팀
                 </p>
               </div>
-              <span className="shrink-0 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-black text-cyan-300">
+              <span className="shrink-0 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-black text-cyan-300">
                 60s~10s
+              </span>
+            </button>
+
+            <button
+              id="dream-category-my-hof"
+              type="button"
+              onClick={() => setOpponentCategory('my_hof')}
+              className={`group flex items-start justify-between gap-2.5 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                opponentCategory === 'my_hof'
+                  ? 'border-emerald-400/75 bg-gradient-to-br from-emerald-500/15 via-[#0f1c18] to-[#0c1118] shadow-lg shadow-emerald-500/10'
+                  : 'border-slate-800 bg-[#0d121a] hover:border-slate-700 hover:bg-[#111824]'
+              }`}
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Trophy
+                    className={`h-4 w-4 shrink-0 ${
+                      opponentCategory === 'my_hof'
+                        ? 'text-emerald-300'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="text-sm font-black text-white">
+                    내 명전 팀 ({selfHofOpponents.length})
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
+                  셀프 드림매치 · 내 과거 단판·왕조 팀과 대결
+                </p>
+              </div>
+              <span className="shrink-0 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                SELF
               </span>
             </button>
           </div>
@@ -1564,16 +1708,88 @@ export function DreamMatchArena() {
               <h2 className="text-sm sm:text-base font-extrabold text-white">
                 {opponentCategory === 'historical'
                   ? '1단계 · 역대 최강 클럽 선택'
-                  : '1단계 · 역대 년도별 올스타 베스트 11 선택'}
+                  : opponentCategory === 'era_xi'
+                    ? '1단계 · 역대 년도별 올스타 베스트 11 선택'
+                    : '1단계 · 내 명예의 전당 / 왕조 팀 선택 (셀프 드림매치)'}
               </h2>
               <p className="text-xs text-slate-400 break-keep">
                 {opponentCategory === 'historical'
                   ? '모든 역대 강팀은 실제 전성기 선발 11명 + 핵심 벤치와 명장 전술·세부 능력치로 구현되어 있습니다.'
-                  : '각 시대를 대표하는 11인 베스트 XI + 5인 핵심 벤치(야신·보비 무어·제프 마이어·카를루스 아우베르투·에우제비우·소크라테스·발락·야야 투레 등)와 2D 단판 대결을 펼칩니다.'}
+                  : opponentCategory === 'era_xi'
+                    ? '각 시대를 대표하는 11인 베스트 XI + 5인 핵심 벤치와 2D 단판 대결을 펼칩니다.'
+                    : '과거 내가 지휘해 명예의 전당이나 왕조 아카이브에 등재한 팀을 상대로 불러와 현재 팀 또는 다른 과거 팀과 1대1 대결을 펼칩니다.'}
               </p>
             </div>
           </div>
 
+          {opponentCategory === 'my_hof' ? (
+            selfHofOpponents.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-[#0d121a] p-8 text-center text-xs text-slate-400">
+                아직 명예의 전당이나 왕조 아카이브에 등재된 과거 내 팀이 없습니다. 시즌을 완주해 첫 레거시 팀을 만들어 보세요!
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {selfHofOpponents.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#0f1c18] via-[#101620] to-[#0c1118] hover:border-emerald-400/70 p-4 transition space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <JerseySvg
+                          primaryColor={entry.clubProfile.primaryColor}
+                          secondaryColor={entry.clubProfile.secondaryColor}
+                          pattern={entry.clubProfile.pattern}
+                          label={entry.clubProfile.shortName}
+                          size={44}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-px text-[10px] font-black text-emerald-200">
+                              {entry.grade}
+                            </span>
+                            <span className="text-sm font-black text-white truncate">
+                              {entry.clubName}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {entry.managerName} · {entry.leagueKoreanName} · {entry.formation} · OVR {entry.teamAvgOvr.toFixed(1)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="font-display text-lg font-black text-emerald-300 tabular-nums shrink-0">
+                        {entry.seasonScore.toLocaleString()}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {entry.trophies.slice(0, 3).map((t) => (
+                        <span
+                          key={t}
+                          className="rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+                        >
+                          🏆 {t}
+                        </span>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSelfOpponent(entry);
+                        setUseGlobalOpponent(false);
+                        setStage('select_challenger');
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                      이 과거 내 팀을 상대로 선택 →
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {(opponentCategory === 'historical'
               ? HISTORICAL_BENCHMARK_TEAMS
@@ -1682,6 +1898,7 @@ export function DreamMatchArena() {
                     <button
                       type="button"
                       onClick={() => {
+                        setSelectedSelfOpponent(null);
                         setUseGlobalOpponent(false);
                         setSelectedOpponentId(team.id);
                         setStage('select_challenger');
@@ -1700,6 +1917,7 @@ export function DreamMatchArena() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

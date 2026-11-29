@@ -113,6 +113,14 @@ export function HeaderNav() {
                     {state.storyMode?.seasonLabel}
                   </span>
                 )}
+                {!isStoryMode &&
+                  !isTitle &&
+                  (state.dynasty?.isDynastyContinuation ||
+                    (state.season?.seasonNumber ?? 1) >= 2) && (
+                    <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1 sm:px-1.5 py-0.5 font-mono text-[9px] sm:text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
+                      왕조 S{state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 2}/3
+                    </span>
+                  )}
                 <button
                   type="button"
                   onClick={() => setShowPatchNotes(true)}

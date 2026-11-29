@@ -1,0 +1,367 @@
+import type {
+  FormationId,
+  ManagerAvatarConfig,
+  ManagerTraitId,
+  StaffCoachId,
+  UserClubProfile,
+} from './game';
+import type {
+  Club,
+  LeagueId,
+  PlayerSeasonStats,
+  TacticId,
+} from './league';
+import type { SeasonScoreBreakdown } from './legacy';
+import type { Player, Position, SubPosition } from './player';
+
+export type DynastySeasonNumber = 1 | 2 | 3;
+
+export type OffseasonStep = 1 | 2 | 3 | 4;
+
+export interface PlayerOffseasonChange {
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  clubName: string;
+  position: Position;
+  oldAge: number;
+  newAge: number;
+  oldOvr: number;
+  newOvr: number;
+  ovrDelta: number;
+  oldStamina: number;
+  newStamina: number;
+  retired: boolean;
+  /** True when player received guaranteed +2~+3 step-up from prior season premonition */
+  fromPremonition?: boolean;
+  /** True when AI youngster experienced a major breakout awakening */
+  isAiBreakout?: boolean;
+  reason: string;
+}
+
+export interface AiOffseasonTransferLog {
+  playerId: string;
+  playerName: string;
+  ovr: number;
+  age: number;
+  position: Position;
+  fromClubName: string;
+  toClubName: string;
+  leagueId: LeagueId;
+  feeM: number;
+}
+
+export interface OffseasonAgingReport {
+  userChanges: PlayerOffseasonChange[];
+  userRetirements: PlayerOffseasonChange[];
+  worldNotableRetirements: PlayerOffseasonChange[];
+  worldYouthBreakouts: PlayerOffseasonChange[];
+  aiTransfers: AiOffseasonTransferLog[];
+  prevStarterAvgOvr: number;
+  postAgingStarterAvgOvr: number;
+}
+
+export interface OffseasonFinanceSummary {
+  leagueRank: number;
+  leaguePrizeM: number;
+  cupPrizeM: number;
+  uclPrizeM: number;
+  totalPrizeM: number;
+  rawSquadUpkeepM: number;
+  awakeningUpkeepDiscountM: number;
+  finalSquadUpkeepM: number;
+  netOffseasonCashM: number;
+  carryOverCashBeforeM: number;
+  totalCashAfterM: number;
+  wasDeficit: boolean;
+}
+
+export interface OffseasonClassicContractItem {
+  player: Player;
+  renewalCostM: number;
+  decision: 'pending' | 'renewed' | 'released';
+}
+
+export interface OffseasonBigClubBid {
+  id: string;
+  player: Player;
+  buyingClub: Club;
+  buyingLeagueId: LeagueId;
+  offerCashM: number;
+  marketValueM: number;
+  pitch: string;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
+export type YouthProspectTier = 'raw' | 'rotation' | 'prospect' | 'elite' | 'generational';
+
+export interface YouthAcademyCandidate {
+  player: Player;
+  tier: YouthProspectTier;
+  tierLabel: string;
+  scoutHeadline: string;
+  fitsManager: boolean;
+  fillsTeamNeed: boolean;
+}
+
+export interface PendingTransferHijack {
+  id: string;
+  targetPlayer: Player;
+  sellingClubName: string;
+  sellingLeagueId: LeagueId | 'LEGEND';
+  hijackingClub: Club;
+  hijackingLeagueId: LeagueId;
+  matchCashRequiredM: number;
+  /** Outgoing user player IDs if this was a trade; empty for cash-only offseason signing */
+  userSentPlayerIds: string[];
+  originalCashOfferM: number;
+  isOffseasonCashOnly: boolean;
+  headline: string;
+  detail: string;
+}
+
+export interface OffseasonWizardState {
+  targetSeasonNumber: 2 | 3;
+  step: OffseasonStep;
+  prevTeamAvgOvr: number;
+  prevChemistry: number;
+  agingReport: OffseasonAgingReport;
+  finance: OffseasonFinanceSummary;
+  classicContracts: OffseasonClassicContractItem[];
+  bigClubBids: OffseasonBigClubBid[];
+  offeredStaffCoachIds: StaffCoachId[];
+  selectedStaffCoachId: StaffCoachId | null;
+  staffCoachDecisionDone: boolean;
+  youthCandidates: YouthAcademyCandidate[];
+  youthDecisionDone: boolean;
+  signedYouthPlayerId: string | null;
+  summerAttemptsRemaining: number;
+  summerMaxAttempts: number;
+  summerHasSpun: boolean;
+  summerRolledClubs: import('./game').TransferClubOffer[];
+  summerAttemptedPlayerIds: string[];
+  summerSignedPlayerIds: string[];
+  summerLastMessage: string | null;
+  pendingHijack: PendingTransferHijack | null;
+  emergencyFillCount: number;
+}
+
+export interface DynastyCareerPlayerStats {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  mainPositions: SubPosition[];
+  latestOvr: number;
+  isLegend: boolean;
+  classicEra?: import('./player').ClassicEra;
+  isYouthAcademy?: boolean;
+  seasonsPlayed: number;
+  appearances: number;
+  starts: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  momCount: number;
+  ratingSum: number;
+  avgRating: number;
+  awakenedOvrGain?: number;
+}
+
+export interface DynastySeasonSnapshot {
+  seasonNumber: DynastySeasonNumber;
+  leagueId: LeagueId;
+  leagueKoreanName: string;
+  finalLeagueRank: number;
+  leaguePoints: number;
+  leagueTotalRounds: number;
+  leagueRecord: string;
+  cupName: string;
+  cupResultLabel: string;
+  cupWon: boolean;
+  uclResultLabel: string;
+  uclWon: boolean;
+  isLeagueChampion: boolean;
+  isTreble: boolean;
+  trophies: string[];
+  teamAvgOvr: number;
+  chemistry: number;
+  seasonScore: SeasonScoreBreakdown;
+  awakenedCountThisSeason: number;
+  topScorerSummary: string;
+  completedAt: string;
+}
+
+export interface DynastyCareerState {
+  dynastyRunId: string;
+  currentSeasonNumber: DynastySeasonNumber;
+  /** True once the user commits to continuing past Season 1 into a 3-season Dynasty */
+  isDynastyContinuation: boolean;
+  /** Captures whether Season 1 started with all 5 European leagues enabled */
+  season1FullFiveLeaguePool: boolean;
+  seasonSnapshots: DynastySeasonSnapshot[];
+  /** Strictly user-club stint stats accumulated across Seasons 1..3 for Dynasty Best XI */
+  cumulativeUserClubStats: Record<string, DynastyCareerPlayerStats>;
+  /** All player IDs awakened across the entire 3-season dynasty (enforces lifetime once-per-player rule) */
+  lifetimeAwakenedPlayerIds: string[];
+  /** Player IDs recruited through Youth Academy across Seasons 2..3 */
+  youthGraduateIds: string[];
+  /** Globally retired player IDs excluded from all rosters & markets */
+  retiredPlayerIds: string[];
+  /** Evolved external 16 UCL teams carried across seasons */
+  uclExternalRosters?: Record<string, Player[]>;
+  /** Active 4-step offseason wizard state when phase === 'offseason' */
+  offseason?: OffseasonWizardState | null;
+  /** True once completed 3-season Dynasty has been archived locally */
+  dynastyArchived?: boolean;
+}
+
+export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';
+
+export interface NewsCommunityComment {
+  author: string;
+  text: string;
+  likes: number;
+}
+
+export interface SeasonNewsItem {
+  id: string;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl' | 'offseason';
+  category: NewsItemCategory;
+  sourceLabel: string;
+  headline: string;
+  body: string;
+  /** Concise actionable gameplay hint / spoiler tag */
+  spoilerTag?: string;
+  comments?: NewsCommunityComment[];
+}
+
+export interface SeasonNewsFeedState {
+  items: SeasonNewsItem[];
+  lastGeneratedKey: string;
+  unreadCount: number;
+}
+
+export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';
+
+export interface DynastyScoreBreakdown {
+  season1Score: number;
+  season2Score: number;
+  season3Score: number;
+  seasonsTotal: number;
+  leagueStreakBonus: number;
+  uclStreakBonus: number;
+  trebleStreakBonus: number;
+  trophiesBonus: number;
+  developmentBonus: number;
+  bonusDetails: string[];
+  totalScore: number;
+  grade: DynastyGrade;
+}
+
+export interface DynastyBestXiSlot {
+  slotIndex: number;
+  slotLabel: SubPosition;
+  stats: DynastyCareerPlayerStats;
+}
+
+export interface DynastyHallOfFameEntry {
+  id: string;
+  dynastyRunId: string;
+  ruleEra: string;
+  completedAt: string;
+  fullFiveLeaguePool: boolean;
+  userClub: UserClubProfile;
+  managerName: string;
+  managerAvatar: ManagerAvatarConfig;
+  managerTraitId: ManagerTraitId | null;
+  managerRating: number;
+  leagueId: LeagueId;
+  leagueKoreanName: string;
+  formation: FormationId;
+  defaultTactic: TacticId;
+  seasonSnapshots: DynastySeasonSnapshot[];
+  totalTrophies: number;
+  leagueTitles: number;
+  cupTitles: number;
+  uclTitles: number;
+  trebleCount: number;
+  hasLeagueThreepeat: boolean;
+  hasUclThreepeat: boolean;
+  awakenedCount: number;
+  youthAwakenedCount: number;
+  dynastyScore: DynastyScoreBreakdown;
+  dynastyBestXi: DynastyBestXiSlot[];
+  /** Season 3 final squad for pitch inspection & Dream Match replay */
+  finalTeamAvgOvr: number;
+  finalChemistry: number;
+  finalStarters: Player[];
+  finalBench: Player[];
+}
+
+export interface GlobalDynastyRankingEntry {
+  id: string;
+  dynastyRunId: string;
+  ruleEra: string;
+  rankingWeekStart: string;
+  rank: number;
+  dynastyScore: number;
+  grade: DynastyGrade;
+  clubName: string;
+  managerName: string;
+  leagueId: LeagueId;
+  leagueKoreanName: string;
+  totalTrophies: number;
+  leagueTitles: number;
+  cupTitles: number;
+  uclTitles: number;
+  trebleCount: number;
+  hasLeagueThreepeat: boolean;
+  hasUclThreepeat: boolean;
+  awakenedCount: number;
+  youthAwakenedCount: number;
+  formation: FormationId;
+  defaultTactic: TacticId;
+  managerTraitId: ManagerTraitId | null;
+  managerRating: number;
+  teamAvgOvr: number;
+  chemistry: number;
+  clubProfile: UserClubProfile;
+  managerAvatar: ManagerAvatarConfig;
+  seasonSummaries: DynastySeasonSnapshot[];
+  dynastyBestXi: DynastyBestXiSlot[];
+  scoreBreakdown: DynastyScoreBreakdown;
+  finalSquadSnapshot: import('./legacy').GlobalSquadSnapshot;
+  achievedAt: string;
+}
+
+export interface GlobalDynastySubmitResult {
+  ok: boolean;
+  entered: boolean;
+  rank: number | null;
+  alreadyExists: boolean;
+  cutoffScore: number | null;
+  totalCount: number;
+  prunedCount: number;
+  weekStartKey?: string;
+  error?: string;
+}
+
+export interface ManagerCareerProfile {
+  totalSeasonsManaged: number;
+  totalWins: number;
+  totalDraws: number;
+  totalLosses: number;
+  leagueTitlesByLeague: Partial<Record<LeagueId, number>>;
+  totalCupTitles: number;
+  totalUclTitles: number;
+  totalTrebles: number;
+  totalAwakenedPlayers: number;
+  totalDynastiesCompleted: number;
+  bestSingleSeasonScore: number;
+  bestDynastyScore: number;
+  recordedRunIds: string[];
+  recordedDynastyIds: string[];
+}
+
+export type PlayerStatsMapRef = Record<string, PlayerSeasonStats>;

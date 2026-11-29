@@ -1,0 +1,1565 @@
+import type {
+  DynastyCareerState,
+  DynastyHallOfFameEntry,
+  DynastySeasonSnapshot,
+  OffseasonStep,
+  OffseasonWizardState,
+} from '../types/dynasty';
+import type {
+  ChemistryResult,
+  GameState,
+  OtherLeagueSeasonState,
+  SeasonBudgetState,
+  SeasonState,
+  StaffCoachId,
+  TeamRatings,
+} from '../types/game';
+import type { Club, LeagueId } from '../types/league';
+import type { Player } from '../types/player';
+import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
+import {
+  createDefaultSeasonBudgetState,
+  deductTransferCash,
+} from '../engine/budgetEngine';
+import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { createDefaultManagerEventsState } from '../engine/conditionEngine';
+import {
+  createDomesticCupState,
+  didUserWinCup,
+  getUserCupResultLabel,
+} from '../engine/cupEngine';
+import {
+  buildAiClubSquad16,
+  getLeagueById,
+  pickReplacementForAiClub,
+} from '../engine/dataLoader';
+import { runOffseasonWorldEvolution } from '../engine/dynastyAgingEngine';
+import {
+  computeUserSeasonManagerRating,
+  isFullFiveLeagueDraftPool,
+} from '../engine/legacyEngine';
+import {
+  optimizeBestLineup,
+  reoptimizeAiClubRoster,
+} from '../engine/lineupOptimizer';
+import { USER_CLUB_ID } from '../engine/matchEngine';
+import { createInitialNewsFeedState } from '../engine/newsEngine';
+import {
+  accumulateDynastyUserClubStats,
+  buildClassicContractsList,
+  buildDynastyBestXi,
+  computeDynastyScore,
+  computeOffseasonFinanceSummary,
+  countSquadGoalkeepers,
+  countSquadPlayers,
+  generateBigClubCashBids,
+  generateEmergencyBackupPlayer,
+  generateYouthAcademyCandidates,
+  insertPlayerIntoEmptySlot,
+  OFFSEASON_SUMMER_MAX_ATTEMPTS,
+  PRESEASON_ADAPTATION_MATCHES,
+  removePlayerFromSquadById,
+  validateSquad16Integrity,
+} from '../engine/offseasonEngine';
+import { generateDoubleRoundRobin } from '../engine/scheduleEngine';
+import {
+  createInitialStaffCoachState,
+  rollMidSeasonStaffCoachOffers,
+} from '../engine/staffCoachEngine';
+import {
+  createInitialPlayerStatsMap,
+  createInitialStandings,
+  getUserRank,
+  projectStatsMapForClub,
+} from '../engine/standingsEngine';
+import {
+  createDefendingChampionTacticalAdaptationState,
+  createInitialTacticalAdaptationState,
+} from '../engine/tacticalAdaptationEngine';
+import {
+  analyzeClubPositionNeeds,
+  createClosedTransferState,
+  evaluateOffseasonCashSigning,
+  evaluateTradePackage,
+  rollTransferHijackingEvent,
+  spinTransferClubs,
+} from '../engine/transferEngine';
+import {
+  didUserWinUcl,
+  getUserUclResultLabel,
+  UCL_EXTERNAL_TEAMS,
+} from '../engine/uclEngine';
+import { GLOBAL_DYNASTY_RULE_ERA } from '../services/globalRankingService';
+import { createInitialTrackers } from '../types/legacy';
+
+export function generateDynastyRunId(): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `dyn-${Date.now().toString(36)}-${rand}`;
+}
+
+export function createInitialDynastyState(
+  draftLeaguePool: LeagueId[],
+): DynastyCareerState {
+  const uclExternalRosters: Record<string, Player[]> = {};
+  for (const entry of UCL_EXTERNAL_TEAMS) {
+    uclExternalRosters[entry.club.id] = entry.roster.map((p) => ({ ...p }));
+  }
+
+  return {
+    dynastyRunId: generateDynastyRunId(),
+    currentSeasonNumber: 1,
+    isDynastyContinuation: false,
+    season1FullFiveLeaguePool: isFullFiveLeagueDraftPool(draftLeaguePool),
+    seasonSnapshots: [],
+    cumulativeUserClubStats: {},
+    lifetimeAwakenedPlayerIds: [],
+    youthGraduateIds: [],
+    retiredPlayerIds: [],
+    uclExternalRosters,
+    offseason: null,
+    dynastyArchived: false,
+  };
+}
+
+function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot | null {
+  const season = state.season;
+  if (!season || !season.seasonScore) return null;
+  const league = getLeagueById(season.leagueId);
+  const rank = getUserRank(season.standings, USER_CLUB_ID);
+  const row = season.standings.find((r) => r.teamId === USER_CLUB_ID);
+  const cupWon = didUserWinCup(season.cup, USER_CLUB_ID);
+  const uclWon = didUserWinUcl(season.ucl, USER_CLUB_ID);
+  const isLeagueChampion = rank === 1;
+  const isTreble = isLeagueChampion && cupWon && uclWon;
+  const trophies: string[] = [];
+  if (isLeagueChampion) trophies.push(`${league.koreanName} 우승`);
+  if (cupWon && season.cup) trophies.push(`${season.cup.meta.koreanName} 우승`);
+  if (uclWon) trophies.push('UEFA 챔피언스리그 우승');
+
+  const starters = state.starters.filter((p): p is Player => p !== null);
+  const teamAvgOvr =
+    starters.length > 0
+      ? Math.round((starters.reduce((s, p) => s + p.ovr, 0) / starters.length) * 10) / 10
+      : 80.0;
+  const chem = calculateChemistry(
+    state.formation,
+    starters,
+    season.defaultTactic,
+    state.manager.traitId,
+    undefined,
+    {
+      ffpChemPenalty: season.budgetState?.chemPenalty ?? 0,
+      staffCoachId: season.staffCoach?.hiredCoachId ?? null,
+    },
+  );
+
+  const combined = mergePlayerStatsMaps(
+    season.allPlayerStats,
+    season.cupPlayerStats,
+    season.uclPlayerStats,
+  );
+  const userClubOnly = Object.values(projectStatsMapForClub(combined, USER_CLUB_ID)).sort(
+    (a, b) => b.goals - a.goals || b.assists - a.assists,
+  );
+  const top = userClubOnly[0];
+
+  return {
+    seasonNumber: season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
+    leagueId: season.leagueId,
+    leagueKoreanName: league.koreanName,
+    finalLeagueRank: rank,
+    leaguePoints: row?.points ?? 0,
+    leagueTotalRounds: season.totalRounds,
+    leagueRecord: `${row?.won ?? 0}승 ${row?.drawn ?? 0}무 ${row?.lost ?? 0}패`,
+    cupName: season.cup?.meta.koreanName ?? '자국 컵',
+    cupResultLabel: getUserCupResultLabel(season.cup, USER_CLUB_ID),
+    cupWon,
+    uclResultLabel: getUserUclResultLabel(season.ucl, USER_CLUB_ID),
+    uclWon,
+    isLeagueChampion,
+    isTreble,
+    trophies,
+    teamAvgOvr,
+    chemistry: chem.total,
+    seasonScore: season.seasonScore,
+    awakenedCountThisSeason: Object.keys(season.awakenedPlayers ?? {}).length,
+    topScorerSummary: top ? `${top.playerName} (${top.goals}골 ${top.assists}도움)` : '-',
+    completedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Transfers a player into an AI club's roster across either the user's league or another Big-5 league,
+ * keeping global uniqueness intact and re-optimizing the receiving club's lineup.
+ */
+export function addPlayerToAiClubRoster(params: {
+  season: SeasonState;
+  targetClub: Club;
+  targetLeagueId: LeagueId;
+  player: Player;
+}): SeasonState {
+  const { season, targetClub, targetLeagueId, player } = params;
+  const movedPlayer: Player = {
+    ...player,
+    club: targetClub.name,
+    leagueId: targetLeagueId,
+  };
+
+  if (targetLeagueId === season.leagueId) {
+    const cur = season.aiRosters[targetClub.id] ?? [];
+    const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
+    const optimized = reoptimizeAiClubRoster({
+      roster: [...withoutDup, movedPlayer],
+      formation: targetClub.formation,
+      managerTraitId: targetClub.manager?.traitId ?? null,
+    });
+    return {
+      ...season,
+      aiRosters: {
+        ...season.aiRosters,
+        [targetClub.id]: optimized,
+      },
+    };
+  }
+
+  const bg = season.otherLeagues?.[targetLeagueId];
+  if (!bg) return season;
+  const cur = bg.aiRosters?.[targetClub.id] ?? [];
+  const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
+  const optimized = reoptimizeAiClubRoster({
+    roster: [...withoutDup, movedPlayer],
+    formation: targetClub.formation,
+    managerTraitId: targetClub.manager?.traitId ?? null,
+  });
+  return {
+    ...season,
+    otherLeagues: {
+      ...season.otherLeagues,
+      [targetLeagueId]: {
+        ...bg,
+        aiRosters: {
+          ...bg.aiRosters,
+          [targetClub.id]: optimized,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Removes a signed player from their selling AI club and fills the vacancy with a clean replacement.
+ */
+function removePlayerFromSellingAiClub(params: {
+  season: SeasonState;
+  playerId: string;
+  excludeIds: Set<string>;
+}): SeasonState {
+  const { season, playerId, excludeIds } = params;
+
+  // Check user's league AI rosters
+  for (const club of season.clubs) {
+    if (club.isUser) continue;
+    const roster = season.aiRosters[club.id];
+    if (!roster) continue;
+    const idx = roster.findIndex((p) => p.id === playerId);
+    if (idx === -1) continue;
+    const departed = roster[idx];
+    const remaining = roster.filter((p) => p.id !== playerId);
+    const rep = pickReplacementForAiClub({
+      club,
+      leagueId: season.leagueId,
+      departedPlayer: departed,
+      currentRoster: roster,
+      excludeIds: new Set([...excludeIds, ...remaining.map((p) => p.id)]),
+    });
+    return {
+      ...season,
+      aiRosters: {
+        ...season.aiRosters,
+        [club.id]: reoptimizeAiClubRoster({
+          roster: [...remaining, rep],
+          formation: club.formation,
+          managerTraitId: club.manager?.traitId ?? null,
+        }),
+      },
+    };
+  }
+
+  // Check background Big-5 leagues
+  if (season.otherLeagues) {
+    for (const [lid, bg] of Object.entries(season.otherLeagues) as [
+      LeagueId,
+      OtherLeagueSeasonState | undefined,
+    ][]) {
+      if (!bg?.aiRosters) continue;
+      for (const club of bg.clubs) {
+        const roster = bg.aiRosters[club.id];
+        if (!roster) continue;
+        const idx = roster.findIndex((p) => p.id === playerId);
+        if (idx === -1) continue;
+        const departed = roster[idx];
+        const remaining = roster.filter((p) => p.id !== playerId);
+        const rep = pickReplacementForAiClub({
+          club,
+          leagueId: lid,
+          departedPlayer: departed,
+          currentRoster: roster,
+          excludeIds: new Set([...excludeIds, ...remaining.map((p) => p.id)]),
+        });
+        return {
+          ...season,
+          otherLeagues: {
+            ...season.otherLeagues,
+            [lid]: {
+              ...bg,
+              aiRosters: {
+                ...bg.aiRosters,
+                [club.id]: reoptimizeAiClubRoster({
+                  roster: [...remaining, rep],
+                  formation: club.formation,
+                  managerTraitId: club.manager?.traitId ?? null,
+                }),
+              },
+            },
+          },
+        };
+      }
+    }
+  }
+
+  return season;
+}
+
+/**
+ * Transitions a finished Season 1 or Season 2 (`phase === 'season_end'`) into the 4-Step Offseason Wizard.
+ */
+export function handleEnterDynastyOffseason(
+  state: GameState,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || state.storyMode) return state;
+  const season = state.season;
+  const curSeasonNum = season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
+  if (curSeasonNum >= 3) return state;
+
+  const targetSeasonNumber = (curSeasonNum + 1) as 2 | 3;
+  const baseDynasty =
+    state.dynasty ?? createInitialDynastyState(state.draftLeaguePool);
+
+  const snapshot = buildSeasonSnapshotFromState(state);
+  const nextSnapshots = snapshot
+    ? [
+        ...baseDynasty.seasonSnapshots.filter((s) => s.seasonNumber !== snapshot.seasonNumber),
+        snapshot,
+      ].sort((a, b) => a.seasonNumber - b.seasonNumber)
+    : baseDynasty.seasonSnapshots;
+
+  const combinedStats = mergePlayerStatsMaps(
+    season.allPlayerStats,
+    season.cupPlayerStats,
+    season.uclPlayerStats,
+  );
+  const nextCumulativeStats = accumulateDynastyUserClubStats({
+    existing: baseDynasty.cumulativeUserClubStats,
+    combinedSeasonStats: combinedStats,
+    currentSquad: [...state.starters, ...state.bench],
+  });
+
+  const lifetimeAwakenedSet = new Set<string>(baseDynasty.lifetimeAwakenedPlayerIds);
+  for (const pid of Object.keys(season.awakenedPlayers ?? {})) {
+    lifetimeAwakenedSet.add(pid);
+  }
+  for (const p of [...state.starters, ...state.bench]) {
+    if (p?.awakening) lifetimeAwakenedSet.add(p.id);
+  }
+
+  const prevStartersValid = state.starters.filter((p): p is Player => p !== null);
+  const prevChem = calculateChemistry(
+    state.formation,
+    prevStartersValid,
+    season.defaultTactic,
+    state.manager.traitId,
+    undefined,
+    { ffpChemPenalty: season.budgetState?.chemPenalty ?? 0 },
+  );
+
+  // Step 1: Run full World & User aging / performance growth / AI breakouts / AI rebuilding
+  const evolution = runOffseasonWorldEvolution({
+    userClubName: state.userClub.name,
+    userLeagueId: season.leagueId,
+    userStarters: state.starters,
+    userBench: state.bench,
+    userLeagueClubs: season.clubs,
+    userAiRosters: season.aiRosters,
+    otherLeagues: season.otherLeagues,
+    uclExternalRosters: baseDynasty.uclExternalRosters,
+    combinedUserStats: combinedStats,
+    userAllPlayerStats: season.allPlayerStats,
+    awakeningPremonitions: season.awakeningPremonitions,
+    storyCrisisLog: season.storyCrisisLog,
+    existingRetiredIds: baseDynasty.retiredPlayerIds,
+    seasonNumberCompleted: curSeasonNum as 1 | 2,
+    rng,
+  });
+
+  // Step 2: Finance settlement, Classic renewals, AI big-club cash bids, Staff coach 3-pick
+  const leagueRank = getUserRank(season.standings, USER_CLUB_ID);
+  const postSquad = [...evolution.nextUserStarters, ...evolution.nextUserBench];
+  const finance = computeOffseasonFinanceSummary({
+    leagueRank,
+    leagueSize: season.standings.length || 20,
+    cup: season.cup,
+    ucl: season.ucl,
+    squad: postSquad,
+    carryOverCashM: season.budgetState?.transferCashM ?? 0,
+  });
+
+  const classicContracts = buildClassicContractsList(postSquad);
+  const bigClubBids = generateBigClubCashBids({
+    squad: postSquad,
+    combinedStats,
+    userLeagueId: season.leagueId,
+    userLeagueClubs: evolution.nextUserLeagueClubs,
+    otherLeagues: evolution.nextOtherLeagues,
+    rng,
+  });
+  const offeredStaffCoachIds = rollMidSeasonStaffCoachOffers({
+    activeTactic: season.defaultTactic,
+    rng,
+  });
+
+  // Step 3: Wide-spectrum Youth Academy candidates (66..82 OVR)
+  const youthCandidates = generateYouthAcademyCandidates({
+    leagueId: season.leagueId,
+    userClubName: state.userClub.name,
+    squad: postSquad,
+    managerTraitId: state.manager.traitId,
+    seasonNumber: targetSeasonNumber,
+    rng,
+  });
+
+  const wizard: OffseasonWizardState = {
+    targetSeasonNumber,
+    step: 1,
+    prevTeamAvgOvr: evolution.report.prevStarterAvgOvr,
+    prevChemistry: prevChem.total,
+    agingReport: evolution.report,
+    finance,
+    classicContracts,
+    bigClubBids,
+    offeredStaffCoachIds,
+    selectedStaffCoachId: null,
+    staffCoachDecisionDone: false,
+    youthCandidates,
+    youthDecisionDone: false,
+    signedYouthPlayerId: null,
+    summerAttemptsRemaining: OFFSEASON_SUMMER_MAX_ATTEMPTS,
+    summerMaxAttempts: OFFSEASON_SUMMER_MAX_ATTEMPTS,
+    summerHasSpun: false,
+    summerRolledClubs: [],
+    summerAttemptedPlayerIds: [],
+    summerSignedPlayerIds: [],
+    summerLastMessage: null,
+    pendingHijack: null,
+    emergencyFillCount: 0,
+  };
+
+  const nextBudget: SeasonBudgetState = {
+    ...(season.budgetState ?? createDefaultSeasonBudgetState()),
+    transferCashM: finance.totalCashAfterM,
+  };
+
+  return {
+    ...state,
+    phase: 'offseason',
+    starters: evolution.nextUserStarters,
+    bench: evolution.nextUserBench,
+    season: {
+      ...season,
+      clubs: evolution.nextUserLeagueClubs,
+      aiRosters: evolution.nextUserAiRosters,
+      otherLeagues: evolution.nextOtherLeagues,
+      budgetState: nextBudget,
+    },
+    dynasty: {
+      ...baseDynasty,
+      isDynastyContinuation: true,
+      seasonSnapshots: nextSnapshots,
+      cumulativeUserClubStats: nextCumulativeStats,
+      lifetimeAwakenedPlayerIds: Array.from(lifetimeAwakenedSet),
+      retiredPlayerIds: evolution.nextRetiredIds,
+      uclExternalRosters: evolution.nextUclExternalRosters,
+      offseason: wizard,
+    },
+  };
+}
+
+export function handleOffseasonSetStep(
+  state: GameState,
+  step: OffseasonStep,
+): GameState {
+  if (!state.dynasty?.offseason) return state;
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...state.dynasty.offseason,
+        step,
+      },
+    },
+  };
+}
+
+export function handleOffseasonDecideClassic(
+  state: GameState,
+  playerId: string,
+  decision: 'renewed' | 'released',
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  const item = off.classicContracts.find((c) => c.player.id === playerId);
+  if (!item || item.decision !== 'pending') return state;
+
+  const cashM = state.season.budgetState?.transferCashM ?? 0;
+  if (decision === 'renewed') {
+    if (cashM < item.renewalCostM) return state;
+    const nextContracts = off.classicContracts.map((c) =>
+      c.player.id === playerId ? { ...c, decision: 'renewed' as const } : c,
+    );
+    return {
+      ...state,
+      season: {
+        ...state.season,
+        budgetState: deductTransferCash(state.season.budgetState, item.renewalCostM),
+      },
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          classicContracts: nextContracts,
+        },
+      },
+    };
+  }
+
+  // Released to FA -> leaves empty slot
+  const removed = removePlayerFromSquadById(state.starters, state.bench, playerId);
+  const nextContracts = off.classicContracts.map((c) =>
+    c.player.id === playerId ? { ...c, decision: 'released' as const } : c,
+  );
+  return {
+    ...state,
+    starters: removed.starters,
+    bench: removed.bench,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        classicContracts: nextContracts,
+      },
+    },
+  };
+}
+
+export function handleOffseasonDecideBigClubBid(
+  state: GameState,
+  bidId: string,
+  decision: 'accepted' | 'rejected',
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  const bid = off.bigClubBids.find((b) => b.id === bidId);
+  if (!bid || bid.status !== 'pending') return state;
+
+  const nextBids = off.bigClubBids.map((b) =>
+    b.id === bidId ? { ...b, status: decision } : b,
+  );
+
+  if (decision === 'rejected') {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          bigClubBids: nextBids,
+        },
+      },
+    };
+  }
+
+  // Guard: never sell sole GK
+  const gkCount = countSquadGoalkeepers(state.starters, state.bench);
+  if (bid.player.position === 'GK' && gkCount <= 1) return state;
+
+  const removed = removePlayerFromSquadById(state.starters, state.bench, bid.player.id);
+  if (!removed.removed) return state;
+
+  const nextSeasonWithAi = addPlayerToAiClubRoster({
+    season: state.season,
+    targetClub: bid.buyingClub,
+    targetLeagueId: bid.buyingLeagueId,
+    player: removed.removed,
+  });
+
+  const prevCash = nextSeasonWithAi.budgetState?.transferCashM ?? 0;
+  const nextBudget: SeasonBudgetState = {
+    ...(nextSeasonWithAi.budgetState ?? createDefaultSeasonBudgetState()),
+    transferCashM: prevCash + bid.offerCashM,
+  };
+
+  return {
+    ...state,
+    starters: removed.starters,
+    bench: removed.bench,
+    season: {
+      ...nextSeasonWithAi,
+      budgetState: nextBudget,
+    },
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        bigClubBids: nextBids,
+      },
+    },
+  };
+}
+
+export function handleOffseasonSelectStaffCoach(
+  state: GameState,
+  coachId: StaffCoachId | null,
+): GameState {
+  if (!state.dynasty?.offseason) return state;
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...state.dynasty.offseason,
+        selectedStaffCoachId: coachId,
+        staffCoachDecisionDone: true,
+      },
+    },
+  };
+}
+
+export function handleOffseasonDecideYouth(
+  state: GameState,
+  candidatePlayerId: string | null,
+  releasePlayerId?: string,
+): GameState {
+  if (!state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  if (off.youthDecisionDone) return state;
+
+  if (!candidatePlayerId) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          youthDecisionDone: true,
+          signedYouthPlayerId: null,
+        },
+      },
+    };
+  }
+
+  const cand = off.youthCandidates.find((c) => c.player.id === candidatePlayerId);
+  if (!cand) return state;
+
+  const totalCount = countSquadPlayers(state.starters, state.bench);
+  let nextStarters = [...state.starters];
+  let nextBench = [...state.bench];
+
+  if (totalCount >= 16) {
+    if (!releasePlayerId) return state;
+    const all = [...nextStarters, ...nextBench].filter((p): p is Player => p !== null);
+    const targetRelease = all.find((p) => p.id === releasePlayerId);
+    if (!targetRelease) return state;
+    // Sole GK protection!
+    const gkCount = countSquadGoalkeepers(nextStarters, nextBench);
+    if (targetRelease.position === 'GK' && cand.player.position !== 'GK' && gkCount <= 1) {
+      return state;
+    }
+    const removed = removePlayerFromSquadById(nextStarters, nextBench, releasePlayerId);
+    nextStarters = removed.starters;
+    nextBench = removed.bench;
+  }
+
+  const inserted = insertPlayerIntoEmptySlot(nextStarters, nextBench, cand.player);
+  if (!inserted.inserted) return state;
+
+  return {
+    ...state,
+    starters: inserted.starters,
+    bench: inserted.bench,
+    dynasty: {
+      ...state.dynasty,
+      youthGraduateIds: [...state.dynasty.youthGraduateIds, cand.player.id],
+      offseason: {
+        ...off,
+        youthDecisionDone: true,
+        signedYouthPlayerId: cand.player.id,
+      },
+    },
+  };
+}
+
+export function handleOffseasonSpinSummerClubs(
+  state: GameState,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  const season = state.season;
+  const ownedIds = new Set<string>(
+    [...state.starters, ...state.bench]
+      .filter((p): p is Player => p !== null)
+      .map((p) => p.id),
+  );
+  const excludeIds = new Set<string>([
+    ...ownedIds,
+    ...state.dynasty.retiredPlayerIds,
+  ]);
+
+  const userRank = getUserRank(season.standings, USER_CLUB_ID);
+  const clubs = spinTransferClubs({
+    currentRound: 0,
+    totalRounds: season.totalRounds,
+    windowIndex: 1,
+    userLeagueId: season.leagueId,
+    userRank,
+    standings: season.standings,
+    otherLeagues: season.otherLeagues,
+    ownedIds: excludeIds,
+    legendBonusActive: false,
+    aiRosters: season.aiRosters,
+    allPlayerStats: season.allPlayerStats,
+    championBonusActive: userRank === 1,
+    rng,
+  });
+
+  return {
+    ...state,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        summerHasSpun: true,
+        summerRolledClubs: clubs,
+        summerLastMessage: null,
+      },
+    },
+  };
+}
+
+/**
+ * Cash-only signing in Offseason Step 4 when squad has open slots (< 16).
+ */
+export function handleOffseasonAttemptCashSigning(
+  state: GameState,
+  targetPlayerId: string,
+  extraCashOfferM = 0,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  if (off.pendingHijack || off.summerAttemptsRemaining <= 0) return state;
+  if (countSquadPlayers(state.starters, state.bench) >= 16) return state;
+
+  let foundOffer: (typeof off.summerRolledClubs)[number] | null = null;
+  let foundTarget: (typeof off.summerRolledClubs)[number]['squad'][number] | null = null;
+  for (const clubOffer of off.summerRolledClubs) {
+    const t = clubOffer.squad.find((s) => s.player.id === targetPlayerId);
+    if (t) {
+      foundOffer = clubOffer;
+      foundTarget = t;
+      break;
+    }
+  }
+  if (!foundOffer || !foundTarget) return state;
+
+  const availableCashM = state.season.budgetState?.transferCashM ?? 0;
+  const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
+  const evalRes = evaluateOffseasonCashSigning({
+    target: foundTarget,
+    availableCashM,
+    extraCashOfferM,
+    userRankAtPrevSeason: userRank,
+    championBonusActive: userRank === 1,
+  });
+
+  if (!evalRes.canAttempt) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: evalRes.blockedReason ?? '영입 조건이 충족되지 않았습니다.',
+        },
+      },
+    };
+  }
+
+  const nextAttempts = Math.max(0, off.summerAttemptsRemaining - 1);
+  const succeeded = rng() * 100 < evalRes.signingChance;
+
+  if (!succeeded) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerAttemptsRemaining: nextAttempts,
+          summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, foundTarget.player.id],
+          summerLastMessage: `협상 결렬: ${foundTarget.player.name} 영입에 실패했습니다. (성사 확률 ${evalRes.signingChance}%)`,
+        },
+      },
+    };
+  }
+
+  // Roll AI Big-Club Hijacking on OVR 84+ or shock bargain!
+  const hijack = rollTransferHijackingEvent({
+    targetPlayer: foundTarget.player,
+    sellingClubName: foundTarget.clubName,
+    sellingLeagueId: foundTarget.leagueId,
+    isShockBargain: foundTarget.isShockBargain,
+    originalCashOfferM: evalRes.totalCostM,
+    isOffseasonCashOnly: true,
+    rng,
+  });
+
+  if (hijack) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerAttemptsRemaining: nextAttempts,
+          pendingHijack: hijack,
+          summerLastMessage: hijack.headline,
+        },
+      },
+    };
+  }
+
+  // Complete cash-only signing
+  const signedPlayer: Player = {
+    ...foundTarget.player,
+    club: state.userClub.name,
+  };
+  const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer);
+  const ownedIds = new Set<string>(
+    [...inserted.starters, ...inserted.bench]
+      .filter((p): p is Player => p !== null)
+      .map((p) => p.id),
+  );
+  const nextSeason = removePlayerFromSellingAiClub({
+    season: {
+      ...state.season,
+      budgetState: deductTransferCash(state.season.budgetState, evalRes.totalCostM),
+    },
+    playerId: foundTarget.player.id,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+  });
+
+  return {
+    ...state,
+    starters: inserted.starters,
+    bench: inserted.bench,
+    season: nextSeason,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        summerAttemptsRemaining: nextAttempts,
+        summerSignedPlayerIds: [...off.summerSignedPlayerIds, foundTarget.player.id],
+        summerLastMessage: `✅ ${foundTarget.player.name}(OVR ${foundTarget.player.ovr}) €${evalRes.totalCostM}M 현금 영입 완료!`,
+      },
+    },
+  };
+}
+
+/**
+ * 1:1 / multi-player swap trade in Offseason Step 4 once squad is full (16/16).
+ */
+export function handleOffseasonAttemptSummerTrade(
+  state: GameState,
+  params: {
+    clubReelIndex: number;
+    userSentPlayerIds: string[];
+    aiTargetPlayerIds: string[];
+    cashOfferM?: number;
+  },
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  if (off.pendingHijack || off.summerAttemptsRemaining <= 0) return state;
+
+  const clubOffer = off.summerRolledClubs.find((c) => c.reelIndex === params.clubReelIndex);
+  if (!clubOffer || !clubOffer.club || clubOffer.isLegendSlot) return state;
+
+  const allUser = [...state.starters, ...state.bench].filter((p): p is Player => p !== null);
+  const userSent = params.userSentPlayerIds
+    .map((id) => allUser.find((p) => p.id === id))
+    .filter((p): p is Player => Boolean(p));
+  const aiTargets = params.aiTargetPlayerIds
+    .map((id) => clubOffer.squad.find((s) => s.player.id === id)?.player)
+    .filter((p): p is Player => Boolean(p));
+
+  if (userSent.length === 0 || aiTargets.length === 0 || userSent.length !== aiTargets.length) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: '16인 정원 유지를 위해 보내는 선수와 받는 선수 인원을 동일하게 선택하세요.',
+        },
+      },
+    };
+  }
+
+  // Sole GK guard
+  const remainingGks =
+    countSquadGoalkeepers(state.starters, state.bench) -
+    userSent.filter((p) => p.position === 'GK').length +
+    aiTargets.filter((p) => p.position === 'GK').length;
+  if (remainingGks < 1) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: '유일한 골키퍼(GK)를 대체 GK 없이 트레이드할 수 없습니다.',
+        },
+      },
+    };
+  }
+
+  const availableCashM = state.season.budgetState?.transferCashM ?? 0;
+  const safeCash = Math.max(0, Math.min(Math.round(params.cashOfferM ?? 0), availableCashM));
+  const ownedIds = new Set(allUser.map((p) => p.id));
+  const liveAiRoster =
+    clubOffer.leagueId === state.season.leagueId
+      ? state.season.aiRosters[clubOffer.club.id] ?? []
+      : state.season.otherLeagues?.[clubOffer.leagueId as LeagueId]?.aiRosters?.[clubOffer.club.id] ?? [];
+  const squad16 = buildAiClubSquad16({
+    club: clubOffer.club,
+    leagueId: clubOffer.leagueId as LeagueId,
+    liveAiRoster,
+    ownedIds,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+  }).all16;
+  const aiNeeds = analyzeClubPositionNeeds(squad16);
+  const shockIds = new Set(
+    clubOffer.squad.filter((s) => s.isShockBargain).map((s) => s.player.id),
+  );
+  const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
+
+  const evaluation = evaluateTradePackage({
+    userSentPlayers: userSent,
+    aiTargetPlayers: aiTargets,
+    aiFillerPlayers: [],
+    aiClub: clubOffer.club,
+    aiRoster: squad16,
+    aiNeeds,
+    userSquad: allUser,
+    userRank,
+    userLeagueSize: state.season.standings.length || 20,
+    aiClubRank: clubOffer.clubRank,
+    aiLeagueSize: clubOffer.leagueSize,
+    allPlayerStats: state.season.allPlayerStats,
+    championBonusActive: userRank === 1,
+    shockBargainIds: shockIds,
+    cashOfferM: safeCash,
+  });
+
+  if (evaluation.blockedReason) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: evaluation.blockedReason,
+        },
+      },
+    };
+  }
+
+  const nextAttempts = Math.max(0, off.summerAttemptsRemaining - 1);
+  if (rng() * 100 >= evaluation.acceptanceChance) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerAttemptsRemaining: nextAttempts,
+          summerLastMessage: `${clubOffer.club.name}이(가) 트레이드를 거절했습니다. (성사 확률 ${evaluation.acceptanceChance}%)`,
+        },
+      },
+    };
+  }
+
+  // Check hijacking on primary star target
+  const topTarget = [...aiTargets].sort((a, b) => b.ovr - a.ovr)[0];
+  const hijack = rollTransferHijackingEvent({
+    targetPlayer: topTarget,
+    sellingClubName: clubOffer.club.name,
+    sellingLeagueId: clubOffer.leagueId,
+    isShockBargain: shockIds.has(topTarget.id),
+    userSentPlayerIds: userSent.map((p) => p.id),
+    originalCashOfferM: safeCash,
+    isOffseasonCashOnly: false,
+    rng,
+  });
+
+  if (hijack) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerAttemptsRemaining: nextAttempts,
+          pendingHijack: hijack,
+          summerLastMessage: hijack.headline,
+        },
+      },
+    };
+  }
+
+  // Execute clean 1:1 / N:N swap
+  let nextStarters = [...state.starters];
+  let nextBench = [...state.bench];
+  for (let i = 0; i < userSent.length; i += 1) {
+    const outId = userSent[i].id;
+    const inPlayer: Player = { ...aiTargets[i], club: state.userClub.name };
+    const sIdx = nextStarters.findIndex((p) => p?.id === outId);
+    if (sIdx !== -1) nextStarters[sIdx] = inPlayer;
+    else {
+      const bIdx = nextBench.findIndex((p) => p?.id === outId);
+      if (bIdx !== -1) nextBench[bIdx] = inPlayer;
+    }
+  }
+
+  let nextSeason: SeasonState = {
+    ...state.season,
+    budgetState: deductTransferCash(state.season.budgetState, safeCash),
+  };
+  for (const p of userSent) {
+    nextSeason = addPlayerToAiClubRoster({
+      season: nextSeason,
+      targetClub: clubOffer.club,
+      targetLeagueId: clubOffer.leagueId as LeagueId,
+      player: p,
+    });
+  }
+  const newOwned = new Set(
+    [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
+  );
+  for (const t of aiTargets) {
+    nextSeason = removePlayerFromSellingAiClub({
+      season: nextSeason,
+      playerId: t.id,
+      excludeIds: new Set([...newOwned, ...state.dynasty.retiredPlayerIds]),
+    });
+  }
+
+  return {
+    ...state,
+    starters: nextStarters,
+    bench: nextBench,
+    season: nextSeason,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        summerAttemptsRemaining: nextAttempts,
+        summerSignedPlayerIds: [
+          ...off.summerSignedPlayerIds,
+          ...aiTargets.map((t) => t.id),
+        ],
+        summerLastMessage: `✅ ${clubOffer.club.name}과(와) 트레이드 성사! (${aiTargets.map((t) => t.name).join(', ')} 영입)`,
+      },
+    },
+  };
+}
+
+/**
+ * Resolves a pending AI Big-Club Transfer Hijack during Offseason Step 4.
+ */
+export function handleOffseasonResolveHijack(
+  state: GameState,
+  matchBid: boolean,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason?.pendingHijack) return state;
+  const off = state.dynasty.offseason;
+  const hijack = off.pendingHijack!;
+  const availableCashM = state.season.budgetState?.transferCashM ?? 0;
+
+  if (matchBid) {
+    const totalCost = hijack.originalCashOfferM + hijack.matchCashRequiredM;
+    if (availableCashM < totalCost) return state;
+
+    let nextStarters = [...state.starters];
+    let nextBench = [...state.bench];
+    const signedPlayer: Player = {
+      ...hijack.targetPlayer,
+      club: state.userClub.name,
+    };
+
+    if (hijack.isOffseasonCashOnly) {
+      const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+      nextStarters = ins.starters;
+      nextBench = ins.bench;
+    } else if (hijack.userSentPlayerIds.length > 0) {
+      const outId = hijack.userSentPlayerIds[0];
+      const sIdx = nextStarters.findIndex((p) => p?.id === outId);
+      if (sIdx !== -1) nextStarters[sIdx] = signedPlayer;
+      else {
+        const bIdx = nextBench.findIndex((p) => p?.id === outId);
+        if (bIdx !== -1) nextBench[bIdx] = signedPlayer;
+      }
+    }
+
+    const ownedIds = new Set(
+      [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
+    );
+    const nextSeason = removePlayerFromSellingAiClub({
+      season: {
+        ...state.season,
+        budgetState: deductTransferCash(state.season.budgetState, totalCost),
+      },
+      playerId: hijack.targetPlayer.id,
+      excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+    });
+
+    return {
+      ...state,
+      starters: nextStarters,
+      bench: nextBench,
+      season: nextSeason,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          pendingHijack: null,
+          summerSignedPlayerIds: [...off.summerSignedPlayerIds, hijack.targetPlayer.id],
+          summerLastMessage: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+        },
+      },
+    };
+  }
+
+  // Withdrawn: rival big club steals the player into its real aiRosters!
+  const ownedIds = new Set(
+    [...state.starters, ...state.bench].filter((p): p is Player => p !== null).map((p) => p.id),
+  );
+  let nextSeason = removePlayerFromSellingAiClub({
+    season: state.season,
+    playerId: hijack.targetPlayer.id,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+  });
+  nextSeason = addPlayerToAiClubRoster({
+    season: nextSeason,
+    targetClub: hijack.hijackingClub,
+    targetLeagueId: hijack.hijackingLeagueId,
+    player: hijack.targetPlayer,
+  });
+
+  return {
+    ...state,
+    season: nextSeason,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        pendingHijack: null,
+        summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, hijack.targetPlayer.id],
+        summerLastMessage: `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
+      },
+    },
+  };
+}
+
+/**
+ * Adds a free OVR 73..75 emergency backup/FA player to prevent any 16-player or GK softlock.
+ */
+export function handleOffseasonEmergencyFill(
+  state: GameState,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  const totalCount = countSquadPlayers(state.starters, state.bench);
+  const gkCount = countSquadGoalkeepers(state.starters, state.bench);
+  if (totalCount >= 16 && gkCount >= 1) return state;
+
+  const backup = generateEmergencyBackupPlayer({
+    leagueId: state.season.leagueId,
+    userClubName: state.userClub.name,
+    squad: [...state.starters, ...state.bench],
+    index: off.emergencyFillCount + 1,
+    rng,
+  });
+
+  let nextStarters = [...state.starters];
+  let nextBench = [...state.bench];
+
+  if (totalCount < 16) {
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, backup);
+    nextStarters = ins.starters;
+    nextBench = ins.bench;
+  } else if (gkCount === 0) {
+    // 16 outfield players, 0 GK -> replace lowest-OVR bench slot with emergency GK
+    const lowestBenchIdx = nextBench.reduce(
+      (minIdx, p, idx) =>
+        p && (!nextBench[minIdx] || p.ovr < nextBench[minIdx]!.ovr) ? idx : minIdx,
+      0,
+    );
+    nextBench[lowestBenchIdx] = backup;
+  }
+
+  return {
+    ...state,
+    starters: nextStarters,
+    bench: nextBench,
+    dynasty: {
+      ...state.dynasty,
+      offseason: {
+        ...off,
+        emergencyFillCount: off.emergencyFillCount + 1,
+        summerLastMessage: `긴급 충원 완료: ${backup.name} (${backup.position} · OVR ${backup.ovr}) 무료 합류`,
+      },
+    },
+  };
+}
+
+/**
+ * Validates 16-player & 1+ GK squad integrity and launches Season 2 or Season 3 with strict
+ * carry-over vs reset boundaries.
+ */
+export function handleStartNextDynastySeason(
+  state: GameState,
+  rng: () => number = Math.random,
+): GameState {
+  if (!state.season || !state.dynasty?.offseason) return state;
+  const off = state.dynasty.offseason;
+  const prevSeason = state.season;
+
+  const integrity = validateSquad16Integrity(state.starters, state.bench);
+  if (!integrity.valid) return state;
+
+  // Auto-optimize starters/bench order cleanly so no null gaps remain in starters[0..10]
+  const all16 = [...state.starters, ...state.bench].filter((p): p is Player => p !== null);
+  const optimizedLineup = optimizeBestLineup(
+    all16.slice(0, 11),
+    all16.slice(11, 16),
+    state.formation,
+    state.defaultTactic,
+    state.manager.traitId,
+  );
+  const nextStarters: (Player | null)[] = optimizedLineup.starters;
+  const nextBench: (Player | null)[] = Array.from(
+    { length: 5 },
+    (_, i) => optimizedLineup.bench[i] ?? null,
+  );
+
+  // Clean Season 2/3 budget: FFP penalties RESET (ffpTier = 0), carry over remaining transferCashM
+  const carryCashM = Math.max(0, prevSeason.budgetState?.transferCashM ?? 0);
+  const nextBudget: SeasonBudgetState = {
+    ...createDefaultSeasonBudgetState(),
+    transferCashM: carryCashM,
+  };
+
+  const validStarters = nextStarters.filter((p): p is Player => p !== null);
+  const chem = calculateChemistry(
+    state.formation,
+    validStarters,
+    state.defaultTactic,
+    state.manager.traitId,
+    undefined,
+    { staffCoachId: off.selectedStaffCoachId },
+  );
+  const ratings = calculateTeamRatings(
+    state.formation,
+    validStarters,
+    chem.total,
+    state.manager.traitId,
+    chem.slotSynergies,
+    state.defaultTactic,
+    off.selectedStaffCoachId,
+  );
+
+  const league = getLeagueById(prevSeason.leagueId);
+  const prevRank = getUserRank(prevSeason.standings, USER_CLUB_ID);
+  const isDefendingChamp = prevRank === 1;
+
+  const topAttackers = [...validStarters]
+    .sort((a, b) => b.att - a.att || b.ovr - a.ovr)
+    .slice(0, 3)
+    .map((p) => p.name);
+  const userClubEntry: Club = {
+    id: USER_CLUB_ID,
+    name: state.userClub.name,
+    shortName: state.userClub.shortName,
+    primaryColor: state.userClub.primaryColor,
+    secondaryColor: state.userClub.secondaryColor,
+    pattern: state.userClub.pattern,
+    formation: state.formation,
+    defaultTactic: state.defaultTactic,
+    att: Math.round(ratings.effectiveAtt),
+    mid: Math.round(ratings.effectiveMid),
+    def: Math.round(ratings.effectiveDef),
+    topScorers: [
+      topAttackers[0] ?? '에이스',
+      topAttackers[1] ?? '공격수',
+      topAttackers[2] ?? '미드필더',
+    ],
+    isUser: true,
+  };
+
+  const nextClubs = prevSeason.clubs.map((c) => (c.isUser ? userClubEntry : c));
+  const fixtures = generateDoubleRoundRobin(nextClubs, rng);
+  const standings = createInitialStandings(nextClubs);
+  const allPlayerStats = createInitialPlayerStatsMap({
+    clubs: nextClubs,
+    userClub: userClubEntry,
+    userSquad: all16,
+    aiRosters: prevSeason.aiRosters,
+  });
+  const cup = createDomesticCupState(league.id, nextClubs, league.totalRounds, rng);
+  const cupPlayerStats = createInitialPlayerStatsMap({
+    clubs: nextClubs,
+    userClub: userClubEntry,
+    userSquad: all16,
+    aiRosters: prevSeason.aiRosters,
+  });
+
+  // Reset other 4 Big-5 leagues with their EVOLVED clubs & aiRosters!
+  const nextOtherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>> = {};
+  for (const [lid, bg] of Object.entries(prevSeason.otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    nextOtherLeagues[lid] = {
+      leagueId: lid,
+      clubs: bg.clubs,
+      fixtures: generateDoubleRoundRobin(bg.clubs, rng),
+      currentRound: 0,
+      totalRounds: bg.totalRounds,
+      standings: createInitialStandings(bg.clubs),
+      aiRosters: bg.aiRosters,
+      playerStats: {},
+      cup: createDomesticCupState(lid, bg.clubs, bg.totalRounds, rng, '__bg_no_user__'),
+      cupPlayerStats: {},
+    };
+  }
+
+  // Summer signings start with 1-match preseason adaptation period
+  const playerAdaptationMatches: Record<string, number> = {};
+  for (const pid of off.summerSignedPlayerIds) {
+    playerAdaptationMatches[pid] = PRESEASON_ADAPTATION_MATCHES;
+  }
+
+  // Staff coach appointed in Step 2 (marked completed so 19R doesn't duplicate modal)
+  const nextStaffCoach = off.selectedStaffCoachId
+    ? {
+        hiredCoachId: off.selectedStaffCoachId,
+        offeredCoachIds: off.offeredStaffCoachIds,
+        pendingSelection: false,
+        completed: true,
+      }
+    : createInitialStaffCoachState();
+
+  const nextSeason: SeasonState = {
+    runId: `${state.dynasty.dynastyRunId}-s${off.targetSeasonNumber}`,
+    seasonNumber: off.targetSeasonNumber,
+    defendingChampionLeague: isDefendingChamp,
+    leagueId: prevSeason.leagueId,
+    replacedClubName: prevSeason.replacedClubName,
+    defaultTactic: state.defaultTactic,
+    nextMatchTactic: null,
+    clubs: nextClubs,
+    aiRosters: prevSeason.aiRosters,
+    fixtures,
+    currentRound: 0,
+    totalRounds: league.totalRounds,
+    transferWindows: league.transferWindows,
+    standings,
+    otherLeagues: nextOtherLeagues,
+    lastUserMatch: null,
+    liveHalftime: null,
+    userMatchHistory: [],
+    allPlayerStats,
+    transferMarket: createClosedTransferState(),
+    awards: null,
+    globalAwards: null,
+    cup,
+    cupPlayerStats,
+    userCupMatchHistory: [],
+    ucl: null,
+    uclPlayerStats: {},
+    userUclMatchHistory: [],
+    achievementTrackers: createInitialTrackers(),
+    seasonScore: null,
+    legacyArchived: false,
+    departedPlayerIds: [...state.dynasty.retiredPlayerIds],
+    playerConditions: {},
+    managerEvents: createDefaultManagerEventsState(),
+    pendingInjuryAlerts: [],
+    budgetState: nextBudget,
+    pendingFfpOpeningNotice: false,
+    tacticalAdaptation: isDefendingChamp
+      ? createDefendingChampionTacticalAdaptationState(state.formation, state.defaultTactic)
+      : createInitialTacticalAdaptationState(),
+    staffCoach: nextStaffCoach,
+    // Reset per-season awakening map so Season 2 & 3 enjoy full 2-slot focused development!
+    // (Already-awakened players still carry `player.awakening`, enforcing lifetime 1x cap.)
+    awakenedPlayers: {},
+    pendingAwakeningAlerts: [],
+    focusedDevelopmentPlayerIds: [],
+    awakeningProgressByPlayerId: {},
+    awakeningPremonitions: {},
+    pendingPremonitionAlerts: [],
+    playerAdaptationMatches,
+    newsFeed: createInitialNewsFeedState(),
+  };
+
+  return {
+    ...state,
+    phase: 'season',
+    starters: nextStarters,
+    bench: nextBench,
+    season: nextSeason,
+    dynasty: {
+      ...state.dynasty,
+      currentSeasonNumber: off.targetSeasonNumber,
+      offseason: null,
+    },
+  };
+}
+
+/**
+ * Builds the complete 3-Season Dynasty Hall of Fame entry at the end of Season 3.
+ */
+export function buildDynastyHallOfFameEntryFromState(params: {
+  state: GameState;
+  ratings: TeamRatings;
+  chemistry: ChemistryResult;
+}): DynastyHallOfFameEntry | null {
+  const { state, ratings, chemistry } = params;
+  const season = state.season;
+  const dynasty = state.dynasty;
+  if (!season || !dynasty || (season.seasonNumber ?? dynasty.currentSeasonNumber) !== 3) {
+    return null;
+  }
+
+  const s3Snap = buildSeasonSnapshotFromState(state);
+  if (!s3Snap) return null;
+
+  const snapshots = [
+    ...dynasty.seasonSnapshots.filter((s) => s.seasonNumber !== 3),
+    s3Snap,
+  ].sort((a, b) => a.seasonNumber - b.seasonNumber);
+
+  if (snapshots.length !== 3) return null;
+
+  const combinedS3 = mergePlayerStatsMaps(
+    season.allPlayerStats,
+    season.cupPlayerStats,
+    season.uclPlayerStats,
+  );
+  const fullCumulative = accumulateDynastyUserClubStats({
+    existing: dynasty.cumulativeUserClubStats,
+    combinedSeasonStats: combinedS3,
+    currentSquad: [...state.starters, ...state.bench],
+  });
+  const dynastyBestXi = buildDynastyBestXi(fullCumulative);
+
+  const lifetimeAwakened = new Set<string>(dynasty.lifetimeAwakenedPlayerIds);
+  for (const pid of Object.keys(season.awakenedPlayers ?? {})) {
+    lifetimeAwakened.add(pid);
+  }
+  for (const p of [...state.starters, ...state.bench]) {
+    if (p?.awakening) lifetimeAwakened.add(p.id);
+  }
+  const youthSet = new Set(dynasty.youthGraduateIds);
+  const youthAwakenedCount = Array.from(lifetimeAwakened).filter((id) =>
+    youthSet.has(id),
+  ).length;
+
+  const dynastyScore = computeDynastyScore({
+    snapshots,
+    awakenedCount: lifetimeAwakened.size,
+    youthAwakenedCount,
+  });
+
+  const leagueTitles = snapshots.filter((s) => s.isLeagueChampion).length;
+  const cupTitles = snapshots.filter((s) => s.cupWon).length;
+  const uclTitles = snapshots.filter((s) => s.uclWon).length;
+  const trebleCount = snapshots.filter((s) => s.isTreble).length;
+  const totalTrophies = leagueTitles + cupTitles + uclTitles;
+
+  const league = getLeagueById(season.leagueId);
+  const s3Row = season.standings.find((r) => r.teamId === USER_CLUB_ID);
+  const played = Math.max(1, s3Row?.played ?? s3Snap.leagueTotalRounds);
+  const finalStarters = state.starters.filter((p): p is Player => p !== null);
+  const finalBench = state.bench.filter((p): p is Player => p !== null);
+  const managerRating = computeUserSeasonManagerRating({
+    finalLeagueRank: s3Snap.finalLeagueRank,
+    wonCup: s3Snap.cupWon,
+    wonUcl: s3Snap.uclWon,
+    leagueLosses: s3Row?.lost ?? 0,
+    leaguePlayed: played,
+    converted38Points: (s3Snap.leaguePoints / played) * 38,
+    chemistry: chemistry.total,
+    managerSynergyCount: 6,
+  });
+
+  return {
+    id: `dyn-hof-${dynasty.dynastyRunId}`,
+    dynastyRunId: dynasty.dynastyRunId,
+    ruleEra: GLOBAL_DYNASTY_RULE_ERA,
+    completedAt: new Date().toISOString(),
+    fullFiveLeaguePool: dynasty.season1FullFiveLeaguePool,
+    userClub: { ...state.userClub },
+    managerName: state.manager.name,
+    managerAvatar: { ...state.manager.avatar },
+    managerTraitId: state.manager.traitId,
+    managerRating,
+    leagueId: season.leagueId,
+    leagueKoreanName: league.koreanName,
+    formation: state.formation,
+    defaultTactic: season.defaultTactic,
+    seasonSnapshots: snapshots,
+    totalTrophies,
+    leagueTitles,
+    cupTitles,
+    uclTitles,
+    trebleCount,
+    hasLeagueThreepeat: leagueTitles === 3,
+    hasUclThreepeat: uclTitles === 3,
+    awakenedCount: lifetimeAwakened.size,
+    youthAwakenedCount,
+    dynastyScore,
+    dynastyBestXi,
+    finalTeamAvgOvr: ratings.rawOvr,
+    finalChemistry: chemistry.total,
+    finalStarters,
+    finalBench,
+  };
+}

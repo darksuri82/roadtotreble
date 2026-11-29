@@ -1,4 +1,4 @@
-# Road To Treble — PROJECT HANDOFF GUIDE (v10.3.6)
+# Road To Treble — PROJECT HANDOFF GUIDE (v11.0.0)
 
 > Claude Code 세션은 루트 `CLAUDE.md`(세션 시작 절차·불문율·워크플로우)를 먼저 따릅니다.
 
@@ -9,15 +9,20 @@
 ## 1. 기술 스택 및 실행 환경
 
 - **Framework**: React 19 + TypeScript (strict) + Vite 8.3.8 (Rolldown)
-- **Realtime Backend**: Supabase (`@supabase/supabase-js` — Postgres `mp_rooms` / `mp_room_players` / `global_hof_rankings` / `story_mode_stats` + KST 주간 순환 일일(TOP 20)·주간(TOP 10) 랭킹 `prune_global_daily_rankings()` · 원자적 `submit_global_hof_ranking` · 익명 스토리 카운터 `record_story_mode_event` RPC + Realtime Postgres Changes + Broadcast Fast Sync + Presence, `supabase/schema.sql`)
+- **Realtime Backend**: Supabase (`@supabase/supabase-js` — Postgres `mp_rooms` / `mp_room_players` / `global_hof_rankings` / `global_dynasty_rankings` / `story_mode_stats` + 단일 시즌 KST 일일(TOP 20)·주간(TOP 10) `prune_global_daily_rankings()` · `submit_global_hof_ranking` + 3시즌 왕조 주간(TOP 30, 월 00:00 KST 리셋) `prune_global_dynasty_rankings()` · `submit_global_dynasty_ranking` + 익명 스토리 카운터 `record_story_mode_event` RPC + Realtime Postgres Changes + Broadcast Fast Sync + Presence, `supabase/schema.sql`)
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) — 미니멀 다크 스포츠 대시보드 테마 (`#090d13`, `#0d131c`, `#0e141d`, `#111822`, 차분한 슬레이트 UI 크롬 + `@layer components` 기반 시대별 클래식 `60s`~`10s`/슈퍼스타/월클 카드 글로우 & 일렉트릭 바이올렛-시안 잠재력 꿈틀 오라 & 절제된 붉은 불꽃 각성 글로우 & 선명한 4색 피치 시너지선)
 - **Icons**: `lucide-react` + 커스텀 도트 SVG (`RoadToTrebleHeroSvg.tsx`, `StoryPixelSceneSvg.tsx`, `PixelTrophySvg.tsx`, `PixelManagerAvatar.tsx`, `PixelStatusIcon.tsx`, `PixelEventSceneBanner.tsx`, `PenaltyShootoutVisual.tsx`, `FfpOpeningNoticeModal.tsx`) + 105개국 인라인 SVG 국기 (`CountryFlagSvg.tsx`)
-- **Testing & Lint**: Vitest (`npm run test` — **69개 파일**, `balanceVerification.test.ts` 등 일부 난수 기반 테스트는 간헐 실패 시 단독 재실행 검증), `oxlint` (`npm run lint` — 0 errors)
+- **Testing & Lint**: Vitest (`npm run test` — **70개 파일**, `balanceVerification.test.ts` 등 일부 난수 기반 테스트는 간헐 실패 시 단독 재실행 검증), `oxlint` (`npm run lint` — 0 errors)
 - **Build**: `npm run build` (`tsc -b && vite build` — `base: './'` 설정으로 GitHub Pages 서브경로 및 루트 배포 모두 호환, `.github/workflows/deploy.yml`에서 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY` Secret 주입)
 - **라이브 URL**: `https://darksuri82.github.io/roadtotreble/` (`.github/workflows/deploy.yml` 자동 배포 활성화 완료)
-- **롤백 세이브포인트 태그**: `stable-before-v5-tactics` (`v4.1` `a77f6a4`), `stable-before-v5-polish` (`v5.0.2` `4eb1f74`), `stable-before-mobile-compact` (`v5.1` `17be061`), `stable-before-v6-hof-roster` (`v5.2` `9af2760`), `stable-before-v6-balance-ux` (`v6.1` `8133925`), `stable-before-v6-color-polish` (`v6.2-core` `c0717dd`), `stable-before-v7-multi-1v1` (`v6.2.1` `88bb954`), `stable-before-v6-bugfix-mp` (`v7.1` `c5b9540`), `stable-before-v8.2-mp-polish` (`v8.1` `68620bf`), `stable-before-v8.3-ui-bench` (`v8.2` `3d5f660`), `stable-before-v8.4-live-skip` (`v8.3` `600c7da`), `stable-before-mp-sync-ucl` (`v8.4.2` `9f6e976`), `stable-before-mp-draft-bugfix` (`v8.5.4` `559bef7`), `stable-before-ucl-ready-transfer` (`v8.6` `82e0362`), `stable-before-guide-tutorial-ux` (`v8.9` `79344e7`), `stable-before-realistic-2d-sim` (`v8.10.1` `c5002db`), `stable-before-global-top15-ranking` (`v8.11` `ad739de`), `stable-before-2d-sim-bugfix` (`v8.12` `6775465`), `stable-before-sim-ucl-roulette-fix` (`v8.12.1` `d17c66a`), `stable-before-manager-fit-ui` (`v8.13` `642f444`), `stable-before-ai-balance-tuning` (`v8.14.2` `403067b`), `stable-before-ucl-unified-autosim` (`v8.15` `c756c15`), `stable-before-transfer-squad-sim-fix` (`v8.17` `53828eb`), `stable-before-season-depth-v2` (`v8.18` `679b150`), `stable-before-v9-polish` (`v9.0` `e833400`), `stable-before-v9-balance-tune` (`v9.1` `9b8d0c1`), `stable-before-v9.2.3-awards-ffp-transfer` (`v9.2.2` `14b92b6`), `stable-before-era-classics` (`v9.2.5`), `stable-before-v94-rebalance` (`v9.3.1` `23dbe00`), `stable-before-v9-fix-daily-rank` (`v9.4.0` `f461f08`), `stable-before-v96` (`v9.5.0` `a19535d`), `stable-before-v96-trade-story-awakening` (`v9.6.0` `ea7cfee`), `stable-before-mp-league-polish` (`v9.7.2` `48421b6`), `stable-before-title-redesign` (`v9.8.0` `eaac00f`), `stable-before-v910-balance` (`v9.9.2` `8feef03`), `stable-before-story-mode` (`v9.10.0` `d282977`), `stable-before-v1001-story-era-fix` (`v10.0.0` `b5bbe67`), `stable-before-v1010-story-expansion` (`v10.0.1` `061d1f1`), `stable-before-v1011-story-roulette-fix` (`v10.1.0` `241767c`), `stable-before-v1012-rival-plus1-mission-keys` (`v10.1.1` `6a293ac`), `stable-before-v1013-synergy-awakening-dream` (`v10.1.2` `3e4388a`), `stable-before-v1014-daily-weekly-ranking` (`v10.1.3` `0516a0d`), `stable-before-v1015-daily-top20` (`v10.1.4` `55a06d4`), `stable-before-story-telemetry` (`v10.1.5` `9ad5302`), `stable-before-v1018-customizer` (`v10.1.7` `ac3a50a`), `stable-before-v1019-story-quick-lineup` (`v10.1.8` `65f4d63`), `stable-before-v102-full-qa-mobile` (`v10.1.9` `f4bc92c`), `stable-before-v103-core-depth` (`v10.2.0` `d0e4ae4`)
+- **롤백 세이브포인트 태그**: `stable-before-v5-tactics` (`v4.1` `a77f6a4`), `stable-before-v5-polish` (`v5.0.2` `4eb1f74`), `stable-before-mobile-compact` (`v5.1` `17be061`), `stable-before-v6-hof-roster` (`v5.2` `9af2760`), `stable-before-v6-balance-ux` (`v6.1` `8133925`), `stable-before-v6-color-polish` (`v6.2-core` `c0717dd`), `stable-before-v7-multi-1v1` (`v6.2.1` `88bb954`), `stable-before-v6-bugfix-mp` (`v7.1` `c5b9540`), `stable-before-v8.2-mp-polish` (`v8.1` `68620bf`), `stable-before-v8.3-ui-bench` (`v8.2` `3d5f660`), `stable-before-v8.4-live-skip` (`v8.3` `600c7da`), `stable-before-mp-sync-ucl` (`v8.4.2` `9f6e976`), `stable-before-mp-draft-bugfix` (`v8.5.4` `559bef7`), `stable-before-ucl-ready-transfer` (`v8.6` `82e0362`), `stable-before-guide-tutorial-ux` (`v8.9` `79344e7`), `stable-before-realistic-2d-sim` (`v8.10.1` `c5002db`), `stable-before-global-top15-ranking` (`v8.11` `ad739de`), `stable-before-2d-sim-bugfix` (`v8.12` `6775465`), `stable-before-sim-ucl-roulette-fix` (`v8.12.1` `d17c66a`), `stable-before-manager-fit-ui` (`v8.13` `642f444`), `stable-before-ai-balance-tuning` (`v8.14.2` `403067b`), `stable-before-ucl-unified-autosim` (`v8.15` `c756c15`), `stable-before-transfer-squad-sim-fix` (`v8.17` `53828eb`), `stable-before-season-depth-v2` (`v8.18` `679b150`), `stable-before-v9-polish` (`v9.0` `e833400`), `stable-before-v9-balance-tune` (`v9.1` `9b8d0c1`), `stable-before-v9.2.3-awards-ffp-transfer` (`v9.2.2` `14b92b6`), `stable-before-era-classics` (`v9.2.5`), `stable-before-v94-rebalance` (`v9.3.1` `23dbe00`), `stable-before-v9-fix-daily-rank` (`v9.4.0` `f461f08`), `stable-before-v96` (`v9.5.0` `a19535d`), `stable-before-v96-trade-story-awakening` (`v9.6.0` `ea7cfee`), `stable-before-mp-league-polish` (`v9.7.2` `48421b6`), `stable-before-title-redesign` (`v9.8.0` `eaac00f`), `stable-before-v910-balance` (`v9.9.2` `8feef03`), `stable-before-story-mode` (`v9.10.0` `d282977`), `stable-before-v1001-story-era-fix` (`v10.0.0` `b5bbe67`), `stable-before-v1010-story-expansion` (`v10.0.1` `061d1f1`), `stable-before-v1011-story-roulette-fix` (`v10.1.0` `241767c`), `stable-before-v1012-rival-plus1-mission-keys` (`v10.1.1` `6a293ac`), `stable-before-v1013-synergy-awakening-dream` (`v10.1.2` `3e4388a`), `stable-before-v1014-daily-weekly-ranking` (`v10.1.3` `0516a0d`), `stable-before-v1015-daily-top20` (`v10.1.4` `55a06d4`), `stable-before-story-telemetry` (`v10.1.5` `9ad5302`), `stable-before-v1018-customizer` (`v10.1.7` `ac3a50a`), `stable-before-v1019-story-quick-lineup` (`v10.1.8` `65f4d63`), `stable-before-v102-full-qa-mobile` (`v10.1.9` `f4bc92c`), `stable-before-v103-core-depth` (`v10.2.0` `d0e4ae4`), `stable-before-v11-dynasty-news` (`v10.3.6` `9fb3b90`)
 - **필수 운영 규칙 (패치노트 · 첫 화면 업데이트 팝업 동기화)**: 기능 추가·밸런스 조정·버그 수정 등 **모든 수정 배포 시 기존 버전을 덮어쓰지 말고 반드시 새 버전(`vX.Y` 또는 `vX.Y.Z`)으로 `src/data/patchNotes.ts`(`CURRENT_APP_VERSION` + `PATCH_NOTES` 최상단), `CHANGELOG.md`, `PROJECT_HANDOFF.md`, 및 첫 화면 업데이트 안내 팝업(`src/components/common/WhatsNewModal.tsx` 콘텐츠 + `CURRENT_APP_VERSION` 키)을 함께 갱신**할 것.
 - **UI 미니멀리즘 원칙**: 게임 플레이 화면에 장황한 AI식 설명 문구·홍보 배너·"새 기능!" 잡다한 텍스트를 배치하지 않고, 간결한 아이콘·수치로만 표현하며 상세 설명은 기존 가이드/전술 도감 모달 및 클릭형 `?` 팝오버(`InfoHelpButton.tsx`, `UnifiedTacticsStrip.tsx`, `ManagerFitBadge.tsx`) 내부에만 수록.
+- **v11.0.0 3시즌 왕조 커리어 · 글로벌 주간 왕조 랭킹 · AI 세대교체/영입전쟁 · 리그 뉴스/여론 · 셀프 드림매치 (`types/dynasty.ts`, `activePlayers.json`, `uclTeams.json`, `dynastyAgingEngine.ts`, `offseasonEngine.ts`, `newsEngine.ts`, `transferEngine.ts`, `tacticalAdaptationEngine.ts`, `uclEngine.ts`, `legacyEngine.ts`, `globalRankingService.ts`, `supabase/schema.sql`, `dynastyReducerHelpers.ts`, `GameContext.tsx`, `OffseasonWizard.tsx`, `DynastyRankingPanel.tsx`, `ManagerCareerBanner.tsx`, `NewsFeedModal.tsx`, `TransferMarketModal.tsx`, `SeasonSummary.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `LegacyHubModal.tsx`, `DreamMatchArena.tsx`, `ProfileCustomizerModal.tsx`, `HeaderNav.tsx`, `App.tsx`, `SystemGuideModal.tsx`, `WhatsNewModal.tsx`, `patchNotes.ts`, `v110DynastyNewsAndEndgame.test.ts`)**:
+  - ① **3시즌 왕조 & 4단계 오프시즌 위저드**: 시즌 1·2 종료 시 `[다음 시즌 왕조 이어가기 (시즌 2/3)]`, 시즌 3 최종 결산(3시즌 누적 트로피·쓰리핏·`clubStints` 우리 팀 통산 베스트 11·왕조 종합 점수). Step 1(전 선수 2,380명 실존 나이/포텐·전 연령 직전 시즌 성적 연동 성장/노화/은퇴·`⚡꿈틀` 미각성 `+2~+3` 스텝업·AI 리빌딩 리포트) → Step 2(`€850M` 기준 상금 vs 유지비·각성 OVR 상승분 유지비 50% 감면·클래식 1시즌 재계약·AI 빅클럽 매각 오퍼·수석 코치 시즌별 3택1 재선임) → Step 3(OVR 66~82 광폭 성골 유스 3택1 콜업·유일 GK 방출 금지) → Step 4(빈자리 현금 단독 영입·16명 충족 후 NBA 트레이드·프리시즌 적응기 1경기·무료 `OVR 73~75` 긴급 백업).
+  - ② **글로벌 주간 왕조 랭킹(TOP 30) & 엄격 격리**: 기존 `global_hof_rankings`(일일 TOP 20·주간 TOP 10)는 오직 시즌 1 단판 전용으로 격리하고, 3시즌 완주 전용 `public.global_dynasty_rankings` + `submit_global_dynasty_ranking` 원자적 RPC(매주 월요일 00:00 KST 주간 리셋 · 주간 TOP 30 · 시즌 1부터 5대 리그 전체 풀 필수) 신설 및 `LegacyHubModal` `👑 왕조 랭킹` 탭(시즌 3 피치 + 1v1 드림 매치) 연동.
+  - ③ **AI 실전 리빌딩 & 영입전쟁(하이재킹)**: 오프시즌 AI 유망주 성장·AI 각성(2~4명/리그)·AI↔AI 실전 이적(12~17건)으로 전력 변동, OVR 84+/급매 협상 시 라이벌 빅클럽 `🚨 하이재킹`(+€15~35M 맞불 vs 철수 시 실제 라이벌 합류), 올 시즌 은퇴 예정 노장 잠금(몸값 나이 할인 미적용).
+  - ④ **매 라운드 리그 뉴스/여론 · 영구 감독 커리어 프로필 · 셀프 드림 매치**: 360px 5탭 바를 유지한 헤더 `📰 뉴스` 버튼(이적 스포일러·훈련 근접·전술 경고·현지 언론·팬 댓글), 영구 누적 `ManagerCareerProfile`(5대 리그별 우승·컵·UCL·각성·왕조), `DreamMatchArena` `🏆 내 명전 팀` 카테고리 신설.
 - **v10.3.6 드래프트 초반 예산 소프트 캡 `€900M → €850M` 하향 (`budgetEngine.ts`, `WhatsNewModal.tsx`, `patchNotes.ts`)**: 집중 육성 도입 밸런스에 맞춰 `DRAFT_BUDGET_CAP_M = 850` (`FFP 1단계 €851~977M` · `2단계 €978M+`, 잔여 예산 100% 이월 유지)으로 하향 조정.
 - **v10.3.5 80초반(80~83) 각성 성장폭 상향 & 저OVR 포함 시너지 4선+ 필수 공명 강화 (`awakeningEngine.ts`, `TrainingGroundTab.tsx`, `SystemGuideModal.tsx`, `WhatsNewModal.tsx`, `patchNotes.ts`)**: `OVR 80~81` 성장폭 `+4~+9`(`+8` 7%·`+9` 3%), `OVR 82~83` 성장폭 `+3~+7`(`+7` 7%)로 확대하고, 시너지 4선 미만(`0~3선`)의 후보 확률(`×0.12~×0.42`)·확률 상한(`×0.40`)·훈련 축적·꿈틀→각성 점화(`×0.12~×0.36`) 감쇠를 한층 강화해 저OVR 원석도 시너지 4선+를 맞춰야 비로소 높은 확률로 각성되도록 정교화.
 - **v10.3.4 각성 팝업 클라이맥스 리디자인 · 시너지 4선+ 기준 · 85~89 난육성 · 저OVR +10 대각성 · 인터뷰 100종/도트 14씬/팀 서사 확장 (`AwakeningCelebrationModal.tsx`, `index.css`, `awakeningEngine.ts`, `TrainingGroundTab.tsx`, `SquadManagerModal.tsx`, `UclDashboard.tsx`, `SystemGuideModal.tsx`, `types/condition.ts`, `PixelEventSceneBanner.tsx`, `managerEvents.ts`, `managerEventsPress.ts`, `managerEventsLocker.ts`, `teamStoryEngine.ts`, `WhatsNewModal.tsx`, `patchNotes.ts`)**: 각성 팝업 붉은 엠버 클라이맥스 연출(`.card-awakened-hero`·3단계 완결 바·스탯 게이지·+9/+10 초대박 배지), 시너지 4선 미만(0~3선) 육성·각성 감쇠, 집중 육성 대상 OVR 89 이하 확대(85~89 난육성 감쇠), 저OVR(≤79) 드문 +9~+10 대각성(`AWAKENING_MAX_GAIN = 10`), 훈련장 1줄 흐름 요약+펼치기 가이드, 배경 도트 14씬(+6)·인터뷰 100종(기자회견 50+라커룸 50)·팀 설명 13종 정체성·팀 스토리(연속 무실점/극장골/+9~+10 대각성/7분기 에필로그) 대폭 확장 완료.
@@ -322,127 +327,145 @@
 
 ---
 
-## 2. 디렉토리 및 핵심 파일 구조 (v10.2.0 기준)
+## 2. 디렉토리 및 핵심 파일 구조 (v11.0.0 기준)
 
 ```text
 .
 ├── .github/workflows/deploy.yml   # GitHub Pages 자동 배포 (push to main -> npm ci -> build -> deploy dist/)
 ├── CLAUDE.md                      # 세션 시작 절차 · 불문율 · 릴리즈 운영 규칙
-├── CHANGELOG.md                   # v1.0 ~ v10.2.0 전체 패치 이력
+├── CHANGELOG.md                   # v1.0 ~ v11.0.0 전체 패치 이력
 ├── PROJECT_HANDOFF.md             # 본 인수인계 문서
 ├── supabase/
-│   └── schema.sql                 # mp_rooms, mp_room_players, mp_league_*, global_hof_rankings, story_mode_stats & RPC
+│   └── schema.sql                 # mp_rooms, mp_room_players, mp_league_*, global_hof_rankings(단일),
+│                                  # global_dynasty_rankings(3시즌 주간 TOP 30), story_mode_stats & RPC
 └── src/
-    ├── App.tsx                    # 게임 페이즈 라우터 + 단일 순차 모달 큐 + 멀티/드림매치/스토리 진입
-    ├── index.css                  # Tailwind v4 + @layer components 카드/모달/스코어보드/멀티캐스트 CSS
+    ├── App.tsx                    # 게임 페이즈 라우터(offseason 포함) + 단일 순차 모달 큐 + 멀티/드림매치/스토리 진입
+    ├── index.css                  # Tailwind v4 + @layer components 카드/꿈틀·각성 글로우/모달/스코어보드/멀티캐스트 CSS
     ├── hooks/
     │   └── useBodyScrollLock.ts   # 전역 ref-counted 바디 스크롤 잠금 (ModalBodyLock 포함)
     ├── lib/
     │   └── supabaseClient.ts      # Supabase 클라이언트 초기화 및 오프라인 안전 가드
     ├── store/
-    │   └── GameContext.tsx        # 전역 상태(useReducer + 싱글/스토리 분리 저장/복원 + 도전과제 + 명전/통계 연동)
-    ├── types/                     # player, league, game, cup, ucl, condition, legacy, phase2, storyMode, multiplayer, mpLeague
+    │   ├── GameContext.tsx        # 전역 상태(useReducer + 싱글/스토리 분리 저장/복원 + 도전과제 + 명전/왕조/뉴스/통계 연동)
+    │   └── dynastyReducerHelpers.ts # 3시즌 왕조 오프시즌 4단계·유스·하이재킹·차기 시즌 개막·결산 순수 리듀서 헬퍼
+    ├── types/                     # player, league, game, cup, ucl, condition, legacy, phase2, storyMode, dynasty, multiplayer, mpLeague
     ├── data/
-    │   ├── activePlayers.json     # 2026-27 유럽 5대 리그 96개 구단 현역 풀 (세부능력치·복수 주포지션·플레이스타일)
+    │   ├── activePlayers.json     # 2026-27 유럽 5대 리그 96개 구단 2,204명 (세부능력치·age·potentialCap 100% 완비)
     │   ├── legendPlayers.json     # 시대별 클래식(60s~10s) 101명 풀 (OVR≤96, €130M 균일가)
     │   ├── leagues.json           # 유럽 5대 리그 96개 구단 (EPL/라리가/세리에A 20, 분데스리가/리그1 18)
-    │   ├── uclTeams.json          # 비5대 리그 유럽 강호 16개 구단 · 176명 풀 스쿼드
+    │   ├── uclTeams.json          # 비5대 리그 유럽 강호 16개 구단 · 176명 풀 스쿼드 (age·potentialCap 100% 완비)
     │   ├── formations.ts          # 10종 포메이션(3-2-4-1 포함) 좌표·호환 포지션·케미 링크·벤치 슬롯
     │   ├── aiManagers.ts          # 5대 리그 96구단 + UCL 16구단 AI 감독(OVR·특성·선호 포메이션/전술)
     │   ├── formerClubs.ts         # 검증 기반 전 소속팀 이력 (클래식 + 주요 현역)
     │   ├── managerTraits.ts       # 14종 감독 강점 및 개인 궁합 산식
     │   ├── staffCoaches.ts        # 12종 수석 코치 도감 및 효과 메타
-    │   ├── managerEvents*.ts      # 72종 기자회견(36) · 라커룸 연설(36) 이벤트
+    │   ├── managerEvents*.ts      # 100종 기자회견(50) · 라커룸 연설(50) 이벤트 + 14종 픽셀 배경 씬
     │   ├── historicalSquadsData.ts / historicalTeams.ts / eraBestXiTeams.ts # 역대 강팀 24팀 & 년도별 베스트 11(6팀)
     │   ├── story/
     │   │   ├── storyRegistry.ts   # 스토리 모드 7종 메타 · 3막 도트 프롤로그 · 동적 JSON 로더
     │   │   └── scenarios/*.json   # 7종 역사 시나리오 동적 청크 (17~22 kB gzip 지연 로딩)
-    │   └── patchNotes.ts          # 인게임 패치노트 (v1.0 ~ v10.2.0, CURRENT_APP_VERSION)
+    │   └── patchNotes.ts          # 인게임 패치노트 (v1.0 ~ v11.0.0, CURRENT_APP_VERSION)
     ├── engine/                    # dataLoader, attributeEngine, positionEngine, chemistryEngine, unifiedTacticsEngine,
     │                              # tacticEngine, tacticalAdaptationEngine, tacticalMovement, staminaEngine, conditionEngine,
     │                              # budgetEngine, staffCoachEngine, awakeningEngine, draftEngine, lineupOptimizer,
     │                              # scheduleEngine, attackChainEngine, matchEngine, pitchSimEngine, standingsEngine,
     │                              # otherLeaguesEngine, transferEngine, cupEngine, uclEngine, awardsEngine, analyticsEngine,
-    │                              # legacyEngine, teamStoryEngine, storyModeEngine, mpLeagueDraft/Engine/H2H/Score
+    │                              # legacyEngine, teamStoryEngine, storyModeEngine, dynastyAgingEngine, offseasonEngine,
+    │                              # newsEngine, mpLeagueDraft/Engine/H2H/Score
     ├── services/
-    │   ├── globalRankingService.ts # KST 일일(TOP 20)·주간(TOP 10)·지난 날짜(TOP 3) 랭킹 조회/제출/검증
+    │   ├── globalRankingService.ts # 단일 시즌 KST 일일(TOP 20)·주간(TOP 10) + 3시즌 왕조 주간(TOP 30) 조회/제출/검증
     │   ├── storyStatsService.ts    # 스토리 모드 7종 익명 도전/완주/★★★ 통계 조회/중복 방지 전송
     │   ├── multiplayerService.ts   # 1v1 실시간 방/드래프트/경기 동기화
     │   └── mpLeagueService.ts      # 2~4인 멀티리그 실시간 방/호스트 스냅샷/액션 큐 동기화
     ├── utils/
     │   ├── clubPresets.ts          # 영구 프로필(감독·구단·유니폼 12패턴/HEX) + 10슬롯 프리셋
-    │   ├── playerLookup.ts         # 전역 선수·구단 로스터·다중 대회 통합 스탯 조회
+    │   ├── playerLookup.ts         # 전역 선수·구단 로스터·구단별 clubStints·다중 대회 통합 스탯 조회
     │   └── guideNavigation.ts      # 인게임 팝오버 → 가이드북 6탭 직통 점프
     ├── components/
     │   ├── common/                 # HeaderNav, PitchBoard, PlayerCard, PixelManagerAvatar, JerseySvg, ProfileCustomizerModal,
-    │   │                           # InfoHelpButton, ManagerFitBadge, StaffCoachBadge, UnifiedTacticsStrip,
+    │   │                           # InfoHelpButton, ManagerFitBadge, StaffCoachBadge, UnifiedTacticsStrip, NewsFeedModal,
     │   │                           # SoloLiveScoreboard, TeamSeasonArchiveTab, TeamStoryTab, WhatsNewModal, PatchNotesModal 등
     │   ├── setup/                  # TitleScreen, RoadToTrebleHeroSvg, ActiveProfileChip, FormationSelect, ManagerRouletteScreen
     │   ├── draft/                  # DraftScreen, RouletteReelsView, DraftBudgetBar
-    │   ├── league/                 # LeagueSelect, SeasonDashboard, MatchDayTacticsRoom, OpponentPitchView,
+    │   ├── league/                 # LeagueSelect, SeasonDashboard, MatchDayTacticsRoom, OpponentPitchView, TrainingGroundTab,
     │   │                           # LiveMatchBroadcast, PitchMatch2D, FastSimModal, SquadManagerModal, StandingsTable,
     │   │                           # CupBracketView, SeasonSummary, TeamAnalyticsTab, FfpOpeningNoticeModal 등
-    │   ├── transfer/               # TransferMarketModal, TradeSwapPreviewCard
-    │   ├── ucl/                    # UclDashboard, UclBracketTree, UclMulticastPopupBoard, UclLeaguePhaseFastSimModal 등
+    │   ├── dynasty/                # OffseasonWizard (4단계 오프시즌 위저드: 에이징/재정·클래식·코치/유스 66~82/여름 이적)
+    │   ├── transfer/               # TransferMarketModal (NFS · 은퇴 예정 잠금 · 하이재킹 배너), TradeSwapPreviewCard
+    │   ├── ucl/                    # UclDashboard (포메이션 연동 훈련장·뉴스 버튼 포함), UclBracketTree, UclMulticastPopupBoard 등
     │   ├── story/                  # StoryModeHub, StoryIntroModal, StorySetupScreen, StoryChecklistTracker, StoryPixelSceneSvg
-    │   ├── dream/                  # DreamMatchArena (역대 24팀 · 년도별 베스트 11 6팀 · 일일/주간 랭킹 1v1)
-    │   ├── legacy/                 # LegacyHubModal (명예의 전당 · 일일/주간 글로벌 랭킹 · 역대/년도별 · 도전과제 24종)
+    │   ├── dream/                  # DreamMatchArena (역대 24팀 · 년도별 XI 6팀 · 일일/주간/왕조 랭킹 · 내 명전 팀 셀프 매치)
+    │   ├── legacy/                 # LegacyHubModal, DynastyRankingPanel (주간 왕조 TOP 30 + 로컬 왕조 아카이브), ManagerCareerBanner
     │   ├── multiplayer/            # MultiplayerLobby, MultiplayerBlindDraft, MultiplayerArena, league/* (2~4인 멀티리그)
     │   └── guide/                  # SystemGuideModal (6탭 IA), SoloVisualTutorialModal (6단계)
-    └── __tests__/                  # 67개 단위·통합 테스트 파일 (321+ 테스트)
+    └── __tests__/                  # 70개 단위·통합 테스트 파일
 ```
 
 ---
 
-## 3. 현재 구현 완료된 전체 게임 모드 & 루프 (v10.2.0)
+## 3. 현재 구현 완료된 전체 게임 모드 & 루프 (v11.0.0)
 
-1. **메인 화면 (`title`)**: 280×108 도트 히어로(유저 커스텀 감독·유니폼 실시간 반영) + 슬림 1줄 프로필 커스텀 바(`ProfileCustomizerModal`: 남 9/여 8 헤어 · 9 머리색 · 남 9/여 8 의상 · 12종 유니폼 패턴 · 자유 HEX 피커 · 10슬롯 프리셋) + 첫 방문 버전별 `WhatsNewModal` + 4대 모드 진입([새 시즌 시작], [스토리 모드 7종], [드림 매치], [멀티플레이 1v1 · 2~4인 멀티리그]).
-2. **싱글 커리어 루프 (`setup` → `manager_roulette` → `draft` → `league_select` → `season` → `ucl` → `season_end`)**:
-   - **빠른 시작 & 16인 드래프트**: 5대 리그 풀(전체 5대 리그 선택 시 글로벌 일일/주간 랭킹 적격) · 10종 포메이션(`3-2-4-1` 포함) · 5종 전술 → 14종 감독 특성 선택 → `€900M` 예산 소프트 캡(잔여 100% 이월 · 초과 시 FFP 1~2단계) 3구단 룰렛(시대별 클래식 101명 `2.5%/릴`, 빅클럽 12팀 균등 랜덤, 프리뷰 연동 `포텐↑`/`육성`).
-   - **정규 시즌 + 자국 컵**: 38R/34R + 타 4대 리그 실로스터 백그라운드 진행 + 자국 컵 16강~결승.
-     - **NBA식 트레이드 & 양방향 가상 교체 프리뷰**: 시즌 3회 + UCL 직전 1회, 다대다 패키지 + 현금 협상 + 충격 급매물 + 타 구단 영입 제안, 양쪽 피치/리스트 실시간 케미·실효 OVR 증감 프리뷰 후 확정.
-     - **시즌 운영 깊이 4대 시스템**: 예산/FFP 2단계, AI 사전 전술 파훼(8경기 윈도우 · `위험` 팝업 · 전반 기습 카운터), 2차 이적시장 수석 코치 12종, 영구 포텐 각성(Crimson Ember).
-     - **경기 진행**: 2D 피치 중계(고정 타임스텝 · 14종 공격 루트 · 하프타임 AI 감독 수싸움 · 후반 실시간 교체 · 연장/PK) · 라이브 스코어보드 자동진행(5/7/9초 + 3초 인터미션) · 통합 고속 스킵.
-   - **36팀 UEFA 챔피언스리그 (`ucl`)**: 리그 TOP 4 진출 시 특별 이적시장 1회 → 스위스 리그 페이즈 8R → 16강 PO → 16강~결승 토너먼트(`UclMulticastPopupBoard` 공용 전광판 + 2D 중계 인계).
-   - **결산 & 글로벌 랭킹 (`season_end`)**: 공정 시즌 스코어(5대 리그 난이도 보정 포함) · 팀 소개 9종 정체성 · 시기별 위기→반등 팀 스토리 · 발롱도르/월드베스트 XI · 개인 명전(자동 5,500+ / 수동 등록) · **KST 일일 TOP 20 + 주간(월~일) TOP 10 + 지난 날짜 TOP 3 아카이브** 실시간 제출 및 1:1 드림 매치.
+1. **메인 화면 (`title`)**: 280×108 도트 히어로(유저 커스텀 감독·유니폼 실시간 반영) + 슬림 1줄 프로필 커스텀 바(`ProfileCustomizerModal`: 남 9/여 8 헤어 · 9 머리색 · 남 9/여 8 의상 · 12종 유니폼 패턴 · 자유 HEX 피커 · 10슬롯 프리셋 · 영구 감독 커리어 배너) + 첫 방문 버전별 `WhatsNewModal` + 4대 모드 진입([새 시즌 시작], [스토리 모드 7종], [드림 매치], [멀티플레이 1v1 · 2~4인 멀티리그]).
+2. **싱글 3시즌 왕조 커리어 루프 (`setup` → `manager_roulette` → `draft` → `league_select` → `season` → `ucl` → `season_end` ↔ `offseason`)**:
+   - **빠른 시작 & 16인 드래프트**: 5대 리그 풀(시즌 1부터 전체 5대 리그 선택 시 글로벌 단일·왕조 랭킹 적격) · 10종 포메이션(`3-2-4-1` 포함) · 5종 전술 → 14종 감독 특성 선택 → **`€850M` 예산 소프트 캡**(잔여 100% 이월 · 초과 시 FFP 1~2단계) 3구단 룰렛(시대별 클래식 101명 `2.5%/릴`, 빅클럽 12팀 균등 랜덤, 프리뷰 연동 `포텐↑`/`육성`).
+   - **정규 시즌 + 자국 컵 + 도트 훈련장 + 매 라운드 뉴스**: 38R/34R + 타 4대 리그 실로스터 백그라운드 진행 + 자국 컵 16강~결승.
+     - **도트 픽셀 훈련장(`TrainingGroundTab`)**: 리그·UCL `[스쿼드]` 우측 패널 `[목록/기록 ↔ 훈련장]` 통합. OVR 89 이하 현역 최대 2명 집중 육성(시너지 4선+ 필수 공명 · 85~89 난육성 · `⚡꿈틀` 프리즘 오라 전조 팝업 → 영구 각성 폭발 · 저OVR ≤79 최대 `+10` 대각성 · 80~81 최대 `+9` · 82~83 최대 `+7`).
+     - **NBA식 트레이드 · NFS · 적응기 · 하이재킹**: 시즌 3회 + UCL 직전 1회, 구단별 `clubStints`·트로피 엄격 분리, AI 핵심 1~2옵션 `🔒 NFS` 잠금, 올 시즌 은퇴 노장 `은퇴 예정` 잠금(몸값 나이 할인 없음), 신규 영입 적응기(정규 3경기 / UCL 2경기 / 여름 프리시즌 1경기), OVR 84+/급매 타깃 라이벌 `🚨 하이재킹`(+€15~35M 맞불 vs 철수 시 실제 AI 로스터 합류).
+     - **매 라운드 리그 뉴스 & 여론 (`NewsFeedModal`)**: 360px 5탭 바를 유지한 헤더 `📰 뉴스` 버튼(이적 스포일러·훈련 근접·전술 경고·현지 언론·팬 댓글).
+     - **2D 라이브 터치라인 개입**: 1:1 에이스 전담 마크 + `🔒 잠그기 | ⚖️ 균형 | 🔥 총공세` 3단 스위치(단조 체력 적분 · 2D 물리 · 잔여 구간 재산출), 인터뷰 100종(도트 14씬), 라이브 스코어보드 자동진행(5/7/9초), 통합 고속 스킵.
+   - **36팀 UEFA 챔피언스리그 (`ucl`)**: 직전 시즌 5대 리그 TOP 4(왕조 시즌 2~3은 전 시즌 실제 TOP 4 자동 승계) + 외부 16구단 → 특별 이적시장 1회 → 스위스 리그 페이즈 8R → 16강 PO → 16강~결승 토너먼트.
+   - **3시즌 왕조 & 4단계 오프시즌 위저드 (`offseason`)**:
+     - 시즌 1·2 완료 시 `[다음 시즌 왕조 이어가기 (시즌 2/3)]`로 진입.
+     - **Step 1**: 전 리그 나이 +1, 전 연령 직전 시즌 성적 연동 성장/하락 방어/은퇴, `⚡꿈틀` 미각성 원석 `+2~+3` 스텝업 보장, AI 유망주 성장·AI 각성(2~4명/리그)·AI↔AI 실전 이적(12~17건) 리포트.
+     - **Step 2**: `€850M` 경제 기준 상금 vs 유지비 정산(**각성 OVR 상승분 유지비 50% 감면** · 적자 시 추가 현금 `€0M`), 클래식 1시즌 특별 재계약, AI 빅클럽 거액 현금 매각 오퍼, 수석 코치 시즌별 3택1 재선임.
+     - **Step 3**: 17~18세 성골 유스 3명(**OVR 66~82 광폭 스펙트럼**) 중 1명 콜업(유일 GK 방출 금지).
+     - **Step 4**: 빈자리 현금 단독 영입 → 16명 충족 후 트레이드 → 프리시즌 `적응기 1경기` · 무료 `OVR 73~75` 긴급 백업(소프트락 차단) → 16인 & GK 1명+ 검증 후 개막.
+   - **결산 · 단일/왕조 글로벌 랭킹 격리 · 셀프 드림 매치 (`season_end`)**:
+     - **시즌 1(단판)**: 공정 시즌 스코어(5대 리그 난이도 보정) · 팀 소개 13종 정체성 · 팀 스토리 · 발롱도르/월드베스트 XI · 로컬 명전 · **단일 시즌 전용 KST 일일 TOP 20 + 주간 TOP 10** 제출.
+     - **시즌 3(왕조 완주)**: 3시즌 누적 트로피 · 연속 우승/쓰리핏 · `clubStints` 우리 팀 누적 3시즌 통산 베스트 11 · 왕조 종합 점수/등급 · 로컬 왕조 아카이브 · **글로벌 주간 왕조 TOP 30 (매주 월요일 00:00 KST 리셋)** 제출.
+     - **영구 감독 커리어 프로필 & 셀프 드림 매치**: 5대 리그 우승·컵·UCL·트레블·각성·왕조 누적 기록 + `DreamMatchArena` `🏆 내 명전 팀` 탭에서 과거 내 명전/왕조 팀과 1대1 정면 승부.
 3. **스토리 모드 (`story_hub` → `story_setup` → `season` → `ucl` → `season_end`)**:
    - 동적 청크 7종 역사 시나리오(`1516_leicester`, `0708_manutd`, `1819_tottenham`, `0304_arsenal`, `1314_atletico`, `2324_leverkusen`, `0910_inter`, 총 21★ 도감).
-   - 100% 시대 로스터 격리, 전 구간 `[빠른 선발]` 및 `★ 미션` 핵심 선수 배지, 통일된 시대 룰렛 이적시장(시즌 3회 + UCL 직전 1회, 클래식 FA 0%), UCL 16강 직행(`isDirectR16`), 익명 도전/완주/★★★ 통계(`storyStatsService`, 글로벌 랭킹 완전 분리).
+   - 100% 시대 로스터 격리, 전 구간 `[빠른 선발]` 및 `★ 미션` 핵심 선수 배지, 통일된 시대 룰렛 이적시장(시즌 3회 + UCL 직전 1회, 클래식 FA 0%), UCL 16강 직행(`isDirectR16`), 익명 도전/완주/★★★ 통계(`storyStatsService`, 글로벌 랭킹·왕조 모드와 완전 분리).
 4. **멀티플레이 (`1v1` & `2~4인 멀티리그`)**:
    - **1v1 실시간 대결**: 블라인드 드래프트 → 블라인드 전술실 → 공개 모달 → 호스트 권위형 대칭 2D 중계 + 승패 감독 모션 팝업.
    - **2~4인 멀티리그**: 방장 권위형 공유 시즌(공유 룰렛 스네이크 드래프트 · 라이브 티커 · 친구 H2H 2배속 중계 · 이적시장 역제안 · UCL 멀티캐스트 · IndexedDB 호스트 복원).
 
 ---
 
-## 4. 핵심 밸런스 기준 & 스토리지 키 요약 (v10.2.0)
+## 4. 핵심 밸런스 기준 & 스토리지 키 요약 (v11.0.0)
 
 ### 4.1 포지션 적합도 · 팀 케미 · 감독 궁합 (`positionEngine.ts`, `chemistryEngine.ts`, `managerTraits.ts`)
 - **포지션 적합도**: 주포지션 `0` / 부포지션 `-2`(`total_football` `-1`) / 동일 라인 `-4`(`-2`) / 타 라인 `-8`(`-4`) / 필드↔GK `-18`.
 - **선수 시너지 4원칙(4색 케미선, 0~100)**: ① 구단/전 소속팀(`35`) · ② 국적(`20`) · ③ 플레이스타일 궁합(`30`) · ④ 엘리트 페어 `86+`(`15`). 팀 케미 OVR 보정 `-1.5 ~ +2.5`.
 - **감독 궁합 분리**: 감독 특성·OVR 기반 선수 개인 실효 OVR 독립 상승(`+1~+2`, 개인 총 보정 캡 `+3`).
 
-### 4.2 예산 · FFP · 각성 · 글로벌 랭킹 상수
-- **드래프트 예산 소프트 캡 (`budgetEngine.ts`)**: `€900M`, 시대별 클래식 균일가 `€130M`, 잔여 예산 100% 현금 이월. FFP 1단계(`케미 -8 / 점수 -6%`), 2단계(`케미 -14 / 점수 -12%`, `FFP_TIER2_SCORE_MULTIPLIER = 0.88`).
-- **포텐 각성 (`awakeningEngine.ts`)**: 현역 한정(클래식 `0%`, `88+` 초희귀 `×0.04`·최대 `+2`, 상한 `94`), 팀당 평균 `0~3명/시즌`.
-- **글로벌 랭킹 (`globalRankingService.ts`, `supabase/schema.sql`)**: 일일 `GLOBAL_DAILY_TOP_LIMIT = 20`, 주간(월~일) `GLOBAL_WEEKLY_TOP_LIMIT = 10`, 지난 날짜 아카이브 `GLOBAL_PAST_DAY_ARCHIVE_LIMIT = 3`, KST 자정 10분 유예, 5대 리그 전체 풀·v9.0+·당일 완료 필수(스토리 모드 차단).
+### 4.2 예산 · FFP · 각성 · 오프시즌 경제 · 글로벌 랭킹 상수
+- **드래프트 예산 소프트 캡 (`budgetEngine.ts`)**: **`€850M`** (`FFP 1단계 €851~977M` 케미 -8 / 점수 -6%, `FFP 2단계 €978M+` 케미 -14 / 점수 -12% `FFP_TIER2_SCORE_MULTIPLIER = 0.88`), 시대별 클래식 균일가 `€130M`, 잔여 예산 100% 현금 이월.
+- **집중 육성 & 영구 각성 (`awakeningEngine.ts`)**: 현역 OVR 89 이하 최대 2명 훈련장 배치(시너지 4선+ 필수 공명 · 85~89 난육성 · 클래식 `0%`), 저OVR `≤79` 최대 **`+10`**, `80~81` 최대 **`+9`**, `82~83` 최대 **`+7`**, `84` `+3~+6`, 하드 캡 `94`, 시즌 0~3명 상한(왕조 차기 시즌 훈련장 2슬롯 감쇠 초기화 · 동일 선수 평생 1회 각성 유지).
+- **오프시즌 경제 & 유스 (`offseasonEngine.ts`, `dynastyAgingEngine.ts`)**: 직전 시즌 상금 vs 스쿼드 유지비 정산(**각성 OVR 상승분 유지비 50% 감면**, 적자 시 추가 현금 `€0M`, 누적 현금 상한 `€350M`), 클래식 1시즌 재계약 `€65~85M`, 유스 아카데미 OVR **`66~82` 광폭 벨커브**(66~69 12% / 70~73 32% / 74~77 38% / 78~79 13% / 80~82 5%), 프리시즌 신규 영입 `적응기 1경기`, 무료 긴급 백업 `OVR 73~75`.
+- **글로벌 랭킹 격리 (`globalRankingService.ts`, `supabase/schema.sql`)**:
+  - **단일 시즌 (`global_hof_rankings`, 시즌 1 전용)**: 일일 `TOP 20` · 주간(월~일) `TOP 10` · 지난 날짜 `TOP 3`, KST 자정 10분 유예, 5대 리그 전체 풀·v9.0+·당일 완료 필수.
+  - **3시즌 왕조 (`global_dynasty_rankings`, 3시즌 완주 전용)**: **주간 `TOP 30`** (`GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT = 30`, `GLOBAL_DYNASTY_RULE_ERA = 'v11.0'`), **매주 월요일 00:00(KST) 초기화**, 시즌 1부터 5대 리그 전체 풀 필수(스토리 모드 차단).
 
 ### 4.3 로컬 스토리지 · IndexedDB 키
-- `football_draft_game_state_v5`: 싱글 커리어 진행 세이브
+- `football_draft_game_state_v5`: 싱글 커리어 진행 세이브 (`dynasty` · `offseason` · `uclExternalRosters` 컴팩트 저장 포함)
 - `rtt_story_mode_active_save_v1`: 스토리 모드 전용 진행 세이브
 - `rtt_story_mode_codex_v1`: 스토리 모드 7종 21★ 별 도감
 - `rtt_active_user_profile_v1`: 영구 감독 외형·구단명·유니폼 프로필
 - `pitch_manager_club_presets_v1`: 구단 프리셋 (최대 10개)
-- `pitch_manager_legacy_v1`: 개인 명예의 전당(최대 50시즌) · 드림 매치 전적 · 24종 도전과제
+- `pitch_manager_legacy_v1`: 개인 명예의 전당(최대 50시즌) · 로컬 왕조 아카이브(`dynastyArchive`) · 영구 감독 커리어 프로필(`careerProfile`) · 드림 매치 전적 · 24종 도전과제
 - `rtt_whats_new_dismissed_version_v1`: 버전별 첫 화면 업데이트 팝업 닫기 상태
 - `rtt_story_telemetry_sent_v1`: 스토리 모드 익명 통계 중복 전송 방지 기록
 - `rtt_mp_league_host_v1` (IndexedDB): 2~4인 멀티리그 방장 전체 시즌 백업
 
 ---
 
-## 5. 후속 작업 후보 (Post-v10.2.0 로드맵)
+## 5. 후속 작업 후보 (Post-v11.0.0 로드맵)
 
-1. **멀티 리그 운영 고도화**: 실제 Supabase 2~4인 실전 플레이 기반 방장 승계, 참가자 간 직접 트레이드, 재접속 복원 UX 확장.
-2. **스토리 모드 2차 시나리오 확장**: 추가 역사적 시즌 시나리오(동적 JSON 청크 유지) 및 시나리오별 클리어 보상 배지.
-3. **PWA & 오디오 폴리싱**: `manifest.webmanifest`·Service Worker 오프라인 캐싱, 선택형 경기 효과음(휘슬·골 함성 토글).
-4. **연속 커리어 / 유로파리그**: 다중 시즌 에이징·유스 아카데미 및 5~6위권 유럽대항전 확장 검토.
+1. **왕조 밸런스 실전 데이터 기반 미세 튜닝**: 주간 글로벌 왕조 랭킹 실플레이 피드백을 바탕으로 오프시즌 유지비·클래식 재계약비·에이징 하락폭·유스 OVR 확률을 미세 조정한 뒤, 밸런스 안정화 시점에는 역대(All-Time) 왕조 랭킹 확장 검토.
+2. **멀티 리그 운영 고도화**: 실제 Supabase 2~4인 실전 플레이 기반 방장 승계, 참가자 간 직접 트레이드, 재접속 복원 UX 확장.
+3. **스토리 모드 2차 시나리오 확장**: 추가 역사적 시즌 시나리오(동적 JSON 청크 유지) 및 시나리오별 클리어 보상 배지.
+4. **PWA & 오디오 폴리싱**: `manifest.webmanifest`·Service Worker 오프라인 캐싱, 선택형 경기 효과음(휘슬·골 함성 토글).
+5. **유로파리그(UEL) 확장 검토**: 리그 5~6위권 유럽대항전 트랙 및 왕조 시즌 연계 검토.
 

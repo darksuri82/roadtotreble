@@ -236,6 +236,14 @@ export interface Player {
   /** Representative peak year/season tag for classic cards (e.g. '2018', '1998') */
   classicSeasonTag?: string;
   isGenerated?: boolean;
+  /** Player age as of current season start (e.g. 2026-27 opening season) */
+  age?: number;
+  /** Realistic development ceiling OVR (up to 94) for youth growth & AI breakouts */
+  potentialCap?: number;
+  /** True when promoted from the user's Youth Academy */
+  isYouthAcademy?: boolean;
+  /** True when a veteran is scheduled to retire at the end of the current season (locked from transfer) */
+  isRetiringThisSeason?: boolean;
   attrs?: PlayerAttributes;
   formerClubs?: string[];
   /** Permanent potential breakthrough growth stored strictly on cloned roster instances (never mutating static DB) */
