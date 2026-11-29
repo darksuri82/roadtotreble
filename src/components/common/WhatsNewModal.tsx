@@ -35,8 +35,10 @@ import {
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
 import type { Player } from '../../types/player';
+import { loadActiveUserProfile } from '../../utils/clubPresets';
 import { RoadToTrebleHeroSvg } from '../setup/RoadToTrebleHeroSvg';
 import { StoryPixelSceneSvg } from '../story/StoryPixelSceneSvg';
+import { DynastyHeroBannerSvg } from './DynastyHeroBannerSvg';
 import { JerseySvg } from './JerseySvg';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PlayerCard } from './PlayerCard';
@@ -45,7 +47,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.0.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.0.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -100,7 +102,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1100', label: '3시즌 왕조 · 주간 랭킹 · 뉴스', badge: '11.0.0', icon: Crown },
+  { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
   { id: 'v1030', label: '각성·훈련장 · 예산 €850M', badge: '10.3.6', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
@@ -128,6 +130,7 @@ export function WhatsNewModal({
   useBodyScrollLock(true);
   const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1100');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
+  const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
   const previewPlayers = useMemo(() => {
     const busquets = LEGEND_PLAYERS.find((p) => p.id === 'cls-10s-cdm-01');
@@ -241,64 +244,110 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1100' && (
             <div className="space-y-3.5">
-              <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-950/35 via-[#0d1420] to-emerald-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-amber-200">
-                    <Crown className="h-4.5 w-4.5 text-amber-400 shrink-0" />
-                    3시즌 왕조 커리어 · 주간 왕조 랭킹 · AI 세대교체 · 리그 뉴스
-                  </span>
-                  <span className="rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-amber-200 whitespace-nowrap">
-                    v11.0.0 LATEST
-                  </span>
+              {/* Hero Announcement Card with Pixel-Art Dynasty Illustration */}
+              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20">
+                {/* Top Pixel-Art Dynasty Banner */}
+                <div className="relative border-b border-amber-500/25 bg-[#070a12]">
+                  <DynastyHeroBannerSvg
+                    managerAvatar={activeProfile.managerAvatar}
+                    clubPrimaryColor={activeProfile.clubProfile.primaryColor}
+                    clubSecondaryColor={activeProfile.clubProfile.secondaryColor}
+                  />
+                  {/* Compact Corner Badges */}
+                  <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-[#090d16]/85 px-2 py-0.5 text-[10px] font-black tracking-wide text-amber-200 backdrop-blur-xs whitespace-nowrap">
+                      <Crown className="h-3 w-3 text-amber-400 shrink-0" />
+                      3-SEASON DYNASTY UPDATE
+                    </span>
+                    <span className="rounded-md border border-rose-400/50 bg-rose-950/85 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
+                      v11.0 MAJOR
+                    </span>
+                  </div>
+                  {/* 3-Season Progression Caption Strip */}
+                  <div className="flex items-center justify-between gap-1 bg-[#0a0f18]/95 px-3 py-1.5 text-[10px] font-extrabold border-t border-amber-500/20">
+                    <span className="text-emerald-300 whitespace-nowrap">
+                      S1 · 첫 정상 제패
+                    </span>
+                    <span className="text-slate-600">→</span>
+                    <span className="text-sky-300 whitespace-nowrap">
+                      S2 · 세대교체·수성전
+                    </span>
+                    <span className="text-slate-600">→</span>
+                    <span className="text-amber-300 whitespace-nowrap">
+                      S3 · 전설의 쓰리핏 왕조 👑
+                    </span>
+                  </div>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-300">
-                  시즌 1 종료 후 <strong className="text-white">[다음 시즌 왕조 이어가기]</strong>로
-                  딱 <strong className="text-amber-200">3시즌 완결형 왕조(Dynasty)</strong>를 이끌고,
-                  전력 약화 리스크가 살아 있는 4단계 오프시즌 · AI 세대교체/하이재킹 · 매 라운드 리그 뉴스 ·
-                  <strong className="text-emerald-300">글로벌 주간 왕조 TOP 30</strong> · 셀프 드림 매치까지 즐겨보세요.
-                </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11.5px]">
-                  <div className="rounded-xl border border-amber-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-amber-200">
-                      1. 3시즌 왕조 &amp; 4단계 오프시즌 위저드
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • <strong>Step 1 에이징/성장</strong>: 전 선수(2,380명) 실존 나이·직전 시즌 성적 연동 성장/노화/은퇴 + <span className="text-violet-300">⚡꿈틀 미각성 +2~+3 스텝업 보장</span><br />
-                      • <strong>Step 2 재정/클래식/코치</strong>: 상금 vs 유지비(<span className="text-emerald-300">각성 OVR 유지비 50% 감면</span>) · 클래식 1시즌 재계약 · 빅클럽 매각 오퍼 · 수석 코치 시즌별 교체<br />
-                      • <strong>Step 3 유스 · Step 4 여름 이적</strong>: OVR 66~82 광폭 성골 유스 콜업 · 빈자리 현금 단독 영입 · 프리시즌 <span className="text-sky-300">적응기 1경기</span>
+                {/* Stirring Dynasty Call-to-Arms Copy */}
+                <div className="p-4 space-y-3">
+                  <div className="space-y-1.5">
+                    <h3 className="text-base sm:text-lg font-black leading-snug tracking-tight text-white">
+                      “한 시즌의 기적은 누구나 꿈꾼다.
+                      <br className="hidden sm:inline" />{' '}
+                      <span className="bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">
+                        세 시즌을 지배해야 비로소 ‘왕조’다.”
+                      </span>
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-300">
+                      에이스는 나이를 먹고, 라이벌 구단은 유망주 폭풍 성장과 빅딜로 칼을 갑니다.
+                      숨 막히는 유지비 압박과 빅클럽의 기습 하이재킹을 뚫어내고 — 당신의 전술과
+                      육성으로 <strong className="text-amber-200">3시즌 연속 유럽 제패(THREE-PEAT)</strong>에
+                      도전하세요. 이제 진짜 명장의 시대,{' '}
+                      <strong className="text-white">3시즌 왕조 커리어</strong>가 개막합니다!
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-emerald-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-emerald-200">
-                      2. 글로벌 주간 왕조 랭킹(TOP 30) &amp; 격리
+                  {/* 4 Key Update Pillars */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11.5px]">
+                    <div className="rounded-xl border border-amber-500/25 bg-[#0a1019]/90 p-3 space-y-1">
+                      <div className="font-black text-amber-200">
+                        1. 3시즌 왕조 &amp; 4단계 오프시즌 위저드
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">
+                        • <strong>Step 1 에이징/성장</strong>: 전 선수(2,380명) 실존 나이·직전 시즌 성적 연동 성장/노화/은퇴 + <span className="text-violet-300">⚡꿈틀 미각성 +2~+3 스텝업 보장</span><br />
+                        • <strong>Step 2 재정/클래식/코치</strong>: 상금 vs 유지비(<span className="text-emerald-300">각성 OVR 유지비 50% 감면</span>) · 클래식 1시즌 재계약 · 빅클럽 매각 오퍼 · 수석 코치 시즌별 교체<br />
+                        • <strong>Step 3 유스 · Step 4 여름 이적</strong>: OVR 66~82 광폭 성골 유스 콜업 · 빈자리 현금 단독 영입 · 프리시즌 <span className="text-sky-300">적응기 1경기</span>
+                      </p>
                     </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 기존 <strong className="text-white">일일 TOP 20 · 주간 TOP 10</strong>은 오직 <strong>시즌 1(단판)</strong> 전용으로 완전 격리<br />
-                      • 3시즌 완주 시 <strong className="text-amber-300">주간 글로벌 왕조 TOP 30</strong>(매주 월요일 00:00 KST 리셋 · 5대 리그 전체 풀 필수)에 등록, 3시즌 통산 베스트 11 &amp; 시즌 3 피치 1v1 도전
-                    </p>
+
+                    <div className="rounded-xl border border-emerald-500/25 bg-[#0a1019]/90 p-3 space-y-1">
+                      <div className="font-black text-emerald-200">
+                        2. 글로벌 주간 왕조 랭킹(TOP 30) &amp; 격리
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">
+                        • 기존 <strong className="text-white">일일 TOP 20 · 주간 TOP 10</strong>은 오직 <strong>시즌 1(단판)</strong> 전용으로 완전 격리<br />
+                        • 3시즌 완주 시 <strong className="text-amber-300">주간 글로벌 왕조 TOP 30</strong>(매주 월요일 00:00 KST 리셋 · 5대 리그 전체 풀 필수)에 등록, 3시즌 통산 베스트 11 &amp; 시즌 3 피치 1v1 도전
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-rose-500/25 bg-[#0a1019]/90 p-3 space-y-1">
+                      <div className="font-black text-rose-200">
+                        3. AI 세대교체 · 하이재킹 · 리그 뉴스/여론
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">
+                        • AI 유망주 폭풍 성장·AI 각성·AI↔AI 실전 이적으로 매 시즌 리그 판도 변화<br />
+                        • OVR 84+/급매 협상 시 라이벌 <strong className="text-rose-300">🚨 하이재킹</strong>(+€15~35M 맞불 vs 철수) · 올 시즌 은퇴 노장 잠금<br />
+                        • 상단 <strong className="text-sky-300">📰 뉴스</strong> 버튼으로 이적 스포일러·훈련 근접·현지 언론·팬 댓글 확인
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-sky-500/25 bg-[#0a1019]/90 p-3 space-y-1">
+                      <div className="font-black text-sky-200">
+                        4. 영구 감독 커리어 프로필 &amp; 셀프 드림 매치
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">
+                        • 5대 리그별 우승 뱃지 · UCL · 트레블 · 각성 배출 · 왕조 쓰리핏을 브라우저에 영구 누적<br />
+                        • 드림 매치 <strong className="text-amber-200">🏆 내 명전 팀</strong> 탭에서 과거 나의 단일 시즌/왕조 시즌 3 팀과 1대1 정면 승부!
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="rounded-xl border border-rose-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-rose-200">
-                      3. AI 세대교체 · 하이재킹 · 리그 뉴스/여론
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • AI 유망주 폭풍 성장·AI 각성·AI↔AI 실전 이적으로 매 시즌 리그 판도 변화<br />
-                      • OVR 84+/급매 협상 시 라이벌 <strong className="text-rose-300">🚨 하이재킹</strong>(+€15~35M 맞불 vs 철수) · 올 시즌 은퇴 노장 잠금<br />
-                      • 상단 <strong className="text-sky-300">📰 뉴스</strong> 버튼으로 이적 스포일러·훈련 근접·현지 언론·팬 댓글 확인
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-sky-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-sky-200">
-                      4. 영구 감독 커리어 프로필 &amp; 셀프 드림 매치
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 5대 리그별 우승 뱃지 · UCL · 트레블 · 각성 배출 · 왕조 쓰리핏을 브라우저에 영구 누적<br />
-                      • 드림 매치 <strong className="text-amber-200">🏆 내 명전 팀</strong> 탭에서 과거 나의 단일 시즌/왕조 시즌 3 팀과 1대1 정면 승부!
-                    </p>
+                  {/* Inspiring Challenge Footer Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 px-3 py-2 text-[11px]">
+                    <span className="font-bold text-amber-100">
+                      🔥 시즌 1 결산에서 <strong className="text-amber-300">[다음 시즌 왕조 이어가기]</strong>를 눌러, 지금 바로 3시즌 왕조의 첫 장을 열어보세요!
+                    </span>
                   </div>
                 </div>
               </div>

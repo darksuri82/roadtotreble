@@ -5,6 +5,13 @@
 
 ---
 
+## v11.0.1 — 3시즌 왕조 전용 도트 히어로 일러스트 & 업데이트 공지 팝업 리뉴얼
+
+- **3시즌 왕조 도트 일러스트 & 공지 팝업 업그레이드 (`DynastyHeroBannerSvg.tsx`, `WhatsNewModal.tsx`, `patchNotes.ts`)**:
+  - 야간 스타디움 투광등·S1→S2→S3 3단 황금 대좌·쓰리핏 빅이어 3개·황금 픽셀 왕관·유저 커스텀 도트 감독과 구단 컬러 깃발이 실시간 반영되는 전용 280×116 도트 일러스트 `DynastyHeroBannerSvg`를 신설하고, 첫 화면 업데이트 안내 팝업(`WhatsNewModal`) 최상단에 3시즌 왕조 도전 헤드라인과 함께 배치했습니다.
+
+---
+
 ## v11.0.0 — 3시즌 왕조 커리어 · 글로벌 주간 왕조 랭킹 · AI 세대교체/영입전쟁 · 리그 뉴스/여론 · 셀프 드림매치
 
 - **1. 3시즌 왕조(Dynasty) 커리어 & 4단계 오프시즌 위저드 (`types/dynasty.ts`, `offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`, `SeasonSummary.tsx`, `HeaderNav.tsx`, `App.tsx`, `GameContext.tsx`)**:

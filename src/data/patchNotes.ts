@@ -12,15 +12,32 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.0.0';
+export const CURRENT_APP_VERSION = 'v11.0.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.0.1',
+    codename: '3시즌 왕조 전용 도트 히어로 일러스트 & 업데이트 공지 팝업 리뉴얼',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '첫 화면 업데이트 공지 팝업(WhatsNewModal)에 유저 커스텀 감독·구단 깃발과 S1→S2→S3 쓰리핏 빅이어·황금 왕관이 등장하는 전용 고밀도 도트 일러스트와 3시즌 왕조 도전 공지 문구를 추가했습니다.',
+    sections: [
+      {
+        category: '3시즌 왕조 도트 히어로 배너 & 공지 팝업 업그레이드 (`DynastyHeroBannerSvg.tsx`, `WhatsNewModal.tsx`)',
+        items: [
+          '**전용 280×116 도트 왕조 일러스트 (`DynastyHeroBannerSvg`)**: 야간 스타디움 스포트라이트 아래 S1(리그)·S2(컵)·S3(쓰리핏 3연패 빅이어 + 황금 픽셀 왕관) 3단 대좌와 상승하는 금빛 불티, 그리고 유저 본인의 커스텀 도트 감독·구단 컬러 깃발이 실시간 연동됩니다.',
+          '**3시즌 왕조 도전 공지 리뉴얼**: 첫 화면 업데이트 안내 팝업 최상단에 3시즌 왕조의 긴장감과 도전을 독려하는 헤드라인·3시즌 로드맵 캡션 스트립·도전 안내 배너를 적용했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.0.0',
     codename:
       '3시즌 왕조 커리어 · 글로벌 주간 왕조 랭킹 · AI 세대교체/영입전쟁 · 리그 뉴스/여론 · 셀프 드림매치',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '단일 시즌을 넘어 딱 3시즌 완결형 「왕조(Dynasty) 커리어」와 4단계 오프시즌 위저드를 신설했습니다. 전 선수 실존 나이·포텐 데이터와 직전 시즌 성적 연동 에이징·성장, 66~82 광폭 유스 아카데미, AI 세대교체·빅클럽 하이재킹, 매 라운드 리그 뉴스·팬 커뮤니티 여론, 주간 글로벌 왕조 TOP 30(단일 시즌 랭킹과 완전 격리), 영구 감독 커리어 프로필 및 내 명전 팀 셀프 드림 매치까지 엔드게임 루프를 완성했습니다.',
     sections: [
