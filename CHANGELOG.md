@@ -5,6 +5,14 @@
 
 ---
 
+## v10.3.2 — 포메이션 연동 [목록/기록 ↔ 훈련장] 우측 패널 통합 & 도트 픽셀 훈련장 장면
+
+- **`SquadManagerModal.tsx` · `TrainingGroundTab.tsx` · `SeasonDashboard.tsx` · `SystemGuideModal.tsx`**:
+  - 상단 별도 `훈련장` 탭을 제거해 메인 탭 바를 5개로 깔끔하게 유지하고, `스쿼드/전술` 우측 패널에 **`[목록 / 기록 ↔ 훈련장]`** 전환 탭을 배치해 좌측 포메이션·시너지선을 실시간으로 보며 원석 2명을 훈련장에 투입/해제할 수 있도록 통합했습니다.
+  - `TrainingGroundTab` 상단에 구단 컬러 클럽하우스·조명탑·미니 골대·라더·콘·감독 아바타·실제 훈련 선수 도트 스프라이트(`⚡꿈틀` 시 바이올렛-시안 픽셀 오라 발광)로 구성된 `PixelTrainingGroundBanner`를 추가했습니다.
+
+---
+
 ## v10.3.1 — 전용 훈련장 탭 · 19R 데드락 & 2D 체력 누적 수정 · 집중 육성 리밸런싱 · 잠재력 꿈틀 프리즘 오라
 
 - **전용 [훈련장] 탭 신설 & 게임 내 가이드 정비 (`TrainingGroundTab.tsx`, `SeasonDashboard.tsx`, `SystemGuideModal.tsx`, `awakeningEngine.ts`)**:

@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.3.1';
+export const CURRENT_APP_VERSION = 'v10.3.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.3.2',
+    codename: '포메이션 연동 [목록/기록 ↔ 훈련장] 우측 탭 통합 & 도트 픽셀 훈련장 배너',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '상단 별도 탭 대신 [스쿼드/전술] 우측 패널을 [목록 / 기록]과 [훈련장]으로 전환할 수 있게 통합해 좌측 포메이션·시너지선을 보면서 실시간으로 집중 육성 원석을 배치할 수 있도록 개편하고, 구단 컬러·감독·훈련 선수 도트 스프라이트가 반영되는 픽셀 훈련장 장면을 추가했습니다.',
+    sections: [
+      {
+        category: '포메이션 연동 훈련장 UI & 도트 픽셀 훈련장 장면 (`SquadManagerModal.tsx`, `TrainingGroundTab.tsx`, `SeasonDashboard.tsx`, `SystemGuideModal.tsx`)',
+        items: [
+          '**우측 패널 `[목록 / 기록 ↔ 훈련장]` 전환 통합**: 좌측 포메이션 피치에서 선수를 교체·배치하며 인접 시너지와 감독 궁합 변화를 실시간으로 확인하면서 우측 훈련장에 즉시 투입/해제할 수 있습니다(상단 메인 탭 5개 구성으로 깔끔하게 유지 · 전조 활성 시 `스쿼드/전술`에 `⚡` 배지 표시).',
+          '**도트 픽셀 훈련장 배너 (`PixelTrainingGroundBanner`)**: 구단 컬러 클럽하우스·야간 조명탑·미니 골대·라더·콘·전술판·터치라인 감독 아바타와 함께 실제 훈련장에 배치된 원석 선수 0~2명이 도트 스프라이트로 등장하며, `⚡꿈틀` 상태 선수는 일렉트릭 바이올렛-시안 오라가 발광합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.3.1',
     codename: '전용 훈련장 탭 · 19R 데드락 및 2D 체력 수정 · 집중 육성 리밸런싱 · 잠재력 꿈틀 오라 리디자인',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '시즌 대시보드에 전용 [훈련장] 탭과 3단계 육성 가이드를 신설하고, 19라운드(2차 이적시장) 진행 불가 데드락과 2D 템포 전환 시 체력 역증가 오류를 수정했습니다. 집중 육성 각성 조건·속도를 합리적으로 리밸런싱하고 잠재력 꿈틀 팝업·카드 테두리를 일렉트릭 바이올렛-시안 프리즘 오라로 개편했습니다.',
     sections: [

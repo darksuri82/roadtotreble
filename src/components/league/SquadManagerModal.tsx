@@ -4,6 +4,8 @@ import {
   Check,
   Crown,
   Diamond,
+  Dumbbell,
+  ListOrdered,
   SlidersHorizontal,
   Wand2,
   X,
@@ -42,6 +44,7 @@ import type { SlotRef } from '../common/PitchBoard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { PlayerNameButton } from '../common/PlayerNameButton';
+import { TrainingGroundTab } from './TrainingGroundTab';
 
 export interface SquadLiveAutoEditProps {
   /** True when user clicked [전술 수정] (auto-advance is paused and controls are unlocked) */
@@ -58,6 +61,7 @@ interface SquadManagerModalProps {
 }
 
 type SortKey = 'ovr' | 'apps' | 'goals' | 'assists' | 'xg' | 'cs' | 'mom' | 'rating';
+type RightPanelTab = 'stats' | 'training';
 
 export function SquadManagerModal({
   onClose,
@@ -76,6 +80,7 @@ export function SquadManagerModal({
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
+  const [rightTab, setRightTab] = useState<RightPanelTab>('stats');
   const [inspected, setInspected] = useState<{
     player: Player;
     slotSubPosition?: SubPosition;
@@ -85,6 +90,7 @@ export function SquadManagerModal({
   const allStats = state.season?.allPlayerStats ?? {};
   const focusedIds = state.season?.focusedDevelopmentPlayerIds ?? [];
   const premonitions = state.season?.awakeningPremonitions ?? {};
+  const premonitionCount = Object.keys(premonitions).length;
   const adaptationMatches = state.season?.playerAdaptationMatches ?? {};
   const formationSlots = FORMATIONS[state.formation].slots;
 
@@ -365,25 +371,97 @@ export function SquadManagerModal({
         />
       </div>
 
-      {/* Right: Sortable Team Squad Stats Table */}
+      {/* Right: Switchable Squad Stats Table & Training Ground beside Live Formation */}
       <div className="lg:col-span-7 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-xs font-bold text-slate-300">
-              선수단 시즌 스탯 ({rows.length}명 · 행 클릭 시 상세 보기)
-            </h3>
-            {state.season && (
-              <span className="inline-flex items-center rounded-md border border-teal-500/35 bg-teal-500/12 px-2 py-0.5 text-[10px] font-bold text-teal-200 whitespace-nowrap">
-                집중 육성 {focusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
+            <button
+              type="button"
+              onClick={() => setRightTab('stats')}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                rightTab === 'stats'
+                  ? 'border-emerald-500/45 bg-slate-800 text-white shadow-xs'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
+              목록 / 기록
+              <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                ({rows.length})
               </span>
+            </button>
+            {state.season && (
+              <button
+                type="button"
+                onClick={() => setRightTab('training')}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  rightTab === 'training'
+                    ? premonitionCount > 0
+                      ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100 shadow-[0_0_12px_-3px_rgba(139,92,246,0.65)]'
+                      : 'border-teal-400/50 bg-teal-950/60 text-teal-100 shadow-xs'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Dumbbell
+                  className={`w-3.5 h-3.5 ${
+                    premonitionCount > 0 ? 'text-cyan-300' : 'text-teal-300'
+                  }`}
+                />
+                훈련장
+                <span
+                  className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
+                    premonitionCount > 0
+                      ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
+                      : 'bg-teal-500/20 text-teal-200'
+                  }`}
+                >
+                  {premonitionCount > 0
+                    ? `⚡${premonitionCount}`
+                    : `${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS}`}
+                </span>
+              </button>
             )}
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-            <ArrowUpDown className="w-3 h-3" />
-            정렬: {sortBy.toUpperCase()}
-          </span>
+
+          {rightTab === 'stats' && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
+              <ArrowUpDown className="w-3 h-3" />
+              정렬: {sortBy.toUpperCase()}
+            </span>
+          )}
         </div>
 
+        {rightTab === 'training' && state.season ? (
+          <TrainingGroundTab
+            starters={state.starters}
+            bench={state.bench}
+            formation={state.formation}
+            chemistry={chemistry}
+            managerTraitId={state.manager.traitId}
+            managerName={state.manager.name}
+            managerAvatar={state.manager.avatar}
+            userClub={state.userClub}
+            staffCoachId={state.season.staffCoach?.hiredCoachId ?? null}
+            focusedPlayerIds={focusedIds}
+            awakeningProgressByPlayerId={
+              state.season.awakeningProgressByPlayerId ?? {}
+            }
+            awakeningPremonitions={premonitions}
+            awakenedPlayers={state.season.awakenedPlayers ?? {}}
+            allPlayerStats={allStats}
+            editLocked={editLocked}
+            onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
+            onInspectPlayer={(playerId) => {
+              const found = rows.find((item) => item.player.id === playerId);
+              if (found) {
+                setInspected({
+                  player: found.player,
+                  slotSubPosition: found.slotSubPosition,
+                });
+              }
+            }}
+          />
+        ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018]">
           <table className="w-full text-left text-xs tabular-nums">
             <thead>
@@ -648,6 +726,7 @@ export function SquadManagerModal({
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       <PlayerDetailModal

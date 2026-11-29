@@ -909,7 +909,8 @@ export function SystemGuideContent({
             <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
                 <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 84 이하 현역):</strong>{' '}
-                시즌 대시보드의 <strong className="text-white">[훈련장]</strong> 탭(또는 스쿼드·선수 상세)에서 유망주 최대 2명을 훈련장에 보낼 수 있습니다.
+                <strong className="text-white">[스쿼드/전술]</strong> 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 탭을 전환해
+                좌측 포메이션·시너지선을 실시간으로 보며 유망주 최대 2명을 훈련장에 보낼 수 있습니다.
                 <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지</strong>를 함께 맞춰 출전·활약시키면 훈련 숙련도(0→100%)가 축적되며,{' '}
                 <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 개방됩니다. (주포지션만 맞고 시너지·감독 궁합이 모두 없으면 축적이 느리고 95%에서 정체됩니다.)
               </div>

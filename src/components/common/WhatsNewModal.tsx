@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -99,7 +99,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1030', label: '코어 깊화 · 훈련장 개편', badge: '10.3.1', icon: Sparkles },
+  { id: 'v1030', label: '코어 깊화 · 훈련장 개편', badge: '10.3.2', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
@@ -246,12 +246,12 @@ export function WhatsNewModal({
                     코어 깊화 4대 개편
                   </span>
                   <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                    v10.3.1 CORE DEPTH
+                    v10.3.2 CORE DEPTH
                   </span>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  구단별 스탯·트로피 귀속 분리, 전용 <strong className="text-white">[훈련장]</strong> 기반 3단계 집중 육성, 이적시장 현실화,
-                  2D 라이브 터치라인 전술 지시 및 <strong className="text-cyan-200">v10.3.1 안정화·밸런스·오라 개편</strong>이 반영되었습니다.
+                  구단별 스탯·트로피 귀속 분리, 포메이션 연동 <strong className="text-white">[도트 픽셀 훈련장]</strong> 기반 3단계 집중 육성, 이적시장 현실화,
+                  2D 라이브 터치라인 전술 지시 및 안정화·밸런스·오라 개편이 반영되었습니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
                   <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
@@ -266,11 +266,11 @@ export function WhatsNewModal({
                   </div>
                   <div className="rounded-xl border border-violet-400/30 bg-[#090e17] p-3 space-y-1.5">
                     <div className="font-extrabold text-violet-300">
-                      2. 전용 [훈련장] 탭 &amp; ⚡ 잠재력 꿈틀 오라
+                      2. 포메이션 연동 [훈련장] &amp; ⚡ 잠재력 꿈틀 오라
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 전용 <strong className="text-white">[훈련장]</strong> 탭에서 OVR≤84 원석 최대 2명 투입·조건/진행도 실시간 확인</li>
-                      <li>• 주포지션·감독 궁합·인접 시너지를 함께 맞춰야 <strong className="text-cyan-200">⚡ 잠재력 꿈틀</strong> 개방</li>
+                      <li>• <strong className="text-white">[스쿼드/전술]</strong> 우측 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 전환 · 도트 픽셀 훈련장 장면 추가</li>
+                      <li>• 좌측 포메이션 시너지를 보며 원석 최대 2명 투입·조건/진행도 실시간 반영</li>
                       <li>• 일렉트릭 바이올렛-시안 프리즘 오라 테두리 &amp; 각성 속도 리밸런싱 적용</li>
                     </ul>
                   </div>
