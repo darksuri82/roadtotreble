@@ -8325,6 +8325,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         competition: comp,
         leagueId: s.leagueId,
         userClubName: state.userClub.name,
+        userClubPrimaryColor: state.userClub.primaryColor,
         formation: state.formation,
         activeTactic: s.nextMatchTactic ?? s.defaultTactic,
         starters: state.starters,
@@ -8341,6 +8342,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         awakeningProgressByPlayerId: s.awakeningProgressByPlayerId,
         awakeningPremonitions: s.awakeningPremonitions,
         playerAdaptationMatches: s.playerAdaptationMatches,
+        recentUserTrades: s.transferMarket.history,
+        recentAiTransfers: state.dynasty?.offseason?.agingReport?.aiTransfers,
       });
       if (nextFeed === s.newsFeed) return state;
       return {

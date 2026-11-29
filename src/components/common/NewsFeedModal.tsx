@@ -1,15 +1,27 @@
 import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
   Flame,
   MessageCircle,
+  MessageSquare,
   Newspaper,
   Sparkles,
+  ThumbsDown,
   ThumbsUp,
   X,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import type { SeasonNewsFeedState } from '../../types/dynasty';
+import type {
+  CommunityBoardPost,
+  CommunityBoardTag,
+  NewsHeroVisualMeta,
+  SeasonNewsFeedState,
+  SeasonNewsItem,
+} from '../../types/dynasty';
 import { InfoHelpButton } from './InfoHelpButton';
+import { NewsHeroVisualSvg } from './NewsHeroVisualSvg';
 
 interface NewsFeedModalProps {
   open: boolean;
@@ -19,28 +31,73 @@ interface NewsFeedModalProps {
   onMarkRead: () => void;
 }
 
+type NewsModalTab = 'news' | 'community';
+
 const CATEGORY_BADGE = {
   transfer_spoiler: {
-    label: '이적·NFS 스포일러',
-    cls: 'border-amber-400/45 bg-amber-500/15 text-amber-200',
+    label: '이적·빅딜 속보',
+    cls: 'border-amber-400/50 bg-amber-500/18 text-amber-200',
   },
   training: {
     label: '훈련장·각성',
-    cls: 'border-violet-400/45 bg-violet-500/15 text-violet-200',
+    cls: 'border-violet-400/50 bg-violet-500/18 text-violet-200',
   },
   tactics: {
-    label: '전술·경기 예고',
-    cls: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
+    label: '빅매치·전술',
+    cls: 'border-sky-400/50 bg-sky-500/18 text-sky-200',
   },
   media: {
     label: '현지 매체 속보',
-    cls: 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200',
+    cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
   },
   community: {
-    label: '팬 커뮤 베댓',
-    cls: 'border-rose-400/40 bg-rose-500/12 text-rose-200',
+    label: '팬 여론',
+    cls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
   },
 } as const;
+
+const BOARD_TAG_STYLE: Record<CommunityBoardTag, string> = {
+  개념글: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+  갈드컵: 'border-rose-400/55 bg-rose-500/20 text-rose-200',
+  속보: 'border-orange-400/55 bg-orange-500/20 text-orange-200',
+  이적루머: 'border-cyan-400/50 bg-cyan-500/18 text-cyan-200',
+  실시간: 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200',
+  경기후기: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
+};
+
+function buildFallbackHeroVisual(
+  item: SeasonNewsItem,
+  clubName: string,
+): NewsHeroVisualMeta {
+  if (item.visualMeta) return item.visualMeta;
+  if (item.category === 'transfer_spoiler') {
+    return {
+      kind: 'transfer_deal',
+      leftLabel: 'RIVAL',
+      rightLabel: clubName,
+      badgeText: item.spoilerTag ?? 'TRANSFER SCOOP',
+    };
+  }
+  if (item.category === 'training') {
+    return {
+      kind: 'training_boom',
+      playerName: clubName,
+      badgeText: item.spoilerTag ?? '⚡ TRAINING REPORT',
+    };
+  }
+  if (item.category === 'tactics') {
+    return {
+      kind: 'tactics_alert',
+      badgeText: item.spoilerTag ?? 'TACTICAL BRIEF',
+    };
+  }
+  return {
+    kind: 'rising_star',
+    leftLabel: clubName,
+    playerName: item.sourceLabel,
+    badgeText: item.spoilerTag ?? 'BREAKING NEWS',
+  };
+}
 
 export function NewsFeedModal({
   open,
@@ -50,6 +107,8 @@ export function NewsFeedModal({
   onMarkRead,
 }: NewsFeedModalProps) {
   useBodyScrollLock(open);
+  const [activeTab, setActiveTab] = useState<NewsModalTab>('news');
+  const [expandedNewsIds, setExpandedNewsIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (open && (feed?.unreadCount ?? 0) > 0) {
@@ -57,37 +116,90 @@ export function NewsFeedModal({
     }
   }, [open, feed?.unreadCount, onMarkRead]);
 
+  // Separate media/news items from legacy community items for clean 2-tab layout
+  const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
+    const rawItems = feed?.items ?? [];
+    const newsOnly = rawItems.filter((it) => it.category !== 'community');
+    const latestRound = newsOnly.reduce((max, it) => Math.max(max, it.round), 0);
+
+    // Pick the highest-priority item from the most recent round as the Illustrated Top Headline
+    const sortedNews = [...newsOnly].sort((a, b) => {
+      const aLatest = a.round === latestRound ? 1 : 0;
+      const bLatest = b.round === latestRound ? 1 : 0;
+      if (aLatest !== bLatest) return bLatest - aLatest;
+      const pDiff = (b.priority ?? 50) - (a.priority ?? 50);
+      if (pDiff !== 0) return pDiff;
+      return b.round - a.round;
+    });
+
+    const top = sortedNews[0] ?? null;
+    const rest = sortedNews.slice(1);
+
+    // Dedicated community posts + backward-compatible fallback for older saves
+    const posts: CommunityBoardPost[] =
+      feed?.communityPosts && feed.communityPosts.length > 0
+        ? feed.communityPosts
+        : rawItems
+            .filter((it) => it.category === 'community')
+            .map((it, idx) => ({
+              id: it.id,
+              round: it.round,
+              competition: it.competition,
+              boardTag: '실시간' as const,
+              title: it.headline.replace(/^💬\s*/, ''),
+              author: it.comments?.[0]?.author ?? '에펨코_해축러',
+              body: it.body,
+              views: 2100 + idx * 430,
+              upvotes: 120 + idx * 25,
+              downvotes: 12,
+              comments: it.comments ?? [],
+            }));
+
+    return {
+      headlineItem: top,
+      otherNewsItems: rest,
+      communityPosts: posts,
+    };
+  }, [feed]);
+
   if (!open) return null;
 
-  const items = feed?.items ?? [];
+  const toggleExpand = (id: string) => {
+    setExpandedNewsIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2.5 sm:p-4 backdrop-blur-sm"
+      className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0d131c] shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="리그 뉴스 & 해축 커뮤니티"
+        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0d131c] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Fixed Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111822] px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Newspaper className="w-4 h-4 text-emerald-400 shrink-0" />
-            <h2 className="text-sm sm:text-base font-extrabold text-white truncate">
-              뉴스 · 여론 브리핑
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
+              <Newspaper className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm sm:text-base font-black text-white truncate">
+              리그 뉴스 · 해축 커뮤
             </h2>
-            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+            <span className="hidden sm:inline rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
               {clubName}
             </span>
             <InfoHelpButton
-              title="리그 뉴스 · 여론 활용법"
+              title="리그 뉴스 · 해축 커뮤 활용법"
               align="left"
               guideTab="legacy"
               items={[
-                '매 라운드 현지 언론 속보와 팬 커뮤니티 베스트 댓글 2~4건이 자동 갱신됩니다.',
-                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 등 실전 스포일러를 미리 확인할 수 있습니다.',
-                '훈련장 ⚡꿈틀 근접 원석 소식과 AI의 전술 파훼 경고가 뜨면 스쿼드/전술 탭에서 바로 대응해 보세요.',
+                '📰 주요 뉴스: 매 라운드 가장 큰 사건(거물 이적 화살표 · 우리 팀 빅매치 · 훈련장 각성 · 전술 경고)이 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
+                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 스포일러를 미리 확인할 수 있습니다.',
+                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(라이벌 이적 갈드컵 · 대승 찬양 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
               ]}
             />
           </div>
@@ -101,74 +213,336 @@ export function NewsFeedModal({
           </button>
         </div>
 
+        {/* Clean 2-Tab Bar: 주요 뉴스 | 해축 커뮤 */}
+        <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-slate-800 bg-[#090e16] px-3.5 py-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('news')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+              activeTab === 'news'
+                ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 shadow-sm'
+                : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+            }`}
+          >
+            <Newspaper className="w-3.5 h-3.5 shrink-0" />
+            <span>주요 뉴스</span>
+            <span className="rounded bg-slate-900/90 px-1.5 py-px font-mono text-[10px] font-bold text-slate-300">
+              {(headlineItem ? 1 : 0) + otherNewsItems.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('community')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+              activeTab === 'community'
+                ? 'border-rose-400/60 bg-rose-500/15 text-rose-200 shadow-sm'
+                : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+            <span>해축 커뮤</span>
+            <span className="rounded border border-rose-400/40 bg-rose-500/20 px-1.5 py-px font-mono text-[9.5px] font-black text-rose-200">
+              HOT {communityPosts.length}
+            </span>
+          </button>
+        </div>
+
         {/* Single-scroll Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-4 space-y-3">
-          {items.length === 0 ? (
-            <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
-              첫 경기를 치르면 현지 매체 속보 · 이적/훈련장 스포일러 · 팬 커뮤니티 반응이 업데이트됩니다.
-            </div>
-          ) : (
-            items.map((item) => {
-              const meta = CATEGORY_BADGE[item.category];
-              return (
-                <article
-                  key={item.id}
-                  className="rounded-xl border border-slate-800 bg-[#111822] p-3.5 space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`rounded border px-1.5 py-px font-extrabold whitespace-nowrap ${meta.cls}`}
-                      >
-                        {meta.label}
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-4 space-y-4 break-keep">
+          {activeTab === 'news' ? (
+            !headlineItem ? (
+              <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+                첫 경기를 치르면 최상단 도트 톱 뉴스와 현지 매체 속보 · 이적/훈련장 스포일러가 업데이트됩니다.
+              </div>
+            ) : (
+              <>
+                {/* ═══ TOP FEATURED HEADLINE CARD (Illustrated + Comments) ═══ */}
+                <article className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-[#131b29] to-[#0c121c] shadow-lg shadow-amber-950/15">
+                  {/* Pixel-Art Visual Banner (Transfer Arrow / Big Match / Training / Tactics) */}
+                  <div className="relative border-b border-slate-800">
+                    <NewsHeroVisualSvg
+                      meta={buildFallbackHeroVisual(headlineItem, clubName)}
+                    />
+                    <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/60 bg-rose-950/90 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+                        <Flame className="w-3 h-3 text-orange-400 shrink-0" />
+                        TOP HEADLINE
                       </span>
-                      <span className="font-bold text-slate-400">
-                        {item.sourceLabel}
+                      <span className="rounded-md border border-slate-600/70 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                        {headlineItem.competition === 'ucl'
+                          ? `UCL ${headlineItem.round}R`
+                          : `${headlineItem.round}R`}
                       </span>
                     </div>
-                    <span className="font-mono text-slate-500">
-                      {item.competition === 'ucl'
-                        ? `UCL ${item.round}R`
-                        : `${item.round}R`}
-                    </span>
                   </div>
 
-                  <h3 className="text-xs sm:text-sm font-extrabold text-white break-keep leading-snug">
-                    {item.headline}
+                  {/* Headline Text + Spoiler + Article Comments */}
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                      <span
+                        className={`rounded border px-1.5 py-px font-extrabold whitespace-nowrap ${CATEGORY_BADGE[headlineItem.category].cls}`}
+                      >
+                        {CATEGORY_BADGE[headlineItem.category].label}
+                      </span>
+                      <span className="font-bold text-slate-400">
+                        {headlineItem.sourceLabel}
+                      </span>
+                    </div>
+
+                    <h3 className="text-sm sm:text-base font-black text-white leading-snug">
+                      {headlineItem.headline}
+                    </h3>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {headlineItem.body}
+                    </p>
+
+                    {headlineItem.spoilerTag && (
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-300">
+                        {headlineItem.category === 'training' ? (
+                          <Flame className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <Sparkles className="w-3 h-3 shrink-0" />
+                        )}
+                        {headlineItem.spoilerTag}
+                      </div>
+                    )}
+
+                    {/* Top Headline Article Comments */}
+                    {headlineItem.comments && headlineItem.comments.length > 0 && (
+                      <div className="mt-2 rounded-xl border border-slate-800 bg-[#080c13] p-3 space-y-2">
+                        <div className="flex items-center justify-between text-[10.5px] font-extrabold text-slate-400 border-b border-slate-800/80 pb-1.5">
+                          <span className="inline-flex items-center gap-1 text-amber-200">
+                            <MessageCircle className="w-3.5 h-3.5 text-amber-400" />
+                            이 기사 베스트 댓글 ({headlineItem.comments.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('community')}
+                            className="text-[10px] font-bold text-rose-300 hover:underline cursor-pointer"
+                          >
+                            해축 커뮤 더 보기 →
+                          </button>
+                        </div>
+                        <div className="space-y-1.5">
+                          {headlineItem.comments.map((c, idx) => (
+                            <div
+                              key={`${headlineItem.id}-topc-${idx}`}
+                              className={`flex items-start justify-between gap-2 text-[11.5px] ${
+                                c.isReply
+                                  ? 'pl-3 border-l-2 border-slate-700/80'
+                                  : ''
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span className="font-extrabold text-slate-400 mr-1.5 text-[10.5px]">
+                                  {c.author}
+                                </span>
+                                <span className="text-slate-100">{c.text}</span>
+                              </div>
+                              <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/85 font-bold tabular-nums shrink-0">
+                                <ThumbsUp className="w-2.5 h-2.5" />
+                                {c.likes}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </article>
+
+                {/* ═══ LOWER SECTION: OTHER NEWS (Scroll down) ═══ */}
+                {otherNewsItems.length > 0 && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                        그 외 최신 뉴스 ({otherNewsItems.length})
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        최근 라운드 순
+                      </span>
+                    </div>
+
+                    {otherNewsItems.map((item) => {
+                      const meta = CATEGORY_BADGE[item.category];
+                      const hasComments = Boolean(item.comments && item.comments.length > 0);
+                      const isExpanded = Boolean(expandedNewsIds[item.id]);
+                      return (
+                        <article
+                          key={item.id}
+                          className="rounded-xl border border-slate-800/90 bg-[#101722] p-3 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded border px-1.5 py-px font-extrabold whitespace-nowrap ${meta.cls}`}
+                              >
+                                {meta.label}
+                              </span>
+                              <span className="font-bold text-slate-400">
+                                {item.sourceLabel}
+                              </span>
+                            </div>
+                            <span className="font-mono text-slate-500">
+                              {item.competition === 'ucl'
+                                ? `UCL ${item.round}R`
+                                : `${item.round}R`}
+                            </span>
+                          </div>
+
+                          <h4 className="text-xs sm:text-[13px] font-extrabold text-white leading-snug">
+                            {item.headline}
+                          </h4>
+                          <p className="text-[11px] text-slate-300 leading-relaxed">
+                            {item.body}
+                          </p>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            {item.spoilerTag ? (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                                <Sparkles className="w-2.5 h-2.5" />
+                                {item.spoilerTag}
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+
+                            {hasComments && (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpand(item.id)}
+                                className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-400 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                댓글 {item.comments!.length}
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3 h-3" />
+                                ) : (
+                                  <ChevronDown className="w-3 h-3" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {hasComments && isExpanded && (
+                            <div className="mt-1.5 space-y-1.5 rounded-lg border border-slate-800 bg-[#080c13] p-2.5">
+                              {item.comments!.map((c, idx) => (
+                                <div
+                                  key={`${item.id}-c-${idx}`}
+                                  className={`flex items-start justify-between gap-2 text-[11px] ${
+                                    c.isReply
+                                      ? 'pl-2.5 border-l-2 border-slate-700/80'
+                                      : ''
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-extrabold text-slate-400 mr-1.5 text-[10px]">
+                                      {c.author}
+                                    </span>
+                                    <span className="text-slate-200">{c.text}</span>
+                                  </div>
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 tabular-nums shrink-0">
+                                    <ThumbsUp className="w-2.5 h-2.5" />
+                                    {c.likes}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )
+          ) : /* ═══ COMMUNITY TAB (FMKorea / DC Football Gallery Style) ═══ */
+          communityPosts.length === 0 ? (
+            <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+              첫 경기를 치르면 실시간 해축 커뮤 개념글·갈드컵·경기 후기가 올라옵니다.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-rose-500/25 bg-rose-950/15 px-3 py-2 text-[11px]">
+                <span className="font-extrabold text-rose-200">
+                  🔥 실시간 해외축구 커뮤니티 인기글 (개념글 · 갈드컵 · 여론)
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  매 라운드 자동 갱신
+                </span>
+              </div>
+
+              {communityPosts.map((post) => (
+                <article
+                  key={post.id}
+                  className="rounded-xl border border-slate-800 bg-[#101622] p-3.5 space-y-2.5"
+                >
+                  {/* Post Meta Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`rounded border px-1.5 py-px font-black whitespace-nowrap ${BOARD_TAG_STYLE[post.boardTag]}`}
+                      >
+                        {post.boardTag}
+                      </span>
+                      <span className="font-bold text-slate-300 truncate">
+                        {post.author}
+                      </span>
+                      <span className="text-slate-600">·</span>
+                      <span className="font-mono text-slate-500">
+                        {post.competition === 'ucl'
+                          ? `UCL ${post.round}R`
+                          : `${post.round}R`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] text-slate-400 tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-0.5">
+                        <Eye className="w-3 h-3 text-slate-500" />
+                        {post.views.toLocaleString()}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 font-bold text-amber-300">
+                        <ThumbsUp className="w-2.5 h-2.5" />
+                        {post.upvotes}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-slate-500">
+                        <ThumbsDown className="w-2.5 h-2.5" />
+                        {post.downvotes}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Post Title & Body */}
+                  <h3 className="text-xs sm:text-sm font-black text-white leading-snug">
+                    {post.title}
                   </h3>
-                  <p className="text-[11.5px] sm:text-xs text-slate-300 break-keep leading-relaxed">
-                    {item.body}
+                  <p className="text-[11.5px] sm:text-xs text-slate-300 leading-relaxed">
+                    {post.body}
                   </p>
 
-                  {item.spoilerTag && (
-                    <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-300">
-                      {item.category === 'training' ? (
-                        <Flame className="w-3 h-3" />
-                      ) : (
-                        <Sparkles className="w-3 h-3" />
-                      )}
-                      {item.spoilerTag}
-                    </div>
-                  )}
-
-                  {item.comments && item.comments.length > 0 && (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-slate-800/90 bg-[#090d13] p-2.5">
+                  {/* Comments Thread */}
+                  {post.comments.length > 0 && (
+                    <div className="rounded-lg border border-slate-800/90 bg-[#080c13] p-2.5 space-y-1.5">
                       <div className="flex items-center gap-1 text-[10px] font-extrabold text-slate-400">
-                        <MessageCircle className="w-3 h-3 text-rose-300" />
-                        실시간 베스트 댓글
+                        <MessageCircle className="w-3 h-3 text-rose-400" />
+                        댓글 {post.comments.length}
                       </div>
-                      {item.comments.map((c, idx) => (
+                      {post.comments.map((c, idx) => (
                         <div
-                          key={`${item.id}-c-${idx}`}
-                          className="flex items-start justify-between gap-2 text-[11px]"
+                          key={`${post.id}-cm-${idx}`}
+                          className={`flex items-start justify-between gap-2 text-[11px] ${
+                            c.isReply
+                              ? 'pl-3 border-l-2 border-rose-500/40'
+                              : ''
+                          }`}
                         >
-                          <div className="min-w-0 break-keep">
-                            <span className="font-extrabold text-slate-300 mr-1.5">
+                          <div className="min-w-0">
+                            <span className="font-extrabold text-slate-400 mr-1.5 text-[10px]">
                               {c.author}
                             </span>
-                            <span className="text-slate-200">{c.text}</span>
+                            <span className="text-slate-100">{c.text}</span>
                           </div>
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 tabular-nums shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/80 font-bold tabular-nums shrink-0">
                             <ThumbsUp className="w-2.5 h-2.5" />
                             {c.likes}
                           </span>
@@ -177,8 +551,8 @@ export function NewsFeedModal({
                     </div>
                   )}
                 </article>
-              );
-            })
+              ))}
+            </div>
           )}
         </div>
       </div>

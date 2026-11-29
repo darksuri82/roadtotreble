@@ -217,10 +217,55 @@ export interface DynastyCareerState {
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';
 
+export type NewsHeroVisualKind =
+  | 'transfer_deal'
+  | 'big_match'
+  | 'training_boom'
+  | 'tactics_alert'
+  | 'rising_star';
+
+export interface NewsHeroVisualMeta {
+  kind: NewsHeroVisualKind;
+  leftLabel?: string;
+  rightLabel?: string;
+  leftColor?: string;
+  rightColor?: string;
+  playerName?: string;
+  playerOvr?: number;
+  ovrBefore?: number;
+  scoreText?: string;
+  badgeText?: string;
+  isWin?: boolean;
+  isLoss?: boolean;
+}
+
 export interface NewsCommunityComment {
   author: string;
   text: string;
   likes: number;
+  isReply?: boolean;
+}
+
+export type CommunityBoardTag =
+  | '개념글'
+  | '실시간'
+  | '속보'
+  | '갈드컵'
+  | '이적루머'
+  | '경기후기';
+
+export interface CommunityBoardPost {
+  id: string;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl' | 'offseason';
+  boardTag: CommunityBoardTag;
+  title: string;
+  author: string;
+  body: string;
+  views: number;
+  upvotes: number;
+  downvotes: number;
+  comments: NewsCommunityComment[];
 }
 
 export interface SeasonNewsItem {
@@ -231,6 +276,10 @@ export interface SeasonNewsItem {
   sourceLabel: string;
   headline: string;
   body: string;
+  /** Higher priority items surface as the illustrated Main Headline at the top */
+  priority?: number;
+  /** Rich pixel-art / transfer-arrow banner metadata for the Main Headline */
+  visualMeta?: NewsHeroVisualMeta;
   /** Concise actionable gameplay hint / spoiler tag */
   spoilerTag?: string;
   comments?: NewsCommunityComment[];
@@ -238,6 +287,8 @@ export interface SeasonNewsItem {
 
 export interface SeasonNewsFeedState {
   items: SeasonNewsItem[];
+  /** Dedicated FMKorea / DC Football Gallery style community hot posts */
+  communityPosts?: CommunityBoardPost[];
   lastGeneratedKey: string;
   unreadCount: number;
 }

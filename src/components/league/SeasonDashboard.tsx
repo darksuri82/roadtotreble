@@ -752,6 +752,27 @@ export function SeasonDashboard() {
                   🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
                 </span>
               )}
+              {!state.storyMode && (
+                <button
+                  id="season-news-feed-btn"
+                  type="button"
+                  onClick={() => setNewsModalOpen(true)}
+                  className={`relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11px] font-black transition cursor-pointer whitespace-nowrap shadow-sm ${
+                    (season.newsFeed?.unreadCount ?? 0) > 0
+                      ? 'border-amber-400/75 bg-gradient-to-r from-amber-500/25 via-orange-500/20 to-rose-500/20 text-amber-100 hover:brightness-115 shadow-amber-500/15'
+                      : 'border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-300 hover:bg-amber-500/20'
+                  }`}
+                  title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
+                >
+                  <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>뉴스·커뮤</span>
+                  {(season.newsFeed?.unreadCount ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-rose-500 px-1 py-px font-mono text-[9px] font-black text-white">
+                      N{season.newsFeed!.unreadCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums">
               <span>
@@ -851,21 +872,6 @@ export function SeasonDashboard() {
                   activeTactic={activeTactic}
                   compact
                 />
-              )}
-              {!state.storyMode && (
-                <button
-                  id="season-news-feed-btn"
-                  type="button"
-                  onClick={() => setNewsModalOpen(true)}
-                  className="relative inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0b1018] px-2 py-0.5 text-[10.5px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-emerald-200 transition cursor-pointer whitespace-nowrap"
-                  title="현지 매체 속보 · 이적/훈련장 스포일러 · 팬 여론 보기"
-                >
-                  <Newspaper className="w-3 h-3 text-emerald-400" />
-                  <span>뉴스</span>
-                  {(season.newsFeed?.unreadCount ?? 0) > 0 && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  )}
-                </button>
               )}
               <InfoHelpButton
                 title="시즌 진행 · 자동진행 · 스킵 안내"
