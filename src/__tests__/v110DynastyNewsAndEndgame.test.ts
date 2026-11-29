@@ -30,7 +30,15 @@ import {
 import { ACTIVE_PLAYERS, buildAiClubRoster, getLeagueById, LEGEND_PLAYERS } from '../engine/dataLoader';
 import { createOtherLeaguesState } from '../engine/otherLeaguesEngine';
 import { USER_CLUB_ID } from '../engine/matchEngine';
+import { createUclTournamentState, UCL_EXTERNAL_TEAMS } from '../engine/uclEngine';
+import {
+  compactGameStateForStorage,
+  createInitialState,
+  gameReducer,
+  loadSavedGameState,
+} from '../store/GameContext';
 import type { GlobalDynastyRankingEntry } from '../types/dynasty';
+import type { GameState } from '../types/game';
 import type { PlayerSeasonStats } from '../types/league';
 import type { Player } from '../types/player';
 
@@ -762,5 +770,152 @@ describe('v11.0.0 Dynasty Score, Weekly Top 30 Isolation & News Feed', () => {
     }
     // At least 80% unique templateIds across 5 consecutive rounds
     expect(seenTemplateIds.size).toBeGreaterThanOrEqual(Math.floor(totalGeneratedPosts * 0.8));
+  });
+
+  it('v11.0.5: hydrates compacted dynasty.uclExternalRosters on reload and prevents League->UCL black-screen crash', () => {
+    const sorted = [...ACTIVE_PLAYERS].sort((a, b) => b.ovr - a.ovr);
+    const gks = sorted.filter((p) => p.position === 'GK').slice(0, 2);
+    const dfs = sorted.filter((p) => p.position === 'DF').slice(0, 6);
+    const mfs = sorted.filter((p) => p.position === 'MF').slice(0, 5);
+    const fws = sorted.filter((p) => p.position === 'FW').slice(0, 3);
+    const starters: Player[] = [
+      gks[0], dfs[0], dfs[1], dfs[2], dfs[3],
+      mfs[0], mfs[1], mfs[2],
+      fws[0], fws[1], fws[2],
+    ];
+    const bench: Player[] = [gks[1], dfs[4], dfs[5], mfs[3], mfs[4]];
+
+    let st: GameState = {
+      ...createInitialState(),
+      phase: 'league_select',
+      formation: '4-3-3',
+      starters,
+      bench,
+    };
+    st = gameReducer(st, { type: 'SELECT_LEAGUE', payload: { leagueId: 'epl' } });
+    expect(st.season).not.toBeNull();
+    expect(st.dynasty?.uclExternalRosters).toBeDefined();
+
+    // Mutate one external UCL player to simulate Dynasty Season 2 aging/growth delta
+    const firstExt = UCL_EXTERNAL_TEAMS[0];
+    const firstExtId = firstExt.club.id;
+    const origPlayer = firstExt.roster[0];
+    const mutatedDynasty: GameState = {
+      ...st,
+      phase: 'season_end',
+      season: {
+        ...st.season!,
+        currentRound: st.season!.totalRounds,
+        standings: [
+          ...st.season!.standings.filter((r) => r.teamId === USER_CLUB_ID),
+          ...st.season!.standings.filter((r) => r.teamId !== USER_CLUB_ID),
+        ],
+      },
+      dynasty: {
+        ...st.dynasty!,
+        currentSeasonNumber: 2,
+        isDynastyContinuation: true,
+        uclExternalRosters: {
+          ...st.dynasty!.uclExternalRosters,
+          [firstExtId]: st.dynasty!.uclExternalRosters![firstExtId].map((p, idx) =>
+            idx === 0 ? { ...p, ovr: Math.min(94, p.ovr + 2), age: (p.age ?? 25) + 1 } : p,
+          ),
+        },
+      },
+    };
+
+    // Compact for storage (turns canonical players into {_ref: 1} stubs!)
+    const compacted = compactGameStateForStorage(mutatedDynasty);
+    const compactedRaw = JSON.stringify(compacted);
+    const reparsedCompacted = JSON.parse(compactedRaw) as GameState;
+
+    // Verify compaction actually produced _ref stubs on uclExternalRosters
+    const stubEntry = reparsedCompacted.dynasty!.uclExternalRosters![firstExtId][1] as unknown as {
+      id: string;
+      _ref?: number;
+      mainPositions?: unknown;
+    };
+    expect(stubEntry._ref).toBe(1);
+    expect(stubEntry.mainPositions).toBeUndefined();
+
+    // 1) Simulate browser refresh via loadSavedGameState()
+    const store = new Map<string, string>();
+    store.set('football_draft_game_state_v5', compactedRaw);
+    const prevWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, String(v)),
+          removeItem: (k: string) => store.delete(k),
+          clear: () => store.clear(),
+          key: (i: number) => Array.from(store.keys())[i] ?? null,
+          get length() { return store.size; },
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const reloaded = loadSavedGameState();
+      const reloadedExt = reloaded.dynasty?.uclExternalRosters?.[firstExtId];
+      expect(reloadedExt).toBeDefined();
+      expect(reloadedExt!.length).toBeGreaterThanOrEqual(11);
+      // Every hydrated external player must have valid mainPositions and preserve Dynasty delta
+      for (const p of reloadedExt!) {
+        expect(Array.isArray(p.mainPositions)).toBe(true);
+        expect(p.mainPositions.length).toBeGreaterThan(0);
+      }
+      expect(reloadedExt![0].ovr).toBe(Math.min(94, origPlayer.ovr + 2));
+      expect(reloadedExt![0].age).toBe((origPlayer.age ?? 25) + 1);
+
+      // Entering UCL after reload must succeed cleanly with 36 teams
+      const uclState = gameReducer(reloaded, { type: 'ENTER_UCL_MODE' });
+      expect(uclState.phase).toBe('ucl');
+      expect(uclState.season?.ucl?.teams).toHaveLength(36);
+      expect(uclState.season?.transferMarket.isOpen).toBe(true);
+
+      // Skipping UCL after reload must also succeed cleanly
+      const skipped = gameReducer(reloaded, { type: 'SKIP_UCL_TO_FINAL_SUMMARY' });
+      expect(skipped.phase).toBe('season_end');
+      expect(skipped.season?.ucl?.completed).toBe(true);
+
+      // Entering Dynasty offseason after reload must also succeed cleanly
+      const offseasonState = gameReducer(skipped, { type: 'ENTER_DYNASTY_OFFSEASON' });
+      expect(offseasonState.phase).toBe('offseason');
+      expect(offseasonState.dynasty?.offseason).toBeTruthy();
+
+      // 2) Even if ENTER_UCL_MODE or createUclTournamentState receives raw unhydrated _ref stubs in dynasty.uclExternalRosters directly, it must self-heal
+      const taintedExternalState: GameState = {
+        ...reloaded,
+        dynasty: {
+          ...reloaded.dynasty!,
+          uclExternalRosters: reparsedCompacted.dynasty!.uclExternalRosters,
+        },
+      };
+      const directHealedUcl = gameReducer(taintedExternalState, { type: 'ENTER_UCL_MODE' });
+      expect(directHealedUcl.phase).toBe('ucl');
+      expect(directHealedUcl.season?.ucl?.teams).toHaveLength(36);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: prevWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
+
+    const directEngineResult = createUclTournamentState({
+      userLeagueId: 'epl',
+      userClub: st.season!.clubs.find((c) => c.id === USER_CLUB_ID)!,
+      userSquad: [...starters, ...bench],
+      userLeagueClubs: st.season!.clubs,
+      userLeagueStandings: mutatedDynasty.season!.standings,
+      userAiRosters: st.season!.aiRosters,
+      otherLeagues: st.season!.otherLeagues,
+      externalRostersOverride: reparsedCompacted.dynasty!.uclExternalRosters,
+    });
+    expect(directEngineResult.ucl.teams).toHaveLength(36);
+    expect(Object.keys(directEngineResult.uclPlayerStats).length).toBeGreaterThan(300);
   });
 });

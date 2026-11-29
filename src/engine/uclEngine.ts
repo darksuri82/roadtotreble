@@ -376,12 +376,23 @@ export function createUclTournamentState(params: {
   for (const ext of UCL_EXTERNAL_TEAMS) {
     if (qualifiedEntries.length >= 36) break;
     const evolvedRoster = externalRostersOverride?.[ext.club.id];
+    const hasValidEvolvedRoster =
+      Array.isArray(evolvedRoster) &&
+      evolvedRoster.length >= 11 &&
+      evolvedRoster.every(
+        (p) =>
+          Boolean(p) &&
+          typeof p.id === 'string' &&
+          Array.isArray(p.mainPositions) &&
+          p.mainPositions.length > 0 &&
+          typeof p.ovr === 'number',
+      );
     pushClub(
       ext.club,
       'other',
       ext.country,
       false,
-      evolvedRoster && evolvedRoster.length >= 11 ? evolvedRoster : ext.roster,
+      hasValidEvolvedRoster ? evolvedRoster : ext.roster,
     );
   }
 

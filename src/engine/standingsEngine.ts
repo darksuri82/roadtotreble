@@ -510,8 +510,21 @@ export function createInitialPlayerStatsMap(params: {
   const map: Record<string, PlayerSeasonStats> = {};
 
   const register = (p: Player, club: Club, isUserTeam: boolean) => {
+    if (!p || typeof p.id !== 'string') return;
     // Worldwide unique playerId key: never overwrite user's owned player entry with an AI entry
     if (map[p.id] && map[p.id].isUserTeam && !isUserTeam) return;
+    const fallbackSub: SubPosition =
+      p.position === 'GK'
+        ? 'GK'
+        : p.position === 'DF'
+          ? 'CB'
+          : p.position === 'FW'
+            ? 'ST'
+            : 'CM';
+    const safeMainPositions: SubPosition[] =
+      Array.isArray(p.mainPositions) && p.mainPositions.length > 0
+        ? [...p.mainPositions]
+        : [fallbackSub];
     map[p.id] = {
       playerId: p.id,
       playerName: formatPlayerRecordName(p),
@@ -521,9 +534,9 @@ export function createInitialPlayerStatsMap(params: {
       teamPrimaryColor: club.primaryColor,
       teamSecondaryColor: club.secondaryColor,
       isUserTeam,
-      position: p.position,
-      mainPositions: [...p.mainPositions],
-      ovr: p.ovr,
+      position: p.position ?? 'MF',
+      mainPositions: safeMainPositions,
+      ovr: typeof p.ovr === 'number' ? p.ovr : 75,
       appearances: 0,
       starts: 0,
       subAppearances: 0,
@@ -536,7 +549,7 @@ export function createInitialPlayerStatsMap(params: {
       ratingSum: 0,
       avgRating: 0,
       positionCounts: {},
-      isLegend: p.isLegend,
+      isLegend: Boolean(p.isLegend),
       ...(p.classicEra ? { classicEra: p.classicEra } : {}),
       registeredCompetitionsByClub: {
         [club.id]: [...initialCompetitions],

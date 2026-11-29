@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.0.4';
+export const CURRENT_APP_VERSION = 'v11.0.5';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.0.5',
+    codename: '싱글플레이 리그 종료 → 챔피언스리그(UCL) 진입 검정 화면 크래시 핫픽스',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '싱글플레이에서 정규 리그를 마치고 챔피언스리그(UCL)로 넘어가거나 결산·오프시즌을 진행할 때, 저장 후 새로고침한 세이브에서 외부 16개 UCL 구단 로스터(`dynasty.uclExternalRosters`)가 복원되지 않아 화면이 검게 멈추던 치명적 오류(`p.mainPositions is not iterable`)를 근본 수정하고 기존 세이브도 자동 자가 치유되도록 보강했습니다.',
+    sections: [
+      {
+        category: '1. 세이브 복원 시 외부 UCL 로스터 하이드레이션 누락 수정 & 자동 자가 치유 (`GameContext.tsx`, `uclEngine.ts`, `standingsEngine.ts`)',
+        items: [
+          '**`loadSavedGameState` 하이드레이션 복구**: `compactGameStateForStorage`가 `localStorage` 용량 절감을 위해 압축한 `dynasty.uclExternalRosters` 참조 스텁(`_ref: 1`)을 불러오기 시 누락 없이 복원(`hydrateDynastyExternalRosters`)하도록 수정해, 리그 도중 새로고침한 세이브에서도 리그 종료 → UCL 진입·UCL 스킵·백그라운드 UCL·왕조 오프시즌이 정상 작동합니다.',
+          '**왕조 시즌 2~3 에이징 델타 보존 & 다중 안전장치**: AI/외부 UCL 구단의 왕조 시즌별 OVR·나이·이적 변화가 새로고침 후에도 유지되도록 컴팩트 참조 델타를 보존하고, `createUclTournamentState`·`createInitialPlayerStatsMap`에 손상/미복원 로스터 자동 폴백 가드를 추가해 기존에 저장된 세이브를 그대로 불러와도 즉시 복구됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.0.4',
     codename: '도트 축구선수 기반 헤드라인 비주얼 7종 전면 개편 & 해축 커뮤 45종+ 문장 다양화·중복 방지 엔진',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '해축 커뮤에서 매 라운드 같은 선수·같은 문장이 반복되던 문제를 근본 해결하기 위해 11개 주제·45종 이상의 에펨·해축갤 템플릿 뱅크와 5라운드 중복 방지 쿨다운 엔진을 도입했습니다. 또한 최상단 뉴스 헤드라인 일러스트를 실제 도트 축구선수 스프라이트(6종 포즈·고유 외형/유니폼/은발 베테랑/골키퍼 키트)와 기사 맥락에 100% 연동되는 7종 현장 장면으로 전면 재구축했습니다.',
     sections: [

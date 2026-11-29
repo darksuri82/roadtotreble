@@ -5,6 +5,14 @@
 
 ---
 
+## v11.0.5 — 싱글플레이 리그 종료 → 챔피언스리그(UCL) 진입 검정 화면 크래시 핫픽스
+
+- **세이브 복원 시 `dynasty.uclExternalRosters` 하이드레이션 누락 수정 & 자동 자가 치유 (`GameContext.tsx`, `uclEngine.ts`, `standingsEngine.ts`, `v110DynastyNewsAndEndgame.test.ts`)**:
+  - `compactGameStateForStorage`에서 `_ref: 1` 참조 스텁으로 압축된 `dynasty.uclExternalRosters`(UCL 외부 16구단 로스터)가 `loadSavedGameState`에서 복원되지 않아, 리그 진행 중 새로고침 후 리그 종료 → UCL 진입(`ENTER_UCL_MODE`)·UCL 스킵·백그라운드 UCL·왕조 오프시즌 시 `TypeError: p.mainPositions is not iterable`로 화면이 검게 멈추던 오류를 수정했습니다.
+  - `hydrateDynastyExternalRosters` 복원 및 왕조 시즌 2~3 에이징·이적 델타 보존을 적용하고, `createUclTournamentState`·`createInitialPlayerStatsMap`에 손상/미복원 로스터 폴백 가드를 추가해 기존 저장 데이터도 별도 초기화 없이 즉시 복구되도록 보강했습니다.
+
+---
+
 ## v11.0.4 — 도트 축구선수 기반 헤드라인 비주얼 7종 전면 개편 & 해축 커뮤 45종+ 문장 다양화·중복 방지 엔진
 
 - **도트 축구선수 6종 포즈 & 7종 기사 맞춤형 스포츠지 1면 비주얼 (`NewsHeroVisualSvg.tsx`, `newsEngine.ts`, `NewsFeedModal.tsx`, `types/dynasty.ts`)**:
