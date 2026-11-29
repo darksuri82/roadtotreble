@@ -96,7 +96,7 @@ function Step1Visual() {
           <rect width="84" height="76" rx="12" fill="#0e1726" stroke="#10b981" strokeOpacity="0.65" strokeWidth="1.5" />
           <text x="42" y="24" textAnchor="middle" fill="#6ee7b7" fontSize="10" fontWeight="700">STEP 01</text>
           <text x="42" y="45" textAnchor="middle" fill="#ffffff" fontSize="13" fontWeight="800">드래프트</text>
-          <text x="42" y="62" textAnchor="middle" fill="#94a3b8" fontSize="9.5">16인 · €950M</text>
+          <text x="42" y="62" textAnchor="middle" fill="#94a3b8" fontSize="9.5">{`16인 · €${DRAFT_BUDGET_CAP_M}M`}</text>
         </g>
         <g transform="translate(128, 30)">
           <rect width="84" height="76" rx="12" fill="#0e1726" stroke="#38bdf8" strokeOpacity="0.55" strokeWidth="1.5" />
@@ -118,14 +118,14 @@ function Step1Visual() {
         </g>
         <g transform="translate(450, 24)">
           <rect width="92" height="88" rx="14" fill="#1f180b" stroke="#f59e0b" strokeWidth="2" />
-          <text x="46" y="24" textAnchor="middle" fill="#fcd34d" fontSize="10" fontWeight="800">★ GOAL</text>
-          <text x="46" y="47" textAnchor="middle" fill="#fef3c7" fontSize="13.5" fontWeight="900">트레블 달성</text>
-          <text x="46" y="66" textAnchor="middle" fill="#fbbf24" fontSize="9.5" fontWeight="700">명예의 전당</text>
-          <text x="46" y="80" textAnchor="middle" fill="#cbd5e1" fontSize="8.5">역대 24팀·시대XI</text>
+          <text x="46" y="23" textAnchor="middle" fill="#fcd34d" fontSize="9.5" fontWeight="800">★ GOAL</text>
+          <text x="46" y="44" textAnchor="middle" fill="#fef3c7" fontSize="13" fontWeight="900">트레블·왕조</text>
+          <text x="46" y="62" textAnchor="middle" fill="#fbbf24" fontSize="9.5" fontWeight="700">시즌 1 → 3 왕조</text>
+          <text x="46" y="78" textAnchor="middle" fill="#cbd5e1" fontSize="8.5">단일·주간 왕조 랭킹</text>
         </g>
-        <rect x="132" y="122" width="296" height="22" rx="11" fill="#0f172a" stroke="#1e293b" />
-        <text x="280" y="136.5" textAnchor="middle" fill="#94a3b8" fontSize="10" fontWeight="600">
-          리그 우승 + 자국 컵 우승 + UCL 빅이어 = 역사적 트레블
+        <rect x="86" y="122" width="388" height="22" rx="11" fill="#0f172a" stroke="#1e293b" />
+        <text x="280" y="136.5" textAnchor="middle" fill="#94a3b8" fontSize="9.8" fontWeight="600">
+          리그 + 컵 + UCL 트레블 → 시즌 1 결산 후 [3시즌 왕조(S1~S3)] 도전 가능!
         </text>
       </svg>
     </div>
@@ -197,7 +197,7 @@ function Step3Visual() {
   const tier2CapM = Math.floor(
     DRAFT_BUDGET_CAP_M * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
   );
-  const sampleBaseM = 745;
+  const sampleBaseM = 680;
   const sampleProjectedM = sampleBaseM + LEGEND_FLAT_DRAFT_COST_M;
   const sampleLeftTier1M = Math.max(0, DRAFT_BUDGET_CAP_M - sampleProjectedM);
   const sampleLeftTier2M = Math.max(0, tier2CapM - sampleProjectedM);
@@ -465,38 +465,53 @@ function Step5Visual() {
 function Step6Visual() {
   return (
     <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4 space-y-2.5">
-      <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0d1420] px-3 py-2">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span className="font-display text-xs font-bold tracking-wider text-white">
-            ROAD TO TREBLE
+      {/* 3-Season Dynasty Progression Strip */}
+      <div className="rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-950/30 via-[#0d1420] to-emerald-950/20 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-200">
+            <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            시즌 1 완료 후 → 3시즌 왕조(Dynasty) 도전!
+          </span>
+          <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-200 whitespace-nowrap">
+            주간 왕조 TOP 30 (단판과 분리)
           </span>
         </div>
+        <div className="grid grid-cols-4 gap-1.5 text-center text-[9.5px]">
+          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+            <div className="font-black text-emerald-300">1. 에이징</div>
+            <div className="text-[8.5px] text-slate-400">성적 연동·꿈틀↑</div>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+            <div className="font-black text-amber-300">2. 재정·코치</div>
+            <div className="text-[8.5px] text-slate-400">유지비·클래식</div>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+            <div className="font-black text-cyan-300">3. 유스 콜업</div>
+            <div className="text-[8.5px] text-slate-400">OVR 66~82</div>
+          </div>
+          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+            <div className="font-black text-sky-300">4. 여름 이적</div>
+            <div className="text-[8.5px] text-slate-400">적응 1G·개막</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Header Guide & ? Button Reminder */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0d1420] px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-200">
+          <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>궁금할 땐 화면 곳곳의 ? 버튼을 탭하세요</span>
+        </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/60 bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-200 shadow-sm shadow-emerald-500/20">
+          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/60 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
             <BookOpen className="w-3 h-3" />
             가이드북
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/60 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200">
+          <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/60 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
             <HelpCircle className="w-3 h-3" />
             ? 도움말
           </span>
         </div>
-      </div>
-      <div className="mx-auto max-w-sm rounded-xl border border-slate-700/90 bg-[#0b111b] p-3 shadow-xl space-y-1.5">
-        <div className="flex items-center justify-between text-[10.5px] font-bold text-white border-b border-slate-800 pb-1">
-          <span className="inline-flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-emerald-400" />
-            화면 곳곳의 ? 버튼으로 즉시 확인
-          </span>
-          <span className="text-[9.5px] text-slate-500">탭하면 열림</span>
-        </div>
-        <p className="text-[10.5px] text-slate-300 leading-relaxed break-keep">
-          예산 바, 피치 케미, 전술실, 이적시장의{' '}
-          <strong className="text-emerald-300">?</strong> 버튼을 누르면 핵심 수치만
-          바로 확인하고 <strong className="text-sky-300">가이드북 해당 탭</strong>으로
-          이동할 수 있습니다.
-        </p>
       </div>
     </div>
   );
@@ -506,10 +521,10 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   {
     id: 'overview',
     shortLabel: '1. 목표',
-    headline: '드래프트부터 트레블까지, 한 시즌 축구 감독 시뮬레이션',
+    headline: '드래프트부터 트레블, 그리고 3시즌 왕조(Dynasty)까지',
     bullets: [
-      '나만의 16인 스쿼드로 5대 리그 · 자국 컵 · 36팀 챔피언스리그 3관왕(트레블)에 도전합니다.',
-      `시즌 종료 후 리그 난이도가 반영된 공정 점수로 역대 전설 24팀·일일·주간 랭킹(오늘 TOP 20 · 월~일 주간 TOP 10 · 주간 초기화)에 도전하고, 나만의 팀 스토리를 기록하며 드림 매치에서 년도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)과 겨룰 수 있습니다.`,
+      '나만의 16인 스쿼드로 5대 리그 · 자국 컵 · 36팀 챔피언스리그 3관왕(트레블)에 도전하고, 시즌 1 결산 후 [다음 시즌 왕조 이어가기]로 딱 3시즌 왕조를 완성할 수 있습니다.',
+      `시즌 1은 단일 글로벌 랭킹(일일 TOP 20 · 주간 TOP 10), 3시즌 완주는 별도 주간 글로벌 왕조 TOP 30으로 격리 집계되며, 드림 매치에서 역대 24팀·년도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
     ],
     visual: <Step1Visual />,
   },
@@ -518,7 +533,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '2. 감독',
     headline: '14종 감독 특성으로 팀의 축구 철학을 결정',
     bullets: [
-      '구단·포메이션 설정 후 14종 감독 특성 중 원하는 능력을 선택하거나 랜덤 배정받습니다.',
+      '드래프트 풀(5대 리그 전체 체크 시 글로벌 랭킹 적격)·포메이션 설정 후 14종 감독 특성 중 원하는 능력을 선택하거나 랜덤 배정받습니다.',
       '감독 궁합 선수는 ★ 보너스를 받고, 모을수록 팀 전력과 2D 경기 색깔이 뚜렷해집니다.',
     ],
     visual: <Step2Visual />,
@@ -528,38 +543,38 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '3. 예산·FFP',
     headline: `예산 €${DRAFT_BUDGET_CAP_M}M · 클래식 €${LEGEND_FLAT_DRAFT_COST_M}M · FFP 주의`,
     bullets: [
-      `후보를 클릭해 피치에 프리뷰 배치하면 그 위치의 시너지·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산은 이적 자금으로 이월됩니다.`,
-      '시대별 클래식(60s~10s)·슈퍼스타를 과도하게 모아 예산을 초과하면 FFP 1·2단계 제재가 적용되니 균형 있게 구성하세요(10s 클래식은 현역과 별도 표기로 공존).',
+      `후보를 클릭해 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산은 100% 이적 자금으로 이월됩니다.`,
+      '시대별 클래식(60s~10s)·슈퍼스타를 과도하게 모아 예산을 초과하면 FFP 1·2단계 제재가 적용되니 원석 육성과 균형 있게 구성하세요.',
     ],
     visual: <Step3Visual />,
   },
   {
     id: 'tactics',
-    shortLabel: '4. 전술·파훼',
-    headline: `5구역 수싸움 & ${ADAPTATION_HISTORY_WINDOW}경기 반복 시 전술 파훼 타격`,
+    shortLabel: '4. 전술·뉴스',
+    headline: `5구역 수싸움 · 2D 터치라인 개입 · 상단 📰 뉴스 활용`,
     bullets: [
-      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하며, 10경기·14경기 이상 고집할수록 AI 파훼 타격이 최대 +35%까지 가중됩니다.`,
-      '상대 스타일에 맞춰 10종 포메이션(신규 3-2-4-1 포함)이나 팀 전술을 한 번만 변주해도 노출도가 즉시 완화됩니다.',
+      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
+      '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 전담 마크를 실시간 지휘하고, 상단 📰 뉴스 버튼에서 이적 스포일러·훈련 근접·전술 경고를 확인하세요.',
     ],
     visual: <Step4Visual />,
   },
   {
     id: 'growth',
-    shortLabel: '5. 코치·각성',
-    headline: '반환점 수석 코치 & 저·중 OVR 포텐 각성(시즌 0~3명)',
+    shortLabel: '5. 훈련·이적',
+    headline: '도트 훈련장 2슬롯 집중 육성 & 수석 코치 · 하이재킹',
     bullets: [
-      '2차 이적시장 진입 시 추천 수석 코치 3명 중 1명을 선임해 후반기 전력을 보강할 수 있습니다(FFP 제재와 무관하게 선임 가능).',
-      '포텐 각성 원리: 현역 OVR ≤84가 주포지션·인접 시너지 2선+(+1↑)·감독 궁합·좋은 컨디션으로 실전 활약(저OVR 6.75~7.1+ · 중상위권 7.25~7.4+ · 공격포인트/무실점)을 쌓으면 경기 직후 즉시 영구 각성합니다(클래식 0%).',
+      '스쿼드 우측 [훈련장]에 OVR ≤89 현역 최대 2명을 배치하고 주포지션 + 시너지 4선+를 맞추면 ⚡꿈틀 전조를 거쳐 영구 각성(≤79 최대 +10 · 80~81 최대 +9 · 클래식 0%)이 폭발합니다.',
+      '2차 이적시장 수석 코치 3택1 선임으로 후반기를 강화하세요. 이적시장에서는 AI 핵심 🔒NFS·은퇴 예정 잠금·신규 영입 적응기(3경기)·라이벌 🚨하이재킹 변수가 작동합니다.',
     ],
     visual: <Step5Visual />,
   },
   {
     id: 'ready',
-    shortLabel: '6. 시작',
-    headline: '준비 완료! 세부 수치는 상단 가이드북과 ? 버튼에',
+    shortLabel: '6. 왕조·도움',
+    headline: '3시즌 왕조 오프시즌 & 화면 곳곳의 ? 도움말 활용',
     bullets: [
-      '플레이 중 정확한 수치가 궁금할 땐 언제든 우상단 [가이드] 또는 화면 곳곳의 ? 아이콘을 눌러 확인하세요.',
-      '아래 버튼으로 구단·포메이션 설정을 시작해 트레블을 향해 달려보세요!',
+      '시즌 1·2 종료 후 [다음 시즌 왕조 이어가기]를 누르면 에이징·재정 정산(각성 OVR 유지비 50% 감면)·유스 콜업(OVR 66~82)·여름 이적시장(적응기 1경기) 4단계 오프시즌을 거쳐 3시즌 왕조에 도전합니다.',
+      '플레이 중 규칙이나 수치가 헷갈릴 땐 언제든 각 화면의 ? 버튼이나 우상단 [가이드]를 눌러 즉시 확인하세요!',
     ],
     visual: <Step6Visual />,
   },

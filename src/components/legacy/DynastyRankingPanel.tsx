@@ -20,6 +20,7 @@ import type {
   DynastyHallOfFameEntry,
   GlobalDynastyRankingEntry,
 } from '../../types/dynasty';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -364,6 +365,16 @@ export function DynastyRankingPanel() {
             <span>
               KST 주간 리셋 ({weekStartKey || '월'} ~ {weekEndKey || '일'}) · 단판 랭킹 완전 분리
             </span>
+            <InfoHelpButton
+              title="글로벌 주간 왕조 랭킹 (TOP 30)"
+              align="right"
+              guideTab="legacy"
+              items={[
+                '3시즌 왕조를 완주한 커리어 전용 랭킹이며, 기존 단일 시즌(시즌 1) 랭킹과 완전히 분리됩니다.',
+                `매주 월요일 00:00(KST) 주간 리셋 · 상위 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}까지 실시간 등록됩니다.`,
+                '시즌 1부터 5대 리그 드래프트 풀을 모두 선택한 커리어만 등록 가능하며, 랭킹 팀을 클릭해 시즌 3 피치 열람 및 1대1 드림 매치에 도전할 수 있습니다.',
+              ]}
+            />
             <button
               type="button"
               onClick={loadRankings}

@@ -448,14 +448,14 @@ function LegacyHubModalContent({
                     Road To Treble 명예의 전당
                   </h2>
                   <InfoHelpButton
-                    title="명예의 전당 & 일일 랭킹 기준"
+                    title="명예의 전당 · 단일 vs 주간 왕조 랭킹 기준"
                     align="left"
                     guideTab="legacy"
                     items={[
-                      `자동 등재: 시즌 스코어 ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ (역대 강팀급) · S+ 등급 · UCL 우승 · 트레블 달성 시`,
-                      '수동 등재: 기준 미만 시즌도 시즌 결산 화면의 [수동 등록] 버튼으로 직접 등재 가능',
-                      `일일·주간 랭킹(KST): 당일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 주간(월~일) TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} 아카이브 · 매주 월요일 00:00 초기화`,
-                      '랭킹 공정성: 5대 리그 드래프트 풀을 모두 선택하고 오늘(KST) 완료한 시즌만 일일 랭킹에 제출 가능 (지난 기록 · 일부 리그 풀은 개인 명전만 가능)',
+                      `단일 시즌 명전(시즌 1 전용): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ · UCL 우승 · 트레블 시 자동 등재 (미만도 수동 등록 가능)`,
+                      `단일 글로벌 랭킹(KST): 당일 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} (오직 시즌 1 단판 기록만 등록)`,
+                      '👑 글로벌 주간 왕조 랭킹(TOP 30): 3시즌 왕조 완주 기록 전용 · 매주 월요일 00:00(KST) 초기화 · 단일 시즌 랭킹과 완전 격리',
+                      '공정성 기준: 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 정상 커리어만 글로벌 랭킹 제출 가능 (스토리 모드·부분 풀은 개인 보관 전용)',
                     ]}
                   />
                 </div>

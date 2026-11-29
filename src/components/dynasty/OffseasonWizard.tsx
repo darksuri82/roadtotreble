@@ -30,6 +30,7 @@ import type { OffseasonStep } from '../../types/dynasty';
 import type { Player } from '../../types/player';
 import { getUserRank } from '../../engine/standingsEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 
 const STEP_LABELS: { step: OffseasonStep; title: string; short: string }[] = [
@@ -110,6 +111,18 @@ export function OffseasonWizard() {
               <span className="text-xs font-bold text-slate-400 break-keep">
                 {state.userClub.name}
               </span>
+              <InfoHelpButton
+                title="오프시즌 4단계 가이드"
+                label="도움말"
+                align="left"
+                guideTab="legacy"
+                items={[
+                  '오프시즌은 무조건 강해지는 구간이 아닙니다! 노화·은퇴·유지비·협상 실패를 잘 관리해야 전력을 지키거나 끌어올릴 수 있습니다.',
+                  'Step 1(에이징·AI 리빌딩) → Step 2(재정·클래식·빅클럽 오퍼·수석 코치 교체) → Step 3(성골 유스) → Step 4(여름 이적·개막) 순으로 진행합니다.',
+                  '개막 전 16명 & GK 최소 1명 규격을 채워야 하며, 자금이 부족하면 Step 4에서 무료 OVR 73~75 긴급 백업으로 언제든 충원할 수 있습니다.',
+                  '새 시즌 개막 시 부상·사기·FFP·훈련장 2슬롯 감쇠는 초기화되고, 각성 완료 선수의 평생 1회 기록은 유지됩니다.',
+                ]}
+              />
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold text-white break-keep">
               {STEP_LABELS.find((s) => s.step === off.step)?.title}
@@ -182,12 +195,24 @@ export function OffseasonWizard() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* User Squad Changes */}
             <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  우리 팀 선수단 에이징 · 성장 · 은퇴 리포트
-                </h2>
-                <span className="text-[11px] text-slate-400">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <h2 className="text-sm font-extrabold text-white truncate">
+                    우리 팀 선수단 에이징 · 성장 · 은퇴 리포트
+                  </h2>
+                  <InfoHelpButton
+                    title="Step 1 · 성적 연동 에이징 & 꿈틀 스텝업"
+                    align="left"
+                    guideTab="legacy"
+                    items={[
+                      '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다.',
+                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다.',
+                      '타 5대 리그 96개 AI 구단도 유망주 폭풍 성장·AI 포텐 각성·AI↔AI 실전 이적으로 세대교체를 진행합니다.',
+                    ]}
+                  />
+                </div>
+                <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
                   은퇴 {off.agingReport.userRetirements.length}명
                 </span>
               </div>
@@ -386,10 +411,23 @@ export function OffseasonWizard() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Finance Settlement Card */}
             <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
-              <h2 className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-emerald-400" />
-                직전 시즌 재정 정산 (€850M 경제 기준)
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <Coins className="w-4 h-4 text-emerald-400 shrink-0" />
+                <h2 className="text-sm font-extrabold text-white">
+                  직전 시즌 재정 정산 (€850M 경제 기준)
+                </h2>
+                <InfoHelpButton
+                  title="Step 2 · 유지비 · 클래식 재계약 · 수석 코치"
+                  align="left"
+                  guideTab="legacy"
+                  items={[
+                    '직전 시즌 상금에서 16인 스쿼드 유지비를 차감해 오프시즌 순유입 현금이 정산됩니다(적자 시 파산 없이 유입 €0M).',
+                    '훈련장/실전 각성으로 직접 키운 OVR 상승분은 유지비가 50% 감면되어 육성 구단이 유리합니다.',
+                    '시대별 클래식은 노화 대신 1시즌 계약이 만료되므로 현금 재계약 또는 FA 복귀를 선택하세요.',
+                    '직전 시즌 수석 코치 계약이 종료되며, 새 시즌을 함께할 수석 코치를 3명 중 1명 새로 선임해야 다음 단계로 이동합니다.',
+                  ]}
+                />
+              </div>
               <div className="space-y-1.5 text-xs tabular-nums">
                 <div className="flex justify-between text-slate-300">
                   <span>리그 순위 상금 ({off.finance.leagueRank}위)</span>
@@ -639,10 +677,22 @@ export function OffseasonWizard() {
           <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                  <UserPlus className="w-4 h-4 text-emerald-400" />
-                  유스 아카데미 성골 원석 콜업 (무료 · 1명 승격 또는 건너뛰기)
-                </h2>
+                <div className="flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <h2 className="text-sm font-extrabold text-white">
+                    유스 아카데미 성골 원석 콜업 (무료 · 1명 승격 또는 건너뛰기)
+                  </h2>
+                  <InfoHelpButton
+                    title="Step 3 · 광폭 성골 유스 (OVR 66~82)"
+                    align="left"
+                    guideTab="legacy"
+                    items={[
+                      '17~18세 성골 유스 원석 3명 중 1명을 무료로 승격하거나 건너뛸 수 있습니다.',
+                      'OVR 66~69 미완성 원석부터 드문 확률의 80~82 세대급 초신성까지 폭넓게 등장하며, 훈련장 집중 육성과 오프시즌 성장 잠재력이 높습니다.',
+                      '16명 만석 상태라면 기존 선수 1명 방출이 필요하며, 팀의 유일한 골키퍼(GK)는 방출할 수 없습니다.',
+                    ]}
+                  />
+                </div>
                 <p className="text-xs text-slate-400 mt-0.5 break-keep">
                   60대 미완성 원석부터 희귀 80초반 세대급 초신성까지 폭넓게 등장합니다.
                 </p>
@@ -876,15 +926,28 @@ export function OffseasonWizard() {
           <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <h2 className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-emerald-400" />
-                  여름 프리시즌 이적시장 ·{' '}
-                  {totalCount < 16
-                    ? `빈자리 ${16 - totalCount}명 (현금 단독 영입 모드)`
-                    : '16/16 정원 충족 (1:1 트레이드 모드)'}
-                </h2>
+                <div className="flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <h2 className="text-sm font-extrabold text-white">
+                    여름 프리시즌 이적시장 ·{' '}
+                    {totalCount < 16
+                      ? `빈자리 ${16 - totalCount}명 (현금 단독 영입 모드)`
+                      : '16/16 정원 충족 (1:1 트레이드 모드)'}
+                  </h2>
+                  <InfoHelpButton
+                    title="Step 4 · 여름 이적 · 적응기 1경기 · 긴급 백업"
+                    align="left"
+                    guideTab="transfer"
+                    items={[
+                      '빈자리(16명 미만)가 있으면 우리 선수 방출 없이 현금 단독 영입이 가능하며, 16명이 채워지면 1:1 트레이드 모드로 자동 전환됩니다.',
+                      '여름 프리시즌 영입생의 적응기는 시즌 중(3경기)보다 완화된 1경기만 적용됩니다.',
+                      'OVR 84+·급매 타깃 협상 시 라이벌 빅클럽의 🚨 하이재킹이 발생할 수 있으며, 🔒 NFS·은퇴 예정 노장은 영입 불가입니다.',
+                      '자금이 부족하거나 협상에 실패해 16명을 채우지 못한 경우, 우측 [무료 구단 백업/FA 긴급 충원 (OVR 73~75)]으로 언제든 개막 가능합니다.',
+                    ]}
+                  />
+                </div>
                 <p className="text-[11px] text-slate-400 break-keep">
-                  남은 협상 기회 {off.summerAttemptsRemaining}/{off.summerMaxAttempts}회 · 프리시즌 영입생 적응기 1경기 · NFS 핵심 에이스 & 은퇴 예정 잠금 적용
+                  남은 협상 기회 {off.summerAttemptsRemaining}/{off.summerMaxAttempts}회 · 프리시즌 영입생 적응기 1경기 · NFS 핵심 에이스 &amp; 은퇴 예정 잠금 적용
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

@@ -14,6 +14,7 @@ import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 
 const LEAGUE_POOL_OPTIONS: { id: LeagueId; label: string; clubsCount: number }[] =
   LEAGUES.map((l) => ({
@@ -86,11 +87,21 @@ export function FormationSelect() {
           {/* Draft & Transfer League Pool Checkboxes */}
           <section className="rounded-2xl border border-slate-800 bg-[#101822] p-4 sm:p-5 shadow-xl space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Filter className="w-4 h-4 text-emerald-400 shrink-0" />
-                <h2 className="text-sm font-extrabold text-white">
+                <h2 className="text-sm font-extrabold text-white truncate">
                   드래프트 선수 풀 리그 선택
                 </h2>
+                <InfoHelpButton
+                  title="드래프트 풀 & 글로벌 랭킹 공정성"
+                  align="left"
+                  guideTab="legacy"
+                  items={[
+                    '드래프트 룰렛에 등장할 유럽 리그 범위를 고릅니다 (참가할 리그는 드래프트 후 별도 선택).',
+                    '5대 리그 전체(96구단)를 모두 체크해야 단일 시즌(일일 TOP 20·주간 TOP 10)과 3시즌 왕조(주간 TOP 30) 글로벌 랭킹에 등록할 수 있습니다.',
+                    '일부 리그만 골라도 개인 명예의 전당과 왕조 아카이브에는 정상 저장됩니다.',
+                  ]}
+                />
               </div>
               {selectedLeagues.length < LEAGUE_POOL_OPTIONS.length && (
                 <button
@@ -98,7 +109,7 @@ export function FormationSelect() {
                   onClick={() =>
                     setDraftLeaguePool(LEAGUE_POOL_OPTIONS.map((l) => l.id))
                   }
-                  className="text-[11px] font-bold text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-[11px] font-bold text-emerald-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
                   전체 선택
                 </button>
@@ -145,7 +156,7 @@ export function FormationSelect() {
                     }`}
                   >
                     선택 풀: {selectedLeagues.length}개 리그 · {totalSelectedClubs}구단
-                    {isFullFiveLeagueDraftPool(selectedLeagues) && ' · 일일 랭킹 가능'}
+                    {isFullFiveLeagueDraftPool(selectedLeagues) && ' · 글로벌 랭킹(단일·왕조) 가능'}
                   </span>
                 ) : (
                   <span className="text-rose-400 font-bold">
@@ -159,9 +170,9 @@ export function FormationSelect() {
                   role="alert"
                   className="rounded-xl border border-rose-500/50 bg-rose-500/12 px-3 py-2 text-[11px] font-bold text-rose-400 leading-relaxed break-keep"
                 >
-                  ⚠️ 5대 리그 드래프트 풀을 모두 체크하지 않으면 공정성을 위해 개인 명예의 전당 기록만 가능하며,{' '}
+                  ⚠️ 5대 리그 드래프트 풀을 모두 체크하지 않으면 공정성을 위해 개인 명예의 전당·왕조 아카이브만 가능하며,{' '}
                   <span className="text-rose-300 underline underline-offset-2">
-                    일일 랭킹 제출은 불가
+                    글로벌 단일·왕조 랭킹 제출은 불가
                   </span>
                   합니다.
                 </div>

@@ -12,14 +12,38 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.0.1';
+export const CURRENT_APP_VERSION = 'v11.0.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.0.2',
+    codename: '입문 튜토리얼 최신화 & 전 핵심 화면 입문자용 ? 도움말 완비',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '입문 튜토리얼(SoloVisualTutorialModal)의 구버전 수치·규칙을 v11.0 기준(€850M·훈련장 2슬롯/시너지 4선+·2D 터치라인·뉴스·3시즌 왕조)으로 전수 현행화하고, 오프시즌 4단계·주간 왕조 랭킹·시즌 결산·뉴스·2D 터치라인·드림 매치·드래프트 풀 등 입문자가 헷갈리기 쉬운 곳곳에 클릭형 ? 도움말 버튼을 배치했습니다.',
+    sections: [
+      {
+        category: '1. 입문 튜토리얼 전수 현행화 (`SoloVisualTutorialModal.tsx`)',
+        items: [
+          '**구버전 수치·규칙 교정**: 드래프트 예산 표기(`€950M` 잔재 → `€850M` 동적 동기화 · 프리뷰 이월 계산 보정) 및 포텐 각성 기준을 현행 **도트 훈련장 2슬롯 · OVR ≤89 · 시너지 4선+ 필수 공명 · 저OVR 최대 +10 대각성**으로 갱신했습니다.',
+          '**신규 시스템 통합**: 2D 터치라인 개입(전담 마크 · 3단 템포), 상단 `📰 뉴스` 스포일러/여론, 그리고 **Step 6 「3시즌 왕조 4단계 오프시즌 & ? 도움말」** 슬라이드를 추가했습니다.',
+        ],
+      },
+      {
+        category: '2. 게임 내 핵심 화면 입문자용 ? 도움말 신설·갱신 (`OffseasonWizard.tsx`, `SeasonSummary.tsx`, `DynastyRankingPanel.tsx`, `NewsFeedModal.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`, `FormationSelect.tsx`, `DraftScreen.tsx`, `TransferMarketModal.tsx`, `LegacyHubModal.tsx`, `TrainingGroundTab.tsx`)',
+        items: [
+          '**신규 ? 도움말 11곳 추가**: 오프시즌 4단계(상단 종합 + Step 1 성적 연동 에이징/꿈틀 스텝업 · Step 2 유지비/각성 50% 감면/클래식/코치 · Step 3 광폭 66~82 유스 · Step 4 현금 영입/1경기 적응기/긴급 백업), 시즌 결산 `[다음 시즌 왕조 이어가기]`, 주간 글로벌 왕조 랭킹 TOP 30, 뉴스 브리핑, 2D 터치라인 개입 바, 드림 매치(셀프 매치 포함), 드래프트 5대 리그 풀 공정성에 클릭형 `?` 팝오버를 배치했습니다.',
+          '**기존 ? 도움말 최신화**: 드래프트 `각성`, 이적시장 `규칙`(NFS · 은퇴 예정 · 하이재킹 · 적응기 · 클래식 FA +12%p), 명예의 전당 `랭킹 격리`, 훈련장 `왕조 연계` 안내를 v11.0 현행 엔진과 100% 일치시켰습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.0.1',
     codename: '3시즌 왕조 전용 도트 히어로 일러스트 & 업데이트 공지 팝업 리뉴얼',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '첫 화면 업데이트 공지 팝업(WhatsNewModal)에 유저 커스텀 감독·구단 깃발과 S1→S2→S3 쓰리핏 빅이어·황금 왕관이 등장하는 전용 고밀도 도트 일러스트와 3시즌 왕조 도전 공지 문구를 추가했습니다.',
     sections: [

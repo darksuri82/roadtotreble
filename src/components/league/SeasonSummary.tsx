@@ -51,6 +51,7 @@ import {
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
 import { buildDynastyHallOfFameEntryFromState } from '../../store/dynastyReducerHelpers';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import type {
   BestXiEntry,
   Club,
@@ -752,17 +753,29 @@ export function SeasonSummary() {
                 !canStartUcl &&
                 Boolean(season.ucl?.completed) &&
                 (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) < 3 && (
-                  <button
-                    id="continue-dynasty-offseason-btn"
-                    type="button"
-                    onClick={enterDynastyOffseason}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
-                  >
-                    <Crown className="w-4 h-4" />
-                    다음 시즌 왕조 이어가기 (시즌{' '}
-                    {(season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) + 1}
-                    /3)
-                  </button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      id="continue-dynasty-offseason-btn"
+                      type="button"
+                      onClick={enterDynastyOffseason}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
+                    >
+                      <Crown className="w-4 h-4" />
+                      다음 시즌 왕조 이어가기 (시즌{' '}
+                      {(season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) + 1}
+                      /3)
+                    </button>
+                    <InfoHelpButton
+                      title="3시즌 왕조 커리어 & 랭킹 격리 안내"
+                      align="right"
+                      guideTab="legacy"
+                      items={[
+                        '지금의 스쿼드와 자금을 이끌고 에이징·재정 정산·성골 유스·여름 이적시장 4단계 오프시즌을 거쳐 딱 3시즌 완결형 왕조에 도전합니다.',
+                        '시즌 1 기록은 단일 명예의 전당(일일 TOP 20·주간 TOP 10)에 안전히 보존되며, 3시즌 완주 시 별도 글로벌 주간 왕조 랭킹(TOP 30)에 등록됩니다.',
+                        '오프시즌에는 노화·은퇴·유지비 압박으로 전력이 약해질 수 있어 현명한 세대교체와 육성이 중요합니다.',
+                      ]}
+                    />
+                  </div>
                 )}
 
               {/* v11.0.0: Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}

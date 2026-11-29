@@ -545,9 +545,10 @@ export function TrainingGroundTab({
 
           {/* Concise Rule Notes */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
-            <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0%)</span>
+            <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
             <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
-            <span>• 슬롯 교체 시 기존 숙련도(%) 그대로 보존</span>
+            <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장</span>
+            <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
           </div>
         </div>
       )}

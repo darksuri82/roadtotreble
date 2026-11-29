@@ -5,6 +5,15 @@
 
 ---
 
+## v11.0.2 — 입문 튜토리얼 최신화 & 전 핵심 화면 입문자용 ? 도움말 완비
+
+- **입문 튜토리얼 현행화 (`SoloVisualTutorialModal.tsx`)**:
+  - `€950M` 잔재 → `€850M` 동적 동기화, 프리뷰 이월 계산 보정, 도트 훈련장 2슬롯 · OVR ≤89 · 시너지 4선+ 필수 공명 · 저OVR 최대 +10 대각성, 2D 터치라인 개입, 상단 `📰 뉴스`, Step 6 「3시즌 왕조 4단계 오프시즌 & ? 도움말」을 반영했습니다.
+- **인게임 입문자용 `?` 도움말 완비 (`OffseasonWizard.tsx`, `SeasonSummary.tsx`, `DynastyRankingPanel.tsx`, `NewsFeedModal.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`, `FormationSelect.tsx`, `DraftScreen.tsx`, `TransferMarketModal.tsx`, `LegacyHubModal.tsx`, `TrainingGroundTab.tsx`)**:
+  - 오프시즌 4단계(상단 종합 + Step 1~4 각 단계별), 시즌 결산 왕조 이어가기, 주간 왕조 랭킹 TOP 30, 뉴스 브리핑, 2D 터치라인 개입, 드림 매치/셀프 매치, 드래프트 5대 리그 풀 공정성에 클릭형 `?` (`InfoHelpButton`)을 신설하고, 드래프트·이적시장·명예의 전당·훈련장의 기존 도움말을 v11.0 현행 규칙으로 전면 동기화했습니다.
+
+---
+
 ## v11.0.1 — 3시즌 왕조 전용 도트 히어로 일러스트 & 업데이트 공지 팝업 리뉴얼
 
 - **3시즌 왕조 도트 일러스트 & 공지 팝업 업그레이드 (`DynastyHeroBannerSvg.tsx`, `WhatsNewModal.tsx`, `patchNotes.ts`)**:

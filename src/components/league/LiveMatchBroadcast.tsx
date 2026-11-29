@@ -46,6 +46,7 @@ import {
 } from '../../engine/unifiedTacticsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import type {
   ChemistryResult,
   FormationId,
@@ -1659,6 +1660,16 @@ export function LiveMatchBroadcast({
               ? `마크 중`
               : '에이스 마크'}
           </button>
+          <InfoHelpButton
+            title="2D 터치라인 개입 (템포 · 전담 마크)"
+            align="right"
+            guideTab="match"
+            items={[
+              '🔒 잠그기: 라인을 낮춰 실점 억제·체력 절약(×0.78) 대신 역습·득점 기회가 감소합니다.',
+              '🔥 총공세: 전방 압박과 박스 침투를 극대화하지만 체력 소모(×1.38)와 뒷공간 위험이 커집니다.',
+              '🎯 에이스 마크: 상대 FW/MF 1명을 우리 DF/CDM이 밀착 봉쇄해 위협도를 크게 줄이는 대신 담당자 체력이 더 빨리 소모(×1.32)됩니다.',
+            ]}
+          />
         </div>
       </div>
 

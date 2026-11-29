@@ -59,6 +59,7 @@ import {
   buildSquadSnapshotFromHofEntry,
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import type {
   DraftState,
   FormationId,
@@ -1705,13 +1706,25 @@ export function DreamMatchArena() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-white">
-                {opponentCategory === 'historical'
-                  ? '1단계 · 역대 최강 클럽 선택'
-                  : opponentCategory === 'era_xi'
-                    ? '1단계 · 역대 년도별 올스타 베스트 11 선택'
-                    : '1단계 · 내 명예의 전당 / 왕조 팀 선택 (셀프 드림매치)'}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold text-white">
+                  {opponentCategory === 'historical'
+                    ? '1단계 · 역대 최강 클럽 선택'
+                    : opponentCategory === 'era_xi'
+                      ? '1단계 · 역대 년도별 올스타 베스트 11 선택'
+                      : '1단계 · 내 명예의 전당 / 왕조 팀 선택 (셀프 드림매치)'}
+                </h2>
+                <InfoHelpButton
+                  title="드림 매치 & 셀프 드림 매치 안내"
+                  align="left"
+                  guideTab="legacy"
+                  items={[
+                    '진행 중인 정규 시즌 세이브를 건드리지 않고 독립 실행되는 단판 2D 챌린지입니다 (90분 무승부 시 연장·승부차기).',
+                    '역대 최강 24팀 · 년도별 베스트 11(60s~10s) · 글로벌/주간 왕조 랭킹 팀뿐 아니라 [내 명전 팀] 탭에서 과거 내 팀과 셀프 대결도 가능합니다.',
+                    '2단계에서 내 명예의 전당/진행 중 팀을 불러오거나 즉석 16인 드림 드래프트로 출전할 수 있습니다.',
+                  ]}
+                />
+              </div>
               <p className="text-xs text-slate-400 break-keep">
                 {opponentCategory === 'historical'
                   ? '모든 역대 강팀은 실제 전성기 선발 11명 + 핵심 벤치와 명장 전술·세부 능력치로 구현되어 있습니다.'

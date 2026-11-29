@@ -9,6 +9,7 @@ import {
 import { useEffect } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { SeasonNewsFeedState } from '../../types/dynasty';
+import { InfoHelpButton } from './InfoHelpButton';
 
 interface NewsFeedModalProps {
   open: boolean;
@@ -79,6 +80,16 @@ export function NewsFeedModal({
             <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
               {clubName}
             </span>
+            <InfoHelpButton
+              title="리그 뉴스 · 여론 활용법"
+              align="left"
+              guideTab="legacy"
+              items={[
+                '매 라운드 현지 언론 속보와 팬 커뮤니티 베스트 댓글 2~4건이 자동 갱신됩니다.',
+                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 등 실전 스포일러를 미리 확인할 수 있습니다.',
+                '훈련장 ⚡꿈틀 근접 원석 소식과 AI의 전술 파훼 경고가 뜨면 스쿼드/전술 탭에서 바로 대응해 보세요.',
+              ]}
+            />
           </div>
           <button
             type="button"
