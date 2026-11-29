@@ -134,7 +134,10 @@ import {
   evaluateStaffCoachEffect,
   rollMidSeasonStaffCoachOffers,
 } from '../engine/staffCoachEngine';
-import { MAX_MATCH_SUBS } from '../engine/staminaEngine';
+import {
+  appendTouchlineSegment,
+  MAX_MATCH_SUBS,
+} from '../engine/staminaEngine';
 import {
   applyRoundResults,
   createInitialPlayerStatsMap,
@@ -4393,6 +4396,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters,
           liveSubs: halftime.liveSubs ?? [],
           touchlineDirectives: halftime.touchlineDirectives,
+          touchlineTimeline: halftime.touchlineTimeline,
         },
       });
 
@@ -4599,6 +4603,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters,
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
+          touchlineTimeline: halftime.touchlineTimeline,
         },
       });
 
@@ -4632,7 +4637,21 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const { minute, directives, firstHalfStarters, halftimeSubIds } =
         action.payload;
 
-      // In locker rooms (halftime / ET breaks), just persist the directive for kickoff
+      const effectiveChangeMinute =
+        halftime.phase === 'halftime'
+          ? 45
+          : halftime.phase === 'extra_time_break'
+            ? 90
+            : halftime.phase === 'extra_time_ht'
+              ? 105
+              : minute;
+      const nextTimeline = appendTouchlineSegment(
+        halftime.touchlineTimeline,
+        effectiveChangeMinute,
+        directives,
+      );
+
+      // In locker rooms (halftime / ET breaks), just persist the directive & timeline for kickoff
       if (
         halftime.phase === 'halftime' ||
         halftime.phase === 'extra_time_break' ||
@@ -4646,6 +4665,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             liveHalftime: {
               ...halftime,
               touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
             },
           },
         };
@@ -4741,6 +4761,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         firstHalfStarters,
         liveSubs: allSubsSoFar,
         touchlineDirectives: directives,
+        touchlineTimeline: nextTimeline,
       };
 
       const homeClub = clubsById[halftime.homeTeamId];
@@ -4765,6 +4786,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             liveHalftime: {
               ...updatedHalftime,
               touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
             },
           },
         };
@@ -4772,7 +4794,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (halftime.phase === 'second_half' && halftime.fullMatchResult) {
         const updatedResult = resimulateRemainingSecondHalf({
-          halftime: { ...halftime, touchlineDirectives: directives },
+          halftime: {
+            ...halftime,
+            touchlineDirectives: directives,
+            touchlineTimeline: nextTimeline,
+          },
           currentResult: halftime.fullMatchResult,
           fromMinute: minute,
           newSubs: [],
@@ -4790,6 +4816,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             liveHalftime: {
               ...halftime,
               touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
               fullMatchResult: updatedResult,
             },
           },
@@ -4802,7 +4829,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       ) {
         const endMinute: 105 | 120 = halftime.phase === 'extra_time' ? 105 : 120;
         const updatedEtResult = resimulateRemainingExtraTime({
-          halftime: { ...halftime, touchlineDirectives: directives },
+          halftime: {
+            ...halftime,
+            touchlineDirectives: directives,
+            touchlineTimeline: nextTimeline,
+          },
           currentResult: halftime.fullMatchResult,
           fromMinute: minute,
           endMinute,
@@ -4819,6 +4850,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             liveHalftime: {
               ...halftime,
               touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
               ...(halftime.phase === 'extra_time'
                 ? { etFirstHalfResult: updatedEtResult }
                 : {}),
@@ -4835,6 +4867,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveHalftime: {
             ...halftime,
             touchlineDirectives: directives,
+            touchlineTimeline: nextTimeline,
           },
         },
       };
@@ -4965,6 +4998,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
+          touchlineTimeline: halftime.touchlineTimeline,
         },
         extraTimeSubIds: extraSubIds,
       });
@@ -5090,6 +5124,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
+          touchlineTimeline: halftime.touchlineTimeline,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,

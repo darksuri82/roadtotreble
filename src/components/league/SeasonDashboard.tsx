@@ -3,6 +3,7 @@ import {
   Award,
   Calendar,
   Check,
+  Dumbbell,
   FastForward,
   Globe,
   Play,
@@ -88,8 +89,9 @@ import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { MatchReportPanel } from './MatchReportPanel';
 import { SquadManagerModal } from './SquadManagerModal';
 import { StandingsTable } from './StandingsTable';
+import { TrainingGroundTab } from './TrainingGroundTab';
 
-type SeasonTab = 'match' | 'cup' | 'squad' | 'standings' | 'transfer';
+type SeasonTab = 'match' | 'cup' | 'squad' | 'training' | 'standings' | 'transfer';
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
 type SkipFlowState = 'idle' | 'running' | 'paused_for_transfer' | 'prompt_resume';
 type LiveAutoResumeReason = 'cup' | 'live_match' | 'transfer' | 'injury';
@@ -134,6 +136,7 @@ export function SeasonDashboard() {
     commitLiveMatch,
     simulateSingleMatchInstant,
     markCupCelebrated,
+    toggleFocusedDevelopmentPlayer,
   } = useGame();
 
   const [activeTab, setActiveTab] = useState<SeasonTab>('match');
@@ -684,6 +687,11 @@ export function SeasonDashboard() {
     quickSkipModalOpen ||
     liveTickerPlaying;
 
+  const focusedDevCount = (season.focusedDevelopmentPlayerIds ?? []).length;
+  const activePremonitionCount = Object.keys(
+    season.awakeningPremonitions ?? {},
+  ).length;
+
   const navTabs: { id: SeasonTab; label: string; icon: React.ReactNode; badge?: string }[] = [
     {
       id: 'match',
@@ -698,6 +706,17 @@ export function SeasonDashboard() {
       badge: isNextCupMatch ? 'NOW' : undefined,
     },
     { id: 'squad', label: '스쿼드/전술', icon: <Users className="w-3.5 h-3.5" /> },
+    {
+      id: 'training',
+      label: '훈련장',
+      icon: <Dumbbell className="w-3.5 h-3.5" />,
+      badge:
+        activePremonitionCount > 0
+          ? '⚡'
+          : focusedDevCount > 0
+            ? `${focusedDevCount}/2`
+            : undefined,
+    },
     { id: 'standings', label: '순위/기록', icon: <Trophy className="w-3.5 h-3.5" /> },
     {
       id: 'transfer',
@@ -1310,6 +1329,25 @@ export function SeasonDashboard() {
                 }
               : undefined
           }
+        />
+      )}
+
+      {/* TAB 2.5: 전용 훈련장 (집중 육성 & 포텐 각성 가이드) */}
+      {activeTab === 'training' && (
+        <TrainingGroundTab
+          starters={state.starters}
+          bench={state.bench}
+          formation={state.formation}
+          chemistry={chemistry}
+          managerTraitId={state.manager.traitId}
+          staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+          focusedPlayerIds={season.focusedDevelopmentPlayerIds ?? []}
+          awakeningProgressByPlayerId={season.awakeningProgressByPlayerId ?? {}}
+          awakeningPremonitions={season.awakeningPremonitions ?? {}}
+          awakenedPlayers={season.awakenedPlayers ?? {}}
+          allPlayerStats={season.allPlayerStats}
+          onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
+          onInspectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         />
       )}
 

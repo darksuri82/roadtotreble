@@ -48,8 +48,8 @@ export const AWAKENING_SUPERSTAR_OVR_THRESHOLD = 88;
 export const AWAKENING_SUPERSTAR_MAX_GAIN = 2;
 export const AWAKENING_SUPERSTAR_RATE_MULT = 0.04; // 1/25th of normal rate
 export const AWAKENING_OVR_HARD_CAP = 94;
-export const AWAKENING_MIN_SEASON_MATCH = 6;
-export const AWAKENING_MIN_APPEARANCES = 4;
+export const AWAKENING_MIN_SEASON_MATCH = 8;
+export const AWAKENING_MIN_APPEARANCES = 6;
 export const AWAKENING_SECOND_COUNT_MULT = 0.78;
 export const AWAKENING_THIRD_COUNT_MULT = 0.48;
 export const AWAKENING_THIRD_PLUS_MULT = 0.05; // 4th+ strong attenuation (kept exported name for backward compatibility)
@@ -73,6 +73,136 @@ export function isEligibleForFocusedDevelopment(
     !existingAwakenedPlayers?.[player.id] &&
     player.ovr <= FOCUSED_DEVELOPMENT_MAX_OVR
   );
+}
+
+export interface FocusedDevConditionSummary {
+  isStarter: boolean;
+  isNaturalPos: boolean;
+  hasManagerFit: boolean;
+  neighborBonus: number;
+  hasStrongSynergy: boolean;
+  hasAnySynergy: boolean;
+  hasCoachBoost: boolean;
+  /** Number of core conditions met out of 3: natural pos, manager fit, neighbor synergy >= 1 */
+  metCoreCount: number;
+  /** True if player has enough support conditions to cross from 99% -> Premonition (100%) */
+  canReachPremonition: boolean;
+  /** Human-readable pace label for the Training Ground UI */
+  paceLabel: '최상 (쾌속 육성)' | '양호 (표준 육성)' | '저속 (조건 보강 필요)' | '벤치 대기';
+  paceTone: 'emerald' | 'sky' | 'amber' | 'slate';
+}
+
+export function evaluateFocusedDevConditionStatus(params: {
+  player: Player;
+  slotIndex: number | null; // null if on bench
+  formation: FormationId;
+  slotSynergy?: PlayerSlotSynergy | null;
+  managerTraitId: ManagerTraitId | null;
+  staffCoachId?: StaffCoachId | null;
+  seasonAvgRating?: number;
+}): FocusedDevConditionSummary {
+  const {
+    player,
+    slotIndex,
+    formation,
+    slotSynergy,
+    managerTraitId,
+    staffCoachId,
+    seasonAvgRating = 0,
+  } = params;
+
+  const isStarter = slotIndex !== null && slotIndex >= 0;
+  let isNaturalPos = false;
+  if (isStarter) {
+    const fCfg = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
+    const slot = fCfg.slots[slotIndex];
+    if (slot) {
+      const fit = evaluatePositionFit(
+        player,
+        slot.subPosition,
+        managerTraitId,
+        slot.alternateSubPositions,
+      );
+      isNaturalPos = fit.penalty === 0;
+    }
+  }
+
+  const hasManagerFit = evaluateManagerPlayerSynergy(player, managerTraitId).isMatch;
+  const neighborBonus = isStarter ? (slotSynergy?.neighborBonus ?? 0) : 0;
+  const hasAnySynergy = neighborBonus >= 1;
+  const hasStrongSynergy = neighborBonus >= 2;
+  const hasCoachBoost = staffCoachId === 'sys_potential_dev';
+
+  const metCoreCount =
+    (isNaturalPos ? 1 : 0) +
+    (hasManagerFit ? 1 : 0) +
+    (hasAnySynergy ? 1 : 0);
+
+  const ovrOffset =
+    player.ovr <= 77 ? 0.45 : player.ovr <= 80 ? 0.3 : player.ovr <= 83 ? 0.15 : 0;
+  const seasonAdjAvg = seasonAvgRating > 0 ? seasonAvgRating + ovrOffset * 0.7 : 0;
+  const canReachPremonition =
+    hasManagerFit || hasAnySynergy || seasonAdjAvg >= 7.35;
+
+  if (!isStarter) {
+    return {
+      isStarter: false,
+      isNaturalPos: false,
+      hasManagerFit,
+      neighborBonus: 0,
+      hasStrongSynergy: false,
+      hasAnySynergy: false,
+      hasCoachBoost,
+      metCoreCount: hasManagerFit ? 1 : 0,
+      canReachPremonition,
+      paceLabel: '벤치 대기',
+      paceTone: 'slate',
+    };
+  }
+
+  if (isNaturalPos && hasManagerFit && hasAnySynergy) {
+    return {
+      isStarter: true,
+      isNaturalPos,
+      hasManagerFit,
+      neighborBonus,
+      hasStrongSynergy,
+      hasAnySynergy,
+      hasCoachBoost,
+      metCoreCount,
+      canReachPremonition,
+      paceLabel: '최상 (쾌속 육성)',
+      paceTone: 'emerald',
+    };
+  }
+  if (isNaturalPos && (hasManagerFit || hasAnySynergy)) {
+    return {
+      isStarter: true,
+      isNaturalPos,
+      hasManagerFit,
+      neighborBonus,
+      hasStrongSynergy,
+      hasAnySynergy,
+      hasCoachBoost,
+      metCoreCount,
+      canReachPremonition,
+      paceLabel: '양호 (표준 육성)',
+      paceTone: 'sky',
+    };
+  }
+  return {
+    isStarter: true,
+    isNaturalPos,
+    hasManagerFit,
+    neighborBonus,
+    hasStrongSynergy,
+    hasAnySynergy,
+    hasCoachBoost,
+    metCoreCount,
+    canReachPremonition,
+    paceLabel: '저속 (조건 보강 필요)',
+    paceTone: 'amber',
+  };
 }
 
 export function buildPremonitionTriggerHint(position: Position): string {
@@ -809,48 +939,72 @@ export function evaluatePostMatchAwakening(
       const posPen = positionPenaltyByPlayerId.get(p.id) ?? 0;
       const mgrFit = evaluateManagerPlayerSynergy(p, managerTraitId);
       const cond = conditionMap?.[p.id];
+      const st = allPlayerStats[p.id];
 
-      let delta = mins >= 65 ? 11 : 7;
-      if (posPen === 0) delta += 6;
-      else if (posPen >= -3) delta += 1;
-      else delta -= 4;
+      // Balanced cultivation pace:
+      // - Natural position alone (0 synergy, no manager fit) barely creeps (+1..2/match)
+      // - 1 support condition + solid play -> ~5..7/match (~16-20 matches to premonition)
+      // - Full setup (natural pos + manager fit + neighbor synergy + good play) -> ~8..11/match (~11-15 matches)
+      let delta = mins >= 65 ? 2.5 : 1.0;
+      if (posPen === 0) delta += 1.5;
+      else if (posPen >= -3) delta += 0;
+      else delta -= 2.0;
 
       const nb = syn?.neighborBonus ?? 0;
-      if (nb >= 3) delta += 9;
-      else if (nb === 2) delta += 7;
-      else if (nb === 1) delta += 4;
+      if (nb >= 3) delta += 3.5;
+      else if (nb === 2) delta += 2.5;
+      else if (nb === 1) delta += 1.2;
 
-      if (mgrFit.isMatch) delta += 5;
-      if (rating >= 7.8) delta += 10;
-      else if (rating >= 7.4) delta += 7;
-      else if (rating >= 7.0) delta += 4;
-      else if (rating < 6.4) delta -= 2;
+      if (mgrFit.isMatch) delta += 2.5;
+      if (rating >= 8.0) delta += 4.5;
+      else if (rating >= 7.6) delta += 3.0;
+      else if (rating >= 7.3) delta += 1.8;
+      else if (rating >= 7.0) delta += 0.8;
+      else if (rating < 6.5) delta -= 1.0;
 
       if (
         goals + assists >= 1 ||
         (cleanSheet && (p.position === 'GK' || p.position === 'DF'))
       ) {
-        delta += 5;
+        delta += 2.0;
       }
-      if (cond?.injury) delta = Math.round(delta * 0.4);
+
+      const hasTacticalSupport = mgrFit.isMatch || nb >= 1;
+      if (!hasTacticalSupport) {
+        // Without manager fit or neighbor synergy, natural position alone cannot fast-track awakening
+        delta *= 0.45;
+        delta = Math.min(delta, rating >= 8.0 ? 4.0 : 2.5);
+      }
+
+      if (cond?.injury) delta *= 0.4;
       if (staffCoachId === 'sys_potential_dev') {
-        delta = Math.round(delta * 1.25);
+        delta *= 1.2;
       }
-      if (p.ovr <= 78) delta = Math.round(delta * 1.18);
-      else if (p.ovr <= 81) delta = Math.round(delta * 1.1);
+      if (p.ovr <= 78) delta *= 1.15;
+      else if (p.ovr <= 81) delta *= 1.08;
+
+      const roundedDelta = Math.max(1, Math.round(delta));
+      const ovrOffset =
+        p.ovr <= 77 ? 0.45 : p.ovr <= 80 ? 0.3 : p.ovr <= 83 ? 0.15 : 0;
+      const seasonAdjAvg =
+        st && st.appearances > 0 ? st.avgRating + ovrOffset * 0.7 : 0;
+      const meetsPremonitionSupportGate =
+        posPen === 0 && (hasTacticalSupport || seasonAdjAvg >= 7.35);
 
       const prevProg = nextProgressByPlayerId[p.id] ?? 0;
-      const updatedProg = clamp(
-        prevProg + Math.max(2, delta),
-        0,
-        PREMONITION_PROGRESS_THRESHOLD,
-      );
+      const maxCap = meetsPremonitionSupportGate
+        ? PREMONITION_PROGRESS_THRESHOLD
+        : PREMONITION_PROGRESS_THRESHOLD - 5; // Hold at 95% until real tactical/form condition is met
+      const updatedProg = clamp(prevProg + roundedDelta, 0, maxCap);
       nextProgressByPlayerId[p.id] = updatedProg;
 
+      const playerApps = st?.appearances ?? matchPlayedNumber;
       if (
         !premonitionTriggered &&
+        meetsPremonitionSupportGate &&
         updatedProg >= PREMONITION_PROGRESS_THRESHOLD &&
-        matchPlayedNumber >= 4
+        matchPlayedNumber >= AWAKENING_MIN_SEASON_MATCH &&
+        playerApps >= AWAKENING_MIN_APPEARANCES
       ) {
         const hintText = buildPremonitionTriggerHint(p.position);
         const range = getAwakeningExpectedGainRange(p.ovr);
@@ -1046,32 +1200,43 @@ export function evaluatePostMatchAwakening(
       const isDecisive =
         isMom || decisiveBigMatch || decisiveAttack || decisiveDefense;
 
+      const nb = syn?.neighborBonus ?? 0;
+      const hasTacticalSupport = mgrFit.isMatch || nb >= 1;
+
       if (isDecisive && positionPenalty >= -3 && !cond?.injury) {
-        const baseIgnite = 0.46;
-        const fitBoost = (mgrFit.isMatch ? 0.1 : 0) + ((syn?.neighborBonus ?? 0) >= 1 ? 0.08 : 0);
-        const coachBoost = staffCoachId === 'sys_potential_dev' ? 0.1 : 0;
-        const momBonus = isMom ? 0.12 : 0;
-        effectiveProb = clamp(
+        const baseIgnite = 0.18;
+        const fitBoost =
+          (mgrFit.isMatch ? 0.1 : 0) +
+          (nb >= 2 ? 0.1 : nb === 1 ? 0.05 : 0);
+        const coachBoost = staffCoachId === 'sys_potential_dev' ? 0.07 : 0;
+        const momBonus = isMom ? 0.08 : 0;
+        const supportScale = hasTacticalSupport ? 1.0 : 0.5;
+        const rawProb =
           (baseIgnite + fitBoost + coachBoost + momBonus) *
-            Math.max(0.65, teamCountMult),
-          0.35,
-          0.82,
-        );
+          supportScale *
+          Math.max(0.55, teamCountMult);
+        effectiveProb = hasTacticalSupport
+          ? clamp(rawProb, 0.16, 0.62)
+          : clamp(rawProb, 0.07, 0.18);
         if (isMom) decisivePremonitionReason = 'MOM 맹활약으로 잠재력 폭발';
         else if (decisiveBigMatch) decisivePremonitionReason = '강팀전 고평점 활약으로 잠재력 폭발';
         else if (consecutiveGA) decisivePremonitionReason = '연속 공격포인트로 잠재력 폭발';
         else if (decisiveDefense) decisivePremonitionReason = '철벽 수비·무실점 활약으로 잠재력 폭발';
-      } else if (rating >= 7.4 && positionPenalty === 0 && !cond?.injury) {
-        effectiveProb = clamp(0.16 * Math.max(0.65, teamCountMult), 0.1, 0.24);
+      } else if (
+        hasTacticalSupport &&
+        rating >= 7.5 &&
+        positionPenalty === 0 &&
+        !cond?.injury
+      ) {
+        effectiveProb = clamp(0.08 * Math.max(0.55, teamCountMult), 0.04, 0.1);
       }
     } else if (focusedModeActive) {
       if (isFocused && !inPremonition && !isHistoricMvpSeason) {
-        // Focused prospect still building up to premonition: keep direct pre-premonition pop low
-        // so the 3-stage arc (cultivation -> premonition popup -> explosion) plays out reliably.
-        effectiveProb *= 0.25;
+        // Focused prospect still building up to premonition: suppress premature pop so the 3-stage arc plays out properly
+        effectiveProb *= 0.18;
       } else if (!isFocused && !isStoryFocus && !isHistoricMvpSeason) {
         // Suppress random unfocused players from stealing awakening slots!
-        effectiveProb *= focusedSet.size > 0 ? 0.16 : 0.26;
+        effectiveProb *= focusedSet.size > 0 ? 0.14 : 0.24;
       }
     }
 

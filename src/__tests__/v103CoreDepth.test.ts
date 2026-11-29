@@ -33,7 +33,10 @@ import {
   stepPitchSim,
 } from '../engine/pitchSimEngine';
 import { buildTeamTacticalDoctrine } from '../engine/pitchTacticalParams';
-import { computePlayerStaminaPct } from '../engine/staminaEngine';
+import {
+  appendTouchlineSegment,
+  computePlayerStaminaPct,
+} from '../engine/staminaEngine';
 import {
   applyRoundResults,
   extractClubStintAsSeasonStats,
@@ -672,13 +675,13 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
       reasons: [] as string[],
     };
 
-    // Step 1: Progress crosses 100 -> triggers 1-time premonition alert
+    // Step 1: Progress crosses 100 -> triggers 1-time premonition alert (requires tactical support + >=8 matches)
     const step1 = evaluatePostMatchAwakening({
       starters,
       bench: [],
       formation: '4-3-3',
-      matchPlayedNumber: 10,
-      round: 10,
+      matchPlayedNumber: 12,
+      round: 12,
       competition: 'league',
       ratingsByPlayerId: { 'p-prospect': 7.9, 'p-unfocused': 7.4, 'cls-legend': 9.2 },
       goalsByPlayerId: { 'p-prospect': 1, 'cls-legend': 3 },
@@ -691,7 +694,7 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
       existingAwakenedPlayers: {},
       focusedPlayerIds: ['p-prospect'],
       existingPremonitions: {},
-      awakeningProgressByPlayerId: { 'p-prospect': PREMONITION_PROGRESS_THRESHOLD - 10 },
+      awakeningProgressByPlayerId: { 'p-prospect': PREMONITION_PROGRESS_THRESHOLD - 8 },
       rng: () => 0.99,
     });
 
@@ -701,13 +704,42 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
     expect(step1.premonitionAlert?.hintText.length).toBeGreaterThan(5);
     expect(step1.triggered).toBe(false);
 
-    // Step 2: In premonition + decisive big-match MOM performance -> high-confidence awakening explosion
+    // Natural-position-only player (0 synergy, no manager fit, mediocre season avg 6.9) creeps slowly & holds at 95%
+    const noSupportStats: Record<string, PlayerSeasonStats> = {
+      ...stats,
+      'p-unfocused': { ...stats['p-unfocused'], avgRating: 6.9, ratingSum: 8 * 6.9 },
+    };
+    const noSupportCheck = evaluatePostMatchAwakening({
+      starters,
+      bench: [],
+      formation: '4-3-3',
+      matchPlayedNumber: 12,
+      round: 12,
+      competition: 'league',
+      ratingsByPlayerId: { 'p-unfocused': 6.9 },
+      goalsByPlayerId: {},
+      assistsByPlayerId: {},
+      minutesByPlayerId: { 'p-unfocused': 90 },
+      cleanSheet: false,
+      allPlayerStats: noSupportStats,
+      slotSynergies: {},
+      managerTraitId: null,
+      existingAwakenedPlayers: {},
+      focusedPlayerIds: ['p-unfocused'],
+      existingPremonitions: {},
+      awakeningProgressByPlayerId: { 'p-unfocused': 94 },
+      rng: () => 0.99,
+    });
+    expect(noSupportCheck.premonitionTriggered).toBe(false);
+    expect(noSupportCheck.nextProgressByPlayerId?.['p-unfocused']).toBeLessThanOrEqual(95);
+
+    // Step 2: In premonition + decisive big-match MOM performance -> reliable awakening explosion for supported prospect
     const step2 = evaluatePostMatchAwakening({
       starters,
       bench: [],
       formation: '4-3-3',
-      matchPlayedNumber: 11,
-      round: 11,
+      matchPlayedNumber: 13,
+      round: 13,
       competition: 'league',
       ratingsByPlayerId: { 'p-prospect': 8.6, 'p-unfocused': 7.4, 'cls-legend': 9.5 },
       goalsByPlayerId: { 'p-prospect': 2 },
@@ -724,7 +756,7 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
       focusedPlayerIds: ['p-prospect'],
       existingPremonitions: { 'p-prospect': step1.newPremonition! },
       awakeningProgressByPlayerId: step1.nextProgressByPlayerId,
-      rng: () => 0.5, // comfortably below high-confidence decisive premonition trigger (~0.66)
+      rng: () => 0.3, // below balanced decisive premonition trigger (~0.36 without manager fit, ~0.46+ with fit)
     });
 
     expect(step2.triggered).toBe(true);
@@ -737,8 +769,8 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
       starters,
       bench: [],
       formation: '4-3-3',
-      matchPlayedNumber: 12,
-      round: 12,
+      matchPlayedNumber: 14,
+      round: 14,
       competition: 'league',
       ratingsByPlayerId: { 'p-unfocused': 7.5, 'cls-legend': 9.6 },
       goalsByPlayerId: { 'cls-legend': 3 },
@@ -1216,6 +1248,65 @@ describe('v10.3.0 Hotfix Regression: Round 19 (Window 2) StaffCoach <-> Transfer
     // Dashboards & FastSim must also pause cleanly on pendingPremonitionAlerts
     expect(seasonDashSrc).toContain('hasPendingPremonition');
     expect(fastSimSrc).toContain('hasPendingPremonition');
+  });
+
+  it('integrates in-match stamina monotonically across tempo/man-mark toggles (never heals or jumps retroactively)', () => {
+    // 0'~60' in all_out
+    const tlAllOut = appendTouchlineSegment(undefined, 0, {
+      tempo: 'all_out',
+      manMark: null,
+    });
+    const stamAt60BeforeSwitch = computePlayerStaminaPct({
+      staminaStat: 82,
+      subPosition: 'CM',
+      tactic: 'possession',
+      minutesPlayed: 60,
+      entryMinute: 0,
+      currentMinute: 60,
+      playerId: 'p-cm',
+      touchlineTimeline: tlAllOut,
+    });
+
+    // At minute 60, manager switches all_out -> park: stamina at minute 60 MUST NOT jump upward!
+    const tlSwitchedToPark = appendTouchlineSegment(tlAllOut, 60, {
+      tempo: 'park',
+      manMark: null,
+    });
+    const stamAt60AfterSwitch = computePlayerStaminaPct({
+      staminaStat: 82,
+      subPosition: 'CM',
+      tactic: 'possession',
+      minutesPlayed: 60,
+      entryMinute: 0,
+      currentMinute: 60,
+      playerId: 'p-cm',
+      touchlineTimeline: tlSwitchedToPark,
+    });
+    expect(stamAt60AfterSwitch).toBe(stamAt60BeforeSwitch);
+
+    // From 60' -> 85', switching to park drains slower than staying in all_out, yet NEVER increases stamina
+    const stamAt85Park = computePlayerStaminaPct({
+      staminaStat: 82,
+      subPosition: 'CM',
+      tactic: 'possession',
+      minutesPlayed: 85,
+      entryMinute: 0,
+      currentMinute: 85,
+      playerId: 'p-cm',
+      touchlineTimeline: tlSwitchedToPark,
+    });
+    const stamAt85StillAllOut = computePlayerStaminaPct({
+      staminaStat: 82,
+      subPosition: 'CM',
+      tactic: 'possession',
+      minutesPlayed: 85,
+      entryMinute: 0,
+      currentMinute: 85,
+      playerId: 'p-cm',
+      touchlineTimeline: tlAllOut,
+    });
+    expect(stamAt85Park).toBeLessThan(stamAt60AfterSwitch);
+    expect(stamAt85Park).toBeGreaterThan(stamAt85StillAllOut);
   });
 });
 

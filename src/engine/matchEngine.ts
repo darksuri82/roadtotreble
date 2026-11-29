@@ -23,6 +23,7 @@ import type {
   LiveHalftimeState,
   LiveSubRecord,
   LiveTouchlineDirectives,
+  LiveTouchlineSegment,
   MatchCompetitionType,
   MatchEvent,
   MatchPlayerRating,
@@ -98,6 +99,8 @@ export interface UserMatchContext {
   allowAutoSubs?: boolean;
   /** v10.3.0 Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** Piecewise timeline of touchline directives for monotonic stamina calculation */
+  touchlineTimeline?: LiveTouchlineSegment[];
 }
 
 export interface LiveTouchlineImpactResult {
@@ -874,6 +877,7 @@ function resolveMatchStrengths(params: {
       staffCoachId: ctx.staffCoachId,
       tempoMode: ctx.touchlineDirectives?.tempo ?? 'balanced',
       manMarkMarkerId: ctx.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+      touchlineTimeline: ctx.touchlineTimeline,
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;

@@ -533,11 +533,11 @@ export function PlayerDetailModal({
                   )}
               </div>
               {premonitionRec && (
-                <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-[10.5px]">
-                  <span className="font-extrabold text-amber-300 whitespace-nowrap">
-                    잠재력 꿈틀
+                <div className="rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-950/70 via-slate-900/90 to-cyan-950/60 px-2.5 py-1.5 text-[10.5px] shadow-[0_0_12px_-4px_rgba(139,92,246,0.55)]">
+                  <span className="font-black text-cyan-200 whitespace-nowrap">
+                    ⚡ 잠재력 꿈틀
                   </span>
-                  <span className="text-slate-300 ml-1.5 break-keep">
+                  <span className="text-slate-200 ml-1.5 break-keep">
                     {premonitionRec.hintText}
                   </span>
                 </div>

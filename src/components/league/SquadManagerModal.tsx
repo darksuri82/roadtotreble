@@ -497,8 +497,8 @@ export function SquadManagerModal({
                           <Diamond className="w-3 h-3 text-cyan-300 shrink-0" />
                         )}
                         {hasPremonition && (
-                          <span className="rounded bg-amber-500/20 border border-amber-400/45 px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
-                            꿈틀
+                          <span className="rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
+                            ⚡꿈틀
                           </span>
                         )}
                         {adaptRem > 0 && (

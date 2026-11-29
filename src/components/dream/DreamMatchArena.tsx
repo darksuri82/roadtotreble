@@ -51,6 +51,7 @@ import {
   simulateSecondHalf,
   USER_CLUB_ID,
 } from '../../engine/matchEngine';
+import { appendTouchlineSegment } from '../../engine/staminaEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import { buildGlobalClubForMatch } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
@@ -70,6 +71,7 @@ import type {
   LiveHalftimeState,
   LiveSubRecord,
   LiveTouchlineDirectives,
+  LiveTouchlineSegment,
   MatchResult,
   TacticId,
 } from '../../types/league';
@@ -708,6 +710,7 @@ export function DreamMatchArena() {
       liveSubs?: LiveSubRecord[];
       allowAutoSubs?: boolean;
       touchlineDirectives?: LiveTouchlineDirectives;
+      touchlineTimeline?: LiveTouchlineSegment[];
     }) => {
       const tacticToUse = overrides?.tactic ?? activeTactic;
       const currentStarters = starters.filter((p): p is Player => p !== null);
@@ -743,6 +746,7 @@ export function DreamMatchArena() {
         liveSubs: overrides?.liveSubs ?? [],
         allowAutoSubs: overrides?.allowAutoSubs ?? true,
         touchlineDirectives: overrides?.touchlineDirectives,
+        touchlineTimeline: overrides?.touchlineTimeline,
         opponentRank: 1,
       };
     },
@@ -1045,6 +1049,19 @@ export function DreamMatchArena() {
         firstHalfStarters,
         halftimeSubIds,
       }) => {
+        const effectiveChangeMinute =
+          liveHalftime.phase === 'halftime'
+            ? 45
+            : liveHalftime.phase === 'extra_time_break'
+              ? 90
+              : liveHalftime.phase === 'extra_time_ht'
+                ? 105
+                : minute;
+        const nextTimeline = appendTouchlineSegment(
+          liveHalftime.touchlineTimeline,
+          effectiveChangeMinute,
+          directives,
+        );
         if (
           liveHalftime.phase === 'halftime' ||
           liveHalftime.phase === 'extra_time_break' ||
@@ -1052,7 +1069,13 @@ export function DreamMatchArena() {
           liveHalftime.phase === 'penalties'
         ) {
           setLiveHalftime((prev) =>
-            prev ? { ...prev, touchlineDirectives: directives } : prev,
+            prev
+              ? {
+                  ...prev,
+                  touchlineDirectives: directives,
+                  touchlineTimeline: nextTimeline,
+                }
+              : prev,
           );
           return;
         }
@@ -1066,6 +1089,7 @@ export function DreamMatchArena() {
           liveSubs: liveHalftime.liveSubs ?? [],
           allowAutoSubs: false,
           touchlineDirectives: directives,
+          touchlineTimeline: nextTimeline,
         });
         if (liveHalftime.phase === 'first_half') {
           const updatedHt = resimulateRemainingFirstHalf({
@@ -1080,12 +1104,17 @@ export function DreamMatchArena() {
           setLiveHalftime({
             ...updatedHt,
             touchlineDirectives: directives,
+            touchlineTimeline: nextTimeline,
           });
           return;
         }
         if (liveHalftime.phase === 'second_half' && liveHalftime.fullMatchResult) {
           const updatedRes = resimulateRemainingSecondHalf({
-            halftime: { ...liveHalftime, touchlineDirectives: directives },
+            halftime: {
+              ...liveHalftime,
+              touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
+            },
             currentResult: liveHalftime.fullMatchResult,
             fromMinute: minute,
             newSubs: [],
@@ -1101,6 +1130,7 @@ export function DreamMatchArena() {
               ? {
                   ...prev,
                   touchlineDirectives: directives,
+                  touchlineTimeline: nextTimeline,
                   fullMatchResult: {
                     ...updatedRes,
                     competition: 'ucl',
@@ -1119,7 +1149,11 @@ export function DreamMatchArena() {
           const endMinute: 105 | 120 =
             liveHalftime.phase === 'extra_time' ? 105 : 120;
           const updatedEt = resimulateRemainingExtraTime({
-            halftime: { ...liveHalftime, touchlineDirectives: directives },
+            halftime: {
+              ...liveHalftime,
+              touchlineDirectives: directives,
+              touchlineTimeline: nextTimeline,
+            },
             currentResult: liveHalftime.fullMatchResult,
             fromMinute: minute,
             endMinute,
@@ -1134,6 +1168,7 @@ export function DreamMatchArena() {
               ? {
                   ...prev,
                   touchlineDirectives: directives,
+                  touchlineTimeline: nextTimeline,
                   ...(prev.phase === 'extra_time'
                     ? {
                         etFirstHalfResult: {

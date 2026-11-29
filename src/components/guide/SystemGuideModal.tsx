@@ -906,11 +906,16 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-1">
+            <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
-                <strong className="text-teal-300">집중 육성 지정 (최대 2명 · OVR 84 이하 현역) &amp; 전조 팝업:</strong>{' '}
-                스쿼드 관리 또는 선수 상세 모달에서 원석 최대 2명을 지정하면 주포지션·시너지·감독 궁합·출전 활약이 축적되어 1회성{' '}
-                <strong className="text-amber-300">잠재력 꿈틀</strong> 전조가 발동합니다. 전조 상태에서 강팀전 고평점·MOM·연속 공격포인트(수비/GK 클린시트·고평점)를 기록하면 높은 신뢰도로 각성이 폭발하며, 미지정 선수의 무작위 각성은 억제됩니다.
+                <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 84 이하 현역):</strong>{' '}
+                시즌 대시보드의 <strong className="text-white">[훈련장]</strong> 탭(또는 스쿼드·선수 상세)에서 유망주 최대 2명을 훈련장에 보낼 수 있습니다.
+                <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지</strong>를 함께 맞춰 출전·활약시키면 훈련 숙련도(0→100%)가 축적되며,{' '}
+                <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 개방됩니다. (주포지션만 맞고 시너지·감독 궁합이 모두 없으면 축적이 느리고 95%에서 정체됩니다.)
+              </div>
+              <div>
+                <strong className="text-cyan-300">전조 → 영구 각성 폭발 &amp; 미지정 선수 규칙:</strong>{' '}
+                ⚡ 꿈틀 상태에서 <strong className="text-white">강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점·고평점)</strong>를 기록하면 조건 완성도에 비례해 영구 각성이 발동합니다. 미지정 선수의 무작위 각성은 억제되나, 리그 MVP급 압도적 시즌 활약 시에는 자력 각성할 수 있습니다(클래식 0%, 시즌 보통 0~3명).
               </div>
               <div>
                 <strong className="text-amber-200">드래프트 프리뷰 표기 기준:</strong>{' '}

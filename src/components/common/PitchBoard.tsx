@@ -794,18 +794,20 @@ export const PitchBoard = memo(function PitchBoard({
                       : player
                         ? player.awakening
                           ? 'card-awakened-ember'
-                          : isLegend
-                            ? (eraMeta?.cardClass ??
-                              'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.38)]')
-                            : isSuperstar
-                              ? 'bg-gradient-to-b from-cyan-950/95 via-slate-900/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
-                              : isWorldclass
-                                ? 'bg-gradient-to-b from-sky-950/90 via-[#0e1726]/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
-                                : staminaPct !== null && staminaPct < 40
-                                  ? 'bg-[#221218]/95 border border-rose-500/70'
-                                  : staminaPct !== null && staminaPct < 55
-                                    ? 'bg-[#1f1710]/95 border border-amber-500/60'
-                                    : 'bg-[#0f1621]/95 border border-slate-700/75 hover:border-slate-500/80'
+                          : premonitionIdSet.has(player.id)
+                            ? 'card-premonition-aura'
+                            : isLegend
+                              ? (eraMeta?.cardClass ??
+                                'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.38)]')
+                              : isSuperstar
+                                ? 'bg-gradient-to-b from-cyan-950/95 via-slate-900/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
+                                : isWorldclass
+                                  ? 'bg-gradient-to-b from-sky-950/90 via-[#0e1726]/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
+                                  : staminaPct !== null && staminaPct < 40
+                                    ? 'bg-[#221218]/95 border border-rose-500/70'
+                                    : staminaPct !== null && staminaPct < 55
+                                      ? 'bg-[#1f1710]/95 border border-amber-500/60'
+                                      : 'bg-[#0f1621]/95 border border-slate-700/75 hover:border-slate-500/80'
                         : isActive
                           ? 'bg-emerald-500/12 border border-emerald-400/65'
                           : 'bg-slate-950/70 border border-dashed border-slate-600/55'
@@ -850,9 +852,9 @@ export const PitchBoard = memo(function PitchBoard({
                 ) : player && premonitionIdSet.has(player.id) ? (
                   <span
                     title="잠재력 꿈틀 — 결정적 활약 시 각성 발동"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-500/95 px-1 py-px text-[7.5px] font-black text-slate-950 shadow"
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7.5px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]"
                   >
-                    꿈틀
+                    ⚡꿈틀
                   </span>
                 ) : player && focusedIdSet.has(player.id) ? (
                   <span
@@ -1352,11 +1354,13 @@ export const PitchBoard = memo(function PitchBoard({
                         : player
                           ? player.awakening
                             ? 'card-awakened-ember'
-                            : isLegend
-                              ? (eraMeta?.cardClass ?? 'bg-amber-950/45 border border-amber-400')
-                              : isSuperstar
-                                ? 'bg-cyan-950/45 border border-cyan-300'
-                                : 'bg-slate-900/90 border border-slate-700/80'
+                            : premonitionIdSet.has(player.id)
+                              ? 'card-premonition-aura'
+                              : isLegend
+                                ? (eraMeta?.cardClass ?? 'bg-amber-950/45 border border-amber-400')
+                                : isSuperstar
+                                  ? 'bg-cyan-950/45 border border-cyan-300'
+                                  : 'bg-slate-900/90 border border-slate-700/80'
                           : isActive
                             ? 'bg-emerald-500/15 border-2 border-emerald-400'
                             : 'bg-slate-950/60 border border-dashed border-slate-700/60'
@@ -1399,8 +1403,8 @@ export const PitchBoard = memo(function PitchBoard({
                       ★ 미션
                     </span>
                   ) : player && premonitionIdSet.has(player.id) ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-500/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">
-                      꿈틀
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]">
+                      ⚡꿈틀
                     </span>
                   ) : player && focusedIdSet.has(player.id) ? (
                     <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-teal-500/90 px-1 py-px text-[7px] font-black text-slate-950 shadow">

@@ -1,6 +1,12 @@
 import { FORMATIONS } from '../data/formations';
 import type { FormationId, ManagerTraitId, StaffCoachId } from '../types/game';
-import type { LiveSubRecord, LiveTempoMode, TacticId } from '../types/league';
+import type {
+  LiveSubRecord,
+  LiveTempoMode,
+  LiveTouchlineDirectives,
+  LiveTouchlineSegment,
+  TacticId,
+} from '../types/league';
 import type { Player, SubPosition } from '../types/player';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
 import {
@@ -10,9 +16,46 @@ import {
 } from './staffCoachEngine';
 
 export const MAX_MATCH_SUBS = 5;
-export const TEMPO_ALL_OUT_STAMINA_MULT = 1.28;
-export const TEMPO_PARK_STAMINA_MULT = 0.9;
+export const TEMPO_ALL_OUT_STAMINA_MULT = 1.38;
+export const TEMPO_PARK_STAMINA_MULT = 0.78;
 export const MAN_MARK_STAMINA_MULT = 1.32;
+
+/**
+ * Appends a touchline directive change at `atMinute` to a monotonic segment timeline.
+ * Past segments before `atMinute` are strictly preserved so stamina never retroactively jumps.
+ */
+export function appendTouchlineSegment(
+  prevTimeline: LiveTouchlineSegment[] | undefined,
+  atMinute: number,
+  directives: LiveTouchlineDirectives,
+): LiveTouchlineSegment[] {
+  const clampedMin = Math.max(0, Math.min(120, Math.round(atMinute)));
+  const base: LiveTouchlineSegment[] =
+    prevTimeline && prevTimeline.length > 0
+      ? prevTimeline.map((s) => ({ ...s }))
+      : [{ fromMinute: 0, tempo: 'balanced', markerPlayerId: null }];
+
+  const nextSeg: LiveTouchlineSegment = {
+    fromMinute: clampedMin,
+    tempo: directives.tempo,
+    markerPlayerId: directives.manMark?.markerPlayerId ?? null,
+  };
+
+  // Keep only segments strictly before clampedMin; replace any segment starting at/after clampedMin
+  const kept = base.filter((s) => s.fromMinute < clampedMin);
+  if (kept.length === 0 && clampedMin > 0) {
+    kept.push({ fromMinute: 0, tempo: 'balanced', markerPlayerId: null });
+  }
+  const lastKept = kept[kept.length - 1];
+  if (
+    lastKept &&
+    lastKept.tempo === nextSeg.tempo &&
+    lastKept.markerPlayerId === nextSeg.markerPlayerId
+  ) {
+    return kept;
+  }
+  return [...kept, nextSeg];
+}
 
 export const TACTIC_STAMINA_MULT: Record<TacticId, number> = {
   gegenpressing: 1.35,
@@ -54,10 +97,18 @@ export function getPlayerStaminaStat(player: Pick<Player, 'stamina'> | null | un
   return Math.max(60, Math.min(99, Math.round(player.stamina)));
 }
 
+function getTempoStaminaMult(tempo: LiveTempoMode): number {
+  if (tempo === 'all_out') return TEMPO_ALL_OUT_STAMINA_MULT;
+  if (tempo === 'park') return TEMPO_PARK_STAMINA_MULT;
+  return 1.0;
+}
+
 /**
  * Computes a player's remaining in-match stamina percentage (15..100)
  * given their STA attribute, deployed subPosition, team tactic, touchline tempo/man-marking,
  * and minutes played on the pitch.
+ * When `touchlineTimeline` is provided, integrates fatigue piecewise across segments so
+ * toggling tempo/man-marking NEVER retroactively heals or spikes past stamina.
  */
 export function computePlayerStaminaPct(params: {
   staminaStat: number;
@@ -68,8 +119,11 @@ export function computePlayerStaminaPct(params: {
   managerTraitId?: ManagerTraitId | null;
   staffCoachId?: StaffCoachId | null;
   currentMinute?: number;
+  entryMinute?: number;
   tempoMode?: LiveTempoMode;
   isManMarking?: boolean;
+  playerId?: string;
+  touchlineTimeline?: LiveTouchlineSegment[];
 }): number {
   const {
     staminaStat,
@@ -80,8 +134,11 @@ export function computePlayerStaminaPct(params: {
     managerTraitId = null,
     staffCoachId = null,
     currentMinute,
+    entryMinute,
     tempoMode = 'balanced',
     isManMarking = false,
+    playerId,
+    touchlineTimeline,
   } = params;
   const startCap = Math.max(50, Math.min(100, Math.round(initialStaminaCap)));
   if (minutesPlayed <= 0) return startCap;
@@ -96,18 +153,68 @@ export function computePlayerStaminaPct(params: {
     tacticMult = 1.15;
   }
 
-  const tempoMult =
-    tempoMode === 'all_out'
-      ? TEMPO_ALL_OUT_STAMINA_MULT
-      : tempoMode === 'park'
-        ? TEMPO_PARK_STAMINA_MULT
-        : 1.0;
+  const baseDrainPerMin = 0.44 * statFactor * posMult * tacticMult;
+  const hasLateMitigation = staffCoachId === 'sys_supersub_phys';
+
+  if (touchlineTimeline && touchlineTimeline.length > 0) {
+    const endMin = currentMinute ?? (entryMinute ?? 0) + minutesPlayed;
+    const startMin =
+      entryMinute !== undefined
+        ? Math.max(0, entryMinute)
+        : Math.max(0, endMin - minutesPlayed);
+    if (endMin <= startMin) return startCap;
+
+    const sorted = [...touchlineTimeline].sort(
+      (a, b) => a.fromMinute - b.fromMinute,
+    );
+    let totalDrain = 0;
+
+    for (let i = 0; i < sorted.length; i += 1) {
+      const seg = sorted[i];
+      const nextStart =
+        i + 1 < sorted.length ? sorted[i + 1].fromMinute : endMin;
+      const segStart = Math.max(startMin, seg.fromMinute);
+      const segEnd = Math.min(endMin, nextStart);
+      if (segEnd <= segStart) continue;
+
+      let effDur = segEnd - segStart;
+      if (hasLateMitigation && segEnd > 65) {
+        const lateDur = segEnd - Math.max(segStart, 65);
+        effDur -= lateDur * STAFF_COACH_LATE_STAMINA_REDUCTION;
+      }
+
+      const tempoMult = getTempoStaminaMult(seg.tempo);
+      const segIsMarking =
+        subPosition !== 'GK' &&
+        Boolean(playerId && seg.markerPlayerId && seg.markerPlayerId === playerId);
+      const markMult = segIsMarking ? MAN_MARK_STAMINA_MULT : 1.0;
+      totalDrain += baseDrainPerMin * tempoMult * markMult * effDur;
+    }
+
+    // Cover any gap before the first timeline segment with balanced defaults
+    if (sorted[0].fromMinute > startMin) {
+      const gapEnd = Math.min(endMin, sorted[0].fromMinute);
+      if (gapEnd > startMin) {
+        let effDur = gapEnd - startMin;
+        if (hasLateMitigation && gapEnd > 65) {
+          const lateDur = gapEnd - Math.max(startMin, 65);
+          effDur -= lateDur * STAFF_COACH_LATE_STAMINA_REDUCTION;
+        }
+        totalDrain += baseDrainPerMin * effDur;
+      }
+    }
+
+    const remaining = startCap - totalDrain;
+    return Math.max(15, Math.min(startCap, Math.round(remaining)));
+  }
+
+  const tempoMult = getTempoStaminaMult(tempoMode);
   const markMult = isManMarking && subPosition !== 'GK' ? MAN_MARK_STAMINA_MULT : 1.0;
 
-  const drainPerMin = 0.44 * statFactor * posMult * tacticMult * tempoMult * markMult;
+  const drainPerMin = baseDrainPerMin * tempoMult * markMult;
   let effectiveMinutes = minutesPlayed;
   // Physical/Super-Sub Assistant Coach mitigates stamina drain after minute 65 by 25%
-  if (staffCoachId === 'sys_supersub_phys') {
+  if (hasLateMitigation) {
     const matchMin = currentMinute ?? minutesPlayed;
     if (matchMin > 65) {
       const lateMins = Math.min(minutesPlayed, matchMin - 65);
@@ -154,6 +261,7 @@ export function computeLineupStaminaImpact(params: {
   staffCoachId?: StaffCoachId | null;
   tempoMode?: LiveTempoMode;
   manMarkMarkerId?: string | null;
+  touchlineTimeline?: LiveTouchlineSegment[];
 }): {
   attDelta: number;
   midDelta: number;
@@ -171,6 +279,7 @@ export function computeLineupStaminaImpact(params: {
     staffCoachId = null,
     tempoMode = 'balanced',
     manMarkMarkerId = null,
+    touchlineTimeline,
   } = params;
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
 
@@ -195,11 +304,14 @@ export function computeLineupStaminaImpact(params: {
       subPosition: subPos,
       tactic,
       minutesPlayed: minsOnPitch,
+      entryMinute: entryMin,
       managerTraitId,
       staffCoachId,
       currentMinute: minute,
       tempoMode,
       isManMarking: Boolean(manMarkMarkerId && manMarkMarkerId === player.id),
+      playerId: player.id,
+      touchlineTimeline,
     });
     const penalty = getStaminaPenalty(pct).ovrPenalty;
     totalPct += pct;

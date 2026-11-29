@@ -971,6 +971,11 @@ export function LiveMatchBroadcast({
       tempo: 'balanced',
       manMark: null,
     };
+  const activeTouchlineTimeline = halftime.touchlineTimeline;
+  const activeStaffCoachId =
+    state.season && 'staffCoach' in state.season
+      ? (state.season.staffCoach?.hiredCoachId ?? null)
+      : null;
 
   const starterStaminaRows = state.starters.map((player, idx) => {
     const slot = formationSlots[idx];
@@ -992,9 +997,14 @@ export function LiveMatchBroadcast({
       subPosition: slot?.subPosition ?? 'CM',
       tactic: userActiveTactic,
       minutesPlayed: minsOnPitch,
+      entryMinute: enterMin,
+      currentMinute: minute,
       managerTraitId: state.manager.traitId,
+      staffCoachId: activeStaffCoachId,
       tempoMode: currentTouchline.tempo,
       isManMarking: currentTouchline.manMark?.markerPlayerId === player.id,
+      playerId: player.id,
+      touchlineTimeline: activeTouchlineTimeline,
     });
     return {
       index: idx,
@@ -1029,7 +1039,12 @@ export function LiveMatchBroadcast({
         subPosition: formationSlots[rec?.slotIndex ?? 5]?.subPosition ?? 'CM',
         tactic: userActiveTactic,
         minutesPlayed: minsPlayed,
+        entryMinute: enterMin,
+        currentMinute: exitMin,
         managerTraitId: state.manager.traitId,
+        staffCoachId: activeStaffCoachId,
+        playerId: bp.id,
+        touchlineTimeline: activeTouchlineTimeline,
       });
     } else {
       staminaByPlayerId[bp.id] = 100;

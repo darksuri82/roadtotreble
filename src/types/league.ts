@@ -278,6 +278,12 @@ export interface LiveTouchlineDirectives {
   manMark: LiveManMarkAssignment | null;
 }
 
+export interface LiveTouchlineSegment {
+  fromMinute: number;
+  tempo: LiveTempoMode;
+  markerPlayerId: string | null;
+}
+
 export interface LiveHalftimeState {
   fixtureId: string;
   round: number;
@@ -317,6 +323,8 @@ export interface LiveHalftimeState {
   aiHalftimeAdjustment?: AiHalftimeAdjustment;
   /** Live touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** Piecewise timeline of touchline orders for monotonic stamina calculation */
+  touchlineTimeline?: LiveTouchlineSegment[];
   phase:
     | 'first_half'
     | 'halftime'
