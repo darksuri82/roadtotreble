@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -99,7 +99,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1030', label: '코어 깊화 4대 개편', badge: '10.3.0', icon: Sparkles },
+  { id: 'v1030', label: '코어 깊화 · 훈련장 개편', badge: '10.3.1', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
@@ -246,12 +246,12 @@ export function WhatsNewModal({
                     코어 깊화 4대 개편
                   </span>
                   <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                    v10.3.0 CORE DEPTH
+                    v10.3.1 CORE DEPTH
                   </span>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  구단별 스탯·트로피 귀속 분리, 감독이 의도해 키우는 3단계 집중 육성, 이적시장 현실화,
-                  그리고 2D 라이브 중계 터치라인 전술 지시까지 핵심 플레이 루프를 전면 고도화했습니다.
+                  구단별 스탯·트로피 귀속 분리, 전용 <strong className="text-white">[훈련장]</strong> 기반 3단계 집중 육성, 이적시장 현실화,
+                  2D 라이브 터치라인 전술 지시 및 <strong className="text-cyan-200">v10.3.1 안정화·밸런스·오라 개편</strong>이 반영되었습니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
                   <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
@@ -264,14 +264,14 @@ export function WhatsNewModal({
                       <li>• 리그·컵·UCL 트로피는 실제 출전 또는 대회 등록 선수에게만 엄격 귀속</li>
                     </ul>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-amber-300">
-                      2. 집중 육성(최대 2명) &amp; 잠재력 꿈틀 → 각성
+                  <div className="rounded-xl border border-violet-400/30 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-violet-300">
+                      2. 전용 [훈련장] 탭 &amp; ⚡ 잠재력 꿈틀 오라
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• OVR 84 이하 현역 최대 2명을 <strong className="text-white">[집중 육성]</strong> 지정</li>
-                      <li>• 출전·시너지·활약 축적 시 <strong className="text-white">잠재력 꿈틀</strong> 1회 전조 팝업</li>
-                      <li>• 전조 상태서 강팀전·MOM·연속 공격포인트 활약 시 높은 신뢰도로 각성 폭발</li>
+                      <li>• 전용 <strong className="text-white">[훈련장]</strong> 탭에서 OVR≤84 원석 최대 2명 투입·조건/진행도 실시간 확인</li>
+                      <li>• 주포지션·감독 궁합·인접 시너지를 함께 맞춰야 <strong className="text-cyan-200">⚡ 잠재력 꿈틀</strong> 개방</li>
+                      <li>• 일렉트릭 바이올렛-시안 프리즘 오라 테두리 &amp; 각성 속도 리밸런싱 적용</li>
                     </ul>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
@@ -286,12 +286,12 @@ export function WhatsNewModal({
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
                     <div className="font-extrabold text-emerald-300">
-                      4. 2D 라이브 중계 터치라인 전술 지시
+                      4. 2D 터치라인 지시 · 체력 누적 &amp; 19R 수정
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 원탭 템포 스위치: <strong className="text-white">🔒 잠그기 | ⚖️ 균형 | 🔥 총공세</strong></li>
-                      <li>• <strong className="text-white">상대 에이스 1:1 전담 마크</strong>(체력·커버 트레이드오프 반영)</li>
-                      <li>• 2D 피치 밀착 추적·라인 변화와 잔여 시간 경기 엔진 실시간 직결</li>
+                      <li>• 원탭 템포(<strong className="text-white">잠그기·균형·총공세</strong>) &amp; <strong className="text-white">상대 에이스 1:1 전담 마크</strong></li>
+                      <li>• 템포 전환 시 체력이 역증가하지 않도록 시간 구간별 단조 누적 적분 수정</li>
+                      <li>• 19라운드(2차 이적시장) 수석 코치↔이적시장 모달 진행 불가 데드락 해소</li>
                     </ul>
                   </div>
                 </div>

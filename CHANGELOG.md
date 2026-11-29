@@ -5,6 +5,20 @@
 
 ---
 
+## v10.3.1 — 전용 훈련장 탭 · 19R 데드락 & 2D 체력 누적 수정 · 집중 육성 리밸런싱 · 잠재력 꿈틀 프리즘 오라
+
+- **전용 [훈련장] 탭 신설 & 게임 내 가이드 정비 (`TrainingGroundTab.tsx`, `SeasonDashboard.tsx`, `SystemGuideModal.tsx`, `awakeningEngine.ts`)**:
+  - 시즌 대시보드에 `훈련장` 탭(`배치 N/2` 또는 전조 활성 시 `⚡` 배지)을 신설해 OVR 84 이하 원석 2명 투입·해제, 훈련 숙련도(0~100%), 3대 조건 체크칩(`주포지션` / `감독 궁합` / `인접 시너지`), 현재 육성 속도 및 예상 각성폭, 접이식 3단계 가이드를 한눈에 제공합니다.
+- **19라운드(2차 이적시장) 데드락 해소 & 전조 팝업 가드 동기화 (`App.tsx`, `SeasonDashboard.tsx`, `FastSimModal.tsx`, `UclDashboard.tsx`, `UclLeaguePhaseFastSimModal.tsx`, `SeasonSummary.tsx`)**:
+  - `App.tsx`의 `hasPendingStaffCoach`에서 `!isTransferOpen`을 제거해 19R(분데스리가 17R) 수석 코치 모달 ↔ 2차 이적시장 모달 상호 데드락을 해소하고 전 대시보드·스킵 모달에 `hasPendingPremonition` 일시정지 가드를 동기화했습니다.
+- **2D 중계 체력 시간 구간별 단조 누적 적분 (`staminaEngine.ts`, `types/league.ts`, `matchEngine.ts`, `GameContext.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`)**:
+  - `appendTouchlineSegment` + `touchlineTimeline`으로 템포·전담 마크 전환 시점 이전 피로도를 보존하고 이후 구간부터만 소모율(`총공세 ×1.38` / `균형 ×1.00` / `잠그기 ×0.78` / `전담 마크 ×1.32`)이 적용되도록 개편해 체력이 역으로 늘어나거나 튀는 오류를 근본 수정했습니다.
+- **집중 육성 조건·속도 리밸런싱 & 잠재력 꿈틀 프리즘 오라 (`awakeningEngine.ts`, `index.css`, `AwakeningPremonitionModal.tsx`, `PitchBoard.tsx`, `SquadManagerModal.tsx`, `PlayerDetailModal.tsx`)**:
+  - 최소 시즌 경기/출전 조건을 `8R/6경기`로 상향하고, 주포지션만 맞춘 무지원 선수의 축적 감쇠(`×0.45`) 및 `95%` 조건 대기 게이트·전조 폭발 확률 리밸런싱을 적용했습니다.
+  - `잠재력 꿈틀` 카드 테두리(`.card-premonition-aura`)·`⚡꿈틀` 배지·전조 모달을 일렉트릭 바이올렛↔시안 프리즘 오라 스타일로 전면 리디자인했습니다.
+
+---
+
 ## v10.3.0 — 코어 깊화 4대 개편 (구단별 스탯·트로피 분리 · 집중 육성·전조 각성 · 핵심 에이스 NFS·적응기 · 2D 터치라인 개입)
 
 - **1. 이적 선수 구단별 스탯(Stint) & 트로피 귀속 엄격 분리 (`types/league.ts`, `standingsEngine.ts`, `cupEngine.ts`, `uclEngine.ts`, `analyticsEngine.ts`, `awardsEngine.ts`, `teamStoryEngine.ts`, `playerLookup.ts`, `GameContext.tsx`, `PlayerDetailModal.tsx`, `SeasonSummary.tsx`, `TeamSeasonArchiveTab.tsx`, `SquadManagerModal.tsx`)**:

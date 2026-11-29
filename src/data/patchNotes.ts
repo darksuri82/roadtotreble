@@ -12,14 +12,45 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.3.0';
+export const CURRENT_APP_VERSION = 'v10.3.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.3.1',
+    codename: '전용 훈련장 탭 · 19R 데드락 및 2D 체력 수정 · 집중 육성 리밸런싱 · 잠재력 꿈틀 오라 리디자인',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '시즌 대시보드에 전용 [훈련장] 탭과 3단계 육성 가이드를 신설하고, 19라운드(2차 이적시장) 진행 불가 데드락과 2D 템포 전환 시 체력 역증가 오류를 수정했습니다. 집중 육성 각성 조건·속도를 합리적으로 리밸런싱하고 잠재력 꿈틀 팝업·카드 테두리를 일렉트릭 바이올렛-시안 프리즘 오라로 개편했습니다.',
+    sections: [
+      {
+        category: '1. 전용 [훈련장] 탭 신설 & 게임 내 육성·각성 가이드 정비 (`TrainingGroundTab.tsx`, `SeasonDashboard.tsx`, `SystemGuideModal.tsx`, `awakeningEngine.ts`)',
+        items: [
+          '**전용 훈련장 탭 (`훈련장`)**: OVR 84 이하 현역 원석을 최대 2명 훈련 슬롯에 원탭 투입·해제하고, 각 선수의 훈련 숙련도(0~100%)·3대 핵심 조건 체크칩(`주포지션` / `감독 궁합` / `인접 시너지`)·현재 육성 속도(`쾌속` / `표준` / `저속`)·예상 각성 OVR 상승폭을 한눈에 확인할 수 있습니다.',
+          '**3단계 가이드라인 내장**: 훈련장 상단 토글 가이드와 `SystemGuideModal`에 `훈련장 배치 → ⚡ 잠재력 꿈틀 → 🔥 결정적 활약 영구 각성` 3단계 규칙 및 미지정 선수 MVP 자력 각성 규칙을 알기 쉽게 정리했습니다.',
+        ],
+      },
+      {
+        category: '2. 19라운드 진행 불가 데드락 & 2D 중계 체력 역증가 버그 수정 (`App.tsx`, `staminaEngine.ts`, `matchEngine.ts`, `GameContext.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`, `SeasonDashboard.tsx`, `FastSimModal.tsx`, `UclDashboard.tsx`)',
+        items: [
+          '**19라운드(2차 이적시장) 모달 상호 데드락 해소**: 19R(분데스리가 17R)에서 수석 코치 선임 모달과 2차 이적시장 모달이 서로를 차단해 진행이 멈추던 데드락을 수정해 `각성/전조 → 수석 코치 선임 → 2차 이적시장` 순으로 매끄럽게 열리도록 정상화했습니다.',
+          '**2D 중계 체력 시간 구간별 단조 누적 적분 (`touchlineTimeline`)**: `총공세`·`균형`·`잠그기`·`전담 마크` 전환 시 과거 분까지 소급 재계산되어 체력이 갑자기 늘어나거나 튀던 오류를 수정했습니다. 전환 시점의 체력은 유지되고, 전환 이후 구간부터만 소모 속도(`총공세 ×1.38` / `균형 ×1.00` / `잠그기 ×0.78` / `전담 마크 ×1.32`)가 UI와 경기 엔진에 정확히 반영됩니다.',
+        ],
+      },
+      {
+        category: '3. 집중 육성 각성 조건·속도 리밸런싱 & 잠재력 꿈틀 프리즘 오라 디자인 (`awakeningEngine.ts`, `index.css`, `AwakeningPremonitionModal.tsx`, `PitchBoard.tsx`, `SquadManagerModal.tsx`, `PlayerDetailModal.tsx`)',
+        items: [
+          '**집중 육성 과다·조기 각성 억제**: 최소 시즌 경기/출전 조건을 `8R/6경기`로 조정하고, 주포지션만 맞춘 채 감독 궁합·인접 시너지가 모두 없는 선수는 축적이 크게 감속되며 실질 조건(감독 궁합·시너지 +1↑·시즌 보정 평점 7.35+) 미충족 시 `95%`에서 대기하도록 보강했습니다. 전조 상태 폭발 확률도 조건 완성도에 비례하도록 리밸런싱했습니다.',
+          '**⚡ 잠재력 꿈틀 프리즘 오라 리디자인**: 밋밋한 노란 배지 대신 일렉트릭 바이올렛↔시안 맥동 오라 테두리(`.card-premonition-aura`)와 `⚡꿈틀` 그라데이션 배지를 피치·벤치·훈련장·전조 팝업 전역에 적용했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.3.0',
     codename: '코어 깊화 4대 개편 — 구단별 스탯·트로피 분리 · 집중 육성·전조 각성 · 핵심 에이스 NFS·적응기 · 2D 터치라인 개입',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '이적 선수 구단별 Stint·트로피 귀속 엄격 분리, 감독이 직접 지정하는 집중 육성(최대 2명)·잠재력 꿈틀 전조 팝업→각성 폭발 3단계 구조, 타 구단 핵심 에이스 판매 불가(NFS) 잠금·신규 영입 적응기, 2D 라이브 중계 1:1 전담 마크·템포 3단 스위치를 도입했습니다.',
     sections: [
