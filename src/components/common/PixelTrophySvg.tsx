@@ -14,7 +14,12 @@ export type PixelTrophyVariant =
   | 'dfb_pokal'
   | 'coupe_de_france'
   | 'ucl'
-  | 'ballon_dor';
+  | 'ballon_dor'
+  | 'league_mvp'
+  | 'best_defender'
+  | 'golden_boot'
+  | 'playmaker'
+  | 'golden_glove';
 
 interface PixelTrophySvgProps {
   variant: PixelTrophyVariant;
@@ -226,6 +231,61 @@ const PALETTES: Record<PixelTrophyVariant, Palette> = {
     A: '#b45309',
     B: '#3f3f46',
     P: '#71717a',
+    W: '#ffffff',
+  },
+  league_mvp: {
+    O: '#141016',
+    H: '#fef9c3',
+    M: '#f59e0b',
+    S: '#d97706',
+    D: '#78350f',
+    A: '#38bdf8', // Royal Blue Star Core Accent
+    B: '#1e1b2e', // Dark Obsidian Plinth
+    P: '#fde047', // Gold Plaque
+    W: '#ffffff',
+  },
+  best_defender: {
+    O: '#141016',
+    H: '#fef3c7',
+    M: '#eab308',
+    S: '#b45309',
+    D: '#713f12',
+    A: '#10b981', // Emerald Defensive Crest Gem
+    B: '#1c2430',
+    P: '#facc15',
+    W: '#ffffff',
+  },
+  golden_boot: {
+    O: '#141016',
+    H: '#fef9c3',
+    M: '#facc15',
+    S: '#ca8a04',
+    D: '#854d0e',
+    A: '#f8fafc', // White Laces & Studs Accent
+    B: '#271e18', // Mahogany Wood Base
+    P: '#fde047',
+    W: '#ffffff',
+  },
+  playmaker: {
+    O: '#141016',
+    H: '#e0f2fe',
+    M: '#f59e0b',
+    S: '#b45309',
+    D: '#78350f',
+    A: '#22d3ee', // Cyan Playmaker Vision Gem
+    B: '#182230',
+    P: '#67e8f9',
+    W: '#ffffff',
+  },
+  golden_glove: {
+    O: '#141016',
+    H: '#fef9c3',
+    M: '#f59e0b',
+    S: '#d97706',
+    D: '#92400e',
+    A: '#f8fafc', // Wrist Strap / Palm Highlight
+    B: '#1e293b',
+    P: '#fbbf24',
     W: '#ffffff',
   },
 };
@@ -450,6 +510,166 @@ const BALLON_DOR_GRID = [
   '........................',
 ];
 
+// League MVP (Golden Star & Crown Emblem Plaque Trophy — 24x28)
+const LEAGUE_MVP_GRID = [
+  '........................',
+  '...........OO...........',
+  '..........OHWO..........',
+  '.........OHWWMO.........',
+  '........OHWMMMSO........',
+  '....OOOOOHMMMMMOOOOO....',
+  '...OHWWWWMMMMMMMSSSSO...',
+  '....OHWMMMOAAOMMMSSO....',
+  '.....OHMMOAWWAOMMSO.....',
+  '......OHMMOAAOMMSO......',
+  '.....OHWMMMMMMMMSSO.....',
+  '.....OHWMMO..OMMSSO.....',
+  '....OHWMMO....OMMSSO....',
+  '....OHMMO......OMMSO....',
+  '.....OOO..OOOO..OOO.....',
+  '.........OHWMSO.........',
+  '.........OHMMSO.........',
+  '........OOHMMSSO........',
+  '.......OHWMMMMSSO.......',
+  '......OOOOOOOOOOOO......',
+  '.....OBBBBBBBBBBBBO.....',
+  '.....OBBPPPPPPPPBBO.....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OBBPPPPPPPPPPBBO....',
+  '....OBBBBBBBBBBBBBBO....',
+  '...OOOOOOOOOOOOOOOOOO...',
+  '........................',
+  '........................',
+];
+
+// Best Defender (Golden Shield Crest Trophy — 24x28)
+const BEST_DEFENDER_GRID = [
+  '........................',
+  '.......OOOOOOOOOO.......',
+  '.....OOHWWWWMMMMSSO.....',
+  '....OHWWMMMMMMMMSSSO....',
+  '...OHWWMMOOOOOOMMSSSO...',
+  '...OHWMMOOHHHHOOMMSSO...',
+  '...OHWMMOHWAAAWOMMSSO...',
+  '...OHWMMOAAAAAAOMMSSO...',
+  '...OHWMMOAAWWAAOMMSSO...',
+  '...OHWMMOAAAAAAOMMSSO...',
+  '....OHMMOOHAAHOOMSSO....',
+  '....OHMMOOOHHOOMMSSO....',
+  '.....OHMMOOOOOMMSSO.....',
+  '......OHMMMMMMMSSO......',
+  '.......OHMMMMMSSO.......',
+  '........OHMMMSSO........',
+  '.........OHMSSO.........',
+  '..........OSSO..........',
+  '........OOHMMSSO........',
+  '.......OOOOOOOOOO.......',
+  '......OBBBBBBBBBBO......',
+  '.....OBBBPPPPPPBBBO.....',
+  '.....OBBBBBBBBBBBBO.....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OOOOOOOOOOOOOOOO....',
+  '........................',
+  '........................',
+  '........................',
+];
+
+// Golden Boot (Iconic Football Cleat on Mahogany Plinth — 24x28)
+const GOLDEN_BOOT_GRID = [
+  '........................',
+  '........................',
+  '........................',
+  '.....OOOOOO.............',
+  '....OHWWWWMO............',
+  '....OHWMMMSO............',
+  '....OHWMMMMSO...........',
+  '....OHMMMMMMSO..........',
+  '....OHMMMMMMAAO.........',
+  '....OHMMMMMMMAAMO.......',
+  '...OHWMMMMMMMAAAMOO.....',
+  '...OHWMMMMMMMMAAAMMOO...',
+  '..OHWMMMMMMMMMMMWWMMMO..',
+  '..OHMMMMMMMMMMMMMMMSSSO.',
+  '..OHSSMMMMMMMMMMMMMSSSO.',
+  '..ODDDDDDDDDDDDDDDDDDDO.',
+  '..OA.OAO.OAO....OAO.OAO.',
+  '...O..O...O......O...O..',
+  '........OOHMMSSO........',
+  '.......OOOOOOOOOO.......',
+  '.....OBBBBBBBBBBBBO.....',
+  '.....OBBPPPPPPPPBBO.....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OOOOOOOOOOOOOOOO....',
+  '........................',
+  '........................',
+  '........................',
+];
+
+// Playmaker / Top Assister (Golden Winged Vision Star Trophy — 24x28)
+const PLAYMAKER_GRID = [
+  '........................',
+  '.........OOOOOO.........',
+  '.......OOHWAAWSSO.......',
+  '......OHWAAWWAAASO......',
+  '..OOO.OHWAAWWAAASO.OOO..',
+  '.OHWMO.OHWAAAAASO.OMSHO.',
+  '..OHMMO.OOHAAHOO.OMMSO..',
+  '...OHMMO..OOOO..OMMSO...',
+  '....OHMMOOHWWHOOMMSO....',
+  '.....OHMMMMMMMMMMSO.....',
+  '......OHWMMMMMMSSO......',
+  '.......OHWMMMMSSO.......',
+  '........OHWMMSSO........',
+  '.........OHMSSO.........',
+  '.........OHMSSO.........',
+  '........OAHMSSAO........',
+  '.........OHMSSO.........',
+  '........OHWMMSSO........',
+  '.......OHWMMMMSSO.......',
+  '......OOOOOOOOOOOO......',
+  '.....OBBBBBBBBBBBBO.....',
+  '.....OBBPPPPPPPPBBO.....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OOOOOOOOOOOOOOOO....',
+  '........................',
+  '........................',
+  '........................',
+  '........................',
+];
+
+// Golden Glove (Goalkeeper Glove on Plinth — 24x28)
+const GOLDEN_GLOVE_GRID = [
+  '........................',
+  '.......OO..OO..OO.......',
+  '......OHMOOHMOOHMO......',
+  '......OHMOOHMOOHMOOO....',
+  '......OHMOOHMOOHMOHMO...',
+  '......OHMOOHMOOHMOHMO...',
+  '.....OHWMMMMMMMMMMHMO...',
+  '..OO.OHWMMMMMMMMMMSSO...',
+  '.OHMOOHWMMWWMMMMMMSSO...',
+  '.OHMOOHWMMWMMMMMMMSSO...',
+  '..OHMOHMMMMMMMMMMMSSO...',
+  '...OHMMMMMMMMMMMMSSO....',
+  '....OHMMMMMMMMMMSSO.....',
+  '.....OHMMMMMMMMSSO......',
+  '......OHMMMMMMSSO.......',
+  '......OAAAAAAAAAO.......',
+  '......OAAWWAAAAAO.......',
+  '......OAAAAAAAAAO.......',
+  '.......OOOOOOOOO........',
+  '.......OOHMMMSSO........',
+  '......OBBBBBBBBBBO......',
+  '.....OBBBPPPPPPBBBO.....',
+  '.....OBBBBBBBBBBBBO.....',
+  '....OBBBBBBBBBBBBBBO....',
+  '....OOOOOOOOOOOOOOOO....',
+  '........................',
+  '........................',
+  '........................',
+];
+
 function getGridForVariant(variant: PixelTrophyVariant): string[] {
   switch (variant) {
     case 'league':
@@ -466,6 +686,16 @@ function getGridForVariant(variant: PixelTrophyVariant): string[] {
       return UCL_GRID;
     case 'ballon_dor':
       return BALLON_DOR_GRID;
+    case 'league_mvp':
+      return LEAGUE_MVP_GRID;
+    case 'best_defender':
+      return BEST_DEFENDER_GRID;
+    case 'golden_boot':
+      return GOLDEN_BOOT_GRID;
+    case 'playmaker':
+      return PLAYMAKER_GRID;
+    case 'golden_glove':
+      return GOLDEN_GLOVE_GRID;
     case 'dfb_pokal':
       return DFB_POKAL_GRID;
     case 'fa_cup':

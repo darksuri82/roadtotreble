@@ -616,6 +616,9 @@ export function applyAwakeningToPlayer(
     ovrGain,
     round: record.round,
     competition: record.competition,
+    ...(record.awakenedSeasonNumber !== undefined
+      ? { awakenedSeasonNumber: record.awakenedSeasonNumber }
+      : {}),
     statDeltas:
       record.statDeltas && record.statDeltas.length > 0
         ? record.statDeltas
@@ -640,6 +643,8 @@ export interface CheckPostMatchAwakeningParams {
   matchPlayedNumber: number; // total user matches played so far in season
   round: number;
   competition: 'league' | 'cup' | 'ucl';
+  /** Current Dynasty season number (1..3) stamped onto new awakening records */
+  seasonNumber?: 1 | 2 | 3;
   ratingsByPlayerId: Record<string, number>;
   goalsByPlayerId: Record<string, number>;
   assistsByPlayerId: Record<string, number>;
@@ -963,6 +968,7 @@ export function evaluatePostMatchAwakening(
     matchPlayedNumber,
     round,
     competition,
+    seasonNumber,
     ratingsByPlayerId,
     goalsByPlayerId,
     assistsByPlayerId,
@@ -1436,6 +1442,7 @@ export function evaluatePostMatchAwakening(
         ovrGain,
         round,
         competition,
+        ...(seasonNumber !== undefined ? { awakenedSeasonNumber: seasonNumber } : {}),
         statDeltas: [],
       };
       const awakenedPlayer = applyAwakeningToPlayer(player, draftRecord);

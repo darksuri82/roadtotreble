@@ -167,6 +167,70 @@ export interface DynastyCareerPlayerStats {
   awakenedOvrGain?: number;
 }
 
+export type TrophyCabinetCategory = 'club' | 'individual';
+
+export type TrophyCabinetVariant =
+  | 'league'
+  | 'epl_league'
+  | 'laliga_league'
+  | 'seriea_league'
+  | 'bundesliga_league'
+  | 'ligue1_league'
+  | 'cup'
+  | 'fa_cup'
+  | 'copa_del_rey'
+  | 'coppa_italia'
+  | 'dfb_pokal'
+  | 'coupe_de_france'
+  | 'ucl'
+  | 'ballon_dor'
+  | 'league_mvp'
+  | 'best_defender'
+  | 'golden_boot'
+  | 'playmaker'
+  | 'golden_glove';
+
+export interface TrophyCabinetItem {
+  id: string;
+  seasonNumber: DynastySeasonNumber;
+  category: TrophyCabinetCategory;
+  variant: TrophyCabinetVariant;
+  title: string;
+  recipientName: string;
+  recordSummary: string;
+  competitionLabel: string;
+}
+
+export interface DynastyChronicleStory {
+  /** 1~3 sentence editorial Dynasty summary spanning Seasons 1..3 */
+  intro: string;
+  /** Chronological 3-season narrative chapters */
+  chapters: import('./legacy').TeamStoryHighlight[];
+}
+
+export interface DynastySquadDiffEntry {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  oldOvr?: number;
+  newOvr?: number;
+  ovrDelta?: number;
+  age?: number;
+  awakened?: boolean;
+  isYouthAcademy?: boolean;
+}
+
+export interface DynastySquadDiffReport {
+  fromSeason: 1 | 2;
+  toSeason: 2 | 3;
+  retired: DynastySquadDiffEntry[];
+  joined: DynastySquadDiffEntry[];
+  youthPromoted: DynastySquadDiffEntry[];
+  departed: DynastySquadDiffEntry[];
+  improved: DynastySquadDiffEntry[];
+  declined: DynastySquadDiffEntry[];
+}
+
 export interface DynastySeasonSnapshot {
   seasonNumber: DynastySeasonNumber;
   leagueId: LeagueId;
@@ -189,6 +253,16 @@ export interface DynastySeasonSnapshot {
   awakenedCountThisSeason: number;
   topScorerSummary: string;
   completedAt: string;
+  /** v11.1.0: Frozen end-of-season squad & tactical metadata (never overwritten by later seasons) */
+  formation?: FormationId;
+  defaultTactic?: TacticId;
+  staffCoachId?: StaffCoachId | null;
+  startersSnapshot?: import('./legacy').GlobalSquadSnapshotPlayer[];
+  benchSnapshot?: import('./legacy').GlobalSquadSnapshotPlayer[];
+  /** Individual & club trophy cabinet items earned specifically in this season */
+  trophyItems?: TrophyCabinetItem[];
+  /** IDs of players retired immediately following this season */
+  retiredAfterSeasonIds?: string[];
 }
 
 export interface DynastyCareerState {
@@ -361,6 +435,10 @@ export interface DynastyHallOfFameEntry {
   finalChemistry: number;
   finalStarters: Player[];
   finalBench: Player[];
+  /** v11.1.0: 3-season narrative intro & chronological Dynasty story */
+  dynastyStory?: DynastyChronicleStory;
+  /** v11.1.0: Cumulative club + individual trophy cabinet across Seasons 1..3 */
+  trophyCabinet?: TrophyCabinetItem[];
 }
 
 export interface GlobalDynastyRankingEntry {
@@ -396,6 +474,10 @@ export interface GlobalDynastyRankingEntry {
   dynastyBestXi: DynastyBestXiSlot[];
   scoreBreakdown: DynastyScoreBreakdown;
   finalSquadSnapshot: import('./legacy').GlobalSquadSnapshot;
+  /** v11.1.0: 3-season narrative intro & story (reconstructed from snapshot or synthesized) */
+  dynastyStory?: DynastyChronicleStory;
+  /** v11.1.0: Cumulative club + individual trophy cabinet */
+  trophyCabinet?: TrophyCabinetItem[];
   achievedAt: string;
 }
 

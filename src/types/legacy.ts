@@ -209,6 +209,9 @@ export interface GlobalSquadSnapshotPlayer {
   def?: number;
   stamina?: number;
   playstyles?: string[];
+  /** Optional age & youth flag for Dynasty season-by-season snapshot & diff accuracy */
+  age?: number;
+  isYouthAcademy?: boolean;
   awakening?: import('./player').PlayerAwakeningRecord;
 }
 
@@ -217,6 +220,9 @@ export interface GlobalSquadSnapshot {
   fullFiveLeaguePool?: boolean;
   staffCoachId?: import('./game').StaffCoachId | null;
   teamStory?: TeamSeasonStory;
+  /** Optional 3-season Dynasty narrative & trophy cabinet persisted inside JSONB without SQL schema changes */
+  dynastyStory?: import('./dynasty').DynastyChronicleStory;
+  trophyCabinet?: import('./dynasty').TrophyCabinetItem[];
   starters: GlobalSquadSnapshotPlayer[];
   bench: GlobalSquadSnapshotPlayer[];
 }

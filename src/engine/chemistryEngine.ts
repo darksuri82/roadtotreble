@@ -772,6 +772,8 @@ export function computeTradeSwapPreview(params: {
   beforeRatings?: TeamRatings;
   cashBeforeM?: number;
   cashOfferM?: number;
+  /** When true, allows inserting incoming players into empty (null) slots for offseason cash-only / youth previews */
+  allowEmptySlotInsert?: boolean;
 }): TradeSwapPreviewResult {
   const {
     formationId,
@@ -785,6 +787,7 @@ export function computeTradeSwapPreview(params: {
     ffpChemPenalty = 0,
     cashBeforeM,
     cashOfferM = 0,
+    allowEmptySlotInsert = false,
   } = params;
 
   const formation = FORMATIONS[formationId] ?? FORMATIONS['4-3-3'];
@@ -812,14 +815,40 @@ export function computeTradeSwapPreview(params: {
       staffCoachId,
     );
 
+  const emptyPlaceholder = (ref: TradePreviewSlotRef): Player => {
+    const slot = ref.area === 'starter' ? formation.slots[ref.index] : undefined;
+    return {
+      id: `__empty_${ref.area}_${ref.index}__`,
+      name: '빈자리',
+      position: slot?.position ?? 'MF',
+      mainPositions: [slot?.subPosition ?? 'CM'],
+      secondaryPositions: [],
+      ovr: 0,
+      nationality: '',
+      nationalityCode: '',
+      leagueId: 'epl',
+      club: '',
+      att: 0,
+      mid: 0,
+      def: 0,
+      stamina: 0,
+      playstyles: [],
+      scoutNote: '',
+      isLegend: false,
+    };
+  };
+
   const validOutSlots = outSlots
-    .map((ref) => ({
-      ref,
-      player:
+    .map((ref) => {
+      const existing =
         ref.area === 'starter'
           ? (starters[ref.index] ?? null)
-          : (bench[ref.index] ?? null),
-    }))
+          : (bench[ref.index] ?? null);
+      return {
+        ref,
+        player: existing ?? (allowEmptySlotInsert ? emptyPlaceholder(ref) : null),
+      };
+    })
     .filter(
       (x): x is { ref: TradePreviewSlotRef; player: Player } =>
         x.player !== null,

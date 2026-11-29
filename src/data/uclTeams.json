@@ -437,8 +437,8 @@
         ],
         "scoutNote": "FC 포르투 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 86
+        "age": 26,
+        "potentialCap": 81
       },
       {
         "id": "ucl-porto-p5",
@@ -1409,8 +1409,8 @@
         ],
         "scoutNote": "PSV 에인트호번 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 85
+        "age": 27,
+        "potentialCap": 78
       },
       {
         "id": "ucl-psv-p6",
@@ -1745,8 +1745,8 @@
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 85
+        "age": 22,
+        "potentialCap": 83
       },
       {
         "id": "ucl-feyenoord-p7",
@@ -1771,8 +1771,8 @@
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 19,
-        "potentialCap": 89
+        "age": 24,
+        "potentialCap": 83
       },
       {
         "id": "ucl-feyenoord-p8",
@@ -1797,8 +1797,8 @@
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 85
+        "age": 27,
+        "potentialCap": 79
       },
       {
         "id": "ucl-feyenoord-p9",
@@ -2027,8 +2027,8 @@
         ],
         "scoutNote": "셀틱 FC UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 88
+        "age": 29,
+        "potentialCap": 79
       },
       {
         "id": "ucl-celtic-p6",
@@ -2361,8 +2361,8 @@
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 91
+        "age": 25,
+        "potentialCap": 81
       },
       {
         "id": "ucl-rangers-p7",
@@ -2494,8 +2494,8 @@
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 87
+        "age": 31,
+        "potentialCap": 78
       }
     ]
   },
@@ -2649,8 +2649,8 @@
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 19,
-        "potentialCap": 87
+        "age": 27,
+        "potentialCap": 78
       },
       {
         "id": "ucl-galatasaray-p6",
@@ -2786,8 +2786,8 @@
         ],
         "scoutNote": "갈라타사라이 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 85
+        "age": 29,
+        "potentialCap": 80
       },
       {
         "id": "ucl-galatasaray-p11",
@@ -2937,8 +2937,8 @@
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 84
+        "age": 30,
+        "potentialCap": 79
       },
       {
         "id": "ucl-fenerbahce-p5",
@@ -3244,8 +3244,8 @@
         ],
         "scoutNote": "RB 잘츠부르크 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 82
+        "age": 26,
+        "potentialCap": 79
       },
       {
         "id": "ucl-salzburg-p5",
@@ -3659,7 +3659,7 @@
         ],
         "scoutNote": "샤흐타르 도네츠크 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
+        "age": 22,
         "potentialCap": 84
       },
       {
@@ -3861,8 +3861,8 @@
         ],
         "scoutNote": "클럽 브뤼허 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 84
+        "age": 33,
+        "potentialCap": 78
       },
       {
         "id": "ucl-brugge-p5",
@@ -4143,8 +4143,8 @@
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 87
+        "age": 28,
+        "potentialCap": 78
       },
       {
         "id": "ucl-olympiacos-p4",
@@ -4247,8 +4247,8 @@
         ],
         "scoutNote": "올림피아코스 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 18,
-        "potentialCap": 85
+        "age": 34,
+        "potentialCap": 79
       },
       {
         "id": "ucl-olympiacos-p8",
@@ -4529,8 +4529,8 @@
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 85
+        "age": 27,
+        "potentialCap": 78
       },
       {
         "id": "ucl-sparta-p7",
@@ -4639,8 +4639,8 @@
         ],
         "scoutNote": "스파르타 프라하 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 19,
-        "potentialCap": 86
+        "age": 30,
+        "potentialCap": 80
       },
       {
         "id": "ucl-sparta-p11",
@@ -4867,8 +4867,8 @@
         ],
         "scoutNote": "디나모 자그레브 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 20,
-        "potentialCap": 87
+        "age": 22,
+        "potentialCap": 82
       },
       {
         "id": "ucl-dinamo-p8",

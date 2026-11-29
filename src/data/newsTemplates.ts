@@ -648,7 +648,7 @@ export const TRANSFER_DEAL_TEMPLATES: readonly CommunityPostTemplate[] = [
       `아니 라이벌 구단이 기어코 ${c.otherPlayer}를 품어버렸네 ㄷㄷ 이제 쟤네랑 맞대결할 때마다 골치 아파지겠다 진심`,
     comments: () => [
       { text: `전담 마크 걸고 중원부터 압박하면 충분히 막음 쫄지 마라` },
-      { text: `ㄴ 그래도 AI 구단들이 진짜 리빌딩하는 거 보니까 3시즌 왕조 맛 확 사네 ㅋㅋ`, isReply: true },
+      { text: `ㄴ 그래도 라이벌 구단들이 진짜 리빌딩하는 거 보니까 3시즌 왕조 맛 확 사네 ㅋㅋ`, isReply: true },
     ],
   },
 ];

@@ -84,6 +84,8 @@ import {
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { NewsFeedModal } from '../common/NewsFeedModal';
+import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import {
   LiveMatchBroadcast,
   shouldRenderLiveMatchBroadcast,
@@ -194,7 +196,9 @@ export function UclDashboard() {
 
   const [tab, setTab] = useState<UclTab>('match');
   const [newsModalOpen, setNewsModalOpen] = useState(false);
-  const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('stats');
+  const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
+  const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
+  const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('training');
   const [showLpSummary, setShowLpSummary] = useState(false);
   const [lpFastSimOpen, setLpFastSimOpen] = useState(false);
   const [lpStandingsModalOpen, setLpStandingsModalOpen] = useState(false);
@@ -956,6 +960,14 @@ export function UclDashboard() {
                         ]
                   }
                 />
+                <button
+                  type="button"
+                  onClick={() => setTrophyCabinetOpen(true)}
+                  title="구단 픽셀 트로피 보관함 열기"
+                  className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/12 px-1.5 sm:px-2 py-0.5 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/22 transition cursor-pointer whitespace-nowrap tabular-nums"
+                >
+                  🏆 보관함 ({liveTrophyItems.length})
+                </button>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-base sm:text-xl font-black text-white">
@@ -2742,21 +2754,6 @@ export function UclDashboard() {
                   <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
                     <button
                       type="button"
-                      onClick={() => setSquadRightTab('stats')}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                        squadRightTab === 'stats'
-                          ? 'border-sky-400/50 bg-slate-800 text-white shadow-xs'
-                          : 'border-transparent text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      <ListOrdered className="w-3.5 h-3.5 text-sky-400" />
-                      목록 / 기록
-                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
-                        ({squadPlayers.length})
-                      </span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setSquadRightTab('training')}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                         squadRightTab === 'training'
@@ -2782,6 +2779,21 @@ export function UclDashboard() {
                         {premonitionCount > 0
                           ? `⚡${premonitionCount}`
                           : `${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS}`}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSquadRightTab('stats')}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'stats'
+                          ? 'border-sky-400/50 bg-slate-800 text-white shadow-xs'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <ListOrdered className="w-3.5 h-3.5 text-sky-400" />
+                      목록 / 기록
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                        ({squadPlayers.length})
                       </span>
                     </button>
                   </div>
@@ -2811,6 +2823,9 @@ export function UclDashboard() {
                     awakeningPremonitions={premonitions}
                     awakenedPlayers={season.awakenedPlayers ?? {}}
                     allPlayerStats={season.allPlayerStats ?? {}}
+                    currentSeasonNumber={
+                      season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1
+                    }
                     editLocked={uclEditLocked}
                     onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
                     onInspectPlayer={(playerId) => openPlayerById(playerId)}
@@ -3015,6 +3030,21 @@ export function UclDashboard() {
           onMarkRead={markNewsRead}
         />
       )}
+
+      <TrophyCabinetModal
+        open={trophyCabinetOpen}
+        onClose={() => setTrophyCabinetOpen(false)}
+        clubName={state.userClub.name}
+        leagueId={season.leagueId}
+        cupName={season.cup?.meta.koreanName ?? '자국 컵'}
+        items={liveTrophyItems}
+        currentSeasonNumber={
+          (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as
+            | 1
+            | 2
+            | 3
+        }
+      />
     </div>
   );
 }

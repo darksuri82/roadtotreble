@@ -80,7 +80,9 @@ export function SquadManagerModal({
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
-  const [rightTab, setRightTab] = useState<RightPanelTab>('stats');
+  const [rightTab, setRightTab] = useState<RightPanelTab>(() =>
+    state.season ? 'training' : 'stats',
+  );
   const [inspected, setInspected] = useState<{
     player: Player;
     slotSubPosition?: SubPosition;
@@ -375,21 +377,6 @@ export function SquadManagerModal({
       <div className="lg:col-span-7 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
-            <button
-              type="button"
-              onClick={() => setRightTab('stats')}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                rightTab === 'stats'
-                  ? 'border-emerald-500/45 bg-slate-800 text-white shadow-xs'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
-              목록 / 기록
-              <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
-                ({rows.length})
-              </span>
-            </button>
             {state.season && (
               <button
                 type="button"
@@ -421,6 +408,21 @@ export function SquadManagerModal({
                 </span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setRightTab('stats')}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                rightTab === 'stats'
+                  ? 'border-emerald-500/45 bg-slate-800 text-white shadow-xs'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
+              목록 / 기록
+              <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                ({rows.length})
+              </span>
+            </button>
           </div>
 
           {rightTab === 'stats' && (
@@ -449,6 +451,9 @@ export function SquadManagerModal({
             awakeningPremonitions={premonitions}
             awakenedPlayers={state.season.awakenedPlayers ?? {}}
             allPlayerStats={allStats}
+            currentSeasonNumber={
+              state.season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1
+            }
             editLocked={editLocked}
             onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
             onInspectPlayer={(playerId) => {

@@ -87,6 +87,10 @@ export interface TeamSeasonArchiveTabProps {
   teamStory?: TeamSeasonStory | null;
   /** Optional MP H2H record for richer auto-generated MP team story */
   h2hSummary?: { wins: number; draws: number; losses: number } | null;
+  /** Optional current Dynasty season number (1..3) for awakening separation */
+  currentSeasonNumber?: number;
+  /** Optional list of player IDs awakened specifically in this season */
+  thisSeasonAwakenedIds?: string[];
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
   onInspectStats?: (stats: PlayerSeasonStats) => void;
 }
@@ -128,6 +132,8 @@ export function TeamSeasonArchiveTab({
   teamStats,
   teamStory = null,
   h2hSummary = null,
+  currentSeasonNumber = 1,
+  thisSeasonAwakenedIds,
   onInspectPlayer,
   onInspectStats,
 }: TeamSeasonArchiveTabProps) {
@@ -190,13 +196,24 @@ export function TeamSeasonArchiveTab({
   const staffCoach = staffCoachId ? STAFF_COACHES[staffCoachId] : null;
   const tacticName = TACTICS[tactic]?.name ?? tactic;
 
-  const awakenedList = useMemo(
-    () =>
-      allSquadPlayers
-        .filter((p) => Boolean(p.awakening))
-        .sort((a, b) => (b.awakening?.ovrGain ?? 0) - (a.awakening?.ovrGain ?? 0)),
-    [allSquadPlayers],
-  );
+  const { awakenedList, priorAwakenedList } = useMemo(() => {
+    const idSet = thisSeasonAwakenedIds ? new Set(thisSeasonAwakenedIds) : null;
+    const thisSeason: Player[] = [];
+    const priorSeasons: Player[] = [];
+    for (const p of allSquadPlayers) {
+      if (!p.awakening) continue;
+      const isCurrent = idSet
+        ? idSet.has(p.id)
+        : p.awakening.awakenedSeasonNumber !== undefined
+          ? p.awakening.awakenedSeasonNumber === currentSeasonNumber
+          : currentSeasonNumber === 1;
+      if (isCurrent) thisSeason.push(p);
+      else priorSeasons.push(p);
+    }
+    thisSeason.sort((a, b) => (b.awakening?.ovrGain ?? 0) - (a.awakening?.ovrGain ?? 0));
+    priorSeasons.sort((a, b) => (b.awakening?.ovrGain ?? 0) - (a.awakening?.ovrGain ?? 0));
+    return { awakenedList: thisSeason, priorAwakenedList: priorSeasons };
+  }, [allSquadPlayers, thisSeasonAwakenedIds, currentSeasonNumber]);
 
   const topScorer = useMemo(() => {
     const sorted = [...teamStats]
@@ -785,7 +802,7 @@ export function TeamSeasonArchiveTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-white">
                 <Flame className="w-4 h-4 text-rose-400" />
-                시즌 포텐 각성 선수
+                이번 시즌 포텐 각성 선수
               </h3>
               <span className="rounded bg-rose-500/15 border border-rose-500/35 px-1.5 py-0.5 text-[10px] font-black text-rose-200 tabular-nums whitespace-nowrap">
                 {awakenedList.length}명
@@ -796,6 +813,7 @@ export function TeamSeasonArchiveTab({
               <div className="space-y-2">
                 {awakenedList.map((p) => {
                   const awk = p.awakening!;
+                  const afterOvr = awk.originalOvr + awk.ovrGain;
                   return (
                     <button
                       key={p.id}
@@ -826,7 +844,7 @@ export function TeamSeasonArchiveTab({
                           {awk.originalOvr}
                         </span>
                         <span className="font-display text-base font-black text-white">
-                          {p.ovr}
+                          {afterOvr}
                         </span>
                         <span className="rounded bg-rose-500/25 border border-rose-400/50 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
                           +{awk.ovrGain}
@@ -840,6 +858,35 @@ export function TeamSeasonArchiveTab({
               <div className="flex items-center gap-2 rounded-xl border border-slate-800/80 bg-[#090e15] px-3 py-2.5 text-xs text-slate-400">
                 <Sparkles className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span>이번 시즌에는 영구 포텐 각성이 발생하지 않았습니다.</span>
+              </div>
+            )}
+
+            {priorAwakenedList.length > 0 && (
+              <div className="border-t border-slate-800/80 pt-2.5 space-y-1.5">
+                <div className="text-[10.5px] font-bold text-slate-400">
+                  이전 시즌 각성 보유 ({priorAwakenedList.length}명)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {priorAwakenedList.map((p) => {
+                    const awk = p.awakening!;
+                    const afterOvr = awk.originalOvr + awk.ovrGain;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => onInspectPlayer?.(p)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 bg-[#14111a] px-2 py-1 text-[10.5px] font-bold text-slate-200 hover:border-rose-400/50 cursor-pointer tabular-nums"
+                      >
+                        <Flame className="w-3 h-3 text-rose-400 shrink-0" />
+                        <span>{p.name}</span>
+                        <span className="text-slate-400">
+                          ({awk.originalOvr}→{afterOvr} +{awk.ovrGain}
+                          {p.ovr !== afterOvr ? ` · 현재 ${p.ovr}` : ''})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

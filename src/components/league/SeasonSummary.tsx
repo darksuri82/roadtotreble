@@ -5,6 +5,7 @@ import {
   Crown,
   Globe,
   History,
+  Newspaper,
   RotateCcw,
   Sparkles,
   Star,
@@ -34,6 +35,7 @@ import {
   isFullFiveLeagueDraftPool,
 } from '../../engine/legacyEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { generateSeasonEndNewsFeed } from '../../engine/newsEngine';
 import { buildFiveLeagueUclQualifiers } from '../../engine/otherLeaguesEngine';
 import { formatMainPositions } from '../../engine/positionEngine';
 import {
@@ -42,6 +44,10 @@ import {
   projectStatsMapForClub,
 } from '../../engine/standingsEngine';
 import { generateSoloSeasonTeamStory } from '../../engine/teamStoryEngine';
+import {
+  buildLiveTrophyCabinet,
+  collectSeasonTrophyItems,
+} from '../../engine/trophyCabinetEngine';
 import { didUserWinUcl, getUserUclResultLabel } from '../../engine/uclEngine';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
@@ -59,6 +65,7 @@ import type {
   MatchResult,
   PlayerSeasonStats,
 } from '../../types/league';
+import type { Player } from '../../types/player';
 import type { UclKnockoutTie } from '../../types/ucl';
 import {
   buildPlayerCompetitionBreakdown,
@@ -71,6 +78,7 @@ import { ClubTag } from '../common/ClubTag';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { MatchDetailModal } from '../common/MatchDetailModal';
+import { NewsFeedPanel } from '../common/NewsFeedModal';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import {
   getDomesticCupTrophyVariant,
@@ -83,6 +91,9 @@ import {
   type TeamArchiveHonorBadge,
   TeamSeasonArchiveTab,
 } from '../common/TeamSeasonArchiveTab';
+import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import { SeasonBridgeStoryModal } from '../dynasty/SeasonBridgeStoryModal';
+import { DynastyArchiveDetailView } from '../legacy/DynastyArchiveDetailView';
 import { GlobalTop15CelebrationModal } from '../legacy/GlobalTop15CelebrationModal';
 import { StorySummaryCard } from '../story/StorySummaryCard';
 import { UclBracketTree } from '../ucl/UclBracketTree';
@@ -95,7 +106,14 @@ import {
 import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
 
-type SummaryMainTab = 'overview' | 'my_team' | 'league' | 'cup' | 'ucl' | 'history';
+type SummaryMainTab =
+  | 'overview'
+  | 'my_team'
+  | 'league'
+  | 'cup'
+  | 'ucl'
+  | 'news'
+  | 'history';
 type AwardRankTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
 type HistoryFilter = 'all' | 'league' | 'cup' | 'ucl';
 
@@ -266,6 +284,8 @@ export function SeasonSummary() {
     club: Club;
     leagueId?: LeagueId;
   } | null>(null);
+  const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
+  const [bridgeStoryOpen, setBridgeStoryOpen] = useState(false);
   const season = state.season;
 
   useEffect(() => {
@@ -462,6 +482,141 @@ export function SeasonSummary() {
         .slice(0, 8),
     };
   }, [season]);
+
+  const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
+  const thisSeasonTrophies = useMemo(
+    () => collectSeasonTrophyItems(state),
+    [state],
+  );
+  const currentSeasonNumber =
+    season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
+  const thisSeasonAwakenedIds = useMemo(
+    () => Object.keys(season?.awakenedPlayers ?? {}),
+    [season?.awakenedPlayers],
+  );
+
+  const seasonEndNewsFeed = useMemo(() => {
+    if (!season) return undefined;
+    const lg = getLeagueById(season.leagueId);
+    const rank = getUserRank(season.standings, USER_CLUB_ID);
+    const row = season.standings[rank - 1];
+    const secondRow = season.standings[1];
+    const runnerUpGap =
+      rank === 1 && row && secondRow
+        ? Math.max(0, row.points - secondRow.points)
+        : 4;
+    const cupWonNow = didUserWinCup(season.cup, USER_CLUB_ID);
+    const uclWonNow = didUserWinUcl(season.ucl, USER_CLUB_ID);
+    const uclRunnerUpNow = Boolean(
+      season.ucl?.completed &&
+        !uclWonNow &&
+        getUserUclResultLabel(season.ucl, USER_CLUB_ID) === '준우승',
+    );
+    const isTrebleNow = rank === 1 && cupWonNow && uclWonNow;
+    const isDoubleNow =
+      !isTrebleNow &&
+      ((rank === 1 && cupWonNow) ||
+        (rank === 1 && uclWonNow) ||
+        (cupWonNow && uclWonNow));
+    const priorSnaps = (state.dynasty?.seasonSnapshots ?? []).filter(
+      (s) => s.seasonNumber < currentSeasonNumber,
+    );
+    const priorLeagueTitles = priorSnaps.filter((s) => s.isLeagueChampion).length;
+    const priorUclTitles = priorSnaps.filter((s) => s.uclWon).length;
+    const ga = season.ucl?.completed ? (season.globalAwards ?? null) : null;
+    const aw = season.awards;
+    const bestDef =
+      aw?.bestDefender ??
+      aw?.bestXi.find((x) => x.stats.position === 'DF')?.stats ??
+      null;
+    const worldBestXiUserCount = ga
+      ? ga.worldBestXi.filter((x) => x.stats.isUserTeam).length
+      : 0;
+
+    return generateSeasonEndNewsFeed({
+      prevFeed: season.newsFeed,
+      stage: season.ucl?.completed ? 'season_final' : 'league_end',
+      seasonNumber: currentSeasonNumber,
+      leagueId: season.leagueId,
+      leagueKoreanName: lg.koreanName,
+      userClubName: state.userClub.name,
+      userClubPrimaryColor: state.userClub.primaryColor,
+      managerName: state.manager.name,
+      finalLeagueRank: rank,
+      leagueSize: season.standings.length || 20,
+      leaguePoints: row?.points ?? 0,
+      runnerUpGap,
+      leagueLosses: row?.lost ?? 0,
+      teamAvgOvr: ratings.rawOvr,
+      cupName: season.cup?.meta.koreanName ?? '자국 컵',
+      cupWon: cupWonNow,
+      uclParticipated: Boolean(season.ucl?.userParticipated),
+      uclWon: uclWonNow,
+      uclRunnerUp: uclRunnerUpNow,
+      isTreble: isTrebleNow,
+      isDouble: isDoubleNow,
+      priorLeagueTitles,
+      priorUclTitles,
+      starters: state.starters,
+      bench: state.bench,
+      combinedStats: combinedStatsMap,
+      thisSeasonAwakenedIds,
+      recentUserTrades: season.transferMarket?.history ?? [],
+      ballonDorWinner: ga?.ballonDorWinner
+        ? {
+            playerName: ga.ballonDorWinner.stats.playerName,
+            isUser: ga.ballonDorWinner.stats.isUserTeam,
+            goals: ga.ballonDorWinner.stats.goals,
+            assists: ga.ballonDorWinner.stats.assists,
+            avgRating: ga.ballonDorWinner.stats.avgRating,
+          }
+        : null,
+      leagueMvp: aw?.poty
+        ? {
+            playerName: aw.poty.playerName,
+            isUser: aw.poty.isUserTeam,
+            goals: aw.poty.goals,
+            assists: aw.poty.assists,
+            avgRating: aw.poty.avgRating,
+          }
+        : null,
+      topScorer: aw?.topScorers[0]
+        ? {
+            playerName: aw.topScorers[0].playerName,
+            isUser: aw.topScorers[0].isUserTeam,
+            goals: aw.topScorers[0].goals,
+          }
+        : null,
+      topAssister: aw?.topAssisters[0]
+        ? {
+            playerName: aw.topAssisters[0].playerName,
+            isUser: aw.topAssisters[0].isUserTeam,
+            assists: aw.topAssisters[0].assists,
+          }
+        : null,
+      bestDefender: bestDef
+        ? {
+            playerName: bestDef.playerName,
+            isUser: bestDef.isUserTeam,
+            cleanSheets: bestDef.cleanSheets,
+            avgRating: bestDef.avgRating,
+          }
+        : null,
+      worldBestXiUserCount,
+    });
+  }, [
+    season,
+    state.dynasty?.seasonSnapshots,
+    state.userClub.name,
+    state.userClub.primaryColor,
+    state.manager.name,
+    state.starters,
+    state.bench,
+    currentSeasonNumber,
+    ratings.rawOvr,
+    combinedStatsMap,
+    thisSeasonAwakenedIds,
+  ]);
 
   if (!season || !combinedTeamAnalytics || !leagueTeamAnalytics) return null;
 
@@ -748,22 +903,20 @@ export function SeasonSummary() {
                   </button>
                 ) : null)}
 
-              {/* v11.0.0: 3-Season Dynasty Continuation CTA (after Season 1 or Season 2 UCL completion) */}
+              {/* v11.1.0: 3-Season Dynasty Continuation CTA -> opens SeasonBridgeStoryModal first */}
               {!isStoryMode &&
                 !canStartUcl &&
                 Boolean(season.ucl?.completed) &&
-                (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) < 3 && (
+                currentSeasonNumber < 3 && (
                   <div className="inline-flex items-center gap-1.5">
                     <button
                       id="continue-dynasty-offseason-btn"
                       type="button"
-                      onClick={enterDynastyOffseason}
+                      onClick={() => setBridgeStoryOpen(true)}
                       className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
                     >
                       <Crown className="w-4 h-4" />
-                      다음 시즌 왕조 이어가기 (시즌{' '}
-                      {(season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) + 1}
-                      /3)
+                      다음 시즌 왕조 이어가기 (시즌 {currentSeasonNumber + 1}/3)
                     </button>
                     <InfoHelpButton
                       title="3시즌 왕조 커리어 & 랭킹 격리 안내"
@@ -778,10 +931,20 @@ export function SeasonSummary() {
                   </div>
                 )}
 
-              {/* v11.0.0: Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}
+              {/* v11.1.0: Pixel-Art Trophy Cabinet Button */}
+              <button
+                type="button"
+                onClick={() => setTrophyCabinetOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/12 px-3.5 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/22 cursor-pointer whitespace-nowrap tabular-nums"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                트로피 보관함 ({liveTrophyItems.length})
+              </button>
+
+              {/* Season 3 Dynasty Complete -> Direct Link to Global Dynasty Rankings */}
               {!isStoryMode &&
                 Boolean(season.ucl?.completed) &&
-                (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 3 && (
+                currentSeasonNumber === 3 && (
                   <button
                     type="button"
                     onClick={() => openLegacyModal('dynasty_ranking')}
@@ -849,10 +1012,10 @@ export function SeasonSummary() {
         </div>
       </section>
 
-      {/* v11.0.0: Season 3 Dynasty Final Summary Card */}
+      {/* v11.1.0: Season 3 Dynasty Final Archive View (Editorial Story + Trophy Cabinet + S1/S2/S3 Snapshots & Diff) */}
       {!isStoryMode &&
         Boolean(season.ucl?.completed) &&
-        (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) === 3 &&
+        currentSeasonNumber === 3 &&
         (() => {
           const dynEntry = buildDynastyHallOfFameEntryFromState({
             state,
@@ -865,110 +1028,60 @@ export function SeasonSummary() {
               ? lastDynastySubmitResult.result
               : null;
           return (
-            <section className="rounded-2xl border border-amber-400/45 bg-gradient-to-br from-amber-950/25 via-[#111822] to-[#0b1018] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-lg font-black text-slate-950 shadow-md">
-                    {dynEntry.dynastyScore.grade}
-                  </span>
-                  <div>
-                    <div className="text-[11px] font-extrabold text-amber-300">
-                      👑 3시즌 왕조 최종 결산 · {dynEntry.totalTrophies}관왕
-                      {dynEntry.hasLeagueThreepeat ? ' · 리그 쓰리핏' : ''}
-                      {dynEntry.hasUclThreepeat ? ' · UCL 쓰리핏' : ''}
-                    </div>
-                    <div className="font-display text-2xl sm:text-3xl font-black text-white tabular-nums">
-                      {dynEntry.dynastyScore.totalScore.toLocaleString()} PTS
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {submitRes?.ok && submitRes.entered && submitRes.rank && (
-                    <span className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 font-extrabold text-emerald-200">
-                      🌍 글로벌 주간 왕조 랭킹 #{submitRes.rank} 등재!
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openLegacyModal('dynasty_ranking')}
-                    className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
-                  >
-                    👑 주간 왕조 랭킹 TOP 30 →
-                  </button>
-                </div>
-              </div>
-
-              {/* 3-Season Progress Chips */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {dynEntry.seasonSnapshots.map((sn) => (
-                  <div
-                    key={sn.seasonNumber}
-                    className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-amber-300">
-                        시즌 {sn.seasonNumber}/3
+            <section className="space-y-2">
+              <DynastyArchiveDetailView
+                data={{
+                  id: dynEntry.id,
+                  rank:
+                    submitRes?.ok && submitRes.entered && submitRes.rank
+                      ? submitRes.rank
+                      : undefined,
+                  grade: dynEntry.dynastyScore.grade,
+                  dynastyScore: dynEntry.dynastyScore.totalScore,
+                  scoreBreakdown: dynEntry.dynastyScore,
+                  clubProfile: dynEntry.userClub,
+                  managerName: dynEntry.managerName,
+                  managerAvatar: dynEntry.managerAvatar ?? state.manager.avatar,
+                  managerTraitId: dynEntry.managerTraitId,
+                  managerRating: dynEntry.managerRating,
+                  leagueId: dynEntry.leagueId,
+                  leagueKoreanName: dynEntry.leagueKoreanName,
+                  formation: dynEntry.formation,
+                  defaultTactic: dynEntry.defaultTactic,
+                  totalTrophies: dynEntry.totalTrophies,
+                  leagueTitles: dynEntry.leagueTitles,
+                  cupTitles: dynEntry.cupTitles,
+                  uclTitles: dynEntry.uclTitles,
+                  trebleCount: dynEntry.trebleCount,
+                  hasLeagueThreepeat: dynEntry.hasLeagueThreepeat,
+                  hasUclThreepeat: dynEntry.hasUclThreepeat,
+                  awakenedCount: dynEntry.awakenedCount,
+                  youthAwakenedCount: dynEntry.youthAwakenedCount,
+                  seasonSnapshots: dynEntry.seasonSnapshots,
+                  dynastyBestXi: dynEntry.dynastyBestXi,
+                  finalStarters: dynEntry.finalStarters,
+                  finalBench: dynEntry.finalBench,
+                  dynastyStory: dynEntry.dynastyStory,
+                  trophyCabinet: dynEntry.trophyCabinet,
+                }}
+                fallbackAvatar={state.manager.avatar}
+                headerActions={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {submitRes?.ok && submitRes.entered && submitRes.rank && (
+                      <span className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
+                        🌍 글로벌 왕조 랭킹 #{submitRes.rank} 등재!
                       </span>
-                      <span className="font-bold text-white tabular-nums">
-                        {sn.seasonScore.totalScore.toLocaleString()} PTS
-                      </span>
-                    </div>
-                    <div className="text-slate-200 font-bold">
-                      리그 {sn.finalLeagueRank}위 ({sn.leaguePoints}점) · 컵 {sn.cupResultLabel} · UCL {sn.uclResultLabel}
-                    </div>
-                    <div className="text-[10.5px] text-slate-400">
-                      평균 OVR {sn.teamAvgOvr.toFixed(1)} · 각성 {sn.awakenedCountThisSeason}명
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Dynasty Continuity Bonuses */}
-              {dynEntry.dynastyScore.bonusDetails.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {dynEntry.dynastyScore.bonusDetails.map((b) => (
-                    <span
-                      key={b}
-                      className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200"
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openLegacyModal('dynasty_ranking')}
+                      className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
                     >
-                      {b}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* 3-Season Cumulative User-Club Best XI */}
-              {dynEntry.dynastyBestXi.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-extrabold text-white">
-                    ⭐ 3시즌 통산 베스트 11 (우리 팀 소속 누적 기록 기준)
+                      👑 주간 왕조 랭킹 TOP 30 →
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
-                    {dynEntry.dynastyBestXi.map((slot) => (
-                      <div
-                        key={`dxi-${slot.slotIndex}-${slot.stats.playerId}`}
-                        className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1.5 text-[11px]"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-white truncate">
-                            <span className="text-amber-300 mr-1">{slot.slotLabel}</span>
-                            {slot.stats.playerName}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {slot.stats.seasonsPlayed}시즌 · {slot.stats.appearances}경기 ·{' '}
-                            {slot.stats.position === 'GK' || slot.stats.position === 'DF'
-                              ? `${slot.stats.cleanSheets}CS`
-                              : `${slot.stats.goals}G ${slot.stats.assists}A`}
-                          </div>
-                        </div>
-                        <span className="font-display text-sm font-black text-emerald-300 tabular-nums shrink-0">
-                          {slot.stats.avgRating.toFixed(1)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                }
+              />
             </section>
           );
         })()}
@@ -1226,8 +1339,8 @@ export function SeasonSummary() {
         </section>
       )}
 
-      {/* 6-Tab Full Competition Records Bar */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e141d] p-1 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 7-Tab Full Competition Records & News Bar */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e141d] p-1 sm:grid-cols-4 lg:grid-cols-7">
         {(
           [
             ['overview', '통합 요약 · 어워즈', <Award key="a" className="w-3.5 h-3.5" />],
@@ -1235,6 +1348,7 @@ export function SeasonSummary() {
             ['league', '리그 기록', <Globe key="l" className="w-3.5 h-3.5" />],
             ['cup', season.cup?.meta.koreanName ?? '자국 컵', <Trophy key="c" className="w-3.5 h-3.5" />],
             ['ucl', '챔피언스리그', <Sparkles key="u" className="w-3.5 h-3.5" />],
+            ['news', '뉴스 · 여론', <Newspaper key="n" className="w-3.5 h-3.5" />],
             ['history', `전체 경기 (${fullMatchEntries.length})`, <History key="h" className="w-3.5 h-3.5" />],
           ] as [SummaryMainTab, string, React.ReactNode][]
         ).map(([id, label, icon]) => (
@@ -1254,6 +1368,17 @@ export function SeasonSummary() {
           </button>
         ))}
       </div>
+
+      {/* TAB: SEASON-END NEWS & FAN COMMUNITY */}
+      {mainTab === 'news' && (
+        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5">
+          <NewsFeedPanel
+            feed={seasonEndNewsFeed}
+            clubName={state.userClub.name}
+            embedded
+          />
+        </section>
+      )}
 
       {/* TAB 1B: MY TEAM SEASON ARCHIVE (FORMATION PITCH + COACHING + LEADERS + AWAKENING + HONORS) */}
       {mainTab === 'my_team' && (() => {
@@ -1427,6 +1552,8 @@ export function SeasonSummary() {
             honors={honors}
             teamStats={myTeamStats}
             teamStory={soloTeamStory}
+            currentSeasonNumber={currentSeasonNumber}
+            thisSeasonAwakenedIds={thisSeasonAwakenedIds}
             onInspectPlayer={(p) =>
               openPlayerById(p.id, scopeStatsMap[p.id] ?? null)
             }
@@ -2568,6 +2695,143 @@ export function SeasonSummary() {
           />
         );
       })()}
+
+      {/* v11.1.0: Pixel-Art Trophy Cabinet Modal */}
+      <TrophyCabinetModal
+        open={trophyCabinetOpen}
+        onClose={() => setTrophyCabinetOpen(false)}
+        clubName={state.userClub.name}
+        leagueId={season.leagueId}
+        cupName={season.cup?.meta.koreanName ?? '자국 컵'}
+        items={liveTrophyItems}
+        currentSeasonNumber={currentSeasonNumber as 1 | 2 | 3}
+      />
+
+      {/* v11.1.0: Season Bridge Pixel Story & Harvest Showcase Modal (S1->S2 / S2->S3) */}
+      {bridgeStoryOpen &&
+        currentSeasonNumber < 3 &&
+        (() => {
+          const allSquad: Player[] = [...state.starters, ...state.bench].filter(
+            (p): p is Player => p !== null,
+          );
+          const thisSeasonSet = new Set(thisSeasonAwakenedIds);
+          const awakenedHighlights = allSquad
+            .filter((p) => {
+              if (!p.awakening) return false;
+              if (p.awakening.awakenedSeasonNumber !== undefined) {
+                return p.awakening.awakenedSeasonNumber === currentSeasonNumber;
+              }
+              return thisSeasonSet.has(p.id);
+            })
+            .map((p) => ({
+              playerId: p.id,
+              playerName: p.name,
+              position: p.position,
+              originalOvr: p.awakening!.originalOvr,
+              afterOvr: p.awakening!.originalOvr + p.awakening!.ovrGain,
+              ovrGain: p.awakening!.ovrGain,
+            }));
+
+          const userStatsList = Object.values(
+            projectStatsMapForClub(combinedStatsMap, USER_CLUB_ID),
+          ).filter((s) => s.appearances > 0);
+          const topAce =
+            [...userStatsList].sort(
+              (a, b) =>
+                b.avgRating - a.avgRating ||
+                b.goals + b.assists - (a.goals + a.assists),
+            )[0] ?? null;
+
+          const priorSnaps = (state.dynasty?.seasonSnapshots ?? []).filter(
+            (s) => s.seasonNumber < currentSeasonNumber,
+          );
+          const priorLeagueTitles = priorSnaps.filter(
+            (s) => s.isLeagueChampion,
+          ).length;
+          const priorUclTitles = priorSnaps.filter((s) => s.uclWon).length;
+          const uclRunnerUpNow = Boolean(
+            season.ucl?.completed &&
+              !wonUcl &&
+              getUserUclResultLabel(season.ucl, USER_CLUB_ID) === '준우승',
+          );
+          const retiringCandidate =
+            [...allSquad]
+              .filter((p) => !p.isLegend && (p.age ?? 25) >= 34)
+              .sort((a, b) => (b.age ?? 0) - (a.age ?? 0) || b.ovr - a.ovr)[0] ??
+            null;
+          const badges: string[] = [];
+          if (isTreble) badges.push('👑 역사적 트레블');
+          else if (finalRank === 1 && wonCup) badges.push('🏆 리그·컵 더블');
+          else if (finalRank === 1) badges.push(`🏆 ${league.koreanName} 우승`);
+          if (wonUcl && !isTreble) badges.push('🏆 UEFA 챔피언스리그 우승');
+          if (finalRank === 1 && userRow && userRow.lost === 0) {
+            badges.push('✨ 무패 우승');
+          }
+          if (globalAwards?.ballonDorWinner?.stats.isUserTeam) {
+            badges.push(`🏅 발롱도르 (${globalAwards.ballonDorWinner.stats.playerName})`);
+          }
+          if (awakenedHighlights.length > 0) {
+            badges.push(`🔥 포텐 각성 ${awakenedHighlights.length}명`);
+          }
+
+          return (
+            <SeasonBridgeStoryModal
+              open={bridgeStoryOpen}
+              onClose={() => setBridgeStoryOpen(false)}
+              onProceedToOffseason={() => {
+                setBridgeStoryOpen(false);
+                enterDynastyOffseason();
+              }}
+              seasonNumber={currentSeasonNumber as 1 | 2}
+              userClub={state.userClub}
+              managerName={state.manager.name}
+              managerAvatar={state.manager.avatar}
+              leagueKoreanName={league.koreanName}
+              finalLeagueRank={finalRank}
+              leaguePoints={userRow?.points ?? 0}
+              leagueRecord={
+                userRow
+                  ? `${userRow.won}승 ${userRow.drawn}무 ${userRow.lost}패`
+                  : ''
+              }
+              leagueLosses={userRow?.lost ?? 0}
+              cupResultLabel={
+                season.cup
+                  ? getUserCupResultLabel(season.cup, USER_CLUB_ID)
+                  : '미참가'
+              }
+              cupWon={wonCup}
+              uclResultLabel={
+                season.ucl
+                  ? getUserUclResultLabel(season.ucl, USER_CLUB_ID)
+                  : '미진출'
+              }
+              uclWon={wonUcl}
+              uclRunnerUp={uclRunnerUpNow}
+              isTreble={isTreble}
+              seasonScore={score?.totalScore ?? 0}
+              seasonGrade={score?.grade ?? 'A'}
+              priorLeagueTitles={priorLeagueTitles}
+              priorUclTitles={priorUclTitles}
+              seasonTrophies={thisSeasonTrophies}
+              thisSeasonAwakened={awakenedHighlights}
+              topAceSummary={
+                topAce
+                  ? {
+                      name: topAce.playerName,
+                      position: topAce.position,
+                      goals: topAce.goals,
+                      assists: topAce.assists,
+                      avgRating: topAce.avgRating,
+                      cleanSheets: topAce.cleanSheets,
+                    }
+                  : null
+              }
+              highlightBadges={badges}
+              retiringCandidate={retiringCandidate}
+            />
+          );
+        })()}
     </div>
   );
 }

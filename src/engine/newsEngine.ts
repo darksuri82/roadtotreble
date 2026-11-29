@@ -711,10 +711,19 @@ export function generateRoundNewsFeed(
       !awakeningPremonitions[p.id] &&
       (awakeningProgressByPlayerId[p.id] ?? 0) >= 68,
   );
-  const megaAwakened = validSquad.find((p) => p.awakening && p.awakening.ovrGain >= 7);
+  const megaAwakened = validSquad.find(
+    (p) =>
+      p.awakening &&
+      p.awakening.ovrGain >= 7 &&
+      (p.awakening.awakenedSeasonNumber === undefined
+        ? seasonNumber === 1
+        : p.awakening.awakenedSeasonNumber === seasonNumber),
+  );
 
   if (megaAwakened && !recentNewsTopicKeys.has(`mega-${megaAwakened.id}`)) {
     const [h1, h2, h3] = pickDistinctHandles(`${genKey}-mega`, 3);
+    const awkAfterOvr =
+      megaAwakened.awakening!.originalOvr + megaAwakened.awakening!.ovrGain;
     newItems.push({
       id: `${genKey}-train-mega`,
       round,
@@ -724,7 +733,7 @@ export function generateRoundNewsFeed(
       priority: 96,
       topicKey: `mega-${megaAwakened.id}`,
       headline: `🔥 "+${megaAwakened.awakening!.ovrGain} 초대박 대각성" ${megaAwakened.name}, 유럽 최고의 육성 신화`,
-      body: `OVR ${megaAwakened.awakening!.originalOvr}에서 ${megaAwakened.ovr}로 폭풍 성장한 ${megaAwakened.name}을 두고 현지 언론은 "${userClubName} 감독의 육성 안목이 이적시장을 뒤흔들었다"고 극찬했습니다.`,
+      body: `OVR ${megaAwakened.awakening!.originalOvr}에서 ${awkAfterOvr}로 폭풍 성장한 ${megaAwakened.name}을 두고 현지 언론은 "${userClubName} 감독의 육성 안목이 이적시장을 뒤흔들었다"고 극찬했습니다.`,
       spoilerTag: `대각성 +${megaAwakened.awakening!.ovrGain} · 오프시즌 유지비 50% 감면`,
       visualMeta: {
         kind: 'training_boom',
@@ -732,14 +741,14 @@ export function generateRoundNewsFeed(
         playerName: megaAwakened.name,
         playerSeed: megaAwakened.id,
         ovrBefore: megaAwakened.awakening!.originalOvr,
-        playerOvr: megaAwakened.ovr,
+        playerOvr: awkAfterOvr,
         playerPosition: megaAwakened.position,
         badgeText: `🔥 MEGA AWAKENING +${megaAwakened.awakening!.ovrGain}`,
       },
       comments: [
         {
           author: h1,
-          text: `아니 OVR ${megaAwakened.awakening!.originalOvr}짜리를 ${megaAwakened.ovr}로 만들어놓네 ㅋㅋㅋ 감독이 아니라 연금술사냐`,
+          text: `아니 OVR ${megaAwakened.awakening!.originalOvr}짜리를 ${awkAfterOvr}로 만들어놓네 ㅋㅋㅋ 감독이 아니라 연금술사냐`,
           likes: 342 + (stableHash(`${genKey}-mgl1`) % 220),
         },
         {
@@ -1081,7 +1090,8 @@ export function generateRoundNewsFeed(
       ctx: {
         ...baseCtx,
         player: megaAwakened.name,
-        playerOvr: megaAwakened.ovr,
+        playerOvr:
+          megaAwakened.awakening!.originalOvr + megaAwakened.awakening!.ovrGain,
         ovrBefore: megaAwakened.awakening!.originalOvr,
         ovrGain: megaAwakened.awakening!.ovrGain,
       },
@@ -1234,5 +1244,586 @@ export function generateRoundNewsFeed(
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
     unreadCount: Math.min(9, (isLegacyFeed ? 0 : prevFeed?.unreadCount ?? 0) + sortedNewItems.length),
+  };
+}
+
+export interface GenerateSeasonEndNewsParams {
+  prevFeed?: SeasonNewsFeedState;
+  stage: 'league_end' | 'season_final';
+  seasonNumber: number;
+  leagueId: LeagueId;
+  leagueKoreanName: string;
+  userClubName: string;
+  userClubPrimaryColor?: string;
+  managerName: string;
+  finalLeagueRank: number;
+  leagueSize: number;
+  leaguePoints: number;
+  runnerUpGap?: number;
+  leagueLosses: number;
+  teamAvgOvr: number;
+  cupName: string;
+  cupWon: boolean;
+  uclParticipated: boolean;
+  uclWon: boolean;
+  uclRunnerUp?: boolean;
+  isTreble: boolean;
+  isDouble: boolean;
+  priorLeagueTitles?: number;
+  priorUclTitles?: number;
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  combinedStats: Record<string, PlayerSeasonStats>;
+  thisSeasonAwakenedIds: string[];
+  recentUserTrades?: TransferHistoryEntry[];
+  ballonDorWinner?: { playerName: string; isUser: boolean; goals: number; assists: number; avgRating: number } | null;
+  leagueMvp?: { playerName: string; isUser: boolean; goals: number; assists: number; avgRating: number } | null;
+  topScorer?: { playerName: string; isUser: boolean; goals: number } | null;
+  topAssister?: { playerName: string; isUser: boolean; assists: number } | null;
+  bestDefender?: { playerName: string; isUser: boolean; cleanSheets: number; avgRating: number } | null;
+  worldBestXiUserCount?: number;
+}
+
+/**
+ * Generates rich, varied Season-End (league finish & UCL final) media articles and
+ * realistic fan community threads covering title/treble/underdog/heartbreak outcomes,
+ * Ballon d'Or & individual awards, awakenings, signing verdicts, veteran farewells,
+ * and next-season Dynasty expectations.
+ */
+export function generateSeasonEndNewsFeed(
+  params: GenerateSeasonEndNewsParams,
+): SeasonNewsFeedState {
+  const {
+    prevFeed,
+    stage,
+    seasonNumber,
+    leagueId,
+    leagueKoreanName,
+    userClubName,
+    userClubPrimaryColor = '#10b981',
+    managerName,
+    finalLeagueRank,
+    leagueSize,
+    leaguePoints,
+    runnerUpGap = 4,
+    leagueLosses,
+    teamAvgOvr,
+    cupName,
+    cupWon,
+    uclParticipated,
+    uclWon,
+    uclRunnerUp = false,
+    isTreble,
+    isDouble,
+    priorLeagueTitles = 0,
+    priorUclTitles = 0,
+    starters,
+    bench,
+    combinedStats,
+    thisSeasonAwakenedIds,
+    recentUserTrades = [],
+    ballonDorWinner,
+    leagueMvp,
+    topScorer,
+    topAssister,
+    bestDefender,
+    worldBestXiUserCount = 0,
+  } = params;
+
+  const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-end-${stage}`;
+  if (prevFeed && prevFeed.lastGeneratedKey === genKey) {
+    return prevFeed;
+  }
+
+  const outlet = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, `${genKey}-outlet`);
+  const outlet2 = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, `${genKey}-outlet2`);
+  const validSquad = [...starters, ...bench].filter((p): p is Player => p !== null);
+  const roundNum = stage === 'season_final' ? 99 : 98;
+  const comp: 'league' | 'ucl' = stage === 'season_final' && uclParticipated ? 'ucl' : 'league';
+  const isUnbeaten = finalLeagueRank === 1 && leagueLosses === 0;
+  const isUnderdogMiracle = teamAvgOvr <= 81.5 && finalLeagueRank <= 4;
+  const isNarrowTitle = finalLeagueRank === 1 && runnerUpGap <= 2;
+  const isRelegationSurvival = finalLeagueRank >= leagueSize - 4 && finalLeagueRank <= leagueSize - 3;
+
+  const endItems: SeasonNewsItem[] = [];
+  const endPosts: CommunityBoardPost[] = [];
+
+  const mkComments = (seed: string, lines: { text: string; isReply?: boolean }[]) => {
+    const handles = pickDistinctHandles(seed, lines.length);
+    return lines.map((l, idx) => ({
+      author: handles[idx] ?? '해축팬',
+      text: l.text,
+      likes: Math.round((140 + (stableHash(`${seed}-lk-${idx}`) % 420)) * (idx === 0 ? 1.4 : 1)),
+      ...(l.isReply ? { isReply: true } : {}),
+    }));
+  };
+
+  const topUserPlayer = validSquad
+    .map((p) => ({ p, st: combinedStats[p.id] }))
+    .filter((x) => x.st && x.st.appearances >= 5)
+    .sort((a, b) => (b.st!.avgRating - a.st!.avgRating) || (b.st!.goals + b.st!.assists - (a.st!.goals + a.st!.assists)))[0];
+
+  // ── 1) LEAD OUTCOME ARTICLE + COMMUNITY HOT THREAD ──
+  if (stage === 'season_final' && isTreble) {
+    const headline = pick(
+      [
+        `🏆 [역사 창조] ${userClubName}, 전설의 트레블 완성! ${managerName} 감독 유럽을 정복하다`,
+        `👑 [유럽 최정상] ${leagueKoreanName}·${cupName}·UCL 싹쓸이! ${userClubName} 불멸의 트레블`,
+      ],
+      `${genKey}-trb`,
+    );
+    endItems.push({
+      id: `${genKey}-lead-treble`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet} · 시즌 결산 특집`,
+      priority: 100,
+      headline,
+      body: `${userClubName}이 ${leagueKoreanName}(${leaguePoints}점)·${cupName}·UEFA 챔피언스리그 빅이어를 한 시즌에 모두 들어 올렸습니다. ${managerName} 감독의 전술적 완성도와 선수단의 집중력이 유럽 축구사에 길이 남을 대기록을 써 내려갔습니다.`,
+      spoilerTag: `시즌 ${seasonNumber} 트레블 달성`,
+      visualMeta: {
+        kind: 'big_win',
+        leftLabel: userClubName,
+        rightLabel: 'TREBLE',
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: topUserPlayer?.p.id ?? genKey,
+        playerOvr: topUserPlayer?.p.ovr ?? 90,
+        badgeText: '🏆 HISTORIC TREBLE',
+        isWin: true,
+      },
+      comments: mkComments(`${genKey}-trb-c`, [
+        { text: `와 이걸 진짜 트레블로 끝내네 ㄷㄷ ${managerName} 감독 종신 계약서 당장 가져와라` },
+        { text: `동상 세울 자리부터 알아봐라 ㅋㅋ 구단 역사상 최고 시즌 확정` },
+        { text: `다음 시즌 방어전까지 성공하면 진짜 전설의 왕조 각이다`, isReply: true },
+      ]),
+    });
+
+    endPosts.push({
+      id: `${genKey}-post-treble`,
+      round: roundNum,
+      competition: comp,
+      boardTag: '개념글',
+      title: `실시간 ${userClubName} 트레블 달성 ㅋㅋㅋㅋㅋ 이거 실화냐??`,
+      author: pickDistinctHandles(`${genKey}-pt`, 1)[0],
+      body: `리그 ${leaguePoints}점 우승에 ${cupName} 먹고 빅이어까지 들어올리는 걸 내 눈으로 보네. 시즌 초반엔 삐끗할 줄 알았는데 ${managerName} 전술 미쳤다 진심. 다들 역사적인 밤 축하하자!!`,
+      views: 14200 + (stableHash(`${genKey}-v1`) % 6000),
+      upvotes: 890 + (stableHash(`${genKey}-u1`) % 450),
+      downvotes: 14,
+      comments: mkComments(`${genKey}-pt-c`, [
+        { text: `타팀 팬인데 이건 인정 안 할 수가 없다... 그냥 압도적이었음` },
+        { text: `${topUserPlayer?.p.name ?? '주장'} 오늘 폼 보고 눈물 났다 진짜` },
+        { text: `이제 여름 오프시즌에 노화랑 유지비 버티고 2연패 가면 레전드`, isReply: true },
+      ]),
+    });
+  } else if (stage === 'season_final' && uclWon) {
+    endItems.push({
+      id: `${genKey}-lead-ucl`,
+      round: roundNum,
+      competition: 'ucl',
+      category: 'media',
+      sourceLabel: `${outlet} · UCL 결산`,
+      priority: 99,
+      headline: isDouble
+        ? `🏆 [더블 위업] ${userClubName}, 유럽 챔피언스리그 빅이어까지 품에 안았다!`
+        : `⭐ [유럽의 왕] ${userClubName}, 극적인 토너먼트 제패로 빅이어 번쩍!`,
+      body: `${managerName} 감독이 이끈 ${userClubName}이 36팀 대장정 끝에 챔피언스리그 우승 트로피를 거머쥐었습니다. 큰 무대에서 빛난 집중력과 교체 카드가 결정적인 차이를 만들었습니다.`,
+      spoilerTag: isDouble ? '시즌 더블 · 유럽 정상' : 'UEFA 챔피언스리그 우승',
+      visualMeta: {
+        kind: 'big_win',
+        leftLabel: userClubName,
+        rightLabel: 'UCL CHAMP',
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: topUserPlayer?.p.id ?? genKey,
+        badgeText: '⭐ UCL CHAMPIONS',
+        isWin: true,
+      },
+      comments: mkComments(`${genKey}-ucl-c`, [
+        { text: `빅이어 든 순간 소리 질렀다 ㅋㅋㅋㅋ 역시 큰 경기는 ${userClubName}이지` },
+        { text: `리그에서 조금 흔들려도 챔스 먹으면 모든 게 용서된다 ㄹㅇ` },
+      ]),
+    });
+
+    endPosts.push({
+      id: `${genKey}-post-ucl`,
+      round: roundNum,
+      competition: 'ucl',
+      boardTag: '속보',
+      title: `챔스 우승했다!! ${userClubName} 빅이어 들어올리는 장면 미쳤네 ㄷㄷ`,
+      author: pickDistinctHandles(`${genKey}-pu`, 1)[0],
+      body: `토너먼트 내내 심장 쫄깃했는데 끝내 유럽 최정상에 섰다. ${managerName} 감독 큰 경기 전술 진짜 수준이 다르네.`,
+      views: 11200 + (stableHash(`${genKey}-v2`) % 4500),
+      upvotes: 710 + (stableHash(`${genKey}-u2`) % 310),
+      downvotes: 19,
+      comments: mkComments(`${genKey}-pu-c`, [
+        { text: `유럽 챔피언이 우리 팀이라니 아직도 안 믿긴다 ㅋㅋㅋ` },
+        { text: `이제 발롱도르 후보도 우리 팀에서 나오는 거 아니냐?`, isReply: true },
+      ]),
+    });
+  } else if (finalLeagueRank === 1) {
+    const titleTone = isUnbeaten
+      ? `🔥 [무패 우승 신화] ${userClubName}, 1패도 허용하지 않은 완벽한 ${leagueKoreanName} 제패!`
+      : isNarrowTitle
+        ? `⚡ [막판 대역전 드라마] 승점 ${runnerUpGap}점 차 혈투 끝 ${userClubName}, ${leagueKoreanName} 왕좌 등극!`
+        : isUnderdogMiracle
+          ? `✨ [기적의 동화] 평균 OVR ${teamAvgOvr.toFixed(1)}의 반란! ${userClubName}, ${leagueKoreanName} 우승!`
+          : `🏆 [챔피언 확정] ${userClubName}, 승점 ${leaguePoints}점으로 ${leagueKoreanName} 정상 등극!`;
+    endItems.push({
+      id: `${genKey}-lead-league`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet} · 리그 최종 결산`,
+      priority: 98,
+      headline: titleTone,
+      body: `${managerName} 감독의 ${userClubName}이 ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 시즌을 마감했습니다.${cupWon ? ` 자국 컵(${cupName})까지 거머쥐며 국내 더블을 완성했습니다.` : ''}${uclRunnerUp ? ' 다만 UCL 결승에서의 석패는 다음 시즌 설욕 과제로 남았습니다.' : ''}`,
+      spoilerTag: isUnbeaten ? '역사적 무패 우승' : isDouble ? '국내 더블 달성' : `${leagueKoreanName} 챔피언`,
+      visualMeta: {
+        kind: 'big_win',
+        leftLabel: userClubName,
+        rightLabel: '#1 CHAMP',
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: topUserPlayer?.p.id ?? genKey,
+        badgeText: isUnbeaten ? 'INVINCIBLES' : 'LEAGUE CHAMPIONS',
+        isWin: true,
+      },
+      comments: mkComments(`${genKey}-lg-c`, [
+        {
+          text: isUnbeaten
+            ? `무패 우승을 진짜 해버리네 ㅋㅋㅋ 황금 트로피 제작 들어가라`
+            : isNarrowTitle
+              ? `최종전까지 피 말리더니 끝내 뒤집었네 ㅋㅋ 심장 떨어질 뻔`
+              : `시즌 내내 제일 꾸준한 팀이 우승했다. ${managerName} 전술 완승!`,
+        },
+        {
+          text: uclRunnerUp
+            ? `챔스 결승만 잡았으면 완벽했는데 아쉽다 ㅠㅠ 다음 시즌 빅이어 가자`
+            : `우승 세리머니 보니까 감동이 밀려온다 진짜`,
+          isReply: true,
+        },
+      ]),
+    });
+
+    endPosts.push({
+      id: `${genKey}-post-league`,
+      round: roundNum,
+      competition: comp,
+      boardTag: '개념글',
+      title: isUnderdogMiracle
+        ? `평균 OVR ${teamAvgOvr.toFixed(1)} 스쿼드로 리그 우승한 ${managerName} 실화냐?`
+        : `${userClubName} ${leagueKoreanName} 우승 결산! 올 시즌 최고의 순간은?`,
+      author: pickDistinctHandles(`${genKey}-pl`, 1)[0],
+      body: isUnbeaten
+        ? `단 한 번도 안 지고 시즌 끝낸 건 진짜 전설이다. 시너지랑 로테이션 관리 교과서 그 자체.`
+        : `승점 ${leaguePoints}점으로 깔끔하게 우승컵 들었다! 이제 ${stage === 'league_end' ? '챔피언스리그' : '다음 시즌 왕조 방어전'} 준비 가보자!`,
+      views: 8400 + (stableHash(`${genKey}-v3`) % 3800),
+      upvotes: 520 + (stableHash(`${genKey}-u3`) % 280),
+      downvotes: 16,
+      comments: mkComments(`${genKey}-pl-c`, [
+        { text: `초반 드래프트 때 의심했던 사람들 다 무릎 꿇어라 ㅋㅋㅋ` },
+        { text: `다음 시즌엔 상대팀들도 분석하고 나올 텐데 전술 변주 잘 준비해야 할 듯`, isReply: true },
+      ]),
+    });
+  } else if (finalLeagueRank === 2 || uclRunnerUp) {
+    endItems.push({
+      id: `${genKey}-lead-runnerup`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet} · 시즌 결산`,
+      priority: 95,
+      headline: uclRunnerUp
+        ? `💔 [결승의 눈물] ${userClubName}, 빅이어 문턱에서 석패… 그러나 빛난 투혼`
+        : `🥈 [한 끗 차 준우승] ${userClubName}, 승점 ${leaguePoints}점 2위 마감 — "다음 시즌 반드시 되찾는다"`,
+      body: `${userClubName}이 마지막까지 우승 경쟁을 펼쳤으나 정상 문턱에서 아쉽게 고배를 마셨습니다. 현지 매체는 "뼈대는 완성됐다. 여름 이적시장 한두 곳만 보강하면 다음 시즌 가장 유력한 우승 후보"라고 평가했습니다.`,
+      spoilerTag: cupWon ? `${cupName} 우승 위안` : '아쉬운 준우승 · 반격 예고',
+      visualMeta: {
+        kind: 'shock_defeat',
+        leftLabel: userClubName,
+        rightLabel: 'RUNNER-UP',
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: topUserPlayer?.p.id ?? genKey,
+        badgeText: 'SO CLOSE · NEXT SEASON',
+        isLoss: true,
+      },
+      comments: mkComments(`${genKey}-ru-c`, [
+        { text: `아 진짜 한 끗 차이였는데 너무 아쉽다... 선수들 고생 많았다 ㅠㅠ` },
+        { text: `그래도 준우승이면 챔스 티켓 확보했고 상금도 두둑함. 여름에 딱 에이스 하나만 데려오자` },
+      ]),
+    });
+
+    endPosts.push({
+      id: `${genKey}-post-runnerup`,
+      round: roundNum,
+      competition: comp,
+      boardTag: '경기후기',
+      title: `준우승 진짜 아쉽다... 그래도 올 시즌 ${userClubName} 박수받을 만함`,
+      author: pickDistinctHandles(`${genKey}-pru`, 1)[0],
+      body: `마지막에 살짝 미끄러진 게 뼈아프지만 승점 ${leaguePoints}점이면 잘 싸웠다. 이 멤버 그대로 유스랑 여름 보강 얹으면 다음 시즌엔 무조건 우승각.`,
+      views: 6100 + (stableHash(`${genKey}-v4`) % 2400),
+      upvotes: 310 + (stableHash(`${genKey}-u4`) % 160),
+      downvotes: 22,
+      comments: mkComments(`${genKey}-pru-c`, [
+        { text: `ㄹㅇ 준우승 경험이 약 된다. 다음 시즌 칼 갈고 나오겠네` },
+        { text: `오프시즌에 노장 정리하고 젊은 피 수혈하면 바로 1위 찍음`, isReply: true },
+      ]),
+    });
+  } else {
+    const headline = isRelegationSurvival
+      ? `😮‍💨 [극적 잔류] ${userClubName}, 피 말리는 강등권 혈투 끝 ${finalLeagueRank}위 생존!`
+      : isUnderdogMiracle
+        ? `🌟 [언더독 돌풍] ${userClubName}, 기대를 뛰어넘은 ${leagueKoreanName} ${finalLeagueRank}위 마감!`
+        : cupWon
+          ? `🏆 [컵대회 반전] 리그 ${finalLeagueRank}위 아쉬움 털어낸 ${userClubName}, ${cupName} 트로피로 유종의 미!`
+          : `📝 [시즌 결산] ${userClubName}, ${leagueKoreanName} ${finalLeagueRank}위(${leaguePoints}점) 마감 — "대대적 반격 예고"`;
+    endItems.push({
+      id: `${genKey}-lead-other`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet} · 시즌 총평`,
+      priority: 94,
+      headline,
+      body: `${userClubName}이 승점 ${leaguePoints}점, 리그 ${finalLeagueRank}위로 시즌을 마무리했습니다.${cupWon ? ` 비록 리그 순위는 아쉬웠으나 ${cupName} 우승으로 팬들에게 귀중한 트로피를 선물했습니다.` : ' 현지 언론은 여름 이적시장 리빌딩과 전술 재정비가 다음 시즌 도약의 열쇠라고 짚었습니다.'}`,
+      spoilerTag: cupWon ? `${cupName} 우승` : `리그 ${finalLeagueRank}위 결산`,
+      visualMeta: {
+        kind: cupWon || isUnderdogMiracle ? 'big_win' : 'tactics_alert',
+        leftLabel: userClubName,
+        rightLabel: `#${finalLeagueRank}`,
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: topUserPlayer?.p.id ?? genKey,
+        badgeText: cupWon ? 'CUP CHAMPIONS' : 'SEASON REVIEW',
+      },
+      comments: mkComments(`${genKey}-oth-c`, [
+        {
+          text: isRelegationSurvival
+            ? `진짜 강등되는 줄 알고 심장 멎을 뻔;; 살아남았으니 여름에 싹 갈아엎자`
+            : cupWon
+              ? `컵 우승 트로피 하나 건졌으면 실패한 시즌은 절대 아니다!`
+              : `아쉬운 시즌이지만 약점이 명확히 보였으니 다음 시즌 반등 기대함`,
+        },
+        { text: `그래도 ${managerName} 감독한테 1시즌 더 맡겨보고 리빌딩 지켜봐야지`, isReply: true },
+      ]),
+    });
+
+    endPosts.push({
+      id: `${genKey}-post-other`,
+      round: roundNum,
+      competition: comp,
+      boardTag: '갈드컵',
+      title: `${userClubName} 올 시즌 ${finalLeagueRank}위 마감… 솔직한 팬 총평 간다`,
+      author: pickDistinctHandles(`${genKey}-po`, 1)[0],
+      body: `승점 ${leaguePoints}점이면 솔직히 팬들 눈높이엔 살짝 아쉬운 게 맞음. 근데 스쿼드 세대교체랑 여름 이적시장 보강만 제대로 들어가면 다음 시즌 확 달라질 거라 본다.`,
+      views: 5300 + (stableHash(`${genKey}-v5`) % 2200),
+      upvotes: 245 + (stableHash(`${genKey}-u5`) % 140),
+      downvotes: 38,
+      comments: mkComments(`${genKey}-po-c`, [
+        { text: `인정할 건 인정하자. 중원이랑 수비 밸런스부터 손봐야 함` },
+        { text: `유망주들 훈련장 빡세게 돌려서 다음 시즌 대반전 가자`, isReply: true },
+      ]),
+    });
+  }
+
+  // ── 2) INDIVIDUAL AWARDS & BALLON D'OR REACTION ──
+  if (stage === 'season_final' && ballonDorWinner?.isUser) {
+    endItems.push({
+      id: `${genKey}-award-ballon`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `France Football · 발롱도르 특보`,
+      priority: 97,
+      headline: `✨ [발롱도르 수상] ${ballonDorWinner.playerName}, 세계 최고의 별이 되다!`,
+      body: `${userClubName}의 ${ballonDorWinner.playerName}(${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움 · 평점 ${ballonDorWinner.avgRating.toFixed(2)})이 전 세계 축구 기자단 투표 끝에 황금 공 발롱도르를 수상했습니다.${worldBestXiUserCount >= 3 ? ` 월드베스트 XI에도 ${userClubName} 선수가 ${worldBestXiUserCount}명이나 이름을 올렸습니다.` : ''}`,
+      spoilerTag: `발롱도르 수상 · 월드베스트 ${worldBestXiUserCount}명`,
+      visualMeta: {
+        kind: 'golden_race',
+        leftLabel: userClubName,
+        leftColor: userClubPrimaryColor,
+        playerName: ballonDorWinner.playerName,
+        playerSeed: `bd-${ballonDorWinner.playerName}`,
+        badgeText: "✨ BALLON D'OR",
+      },
+      comments: mkComments(`${genKey}-bd-c`, [
+        { text: `우리 팀에서 발롱도르 위너가 나오다니 ㄷㄷ 진짜 레전드 그 자체` },
+        { text: `평점 ${ballonDorWinner.avgRating.toFixed(2)}에 ${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움이면 이견 0% 만장일치지` },
+      ]),
+    });
+  } else if (leagueMvp?.isUser || topScorer?.isUser || topAssister?.isUser || bestDefender?.isUser) {
+    const awardLines: string[] = [];
+    if (leagueMvp?.isUser) awardLines.push(`리그 MVP ${leagueMvp.playerName}(평점 ${leagueMvp.avgRating.toFixed(2)})`);
+    if (topScorer?.isUser) awardLines.push(`득점왕 ${topScorer.playerName}(${topScorer.goals}골)`);
+    if (topAssister?.isUser) awardLines.push(`도움왕 ${topAssister.playerName}(${topAssister.assists}도움)`);
+    if (bestDefender?.isUser) awardLines.push(`최우수 수비수 ${bestDefender.playerName}(${bestDefender.cleanSheets}CS)`);
+
+    const starName =
+      leagueMvp?.isUser
+        ? leagueMvp.playerName
+        : topScorer?.isUser
+          ? topScorer.playerName
+          : bestDefender?.isUser
+            ? bestDefender.playerName
+            : topAssister!.playerName;
+
+    endItems.push({
+      id: `${genKey}-award-league`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet2} · 개인상 시상식`,
+      priority: 92,
+      headline: `🏅 [개인상 석권] ${starName} 앞세운 ${userClubName}, ${leagueKoreanName} 어워즈 휩쓸다`,
+      body: `${leagueKoreanName} 시즌 공식 시상식에서 ${awardLines.join(', ')} 등 ${userClubName} 소속 선수들이 개인 트로피를 대거 수상하며 최고의 시즌을 빛냈습니다.`,
+      spoilerTag: `개인상 ${awardLines.length}관왕 · 보관함 진열`,
+      visualMeta: {
+        kind: 'golden_race',
+        leftLabel: userClubName,
+        leftColor: userClubPrimaryColor,
+        playerName: starName,
+        playerSeed: `aw-${starName}`,
+        badgeText: '🏅 LEAGUE AWARDS',
+      },
+      comments: mkComments(`${genKey}-aw-c`, [
+        { text: `${awardLines[0]} 진짜 미친 폼이었다 ㄷㄷ 트로피 보관함 꽉 차겠네` },
+        { text: `개인상 휩쓰는 거 보니까 팀 전술이 선수들 장점을 200% 뽑아낸 듯`, isReply: true },
+      ]),
+    });
+  }
+
+  // ── 3) THIS-SEASON AWAKENING & TRANSFER VERDICT COMMUNITY POST ──
+  const awakenedThisSeason = validSquad
+    .filter((p) => p.awakening && thisSeasonAwakenedIds.includes(p.id))
+    .sort((a, b) => (b.awakening?.ovrGain ?? 0) - (a.awakening?.ovrGain ?? 0));
+
+  if (awakenedThisSeason.length > 0) {
+    const hero = awakenedThisSeason[0];
+    const awk = hero.awakening!;
+    const afterOvr = awk.originalOvr + awk.ovrGain;
+    endPosts.push({
+      id: `${genKey}-post-awakening`,
+      round: roundNum,
+      competition: comp,
+      boardTag: '개념글',
+      title: `올 시즌 최고의 수확: ${hero.name} 포텐 각성 (${awk.originalOvr}→${afterOvr}, +${awk.ovrGain}) 결산`,
+      author: pickDistinctHandles(`${genKey}-pawk`, 1)[0],
+      body: `시즌 초엔 그냥 평범한 자원이었는데 ${managerName} 감독이 훈련장 돌리고 시너지 맞춰주더니 단숨에 OVR ${afterOvr} 월드클래스로 진화함 ㅋㅋㅋ 오프시즌 유지비도 50% 감면이라니 효자 그 자체.`,
+      views: 7400 + (stableHash(`${genKey}-va`) % 2800),
+      upvotes: 480 + (stableHash(`${genKey}-ua`) % 210),
+      downvotes: 9,
+      comments: mkComments(`${genKey}-pawk-c`, [
+        { text: `진짜 이 맛에 육성하는 거지 ㅋㅋㅋ 몸값 몇 배 뛴 거냐` },
+        { text: `다음 시즌에도 훈련장 2슬롯 꽉 채워서 제2의 ${hero.name} 키워보자`, isReply: true },
+      ]),
+    });
+  } else if (recentUserTrades.length > 0) {
+    const latestTrade = recentUserTrades[recentUserTrades.length - 1];
+    const inSt = combinedStats[latestTrade.inPlayer.id];
+    const isHit = inSt && inSt.appearances >= 5 && (inSt.avgRating >= 7.1 || inSt.goals + inSt.assists >= 6);
+    endPosts.push({
+      id: `${genKey}-post-transfer-verdict`,
+      round: roundNum,
+      competition: comp,
+      boardTag: isHit ? '개념글' : '갈드컵',
+      title: isHit
+        ? `[영입 결산] ${latestTrade.inPlayer.name} 데려온 거 올 시즌 신의 한 수 인정?`
+        : `[영입 결산] 솔직히 ${latestTrade.inPlayer.name} 영입은 좀 아쉬웠지 않냐?`,
+      author: pickDistinctHandles(`${genKey}-ptv`, 1)[0],
+      body: isHit
+        ? `시즌 중 합류했는데 적응기 지나자마자 평점 ${inSt?.avgRating.toFixed(2)} 찍으면서 팀 분위기 확 바꿈. ${latestTrade.outPlayer.name} 보낼 때 반신반의했는데 결과로 증명했다.`
+        : `기대치에 비해 ${inSt ? `${inSt.appearances}경기 ${inSt.goals}골 ${inSt.assists}도움(평점 ${inSt.avgRating.toFixed(2)})` : '출전과 활약'}은 살짝 밋밋했음. 다음 시즌 프리시즌부터 호흡 맞추면 살아날까?`,
+      views: 5800 + (stableHash(`${genKey}-vt`) % 2100),
+      upvotes: isHit ? 390 : 210,
+      downvotes: isHit ? 14 : 52,
+      comments: mkComments(`${genKey}-ptv-c`, [
+        { text: isHit ? `ㄹㅇ 돈값 200% 해준 혜자 영입` : `적응기 때문에 초반에 꼬였을 뿐 다음 시즌엔 반등한다에 한 표` },
+        { text: `역시 이적시장은 시즌 끝나고 평가해야 정확함 ㅋㅋ`, isReply: true },
+      ]),
+    });
+  }
+
+  // ── 4) VETERAN FAREWELL OR NEXT-SEASON DYNASTY EXPECTATIONS ──
+  const retiringVet = validSquad.find((p) => !p.isLegend && (p.isRetiringThisSeason || getPlayerAge(p) >= 35));
+  if (retiringVet && stage === 'season_final') {
+    endItems.push({
+      id: `${genKey}-vet-farewell`,
+      round: roundNum,
+      competition: comp,
+      category: 'media',
+      sourceLabel: `${outlet} · 헌정 칼럼`,
+      priority: 89,
+      headline: `👏 [굿바이 레전드] ${retiringVet.name}(${getPlayerAge(retiringVet)}세), 팬들의 기립박수 속 마지막 시즌 마무리`,
+      body: `${userClubName}의 라커룸을 지탱한 베테랑 ${retiringVet.name}이 관중들의 뜨거운 환호 속에 시즌을 마쳤습니다. 오프시즌 은퇴 여부에 모든 시선이 쏠리고 있습니다.`,
+      spoilerTag: '베테랑 라스트 댄스',
+      visualMeta: {
+        kind: 'last_dance',
+        leftLabel: userClubName,
+        leftColor: userClubPrimaryColor,
+        playerName: retiringVet.name,
+        playerSeed: retiringVet.id,
+        playerAge: getPlayerAge(retiringVet),
+        badgeText: '👏 LAST DANCE',
+      },
+      comments: mkComments(`${genKey}-vet-c`, [
+        { text: `나이 먹고도 끝까지 뛰어준 ${retiringVet.name} 진짜 존경한다 ㅠㅠ` },
+        { text: `은퇴하더라도 우리 팀 역사에 영원히 남을 레전드`, isReply: true },
+      ]),
+    });
+  } else if (stage === 'season_final' && seasonNumber < 3) {
+    const totalL = priorLeagueTitles + (finalLeagueRank === 1 ? 1 : 0);
+    const totalU = priorUclTitles + (uclWon ? 1 : 0);
+    const nextNum = seasonNumber + 1;
+    const hypeTitle =
+      seasonNumber === 2 && (totalL === 2 || totalU === 2)
+        ? `🔥 [쓰리핏 카운트다운] 2연패 ${userClubName}, 시즌 3 전설의 3연패 '라스트 댄스' 예고!`
+        : totalL >= 1 || totalU >= 1
+          ? `👑 [왕조 방어전 개막 임박] 시즌 ${nextNum} 앞둔 ${userClubName}, 유럽 강호들의 집중 견제 속 연패 도전`
+          : `🔄 [시즌 ${nextNum} 반격 선언] ${managerName} 감독, 오프시즌 유스·이적 리빌딩으로 정상 탈환 정조준`;
+    endItems.push({
+      id: `${genKey}-dynasty-preview`,
+      round: roundNum,
+      competition: 'offseason',
+      category: 'media',
+      sourceLabel: `${outlet2} · 오프시즌 프리뷰`,
+      priority: 88,
+      headline: hypeTitle,
+      body: `시즌 ${seasonNumber}의 여운이 채 가시기도 전에, 축구계는 벌써 ${userClubName}의 시즌 ${nextNum} 구상에 주목하고 있습니다. 베테랑 에이징, 유스 아카데미 콜업, 그리고 여름 프리시즌 이적시장이 왕조의 향방을 가를 전망입니다.`,
+      spoilerTag: `시즌 ${nextNum}/3 왕조 예고`,
+      visualMeta: {
+        kind: 'rising_star',
+        leftLabel: userClubName,
+        leftColor: userClubPrimaryColor,
+        playerName: topUserPlayer?.p.name ?? managerName,
+        playerSeed: `${genKey}-dyn`,
+        badgeText: `SEASON ${nextNum} DYNASTY`,
+      },
+      comments: mkComments(`${genKey}-dyn-c`, [
+        {
+          text:
+            seasonNumber === 2 && (totalL === 2 || totalU === 2)
+              ? `2연패 찍었으니 시즌 3 쓰리핏만 하면 진짜 역대 최강 왕조 등극이다 ㄷㄷ`
+              : `오프시즌에 유지비 계산 잘해서 알짜 영입 하나만 터뜨리면 다음 시즌도 씹어먹는다`,
+        },
+        { text: `유스 아카데미에서 80대 초신성 하나만 튀어나와라 제발 🙏`, isReply: true },
+      ]),
+    });
+  }
+
+  const existingItems = prevFeed?.items ?? [];
+  const existingPosts = prevFeed?.communityPosts ?? [];
+
+  const sortedEndItems = [...endItems].sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50));
+  const mergedItems = [...sortedEndItems, ...existingItems].slice(0, MAX_STORED_NEWS_ITEMS + 4);
+  const mergedPosts = [...endPosts, ...existingPosts].slice(0, MAX_STORED_COMMUNITY_POSTS + 4);
+
+  return {
+    items: mergedItems,
+    communityPosts: mergedPosts,
+    lastGeneratedKey: genKey,
+    unreadCount: Math.min(9, (prevFeed?.unreadCount ?? 0) + sortedEndItems.length),
   };
 }

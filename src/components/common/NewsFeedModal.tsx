@@ -141,30 +141,31 @@ function buildFallbackHeroVisual(
   };
 }
 
-export function NewsFeedModal({
-  open,
+export function NewsFeedPanel({
   feed,
   clubName,
-  onClose,
   onMarkRead,
-}: NewsFeedModalProps) {
-  useBodyScrollLock(open);
+  embedded = false,
+}: {
+  feed: SeasonNewsFeedState | undefined;
+  clubName: string;
+  onMarkRead?: () => void;
+  embedded?: boolean;
+}) {
   const [activeTab, setActiveTab] = useState<NewsModalTab>('news');
   const [expandedNewsIds, setExpandedNewsIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (open && (feed?.unreadCount ?? 0) > 0) {
+    if (onMarkRead && (feed?.unreadCount ?? 0) > 0) {
       onMarkRead();
     }
-  }, [open, feed?.unreadCount, onMarkRead]);
+  }, [feed?.unreadCount, onMarkRead]);
 
-  // Separate media/news items from legacy community items for clean 2-tab layout
   const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
     const rawItems = feed?.items ?? [];
     const newsOnly = rawItems.filter((it) => it.category !== 'community');
     const latestRound = newsOnly.reduce((max, it) => Math.max(max, it.round), 0);
 
-    // Pick the highest-priority item from the most recent round as the Illustrated Top Headline
     const sortedNews = [...newsOnly].sort((a, b) => {
       const aLatest = a.round === latestRound ? 1 : 0;
       const bLatest = b.round === latestRound ? 1 : 0;
@@ -177,7 +178,6 @@ export function NewsFeedModal({
     const top = sortedNews[0] ?? null;
     const rest = sortedNews.slice(1);
 
-    // Dedicated community posts + backward-compatible fallback for older saves
     const posts: CommunityBoardPost[] =
       feed?.communityPosts && feed.communityPosts.length > 0
         ? feed.communityPosts
@@ -204,120 +204,93 @@ export function NewsFeedModal({
     };
   }, [feed]);
 
-  if (!open) return null;
-
   const toggleExpand = (id: string) => {
     setExpandedNewsIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const formatRoundBadge = (round: number, competition: string) => {
+    if (round >= 99) return '시즌 최종 결산';
+    if (round === 98) return '리그 결산';
+    if (competition === 'offseason') return '오프시즌';
+    if (competition === 'ucl') return `UCL ${round}R`;
+    return `${round}R`;
+  };
+
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4 backdrop-blur-sm"
-      onClick={onClose}
+      className={
+        embedded
+          ? 'rounded-2xl border border-slate-800 bg-[#0d131c] overflow-hidden'
+          : 'flex flex-1 min-h-0 flex-col'
+      }
     >
+      {/* Clean 2-Tab Bar: 주요 뉴스 | 해축 커뮤 */}
+      <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-slate-800 bg-[#090e16] px-3.5 py-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('news')}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+            activeTab === 'news'
+              ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 shadow-sm'
+              : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+          }`}
+        >
+          <Newspaper className="w-3.5 h-3.5 shrink-0" />
+          <span>주요 뉴스</span>
+          <span className="rounded bg-slate-900/90 px-1.5 py-px font-mono text-[10px] font-bold text-slate-300">
+            {(headlineItem ? 1 : 0) + otherNewsItems.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('community')}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+            activeTab === 'community'
+              ? 'border-rose-400/60 bg-rose-500/15 text-rose-200 shadow-sm'
+              : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+          <span>해축 커뮤</span>
+          <span className="rounded border border-rose-400/40 bg-rose-500/20 px-1.5 py-px font-mono text-[9.5px] font-black text-rose-200">
+            HOT {communityPosts.length}
+          </span>
+        </button>
+      </div>
+
+      {/* Body */}
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="리그 뉴스 & 해축 커뮤니티"
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0d131c] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        className={
+          embedded
+            ? 'p-3.5 sm:p-4 space-y-4 break-keep'
+            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-4 space-y-4 break-keep'
+        }
       >
-        {/* Fixed Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111822] px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
-              <Newspaper className="w-4 h-4" />
+        {activeTab === 'news' ? (
+          !headlineItem ? (
+            <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+              첫 경기를 치르면 최상단 도트 톱 뉴스와 현지 매체 속보 · 이적/훈련장 스포일러가 업데이트됩니다.
             </div>
-            <h2 className="text-sm sm:text-base font-black text-white truncate">
-              리그 뉴스 · 해축 커뮤
-            </h2>
-            <span className="hidden sm:inline rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-              {clubName}
-            </span>
-            <InfoHelpButton
-              title="리그 뉴스 · 해축 커뮤 활용법"
-              align="left"
-              guideTab="legacy"
-              items={[
-                '📰 주요 뉴스: 매 라운드 가장 큰 사건(거물 이적 화살표 · 우리 팀 빅매치 · 훈련장 각성 · 전술 경고)이 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
-                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 스포일러를 미리 확인할 수 있습니다.',
-                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(라이벌 이적 갈드컵 · 대승 찬양 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
-              ]}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
-            aria-label="닫기"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Clean 2-Tab Bar: 주요 뉴스 | 해축 커뮤 */}
-        <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-slate-800 bg-[#090e16] px-3.5 py-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('news')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
-              activeTab === 'news'
-                ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 shadow-sm'
-                : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
-            }`}
-          >
-            <Newspaper className="w-3.5 h-3.5 shrink-0" />
-            <span>주요 뉴스</span>
-            <span className="rounded bg-slate-900/90 px-1.5 py-px font-mono text-[10px] font-bold text-slate-300">
-              {(headlineItem ? 1 : 0) + otherNewsItems.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('community')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
-              activeTab === 'community'
-                ? 'border-rose-400/60 bg-rose-500/15 text-rose-200 shadow-sm'
-                : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-            <span>해축 커뮤</span>
-            <span className="rounded border border-rose-400/40 bg-rose-500/20 px-1.5 py-px font-mono text-[9.5px] font-black text-rose-200">
-              HOT {communityPosts.length}
-            </span>
-          </button>
-        </div>
-
-        {/* Single-scroll Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-4 space-y-4 break-keep">
-          {activeTab === 'news' ? (
-            !headlineItem ? (
-              <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
-                첫 경기를 치르면 최상단 도트 톱 뉴스와 현지 매체 속보 · 이적/훈련장 스포일러가 업데이트됩니다.
-              </div>
-            ) : (
-              <>
-                {/* ═══ TOP FEATURED HEADLINE CARD (Illustrated + Comments) ═══ */}
-                <article className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-[#131b29] to-[#0c121c] shadow-lg shadow-amber-950/15">
-                  {/* Pixel-Art Visual Banner (Transfer Arrow / Big Match / Training / Tactics) */}
-                  <div className="relative border-b border-slate-800">
-                    <NewsHeroVisualSvg
-                      meta={buildFallbackHeroVisual(headlineItem, clubName)}
-                    />
-                    <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/60 bg-rose-950/90 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
-                        <Flame className="w-3 h-3 text-orange-400 shrink-0" />
-                        TOP HEADLINE
-                      </span>
-                      <span className="rounded-md border border-slate-600/70 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
-                        {headlineItem.competition === 'ucl'
-                          ? `UCL ${headlineItem.round}R`
-                          : `${headlineItem.round}R`}
-                      </span>
-                    </div>
+          ) : (
+            <>
+              {/* ═══ TOP FEATURED HEADLINE CARD (Illustrated + Comments) ═══ */}
+              <article className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-[#131b29] to-[#0c121c] shadow-lg shadow-amber-950/15">
+                {/* Pixel-Art Visual Banner */}
+                <div className="relative border-b border-slate-800">
+                  <NewsHeroVisualSvg
+                    meta={buildFallbackHeroVisual(headlineItem, clubName)}
+                  />
+                  <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/60 bg-rose-950/90 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+                      <Flame className="w-3 h-3 text-orange-400 shrink-0" />
+                      TOP HEADLINE
+                    </span>
+                    <span className="rounded-md border border-slate-600/70 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                      {formatRoundBadge(headlineItem.round, headlineItem.competition)}
+                    </span>
                   </div>
+                </div>
 
                   {/* Headline Text + Spoiler + Article Comments */}
                   <div className="p-4 space-y-2.5">
@@ -533,9 +506,7 @@ export function NewsFeedModal({
                       </span>
                       <span className="text-slate-600">·</span>
                       <span className="font-mono text-slate-500">
-                        {post.competition === 'ucl'
-                          ? `UCL ${post.round}R`
-                          : `${post.round}R`}
+                        {formatRoundBadge(post.round, post.competition)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10px] text-slate-400 tabular-nums shrink-0">
@@ -596,7 +567,71 @@ export function NewsFeedModal({
               ))}
             </div>
           )}
+      </div>
+    </div>
+  );
+}
+
+export function NewsFeedModal({
+  open,
+  feed,
+  clubName,
+  onClose,
+  onMarkRead,
+}: NewsFeedModalProps) {
+  useBodyScrollLock(open);
+  if (!open) return null;
+
+  return (
+    <div
+      className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="리그 뉴스 & 해축 커뮤니티"
+        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0d131c] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Fixed Header */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111822] px-4 py-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
+              <Newspaper className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm sm:text-base font-black text-white truncate">
+              리그 뉴스 · 해축 커뮤
+            </h2>
+            <span className="hidden sm:inline rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+              {clubName}
+            </span>
+            <InfoHelpButton
+              title="리그 뉴스 · 해축 커뮤 활용법"
+              align="left"
+              guideTab="legacy"
+              items={[
+                '📰 주요 뉴스: 매 라운드 가장 큰 사건(거물 이적 화살표 · 우리 팀 빅매치 · 훈련장 각성 · 전술 경고)이 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
+                '이적시장 1~3라운드 전에는 타 구단 핵심 에이스 NFS 해제·급매 루머 스포일러를 미리 확인할 수 있습니다.',
+                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(라이벌 이적 갈드컵 · 대승 찬양 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
+              ]}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+            aria-label="닫기"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
+
+        <NewsFeedPanel
+          feed={feed}
+          clubName={clubName}
+          onMarkRead={onMarkRead}
+        />
       </div>
     </div>
   );

@@ -89,7 +89,15 @@ import {
   getUserUclResultLabel,
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
-import { GLOBAL_DYNASTY_RULE_ERA } from '../services/globalRankingService';
+import {
+  buildTrophyCabinetFromDynastyEntry,
+  collectSeasonTrophyItems,
+  generateDynastyChronicleStory,
+} from '../engine/trophyCabinetEngine';
+import {
+  GLOBAL_DYNASTY_RULE_ERA,
+  serializePlayerForSnapshot,
+} from '../services/globalRankingService';
 import { createInitialTrackers } from '../types/legacy';
 
 export function generateDynastyRunId(): string {
@@ -137,6 +145,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
   if (uclWon) trophies.push('UEFA 챔피언스리그 우승');
 
   const starters = state.starters.filter((p): p is Player => p !== null);
+  const bench = state.bench.filter((p): p is Player => p !== null);
   const teamAvgOvr =
     starters.length > 0
       ? Math.round((starters.reduce((s, p) => s + p.ovr, 0) / starters.length) * 10) / 10
@@ -158,10 +167,27 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     season.cupPlayerStats,
     season.uclPlayerStats,
   );
-  const userClubOnly = Object.values(projectStatsMapForClub(combined, USER_CLUB_ID)).sort(
+  const userClubStatsMap = projectStatsMapForClub(combined, USER_CLUB_ID);
+  const userClubOnly = Object.values(userClubStatsMap).sort(
     (a, b) => b.goals - a.goals || b.assists - a.assists,
   );
   const top = userClubOnly[0];
+
+  const startersSnapshot = starters.slice(0, 11).map((p) => {
+    const st = userClubStatsMap[p.id];
+    return serializePlayerForSnapshot(
+      p,
+      st ? { goals: st.goals, assists: st.assists, avgRating: st.avgRating } : undefined,
+    );
+  });
+  const benchSnapshot = bench.slice(0, 5).map((p) => {
+    const st = userClubStatsMap[p.id];
+    return serializePlayerForSnapshot(
+      p,
+      st ? { goals: st.goals, assists: st.assists, avgRating: st.avgRating } : undefined,
+    );
+  });
+  const trophyItems = collectSeasonTrophyItems(state);
 
   return {
     seasonNumber: season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
@@ -185,6 +211,12 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     awakenedCountThisSeason: Object.keys(season.awakenedPlayers ?? {}).length,
     topScorerSummary: top ? `${top.playerName} (${top.goals}골 ${top.assists}도움)` : '-',
     completedAt: new Date().toISOString(),
+    formation: state.formation,
+    defaultTactic: season.defaultTactic,
+    staffCoachId: season.staffCoach?.hiredCoachId ?? null,
+    startersSnapshot,
+    benchSnapshot,
+    trophyItems,
   };
 }
 
@@ -402,6 +434,16 @@ export function handleEnterDynastyOffseason(
     rng,
   });
 
+  const retiredAfterIds = evolution.report.userRetirements.map((r) => r.playerId);
+  const snapshotsWithRetirees =
+    snapshot && retiredAfterIds.length > 0
+      ? nextSnapshots.map((sn) =>
+          sn.seasonNumber === snapshot.seasonNumber
+            ? { ...sn, retiredAfterSeasonIds: retiredAfterIds }
+            : sn,
+        )
+      : nextSnapshots;
+
   // Step 2: Finance settlement, Classic renewals, AI big-club cash bids, Staff coach 3-pick
   const leagueRank = getUserRank(season.standings, USER_CLUB_ID);
   const postSquad = [...evolution.nextUserStarters, ...evolution.nextUserBench];
@@ -484,7 +526,7 @@ export function handleEnterDynastyOffseason(
     dynasty: {
       ...baseDynasty,
       isDynastyContinuation: true,
-      seasonSnapshots: nextSnapshots,
+      seasonSnapshots: snapshotsWithRetirees,
       cumulativeUserClubStats: nextCumulativeStats,
       lifetimeAwakenedPlayerIds: Array.from(lifetimeAwakenedSet),
       retiredPlayerIds: evolution.nextRetiredIds,
@@ -896,6 +938,7 @@ export function handleOffseasonAttemptSummerTrade(
     clubReelIndex: number;
     userSentPlayerIds: string[];
     aiTargetPlayerIds: string[];
+    aiFillerPlayerIds?: string[];
     cashOfferM?: number;
   },
   rng: () => number = Math.random,
@@ -915,14 +958,36 @@ export function handleOffseasonAttemptSummerTrade(
     .map((id) => clubOffer.squad.find((s) => s.player.id === id)?.player)
     .filter((p): p is Player => Boolean(p));
 
-  if (userSent.length === 0 || aiTargets.length === 0 || userSent.length !== aiTargets.length) {
+  const ownedIds = new Set(allUser.map((p) => p.id));
+  const liveAiRoster =
+    clubOffer.leagueId === state.season.leagueId
+      ? state.season.aiRosters[clubOffer.club.id] ?? []
+      : state.season.otherLeagues?.[clubOffer.leagueId as LeagueId]?.aiRosters?.[clubOffer.club.id] ?? [];
+  const squad16 = buildAiClubSquad16({
+    club: clubOffer.club,
+    leagueId: clubOffer.leagueId as LeagueId,
+    liveAiRoster,
+    ownedIds,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+  }).all16;
+
+  const aiFillers = (params.aiFillerPlayerIds ?? [])
+    .map(
+      (id) =>
+        squad16.find((p) => p.id === id) ??
+        clubOffer.squad.find((s) => s.player.id === id)?.player,
+    )
+    .filter((p): p is Player => Boolean(p));
+  const allIncoming = [...aiTargets, ...aiFillers];
+
+  if (userSent.length === 0 || aiTargets.length === 0 || userSent.length !== allIncoming.length) {
     return {
       ...state,
       dynasty: {
         ...state.dynasty,
         offseason: {
           ...off,
-          summerLastMessage: '16인 정원 유지를 위해 보내는 선수와 받는 선수 인원을 동일하게 선택하세요.',
+          summerLastMessage: '16인 정원 유지를 위해 보내는 선수와 받는 선수 인원을 동일하게 맞춰주세요.',
         },
       },
     };
@@ -932,7 +997,7 @@ export function handleOffseasonAttemptSummerTrade(
   const remainingGks =
     countSquadGoalkeepers(state.starters, state.bench) -
     userSent.filter((p) => p.position === 'GK').length +
-    aiTargets.filter((p) => p.position === 'GK').length;
+    allIncoming.filter((p) => p.position === 'GK').length;
   if (remainingGks < 1) {
     return {
       ...state,
@@ -948,18 +1013,6 @@ export function handleOffseasonAttemptSummerTrade(
 
   const availableCashM = state.season.budgetState?.transferCashM ?? 0;
   const safeCash = Math.max(0, Math.min(Math.round(params.cashOfferM ?? 0), availableCashM));
-  const ownedIds = new Set(allUser.map((p) => p.id));
-  const liveAiRoster =
-    clubOffer.leagueId === state.season.leagueId
-      ? state.season.aiRosters[clubOffer.club.id] ?? []
-      : state.season.otherLeagues?.[clubOffer.leagueId as LeagueId]?.aiRosters?.[clubOffer.club.id] ?? [];
-  const squad16 = buildAiClubSquad16({
-    club: clubOffer.club,
-    leagueId: clubOffer.leagueId as LeagueId,
-    liveAiRoster,
-    ownedIds,
-    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-  }).all16;
   const aiNeeds = analyzeClubPositionNeeds(squad16);
   const shockIds = new Set(
     clubOffer.squad.filter((s) => s.isShockBargain).map((s) => s.player.id),
@@ -969,7 +1022,7 @@ export function handleOffseasonAttemptSummerTrade(
   const evaluation = evaluateTradePackage({
     userSentPlayers: userSent,
     aiTargetPlayers: aiTargets,
-    aiFillerPlayers: [],
+    aiFillerPlayers: aiFillers,
     aiClub: clubOffer.club,
     aiRoster: squad16,
     aiNeeds,
@@ -1040,12 +1093,12 @@ export function handleOffseasonAttemptSummerTrade(
     };
   }
 
-  // Execute clean 1:1 / N:N swap
+  // Execute clean 1:1 / N:N / N:1+filler swap
   let nextStarters = [...state.starters];
   let nextBench = [...state.bench];
   for (let i = 0; i < userSent.length; i += 1) {
     const outId = userSent[i].id;
-    const inPlayer: Player = { ...aiTargets[i], club: state.userClub.name };
+    const inPlayer: Player = { ...allIncoming[i], club: state.userClub.name };
     const sIdx = nextStarters.findIndex((p) => p?.id === outId);
     if (sIdx !== -1) nextStarters[sIdx] = inPlayer;
     else {
@@ -1069,7 +1122,7 @@ export function handleOffseasonAttemptSummerTrade(
   const newOwned = new Set(
     [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  for (const t of aiTargets) {
+  for (const t of allIncoming) {
     nextSeason = removePlayerFromSellingAiClub({
       season: nextSeason,
       playerId: t.id,
@@ -1089,7 +1142,7 @@ export function handleOffseasonAttemptSummerTrade(
         summerAttemptsRemaining: nextAttempts,
         summerSignedPlayerIds: [
           ...off.summerSignedPlayerIds,
-          ...aiTargets.map((t) => t.id),
+          ...allIncoming.map((t) => t.id),
         ],
         summerLastMessage: `✅ ${clubOffer.club.name}과(와) 트레이드 성사! (${aiTargets.map((t) => t.name).join(', ')} 영입)`,
       },
@@ -1530,7 +1583,31 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     managerSynergyCount: 6,
   });
 
-  return {
+  const topFranchise = Object.values(fullCumulative).sort(
+    (a, b) => b.seasonsPlayed * 25 + b.appearances + b.goals * 2 + b.assists * 1.5 - (a.seasonsPlayed * 25 + a.appearances + a.goals * 2 + a.assists * 1.5),
+  )[0];
+  const dynastyStory = generateDynastyChronicleStory({
+    clubName: state.userClub.name,
+    managerName: state.manager.name,
+    leagueKoreanName: league.koreanName,
+    snapshots,
+    totalTrophies,
+    leagueTitles,
+    cupTitles,
+    uclTitles,
+    trebleCount,
+    hasLeagueThreepeat: leagueTitles === 3,
+    hasUclThreepeat: uclTitles === 3,
+    awakenedCount: lifetimeAwakened.size,
+    youthAwakenedCount,
+    franchiseStarName: topFranchise?.playerName,
+    franchiseStarSummary: topFranchise
+      ? `${topFranchise.seasonsPlayed}시즌 ${topFranchise.appearances}경기 ${topFranchise.goals}골 ${topFranchise.assists}도움`
+      : undefined,
+    seedKey: dynasty.dynastyRunId,
+  });
+
+  const baseEntry: DynastyHallOfFameEntry = {
     id: `dyn-hof-${dynasty.dynastyRunId}`,
     dynastyRunId: dynasty.dynastyRunId,
     ruleEra: GLOBAL_DYNASTY_RULE_ERA,
@@ -1561,5 +1638,8 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     finalChemistry: chemistry.total,
     finalStarters,
     finalBench,
+    dynastyStory,
   };
+  baseEntry.trophyCabinet = buildTrophyCabinetFromDynastyEntry(baseEntry);
+  return baseEntry;
 }

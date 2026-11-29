@@ -208,12 +208,19 @@ export function PlayerDetailModal({
         >
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              {player.awakening && (
-                <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
-                  <Flame className="w-3 h-3 text-orange-400" />
-                  포텐 각성 {player.awakening.originalOvr}→{player.ovr} (+{player.awakening.ovrGain})
-                </span>
-              )}
+              {player.awakening && (() => {
+                const awakenedAfterOvr =
+                  player.awakening.originalOvr + player.awakening.ovrGain;
+                const seasonTag = player.awakening.awakenedSeasonNumber
+                  ? `S${player.awakening.awakenedSeasonNumber} `
+                  : '';
+                return (
+                  <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+                    <Flame className="w-3 h-3 text-orange-400" />
+                    {seasonTag}포텐 각성 {player.awakening.originalOvr}→{awakenedAfterOvr} (+{player.awakening.ovrGain})
+                  </span>
+                );
+              })()}
               {isLegend && (
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black ${

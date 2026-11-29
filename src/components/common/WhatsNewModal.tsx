@@ -47,7 +47,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.0.6';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.1.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -83,6 +83,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1110'
   | 'v1100'
   | 'v1030'
   | 'v1020'
@@ -102,6 +103,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
   { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
   { id: 'v1030', label: '각성·훈련장 · 예산 €850M', badge: '10.3.6', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
@@ -128,7 +130,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1100');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1110');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -242,6 +244,75 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1110' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                    <Crown className="h-3 w-3 text-amber-400 shrink-0" />
+                    v11.1.0 왕조 완성도 · 연출 · UX 9대 개편
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW UPDATE
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  픽셀 트로피 보관함 · 시즌 전환 도트 스토리 · 시즌별 피치/변화 Diff &amp; 오프시즌 완전 통합
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-amber-200">
+                      1. 픽셀 아트 트로피 보관함 &amp; 개인상 5종 도트 신설
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 리그·컵·UCL·발롱도르 + <strong className="text-white">MVP · 최우수 수비수 · 득점왕 · 도움왕 · 골든 글러브</strong> 도트 5종 신설<br />
+                      • 마호가니 원목·스포트라이트 2단 진열장을 리그/UCL·결산·왕조 아카이브/랭킹에서 열람
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-emerald-200">
+                      2. 시즌 전환 도트 스토리 &amp; 이번 시즌의 수확
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • <strong className="text-white">[다음 시즌 왕조 이어가기]</strong> 클릭 시 커스텀 감독 아바타·구단 컬러가 반영된 5종 성적 분기 도트 씬과 수확 쇼케이스를 거쳐 오프시즌 진입
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-sky-200">
+                      3. 오프시즌 유스 피치 연동 &amp; 여름 이적시장 100% 통합
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • Step 3 유스 콜업에 공용 <strong className="text-white">PitchBoard</strong> 실시간 시너지 프리뷰·직접 클릭 방출 적용<br />
+                      • Step 4 여름 이적시장을 정규 시즌 이적시장 UI로 완전 통일(빈자리 현금 단독 영입 → 16명 시 즉시 트레이드 전환)
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-violet-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-violet-200">
+                      4. 왕조 3년 연대기 · 시즌 1|2|3 스냅샷 &amp; 변화 Diff
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 왕조 결산/아카이브/랭킹 전 화면에 <strong className="text-white">커스텀 감독 아바타</strong> + 3년 연대기 스토리<br />
+                      • 시즌 1·2·3 종료 당시 OVR/나이 피치 스냅샷과 은퇴·영입·유스·성장·노화 변화 리포트 제공
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-rose-500/30 bg-[#0a1019]/90 p-3 space-y-1 sm:col-span-2">
+                    <div className="font-black text-rose-200">
+                      5. 결산 [📰 뉴스·여론] 탭 · 시즌별 각성 분리 · 나이 415건 교정 · 기본 탭 [훈련장]
+                    </div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 리그·UCL 종료 후에도 <strong className="text-white">[뉴스·여론]</strong> 탭에서 트레블·발롱도르·영입 평가·베테랑 작별 기사 및 팬 반응 열람<br />
+                      • 2·3시즌 이전 각성 잔존 및 OVR 증가폭 불일치 해결 · 인게임 AI 메타 용어 전면 정리 · 성인 선수 나이 오기재 415건 교정 · 스쿼드 기본 탭 <strong className="text-emerald-300">[훈련장]</strong> 우선 노출
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1100' && (
             <div className="space-y-3.5">
               {/* Hero Announcement Card with Pixel-Art Dynasty Illustration */}
@@ -323,10 +394,10 @@ export function WhatsNewModal({
 
                     <div className="rounded-xl border border-rose-500/25 bg-[#0a1019]/90 p-3 space-y-1">
                       <div className="font-black text-rose-200">
-                        3. AI 세대교체 · 하이재킹 · 리그 뉴스/여론
+                        3. 5대 리그 세대교체 · 하이재킹 · 리그 뉴스/여론
                       </div>
                       <p className="text-slate-300 leading-relaxed">
-                        • AI 유망주 폭풍 성장·AI 각성·AI↔AI 실전 이적으로 매 시즌 리그 판도 변화<br />
+                        • 타팀 유망주 폭풍 성장·포텐 각성·유럽 5대 리그 대형 이적으로 매 시즌 리그 판도 변화<br />
                         • OVR 84+/급매 협상 시 라이벌 <strong className="text-rose-300">🚨 하이재킹</strong>(+€15~35M 맞불 vs 철수) · 올 시즌 은퇴 노장 잠금<br />
                         • 상단 <strong className="text-sky-300">📰 뉴스</strong> 버튼으로 이적 스포일러·훈련 근접·현지 언론·팬 댓글 확인
                       </p>

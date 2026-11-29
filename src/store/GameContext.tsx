@@ -1086,6 +1086,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     matchPlayedNumber: totalUserMatchesPlayed,
     round: matchRound,
     competition,
+    seasonNumber: season.seasonNumber ?? 1,
     ratingsByPlayerId,
     goalsByPlayerId,
     assistsByPlayerId,
@@ -2169,6 +2170,7 @@ type GameAction =
         clubReelIndex: number;
         userSentPlayerIds: string[];
         aiTargetPlayerIds: string[];
+        aiFillerPlayerIds?: string[];
         cashOfferM?: number;
       };
     }
@@ -9744,6 +9746,7 @@ interface GameContextValue {
     clubReelIndex: number;
     userSentPlayerIds: string[];
     aiTargetPlayerIds: string[];
+    aiFillerPlayerIds?: string[];
     cashOfferM?: number;
   }) => void;
   offseasonResolveHijack: (matchBid: boolean) => void;

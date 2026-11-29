@@ -875,7 +875,7 @@ export function runOffseasonWorldEvolution(params: {
         newStamina: awakenedPlayer.stamina,
         retired: false,
         isAiBreakout: true,
-        reason: `AI 초신성 자체 브레이크아웃 (+${actualGain} 대도약!)`,
+        reason: `유망주 잠재력 폭발 (+${actualGain} 대도약!)`,
       });
     }
 

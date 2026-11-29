@@ -1068,7 +1068,7 @@ export function SystemGuideContent({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
               <div className="rounded-lg border border-amber-500/25 bg-amber-950/15 px-3 py-2 text-slate-300">
                 <strong className="text-amber-300">핵심 에이스 판매 불가 (🔒 NFS):</strong>{' '}
-                각 AI 구단 최상위 1~2옵션(OVR 87+)은 기본 협상 불가이며, ① 상대 구단 중하위권 추락, ② 급매물 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 동급 핵심 주전 패키지로 협상이 개방됩니다.
+                각 상대 구단 최상위 1~2옵션(OVR 87+)은 기본 협상 불가이며, ① 상대 구단 중하위권 추락, ② 급매물 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 동급 핵심 주전 패키지로 협상이 개방됩니다.
               </div>
               <div className="rounded-lg border border-sky-500/25 bg-sky-950/15 px-3 py-2 text-slate-300">
                 <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
@@ -1273,36 +1273,35 @@ export function SystemGuideContent({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; AI 리빌딩</div>
+                  <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
                   <div className="text-slate-300">
                     전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결됩니다.
-                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, AI도 유망주 폭풍 성장·AI 각성·AI↔AI 이적으로 세대교체를 진행합니다.
+                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, 유럽 5대 리그 구단들도 유망주 잠재력 폭발·포텐 각성·대형 이적으로 세대교체를 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 2 · 재정 정산 · 클래식 재계약 · 코치 교체</div>
                   <div className="text-slate-300">
                     상금 vs 유지비 정산(<strong className="text-emerald-300">각성 OVR 상승분 유지비 50% 감면</strong> · 적자 시 추가 현금 €0M).
-                    시대별 클래식은 노화 대신 <strong className="text-amber-300">1시즌 재계약</strong> 여부 선택, AI 빅클럽의 현금 매각 오퍼 및 <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>을 진행합니다.
+                    시대별 클래식은 노화 대신 <strong className="text-amber-300">1시즌 재계약</strong> 여부 선택, 빅클럽의 현금 매각 오퍼 및 <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>을 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 3 · 광폭 성골 유스 (OVR 66~82)</div>
+                  <div className="font-bold text-white">Step 3 · 유스 아카데미 &amp; 피치 실시간 프리뷰</div>
                   <div className="text-slate-300">
-                    17~18세 성골 유스 원석 3명 중 1명 콜업(16명 만석 시 방출 1명 선택 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
-                    60대 로테이션 원석부터 드문 확률의 <strong className="text-cyan-300">80~82 초신성</strong>까지 폭넓게 등장합니다.
+                    17~18세 성골 유스 3명 중 1명을 <strong className="text-emerald-300">내 포메이션 피치(`PitchBoard`) 시너지·나이</strong>와 나란히 비교하며 콜업(16명 만석 시 피치 직접 클릭으로 방출 선택 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 4 · 여름 이적시장 &amp; 매 라운드 📰 뉴스</div>
+                  <div className="font-bold text-white">Step 4 · 여름 이적시장 통합 &amp; 결산 뉴스·트로피 보관함</div>
                   <div className="text-slate-300">
-                    빈자리 현금 단독 영입 · 프리시즌 <strong className="text-sky-300">적응기 1경기</strong> · 자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 개막.
-                    시즌 중 상단 <strong className="text-amber-200">📰 뉴스</strong> 버튼에서 이적 스포일러·훈련 근접·전술 경고·현지 언론·팬 댓글을 확인할 수 있습니다.
+                    정규 시즌과 동일한 양방향 피치·시너지 프리뷰 이적시장으로 15명 이하 <strong className="text-sky-300">빈자리 현금 단독 영입</strong> → 16명 충족 시 즉시 트레이드 전환(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>).
+                    리그·챔스 결산에서도 <strong className="text-amber-200">📰 뉴스·여론</strong>과 <strong className="text-amber-300">🏆 픽셀 트로피 보관함</strong>(개인상 5종 포함)을 상시 열람할 수 있습니다.
                   </div>
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
-                • 시즌 3 완료 시 3시즌 누적 트로피·연속 우승/쓰리핏·<strong className="text-slate-200">clubStints 우리 팀 누적 3시즌 통산 베스트 11</strong>·왕조 종합 점수로 최종 결산되며, 매 시즌 훈련장 2슬롯 감쇠·부상·사기·FFP는 초기화됩니다(동일 선수 평생 1회 각성 · 전 시즌 5대 리그 TOP 4 차기 UCL 36팀 자동 승계).
+                • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.
               </div>
             </div>
 

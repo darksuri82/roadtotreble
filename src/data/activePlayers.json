@@ -2788,7 +2788,7 @@
       "def": 86,
       "phy": 88
     },
-    "age": 34,
+    "age": 28,
     "potentialCap": 84
   },
   {
@@ -3045,8 +3045,8 @@
       "def": 85,
       "phy": 90
     },
-    "age": 32,
-    "potentialCap": 84
+    "age": 20,
+    "potentialCap": 91
   },
   {
     "id": "act-074",
@@ -3421,8 +3421,8 @@
       "def": 47,
       "phy": 91
     },
-    "age": 35,
-    "potentialCap": 84
+    "age": 24,
+    "potentialCap": 87
   },
   {
     "id": "act-171",
@@ -4908,8 +4908,8 @@
       "def": 44,
       "phy": 81
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 84
   },
   {
     "id": "act-131",
@@ -5421,8 +5421,8 @@
       "def": 84,
       "phy": 84
     },
-    "age": 34,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 85
   },
   {
     "id": "act-155",
@@ -5460,8 +5460,8 @@
       "def": 46,
       "phy": 84
     },
-    "age": 34,
-    "potentialCap": 84
+    "age": 25,
+    "potentialCap": 86
   },
   {
     "id": "act-101",
@@ -5672,8 +5672,8 @@
       "def": 83,
       "phy": 85
     },
-    "age": 33,
-    "potentialCap": 84
+    "age": 23,
+    "potentialCap": 87
   },
   {
     "id": "act-271",
@@ -6189,8 +6189,8 @@
         "pos": 84
       }
     },
-    "age": 35,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 86
   },
   {
     "id": "act-259",
@@ -6296,8 +6296,8 @@
       "def": 87,
       "phy": 87
     },
-    "age": 32,
-    "potentialCap": 84
+    "age": 23,
+    "potentialCap": 87
   },
   {
     "id": "act-257",
@@ -6668,8 +6668,8 @@
       "def": 84,
       "phy": 78
     },
-    "age": 35,
-    "potentialCap": 84
+    "age": 25,
+    "potentialCap": 86
   },
   {
     "id": "act-0019",
@@ -6847,8 +6847,8 @@
       "def": 43,
       "phy": 85
     },
-    "age": 20,
-    "potentialCap": 90
+    "age": 22,
+    "potentialCap": 88
   },
   {
     "id": "act-436",
@@ -6884,8 +6884,8 @@
       "def": 82,
       "phy": 85
     },
-    "age": 35,
-    "potentialCap": 83
+    "age": 25,
+    "potentialCap": 85
   },
   {
     "id": "act-380",
@@ -6962,7 +6962,7 @@
         "pos": 84
       }
     },
-    "age": 35,
+    "age": 27,
     "potentialCap": 83
   },
   {
@@ -7498,8 +7498,8 @@
       "def": 80,
       "phy": 86
     },
-    "age": 33,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 84
   },
   {
     "id": "act-306",
@@ -7606,8 +7606,8 @@
       "def": 43,
       "phy": 80
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 21,
+    "potentialCap": 87
   },
   {
     "id": "act-501",
@@ -7681,8 +7681,8 @@
       "def": 81,
       "phy": 86
     },
-    "age": 33,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 86
   },
   {
     "id": "act-0105",
@@ -8045,8 +8045,8 @@
         "pos": 83
       }
     },
-    "age": 32,
-    "potentialCap": 82
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-288",
@@ -8114,8 +8114,8 @@
       "def": 87,
       "phy": 85
     },
-    "age": 33,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 86
   },
   {
     "id": "act-198",
@@ -8546,8 +8546,8 @@
       "def": 83,
       "phy": 84
     },
-    "age": 18,
-    "potentialCap": 91
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-417",
@@ -8795,8 +8795,8 @@
       "def": 85,
       "phy": 81
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 84
   },
   {
     "id": "act-106",
@@ -9085,7 +9085,7 @@
       "def": 46,
       "phy": 84
     },
-    "age": 32,
+    "age": 29,
     "potentialCap": 84
   },
   {
@@ -9197,8 +9197,8 @@
       "def": 85,
       "phy": 84
     },
-    "age": 33,
-    "potentialCap": 82
+    "age": 26,
+    "potentialCap": 84
   },
   {
     "id": "act-0544",
@@ -9769,8 +9769,8 @@
       "def": 81,
       "phy": 87
     },
-    "age": 20,
-    "potentialCap": 90
+    "age": 25,
+    "potentialCap": 85
   },
   {
     "id": "act-572",
@@ -9878,8 +9878,8 @@
       "def": 82,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 88
+    "age": 29,
+    "potentialCap": 83
   },
   {
     "id": "act-819",
@@ -10214,8 +10214,8 @@
       "def": 41,
       "phy": 85
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 23,
+    "potentialCap": 84
   },
   {
     "id": "act-936",
@@ -10324,8 +10324,8 @@
       "def": 79,
       "phy": 87
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 24,
+    "potentialCap": 84
   },
   {
     "id": "act-0044",
@@ -10471,8 +10471,8 @@
       "def": 40,
       "phy": 84
     },
-    "age": 32,
-    "potentialCap": 81
+    "age": 21,
+    "potentialCap": 86
   },
   {
     "id": "act-0052",
@@ -10654,8 +10654,8 @@
       "def": 79,
       "phy": 86
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 27,
+    "potentialCap": 81
   },
   {
     "id": "act-330",
@@ -10829,8 +10829,8 @@
       "def": 41,
       "phy": 82
     },
-    "age": 33,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 86
   },
   {
     "id": "act-290",
@@ -10868,8 +10868,8 @@
       "def": 83,
       "phy": 84
     },
-    "age": 21,
-    "potentialCap": 86
+    "age": 26,
+    "potentialCap": 83
   },
   {
     "id": "act-669",
@@ -11011,8 +11011,8 @@
       "def": 79,
       "phy": 84
     },
-    "age": 20,
-    "potentialCap": 91
+    "age": 25,
+    "potentialCap": 83
   },
   {
     "id": "act-617",
@@ -11303,8 +11303,8 @@
         "pos": 83
       }
     },
-    "age": 33,
-    "potentialCap": 81
+    "age": 21,
+    "potentialCap": 86
   },
   {
     "id": "act-398",
@@ -11341,8 +11341,8 @@
       "def": 77,
       "phy": 84
     },
-    "age": 34,
-    "potentialCap": 81
+    "age": 20,
+    "potentialCap": 89
   },
   {
     "id": "act-705",
@@ -11416,7 +11416,7 @@
       "def": 63,
       "phy": 74
     },
-    "age": 35,
+    "age": 28,
     "potentialCap": 83
   },
   {
@@ -11639,8 +11639,8 @@
       "def": 67,
       "phy": 83
     },
-    "age": 21,
-    "potentialCap": 88
+    "age": 26,
+    "potentialCap": 83
   },
   {
     "id": "act-788",
@@ -12327,8 +12327,8 @@
       "def": 79,
       "phy": 79
     },
-    "age": 21,
-    "potentialCap": 86
+    "age": 30,
+    "potentialCap": 81
   },
   {
     "id": "act-473",
@@ -12467,8 +12467,8 @@
       "def": 63,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 90
+    "age": 23,
+    "potentialCap": 84
   },
   {
     "id": "act-0566",
@@ -12539,7 +12539,7 @@
       "def": 60,
       "phy": 74
     },
-    "age": 32,
+    "age": 30,
     "potentialCap": 81
   },
   {
@@ -12608,8 +12608,8 @@
       "def": 86,
       "phy": 79
     },
-    "age": 33,
-    "potentialCap": 86
+    "age": 27,
+    "potentialCap": 85
   },
   {
     "id": "act-158",
@@ -13001,8 +13001,8 @@
       "def": 85,
       "phy": 80
     },
-    "age": 20,
-    "potentialCap": 90
+    "age": 25,
+    "potentialCap": 82
   },
   {
     "id": "act-343",
@@ -13108,8 +13108,8 @@
       "def": 44,
       "phy": 80
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 24,
+    "potentialCap": 83
   },
   {
     "id": "act-0930",
@@ -13143,8 +13143,8 @@
       "def": 82,
       "phy": 81
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 23,
+    "potentialCap": 83
   },
   {
     "id": "act-928",
@@ -13179,8 +13179,8 @@
       "def": 42,
       "phy": 81
     },
-    "age": 19,
-    "potentialCap": 88
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-353",
@@ -13506,8 +13506,8 @@
       "def": 81,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 91
+    "age": 27,
+    "potentialCap": 80
   },
   {
     "id": "act-663",
@@ -13581,8 +13581,8 @@
       "def": 52,
       "phy": 85
     },
-    "age": 32,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 86
   },
   {
     "id": "act-291",
@@ -13655,8 +13655,8 @@
       "def": 80,
       "phy": 84
     },
-    "age": 19,
-    "potentialCap": 89
+    "age": 20,
+    "potentialCap": 88
   },
   {
     "id": "act-246",
@@ -14910,8 +14910,8 @@
       "def": 86,
       "phy": 86
     },
-    "age": 19,
-    "potentialCap": 86
+    "age": 25,
+    "potentialCap": 82
   },
   {
     "id": "act-332",
@@ -14947,8 +14947,8 @@
       "def": 60,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 23,
+    "potentialCap": 83
   },
   {
     "id": "act-248",
@@ -15366,8 +15366,8 @@
       "def": 42,
       "phy": 82
     },
-    "age": 20,
-    "potentialCap": 85
+    "age": 26,
+    "potentialCap": 82
   },
   {
     "id": "act-156",
@@ -15512,8 +15512,8 @@
       "def": 43,
       "phy": 79
     },
-    "age": 20,
-    "potentialCap": 91
+    "age": 23,
+    "potentialCap": 86
   },
   {
     "id": "act-1212",
@@ -15688,8 +15688,8 @@
       "def": 80,
       "phy": 82
     },
-    "age": 19,
-    "potentialCap": 86
+    "age": 22,
+    "potentialCap": 85
   },
   {
     "id": "act-597",
@@ -15722,8 +15722,8 @@
       "def": 82,
       "phy": 82
     },
-    "age": 19,
-    "potentialCap": 89
+    "age": 24,
+    "potentialCap": 83
   },
   {
     "id": "act-623",
@@ -15795,8 +15795,8 @@
       "def": 80,
       "phy": 83
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 22,
+    "potentialCap": 85
   },
   {
     "id": "act-326",
@@ -15942,8 +15942,8 @@
       "def": 79,
       "phy": 81
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 27,
+    "potentialCap": 80
   },
   {
     "id": "act-0526",
@@ -16115,8 +16115,8 @@
       "def": 82,
       "phy": 82
     },
-    "age": 19,
-    "potentialCap": 89
+    "age": 28,
+    "potentialCap": 80
   },
   {
     "id": "act-524",
@@ -16154,8 +16154,8 @@
       "def": 60,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 28,
+    "potentialCap": 80
   },
   {
     "id": "act-200",
@@ -16340,8 +16340,8 @@
       "def": 71,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 27,
+    "potentialCap": 79
   },
   {
     "id": "act-528",
@@ -16558,8 +16558,8 @@
       "def": 60,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 91
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-926",
@@ -16661,8 +16661,8 @@
       "def": 80,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 26,
+    "potentialCap": 81
   },
   {
     "id": "act-469",
@@ -16804,8 +16804,8 @@
       "def": 80,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 27,
+    "potentialCap": 79
   },
   {
     "id": "act-0807",
@@ -17238,8 +17238,8 @@
       "def": 41,
       "phy": 82
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 25,
+    "potentialCap": 81
   },
   {
     "id": "act-0095",
@@ -17597,8 +17597,8 @@
       "def": 48,
       "phy": 87
     },
-    "age": 21,
-    "potentialCap": 91
+    "age": 29,
+    "potentialCap": 82
   },
   {
     "id": "act-285",
@@ -17669,8 +17669,8 @@
       "def": 79,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 91
+    "age": 27,
+    "potentialCap": 79
   },
   {
     "id": "act-0033",
@@ -17772,8 +17772,8 @@
       "def": 45,
       "phy": 80
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 26,
+    "potentialCap": 81
   },
   {
     "id": "act-0111",
@@ -18195,8 +18195,8 @@
       "def": 46,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 89
+    "age": 23,
+    "potentialCap": 82
   },
   {
     "id": "act-0009",
@@ -18589,8 +18589,8 @@
       "def": 82,
       "phy": 82
     },
-    "age": 19,
-    "potentialCap": 88
+    "age": 27,
+    "potentialCap": 79
   },
   {
     "id": "act-729",
@@ -19195,8 +19195,8 @@
       "def": 83,
       "phy": 80
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 22,
+    "potentialCap": 84
   },
   {
     "id": "act-387",
@@ -19555,8 +19555,8 @@
       "def": 45,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 27,
+    "potentialCap": 79
   },
   {
     "id": "act-888",
@@ -20491,8 +20491,8 @@
       "def": 84,
       "phy": 83
     },
-    "age": 20,
-    "potentialCap": 89
+    "age": 30,
+    "potentialCap": 82
   },
   {
     "id": "act-132",
@@ -20527,8 +20527,8 @@
       "def": 48,
       "phy": 93
     },
-    "age": 20,
-    "potentialCap": 91
+    "age": 26,
+    "potentialCap": 86
   },
   {
     "id": "act-632",
@@ -20601,8 +20601,8 @@
       "def": 86,
       "phy": 87
     },
-    "age": 21,
-    "potentialCap": 91
+    "age": 31,
+    "potentialCap": 84
   },
   {
     "id": "act-354",
@@ -20776,8 +20776,8 @@
       "def": 79,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 23,
+    "potentialCap": 82
   },
   {
     "id": "act-0561",
@@ -20810,8 +20810,8 @@
       "def": 81,
       "phy": 79
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 23,
+    "potentialCap": 82
   },
   {
     "id": "act-0521",
@@ -21023,8 +21023,8 @@
       "def": 75,
       "phy": 73
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 30,
+    "potentialCap": 79
   },
   {
     "id": "act-334",
@@ -21310,8 +21310,8 @@
       "def": 76,
       "phy": 79
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 26,
+    "potentialCap": 81
   },
   {
     "id": "act-716",
@@ -21572,8 +21572,8 @@
         "pos": 83
       }
     },
-    "age": 35,
-    "potentialCap": 84
+    "age": 25,
+    "potentialCap": 86
   },
   {
     "id": "act-660",
@@ -21648,8 +21648,8 @@
       "def": 78,
       "phy": 83
     },
-    "age": 20,
-    "potentialCap": 86
+    "age": 24,
+    "potentialCap": 82
   },
   {
     "id": "act-864",
@@ -21821,8 +21821,8 @@
       "def": 82,
       "phy": 83
     },
-    "age": 20,
-    "potentialCap": 89
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-0586",
@@ -21895,8 +21895,8 @@
       "def": 57,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 91
+    "age": 23,
+    "potentialCap": 82
   },
   {
     "id": "act-0588",
@@ -22145,8 +22145,8 @@
       "def": 45,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 87
+    "age": 23,
+    "potentialCap": 81
   },
   {
     "id": "act-898",
@@ -22399,8 +22399,8 @@
       "def": 75,
       "phy": 84
     },
-    "age": 19,
-    "potentialCap": 91
+    "age": 34,
+    "potentialCap": 82
   },
   {
     "id": "act-0823",
@@ -22582,7 +22582,7 @@
       "def": 45,
       "phy": 84
     },
-    "age": 33,
+    "age": 30,
     "potentialCap": 81
   },
   {
@@ -22617,7 +22617,7 @@
       "def": 83,
       "phy": 82
     },
-    "age": 33,
+    "age": 30,
     "potentialCap": 82
   },
   {
@@ -22934,8 +22934,8 @@
       "def": 79,
       "phy": 81
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 26,
+    "potentialCap": 80
   },
   {
     "id": "act-0190",
@@ -22973,8 +22973,8 @@
       "def": 80,
       "phy": 80
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 78
   },
   {
     "id": "act-0193",
@@ -23405,8 +23405,8 @@
       "def": 77,
       "phy": 83
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 80
   },
   {
     "id": "act-0180",
@@ -23549,8 +23549,8 @@
       "def": 80,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 87
+    "age": 22,
+    "potentialCap": 83
   },
   {
     "id": "act-0159",
@@ -23792,8 +23792,8 @@
       "def": 43,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 84
+    "age": 24,
+    "potentialCap": 81
   },
   {
     "id": "act-0216",
@@ -23827,8 +23827,8 @@
       "def": 45,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 81
   },
   {
     "id": "act-0021",
@@ -24078,8 +24078,8 @@
       "def": 60,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 27,
+    "potentialCap": 78
   },
   {
     "id": "act-561",
@@ -24150,8 +24150,8 @@
       "def": 43,
       "phy": 77
     },
-    "age": 18,
-    "potentialCap": 87
+    "age": 26,
+    "potentialCap": 80
   },
   {
     "id": "act-0156",
@@ -24259,8 +24259,8 @@
       "def": 46,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 84
+    "age": 21,
+    "potentialCap": 83
   },
   {
     "id": "act-0037",
@@ -24293,8 +24293,8 @@
       "def": 46,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 80
   },
   {
     "id": "act-0038",
@@ -24685,8 +24685,8 @@
       "def": 77,
       "phy": 83
     },
-    "age": 18,
-    "potentialCap": 90
+    "age": 24,
+    "potentialCap": 81
   },
   {
     "id": "act-550",
@@ -25327,8 +25327,8 @@
       "def": 81,
       "phy": 83
     },
-    "age": 20,
-    "potentialCap": 89
+    "age": 24,
+    "potentialCap": 85
   },
   {
     "id": "act-1309",
@@ -25583,8 +25583,8 @@
       "def": 43,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 80
   },
   {
     "id": "act-355",
@@ -25764,8 +25764,8 @@
       "def": 41,
       "phy": 81
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 23,
+    "potentialCap": 81
   },
   {
     "id": "act-650",
@@ -25798,8 +25798,8 @@
       "def": 43,
       "phy": 84
     },
-    "age": 20,
-    "potentialCap": 91
+    "age": 23,
+    "potentialCap": 84
   },
   {
     "id": "act-636",
@@ -25872,8 +25872,8 @@
       "def": 78,
       "phy": 81
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 81
   },
   {
     "id": "act-1179",
@@ -25951,8 +25951,8 @@
       "def": 56,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 25,
+    "potentialCap": 80
   },
   {
     "id": "act-322",
@@ -26020,8 +26020,8 @@
       "def": 59,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 80
   },
   {
     "id": "act-825",
@@ -26243,8 +26243,8 @@
       "def": 42,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 27,
+    "potentialCap": 78
   },
   {
     "id": "act-232",
@@ -27138,8 +27138,8 @@
         "pos": 84
       }
     },
-    "age": 21,
-    "potentialCap": 91
+    "age": 29,
+    "potentialCap": 84
   },
   {
     "id": "act-157",
@@ -27394,8 +27394,8 @@
       "def": 75,
       "phy": 83
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 28,
+    "potentialCap": 78
   },
   {
     "id": "act-0618",
@@ -27676,8 +27676,8 @@
       "def": 42,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 22,
+    "potentialCap": 83
   },
   {
     "id": "act-0945",
@@ -28148,8 +28148,8 @@
       "def": 76,
       "phy": 80
     },
-    "age": 19,
-    "potentialCap": 83
+    "age": 25,
+    "potentialCap": 79
   },
   {
     "id": "act-0857",
@@ -28253,8 +28253,8 @@
       "def": 72,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 86
+    "age": 23,
+    "potentialCap": 80
   },
   {
     "id": "act-367",
@@ -28732,8 +28732,8 @@
       "def": 44,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 26,
+    "potentialCap": 79
   },
   {
     "id": "act-0092",
@@ -28912,8 +28912,8 @@
       "def": 76,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 27,
+    "potentialCap": 77
   },
   {
     "id": "act-426",
@@ -29096,8 +29096,8 @@
       "def": 79,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 84
+    "age": 29,
+    "potentialCap": 77
   },
   {
     "id": "act-0104",
@@ -29702,8 +29702,8 @@
       "def": 78,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 21,
+    "potentialCap": 82
   },
   {
     "id": "act-0225",
@@ -30029,8 +30029,8 @@
       "def": 80,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 77
   },
   {
     "id": "act-0247",
@@ -30284,8 +30284,8 @@
       "def": 46,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 24,
+    "potentialCap": 80
   },
   {
     "id": "act-0261",
@@ -30613,8 +30613,8 @@
       "def": 80,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 89
+    "age": 24,
+    "potentialCap": 80
   },
   {
     "id": "act-0292",
@@ -30792,8 +30792,8 @@
       "def": 45,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 77
   },
   {
     "id": "act-0318",
@@ -31039,8 +31039,8 @@
       "def": 75,
       "phy": 82
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 22,
+    "potentialCap": 82
   },
   {
     "id": "act-1341",
@@ -31179,8 +31179,8 @@
       "def": 74,
       "phy": 82
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 80
   },
   {
     "id": "act-1169",
@@ -31504,8 +31504,8 @@
       "def": 79,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 28,
+    "potentialCap": 77
   },
   {
     "id": "act-1269",
@@ -32177,8 +32177,8 @@
       "def": 42,
       "phy": 74
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 79
   },
   {
     "id": "act-1021",
@@ -32827,8 +32827,8 @@
       "def": 75,
       "phy": 79
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 23,
+    "potentialCap": 80
   },
   {
     "id": "act-0686",
@@ -32861,8 +32861,8 @@
       "def": 79,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 24,
+    "potentialCap": 80
   },
   {
     "id": "act-683",
@@ -32898,8 +32898,8 @@
       "def": 77,
       "phy": 76
     },
-    "age": 19,
-    "potentialCap": 88
+    "age": 25,
+    "potentialCap": 84
   },
   {
     "id": "act-951",
@@ -33216,8 +33216,8 @@
       "def": 74,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-1093",
@@ -33599,8 +33599,8 @@
       "def": 80,
       "phy": 79
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-808",
@@ -33812,8 +33812,8 @@
       "def": 80,
       "phy": 79
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 17,
+    "potentialCap": 86
   },
   {
     "id": "act-0911",
@@ -33847,8 +33847,8 @@
       "def": 75,
       "phy": 81
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 79
   },
   {
     "id": "act-0919",
@@ -34466,8 +34466,8 @@
       "def": 44,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 82
+    "age": 28,
+    "potentialCap": 76
   },
   {
     "id": "act-0030",
@@ -34501,8 +34501,8 @@
       "def": 76,
       "phy": 79
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 31,
+    "potentialCap": 76
   },
   {
     "id": "act-0075",
@@ -34538,8 +34538,8 @@
       "def": 53,
       "phy": 67
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 20,
+    "potentialCap": 84
   },
   {
     "id": "act-0132",
@@ -34606,8 +34606,8 @@
       "def": 58,
       "phy": 69
     },
-    "age": 18,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 79
   },
   {
     "id": "act-652",
@@ -34722,8 +34722,8 @@
       "def": 46,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-0169",
@@ -34897,8 +34897,8 @@
       "def": 54,
       "phy": 69
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 78
   },
   {
     "id": "act-0218",
@@ -34931,8 +34931,8 @@
       "def": 42,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 81
+    "age": 27,
+    "potentialCap": 76
   },
   {
     "id": "act-0234",
@@ -35178,8 +35178,8 @@
       "def": 43,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-0245",
@@ -35284,8 +35284,8 @@
       "def": 76,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 81
+    "age": 28,
+    "potentialCap": 76
   },
   {
     "id": "act-0263",
@@ -36609,8 +36609,8 @@
       "def": 77,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 81
+    "age": 23,
+    "potentialCap": 79
   },
   {
     "id": "act-1268",
@@ -36899,8 +36899,8 @@
       "def": 74,
       "phy": 80
     },
-    "age": 18,
-    "potentialCap": 85
+    "age": 26,
+    "potentialCap": 78
   },
   {
     "id": "act-1188",
@@ -37146,8 +37146,8 @@
       "def": 72,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 25,
+    "potentialCap": 78
   },
   {
     "id": "act-1333",
@@ -37476,8 +37476,8 @@
         "pos": 76
       }
     },
-    "age": 20,
-    "potentialCap": 86
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-0759",
@@ -37943,8 +37943,8 @@
       "def": 71,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 26,
+    "potentialCap": 78
   },
   {
     "id": "act-0672",
@@ -38019,8 +38019,8 @@
       "def": 44,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 79
   },
   {
     "id": "act-0691",
@@ -38090,8 +38090,8 @@
       "def": 42,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 88
+    "age": 24,
+    "potentialCap": 79
   },
   {
     "id": "act-0778",
@@ -38487,8 +38487,8 @@
       "def": 76,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 30,
+    "potentialCap": 75
   },
   {
     "id": "act-686",
@@ -39167,8 +39167,8 @@
       "def": 42,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 23,
+    "potentialCap": 78
   },
   {
     "id": "act-0977",
@@ -39235,8 +39235,8 @@
       "def": 77,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 87
+    "age": 28,
+    "potentialCap": 75
   },
   {
     "id": "act-1016",
@@ -39381,8 +39381,8 @@
       "def": 76,
       "phy": 78
     },
-    "age": 19,
-    "potentialCap": 84
+    "age": 29,
+    "potentialCap": 75
   },
   {
     "id": "act-0139",
@@ -39596,8 +39596,8 @@
       "def": 76,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 85
+    "age": 32,
+    "potentialCap": 75
   },
   {
     "id": "act-0217",
@@ -39735,8 +39735,8 @@
       "def": 79,
       "phy": 77
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 28,
+    "potentialCap": 75
   },
   {
     "id": "act-0232",
@@ -39839,8 +39839,8 @@
       "def": 41,
       "phy": 79
     },
-    "age": 18,
-    "potentialCap": 87
+    "age": 22,
+    "potentialCap": 80
   },
   {
     "id": "act-0241",
@@ -40305,8 +40305,8 @@
       "def": 71,
       "phy": 69
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 30,
+    "potentialCap": 75
   },
   {
     "id": "act-370",
@@ -40555,8 +40555,8 @@
       "def": 81,
       "phy": 79
     },
-    "age": 20,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 79
   },
   {
     "id": "act-519",
@@ -40845,8 +40845,8 @@
       "def": 78,
       "phy": 76
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 20,
+    "potentialCap": 83
   },
   {
     "id": "act-772",
@@ -40882,8 +40882,8 @@
       "def": 45,
       "phy": 74
     },
-    "age": 20,
-    "potentialCap": 85
+    "age": 24,
+    "potentialCap": 78
   },
   {
     "id": "act-578",
@@ -40991,8 +40991,8 @@
       "def": 77,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 25,
+    "potentialCap": 77
   },
   {
     "id": "act-1159",
@@ -41061,8 +41061,8 @@
       "def": 46,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 21,
+    "potentialCap": 80
   },
   {
     "id": "act-873",
@@ -41417,8 +41417,8 @@
       "def": 79,
       "phy": 76
     },
-    "age": 19,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 75
   },
   {
     "id": "act-574",
@@ -41738,8 +41738,8 @@
       "def": 46,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 28,
+    "potentialCap": 75
   },
   {
     "id": "act-922",
@@ -41841,8 +41841,8 @@
       "def": 88,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 86
+    "age": 35,
+    "potentialCap": 81
   },
   {
     "id": "act-466",
@@ -41879,8 +41879,8 @@
       "def": 74,
       "phy": 79
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 33,
+    "potentialCap": 75
   },
   {
     "id": "act-0578",
@@ -42163,8 +42163,8 @@
       "def": 45,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 22,
+    "potentialCap": 80
   },
   {
     "id": "act-1039",
@@ -42274,8 +42274,8 @@
       "def": 70,
       "phy": 69
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 27,
+    "potentialCap": 75
   },
   {
     "id": "act-0716",
@@ -42487,8 +42487,8 @@
       "def": 73,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 25,
+    "potentialCap": 77
   },
   {
     "id": "act-0547",
@@ -42675,8 +42675,8 @@
       "def": 75,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 29,
+    "potentialCap": 75
   },
   {
     "id": "act-924",
@@ -42892,8 +42892,8 @@
       "def": 59,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 22,
+    "potentialCap": 80
   },
   {
     "id": "act-0627",
@@ -42963,8 +42963,8 @@
       "def": 44,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 28,
+    "potentialCap": 75
   },
   {
     "id": "act-0685",
@@ -43278,8 +43278,8 @@
       "def": 77,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 29,
+    "potentialCap": 75
   },
   {
     "id": "act-0948",
@@ -43558,8 +43558,8 @@
       "def": 74,
       "phy": 77
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 23,
+    "potentialCap": 77
   },
   {
     "id": "act-0934",
@@ -43592,8 +43592,8 @@
       "def": 78,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 28,
+    "potentialCap": 74
   },
   {
     "id": "act-978",
@@ -43629,8 +43629,8 @@
       "def": 74,
       "phy": 76
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 28,
+    "potentialCap": 74
   },
   {
     "id": "act-0943",
@@ -43837,8 +43837,8 @@
       "def": 42,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 24,
+    "potentialCap": 77
   },
   {
     "id": "act-0913",
@@ -43908,8 +43908,8 @@
       "def": 68,
       "phy": 67
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-0808",
@@ -43942,8 +43942,8 @@
       "def": 75,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 28,
+    "potentialCap": 74
   },
   {
     "id": "act-571",
@@ -44229,8 +44229,8 @@
       "def": 54,
       "phy": 67
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-256",
@@ -44446,8 +44446,8 @@
       "def": 54,
       "phy": 67
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 23,
+    "potentialCap": 77
   },
   {
     "id": "act-0182",
@@ -44483,8 +44483,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 24,
+    "potentialCap": 77
   },
   {
     "id": "act-0183",
@@ -44517,8 +44517,8 @@
       "def": 44,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-0158",
@@ -44592,8 +44592,8 @@
       "def": 40,
       "phy": 79
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 23,
+    "potentialCap": 77
   },
   {
     "id": "act-0026",
@@ -44626,8 +44626,8 @@
       "def": 41,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 23,
+    "potentialCap": 77
   },
   {
     "id": "act-0238",
@@ -44663,8 +44663,8 @@
       "def": 43,
       "phy": 77
     },
-    "age": 18,
-    "potentialCap": 86
+    "age": 27,
+    "potentialCap": 74
   },
   {
     "id": "act-0242",
@@ -44813,8 +44813,8 @@
       "def": 75,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-1123",
@@ -44886,8 +44886,8 @@
       "def": 41,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 29,
+    "potentialCap": 74
   },
   {
     "id": "act-1061",
@@ -44955,8 +44955,8 @@
       "def": 45,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 83
+    "age": 22,
+    "potentialCap": 79
   },
   {
     "id": "act-1013",
@@ -45097,7 +45097,7 @@
       "def": 77,
       "phy": 74
     },
-    "age": 20,
+    "age": 22,
     "potentialCap": 79
   },
   {
@@ -45314,8 +45314,8 @@
       "def": 58,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 86
+    "age": 29,
+    "potentialCap": 74
   },
   {
     "id": "act-0328",
@@ -45353,8 +45353,8 @@
       "def": 73,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 27,
+    "potentialCap": 74
   },
   {
     "id": "act-0313",
@@ -45491,8 +45491,8 @@
       "def": 71,
       "phy": 79
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "act-0279",
@@ -45923,8 +45923,8 @@
       "def": 57,
       "phy": 74
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 29,
+    "potentialCap": 74
   },
   {
     "id": "act-677",
@@ -46165,7 +46165,7 @@
       "def": 83,
       "phy": 84
     },
-    "age": 33,
+    "age": 36,
     "potentialCap": 82
   },
   {
@@ -46307,8 +46307,8 @@
       "def": 74,
       "phy": 78
     },
-    "age": 19,
-    "potentialCap": 83
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "act-1224",
@@ -46413,8 +46413,8 @@
       "def": 80,
       "phy": 76
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 24,
+    "potentialCap": 77
   },
   {
     "id": "act-1245",
@@ -46705,8 +46705,8 @@
       "def": 72,
       "phy": 78
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-727",
@@ -46739,8 +46739,8 @@
       "def": 74,
       "phy": 76
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-1257",
@@ -46774,8 +46774,8 @@
       "def": 76,
       "phy": 68
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "act-1372",
@@ -46808,8 +46808,8 @@
       "def": 41,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 29,
+    "potentialCap": 74
   },
   {
     "id": "act-1183",
@@ -46879,7 +46879,7 @@
       "def": 74,
       "phy": 76
     },
-    "age": 20,
+    "age": 22,
     "potentialCap": 79
   },
   {
@@ -47025,8 +47025,8 @@
       "def": 54,
       "phy": 65
     },
-    "age": 17,
-    "potentialCap": 86
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-845",
@@ -47094,8 +47094,8 @@
       "def": 76,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "act-0741",
@@ -47200,8 +47200,8 @@
       "def": 80,
       "phy": 77
     },
-    "age": 18,
-    "potentialCap": 84
+    "age": 28,
+    "potentialCap": 78
   },
   {
     "id": "act-0534",
@@ -47347,8 +47347,8 @@
       "def": 71,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-835",
@@ -47416,8 +47416,8 @@
       "def": 44,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 84
+    "age": 26,
+    "potentialCap": 76
   },
   {
     "id": "act-0570",
@@ -47453,8 +47453,8 @@
       "def": 73,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 28,
+    "potentialCap": 74
   },
   {
     "id": "act-0571",
@@ -47522,8 +47522,8 @@
       "def": 70,
       "phy": 68
     },
-    "age": 20,
-    "potentialCap": 81
+    "age": 24,
+    "potentialCap": 77
   },
   {
     "id": "act-0761",
@@ -47695,8 +47695,8 @@
       "def": 76,
       "phy": 74
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 23,
+    "potentialCap": 77
   },
   {
     "id": "act-0705",
@@ -48017,8 +48017,8 @@
       "def": 77,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "act-865",
@@ -48372,8 +48372,8 @@
       "def": 70,
       "phy": 68
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 27,
+    "potentialCap": 74
   },
   {
     "id": "act-0683",
@@ -48447,8 +48447,8 @@
       "def": 77,
       "phy": 75
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 79
   },
   {
     "id": "act-0692",
@@ -48627,8 +48627,8 @@
       "def": 40,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 82
+    "age": 29,
+    "potentialCap": 73
   },
   {
     "id": "act-0833",
@@ -48730,8 +48730,8 @@
       "def": 72,
       "phy": 77
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 27,
+    "potentialCap": 73
   },
   {
     "id": "act-451",
@@ -48833,8 +48833,8 @@
       "def": 41,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 28,
+    "potentialCap": 73
   },
   {
     "id": "act-1086",
@@ -49012,8 +49012,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 85
+    "age": 28,
+    "potentialCap": 73
   },
   {
     "id": "act-0862",
@@ -49047,8 +49047,8 @@
       "def": 78,
       "phy": 74
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 24,
+    "potentialCap": 76
   },
   {
     "id": "act-0890",
@@ -49115,8 +49115,8 @@
       "def": 74,
       "phy": 67
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 76
   },
   {
     "id": "act-0909",
@@ -49262,8 +49262,8 @@
       "def": 41,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 22,
+    "potentialCap": 78
   },
   {
     "id": "act-0809",
@@ -49401,8 +49401,8 @@
       "def": 42,
       "phy": 73
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 29,
+    "potentialCap": 73
   },
   {
     "id": "act-779",
@@ -49618,7 +49618,7 @@
       "def": 73,
       "phy": 76
     },
-    "age": 20,
+    "age": 22,
     "potentialCap": 78
   },
   {
@@ -49797,8 +49797,8 @@
       "def": 40,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 79
+    "age": 27,
+    "potentialCap": 73
   },
   {
     "id": "act-0012",
@@ -49834,8 +49834,8 @@
       "def": 73,
       "phy": 78
     },
-    "age": 19,
-    "potentialCap": 85
+    "age": 29,
+    "potentialCap": 73
   },
   {
     "id": "act-533",
@@ -50196,8 +50196,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 76
   },
   {
     "id": "act-0471",
@@ -50339,8 +50339,8 @@
       "def": 55,
       "phy": 65
     },
-    "age": 18,
-    "potentialCap": 82
+    "age": 28,
+    "potentialCap": 73
   },
   {
     "id": "act-0481",
@@ -50483,8 +50483,8 @@
       "def": 46,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 75
   },
   {
     "id": "act-0356",
@@ -50517,8 +50517,8 @@
       "def": 74,
       "phy": 73
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 78
   },
   {
     "id": "act-750",
@@ -50728,8 +50728,8 @@
       "def": 75,
       "phy": 73
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 75
   },
   {
     "id": "act-216",
@@ -50800,8 +50800,8 @@
       "def": 55,
       "phy": 74
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 76
   },
   {
     "id": "act-0499",
@@ -50976,8 +50976,8 @@
       "def": 75,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 29,
+    "potentialCap": 73
   },
   {
     "id": "act-484",
@@ -51120,8 +51120,8 @@
       "def": 41,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 26,
+    "potentialCap": 75
   },
   {
     "id": "act-0314",
@@ -52012,8 +52012,8 @@
       "def": 51,
       "phy": 62
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 78
   },
   {
     "id": "act-1214",
@@ -52297,8 +52297,8 @@
       "def": 42,
       "phy": 77
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 78
   },
   {
     "id": "act-1248",
@@ -52442,8 +52442,8 @@
       "def": 78,
       "phy": 74
     },
-    "age": 17,
-    "potentialCap": 79
+    "age": 23,
+    "potentialCap": 76
   },
   {
     "id": "act-582",
@@ -52514,8 +52514,8 @@
       "def": 40,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 83
+    "age": 28,
+    "potentialCap": 73
   },
   {
     "id": "act-1258",
@@ -53645,8 +53645,8 @@
       "def": 43,
       "phy": 76
     },
-    "age": 17,
-    "potentialCap": 79
+    "age": 29,
+    "potentialCap": 73
   },
   {
     "id": "act-0637",
@@ -53679,8 +53679,8 @@
       "def": 76,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 28,
+    "potentialCap": 73
   },
   {
     "id": "act-454",
@@ -54233,8 +54233,8 @@
       "def": 72,
       "phy": 78
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 27,
+    "potentialCap": 73
   },
   {
     "id": "act-0781",
@@ -54336,8 +54336,8 @@
       "def": 42,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 75
   },
   {
     "id": "act-1045",
@@ -54482,8 +54482,8 @@
       "def": 72,
       "phy": 77
     },
-    "age": 17,
-    "potentialCap": 84
+    "age": 29,
+    "potentialCap": 72
   },
   {
     "id": "act-1111",
@@ -54554,8 +54554,8 @@
       "def": 74,
       "phy": 66
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 23,
+    "potentialCap": 75
   },
   {
     "id": "act-1118",
@@ -54589,8 +54589,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 27,
+    "potentialCap": 72
   },
   {
     "id": "act-1022",
@@ -54696,8 +54696,8 @@
       "def": 49,
       "phy": 64
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 23,
+    "potentialCap": 75
   },
   {
     "id": "act-1089",
@@ -54913,8 +54913,8 @@
       "def": 44,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 22,
+    "potentialCap": 77
   },
   {
     "id": "act-0912",
@@ -55369,8 +55369,8 @@
       "def": 73,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 27,
+    "potentialCap": 72
   },
   {
     "id": "act-1028",
@@ -55437,8 +55437,8 @@
       "def": 46,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 23,
+    "potentialCap": 75
   },
   {
     "id": "act-0206",
@@ -55471,8 +55471,8 @@
       "def": 71,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 27,
+    "potentialCap": 72
   },
   {
     "id": "act-0250",
@@ -55542,8 +55542,8 @@
       "def": 73,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 26,
+    "potentialCap": 74
   },
   {
     "id": "act-0488",
@@ -55611,8 +55611,8 @@
       "def": 77,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-0364",
@@ -55715,8 +55715,8 @@
       "def": 68,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 75
   },
   {
     "id": "act-692",
@@ -55936,8 +55936,8 @@
       "def": 43,
       "phy": 77
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 29,
+    "potentialCap": 72
   },
   {
     "id": "act-0326",
@@ -56191,8 +56191,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 25,
+    "potentialCap": 74
   },
   {
     "id": "act-564",
@@ -56264,7 +56264,7 @@
       "def": 45,
       "phy": 70
     },
-    "age": 20,
+    "age": 22,
     "potentialCap": 77
   },
   {
@@ -56335,8 +56335,8 @@
       "def": 75,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 25,
+    "potentialCap": 74
   },
   {
     "id": "act-0411",
@@ -56441,8 +56441,8 @@
       "def": 72,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 28,
+    "potentialCap": 72
   },
   {
     "id": "act-0399",
@@ -56510,8 +56510,8 @@
       "def": 69,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 28,
+    "potentialCap": 72
   },
   {
     "id": "act-0404",
@@ -56548,8 +56548,8 @@
       "def": 76,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-0406",
@@ -56623,8 +56623,8 @@
       "def": 73,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 22,
+    "potentialCap": 77
   },
   {
     "id": "act-0429",
@@ -56729,8 +56729,8 @@
       "def": 70,
       "phy": 78
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-0344",
@@ -56900,8 +56900,8 @@
       "def": 43,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-0351",
@@ -56968,8 +56968,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-1303",
@@ -57076,8 +57076,8 @@
       "def": 69,
       "phy": 66
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 28,
+    "potentialCap": 72
   },
   {
     "id": "act-1339",
@@ -57151,8 +57151,8 @@
       "def": 43,
       "phy": 73
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-1219",
@@ -57219,8 +57219,8 @@
       "def": 75,
       "phy": 73
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 26,
+    "potentialCap": 74
   },
   {
     "id": "act-1235",
@@ -57257,8 +57257,8 @@
       "def": 70,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 23,
+    "potentialCap": 75
   },
   {
     "id": "act-957",
@@ -57360,8 +57360,8 @@
       "def": 74,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 28,
+    "potentialCap": 72
   },
   {
     "id": "act-1252",
@@ -57394,8 +57394,8 @@
       "def": 74,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-1253",
@@ -57463,8 +57463,8 @@
       "def": 43,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 29,
+    "potentialCap": 72
   },
   {
     "id": "act-1138",
@@ -57751,8 +57751,8 @@
       "def": 41,
       "phy": 77
     },
-    "age": 17,
-    "potentialCap": 81
+    "age": 29,
+    "potentialCap": 72
   },
   {
     "id": "act-0721",
@@ -57891,8 +57891,8 @@
       "def": 71,
       "phy": 76
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 26,
+    "potentialCap": 74
   },
   {
     "id": "act-851",
@@ -57960,8 +57960,8 @@
       "def": 56,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 24,
+    "potentialCap": 75
   },
   {
     "id": "act-0591",
@@ -58688,8 +58688,8 @@
       "def": 76,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 22,
+    "potentialCap": 77
   },
   {
     "id": "act-0798",
@@ -58722,8 +58722,8 @@
       "def": 42,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 28,
+    "potentialCap": 72
   },
   {
     "id": "act-0987",
@@ -59004,8 +59004,8 @@
       "def": 72,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 81
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-0952",
@@ -59116,8 +59116,8 @@
       "def": 70,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 25,
+    "potentialCap": 73
   },
   {
     "id": "act-1120",
@@ -59187,8 +59187,8 @@
       "def": 71,
       "phy": 75
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-0871",
@@ -59296,8 +59296,8 @@
       "def": 74,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-1156",
@@ -59369,8 +59369,8 @@
       "def": 73,
       "phy": 73
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-0819",
@@ -59440,8 +59440,8 @@
       "def": 71,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 28,
+    "potentialCap": 71
   },
   {
     "id": "act-0923",
@@ -59509,8 +59509,8 @@
       "def": 45,
       "phy": 70
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-0901",
@@ -59582,8 +59582,8 @@
       "def": 42,
       "phy": 73
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 24,
+    "potentialCap": 74
   },
   {
     "id": "act-1046",
@@ -59654,8 +59654,8 @@
       "def": 44,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-0844",
@@ -59689,8 +59689,8 @@
       "def": 71,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 83
+    "age": 28,
+    "potentialCap": 71
   },
   {
     "id": "act-0850",
@@ -59723,8 +59723,8 @@
       "def": 43,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 29,
+    "potentialCap": 71
   },
   {
     "id": "act-0851",
@@ -60027,8 +60027,8 @@
       "def": 71,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 26,
+    "potentialCap": 73
   },
   {
     "id": "act-1107",
@@ -60068,8 +60068,8 @@
         "pos": 71
       }
     },
-    "age": 20,
-    "potentialCap": 76
+    "age": 25,
+    "potentialCap": 73
   },
   {
     "id": "act-0126",
@@ -60459,8 +60459,8 @@
       "def": 71,
       "phy": 76
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 24,
+    "potentialCap": 74
   },
   {
     "id": "act-0482",
@@ -60564,8 +60564,8 @@
       "def": 44,
       "phy": 70
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 23,
+    "potentialCap": 74
   },
   {
     "id": "act-0355",
@@ -60676,8 +60676,8 @@
       "def": 53,
       "phy": 61
     },
-    "age": 18,
-    "potentialCap": 80
+    "age": 25,
+    "potentialCap": 73
   },
   {
     "id": "act-0362",
@@ -60888,8 +60888,8 @@
       "def": 74,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 76
+    "age": 26,
+    "potentialCap": 73
   },
   {
     "id": "act-0295",
@@ -61072,8 +61072,8 @@
       "def": 42,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-497",
@@ -61371,8 +61371,8 @@
       "def": 41,
       "phy": 73
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 25,
+    "potentialCap": 73
   },
   {
     "id": "act-0410",
@@ -61474,8 +61474,8 @@
       "def": 74,
       "phy": 75
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-961",
@@ -61544,8 +61544,8 @@
       "def": 67,
       "phy": 65
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 25,
+    "potentialCap": 73
   },
   {
     "id": "act-0381",
@@ -61793,8 +61793,8 @@
       "def": 73,
       "phy": 65
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-1316",
@@ -61978,8 +61978,8 @@
       "def": 43,
       "phy": 69
     },
-    "age": 19,
-    "potentialCap": 83
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-1170",
@@ -62047,8 +62047,8 @@
       "def": 71,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 26,
+    "potentialCap": 73
   },
   {
     "id": "act-1198",
@@ -62154,8 +62154,8 @@
       "def": 70,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 23,
+    "potentialCap": 74
   },
   {
     "id": "act-1207",
@@ -62334,8 +62334,8 @@
       "def": 72,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-1439",
@@ -62368,8 +62368,8 @@
       "def": 42,
       "phy": 70
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 23,
+    "potentialCap": 74
   },
   {
     "id": "act-981",
@@ -62436,8 +62436,8 @@
       "def": 42,
       "phy": 75
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 26,
+    "potentialCap": 73
   },
   {
     "id": "act-1264",
@@ -62508,8 +62508,8 @@
       "def": 69,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-1370",
@@ -62543,8 +62543,8 @@
       "def": 52,
       "phy": 65
     },
-    "age": 20,
-    "potentialCap": 76
+    "age": 29,
+    "potentialCap": 71
   },
   {
     "id": "act-956",
@@ -62578,8 +62578,8 @@
       "def": 68,
       "phy": 65
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-1374",
@@ -62650,8 +62650,8 @@
       "def": 43,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 76
+    "age": 24,
+    "potentialCap": 74
   },
   {
     "id": "act-1145",
@@ -63118,8 +63118,8 @@
       "def": 73,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 28,
+    "potentialCap": 71
   },
   {
     "id": "act-836",
@@ -63257,8 +63257,8 @@
       "def": 71,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 26,
+    "potentialCap": 73
   },
   {
     "id": "act-0573",
@@ -63599,8 +63599,8 @@
       "def": 54,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 76
   },
   {
     "id": "act-0647",
@@ -63772,8 +63772,8 @@
       "def": 71,
       "phy": 65
     },
-    "age": 20,
-    "potentialCap": 78
+    "age": 28,
+    "potentialCap": 71
   },
   {
     "id": "act-0681",
@@ -63882,8 +63882,8 @@
       "def": 73,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 76
+    "age": 27,
+    "potentialCap": 71
   },
   {
     "id": "act-0624",
@@ -64169,8 +64169,8 @@
       "def": 70,
       "phy": 64
     },
-    "age": 17,
-    "potentialCap": 76
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-0996",
@@ -64571,8 +64571,8 @@
       "def": 72,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-1070",
@@ -64993,8 +64993,8 @@
       "def": 72,
       "phy": 64
     },
-    "age": 20,
-    "potentialCap": 80
+    "age": 22,
+    "potentialCap": 75
   },
   {
     "id": "act-1149",
@@ -65279,8 +65279,8 @@
       "def": 73,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 76
+    "age": 28,
+    "potentialCap": 70
   },
   {
     "id": "act-0968",
@@ -65635,8 +65635,8 @@
       "def": 69,
       "phy": 74
     },
-    "age": 17,
-    "potentialCap": 79
+    "age": 29,
+    "potentialCap": 70
   },
   {
     "id": "act-0360",
@@ -65747,8 +65747,8 @@
       "def": 45,
       "phy": 68
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-703",
@@ -65887,8 +65887,8 @@
       "def": 69,
       "phy": 74
     },
-    "age": 18,
-    "potentialCap": 76
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-0496",
@@ -65921,8 +65921,8 @@
       "def": 71,
       "phy": 68
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 25,
+    "potentialCap": 72
   },
   {
     "id": "act-0501",
@@ -66072,8 +66072,8 @@
       "def": 66,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-0333",
@@ -66655,8 +66655,8 @@
       "def": 42,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 28,
+    "potentialCap": 70
   },
   {
     "id": "act-0380",
@@ -66690,8 +66690,8 @@
       "def": 70,
       "phy": 75
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-0382",
@@ -66874,8 +66874,8 @@
       "def": 71,
       "phy": 75
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-1306",
@@ -66908,8 +66908,8 @@
       "def": 72,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 22,
+    "potentialCap": 75
   },
   {
     "id": "act-1312",
@@ -66980,8 +66980,8 @@
       "def": 43,
       "phy": 71
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 72
   },
   {
     "id": "act-1346",
@@ -67049,8 +67049,8 @@
       "def": 51,
       "phy": 60
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 72
   },
   {
     "id": "act-1172",
@@ -67295,8 +67295,8 @@
       "def": 44,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 79
+    "age": 27,
+    "potentialCap": 70
   },
   {
     "id": "act-1382",
@@ -67400,8 +67400,8 @@
       "def": 71,
       "phy": 68
     },
-    "age": 18,
-    "potentialCap": 76
+    "age": 27,
+    "potentialCap": 70
   },
   {
     "id": "act-1395",
@@ -67468,8 +67468,8 @@
       "def": 73,
       "phy": 73
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 25,
+    "potentialCap": 72
   },
   {
     "id": "act-1278",
@@ -67581,8 +67581,8 @@
         "pos": 71
       }
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-1365",
@@ -67615,8 +67615,8 @@
       "def": 70,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 79
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-1367",
@@ -67649,8 +67649,8 @@
       "def": 72,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 27,
+    "potentialCap": 70
   },
   {
     "id": "act-1371",
@@ -67718,8 +67718,8 @@
       "def": 43,
       "phy": 69
     },
-    "age": 18,
-    "potentialCap": 79
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-1185",
@@ -67889,8 +67889,8 @@
       "def": 70,
       "phy": 73
     },
-    "age": 17,
-    "potentialCap": 76
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-969",
@@ -68147,8 +68147,8 @@
       "def": 42,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 82
+    "age": 25,
+    "potentialCap": 72
   },
   {
     "id": "act-0738",
@@ -68372,8 +68372,8 @@
       "def": 55,
       "phy": 68
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-0752",
@@ -68406,8 +68406,8 @@
       "def": 48,
       "phy": 60
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 26,
+    "potentialCap": 72
   },
   {
     "id": "act-0530",
@@ -68482,8 +68482,8 @@
       "def": 72,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 79
+    "age": 23,
+    "potentialCap": 73
   },
   {
     "id": "act-0729",
@@ -68519,8 +68519,8 @@
       "def": 49,
       "phy": 59
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 28,
+    "potentialCap": 70
   },
   {
     "id": "act-0730",
@@ -68809,8 +68809,8 @@
       "def": 67,
       "phy": 64
     },
-    "age": 19,
-    "potentialCap": 76
+    "age": 22,
+    "potentialCap": 75
   },
   {
     "id": "act-0777",
@@ -68843,8 +68843,8 @@
       "def": 40,
       "phy": 68
     },
-    "age": 18,
-    "potentialCap": 76
+    "age": 27,
+    "potentialCap": 70
   },
   {
     "id": "act-0713",
@@ -69024,8 +69024,8 @@
       "def": 43,
       "phy": 73
     },
-    "age": 18,
-    "potentialCap": 76
+    "age": 28,
+    "potentialCap": 70
   },
   {
     "id": "act-0665",
@@ -69130,8 +69130,8 @@
       "def": 62,
       "phy": 63
     },
-    "age": 19,
-    "potentialCap": 76
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-0682",
@@ -69438,8 +69438,8 @@
       "def": 70,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 75
+    "age": 25,
+    "potentialCap": 72
   },
   {
     "id": "act-1129",
@@ -69472,8 +69472,8 @@
       "def": 71,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 27,
+    "potentialCap": 70
   },
   {
     "id": "act-0790",
@@ -69507,8 +69507,8 @@
       "def": 70,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 77
+    "age": 24,
+    "potentialCap": 73
   },
   {
     "id": "act-1063",
@@ -69576,8 +69576,8 @@
       "def": 42,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 79
+    "age": 26,
+    "potentialCap": 71
   },
   {
     "id": "act-0953",
@@ -69859,8 +69859,8 @@
       "def": 71,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 81
+    "age": 27,
+    "potentialCap": 69
   },
   {
     "id": "act-1072",
@@ -69893,8 +69893,8 @@
       "def": 70,
       "phy": 68
     },
-    "age": 19,
-    "potentialCap": 75
+    "age": 24,
+    "potentialCap": 72
   },
   {
     "id": "act-1083",
@@ -70078,8 +70078,8 @@
       "def": 50,
       "phy": 61
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 25,
+    "potentialCap": 71
   },
   {
     "id": "act-0889",
@@ -70112,8 +70112,8 @@
       "def": 66,
       "phy": 63
     },
-    "age": 19,
-    "potentialCap": 81
+    "age": 25,
+    "potentialCap": 71
   },
   {
     "id": "act-0893",
@@ -70374,8 +70374,8 @@
       "def": 69,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 27,
+    "potentialCap": 69
   },
   {
     "id": "act-1050",
@@ -70408,8 +70408,8 @@
       "def": 68,
       "phy": 73
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 72
   },
   {
     "id": "act-1057",
@@ -70584,8 +70584,8 @@
       "def": 41,
       "phy": 75
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 28,
+    "potentialCap": 69
   },
   {
     "id": "act-0982",
@@ -70841,7 +70841,7 @@
       "def": 73,
       "phy": 69
     },
-    "age": 20,
+    "age": 22,
     "potentialCap": 74
   },
   {
@@ -70880,8 +70880,8 @@
       "def": 53,
       "phy": 71
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 28,
+    "potentialCap": 69
   },
   {
     "id": "act-0467",
@@ -71158,8 +71158,8 @@
       "def": 44,
       "phy": 70
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 25,
+    "potentialCap": 74
   },
   {
     "id": "act-0359",
@@ -71233,8 +71233,8 @@
         "pos": 70
       }
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 23,
+    "potentialCap": 72
   },
   {
     "id": "act-0444",
@@ -71302,8 +71302,8 @@
       "def": 51,
       "phy": 70
     },
-    "age": 19,
-    "potentialCap": 78
+    "age": 24,
+    "potentialCap": 72
   },
   {
     "id": "act-0449",
@@ -71337,8 +71337,8 @@
       "def": 66,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 23,
+    "potentialCap": 72
   },
   {
     "id": "act-0303",
@@ -71698,8 +71698,8 @@
       "def": 68,
       "phy": 71
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 22,
+    "potentialCap": 74
   },
   {
     "id": "act-0407",
@@ -71735,8 +71735,8 @@
       "def": 46,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 81
+    "age": 23,
+    "potentialCap": 72
   },
   {
     "id": "act-1146",
@@ -71845,8 +71845,8 @@
       "def": 70,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 75
+    "age": 27,
+    "potentialCap": 69
   },
   {
     "id": "act-1090",
@@ -71990,8 +71990,8 @@
       "def": 42,
       "phy": 70
     },
-    "age": 17,
-    "potentialCap": 75
+    "age": 22,
+    "potentialCap": 74
   },
   {
     "id": "act-0436",
@@ -72467,8 +72467,8 @@
       "def": 71,
       "phy": 63
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 26,
+    "potentialCap": 71
   },
   {
     "id": "act-1359",
@@ -72712,8 +72712,8 @@
       "def": 75,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 25,
+    "potentialCap": 71
   },
   {
     "id": "act-1440",
@@ -72747,8 +72747,8 @@
       "def": 40,
       "phy": 71
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 23,
+    "potentialCap": 72
   },
   {
     "id": "act-1249",
@@ -72932,8 +72932,8 @@
       "def": 70,
       "phy": 63
     },
-    "age": 18,
-    "potentialCap": 78
+    "age": 29,
+    "potentialCap": 69
   },
   {
     "id": "act-1368",
@@ -73118,8 +73118,8 @@
       "def": 67,
       "phy": 74
     },
-    "age": 19,
-    "potentialCap": 75
+    "age": 22,
+    "potentialCap": 74
   },
   {
     "id": "act-1413",
@@ -73260,8 +73260,8 @@
       "def": 46,
       "phy": 67
     },
-    "age": 17,
-    "potentialCap": 75
+    "age": 25,
+    "potentialCap": 71
   },
   {
     "id": "act-1100",
@@ -73295,8 +73295,8 @@
       "def": 48,
       "phy": 62
     },
-    "age": 19,
-    "potentialCap": 75
+    "age": 26,
+    "potentialCap": 71
   },
   {
     "id": "act-0531",
@@ -73405,8 +73405,8 @@
       "def": 68,
       "phy": 72
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 25,
+    "potentialCap": 71
   },
   {
     "id": "act-0731",
@@ -73511,8 +73511,8 @@
       "def": 69,
       "phy": 70
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 29,
+    "potentialCap": 69
   },
   {
     "id": "act-0773",
@@ -73700,8 +73700,8 @@
       "def": 69,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 78
+    "age": 22,
+    "potentialCap": 74
   },
   {
     "id": "act-0580",
@@ -74029,8 +74029,8 @@
       "def": 73,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 74
+    "age": 22,
+    "potentialCap": 73
   },
   {
     "id": "act-1094",
@@ -74532,8 +74532,8 @@
       "def": 52,
       "phy": 68
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 29,
+    "potentialCap": 68
   },
   {
     "id": "act-1027",
@@ -74725,8 +74725,8 @@
       "def": 69,
       "phy": 66
     },
-    "age": 17,
-    "potentialCap": 80
+    "age": 24,
+    "potentialCap": 71
   },
   {
     "id": "act-0491",
@@ -74793,8 +74793,8 @@
       "def": 41,
       "phy": 68
     },
-    "age": 18,
-    "potentialCap": 77
+    "age": 22,
+    "potentialCap": 73
   },
   {
     "id": "act-0450",
@@ -74863,8 +74863,8 @@
       "def": 46,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 27,
+    "potentialCap": 68
   },
   {
     "id": "act-1147",
@@ -75201,8 +75201,8 @@
       "def": 43,
       "phy": 70
     },
-    "age": 19,
-    "potentialCap": 77
+    "age": 22,
+    "potentialCap": 73
   },
   {
     "id": "act-1211",
@@ -75351,8 +75351,8 @@
       "def": 72,
       "phy": 67
     },
-    "age": 17,
-    "potentialCap": 74
+    "age": 22,
+    "potentialCap": 73
   },
   {
     "id": "act-1420",
@@ -75426,8 +75426,8 @@
       "def": 68,
       "phy": 69
     },
-    "age": 17,
-    "potentialCap": 77
+    "age": 25,
+    "potentialCap": 70
   },
   {
     "id": "act-1429",
@@ -75923,8 +75923,8 @@
       "def": 65,
       "phy": 72
     },
-    "age": 18,
-    "potentialCap": 74
+    "age": 24,
+    "potentialCap": 71
   },
   {
     "id": "act-0745",
@@ -76486,8 +76486,8 @@
       "def": 50,
       "phy": 56
     },
-    "age": 17,
-    "potentialCap": 73
+    "age": 25,
+    "potentialCap": 69
   },
   {
     "id": "act-1116",
@@ -76523,8 +76523,8 @@
       "def": 71,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 72
+    "age": 23,
+    "potentialCap": 70
   },
   {
     "id": "act-1126",
@@ -76632,8 +76632,8 @@
       "def": 68,
       "phy": 68
     },
-    "age": 17,
-    "potentialCap": 73
+    "age": 24,
+    "potentialCap": 70
   },
   {
     "id": "act-1084",
@@ -76700,8 +76700,8 @@
       "def": 72,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 24,
+    "potentialCap": 70
   },
   {
     "id": "act-1065",
@@ -76810,8 +76810,8 @@
       "def": 69,
       "phy": 68
     },
-    "age": 19,
-    "potentialCap": 79
+    "age": 29,
+    "potentialCap": 67
   },
   {
     "id": "act-0492",
@@ -76885,8 +76885,8 @@
       "def": 72,
       "phy": 67
     },
-    "age": 17,
-    "potentialCap": 73
+    "age": 24,
+    "potentialCap": 70
   },
   {
     "id": "act-0426",
@@ -76923,8 +76923,8 @@
       "def": 63,
       "phy": 72
     },
-    "age": 19,
-    "potentialCap": 76
+    "age": 28,
+    "potentialCap": 67
   },
   {
     "id": "act-0346",
@@ -77542,8 +77542,8 @@
       "def": 44,
       "phy": 69
     },
-    "age": 20,
-    "potentialCap": 72
+    "age": 28,
+    "potentialCap": 67
   },
   {
     "id": "act-1250",
@@ -77833,8 +77833,8 @@
       "def": 42,
       "phy": 66
     },
-    "age": 18,
-    "potentialCap": 73
+    "age": 29,
+    "potentialCap": 67
   },
   {
     "id": "act-1400",
@@ -77949,8 +77949,8 @@
       "def": 66,
       "phy": 72
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 28,
+    "potentialCap": 67
   },
   {
     "id": "act-1415",
@@ -78056,8 +78056,8 @@
       "def": 42,
       "phy": 70
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 27,
+    "potentialCap": 67
   },
   {
     "id": "act-1322",
@@ -78124,8 +78124,8 @@
       "def": 42,
       "phy": 68
     },
-    "age": 20,
-    "potentialCap": 74
+    "age": 25,
+    "potentialCap": 69
   },
   {
     "id": "act-0653",
@@ -78245,8 +78245,8 @@
       "def": 42,
       "phy": 65
     },
-    "age": 18,
-    "potentialCap": 75
+    "age": 24,
+    "potentialCap": 69
   },
   {
     "id": "act-1124",
@@ -78279,8 +78279,8 @@
       "def": 43,
       "phy": 70
     },
-    "age": 17,
-    "potentialCap": 75
+    "age": 28,
+    "potentialCap": 66
   },
   {
     "id": "act-1032",
@@ -78389,8 +78389,8 @@
       "def": 51,
       "phy": 67
     },
-    "age": 18,
-    "potentialCap": 72
+    "age": 22,
+    "potentialCap": 71
   },
   {
     "id": "act-1317",
@@ -78634,8 +78634,8 @@
       "def": 44,
       "phy": 70
     },
-    "age": 18,
-    "potentialCap": 72
+    "age": 29,
+    "potentialCap": 66
   },
   {
     "id": "act-1434",
@@ -78817,8 +78817,8 @@
       "def": 44,
       "phy": 78
     },
-    "age": 19,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 77
   },
   {
     "id": "p-rom-solbakken",
@@ -78929,8 +78929,8 @@
       "def": 46,
       "phy": 73
     },
-    "age": 19,
-    "potentialCap": 82
+    "age": 26,
+    "potentialCap": 75
   },
   {
     "id": "p-ang-aholou",
@@ -79114,8 +79114,8 @@
       "def": 68,
       "phy": 75
     },
-    "age": 18,
-    "potentialCap": 83
+    "age": 28,
+    "potentialCap": 74
   },
   {
     "id": "p-mal-scastel",
@@ -79257,8 +79257,8 @@
       "def": 45,
       "phy": 76
     },
-    "age": 20,
-    "potentialCap": 87
+    "age": 25,
+    "potentialCap": 76
   },
   {
     "id": "p-m05-hanche",

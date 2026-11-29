@@ -76,6 +76,8 @@ import {
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { NewsFeedModal } from '../common/NewsFeedModal';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
+import { TrophyCabinetModal } from '../common/TrophyCabinetView';
+import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { CupBracketView } from './CupBracketView';
@@ -141,6 +143,8 @@ export function SeasonDashboard() {
 
   const [activeTab, setActiveTab] = useState<SeasonTab>('match');
   const [newsModalOpen, setNewsModalOpen] = useState(false);
+  const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
+  const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const [recordTab, setRecordTab] = useState<RecordSubTab>('goals');
   const [skipFlowState, setSkipFlowState] = useState<SkipFlowState>('idle');
   const [quickSkipModalOpen, setQuickSkipModalOpen] = useState(false);
@@ -751,6 +755,14 @@ export function SeasonDashboard() {
                 🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setTrophyCabinetOpen(true)}
+              title="구단 픽셀 트로피 보관함 열기"
+              className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/12 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/22 transition cursor-pointer whitespace-nowrap tabular-nums"
+            >
+              🏆 보관함 ({liveTrophyItems.length})
+            </button>
             <InfoHelpButton
               title="시즌 진행 · 자동진행 · 스킵 안내"
               align="left"
@@ -2171,6 +2183,21 @@ export function SeasonDashboard() {
           onMarkRead={markNewsRead}
         />
       )}
+
+      <TrophyCabinetModal
+        open={trophyCabinetOpen}
+        onClose={() => setTrophyCabinetOpen(false)}
+        clubName={state.userClub.name}
+        leagueId={season.leagueId}
+        cupName={season.cup?.meta.koreanName ?? '자국 컵'}
+        items={liveTrophyItems}
+        currentSeasonNumber={
+          (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as
+            | 1
+            | 2
+            | 3
+        }
+      />
     </div>
   );
 }

@@ -5,6 +5,31 @@
 
 ---
 
+## v11.1.0 — 3시즌 왕조·오프시즌·뉴스 9대 완성도 개편 (트로피 보관함 · 시즌 전환 도트 스토리 · 시즌별 스냅샷/Diff · 이적/유스 피치 통합)
+
+- **1. 시즌별 포텐 각성 분리 & OVR 증가폭 정합화 · 스쿼드 기본 탭 [훈련장] (`types/player.ts`, `awakeningEngine.ts`, `GameContext.tsx`, `TrainingGroundTab.tsx`, `TeamSeasonArchiveTab.tsx`, `PlayerDetailModal.tsx`, `SquadManagerModal.tsx`, `UclDashboard.tsx`)**:
+  - `PlayerAwakeningRecord.awakenedSeasonNumber`를 기록해 1시즌 각성 선수가 2·3시즌 `이번 시즌 포텐 각성 완료`에 잔존하던 버그를 수정(`이전 시즌 각성 보유` 별도 분리, 붉은 불꽃·평생 1회 잠금 유지), 각성 수치 표기를 `originalOvr → originalOvr + ovrGain (+ovrGain)`로 일치시켰습니다.
+  - 리그·UCL 스쿼드 화면 우측 패널 기본 탭을 `훈련장`으로 변경했습니다.
+- **2. 게임 내 "AI" 메타 용어 전면 정리 & 선수 나이 415건 전수 교정 (`activePlayers.json`, `uclTeams.json`, `OffseasonWizard.tsx`, `dynastyAgingEngine.ts`, `newsTemplates.ts`, `SystemGuideModal.tsx`, `WhatsNewModal.tsx`)**:
+  - `AI 각성` → `포텐 각성`, `AI 리빌딩 브리핑` → `이적 브리핑`, `AI 자체 브레이크아웃` → `잠재력 폭발` 등 유저 노출 텍스트에서 AI 메타 용어를 전면 정리했습니다.
+  - `activePlayers.json`(396명)·`uclTeams.json`(19명)에서 20세 이하로 잘못 배정된 기존 성인 선수(메이슨 마운트 27세, 카팔도 28세, 이재성 34세, 이강인 25세, 도쿠 24세 등) 나이를 실제 연령에 맞게 교정했습니다.
+- **3. 오프시즌 Step 3 유스 아카데미 `PitchBoard` 연동 (`OffseasonWizard.tsx`)**:
+  - 좌측 공용 `PitchBoard`(선발 11+벤치·4색 시너지선·실효 OVR·나이·가상 투입 프리뷰)와 우측 유스 3인 카드를 나란히 배치하고, 16명 만석 시 피치/벤치 위 선수 직접 클릭으로 방출 대상 선택(유일 GK 보호)을 지원합니다.
+- **4. 오프시즌 Step 4 여름 프리시즌 이적시장 `TransferMarketModal` 완전 통합 (`TransferMarketModal.tsx`, `OffseasonWizard.tsx`, `chemistryEngine.ts`, `dynastyReducerHelpers.ts`)**:
+  - 간이 텍스트 리스트를 폐기하고 `TransferMarketModal(mode="offseason")`으로 통합해 양방향 `PitchBoard`·`TradeSwapPreviewCard`·다대다 패키지·NFS/급매/하이재킹·`PlayerDetailModal`을 100% 동일 제공하며, 15명 이하 빈자리 시 `현금 단독 영입`(빈 슬롯 가상 투입 프리뷰 포함) → 16명 충족 시 일반 트레이드 자동 전환 및 `[무료 백업 긴급 충원]` 안전 버튼을 완비했습니다.
+- **5. 리그·챔스 종료 후 `[📰 뉴스 · 여론]` 탭 유지 & 시즌 결산 전용 반응 확충 (`SeasonSummary.tsx`, `NewsFeedModal.tsx`, `newsEngine.ts`)**:
+  - `SeasonSummary`에 `[뉴스·여론]` 탭을 추가해 시즌 누적 피드 + 결과별(트레블·더블·무패·언더독·준우승·발롱도르/개인상·대각성·영입 평가·베테랑 은퇴·다음 시즌 왕조 기대) 시즌 결산 기사 및 커뮤니티 베댓을 열람할 수 있게 했습니다.
+- **6. 왕조 아카이브 & 글로벌 주간 왕조 TOP 30 커스텀 감독 아바타 표시 (`DynastyRankingPanel.tsx`, `DynastyArchiveDetailView.tsx`, `globalRankingService.ts`)**:
+  - 모든 왕조 리스트 행과 상세 모달 헤더에 `PixelManagerAvatar` + `JerseySvg`를 일관되게 표시합니다(구기록 프로필 폴백 포함).
+- **7. 왕조 설명·3년 연대기 & 시즌별(`시즌 1|2|3`) 종료 시점 스냅샷·선수단 변화 Diff (`types/dynasty.ts`, `trophyCabinetEngine.ts`, `globalRankingService.ts`, `dynastyReducerHelpers.ts`, `DynastyArchiveDetailView.tsx`, `SeasonSummary.tsx`)**:
+  - 3시즌 왕조 칼럼형 소개·3년 연대기 스토리, 각 시즌 종료 시점의 정확한 선발+벤치 `PitchBoard`(당시 OVR·나이·포메이션·전술·수석 코치 보존), 전 시즌 대비 `👋 은퇴`·`➕ 영입`·`🌱 유스`·`➖ 방출/매각`·`⬆️ 성장/🔥 각성`·`⬇️ 노화` 변화 리포트를 신설했습니다.
+- **8. 픽셀 아트 구단 트로피 보관함 신설 (`PixelTrophySvg.tsx`, `trophyCabinetEngine.ts`, `TrophyCabinetView.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `SeasonSummary.tsx`, `DynastyArchiveDetailView.tsx`)**:
+  - 개인상 5종(`league_mvp`·`best_defender`·`golden_boot`·`playmaker`·`golden_glove`) 도트 트로피를 신설하고, 마호가니·스포트라이트 2단 진열장(`TrophyCabinetView` / `TrophyCabinetModal`)을 리그/UCL 대시보드·시즌 결산·왕조 아카이브/랭킹 상세에 통합했습니다.
+- **9. 시즌 전환 도트 스토리 모달 & `🏆 이번 시즌의 수확` 쇼케이스 (`SeasonBridgePixelSceneSvg.tsx`, `SeasonBridgeStoryModal.tsx`, `SeasonSummary.tsx`, `OffseasonWizard.tsx`)**:
+  - `[다음 시즌 왕조 이어가기]` 클릭 시 5종 성적 분기 도트 일러스트(커스텀 감독 아바타·구단 컬러 연동)와 `이번 시즌의 수확` 쇼케이스를 거쳐 오프시즌 위저드로 자연스럽게 진입하며, 오프시즌 상단 HUD도 커스텀 감독·유니폼 중심으로 리파인했습니다.
+
+---
+
 ## v11.0.6 — 리그·챔피언스리그 상단 헤더 레이아웃 정비 & 메인 탭 바 [뉴스·커뮤] 전용 탭 승격
 
 - **메인 탭 바 `[📰 뉴스·커뮤]` 전용 강조 탭 승격 & 상단 헤더 정비 (`SeasonDashboard.tsx`, `UclDashboard.tsx`)**:

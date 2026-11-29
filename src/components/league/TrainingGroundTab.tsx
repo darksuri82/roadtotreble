@@ -55,6 +55,8 @@ interface TrainingGroundTabProps {
   awakeningPremonitions: Record<string, AwakeningPremonitionRecord>;
   awakenedPlayers: Record<string, PlayerAwakeningRecord>;
   allPlayerStats: Record<string, PlayerSeasonStats>;
+  /** Current Dynasty season number (1..3) to separate this season's awakenings from prior seasons */
+  currentSeasonNumber?: number;
   editLocked?: boolean;
   onToggleFocusedPlayer: (playerId: string) => void;
   onInspectPlayer?: (playerId: string) => void;
@@ -296,6 +298,7 @@ export function TrainingGroundTab({
   awakeningPremonitions,
   awakenedPlayers,
   allPlayerStats,
+  currentSeasonNumber = 1,
   editLocked = false,
   onToggleFocusedPlayer,
   onInspectPlayer,
@@ -338,8 +341,20 @@ export function TrainingGroundTab({
       );
       const isFocused = focusedPlayerIds.includes(item.player.id);
       const premonition = awakeningPremonitions[item.player.id] ?? null;
+      const seasonAwakeningRec = awakenedPlayers[item.player.id] ?? null;
       const awakeningRec =
-        item.player.awakening ?? awakenedPlayers[item.player.id] ?? null;
+        seasonAwakeningRec ?? item.player.awakening ?? null;
+      // Only count as "this season awakened" if recorded in current season's map or stamped with currentSeasonNumber
+      const isAwakenedThisSeason = Boolean(
+        seasonAwakeningRec ||
+          (item.player.awakening &&
+            (item.player.awakening.awakenedSeasonNumber === currentSeasonNumber ||
+              (currentSeasonNumber === 1 &&
+                item.player.awakening.awakenedSeasonNumber === undefined))),
+      );
+      const isAwakenedPriorSeason = Boolean(
+        awakeningRec && !isAwakenedThisSeason,
+      );
       const progress = Math.min(
         PREMONITION_PROGRESS_THRESHOLD,
         Math.max(0, awakeningProgressByPlayerId[item.player.id] ?? 0),
@@ -359,6 +374,8 @@ export function TrainingGroundTab({
         isFocused,
         premonition,
         awakeningRec,
+        isAwakenedThisSeason,
+        isAwakenedPriorSeason,
         progress,
         gainText,
       };
@@ -375,6 +392,7 @@ export function TrainingGroundTab({
     awakeningPremonitions,
     awakenedPlayers,
     allPlayerStats,
+    currentSeasonNumber,
   ]);
 
   const activeTrainees = useMemo(
@@ -405,7 +423,12 @@ export function TrainingGroundTab({
   );
 
   const awakenedList = useMemo(
-    () => squadEntries.filter((e) => Boolean(e.awakeningRec)),
+    () => squadEntries.filter((e) => e.isAwakenedThisSeason),
+    [squadEntries],
+  );
+
+  const priorAwakenedList = useMemo(
+    () => squadEntries.filter((e) => e.isAwakenedPriorSeason),
     [squadEntries],
   );
 
@@ -875,7 +898,7 @@ export function TrainingGroundTab({
         )}
       </div>
 
-      {/* Awakened Hall */}
+      {/* Awakened Hall — strictly THIS season's newly awakened players */}
       {awakenedList.length > 0 && (
         <div className="rounded-xl border border-rose-500/30 bg-[#141016] p-3 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-black text-rose-300">
@@ -883,37 +906,97 @@ export function TrainingGroundTab({
             이번 시즌 포텐 각성 완료 ({awakenedList.length}명)
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {awakenedList.map(({ player, awakeningRec }) => (
-              <button
-                key={player.id}
-                type="button"
-                onClick={() => onInspectPlayer?.(player.id)}
-                className="card-awakened-ember flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left cursor-pointer hover:brightness-110 transition"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <Check className="w-3 h-3 text-orange-300 shrink-0" />
-                    <span className="text-[11.5px] font-black text-white truncate">
-                      {formatPlayerRecordName(player)}
-                    </span>
-                  </div>
-                  <div className="text-[9.5px] text-rose-200/80">
-                    {player.mainPositions[0] ?? player.position} · 영구 성장
-                  </div>
-                </div>
-                {awakeningRec && (
-                  <div className="shrink-0 text-right tabular-nums">
-                    <div className="text-[11px] font-black text-white">
-                      {awakeningRec.originalOvr} →{' '}
-                      <span className="text-rose-200">{player.ovr}</span>
+            {awakenedList.map(({ player, awakeningRec }) => {
+              const afterOvr = awakeningRec
+                ? awakeningRec.originalOvr + awakeningRec.ovrGain
+                : player.ovr;
+              return (
+                <button
+                  key={player.id}
+                  type="button"
+                  onClick={() => onInspectPlayer?.(player.id)}
+                  className="card-awakened-ember flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left cursor-pointer hover:brightness-110 transition"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <Check className="w-3 h-3 text-orange-300 shrink-0" />
+                      <span className="text-[11.5px] font-black text-white truncate">
+                        {formatPlayerRecordName(player)}
+                      </span>
                     </div>
-                    <div className="text-[9.5px] font-black text-orange-300">
-                      +{awakeningRec.ovrGain}
+                    <div className="text-[9.5px] text-rose-200/80">
+                      {player.mainPositions[0] ?? player.position} · 이번 시즌 영구 각성
                     </div>
                   </div>
-                )}
-              </button>
-            ))}
+                  {awakeningRec && (
+                    <div className="shrink-0 text-right tabular-nums">
+                      <div className="text-[11px] font-black text-white">
+                        {awakeningRec.originalOvr} →{' '}
+                        <span className="text-rose-200">{afterOvr}</span>
+                      </div>
+                      <div className="text-[9.5px] font-black text-orange-300">
+                        +{awakeningRec.ovrGain}
+                        {player.ovr !== afterOvr && (
+                          <span className="ml-1 font-bold text-slate-400">
+                            (현재 {player.ovr})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Prior-Season Awakened Roster (Lifetime 1x cap retained, clearly distinguished from this season) */}
+      {priorAwakenedList.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-[#0d111a] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-300">
+              <Flame className="w-3.5 h-3.5 text-rose-400/80" />
+              이전 시즌 각성 보유 ({priorAwakenedList.length}명)
+            </div>
+            <span className="text-[9.5px] text-slate-500 whitespace-nowrap">
+              평생 1회 각성 완료 · 유지비 50% 감면
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {priorAwakenedList.map(({ player, awakeningRec }) => {
+              const afterOvr = awakeningRec
+                ? awakeningRec.originalOvr + awakeningRec.ovrGain
+                : player.ovr;
+              const seasonNum = awakeningRec?.awakenedSeasonNumber;
+              return (
+                <button
+                  key={player.id}
+                  type="button"
+                  onClick={() => onInspectPlayer?.(player.id)}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-[#141219] px-2.5 py-1.5 text-left cursor-pointer hover:border-rose-400/40 transition"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="rounded bg-rose-500/15 border border-rose-400/30 px-1 py-px text-[8.5px] font-black text-rose-200 whitespace-nowrap">
+                        {seasonNum ? `S${seasonNum} 각성` : '이전 각성'}
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-100 truncate">
+                        {formatPlayerRecordName(player)}
+                      </span>
+                    </div>
+                    <div className="text-[9.5px] text-slate-400 tabular-nums">
+                      현재 OVR <strong className="text-slate-200">{player.ovr}</strong>
+                      {awakeningRec && (
+                        <span>
+                          {' '}· 각성 당시 {awakeningRec.originalOvr}→{afterOvr} (+{awakeningRec.ovrGain})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

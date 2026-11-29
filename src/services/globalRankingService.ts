@@ -402,7 +402,7 @@ export function applyTop15RankingLogic(
   };
 }
 
-function serializePlayerForSnapshot(
+export function serializePlayerForSnapshot(
   player: Player,
   stats?: { goals: number; assists: number; avgRating: number },
 ): GlobalSquadSnapshotPlayer {
@@ -414,6 +414,8 @@ function serializePlayerForSnapshot(
     position: player.position,
     mainPositions: [...player.mainPositions],
     isLegend: Boolean(player.isLegend),
+    ...(typeof player.age === 'number' ? { age: player.age } : {}),
+    ...(player.isYouthAcademy ? { isYouthAcademy: true } : {}),
     ...(player.classicEra ? { classicEra: player.classicEra } : {}),
     ...(player.awakening ? { awakening: player.awakening } : {}),
     ...(stats && stats.goals > 0 ? { goals: stats.goals } : {}),
@@ -476,27 +478,46 @@ export function buildSquadSnapshotFromHofEntry(
   };
 }
 
-function rebuildPlayerFromSnapshot(
+export function rebuildPlayerFromSnapshot(
   snap: GlobalSquadSnapshotPlayer,
   fallbackLeagueId: LeagueId,
   fallbackClubName: string,
 ): Player {
+  const applyDynastySnapshotOverrides = (base: Player): Player => {
+    const withAwk =
+      snap.awakening && isValidAwakeningRecord(base, snap.awakening)
+        ? applyAwakeningToPlayer(base, snap.awakening)
+        : { ...base, attrs: getPlayerAttributes(base) };
+    const snapOvr =
+      typeof snap.ovr === 'number' && Number.isFinite(snap.ovr)
+        ? Math.max(58, Math.min(99, Math.round(snap.ovr)))
+        : withAwk.ovr;
+    const ovrDiff = snapOvr - withAwk.ovr;
+    return {
+      ...withAwk,
+      ovr: snapOvr,
+      ...(ovrDiff !== 0
+        ? {
+            att: Math.max(30, Math.min(99, withAwk.att + ovrDiff)),
+            mid: Math.max(30, Math.min(99, withAwk.mid + ovrDiff)),
+            def: Math.max(30, Math.min(99, withAwk.def + ovrDiff)),
+          }
+        : {}),
+      ...(typeof snap.age === 'number' ? { age: snap.age } : {}),
+      ...(snap.isYouthAcademy ? { isYouthAcademy: true } : {}),
+    };
+  };
+
   if (!snap.isGenerated) {
     const byId = REAL_PLAYERS_BY_ID.get(snap.id);
     if (byId) {
-      if (snap.awakening && isValidAwakeningRecord(byId, snap.awakening)) {
-        return applyAwakeningToPlayer(byId, snap.awakening);
-      }
-      return { ...byId, attrs: getPlayerAttributes(byId) };
+      return applyDynastySnapshotOverrides(byId);
     }
     const byName = snap.isLegend
       ? REAL_CLASSIC_BY_NAME.get(snap.name)
       : REAL_ACTIVE_BY_NAME.get(snap.name);
     if (byName) {
-      if (snap.awakening && isValidAwakeningRecord(byName, snap.awakening)) {
-        return applyAwakeningToPlayer(byName, snap.awakening);
-      }
-      return { ...byName, attrs: getPlayerAttributes(byName) };
+      return applyDynastySnapshotOverrides(byName);
     }
   }
 
@@ -568,6 +589,9 @@ function rebuildPlayerFromSnapshot(
     scoutNote: '글로벌 랭킹 스쿼드 복원 선수',
     isLegend: Boolean(snap.isLegend),
     ...(snap.isGenerated ? { isGenerated: true } : {}),
+    ...(typeof snap.age === 'number' ? { age: snap.age } : {}),
+    ...(snap.isYouthAcademy ? { isYouthAcademy: true } : {}),
+    ...(snap.awakening ? { awakening: snap.awakening } : {}),
   };
 
   return { ...synthetic, attrs: getPlayerAttributes(synthetic) };
@@ -1789,6 +1813,10 @@ export function buildDynastySubmissionPayload(entry: DynastyHallOfFameEntry) {
     final_squad_snapshot: {
       ruleEra: entry.ruleEra || GLOBAL_DYNASTY_RULE_ERA,
       fullFiveLeaguePool: entry.fullFiveLeaguePool,
+      ...(entry.dynastyStory ? { dynastyStory: entry.dynastyStory } : {}),
+      ...(entry.trophyCabinet && entry.trophyCabinet.length > 0
+        ? { trophyCabinet: entry.trophyCabinet }
+        : {}),
       starters,
       bench,
     },
@@ -1858,6 +1886,10 @@ function mapRawDynastyRow(
   const finalSquadSnapshot: GlobalSquadSnapshot = {
     ruleEra: typeof snapRaw.ruleEra === 'string' ? snapRaw.ruleEra : GLOBAL_DYNASTY_RULE_ERA,
     fullFiveLeaguePool: snapRaw.fullFiveLeaguePool === true,
+    ...(snapRaw.dynastyStory ? { dynastyStory: snapRaw.dynastyStory } : {}),
+    ...(Array.isArray(snapRaw.trophyCabinet)
+      ? { trophyCabinet: snapRaw.trophyCabinet }
+      : {}),
     starters: Array.isArray(snapRaw.starters) ? snapRaw.starters : [],
     bench: Array.isArray(snapRaw.bench) ? snapRaw.bench : [],
   };
@@ -1920,6 +1952,12 @@ function mapRawDynastyRow(
             grade,
           },
     finalSquadSnapshot,
+    ...(finalSquadSnapshot.dynastyStory
+      ? { dynastyStory: finalSquadSnapshot.dynastyStory }
+      : {}),
+    ...(finalSquadSnapshot.trophyCabinet
+      ? { trophyCabinet: finalSquadSnapshot.trophyCabinet }
+      : {}),
     achievedAt: row.achieved_at,
   };
 }
@@ -1938,6 +1976,23 @@ export function reconstructSquadFromDynastyRanking(
   const bench = (entry.finalSquadSnapshot?.bench ?? [])
     .slice(0, 5)
     .map((p) => rebuildPlayerFromSnapshot(p, entry.leagueId, entry.clubProfile.name));
+  return { starters, bench };
+}
+
+export function reconstructSquadFromSeasonSnapshot(
+  snap: DynastySeasonSnapshot | undefined,
+  leagueId: LeagueId,
+  clubName: string,
+): { starters: Player[]; bench: Player[] } | null {
+  if (!snap || !snap.startersSnapshot || snap.startersSnapshot.length === 0) {
+    return null;
+  }
+  const starters = snap.startersSnapshot
+    .slice(0, 11)
+    .map((p) => rebuildPlayerFromSnapshot(p, leagueId, clubName));
+  const bench = (snap.benchSnapshot ?? [])
+    .slice(0, 5)
+    .map((p) => rebuildPlayerFromSnapshot(p, leagueId, clubName));
   return { starters, bench };
 }
 

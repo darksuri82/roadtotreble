@@ -205,9 +205,11 @@ export interface PlayerAttributes {
 
 export interface PlayerAwakeningRecord {
   originalOvr: number;
-  ovrGain: number; // +2 .. +8 (+2 fixed for baseOvr >= 88)
+  ovrGain: number; // +2 .. +10 (+2 fixed for baseOvr >= 88)
   round: number;
   competition: 'league' | 'cup' | 'ucl';
+  /** Dynasty season number (1..3) when this player awakened (prevents prior-season carry-over in "this season" UI) */
+  awakenedSeasonNumber?: 1 | 2 | 3;
   /** Top boosted sub-attribute deltas for celebration UI & detail modal */
   statDeltas: { key: string; label: string; before: number; after: number }[];
 }
