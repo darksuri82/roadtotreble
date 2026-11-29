@@ -256,6 +256,10 @@ export function UclDashboard() {
   const hasPendingAwakening = Boolean(
     season?.pendingAwakeningAlerts && season.pendingAwakeningAlerts.length > 0,
   );
+  const hasPendingPremonition = Boolean(
+    season?.pendingPremonitionAlerts &&
+      season.pendingPremonitionAlerts.length > 0,
+  );
   const hasPendingAdaptation = Boolean(
     season?.tacticalAdaptation?.pendingAlert,
   );
@@ -376,6 +380,7 @@ export function UclDashboard() {
     isTransferOpen ||
     hasPendingInjury ||
     hasPendingAwakening ||
+    hasPendingPremonition ||
     hasPendingAdaptation ||
     hasPendingEvent ||
     hasActive2DBroadcast ||
@@ -738,6 +743,7 @@ export function UclDashboard() {
   const hasAppBlockingPopup =
     hasPendingStaffCoach ||
     hasPendingAwakening ||
+    hasPendingPremonition ||
     hasPendingInjury ||
     hasPendingAdaptation ||
     hasPendingEvent;
@@ -747,6 +753,8 @@ export function UclDashboard() {
       {/* UCL Special Transfer Window Modal */}
       {season.transferMarket.isOpen &&
         !hasPendingStaffCoach &&
+        !hasPendingAwakening &&
+        !hasPendingPremonition &&
         !skipResultModalOpen &&
         !lpFastSimOpen &&
         !liveTickerPlaying && <TransferMarketModal />}

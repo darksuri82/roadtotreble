@@ -77,9 +77,10 @@ function GameRouter() {
     canShowAwakeningPhase && !hasPendingFfpNotice && !pendingAwakeningAlert
       ? (state.season?.pendingPremonitionAlerts?.[0] ?? null)
       : null;
+  // Mid-season Staff Coach fires alongside Window 2 (19R / 17R) — MUST NOT be blocked by isTransferOpen,
+  // because SeasonDashboard & UclDashboard intentionally hold TransferMarketModal until StaffCoach is resolved!
   const hasPendingStaffCoach = Boolean(
     isPlayableSeason &&
-      !isTransferOpen &&
       !hasPendingFfpNotice &&
       !pendingAwakeningAlert &&
       !pendingPremonitionAlert &&

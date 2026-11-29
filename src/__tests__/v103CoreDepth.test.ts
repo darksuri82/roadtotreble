@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import appSrc from '../App.tsx?raw';
+import fastSimSrc from '../components/league/FastSimModal.tsx?raw';
+import seasonDashSrc from '../components/league/SeasonDashboard.tsx?raw';
 import { computeSquadPlayerAnalytics } from '../engine/analyticsEngine';
 import { computeGlobalSeasonAwards } from '../engine/awardsEngine';
 import {
@@ -1197,3 +1200,22 @@ describe('v10.3.0 Pillar 4: 2D Live Touchline Directives (Man-Marking & 3-Step T
     expect(et1Resim.extraTime).toBeDefined();
   });
 });
+
+describe('v10.3.0 Hotfix Regression: Round 19 (Window 2) StaffCoach <-> TransferMarket Non-Deadlock', () => {
+  it('guarantees StaffCoachHireModal is NOT blocked by isTransferOpen when Window 2 opens at 19R/17R', () => {
+    const startIdx = appSrc.indexOf('const hasPendingStaffCoach = Boolean(');
+    expect(startIdx).toBeGreaterThan(-1);
+    const endIdx = appSrc.indexOf(');', startIdx);
+    const staffCoachDef = appSrc.slice(startIdx, endIdx);
+
+    // Must NOT include !isTransferOpen, otherwise Window 2 (19R) deadlocks with SeasonDashboard's !hasPendingStaffCoach && <TransferMarketModal />
+    expect(staffCoachDef).not.toContain('!isTransferOpen');
+    expect(staffCoachDef).toContain('!pendingAwakeningAlert');
+    expect(staffCoachDef).toContain('!pendingPremonitionAlert');
+
+    // Dashboards & FastSim must also pause cleanly on pendingPremonitionAlerts
+    expect(seasonDashSrc).toContain('hasPendingPremonition');
+    expect(fastSimSrc).toContain('hasPendingPremonition');
+  });
+});
+

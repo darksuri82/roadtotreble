@@ -101,6 +101,10 @@ function UclLeaguePhaseFastSimModalInner({
   const hasPendingAwakening = Boolean(
     season?.pendingAwakeningAlerts && season.pendingAwakeningAlerts.length > 0,
   );
+  const hasPendingPremonition = Boolean(
+    season?.pendingPremonitionAlerts &&
+      season.pendingPremonitionAlerts.length > 0,
+  );
   const hasPendingAdaptation = Boolean(
     season?.tacticalAdaptation?.pendingAlert,
   );
@@ -116,6 +120,7 @@ function UclLeaguePhaseFastSimModalInner({
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
     hasPendingAwakening ||
+    hasPendingPremonition ||
     hasPendingAdaptation ||
     hasPendingInjury ||
     hasPendingEvent ||

@@ -241,6 +241,10 @@ export function SeasonDashboard() {
   const hasPendingAwakening = Boolean(
     season?.pendingAwakeningAlerts && season.pendingAwakeningAlerts.length > 0,
   );
+  const hasPendingPremonition = Boolean(
+    season?.pendingPremonitionAlerts &&
+      season.pendingPremonitionAlerts.length > 0,
+  );
   const hasPendingAdaptation = Boolean(
     season?.tacticalAdaptation?.pendingAlert,
   );
@@ -384,6 +388,7 @@ export function SeasonDashboard() {
     isTransferOpen ||
     hasPendingInjury ||
     hasPendingAwakening ||
+    hasPendingPremonition ||
     hasPendingAdaptation ||
     hasPendingEvent ||
     uncelebratedCupWin ||
@@ -613,15 +618,17 @@ export function SeasonDashboard() {
                   ? '이적시장 일시정지'
                   : hasPendingAwakening
                     ? '선수 포텐 각성'
-                    : hasPendingAdaptation
-                      ? '전술 적응 경고'
-                      : hasPendingEvent
-                        ? '인터뷰 일시정지'
-                        : hasPendingInjury
-                          ? '부상 알림 일시정지'
-                          : uncelebratedCupWin
-                            ? '컵 우승 축하'
-                            : null;
+                    : hasPendingPremonition
+                      ? '잠재력 꿈틀 전조'
+                      : hasPendingAdaptation
+                        ? '전술 적응 경고'
+                        : hasPendingEvent
+                          ? '인터뷰 일시정지'
+                          : hasPendingInjury
+                            ? '부상 알림 일시정지'
+                            : uncelebratedCupWin
+                              ? '컵 우승 축하'
+                              : null;
 
   const isLiveAutoIntermission = Boolean(
     liveAutoActive &&
@@ -668,6 +675,8 @@ export function SeasonDashboard() {
   const controlsBlocked =
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
+    hasPendingAwakening ||
+    hasPendingPremonition ||
     season.transferMarket.isOpen ||
     Boolean(season.liveHalftime) ||
     liveAutoActive ||
@@ -1829,6 +1838,9 @@ export function SeasonDashboard() {
         skipFlowState !== 'running' &&
         !liveTickerPlaying &&
         !quickSkipModalOpen &&
+        !hasPendingFfpNotice &&
+        !hasPendingAwakening &&
+        !hasPendingPremonition &&
         !hasPendingStaffCoach && <TransferMarketModal />}
 
       {/* Post-Transfer Skip Resume Prompt ([계속 스킵] vs [일시중지]) */}
@@ -1838,6 +1850,7 @@ export function SeasonDashboard() {
         !hasPendingStaffCoach &&
         !hasPendingInjury &&
         !hasPendingAwakening &&
+        !hasPendingPremonition &&
         !hasPendingAdaptation &&
         !hasPendingEvent &&
         !uncelebratedCupWin &&
@@ -1962,6 +1975,7 @@ export function SeasonDashboard() {
         !isTransferOpen &&
         !hasPendingInjury &&
         !hasPendingAwakening &&
+        !hasPendingPremonition &&
         !hasPendingAdaptation &&
         !hasPendingEvent && (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">

@@ -542,8 +542,9 @@ export function SeasonSummary() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
       {isStoryMode && <StorySummaryCard />}
-      {/* Domestic Cup Victory Pixel Trophy Celebration (fires sequentially after any pending Awakening alert) */}
+      {/* Domestic Cup Victory Pixel Trophy Celebration (fires sequentially after any pending Awakening/Premonition alert) */}
       {(season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
+        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
         season.cup?.completed &&
         wonCup &&
         !season.cupChampionCelebrated && (
@@ -558,8 +559,9 @@ export function SeasonSummary() {
           />
         )}
 
-      {/* Regular League Final Round Result Popup Banner (shows when awakening & cup celebration are not blocking) */}
+      {/* Regular League Final Round Result Popup Banner (shows when awakening/premonition & cup celebration are not blocking) */}
       {(season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
+        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
         showLeagueFinaleBanner &&
         !(
           season.cup?.completed &&
@@ -584,9 +586,10 @@ export function SeasonSummary() {
           />
         )}
 
-      {/* Global Daily/Weekly Ranking Induction Celebration Modal (sequential after awakening/cup/league finale modals) */}
+      {/* Global Daily/Weekly Ranking Induction Celebration Modal (sequential after awakening/premonition/cup/league finale modals) */}
       {!isStoryMode &&
         (season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
+        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
         globalTop15Celebration &&
         !(
           season.cup?.completed &&
