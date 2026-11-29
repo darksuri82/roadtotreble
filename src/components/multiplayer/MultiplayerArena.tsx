@@ -205,18 +205,31 @@ function diffSubstitutions(
   return subs;
 }
 
+function isTimestampOlderOrEqual(
+  candidate: string | undefined,
+  current: string | undefined,
+): boolean {
+  if (!candidate || !current) return false;
+  if (candidate === current) return true;
+  const candMs = Date.parse(candidate);
+  const currMs = Date.parse(current);
+  if (Number.isNaN(candMs) || Number.isNaN(currMs)) return false;
+  return candMs <= currMs;
+}
+
 function mergeRoomSnapshot(
   prev: MpRoomSnapshot | null,
   next: MpRoomSnapshot,
 ): MpRoomSnapshot {
   if (!prev) return next;
-  const sameRoom =
-    prev.room.id === next.room.id && prev.room.updated_at === next.room.updated_at;
+  const keepPrevRoom =
+    prev.room.id === next.room.id &&
+    isTimestampOlderOrEqual(next.room.updated_at, prev.room.updated_at);
   const prevById = new Map(prev.players.map((p) => [p.id, p]));
   let playersChanged = prev.players.length !== next.players.length;
   const mergedPlayers = next.players.map((q, i) => {
     const p = prevById.get(q.id);
-    if (p && p.updated_at === q.updated_at) {
+    if (p && isTimestampOlderOrEqual(q.updated_at, p.updated_at)) {
       if (prev.players[i]?.id !== q.id) playersChanged = true;
       return p;
     }
@@ -233,9 +246,9 @@ function mergeRoomSnapshot(
     }
     return q;
   });
-  if (sameRoom && !playersChanged) return prev;
+  if (keepPrevRoom && !playersChanged) return prev;
   return {
-    room: sameRoom ? prev.room : next.room,
+    room: keepPrevRoom ? prev.room : next.room,
     players: playersChanged ? mergedPlayers : prev.players,
   };
 }
@@ -339,12 +352,16 @@ export function MultiplayerArena() {
 
   // Subscribe to Supabase Realtime + Presence when inside a room
   const activeRoomId = snapshot?.room.id ?? null;
+  const nicknameRef = useRef(nickname);
+  useEffect(() => {
+    nicknameRef.current = nickname;
+  }, [nickname]);
   useEffect(() => {
     if (!activeRoomId) return;
     const unsubscribe = subscribeToRoom({
       roomId: activeRoomId,
       playerId,
-      nickname: nickname.trim() || DEFAULT_MANAGER_NAME,
+      nickname: nicknameRef.current.trim() || DEFAULT_MANAGER_NAME,
       onSnapshot: (nextSnap) => {
         // Keep identical references for unchanged rows & league_payload so 4-player updates don't thrash memos
         setSnapshot((prev) => mergeRoomSnapshot(prev, nextSnap));
@@ -357,7 +374,7 @@ export function MultiplayerArena() {
       },
     });
     return unsubscribe;
-  }, [activeRoomId, playerId, nickname]);
+  }, [activeRoomId, playerId]);
 
   const room = snapshot?.room ?? null;
   const players = snapshot?.players ?? [];
@@ -1183,14 +1200,14 @@ export function MultiplayerArena() {
 
   const handleChangeMyFormation = useCallback(
     (nextForm: FormationId) => {
-      setMyFormation((prevForm) => {
-        setMyStarters((prev) =>
-          remapStartersForFormation(prev, prevForm, nextForm, myManagerTraitId),
-        );
-        return nextForm;
-      });
+      if (nextForm === myFormation) return;
+      const prevForm = myFormation;
+      setMyFormation(nextForm);
+      setMyStarters((prev) =>
+        remapStartersForFormation(prev, prevForm, nextForm, myManagerTraitId),
+      );
     },
-    [myManagerTraitId],
+    [myFormation, myManagerTraitId],
   );
 
   const handleAutoOptimizeMySquad = useCallback(() => {

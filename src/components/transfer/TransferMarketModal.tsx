@@ -244,6 +244,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
   const {
     state,
     chemistry,
+    activeTactic,
     changeFormation,
     setDefaultTactic,
     autoOptimizeLineup,
@@ -345,7 +346,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
         chemistry.total,
         state.manager.traitId,
         chemistry.slotSynergies,
-        state.defaultTactic,
+        activeTactic,
         staffCoachId,
       ),
     [
@@ -354,7 +355,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
       chemistry.total,
       chemistry.slotSynergies,
       state.manager.traitId,
-      state.defaultTactic,
+      activeTactic,
       staffCoachId,
     ],
   );
@@ -671,7 +672,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
           player,
           isFiller: false,
         })),
-        tactic: state.defaultTactic,
+        tactic: activeTactic,
         managerTraitId: state.manager.traitId,
         staffCoachId,
         ffpChemPenalty,
@@ -686,7 +687,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
       state.bench,
       selectedUserSlots,
       selectedAiPlayers,
-      state.defaultTactic,
+      activeTactic,
       state.manager.traitId,
       staffCoachId,
       ffpChemPenalty,
@@ -726,7 +727,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
         inItems: legendTargetPlayer
           ? [{ player: legendTargetPlayer, isFiller: false }]
           : [],
-        tactic: state.defaultTactic,
+        tactic: activeTactic,
         managerTraitId: state.manager.traitId,
         staffCoachId,
         ffpChemPenalty,
@@ -741,7 +742,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
       state.bench,
       legendOutSlot,
       legendTargetPlayer,
-      state.defaultTactic,
+      activeTactic,
       state.manager.traitId,
       staffCoachId,
       ffpChemPenalty,
@@ -945,7 +946,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
       }`}
     >
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#090f19] px-4 py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#090f19] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/12 text-sky-300">
             <ArrowLeftRight className="h-4 w-4" />
@@ -1269,9 +1270,12 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                 bench={state.bench}
                 chemistry={chemistry}
                 managerTraitId={state.manager.traitId}
-                tactic={state.defaultTactic}
+                tactic={activeTactic}
                 conditionByPlayerId={season.playerConditions}
                 selectedSlot={tacticsSelectedSlot}
+                missionHighlightPlayerIds={
+                  missionKeySet.size > 0 ? missionKeySet : undefined
+                }
                 onSlotClick={(area: 'starter' | 'bench', index: number) => {
                   if (!tacticsSelectedSlot) {
                     const p =
@@ -1395,8 +1399,8 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                       )}
 
                       {/* Swap visual with clickable player names */}
-                      <div className="grid grid-cols-11 items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1019] p-3">
-                        <div className="col-span-5 space-y-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-11 items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1019] p-3">
+                        <div className="sm:col-span-5 space-y-1.5">
                           <div className="text-[10px] font-bold text-emerald-300">
                             📥 우리가 받는 선수
                           </div>
@@ -1447,15 +1451,16 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                           })}
                         </div>
 
-                        <div className="col-span-1 flex justify-center">
+                        <div className="sm:col-span-1 flex justify-center">
                           <ArrowLeftRight className="h-4 w-4 text-amber-400" />
                         </div>
 
-                        <div className="col-span-5 space-y-1.5">
+                        <div className="sm:col-span-5 space-y-1.5">
                           <div className="text-[10px] font-bold text-rose-300">
                             📤 상대가 요청한 선수
                           </div>
                           {offer.userRequestedPlayers.map((p) => {
+                            const isMissionKey = missionKeySet.has(p.id);
                             const val = computePlayerTradePoints({
                               player: p,
                               receivingClubNeeds: offer.clubNeeds,
@@ -1466,7 +1471,11 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                             return (
                               <div
                                 key={p.id}
-                                className="rounded-lg border border-rose-500/30 bg-rose-950/20 px-2.5 py-1.5"
+                                className={`rounded-lg border px-2.5 py-1.5 ${
+                                  isMissionKey
+                                    ? 'border-amber-400/55 bg-amber-950/25'
+                                    : 'border-rose-500/30 bg-rose-950/20'
+                                }`}
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <CountryFlagSvg
@@ -1480,6 +1489,11 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                   >
                                     {p.name}
                                   </PlayerNameButton>
+                                  {isMissionKey && (
+                                    <span className="rounded bg-amber-400/95 px-1.5 py-px text-[9px] font-black text-slate-950 whitespace-nowrap">
+                                      ★ 미션 핵심
+                                    </span>
+                                  )}
                                   {renderMyManagerFitBadge(
                                     p,
                                     state.manager.traitId,
@@ -1500,6 +1514,12 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                         </div>
                       </div>
 
+                      {offer.userRequestedPlayers.some((p) => missionKeySet.has(p.id)) && (
+                        <div className="rounded-lg border border-amber-400/45 bg-amber-500/12 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 break-keep">
+                          ⚠️ 스토리 ★ 미션 핵심 선수가 방출 대상에 포함되어 있습니다. 방출 시 시나리오 미션 달성이 불가능해질 수 있습니다.
+                        </div>
+                      )}
+
                       {isPending && (() => {
                         const outSlots: SlotRef[] = [];
                         for (const req of offer.userRequestedPlayers) {
@@ -1517,7 +1537,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                             player,
                             isFiller: false,
                           })),
-                          tactic: state.defaultTactic,
+                          tactic: activeTactic,
                           managerTraitId: state.manager.traitId,
                           staffCoachId,
                           ffpChemPenalty,
@@ -2025,9 +2045,14 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                   usePreview ? state.starters : null
                                 }
                                 managerTraitId={state.manager.traitId}
-                                tactic={state.defaultTactic}
+                                tactic={activeTactic}
                                 conditionByPlayerId={season.playerConditions}
                                 selectedSlot={usePreview ? null : legendOutSlot}
+                                missionHighlightPlayerIds={
+                                  missionKeySet.size > 0
+                                    ? missionKeySet
+                                    : undefined
+                                }
                                 previewSlotKeys={
                                   usePreview
                                     ? legendSwapPreview.previewSlotKeys
@@ -2895,11 +2920,16 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                                       usePreview ? state.starters : null
                                     }
                                     managerTraitId={state.manager.traitId}
-                                    tactic={state.defaultTactic}
+                                    tactic={activeTactic}
                                     conditionByPlayerId={
                                       season.playerConditions
                                     }
                                     selectedSlotKeys={selectedUserSlotKeys}
+                                    missionHighlightPlayerIds={
+                                      missionKeySet.size > 0
+                                        ? missionKeySet
+                                        : undefined
+                                    }
                                     previewSlotKeys={
                                       usePreview
                                         ? tradeSwapPreview.previewSlotKeys
@@ -3055,7 +3085,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                               </div>
                             </div>
 
-                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto space-y-1 pr-1">
+                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1">
                               {filteredPartnerSquad.map((target) => {
                                 const origP = target.player;
                                 const mirroredPair = isMirrorSwapPreviewActive
@@ -3228,14 +3258,14 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
                           <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#0b111c] p-2.5 sm:p-3.5 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="text-xs font-black text-emerald-300">
-                                📤 {state.userClub.name} (16인)
+                                📤 {state.userClub.name} ({userRosterEntries.length}인)
                               </div>
                               <span className="rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-slate-300">
                                 {selectedUserSlots.length}/3
                               </span>
                             </div>
 
-                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto space-y-1 pr-1">
+                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1">
                               {userRosterEntries.map((entry) => {
                                 const origP = entry.player;
                                 const mirroredUserPair = isMirrorSwapPreviewActive
@@ -3588,7 +3618,7 @@ function TransferMarketModalInner({ embedded }: { embedded: boolean }) {
       {/* Accidental Close Guard Modal */}
       {confirmCloseOpen && (
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4">
-          <div className="modal-panel w-full max-w-sm rounded-2xl border border-slate-700/90 bg-[#0d1420] p-5 shadow-2xl space-y-4">
+          <div className="modal-panel modal-scroll w-full max-w-sm rounded-2xl border border-slate-700/90 bg-[#0d1420] p-5 shadow-2xl space-y-4">
             <div className="space-y-1.5">
               <h3 className="text-sm font-black text-white">
                 {isUclSpecial

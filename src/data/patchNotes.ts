@@ -12,14 +12,48 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.1.9';
+export const CURRENT_APP_VERSION = 'v10.2.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.2.0',
+    codename: '전 모드 안정성 QA 마감 & 모바일(360px~430px) UI · 터치 · 성능 전면 최적화',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '스토리 모드·싱글·멀티플레이·일일/주간 랭킹·커스텀 감독/유니폼 전 영역의 잠재 버그와 엣지케이스를 전수 감사해 수정하고, 작은 스마트폰(360px~430px) 기준 가로 넘침·모달 스크롤·팝오버 위치·2D 캔버스/중계 렌더링 성능을 전면 최적화했습니다.',
+    sections: [
+      {
+        category: '1. 스토리 모드 · 싱글 코어 · 커스텀 아바타 · 랭킹 안정성 수정 (`uclEngine.ts`, `GameContext.tsx`, `awakeningEngine.ts`, `storyStatsService.ts`, `PixelManagerAvatar.tsx`, `globalRankingService.ts`, `clubPresets.ts`)',
+        items: [
+          '**스토리 모드 UCL 16강 직행 스킵 & 세이브 보호**: `simulateUclToCompletion`이 16강 직행(`isDirectR16`)의 `special_transfer` 단계에서 멈추던 루프 버그와 `SKIP_UCL_TO_FINAL_SUMMARY` 방어 로직을 수정하고, 스토리 모드 타이틀 복귀 시 일반 커리어 세이브가 빈 상태로 덮어쓰이던 저장 가드 및 구버전 스토리 세이브 복원(이적 풀·AI 로스터·시도 횟수)을 보강했습니다.',
+          '**스토리 `★ 미션` 배지 전 구간 통일**: 선발뿐 아니라 벤치 슬롯, 전술실, 스쿼드 관리, 이적시장(받은 제안 방출 경고 포함), 하프타임/라이브 교체, UCL 스쿼드까지 일관 표기되도록 통일했습니다.',
+          '**포텐 각성 · 커스텀 아바타 · 일일/주간 랭킹 정밀 보강**: `applyAwakeningToPlayer` 중복 호출 멱등화, 신규 모자(`cap`)/장발(`braid`/`twintail`)/니트 베스트·폴로 의상의 표정·동적 포즈·패배 모션 픽셀 깨짐 수정, 구단 HEX 컬러 정규화, KST 자정 10분 롤오버 유예·epoch 타임스탬프 동점 정렬·`주간 TOP 10` 드림 매치 라벨 정합화 및 이적시장 `activeTactic` 프리뷰 일치를 적용했습니다.',
+          '**모달 큐 충돌 & 드림 매치 연장전 수정**: 자동진행/고속 스킵의 FFP·수석 코치·각성·전술 파훼 일시정지 가드 확장, `DreamMatchArena` 연장 전반 이벤트 누락·연장 스킵 무승부 판정·교체 한도(`3/4명`)·드래프트 빈 슬롯 탐색을 교정했습니다.',
+        ],
+      },
+      {
+        category: '2. 멀티플레이(1v1 · 2~4인 멀티리그) 동기화 & 레이스 컨디션 수정 (`useMpLeagueHost.ts`, `MpLeagueRoot.tsx`, `MpLeagueDraftBoard.tsx`, `MultiplayerArena.tsx`, `MultiplayerBlindDraft.tsx`)',
+        items: [
+          '**방장 커밋 원자성 & 언마운트 잠금 해제**: `publishLeagueLive` 실패 시 호스트 상태·rev 선진행을 차단하고, 참가자 화면 이탈·오프라인 전환 시 잔존하던 낙관적 일시정지 잠금(`optimisticLock`)을 자동 해제해 방 멈춤을 방지했습니다.',
+          '**드래프트 타이머 리셋·재접속·제출 재시도 보강**: 룰렛 회전·피치 스왑 시 턴 타이머가 리셋되던 의존성 문제, 1v1 닉네임 입력마다 실시간 채널이 재구독되던 문제, 블라인드 드래프트 스쿼드 업로드 실패 시 재시도 UI 누락을 수정했습니다.',
+        ],
+      },
+      {
+        category: '3. 모바일(360px~430px) 레이아웃 · 단일 스크롤 모달 · 렌더링 성능 최적화 (`PitchBoard.tsx`, `PitchMatch2D.tsx`, `UclMulticastPopupBoard.tsx`, `SoloLiveScoreboard.tsx`, `StandingsTable.tsx`, `InfoHelpButton.tsx`, `ManagerFitBadge.tsx`, `LegacyHubModal.tsx`, `HeaderNav.tsx`)',
+        items: [
+          '**모바일 가로 넘침 & 팝오버 튕김 제거**: Tailwind v4 `translate` 이중 적용으로 모바일 뷰포트 밖으로 밀리던 `?` 도움말·감독 궁합 팝오버 좌표를 수정하고, 수석 코치 배지를 터치 팝오버로 전환했습니다. 360px 기준 상단 헤더, `LegacyHubModal` 닫기 버튼, `PitchBoard` 벤치 3열 그리드·체크 배지 겹침, 이적시장 받은 제안 카드, `LiveMatchBroadcast` 5종 스탯 스트립, `StandingsTable` 헤더 줄바꿈을 전면 정비했습니다.',
+          '**전 모달 `90dvh` 단일 스크롤 표준화**: `UclMulticastPopupBoard`, `TransferMarketModal`, `MpLeagueTransferModal`, `MpUclSidePanel`, `StoryIntroModal`, `WhatsNewModal` 등에 `shrink-0` 헤더/푸터 + `flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y` 구조를 적용해 터치 스크롤 갇힘과 하단 버튼 잘림을 제거했습니다.',
+          '**2D 피치 · 라이브 중계 · 보드 렌더링 경량화**: `PitchMatch2D` 유휴(일시정지·하프타임·경기 종료·백그라운드 탭) 시 60fps 재렌더링 중단, 2D 컨텍스트·유니폼 대비 색상 캐싱 및 언마운트 오프스크린 캔버스 메모리 해제, `UclMulticastPopupBoard` 일시정지/종료 시 타이머 완전 중단 및 CSS 키프레임 외부화, `PitchBoard`/`StandingsTable`/`SoloLiveScoreboard` 메모이제이션을 적용했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.1.9',
     codename: '스토리 모드 전 구간 [빠른 선발] 지원',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '스토리 모드 개막 전술실, 리그/컵 경기 전술실, 스쿼드 관리, 이적시장, 하프타임, UCL 토너먼트 전 구간에서 원클릭 [빠른 선발] 기능을 사용할 수 있도록 해금했습니다.',
     sections: [

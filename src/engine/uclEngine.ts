@@ -1543,7 +1543,10 @@ export function simulateUclToCompletion(params: {
 } {
   let curUcl: UclTournamentState =
     params.ucl.stage === 'special_transfer'
-      ? { ...params.ucl, stage: 'league_phase' }
+      ? {
+          ...params.ucl,
+          stage: params.ucl.isDirectR16 ? 'r16' : 'league_phase',
+        }
       : params.ucl;
   let curStats = params.uclPlayerStats;
   const newUserMatches: MatchResult[] = [];

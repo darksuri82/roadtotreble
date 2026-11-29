@@ -98,7 +98,7 @@ export function StoryChecklistTracker() {
                   <div className="font-bold truncate">
                     ★{item.starIndex} {item.shortLabel}
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">
+                  <div className="text-[10px] text-slate-400 break-keep leading-snug">
                     {item.progressText}
                   </div>
                 </div>

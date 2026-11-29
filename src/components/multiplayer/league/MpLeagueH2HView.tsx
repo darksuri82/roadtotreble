@@ -258,16 +258,20 @@ function MpLeagueH2HInner({
     const bench = current.bench.filter((p): p is Player => p !== null);
     if (starters.length < 11) return;
     setSubmittingKey(barrierKey);
-    await onSubmitBarrier({
-      phase,
-      barrierKey,
-      formation: current.formation,
-      tactic,
-      starters,
-      bench,
-      subPlayerIds: subIds,
-      submittedAt: new Date().toISOString(),
-    });
+    try {
+      await onSubmitBarrier({
+        phase,
+        barrierKey,
+        formation: current.formation,
+        tactic,
+        starters,
+        bench,
+        subPlayerIds: subIds,
+        submittedAt: new Date().toISOString(),
+      });
+    } catch {
+      setSubmittingKey(null);
+    }
   };
 
   const spectatorBadge = !isParticipant && (

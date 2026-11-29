@@ -9,7 +9,7 @@ import {
   Square,
   Tv,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TACTICS } from '../../engine/tacticEngine';
 import type { Club, MatchResult } from '../../types/league';
 import type { MpCastMatch, MpFeedItem } from '../../types/mpLeague';
@@ -160,7 +160,9 @@ interface SoloLiveScoreboardProps {
   useUclPkVisual?: boolean;
 }
 
-export function SoloLiveScoreboard(props: SoloLiveScoreboardProps) {
+export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
+  props: SoloLiveScoreboardProps,
+) {
   const {
     match,
     clubsById,
@@ -186,13 +188,22 @@ export function SoloLiveScoreboard(props: SoloLiveScoreboardProps) {
     inPenalties: false,
     finished: false,
   });
+  const [matchFinished, setMatchFinished] = useState(false);
 
   // Reset tracked progress whenever a new match starts
-  const lastMatchKeyRef = useRef<string | null>(null);
-  if ((match?.key ?? null) !== lastMatchKeyRef.current) {
-    lastMatchKeyRef.current = match?.key ?? null;
+  const matchKey = match?.key ?? null;
+  useEffect(() => {
     progressStateRef.current = { minute: 0, inPenalties: false, finished: false };
-  }
+    setMatchFinished(false);
+  }, [matchKey]);
+
+  const handleRunnerProgress = useCallback(
+    (minute: number, inPenalties: boolean, finished: boolean) => {
+      progressStateRef.current = { minute, inPenalties, finished };
+      setMatchFinished((prev) => (prev === finished ? prev : finished));
+    },
+    [],
+  );
 
   const canEnterLive2D = Boolean(
     match &&
@@ -200,7 +211,7 @@ export function SoloLiveScoreboard(props: SoloLiveScoreboardProps) {
       !pauseReasonLabel &&
       !tacticEditActive &&
       onEnterLiveMatch &&
-      !progressStateRef.current.finished,
+      !matchFinished,
   );
 
   const showIntermissionCard = Boolean(
@@ -375,9 +386,7 @@ export function SoloLiveScoreboard(props: SoloLiveScoreboardProps) {
           durationMs={durationMs}
           paused={paused}
           useUclPkVisual={useUclPkVisual}
-          onProgress={(minute, inPenalties, finished) => {
-            progressStateRef.current = { minute, inPenalties, finished };
-          }}
+          onProgress={handleRunnerProgress}
           onDone={onMatchDone}
         />
       ) : showIntermissionCard && intermission ? (
@@ -524,7 +533,7 @@ export function SoloLiveScoreboard(props: SoloLiveScoreboardProps) {
       )}
     </div>
   );
-}
+});
 
 function SoloScoreboardMatchRunner({
   match,
@@ -555,6 +564,10 @@ function SoloScoreboardMatchRunner({
   const durationRef = useRef(durationMs);
   const onDoneRef = useRef(onDone);
   const onProgressRef = useRef(onProgress);
+
+  const handleBarRef = useCallback((el: HTMLDivElement | null) => {
+    barElRef.current = el;
+  }, []);
 
   useEffect(() => {
     durationRef.current = durationMs;
@@ -660,9 +673,7 @@ function SoloScoreboardMatchRunner({
       alwaysShowFeed
       useUclPkVisual={useUclPkVisual}
       initialRatio={0}
-      barRef={(el) => {
-        barElRef.current = el;
-      }}
+      barRef={handleBarRef}
     />
   );
 }

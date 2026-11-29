@@ -103,26 +103,27 @@ export function HeaderNav() {
             )}
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-display text-xs sm:text-base font-bold tracking-wider text-white whitespace-nowrap">
+              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                <span className="font-display text-[11px] sm:text-base font-bold tracking-wider text-white whitespace-nowrap truncate">
                   ROAD TO TREBLE
                 </span>
                 {isStoryMode && !isTitle && (
-                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-amber-300 whitespace-nowrap shrink-0">
-                    STORY {state.storyMode?.seasonLabel}
+                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1 sm:px-1.5 py-0.5 font-mono text-[9px] sm:text-[9.5px] font-extrabold text-amber-300 whitespace-nowrap shrink-0">
+                    <span className="hidden sm:inline">STORY </span>
+                    {state.storyMode?.seasonLabel}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setShowPatchNotes(true)}
-                  className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex'} rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer whitespace-nowrap shrink-0`}
                   title="패치노트 보기"
                 >
                   {CURRENT_APP_VERSION}
                 </button>
               </div>
               {!isTitle && (
-                <p className="text-[10px] sm:text-[11px] text-slate-400 truncate max-w-[115px] sm:max-w-[220px] md:max-w-none">
+                <p className="text-[10px] sm:text-[11px] text-slate-400 truncate max-w-[130px] sm:max-w-[220px] md:max-w-none">
                   {state.userClub.name} · {state.manager.name} 감독 · {state.formation}
                 </p>
               )}

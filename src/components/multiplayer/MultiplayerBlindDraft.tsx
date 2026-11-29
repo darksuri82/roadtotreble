@@ -274,6 +274,8 @@ export function MultiplayerBlindDraft({
     [formation, previewStarters, displayChemistry, managerTraitId, defaultTactic],
   );
 
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const finalizeAndUploadLineup = useCallback(
     async (
       finalStarters: (Player | null)[],
@@ -283,6 +285,7 @@ export function MultiplayerBlindDraft({
       const cleanBench = finalBench.filter((p): p is Player => p !== null);
       if (cleanStarters.length < 11 || cleanBench.length < 5) return;
       setSubmitting(true);
+      setSubmitError(null);
       try {
         await onSubmitCompletedLineup({
           managerTraitId,
@@ -292,6 +295,12 @@ export function MultiplayerBlindDraft({
           bench: cleanBench,
           submittedAt: new Date().toISOString(),
         });
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error
+            ? err.message
+            : '스쿼드 제출 중 네트워크 오류가 발생했습니다. 다시 시도해 주세요.',
+        );
       } finally {
         setSubmitting(false);
       }
@@ -306,12 +315,12 @@ export function MultiplayerBlindDraft({
   };
 
   const handleChangeFormation = (nextForm: FormationId) => {
-    setFormation((prevForm) => {
-      setStarters((prev) =>
-        remapStartersForFormation(prev, prevForm, nextForm, managerTraitId),
-      );
-      return nextForm;
-    });
+    if (nextForm === formation) return;
+    const prevForm = formation;
+    setFormation(nextForm);
+    setStarters((prev) =>
+      remapStartersForFormation(prev, prevForm, nextForm, managerTraitId),
+    );
   };
 
   const handleSpin = () => {
@@ -687,6 +696,22 @@ export function MultiplayerBlindDraft({
                     style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
                   />
                 </div>
+                {submitError && (
+                  <div className="mx-auto max-w-sm rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+                    {submitError}
+                  </div>
+                )}
+                {!submitting && !meRow?.draft_completed && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => void finalizeAndUploadLineup(starters, bench)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
+                    >
+                      스쿼드 다시 제출하기
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
                   <Shield className="w-3.5 h-3.5 text-emerald-400" />
                   <span>

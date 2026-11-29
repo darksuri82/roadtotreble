@@ -245,15 +245,26 @@ function PixelDefeatedManagerMotionSvg({
     rect(7, 17, 1, 8, O);
     rect(8, 26, 9, 1, O);
 
-    // Hair / Bald crown on top-left of lowered head
+    // Hair / Bald crown / Cap on top-left of lowered head
     if (isBald) {
       rect(9, 17, 7, 3, skin.base);
       rect(10, 18, 2, 1, '#ffffff');
+    } else if (cfg.hairStyle === 'cap') {
+      rect(7, 16, 10, 5, clubPrimaryColor);
+      rect(8, 17, 8, 2, clubSecondaryColor);
+      rect(6, 20, 4, 2, '#141a24');
     } else {
       rect(7, 16, 10, 5, hair.base);
       rect(9, 17, 6, 2, hair.highlight);
       rect(7, 18, 3, 6, hair.base);
-      if (cfg.hairStyle === 'long_wave' || cfg.hairStyle === 'ponytail') {
+      if (
+        cfg.hairStyle === 'long_wave' ||
+        cfg.hairStyle === 'ponytail' ||
+        cfg.hairStyle === 'twintail' ||
+        cfg.hairStyle === 'half_up' ||
+        cfg.hairStyle === 'braid' ||
+        cfg.hairStyle === 'long_tied'
+      ) {
         rect(14, 16, 6, 4, hair.base);
       }
     }

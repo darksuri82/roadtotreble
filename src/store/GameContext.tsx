@@ -1676,6 +1676,7 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
       transferMarket: createClosedTransferState(
         finalSeason.transferMarket.completedWindows,
         finalSeason.transferMarket.history,
+        finalSeason.transferMarket.tradeHistory ?? [],
       ),
     },
   };
@@ -3328,10 +3329,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'UPDATE_CLUB_PROFILE': {
-      const nextClub: UserClubProfile = {
+      const nextClub: UserClubProfile = normalizeClubProfile({
         ...state.userClub,
         ...action.payload,
-      };
+      });
       saveActiveUserProfile({
         clubProfile: nextClub,
         managerName: state.manager.name,
@@ -5660,6 +5661,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         transferMarket: createClosedTransferState(
           [1, 2, 3],
           state.season.transferMarket.history,
+          state.season.transferMarket.tradeHistory ?? [],
         ),
       };
 
@@ -6982,6 +6984,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           state.season.lastUserMatch,
         playerConditions: workingConditions,
       };
+      let rollingStarters = state.starters;
+      let rollingBench = state.bench;
       for (const m of res.newUserMatches) {
         nextTrackers = updateTrackersForUserMatch(nextTrackers, m);
         const post = applyPostUserMatchConditionAndEvents({
@@ -6990,8 +6994,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           formation: state.formation,
           tactic: activeTactic,
           managerTraitId: state.manager.traitId,
-          starters: state.starters,
-          bench: state.bench,
+          starters: rollingStarters,
+          bench: rollingBench,
           userMatchResult: m,
           competition: 'ucl',
           round: m.round,
@@ -7010,10 +7014,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           pendingAwakeningAlerts: post.pendingAwakeningAlerts,
           storyCrisisLog: post.storyCrisisLog,
         };
+        rollingStarters = applyAwakenedPlayersToSlots(
+          rollingStarters,
+          rollingSeason.awakenedPlayers,
+        );
+        rollingBench = applyAwakenedPlayersToSlots(
+          rollingBench,
+          rollingSeason.awakenedPlayers,
+        );
       }
 
       return {
         ...state,
+        starters: rollingStarters,
+        bench: rollingBench,
         season: {
           ...rollingSeason,
           achievementTrackers: nextTrackers,
@@ -7053,21 +7067,71 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.departedPlayerIds,
       );
 
+      // Story Mode defense-in-depth: never spawn modern 2026-27 36-team Swiss UCL
+      if (state.storyMode && !state.storyMode.hasUcl) {
+        return {
+          ...state,
+          phase: 'season_end',
+          season: {
+            ...state.season,
+            liveHalftime: null,
+            transferMarket: createClosedTransferState(
+              state.season.transferMarket.completedWindows,
+              state.season.transferMarket.history,
+              state.season.transferMarket.tradeHistory ?? [],
+            ),
+          },
+        };
+      }
+
       const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
-      const init = state.season.ucl
-        ? { ucl: state.season.ucl, uclPlayerStats: state.season.uclPlayerStats }
-        : createUclTournamentState({
-            userLeagueId: state.season.leagueId,
-            userClub: userClubEntry,
-            userSquad: [...filledStarters, ...filledBench],
-            userLeagueClubs: state.season.clubs,
-            userLeagueStandings: state.season.standings,
-            userAiRosters: state.season.aiRosters,
-            otherLeagues: state.season.otherLeagues,
-            excludeIds,
-            ownedIds,
-            userParticipated: userRank <= 4,
-          });
+      const userParticipatesInUcl = state.storyMode
+        ? Boolean(state.storyMode.hasUcl)
+        : userRank <= 4;
+
+      let init: {
+        ucl: NonNullable<SeasonState['ucl']>;
+        uclPlayerStats: Record<string, PlayerSeasonStats>;
+      };
+      if (state.season.ucl) {
+        init = {
+          ucl: state.season.ucl,
+          uclPlayerStats: state.season.uclPlayerStats,
+        };
+      } else if (state.storyMode?.uclR16Prepared) {
+        const prep = state.storyMode.uclR16Prepared;
+        const mergedAiRosters: Record<string, Player[]> = { ...prep.aiRosters };
+        for (const c of prep.clubs) {
+          if (c.id !== USER_CLUB_ID && state.season.aiRosters[c.id]) {
+            mergedAiRosters[c.id] = state.season.aiRosters[c.id];
+          }
+        }
+        init = createStoryUclR16State({
+          seasonLabel: prep.seasonLabel,
+          userClub: userClubEntry,
+          userSquad: [...filledStarters, ...filledBench],
+          clubs: prep.clubs,
+          aiRosters: mergedAiRosters,
+          pairings: prep.pairings,
+          originLabels: prep.originLabels,
+          excludeIds,
+          ownedIds,
+          startWithSpecialTransfer: false,
+        });
+      } else {
+        init = createUclTournamentState({
+          userLeagueId: state.season.leagueId,
+          userClub: userClubEntry,
+          userSquad: [...filledStarters, ...filledBench],
+          userLeagueClubs: state.season.clubs,
+          userLeagueStandings: state.season.standings,
+          userAiRosters: state.season.aiRosters,
+          otherLeagues: state.season.otherLeagues,
+          excludeIds,
+          ownedIds,
+          userParticipated: userRank <= 4,
+        });
+      }
 
       const sim = init.ucl.completed
         ? {
@@ -7080,20 +7144,19 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             uclPlayerStats: init.uclPlayerStats,
             excludeIds,
             ownedIds,
-            userContext:
-              userRank <= 4
-                ? {
-                    userClubId: USER_CLUB_ID,
-                    starters: filledStarters,
-                    bench: filledBench,
-                    formation: state.formation,
-                    tactic: activeTactic,
-                    chemistry: chem.total,
-                    ratings,
-                    managerTraitId: state.manager.traitId,
-                    allowAutoSubs: true,
-                  }
-                : undefined,
+            userContext: userParticipatesInUcl
+              ? {
+                  userClubId: USER_CLUB_ID,
+                  starters: filledStarters,
+                  bench: filledBench,
+                  formation: state.formation,
+                  tactic: activeTactic,
+                  chemistry: chem.total,
+                  ratings,
+                  managerTraitId: state.manager.traitId,
+                  allowAutoSubs: true,
+                }
+              : undefined,
           });
 
       let nextTrackers = state.season.achievementTrackers;
@@ -7177,6 +7240,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           transferMarket: createClosedTransferState(
             state.season.transferMarket.completedWindows,
             state.season.transferMarket.history,
+            state.season.transferMarket.tradeHistory ?? [],
           ),
         },
       };
@@ -7282,6 +7346,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           transferMarket: createClosedTransferState(
             state.season.transferMarket.completedWindows,
             state.season.transferMarket.history,
+            state.season.transferMarket.tradeHistory ?? [],
           ),
         },
       };
@@ -8024,20 +8089,29 @@ export function compactGameStateForStorage(
 }
 
 export function persistGameStateToStorage(state: GameState): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
-  // Never clobber normal career save when browsing Story Hub or Setup
-  if (state.phase === 'story_hub' || state.phase === 'story_setup') {
+  if (typeof window === 'undefined') return false;
+  // Never clobber normal career save when browsing Story Hub, Story Setup, or Title screen
+  // (explicit RESET_GAME already removes GAME_STORAGE_KEY directly).
+  if (
+    state.phase === 'story_hub' ||
+    state.phase === 'story_setup' ||
+    (!state.storyMode && state.phase === 'title')
+  ) {
     return true;
   }
   const targetKey = state.storyMode ? STORY_ACTIVE_SAVE_KEY : GAME_STORAGE_KEY;
   try {
+    const storage = window.localStorage;
+    if (!storage) return false;
     const compact = compactGameStateForStorage(state);
-    window.localStorage.setItem(targetKey, JSON.stringify(compact));
+    storage.setItem(targetKey, JSON.stringify(compact));
     return true;
   } catch {
     try {
+      const storage = window.localStorage;
+      if (!storage) return false;
       const aggressive = compactGameStateForStorage(state, { aggressive: true });
-      window.localStorage.setItem(targetKey, JSON.stringify(aggressive));
+      storage.setItem(targetKey, JSON.stringify(aggressive));
       return true;
     } catch {
       return false;
@@ -8053,6 +8127,7 @@ export function loadSavedStoryGameState(): GameState | null {
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || !parsed.storyMode || !parsed.season) return null;
     parsed.manager.avatar = normalizeManagerAvatar(parsed.manager.avatar);
+    parsed.userClub = normalizeClubProfile(parsed.userClub);
     // Hydrate any missing player attrs cleanly without mapping to 26-27 static DB
     const ensureAttrs = (p: Player | null): Player | null => {
       if (!p) return null;
@@ -8090,10 +8165,21 @@ export function loadSavedStoryGameState(): GameState | null {
     if (parsed.season.clubs) {
       parsed.season.clubs = parsed.season.clubs.map(sanitizeClubTactics);
     }
-    if (parsed.season.ucl?.clubs) {
+    if (parsed.season.ucl) {
+      const nextUclAi: Record<string, Player[]> = {};
+      if (parsed.season.ucl.aiRosters) {
+        for (const [cid, list] of Object.entries(parsed.season.ucl.aiRosters)) {
+          nextUclAi[cid] = list
+            .map((pl) => ensureAttrs(pl))
+            .filter((pl): pl is Player => pl !== null);
+        }
+      }
       parsed.season.ucl = {
         ...parsed.season.ucl,
-        clubs: parsed.season.ucl.clubs.map(sanitizeClubTactics),
+        ...(parsed.season.ucl.clubs
+          ? { clubs: parsed.season.ucl.clubs.map(sanitizeClubTactics) }
+          : {}),
+        ...(parsed.season.ucl.aiRosters ? { aiRosters: nextUclAi } : {}),
       };
     }
     if (parsed.storyMode.transferPoolClubs) {
@@ -8132,6 +8218,10 @@ export function loadSavedStoryGameState(): GameState | null {
     ) {
       parsed.season.transferWindows = standardWindows;
     }
+    const latestMeta = getStoryScenarioMeta(parsed.storyMode.scenarioId);
+    parsed.storyMode.transferRule = latestMeta.transferRule;
+    parsed.storyMode.transferRuleLabel = latestMeta.transferRuleLabel;
+    parsed.storyMode.transferRuleReason = latestMeta.transferRuleReason;
     parsed.storyMode.winterMaxSignings = undefined;
     parsed.storyMode.allowUclTransferWindow = parsed.storyMode.hasUcl;
     if (
@@ -8148,34 +8238,65 @@ export function loadSavedStoryGameState(): GameState | null {
         window3MaxAttempts: 3,
       };
     }
-    // Purge any stale modern/generated incoming offers from pre-v10.0.1 open transfer windows
+    // Purge any stale modern/generated incoming offers or rolled clubs from pre-v10.1.1 open transfer windows
     if (parsed.season.transferMarket?.isOpen) {
-      const hasLeak = (parsed.season.transferMarket.incomingOffers ?? []).some(
+      const hasIncomingLeak = (
+        parsed.season.transferMarket.incomingOffers ?? []
+      ).some(
         (off) =>
           !isStoryEraClubId(off.club.id) ||
           off.aiOffersPlayers.some(
             (p) => Boolean(p.isGenerated) || !isStoryEraPlayerId(p.id),
           ),
       );
-      if (hasLeak) {
+      const hasRolledLeak = (
+        parsed.season.transferMarket.rolledClubs ?? []
+      ).some(
+        (rc) =>
+          rc.isLegendSlot ||
+          !rc.club ||
+          !isStoryEraClubId(rc.club.id) ||
+          (rc.squad ?? []).some(
+            (tp) => Boolean(tp.player.isGenerated) || !isStoryEraPlayerId(tp.player.id),
+          ),
+      );
+      const needsAttemptUpgrade =
+        parsed.season.transferMarket.maxAttempts < 3;
+      if (hasIncomingLeak || hasRolledLeak || needsAttemptUpgrade) {
         const userRank = getUserRank(parsed.season.standings, USER_CLUB_ID);
+        const usedAttempts = Math.max(
+          0,
+          parsed.season.transferMarket.maxAttempts -
+            parsed.season.transferMarket.attemptsRemaining,
+        );
         parsed.season.transferMarket = {
           ...parsed.season.transferMarket,
-          incomingOffers: generateIncomingTradeOffers({
-            windowIndex: parsed.season.transferMarket.windowIndex,
-            currentRound: parsed.season.currentRound,
-            userLeagueId: parsed.season.leagueId,
-            userRank,
-            userStarters: parsed.starters,
-            userBench: parsed.bench,
-            standings: parsed.season.standings,
-            otherLeagues: parsed.season.otherLeagues,
-            aiRosters: parsed.season.aiRosters,
-            allPlayerStats: parsed.season.allPlayerStats,
-            conditionMap: parsed.season.playerConditions,
-            departedPlayerIds: parsed.season.departedPlayerIds ?? [],
-            storyTransferPool: parsed.storyMode.transferPoolClubs,
-          }),
+          ...(needsAttemptUpgrade
+            ? {
+                maxAttempts: 3,
+                attemptsRemaining: Math.max(0, 3 - usedAttempts),
+              }
+            : {}),
+          ...(hasRolledLeak ? { rolledClubs: [], selectedClubIndex: null } : {}),
+          ...(hasIncomingLeak
+            ? {
+                incomingOffers: generateIncomingTradeOffers({
+                  windowIndex: parsed.season.transferMarket.windowIndex,
+                  currentRound: parsed.season.currentRound,
+                  userLeagueId: parsed.season.leagueId,
+                  userRank,
+                  userStarters: parsed.starters,
+                  userBench: parsed.bench,
+                  standings: parsed.season.standings,
+                  otherLeagues: parsed.season.otherLeagues,
+                  aiRosters: parsed.season.aiRosters,
+                  allPlayerStats: parsed.season.allPlayerStats,
+                  conditionMap: parsed.season.playerConditions,
+                  departedPlayerIds: parsed.season.departedPlayerIds ?? [],
+                  storyTransferPool: parsed.storyMode.transferPoolClubs,
+                }),
+              }
+            : {}),
         };
       }
     }
@@ -8204,11 +8325,12 @@ export function loadSavedGameState(): GameState {
       parsed.manager &&
       Array.isArray(parsed.starters)
     ) {
-      // Backfill v2.3/v2.4 manager profile fields (including gender) for existing saves
+      // Backfill v2.3/v2.4/v10.1.8 manager & club profile fields for existing saves
       if (typeof parsed.manager.name !== 'string') {
         parsed.manager.name = DEFAULT_MANAGER_NAME;
       }
       parsed.manager.avatar = normalizeManagerAvatar(parsed.manager.avatar);
+      parsed.userClub = normalizeClubProfile(parsed.userClub);
       if (
         !Array.isArray(parsed.draftLeaguePool) ||
         parsed.draftLeaguePool.length === 0
@@ -8693,23 +8815,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (earnedIds.length === 0) return;
 
     const league = getLeagueById(state.season.leagueId);
-    const { legacyState: updatedLegacy, newlyUnlockedIds } =
-      unlockAchievementsInStorage({
-        achievementIds: earnedIds,
-        clubName: state.userClub.name,
-        leagueName: league.koreanName,
-        summaryNote: `${league.koreanName} · OVR ${ratings.rawOvr}`,
-      });
-
-    if (newlyUnlockedIds.length > 0) {
-      const timer = window.setTimeout(() => {
+    const clubName = state.userClub.name;
+    const rawOvr = ratings.rawOvr;
+    const timer = window.setTimeout(() => {
+      const { legacyState: updatedLegacy, newlyUnlockedIds } =
+        unlockAchievementsInStorage({
+          achievementIds: earnedIds,
+          clubName,
+          leagueName: league.koreanName,
+          summaryNote: `${league.koreanName} · OVR ${rawOvr}`,
+        });
+      if (newlyUnlockedIds.length > 0) {
         setLegacyState(updatedLegacy);
         setRecentUnlocks((prev) =>
           Array.from(new Set([...prev, ...newlyUnlockedIds])),
         );
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [
     state.storyMode,
     state.season,
@@ -8972,20 +9095,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state.storyMode, state.season, state.starters, state.bench]);
 
   // Report anonymous Story Mode start count once per unique runId (completely isolated from global_hof_rankings)
+  const storyStartScenarioId = state.storyMode?.scenarioId ?? null;
+  const storyStartRunId = state.season?.runId ?? null;
   useEffect(() => {
-    if (
-      !state.storyMode ||
-      !state.season?.runId ||
-      state.phase !== 'season'
-    ) {
+    if (!storyStartScenarioId || !storyStartRunId || state.phase !== 'season') {
       return;
     }
     void reportStoryModeEvent({
-      scenarioId: state.storyMode.scenarioId,
+      scenarioId: storyStartScenarioId,
       eventType: 'start',
-      runId: state.season.runId,
+      runId: storyStartRunId,
     });
-  }, [state.phase, state.storyMode, state.season?.runId]);
+  }, [state.phase, storyStartScenarioId, storyStartRunId]);
 
   // Automatically record Story Mode completion & stars into isolated Story Codex (NEVER global rankings)
   useEffect(() => {

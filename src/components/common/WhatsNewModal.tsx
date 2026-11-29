@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.5.0 ~ v10.1.9';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -81,6 +81,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1020'
   | 'v1018'
   | 'v100'
   | 'v910'
@@ -97,6 +98,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
   { id: 'v910', label: '난이도 상승!', badge: '9.10', icon: Flame },
@@ -120,7 +122,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1018');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1020');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const previewPlayers = useMemo(() => {
@@ -147,7 +149,7 @@ export function WhatsNewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[92] flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-sm"
+      className="modal-backdrop fixed inset-0 z-[92] flex items-center justify-center bg-black/80 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="whats-new-modal-title"
@@ -157,7 +159,7 @@ export function WhatsNewModal({
     >
       <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0b111b] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-[#0f1724] px-4 py-3.5 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-[#0f1724] px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
               <Sparkles className="h-4.5 w-4.5" />
@@ -197,7 +199,7 @@ export function WhatsNewModal({
         <div
           role="tablist"
           aria-label="업데이트 카테고리"
-          className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-[#090e17] px-3.5 py-2 sm:px-5"
+          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-[#090e17] px-3.5 py-2 sm:px-5"
         >
           {TABS.map((t) => {
             const Icon = t.icon;
@@ -232,7 +234,52 @@ export function WhatsNewModal({
         </div>
 
         {/* Single Scrollable Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1020' && (
+            <div className="space-y-3.5">
+              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-sky-950/25 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-emerald-200">
+                    <Shield className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
+                    전 모드 안정성 QA 마감 &amp; 모바일 전면 최적화
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
+                    v10.2.0 QA RELEASE
+                  </span>
+                </div>
+                <p className="text-[11.5px] leading-relaxed text-slate-300">
+                  스토리 모드·싱글·멀티플레이·일일/주간 랭킹·커스텀 감독 전 영역의 잠재 버그를
+                  일괄 수정하고, <strong className="text-white">360px~430px 스마트폰 실사용 기준</strong>
+                  으로 레이아웃·터치·모달 스크롤·2D 중계 성능을 전면 최적화했습니다.
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-amber-300">
+                      전 모드 크리티컬 버그 수정
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• 스토리 UCL 16강 직행 스킵·타이틀 복귀 세이브 보호 &amp; ★ 미션 배지 전 구간 통일</li>
+                      <li>• 멀티리그 방장 커밋 원자성·이탈 잠금 자동 해제·드래프트 타이머 안정화</li>
+                      <li>• 드림 매치 연장 전반 이벤트·스킵 연장/PK 판정·주간 TOP 10 라벨 정합화</li>
+                      <li>• 신규 모자/장발/의상 도트 표정·포즈 보정 및 포텐 각성 중복 적용 차단</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-sky-300">
+                      모바일(360px~430px) UI · 터치 · 성능 최적화
+                    </div>
+                    <ul className="space-y-1 text-slate-300 leading-relaxed">
+                      <li>• ? 도움말·감독 궁합 팝오버 모바일 화면 이탈 해결 &amp; 수석 코치 터치 팝오버 전환</li>
+                      <li>• 헤더·랭킹 모달·피치 벤치 3열·이적시장·실시간 스탯·순위표 가로 넘침 제거</li>
+                      <li>• 전 모달 <code className="text-emerald-300">90dvh</code> 단일 스크롤 통일 &amp; 하단 버튼 잘림 해소</li>
+                      <li>• 2D 피치/UCL 멀티캐스트 유휴 시 60fps 정지·캐싱·메모리 해제 경량화</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1018' && (
             <div className="space-y-3.5">
               <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-sky-950/25 p-4 space-y-3">

@@ -52,6 +52,17 @@ export function normalizeManagerAvatar(
   return normalizeAvatarForGender(avatar);
 }
 
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export function normalizeHexColor(
+  value: unknown,
+  fallback: string,
+): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : fallback;
+}
+
 export function normalizeClubProfile(
   club?: Partial<UserClubProfile> | null,
 ): UserClubProfile {
@@ -63,15 +74,14 @@ export function normalizeClubProfile(
     typeof club?.shortName === 'string' && club.shortName.trim().length > 0
       ? club.shortName.trim().toUpperCase().slice(0, 4)
       : DEFAULT_USER_CLUB_PROFILE.shortName;
-  const primaryColor =
-    typeof club?.primaryColor === 'string' && club.primaryColor.trim().length > 0
-      ? club.primaryColor
-      : DEFAULT_USER_CLUB_PROFILE.primaryColor;
-  const secondaryColor =
-    typeof club?.secondaryColor === 'string' &&
-    club.secondaryColor.trim().length > 0
-      ? club.secondaryColor
-      : DEFAULT_USER_CLUB_PROFILE.secondaryColor;
+  const primaryColor = normalizeHexColor(
+    club?.primaryColor,
+    DEFAULT_USER_CLUB_PROFILE.primaryColor,
+  );
+  const secondaryColor = normalizeHexColor(
+    club?.secondaryColor,
+    DEFAULT_USER_CLUB_PROFILE.secondaryColor,
+  );
   const pattern: JerseyPattern =
     club?.pattern && VALID_PATTERNS.has(club.pattern)
       ? club.pattern
@@ -194,12 +204,16 @@ export function loadClubPresets(): ClubPreset[] {
               typeof item.primaryColor === 'string',
           ),
       )
-      .map((item) => ({
-        ...item,
-        managerAvatar: item.managerAvatar
-          ? normalizeManagerAvatar(item.managerAvatar)
-          : undefined,
-      }));
+      .map((item) => {
+        const normalizedClub = normalizeClubProfile(item);
+        return {
+          ...item,
+          ...normalizedClub,
+          managerAvatar: item.managerAvatar
+            ? normalizeManagerAvatar(item.managerAvatar)
+            : undefined,
+        };
+      });
   } catch {
     return [];
   }

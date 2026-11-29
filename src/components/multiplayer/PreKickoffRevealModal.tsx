@@ -733,7 +733,7 @@ export function PreKickoffRevealModal({
         </div>
 
         {/* Footer: Dual Ready + Host Kickoff Button */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-800 bg-[#0a0f17] px-4 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-slate-800 bg-[#0a0f17] px-4 py-3">
           <div className="flex items-center gap-2 text-xs">
             <button
               id="mp-reveal-ready-btn"

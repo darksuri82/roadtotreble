@@ -1598,7 +1598,12 @@ export function getManagerAvatarRects({
   if (expression !== 'default') {
     // Clear standard eyes & mouth plane cleanly with skin base first
     rect(8, 11, 12, 6, skin.base);
-    rect(10, 9, 8, 1, skin.highlight);
+    // Preserve cap visor brim and low bangs at y=9 (only highlight existing skin pixels)
+    for (let x = 10; x < 18; x += 1) {
+      if (pixels[9][x] === skin.base || pixels[9][x] === skin.highlight) {
+        pixels[9][x] = skin.highlight;
+      }
+    }
 
     if (expression === 'cheer_grin') {
       // Joyful arched laughing eyes (^ ^) + big cheering open smile
@@ -1718,67 +1723,85 @@ export function getManagerAvatarRects({
       clubPrimaryColor,
       clubSecondaryColor,
     );
-    // Clear default side arms (x=5..7 & x=20..22, y=20..26)
+    const isHairPixel = (c: string | null) =>
+      c === hair.base || c === hair.highlight || c === hair.shadow;
+    const sleeveColor =
+      cfg.outfit === 'sweater_vest' ? '#f1f5f9' : pal.topMain;
+    const isShortSleeve =
+      cfg.outfit === 'team_polo' || cfg.outfit === 'female_team_polo';
+    const forearmColor = isShortSleeve ? skin.base : sleeveColor;
+
+    // Clear default side arms (x=5..7 & x=20..22, y=20..26) without erasing draped hair (braid/twintail/long_tied)
     for (let y = 20; y <= 26; y += 1) {
       for (let x = 5; x <= 7; x += 1) {
-        if (!isFemale || x <= 7) pixels[y][x] = null;
+        if ((!isFemale || x <= 7) && !isHairPixel(pixels[y][x])) {
+          pixels[y][x] = null;
+        }
       }
       for (let x = 20; x <= 22; x += 1) {
-        if (!isFemale || x >= 19) pixels[y][x] = null;
+        if ((!isFemale || x >= 19) && !isHairPixel(pixels[y][x])) {
+          pixels[y][x] = null;
+        }
       }
     }
     if (isFemale) {
       for (let y = 20; y <= 25; y += 1) {
-        pixels[y][7] = null;
-        pixels[y][8] = y >= 24 ? pixels[y][8] : null;
-        pixels[y][19] = y >= 24 ? pixels[y][19] : null;
-        pixels[y][20] = null;
+        if (!isHairPixel(pixels[y][7])) pixels[y][7] = null;
+        if (y < 24 && !isHairPixel(pixels[y][8])) pixels[y][8] = null;
+        if (y < 24 && !isHairPixel(pixels[y][19])) pixels[y][19] = null;
+        if (!isHairPixel(pixels[y][20])) pixels[y][20] = null;
       }
     }
 
     if (pose === 'arms_up_cheer') {
       // Both arms raised high cheering in a V-shape!
-      rect(5, 13, 2, 7, pal.topMain);
+      rect(5, 16, 2, 4, sleeveColor);
+      rect(5, 13, 2, 3, forearmColor);
       rect(4, 12, 1, 8, O);
       rect(7, 13, 1, 6, O);
       rect(5, 11, 2, 2, skin.base);
       rect(5, 10, 2, 1, O);
 
-      rect(21, 13, 2, 7, pal.topMain);
+      rect(21, 16, 2, 4, sleeveColor);
+      rect(21, 13, 2, 3, forearmColor);
       rect(23, 12, 1, 8, O);
       rect(20, 13, 1, 6, O);
       rect(21, 11, 2, 2, skin.base);
       rect(21, 10, 2, 1, O);
     } else if (pose === 'fist_pump') {
       // Left arm on hip, right arm pumping fist high!
-      rect(6, 20, 2, 4, pal.topMain);
+      rect(6, 20, 2, 2, sleeveColor);
+      rect(6, 22, 2, 2, forearmColor);
       rect(6, 24, 2, 2, skin.base);
       px(5, 21, O);
       px(5, 22, O);
       px(5, 23, O);
 
-      rect(21, 12, 2, 8, pal.topMain);
+      rect(21, 16, 2, 4, sleeveColor);
+      rect(21, 12, 2, 4, forearmColor);
       rect(23, 12, 1, 8, O);
       rect(21, 9, 3, 3, skin.base);
       rect(21, 8, 3, 1, O);
     } else if (pose === 'arms_crossed_smug') {
       // Arms folded smugly across the chest
-      rect(7, 20, 2, 3, pal.topMain);
-      rect(19, 20, 2, 3, pal.topMain);
-      rect(8, 22, 12, 3, pal.topMain);
+      rect(7, 20, 2, 3, sleeveColor);
+      rect(19, 20, 2, 3, sleeveColor);
+      rect(8, 22, 12, 3, forearmColor);
       rect(8, 21, 12, 1, O);
       rect(8, 25, 12, 1, O);
       rect(9, 22, 2, 2, skin.base);
       rect(17, 22, 2, 2, skin.base);
     } else if (pose === 'hands_on_head_despair') {
       // Both hands raised clutching sides of the head in disbelief!
-      rect(5, 14, 2, 7, pal.topMain);
+      rect(5, 17, 2, 4, sleeveColor);
+      rect(5, 14, 2, 3, forearmColor);
       rect(6, 11, 2, 3, skin.base);
       px(4, 15, O);
       px(4, 16, O);
       px(4, 17, O);
 
-      rect(21, 14, 2, 7, pal.topMain);
+      rect(21, 17, 2, 4, sleeveColor);
+      rect(21, 14, 2, 3, forearmColor);
       rect(20, 11, 2, 3, skin.base);
       px(23, 15, O);
       px(23, 16, O);

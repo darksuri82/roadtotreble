@@ -228,16 +228,20 @@ export function UclDashboard() {
   );
 
   useEffect(() => {
+    let scrollTimer: number | null = null;
     const handleGoToTactics = () => {
       setLiveAutoUserPaused(true);
       setTab('squad');
-      window.setTimeout(() => {
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        scrollTimer = null;
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 60);
     };
     window.addEventListener('rtt:go-to-tactics', handleGoToTactics);
     return () => {
       window.removeEventListener('rtt:go-to-tactics', handleGoToTactics);
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
     };
   }, []);
 
@@ -341,9 +345,9 @@ export function UclDashboard() {
         }),
       );
     }
-    pendingSpectateSnapRef.current = null;
     const castKey = `solo-ucl-spectate:${snap.stage}:leg${snap.knockoutLeg}:${matches.map((m) => m.key).join('|')}`;
     const timer = window.setTimeout(() => {
+      pendingSpectateSnapRef.current = null;
       if (matches.length === 0) {
         setAutoPopupMode(null);
         setSpectateCast(null);
@@ -594,8 +598,8 @@ export function UclDashboard() {
     const prevRound = prevLpRoundRef.current;
     const currRound = ucl.leaguePhaseRound;
     if (prevRound < 8 && currRound >= 8) {
-      prevLpRoundRef.current = currRound;
       const t = window.setTimeout(() => {
+        prevLpRoundRef.current = currRound;
         setShowLpSummary(true);
         setLpStandingsModalOpen(true);
       }, 0);
@@ -614,7 +618,6 @@ export function UclDashboard() {
     const prev = prevStageRef.current;
     const curr = ucl.stage;
     if (prev !== curr) {
-      prevStageRef.current = curr;
       if (!ucl.userEliminatedAt) {
         let nextMs: UclMilestoneStage | null = null;
         if (
@@ -629,10 +632,14 @@ export function UclDashboard() {
         }
         if (nextMs) {
           const target = nextMs;
-          const t = window.setTimeout(() => setPendingMilestone(target), 0);
+          const t = window.setTimeout(() => {
+            prevStageRef.current = curr;
+            setPendingMilestone(target);
+          }, 0);
           return () => window.clearTimeout(t);
         }
       }
+      prevStageRef.current = curr;
     }
   }, [ucl]);
 
@@ -728,10 +735,21 @@ export function UclDashboard() {
       )
     : null;
 
+  const hasAppBlockingPopup =
+    hasPendingStaffCoach ||
+    hasPendingAwakening ||
+    hasPendingInjury ||
+    hasPendingAdaptation ||
+    hasPendingEvent;
+
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-5 space-y-5">
       {/* UCL Special Transfer Window Modal */}
-      {season.transferMarket.isOpen && !hasPendingStaffCoach && <TransferMarketModal />}
+      {season.transferMarket.isOpen &&
+        !hasPendingStaffCoach &&
+        !skipResultModalOpen &&
+        !lpFastSimOpen &&
+        !liveTickerPlaying && <TransferMarketModal />}
 
       {/* Live Match Broadcast Modal (reuses full 2D pitch + Slow-Mo + Stamina + ET/PK!) */}
       {shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
@@ -760,7 +778,8 @@ export function UclDashboard() {
         !uclAutoPopupVisible &&
         !liveTickerPlaying &&
         !season.liveHalftime &&
-        !season.transferMarket.isOpen && (
+        !season.transferMarket.isOpen &&
+        !hasAppBlockingPopup && (
           <UclLeaguePhaseStandingsModal
             ucl={ucl}
             clubsById={clubsById}
@@ -779,7 +798,8 @@ export function UclDashboard() {
         !uclAutoPopupVisible &&
         !liveTickerPlaying &&
         !season.liveHalftime &&
-        !season.transferMarket.isOpen && (
+        !season.transferMarket.isOpen &&
+        !hasAppBlockingPopup && (
           <UclMilestoneModal
             milestone={pendingMilestone}
             ucl={ucl}
@@ -984,8 +1004,8 @@ export function UclDashboard() {
               ];
           return (
             <div
-              className={`mt-3.5 grid gap-1 rounded-xl border border-slate-800/90 bg-[#090e18] p-1 ${
-                ucl.isDirectR16 ? 'grid-cols-4' : 'grid-cols-5'
+              className={`mt-3.5 flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800/90 bg-[#090e18] p-1 sm:grid ${
+                ucl.isDirectR16 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'
               }`}
             >
               {uclNavTabs.map(([id, label]) => (
@@ -993,7 +1013,7 @@ export function UclDashboard() {
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`rounded-lg px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation truncate ${
+                  className={`shrink-0 flex-1 rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                     tab === id
                       ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
                       : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
@@ -1633,7 +1653,7 @@ export function UclDashboard() {
           return (
             <div
               id="ucl-skip-result-modal"
-              className="modal-backdrop fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
+              className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
             >
               <ModalBodyLock />
               <div
@@ -2041,6 +2061,11 @@ export function UclDashboard() {
                     managerTraitId={state.manager.traitId}
                     tacticalHistory={season.tacticalAdaptation?.history}
                     staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                    missionHighlightPlayerIds={
+                      state.storyMode?.missionKeyPlayerIds?.length
+                        ? new Set(state.storyMode.missionKeyPlayerIds)
+                        : undefined
+                    }
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
@@ -2511,6 +2536,11 @@ export function UclDashboard() {
                     tactic={season.defaultTactic}
                     conditionByPlayerId={season.playerConditions}
                     selectedSlot={uclEditLocked ? null : swapPick}
+                    missionHighlightPlayerIds={
+                      state.storyMode?.missionKeyPlayerIds?.length
+                        ? new Set(state.storyMode.missionKeyPlayerIds)
+                        : undefined
+                    }
                     onSlotClick={uclEditLocked ? undefined : handleSquadSlotClick}
                     onSlotSwap={uclEditLocked ? undefined : swapSquadPositions}
                     onInspectPlayer={(player, slotSubPosition) =>

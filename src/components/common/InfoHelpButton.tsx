@@ -47,6 +47,7 @@ export function InfoHelpButton({
 }: InfoHelpButtonProps) {
   const [open, setOpen] = useState(false);
   const [shiftX, setShiftX] = useState(0);
+  const [openUp, setOpenUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +73,7 @@ export function InfoHelpButton({
     if (!open) return;
     const clampToViewport = () => {
       const el = popoverRef.current;
+      const root = rootRef.current;
       if (!el) return;
       const prevTransform = el.style.transform;
       el.style.transform = '';
@@ -86,6 +88,13 @@ export function InfoHelpButton({
         delta = window.innerWidth - margin - rect.right;
       }
       setShiftX(Math.round(delta));
+
+      if (root) {
+        const triggerRect = root.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - triggerRect.bottom - margin;
+        const spaceAbove = triggerRect.top - margin;
+        setOpenUp(rect.height > spaceBelow && spaceAbove > spaceBelow);
+      }
     };
 
     clampToViewport();
@@ -102,8 +111,8 @@ export function InfoHelpButton({
 
   const btnClass =
     size === 'sm'
-      ? 'h-6 px-1.5 text-[11px] gap-1'
-      : 'h-5 px-1 text-[10px] gap-0.5';
+      ? 'min-h-[26px] min-w-[26px] px-2 text-[11px] gap-1'
+      : 'min-h-[24px] min-w-[24px] px-1.5 text-[10px] gap-0.5';
 
   return (
     <div ref={rootRef} className={`relative inline-flex items-center ${className}`}>
@@ -112,6 +121,7 @@ export function InfoHelpButton({
         onClick={(e) => {
           e.stopPropagation();
           setShiftX(0);
+          setOpenUp(false);
           setOpen((v) => !v);
         }}
         aria-expanded={open}
@@ -141,15 +151,10 @@ export function InfoHelpButton({
           onClick={(e) => e.stopPropagation()}
           style={
             shiftX !== 0
-              ? {
-                  transform:
-                    align === 'center'
-                      ? `translateX(calc(-50% + ${shiftX}px))`
-                      : `translateX(${shiftX}px)`,
-                }
+              ? { transform: `translateX(${shiftX}px)` }
               : undefined
           }
-          className={`absolute top-full z-[65] mt-1.5 rounded-xl border border-slate-700/90 bg-[#0b111b] p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
+          className={`absolute ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-[65] max-h-[min(65dvh,24rem)] overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-slate-700/90 bg-[#0b111b] p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-1.5 mb-2">
             <span className="text-[11px] font-bold text-slate-100">
@@ -158,10 +163,10 @@ export function InfoHelpButton({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200 cursor-pointer shrink-0"
+              className="rounded-md p-1.5 -mr-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer shrink-0"
               aria-label="닫기"
             >
-              <X className="h-3 w-3" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
           {items && items.length > 0 && (

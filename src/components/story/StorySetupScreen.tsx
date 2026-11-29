@@ -83,12 +83,12 @@ export function StorySetupScreen() {
                     <ArrowLeft className="h-3 w-3" />
                     시나리오 목록
                   </button>
-                  <span className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
+                  <span className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 break-keep leading-snug">
                     {meta.leagueLabel} · {meta.cupLabel}
                     {meta.hasUcl && meta.uclLabel ? ` · ${meta.uclLabel}` : ''}
                   </span>
                 </div>
-                <h1 className="mt-1 text-lg sm:text-xl font-extrabold text-white truncate">
+                <h1 className="mt-1 text-base sm:text-xl font-extrabold text-white break-keep leading-snug">
                   {meta.clubName} — 《{meta.title}》 개막 전술실
                 </h1>
               </div>
@@ -155,7 +155,7 @@ export function StorySetupScreen() {
               showChemBreakdown
               headerLabel={`${meta.clubName} 개막 스쿼드`}
               headerRight={
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                   <button
                     id="story-quick-best-xi-btn"
                     type="button"
@@ -163,7 +163,7 @@ export function StorySetupScreen() {
                       setSelectedSlot(null);
                       autoOptimizeLineup();
                     }}
-                    title="16명 전체 선수 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
+                    title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Wand2 className="w-3 h-3" />
@@ -244,7 +244,7 @@ export function StorySetupScreen() {
                 <h2 className="text-xs font-extrabold text-slate-200 mb-1.5">
                   포메이션 선택 (10종)
                 </h2>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-1">
                   {FORMATION_LIST.map((f) => {
                     const active = state.formation === f.id;
                     return (

@@ -17,6 +17,10 @@ import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
+import {
+  GLOBAL_DAILY_TOP_LIMIT,
+  GLOBAL_WEEKLY_TOP_LIMIT,
+} from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
 import { JerseySvg } from '../common/JerseySvg';
 import { PatchNotesModal } from '../common/PatchNotesModal';
@@ -155,7 +159,7 @@ export function TitleScreen() {
                 clubSecondaryColor={state.userClub.secondaryColor}
                 clubPattern={state.userClub.pattern}
               />
-              <div className="grid grid-cols-4 border-t border-slate-800/90 bg-[#0a1019] px-1.5 py-1.5 sm:px-2.5 sm:py-2 text-[10px] font-bold sm:text-[11px]">
+              <div className="grid grid-cols-4 border-t border-slate-800/90 bg-[#0a1019] px-1 py-1.5 sm:px-2.5 sm:py-2 text-[9.5px] font-bold sm:text-[11px]">
                 {ROAD_STAGES.map((stage, idx) => (
                   <div
                     key={stage.label}
@@ -165,7 +169,7 @@ export function TitleScreen() {
                       aria-hidden="true"
                       className={`hidden sm:inline-block h-1.5 w-1.5 rounded-full shrink-0 opacity-75 ${stage.dot}`}
                     />
-                    <span className="font-mono text-[9px] text-slate-500 shrink-0">
+                    <span className="hidden sm:inline font-mono text-[9px] text-slate-500 shrink-0">
                       0{idx + 1}
                     </span>
                     <span className="truncate whitespace-nowrap">
@@ -216,7 +220,7 @@ export function TitleScreen() {
                   </div>
                 </div>
 
-                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-[#1c2b40] px-2.5 py-1.5 text-[11px] font-bold text-emerald-100 transition-colors group-hover:border-emerald-400/60 group-hover:bg-emerald-500/18 group-hover:text-white whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-[#1c2b40] px-2 py-1.5 sm:px-2.5 text-[10.5px] sm:text-[11px] font-bold text-emerald-100 transition-colors group-hover:border-emerald-400/60 group-hover:bg-emerald-500/18 group-hover:text-white whitespace-nowrap shrink-0">
                   <SlidersHorizontal className="h-3 w-3 text-emerald-400 shrink-0" />
                   감독 커스텀
                 </span>
@@ -236,15 +240,15 @@ export function TitleScreen() {
                 <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
               </button>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 <button
                   id="title-story-mode-btn"
                   type="button"
                   onClick={openStoryHub}
-                  className="group inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-rose-400/40 bg-[#1a1019] px-2 py-2.5 sm:px-3 sm:py-3 text-[11px] sm:text-xs font-extrabold text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-rose-300/70 hover:bg-rose-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-rose-400/40 bg-[#1a1019] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-rose-300/70 hover:bg-rose-500/18 cursor-pointer touch-manipulation"
                 >
                   <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80 shrink-0" />
-                  <span className="whitespace-nowrap">스토리 모드</span>
+                  <span className="whitespace-nowrap truncate">스토리 모드</span>
                   <span className="hidden sm:inline rounded bg-amber-400/18 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
                     ★ {storyStars}/{maxStoryStars}
                   </span>
@@ -254,10 +258,10 @@ export function TitleScreen() {
                   id="title-multiplayer-btn"
                   type="button"
                   onClick={() => openMultiplayer(null)}
-                  className="group inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-sky-400/40 bg-[#0d1928] px-2 py-2.5 sm:px-3 sm:py-3 text-[11px] sm:text-xs font-extrabold text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-sky-300/70 hover:bg-sky-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-sky-400/40 bg-[#0d1928] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-sky-300/70 hover:bg-sky-500/18 cursor-pointer touch-manipulation"
                 >
                   <Users className="h-3.5 w-3.5 text-sky-300 shrink-0" />
-                  <span className="whitespace-nowrap">멀티플레이</span>
+                  <span className="whitespace-nowrap truncate">멀티플레이</span>
                   <span className="hidden sm:inline rounded bg-sky-400/18 px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                     1v1 · 리그
                   </span>
@@ -267,10 +271,10 @@ export function TitleScreen() {
                   id="title-dream-match-btn"
                   type="button"
                   onClick={() => openDreamMatch(null)}
-                  className="group inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-amber-400/40 bg-[#1a160c] px-2 py-2.5 sm:px-3 sm:py-3 text-[11px] sm:text-xs font-extrabold text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-amber-300/70 hover:bg-amber-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-amber-400/40 bg-[#1a160c] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-amber-300/70 hover:bg-amber-500/18 cursor-pointer touch-manipulation"
                 >
                   <Swords className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                  <span className="whitespace-nowrap">드림 매치</span>
+                  <span className="whitespace-nowrap truncate">드림 매치</span>
                   <span className="hidden sm:inline rounded bg-amber-400/18 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                     역대 XI
                   </span>
@@ -322,7 +326,7 @@ export function TitleScreen() {
                   일일·주간 랭킹
                 </div>
                 <div className="text-[10px] text-sky-300/90 truncate sm:text-[11px]">
-                  일일 TOP 20 · 주간 TOP 10
+                  일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
                 </div>
               </div>
             </div>

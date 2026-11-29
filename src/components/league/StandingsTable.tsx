@@ -1,4 +1,5 @@
 import { Trophy } from 'lucide-react';
+import { memo } from 'react';
 import type { Club, StandingRow } from '../../types/league';
 import { JerseySvg } from '../common/JerseySvg';
 
@@ -16,7 +17,7 @@ interface StandingsTableProps {
   onSelectClub?: (clubId: string) => void;
 }
 
-export function StandingsTable({
+export const StandingsTable = memo(function StandingsTable({
   standings,
   clubsById,
   uclSpots = 4,
@@ -73,17 +74,17 @@ export function StandingsTable({
         <table className="w-full text-left text-[11px] sm:text-xs">
           <thead>
             <tr className="border-b border-slate-800/80 bg-slate-950/50 text-[10px] sm:text-[11px] font-bold text-slate-400">
-              <th className="py-1.5 sm:py-2.5 pl-2 sm:pl-3 pr-1 sm:pr-2 w-8 sm:w-10 text-center">#</th>
-              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2">구단</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center">경기</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center">승</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center">무</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center">패</th>
-              <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell">득</th>
-              <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell">실</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center">득실</th>
-              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 text-center text-white">승점</th>
-              <th className="py-1.5 sm:py-2.5 pr-3 pl-2 text-right hidden md:table-cell">최근</th>
+              <th className="py-1.5 sm:py-2.5 pl-2 sm:pl-3 pr-1 sm:pr-2 w-8 sm:w-10 text-center whitespace-nowrap">#</th>
+              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 whitespace-nowrap">구단</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">경기</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">승</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">무</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">패</th>
+              <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">득</th>
+              <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">실</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">득실</th>
+              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 text-center text-white whitespace-nowrap">승점</th>
+              <th className="py-1.5 sm:py-2.5 pr-3 pl-2 text-right hidden md:table-cell whitespace-nowrap">최근</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
@@ -184,7 +185,7 @@ export function StandingsTable({
                     {row.goalsAgainst}
                   </td>
                   <td
-                    className={`py-2 px-1.5 text-center font-semibold ${
+                    className={`py-1 sm:py-2 px-1 sm:px-1.5 text-center font-semibold ${
                       row.goalDifference > 0
                         ? 'text-emerald-400'
                         : row.goalDifference < 0
@@ -196,10 +197,10 @@ export function StandingsTable({
                       ? `+${row.goalDifference}`
                       : row.goalDifference}
                   </td>
-                  <td className="py-2 px-2 text-center font-display text-base font-bold text-white">
+                  <td className="py-1 sm:py-2 px-1.5 sm:px-2 text-center font-display text-sm sm:text-base font-bold text-white">
                     {row.points}
                   </td>
-                  <td className="py-2 pr-3 pl-2 hidden md:table-cell">
+                  <td className="py-1 sm:py-2 pr-3 pl-2 hidden md:table-cell">
                     <div className="flex items-center justify-end gap-1">
                       {row.form.length === 0 ? (
                         <span className="text-slate-600">-</span>
@@ -229,4 +230,4 @@ export function StandingsTable({
       </div>
     </div>
   );
-}
+});

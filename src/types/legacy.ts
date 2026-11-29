@@ -229,7 +229,9 @@ export interface GlobalHofRankingEntry {
   rankingDate?: string;
   /** KST Monday YYYY-MM-DD weekly cycle bucket */
   rankingWeekStart?: string;
-  rank: number; // 1..10 (today) or 1..3 (past days archive)
+  /** Source leaderboard context when opened from Weekly TOP 10 vs Daily TOP 20 vs Past-Day Archive */
+  boardSource?: 'weekly' | 'daily' | 'archive';
+  rank: number; // 1..20 (today), 1..10 (weekly), or 1..3 (past days archive)
   seasonScore: number;
   grade: SeasonScoreBreakdown['grade'];
   clubName: string;

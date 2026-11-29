@@ -236,7 +236,7 @@ export function SquadManagerModal({
                 setSelectedSlot(null);
                 autoOptimizeLineup();
               }}
-              title="16명 전체 선수 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
+              title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Wand2 className="w-3 h-3" />
@@ -328,6 +328,11 @@ export function SquadManagerModal({
           managerTraitId={state.manager.traitId}
           tactic={state.defaultTactic}
           selectedSlot={editLocked ? null : selectedSlot}
+          missionHighlightPlayerIds={
+            state.storyMode?.missionKeyPlayerIds?.length
+              ? new Set(state.storyMode.missionKeyPlayerIds)
+              : undefined
+          }
           onSlotClick={editLocked ? undefined : handleSlotClick}
           onSlotSwap={
             editLocked
@@ -350,7 +355,7 @@ export function SquadManagerModal({
       <div className="lg:col-span-7 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-300">
-            선수단 시즌 스탯 (16명 · 행 클릭 시 상세 보기)
+            선수단 시즌 스탯 ({rows.length}명 · 행 클릭 시 상세 보기)
           </h3>
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
             <ArrowUpDown className="w-3 h-3" />

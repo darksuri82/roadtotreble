@@ -227,6 +227,15 @@ export function applyAwakeningToPlayer(
   );
   const newOvr = clamp(originalOvr + ovrGain, 50, AWAKENING_OVR_HARD_CAP);
 
+  // Idempotency guard: never re-apply att/mid/def gains onto an already-awakened player clone
+  if (
+    basePlayer.awakening &&
+    basePlayer.awakening.ovrGain === ovrGain &&
+    basePlayer.ovr === newOvr
+  ) {
+    return basePlayer;
+  }
+
   // Derive base attributes from untouched pre-awakening baseline
   const baselineForAttrs: Player = basePlayer.awakening
     ? { ...basePlayer, ovr: originalOvr, attrs: undefined, awakening: undefined }

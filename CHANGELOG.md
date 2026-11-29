@@ -5,6 +5,23 @@
 
 ---
 
+## v10.2.0 — 전 모드 자가 감사 버그 수정 · 모바일(360px~430px) UI · 터치 · 성능 전면 최적화
+
+- **1. 스토리 모드 · 싱글 코어 · 커스텀 아바타 · 글로벌 랭킹 버그 수정 (`uclEngine.ts`, `GameContext.tsx`, `awakeningEngine.ts`, `storyStatsService.ts`, `clubPresets.ts`, `PixelManagerAvatar.tsx`, `MpPostMatchManagerPopup.tsx`, `globalRankingService.ts`, `DreamMatchArena.tsx`, `TransferMarketModal.tsx`, `SeasonSummary.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `FastSimModal.tsx`, `UclLeaguePhaseFastSimModal.tsx`, `App.tsx`)**:
+  - 스토리 모드 UCL 16강 직행(`isDirectR16`) `special_transfer → r16` 전이 누락으로 `simulateUclToCompletion`이 30회 무진행 루프에 빠지던 버그 및 `SKIP_UCL_TO_FINAL_SUMMARY` 스토리 방어 로직을 수정했습니다.
+  - `persistGameStateToStorage`에서 스토리 모드 이탈 후 빈 `title` 상태가 일반 커리어 세이브를 덮어쓰는 문제 및 `SecurityError` 예외를 방지하고, `loadSavedStoryGameState` 구버전 세이브 복원(UCL AI 로스터 `ensureAttrs`·이적 규칙 라벨·`rolledClubs` 현대 선수 정화·시도 횟수 업그레이드)을 보강했습니다.
+  - `applyAwakeningToPlayer` 중복 호출 멱등화, `SIMULATE_UCL_TO_END` 각성 스쿼드 동기화, `createClosedTransferState`의 `tradeHistory` 보존, `storyStatsService` 클라이언트 인플라이트 중복 전송 방지, `★ 미션` 배지 벤치·전술실·스쿼드·이적시장(방출 경고)·하프타임/라이브·UCL 전역 통일 및 `storyRegistry.ts` 구 문구 정비를 완료했습니다.
+  - `PixelManagerAvatar`·`MpPostMatchManagerPopup`의 신규 `cap`/장발(`braid`/`twintail`/`long_tied`)/`sweater_vest`·`team_polo` 표정·포즈·패배 스프라이트 픽셀 보정, `normalizeClubProfile` HEX 컬러 정규화, `globalRankingService` KST 자정 10분 유예 일치·epoch `Date.parse` 동점 정렬·`boardSource` 태그 및 `DreamMatchArena` 연장 전반 이벤트·스킵 연장/PK 판정·교체 한도(`3/4명`)·`주간 TOP 10` 라벨 정합화를 적용했습니다.
+  - `TransferMarketModal` 프리뷰 전술을 `activeTactic`으로 일치시키고, `FastSimModal`·`UclLeaguePhaseFastSimModal`·`SeasonDashboard`·`UclDashboard`·`SeasonSummary`·`App.tsx`의 모달 큐 충돌/StrictMode 타이머 누락/z-index를 정비했습니다.
+- **2. 멀티플레이(1v1 · 2~4인 멀티리그) 동기화 & 레이스 수정 (`useMpLeagueHost.ts`, `MpLeagueRoot.tsx`, `MpLeagueDraftBoard.tsx`, `MpLeagueH2HView.tsx`, `MultiplayerArena.tsx`, `MultiplayerBlindDraft.tsx`, `MultiplayerLobby.tsx`, `MpLeagueLobbyRoom.tsx`)**:
+  - `useMpLeagueHost`의 `commit()` 원자성(발행 실패 시 rev/IDB 선진행 차단), `handleActions` 커밋 전 완료 마킹 방지, 오프라인/언마운트 참가자 낙관적 잠금 자동 해제, `TurnTimer`의 `onExpire` ref 안정화, `MultiplayerArena` 스냅샷 단조 증가·닉네임 입력 시 채널 재구독 방지, `MultiplayerBlindDraft` 업로드 실패 재시도 UI 및 복사 타이머 언마운트 정리를 적용했습니다.
+- **3. 모바일(360px~430px) 레이아웃 · 단일 스크롤 모달 · 렌더링 성능 최적화 (`InfoHelpButton.tsx`, `ManagerFitBadge.tsx`, `StaffCoachBadge.tsx`, `UnifiedTacticsStrip.tsx`, `HeaderNav.tsx`, `TitleScreen.tsx`, `LegacyHubModal.tsx`, `ProfileCustomizerModal.tsx`, `PitchBoard.tsx`, `StandingsTable.tsx`, `LiveMatchBroadcast.tsx`, `MatchDetailModal.tsx`, `ManagerEventModal.tsx`, `PreKickoffRevealModal.tsx`, `MpLeagueTransferModal.tsx`, `MpUclSidePanel.tsx`, `MpUclMatchPreviewModal.tsx`, `RouletteReelsView.tsx`, `StoryModeHub.tsx`, `StoryIntroModal.tsx`, `StorySetupScreen.tsx`, `StoryChecklistTracker.tsx`, `WhatsNewModal.tsx`, `PitchMatch2D.tsx`, `UclMulticastPopupBoard.tsx`, `SoloLiveScoreboard.tsx`, `index.css`)**:
+  - Tailwind v4 `-translate-x-1/2` 이중 평행이동으로 모바일에서 화면 밖으로 튕기던 `?` 도움말·감독 궁합 팝오버 좌표를 수정하고 수석 코치 배지를 터치 팝오버로 전환했습니다.
+  - 360px 기준 헤더 HUD, `LegacyHubModal` 닫기 버튼, `PitchBoard` 벤치 3열 그리드·체크 배지 위치 충돌, 이적시장 받은 제안 반응형 그리드, `LiveMatchBroadcast` 5종 스탯, `StandingsTable` 헤더 줄바꿈, 전 모달 `90dvh` + `shrink-0` + `flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y` 구조를 통일했습니다.
+  - `PitchMatch2D` 유휴·백그라운드 탭 60fps 정지·컨텍스트/유니폼 대비 색상 캐싱·언마운트 캔버스 메모리 해제(`38dvh`), `UclMulticastPopupBoard` 일시정지/종료 시 rAF·워치독 완전 중단 및 CSS 키프레임 외부화, `PitchBoard`/`StandingsTable`/`SoloLiveScoreboard` `React.memo` 최적화를 적용하고 회귀 단위 테스트(`v102FullQaAndMobileFixes.test.ts`)를 추가했습니다.
+
+---
+
 ## v10.1.9 — 스토리 모드 전 구간 [빠른 선발] 지원
 
 - **스토리 모드 [빠른 선발] 해금 (`src/store/GameContext.tsx`, `src/components/story/StorySetupScreen.tsx`, `src/components/league/SeasonDashboard.tsx`, `src/components/league/SquadManagerModal.tsx`, `src/components/league/LiveMatchBroadcast.tsx`, `src/components/transfer/TransferMarketModal.tsx`, `src/components/ucl/UclDashboard.tsx`, `src/components/story/StoryModeHub.tsx`, `src/components/guide/SystemGuideModal.tsx`, `src/__tests__/storyModePhase1.test.ts`)**:

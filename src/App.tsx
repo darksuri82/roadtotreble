@@ -72,6 +72,7 @@ function GameRouter() {
       : null;
   const hasPendingStaffCoach = Boolean(
     isPlayableSeason &&
+      !isTransferOpen &&
       !hasPendingFfpNotice &&
       !pendingAwakeningAlert &&
       state.season?.staffCoach?.pendingSelection &&

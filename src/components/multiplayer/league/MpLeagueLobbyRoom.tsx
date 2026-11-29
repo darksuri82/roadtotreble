@@ -11,7 +11,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LEAGUES } from '../../../engine/dataLoader';
 import { buildInviteUrl, DEFAULT_MP_LEAGUE_POOL } from '../../../services/multiplayerService';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../../types/game';
@@ -101,6 +101,16 @@ export function MpLeagueLobbyRoom({
     onUpdateSettings({ ...room.settings, draftLeaguePool: next, league });
   };
 
+  const copyTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
+
   const copy = async (type: 'code' | 'link', text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -108,7 +118,13 @@ export function MpLeagueLobbyRoom({
       // Clipboard may be blocked; the code is still visible on screen
     }
     setCopied(type);
-    window.setTimeout(() => setCopied(null), 1800);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopied(null);
+    }, 1800);
   };
 
   const chipCls = (active: boolean) =>

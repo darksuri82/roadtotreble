@@ -17,7 +17,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LEAGUES } from '../../engine/dataLoader';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
@@ -123,11 +123,19 @@ export function MultiplayerLobby({
     });
   };
 
+  const copyTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
+
   const handleCopy = async (type: 'code' | 'link', text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedType(type);
-      window.setTimeout(() => setCopiedType(null), 1800);
     } catch {
       // Fallback copy via prompt-free textarea
       const ta = document.createElement('textarea');
@@ -138,9 +146,15 @@ export function MultiplayerLobby({
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      setCopiedType(type);
-      window.setTimeout(() => setCopiedType(null), 1800);
     }
+    setCopiedType(type);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopiedType(null);
+    }, 1800);
   };
 
   // Graceful fallback if Supabase env vars are missing

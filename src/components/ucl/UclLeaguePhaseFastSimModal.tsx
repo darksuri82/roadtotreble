@@ -89,6 +89,21 @@ function UclLeaguePhaseFastSimModalInner({
     ? (ucl.userLeaguePhaseRank ?? getUserRank(ucl.standings, USER_CLUB_ID))
     : 1;
 
+  const hasPendingFfpNotice = Boolean(
+    season?.pendingFfpOpeningNotice &&
+      season.budgetState &&
+      season.budgetState.ffpTier >= 1,
+  );
+  const hasPendingStaffCoach = Boolean(
+    season?.staffCoach?.pendingSelection &&
+      season.staffCoach.offeredCoachIds.length > 0,
+  );
+  const hasPendingAwakening = Boolean(
+    season?.pendingAwakeningAlerts && season.pendingAwakeningAlerts.length > 0,
+  );
+  const hasPendingAdaptation = Boolean(
+    season?.tacticalAdaptation?.pendingAlert,
+  );
   const hasPendingInjury = Boolean(
     season?.pendingInjuryAlerts && season.pendingInjuryAlerts.length > 0,
   );
@@ -98,7 +113,14 @@ function UclLeaguePhaseFastSimModalInner({
   const isTransferOpen = Boolean(season?.transferMarket.isOpen);
   const hasLiveHalftime = Boolean(season?.liveHalftime);
   const blockedByPopup =
-    hasPendingInjury || hasPendingEvent || isTransferOpen || hasLiveHalftime;
+    hasPendingFfpNotice ||
+    hasPendingStaffCoach ||
+    hasPendingAwakening ||
+    hasPendingAdaptation ||
+    hasPendingInjury ||
+    hasPendingEvent ||
+    isTransferOpen ||
+    hasLiveHalftime;
 
   const isTargetReached =
     !ucl || ucl.stage !== 'league_phase' || ucl.leaguePhaseRound >= 8;
@@ -171,7 +193,7 @@ function UclLeaguePhaseFastSimModalInner({
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-3 sm:p-5">
       <div className="modal-panel flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0f1621] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0a0f17] px-5 py-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0a0f17] px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2.5">
             <span
               className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-black ${
@@ -368,7 +390,7 @@ function UclLeaguePhaseFastSimModalInner({
                 </span>
               </div>
 
-              <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+              <div className="max-h-72 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
                 {sessionMatches.length === 0 ? (
                   <p className="py-10 text-center text-xs text-slate-500">
                     시뮬레이션 준비 중...

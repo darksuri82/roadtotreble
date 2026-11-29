@@ -284,6 +284,15 @@ function LegacyHubModalContent({
           },
         }));
         void loadGlobalRankings();
+      } else if (res.alreadyExists) {
+        setManualSubmitMsgByRunId((prev) => ({
+          ...prev,
+          [runId]: {
+            ok: true,
+            text: '이미 이번 주 랭킹에 등록된 시즌입니다.',
+          },
+        }));
+        void loadGlobalRankings();
       } else {
         setManualSubmitMsgByRunId((prev) => ({
           ...prev,
@@ -425,40 +434,51 @@ function LegacyHubModalContent({
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-5">
       <div className="modal-panel flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0e141d] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#0a0f17] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/35 text-amber-300">
-              <Crown className="h-4.5 w-4.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-white truncate">
-                  Road To Treble 명예의 전당
-                </h2>
-                <InfoHelpButton
-                  title="명예의 전당 & 일일 랭킹 기준"
-                  align="left"
-                  guideTab="legacy"
-                  items={[
-                    `자동 등재: 시즌 스코어 ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ (역대 강팀급) · S+ 등급 · UCL 우승 · 트레블 달성 시`,
-                    '수동 등재: 기준 미만 시즌도 시즌 결산 화면의 [수동 등록] 버튼으로 직접 등재 가능',
-                    `일일·주간 랭킹(KST): 당일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 주간(월~일) TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} 아카이브 · 매주 월요일 00:00 초기화`,
-                    '랭킹 공정성: 5대 리그 드래프트 풀을 모두 선택하고 오늘(KST) 완료한 시즌만 일일 랭킹에 제출 가능 (지난 기록 · 일부 리그 풀은 개인 명전만 가능)',
-                  ]}
-                />
+        <div className="flex shrink-0 flex-col gap-2 border-b border-slate-800 bg-[#0a0f17] px-3.5 py-2.5 sm:px-5 sm:py-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/35 text-amber-300">
+                <Crown className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
               </div>
-              <p className="text-[11px] text-slate-400 tabular-nums truncate">
-                내 기록 {legacyState.hallOfFame.length} · 역대 강팀{' '}
-                {HISTORICAL_BENCHMARK_TEAMS.length} · 업적{' '}
-                <span className="font-bold text-amber-300">
-                  {progress.unlocked}/{progress.total}
-                </span>
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <h2 className="text-sm sm:text-lg font-black text-white truncate">
+                    Road To Treble 명예의 전당
+                  </h2>
+                  <InfoHelpButton
+                    title="명예의 전당 & 일일 랭킹 기준"
+                    align="left"
+                    guideTab="legacy"
+                    items={[
+                      `자동 등재: 시즌 스코어 ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ (역대 강팀급) · S+ 등급 · UCL 우승 · 트레블 달성 시`,
+                      '수동 등재: 기준 미만 시즌도 시즌 결산 화면의 [수동 등록] 버튼으로 직접 등재 가능',
+                      `일일·주간 랭킹(KST): 당일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 주간(월~일) TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} 아카이브 · 매주 월요일 00:00 초기화`,
+                      '랭킹 공정성: 5대 리그 드래프트 풀을 모두 선택하고 오늘(KST) 완료한 시즌만 일일 랭킹에 제출 가능 (지난 기록 · 일부 리그 풀은 개인 명전만 가능)',
+                    ]}
+                  />
+                </div>
+                <p className="text-[10.5px] sm:text-[11px] text-slate-400 tabular-nums truncate">
+                  내 기록 {legacyState.hallOfFame.length} · 역대 강팀{' '}
+                  {HISTORICAL_BENCHMARK_TEAMS.length} · 업적{' '}
+                  <span className="font-bold text-amber-300">
+                    {progress.unlocked}/{progress.total}
+                  </span>
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setLegacyModalOpen(false)}
+              className="md:hidden rounded-xl border border-slate-700 bg-slate-800/80 p-2 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer shrink-0"
+              aria-label="닫기"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex rounded-xl border border-slate-800 bg-slate-950/80 p-1 gap-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <div className="flex flex-1 md:flex-initial items-center overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80 p-1 gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -468,7 +488,7 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   tab === 'hof'
                     ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
                     : 'text-slate-400 border border-transparent hover:text-white'
@@ -486,7 +506,7 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   tab === 'global_top15'
                     ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
                     : 'text-slate-400 border border-transparent hover:text-white'
@@ -503,7 +523,7 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   tab === 'achievements'
                     ? 'bg-slate-800 text-white border border-amber-400/45 shadow-sm'
                     : 'text-slate-400 border border-transparent hover:text-white'
@@ -516,7 +536,7 @@ function LegacyHubModalContent({
             <button
               type="button"
               onClick={() => setLegacyModalOpen(false)}
-              className="rounded-xl border border-slate-700 bg-slate-800/80 p-2 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer shrink-0"
+              className="hidden md:inline-flex rounded-xl border border-slate-700 bg-slate-800/80 p-2 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer shrink-0"
               aria-label="닫기"
             >
               <X className="h-4 w-4" />
@@ -945,6 +965,7 @@ function LegacyHubModalContent({
                                         type="button"
                                         onClick={() => {
                                           setTab('global_top15');
+                                          setSelectedDateKey(weeklyBoard.todayKey);
                                           setSelectedEntry(null);
                                           setSelectedHistorical(null);
                                           setSelectedGlobal(null);
@@ -1369,6 +1390,7 @@ function LegacyHubModalContent({
                             type="button"
                             onClick={() => {
                               setTab('global_top15');
+                              setSelectedDateKey(weeklyBoard.todayKey);
                               setSelectedEntry(null);
                               setSelectedHistorical(null);
                               setSelectedGlobal(null);
@@ -1832,7 +1854,7 @@ function LegacyHubModalContent({
                       이전 버전에서 저장된 시즌으로 경기별 상세 로그가 없습니다.
                     </p>
                   ) : (
-                    <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+                    <div className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
                       {selectedEntry.matchHistory
                         .filter(
                           (m) =>
@@ -2084,7 +2106,7 @@ function LegacyHubModalContent({
                     />
                   ))}
                 </div>
-              ) : globalError ? (
+              ) : globalError && globalEntries.length === 0 ? (
                 <div className="rounded-2xl border border-rose-500/35 bg-rose-950/20 p-8 text-center space-y-3">
                   <p className="text-sm font-bold text-rose-200">
                     랭킹을 불러오지 못했습니다.
@@ -2111,14 +2133,26 @@ function LegacyHubModalContent({
                   </p>
                   <p className="text-xs text-slate-500 break-keep">
                     {isWeeklyView
-                      ? '월요일 00:00 ~ 일요일 23:59(KST) 동안 5대 리그 전체 풀 싱글플레이 시즌을 완료하면 주간 TOP 10에 도전할 수 있습니다.'
+                      ? `월요일 00:00 ~ 일요일 23:59(KST) 동안 5대 리그 전체 풀 싱글플레이 시즌을 완료하면 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 도전할 수 있습니다.`
                       : activeDailyBucket?.isToday
                         ? '싱글플레이 시즌을 완주해 명예의 전당에 등록하면 오늘의 첫 번째 랭커가 될 수 있습니다.'
-                        : '매주 월요일 00:00(KST) 주간 초기화 이후 일별 상위 3팀(주간 TOP 10 포함)이 이 날짜에 아카이브됩니다.'}
+                        : `매주 월요일 00:00(KST) 주간 초기화 이후 일별 상위 ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}팀(주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} 포함)이 이 날짜에 아카이브됩니다.`}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
+                  {globalError && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-950/25 px-3 py-2 text-xs text-rose-200">
+                      <span>새로고침 실패: {globalError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void loadGlobalRankings()}
+                        className="rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-100 hover:bg-rose-500/25 cursor-pointer whitespace-nowrap"
+                      >
+                        다시 시도
+                      </button>
+                    </div>
+                  )}
                   {globalEntries.map((entry) => {
                     const isMine = localRunIds.has(entry.runId);
                     const dreamRec =
@@ -2322,7 +2356,9 @@ function LegacyHubModalContent({
                   }}
                   className="text-xs font-bold text-sky-300 hover:underline cursor-pointer"
                 >
-                  ← 일일 랭킹으로 돌아가기
+                  {selectedGlobal.boardSource === 'weekly'
+                    ? `← 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}으로 돌아가기`
+                    : '← 일일 랭킹으로 돌아가기'}
                 </button>
                 <button
                   type="button"

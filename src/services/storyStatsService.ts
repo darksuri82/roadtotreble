@@ -191,9 +191,11 @@ export async function fetchStoryGlobalStats(): Promise<FetchStoryGlobalStatsResu
   }
 }
 
+const inFlightStoryEventKeys = new Set<string>();
+
 /**
  * Records an anonymous Story Mode start or completion event via `record_story_mode_event` RPC.
- * Deduplicated both client-side (localStorage) and server-side (`primary key (run_id, event_type)`).
+ * Deduplicated client-side (in-flight + localStorage) and server-side (`primary key (run_id, event_type)`).
  */
 export async function reportStoryModeEvent(params: {
   scenarioId: StoryScenarioId;
@@ -209,7 +211,7 @@ export async function reportStoryModeEvent(params: {
   }
 
   const dedupKey = `${cleanRunId}:${eventType}`;
-  if (loadSentEventKeys().has(dedupKey)) {
+  if (inFlightStoryEventKeys.has(dedupKey) || loadSentEventKeys().has(dedupKey)) {
     return { ok: true, recorded: false, duplicate: true, skipped: true };
   }
 
@@ -222,6 +224,7 @@ export async function reportStoryModeEvent(params: {
   }
 
   const clampedStars = Math.max(0, Math.min(3, Math.round(starsEarned)));
+  inFlightStoryEventKeys.add(dedupKey);
 
   try {
     const { data, error } = await client.rpc('record_story_mode_event', {
@@ -248,5 +251,7 @@ export async function reportStoryModeEvent(params: {
       recorded: false,
       error: err instanceof Error ? err.message : '스토리 이벤트 기록 실패',
     };
+  } finally {
+    inFlightStoryEventKeys.delete(dedupKey);
   }
 }

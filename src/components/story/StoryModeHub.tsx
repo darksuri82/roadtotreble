@@ -229,7 +229,7 @@ export function StoryModeHub() {
                           <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
                             {meta.seasonLabel}
                           </span>
-                          <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+                          <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 break-keep leading-snug">
                             {meta.leagueLabel} · {meta.cupLabel}
                             {meta.hasUcl && meta.uclLabel ? ` · ${meta.uclLabel}` : ''}
                           </span>
@@ -344,13 +344,15 @@ export function StoryModeHub() {
                       const rates = computeStoryCompletionRates(
                         globalStats?.byScenario[meta.id],
                       );
-                      if (rates.startedCount <= 0) return null;
+                      if (rates.startedCount <= 0 && rates.completedCount <= 0) return null;
                       return (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
-                          <span className="inline-flex items-center gap-1 text-sky-300/90">
-                            <Users className="h-2.5 w-2.5 shrink-0" />
-                            도전 {rates.startedCount.toLocaleString()}
-                          </span>
+                          {rates.startedCount > 0 && (
+                            <span className="inline-flex items-center gap-1 text-sky-300/90">
+                              <Users className="h-2.5 w-2.5 shrink-0" />
+                              도전 {rates.startedCount.toLocaleString()}
+                            </span>
+                          )}
                           {rates.completedCount > 0 && (
                             <>
                               <span>완주 {rates.completedCount.toLocaleString()}</span>

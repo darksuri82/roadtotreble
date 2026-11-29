@@ -700,10 +700,11 @@ grant execute on function public.submit_global_hof_ranking(jsonb) to anon, authe
 -- --   and to_char(((achieved_at + interval '10 minutes') at time zone 'Asia/Seoul'), 'YYYY-MM-DD') <> ranking_date;
 --
 -- =============================================================================
--- v10.1.4 Production SQL (Optional idempotent RPC refresh in Supabase SQL Editor)
--- Re-run `prune_global_daily_rankings` & `submit_global_hof_ranking` above so any
--- record inside the current Mon~Sun Weekly TOP 10 is protected from past-day TOP 3
--- pruning until the Monday 00:00 KST weekly reset.
+-- v10.1.4 ~ v10.1.5 Production SQL (Idempotent RPC refresh in Supabase SQL Editor)
+-- Re-run `prune_global_daily_rankings` & `submit_global_hof_ranking` above so:
+--   1) Today's Daily Ranking capacity is expanded to TOP 20 (offset 19), and
+--   2) Any record inside the current Mon~Sun Weekly TOP 10 is protected from
+--      past-day TOP 3 pruning until the Monday 00:00 KST weekly reset.
 -- =============================================================================
 
 -- =============================================================================

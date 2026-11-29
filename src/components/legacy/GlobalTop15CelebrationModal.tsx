@@ -153,7 +153,7 @@ export function GlobalTop15CelebrationModal({
               className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 hover:bg-emerald-400 cursor-pointer touch-manipulation"
             >
               <Globe className="h-4 w-4" />
-              <span>일일 랭킹 보기</span>
+              <span>일일·주간 랭킹 보기</span>
             </button>
             <button
               type="button"

@@ -1,5 +1,5 @@
 import { Diamond, Flame, Info } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import {
@@ -136,7 +136,7 @@ function formatPitchDisplayName(name: string, compact: boolean): string {
   return trimmed;
 }
 
-export function PitchBoard({
+export const PitchBoard = memo(function PitchBoard({
   formation,
   starters,
   bench,
@@ -317,7 +317,7 @@ export function PitchBoard({
   return (
     <div className="flex flex-col gap-1.5">
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
-      <div className="flex items-center justify-between gap-2 px-1 text-[11px] min-h-[22px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
         <div className="flex items-center gap-1.5 min-w-0">
           {headerLabel && (
             <span className="truncate font-bold text-slate-200">
@@ -808,7 +808,7 @@ export function PitchBoard({
               >
                 {isSelected && player && (
                   <span
-                    className={`absolute -top-2 -left-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black shadow ${
+                    className={`absolute -bottom-2 -left-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black shadow ${
                       selectedTone === 'rose'
                         ? 'bg-rose-500 text-white ring-1 ring-rose-200/80'
                         : 'bg-emerald-500 text-slate-950 ring-1 ring-emerald-200/80'
@@ -1221,7 +1221,7 @@ export function PitchBoard({
             </span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-1">
             {Array.from({ length: Math.max(5, bench.length) }, (_, benchIdx) => {
               const player = bench[benchIdx] ?? null;
               const emptySlotLabel = draftBenchHints
@@ -1229,6 +1229,9 @@ export function PitchBoard({
                 : `벤치 ${benchIdx + 1}`;
               const isDisabledBench = Boolean(
                 player && disabledBenchIds?.has(player.id),
+              );
+              const isMissionKey = Boolean(
+                player && missionHighlightPlayerIds?.has(player.id),
               );
               const isActive =
                 activeSlot?.area === 'bench' &&
@@ -1318,7 +1321,9 @@ export function PitchBoard({
                       ? selectedTone === 'rose'
                         ? 'ring-2 ring-rose-400 border-rose-400/95 outline-2 outline-offset-1 outline-rose-400/90 [animation:none]'
                         : 'ring-2 ring-emerald-400 border-emerald-400/95 outline-2 outline-offset-1 outline-emerald-400/90 [animation:none]'
-                      : ''
+                      : isMissionKey && player && !isPreview && !isDisabledBench
+                        ? 'ring-1 ring-amber-400/65 border-amber-400/75'
+                        : ''
                   } ${
                     isDragOver ? 'ring-2 ring-sky-400' : ''
                   }`}
@@ -1338,6 +1343,10 @@ export function PitchBoard({
                   {isPreview && player ? (
                     <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-400 px-1 text-[7px] font-black text-slate-950">
                       프리뷰
+                    </span>
+                  ) : isMissionKey && player ? (
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">
+                      ★ 미션
                     </span>
                   ) : isLegend && eraMeta ? (
                     <span
@@ -1502,4 +1511,4 @@ export function PitchBoard({
       )}
     </div>
   );
-}
+});

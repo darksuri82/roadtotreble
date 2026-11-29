@@ -226,6 +226,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     onHalfComplete,
   ]);
 
+  const wakeRenderRef = useRef<(() => void) | null>(null);
+
   const livePropsRef = useRef({
     homeClub,
     awayClub,
@@ -245,6 +247,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       speed,
       finalTheme,
     };
+    wakeRenderRef.current?.();
   }, [homeClub, awayClub, phase, isFullTime, paused, speed, finalTheme]);
 
   const targetsRef = useRef({
@@ -366,6 +369,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         events: scheduledEvents,
       });
     }
+    wakeRenderRef.current?.();
   }, [
     simSessionKey,
     simSeed,
@@ -407,32 +411,61 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const container = containerRef.current;
     if (!canvas || !container) return;
 
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     let width = container.clientWidth || 640;
     let height = container.clientHeight || 250;
     let currentDpr = Math.min(window.devicePixelRatio || 1, 2);
     let pitchCacheCanvas: HTMLCanvasElement | null = null;
     let pitchCacheKey = '';
+    let animId = 0;
+    let dirty = true;
+    let lastTs = performance.now();
+
+    let kitSig = '';
+    let cachedKitColors = {
+      homeFill: '#10b981',
+      homeStroke: '#ffffff',
+      homeText: '#ffffff',
+      awayFill: '#f8fafc',
+      awayStroke: '#0f172a',
+      awayText: '#0f172a',
+    };
+
+    const scheduleFrame = () => {
+      if (animId !== 0 || document.hidden) return;
+      lastTs = performance.now();
+      animId = window.requestAnimationFrame(renderFrame);
+    };
+
+    const wakeRender = () => {
+      dirty = true;
+      scheduleFrame();
+    };
+    wakeRenderRef.current = wakeRender;
 
     const resize = () => {
       const rect = container.getBoundingClientRect();
-      width = Math.max(300, Math.round(rect.width));
-      height = Math.max(190, Math.round(rect.height));
+      width = Math.max(240, Math.round(rect.width));
+      height = Math.max(140, Math.round(rect.height));
       currentDpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * currentDpr);
       canvas.height = Math.round(height * currentDpr);
       pitchCacheKey = '';
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
+      ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
+      wakeRender();
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        wakeRender();
+      } else if (animId !== 0) {
+        window.cancelAnimationFrame(animId);
+        animId = 0;
       }
     };
 
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-
-    let animId = 0;
-    let lastTs = performance.now();
     let activeLoopSession: string | null = null;
     let lastNotifiedMin = -1;
     let lastNotifiedHighlight = false;
@@ -684,10 +717,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     };
 
     const renderFrame = (now: number) => {
-      const ctx = canvas.getContext('2d');
+      animId = 0;
       const sim = simRef.current;
-      if (!ctx || !sim) {
-        animId = window.requestAnimationFrame(renderFrame);
+      if (!sim) {
         return;
       }
 
@@ -698,6 +730,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
         emittedReveals.clear();
+        dirty = true;
       }
 
       const rawDelta = Math.max(0, (now - lastTs) / 1000);
@@ -718,6 +751,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         (curPhase === 'first_half' || curPhase === 'second_half') &&
         !curFT &&
         !curPaused;
+
+      if ((!isLiveRunning || sim.completed) && !dirty) {
+        return;
+      }
+      dirty = false;
 
       // Glenn Fiedler Fixed-Timestep Accumulator:
       // 1x / 2x / 4x multiplies ONLY time accumulation -> ZERO skipped physics ticks!
@@ -883,27 +921,43 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ctx.restore();
       }
 
-      // Team kit contrast guard
-      const kitsClash = colorDistance(hClub.primaryColor, aClub.primaryColor) < 85;
-      const homeFill = hClub.primaryColor;
-      const homeStroke = hClub.secondaryColor || '#ffffff';
-      const awayFill = kitsClash
-        ? aClub.secondaryColor &&
-          colorDistance(hClub.primaryColor, aClub.secondaryColor) > 85
-          ? aClub.secondaryColor
-          : '#f8fafc'
-        : aClub.primaryColor;
-      const awayStroke = kitsClash
-        ? aClub.primaryColor
-        : aClub.secondaryColor || '#0f172a';
+      // Team kit contrast guard (cached per club color signature)
+      const nextKitSig = `${hClub.primaryColor}|${hClub.secondaryColor ?? ''}|${aClub.primaryColor}|${aClub.secondaryColor ?? ''}`;
+      if (kitSig !== nextKitSig) {
+        kitSig = nextKitSig;
+        const kitsClash = colorDistance(hClub.primaryColor, aClub.primaryColor) < 85;
+        const homeFill = hClub.primaryColor;
+        const homeStroke = hClub.secondaryColor || '#ffffff';
+        const awayFill = kitsClash
+          ? aClub.secondaryColor &&
+            colorDistance(hClub.primaryColor, aClub.secondaryColor) > 85
+            ? aClub.secondaryColor
+            : '#f8fafc'
+          : aClub.primaryColor;
+        const awayStroke = kitsClash
+          ? aClub.primaryColor
+          : aClub.secondaryColor || '#0f172a';
+        cachedKitColors = {
+          homeFill,
+          homeStroke,
+          homeText: getContrastText(homeFill),
+          awayFill,
+          awayStroke,
+          awayText: getContrastText(awayFill),
+        };
+      }
+      const { homeFill, homeStroke, homeText, awayFill, awayStroke, awayText } =
+        cachedKitColors;
 
       const markerR = Math.max(7.2, Math.min(10.2, width / 68));
+      const shirtFont = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
 
       const drawPlayer = (
         agentIdx: number,
         isHome: boolean,
         fill: string,
         stroke: string,
+        textColor: string,
       ) => {
         const agent = (isHome ? sim.homeAgents : sim.awayAgents)[agentIdx];
         const ix = lerp(agent.prevX, agent.x, alpha);
@@ -971,16 +1025,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
 
         // Shirt number
-        ctx.fillStyle = isGk ? '#0f172a' : getContrastText(fill);
-        ctx.font = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
+        ctx.fillStyle = isGk ? '#0f172a' : textColor;
+        ctx.font = shirtFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(agentIdx + 1), px.x, px.y + 0.5);
       };
 
       for (let i = 0; i < 11; i += 1) {
-        drawPlayer(i, true, homeFill, homeStroke);
-        drawPlayer(i, false, awayFill, awayStroke);
+        drawPlayer(i, true, homeFill, homeStroke, homeText);
+        drawPlayer(i, false, awayFill, awayStroke, awayText);
       }
 
       // Single Source of Truth ball coordinates (interpolated cleanly between physics ticks)
@@ -1232,13 +1286,30 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
       }
 
-      animId = window.requestAnimationFrame(renderFrame);
+      if (isLiveRunning && !sim.completed && !document.hidden) {
+        animId = window.requestAnimationFrame(renderFrame);
+      }
     };
 
-    animId = window.requestAnimationFrame(renderFrame);
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleFrame();
+
     return () => {
-      window.cancelAnimationFrame(animId);
+      if (animId !== 0) {
+        window.cancelAnimationFrame(animId);
+        animId = 0;
+      }
+      wakeRenderRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       ro.disconnect();
+      if (pitchCacheCanvas) {
+        pitchCacheCanvas.width = 0;
+        pitchCacheCanvas.height = 0;
+        pitchCacheCanvas = null;
+      }
     };
   }, []);
 
@@ -1304,7 +1375,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       <div
         ref={containerRef}
-        className="relative w-full h-[210px] sm:h-[240px] lg:h-[265px] xl:h-[290px] max-h-[38vh]"
+        className="relative w-full h-[210px] sm:h-[240px] lg:h-[265px] xl:h-[290px] max-h-[38dvh]"
       >
         <canvas ref={canvasRef} className="block w-full h-full" />
       </div>

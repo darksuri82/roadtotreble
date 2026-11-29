@@ -1144,7 +1144,7 @@ export function MpUclMatchPreviewModal({
                           {FORMATIONS[draftFormation]?.name ?? draftFormation}
                         </span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                         {FORMATION_LIST.map((f) => (
                           <button
                             key={f.id}
@@ -1170,7 +1170,7 @@ export function MpUclMatchPreviewModal({
                           ★ 감독 추천 · 완성도 %
                         </span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                         {TACTIC_LIST.map((t) => {
                           const isPreferred = managerPreferredTactic === t.id;
                           return (

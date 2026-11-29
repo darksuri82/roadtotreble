@@ -218,11 +218,16 @@ export function DreamMatchArena() {
       const globalBundle = buildGlobalClubForMatch(activeGlobalOpponent);
       const traitId: ManagerTraitId =
         activeGlobalOpponent.managerTraitId ?? 'big_game_hunter';
+      const rankingBoardLabel =
+        activeGlobalOpponent.boardSource === 'weekly'
+          ? '주간 TOP 10'
+          : '일일 랭킹';
       return {
         isGlobalRanking: true as const,
+        rankingBoardLabel,
         id: `global:${activeGlobalOpponent.runId}`,
         rank: activeGlobalOpponent.rank,
-        seasonLabel: `일일 랭킹 #${activeGlobalOpponent.rank}`,
+        seasonLabel: `${rankingBoardLabel} #${activeGlobalOpponent.rank}`,
         displayName: activeGlobalOpponent.clubProfile.name || activeGlobalOpponent.clubName,
         nickname: `${activeGlobalOpponent.leagueKoreanName} ${activeGlobalOpponent.finalLeagueRank}위 · ${activeGlobalOpponent.seasonScore.toLocaleString()} PTS`,
         managerName: activeGlobalOpponent.managerName,
@@ -240,6 +245,7 @@ export function DreamMatchArena() {
     }
     return {
       isGlobalRanking: false as const,
+      rankingBoardLabel: '역대 강팀',
       id: selectedHistoricalOpponent.id,
       rank: null,
       seasonLabel: selectedHistoricalOpponent.seasonLabel,
@@ -385,6 +391,76 @@ export function DreamMatchArena() {
   const handleSwapSquad = useCallback(
     (from: SlotRef, to: SlotRef) => {
       if (from.area === to.area && from.index === to.index) return;
+      const isBenchSub = from.area !== to.area;
+
+      // During live halftime / extra-time breaks, enforce sub limit & handle undo cleanly
+      if (
+        isBenchSub &&
+        liveHalftime &&
+        (liveHalftime.phase === 'halftime' ||
+          liveHalftime.phase === 'extra_time_break' ||
+          liveHalftime.phase === 'extra_time_ht')
+      ) {
+        const starterIdx = from.area === 'starter' ? from.index : to.index;
+        const benchIdx = from.area === 'bench' ? from.index : to.index;
+        const outP = starters[starterIdx];
+        const inP = bench[benchIdx];
+        if (!outP || !inP) return;
+
+        const maxSubs = liveHalftime.phase === 'halftime' ? 3 : 4;
+        const prevSubs = liveHalftime.liveSubs ?? [];
+        const subMinute =
+          liveHalftime.phase === 'halftime'
+            ? 45
+            : liveHalftime.phase === 'extra_time_break'
+              ? 90
+              : 105;
+        // Check if swapping back a sub made during this same break (undo)
+        const undoIdx = prevSubs.findIndex(
+          (s) =>
+            s.minute === subMinute &&
+            s.inPlayerId === outP.id &&
+            s.outPlayerId === inP.id,
+        );
+        if (undoIdx === -1 && liveHalftime.halftimeSubsMade >= maxSubs) {
+          return;
+        }
+        const nextStarters = [...starters];
+        const nextBench = [...bench];
+        nextStarters[starterIdx] = inP;
+        nextBench[benchIdx] = outP;
+        setStarters(nextStarters);
+        setBench(nextBench);
+
+        setLiveHalftime((prev) => {
+          if (!prev) return prev;
+          const curSubs = prev.liveSubs ?? [];
+          if (undoIdx >= 0) {
+            return {
+              ...prev,
+              halftimeSubsMade: Math.max(0, prev.halftimeSubsMade - 1),
+              liveSubs: curSubs.filter((_, i) => i !== undoIdx),
+            };
+          }
+          return {
+            ...prev,
+            halftimeSubsMade: prev.halftimeSubsMade + 1,
+            liveSubs: [
+              ...curSubs,
+              {
+                minute: subMinute,
+                outPlayerId: outP.id,
+                outPlayerName: outP.name,
+                inPlayerId: inP.id,
+                inPlayerName: inP.name,
+                slotIndex: starterIdx,
+              },
+            ],
+          };
+        });
+        return;
+      }
+
       const nextStarters = [...starters];
       const nextBench = [...bench];
       const pA =
@@ -399,63 +475,20 @@ export function DreamMatchArena() {
       else nextBench[to.index] = pA;
       setStarters(nextStarters);
       setBench(nextBench);
-
-      const isBenchSub = from.area !== to.area;
-      if (isBenchSub) {
-        const starterIdx = from.area === 'starter' ? from.index : to.index;
-        const benchIdx = from.area === 'bench' ? from.index : to.index;
-        const outP = starters[starterIdx];
-        const inP = bench[benchIdx];
-        if (outP && inP) {
-          setLiveHalftime((prev) => {
-            if (!prev) return prev;
-            const livePhase = prev.phase;
-            if (
-              livePhase !== 'halftime' &&
-              livePhase !== 'extra_time_break' &&
-              livePhase !== 'extra_time_ht'
-            ) {
-              return prev;
-            }
-            const subMinute =
-              livePhase === 'halftime'
-                ? 45
-                : livePhase === 'extra_time_break'
-                  ? 90
-                  : 105;
-            const prevSubs = prev.liveSubs ?? [];
-            return {
-              ...prev,
-              halftimeSubsMade: prev.halftimeSubsMade + 1,
-              liveSubs: [
-                ...prevSubs,
-                {
-                  minute: subMinute,
-                  outPlayerId: outP.id,
-                  outPlayerName: outP.name,
-                  inPlayerId: inP.id,
-                  inPlayerName: inP.name,
-                  slotIndex: starterIdx,
-                },
-              ],
-            };
-          });
-        }
-      }
     },
-    [starters, bench],
+    [starters, bench, liveHalftime],
   );
 
   const handleChangeFormation = useCallback(
     (nextForm: FormationId) => {
-      setFormation((prevForm) => {
-        setStarters((prev) =>
-          remapStartersForFormation(prev, prevForm, nextForm, manager.traitId),
-        );
-        return nextForm;
-      });
+      if (nextForm === formation) return;
+      const prevForm = formation;
+      setFormation(nextForm);
+      setStarters((prev) =>
+        remapStartersForFormation(prev, prevForm, nextForm, manager.traitId),
+      );
     },
-    [manager.traitId],
+    [formation, manager.traitId],
   );
 
   const handleAutoOptimize = useCallback(() => {
@@ -578,11 +611,21 @@ export function DreamMatchArena() {
     setBench(nextBench);
     setPreviewCandidate(null);
 
-    if (draft.currentSlotType === 'starter') {
-      if (draft.currentSlotIndex < 10) {
+    const nextEmptyStarter = nextStarters.findIndex((p) => p === null);
+    if (nextEmptyStarter >= 0) {
+      setDraft({
+        currentSlotType: 'starter',
+        currentSlotIndex: nextEmptyStarter,
+        hasSpun: false,
+        reels: [],
+        completed: false,
+      });
+    } else {
+      const nextEmptyBench = nextBench.findIndex((p) => p === null);
+      if (nextEmptyBench >= 0) {
         setDraft({
-          currentSlotType: 'starter',
-          currentSlotIndex: draft.currentSlotIndex + 1,
+          currentSlotType: 'bench',
+          currentSlotIndex: nextEmptyBench,
           hasSpun: false,
           reels: [],
           completed: false,
@@ -590,29 +633,13 @@ export function DreamMatchArena() {
       } else {
         setDraft({
           currentSlotType: 'bench',
-          currentSlotIndex: 0,
+          currentSlotIndex: 4,
           hasSpun: false,
           reels: [],
-          completed: false,
+          completed: true,
         });
+        setStage('tactics_room');
       }
-    } else if (draft.currentSlotIndex < 4) {
-      setDraft({
-        currentSlotType: 'bench',
-        currentSlotIndex: draft.currentSlotIndex + 1,
-        hasSpun: false,
-        reels: [],
-        completed: false,
-      });
-    } else {
-      setDraft({
-        currentSlotType: 'bench',
-        currentSlotIndex: 4,
-        hasSpun: false,
-        reels: [],
-        completed: true,
-      });
-      setStage('tactics_room');
     }
   };
 
@@ -780,7 +807,7 @@ export function DreamMatchArena() {
       ...ht,
       competition: 'ucl',
       competitionLabel: activeOpponent.isGlobalRanking
-        ? `일일 랭킹 대결 · vs ${activeOpponent.displayName}`
+        ? `${activeOpponent.rankingBoardLabel} 대결 · vs ${activeOpponent.displayName}`
         : `드림 매치 · vs ${activeOpponent.displayName}`,
       isKnockoutDecider: knockoutRules,
       phase: 'first_half',
@@ -807,7 +834,7 @@ export function DreamMatchArena() {
       ...result,
       competition: 'ucl',
       competitionLabel: activeOpponent.isGlobalRanking
-        ? `일일 랭킹 대결 · vs ${activeOpponent.displayName}`
+        ? `${activeOpponent.rankingBoardLabel} 대결 · vs ${activeOpponent.displayName}`
         : `드림 매치 · vs ${activeOpponent.displayName}`,
     };
     if (knockoutRules && result.homeGoals === result.awayGoals) {
@@ -1050,17 +1077,19 @@ export function DreamMatchArena() {
           },
           extraTimeSubIds: nextEtSubIds,
         });
+        const taggedEt1: MatchResult = {
+          ...et1Res,
+          competition: 'ucl',
+          competitionLabel: liveHalftime.competitionLabel,
+        };
         setLiveHalftime((prev) =>
           prev
             ? {
                 ...prev,
                 phase: 'extra_time',
                 homeTactic: etTactic,
-                etFirstHalfResult: {
-                  ...et1Res,
-                  competition: 'ucl',
-                  competitionLabel: prev.competitionLabel,
-                },
+                etFirstHalfResult: taggedEt1,
+                fullMatchResult: taggedEt1,
               }
             : prev,
         );
@@ -1113,10 +1142,10 @@ export function DreamMatchArena() {
         );
       },
       commitLiveMatch: (secondHalfTacticOverride) => {
+        const tacticToUse = secondHalfTacticOverride ?? activeTactic;
         let finalRes =
           liveHalftime.fullMatchResult ?? liveHalftime.etFirstHalfResult;
         if (!finalRes) {
-          const tacticToUse = secondHalfTacticOverride ?? activeTactic;
           finalRes = simulateSecondHalf({
             halftime: liveHalftime,
             homeClub: userMatchClub,
@@ -1128,7 +1157,31 @@ export function DreamMatchArena() {
               allowAutoSubs: true,
             }),
           });
-          if (knockoutRules && finalRes.homeGoals === finalRes.awayGoals) {
+        }
+        if (knockoutRules) {
+          if (
+            (liveHalftime.phase === 'extra_time' ||
+              liveHalftime.phase === 'extra_time_ht') &&
+            liveHalftime.etFirstHalfResult
+          ) {
+            finalRes = simulateExtraTimeSecondHalfAndPenalties({
+              et1Result: liveHalftime.etFirstHalfResult,
+              homeClub: userMatchClub,
+              awayClub: oppMatchBundle.club,
+              homeRoster: filledStarters,
+              awayRoster: oppMatchBundle.starters,
+              userContext: buildUserContext({
+                tactic: tacticToUse,
+                halftimeAdjusted: true,
+                liveSubs: liveHalftime.liveSubs ?? [],
+                allowAutoSubs: true,
+              }),
+              extraTimeSubIds: etSubIds,
+            });
+          } else if (
+            finalRes.homeGoals === finalRes.awayGoals &&
+            !finalRes.extraTime?.penalties
+          ) {
             finalRes = simulateExtraTimeAndPenalties({
               baseResult: finalRes,
               homeClub: userMatchClub,
@@ -1213,12 +1266,12 @@ export function DreamMatchArena() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-black text-white">
                 {activeOpponent.isGlobalRanking
-                  ? '일일 랭킹 · 1대1 도전 매치'
+                  ? `${activeOpponent.rankingBoardLabel} · 1대1 도전 매치`
                   : '드림 매치 · 명예의 전당 챌린지'}
               </h1>
               <span className="rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300 border border-amber-400/35">
                 {activeOpponent.isGlobalRanking
-                  ? `🌍 글로벌 #${activeOpponent.rank}위 도전`
+                  ? `🌍 ${activeOpponent.rankingBoardLabel} #${activeOpponent.rank}위 도전`
                   : `역대 ${HISTORICAL_BENCHMARK_TEAMS.length}팀 · 년도별 베스트 11 (${ERA_BEST_XI_DREAM_TEAMS.length}팀)`}
               </span>
             </div>
@@ -1236,10 +1289,10 @@ export function DreamMatchArena() {
                 closeDreamMatch();
                 openLegacyModal('global_top15');
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/12 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/12 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
             >
               <Globe className="h-3.5 w-3.5" />
-              <span>일일 랭킹 목록</span>
+              <span>{activeOpponent.rankingBoardLabel} 목록</span>
             </button>
           ) : (
             stage !== 'select_opponent' && (
@@ -1519,7 +1572,7 @@ export function DreamMatchArena() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
                     {activeOpponent.isGlobalRanking
-                      ? `🌍 일일 랭킹 · #${activeOpponent.rank}위`
+                      ? `🌍 ${activeOpponent.rankingBoardLabel} · #${activeOpponent.rank}위`
                       : '상대 역대 강팀'}
                   </span>
                   <h2 className="text-base sm:text-lg font-black text-white">
@@ -1547,9 +1600,11 @@ export function DreamMatchArena() {
                   setStage('select_opponent');
                 }
               }}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
             >
-              {activeOpponent.isGlobalRanking ? '일일 랭킹으로' : '다른 상대 고르기'}
+              {activeOpponent.isGlobalRanking
+                ? `${activeOpponent.rankingBoardLabel} 목록`
+                : '다른 상대 고르기'}
             </button>
           </div>
 
@@ -2192,7 +2247,7 @@ export function DreamMatchArena() {
               >
                 <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
                   {activeOpponent.isGlobalRanking
-                    ? `GLOBAL 일일 랭킹 #${activeOpponent.rank} · FULL TIME`
+                    ? `GLOBAL ${activeOpponent.rankingBoardLabel} #${activeOpponent.rank} · FULL TIME`
                     : 'DREAM MATCH FULL TIME'}
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black text-white">
@@ -2233,7 +2288,7 @@ export function DreamMatchArena() {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-4 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
                     >
                       <Globe className="h-3.5 w-3.5" />
-                      <span>일일 랭킹으로 돌아가기</span>
+                      <span>{activeOpponent.rankingBoardLabel} 목록으로</span>
                     </button>
                   ) : (
                     <>

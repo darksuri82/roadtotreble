@@ -160,6 +160,10 @@ const TurnTimer = memo(function TurnTimer({
     now: 0,
   });
   const firedRef = useRef<string | null>(null);
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
 
   useEffect(() => {
     const start = Date.now();
@@ -172,14 +176,14 @@ const TurnTimer = memo(function TurnTimer({
       setState((prev) => (prev.key === turnKey ? { ...prev, now } : prev));
       if (now - start >= turnSec * 1000 && firedRef.current !== turnKey) {
         firedRef.current = turnKey;
-        onExpire(turnKey);
+        onExpireRef.current(turnKey);
       }
     }, 250);
     return () => {
       window.clearTimeout(boot);
       window.clearInterval(interval);
     };
-  }, [turnKey, turnSec, onExpire]);
+  }, [turnKey, turnSec]);
 
   const remaining =
     state.key === turnKey
@@ -256,16 +260,14 @@ export function MpLeagueDraftBoard({
   const rouletteClubCount = order.length >= 3 ? 4 : 3;
 
   const toggleTurnSound = useCallback(() => {
-    setTurnSoundOn((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(TURN_SOUND_STORAGE_KEY, next ? 'on' : 'off');
-      } catch {
-        // Ignore storage write errors
-      }
-      return next;
-    });
-  }, []);
+    const next = !turnSoundOn;
+    try {
+      window.localStorage.setItem(TURN_SOUND_STORAGE_KEY, next ? 'on' : 'off');
+    } catch {
+      // Ignore storage write errors
+    }
+    setTurnSoundOn(next);
+  }, [turnSoundOn]);
 
   // Subtle non-blocking turn cue (tab focus + brief top pill + border pulse + optional soft chime)
   const myTurnCueId = isMyTurn && !draftFinished ? `${generation}:${pickNo}` : null;
@@ -275,7 +277,6 @@ export function MpLeagueDraftBoard({
       return;
     }
     if (prevTurnCueRef.current === myTurnCueId) return;
-    prevTurnCueRef.current = myTurnCueId;
 
     const msg =
       iAmSpinner && pickNo % Math.max(1, order.length) === 0
@@ -283,6 +284,7 @@ export function MpLeagueDraftBoard({
         : '내 차례 · 선수를 지명하세요';
 
     const tStart = window.setTimeout(() => {
+      prevTurnCueRef.current = myTurnCueId;
       setActiveTabPlayerId(playerId);
       setTurnToast(msg);
       setTurnPulse(true);
@@ -458,7 +460,7 @@ export function MpLeagueDraftBoard({
             playerId,
             reason: 'pick',
           });
-        } else if (res.outcome === 'error') {
+        } else if (res.outcome === 'error' || res.outcome === 'conflict') {
           submittedTurnKeyRef.current = null;
         }
         setPreviewCandidate(null);
@@ -914,7 +916,7 @@ export function MpLeagueDraftBoard({
 
       <DraftBudgetBar
         players={[...board.starters, ...board.bench]}
-        previewPlayer={previewCandidate}
+        previewPlayer={activePreview}
         compact
       />
 

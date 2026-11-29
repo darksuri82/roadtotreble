@@ -756,7 +756,7 @@ export function MpLeagueTransferModal({
     >
       <div className="modal-panel flex flex-col w-full max-w-6xl overflow-hidden rounded-2xl border border-slate-800 bg-[#0e1522] shadow-2xl">
         {/* Top Header — matches original TransferMarketModal.tsx */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#090f19] px-4 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#090f19] px-4 py-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/12 text-sky-300">
               <ArrowLeftRight className="h-4 w-4" />
@@ -2575,7 +2575,7 @@ export function MpLeagueTransferModal({
 
         {/* Sticky Bottom Bar for Counter-Offer Submission */}
         {activeTab === 'offers' && activeOffer && (
-          <div className="border-t border-slate-800 bg-[#090f19] px-4 py-2.5 space-y-2">
+          <div className="shrink-0 border-t border-slate-800 bg-[#090f19] px-4 py-2.5 space-y-2">
             <CashSweetenerControl
               availableCashM={availableCashM}
               cashOfferM={clampedCashOfferM}
@@ -2652,7 +2652,7 @@ export function MpLeagueTransferModal({
       {/* Accidental Close Confirmation Guard — identical to original TransferMarketModal */}
       {confirmCloseOpen && (
         <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 p-4">
-          <div className="modal-panel w-full max-w-sm rounded-2xl border border-slate-800 bg-[#0e1522] p-5 space-y-4 shadow-2xl">
+          <div className="modal-panel modal-scroll w-full max-w-sm rounded-2xl border border-slate-800 bg-[#0e1522] p-5 space-y-4 shadow-2xl">
             <div className="space-y-1">
               <h3 className="text-sm font-black text-white">이적시장을 끝내시겠습니까?</h3>
               <p className="text-xs text-slate-400">

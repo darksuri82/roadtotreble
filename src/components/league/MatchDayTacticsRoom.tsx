@@ -94,6 +94,7 @@ interface MatchDayTacticsRoomProps {
   } | null;
   tacticalHistory?: readonly TacticalHistoryEntry[];
   staffCoachId?: StaffCoachId | null;
+  missionHighlightPlayerIds?: Set<string>;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -163,6 +164,7 @@ export function MatchDayTacticsRoom({
   firstLegBanner = null,
   tacticalHistory,
   staffCoachId = null,
+  missionHighlightPlayerIds,
   children,
 }: MatchDayTacticsRoomProps) {
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -1063,6 +1065,7 @@ export function MatchDayTacticsRoom({
               showStaffCoachBadge={false}
               tactic={activeTactic}
               selectedSlot={locked ? null : selectedSlot}
+              missionHighlightPlayerIds={missionHighlightPlayerIds}
               onSlotClick={locked ? undefined : handleSlotClick}
               onSlotSwap={
                 locked
@@ -1093,6 +1096,7 @@ export function MatchDayTacticsRoom({
                 showStaffCoachBadge={false}
                 tactic={activeTactic}
                 selectedSlot={locked ? null : selectedSlot}
+                missionHighlightPlayerIds={missionHighlightPlayerIds}
                 onSlotClick={locked ? undefined : handleSlotClick}
                 onSlotSwap={
                   locked

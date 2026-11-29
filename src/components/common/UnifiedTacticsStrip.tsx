@@ -72,20 +72,20 @@ export function UnifiedTacticsStrip({
             aria-label="전술 지표 안내 열기"
             aria-expanded={helpOpen}
             title="완성도 · 5대 구역 지표 안내"
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
               helpOpen
                 ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
                 : 'border-slate-700/80 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
             }`}
           >
-            <HelpCircle className="w-3 h-3" />
+            <HelpCircle className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
       {/* Compact On-Demand ? Explanation Panel (Zero clutter when closed) */}
       {helpOpen && (
-        <div className="rounded-lg border border-slate-700/80 bg-[#0d1420] px-3 py-2.5 text-[11px] text-slate-300 space-y-2">
+        <div className="rounded-lg border border-slate-700/80 bg-[#0d1420] px-3 py-2.5 text-[11px] text-slate-300 space-y-2 break-keep">
           <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold text-slate-100 text-[11px]">
               통합 전술 지표 안내
@@ -94,7 +94,7 @@ export function UnifiedTacticsStrip({
               type="button"
               onClick={() => setHelpOpen(false)}
               aria-label="안내 닫기"
-              className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="rounded-md p-1.5 -mr-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

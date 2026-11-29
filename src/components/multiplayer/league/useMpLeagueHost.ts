@@ -171,10 +171,21 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
 
   const forceResume = useCallback(() => {
     const p = latest.current;
+    const optMap = p.optimisticLockByPlayerRef?.current;
     for (const row of p.players) {
       const key = lockKey(row);
       if (key) ignoredLocksRef.current.add(key);
+      const optLock = optMap?.[row.player_id];
+      if (optLock) {
+        ignoredLocksRef.current.add(
+          `${row.player_id}:${optLock.reason}:${optLock.since}`,
+        );
+      }
     }
+    if (optMap) {
+      p.optimisticLockByPlayerRef!.current = {};
+    }
+    wakeTickRef.current?.();
   }, []);
 
   const wakeTickRef = useRef<(() => void) | null>(null);
@@ -195,7 +206,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
       next: MpLeagueHostState,
       squads: Record<string, MpSquadInput>,
       roomId: string,
-    ) => {
+    ): Promise<boolean> => {
       const hydratedSquads: Record<string, MpSquadInput> = {};
       for (const [cid, sq] of Object.entries(squads)) {
         hydratedSquads[cid] = hydrateMpSquadWithAwakenings(
@@ -208,22 +219,24 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         squads: hydratedSquads,
         rev: Math.max(next.rev, hostRef.current?.rev ?? 0, publishedRevRef.current) + 1,
       };
-      hostRef.current = stamped;
-      publishedRevRef.current = stamped.rev;
-      void saveHostLeagueState(stamped);
       const nextLive = buildMpLeagueLive(stamped, hydratedSquads);
       const res = await publishLeagueLive(roomId, nextLive);
       setHostError(res.error);
-      if (!res.error) {
-        broadcastLeagueEvent(roomId, {
-          type: 'live_updated',
-          rev: nextLive.rev,
-          stage: nextLive.stage,
-          flowKind: nextLive.flow.kind,
-          flowKey: 'key' in nextLive.flow ? nextLive.flow.key : undefined,
-        });
-        latest.current.onHostLiveCommitted?.(nextLive);
+      if (res.error) {
+        return false;
       }
+      hostRef.current = stamped;
+      publishedRevRef.current = stamped.rev;
+      void saveHostLeagueState(stamped);
+      broadcastLeagueEvent(roomId, {
+        type: 'live_updated',
+        rev: nextLive.rev,
+        stage: nextLive.stage,
+        flowKind: nextLive.flow.kind,
+        flowKey: 'key' in nextLive.flow ? nextLive.flow.key : undefined,
+      });
+      latest.current.onHostLiveCommitted?.(nextLive);
+      return true;
     };
 
     const resolveSquads = async (
@@ -275,10 +288,10 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         },
         rev: Math.max(live.rev, publishedRevRef.current) + 1,
       });
-      publishedRevRef.current = nextLive.rev;
       const res = await publishLeagueLive(p.room.id, nextLive);
       setHostError(res.error);
       if (!res.error) {
+        publishedRevRef.current = nextLive.rev;
         broadcastLeagueEvent(p.room.id, {
           type: 'live_updated',
           rev: nextLive.rev,
@@ -796,27 +809,10 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
             });
           }
         }
-        completionTasks.push(completeLeagueAction(action.id, { ok: true }));
         batchHandledIds.push(action.id);
         changed = true;
       }
 
-      if (squadUpdates.size > 0) {
-        for (const [, entry] of squadUpdates) {
-          const row = p.players.find((r) => r.player_id === entry.playerId);
-          completionTasks.push(
-            updateLeaguePayload(p.room.id, entry.playerId, {
-              ...entry.squad,
-              setupReady: true,
-              rev: (row?.league_payload?.rev ?? 0) + 1,
-              by: 'host',
-            }),
-          );
-        }
-      }
-      if (completionTasks.length > 0) {
-        await Promise.all(completionTasks);
-      }
       if (changed) {
         if (current.flow.kind === 'auto' && st.flow.kind !== 'auto') {
           nextAutoAtRef.current = Date.now() + st.settings.autoMs;
@@ -828,7 +824,32 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
             ...batchHandledIds,
           ].slice(-24),
         };
-        await commit(current, nextSquads, p.room.id);
+        const committed = await commit(current, nextSquads, p.room.id);
+        if (!committed) {
+          for (const id of batchHandledIds) {
+            handledActionsRef.current.delete(id);
+          }
+          return false;
+        }
+        for (const id of batchHandledIds) {
+          completionTasks.push(completeLeagueAction(id, { ok: true }));
+        }
+        if (squadUpdates.size > 0) {
+          for (const [, entry] of squadUpdates) {
+            const row = p.players.find((r) => r.player_id === entry.playerId);
+            completionTasks.push(
+              updateLeaguePayload(p.room.id, entry.playerId, {
+                ...entry.squad,
+                setupReady: true,
+                rev: (row?.league_payload?.rev ?? 0) + 1,
+                by: 'host',
+              }),
+            );
+          }
+        }
+        if (completionTasks.length > 0) {
+          await Promise.all(completionTasks);
+        }
       }
       return changed;
     };
@@ -896,7 +917,17 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         const locked = p.players.some((row) => {
           const optMap = p.optimisticLockByPlayerRef?.current;
           const hasOpt = Boolean(optMap && row.player_id in optMap);
-          const effectiveLock = hasOpt ? optMap?.[row.player_id] : row.activity?.lock;
+          let effectiveLock = hasOpt ? optMap?.[row.player_id] : row.activity?.lock;
+          // Auto-reconcile stale optimistic lock if player went offline and DB has already cleared it
+          if (
+            hasOpt &&
+            effectiveLock &&
+            !row.activity?.lock &&
+            !p.onlinePlayerIds.includes(row.player_id)
+          ) {
+            delete optMap![row.player_id];
+            effectiveLock = null;
+          }
           if (!effectiveLock) return false;
           const key = `${row.player_id}:${effectiveLock.reason}:${effectiveLock.since}`;
           return !ignoredLocksRef.current.has(key);

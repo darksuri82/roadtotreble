@@ -7,7 +7,7 @@ import {
   Star,
   Tv,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import type { Club } from '../../types/league';
@@ -102,31 +102,6 @@ const DEFAULT_REGULAR_DURATION_MS = 6800; // 0' -> 90'
 const ET_BREAK_MS = 700;
 const DEFAULT_EXTRA_DURATION_MS = 2300; // 90' -> 120'
 const PENALTY_REVEAL_MS = 750;
-
-const CAST_KEYFRAMES = `
-@keyframes mplCastCardFlash {
-  0% { opacity: 0; }
-  18% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes mplCastScorePop {
-  0% { transform: scale(1); color: #fcd34d; }
-  30% { transform: scale(1.45); color: #fcd34d; }
-  100% { transform: scale(1); }
-}
-@keyframes mplCastTickerIn {
-  0% { opacity: 0; transform: translateY(6px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes mplCastLiveDot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
-}
-@keyframes mplCastReveal {
-  0% { opacity: 0; transform: scale(0.85); }
-  100% { opacity: 1; transform: scale(1); }
-}
-`;
 
 function fallbackClub(
   id: string,
@@ -228,7 +203,7 @@ function CastSide({
   );
 }
 
-function CastMatchCard({
+const CastMatchCard = memo(function CastMatchCard({
   match,
   minute,
   phase,
@@ -406,7 +381,7 @@ function CastMatchCard({
         )}
     </div>
   );
-}
+});
 
 /**
  * Computes the initial clock state for UclMulticastPopupBoardInner.
@@ -479,10 +454,10 @@ function UclMulticastPopupBoardInner({
 
   useEffect(() => {
     onLiveOverlaysRef.current = onLiveOverlays;
-  });
+  }, [onLiveOverlays]);
   useEffect(() => {
     onSettledRef.current = onSettled;
-  });
+  }, [onSettled]);
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
@@ -508,8 +483,12 @@ function UclMulticastPopupBoardInner({
       settledFiredRef.current = true;
       return;
     }
+    // Zero CPU/GPU while paused or already settled
+    if (paused || settledFiredRef.current) {
+      return;
+    }
     let rafId = 0;
-    let lastTickAt: number | null = pausedRef.current ? null : performance.now();
+    let lastTickAt: number | null = performance.now();
     let lastMin = -1;
     let lastPhase: UclCastPhase = 'regular';
     let lastRevealedPk = -1;
@@ -647,23 +626,36 @@ function UclMulticastPopupBoardInner({
       return isFinal;
     };
 
+    let watchdog = 0;
     const step = () => {
       const done = evaluate();
-      if (!done) {
-        rafId = window.requestAnimationFrame(step);
+      if (done) {
+        if (watchdog) {
+          window.clearInterval(watchdog);
+          watchdog = 0;
+        }
+        return;
       }
+      rafId = window.requestAnimationFrame(step);
     };
     rafId = window.requestAnimationFrame(step);
 
-    const watchdog = window.setInterval(() => {
-      if (evaluate()) window.clearInterval(watchdog);
+    watchdog = window.setInterval(() => {
+      if (evaluate()) {
+        window.clearInterval(watchdog);
+        watchdog = 0;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      }
     }, 350);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(watchdog);
+      if (watchdog) window.clearInterval(watchdog);
     };
-  }, [cast.key, hasExtraTime, hasPenalties, maxPkKicks, initiallySettled]);
+  }, [cast.key, hasExtraTime, hasPenalties, maxPkKicks, initiallySettled, paused]);
 
   // Publish live overlays to the shared UclBracketTree (spoiler-free until phase === 'final')
   useEffect(() => {
@@ -731,32 +723,34 @@ function UclMulticastPopupBoardInner({
 
   const { minute, phase, revealedPenKicks } = clock;
 
-  let latest: {
-    id: string;
-    minute: number;
-    scorer: string;
-    teamId: string;
-  } | null = null;
-  for (const match of cast.matches) {
-    const upTo = revealMinute(match, minute, phase);
-    match.goals.forEach((goal, idx) => {
-      if (goal.minute > upTo) return;
-      if (latest === null || goal.minute >= latest.minute) {
-        latest = {
-          id: `${match.key}-${idx}`,
-          minute: goal.minute,
-          scorer: goal.scorer,
-          teamId: goal.teamId,
-        };
-      }
-    });
-  }
-  const latestGoal = latest as {
-    id: string;
-    minute: number;
-    scorer: string;
-    teamId: string;
-  } | null;
+  const latestGoal = useMemo(() => {
+    let latest: {
+      id: string;
+      minute: number;
+      scorer: string;
+      teamId: string;
+    } | null = null;
+    for (const match of cast.matches) {
+      const upTo = revealMinute(match, minute, phase);
+      match.goals.forEach((goal, idx) => {
+        if (goal.minute > upTo) return;
+        if (latest === null || goal.minute >= latest.minute) {
+          latest = {
+            id: `${match.key}-${idx}`,
+            minute: goal.minute,
+            scorer: goal.scorer,
+            teamId: goal.teamId,
+          };
+        }
+      });
+    }
+    return latest as {
+      id: string;
+      minute: number;
+      scorer: string;
+      teamId: string;
+    } | null;
+  }, [cast.matches, minute, phase]);
 
   const running =
     phase === 'regular' ||
@@ -787,12 +781,11 @@ function UclMulticastPopupBoardInner({
       className={`overflow-hidden rounded-2xl border shadow-2xl ${
         inline
           ? 'border-sky-400/45 bg-[#0b1426]'
-          : 'modal-panel modal-scroll w-full max-w-3xl overflow-y-auto overflow-x-hidden border-sky-500/35 bg-[#0b1322]'
+          : 'modal-panel flex w-full max-w-3xl flex-col border-sky-500/35 bg-[#0b1322]'
       }`}
     >
-      <style>{CAST_KEYFRAMES}</style>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Star className="h-4 w-4 shrink-0 fill-current text-sky-300" />
           <h2 className="truncate font-display text-sm sm:text-base font-bold tracking-wide text-white">
@@ -848,7 +841,7 @@ function UclMulticastPopupBoardInner({
       {soloControls && !soloControls.hidePlaybackControls && (
         <div
           id="solo-ucl-cast-controls"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#080f1c] px-3.5 py-2 sm:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#080f1c] px-3.5 py-2 sm:px-4"
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -936,26 +929,34 @@ function UclMulticastPopupBoardInner({
 
       {/* Score cards */}
       <div
-        className={`grid grid-cols-1 gap-2 p-3 ${
-          cast.matches.length > 1 ? 'sm:grid-cols-2' : ''
-        }`}
+        className={
+          inline
+            ? ''
+            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden'
+        }
       >
-        {cast.matches.map((match) => (
-          <CastMatchCard
-            key={match.key}
-            match={match}
-            minute={minute}
-            phase={phase}
-            revealedPenKicks={revealedPenKicks}
-            clubsById={clubsById}
-            nicknameByClubId={nicknameByClubId}
-            myClubId={myClubId}
-          />
-        ))}
+        <div
+          className={`grid grid-cols-1 gap-2 p-3 ${
+            cast.matches.length > 1 ? 'sm:grid-cols-2' : ''
+          }`}
+        >
+          {cast.matches.map((match) => (
+            <CastMatchCard
+              key={match.key}
+              match={match}
+              minute={minute}
+              phase={phase}
+              revealedPenKicks={revealedPenKicks}
+              clubsById={clubsById}
+              nicknameByClubId={nicknameByClubId}
+              myClubId={myClubId}
+            />
+          ))}
+        </div>
       </div>
 
       {/* Ticker */}
-      <div className="flex items-center gap-2.5 border-t border-slate-800 bg-[#0b1018] px-3.5 py-2">
+      <div className="flex shrink-0 items-center gap-2.5 border-t border-slate-800 bg-[#0b1018] px-3.5 py-2">
         <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
           <Radio className="h-3 w-3" />
           속보
@@ -984,7 +985,7 @@ function UclMulticastPopupBoardInner({
       </div>
 
       {/* Optional Footer Slot (Solo live standings summary or Knockout boundary confirmation) */}
-      {footerSlot}
+      {footerSlot && <div className="shrink-0">{footerSlot}</div>}
     </div>
   );
 

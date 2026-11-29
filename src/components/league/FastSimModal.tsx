@@ -137,6 +137,21 @@ function FastSimModalInner({
       !season.cupChampionCelebrated,
   );
 
+  const hasPendingFfpNotice = Boolean(
+    season?.pendingFfpOpeningNotice &&
+      season.budgetState &&
+      season.budgetState.ffpTier >= 1,
+  );
+  const hasPendingStaffCoach = Boolean(
+    season?.staffCoach?.pendingSelection &&
+      season.staffCoach.offeredCoachIds.length > 0,
+  );
+  const hasPendingAwakening = Boolean(
+    season?.pendingAwakeningAlerts && season.pendingAwakeningAlerts.length > 0,
+  );
+  const hasPendingAdaptation = Boolean(
+    season?.tacticalAdaptation?.pendingAlert,
+  );
   const hasPendingInjury = Boolean(
     season?.pendingInjuryAlerts && season.pendingInjuryAlerts.length > 0,
   );
@@ -147,7 +162,14 @@ function FastSimModalInner({
 
   const hasLiveHalftime = Boolean(season?.liveHalftime);
 
-  const blockedByPopup = hasPendingInjury || hasPendingEvent || hasLiveHalftime;
+  const blockedByPopup =
+    hasPendingFfpNotice ||
+    hasPendingStaffCoach ||
+    hasPendingAwakening ||
+    hasPendingAdaptation ||
+    hasPendingInjury ||
+    hasPendingEvent ||
+    hasLiveHalftime;
 
   const reachedTransferOpen = Boolean(stopAtTransfer && season?.transferMarket.isOpen);
 
@@ -547,7 +569,7 @@ function FastSimModalInner({
                 </span>
               </div>
 
-              <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+              <div className="max-h-64 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
                 {sessionMatches.length === 0 ? (
                   <p className="py-10 text-center text-xs text-slate-500">
                     시뮬레이션 준비 중...

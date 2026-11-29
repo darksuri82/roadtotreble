@@ -274,7 +274,7 @@ export function ManagerEventModal({
             </div>
           </div>
 
-          <div className="flex justify-end border-t border-slate-800 bg-[#0b1018] px-5 py-3.5">
+          <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0b1018] px-5 py-3.5">
             <button
               type="button"
               onClick={onDismissResolution}

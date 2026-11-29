@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, BookOpen, FastForward, Sparkles, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { StoryScenarioMeta } from '../../types/storyMode';
 import { JerseySvg } from '../common/JerseySvg';
@@ -25,16 +25,28 @@ export function StoryIntroModal({
   const isFirst = slideIdx === 0;
   const isLast = slideIdx >= slides.length - 1;
 
+  useEffect(() => {
+    if (!onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   if (!current) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${meta.clubName} 스토리 프롤로그`}
+      onClick={(e) => {
+        if (onClose && e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0c121c] shadow-[0_24px_70px_-16px_rgba(0,0,0,0.95)]">
+      <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0c121c] shadow-[0_24px_70px_-16px_rgba(0,0,0,0.95)]">
         {/* Top Bar */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/90 bg-[#090e17] px-3.5 py-2.5 sm:px-5">
           <div className="flex items-center gap-2 min-w-0">

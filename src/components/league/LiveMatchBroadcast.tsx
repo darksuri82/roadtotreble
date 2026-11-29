@@ -1870,33 +1870,33 @@ export function LiveMatchBroadcast({
 
             {/* Compact Live Match Stats (100% synced with 2D sim) */}
             <div className="grid grid-cols-5 gap-1 sm:gap-1.5 text-center tabular-nums">
-              <div className="flex items-center justify-center gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
-                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500">점유</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white">
+              <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
+                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">점유</span>
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white leading-tight">
                   {liveHomePoss}:{100 - liveHomePoss}
                 </span>
               </div>
-              <div className="flex items-center justify-center gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
-                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500">xG</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-emerald-300">
+              <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
+                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">xG</span>
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-emerald-300 leading-tight">
                   {liveHomeXg.toFixed(1)}:{liveAwayXg.toFixed(1)}
                 </span>
               </div>
-              <div className="flex items-center justify-center gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
-                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500">슈팅</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white">
+              <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
+                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">슈팅</span>
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white leading-tight">
                   {liveHomeShots}:{liveAwayShots}
                 </span>
               </div>
-              <div className="flex items-center justify-center gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
-                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500">유효</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-sky-300">
+              <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
+                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">유효</span>
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-sky-300 leading-tight">
                   {liveHomeSot}:{liveAwaySot}
                 </span>
               </div>
-              <div className="flex items-center justify-center gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
-                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500">선방</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-amber-300">
+              <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-lg bg-[#111822] px-1 py-0.5 sm:px-2 sm:py-1">
+                <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">선방</span>
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-amber-300 leading-tight">
                   {liveHomeSaves}:{liveAwaySaves}
                 </span>
               </div>
@@ -2027,7 +2027,7 @@ export function LiveMatchBroadcast({
                 )}
 
                 {/* Scrollable Kick Log */}
-                <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs space-y-1">
+                <div className="max-h-36 overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs space-y-1">
                   {[...revealedKicks].reverse().map((k, idx) => (
                     <div
                       key={`pk-log-${k.round}-${k.teamId}-${idx}`}
@@ -2160,7 +2160,7 @@ export function LiveMatchBroadcast({
                     {visibleEvents.length}건
                   </span>
                 </div>
-                <div className="max-h-28 sm:max-h-44 lg:max-h-[420px] space-y-1 sm:space-y-1.5 overflow-y-auto pr-1 text-[11px] sm:text-xs">
+                <div className="max-h-28 sm:max-h-44 lg:max-h-[420px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...visibleEvents].reverse().map((ev, idx) => {
                     const evClub = clubsById[ev.teamId];
                     return (
@@ -2714,6 +2714,11 @@ export function LiveMatchBroadcast({
                   chemistry={chemistry}
                   managerTraitId={state.manager.traitId}
                   selectedSlot={override?.waitingForOpponentLabel ? null : swapPick}
+                  missionHighlightPlayerIds={
+                    'storyMode' in state && state.storyMode?.missionKeyPlayerIds?.length
+                      ? new Set(state.storyMode.missionKeyPlayerIds)
+                      : undefined
+                  }
                   staminaByPlayerId={staminaByPlayerId}
                   disabledBenchIds={subbedOutIdSet}
                   onSlotClick={
@@ -2742,7 +2747,7 @@ export function LiveMatchBroadcast({
                   {visibleEvents.length}개 이벤트
                 </span>
               </div>
-              <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-xs">
+              <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-xs">
                 {[...visibleEvents].reverse().map((ev, idx) => {
                   const evClub = clubsById[ev.teamId];
                   return (
@@ -2938,6 +2943,11 @@ export function LiveMatchBroadcast({
                 chemistry={draftChemistry}
                 managerTraitId={state.manager.traitId}
                 selectedSlot={liveSubPick}
+                missionHighlightPlayerIds={
+                  'storyMode' in state && state.storyMode?.missionKeyPlayerIds?.length
+                    ? new Set(state.storyMode.missionKeyPlayerIds)
+                    : undefined
+                }
                 staminaByPlayerId={staminaByPlayerId}
                 disabledBenchIds={draftDisabledBenchIds}
                 onSlotClick={handleDraftSlotClick}
@@ -2951,7 +2961,7 @@ export function LiveMatchBroadcast({
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-800 bg-[#0a0f17] px-5 py-3">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-800 bg-[#0a0f17] px-5 py-3">
               <button
                 type="button"
                 onClick={() => {

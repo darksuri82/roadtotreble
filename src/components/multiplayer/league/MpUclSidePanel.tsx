@@ -379,71 +379,75 @@ export function MpCupChampionPopup({
   return (
     <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/90 p-4">
       <ModalBodyLock />
-      <div className="modal-panel relative w-full max-w-md overflow-hidden rounded-2xl border border-amber-400/50 bg-[#101724] p-5 text-center shadow-2xl space-y-4">
+      <div className="modal-panel relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-amber-400/50 bg-[#101724] text-center shadow-2xl">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+          className="absolute right-3.5 top-3.5 z-10 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
           aria-label="닫기"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="flex flex-col items-center gap-2 pt-1">
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
-            <Sparkles className="w-3 h-3" />
-            {cup.meta.koreanName} 우승 확정
-          </span>
-          <PixelTrophySvg variant={getDomesticCupTrophyVariant(leagueId)} size={66} animate />
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex items-center justify-center gap-2">
-            {champHuman && (
-              <PixelManagerAvatar
-                avatar={champHuman.avatar}
-                clubPrimaryColor={champHuman.profile.primaryColor}
-                clubSecondaryColor={champHuman.profile.secondaryColor}
-                size={30}
-              />
-            )}
-            <h3 className="text-lg font-black text-white">
-              {champHuman ? champHuman.profile.name : champClub?.name ?? champId}
-            </h3>
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+          <div className="flex flex-col items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+              <Sparkles className="w-3 h-3" />
+              {cup.meta.koreanName} 우승 확정
+            </span>
+            <PixelTrophySvg variant={getDomesticCupTrophyVariant(leagueId)} size={66} animate />
           </div>
-          {champHuman && (
-            <div className="text-xs font-bold text-amber-300">
-              {champHuman.nickname} 감독 {isMe ? '· 우승 축하합니다!' : '우승'}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-center gap-2">
+              {champHuman && (
+                <PixelManagerAvatar
+                  avatar={champHuman.avatar}
+                  clubPrimaryColor={champHuman.profile.primaryColor}
+                  clubSecondaryColor={champHuman.profile.secondaryColor}
+                  size={30}
+                />
+              )}
+              <h3 className="text-lg font-black text-white">
+                {champHuman ? champHuman.profile.name : champClub?.name ?? champId}
+              </h3>
+            </div>
+            {champHuman && (
+              <div className="text-xs font-bold text-amber-300">
+                {champHuman.nickname} 감독 {isMe ? '· 우승 축하합니다!' : '우승'}
+              </div>
+            )}
+          </div>
+
+          {finalRes && (
+            <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
+              <div className="text-[10px] text-slate-500 mb-1">결승전 최종 스코어</div>
+              <div className="flex items-center justify-center gap-2">
+                <span className="truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
+                <span className="font-mono text-sm font-black text-amber-300">
+                  {finalRes.homeGoals} : {finalRes.awayGoals}
+                </span>
+                <span className="truncate">{awayClub?.name ?? finalRes.awayTeamId}</span>
+              </div>
+              {pk && (
+                <div className="mt-1 text-[11px] text-amber-300">
+                  승부차기 {pk.homePenGoals} : {pk.awayPenGoals}
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {finalRes && (
-          <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
-            <div className="text-[10px] text-slate-500 mb-1">결승전 최종 스코어</div>
-            <div className="flex items-center justify-center gap-2">
-              <span className="truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
-              <span className="font-mono text-sm font-black text-amber-300">
-                {finalRes.homeGoals} : {finalRes.awayGoals}
-              </span>
-              <span className="truncate">{awayClub?.name ?? finalRes.awayTeamId}</span>
-            </div>
-            {pk && (
-              <div className="mt-1 text-[11px] text-amber-300">
-                승부차기 {pk.homePenGoals} : {pk.awayPenGoals}
-              </div>
-            )}
-          </div>
-        )}
-
-        <button
-          id="mp-cup-champion-close-btn"
-          type="button"
-          onClick={onClose}
-          className="w-full rounded-xl bg-amber-400 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
-        >
-          확인
-        </button>
+        <div className="shrink-0 border-t border-slate-800/80 bg-[#0d1420] px-5 py-3">
+          <button
+            id="mp-cup-champion-close-btn"
+            type="button"
+            onClick={onClose}
+            className="w-full rounded-xl bg-amber-400 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+          >
+            확인
+          </button>
+        </div>
       </div>
     </div>
   );

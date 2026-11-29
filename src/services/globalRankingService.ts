@@ -14,6 +14,7 @@ import {
   reconstructHallOfFameSquad,
 } from '../engine/legacyEngine';
 import { TACTICS } from '../engine/tacticEngine';
+import { normalizeAvatarForGender } from '../components/common/PixelManagerAvatar';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
 import type {
   FormationId,
@@ -290,6 +291,11 @@ export function compareGlobalRankingEntries(
   if (b.seasonScore !== a.seasonScore) return b.seasonScore - a.seasonScore;
   if (a.isTreble !== b.isTreble) return a.isTreble ? -1 : 1;
   if (a.uclWon !== b.uclWon) return a.uclWon ? -1 : 1;
+  const aMs = Date.parse(a.achievedAt);
+  const bMs = Date.parse(b.achievedAt);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && aMs !== bMs) {
+    return aMs - bMs;
+  }
   const timeCmp = a.achievedAt.localeCompare(b.achievedAt);
   if (timeCmp !== 0) return timeCmp;
   return a.id.localeCompare(b.id);
@@ -308,9 +314,9 @@ export function sortGlobalRankingEntries<
 }
 
 /**
- * Pure mirror of the PostgreSQL `submit_global_hof_ranking` Top-15 cap & auto-prune rules.
- * Excludes all pre-v9.0 entries from ranking & cutoff, keeps at most 15 v9.0+ entries,
- * prevents duplicate `runId`, and prunes rank 16+.
+ * Pure mirror of the PostgreSQL `submit_global_hof_ranking` Daily TOP 20 cap & auto-prune rules.
+ * Excludes all pre-v9.0 entries from ranking & cutoff, keeps at most 20 v9.0+ entries,
+ * prevents duplicate `runId`, and prunes rank 21+.
  */
 export function applyTop15RankingLogic(
   existing: readonly GlobalHofRankingEntry[],
@@ -339,7 +345,7 @@ export function applyTop15RankingLogic(
         cutoffScore: existingCutoff,
         totalCount: orderedExisting.length,
         prunedCount: 0,
-        error: 'v9.0 이전 구버전 기록은 글로벌 TOP 15에 등록할 수 없습니다.',
+        error: 'v9.0 이전 구버전 기록은 일일·주간 글로벌 랭킹에 등록할 수 없습니다.',
       },
     };
   }
@@ -548,7 +554,7 @@ function rebuildPlayerFromSnapshot(
             : Math.max(40, ovr - 28),
     stamina: typeof snap.stamina === 'number' ? snap.stamina : 84,
     playstyles,
-    scoutNote: '글로벌 TOP 15 랭킹 스쿼드 복원 선수',
+    scoutNote: '글로벌 랭킹 스쿼드 복원 선수',
     isLegend: Boolean(snap.isLegend),
     ...(snap.isGenerated ? { isGenerated: true } : {}),
   };
@@ -770,6 +776,8 @@ export interface RawGlobalRankingRow {
   achieved_at: string;
 }
 
+const GLOBAL_HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
 function sanitizeClubProfile(
   raw: unknown,
   fallbackName: string,
@@ -787,17 +795,17 @@ function sanitizeClubProfile(
     VALID_PATTERNS.has(obj.pattern as JerseyPattern)
       ? (obj.pattern as JerseyPattern)
       : 'solid';
+  const rawPrimary =
+    typeof obj.primaryColor === 'string' ? obj.primaryColor.trim() : '';
+  const rawSecondary =
+    typeof obj.secondaryColor === 'string' ? obj.secondaryColor.trim() : '';
   return {
     name,
     shortName,
-    primaryColor:
-      typeof obj.primaryColor === 'string' && obj.primaryColor
-        ? obj.primaryColor
-        : '#10b981',
-    secondaryColor:
-      typeof obj.secondaryColor === 'string' && obj.secondaryColor
-        ? obj.secondaryColor
-        : '#f8fafc',
+    primaryColor: GLOBAL_HEX_COLOR_RE.test(rawPrimary) ? rawPrimary : '#10b981',
+    secondaryColor: GLOBAL_HEX_COLOR_RE.test(rawSecondary)
+      ? rawSecondary
+      : '#f8fafc',
     pattern,
   };
 }
@@ -807,10 +815,10 @@ function sanitizeManagerAvatar(raw: unknown): ManagerAvatarConfig {
     raw && typeof raw === 'object'
       ? (raw as Partial<ManagerAvatarConfig>)
       : {};
-  return {
+  return normalizeAvatarForGender({
     ...DEFAULT_MANAGER_AVATAR,
     ...obj,
-  };
+  });
 }
 
 function sanitizeScoreBreakdown(
@@ -1037,7 +1045,11 @@ export function groupWeeklyDailyRankings(
     const ranked = [...(rawByDate.get(dk) ?? [])]
       .sort(compareGlobalRankingEntries)
       .slice(0, limit)
-      .map((e, idx) => ({ ...e, rank: idx + 1 }));
+      .map((e, idx) => ({
+        ...e,
+        rank: idx + 1,
+        boardSource: isToday ? ('daily' as const) : ('archive' as const),
+      }));
     const cutoffScore =
       ranked.length >= limit
         ? ranked[limit - 1].seasonScore
@@ -1059,7 +1071,7 @@ export function groupWeeklyDailyRankings(
   const weeklyEntries = [...validWeekByRunId.values()]
     .sort(compareGlobalRankingEntries)
     .slice(0, GLOBAL_WEEKLY_TOP_LIMIT)
-    .map((e, idx) => ({ ...e, rank: idx + 1 }));
+    .map((e, idx) => ({ ...e, rank: idx + 1, boardSource: 'weekly' as const }));
   const weeklyCutoffScore =
     weeklyEntries.length >= GLOBAL_WEEKLY_TOP_LIMIT
       ? weeklyEntries[GLOBAL_WEEKLY_TOP_LIMIT - 1].seasonScore
@@ -1439,7 +1451,8 @@ export function validateDailyRankingEligibility(
       reason: '기록 날짜 정보가 없는 과거 기록은 일일 랭킹에 제출할 수 없습니다.',
     };
   }
-  if (!isHofEntryFromTodayKst(entry, referenceDate)) {
+  const todayKstKey = getKstDateKey(referenceDate);
+  if (!isAchievedDateMatchingRankingDate(entry.completedAt, todayKstKey)) {
     return {
       eligible: false,
       code: 'past_date',

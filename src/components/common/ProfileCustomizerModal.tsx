@@ -9,7 +9,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import type {
   ManagerAvatarConfig,
@@ -24,6 +24,7 @@ import {
   deleteClubPreset,
   loadClubPresets,
   MAX_CLUB_PRESETS,
+  normalizeClubProfile,
   saveClubPreset,
 } from '../../utils/clubPresets';
 import { JerseySvg } from './JerseySvg';
@@ -121,11 +122,31 @@ export function ProfileCustomizerModal({
   const [avatar, setAvatar] = useState<ManagerAvatarConfig>(() =>
     normalizeAvatarForGender(initialAvatar),
   );
-  const [clubProfile, setClubProfile] = useState<UserClubProfile>({
-    ...initialClubProfile,
-  });
+  const [clubProfile, setClubProfile] = useState<UserClubProfile>(() =>
+    normalizeClubProfile(initialClubProfile),
+  );
   const [presets, setPresets] = useState<ClubPreset[]>(() => loadClubPresets());
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  const showTransientNotice = (msg: string) => {
+    setSavedNotice(msg);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      noticeTimerRef.current = null;
+      setSavedNotice(null);
+    }, 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -188,21 +209,14 @@ export function ProfileCustomizerModal({
   };
 
   const handleApplyPreset = (preset: ClubPreset) => {
-    setClubProfile({
-      name: preset.name,
-      shortName: preset.shortName,
-      primaryColor: preset.primaryColor,
-      secondaryColor: preset.secondaryColor,
-      pattern: preset.pattern,
-    });
+    setClubProfile(normalizeClubProfile(preset));
     if (preset.managerName) {
       setNickname(preset.managerName);
     }
     if (preset.managerAvatar) {
       setAvatar(normalizeAvatarForGender(preset.managerAvatar));
     }
-    setSavedNotice(`'${preset.name}' 프리셋을 불러왔습니다.`);
-    window.setTimeout(() => setSavedNotice(null), 2000);
+    showTransientNotice(`'${preset.name}' 프리셋을 불러왔습니다.`);
   };
 
   const handleSaveAsPreset = () => {
@@ -213,11 +227,11 @@ export function ProfileCustomizerModal({
       .toUpperCase()
       .slice(0, 4);
     const cleanManager = nickname.trim() || DEFAULT_MANAGER_NAME;
-    const nextClub: UserClubProfile = {
+    const nextClub: UserClubProfile = normalizeClubProfile({
       ...clubProfile,
       name: cleanName,
       shortName: cleanShort,
-    };
+    });
     setClubProfile(nextClub);
     setPresets(
       saveClubPreset(nextClub, {
@@ -225,8 +239,7 @@ export function ProfileCustomizerModal({
         avatar,
       }),
     );
-    setSavedNotice('프리셋으로 저장되었습니다.');
-    window.setTimeout(() => setSavedNotice(null), 2000);
+    showTransientNotice('프리셋으로 저장되었습니다.');
   };
 
   const handleDeletePreset = (id: string) => {
@@ -319,6 +332,8 @@ export function ProfileCustomizerModal({
                       preset.name.trim().toLowerCase() &&
                     clubProfile.primaryColor.toLowerCase() ===
                       preset.primaryColor.toLowerCase() &&
+                    clubProfile.secondaryColor.toLowerCase() ===
+                      preset.secondaryColor.toLowerCase() &&
                     clubProfile.pattern === preset.pattern;
                   return (
                     <div
@@ -726,10 +741,10 @@ export function ProfileCustomizerModal({
                       onClick={() =>
                         setClubProfile((prev) => ({ ...prev, primaryColor: hex }))
                       }
-                      className={`h-6 w-6 rounded-md border-2 transition cursor-pointer ${
+                      className={`h-7 w-7 sm:h-6 sm:w-6 rounded-md border-2 transition cursor-pointer ${
                         clubProfile.primaryColor.toLowerCase() ===
                         hex.toLowerCase()
-                          ? 'border-white scale-110 shadow'
+                          ? 'border-white shadow'
                           : 'border-slate-700 opacity-85 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -776,10 +791,10 @@ export function ProfileCustomizerModal({
                           secondaryColor: hex,
                         }))
                       }
-                      className={`h-6 w-6 rounded-md border-2 transition cursor-pointer ${
+                      className={`h-7 w-7 sm:h-6 sm:w-6 rounded-md border-2 transition cursor-pointer ${
                         clubProfile.secondaryColor.toLowerCase() ===
                         hex.toLowerCase()
-                          ? 'border-white scale-110 shadow'
+                          ? 'border-white shadow'
                           : 'border-slate-700 opacity-85 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: hex }}

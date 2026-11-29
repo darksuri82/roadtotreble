@@ -123,7 +123,7 @@ export function MatchDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-[#0a1019] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-[#0a1019] px-5 py-3.5">
           <div className="flex items-center gap-2 min-w-0">
             <Activity className="h-4 w-4 text-emerald-400 shrink-0" />
             <span className="truncate text-sm font-extrabold text-white">
@@ -142,7 +142,7 @@ export function MatchDetailModal({
 
         {/* Optional 2-Leg Aggregate & Leg Switcher for UCL Ties */}
         {tie && tie.stage !== 'final' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#101928] px-5 py-2.5 text-xs">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#101928] px-5 py-2.5 text-xs">
             <div className="flex items-center gap-2">
               <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
                 1·2차전 합산
@@ -445,7 +445,7 @@ export function MatchDetailModal({
           </div>
 
           {subTab === 'overview' ? (
-            <div className="max-h-56 overflow-y-auto space-y-1 rounded-xl border border-slate-800 bg-[#090e16] p-3 text-xs">
+            <div className="max-h-56 overflow-y-auto overscroll-contain touch-pan-y space-y-1 rounded-xl border border-slate-800 bg-[#090e16] p-3 text-xs">
               {allEvents.map((ev, idx) => {
                 const evClub = clubsById[ev.teamId];
                 return (

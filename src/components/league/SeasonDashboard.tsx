@@ -210,11 +210,14 @@ export function SeasonDashboard() {
   const isTransferOpen = Boolean(season?.transferMarket.isOpen);
   useEffect(() => {
     const wasOpen = prevTransferOpenRef.current;
-    prevTransferOpenRef.current = isTransferOpen;
     if (wasOpen && !isTransferOpen && skipFlowState === 'paused_for_transfer') {
-      const t = window.setTimeout(() => setSkipFlowState('prompt_resume'), 0);
+      const t = window.setTimeout(() => {
+        prevTransferOpenRef.current = isTransferOpen;
+        setSkipFlowState('prompt_resume');
+      }, 0);
       return () => window.clearTimeout(t);
     }
+    prevTransferOpenRef.current = isTransferOpen;
   }, [isTransferOpen, skipFlowState]);
 
   const pendingCupStage = season?.cup?.pendingStage ?? null;
@@ -342,19 +345,23 @@ export function SeasonDashboard() {
   }, [liveAutoActive, liveTickerPlaying, tacticEditMode, markTacticModified]);
 
   useEffect(() => {
+    let scrollTimer: number | null = null;
     const handleGoToTactics = () => {
       if (liveAutoActive) {
         startTacticEdit();
         setLiveAutoUserPaused(true);
       }
       setActiveTab('squad');
-      window.setTimeout(() => {
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        scrollTimer = null;
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }, 60);
     };
     window.addEventListener('rtt:go-to-tactics', handleGoToTactics);
     return () => {
       window.removeEventListener('rtt:go-to-tactics', handleGoToTactics);
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
     };
   }, [liveAutoActive, startTacticEdit]);
 
@@ -410,8 +417,8 @@ export function SeasonDashboard() {
       return;
     }
     if (season.currentRound >= season.totalRounds && !pendingCupNode) {
-      liveAutoNeedsPromptRef.current = null;
       const stopT = window.setTimeout(() => {
+        liveAutoNeedsPromptRef.current = null;
         setLiveAutoIntermissionMs(null);
         setLiveAutoActive(false);
       }, 0);
@@ -420,8 +427,8 @@ export function SeasonDashboard() {
     // After direct cup/2D play, transfer window, or injury handling, ask user whether to continue or stay paused
     if (liveAutoNeedsPromptRef.current !== null) {
       const reason = liveAutoNeedsPromptRef.current;
-      liveAutoNeedsPromptRef.current = null;
       const promptT = window.setTimeout(() => {
+        liveAutoNeedsPromptRef.current = null;
         setLiveAutoIntermissionMs(null);
         setLiveAutoResumePrompt(reason);
       }, 80);
@@ -842,7 +849,7 @@ export function SeasonDashboard() {
           </div>
 
           {/* 5-Tab Clean Navigation */}
-          <nav className="grid grid-cols-5 gap-1 rounded-xl border border-slate-800 bg-[#0b1018] p-1">
+          <nav className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018] p-1 sm:grid sm:grid-cols-5">
             {navTabs.map((t) => {
               const active = activeTab === t.id;
               return (
@@ -850,7 +857,7 @@ export function SeasonDashboard() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-1 py-1.5 sm:px-2 sm:py-2 text-[10px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation ${
+                  className={`inline-flex shrink-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 sm:px-2 sm:py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                     active
                       ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
                       : 'text-slate-400 border border-transparent hover:text-slate-200'
@@ -859,9 +866,9 @@ export function SeasonDashboard() {
                   <span className={`hidden sm:inline-flex ${active ? 'text-emerald-300' : ''}`}>
                     {t.icon}
                   </span>
-                  <span className="truncate">{t.label}</span>
+                  <span>{t.label}</span>
                   {t.badge && (
-                    <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8px] font-extrabold text-amber-200">
+                    <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200">
                       {t.badge}
                     </span>
                   )}
@@ -1064,6 +1071,11 @@ export function SeasonDashboard() {
                 managerTraitId={state.manager.traitId}
                 tacticalHistory={season.tacticalAdaptation?.history}
                 staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                missionHighlightPlayerIds={
+                  state.storyMode?.missionKeyPlayerIds?.length
+                    ? new Set(state.storyMode.missionKeyPlayerIds)
+                    : undefined
+                }
                 onSelectTactic={(tId) => {
                   setNextMatchTactic(tId === season.defaultTactic ? null : tId);
                   handleIntermissionTacticTouch();
@@ -1822,11 +1834,18 @@ export function SeasonDashboard() {
       {/* Post-Transfer Skip Resume Prompt ([계속 스킵] vs [일시중지]) */}
       {skipFlowState === 'prompt_resume' &&
         !season.transferMarket.isOpen &&
+        !hasPendingFfpNotice &&
+        !hasPendingStaffCoach &&
+        !hasPendingInjury &&
+        !hasPendingAwakening &&
+        !hasPendingAdaptation &&
+        !hasPendingEvent &&
+        !uncelebratedCupWin &&
         state.phase === 'season' &&
         (season.currentRound < season.totalRounds || Boolean(pendingCupNode)) && (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">
             <ModalBodyLock />
-            <div className="modal-panel w-full max-w-sm rounded-2xl border border-slate-700 bg-[#111822] p-5 shadow-2xl space-y-4">
+            <div className="modal-panel modal-scroll w-full max-w-sm rounded-2xl border border-slate-700 bg-[#111822] p-5 shadow-2xl space-y-4">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
                   <SkipForward className="w-5 h-5" />
@@ -1876,7 +1895,7 @@ export function SeasonDashboard() {
         return (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">
             <ModalBodyLock />
-            <div className="modal-panel w-full max-w-md rounded-2xl border border-amber-400/45 bg-[#111822] p-5 shadow-2xl space-y-4">
+            <div className="modal-panel modal-scroll w-full max-w-md rounded-2xl border border-amber-400/45 bg-[#111822] p-5 shadow-2xl space-y-4">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/10">
                   <PixelTrophySvg
@@ -1937,6 +1956,8 @@ export function SeasonDashboard() {
         liveAutoResumePrompt !== null &&
         !liveTickerPlaying &&
         !hasActive2DBroadcast &&
+        !hasPendingFfpNotice &&
+        !uncelebratedCupWin &&
         !hasPendingStaffCoach &&
         !isTransferOpen &&
         !hasPendingInjury &&
@@ -1945,7 +1966,7 @@ export function SeasonDashboard() {
         !hasPendingEvent && (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">
             <ModalBodyLock />
-            <div className="modal-panel w-full max-w-sm rounded-2xl border border-slate-700 bg-[#111822] p-5 shadow-2xl space-y-4">
+            <div className="modal-panel modal-scroll w-full max-w-sm rounded-2xl border border-slate-700 bg-[#111822] p-5 shadow-2xl space-y-4">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
                   <Radio className="w-5 h-5" />

@@ -338,11 +338,15 @@ export function MpLeagueRoot({
       ...base,
       starters: base.starters.map((p) => {
         const rec = awakened[p.id];
-        return rec ? applyAwakeningToPlayer(p, rec) : p;
+        if (!rec) return p;
+        if (p.awakening && p.awakening.ovrGain === rec.ovrGain) return p;
+        return applyAwakeningToPlayer(p, rec);
       }),
       bench: base.bench.map((p) => {
         const rec = awakened[p.id];
-        return rec ? applyAwakeningToPlayer(p, rec) : p;
+        if (!rec) return p;
+        if (p.awakening && p.awakening.ovrGain === rec.ovrGain) return p;
+        return applyAwakeningToPlayer(p, rec);
       }),
     };
   }, [optimisticSquad, remotePayload, remoteRev, mine?.awakenedPlayers]);
@@ -564,6 +568,12 @@ export function MpLeagueRoot({
   useEffect(() => {
     return () => {
       if (activityRef.current.lock) {
+        broadcastLeagueEvent(room.id, {
+          type: 'player_signal',
+          playerId,
+          reason: 'activity',
+          lock: null,
+        });
         void updateLeagueActivity(room.id, playerId, {
           ...activityRef.current,
           lock: null,
