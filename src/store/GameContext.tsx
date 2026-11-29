@@ -10352,6 +10352,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       tradeHistory: state.season.transferMarket?.tradeHistory ?? [],
       storyCrisisLog: state.season.storyCrisisLog ?? null,
       managerSynergyCount,
+      seasonNumber: (state.season.seasonNumber ??
+        state.dynasty?.currentSeasonNumber ??
+        1) as 1 | 2 | 3,
+      isTitleDefense: Boolean(state.season.defendingChampionLeague),
     });
 
     const updated = archiveSeasonToHallOfFame({

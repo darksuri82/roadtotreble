@@ -1613,6 +1613,8 @@ export function SeasonSummary() {
           tradeHistory: season.transferMarket?.tradeHistory ?? [],
           storyCrisisLog: season.storyCrisisLog ?? null,
           managerSynergyCount: ratings.managerMatchedCount,
+          seasonNumber: currentSeasonNumber as 1 | 2 | 3,
+          isTitleDefense: Boolean(season.defendingChampionLeague),
         });
 
         return (
