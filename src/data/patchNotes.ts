@@ -12,14 +12,30 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v10.3.5';
+export const CURRENT_APP_VERSION = 'v10.3.6';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v10.3.6',
+    codename: '드래프트 초반 예산 소프트 캡 €900M → €850M 하향 밸런스 조정',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '집중 육성 시스템 도입에 맞춰 드래프트 초반 예산 소프트 캡을 €900M → €850M으로 하향해, 초반부터 80중후반 선발 도배를 억제하고 원석 육성과 예산 운용의 전략적 재미를 높였습니다.',
+    sections: [
+      {
+        category: '1. 드래프트 예산 소프트 캡 하향 (`budgetEngine.ts`)',
+        items: [
+          '**초반 예산 `€900M` → `€850M` (`-€50M`)**: FFP 1단계(`€851~977M`) · 2단계(`€978M+`) 경계를 앞당겨, 에이스 영입과 유망주 집중 육성 사이의 스쿼드 빌딩 트레이드오프를 강화했습니다. 절약한 잔여 예산은 기존과 동일하게 100% 시즌 이적 현금으로 이월됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v10.3.5',
     codename: '80초반(80~83) 각성 성장폭 상향 & 저OVR 포함 시너지 4선+ 필수 공명 강화',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'BALANCE',
     summary:
       'OVR 80~81(최대 +9)·82~83(최대 +7) 유망주도 각성 시 더 큰 폭으로 도약할 수 있도록 성장폭을 상향하고, 저OVR 원석이라도 연결 시너지 4선 이상을 맞춰야 본격적인 육성·각성 확률이 열리도록 4선 미만 감쇠를 한층 강화했습니다.',
     sections: [

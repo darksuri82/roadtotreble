@@ -34,12 +34,12 @@ function createSeededRng(seed = 2026): () => number {
 }
 
 describe('v9.10.0 Difficulty & Balance Patch', () => {
-  it('1) enforces €900M draft soft cap, FFP Tier 1/2 thresholds, and uncapped 100% cash carryover', () => {
-    expect(DRAFT_BUDGET_CAP_M).toBe(900);
-    expect(classifyFfpTier(900)).toBe(0);
-    expect(classifyFfpTier(901)).toBe(1);
-    expect(classifyFfpTier(1035)).toBe(1); // 900 * 1.15 = 1035
-    expect(classifyFfpTier(1036)).toBe(2);
+  it('1) enforces €850M draft soft cap, FFP Tier 1/2 thresholds, and uncapped 100% cash carryover', () => {
+    expect(DRAFT_BUDGET_CAP_M).toBe(850);
+    expect(classifyFfpTier(850)).toBe(0);
+    expect(classifyFfpTier(851)).toBe(1);
+    expect(classifyFfpTier(977)).toBe(1); // 850 * 1.15 = 977.5
+    expect(classifyFfpTier(978)).toBe(2);
 
     const lowBudgetSquad: Player[] = Array.from({ length: 16 }, (_, i) => ({
       ...ACTIVE_PLAYERS[0],

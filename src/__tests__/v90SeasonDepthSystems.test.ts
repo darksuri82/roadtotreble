@@ -132,20 +132,20 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
       ...legends, // 135
       makeActive('a1', 87), // 80
       makeActive('a2', 85), // 57
-      makeActive('a3', 86), // 69
-      makeActive('a4', 86), // 69
-      makeActive('a5', 86), // 69
-      makeActive('a6', 85), // 57
-      makeActive('a7', 85), // 57
-      makeActive('a8', 85), // 57
-      makeActive('a9', 84), // 50
-      makeActive('a10', 84), // 50
-      // 5 value bench picks (79..82)
-      makeActive('b1', 82), // 35
-      makeActive('b2', 81), // 31
-      makeActive('b3', 80), // 28
-      makeActive('b4', 79), // 24
-      makeActive('b5', 79), // 24
+      makeActive('a3', 85), // 57
+      makeActive('a4', 85), // 57
+      makeActive('a5', 84), // 50
+      makeActive('a6', 84), // 50
+      makeActive('a7', 84), // 50
+      makeActive('a8', 83), // 42
+      makeActive('a9', 82), // 35
+      makeActive('a10', 81), // 31
+      // 5 value bench picks (76..80)
+      makeActive('b1', 80), // 28
+      makeActive('b2', 79), // 24
+      makeActive('b3', 78), // 20
+      makeActive('b4', 77), // 18
+      makeActive('b5', 76), // 16
     ];
 
     const ev = evaluateSquadBudget(squad);
@@ -187,7 +187,7 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
     const tier1Squad: Player[] = Array.from({ length: 16 }, (_, i) => ({
       ...ACTIVE_PLAYERS[0],
       id: `t1-${i}`,
-      ovr: i < 10 ? 86 : 85, // 10*69 + 6*57 = 1032M (+14.7% -> Tier 1)
+      ovr: 85, // 16*57 = 912M (+7.3% over €850M -> Tier 1)
       isLegend: false,
     }));
     const tier1Eval = evaluateSquadBudget(tier1Squad);

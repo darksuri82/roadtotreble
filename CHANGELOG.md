@@ -5,6 +5,11 @@
 
 ---
 
+## v10.3.6 — 드래프트 초반 예산 소프트 캡 €900M → €850M 하향
+
+- **초반 드래프트 예산 소프트 캡 하향 (`budgetEngine.ts`, `WhatsNewModal.tsx`, `patchNotes.ts`)**:
+  - 집중 육성 시스템 도입에 따른 난이도 균형을 맞추기 위해 `DRAFT_BUDGET_CAP_M`을 `€900M` → **`€850M`**(`FFP 1단계 €851~977M` · `2단계 €978M+`)으로 하향 조정했습니다(잔여 예산 100% 이월 유지).
+
 ## v10.3.5 — 80초반(80~83) 각성 성장폭 상향 & 저OVR 포함 시너지 4선+ 필수 공명 강화
 
 - **80초반(80~83) 각성 상승폭 상향 (`awakeningEngine.ts`, `TrainingGroundTab.tsx`, `SystemGuideModal.tsx`)**:

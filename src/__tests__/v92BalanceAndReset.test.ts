@@ -90,46 +90,46 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
       isLegend: false,
     });
 
-    // 1 Legend + smart value core + bench fits comfortably inside €950M
+    // 1 Legend + smart value core + bench fits comfortably inside €850M
     const oneLegendSquad: Player[] = [
-      LEGEND_PLAYERS[0], // 135
-      makeActive('s1', 87), // 77
-      makeActive('s2', 87), // 77
-      makeActive('s3', 86), // 66
-      makeActive('s4', 86), // 66
-      makeActive('s5', 85), // 56
-      makeActive('s6', 85), // 56
-      makeActive('s7', 85), // 56
-      makeActive('s8', 84), // 49
-      makeActive('s9', 84), // 49
-      makeActive('s10', 83), // 43
-      makeActive('b1', 80), // 28
-      makeActive('b2', 79), // 24
-      makeActive('b3', 79), // 24
-      makeActive('b4', 78), // 20
-      makeActive('b5', 77), // 18
+      LEGEND_PLAYERS[0], // 130
+      makeActive('s1', 87), // 80
+      makeActive('s2', 86), // 69
+      makeActive('s3', 85), // 57
+      makeActive('s4', 85), // 57
+      makeActive('s5', 84), // 50
+      makeActive('s6', 84), // 50
+      makeActive('s7', 83), // 42
+      makeActive('s8', 82), // 35
+      makeActive('s9', 82), // 35
+      makeActive('s10', 81), // 31
+      makeActive('b1', 79), // 24
+      makeActive('b2', 78), // 20
+      makeActive('b3', 77), // 18
+      makeActive('b4', 76), // 16
+      makeActive('b5', 76), // 16
     ];
     const ev1 = evaluateSquadBudget(oneLegendSquad);
     expect(ev1.capM).toBe(DRAFT_BUDGET_CAP_M);
     expect(ev1.ffpTier).toBe(0);
     expect(ev1.remainingM).toBeGreaterThan(40);
 
-    // Stacking 3 Legends + same quality core pushes clearly into FFP pressure
+    // Stacking 3 Legends + same quality core pushes clearly into FFP Tier 1 pressure (€851..977M)
     const threeLegendSquad: Player[] = [
-      ...LEGEND_PLAYERS.slice(0, 3), // 405
-      makeActive('s1', 87), // 77
-      makeActive('s2', 87), // 77
-      makeActive('s3', 86), // 66
-      makeActive('s4', 86), // 66
-      makeActive('s5', 86), // 66
-      makeActive('s6', 85), // 56
-      makeActive('s7', 85), // 56
-      makeActive('s8', 84), // 49
-      makeActive('b1', 80), // 28
-      makeActive('b2', 79), // 24
-      makeActive('b3', 79), // 24
-      makeActive('b4', 78), // 20
-      makeActive('b5', 77), // 18
+      ...LEGEND_PLAYERS.slice(0, 3), // 390
+      makeActive('s1', 86), // 69
+      makeActive('s2', 85), // 57
+      makeActive('s3', 85), // 57
+      makeActive('s4', 84), // 50
+      makeActive('s5', 84), // 50
+      makeActive('s6', 83), // 42
+      makeActive('s7', 83), // 42
+      makeActive('s8', 82), // 35
+      makeActive('b1', 79), // 24
+      makeActive('b2', 78), // 20
+      makeActive('b3', 78), // 20
+      makeActive('b4', 77), // 18
+      makeActive('b5', 76), // 16 -> total 890M (+4.7% -> Tier 1)
     ];
     const ev3 = evaluateSquadBudget(threeLegendSquad);
     expect(ev3.ffpTier).toBeGreaterThanOrEqual(1);
@@ -561,6 +561,7 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
           customSyn[idx] = {
             ...customSyn[idx],
             neighborBonus: isHighUtil ? 3 : 0,
+            lineCount: isHighUtil ? 8 : 0,
           };
         }
         statsMap[p.id] = {

@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.5';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.6';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -99,7 +99,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1030', label: '각성·훈련장 · 인터뷰 100종', badge: '10.3.5', icon: Sparkles },
+  { id: 'v1030', label: '각성·훈련장 · 예산 €850M', badge: '10.3.6', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
@@ -246,11 +246,11 @@ export function WhatsNewModal({
                     각성 팝업·육성 리밸런싱 &amp; 인터뷰 100종 · 도트 14씬
                   </span>
                   <span className="rounded-md border border-rose-400/45 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
-                    v10.3.5 LATEST
+                    v10.3.6 LATEST
                   </span>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  영구 각성 팝업을 붉은 엠버 클라이맥스 연출로 업그레이드하고, <strong className="text-white">시너지 4선+ 필수 기준 · 80초반(+9/+7) 성장폭 상향 · 85~89 난육성 허용 · 저OVR 드문 +10 대각성 · 훈련장 직관 안내</strong>를 적용했습니다.
+                  영구 각성 팝업을 붉은 엠버 클라이맥스 연출로 업그레이드하고, <strong className="text-white">드래프트 예산 €850M 하향 · 시너지 4선+ 필수 기준 · 80초반(+9/+7) 성장폭 상향 · 85~89 난육성 허용 · 저OVR 드문 +10 대각성 · 훈련장 직관 안내</strong>를 적용했습니다.
                   감독 인터뷰·배경 도트·팀 설명·팀 스토리 다양성도 대폭 넓혔습니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">

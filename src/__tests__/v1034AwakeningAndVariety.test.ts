@@ -567,7 +567,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     expect(story.highlights.some((h) => h.tag === '후반 극장골')).toBe(true);
 
     // Release version sync
-    expect(CURRENT_APP_VERSION).toBe('v10.3.5');
+    expect(CURRENT_APP_VERSION).toBe('v10.3.6');
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
   });

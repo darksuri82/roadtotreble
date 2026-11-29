@@ -12,7 +12,7 @@ import type { Player } from '../types/player';
  *   active OVR 90 `€122M` and OVR 91 `€138M` — Superstar lower tier).
  *   Drafting 1 Classic fits comfortably under cap; stacking 2~3+ Classics creates real FFP pressure.
  */
-export const DRAFT_BUDGET_CAP_M = 900;
+export const DRAFT_BUDGET_CAP_M = 850;
 export const LEGEND_FLAT_DRAFT_COST_M = 130;
 export const FFP_TIER1_MAX_EXCESS_RATIO = 0.15; // +1% .. +15%
 export const FFP_TIER1_MAX_OVERRUN_PCT = Math.round(
