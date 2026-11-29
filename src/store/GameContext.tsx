@@ -176,6 +176,10 @@ import {
   generateRoundNewsFeed,
 } from '../engine/newsEngine';
 import {
+  generateCupStageNewsFeed,
+  mergeUsedNewsTemplateIds,
+} from '../engine/cupTitleRaceNews';
+import {
   addPlayerToAiClubRoster,
   buildDynastyHallOfFameEntryFromState,
   createInitialDynastyState,
@@ -8524,9 +8528,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         s.rivalBetrayalEvents && s.rivalBetrayalEvents.length > 0
           ? s.rivalBetrayalEvents
           : state.dynasty?.rivalBetrayalEvents ?? [];
-      const nextFeed = generateRoundNewsFeed({
+      const newsSeasonNumber = s.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
+      // v11.3.0: a Domestic Cup result must never be reported as a league round result
+      const leagueContextMatch =
+        !isUcl && s.lastUserMatch?.competition === 'cup'
+          ? s.userMatchHistory[s.userMatchHistory.length - 1] ?? null
+          : s.lastUserMatch;
+      const roundFeed = generateRoundNewsFeed({
         prevFeed: s.newsFeed,
-        seasonNumber: s.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
+        seasonNumber: newsSeasonNumber,
         round: roundNum,
         totalRounds: isUcl ? 8 : s.totalRounds,
         competition: comp,
@@ -8542,7 +8552,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         standings: s.standings,
         transferWindows: s.transferWindows,
         completedWindows: s.transferMarket.completedWindows,
-        lastUserMatch: s.lastUserMatch,
+        lastUserMatch: leagueContextMatch,
         allPlayerStats: s.allPlayerStats,
         tacticalAdaptation: s.tacticalAdaptation,
         focusedDevelopmentPlayerIds: s.focusedDevelopmentPlayerIds,
@@ -8554,7 +8564,26 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         rivalBetrayalEvents: betrayals,
         youthGraduateIds: state.dynasty?.youthGraduateIds ?? [],
         dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
+        fixtures: isUcl ? undefined : s.fixtures,
       });
+      // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
+      const nextFeed = isUcl
+        ? roundFeed
+        : generateCupStageNewsFeed({
+            prevFeed: roundFeed,
+            seasonNumber: newsSeasonNumber,
+            round: roundNum,
+            totalRounds: s.totalRounds,
+            cup: s.cup,
+            userClubName: state.userClub.name,
+            userClubPrimaryColor: state.userClub.primaryColor,
+            clubs: s.clubs,
+            aiRosters: s.aiRosters,
+            standings: s.standings,
+            squad: [...state.starters, ...state.bench].filter((p): p is Player => p !== null),
+            allPlayerStats: s.allPlayerStats,
+            dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
+          });
       if (nextFeed === s.newsFeed) return state;
       return {
         ...state,
@@ -8562,7 +8591,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ? {
               dynasty: {
                 ...state.dynasty,
-                usedNewsTemplateIds: nextFeed.usedTemplateIds.slice(-90),
+                usedNewsTemplateIds: mergeUsedNewsTemplateIds(nextFeed.usedTemplateIds),
               },
             }
           : {}),
@@ -10552,7 +10581,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const newsLastKey = state.season?.newsFeed?.lastGeneratedKey ?? '';
   useEffect(() => {
     if (state.storyMode || !state.season || newsRound <= 0) return;
-    if (state.phase !== 'season' && state.phase !== 'ucl') return;
+    // v11.3.0: also cover the final league round (title decided / final-day drama) on the season-end screen
+    const isLeagueFinalRoundEnd =
+      state.phase === 'season_end' &&
+      !state.season.ucl &&
+      newsRound >= state.season.totalRounds;
+    if (state.phase !== 'season' && state.phase !== 'ucl' && !isLeagueFinalRoundEnd) return;
     const expectedKey = `s${newsSeasonNum}-${newsIsUcl ? 'ucl' : 'league'}-r${newsRound}`;
     if (newsLastKey === expectedKey) return;
     const timer = window.setTimeout(() => {
