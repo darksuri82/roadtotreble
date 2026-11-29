@@ -1,0 +1,1350 @@
+import {
+  CUP_ARTICLE_TEMPLATES,
+  CUP_COMMENT_POOLS,
+  CUP_KIND_TONE,
+  CUP_POST_TEMPLATES,
+  LONG_LIVED_TEMPLATE_ID_PREFIXES,
+  STORY_COMMENT_VOICES,
+  TITLE_ARTICLE_TEMPLATES,
+  TITLE_COMMENT_POOLS,
+  TITLE_KIND_POST_FAMILY,
+  TITLE_KIND_TONE,
+  TITLE_POST_TEMPLATES,
+  type CupStoryContext,
+  type CupStoryKind,
+  type StoryArticleTemplate,
+  type StoryCommentTemplate,
+  type StoryCommentVoice,
+  type StoryPostTemplate,
+  type TitleRaceContext,
+  type TitleStoryKind,
+} from '../data/cupTitleRaceTemplates';
+import { COMMUNITY_HANDLES, josa } from '../data/newsTemplates';
+import type { CupMatchNode, CupStageId, DomesticCupState } from '../types/cup';
+import type {
+  CommunityBoardPost,
+  NewsCommunityComment,
+  NewsHeroVisualMeta,
+  SeasonNewsFeedState,
+  SeasonNewsItem,
+} from '../types/dynasty';
+import type {
+  Club,
+  Fixture,
+  MatchResult,
+  PlayerSeasonStats,
+  StandingRow,
+} from '../types/league';
+import type { Player } from '../types/player';
+import { USER_CLUB_ID } from './matchEngine';
+
+/**
+ * v11.3.0 — Domestic cup stage coverage & title-race (six-pointer) storytelling.
+ *
+ * - Title-race stories are built per league round inside `generateRoundNewsFeed`.
+ * - Cup stories are appended by `generateCupStageNewsFeed` whenever a cup stage is
+ *   resolved (or about to be played), using durable `cov:` markers in `usedTemplateIds`
+ *   so each stage is covered exactly once per season.
+ * - Every article/comment/post template id is tracked in the dynasty-wide used-id list.
+ */
+
+const MAX_FEED_ITEMS = 16;
+const MAX_FEED_POSTS = 16;
+const MAX_GENERAL_USED_IDS = 90;
+const MAX_LONG_LIVED_USED_IDS = 700;
+export const MAX_TITLE_RACE_ITEMS_PER_ROUND = 2;
+export const MAX_CUP_ITEMS_PER_UPDATE = 2;
+
+const CUP_STAGE_ORDER: CupStageId[] = ['r16', 'qf', 'sf', 'final'];
+const CUP_STAGE_KO: Record<CupStageId, string> = {
+  r16: '16강',
+  qf: '8강',
+  sf: '4강',
+  final: '결승',
+};
+const CUP_NEXT_STEP: Record<CupStageId, string> = {
+  r16: '8강 진출',
+  qf: '4강 진출',
+  sf: '결승 진출',
+  final: '우승',
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function stableHash(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function pickBySeed<T>(arr: readonly T[], seed: string): T {
+  return arr[stableHash(seed) % arr.length];
+}
+
+function pickHandles(seed: string, count: number): string[] {
+  const out: string[] = [];
+  let step = 0;
+  while (out.length < count && step < 80) {
+    const h = pickBySeed(COMMUNITY_HANDLES, `${seed}-h-${step}`);
+    if (!out.includes(h)) out.push(h);
+    step += 1;
+  }
+  return out;
+}
+
+export function isLongLivedNewsTemplateId(id: string): boolean {
+  return LONG_LIVED_TEMPLATE_ID_PREFIXES.some((p) => id.startsWith(p));
+}
+
+/**
+ * Merges used template id lists (oldest → newest). Ordinary ids keep the existing rolling
+ * 90-id window, while cup / title-race ids and coverage markers are kept for the whole
+ * 3-season dynasty (bounded) so those sentences never repeat until their pool is exhausted.
+ */
+export function mergeUsedNewsTemplateIds(...lists: ReadonlyArray<readonly string[] | undefined>): string[] {
+  const order: string[] = [];
+  const seen = new Set<string>();
+  // Walk newest → oldest so the most recent occurrence wins, then reverse.
+  const flat = lists.flatMap((l) => l ?? []);
+  for (let i = flat.length - 1; i >= 0; i -= 1) {
+    const id = flat[i];
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    order.push(id);
+  }
+  order.reverse();
+  const longLived = order.filter(isLongLivedNewsTemplateId).slice(-MAX_LONG_LIVED_USED_IDS);
+  const general = order.filter((id) => !isLongLivedNewsTemplateId(id)).slice(-MAX_GENERAL_USED_IDS);
+  return [...longLived, ...general];
+}
+
+/** Anti-repetition tracker shared by every builder in one generation pass. */
+export interface UsedTemplateTracker {
+  used: Set<string>;
+  /** Oldest → newest order, used for least-recently-used fallback once a pool is exhausted */
+  order: string[];
+  added: string[];
+}
+
+export function createUsedTemplateTracker(...lists: ReadonlyArray<readonly string[] | undefined>): UsedTemplateTracker {
+  const order = mergeUsedNewsTemplateIds(...lists);
+  return { used: new Set(order), order, added: [] };
+}
+
+function markUsed(tracker: UsedTemplateTracker, id: string): void {
+  tracker.used.add(id);
+  tracker.order = [...tracker.order.filter((x) => x !== id), id];
+  tracker.added.push(id);
+}
+
+/**
+ * Picks a template whose id has not been used in this dynasty. Once the whole pool is used,
+ * falls back to the least-recently-used one instead of a random repeat.
+ */
+export function pickFreshTemplate<T extends { id: string }>(
+  pool: readonly T[],
+  tracker: UsedTemplateTracker,
+  seed: string,
+): T {
+  const fresh = pool.filter((t) => !tracker.used.has(t.id));
+  let chosen: T;
+  if (fresh.length > 0) {
+    chosen = pickBySeed(fresh, seed);
+  } else {
+    const lastIdx = (t: T) => tracker.order.lastIndexOf(t.id);
+    chosen = [...pool].sort((a, b) => lastIdx(a) - lastIdx(b))[0];
+  }
+  markUsed(tracker, chosen.id);
+  return chosen;
+}
+
+function buildVoiceComments<C>(
+  pools: Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]>,
+  ctx: C,
+  tracker: UsedTemplateTracker,
+  seed: string,
+): NewsCommunityComment[] {
+  const handles = pickHandles(`${seed}-cm`, 5);
+  const out: NewsCommunityComment[] = STORY_COMMENT_VOICES.map((voice, idx) => {
+    const tpl = pickFreshTemplate(pools[voice], tracker, `${seed}-${voice}`);
+    return {
+      author: handles[idx] ?? pickBySeed(COMMUNITY_HANDLES, `${seed}-${voice}-a`),
+      text: tpl.text(ctx),
+      likes: Math.round((96 + (stableHash(`${seed}-${voice}-l`) % 260)) * (idx === 0 ? 1.3 : 1)),
+    };
+  });
+  // Occasionally a 5th voice replies to the rival fan (die-hard clap-back).
+  if (stableHash(`${seed}-reply`) % 2 === 0) {
+    const tpl = pickFreshTemplate(pools.diehard, tracker, `${seed}-reply-dh`);
+    out.splice(2, 0, {
+      author: handles[4] ?? pickBySeed(COMMUNITY_HANDLES, `${seed}-reply-a`),
+      text: `ㄴ ${tpl.text(ctx)}`,
+      likes: 48 + (stableHash(`${seed}-reply-l`) % 120),
+      isReply: true,
+    });
+  }
+  return out;
+}
+
+function instantiatePost<C>(params: {
+  template: StoryPostTemplate<C>;
+  ctx: C;
+  id: string;
+  round: number;
+  competition: 'league' | 'cup';
+  topicKey: string;
+  seed: string;
+}): CommunityBoardPost {
+  const { template, ctx, id, round, competition, topicKey, seed } = params;
+  const rawComments = template.comments(ctx);
+  const handles = pickHandles(seed, rawComments.length + 1);
+  const hotBoost = template.hotWeight === 2 ? 1.55 : 1;
+  return {
+    id,
+    round,
+    competition,
+    boardTag: template.boardTag,
+    title: template.title(ctx),
+    author: handles[0] ?? 'ㅇㅇ(223.38)',
+    body: template.body(ctx),
+    views: Math.round((2600 + (stableHash(`${seed}-v`) % 4800)) * hotBoost),
+    upvotes: Math.round((130 + (stableHash(`${seed}-u`) % 260)) * hotBoost),
+    downvotes: 6 + (stableHash(`${seed}-d`) % 38),
+    comments: rawComments.map((rc, idx) => ({
+      author: handles[idx + 1] ?? pickBySeed(COMMUNITY_HANDLES, `${seed}-cm-${idx}`),
+      text: rc.text,
+      likes: Math.round((58 + (stableHash(`${seed}-l-${idx}`) % 210)) * (idx === 0 ? 1.25 : 1)),
+      ...(rc.isReply ? { isReply: true } : {}),
+    })),
+    topicKey,
+    templateId: template.id,
+  };
+}
+
+function renderForm(form: readonly ('W' | 'D' | 'L')[] | undefined): string {
+  if (!form || form.length === 0) return '기록 없음';
+  return form
+    .slice(-5)
+    .map((f) => (f === 'W' ? '승' : f === 'D' ? '무' : '패'))
+    .join('');
+}
+
+/** Keeps the game's own table order (incl. its tie-breakers) and only sorts an unsorted input. */
+function sortStandings(rows: readonly StandingRow[]): StandingRow[] {
+  const alreadySorted = rows.every((r, i) => i === 0 || rows[i - 1].points >= r.points);
+  if (alreadySorted) return [...rows];
+  return [...rows].sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor,
+  );
+}
+
+export interface ClubStarInfo {
+  name: string;
+  id: string;
+  stat: string;
+  ovr: number;
+  position?: Player['position'];
+}
+
+/** Rival key star = top league scorer of that roster (≥1 goal), else highest OVR player. */
+export function findClubKeyStar(
+  roster: readonly Player[],
+  allPlayerStats: Record<string, PlayerSeasonStats>,
+): ClubStarInfo | null {
+  if (roster.length === 0) return null;
+  const scorers = roster
+    .map((p) => ({ p, goals: allPlayerStats[p.id]?.goals ?? 0 }))
+    .filter((x) => x.goals > 0)
+    .sort((a, b) => b.goals - a.goals || b.p.ovr - a.p.ovr);
+  if (scorers[0]) {
+    const { p, goals } = scorers[0];
+    return { name: p.name, id: p.id, stat: `리그 ${goals}골`, ovr: p.ovr, position: p.position };
+  }
+  const top = [...roster].sort((a, b) => b.ovr - a.ovr)[0];
+  return { name: top.name, id: top.id, stat: `OVR ${top.ovr}`, ovr: top.ovr, position: top.position };
+}
+
+function resultPointsFor(teamId: string, res: MatchResult): 0 | 1 | 3 {
+  const isHome = res.homeTeamId === teamId;
+  const gf = isHome ? res.homeGoals : res.awayGoals;
+  const ga = isHome ? res.awayGoals : res.homeGoals;
+  if (gf > ga) return 3;
+  if (gf === ga) return 1;
+  return 0;
+}
+
+interface PreRoundRow {
+  teamId: string;
+  teamName: string;
+  points: number;
+  goalDifference: number;
+  goalsFor: number;
+  played: number;
+}
+
+/**
+ * Reconstructs the table as it stood BEFORE `round` was played, using the real fixture
+ * results of that round (falls back to each row's latest form entry).
+ */
+export function reconstructPreRoundStandings(
+  standings: readonly StandingRow[],
+  fixtures: readonly Fixture[] | undefined,
+  round: number,
+): PreRoundRow[] {
+  const roundResults = new Map<string, MatchResult>();
+  for (const f of fixtures ?? []) {
+    if (f.round !== round || !f.played || !f.result) continue;
+    roundResults.set(f.homeTeamId, f.result);
+    roundResults.set(f.awayTeamId, f.result);
+  }
+  const rows = standings.map((row) => {
+    const res = roundResults.get(row.teamId);
+    if (res) {
+      const isHome = res.homeTeamId === row.teamId;
+      const gf = isHome ? res.homeGoals : res.awayGoals;
+      const ga = isHome ? res.awayGoals : res.homeGoals;
+      return {
+        teamId: row.teamId,
+        teamName: row.teamName,
+        points: row.points - resultPointsFor(row.teamId, res),
+        goalDifference: row.goalDifference - (gf - ga),
+        goalsFor: row.goalsFor - gf,
+        played: Math.max(0, row.played - 1),
+      };
+    }
+    const last = row.form[row.form.length - 1];
+    const fallbackRoundPlayed = row.played >= round && Boolean(last);
+    const pts = fallbackRoundPlayed ? (last === 'W' ? 3 : last === 'D' ? 1 : 0) : 0;
+    return {
+      teamId: row.teamId,
+      teamName: row.teamName,
+      points: row.points - pts,
+      goalDifference: row.goalDifference,
+      goalsFor: row.goalsFor,
+      played: fallbackRoundPlayed ? row.played - 1 : row.played,
+    };
+  });
+  return rows.sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor,
+  );
+}
+
+/**
+ * Title magic number for the leader: the combined points the leader must gain and the
+ * runner-up must drop so that the runner-up can no longer catch up (ties broken in favour
+ * of nobody, hence +1). ≤ 0 means the title is mathematically clinched.
+ */
+export function computeTitleMagicNumber(params: {
+  leaderPoints: number;
+  secondPoints: number;
+  secondPlayed: number;
+  totalRounds: number;
+}): number {
+  const secondRemaining = Math.max(0, params.totalRounds - params.secondPlayed);
+  return params.secondPoints + secondRemaining * 3 - params.leaderPoints + 1;
+}
+
+/** Round from which magic-number stories run (round 30 of 38, proportionally 27 of 34). */
+export function getMagicNumberStartRound(totalRounds: number): number {
+  return Math.max(1, Math.round((totalRounds * 30) / 38));
+}
+
+function buildArticleItem<C>(params: {
+  id: string;
+  round: number;
+  competition: 'league' | 'cup';
+  category: SeasonNewsItem['category'];
+  sourceLabel: string;
+  priority: number;
+  topicKey: string;
+  template: StoryArticleTemplate<C>;
+  ctx: C;
+  spoilerTag: string;
+  visualMeta: NewsHeroVisualMeta;
+  comments: NewsCommunityComment[];
+}): SeasonNewsItem {
+  return {
+    id: params.id,
+    round: params.round,
+    competition: params.competition,
+    category: params.category,
+    sourceLabel: params.sourceLabel,
+    priority: params.priority,
+    topicKey: params.topicKey,
+    templateId: params.template.id,
+    headline: params.template.headline(params.ctx),
+    body: params.template.body(params.ctx),
+    spoilerTag: params.spoilerTag,
+    visualMeta: params.visualMeta,
+    comments: params.comments,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TITLE RACE (six-pointer) — built per league round
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface BuildTitleRaceStoriesParams {
+  genKey: string;
+  round: number;
+  totalRounds: number;
+  userClubName: string;
+  userClubPrimaryColor: string;
+  clubs: readonly Club[];
+  aiRosters: Record<string, Player[]>;
+  standings: readonly StandingRow[];
+  fixtures?: readonly Fixture[];
+  lastUserMatch: MatchResult | null;
+  allPlayerStats: Record<string, PlayerSeasonStats>;
+  squad: readonly Player[];
+  existingItems: readonly SeasonNewsItem[];
+  tracker: UsedTemplateTracker;
+}
+
+export interface TitleRaceStoriesResult {
+  items: SeasonNewsItem[];
+  posts: CommunityBoardPost[];
+  kinds: TitleStoryKind[];
+}
+
+interface TitleCandidate {
+  kind: TitleStoryKind;
+  priority: number;
+  rivalId: string;
+  score?: string;
+  hero?: { name: string; id?: string; rating: string };
+  isWin?: boolean;
+  isLoss?: boolean;
+}
+
+const TITLE_SOURCE: Record<TitleStoryKind, string> = {
+  six_preview: '빅매치 프리뷰 · 우승 경쟁',
+  six_win: '우승 경쟁 리포트',
+  six_draw: '우승 경쟁 리포트',
+  six_loss: '우승 경쟁 리포트',
+  retake_first: '순위표 속보',
+  stretch_away: '순위표 분석',
+  chaser_closing: '순위표 분석',
+  magic_number: '우승 카운트다운',
+  title_clinched: '리그 우승 확정 속보',
+  final_day_title: '최종 라운드 속보',
+  final_day_heartbreak: '최종 라운드 속보',
+};
+
+function pointsPhrase(points: number): string {
+  return `승점 ${points}점`;
+}
+
+function describeGap(club: string, clubPts: number, rivalPts: number): { gap: number; gapTag: string; gapLine: string } {
+  const diff = clubPts - rivalPts;
+  const gap = Math.abs(diff);
+  if (diff === 0) {
+    return { gap: 0, gapTag: '승점 동률', gapLine: `두 팀은 ${pointsPhrase(clubPts)}으로 동률입니다.` };
+  }
+  return {
+    gap,
+    gapTag: `${gap}점 차`,
+    gapLine: diff > 0
+      ? `${josa(club, '이/가')} 승점 ${gap}점 앞서 있습니다.`
+      : `${josa(club, '이/가')} 승점 ${gap}점 뒤져 있습니다.`,
+  };
+}
+
+function leadTagFor(lead: number): string {
+  if (lead <= 0) return '승점 동률';
+  if (lead <= 2) return `단 ${lead}점 차`;
+  return `${lead}점 차`;
+}
+
+export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): TitleRaceStoriesResult {
+  const {
+    genKey,
+    round,
+    totalRounds,
+    userClubName,
+    userClubPrimaryColor,
+    clubs,
+    aiRosters,
+    standings,
+    fixtures,
+    lastUserMatch,
+    allPlayerStats,
+    squad,
+    existingItems,
+    tracker,
+  } = params;
+
+  const empty: TitleRaceStoriesResult = { items: [], posts: [], kinds: [] };
+  const table = sortStandings(standings);
+  if (table.length < 4 || round < 5) return empty;
+  const userIdx = table.findIndex((r) => r.teamId === USER_CLUB_ID);
+  if (userIdx < 0) return empty;
+  const userRow = table[userIdx];
+  const userRank = userIdx + 1;
+  const leader = table[0];
+  const remaining = Math.max(0, totalRounds - userRow.played);
+  const pre = reconstructPreRoundStandings(table, fixtures, round);
+  const preUserIdx = pre.findIndex((r) => r.teamId === USER_CLUB_ID);
+  const preUserRank = preUserIdx + 1;
+  const clubsById = new Map(clubs.map((c) => [c.id, c]));
+  const rankOf = (id: string) => table.findIndex((r) => r.teamId === id) + 1;
+  const preRankOf = (id: string) => pre.findIndex((r) => r.teamId === id) + 1;
+  const titleFightGap = Math.max(3, Math.min(12, remaining * 3 + 3));
+  const inTitleFight = userRank <= 4 && leader.points - userRow.points <= titleFightGap;
+  const preInTitleFight =
+    preUserRank >= 1 && preUserRank <= 4 && pre[0].points - pre[preUserIdx].points <= titleFightGap + 3;
+
+  const recentTopic = (topicKey: string, window: number) =>
+    existingItems.some((it) => it.topicKey === topicKey && round - it.round < window && round - it.round >= 0);
+
+  const candidates: TitleCandidate[] = [];
+
+  // A) Post-match reaction to a six-pointer played this round
+  const userFixture = (fixtures ?? []).find(
+    (f) =>
+      f.round === round &&
+      f.played &&
+      (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+  );
+  const playedRes: MatchResult | null =
+    userFixture?.result ??
+    (lastUserMatch &&
+    lastUserMatch.round === round &&
+    (lastUserMatch.competition ?? 'league') === 'league'
+      ? lastUserMatch
+      : null);
+  if (playedRes && preInTitleFight) {
+    const isHome = playedRes.homeTeamId === USER_CLUB_ID;
+    const oppId = isHome ? playedRes.awayTeamId : playedRes.homeTeamId;
+    const oppPreRank = preRankOf(oppId);
+    if (oppPreRank >= 1 && oppPreRank <= 4) {
+      const ug = isHome ? playedRes.homeGoals : playedRes.awayGoals;
+      const og = isHome ? playedRes.awayGoals : playedRes.homeGoals;
+      const mom = playedRes.playerRatings.find(
+        (r) => r.playerId === playedRes.momPlayerId && r.teamId === USER_CLUB_ID,
+      );
+      const bestOurs = [...playedRes.playerRatings]
+        .filter((r) => r.teamId === USER_CLUB_ID)
+        .sort((a, b) => b.rating - a.rating)[0];
+      const heroRating = mom ?? bestOurs;
+      const kind: TitleStoryKind = ug > og ? 'six_win' : ug === og ? 'six_draw' : 'six_loss';
+      candidates.push({
+        kind,
+        priority: kind === 'six_win' ? 95 : kind === 'six_loss' ? 93 : 88,
+        rivalId: oppId,
+        score: `${ug} - ${og}`,
+        hero: heroRating
+          ? { name: heroRating.playerName, id: heroRating.playerId, rating: heroRating.rating.toFixed(1) }
+          : undefined,
+        isWin: ug > og,
+        isLoss: ug < og,
+      });
+    }
+  }
+
+  // B) Situational standings stories (leader-centric)
+  const second = table[1];
+  if (userRank === 1 && second) {
+    const lead = userRow.points - second.points;
+    const preLead = preUserRank === 1 && pre[1] ? pre[0].points - pre[1].points : 0;
+    const magic = computeTitleMagicNumber({
+      leaderPoints: userRow.points,
+      secondPoints: second.points,
+      secondPlayed: second.played,
+      totalRounds,
+    });
+    const preSecond = pre.find((r) => r.teamId !== USER_CLUB_ID);
+    const preMagic =
+      preUserRank === 1 && preSecond
+        ? computeTitleMagicNumber({
+            leaderPoints: pre[preUserIdx].points,
+            secondPoints: preSecond.points,
+            secondPlayed: preSecond.played,
+            totalRounds,
+          })
+        : Number.POSITIVE_INFINITY;
+    const isFinalRound = round >= totalRounds;
+
+    if (isFinalRound && preUserRank > 1) {
+      candidates.push({ kind: 'final_day_title', priority: 108, rivalId: pre[0].teamId });
+    } else if (magic <= 0 && preMagic > 0) {
+      candidates.push({ kind: 'title_clinched', priority: 102, rivalId: second.teamId });
+    } else if (!isFinalRound && preUserRank > 1) {
+      candidates.push({ kind: 'retake_first', priority: 94, rivalId: second.teamId });
+    } else if (preUserRank === 1 && lead <= 3 && preLead - lead >= 2 && !recentTopic('trc-chaser', 3)) {
+      candidates.push({ kind: 'chaser_closing', priority: 90, rivalId: second.teamId });
+    } else if (
+      round >= getMagicNumberStartRound(totalRounds) &&
+      magic > 0 &&
+      magic <= remaining * 3 &&
+      !recentTopic('trc-magic', 3)
+    ) {
+      candidates.push({ kind: 'magic_number', priority: 90, rivalId: second.teamId });
+    } else if (preUserRank === 1 && lead >= 5 && lead - preLead >= 2 && !recentTopic('trc-stretch', 5)) {
+      candidates.push({ kind: 'stretch_away', priority: 86, rivalId: second.teamId });
+    }
+  } else if (round >= totalRounds && userRank === 2 && preUserRank === 1) {
+    candidates.push({ kind: 'final_day_heartbreak', priority: 106, rivalId: leader.teamId });
+  }
+
+  // C) Six-pointer preview for the NEXT league round
+  if (round < totalRounds && inTitleFight) {
+    const nextFixture = (fixtures ?? []).find(
+      (f) =>
+        f.round === round + 1 &&
+        !f.played &&
+        (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+    );
+    if (nextFixture) {
+      const oppId = nextFixture.homeTeamId === USER_CLUB_ID ? nextFixture.awayTeamId : nextFixture.homeTeamId;
+      const oppRank = rankOf(oppId);
+      if (oppRank >= 1 && oppRank <= 4) {
+        candidates.push({ kind: 'six_preview', priority: 92, rivalId: oppId });
+      }
+    }
+  }
+
+  if (candidates.length === 0) return empty;
+
+  const chosen = [...candidates]
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, MAX_TITLE_RACE_ITEMS_PER_ROUND);
+
+  // Shared numbers
+  const ourStar = findClubKeyStar(squad, allPlayerStats);
+  const items: SeasonNewsItem[] = [];
+  const kinds: TitleStoryKind[] = [];
+  let postFamilyKind: TitleStoryKind | null = null;
+  let postCtx: TitleRaceContext | null = null;
+
+  for (const cand of chosen) {
+    const rivalRow = table.find((r) => r.teamId === cand.rivalId);
+    if (!rivalRow) continue;
+    const rivalClub = clubsById.get(cand.rivalId);
+    const rivalName = rivalClub?.name ?? rivalRow.teamName;
+    const rivalStar = findClubKeyStar(aiRosters[cand.rivalId] ?? [], allPlayerStats);
+    const gapInfo = describeGap(userClubName, userRow.points, rivalRow.points);
+    const chaserRow = userRank === 1 ? second : leader;
+    const lead = userRank === 1 && second ? userRow.points - second.points : 0;
+    const magic =
+      userRank === 1 && second
+        ? computeTitleMagicNumber({
+            leaderPoints: userRow.points,
+            secondPoints: second.points,
+            secondPlayed: second.played,
+            totalRounds,
+          })
+        : 0;
+    const prevLeaderRow = pre[0];
+    const prevLeaderName =
+      prevLeaderRow && prevLeaderRow.teamId !== USER_CLUB_ID
+        ? clubsById.get(prevLeaderRow.teamId)?.name ?? prevLeaderRow.teamName
+        : rivalName;
+    const ctx: TitleRaceContext = {
+      club: userClubName,
+      rival: rivalName,
+      rank: userRank,
+      rivalRank: rankOf(cand.rivalId),
+      points: userRow.points,
+      rivalPoints: rivalRow.points,
+      gap: gapInfo.gap,
+      gapTag: gapInfo.gapTag,
+      gapLine: gapInfo.gapLine,
+      rivalStar: rivalStar?.name ?? rivalName,
+      rivalStarStat: rivalStar?.stat ?? `리그 ${rankOf(cand.rivalId)}위`,
+      ourStar: ourStar?.name ?? userClubName,
+      ourStarStat: ourStar?.stat ?? `리그 ${userRank}위`,
+      form: renderForm(userRow.form),
+      rivalForm: renderForm(rivalRow.form),
+      score: cand.score ?? 'VS',
+      hero: cand.hero?.name ?? ourStar?.name ?? userClubName,
+      heroRating: cand.hero?.rating ?? '7.0',
+      round,
+      matchRound: round + 1,
+      remaining,
+      magic: Math.max(0, magic),
+      chaser: chaserRow ? clubsById.get(chaserRow.teamId)?.name ?? chaserRow.teamName : rivalName,
+      lead: Math.max(0, lead),
+      leadTag: leadTagFor(lead),
+      prevLeader: prevLeaderName,
+      clinchTag: remaining > 0 ? `${remaining}경기 남기고` : '최종 라운드에서',
+    };
+    // Situational stories pivot around the chaser; six-pointers around the opponent.
+    if (cand.kind === 'final_day_heartbreak') {
+      ctx.rival = clubsById.get(leader.teamId)?.name ?? leader.teamName;
+    }
+
+    const seed = `${genKey}-trc-${cand.kind}`;
+    const template = pickFreshTemplate(TITLE_ARTICLE_TEMPLATES[cand.kind], tracker, seed);
+    const comments = buildVoiceComments(
+      TITLE_COMMENT_POOLS[TITLE_KIND_TONE[cand.kind]],
+      ctx,
+      tracker,
+      seed,
+    );
+    const rivalColor = rivalClub?.primaryColor ?? rivalRow.primaryColor ?? '#64748b';
+    const heroPlayer = cand.hero?.id ? squad.find((p) => p.id === cand.hero!.id) : undefined;
+    const starPlayer = heroPlayer ?? (ourStar ? squad.find((p) => p.id === ourStar.id) : undefined);
+    const visual = buildTitleVisual(cand, ctx, {
+      userColor: userClubPrimaryColor,
+      rivalColor,
+      player: starPlayer,
+    });
+    const topicKey =
+      cand.kind === 'magic_number'
+        ? 'trc-magic'
+        : cand.kind === 'stretch_away'
+          ? 'trc-stretch'
+          : cand.kind === 'chaser_closing'
+            ? 'trc-chaser'
+            : `trc-${cand.kind}-r${round}`;
+    items.push(
+      buildArticleItem({
+        id: `${genKey}-trc-${cand.kind}`,
+        round,
+        competition: 'league',
+        category: cand.kind === 'six_preview' ? 'tactics' : 'media',
+        sourceLabel: TITLE_SOURCE[cand.kind],
+        priority: cand.priority,
+        topicKey,
+        template,
+        ctx,
+        spoilerTag: buildTitleSpoiler(cand.kind, ctx),
+        visualMeta: visual,
+        comments,
+      }),
+    );
+    kinds.push(cand.kind);
+    if (!postFamilyKind && TITLE_KIND_POST_FAMILY[cand.kind]) {
+      postFamilyKind = cand.kind;
+      postCtx = ctx;
+    }
+  }
+
+  const posts: CommunityBoardPost[] = [];
+  if (postFamilyKind && postCtx) {
+    const family = TITLE_KIND_POST_FAMILY[postFamilyKind]!;
+    const seed = `${genKey}-trc-post-${family}`;
+    const tpl = pickFreshTemplate(TITLE_POST_TEMPLATES[family], tracker, seed);
+    posts.push(
+      instantiatePost({
+        template: tpl,
+        ctx: postCtx,
+        id: `${genKey}-post-trc-${family}`,
+        round,
+        competition: 'league',
+        topicKey: `trc-post-${family}-r${round}`,
+        seed,
+      }),
+    );
+  }
+
+  return { items, posts, kinds };
+}
+
+function buildTitleSpoiler(kind: TitleStoryKind, t: TitleRaceContext): string {
+  switch (kind) {
+    case 'six_preview':
+      return `${t.matchRound}R 우승 경쟁 맞대결 · ${t.gapTag} · 경계 ${t.rivalStar}`;
+    case 'six_win':
+    case 'six_draw':
+    case 'six_loss':
+      return `우승 경쟁 맞대결 ${t.score} · 리그 ${t.rank}위 (승점 ${t.points})`;
+    case 'retake_first':
+      return `리그 1위 탈환 · 2위 ${josa(t.chaser, '과/와')} ${t.leadTag}`;
+    case 'stretch_away':
+      return `선두 독주 · 격차 ${t.lead}점 · 남은 ${t.remaining}경기`;
+    case 'chaser_closing':
+      return `추격 허용 · ${t.chaser} ${t.leadTag}`;
+    case 'magic_number':
+      return `매직넘버 ${t.magic} · 남은 ${t.remaining}경기`;
+    case 'title_clinched':
+      return `리그 우승 확정 · 승점 ${t.points}`;
+    case 'final_day_title':
+      return `최종전 역전 우승 · 승점 ${t.points}`;
+    case 'final_day_heartbreak':
+      return `최종전 준우승 · 승점 ${t.points}`;
+    default:
+      return `리그 ${t.rank}위`;
+  }
+}
+
+function buildTitleVisual(
+  cand: TitleCandidate,
+  t: TitleRaceContext,
+  opts: { userColor: string; rivalColor: string; player?: Player },
+): NewsHeroVisualMeta {
+  const base: NewsHeroVisualMeta = {
+    kind: 'tactical_bigmatch',
+    leftLabel: t.club,
+    rightLabel: t.rival,
+    leftColor: opts.userColor,
+    rightColor: opts.rivalColor,
+    playerName: t.hero,
+    playerSeed: opts.player?.id ?? t.hero,
+    playerOvr: opts.player?.ovr,
+    playerPosition: opts.player?.position,
+  };
+  switch (cand.kind) {
+    case 'six_preview':
+      return { ...base, playerName: t.ourStar, scoreText: 'VS', badgeText: `TITLE SIX-POINTER · ${t.gapTag}` };
+    case 'six_win':
+      return { ...base, scoreText: t.score, badgeText: 'SIX-POINTER WIN · 승점 6점 승리', isWin: true };
+    case 'six_draw':
+      return { ...base, scoreText: t.score, badgeText: 'SIX-POINTER · 무승부' };
+    case 'six_loss':
+      return { ...base, kind: 'crisis_press', scoreText: t.score, badgeText: 'SIX-POINTER LOSS · 추격 허용', isLoss: true };
+    case 'retake_first':
+      return { ...base, rightLabel: t.chaser, scoreText: 'NO.1', badgeText: 'BACK ON TOP · 선두 탈환', isWin: true };
+    case 'stretch_away':
+      return { ...base, rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CLEAR AT THE TOP · ${t.lead}점 차` };
+    case 'chaser_closing':
+      return { ...base, kind: 'crisis_press', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CHASER CLOSING · ${t.leadTag}`, isLoss: true };
+    case 'magic_number':
+      return { ...base, rightLabel: t.chaser, scoreText: `M-${t.magic}`, badgeText: `MAGIC NUMBER ${t.magic}` };
+    case 'title_clinched':
+    case 'final_day_title':
+      return { ...base, kind: 'title_parade', rightLabel: 'CHAMPIONS', badgeText: 'LEAGUE CHAMPIONS · 리그 우승', isWin: true };
+    case 'final_day_heartbreak':
+      return { ...base, kind: 'crisis_press', scoreText: '2nd', badgeText: 'FINAL DAY HEARTBREAK', isLoss: true };
+    default:
+      return base;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DOMESTIC CUP — appended whenever a cup stage resolves / approaches
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface GenerateCupStageNewsParams {
+  prevFeed: SeasonNewsFeedState;
+  seasonNumber: number;
+  round: number;
+  totalRounds: number;
+  cup: DomesticCupState | null;
+  userClubName: string;
+  userClubPrimaryColor?: string;
+  clubs: readonly Club[];
+  aiRosters: Record<string, Player[]>;
+  standings: readonly StandingRow[];
+  /** Current user squad (starters + bench) — used for regulars / rotation detection */
+  squad: readonly Player[];
+  allPlayerStats: Record<string, PlayerSeasonStats>;
+  dynastyUsedTemplateIds?: string[];
+}
+
+export function cupCoverageMarker(
+  seasonNumber: number,
+  cupId: string,
+  type: 'res' | 'prev',
+  stage: CupStageId,
+): string {
+  return `cov:s${seasonNumber}:${cupId}:${type}-${stage}`;
+}
+
+/** Minimum standings gap (in places) that makes a cup result a giant killing. */
+export function getGiantKillingRankGap(leagueSize: number): number {
+  return Math.max(6, Math.round(leagueSize * 0.3));
+}
+
+export interface CupUpsetInfo {
+  winnerId: string;
+  loserId: string;
+  winnerRank: number;
+  loserRank: number;
+  rankGap: number;
+}
+
+/** Detects a giant killing: the winner sits clearly lower in the league table than the loser. */
+export function detectCupGiantKilling(
+  node: CupMatchNode,
+  standings: readonly StandingRow[],
+): CupUpsetInfo | null {
+  if (!node.played || !node.winnerId) return null;
+  const table = sortStandings(standings);
+  const loserId = node.winnerId === node.homeTeamId ? node.awayTeamId : node.homeTeamId;
+  const winnerRank = table.findIndex((r) => r.teamId === node.winnerId) + 1;
+  const loserRank = table.findIndex((r) => r.teamId === loserId) + 1;
+  if (winnerRank <= 0 || loserRank <= 0) return null;
+  // The league table must mean something before calling anything an upset
+  if ((table[winnerRank - 1]?.played ?? 0) < 3) return null;
+  const rankGap = winnerRank - loserRank;
+  if (rankGap < getGiantKillingRankGap(table.length)) return null;
+  return { winnerId: node.winnerId, loserId, winnerRank, loserRank, rankGap };
+}
+
+interface CupAmbition {
+  ambition: string;
+  trophyTag: string;
+}
+
+function computeCupAmbition(params: {
+  table: readonly StandingRow[];
+  totalRounds: number;
+  userClubName: string;
+}): CupAmbition {
+  const { table, totalRounds, userClubName } = params;
+  const userIdx = table.findIndex((r) => r.teamId === USER_CLUB_ID);
+  if (userIdx < 0) {
+    return { ambition: '트로피 하나가 시즌의 색깔을 바꿀 수 있는 무대입니다.', trophyTag: '시즌을 빛낸 트로피' };
+  }
+  const user = table[userIdx];
+  const rank = userIdx + 1;
+  const remaining = Math.max(0, totalRounds - user.played);
+  const second = table[1];
+  if (rank === 1 && second) {
+    const magic = computeTitleMagicNumber({
+      leaderPoints: user.points,
+      secondPoints: second.points,
+      secondPlayed: second.played,
+      totalRounds,
+    });
+    if (magic <= 0) {
+      return {
+        ambition: `리그 우승까지 확정한 ${josa(userClubName, '은/는')} 이번 컵 트로피로 더블을 완성하며 챔피언스리그 트레블 도전만을 남겨두게 됩니다.`,
+        trophyTag: '더블 완성, 트레블 정조준',
+      };
+    }
+    return {
+      ambition: `리그 선두(승점 ${user.points})까지 달리고 있어 더블, 나아가 챔피언스리그를 더한 트레블 시나리오도 살아 있습니다.`,
+      trophyTag: '트레블 향한 첫 퍼즐',
+    };
+  }
+  const leaderGap = table[0].points - user.points;
+  if (rank <= 4 && leaderGap <= remaining * 3) {
+    return {
+      ambition: `리그 선두와 ${leaderGap}점 차로 추격 중이라 더블의 꿈도 살아 있습니다.`,
+      trophyTag: '더블 향한 첫 단추',
+    };
+  }
+  if (rank <= 4) {
+    return {
+      ambition: `리그 ${rank}위로 챔피언스리그 진출권을 지키고 있어 유럽 무대까지 2관왕 도전을 이어갈 수 있습니다.`,
+      trophyTag: '시즌 첫 트로피 사냥',
+    };
+  }
+  return {
+    ambition: `리그 ${rank}위로 아쉬운 시즌이지만 트로피 하나가 시즌의 평가를 바꿀 수 있습니다.`,
+    trophyTag: '시즌을 구한 트로피',
+  };
+}
+
+interface CupStoryDraft {
+  kind: CupStoryKind;
+  stage: CupStageId;
+  priority: number;
+  ctx: CupStoryContext;
+  visual: NewsHeroVisualMeta;
+  spoiler: string;
+  /** Community post tone for user-involved results */
+  postTone?: 'up' | 'down';
+}
+
+function cupScoreLine(res: MatchResult, perspectiveId: string): { score: string; pens: string } {
+  const isHome = res.homeTeamId === perspectiveId;
+  const gf = isHome ? res.homeGoals : res.awayGoals;
+  const ga = isHome ? res.awayGoals : res.homeGoals;
+  const pen = res.extraTime?.penalties;
+  const pens = pen
+    ? isHome
+      ? `${pen.homePenGoals}-${pen.awayPenGoals}`
+      : `${pen.awayPenGoals}-${pen.homePenGoals}`
+    : '';
+  return { score: `${gf} - ${ga}`, pens };
+}
+
+function deciderSentence(res: MatchResult, score: string, pens: string): string {
+  if (pens) return ` 120분 동안 ${score}로 맞선 끝에 승부차기 ${pens}로 승부가 갈렸습니다.`;
+  if (res.extraTime) return ' 연장 혈투 끝에 승부가 갈렸습니다.';
+  return '';
+}
+
+export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): SeasonNewsFeedState {
+  const {
+    prevFeed,
+    seasonNumber,
+    round,
+    totalRounds,
+    cup,
+    userClubName,
+    userClubPrimaryColor = '#10b981',
+    clubs,
+    aiRosters,
+    standings,
+    squad,
+    allPlayerStats,
+    dynastyUsedTemplateIds = [],
+  } = params;
+  if (!cup) return prevFeed;
+
+  const tracker = createUsedTemplateTracker(dynastyUsedTemplateIds, prevFeed.usedTemplateIds);
+  const markersToAdd: string[] = [];
+  const table = sortStandings(standings);
+  const rankOf = (id: string) => table.findIndex((r) => r.teamId === id) + 1;
+  const clubsById = new Map(clubs.map((c) => [c.id, c]));
+  const nameOf = (id: string) =>
+    id === USER_CLUB_ID ? userClubName : clubsById.get(id)?.name ?? table.find((r) => r.teamId === id)?.teamName ?? id;
+  const colorOf = (id: string) =>
+    id === USER_CLUB_ID ? userClubPrimaryColor : clubsById.get(id)?.primaryColor ?? '#64748b';
+  const cupName = cup.meta.koreanName;
+  const ambition = computeCupAmbition({ table, totalRounds, userClubName });
+  const ourStar = findClubKeyStar(squad, allPlayerStats);
+  const userRank = Math.max(1, rankOf(USER_CLUB_ID));
+  const giantGap = getGiantKillingRankGap(table.length || 20);
+
+  const baseCtx = (stage: CupStageId, oppId: string): CupStoryContext => {
+    const oppStar = findClubKeyStar(aiRosters[oppId] ?? [], allPlayerStats);
+    const oppRank = Math.max(1, rankOf(oppId));
+    return {
+      club: userClubName,
+      cup: cupName,
+      stage: CUP_STAGE_KO[stage],
+      nextStep: CUP_NEXT_STEP[stage],
+      opp: nameOf(oppId),
+      oppRank,
+      userRank,
+      rankGap: Math.abs(userRank - oppRank),
+      score: 'VS',
+      pens: '',
+      decider: '',
+      hero: ourStar?.name ?? userClubName,
+      heroRating: '7.0',
+      ourStar: ourStar?.name ?? userClubName,
+      oppStar: oppStar?.name ?? nameOf(oppId),
+      ambition: ambition.ambition,
+      trophyTag: ambition.trophyTag,
+      rotated: 0,
+      rotatedNames: '',
+      winner: '',
+      loser: '',
+      winnerRank: 0,
+      loserRank: 0,
+    };
+  };
+
+  const drafts: CupStoryDraft[] = [];
+
+  // ── 1) RESULTS of newly resolved stages (latest fresh stage only; older uncovered stages are silently marked) ──
+  const uncoveredStages = CUP_STAGE_ORDER.filter((stage) => {
+    const matches = cup.rounds[stage] ?? [];
+    return (
+      matches.length > 0 &&
+      matches.every((m) => m.played && m.result && m.winnerId) &&
+      !tracker.used.has(cupCoverageMarker(seasonNumber, cup.meta.id, 'res', stage))
+    );
+  });
+  const latestStage = uncoveredStages[uncoveredStages.length - 1];
+  for (const stage of uncoveredStages) {
+    markersToAdd.push(cupCoverageMarker(seasonNumber, cup.meta.id, 'res', stage));
+  }
+  const latestStageIdx = latestStage ? CUP_STAGE_ORDER.indexOf(latestStage) : -1;
+  const latestIsFresh =
+    latestStage !== undefined && round - (cup.triggerRounds[latestStageIdx] ?? round) <= 4;
+
+  if (latestStage && latestIsFresh) {
+    const stage = latestStage;
+    const matches = cup.rounds[stage];
+    const userNode = matches.find(
+      (m) => m.homeTeamId === USER_CLUB_ID || m.awayTeamId === USER_CLUB_ID,
+    );
+
+    // 1a) User match story
+    if (userNode?.result) {
+      const res = userNode.result;
+      const oppId = userNode.homeTeamId === USER_CLUB_ID ? userNode.awayTeamId : userNode.homeTeamId;
+      const won = userNode.winnerId === USER_CLUB_ID;
+      const { score, pens } = cupScoreLine(res, USER_CLUB_ID);
+      const ctx = baseCtx(stage, oppId);
+      ctx.score = score;
+      ctx.pens = pens;
+      ctx.decider = deciderSentence(res, score, pens);
+      const userRatings = res.playerRatings.filter((r) => r.teamId === USER_CLUB_ID);
+      const mom = userRatings.find((r) => r.playerId === res.momPlayerId);
+      const hero = mom ?? [...userRatings].sort((a, b) => b.rating - a.rating)[0];
+      if (hero) {
+        ctx.hero = hero.playerName;
+        ctx.heroRating = hero.rating.toFixed(1);
+      }
+      // Rotation: league regulars (by starts) who did not start this cup match
+      const startThreshold = Math.max(3, Math.floor(round * 0.5));
+      const regulars = squad
+        .map((p) => ({ p, starts: allPlayerStats[p.id]?.starts ?? 0 }))
+        .filter((x) => x.starts >= startThreshold)
+        .sort((a, b) => b.starts - a.starts)
+        .slice(0, 11);
+      const cupStarterIds = new Set(userRatings.filter((r) => !r.isSub).map((r) => r.playerId));
+      const benchedRegulars = regulars
+        .filter((x) => !cupStarterIds.has(x.p.id))
+        .sort((a, b) => b.p.ovr - a.p.ovr);
+      ctx.rotated = benchedRegulars.length;
+      ctx.rotatedNames = benchedRegulars.slice(0, 2).map((x) => x.p.name).join('·');
+
+      const oppRank = ctx.oppRank;
+      const tableMeaningful = (table.find((r) => r.teamId === USER_CLUB_ID)?.played ?? 0) >= 3;
+      const underdogWin = tableMeaningful && won && userRank - oppRank >= giantGap;
+      const victim = tableMeaningful && !won && oppRank - userRank >= giantGap;
+      const rotationGamble = !won && ctx.rotated >= 3;
+      let kind: CupStoryKind | null;
+      if (stage === 'final') kind = won ? 'final_win' : 'final_loss';
+      else if (pens) kind = won ? 'shootout_win' : 'shootout_loss';
+      else if (res.extraTime) kind = won ? 'extra_time_win' : 'extra_time_loss';
+      else if (underdogWin) kind = 'giant_kill_win';
+      else if (victim) kind = rotationGamble ? 'cup_exit_rotation' : 'giant_kill_victim';
+      else if (stage === 'sf') kind = won ? 'sf_win' : 'sf_loss';
+      else if (!won) kind = rotationGamble ? 'cup_exit_rotation' : 'cup_exit';
+      else kind = null;
+      if (underdogWin || victim) ctx.rankGap = Math.abs(userRank - oppRank);
+      // A final settled on penalties shows the shootout next to the 120-minute score
+      if (pens && (kind === 'final_win' || kind === 'final_loss')) ctx.score = `${score} (PK ${pens})`;
+
+      if (kind) {
+        const priorityMap: Partial<Record<CupStoryKind, number>> = {
+          final_win: 104,
+          final_loss: 97,
+          shootout_win: 96,
+          shootout_loss: 95,
+          extra_time_win: 94,
+          extra_time_loss: 93,
+          giant_kill_win: 98,
+          giant_kill_victim: 96,
+          cup_exit_rotation: 95,
+          sf_win: 93,
+          sf_loss: 94,
+          cup_exit: 89,
+        };
+        const heroPlayer = hero ? squad.find((p) => p.id === hero.playerId) : undefined;
+        const visualBase: NewsHeroVisualMeta = {
+          kind: 'tactical_bigmatch',
+          leftLabel: userClubName,
+          rightLabel: ctx.opp,
+          leftColor: userClubPrimaryColor,
+          rightColor: colorOf(oppId),
+          scoreText: pens ? `PK ${pens}` : score,
+          playerName: ctx.hero,
+          playerSeed: heroPlayer?.id ?? ctx.hero,
+          playerOvr: heroPlayer?.ovr,
+          playerPosition: heroPlayer?.position,
+        };
+        const visual: NewsHeroVisualMeta =
+          kind === 'final_win'
+            ? { ...visualBase, kind: 'title_parade', badgeText: `${cup.meta.name.toUpperCase()} WINNERS · 우승`, isWin: true }
+            : won
+              ? {
+                  ...visualBase,
+                  kind: kind === 'giant_kill_win' ? 'big_win' : 'tactical_bigmatch',
+                  badgeText:
+                    kind === 'giant_kill_win'
+                      ? 'GIANT KILLING · 이변'
+                      : pens
+                        ? 'PENALTY SHOOTOUT · 승부차기 승리'
+                        : res.extraTime
+                          ? 'EXTRA TIME WIN · 연장 승리'
+                          : `${CUP_STAGE_KO[stage]} WIN · ${CUP_NEXT_STEP[stage]}`,
+                  isWin: true,
+                }
+              : {
+                  ...visualBase,
+                  kind: 'crisis_press',
+                  badgeText:
+                    kind === 'cup_exit_rotation'
+                      ? 'ROTATION GAMBLE FAILED · 탈락'
+                      : kind === 'giant_kill_victim'
+                        ? 'GIANT KILLED · 충격 탈락'
+                        : `${CUP_STAGE_KO[stage]} 탈락`,
+                  isLoss: true,
+                };
+        drafts.push({
+          kind,
+          stage,
+          priority: priorityMap[kind] ?? 88,
+          ctx,
+          visual,
+          spoiler: won
+            ? `${cupName} ${CUP_NEXT_STEP[stage]} · ${score}${pens ? ` (PK ${pens})` : ''}`
+            : `${cupName} ${CUP_STAGE_KO[stage]} 탈락 · ${score}${pens ? ` (PK ${pens})` : ''}`,
+          postTone: won ? 'up' : 'down',
+        });
+      }
+    }
+
+    // 1b) Notable upset among other clubs this stage
+    const otherUpsets = matches
+      .filter((m) => m.homeTeamId !== USER_CLUB_ID && m.awayTeamId !== USER_CLUB_ID)
+      .map((m) => ({ m, up: detectCupGiantKilling(m, table) }))
+      .filter((x): x is { m: CupMatchNode; up: CupUpsetInfo } => Boolean(x.up))
+      .sort((a, b) => b.up.rankGap - a.up.rankGap);
+    const topUpset = otherUpsets[0];
+    if (topUpset && topUpset.m.result && stage !== 'final') {
+      const { m, up } = topUpset;
+      const { score, pens } = cupScoreLine(m.result!, up.winnerId);
+      const ctx = baseCtx(stage, up.loserId);
+      ctx.winner = nameOf(up.winnerId);
+      ctx.loser = nameOf(up.loserId);
+      ctx.winnerRank = up.winnerRank;
+      ctx.loserRank = up.loserRank;
+      ctx.rankGap = up.rankGap;
+      ctx.score = pens ? `${score} (PK ${pens})` : score;
+      ctx.pens = pens;
+      ctx.decider = deciderSentence(m.result!, score, pens);
+      drafts.push({
+        kind: 'other_upset',
+        stage,
+        priority: 78,
+        ctx,
+        visual: {
+          kind: 'big_win',
+          leftLabel: ctx.winner,
+          rightLabel: ctx.loser,
+          leftColor: colorOf(up.winnerId),
+          rightColor: colorOf(up.loserId),
+          scoreText: pens ? `PK ${pens}` : score,
+          playerName: ctx.winner,
+          playerSeed: up.winnerId,
+          badgeText: `${cup.meta.name.toUpperCase()} UPSET · 이변`,
+        },
+        spoiler: `${cupName} ${CUP_STAGE_KO[stage]} 이변 · ${up.winnerRank}위가 ${up.loserRank}위 격파`,
+      });
+    }
+
+    // 1c) Final won by other clubs (user already out)
+    if (stage === 'final' && !userNode) {
+      const fin = matches[0];
+      if (fin?.result && fin.winnerId) {
+        const loserId = fin.winnerId === fin.homeTeamId ? fin.awayTeamId : fin.homeTeamId;
+        const { score, pens } = cupScoreLine(fin.result, fin.winnerId);
+        const ctx = baseCtx(stage, loserId);
+        ctx.winner = nameOf(fin.winnerId);
+        ctx.loser = nameOf(loserId);
+        ctx.winnerRank = Math.max(1, rankOf(fin.winnerId));
+        ctx.loserRank = Math.max(1, rankOf(loserId));
+        ctx.rankGap = Math.abs(ctx.winnerRank - ctx.loserRank);
+        ctx.score = pens ? `${score} (PK ${pens})` : score;
+        ctx.pens = pens;
+        ctx.decider = deciderSentence(fin.result, score, pens);
+        drafts.push({
+          kind: 'other_champion',
+          stage,
+          priority: 80,
+          ctx,
+          visual: {
+            kind: 'crisis_press',
+            leftLabel: userClubName,
+            rightLabel: ctx.winner,
+            leftColor: userClubPrimaryColor,
+            rightColor: colorOf(fin.winnerId),
+            scoreText: pens ? `PK ${pens}` : score,
+            playerName: ourStar?.name ?? userClubName,
+            playerSeed: ourStar?.id ?? userClubName,
+            badgeText: `${cup.meta.name.toUpperCase()} FINAL · ${ctx.winner} 우승`,
+          },
+          spoiler: `${cupName} 우승 ${ctx.winner} · 결승 ${score}${pens ? ` (PK ${pens})` : ''}`,
+        });
+      }
+    }
+  }
+
+  // ── 2) PREVIEWS for the user's upcoming semi-final / final ──
+  for (const stage of ['sf', 'final'] as const) {
+    const idx = CUP_STAGE_ORDER.indexOf(stage);
+    const matches = cup.rounds[stage] ?? [];
+    const userNode = matches.find(
+      (m) => !m.played && (m.homeTeamId === USER_CLUB_ID || m.awayTeamId === USER_CLUB_ID),
+    );
+    const marker = cupCoverageMarker(seasonNumber, cup.meta.id, 'prev', stage);
+    if (!userNode || tracker.used.has(marker)) continue;
+    const triggerRound = cup.triggerRounds[idx] ?? 99;
+    if (round < triggerRound - 1) continue;
+    markersToAdd.push(marker);
+    const oppId = userNode.homeTeamId === USER_CLUB_ID ? userNode.awayTeamId : userNode.homeTeamId;
+    const ctx = baseCtx(stage, oppId);
+    const kind: CupStoryKind = stage === 'final' ? 'final_preview' : 'sf_preview';
+    const starPlayer = ourStar ? squad.find((p) => p.id === ourStar.id) : undefined;
+    drafts.push({
+      kind,
+      stage,
+      priority: stage === 'final' ? 97 : 90,
+      ctx,
+      visual: {
+        kind: 'tactical_bigmatch',
+        leftLabel: userClubName,
+        rightLabel: ctx.opp,
+        leftColor: userClubPrimaryColor,
+        rightColor: colorOf(oppId),
+        scoreText: 'VS',
+        playerName: ctx.ourStar,
+        playerSeed: starPlayer?.id ?? ctx.ourStar,
+        playerOvr: starPlayer?.ovr,
+        playerPosition: starPlayer?.position,
+        badgeText: stage === 'final' ? `${cup.meta.name.toUpperCase()} FINAL · 결승` : `${cup.meta.name.toUpperCase()} SEMI-FINAL · 4강`,
+      },
+      spoiler: `${cupName} ${CUP_STAGE_KO[stage]} · 상대 ${ctx.opp}(리그 ${ctx.oppRank}위) · 경계 ${ctx.oppStar}`,
+    });
+  }
+
+  if (markersToAdd.length === 0) return prevFeed;
+  for (const mk of markersToAdd) markUsed(tracker, mk);
+
+  const chosen = [...drafts]
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, MAX_CUP_ITEMS_PER_UPDATE);
+
+  const newItems: SeasonNewsItem[] = [];
+  let newPost: CommunityBoardPost | null = null;
+  for (const d of chosen) {
+    const seed = `s${seasonNumber}-${cup.meta.id}-${d.stage}-${d.kind}-r${round}`;
+    const template = pickFreshTemplate(CUP_ARTICLE_TEMPLATES[d.kind], tracker, seed);
+    const comments = buildVoiceComments(CUP_COMMENT_POOLS[CUP_KIND_TONE[d.kind]], d.ctx, tracker, seed);
+    newItems.push(
+      buildArticleItem({
+        id: `cup-s${seasonNumber}-${cup.meta.id}-${d.stage}-${d.kind}`,
+        round,
+        competition: 'cup',
+        category: d.kind.endsWith('preview') ? 'tactics' : 'media',
+        sourceLabel: `${cupName} ${CUP_STAGE_KO[d.stage]} · ${d.kind.endsWith('preview') ? '프리뷰' : '매치 리포트'}`,
+        priority: d.priority,
+        topicKey: `cup-${cup.meta.id}-${d.stage}-${d.kind}`,
+        template,
+        ctx: d.ctx,
+        spoilerTag: d.spoiler,
+        visualMeta: d.visual,
+        comments,
+      }),
+    );
+    if (!newPost && d.postTone) {
+      const postSeed = `${seed}-post`;
+      const tpl = pickFreshTemplate(CUP_POST_TEMPLATES[d.postTone], tracker, postSeed);
+      newPost = instantiatePost({
+        template: tpl,
+        ctx: d.ctx,
+        id: `cup-post-s${seasonNumber}-${cup.meta.id}-${d.stage}`,
+        round,
+        competition: 'cup',
+        topicKey: `cup-post-${cup.meta.id}-${d.stage}`,
+        seed: postSeed,
+      });
+    }
+  }
+
+  const existingIds = new Set(prevFeed.items.map((it) => it.id));
+  const freshItems = newItems.filter((it) => !existingIds.has(it.id));
+  return {
+    ...prevFeed,
+    items: [...freshItems, ...prevFeed.items].slice(0, MAX_FEED_ITEMS),
+    communityPosts: newPost
+      ? [newPost, ...(prevFeed.communityPosts ?? []).filter((p) => p.id !== newPost!.id)].slice(0, MAX_FEED_POSTS)
+      : prevFeed.communityPosts,
+    unreadCount: Math.min(9, prevFeed.unreadCount + freshItems.length),
+    usedTemplateIds: mergeUsedNewsTemplateIds(prevFeed.usedTemplateIds, tracker.added),
+  };
+}

@@ -37,6 +37,7 @@ import type {
 } from '../types/game';
 import type {
   Club,
+  Fixture,
   LeagueId,
   MatchResult,
   PlayerSeasonStats,
@@ -44,6 +45,11 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, Position } from '../types/player';
+import {
+  buildTitleRaceStories,
+  createUsedTemplateTracker,
+  mergeUsedNewsTemplateIds,
+} from './cupTitleRaceNews';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { TACTICS } from './tacticEngine';
@@ -172,6 +178,8 @@ export interface GenerateRoundNewsParams {
   rivalBetrayalEvents?: RivalBetrayalTransferEvent[];
   youthGraduateIds?: string[];
   dynastyUsedTemplateIds?: string[];
+  /** v11.3.0: League fixtures (title-race six-pointer previews / pre-round table reconstruction) */
+  fixtures?: Fixture[];
 }
 
 /**
@@ -212,6 +220,7 @@ export function generateRoundNewsFeed(
     rivalBetrayalEvents = [],
     youthGraduateIds = [],
     dynastyUsedTemplateIds = [],
+    fixtures,
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -1396,6 +1405,36 @@ export function generateRoundNewsFeed(
     );
   }
 
+  // ── E0) v11.3.0 TITLE RACE (six-pointer preview / reaction / standings drama) — max 2 items + 1 post ──
+  const storyTracker = createUsedTemplateTracker(
+    dynastyUsedTemplateIds,
+    prevFeed?.usedTemplateIds,
+  );
+  const titleRace =
+    competition === 'league'
+      ? buildTitleRaceStories({
+          genKey,
+          round,
+          totalRounds,
+          userClubName,
+          userClubPrimaryColor,
+          clubs,
+          aiRosters,
+          standings,
+          fixtures,
+          lastUserMatch,
+          allPlayerStats,
+          squad: validSquad,
+          existingItems,
+          tracker: storyTracker,
+        })
+      : null;
+  if (titleRace) {
+    newItems.push(...titleRace.items);
+    newPosts.push(...titleRace.posts);
+  }
+  const hasTitleRacePost = Boolean(titleRace && titleRace.posts.length > 0);
+
   // Slot 2 & 3: Build a ranked queue of diverse non-match community topics and pick 1~2 NOT used recently!
   const secondaryCandidates: Array<{
     topicKey: string;
@@ -1542,13 +1581,15 @@ export function generateRoundNewsFeed(
     });
   }
 
-  // 7) Title / Top 4 Standings Race Drama
-  secondaryCandidates.push({
-    topicKey: `title-race-r${Math.floor(round / 3)}`,
-    pool: TITLE_RACE_TEMPLATES,
-    ctx: baseCtx,
-    weight: 72,
-  });
+  // 7) Title / Top 4 Standings Race Drama (skipped when a dedicated six-pointer post already ran)
+  if (!hasTitleRacePost) {
+    secondaryCandidates.push({
+      topicKey: `title-race-r${Math.floor(round / 3)}`,
+      pool: TITLE_RACE_TEMPLATES,
+      ctx: baseCtx,
+      weight: 72,
+    });
+  }
 
   // 8) Aging veteran stamina / youth coin talk
   const agingVet = validSquad.find((p) => !p.isLegend && getPlayerAge(p) >= 33);
@@ -1612,7 +1653,12 @@ export function generateRoundNewsFeed(
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
     unreadCount: Math.min(9, (isLegacyFeed ? 0 : prevFeed?.unreadCount ?? 0) + sortedNewItems.length),
-    usedTemplateIds: Array.from(recentPostTemplateIds).slice(-90),
+    usedTemplateIds: mergeUsedNewsTemplateIds(
+      dynastyUsedTemplateIds,
+      prevFeed?.usedTemplateIds,
+      Array.from(recentPostTemplateIds),
+      storyTracker.added,
+    ),
   };
 }
 
