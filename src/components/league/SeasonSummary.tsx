@@ -1134,8 +1134,14 @@ export function SeasonSummary() {
                   finalBench: dynEntry.finalBench,
                   dynastyStory: dynEntry.dynastyStory,
                   trophyCabinet: dynEntry.trophyCabinet,
+                  epilogueBetrayals: dynEntry.epilogueBetrayals,
                 }}
                 fallbackAvatar={state.manager.avatar}
+                autoOpenEpilogue={
+                  !globalTop15Celebration &&
+                  (season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
+                  !(season.cup?.completed && wonCup && !season.cupChampionCelebrated)
+                }
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1.5">
                     {submitRes?.ok && submitRes.entered && submitRes.rank && (

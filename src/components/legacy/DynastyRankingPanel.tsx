@@ -210,6 +210,7 @@ export function DynastyRankingPanel() {
       finalBench: selectedLocal.finalBench,
       dynastyStory: selectedLocal.dynastyStory,
       trophyCabinet: selectedLocal.trophyCabinet,
+      epilogueBetrayals: selectedLocal.epilogueBetrayals,
     };
 
     return (

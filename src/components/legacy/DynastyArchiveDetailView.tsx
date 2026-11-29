@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { calculateChemistry } from '../../engine/chemistryEngine';
+import { buildDynastyEpilogueChapters } from '../../engine/dynastyEpilogueEngine';
 import { getStaffCoachById } from '../../engine/staffCoachEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import {
@@ -22,6 +23,7 @@ import {
 import type {
   DynastyBestXiSlot,
   DynastyChronicleStory,
+  DynastyEpilogueBetrayalFact,
   DynastyGrade,
   DynastyScoreBreakdown,
   DynastySeasonNumber,
@@ -43,6 +45,11 @@ import { PitchBoard } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { TeamIntroBanner } from '../common/TeamStoryTab';
 import { TrophyCabinetView } from '../common/TrophyCabinetView';
+import {
+  DynastyEpilogueModal,
+  hasSeenDynastyEpilogue,
+  markDynastyEpilogueSeen,
+} from '../dynasty/DynastyEpilogueModal';
 
 export interface DynastyArchiveViewData {
   id: string;
@@ -74,6 +81,8 @@ export interface DynastyArchiveViewData {
   finalBench: Player[];
   dynastyStory?: DynastyChronicleStory;
   trophyCabinet?: TrophyCabinetItem[];
+  /** v11.3.0: Former players' rival moves for the cinematic epilogue (optional) */
+  epilogueBetrayals?: DynastyEpilogueBetrayalFact[];
 }
 
 interface DynastyArchiveDetailViewProps {
@@ -83,6 +92,8 @@ interface DynastyArchiveDetailViewProps {
   headerActions?: React.ReactNode;
   /** Default active sub-tab */
   defaultTab?: 'story' | 'trophies' | 'seasons';
+  /** v11.3.0: Auto-play the dynasty epilogue once (Season 3 final summary) */
+  autoOpenEpilogue?: boolean;
 }
 
 function resolveSafeAvatar(
@@ -251,9 +262,13 @@ export function DynastyArchiveDetailView({
   fallbackAvatar,
   headerActions,
   defaultTab = 'story',
+  autoOpenEpilogue = false,
 }: DynastyArchiveDetailViewProps) {
   const [subTab, setSubTab] = useState<'story' | 'trophies' | 'seasons'>(defaultTab);
   const [selectedSeasonNum, setSelectedSeasonNum] = useState<DynastySeasonNumber>(3);
+  const [epilogueOpen, setEpilogueOpen] = useState(false);
+  const [epilogueSeenAtMount] = useState(() => hasSeenDynastyEpilogue(data.id));
+  const [epilogueAutoDone, setEpilogueAutoDone] = useState(false);
 
   const safeAvatar = resolveSafeAvatar(data.managerAvatar, fallbackAvatar);
 
@@ -294,6 +309,41 @@ export function DynastyArchiveDetailView({
       userClub: data.clubProfile,
     });
   }, [data]);
+
+  const epilogueChapters = useMemo(
+    () =>
+      buildDynastyEpilogueChapters({
+        id: data.id,
+        clubName: data.clubProfile.name,
+        managerName: data.managerName,
+        leagueId: data.leagueId,
+        leagueKoreanName: data.leagueKoreanName,
+        seasonSnapshots: data.seasonSnapshots,
+        totalTrophies: data.totalTrophies,
+        leagueTitles: data.leagueTitles,
+        cupTitles: data.cupTitles,
+        uclTitles: data.uclTitles,
+        trebleCount: data.trebleCount,
+        hasLeagueThreepeat: data.hasLeagueThreepeat,
+        hasUclThreepeat: data.hasUclThreepeat,
+        trophyCabinet: trophyItems,
+        dynastyBestXi: data.dynastyBestXi,
+        finalStarters: data.finalStarters,
+        finalBench: data.finalBench,
+        betrayals: data.epilogueBetrayals,
+        grade: data.grade,
+      }),
+    [data, trophyItems],
+  );
+  const canShowEpilogue = epilogueChapters.length >= 3;
+  const showEpilogue =
+    canShowEpilogue &&
+    (epilogueOpen || (autoOpenEpilogue && !epilogueSeenAtMount && !epilogueAutoDone));
+  const closeEpilogue = () => {
+    setEpilogueOpen(false);
+    setEpilogueAutoDone(true);
+    markDynastyEpilogueSeen(data.id);
+  };
 
   const cupName = data.seasonSnapshots[0]?.cupName ?? '자국 컵';
 
@@ -362,6 +412,7 @@ export function DynastyArchiveDetailView({
   );
 
   return (
+    <>
     <div className="space-y-4 break-keep">
       {/* ═══ PRESTIGE DYNASTY HEADER (Avatar + Jersey + Score) ═══ */}
       <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-950/20 via-[#0e141f] to-[#0a0f17] p-4 space-y-3.5">
@@ -422,6 +473,15 @@ export function DynastyArchiveDetailView({
                 {data.dynastyScore.toLocaleString()} PTS
               </div>
             </div>
+            {canShowEpilogue && (
+              <button
+                type="button"
+                onClick={() => setEpilogueOpen(true)}
+                className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                🎬 왕조 에필로그 다시 보기
+              </button>
+            )}
             {headerActions}
           </div>
         </div>
@@ -705,5 +765,17 @@ export function DynastyArchiveDetailView({
         </div>
       )}
     </div>
+
+      {showEpilogue && (
+        <DynastyEpilogueModal
+          onClose={closeEpilogue}
+          chapters={epilogueChapters}
+          clubName={data.clubProfile.name}
+          managerAvatar={safeAvatar}
+          clubPrimaryColor={data.clubProfile.primaryColor}
+          clubSecondaryColor={data.clubProfile.secondaryColor}
+        />
+      )}
+    </>
   );
 }
