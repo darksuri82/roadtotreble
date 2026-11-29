@@ -34,16 +34,21 @@ import { STAFF_COACH_DEV_AWAKENING_MULT } from './staffCoachEngine';
  * Strict Balance & Integrity Rules:
  * - Era Classics (`isLegend === true`): 0% (NEVER awaken).
  * - Superstars / Top Worldclass (`baseOvr >= 88`): ultra-rare (`x0.04` = 1/25), fixed `+2` OVR cap (max 94).
- * - Low & Mid OVR Gems (`baseOvr <= 84`): manager-designated Focused Development (up to 2 players)
- *   follows a 3-stage intentional arc: Designation -> Cultivation Progress & "Potential Stirring" Premonition
- *   -> High-confidence Awakening explosion on decisive performances.
+ * - Focused Development (up to 2 active non-legend players, OVR <= 89):
+ *   - Core Gems (`baseOvr <= 84`): 3-stage intentional arc: Designation -> Cultivation Progress & "Potential Stirring" Premonition
+ *     -> High-confidence Awakening explosion on decisive performances.
+ *   - Late-80s Stars (`baseOvr 85..89`): allowed in Focused Development slots, but heavily attenuated in both
+ *     cultivation pace and ignition chance so breakthroughs remain rare and hard-earned.
+ * - Synergy Line Threshold (`AWAKENING_FULL_SYNERGY_MIN_LINES = 4`):
+ *   - 4+ connected synergy lines (`neighborBonus >= 2`) unlock full resonance.
+ *   - Under 4 synergy lines (0~3 lines) are noticeably suppressed in both cultivation speed and awakening probability.
  * - Unfocused players are strongly suppressed unless delivering a historic League MVP-caliber season.
  * - Season Target Distribution: 0~3 players/season (1st x1.00, 2nd x0.78, 3rd x0.48, 4th+ x0.05).
- * - Permanent pure OVR +2..+8 growth + position-tailored sub-attribute growth applied ONLY to
- *   freshly cloned player instances — static DB is NEVER mutated.
+ * - Permanent pure OVR +2..+10 growth (low-OVR <= 79 can rarely hit +9/+10 jackpot) + position-tailored sub-attribute growth
+ *   applied ONLY to freshly cloned player instances — static DB is NEVER mutated.
  */
 export const AWAKENING_MIN_GAIN = 2;
-export const AWAKENING_MAX_GAIN = 8;
+export const AWAKENING_MAX_GAIN = 10;
 export const AWAKENING_SUPERSTAR_OVR_THRESHOLD = 88;
 export const AWAKENING_SUPERSTAR_MAX_GAIN = 2;
 export const AWAKENING_SUPERSTAR_RATE_MULT = 0.04; // 1/25th of normal rate
@@ -58,9 +63,31 @@ export const AWAKENING_MAX_VALID_PER_TEAM = 4;
 export const AWAKENING_BASE_ELIGIBLE_PROB = 0.0026;
 export const AWAKENING_MAX_CANDIDATE_PROB = 0.044;
 export const AWAKENING_LOW_OVR_MAX_CANDIDATE_PROB = 0.052;
+export const AWAKENING_FULL_SYNERGY_MIN_LINES = 4;
 export const MAX_FOCUSED_DEVELOPMENT_PLAYERS = 2;
-export const FOCUSED_DEVELOPMENT_MAX_OVR = 84;
+export const FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR = 84;
+export const FOCUSED_DEVELOPMENT_MAX_OVR = 89;
 export const PREMONITION_PROGRESS_THRESHOLD = 100;
+
+/**
+ * Returns connected synergy line count for a slot. Falls back to `neighborBonus`
+ * thresholds (2 lines -> +1, 4 lines -> +2, 8 lines -> +3) when `lineCount` is omitted.
+ */
+export function getEffectiveSynergyLineCount(
+  slotSynergy?: PlayerSlotSynergy | null,
+): number {
+  if (!slotSynergy) return 0;
+  if (
+    typeof slotSynergy.lineCount === 'number' &&
+    Number.isFinite(slotSynergy.lineCount)
+  ) {
+    return Math.max(0, Math.floor(slotSynergy.lineCount));
+  }
+  if (slotSynergy.neighborBonus >= 3) return 8;
+  if (slotSynergy.neighborBonus >= 2) return 4;
+  if (slotSynergy.neighborBonus === 1) return 2;
+  return 0;
+}
 
 export function isEligibleForFocusedDevelopment(
   player: Pick<Player, 'id' | 'ovr' | 'isLegend' | 'awakening'> | null | undefined,
@@ -80,15 +107,24 @@ export interface FocusedDevConditionSummary {
   isNaturalPos: boolean;
   hasManagerFit: boolean;
   neighborBonus: number;
+  lineCount: number;
   hasStrongSynergy: boolean;
   hasAnySynergy: boolean;
   hasCoachBoost: boolean;
-  /** Number of core conditions met out of 3: natural pos, manager fit, neighbor synergy >= 1 */
+  /** True for late-80s (OVR 85..89) stars placed in Focused Development (heavily attenuated pace & odds) */
+  isHighOvrHardMode: boolean;
+  /** Number of core conditions met out of 3: natural pos, manager fit, neighbor synergy >= 4 lines (+2) */
   metCoreCount: number;
-  /** True if player has enough support conditions to cross from 99% -> Premonition (100%) */
+  /** True if player has enough support conditions to cross from 95% -> Premonition (100%) */
   canReachPremonition: boolean;
   /** Human-readable pace label for the Training Ground UI */
-  paceLabel: '최상 (쾌속 육성)' | '양호 (표준 육성)' | '저속 (조건 보강 필요)' | '벤치 대기';
+  paceLabel:
+    | '최상 (쾌속 육성)'
+    | '양호 (표준 육성)'
+    | '저속 (시너지 4선+ 권장)'
+    | '고OVR 난육성 (저속)'
+    | '초고난도 (극희박)'
+    | '벤치 대기';
   paceTone: 'emerald' | 'sky' | 'amber' | 'slate';
 }
 
@@ -129,20 +165,28 @@ export function evaluateFocusedDevConditionStatus(params: {
 
   const hasManagerFit = evaluateManagerPlayerSynergy(player, managerTraitId).isMatch;
   const neighborBonus = isStarter ? (slotSynergy?.neighborBonus ?? 0) : 0;
-  const hasAnySynergy = neighborBonus >= 1;
-  const hasStrongSynergy = neighborBonus >= 2;
+  const lineCount = isStarter ? getEffectiveSynergyLineCount(slotSynergy) : 0;
+  const hasAnySynergy = lineCount >= 2;
+  const hasStrongSynergy = lineCount >= AWAKENING_FULL_SYNERGY_MIN_LINES;
   const hasCoachBoost = staffCoachId === 'sys_potential_dev';
+  const isHighOvrHardMode = player.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
 
   const metCoreCount =
     (isNaturalPos ? 1 : 0) +
     (hasManagerFit ? 1 : 0) +
-    (hasAnySynergy ? 1 : 0);
+    (hasStrongSynergy ? 1 : 0);
 
   const ovrOffset =
     player.ovr <= 77 ? 0.45 : player.ovr <= 80 ? 0.3 : player.ovr <= 83 ? 0.15 : 0;
   const seasonAdjAvg = seasonAvgRating > 0 ? seasonAvgRating + ovrOffset * 0.7 : 0;
+
   const canReachPremonition =
-    hasManagerFit || hasAnySynergy || seasonAdjAvg >= 7.35;
+    player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+      ? isNaturalPos && hasStrongSynergy && hasManagerFit && seasonAdjAvg >= 7.75
+      : isHighOvrHardMode
+        ? isNaturalPos && hasStrongSynergy && (hasManagerFit || seasonAdjAvg >= 7.6)
+        : isNaturalPos &&
+          (hasStrongSynergy || (hasManagerFit && hasAnySynergy) || seasonAdjAvg >= 7.45);
 
   if (!isStarter) {
     return {
@@ -150,40 +194,82 @@ export function evaluateFocusedDevConditionStatus(params: {
       isNaturalPos: false,
       hasManagerFit,
       neighborBonus: 0,
+      lineCount: 0,
       hasStrongSynergy: false,
       hasAnySynergy: false,
       hasCoachBoost,
+      isHighOvrHardMode,
       metCoreCount: hasManagerFit ? 1 : 0,
-      canReachPremonition,
+      canReachPremonition: false,
       paceLabel: '벤치 대기',
       paceTone: 'slate',
     };
   }
 
-  if (isNaturalPos && hasManagerFit && hasAnySynergy) {
+  if (player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) {
     return {
       isStarter: true,
       isNaturalPos,
       hasManagerFit,
       neighborBonus,
+      lineCount,
       hasStrongSynergy,
       hasAnySynergy,
       hasCoachBoost,
+      isHighOvrHardMode: true,
+      metCoreCount,
+      canReachPremonition,
+      paceLabel: '초고난도 (극희박)',
+      paceTone: 'amber',
+    };
+  }
+
+  if (isHighOvrHardMode) {
+    return {
+      isStarter: true,
+      isNaturalPos,
+      hasManagerFit,
+      neighborBonus,
+      lineCount,
+      hasStrongSynergy,
+      hasAnySynergy,
+      hasCoachBoost,
+      isHighOvrHardMode: true,
+      metCoreCount,
+      canReachPremonition,
+      paceLabel: '고OVR 난육성 (저속)',
+      paceTone: 'amber',
+    };
+  }
+
+  if (isNaturalPos && hasManagerFit && hasStrongSynergy) {
+    return {
+      isStarter: true,
+      isNaturalPos,
+      hasManagerFit,
+      neighborBonus,
+      lineCount,
+      hasStrongSynergy,
+      hasAnySynergy,
+      hasCoachBoost,
+      isHighOvrHardMode: false,
       metCoreCount,
       canReachPremonition,
       paceLabel: '최상 (쾌속 육성)',
       paceTone: 'emerald',
     };
   }
-  if (isNaturalPos && (hasManagerFit || hasAnySynergy)) {
+  if (isNaturalPos && (hasStrongSynergy || (hasManagerFit && hasAnySynergy))) {
     return {
       isStarter: true,
       isNaturalPos,
       hasManagerFit,
       neighborBonus,
+      lineCount,
       hasStrongSynergy,
       hasAnySynergy,
       hasCoachBoost,
+      isHighOvrHardMode: false,
       metCoreCount,
       canReachPremonition,
       paceLabel: '양호 (표준 육성)',
@@ -195,21 +281,23 @@ export function evaluateFocusedDevConditionStatus(params: {
     isNaturalPos,
     hasManagerFit,
     neighborBonus,
+    lineCount,
     hasStrongSynergy,
     hasAnySynergy,
     hasCoachBoost,
+    isHighOvrHardMode: false,
     metCoreCount,
     canReachPremonition,
-    paceLabel: '저속 (조건 보강 필요)',
+    paceLabel: '저속 (시너지 4선+ 권장)',
     paceTone: 'amber',
   };
 }
 
 export function buildPremonitionTriggerHint(position: Position): string {
   if (position === 'GK' || position === 'DF') {
-    return '강팀전 고평점 · MOM · 클린시트 활약 시 포텐 각성 폭발!';
+    return '강팀전 고평점 · MOM · 클린시트 활약 시 포텐 각성 폭발! (시너지 4선+ 권장)';
   }
-  return '강팀전 고평점 · MOM · 연속 공격포인트 활약 시 포텐 각성 폭발!';
+  return '강팀전 고평점 · MOM · 연속 공격포인트 활약 시 포텐 각성 폭발! (시너지 4선+ 권장)';
 }
 
 export function getAwakeningTierRateMultiplier(baseOvr: number): number {
@@ -225,7 +313,7 @@ export function getAwakeningTierRateMultiplier(baseOvr: number): number {
 
 /**
  * OVR-relative minimum match rating required to qualify for post-match awakening.
- * Well-utilized players (manager fit + neighbor synergy + natural position)
+ * Well-utilized players (manager fit + 4+ synergy lines + natural position)
  * can trigger on strong relative displays without needing superstar 7.4+ match ratings.
  */
 export function getAwakeningMinMatchRating(
@@ -248,8 +336,8 @@ export function getAwakeningExpectedGainRange(
     const cap = Math.min(AWAKENING_SUPERSTAR_MAX_GAIN, maxAllowed);
     return { min: cap, max: cap };
   }
-  if (baseOvr <= 76) return { min: 6, max: Math.min(8, maxAllowed) };
-  if (baseOvr <= 79) return { min: 5, max: Math.min(8, maxAllowed) };
+  if (baseOvr <= 76) return { min: 6, max: Math.min(10, maxAllowed) };
+  if (baseOvr <= 79) return { min: 5, max: Math.min(10, maxAllowed) };
   if (baseOvr <= 81) return { min: 4, max: Math.min(7, maxAllowed) };
   if (baseOvr <= 84) return { min: 3, max: Math.min(6, maxAllowed) };
   return { min: 2, max: Math.min(4, maxAllowed) };
@@ -273,9 +361,11 @@ function pickWeightedInt(
 }
 
 /**
- * Rolls the permanent OVR gain (+2..+8) conditioned on the player's base OVR.
+ * Rolls the permanent OVR gain (+2..+10) conditioned on the player's base OVR.
  * - baseOvr >= 88: strictly +2 (capped at 94)
- * - Low/mid OVR gems (<=84) enjoy substantially larger breakthrough ceilings (+3..+8).
+ * - Low-OVR gems (<= 79) can rarely hit a massive +9 or +10 breakthrough jackpot!
+ *   - <= 76: +9 (7%), +10 (4%)
+ *   - 77..79: +9 (3.5%), +10 (1.5%)
  */
 export function rollAwakeningOvrGain(
   baseOvr: number,
@@ -292,16 +382,20 @@ export function rollAwakeningOvrGain(
   let table: [number, number][];
   if (baseOvr <= 76) {
     table = [
-      [6, 25],
-      [7, 45],
-      [8, 30],
+      [6, 24],
+      [7, 38],
+      [8, 27],
+      [9, 7],
+      [10, 4],
     ];
   } else if (baseOvr <= 79) {
     table = [
       [5, 20],
-      [6, 35],
-      [7, 30],
-      [8, 15],
+      [6, 34],
+      [7, 28],
+      [8, 13],
+      [9, 3.5],
+      [10, 1.5],
     ];
   } else if (baseOvr <= 81) {
     table = [
@@ -339,11 +433,13 @@ export function isValidAwakeningRecord(
   record: PlayerAwakeningRecord | undefined | null,
 ): record is PlayerAwakeningRecord {
   if (!record || canonicalPlayer.isLegend) return false;
+  const expectedRange = getAwakeningExpectedGainRange(canonicalPlayer.ovr);
+  const tierMaxGain = Math.min(AWAKENING_MAX_GAIN, Math.max(AWAKENING_MIN_GAIN, expectedRange.max));
   if (
     typeof record.ovrGain !== 'number' ||
     !Number.isFinite(record.ovrGain) ||
     record.ovrGain < AWAKENING_MIN_GAIN ||
-    record.ovrGain > AWAKENING_MAX_GAIN
+    record.ovrGain > tierMaxGain
   ) {
     return false;
   }
@@ -636,8 +732,9 @@ export function computeAwakeningCandidateProbability(params: {
   }
 
   const mgrFit = evaluateManagerPlayerSynergy(player, managerTraitId);
-  const wellUtilized =
-    mgrFit.isMatch && (syn?.neighborBonus ?? 0) >= 1 && positionPenalty === 0;
+  const synLines = getEffectiveSynergyLineCount(syn);
+  const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
+  const wellUtilized = mgrFit.isMatch && hasFullSynergy && positionPenalty === 0;
 
   // OVR-relative rating expectation: a 74 OVR player delivering 7.1~7.3 is outperforming their baseline
   const ovrExpectationOffset =
@@ -698,9 +795,8 @@ export function computeAwakeningCandidateProbability(params: {
     }
 
     // v10.1.3 Sustained Elite / MVP-Caliber Season Ramp (eligible < 88 active players only)
-    // Ensures an 8.0+ / 25+ G+A League MVP with natural position & active synergy isn't RNG-robbed
-    // by the flat 7.40 season ceiling or 4.4% per-match cap.
-    const hasActiveSupport = wellUtilized || (syn?.neighborBonus ?? 0) >= 2;
+    // Requires natural position + 4+ synergy lines (or full utilization) so isolated players can't freeload.
+    const hasActiveSupport = wellUtilized || hasFullSynergy;
     if (!isSuperstarTier && positionPenalty === 0 && !cond?.injury && hasActiveSupport) {
       const isAttOrMid = player.position === 'FW' || player.position === 'MF';
       const isDefOrGk = player.position === 'GK' || player.position === 'DF';
@@ -727,14 +823,16 @@ export function computeAwakeningCandidateProbability(params: {
   // 2) Comprehensive manager utilization multiplier
   let utilMult = 1.0;
 
-  // 2a. Neighbor synergy links (2~3 lines = +1 gets clear credit; 0 lines stays strongly suppressed)
+  // 2a. Neighbor synergy lines (v10.3.4: 4+ lines unlock full resonance; under 4 lines are sharply attenuated)
   if (syn) {
-    if (syn.neighborBonus >= 3) utilMult *= 1.45;
-    else if (syn.neighborBonus >= 2) utilMult *= 1.3;
-    else if (syn.neighborBonus === 1) utilMult *= 1.12;
-    else utilMult *= 0.48;
+    if (synLines >= 8) utilMult *= 1.48;
+    else if (synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES) utilMult *= 1.3;
+    else if (synLines === 3) utilMult *= 0.72;
+    else if (synLines === 2) utilMult *= 0.56;
+    else if (synLines === 1) utilMult *= 0.34;
+    else utilMult *= 0.24;
   } else if (hasSynergyContext) {
-    utilMult *= 0.48;
+    utilMult *= 0.24;
   }
 
   // 2b. Manager trait compatibility
@@ -941,19 +1039,20 @@ export function evaluatePostMatchAwakening(
       const cond = conditionMap?.[p.id];
       const st = allPlayerStats[p.id];
 
-      // Balanced cultivation pace:
-      // - Natural position alone (0 synergy, no manager fit) barely creeps (+1..2/match)
-      // - 1 support condition + solid play -> ~5..7/match (~16-20 matches to premonition)
-      // - Full setup (natural pos + manager fit + neighbor synergy + good play) -> ~8..11/match (~11-15 matches)
+      // Balanced cultivation pace (v10.3.4):
+      // - 4+ synergy lines unlock full resonance; under 4 lines are sharply damped
+      // - Late-80s (OVR 85..89) stars can be placed in training, but cultivate very slowly and rarely awaken
       let delta = mins >= 65 ? 2.5 : 1.0;
       if (posPen === 0) delta += 1.5;
       else if (posPen >= -3) delta += 0;
       else delta -= 2.0;
 
-      const nb = syn?.neighborBonus ?? 0;
-      if (nb >= 3) delta += 3.5;
-      else if (nb === 2) delta += 2.5;
-      else if (nb === 1) delta += 1.2;
+      const synLines = getEffectiveSynergyLineCount(syn);
+      const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
+      if (synLines >= 8) delta += 3.8;
+      else if (hasFullSynergy) delta += 2.6;
+      else if (synLines === 3) delta += 0.6;
+      else if (synLines === 2) delta += 0.3;
 
       if (mgrFit.isMatch) delta += 2.5;
       if (rating >= 8.0) delta += 4.5;
@@ -969,27 +1068,50 @@ export function evaluatePostMatchAwakening(
         delta += 2.0;
       }
 
-      const hasTacticalSupport = mgrFit.isMatch || nb >= 1;
+      // Under 4 synergy lines damping (applies even when manager fit is active)
+      if (synLines < 2) {
+        delta *= 0.48;
+      } else if (!hasFullSynergy) {
+        delta *= 0.7;
+      }
+
+      const hasTacticalSupport = hasFullSynergy || (mgrFit.isMatch && synLines >= 2);
       if (!hasTacticalSupport) {
-        // Without manager fit or neighbor synergy, natural position alone cannot fast-track awakening
-        delta *= 0.45;
-        delta = Math.min(delta, rating >= 8.0 ? 4.0 : 2.5);
+        // Without 4+ synergy lines (or manager fit + 2~3 lines), cultivation creeps very slowly
+        delta *= synLines >= 2 ? 0.62 : 0.42;
+        delta = Math.min(
+          delta,
+          rating >= 8.0 ? (synLines >= 2 ? 3.8 : 2.6) : synLines >= 2 ? 2.4 : 1.8,
+        );
       }
 
       if (cond?.injury) delta *= 0.4;
       if (staffCoachId === 'sys_potential_dev') {
         delta *= 1.2;
       }
+      // OVR-tier cultivation speed scaling (85..89 late-80s stars are intentionally hard to cultivate)
+      const isHighOvrHardMode = p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
       if (p.ovr <= 78) delta *= 1.15;
       else if (p.ovr <= 81) delta *= 1.08;
+      else if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.16;
+      else if (p.ovr === 87) delta *= 0.28;
+      else if (p.ovr >= 85) delta *= 0.4;
 
-      const roundedDelta = Math.max(1, Math.round(delta));
+      const roundedDelta = isHighOvrHardMode
+        ? delta < 0.75
+          ? 0
+          : Math.round(delta)
+        : Math.max(1, Math.round(delta));
       const ovrOffset =
         p.ovr <= 77 ? 0.45 : p.ovr <= 80 ? 0.3 : p.ovr <= 83 ? 0.15 : 0;
       const seasonAdjAvg =
         st && st.appearances > 0 ? st.avgRating + ovrOffset * 0.7 : 0;
       const meetsPremonitionSupportGate =
-        posPen === 0 && (hasTacticalSupport || seasonAdjAvg >= 7.35);
+        p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+          ? posPen === 0 && hasFullSynergy && mgrFit.isMatch && seasonAdjAvg >= 7.75
+          : isHighOvrHardMode
+            ? posPen === 0 && hasFullSynergy && (mgrFit.isMatch || seasonAdjAvg >= 7.6)
+            : posPen === 0 && (hasTacticalSupport || seasonAdjAvg >= 7.45);
 
       const prevProg = nextProgressByPlayerId[p.id] ?? 0;
       const maxCap = meetsPremonitionSupportGate
@@ -1080,10 +1202,13 @@ export function evaluatePostMatchAwakening(
       if (mins < 45) return false;
       const rating = ratingsByPlayerId[p.id] ?? 0;
       const syn = synergyByPlayerId.get(p.id);
+      const synLines = getEffectiveSynergyLineCount(syn);
       const posPen = positionPenaltyByPlayerId.get(p.id) ?? 0;
       const mgrFit = evaluateManagerPlayerSynergy(p, managerTraitId);
       const wellUtilized =
-        mgrFit.isMatch && (syn?.neighborBonus ?? 0) >= 1 && posPen === 0;
+        mgrFit.isMatch &&
+        synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES &&
+        posPen === 0;
       const isStoryFocus = Boolean(storyFocusSet?.has(p.id) && posPen === 0);
       const inPremonition = Boolean(existingPremonitions[p.id]);
       const baseMinRating = getAwakeningMinMatchRating(p.ovr, wellUtilized);
@@ -1112,11 +1237,12 @@ export function evaluatePostMatchAwakening(
     const minutes = minutesByPlayerId[player.id] ?? 90;
     const st = allPlayerStats[player.id];
     const syn = synergyByPlayerId.get(player.id);
+    const synLines = getEffectiveSynergyLineCount(syn);
+    const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
     const cond = conditionMap?.[player.id];
     const mgrFit = evaluateManagerPlayerSynergy(player, managerTraitId);
     const positionPenalty = positionPenaltyByPlayerId.get(player.id) ?? 0;
-    const wellUtilized =
-      mgrFit.isMatch && (syn?.neighborBonus ?? 0) >= 1 && positionPenalty === 0;
+    const wellUtilized = mgrFit.isMatch && hasFullSynergy && positionPenalty === 0;
     const isFocused = focusedSet.has(player.id);
     const inPremonition = Boolean(existingPremonitions[player.id]);
     const isMom = Boolean(momPlayerId && momPlayerId === player.id);
@@ -1185,7 +1311,8 @@ export function evaluatePostMatchAwakening(
     let decisivePremonitionReason: string | null = null;
 
     if (inPremonition && alreadyCount < 3) {
-      // Stage 2 -> 3: Premonition state -> decisive performance ignites high-confidence awakening!
+      // Stage 2 -> 3: Premonition state -> decisive performance ignites awakening!
+      // v10.3.4: <4 synergy lines sharply attenuate ignition; 85..89 late-80s stars face heavy difficulty scaling.
       const isAttOrMid = player.position === 'FW' || player.position === 'MF';
       const isDefOrGk = player.position === 'GK' || player.position === 'DF';
       const directGA = goals + assists;
@@ -1200,35 +1327,60 @@ export function evaluatePostMatchAwakening(
       const isDecisive =
         isMom || decisiveBigMatch || decisiveAttack || decisiveDefense;
 
-      const nb = syn?.neighborBonus ?? 0;
-      const hasTacticalSupport = mgrFit.isMatch || nb >= 1;
+      const synergyBonus =
+        synLines >= 8
+          ? 0.13
+          : hasFullSynergy
+            ? 0.09
+            : synLines === 3
+              ? 0.02
+              : 0;
+      const synergyScale =
+        synLines >= 8
+          ? 1.08
+          : hasFullSynergy
+            ? 1.0
+            : synLines === 3
+              ? 0.56
+              : synLines === 2
+                ? 0.44
+                : 0.24;
+      const ovrIgniteScale =
+        player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+          ? 0.1
+          : player.ovr === 87
+            ? 0.26
+            : player.ovr >= 85
+              ? 0.4
+              : 1.0;
 
       if (isDecisive && positionPenalty >= -3 && !cond?.injury) {
         const baseIgnite = 0.18;
-        const fitBoost =
-          (mgrFit.isMatch ? 0.1 : 0) +
-          (nb >= 2 ? 0.1 : nb === 1 ? 0.05 : 0);
+        const fitBoost = (mgrFit.isMatch ? 0.1 : 0) + synergyBonus;
         const coachBoost = staffCoachId === 'sys_potential_dev' ? 0.07 : 0;
         const momBonus = isMom ? 0.08 : 0;
-        const supportScale = hasTacticalSupport ? 1.0 : 0.5;
         const rawProb =
           (baseIgnite + fitBoost + coachBoost + momBonus) *
-          supportScale *
+          synergyScale *
+          ovrIgniteScale *
           Math.max(0.55, teamCountMult);
-        effectiveProb = hasTacticalSupport
-          ? clamp(rawProb, 0.16, 0.62)
-          : clamp(rawProb, 0.07, 0.18);
+        const minFloor =
+          hasFullSynergy && player.ovr <= FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR
+            ? 0.16
+            : 0.01;
+        effectiveProb = clamp(rawProb, minFloor, 0.62);
         if (isMom) decisivePremonitionReason = 'MOM 맹활약으로 잠재력 폭발';
         else if (decisiveBigMatch) decisivePremonitionReason = '강팀전 고평점 활약으로 잠재력 폭발';
         else if (consecutiveGA) decisivePremonitionReason = '연속 공격포인트로 잠재력 폭발';
         else if (decisiveDefense) decisivePremonitionReason = '철벽 수비·무실점 활약으로 잠재력 폭발';
       } else if (
-        hasTacticalSupport &&
         rating >= 7.5 &&
         positionPenalty === 0 &&
         !cond?.injury
       ) {
-        effectiveProb = clamp(0.08 * Math.max(0.55, teamCountMult), 0.04, 0.1);
+        const passiveProb =
+          0.08 * synergyScale * ovrIgniteScale * Math.max(0.55, teamCountMult);
+        effectiveProb = clamp(passiveProb, 0.005, 0.1);
       }
     } else if (focusedModeActive) {
       if (isFocused && !inPremonition && !isHistoricMvpSeason) {
@@ -1264,7 +1416,7 @@ export function evaluatePostMatchAwakening(
       }
       if (rating >= 8.0) reasonParts.push(`평점 ${rating.toFixed(1)}`);
       if (mgrFit.isMatch) reasonParts.push('감독 전술과의 완벽한 호흡');
-      else if (syn && syn.neighborBonus >= 2) reasonParts.push('팀 동료들과의 끈끈한 시너지');
+      else if (hasFullSynergy) reasonParts.push('팀 동료들과의 끈끈한 시너지');
       else if (
         formation &&
         positionPenalty === 0 &&
@@ -1278,7 +1430,9 @@ export function evaluatePostMatchAwakening(
         reasonParts.length > 0
           ? `${reasonParts.slice(0, 2).join('과 ')} 속에`
           : '꾸준한 실전 활약 속에';
-      const reason = `${reasonLead} 잠재력이 완전히 만개했습니다! 기본 OVR이 영구적으로 ${finalRecord.originalOvr}에서 ${awakenedPlayer.ovr}(+${finalRecord.ovrGain})로 성장했습니다.`;
+      const jackpotPrefix =
+        finalRecord.ovrGain >= 9 ? '기적 같은 초대박 잠재력이' : '잠재력이 완전히';
+      const reason = `${reasonLead} ${jackpotPrefix} 만개했습니다! 기본 OVR이 영구적으로 ${finalRecord.originalOvr}에서 ${awakenedPlayer.ovr}(+${finalRecord.ovrGain})로 성장했습니다.`;
 
       const alert: AwakeningAlertItem = {
         id: `awk-${competition}-r${round}-${player.id}`,
@@ -1343,7 +1497,13 @@ export function evaluateDraftAwakeningPotential(
     isBenchSlot?: boolean;
   },
 ): DraftAwakeningPotentialHint | null {
-  if (player.isLegend || player.awakening || player.ovr > FOCUSED_DEVELOPMENT_MAX_OVR) return null;
+  if (
+    player.isLegend ||
+    player.awakening ||
+    player.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR
+  ) {
+    return null;
+  }
   if (options.isBenchSlot) return null;
 
   const { managerTraitId, targetSubPosition, expectedLinkCount = 0 } = options;
@@ -1368,11 +1528,18 @@ export function evaluateDraftAwakeningPotential(
   else if (player.ovr <= 81) reasons.push(`고잠재 구간(×${tierMult.toFixed(2)})`);
   else reasons.push(`중위권 유망(×${tierMult.toFixed(2)})`);
   if (mgrFit.isMatch) reasons.push('감독 궁합 ✓');
-  if (expectedLinkCount >= 2) reasons.push(`인접 ${expectedLinkCount}선 ✓`);
+  if (expectedLinkCount >= AWAKENING_FULL_SYNERGY_MIN_LINES) {
+    reasons.push(`인접 ${expectedLinkCount}선 ✓`);
+  } else if (expectedLinkCount >= 2) {
+    reasons.push(`인접 ${expectedLinkCount}선(4선+ 권장)`);
+  }
   if (posFit) reasons.push('주포지션 ✓');
 
-  // High tier: low/mid OVR + natural fit + manager match + (2+ links or <=81 raw gem) -> top Focused Dev pick
-  if (mgrFit.isMatch && (expectedLinkCount >= 2 || player.ovr <= 81)) {
+  // High tier: low/mid OVR + natural fit + manager match + (4+ links or <=81 raw gem) -> top Focused Dev pick
+  if (
+    mgrFit.isMatch &&
+    (expectedLinkCount >= AWAKENING_FULL_SYNERGY_MIN_LINES || player.ovr <= 81)
+  ) {
     return {
       level: 'high',
       shortLabel: '포텐↑',
@@ -1381,8 +1548,12 @@ export function evaluateDraftAwakeningPotential(
     };
   }
 
-  // Good tier: low/mid OVR + natural fit + (manager match OR 2+ synergy links OR <=79 raw gem)
-  if (mgrFit.isMatch || expectedLinkCount >= 2 || player.ovr <= 79) {
+  // Good tier: low/mid OVR + natural fit + (manager match OR 4+ synergy links OR <=79 raw gem)
+  if (
+    mgrFit.isMatch ||
+    expectedLinkCount >= AWAKENING_FULL_SYNERGY_MIN_LINES ||
+    player.ovr <= 79
+  ) {
     return {
       level: 'good',
       shortLabel: '육성',
@@ -1413,7 +1584,7 @@ export function evaluateSquadAwakeningReadiness(params: {
   positionPenalty?: number;
 }): SquadAwakeningReadinessSummary | null {
   const { player, managerTraitId, slotSynergy, condition, positionPenalty = 0 } = params;
-  if (player.isLegend || player.awakening || player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) {
+  if (player.isLegend || player.awakening || player.ovr > FOCUSED_DEVELOPMENT_MAX_OVR) {
     return null;
   }
 
@@ -1421,7 +1592,7 @@ export function evaluateSquadAwakeningReadiness(params: {
   const expectedGainText =
     range.min === range.max ? `+${range.min}` : `+${range.min}~+${range.max}`;
   const mgrFit = evaluateManagerPlayerSynergy(player, managerTraitId);
-  const synOk = (slotSynergy?.neighborBonus ?? 0) >= 1;
+  const synOk = getEffectiveSynergyLineCount(slotSynergy) >= AWAKENING_FULL_SYNERGY_MIN_LINES;
   const posOk = positionPenalty === 0;
   const moraleOk = (condition?.morale ?? 0) >= 0 && !condition?.injury;
 
@@ -1435,7 +1606,9 @@ export function evaluateSquadAwakeningReadiness(params: {
           ? `높은 잠재력 (×${mult.toFixed(2)})`
           : player.ovr <= 84
             ? `유망 잠재력 (×${mult.toFixed(2)})`
-            : `표준 잠재력 (×${mult.toFixed(2)})`;
+            : player.ovr <= 87
+              ? `고OVR 난육성 (×${mult.toFixed(2)})`
+              : `초고난도 육성 (×${mult.toFixed(2)})`;
 
   return {
     eligible: true,
@@ -1444,7 +1617,7 @@ export function evaluateSquadAwakeningReadiness(params: {
     expectedGainText,
     checks: [
       { label: '감독 궁합', ok: mgrFit.isMatch },
-      { label: '시너지 +1↑', ok: synOk },
+      { label: '시너지 4선+(+2↑)', ok: synOk },
       { label: '주포지션', ok: posOk },
       { label: '컨디션·사기', ok: moraleOk },
     ],

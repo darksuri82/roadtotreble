@@ -666,7 +666,7 @@ describe('v9.6.0 Daily Ranking Date Guard, 5-League Pool Fairness, Storytelling 
     expect(getAwakeningTierRateMultiplier(75)).toBe(2.3);
     expect(getAwakeningTierRateMultiplier(78)).toBe(2.0);
     expect(getAwakeningTierRateMultiplier(80)).toBe(1.65);
-    expect(getAwakeningExpectedGainRange(75)).toEqual({ min: 6, max: 8 });
+    expect(getAwakeningExpectedGainRange(75)).toEqual({ min: 6, max: 10 });
     expect(getAwakeningMinMatchRating(75, true)).toBe(6.75);
     expect(getAwakeningMinMatchRating(78, true)).toBe(6.9);
 
@@ -674,7 +674,7 @@ describe('v9.6.0 Daily Ranking Date Guard, 5-League Pool Fairness, Storytelling 
     for (let i = 0; i < 40; i += 1) {
       const g = rollAwakeningOvrGain(75, rngGain);
       expect(g).toBeGreaterThanOrEqual(6);
-      expect(g).toBeLessThanOrEqual(8);
+      expect(g).toBeLessThanOrEqual(10);
     }
 
     // 4b. applySlotSynergiesToStarters lifts attrs too!

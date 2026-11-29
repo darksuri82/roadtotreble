@@ -901,27 +901,27 @@ export function SystemGuideContent({
               <div className="rounded-lg border border-amber-500/25 bg-[#191511] p-2.5 space-y-1">
                 <div className="font-bold text-amber-200">기용 완성도 반영 요소</div>
                 <div className="text-[10.5px] text-slate-300">
-                  인접 시너지(2선+/+1↑부터 공명 우대, 0선 감쇠) · 감독 궁합(★ 우대) · 사기(높을수록 상승) ·
+                  인접 시너지(<strong className="text-white">4선+(+2↑)</strong>부터 완전 공명, 4선 미만 0~3선 큰 감쇠) · 감독 궁합(★ 우대) · 사기(높을수록 상승) ·
                   로테이션·부상 관리(로테이션 시 우대, 부상 강행 시 급감) · 주포지션 적합도(0 우대, 비적합 급감)
                 </div>
               </div>
             </div>
             <div className="rounded-lg border border-slate-800 bg-[#0f1622] px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
-                <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 84 이하 현역):</strong>{' '}
+                <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
                 리그 <strong className="text-white">[스쿼드/전술]</strong> 및 UCL <strong className="text-white">[스쿼드]</strong> 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 탭을 전환해
-                좌측 포메이션·시너지선을 실시간으로 보며 유망주 최대 2명을 훈련장에 보낼 수 있습니다.
-                <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지</strong>를 함께 맞춰 출전·활약시키면 훈련 숙련도(0→100%)가 축적되며,{' '}
-                <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 개방됩니다. (주포지션만 맞고 시너지·감독 궁합이 모두 없으면 축적이 느리고 95%에서 정체됩니다.)
+                좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보낼 수 있습니다.
+                <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지 4선+</strong>을 맞춰 출전시키면 숙련도(0→100%)가 축적되어{' '}
+                <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 열립니다. (시너지 4선 미만은 속도와 확률이 크게 낮아지며, 85~89 고OVR 선수는 투입 가능하나 매우 느리고 희박합니다.)
               </div>
               <div>
                 <strong className="text-cyan-300">전조 → 영구 각성 폭발 &amp; 미지정 선수 규칙:</strong>{' '}
-                ⚡ 꿈틀 상태에서 <strong className="text-white">강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점·고평점)</strong>를 기록하면 조건 완성도에 비례해 영구 각성이 발동합니다. 미지정 선수의 무작위 각성은 억제되나, 리그 MVP급 압도적 시즌 활약 시에는 자력 각성할 수 있습니다(클래식 0%, 시즌 보통 0~3명).
+                ⚡ 꿈틀 상태에서 <strong className="text-white">강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점·고평점)</strong>를 기록하면 조건 완성도(특히 시너지 4선+)에 비례해 영구 각성이 발동합니다. 미지정 선수의 무작위 각성은 억제되나, 리그 MVP급 압도적 시즌 활약 시에는 자력 각성할 수 있습니다(클래식 0%, 시즌 보통 0~3명).
               </div>
               <div>
                 <strong className="text-amber-200">드래프트 프리뷰 표기 기준:</strong>{' '}
                 미선택 카드에는 미리 노출되지 않으며, 후보를 클릭해 <strong className="text-white">선발 슬롯에 프리뷰 배치</strong>했을 때
-                해당 위치의 주포지션 적합(0) · 감독 궁합(★) · 인접 시너지(2선+/+1↑)를 실시간 판정해{' '}
+                OVR 84 이하 원석의 주포지션 적합(0) · 감독 궁합(★) · 인접 시너지(4선+/+2↑)를 실시간 판정해{' '}
                 <strong className="text-amber-200">포텐↑</strong> 또는{' '}
                 <strong className="text-rose-200">육성</strong>으로 표시됩니다(벤치 프리뷰 시 미표시).
               </div>
@@ -949,10 +949,10 @@ export function SystemGuideContent({
                       ×2.30 / ×2.00 / ×1.65 / ×1.40
                     </td>
                     <td className="px-2.5 py-1.5 font-mono text-rose-200 whitespace-nowrap">
-                      +6~+{AWAKENING_MAX_GAIN} / +5~+8 / +4~+7 / +3~+6
+                      +6~+{AWAKENING_MAX_GAIN} / +5~+{AWAKENING_MAX_GAIN} / +4~+7 / +3~+6
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      시너지(+1↑)·감독 궁합 공명 시 저OVR 상대 평점 기준(6.75~7.25+) 완화
+                      79 이하 원석은 드물게 +9~+10 대각성 가능 · 시너지 4선+ 공명 시 기준 완화
                     </td>
                   </tr>
                   <tr>
@@ -966,7 +966,7 @@ export function SystemGuideContent({
                       +{AWAKENING_MIN_GAIN}~+4 OVR
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      이미 완성형 주전 · 완만한 성장폭 (평점 7.25~7.4+)
+                      훈련장 투입 가능(난육성 · 매우 느림) · 완만한 성장폭
                     </td>
                   </tr>
                   <tr>
@@ -980,7 +980,7 @@ export function SystemGuideContent({
                       최대 +{AWAKENING_SUPERSTAR_MAX_GAIN} (상한 {AWAKENING_OVR_HARD_CAP})
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      극희박 발동 · 인플레 방지 상한 적용
+                      88~89 훈련장 투입 가능(초고난도·극희박) · 인플레 방지 상한 적용
                     </td>
                   </tr>
                   <tr>

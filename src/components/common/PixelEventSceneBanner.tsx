@@ -28,6 +28,21 @@ export const SCENE_META: Record<
     icon: '🏟️',
     accentClass: 'border-emerald-400/40 bg-emerald-950/80 text-emerald-200',
   },
+  tv_broadcast_studio: {
+    label: 'TV 전술 분석 스튜디오',
+    icon: '📺',
+    accentClass: 'border-cyan-400/45 bg-cyan-950/85 text-cyan-200',
+  },
+  press_rainy_pitch: {
+    label: '우중 터치라인 인터뷰',
+    icon: '🌧️',
+    accentClass: 'border-slate-400/45 bg-slate-900/90 text-sky-200',
+  },
+  club_boardroom: {
+    label: '구단 보드진 라운지',
+    icon: '🏛️',
+    accentClass: 'border-amber-400/45 bg-stone-900/90 text-amber-200',
+  },
   locker_home: {
     label: '홈 라커룸 전체 미팅',
     icon: '👕',
@@ -52,6 +67,21 @@ export const SCENE_META: Record<
     label: '승리 환호 라커룸',
     icon: '🎉',
     accentClass: 'border-yellow-400/50 bg-amber-950/85 text-yellow-200',
+  },
+  team_bus_away: {
+    label: '원정 구단 버스',
+    icon: '🚌',
+    accentClass: 'border-indigo-400/40 bg-slate-950/90 text-indigo-200',
+  },
+  video_analysis_room: {
+    label: '전술 비디오 분석실',
+    icon: '🎬',
+    accentClass: 'border-violet-400/45 bg-violet-950/85 text-violet-200',
+  },
+  medical_rehab_room: {
+    label: '구단 메디컬·회복실',
+    icon: '🩺',
+    accentClass: 'border-teal-400/45 bg-teal-950/85 text-teal-200',
   },
 };
 
@@ -537,6 +567,290 @@ function SceneBackgroundSvg({
           <rect x="0" y="48" width="160" height="1" fill="#facc15" opacity="0.35" />
         </svg>
       );
+
+    case 'tv_broadcast_studio':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Sleek dark studio wall */}
+          <rect x="0" y="0" width="160" height="52" fill="#09101d" />
+          {/* Studio ceiling lighting rig */}
+          <rect x="0" y="0" width="160" height="6" fill="#060a14" />
+          <rect x="16" y="2" width="22" height="2" fill="#22d3ee" opacity="0.85" />
+          <rect x="68" y="2" width="24" height="2" fill="#f8fafc" opacity="0.85" />
+          <rect x="122" y="2" width="22" height="2" fill="#22d3ee" opacity="0.85" />
+          {/* Vertical studio neon pillars */}
+          <rect x="10" y="8" width="2" height="44" fill="#06b6d4" opacity="0.7" />
+          <rect x="148" y="8" width="2" height="44" fill="#06b6d4" opacity="0.7" />
+          <rect x="16" y="10" width="1" height="42" fill={primary} opacity="0.75" />
+          <rect x="143" y="10" width="1" height="42" fill={primary} opacity="0.75" />
+          {/* Giant LED Tactical Analysis Screen */}
+          <rect x="24" y="10" width="112" height="36" fill="#0f1b2e" />
+          <rect x="24" y="10" width="112" height="1" fill="#38bdf8" opacity="0.85" />
+          <rect x="24" y="45" width="112" height="1" fill="#38bdf8" opacity="0.6" />
+          {/* Mini Live Pitch Tactical Graphic on Screen (Left) */}
+          <rect x="28" y="14" width="44" height="27" fill="#0f3d28" />
+          <rect x="49" y="14" width="1" height="27" fill="#dcfce7" opacity="0.45" />
+          <rect x="28" y="22" width="6" height="11" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.4" />
+          <rect x="66" y="22" width="6" height="11" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.4" />
+          <rect x="36" y="20" width="2" height="2" fill="#38bdf8" />
+          <rect x="36" y="32" width="2" height="2" fill="#38bdf8" />
+          <rect x="45" y="26" width="2" height="2" fill="#38bdf8" />
+          <rect x="55" y="19" width="2" height="2" fill="#facc15" />
+          <rect x="55" y="33" width="2" height="2" fill="#facc15" />
+          <rect x="62" y="26" width="2" height="2" fill="#fb7185" />
+          {/* Bar Chart & xG Telemetry on Screen (Right) */}
+          <rect x="88" y="14" width="44" height="27" fill="#0b1424" />
+          <rect x="92" y="17" width="14" height="2" fill="#22d3ee" opacity="0.8" />
+          <rect x="92" y="22" width="28" height="2" fill={primary} />
+          <rect x="92" y="26" width="20" height="2" fill="#38bdf8" />
+          <rect x="92" y="30" width="34" height="2" fill="#f59e0b" />
+          <rect x="92" y="34" width="24" height="2" fill="#34d399" />
+          {/* LIVE ON AIR Badge */}
+          <rect x="114" y="16" width="14" height="4" fill="#dc2626" />
+          <rect x="116" y="17" width="10" height="2" fill="#ffffff" opacity="0.9" />
+          {/* Glossy studio floor */}
+          <rect x="0" y="52" width="160" height="12" fill="#060b16" />
+          <rect x="24" y="52" width="112" height="1" fill="#22d3ee" opacity="0.3" />
+        </svg>
+      );
+
+    case 'press_rainy_pitch':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Stormy overcast matchnight sky */}
+          <rect x="0" y="0" width="160" height="28" fill="#0b1322" />
+          <rect x="0" y="14" width="160" height="14" fill="#132136" opacity="0.7" />
+          {/* Misty floodlight halos */}
+          <rect x="16" y="4" width="12" height="5" fill="#e2e8f0" opacity="0.75" />
+          <polygon points="16,9 28,9 52,58 0,58" fill="#94a3b8" opacity="0.1" />
+          <rect x="132" y="4" width="12" height="5" fill="#e2e8f0" opacity="0.75" />
+          <polygon points="132,9 144,9 160,58 108,58" fill="#94a3b8" opacity="0.1" />
+          {/* Rainy stadium stands */}
+          <rect x="0" y="22" width="160" height="16" fill="#111a29" />
+          {[8, 20, 32, 46, 60, 74, 88, 102, 116, 130, 144].map((rx, idx) => (
+            <rect
+              key={`rseat-${idx}`}
+              x={rx}
+              y={25 + (idx % 2) * 4}
+              width="6"
+              height="3"
+              fill={idx % 3 === 0 ? primary : '#334155'}
+              opacity="0.55"
+            />
+          ))}
+          {/* Wet LED Perimeter Board */}
+          <rect x="0" y="38" width="160" height="6" fill="#0b1220" />
+          <rect x="0" y="39" width="160" height="4" fill={primary} opacity="0.75" />
+          <rect x="14" y="40" width="24" height="1" fill={secondary} opacity="0.85" />
+          <rect x="64" y="40" width="32" height="1" fill="#e2e8f0" opacity="0.85" />
+          <rect x="122" y="40" width="24" height="1" fill={secondary} opacity="0.85" />
+          {/* Rain-soaked dark pitch */}
+          <rect x="0" y="44" width="160" height="20" fill="#0f3f26" />
+          <rect x="0" y="47" width="160" height="1" fill="#e2e8f0" opacity="0.6" />
+          {/* Puddle sheen highlights on turf */}
+          <rect x="18" y="52" width="20" height="2" fill="#bae6fd" opacity="0.18" />
+          <rect x="116" y="54" width="24" height="2" fill="#bae6fd" opacity="0.18" />
+          {/* Crisp Diagonal Pixel Rain Streaks */}
+          {[
+            [10, 6], [26, 18], [40, 8], [54, 22], [68, 10], [86, 16],
+            [102, 6], [118, 20], [134, 10], [148, 24], [18, 36], [48, 40],
+            [94, 38], [126, 36], [142, 46], [34, 48],
+          ].map(([rx, ry], idx) => (
+            <g key={`rain-${idx}`}>
+              <rect x={rx} y={ry} width="1" height="4" fill="#bae6fd" opacity="0.5" />
+              <rect x={rx - 1} y={ry + 4} width="1" height="4" fill="#7dd3fc" opacity="0.38" />
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'club_boardroom':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Prestigious dark marble & mahogany executive lounge */}
+          <rect x="0" y="0" width="160" height="52" fill="#181412" />
+          <rect x="0" y="0" width="160" height="5" fill="#0c0a09" />
+          {/* Recessed golden ceiling lights */}
+          <rect x="26" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
+          <rect x="73" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
+          <rect x="120" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
+          {/* Panoramic Night Stadium Window (center) */}
+          <rect x="38" y="8" width="84" height="34" fill="#0b1324" />
+          <rect x="40" y="10" width="80" height="16" fill="#111d36" />
+          {/* Distant illuminated stadium bowl & lights */}
+          <rect x="48" y="14" width="8" height="2" fill="#fef08a" opacity="0.85" />
+          <rect x="104" y="14" width="8" height="2" fill="#fef08a" opacity="0.85" />
+          <rect x="40" y="26" width="80" height="14" fill="#14532d" opacity="0.85" />
+          <rect x="40" y="32" width="80" height="1" fill="#dcfce7" opacity="0.4" />
+          {/* Window frame gold trim */}
+          <rect x="38" y="8" width="84" height="1" fill="#b45309" />
+          <rect x="38" y="41" width="84" height="1" fill="#b45309" />
+          <rect x="79" y="8" width="2" height="34" fill="#292524" />
+          {/* Left & Right Club Crest Tapestry Banners */}
+          <rect x="10" y="10" width="20" height="32" fill="#261f1b" />
+          <rect x="12" y="12" width="16" height="26" fill={primary} opacity="0.85" />
+          <rect x="16" y="18" width="8" height="10" fill={secondary} opacity="0.85" />
+          <rect x="130" y="10" width="20" height="32" fill="#261f1b" />
+          <rect x="132" y="12" width="16" height="26" fill="#1c1917" />
+          <rect x="137" y="18" width="6" height="9" fill="#facc15" />
+          <rect x="136" y="27" width="8" height="3" fill="#b45309" />
+          {/* Floor */}
+          <rect x="0" y="50" width="160" height="14" fill="#120f0d" />
+        </svg>
+      );
+
+    case 'team_bus_away':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Bus interior roof & luggage racks */}
+          <rect x="0" y="0" width="160" height="64" fill="#0d1320" />
+          <rect x="0" y="0" width="160" height="10" fill="#161f33" />
+          {/* Overhead reading LED strip */}
+          <rect x="14" y="7" width="42" height="2" fill="#818cf8" opacity="0.7" />
+          <rect x="104" y="7" width="42" height="2" fill="#818cf8" opacity="0.7" />
+          <rect x="64" y="3" width="32" height="4" fill="#090d16" />
+          <rect x="68" y="4" width="24" height="2" fill={primary} opacity="0.85" />
+          {/* Wide Tinted Bus Windows showing night highway city lights */}
+          <rect x="6" y="12" width="54" height="24" fill="#070d1c" />
+          <rect x="100" y="12" width="54" height="24" fill="#070d1c" />
+          {/* Night skyline & passing highway streetlights */}
+          {[10, 22, 36, 48, 106, 118, 132, 144].map((bx, idx) => (
+            <g key={`city-${idx}`}>
+              <rect x={bx} y={18 + (idx % 3) * 3} width="8" height={18 - (idx % 3) * 3} fill="#172554" opacity="0.75" />
+              <rect x={bx + 2} y={22 + (idx % 2) * 3} width="2" height="2" fill="#fde047" opacity="0.8" />
+            </g>
+          ))}
+          {/* Highway light streaks */}
+          <rect x="8" y="32" width="14" height="1" fill="#fbbf24" opacity="0.65" />
+          <rect x="34" y="33" width="18" height="1" fill="#f87171" opacity="0.6" />
+          <rect x="106" y="32" width="18" height="1" fill="#fbbf24" opacity="0.65" />
+          <rect x="132" y="33" width="16" height="1" fill="#38bdf8" opacity="0.6" />
+          {/* Club-trimmed leather bus seats on left & right */}
+          {[8, 30, 112, 134].map((sx, idx) => (
+            <g key={`seat-${idx}`}>
+              <rect x={sx} y="32" width="18" height="22" fill="#1e293b" />
+              <rect x={sx + 2} y="34" width="14" height="6" fill={primary} opacity="0.85" />
+              <rect x={sx + 5} y="36" width="8" height="2" fill={secondary} opacity="0.8" />
+              <rect x={sx + 1} y="42" width="16" height="10" fill="#111827" />
+            </g>
+          ))}
+          {/* Center bus aisle perspective */}
+          <polygon points="64,34 96,34 110,64 50,64" fill="#111827" />
+          <rect x="78" y="38" width="4" height="26" fill={primary} opacity="0.25" />
+        </svg>
+      );
+
+    case 'video_analysis_room':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Dim theater-style tactical briefing room */}
+          <rect x="0" y="0" width="160" height="64" fill="#090a14" />
+          {/* Ceiling projector & faint light cone */}
+          <rect x="74" y="2" width="12" height="4" fill="#334155" />
+          <rect x="78" y="5" width="4" height="2" fill="#a78bfa" />
+          <polygon points="76,7 84,7 132,46 28,46" fill="#8b5cf6" opacity="0.08" />
+          {/* Giant Wall Projector Screen */}
+          <rect x="20" y="9" width="120" height="37" fill="#111827" />
+          <rect x="20" y="9" width="120" height="1" fill="#a78bfa" opacity="0.7" />
+          <rect x="20" y="45" width="120" height="1" fill="#a78bfa" opacity="0.5" />
+          {/* Projected Pitch Frame + Pressing Heatmap & Tactical Vectors */}
+          <rect x="24" y="12" width="112" height="30" fill="#0f3a25" />
+          <rect x="79" y="12" width="1" height="30" fill="#dcfce7" opacity="0.5" />
+          <rect x="24" y="19" width="10" height="16" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
+          <rect x="126" y="19" width="10" height="16" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
+          {/* Glowing Tactical Pressing Zones */}
+          <rect x="46" y="16" width="22" height="10" fill="#ef4444" opacity="0.28" />
+          <rect x="92" y="24" width="24" height="12" fill="#38bdf8" opacity="0.26" />
+          {/* Video Replay Vectors & Markers */}
+          <rect x="38" y="26" width="3" height="3" fill="#facc15" />
+          <rect x="56" y="20" width="3" height="3" fill="#fb7185" />
+          <rect x="100" y="28" width="3" height="3" fill="#38bdf8" />
+          <rect x="116" y="20" width="3" height="3" fill="#34d399" />
+          {/* Timeline Scrubber Bar on Screen Bottom */}
+          <rect x="28" y="39" width="104" height="2" fill="#0f172a" />
+          <rect x="28" y="39" width="64" height="2" fill="#a78bfa" />
+          <rect x="91" y="38" width="2" height="4" fill="#ffffff" />
+          {/* Tiered dark briefing seats */}
+          <rect x="0" y="50" width="160" height="14" fill="#0d0f1a" />
+          {[14, 34, 114, 134].map((vx) => (
+            <rect key={`vseat-${vx}`} x={vx} y="49" width="14" height="8" fill="#1e1b4b" opacity="0.85" />
+          ))}
+        </svg>
+      );
+
+    case 'medical_rehab_room':
+      return (
+        <svg
+          viewBox="0 0 160 64"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Clean modern sports-science lab & medical room */}
+          <rect x="0" y="0" width="160" height="50" fill="#0f1c24" />
+          <rect x="0" y="0" width="160" height="6" fill="#0a131a" />
+          <rect x="24" y="2" width="28" height="2" fill="#5eead4" opacity="0.8" />
+          <rect x="108" y="2" width="28" height="2" fill="#5eead4" opacity="0.8" />
+          {/* Left Sports Science ECG / Stamina Monitor */}
+          <rect x="10" y="12" width="38" height="24" fill="#1e293b" />
+          <rect x="12" y="14" width="34" height="20" fill="#08131a" />
+          {/* Crisp Pixel ECG Heartbeat Line */}
+          <rect x="14" y="24" width="8" height="1" fill="#2dd4bf" />
+          <rect x="22" y="19" width="2" height="6" fill="#2dd4bf" />
+          <rect x="24" y="24" width="2" height="4" fill="#2dd4bf" />
+          <rect x="26" y="24" width="18" height="1" fill="#2dd4bf" />
+          <rect x="14" y="16" width="12" height="2" fill="#38bdf8" opacity="0.7" />
+          <rect x="32" y="16" width="10" height="2" fill="#34d399" />
+          {/* Center Club Medical Emblem Wall */}
+          <rect x="64" y="10" width="32" height="22" fill="#132630" />
+          <rect x="78" y="14" width="4" height="12" fill="#14b8a6" />
+          <rect x="74" y="18" width="12" height="4" fill="#14b8a6" />
+          {/* Right Physio / Recovery Bed & Cryo Unit */}
+          <rect x="112" y="12" width="38" height="24" fill="#132630" />
+          <rect x="116" y="15" width="30" height="3" fill={primary} opacity="0.8" />
+          <rect x="116" y="21" width="10" height="12" fill="#38bdf8" opacity="0.28" />
+          <rect x="130" y="21" width="16" height="12" fill="#0f172a" />
+          <rect x="132" y="24" width="12" height="2" fill="#5eead4" opacity="0.8" />
+          <rect x="132" y="28" width="8" height="2" fill="#facc15" opacity="0.8" />
+          {/* Physio table silhouettes */}
+          <rect x="12" y="42" width="34" height="5" fill="#0d9488" />
+          <rect x="114" y="42" width="34" height="5" fill="#0d9488" />
+          {/* Clean clinical floor */}
+          <rect x="0" y="48" width="160" height="16" fill="#0a151c" />
+          <rect x="0" y="48" width="160" height="1" fill="#2dd4bf" opacity="0.35" />
+        </svg>
+      );
   }
 }
 
@@ -586,6 +900,51 @@ function ForegroundDeskOverlay({
     );
   }
 
+  if (sceneId === 'tv_broadcast_studio') {
+    return (
+      <svg
+        viewBox="0 0 160 26"
+        preserveAspectRatio="xMidYMax meet"
+        shapeRendering="crispEdges"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[40%] w-full"
+        aria-hidden="true"
+      >
+        {/* Studio tablet & broadcast mug */}
+        <rect x="52" y="4" width="10" height="5" fill="#1e293b" />
+        <rect x="53" y="5" width="8" height="3" fill="#22d3ee" opacity="0.7" />
+        <rect x="102" y="4" width="4" height="5" fill="#f8fafc" />
+        <rect x="103" y="5" width="2" height="2" fill={primary} />
+        {/* Sleek glass broadcast anchor desk */}
+        <rect x="30" y="9" width="100" height="17" fill="#0d1829" />
+        <rect x="28" y="8" width="104" height="2" fill="#38bdf8" opacity="0.85" />
+        <rect x="34" y="14" width="92" height="2" fill={primary} opacity="0.9" />
+        <rect x="64" y="18" width="32" height="4" fill="#060c18" />
+        <rect x="68" y="19" width="24" height="2" fill="#22d3ee" opacity="0.8" />
+      </svg>
+    );
+  }
+
+  if (sceneId === 'club_boardroom') {
+    return (
+      <svg
+        viewBox="0 0 160 24"
+        preserveAspectRatio="xMidYMax meet"
+        shapeRendering="crispEdges"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] w-full"
+        aria-hidden="true"
+      >
+        {/* Executive press dossier & water glass */}
+        <rect x="54" y="4" width="12" height="4" fill={primary} />
+        <rect x="56" y="5" width="8" height="1" fill={secondary} />
+        <rect x="100" y="3" width="3" height="5" fill="#e0f2fe" opacity="0.75" />
+        {/* Polished Mahogany Boardroom Table */}
+        <rect x="32" y="8" width="96" height="16" fill="#3b1808" />
+        <rect x="30" y="7" width="100" height="2" fill="#78350f" />
+        <rect x="32" y="10" width="96" height="1" fill="#d97706" opacity="0.55" />
+      </svg>
+    );
+  }
+
   if (sceneId === 'manager_office') {
     return (
       <svg
@@ -629,6 +988,8 @@ export function PixelEventSceneBanner({
   const isDeskScene =
     sceneId === 'press_official' ||
     sceneId === 'press_ucl_night' ||
+    sceneId === 'tv_broadcast_studio' ||
+    sceneId === 'club_boardroom' ||
     sceneId === 'manager_office';
 
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);

@@ -370,13 +370,13 @@ describe('v3.1 Standalone 3-Tier Injuries, Auto-Return Lineup, Morale, 72 Manage
     expect(boosted[0].ovr).toBe(Math.min(99, sample.ovr + 3)); // +2 + 0.5 rounded = +3
   });
 
-  it('provides 72 unique manager events (36 press + 36 locker) where every event has a morale-drop/risk choice', () => {
-    expect(PRESS_CONFERENCE_EVENTS.length).toBe(36);
-    expect(LOCKER_ROOM_EVENTS.length).toBe(36);
-    expect(ALL_MANAGER_EVENTS.length).toBe(72);
+  it('provides 100 unique manager events (50 press + 50 locker) where every event has a morale-drop/risk choice', () => {
+    expect(PRESS_CONFERENCE_EVENTS.length).toBe(50);
+    expect(LOCKER_ROOM_EVENTS.length).toBe(50);
+    expect(ALL_MANAGER_EVENTS.length).toBe(100);
 
     const uniqueIds = new Set(ALL_MANAGER_EVENTS.map((e) => e.id));
-    expect(uniqueIds.size).toBe(72);
+    expect(uniqueIds.size).toBe(100);
 
     const teamCount = ALL_MANAGER_EVENTS.filter((e) => e.targetScope === 'team').length;
     const groupCount = ALL_MANAGER_EVENTS.filter((e) => e.targetScope === 'position_group').length;

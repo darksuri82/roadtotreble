@@ -115,7 +115,7 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(TACTIC_STAMINA_MULT.gegenpressing).toBe(1.35);
     expect(TACTIC_STAMINA_MULT.counter).toBe(0.9);
     expect(SEVERITY_LABELS.severe).toBe('치명적 중상');
-    expect(ALL_MANAGER_EVENTS.length).toBe(72);
+    expect(ALL_MANAGER_EVENTS.length).toBe(100);
     expect(ACTIVE_PLAYERS.length + LEGEND_PLAYERS.length).toBe(2305);
 
     // Total Football exact penalties: 0 / -2 / -8 (GK remains -15)

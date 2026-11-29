@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Flame,
   Info,
   Plus,
@@ -10,9 +12,11 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
   buildPremonitionTriggerHint,
   evaluateFocusedDevConditionStatus,
   FOCUSED_DEVELOPMENT_MAX_OVR,
+  FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
   getAwakeningExpectedGainRange,
   isEligibleForFocusedDevelopment,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
@@ -386,6 +390,10 @@ export function TrainingGroundTab({
       squadEntries
         .filter((e) => e.eligible && !e.isFocused)
         .sort((a, b) => {
+          // Recommended gems (<= 84) appear ahead of late-80s hard-mode (85~89)
+          if (a.cond.isHighOvrHardMode !== b.cond.isHighOvrHardMode) {
+            return a.cond.isHighOvrHardMode ? 1 : -1;
+          }
           if (a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
           if (a.cond.metCoreCount !== b.cond.metCoreCount) {
             return b.cond.metCoreCount - a.cond.metCoreCount;
@@ -421,65 +429,125 @@ export function TrainingGroundTab({
         }))}
       />
 
-      {/* Compact Info Strip + Guide Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="font-bold text-slate-300 whitespace-nowrap">
-            집중 훈련 슬롯
-          </span>
-          <span className="rounded border border-teal-400/35 bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-black text-teal-200 tabular-nums whitespace-nowrap">
-            {activeTrainees.length} / {MAX_FOCUSED_DEVELOPMENT_PLAYERS}
-          </span>
-          {staffCoachId === 'sys_potential_dev' && (
-            <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200 whitespace-nowrap">
-              코치 가속 ×1.20
+      {/* Sleek Slot Status + Always-Clear 3-Step Micro Summary + Guide Toggle */}
+      <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-bold text-slate-200 whitespace-nowrap">
+              집중 훈련 슬롯
             </span>
-          )}
+            <span className="rounded border border-teal-400/35 bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-black text-teal-200 tabular-nums whitespace-nowrap">
+              {activeTrainees.length} / {MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+            </span>
+            {staffCoachId === 'sys_potential_dev' && (
+              <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-200 whitespace-nowrap">
+                코치 가속 ×1.20
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-900/90 px-2.5 py-1 text-[10.5px] font-bold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition whitespace-nowrap cursor-pointer"
+          >
+            <Info className="w-3 h-3 text-cyan-300" />
+            <span>육성·각성 시스템 안내</span>
+            {guideOpen ? (
+              <ChevronUp className="w-3 h-3 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            )}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setGuideOpen((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-[10.5px] font-bold text-slate-300 hover:border-slate-500 hover:text-white transition whitespace-nowrap cursor-pointer"
-        >
-          <Info className="w-3 h-3 text-cyan-300" />
-          {guideOpen ? '가이드 접기' : '육성·각성 가이드'}
-        </button>
+        {/* Ultra-clean 1-line 3-step arc always scannable without clutter */}
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-slate-800/80 pt-2 text-[10px] text-slate-400">
+          <span className="font-bold text-teal-300 whitespace-nowrap">
+            ① 훈련 투입(≤{FOCUSED_DEVELOPMENT_MAX_OVR})
+          </span>
+          <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
+          <span className="font-bold text-violet-300 whitespace-nowrap">
+            ② ⚡꿈틀(100%)
+          </span>
+          <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
+          <span className="font-bold text-rose-300 whitespace-nowrap">
+            ③ 🔥영구 각성
+          </span>
+          <span className="text-slate-600 hidden sm:inline">·</span>
+          <span className="text-slate-300">
+            핵심: <strong className="text-white">주포지션 · 감독궁합 · 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선+</strong>
+          </span>
+        </div>
       </div>
 
-      {/* Collapsible 3-Step Visual Guide */}
+      {/* Expandable Clean System Guide (Zero Clutter, High Scannability) */}
       {guideOpen && (
-        <div className="rounded-xl border border-slate-800/90 bg-[#0b1018] p-3 space-y-2">
+        <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+          {/* 3-Stage Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10.5px]">
-            <div className="rounded-lg border border-teal-500/25 bg-teal-500/6 p-2 space-y-0.5">
+            <div className="rounded-lg border border-teal-500/25 bg-teal-500/6 p-2.5 space-y-1">
               <div className="font-extrabold text-teal-300">
-                1. 훈련장 배치 (≤84, 최대 2명)
+                1. 훈련 투입 · 숙련도 축적
               </div>
               <p className="text-slate-300 leading-relaxed">
-                <strong className="text-white">주포지션 + 감독 궁합 + 인접 시너지</strong>를 함께 맞춰 출전시켜야 게이지가 빠르게 오릅니다.
+                OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 최대 2명을 투입해 출전시키면 숙련도(0→100%)가 쌓입니다.
               </p>
             </div>
-            <div className="rounded-lg border border-violet-400/35 bg-violet-500/8 p-2 space-y-0.5">
+            <div className="rounded-lg border border-violet-400/35 bg-violet-500/8 p-2.5 space-y-1">
               <div className="font-extrabold text-violet-200">
                 2. ⚡ 잠재력 꿈틀 (전조)
               </div>
               <p className="text-slate-300 leading-relaxed">
-                숙련도 100% 도달 시 전조가 열립니다. 시너지·감독 궁합이 모두 없으면 <strong className="text-slate-100">95%에서 정체</strong>합니다.
+                숙련도 100% + 조건 충족 시 전조가 개방됩니다. 조건이 부족하면 <strong className="text-white">95%에서 대기</strong>합니다.
               </p>
             </div>
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/8 p-2 space-y-0.5">
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/8 p-2.5 space-y-1">
               <div className="font-extrabold text-rose-300">
-                3. 🔥 결정적 활약 → 각성
+                3. 🔥 결정적 활약 → 영구 각성
               </div>
               <p className="text-slate-300 leading-relaxed">
-                강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점) 시 <strong className="text-white">OVR +3~+8 영구 상승</strong>이 폭발합니다.
+                강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점) 시 기본 OVR과 세부 스탯이 <strong className="text-white">영구 상승</strong>합니다.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-slate-400">
-            <span>• 시즌 보통 0~3명 각성 (클래식 0%)</span>
+
+          {/* Synergy 4-Line Callout */}
+          <div className="rounded-lg border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
+            <span className="font-extrabold text-sky-300">시너지 4선(+2) 기준:</span>{' '}
+            좌측 포메이션에서 연결 시너지가 <strong className="text-white">4선 이상</strong>일 때 육성과 각성이 본격 공명합니다.{' '}
+            <span className="text-slate-400">4선 미만(0~3선)은 속도와 발동 확률이 크게 낮아집니다.</span>
+          </div>
+
+          {/* Compact OVR Tier Reference Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] tabular-nums">
+            <div className="rounded-lg border border-emerald-500/25 bg-[#0f181c] px-2.5 py-2 space-y-0.5">
+              <div className="font-black text-emerald-300">OVR ~79 원석</div>
+              <div className="font-bold text-white">+5~+8 <span className="text-amber-300">(드물게 +10)</span></div>
+              <div className="text-slate-400">가장 빠른 육성</div>
+            </div>
+            <div className="rounded-lg border border-sky-500/25 bg-[#0f1620] px-2.5 py-2 space-y-0.5">
+              <div className="font-black text-sky-300">OVR 80~84 유망</div>
+              <div className="font-bold text-white">+3~+7</div>
+              <div className="text-slate-400">표준 추천 구간</div>
+            </div>
+            <div className="rounded-lg border border-amber-500/25 bg-[#18140f] px-2.5 py-2 space-y-0.5">
+              <div className="font-black text-amber-300">OVR 85~87 주전</div>
+              <div className="font-bold text-white">+2~+4</div>
+              <div className="text-slate-400">고난도 · 느린 축적</div>
+            </div>
+            <div className="rounded-lg border border-rose-500/25 bg-[#191015] px-2.5 py-2 space-y-0.5">
+              <div className="font-black text-rose-300">OVR 88~89 스타</div>
+              <div className="font-bold text-white">+2 고정 <span className="text-slate-400">(상한 94)</span></div>
+              <div className="text-slate-400">초고난도 · 극희박</div>
+            </div>
+          </div>
+
+          {/* Concise Rule Notes */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+            <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0%)</span>
             <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
-            <span>• 훈련장 교체 시 기존 축적도 보존</span>
+            <span>• 슬롯 교체 시 기존 숙련도(%) 그대로 보존</span>
           </div>
         </div>
       )}
@@ -501,7 +569,7 @@ export function TrainingGroundTab({
                   훈련 슬롯 {slotIdx + 1} 비어 있음
                 </div>
                 <p className="mt-0.5 text-[10px] text-slate-500">
-                  아래에서 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 원석을 투입하세요
+                  아래에서 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 선수를 투입하세요 (≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장)
                 </p>
               </div>
             );
@@ -517,7 +585,9 @@ export function TrainingGroundTab({
               className={`relative rounded-xl p-3 transition ${
                 isPrem
                   ? 'card-premonition-aura'
-                  : 'border border-teal-500/35 bg-gradient-to-br from-[#0e1b22] via-[#0e1520] to-[#111822]'
+                  : cond.isHighOvrHardMode
+                    ? 'border border-amber-500/35 bg-gradient-to-br from-[#1b1610] via-[#13141c] to-[#111722]'
+                    : 'border border-teal-500/35 bg-gradient-to-br from-[#0e1b22] via-[#0e1520] to-[#111822]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -533,6 +603,11 @@ export function TrainingGroundTab({
                     <span className="text-xs sm:text-[13px] font-black text-white group-hover:text-cyan-200 transition truncate">
                       {formatPlayerRecordName(player)}
                     </span>
+                    {cond.isHighOvrHardMode && !isPrem && (
+                      <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
+                        난육성
+                      </span>
+                    )}
                     {isPrem && (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
                         <Zap className="w-2.5 h-2.5" />
@@ -587,7 +662,7 @@ export function TrainingGroundTab({
                     {isPrem
                       ? '⚡ 전조 활성 · 결정적 활약 대기'
                       : waitingSupport
-                        ? '95% 대기 · 궁합/시너지 필요'
+                        ? `95% 대기 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+/궁합 필요`
                         : '훈련 숙련도'}
                   </span>
                   <span className="font-mono font-black text-white tabular-nums">
@@ -599,7 +674,7 @@ export function TrainingGroundTab({
                     className={`h-full rounded-full transition-all duration-300 ${
                       isPrem
                         ? 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400'
-                        : waitingSupport
+                        : waitingSupport || cond.isHighOvrHardMode
                           ? 'bg-amber-400'
                           : 'bg-gradient-to-r from-teal-500 to-emerald-400'
                     }`}
@@ -630,14 +705,21 @@ export function TrainingGroundTab({
                 </span>
                 <span
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
-                    cond.neighborBonus >= 2
+                    cond.hasStrongSynergy
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                      : cond.neighborBonus === 1
-                        ? 'border-sky-500/40 bg-sky-500/15 text-sky-200'
+                      : cond.hasAnySynergy
+                        ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
                         : 'border-slate-700 bg-slate-900/80 text-slate-500'
                   }`}
+                  title={
+                    cond.hasStrongSynergy
+                      ? '시너지 4선 이상 충족 (완전 공명)'
+                      : '시너지 4선 미만은 육성·각성 효율이 크게 감쇠됩니다'
+                  }
                 >
-                  시너지+{cond.neighborBonus}
+                  {cond.hasStrongSynergy
+                    ? `✓시너지 ${cond.lineCount}선(+${cond.neighborBonus})`
+                    : `시너지 ${cond.lineCount}선(4선 미만)`}
                 </span>
                 <span
                   className={`ml-auto rounded border px-1.5 py-0.5 whitespace-nowrap ${PACE_STYLE[cond.paceTone]}`}
@@ -656,11 +738,16 @@ export function TrainingGroundTab({
         })}
       </div>
 
-      {/* Candidate Roster List (OVR <= 84 Active Prospects) */}
+      {/* Candidate Roster List (OVR <= 89 Active Players; <= 84 recommended, 85~89 hard mode) */}
       <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-black text-slate-200">
-            훈련장 투입 가능 원석 ({eligibleCandidates.length}명)
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-black text-slate-200">
+              훈련장 투입 가능 선수 ({eligibleCandidates.length}명)
+            </span>
+            <span className="text-[10px] text-slate-500">
+              ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR} 난육성
+            </span>
           </div>
           {isSlotsFull && (
             <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
@@ -680,7 +767,11 @@ export function TrainingGroundTab({
               return (
                 <div
                   key={player.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/90 bg-[#111822]/90 px-2.5 py-2 hover:border-slate-700 transition"
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition ${
+                    cond.isHighOvrHardMode
+                      ? 'border-amber-500/20 bg-[#14141b]/90 hover:border-amber-500/40'
+                      : 'border-slate-800/90 bg-[#111822]/90 hover:border-slate-700'
+                  }`}
                 >
                   <button
                     type="button"
@@ -711,6 +802,11 @@ export function TrainingGroundTab({
                           ({gainText})
                         </span>
                       )}
+                      {cond.isHighOvrHardMode && (
+                        <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-px text-[8.5px] font-bold text-amber-300 whitespace-nowrap">
+                          난육성
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-center gap-1 text-[9px] font-bold">
@@ -732,14 +828,16 @@ export function TrainingGroundTab({
                       <span className="text-slate-700">|</span>
                       <span
                         className={
-                          cond.neighborBonus >= 2
+                          cond.hasStrongSynergy
                             ? 'text-emerald-300'
-                            : cond.neighborBonus === 1
-                              ? 'text-sky-300'
+                            : cond.hasAnySynergy
+                              ? 'text-amber-300'
                               : 'text-slate-500'
                         }
                       >
-                        시너지+{cond.neighborBonus}
+                        {cond.hasStrongSynergy
+                          ? `✓${cond.lineCount}선`
+                          : `${cond.lineCount}선(4선미만)`}
                       </span>
                       {progress > 0 && (
                         <>
@@ -760,7 +858,9 @@ export function TrainingGroundTab({
                       className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-extrabold transition whitespace-nowrap ${
                         isSlotsFull
                           ? 'border-slate-800 bg-slate-900/60 text-slate-600 cursor-not-allowed'
-                          : 'border-teal-400/45 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
+                          : cond.isHighOvrHardMode
+                            ? 'border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer'
+                            : 'border-teal-400/45 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
                       }`}
                     >
                       <Sparkles className="w-2.5 h-2.5" />

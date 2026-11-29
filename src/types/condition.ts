@@ -127,11 +127,17 @@ export type ManagerEventSceneId =
   | 'press_official'
   | 'press_ucl_night'
   | 'press_mixed_zone'
+  | 'tv_broadcast_studio'
+  | 'press_rainy_pitch'
+  | 'club_boardroom'
   | 'locker_home'
   | 'stadium_tunnel'
   | 'manager_office'
   | 'training_pitch'
-  | 'celebration_locker';
+  | 'celebration_locker'
+  | 'team_bus_away'
+  | 'video_analysis_room'
+  | 'medical_rehab_room';
 
 export interface ManagerEventPlayerMatchStat {
   playerId: string;

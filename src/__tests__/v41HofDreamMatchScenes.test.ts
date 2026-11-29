@@ -268,21 +268,27 @@ describe('v4.1 Features: Historical 17-Player Full Squads, Fair Synergy Score, D
     expect(result.playerRatings.length).toBeGreaterThanOrEqual(22);
   });
 
-  it('maps all 72 press & locker events across all 8 distinct pixel-art scenes and attaches last-match player stat cards', () => {
+  it('maps all 100 press & locker events across all 14 distinct pixel-art scenes and attaches last-match player stat cards', () => {
     const usedScenes = new Set<ManagerEventSceneId>();
     for (const tpl of ALL_MANAGER_EVENTS) {
       const scene = resolveManagerEventSceneId({ template: tpl });
       usedScenes.add(scene);
     }
-    expect(usedScenes.size).toBe(8);
+    expect(usedScenes.size).toBe(14);
     expect(usedScenes).toContain('press_official');
     expect(usedScenes).toContain('press_ucl_night');
     expect(usedScenes).toContain('press_mixed_zone');
+    expect(usedScenes).toContain('tv_broadcast_studio');
+    expect(usedScenes).toContain('press_rainy_pitch');
+    expect(usedScenes).toContain('club_boardroom');
     expect(usedScenes).toContain('locker_home');
     expect(usedScenes).toContain('stadium_tunnel');
     expect(usedScenes).toContain('manager_office');
     expect(usedScenes).toContain('training_pitch');
     expect(usedScenes).toContain('celebration_locker');
+    expect(usedScenes).toContain('team_bus_away');
+    expect(usedScenes).toContain('video_analysis_room');
+    expect(usedScenes).toContain('medical_rehab_room');
 
     // Verify last-match score & player stat summary card extraction
     const squad = HISTORICAL_BENCHMARK_TEAMS[0].starters;

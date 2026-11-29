@@ -45,7 +45,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.6.0 ~ v10.3.4';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -99,7 +99,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1030', label: '코어 깊화 · 훈련장 개편', badge: '10.3.3', icon: Sparkles },
+  { id: 'v1030', label: '각성·훈련장 · 인터뷰 100종', badge: '10.3.4', icon: Sparkles },
   { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
   { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
   { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
@@ -239,59 +239,59 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1030' && (
             <div className="space-y-3.5">
-              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-amber-950/20 p-4 space-y-3">
+              <div className="rounded-2xl border border-rose-400/35 bg-gradient-to-br from-rose-950/30 via-[#0d1420] to-emerald-950/20 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-emerald-200">
-                    <Sparkles className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
-                    코어 깊화 4대 개편
+                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-rose-200">
+                    <Sparkles className="h-4.5 w-4.5 text-orange-400 shrink-0" />
+                    각성 팝업·육성 리밸런싱 &amp; 인터뷰 100종 · 도트 14씬
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                    v10.3.3 CORE DEPTH
+                  <span className="rounded-md border border-rose-400/45 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
+                    v10.3.4 LATEST
                   </span>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  구단별 스탯·트로피 귀속 분리, 리그·UCL 공통 포메이션 연동 <strong className="text-white">[도트 픽셀 훈련장]</strong> 기반 3단계 집중 육성, 이적시장 현실화,
-                  2D 라이브 터치라인 전술 지시 및 안정화·밸런스·오라 개편이 반영되었습니다.
+                  영구 각성 팝업을 붉은 엠버 클라이맥스 연출로 업그레이드하고, <strong className="text-white">시너지 4선+ 기준 · 85~89 난육성 허용 · 저OVR 드문 +10 대각성 · 훈련장 직관 안내</strong>를 적용했습니다.
+                  감독 인터뷰·배경 도트·팀 설명·팀 스토리 다양성도 대폭 넓혔습니다.
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-sky-300">
-                      1. 구단별 스탯(Stint) &amp; 트로피 귀속 분리
+                  <div className="rounded-xl border border-rose-400/35 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-rose-300">
+                      1. 각성 팝업 클라이맥스 &amp; 저OVR +10 대각성
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 시즌 중 이적 선수의 이전 구단 / 우리 팀 / 시즌 합산 기록 분리 표기</li>
-                      <li>• 내 팀 리더·서사는 우리 팀 기록만, 발롱도르·베스트 XI는 전체 합산 평가</li>
-                      <li>• 리그·컵·UCL 트로피는 실제 출전 또는 대회 등록 선수에게만 엄격 귀속</li>
+                      <li>• 붉은 엠버 색감 유지 + 용암 글로우·불티·3단계 완결 바·스탯 게이지 업그레이드</li>
+                      <li>• 저OVR 원석(≤79) 각성 시 드물게 <strong className="text-white">+9~+10 초대박 대각성</strong> 가능</li>
+                      <li>• 훈련장 탭 1줄 3단계 흐름 요약 + 펼치기형 시스템 안내표 추가</li>
                     </ul>
                   </div>
                   <div className="rounded-xl border border-violet-400/30 bg-[#090e17] p-3 space-y-1.5">
                     <div className="font-extrabold text-violet-300">
-                      2. 포메이션 연동 [훈련장] &amp; ⚡ 잠재력 꿈틀 오라
+                      2. 시너지 4선+ 기준 &amp; 80후반(85~89) 난육성
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> 우측 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 전환 · 도트 픽셀 훈련장 장면 공통 지원</li>
-                      <li>• 좌측 포메이션 시너지를 보며 원석 최대 2명 투입·조건/진행도 실시간 반영</li>
-                      <li>• 일렉트릭 바이올렛-시안 프리즘 오라 테두리 &amp; 각성 속도 리밸런싱 적용</li>
+                      <li>• 연결 시너지 <strong className="text-white">4선+(+2↑)</strong>부터 본격 공명 · 4선 미만(0~3선) 효율 대폭 감쇠</li>
+                      <li>• 집중 육성 대상 <strong className="text-white">OVR 89 이하</strong> 확대 (85~89 투입 가능 · 매우 느림/희박)</li>
+                      <li>• 리그·UCL 공통 좌측 포메이션 연동 도트 훈련장 실시간 조건 표시</li>
                     </ul>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-rose-300">
-                      3. 핵심 에이스 판매 불가(NFS) &amp; 적응기
+                  <div className="rounded-xl border border-sky-400/30 bg-[#090e17] p-3 space-y-1.5">
+                    <div className="font-extrabold text-sky-300">
+                      3. 감독 인터뷰 100종 &amp; 배경 도트 14씬
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• AI 구단 최상위 1~2옵션(OVR 87+) 기본 <strong className="text-white">판매 불가(NFS)</strong> 잠금</li>
-                      <li>• 구단 추락 · 충격 급매물 · 우리 팀 선두권 위상 시에만 협상 해제</li>
-                      <li>• 시즌 중 신규 영입 3경기(UCL 특별창 2경기) 적응기 적용(원년 드래프트 면제)</li>
+                      <li>• 기자회견 50종 + 라커룸 50종 = <strong className="text-white">총 100종</strong> 상황별 이벤트</li>
+                      <li>• TV 전술 스튜디오 · 우중 터치라인 · 보드진 라운지 · 원정 버스 · 비디오 분석실 · 메디컬실 6씬 신설</li>
+                      <li>• 14종 도트 배경 + 전용 테이블/데스크 오버레이 자동 매칭</li>
                     </ul>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
+                  <div className="rounded-xl border border-emerald-400/30 bg-[#090e17] p-3 space-y-1.5">
                     <div className="font-extrabold text-emerald-300">
-                      4. 2D 터치라인 지시 · 체력 누적 &amp; 19R 수정
+                      4. 팀 설명 13종 정체성 &amp; 팀 스토리 확장
                     </div>
                     <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 원탭 템포(<strong className="text-white">잠그기·균형·총공세</strong>) &amp; <strong className="text-white">상대 에이스 1:1 전담 마크</strong></li>
-                      <li>• 템포 전환 시 체력이 역증가하지 않도록 시간 구간별 단조 누적 적분 수정</li>
-                      <li>• 19라운드(2차 이적시장) 수석 코치↔이적시장 모달 진행 불가 데드락 해소</li>
+                      <li>• 위기 반등·로테이션·극강 시너지·다관왕 제왕 등 <strong className="text-white">13종 팀 소개</strong> 문체 다각화</li>
+                      <li>• 팀 스토리에 <strong className="text-white">연속 무실점 행진 · 85분+ 극장 결승골 · 초대박 대각성</strong> 챕터 추가</li>
+                      <li>• 7분기 에필로그 + 기존 코어 4대 개편(Stint·NFS·2D 터치라인) 통합 유지</li>
                     </ul>
                   </div>
                 </div>

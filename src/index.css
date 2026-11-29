@@ -220,6 +220,16 @@ textarea {
     border: 1.5px solid rgba(239, 68, 68, 0.82);
   }
 
+  /* v10.3.4 Awakening Celebration Hero Stage: Molten Crimson-Ember Climax */
+  .card-awakened-hero {
+    animation: awakenedHeroPulse 2.3s ease-in-out infinite;
+    background:
+      radial-gradient(circle at 82% 24%, rgba(251, 146, 60, 0.24) 0%, transparent 52%),
+      radial-gradient(circle at 18% 82%, rgba(225, 29, 72, 0.26) 0%, transparent 56%),
+      linear-gradient(145deg, #2d0d16 0%, #140a10 48%, #2a120a 100%);
+    border: 1.5px solid rgba(251, 113, 133, 0.92);
+  }
+
   /* v10.3.1 Potential Stirring (Premonition): Electric Violet-Cyan Prism Aura */
   .card-premonition-aura {
     animation: premonitionAuraGlow 2.4s ease-in-out infinite;
@@ -242,6 +252,47 @@ textarea {
       0 0 18px -2px rgba(220, 38, 38, 0.52),
       inset 0 0 12px -4px rgba(251, 146, 60, 0.28);
   }
+}
+
+/* v10.3.4 Awakening Celebration Modal Hero: rich molten crimson <-> amber-orange furnace pulse */
+@keyframes awakenedHeroPulse {
+  0%, 100% {
+    border-color: rgba(251, 113, 133, 0.92);
+    box-shadow:
+      0 0 0 1px rgba(244, 63, 94, 0.72),
+      0 0 24px -2px rgba(225, 29, 72, 0.65),
+      0 0 38px -6px rgba(249, 115, 22, 0.44),
+      inset 0 0 22px -6px rgba(251, 113, 133, 0.34);
+  }
+  50% {
+    border-color: rgba(251, 146, 60, 0.98);
+    box-shadow:
+      0 0 0 1.5px rgba(251, 146, 60, 0.85),
+      0 0 32px -1px rgba(239, 68, 68, 0.78),
+      0 0 46px -4px rgba(251, 191, 36, 0.48),
+      inset 0 0 28px -5px rgba(251, 146, 60, 0.42);
+  }
+}
+
+@keyframes emberSparkRise {
+  0% {
+    transform: translateY(6px) scale(0.8);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-22px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.ember-spark-rise {
+  animation: emberSparkRise 2.6s ease-out infinite;
 }
 
 /* v10.3.1 Potential Stirring (Premonition): luminous violet <-> electric cyan energy pulse */
@@ -421,7 +472,8 @@ textarea {
   .hero-pixel-twinkle,
   .hero-pixel-twinkle-delayed,
   .hero-pixel-twinkle-slow,
-  .hero-spotlight-breath {
+  .hero-spotlight-breath,
+  .ember-spark-rise {
     animation: none;
   }
 }

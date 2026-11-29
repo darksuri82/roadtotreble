@@ -1,10 +1,10 @@
 import type { ManagerEventTemplate } from '../types/condition';
 
 /**
- * 36 Press Conference Events:
- * - 18 Team-wide
- * - 8 Position-group targeted (FW / MF / DF_GK)
- * - 10 Individual player targeted
+ * 50 Press Conference Events:
+ * - 26 Team-wide
+ * - 11 Position-group targeted (FW / MF / DF_GK)
+ * - 13 Individual player targeted
  * Every event includes real risk/trade-off choices where poor or bold answers can lower morale.
  */
 export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
@@ -1730,6 +1730,695 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
         "failEffect": {
           "targetMoraleDelta": -1,
           "reactionText": "❄️ \"발롱도르 예약\" 드립이 팬덤 조롱 밈으로 돌아오며 {playerName}이(가) 살짝 위축됩니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_19_tv_tactics_debate",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "any",
+    "title": "TV 생방송 전술 패널 설전",
+    "speakerLabel": "TV 전술 분석 스튜디오 · 스타 해설위원",
+    "prompt": "생방송 스튜디오 대형 스크린에 {teamName}의 최근 패스맵이 띄워졌습니다. 해설위원이 \"전환 템포가 너무 과감해서 한 번 끊기면 위험하지 않냐\"며 날카롭게 질문합니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "화이트보드급 디테일 역설명",
+        "toneTag": "전술 마에스트로",
+        "quote": "\"스크린 오른쪽 하프스페이스 보세요. 우리 풀백이 미리 좁혀 들어와 세컨드볼을 잠그는 구조입니다. 리스크처럼 보이지만 사실 계산된 함정이죠.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "MF",
+          "secondaryGroupDelta": 1,
+          "reactionText": "📺 스튜디오 패널들이 감탄하며 고개를 끄덕였습니다. 선수들도 감독의 치밀한 전술 설계에 깊은 신뢰를 보냅니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "화끈한 공격 철학 정면 돌파",
+        "toneTag": "공격 선언",
+        "riskLabel": "하이리스크 (60%)",
+        "successChance": 0.6,
+        "quote": "\"안전하게만 차면 0-0으로 끝납니다. 우린 팬들이 숨 못 쉴 만큼 몰아붙이는 축구를 합니다. 1실점하면 3골 넣으면 끝날 일입니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🔥 생방송 화끈한 선언에 선수단과 팬심이 들끓습니다!"
+        },
+        "failEffect": {
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": -2,
+          "reactionText": "❄️ \"1실점해도 된다\"는 발언이 와전되며 수비진과 골키퍼의 기분이 다소 상합니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "유쾌한 패널석 역초대",
+        "toneTag": "위트 대응",
+        "quote": "\"해설위원님, 분석이 너무 정확해서 무섭네요. 다음 주 우리 훈련장 오셔서 코치 하루만 해주시죠. 물론 전술 비밀은 못 알려드립니다!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "📺 스튜디오에 웃음이 터지며 날 선 비판이 유쾌하게 넘어갔습니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_20_rainy_away_mudfight",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "big_match",
+    "title": "폭우 속 터치라인 혈투 예고",
+    "speakerLabel": "우중 터치라인 인터뷰 · 현장 리포터",
+    "prompt": "장대비가 쏟아지며 잔디가 흠뻑 젖었습니다. 리포터가 \"미끄러운 그라운드가 {teamName}의 세밀한 패스 축구에 불리하지 않을까요?\"라고 묻습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "빗속 혈투 환영 선언",
+        "toneTag": "투혼 자극",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"비 오면 공이 더 빨라져서 우리 패스 템포가 오히려 살아납니다. 진흙탕 싸움? {opponentName}보다 우리가 훨씬 더 독하게 뛸 겁니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 빗속에서도 물러서지 않는 기세에 선수들이 이를 악물고 그라운드로 향합니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 젖은 잔디 변수에 대한 과한 자신감이 오히려 초반 실수 부담감으로 돌아옵니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "세컨드볼·기본기 집중 당부",
+        "toneTag": "현실적 대응",
+        "quote": "\"날씨는 양 팀 모두에게 똑같습니다. 오늘 같은 날은 화려한 기술보다 집중력, 세컨드볼 경합, 그리고 슈팅 한 번의 정확도가 승부를 가릅니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🌧️ 차분하고 노련한 대응에 수비진과 선수단이 우중전에 알맞은 마음가짐을 잡습니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "우산 없는 낭만 드립",
+        "toneTag": "여유 미소",
+        "quote": "\"비 맞으면서 축구하는 게 진짜 유럽 축구 낭만 아닙니까? 저도 오늘 터치라인에서 선수들이랑 똑같이 비 맞으면서 소리 지를 겁니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 감독이 직접 비를 맞겠다는 한마디에 선수들이 미소 지으며 결속력을 다집니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_21_boardroom_ambition",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "title_race",
+    "title": "구단 보드진과 시즌 우승 청사진",
+    "speakerLabel": "구단 보드진 라운지 · 단독 인터뷰",
+    "prompt": "구단주와 보드진이 지켜보는 라운지 회견에서 기자가 \"현재 {rank}위입니다. 구단 수뇌부가 이번 시즌 트로피를 사실상 의무 과제로 본다는 소문이 사실인가요?\"라고 묻습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "감독이 압박 전부 흡수",
+        "toneTag": "리더의 품격",
+        "quote": "\"높은 목표는 빅클럽의 특권입니다. 트로피 압박은 감독실 문 앞에서 제가 다 받겠습니다. 선수들은 그라운드에서 자유롭게 축구만 하면 됩니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🏛️ 든든한 방패막이가 되어준 감독의 인터뷰에 선수들이 부담을 덜고 미소 짓습니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "보드진 앞 트로피 공개 공약",
+        "toneTag": "초강수 선언",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"의무가 아니라 약속입니다. 이번 시즌 구단 트로피 진열장에 새 자리 비워두시라고 보드진께 이미 말씀드렸습니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 3,
+          "reactionText": "🔥 당찬 우승 공약이 선수단의 승부욕에 불을 붙였습니다! 라커룸 에너지가 폭발합니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -2,
+          "reactionText": "❄️ \"트로피 공약\" 헤드라인이 쏟아지며 우승 경쟁의 무게감이 선수단 어깨를 짓누릅니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "장기 프로젝트 강조",
+        "toneTag": "안정 운영",
+        "quote": "\"한 경기 결과에 일희일비하지 않고 지속 가능한 강팀을 만드는 것이 구단과 저의 공통된 철학입니다. 과정이 완벽하면 트로피는 따라옵니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🏛️ 차분한 비전 제시에 구단 안팎이 안정적인 신뢰 분위기를 유지합니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_22_winter_market_budget",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "transfer_rumor",
+    "title": "이적시장 대형 영입설 & 구단 예산 질문",
+    "speakerLabel": "구단 보드진 라운지 · 이적시장 브리핑",
+    "prompt": "이적시장 전문가들이 \"{teamName}이 다음 창구에서 빅네임 영입을 위해 대형 트레이드를 준비 중\"이라고 보도했습니다. 현재 스쿼드에 부족한 포지션이 있나요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "현 선수단 성장에 100% 방점",
+        "toneTag": "내부 신뢰",
+        "quote": "\"밖에서 1억 유로짜리 선수를 데려오는 것보다 지금 우리 훈련장에서 땀 흘리는 선수들을 월드클래스로 키우는 게 훨씬 짜릿합니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "benchMoraleDelta": 1,
+          "reactionText": "🔥 감독의 신뢰에 로테이션 자원들과 유망주들까지 의욕이 크게 솟구칩니다!"
+        }
+      },
+      {
+        "id": "b",
+        "label": "전략적 보강 가능성 암시",
+        "toneTag": "냉정한 현실",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"좋은 선수가 시장에 나오면 검토하는 건 모든 프로 구단의 의무죠. 지금 스쿼드도 훌륭하지만 더 높은 곳을 보려면 건전한 긴장감도 필요합니다.\"",
+        "successEffect": {
+          "starterMoraleDelta": 2,
+          "reactionText": "🔥 주전 선수들이 자리를 지키기 위해 훈련장 집중력을 한 단계 더 끌어올립니다."
+        },
+        "failEffect": {
+          "benchMoraleDelta": -2,
+          "reactionText": "❄️ \"보강 검토\" 기사에 벤치와 일부 주전들이 입지 불안을 느끼며 분위기가 식습니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "스카우트 비밀 유지 농담",
+        "toneTag": "유쾌한 차단",
+        "quote": "\"제 휴대폰 통화 목록을 기자분들께 보여드릴 순 없잖아요? 어젯밤 통화한 건 이적 브로커가 아니라 저녁 배달 기사님이었습니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🏛️ 유쾌한 농담으로 이적설을 깔끔히 정리하며 선수단의 불필요한 동요를 막았습니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_23_xg_clinical_studio",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "xg_underperform",
+    "title": "TV 데이터 분석: '기대득점(xG) 대비 골 가뭄'",
+    "speakerLabel": "TV 전술 분석 스튜디오 · 데이터 애널리스트",
+    "prompt": "스튜디오 화면에 붉은 슈팅 차트가 떴습니다. \"찬스는 리그 최상위권인데 마무리가 안 따라줍니다. 공격수들의 결정력에 심각한 문제가 있는 건가요?\"",
+    "choices": [
+      {
+        "id": "a",
+        "label": "찬스 창출 과정 극찬 & 옹호",
+        "toneTag": "멘탈 보호",
+        "quote": "\"찬스조차 못 만드는 팀이 진짜 위기죠. 골문 앞까지 완벽하게 도달하고 있다는 건 전술이 통한다는 증거입니다. 한 골만 터지면 봇물처럼 쏟아집니다.\"",
+        "successEffect": {
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "📺 감독의 따뜻한 신뢰에 위축돼 있던 공격수들이 다시 자신감을 되찾습니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "냉철한 문전 집중력 공개 요구",
+        "toneTag": "충격 요법",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"데이터는 거짓말 안 합니다. 박스 안에서 한 템포만 더 침착했어도 벌써 승점 6점은 더 챙겼습니다. 공격진도 이제 결과로 답해야 합니다.\"",
+        "successEffect": {
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 3,
+          "reactionText": "🔥 따끔한 데이터 지적에 자존심이 발동한 공격수들이 슈팅 특훈에 돌입합니다!"
+        },
+        "failEffect": {
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": -2,
+          "reactionText": "❄️ 방송에서 결정력을 공개 비판당하자 공격수들의 부담감이 더욱 커져 버립니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "상대 골키퍼 야신 빙의 드립",
+        "toneTag": "유쾌한 쉴드",
+        "quote": "\"솔직히 상대 골키퍼들이 우리만 만나면 갑자기 레프 야신으로 변신하는 건 좀 반칙 아닙니까? 조만간 골대가 알아서 비켜줄 겁니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "📺 유머러스한 쉴드에 공격진의 굳어 있던 어깨가 한결 부드러워집니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_24_away_bus_hostile",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "big_match",
+    "title": "원정 버스 도착 직후 취재진 포위",
+    "speakerLabel": "원정 구단 버스 도착 · 현장 기자단",
+    "prompt": "적대적인 {opponentName} 홈팬들의 야유 속에서 구단 버스가 경기장에 도착했습니다. 취재진이 마이크를 들이밀며 \"원정 분위기에 벌써 눌린 것 아니냐\"고 도발합니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "원정 정복 선포",
+        "toneTag": "강심장 카리스마",
+        "riskLabel": "하이리스크 (60%)",
+        "successChance": 0.6,
+        "quote": "\"버스 창밖으로 환영 인사가 대단하더군요. 경기 끝나고 우리가 돌아가는 버스 앞은 아주 조용하게 만들어 드리겠습니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 감독의 서늘한 한마디에 버스에서 내리는 선수들의 눈빛이 전사처럼 번뜩입니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 자극적인 원정 발언이 SNS에 즉시 퍼지며 경기장 야유가 한층 더 거세집니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "버스 안 평온한 분위기 어필",
+        "toneTag": "여유 만만",
+        "quote": "\"글쎄요, 방금 버스 안에서 선수들이랑 음악 들으면서 농담 주고받다 내렸습니다. 큰 경기일수록 차분한 팀이 이깁니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🚌 흔들리지 않는 여유에 선수들이 긴장하지 않고 평소 리듬대로 워밍업에 나섭니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "원정 동행 팬들에게 감사",
+        "toneTag": "원팀 결속",
+        "quote": "\"먼 길까지 따라와 준 우리 원정 팬들 깃발이 버스에서 제일 먼저 보였습니다. 오늘 90분은 오직 그분들을 위해 뛰겠습니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "starterMoraleDelta": 1,
+          "reactionText": "🔥 원정 응원단을 향한 진심에 선발 선수들이 강한 사명감을 안고 입장합니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_25_defensive_wall_praise",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "clean_sheet_streak",
+    "title": "연속 무실점 철벽 수비 비결 질문",
+    "speakerLabel": "TV 전술 분석 스튜디오 · 경기 후 대담",
+    "prompt": "{streak}경기 연속 무실점입니다! 패널들이 \"{teamName} 수비진은 아예 금고 수준\"이라며 극찬하는데, 이 견고함의 비결이 무엇인가요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "전방 공격수부터 시작되는 11인 수비",
+        "toneTag": "원팀 찬사",
+        "quote": "\"수비수와 골키퍼가 눈부셨지만, 최전방 공격수들이 1차 압박을 안 해줬으면 불가능한 기록입니다. 11명 전원이 함께 잠근 결과입니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🔥 공을 팀 전체로 돌리는 품격에 수비진과 공격진 모두 뿌듯함을 느낍니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "수비 블록 완벽주의 선언",
+        "toneTag": "자신감 폭발",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"다음 {opponentName}전에서도 유효슈팅 하나 안 줄 자신 있습니다. 우리 페널티 박스는 출입 금지 구역입니다.\"",
+        "successEffect": {
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 3,
+          "reactionText": "🔥 수비진과 골키퍼가 \"출입 금지 구역\"을 외치며 엄청난 자부심을 품습니다!"
+        },
+        "failEffect": {
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": -1,
+          "reactionText": "❄️ 무실점 기록 연장에 대한 과한 부담이 수비진의 움직임을 살짝 경직시킵니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "방심 경계 + 감사",
+        "toneTag": "차분한 관리",
+        "quote": "\"연속 무실점은 기분 좋지만, 축구에서 1초 방심하면 바로 실점합니다. 오늘 박수는 딱 10분만 받고 내일 다시 기본으로 돌아갑니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "📺 명장다운 평정심에 선수단이 들뜨지 않고 단단한 집중력을 이어갑니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_team_26_medical_workload_q",
+    "category": "press_conference",
+    "targetScope": "team",
+    "trigger": "fatigue_overload",
+    "title": "스포츠과학·부상 위험 경고 브리핑",
+    "speakerLabel": "구단 메디컬 브리핑 · 스포츠 의학 기자",
+    "prompt": "최근 강행군으로 선수단 근육 피로도가 위험 수위라는 보도가 나왔습니다. 메디컬팀의 휴식 권고를 받아들일 생각이신가요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "데이터 기반 철저한 보호 약속",
+        "toneTag": "과학적 관리",
+        "quote": "\"선수의 건강보다 중요한 경기는 없습니다. 메디컬팀 데이터를 100% 존중해 무리한 출전은 막고 스쿼드 전체를 고르게 활용할 겁니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "benchMoraleDelta": 1,
+          "reactionText": "🩺 선수들의 몸 상태를 최우선으로 여기는 태도에 주전과 백업 모두 안도합니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "승부처 총력전 의지 피력",
+        "toneTag": "투혼 강행",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"지금은 시즌 향방을 가르는 전쟁터입니다. 진짜 챔피언들은 피곤할 때 한 발 더 뛰면서 트로피를 가져갑니다.\"",
+        "successEffect": {
+          "starterMoraleDelta": 2,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 비장한 총력전 선언에 주전 선수들이 강한 책임감으로 투지를 끌어올립니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -2,
+          "reactionText": "❄️ 누적된 피로 속에 총력전을 요구하자 선수단 사이에 은근한 피로감과 불만이 쌓입니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "회복식·아이스배스 유머",
+        "toneTag": "분위기 완화",
+        "quote": "\"요즘 우리 메디컬실이 5성급 스파보다 시설이 좋습니다. 저도 가끔 몰래 마사지 받고 싶을 정도예요. 회복 프로그램은 완벽합니다.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🩺 가벼운 농담으로 부상 우려 보도를 진화하며 편안한 분위기를 유지했습니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_group_09_fw_pressing_role",
+    "category": "press_conference",
+    "targetScope": "position_group",
+    "positionGroup": "FW",
+    "trigger": "any",
+    "title": "공격진 전방 압박 가담률 논쟁",
+    "speakerLabel": "TV 전술 분석 스튜디오 · 전술 칼럼니스트",
+    "prompt": "스튜디오에서 \"공격수들에게 수비 압박을 너무 많이 시켜서 정작 슈팅할 힘이 빠지는 것 아니냐\"는 지적이 나왔습니다. 어떻게 보시나요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "현대 축구 공격수의 헌신 극찬",
+        "toneTag": "헌신 인정",
+        "quote": "\"우리 공격수들은 골만 넣는 게 아니라 팀을 위해 가장 먼저 달리는 전사들입니다. 그들의 압박 덕분에 중원과 수비가 숨을 쉽니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 보이지 않는 수고까지 알아준 감독의 말에 공격진의 사기가 환하게 밝아집니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "공격진 체력 안배 & 프리롤 예고",
+        "toneTag": "공격수 우대",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"좋은 지적입니다. 다음 경기엔 공격수들이 결정적인 한 방에 에너지를 쏟도록 전방 자유도를 더 열어줄 생각입니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 프리롤 예고에 공격수들의 얼굴에 화색이 돌며 득점 의욕이 치솟습니다!"
+        },
+        "failEffect": {
+          "secondaryGroup": "MF",
+          "secondaryGroupDelta": -1,
+          "reactionText": "❄️ \"공격수 수비 면제?\" 기사에 활동량이 많은 미드필더진이 살짝 씁쓸해합니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "균형 잡힌 팀 압박 강조",
+        "toneTag": "전술 원칙",
+        "quote": "\"압박은 혼자 뛰는 게 아니라 11명이 거리를 좁혀 같이 하는 겁니다. 체력 소모를 줄이면서 효율을 높이는 방향으로 다듬고 있습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "📺 합리적인 전술 설명에 공격진과 선수단 모두 고개를 끄덕입니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_group_10_mf_tempo_control",
+    "category": "press_conference",
+    "targetScope": "position_group",
+    "positionGroup": "MF",
+    "trigger": "big_match",
+    "title": "빅매치 허리 싸움 주도권 질문",
+    "speakerLabel": "TV 전술 분석 스튜디오 · 사전 프리뷰쇼",
+    "prompt": "전문가들은 다가오는 {opponentName}전의 승부처를 중원 싸움으로 꼽습니다. 상대 미드필더진의 피지컬과 기동력을 우리 중원이 버텨낼 수 있을까요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "우리 중원이 리그 최고 선언",
+        "toneTag": "절대 신뢰",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"상대 중원이 좋다고요? 우리 미드필더들 앞에서 공을 3초 이상 갖고 있을 수 있을지 두고 보시죠. 허리 싸움은 우리가 압도합니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 감독의 화끈한 신뢰 선언에 미드필더진의 자부심이 하늘을 찌릅니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 빅매치를 앞두고 과도한 스포트라이트가 중원에 집중되며 약간의 긴장감이 감돕니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "지능과 패스 템포 우위 강조",
+        "toneTag": "전술 칭찬",
+        "quote": "\"축구는 힘겨루기가 아니라 두뇌 싸움입니다. 우리 미드필더들의 시야와 탈압박 능력이라면 어떤 압박도 깔끔하게 풀어낼 겁니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "📺 세련된 칭찬에 중원 자원들이 차분한 자신감을 채웁니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "측면·수비와 함께 푸는 협력 예고",
+        "toneTag": "부담 분산",
+        "quote": "\"중원 선수들에게 모든 짐을 지우지 않을 겁니다. 수비 라인과 측면이 촘촘하게 지원해 팀 전체로 허리를 장악하겠습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 부담을 나눠주는 전술적 배려에 미드필더진이 든든함을 느낍니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_group_11_df_high_line_risk",
+    "category": "press_conference",
+    "targetScope": "position_group",
+    "positionGroup": "DF_GK",
+    "trigger": "conceded_many",
+    "title": "우중 다실점 직후 수비 라인 논쟁",
+    "speakerLabel": "우중 터치라인 인터뷰 · 현장 기자",
+    "prompt": "비 오는 경기장에서 뒷공간을 여러 차례 내주며 실점이 많았습니다. 기자가 \"수비 라인을 너무 올린 전술 고집 때문 아니냐\"고 직격합니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "전술적 선택은 전적으로 감독 책임",
+        "toneTag": "수비진 보호",
+        "quote": "\"라인 높이는 제가 지시한 겁니다. 비 오는 날 위험을 감수하고 공격적으로 나서자고 한 건 저였고, 수비수들은 끝까지 용감하게 싸웠습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "frozenReliefBonus": 2,
+          "reactionText": "🌧️ 감독이 온전히 책임을 떠안자 자책하던 수비진과 골키퍼가 다시 고개를 듭니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "수비 집중력 공개 채찍질",
+        "toneTag": "강경 경고",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"전술 이전에 1대1 경합과 오프사이드 라인 집중력이 떨어졌습니다. 오늘 같은 실점은 프로 무대에서 용납되지 않습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 2,
+          "reactionText": "🔥 날 선 일침에 수비진이 독기를 품고 다음 경기 무실점을 다짐합니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -2,
+          "reactionText": "❄️ 빗속 혈투 직후 공개 질책이 이어지자 수비진의 사기가 차갑게 가라앉습니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "간격 미세 조정 예고",
+        "toneTag": "침착한 수정",
+        "quote": "\"분명 보완할 장면이 있었습니다. 비디오 분석실에서 커버 타이밍만 반 박자 다듬으면 다음 경기엔 완전히 다른 수비를 보실 겁니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🌧️ 건설적인 피드백에 수비진이 흔들리지 않고 보완 의지를 다집니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_player_11_star_contract_noise",
+    "category": "press_conference",
+    "targetScope": "player",
+    "trigger": "transfer_rumor",
+    "title": "핵심 선수 타 구단 러브콜 & 이적설",
+    "speakerLabel": "구단 보드진 라운지 · 이적 전문 기자",
+    "prompt": "유럽 빅클럽들이 {playerName} 영입을 노린다는 기사가 1면을 장식했습니다. {playerName}의 마음이 흔들릴 수 있지 않을까요?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "절대 판매 불가(NFS) 못 박기",
+        "toneTag": "에이스 대우",
+        "quote": "\"다른 팀들이 {playerName}을(를) 탐내는 건 당연하죠. 그만큼 대단한 선수니까요. 하지만 우리 구단 프로젝트의 심장은 절대 팔지 않습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🏛️ 구단 최고의 대우를 확인한 {playerName}의 충성심과 자부심이 단단해집니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "우승으로 붙잡겠다는 통 큰 선언",
+        "toneTag": "야망 어필",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"{playerName}이(가) 트로피를 원한다면 멀리 갈 필요 없습니다. 바로 여기 {teamName}에서 유럽 정상을 밟게 해줄 테니까요.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 야심 찬 비전에 {playerName}과(와) 동료들 모두가 뜨겁게 호응합니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ \"우승 못 하면 이적?\"이라는 왜곡 기사가 나오며 {playerName}이(가) 난처해합니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "가격표 유머로 찌라시 일축",
+        "toneTag": "유쾌한 차단",
+        "quote": "\"관심 있으신 구단은 먼저 구장 통째로 들고 오셔야 협상 테이블에 앉아드릴 겁니다. {playerName}은(는) 오늘도 훈련장에서 제일 먼저 웃고 있더군요.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🏛️ 재치 있는 일축에 {playerName}도 웃어넘기며 경기에 집중합니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_player_12_young_gem_hype",
+    "category": "press_conference",
+    "targetScope": "player",
+    "trigger": "player_mom_or_hattrick",
+    "title": "깜짝 맹활약 직후 언론 극찬 세례",
+    "speakerLabel": "믹스트존 인터뷰 · 스포츠 매거진",
+    "prompt": "오늘 {playerName}의 활약이 폭발적이었습니다! 기자들이 \"이제 팀의 확고한 에이스로 봐도 되겠냐\"며 스포트라이트를 집중시킵니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "잠재력의 시작일 뿐이라 극찬",
+        "toneTag": "포텐 확신",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"오늘 보여준 건 {playerName}이(가) 가진 재능의 70%도 안 됩니다. 앞으로 리그 전체가 이 이름을 기억하게 될 겁니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 감독의 확신에 찬 극찬을 들은 {playerName}의 자신감이 폭발합니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 갑작스러운 과찬에 부담을 느낀 {playerName}이(가) 다음 경기를 앞두고 다소 긴장합니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "성실한 훈련 태도 치켜세우기",
+        "toneTag": "겸손한 칭찬",
+        "quote": "\"운이 아니라 훈련장에서 매일 남아서 땀 흘린 보상입니다. 지금처럼 겸손하게 한 걸음씩만 가면 더 큰 선수가 될 겁니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🏟️ 진심이 담긴 칭찬에 {playerName}이(가) 흔들림 없이 성장 의지를 다집니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "동료들의 도움 함께 강조",
+        "toneTag": "팀 케미",
+        "quote": "\"{playerName}이(가) 눈부셨지만, 옆에서 공간을 열어준 동료들과의 시너지가 만들어낸 작품입니다. 팀 전체가 함께 빛난 밤입니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 개인과 팀을 모두 살린 인터뷰에 {playerName}과(와) 동료들 사이가 더 돈독해집니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pc_player_13_rainy_hero_comeback",
+    "category": "press_conference",
+    "targetScope": "player",
+    "trigger": "comeback_win",
+    "title": "빗속 역전극의 주역 집중 조명",
+    "speakerLabel": "우중 터치라인 인터뷰 · 방송사 리포터",
+    "prompt": "비가 쏟아지는 악조건 속에서 {playerName}이(가) 끝까지 포기하지 않고 역전극을 이끌었습니다. 젖은 유니폼을 입고 뛴 제자에게 한 말씀 부탁드립니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "빗속 투혼의 상징으로 극찬",
+        "toneTag": "감동 찬사",
+        "quote": "\"오늘 {playerName}의 흙탕물 묻은 유니폼이 바로 우리 팀의 정신입니다. 팬들이 평생 기억할 투혼을 보여줬습니다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🌧️ 가슴 뜨거운 찬사에 {playerName}과(와) 선수단 모두가 큰 자긍심을 느낍니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "해결사 본능 공개 선언",
+        "toneTag": "승부사 추켜세우기",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"경기가 꼬일 때마다 벤치에서 가장 먼저 눈을 마주치는 선수가 바로 {playerName}입니다. 위기에 강한 진짜 해결사죠.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 해결사 칭호를 받은 {playerName}의 눈빛이 강렬하게 타오릅니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 매 경기 기적을 만들어야 한다는 부담감이 {playerName}의 어깨를 살짝 누릅니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "따뜻한 샤워와 휴식 챙기기",
+        "toneTag": "유쾌한 케어",
+        "quote": "\"인터뷰 길어지면 감기 걸립니다! {playerName}, 어서 라커룸 들어가서 뜨거운 물로 샤워하고 내일 오전 훈련 30분 늦게 나와도 돼!\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🌧️ 재치 있는 포상에 {playerName}이(가) 환하게 웃으며 라커룸으로 뛰어 들어갑니다."
         }
       }
     ]

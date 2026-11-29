@@ -2857,7 +2857,7 @@ export function UclDashboard() {
                                       title={
                                         isFocused
                                           ? '집중 육성 해제'
-                                          : '집중 육성 지정 (OVR 84 이하 최대 2명)'
+                                          : '집중 육성 지정 (OVR 89 이하 최대 2명 · 85~89 난육성)'
                                       }
                                     >
                                       {isFocused ? '✓ 육성' : '+ 육성'}

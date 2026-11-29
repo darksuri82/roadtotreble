@@ -280,6 +280,10 @@ type IntroFocusArchetype =
   | 'explosive_firepower'
   | 'tactical_identity'
   | 'spine_duo_trio'
+  | 'comeback_grit'
+  | 'bench_depth_engine'
+  | 'chemistry_machine'
+  | 'trophy_dynasty'
   | 'balanced_ace';
 
 function buildFinaleSentence(
@@ -295,6 +299,8 @@ function buildFinaleSentence(
         `${league}·${cup}·챔피언스리그 3관왕까지 모두 품으며 구단 최고의 시즌을 완성했다.`,
         `국내 2관왕에 유럽 정상까지 보탠 트레블로 시즌의 마지막 페이지를 장식했다.`,
         `${league}와 ${cup}, 빅이어를 한 시즌에 쓸어 담으며 완벽한 결실을 맺었다.`,
+        `자국 리그와 컵, 유럽 챔피언스리그를 차례로 제패하며 구단 역사에 길이 남을 트레블 신화를 썼다.`,
+        `단 하나의 트로피도 놓치지 않은 전관왕의 밤으로 한 시즌의 대서사를 완성했다.`,
       ],
       `${seed}:fin:treble`,
     );
@@ -304,6 +310,8 @@ function buildFinaleSentence(
       [
         `단 한 번의 패배도 허용하지 않은 무패 질주로 ${league} 정상에 올랐다.`,
         `시즌 끝까지 패배를 잊은 채 ${league} 무패 우승이라는 값진 기록을 남겼다.`,
+        `마지막 라운드 휘슬이 울릴 때까지 단 한 번도 무너지지 않으며 ${league} 황금 우승컵을 거머쥐었다.`,
+        `매 라운드 흔들림 없는 완성도로 ${league} 무패 제패라는 대기록을 세웠다.`,
       ],
       `${seed}:fin:unbeaten`,
     );
@@ -313,6 +321,8 @@ function buildFinaleSentence(
       [
         `${league} 제패와 유럽 챔피언스리그 우승을 동시에 거두며 최고의 한 해를 보냈다.`,
         `자국 리그와 유럽 정상까지 두 마리 토끼를 모두 잡은 완벽한 더블 시즌이었다.`,
+        `${league} 왕좌와 빅이어를 나란히 들어 올리며 유럽 최강 구단의 위상을 증명했다.`,
+        `국내 리그를 평정한 기세를 유럽 결승 무대까지 이어가며 찬란한 2관왕을 달성했다.`,
       ],
       `${seed}:fin:lg_ucl`,
     );
@@ -322,6 +332,8 @@ function buildFinaleSentence(
       [
         `유럽 강호들을 연파하고 빅이어를 들어 올리며 잊지 못할 밤을 남겼다.`,
         `리그의 아쉬움을 유럽 무대 정상 등극으로 깨끗이 털어냈다.`,
+        `챔피언스리그 토너먼트마다 드라마를 써 내려간 끝에 마침내 유럽 정상에 섰다.`,
+        `별들의 전쟁에서 끝까지 살아남아 빅이어를 품으며 구단의 이름을 유럽에 각인시켰다.`,
       ],
       `${seed}:fin:ucl`,
     );
@@ -331,6 +343,8 @@ function buildFinaleSentence(
       [
         `${league}와 ${cup}을 함께 거머쥔 더블 우승으로 탄탄한 결실을 맺었다.`,
         `리그 정상에 ${cup} 트로피까지 더하며 국내 무대를 완전히 지배했다.`,
+        `${league} 우승과 ${cup} 제패를 동시에 엮어내며 국내 최강의 지배력을 입증했다.`,
+        `리그의 꾸준함과 토너먼트 승부사 기질을 모두 보여주며 값진 국내 더블을 완성했다.`,
       ],
       `${seed}:fin:double`,
     );
@@ -340,6 +354,8 @@ function buildFinaleSentence(
       [
         `긴 레이스 끝에 ${league} 트로피를 들어 올리며 시즌의 주인공이 됐다.`,
         `흔들리지 않는 뒷심으로 끝내 ${league} 정상을 차지했다.`,
+        `38라운드에 가까운 긴 마라톤을 가장 단단한 호흡으로 완주하며 ${league} 왕좌에 올랐다.`,
+        `승부처마다 가장 냉정했던 팀답게 마침내 ${league} 챔피언 자리에 우뚝 섰다.`,
       ],
       `${seed}:fin:league`,
     );
@@ -349,6 +365,8 @@ function buildFinaleSentence(
       [
         `${cup} 정상에 오르며 값진 트로피와 함께 시즌을 마쳤다.`,
         `치열한 토너먼트 끝에 ${cup} 우승컵을 들어 올리며 팀의 저력을 증명했다.`,
+        `단판 승부의 압박을 이겨내고 ${cup} 트로피를 품으며 팬들에게 환호의 밤을 선물했다.`,
+        `결승 무대에서 빛난 집중력으로 ${cup} 챔피언의 영예를 안았다.`,
       ],
       `${seed}:fin:cup`,
     );
@@ -358,6 +376,8 @@ function buildFinaleSentence(
       [
         `시즌 중 고비를 딛고 반등에 성공하며 다음을 기대하게 만든 한 해였다.`,
         `흔들리던 시기를 이겨낸 뒷심이 팀의 색깔을 한층 단단하게 만들었다.`,
+        `한때 찾아온 슬럼프를 정면으로 돌파해내며 쉽게 꺾이지 않는 팀으로 거듭났다.`,
+        `위기 이후 더 강해진 후반 레이스가 시즌 전체의 인상을 바꿔놓았다.`,
       ],
       `${seed}:fin:rebound`,
     );
@@ -367,6 +387,8 @@ function buildFinaleSentence(
       [
         `${league} ${input.finalRank}위로 상위권 경쟁을 완주하며 유럽 무대 자격을 증명했다.`,
         `시즌 내내 상위권 흐름을 지키며 ${league} ${input.finalRank}위로 여정을 마무리했다.`,
+        `치열한 선두권 다툼 끝에 ${league} ${input.finalRank}위라는 탄탄한 성적표를 받아 들었다.`,
+        `끝까지 상위권 경쟁력을 유지하며 ${league} ${input.finalRank}위로 다음 도약을 예고했다.`,
       ],
       `${seed}:fin:top4`,
     );
@@ -376,6 +398,7 @@ function buildFinaleSentence(
       [
         `건전한 재정과 탄탄한 결속력 속에서 꾸준히 자기 색깔을 지켜냈다.`,
         `무리한 투자 없이도 단단한 팀워크로 경쟁력을 보여준 시즌이었다.`,
+        `균형 잡힌 스쿼드 운영과 높은 응집력으로 흔들림 없는 시즌을 그려냈다.`,
       ],
       `${seed}:fin:clean`,
     );
@@ -385,12 +408,11 @@ function buildFinaleSentence(
 
 /**
  * Generates a natural, non-repetitive 1~2 sentence football-column team description.
- * Diversifies narrative focus across:
+ * Diversifies narrative focus across 13 distinct archetypes grounded in actual season metrics:
  * - Underdog rebellion / Awakening corps / FFP defiance / Classic+Modern harmony
- * - Iron defense / Explosive firepower
- * - Pure Team & Manager/Coach/Chemistry/Rotation identity (zero player names!)
- * - Attack duo / Midfield axis / Defense line / 3-man spine trio
- * - Single ace (only when warranted)
+ * - Iron defense / Explosive firepower / Trophy dynasty / Comeback grit
+ * - Pure Team & Manager/Coach identity / Bench depth engine / Chemistry machine
+ * - Attack duo / Midfield axis / Defense line / 3-man spine trio / Balanced ace
  */
 export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
   const seed = [
@@ -439,10 +461,15 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
   const isExplosiveAttack = gfPerGame !== null && gfPerGame >= 2.25;
   const isUnbeatenChamp =
     input.finalRank === 1 && input.losses === 0 && (input.leaguePlayed ?? 0) >= 30;
+  const isTrophyDynasty =
+    Boolean(input.isTreble) ||
+    isUnbeatenChamp ||
+    (input.finalRank === 1 && (Boolean(input.cupWon) || Boolean(input.uclWon)));
   const isFfpDefiance =
     (input.ffpTier ?? 0) >= 1 &&
     ((input.finalRank ?? 99) <= 4 || Boolean(input.cupWon) || Boolean(input.uclWon));
   const hasStrongRotation = (input.rotationBenchContributors ?? 0) >= 3;
+  const isChemistryMachine = input.chemistry >= 89 || effLift >= 2.3;
   const hasHighTacticalIdentity =
     input.chemistry >= 84 ||
     effLift >= 1.8 ||
@@ -469,18 +496,30 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     candidates.push('iron_defense', 'iron_defense');
   }
   if ((input.awakenedCount ?? 0) >= 2) {
-    candidates.push('awakening_corps', 'awakening_corps');
+    candidates.push('awakening_corps', 'awakening_corps', 'awakening_corps');
   } else if ((input.awakenedCount ?? 0) === 1 && !isUnderdogRebellion && !isIronDefense) {
     candidates.push('awakening_corps');
   }
   if (isFfpDefiance) {
-    candidates.push('ffp_defiance');
+    candidates.push('ffp_defiance', 'ffp_defiance');
   }
   if ((input.classicCount ?? 0) >= 1 && !isUnderdogRebellion && !isIronDefense) {
-    candidates.push('classic_modern_harmony');
+    candidates.push('classic_modern_harmony', 'classic_modern_harmony');
   }
   if (isExplosiveAttack) {
     candidates.push('explosive_firepower', 'explosive_firepower');
+  }
+  if (input.hasCrisisRebound) {
+    candidates.push('comeback_grit');
+  }
+  if (hasStrongRotation) {
+    candidates.push('bench_depth_engine');
+  }
+  if (isChemistryMachine) {
+    candidates.push('chemistry_machine');
+  }
+  if (isTrophyDynasty && !isFfpDefiance) {
+    candidates.push('trophy_dynasty');
   }
   if (hasHighTacticalIdentity) {
     // Player-name-free team/manager/coach/chemistry/rotation identity focus!
@@ -498,12 +537,14 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
     candidates.push('tactical_identity');
   }
 
-  // Strong signature seasons (underdog rebellion / iron defense) keep priority when clearly defining
+  // Strong signature seasons keep priority when clearly defining
   let chosen: IntroFocusArchetype;
   if (isUnderdogRebellion) {
     chosen = 'underdog_rebellion';
   } else if (isIronDefense && (gaPerGame !== null && gaPerGame <= 0.72 || input.managerTraitId === 'defensive_architect')) {
     chosen = 'iron_defense';
+  } else if ((input.awakenedCount ?? 0) >= 3) {
+    chosen = 'awakening_corps';
   } else {
     chosen = pickVariant(candidates, `${seed}:archetype`);
   }
@@ -541,6 +582,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `객관적 전력의 열세를 ${input.formation} 대형의 응집력과 ${tacticInfo.flavor}로 깨부수며 끝내 ${rankPhrase}.`,
           `누구도 우승 후보로 꼽지 않았지만, ${input.formation} ${tacticInfo.phrase} 아래 똘똘 뭉친 팀워크로 예상을 비웃으며 ${rankPhrase}.`,
           `화려한 이름값 대신 ${input.formation} ${tacticInfo.phrase}의 조직력으로 정면 돌파해, 개막 전 예상 ${input.expectedRank}위를 딛고 ${rankPhrase}.`,
+          `하위권 전망을 비웃듯 ${input.formation} 대형으로 매 라운드 몸을 던진 투혼과 ${josa(mgrLead, '이/가')} 맞물리며 ${rankPhrase}.`,
+          `스쿼드 몸값이 순위를 결정하지 않는다는 사실을 ${input.formation} 전술로 증명하며, 예상 ${input.expectedRank}위의 벽을 깨고 ${rankPhrase}.`,
         ],
         `${seed}:s1:underdog`,
       );
@@ -579,6 +622,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${input.formation} 대형 속에서 ${josa(defUnit, '이/가')} 흔들림 없이 버텨내며 ${gaNote}.`,
           `실점을 허락하지 않는 조직력이 가장 큰 무기였던 팀으로, ${defUnit}과 ${tacticInfo.phrase}으로 ${gaNote}.`,
           `먼저 잠그고 날카롭게 찌르는 실리 축구 속에 ${josa(defUnit, '이/가')} 빛나며 ${gaNote}.`,
+          `골문 앞을 요새처럼 걸어 잠근 ${josa(defUnit, '이/가')} 팀의 버팀목이 되며 ${gaNote}.`,
+          `단단한 수비가 우승을 만든다는 격언을 ${input.formation} 전형으로 증명해내며 ${gaNote}.`,
         ],
         `${seed}:s1:defense`,
       );
@@ -606,6 +651,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `기존 평가의 한계를 깨부순 ${awkSubject}의 각성이 ${input.formation} 전술과 맞물리며 매 라운드 폭발력을 키운 팀이다.`,
           `원석을 실전 에이스로 키워낸 육성의 승리였다 — ${josa(awkSubject, '이/가')} 각성하며 ${tacticInfo.flavor}에 날카로움을 더했다.`,
           `${josa(mgrLead, '을/를')} 바탕으로 ${awkSubject}의 포텐을 깨워내며 시즌 중반부터 완전히 다른 차원의 팀으로 변모했다.`,
+          `훈련장에서 갈고닦은 ${awkSubject}의 잠재력이 실전 각성으로 만개하며 ${input.formation} 스쿼드의 천장을 끌어올렸다.`,
+          `이름값보다 가능성을 믿은 안목이 빛났다 — ${josa(awkSubject, '이/가')} 차례로 각성하며 경기장의 공기를 바꿨다.`,
         ],
         `${seed}:s1:awakening`,
       );
@@ -625,6 +672,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `이적시장 제약과 페널티를 떠안고도 흔들리지 않았고, ${josa(mgrLead, '으로/로')} 기존 자원의 최대치를 끌어냈다.`,
           `${ffpLabel}의 압박 속에서도 ${input.formation} 대형의 완성도를 지켜내며 외부의 우려를 실력으로 잠재웠다.`,
           `보강이 막힌 악조건이 오히려 팀을 단단하게 묶었고, ${tacticInfo.flavor}로 끝까지 상위권 경쟁을 버텨냈다.`,
+          `영입 없이 기존 멤버의 호흡만으로 ${ffpLabel}의 파고를 넘어선 끈질긴 응집력의 상징이었다.`,
+          `외부 수혈이 제한된 상황에서도 ${input.formation} 전술의 디테일을 극대화해 꿋꿋이 승점을 쌓아 올렸다.`,
         ],
         `${seed}:s1:ffp`,
       );
@@ -652,6 +701,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${clsLead}의 품격이 큰 경기마다 중심을 잡아주고, 현역 선수들이 ${tacticInfo.flavor}로 템포를 끌어올렸다.`,
           `세대를 넘나드는 조합이 돋보였다 — ${input.formation} 대형 위에서 ${josa(bridgePhrase, '이/가')} 뚜렷한 색깔을 빚어냈다.`,
           `전설의 노련미와 현역의 기동력을 ${josa(mgrLead, '으로/로')} 하나로 엮어내며 ${clsLead}의 존재감을 극대화했다.`,
+          `시대를 초월한 클래식 ${clsLead}의 클래스에 현대 축구의 속도를 입혀 독특한 매력을 발산한 팀이다.`,
+          `과거의 영광과 현재의 에너지를 ${input.formation} 그라운드 위에 완벽히 조화시킨 낭만의 스쿼드였다.`,
         ],
         `${seed}:s1:classic`,
       );
@@ -676,10 +727,88 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${input.formation} ${tacticInfo.phrase}에 ${traitInfo ? josa(traitInfo.style, '을/를') : '과감한 공격 본능'} 더해 ${gfNote} 화력을 뽐냈다.`,
           `수비보다 더 많은 득점으로 답을 내놓던 팀으로, ${fireLead} ${tacticInfo.flavor}를 마음껏 펼쳤다.`,
           `경기당 2골을 훌쩍 넘기는 화력이 상징이었고, ${input.formation} 전형 속에서 ${tacticInfo.flavor}로 상대를 압도했다.`,
+          `상대 페널티 박스를 쉴 새 없이 폭격하며 ${gfNote} 매 라운드 관중석을 열광시킨 화력 군단이다.`,
+          `멈추지 않는 공격 본능이 팀의 정체성이었고, ${fireLead} 리그에서 가장 위협적인 득점력을 과시했다.`,
         ],
         `${seed}:s1:firepower`,
       );
       s2 = finale || (coachTag ? `여기에 ${coachTag}까지 더해지며 득점 루트가 한층 다채로워졌다.` : '');
+      break;
+    }
+
+    case 'comeback_grit': {
+      s1 = pickVariant(
+        [
+          `시즌 중 찾아온 위기와 슬럼프 앞에서도 흔들리지 않고, ${input.formation} ${tacticInfo.phrase}으로 끝내 반등 서사를 써낸 오뚝이 같은 팀이다.`,
+          `순탄치 않은 흐름 속에서도 라커룸 결속을 지켜내며 ${josa(mgrLead, '으로/로')} 승부처마다 저력을 발휘했다.`,
+          `쓰러질 듯 흔들리던 고비를 오히려 도약의 발판으로 삼아, ${tacticInfo.flavor}로 후반 레이스를 뜨겁게 달궜다.`,
+          `쉽지 않았던 일정과 고비를 정면으로 견뎌내며 경기 끝까지 포기하지 않는 투혼을 각인시킨 팀이다.`,
+          `위기 속에서 진짜 강팀의 면모가 드러났다 — ${input.formation} 대형을 다잡으며 후반전마다 무서운 뒷심을 뿜어냈다.`,
+        ],
+        `${seed}:s1:comeback_grit`,
+      );
+      s2 =
+        coachTag && finale
+          ? `${coachTag}의 합류가 반등의 촉매가 되며 ${finale}`
+          : finale || (coachTag ? `${coachTag}의 지원 속에 후반기 완전히 살아난 경기력을 보여줬다.` : '');
+      break;
+    }
+
+    case 'bench_depth_engine': {
+      const benchCnt = input.rotationBenchContributors ?? 3;
+      s1 = pickVariant(
+        [
+          `베스트 11에만 기대지 않고 ${benchCnt}명 이상의 교체 자원이 고르게 제 몫을 해낸 두터운 스쿼드 운용의 모범이었다.`,
+          `후반 승부처마다 벤치 카드가 경기 흐름을 뒤집으며, ${input.formation} ${tacticInfo.phrase}의 에너지를 90분 내내 유지한 팀이다.`,
+          `주전과 백업의 경계가 옅을 만큼 촘촘한 로테이션을 가동해 긴 시즌 체력전에서 확실한 우위를 점했다.`,
+          `${josa(mgrLead, '을/를')} 스쿼드 전원에게 이식해, 누가 출전해도 흔들리지 않는 일관된 ${tacticInfo.phrase}을 구현했다.`,
+          `선발과 교체를 아우르는 총력전 운영이 강점이었고, 빡빡한 일정 속에서도 신선한 템포를 잃지 않았다.`,
+        ],
+        `${seed}:s1:bench_depth`,
+      );
+      s2 =
+        coachTag && finale
+          ? `${coachTag}의 컨디션·전술 조율까지 맞물리며 ${finale}`
+          : finale || '풍부한 스쿼드 뎁스가 시즌 막판 체력 싸움에서 결정적 차이를 만들어냈다.';
+      break;
+    }
+
+    case 'chemistry_machine': {
+      s1 = pickVariant(
+        [
+          `팀 케미스트리 ${input.chemistry}의 끈끈한 시너지가 피치 전 구역을 연결하며, 이름값 이상의 실효 전력을 뽑아낸 팀이다.`,
+          `눈빛만 봐도 통하는 유기적인 패스 연결과 ${input.formation} ${tacticInfo.phrase}이 완벽히 맞물린 시너지 머신이었다.`,
+          `개인의 기량보다 11명의 연결이 먼저 빛났다 — 높은 조직력과 ${tacticInfo.flavor}로 매 경기 주도권을 놓치지 않았다.`,
+          `${josa(mgrLead, '와/과')} 선수단 시너지가 극대화되며, 실제 체감 전력이 스쿼드 평균을 훌쩍 뛰어넘었다.`,
+          `물 흐르듯 이어지는 측면·중원 호흡이 가장 큰 무기였고, ${input.formation} 전형 안에서 완벽한 하모니를 이뤘다.`,
+        ],
+        `${seed}:s1:chem_machine`,
+      );
+      if (awakenedNames.length > 0 && (input.awakenedCount ?? 0) >= 2) {
+        s2 = finale
+          ? `여기에 ${awakenedNames[0]} 등 ${input.awakenedCount}명의 각성까지 더해지며 ${finale}`
+          : `끈끈한 시너지 속에서 ${awakenedNames[0]} 등 ${input.awakenedCount}명이 포텐을 각성하며 전력이 한층 더 올라갔다.`;
+      } else {
+        s2 = coachTag && finale ? `${coachTag}의 디테일이 더해져 ${finale}` : finale;
+      }
+      break;
+    }
+
+    case 'trophy_dynasty': {
+      s1 = pickVariant(
+        [
+          `시즌 내내 압도적인 완성도를 과시하며 ${input.formation} ${tacticInfo.phrase}을 우승의 정석으로 끌어올린 챔피언 군단이다.`,
+          `${josa(mgrLead, '을/를')} 중심으로 공수 어느 구석에도 빈틈을 허용하지 않으며 명실상부 최강의 지배력을 뽐냈다.`,
+          `큰 무대일수록 더 차갑고 강했다 — ${tacticInfo.flavor}와 단단한 위닝 멘탈리티로 트로피 레이스를 지배했다.`,
+          `개막부터 피날레까지 우승 후보의 품격을 잃지 않았고, ${input.formation} 대형 위에서 완벽한 경기 운영을 선보였다.`,
+          `경쟁 팀들에게 틈을 주지 않는 꾸준함과 승부처 결정력으로 구단의 황금기를 활짝 열어젖힌 팀이다.`,
+        ],
+        `${seed}:s1:dynasty`,
+      );
+      s2 =
+        coachTag && finale
+          ? `${coachTag}의 뒷받침 속에 ${finale}`
+          : finale;
       break;
     }
 
@@ -699,6 +828,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           coachTag
             ? `${mgrLead}에 ${coachTag}의 디테일이 더해지며, ${input.formation} ${tacticInfo.phrase}이 한층 날카롭게 다듬어진 팀이다.`
             : `${traitInfo ? `${traitInfo.vibe} ` : ''}${input.formation} ${tacticInfo.phrase}과 ${josa(rotationNote, '으로/로')} 자기만의 팀 색깔을 선명하게 각인시켰다.`,
+          `화려한 개인 전술보다 짜임새 있는 구조로 답을 찾았다 — ${input.formation} 대형의 균형감과 ${tacticInfo.flavor}가 돋보인 시즌이었다.`,
         ],
         `${seed}:s1:tactical`,
       );
@@ -718,22 +848,26 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
         subPool.push(
           `${joinPair(attackDuo[0], attackDuo[1])} 공격 듀오가 최전방에서 호흡을 맞추며 ${input.formation} ${tacticInfo.phrase}의 파괴력을 극대화한 팀이다.`,
           `상대 수비를 양옆으로 찢어놓은 ${joinPair(attackDuo[0], attackDuo[1])} 콤비가 ${tacticInfo.flavor}의 마침표를 책임졌다.`,
+          `최전방에서 찰떡 호흡을 자랑한 ${joinPair(attackDuo[0], attackDuo[1])}의 결정력이 ${input.formation} 전술에 날개를 달아줬다.`,
         );
       }
       if (midfieldAxis.length >= 2) {
         subPool.push(
           `${joinPair(midfieldAxis[0], midfieldAxis[1])} 중원 콤비가 경기의 템포를 쥐고 흔들며 ${input.formation} ${tacticInfo.phrase}에 생기를 불어넣었다.`,
           `허리에서 중심을 잡은 ${joinPair(midfieldAxis[0], midfieldAxis[1])}의 안정감 위에 ${josa(mgrLead, '이/가')} 자연스럽게 얹힌 팀이다.`,
+          `공수 전환의 나침반 역할을 해낸 ${joinPair(midfieldAxis[0], midfieldAxis[1])} 듀오가 경기의 주도권을 단단히 틀어쥐었다.`,
         );
       }
       if (defenseLine.length >= 2) {
         subPool.push(
           `${joinPair(defenseLine[0], defenseLine[1])}의 탄탄한 후방 지지대 덕분에 ${input.formation} ${tacticInfo.phrase}을 자신 있게 밀어붙일 수 있었던 팀이다.`,
+          `뒷문을 든든히 지킨 ${joinPair(defenseLine[0], defenseLine[1])} 수비 축이 공격진의 과감한 전진을 뒷받침했다.`,
         );
       }
       if (trio.length >= 3) {
         subPool.push(
           `${trio[0]}·${trio[1]}·${trio[2]} 삼각 편대가 공수의 뼈대를 세우고, ${tacticInfo.flavor}로 매 경기 주도권을 쥔 팀이다.`,
+          `${trio[0]}에서 ${trio[1]}, 그리고 ${trio[2]}로 이어지는 척추 라인이 ${input.formation} 축구의 완성도를 끌어올렸다.`,
         );
       }
       s1 = pickVariant(
@@ -762,6 +896,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${josa(leadAce, '을/를')} 중심축으로 세우고 ${input.formation} ${tacticInfo.phrase}으로 매 경기 흐름을 주도한 팀이다.`,
           `${josa(mgrLead, '을/를')} 피치 위에서 구현한 ${leadAce}의 꾸준한 활약이 ${input.formation} 전술의 완성도를 끌어올렸다.`,
           `승부처마다 해결사로 나선 ${leadAce}의 존재감과 ${tacticInfo.flavor}가 조화를 이룬 시즌이었다.`,
+          `팀이 답을 찾을 때마다 앞장선 ${leadAce}의 클래스가 ${input.formation} 스쿼드 전체에 확신을 불어넣었다.`,
+          `${leadAce}의 꾸준한 퍼포먼스 위에 ${tacticInfo.phrase}의 조직력을 정교하게 얹으며 안정적인 시즌을 치렀다.`,
         ],
         `${seed}:s1:ace`,
       );
@@ -1711,6 +1847,8 @@ export function generateSoloSeasonTeamStory(
         `${bestGiantKill.match.round}라운드, 강호 ${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '적지에서 ' : ''}${bestGiantKill.ug}-${bestGiantKill.og}로 제압하며${scorers.length > 0 ? `(${scorers.join(', ')})` : ''} 팀의 자신감을 크게 끌어올렸다.`,
         `객관적 전력이 만만치 않던 ${josa(bestGiantKill.oppName, '을/를')} ${isAway ? '원정에서 ' : ''}${bestGiantKill.ug}-${bestGiantKill.og}로 꺾은 이 한 판${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}이 시즌의 분기점이 됐다.`,
         `${bestGiantKill.match.round}R ${bestGiantKill.oppName}전 ${bestGiantKill.ug}-${bestGiantKill.og} 승리는 우리 팀이 강팀 상대로도 통한다는 확신을 심어준 경기였다.`,
+        `우승 후보 ${josa(bestGiantKill.oppName, '을/를')} 상대로 ${isAway ? '원정 팬들 앞에서 ' : ''}${bestGiantKill.ug}-${bestGiantKill.og} 완승을 거두며${scorers.length > 0 ? `(${scorers.join(', ')})` : ''} 리그 판도를 뒤흔들었다.`,
+        `모두가 고전을 점쳤던 ${bestGiantKill.match.round}R ${bestGiantKill.oppName}전을 ${bestGiantKill.ug}-${bestGiantKill.og}로 뒤엎으며 팀의 기세가 완전히 살아났다.`,
       ],
       `${storySeed}:gk:${bestGiantKill.match.round}`,
     );
@@ -1734,6 +1872,7 @@ export function generateSoloSeasonTeamStory(
   for (const hero of awakenedPlayers.slice(0, 2)) {
     const awk = hero.awakening!;
     const afterOvr = awk.originalOvr + awk.ovrGain;
+    const isMegaJackpot = awk.ovrGain >= 9;
     const heroName = formatPlayerRecordName(hero);
     const st = clubOnlyStatsMap[hero.id] ?? input.combinedStatsMap[hero.id];
     const awkOrder =
@@ -1752,23 +1891,33 @@ export function generateSoloSeasonTeamStory(
       st && st.appearances >= 5
         ? ` 이후 ${st.goals}골 ${st.assists}도움(평균 평점 ${st.avgRating.toFixed(2)})으로 팀의 핵심 축으로 자리매김했다.`
         : ` 단숨에 스쿼드의 무게추를 바꾸며 후반 레이스의 결정적 카드가 됐다.`;
-    const awkDetail = pickVariant(
-      [
-        `${periodLabel} 무렵, 묵묵히 기회를 쌓아가던 ${josa(heroName, '이/가')} 잠재력을 터뜨리며 기본 OVR +${awk.ovrGain} 성장을 이뤄냈다.${statClause}`,
-        `감독의 신뢰에 보답하듯 ${periodLabel}에 ${josa(heroName, '이/가')} 한 단계 껍질을 깨고 각성(${awk.originalOvr}→${afterOvr})했다.${statClause}`,
-        `${periodLabel}을 기점으로 ${heroName}의 경기력이 확연히 달라졌다. OVR +${awk.ovrGain} 각성과 함께 팀의 전력 천장이 한층 높아졌다.${statClause}`,
-      ],
-      `${storySeed}:awk:${hero.id}`,
-    );
+    const awkDetail = isMegaJackpot
+      ? pickVariant(
+          [
+            `${periodLabel}에서 기적 같은 초대박 대각성이 터졌다! ${josa(heroName, '이/가')} 단숨에 OVR +${awk.ovrGain}(${awk.originalOvr}→${afterOvr}) 폭풍 성장하며 리그 전체를 경악시켰다.${statClause}`,
+            `훈련장의 땀방울이 전설적인 폭발로 이어졌다 — ${periodLabel}에 ${josa(heroName, '이/가')} OVR +${awk.ovrGain} 초각성으로 팀의 운명을 바꿨다.${statClause}`,
+          ],
+          `${storySeed}:awk:mega:${hero.id}`,
+        )
+      : pickVariant(
+          [
+            `${periodLabel} 무렵, 묵묵히 기회를 쌓아가던 ${josa(heroName, '이/가')} 잠재력을 터뜨리며 기본 OVR +${awk.ovrGain} 성장을 이뤄냈다.${statClause}`,
+            `감독의 신뢰에 보답하듯 ${periodLabel}에 ${josa(heroName, '이/가')} 한 단계 껍질을 깨고 각성(${awk.originalOvr}→${afterOvr})했다.${statClause}`,
+            `${periodLabel}을 기점으로 ${heroName}의 경기력이 확연히 달라졌다. OVR +${awk.ovrGain} 각성과 함께 팀의 전력 천장이 한층 높아졌다.${statClause}`,
+            `끈끈한 시너지 속에서 잠들어 있던 ${heroName}의 재능이 ${periodLabel}에 폭발하며(${awk.originalOvr}→${afterOvr}) 스쿼드 핵심으로 도약했다.${statClause}`,
+            `훈련장에서 갈고닦은 감각이 실전에서 만개했다. ${periodLabel} ${heroName}의 OVR +${awk.ovrGain} 각성은 시즌 최고의 수확 중 하나였다.${statClause}`,
+          ],
+          `${storySeed}:awk:${hero.id}`,
+        );
 
     beats.push({
       order: awkOrder,
-      priority: 90,
+      priority: isMegaJackpot ? 94 : 90,
       highlight: {
         kind: 'awakening',
         period: periodLabel,
-        tag: '포텐 각성',
-        title: `${heroName} 각성 (OVR ${awk.originalOvr}→${afterOvr})`,
+        tag: isMegaJackpot ? '초대박 대각성' : '포텐 각성',
+        title: `${heroName} ${isMegaJackpot ? '대각성' : '각성'} (OVR ${awk.originalOvr}→${afterOvr})`,
         detail: awkDetail,
         metric: `OVR +${awk.ovrGain}`,
       },
@@ -1974,6 +2123,7 @@ export function generateSoloSeasonTeamStory(
   if (bestComeback) {
     usedMatchIds.add(bestComeback.match.fixtureId);
     const scorers = formatGoalScorerList(bestComeback.match, userClubId).slice(0, 3);
+    const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
     const compTag =
       bestComeback.match.competitionLabel ??
       (bestComeback.match.competition === 'ucl'
@@ -1987,6 +2137,24 @@ export function generateSoloSeasonTeamStory(
         : bestComeback.match.competition === 'cup'
           ? input.totalRounds - 4
           : bestComeback.match.round + 0.4;
+    const cbDetail =
+      bestComeback.deficit >= 2
+        ? pickVariant(
+            [
+              `전반을 ${bestComeback.htU}-${bestComeback.htO}로 끌려가며 패색이 짙었지만, 후반전 거센 반격${scorerParen}으로 승부를 통쾌하게 뒤집으며 포기하지 않는 저력을 증명했다.`,
+              `누구도 역전을 기대하기 어려웠던 전반 ${bestComeback.htU}-${bestComeback.htO} 열세를 후반 몰아치기${scorerParen}로 깨부수며 시즌 최고의 대역전극을 연출했다.`,
+              `하프타임 라커룸 조율 이후 완전히 다른 팀이 됐다. 후반 폭발적인 반격${scorerParen}으로 ${bestComeback.oppName}을 ${bestComeback.ug}-${bestComeback.og}로 뒤집었다.`,
+            ],
+            `${storySeed}:cb:big:${bestComeback.match.round}`,
+          )
+        : pickVariant(
+            [
+              `전반 열세(${bestComeback.htU}-${bestComeback.htO})를 딛고 후반 집중력${scorerParen}으로 ${bestComeback.ug}-${bestComeback.og} 역전승을 일궈낸 명승부였다.`,
+              `전반전 뒤진 흐름을 침착하게 뒤집으며${scorerParen} ${bestComeback.oppName}전 승점과 자신감을 모두 챙겼다.`,
+              `후반전 뒷심이 빛난 한 판이었다. ${bestComeback.htU}-${bestComeback.htO} 열세에서 흔들리지 않고 끝내 ${bestComeback.ug}-${bestComeback.og} 승부를 갈랐다.`,
+            ],
+            `${storySeed}:cb:std:${bestComeback.match.round}`,
+          );
     beats.push({
       order: cbOrder,
       priority: 83,
@@ -1995,10 +2163,7 @@ export function generateSoloSeasonTeamStory(
         period: compTag,
         tag: bestComeback.deficit >= 2 ? '극적인 대역전극' : '후반 역전 명승부',
         title: `${compTag} ${bestComeback.oppName}전 ${bestComeback.htU}-${bestComeback.htO} → ${bestComeback.ug}-${bestComeback.og} 뒤집기`,
-        detail:
-          bestComeback.deficit >= 2
-            ? `전반을 ${bestComeback.htU}-${bestComeback.htO}로 끌려가며 패색이 짙었지만, 후반전 거센 반격${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}으로 승부를 통쾌하게 뒤집으며 포기하지 않는 저력을 증명했다.`
-            : `전반 열세(${bestComeback.htU}-${bestComeback.htO})를 딛고 후반 집중력${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}으로 ${bestComeback.ug}-${bestComeback.og} 역전승을 일궈낸 명승부였다.`,
+        detail: cbDetail,
         metric: `HT ${bestComeback.htU}-${bestComeback.htO}`,
       },
     });
@@ -2011,6 +2176,7 @@ export function generateSoloSeasonTeamStory(
   ) {
     usedMatchIds.add(biggestWin.match.fixtureId);
     const scorers = formatGoalScorerList(biggestWin.match, userClubId).slice(0, 3);
+    const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
     const compTag =
       biggestWin.match.competitionLabel ??
       (biggestWin.match.competition === 'ucl'
@@ -2024,6 +2190,14 @@ export function generateSoloSeasonTeamStory(
         : biggestWin.match.competition === 'cup'
           ? input.totalRounds - 5
           : biggestWin.match.round + 0.45;
+    const bwDetail = pickVariant(
+      [
+        `${josa(biggestWin.oppName, '을/를')} 상대로 ${biggestWin.ug}골을 몰아치며${scorerParen} 시즌 최다 점수 차 완승으로 공격 전개의 위력을 과시했다.`,
+        `공격진이 완벽하게 폭발한 밤이었다. ${biggestWin.oppName} 골문을 ${biggestWin.ug}번이나 열어젖히며${scorerParen} 관중석을 열광의 도가니로 만들었다.`,
+        `시작부터 끝까지 상대를 압도하며 ${biggestWin.ug}-${biggestWin.og} 대승${scorerParen}을 거두고 리그 전체에 강렬한 경고를 날렸다.`,
+      ],
+      `${storySeed}:bw:${biggestWin.match.round}`,
+    );
     beats.push({
       order: bwOrder,
       priority: 72,
@@ -2032,8 +2206,131 @@ export function generateSoloSeasonTeamStory(
         period: compTag,
         tag: '화력 폭발 대승',
         title: `${compTag} ${biggestWin.oppName}전 ${biggestWin.ug}-${biggestWin.og} 압승`,
-        detail: `${josa(biggestWin.oppName, '을/를')} 상대로 ${biggestWin.ug}골을 몰아치며${scorers.length > 0 ? `(${scorers.join(', ')})` : ''} 시즌 최다 점수 차 완승으로 공격 전개의 위력을 과시했다.`,
+        detail: bwDetail,
         metric: `+${biggestWin.margin}골 차`,
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11B) Clean Sheet Iron Wall Run (3+ consecutive league shutouts)
+  // ---------------------------------------------------------------------------
+  if (sortedLeagueMatches.length >= 6) {
+    let curCs = 0;
+    let curCsStart = 0;
+    let maxCs = 0;
+    let bestCsStart = 0;
+    let bestCsEnd = 0;
+    for (const m of sortedLeagueMatches) {
+      const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
+      if (info.og === 0) {
+        if (curCs === 0) curCsStart = m.round;
+        curCs += 1;
+        if (curCs > maxCs) {
+          maxCs = curCs;
+          bestCsStart = curCsStart;
+          bestCsEnd = m.round;
+        }
+      } else {
+        curCs = 0;
+      }
+    }
+    if (maxCs >= 3) {
+      const defLabel =
+        defenseLineNames.length >= 2
+          ? `${joinPair(defenseLineNames[0], defenseLineNames[1])} 중심의 수비 블록`
+          : defAnchorStat
+            ? `${defAnchorStat.playerName}이 버틴 최후방`
+            : '조직적인 수비 라인';
+      const csDetail = pickVariant(
+        [
+          `${bestCsStart}라운드부터 ${bestCsEnd}라운드까지 ${maxCs}경기 연속 무실점을 이어가며 ${josa(defLabel, '이/가')} 철벽의 진가를 증명했다.`,
+          `${bestCsStart}R~${bestCsEnd}R 사이 단 한 골도 허락하지 않은 ${maxCs}연속 클린시트 행진으로 팀의 안정감이 정점에 올랐다.`,
+          `상대 공격을 꽁꽁 묶은 ${maxCs}경기 연속 무실점(${bestCsStart}R~${bestCsEnd}R) 구간이 시즌의 탄탄한 버팀목이 됐다.`,
+        ],
+        `${storySeed}:cs:${bestCsStart}`,
+      );
+      beats.push({
+        order: bestCsStart + 0.32,
+        priority: maxCs >= 4 ? 79 : 71,
+        highlight: {
+          kind: 'streak',
+          period: `${bestCsStart}R ~ ${bestCsEnd}R`,
+          tag: '철벽 무실점 행진',
+          title: `${bestCsStart}R~${bestCsEnd}R ${maxCs}경기 연속 클린시트`,
+          detail: csDetail,
+          metric: `${maxCs}G 무실점`,
+        },
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11C) Late-Goal Thriller (85'+ decisive match-winning goal)
+  // ---------------------------------------------------------------------------
+  let lateWinner: {
+    match: MatchResult;
+    minute: number;
+    scorerName: string;
+    ug: number;
+    og: number;
+    oppName: string;
+  } | null = null;
+  for (const m of allMatches) {
+    if (usedMatchIds.has(m.fixtureId)) continue;
+    const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
+    if (info.outcome !== 'W' || info.ug - info.og !== 1) continue;
+    const userGoalsEv = [
+      ...m.events,
+      ...(m.extraTime?.etEvents ?? []),
+    ].filter((e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName);
+    const lastEv = userGoalsEv[userGoalsEv.length - 1];
+    if (lastEv && lastEv.minute >= 85) {
+      if (!lateWinner || lastEv.minute > lateWinner.minute) {
+        lateWinner = {
+          match: m,
+          minute: lastEv.minute,
+          scorerName: lastEv.scorerName!,
+          ug: info.ug,
+          og: info.og,
+          oppName: info.oppName,
+        };
+      }
+    }
+  }
+  if (lateWinner) {
+    usedMatchIds.add(lateWinner.match.fixtureId);
+    const compTag =
+      lateWinner.match.competitionLabel ??
+      (lateWinner.match.competition === 'ucl'
+        ? 'UCL'
+        : lateWinner.match.competition === 'cup'
+          ? input.cup?.meta.koreanName ?? '컵대회'
+          : `${lateWinner.match.round}R`);
+    const lwOrder =
+      lateWinner.match.competition === 'ucl'
+        ? input.totalRounds + 2.7
+        : lateWinner.match.competition === 'cup'
+          ? input.totalRounds - 4.5
+          : lateWinner.match.round + 0.42;
+    const lwDetail = pickVariant(
+      [
+        `종료 휘슬이 임박한 후반 ${lateWinner.minute}분, ${lateWinner.scorerName}의 천금 같은 극장 결승골이 터지며 ${lateWinner.oppName}전을 ${lateWinner.ug}-${lateWinner.og} 승리로 장식했다.`,
+        `무승부로 끝날 듯하던 ${compTag} ${lateWinner.oppName}전 ${lateWinner.minute}분, ${josa(lateWinner.scorerName, '이/가')} 짜릿한 결승포를 꽂아 넣으며 경기장을 열광시켰다.`,
+        `끝까지 포기하지 않은 집중력이 보상받았다. 후반 ${lateWinner.minute}분 ${lateWinner.scorerName}의 극장골로 값진 ${lateWinner.ug}-${lateWinner.og} 승리를 낚아챘다.`,
+      ],
+      `${storySeed}:late:${lateWinner.match.round}`,
+    );
+    beats.push({
+      order: lwOrder,
+      priority: 76,
+      highlight: {
+        kind: 'comeback',
+        period: compTag,
+        tag: '후반 극장골',
+        title: `${compTag} ${lateWinner.oppName}전 ${lateWinner.minute}' ${lateWinner.scorerName} 극장 결승골`,
+        detail: lwDetail,
+        metric: `${lateWinner.minute}' 결승골`,
       },
     });
   }
@@ -2345,33 +2642,95 @@ export function generateSoloSeasonTeamStory(
   }
 
   // ---------------------------------------------------------------------------
-  // 15) Epilogue: Retrospective Documentary Closing (Varied Focus!)
+  // 15) Epilogue: Retrospective Documentary Closing (7 Diverse Focus Branches!)
   // ---------------------------------------------------------------------------
   let epilogueTitle = '';
   let epilogueDetail = '';
   let epilogueMetric: string | undefined;
+  const epiHash = stableHash(`${storySeed}:epi`);
+  const gaPerMatch =
+    userRow && userRow.played > 0 ? userRow.goalsAgainst / userRow.played : 99;
 
   if (isTreble) {
-    epilogueTitle = `${input.userClubName}, 3관왕으로 완성한 구단 최고의 시즌`;
+    epilogueTitle = pickVariant(
+      [
+        `${input.userClubName}, 3관왕으로 완성한 구단 최고의 시즌`,
+        `전설이 된 한 해 · ${input.userClubName} 역사적 트레블`,
+        `모든 정상에 깃발을 꽂은 ${input.userClubName}의 위대한 밤`,
+      ],
+      `${storySeed}:epi:treble_t`,
+    );
     epilogueDetail = hadMajorCrisis
-      ? `순탄하기만 한 길은 아니었지만 매 고비마다 더 단단해진 팀이 결국 ${input.leagueName}·${input.cup?.meta.koreanName ?? '자국 컵'}·UCL 3관왕이라는 완벽한 마침표를 찍었다.`
+      ? pickVariant(
+          [
+            `순탄하기만 한 길은 아니었지만 매 고비마다 더 단단해진 팀이 결국 ${input.leagueName}·${input.cup?.meta.koreanName ?? '자국 컵'}·UCL 3관왕이라는 완벽한 마침표를 찍었다.`,
+            `숱한 위기와 시험대를 모두 이겨낸 끝에 리그·컵·챔피언스리그를 한 시즌에 석권하며 구단 역사상 가장 찬란한 페이지를 완성했다.`,
+          ],
+          `${storySeed}:epi:treble_crisis`,
+        )
       : aceStat
-        ? `${aceStat.goals}골 ${aceStat.assists}도움(평점 ${aceStat.avgRating.toFixed(2)})을 몰아친 ${josa(aceStat.playerName, '을/를')} 비롯한 스쿼드 전원의 헌신 속에 트레블의 밤이 완성됐다.`
+        ? pickVariant(
+            [
+              `${aceStat.goals}골 ${aceStat.assists}도움(평점 ${aceStat.avgRating.toFixed(2)})을 몰아친 ${josa(aceStat.playerName, '을/를')} 비롯한 스쿼드 전원의 헌신 속에 트레블의 밤이 완성됐다.`,
+              `에이스 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A)과 흔들림 없던 팀 조직력이 완벽한 하모니를 이루며 3관왕의 영광을 품었다.`,
+            ],
+            `${storySeed}:epi:treble_ace`,
+          )
         : `리그, 자국 컵, 챔피언스리그를 모두 품으며 구단 역사에 길이 남을 시즌의 막을 내렸다.`;
     epilogueMetric = '👑 트레블';
   } else if (hadCrisisRebound && (finalRank === 1 || uclWon || cupWon)) {
-    epilogueTitle = `흔들려도 꺾이지 않았던 ${input.userClubName}의 한 해`;
+    epilogueTitle = pickVariant(
+      [
+        `흔들려도 꺾이지 않았던 ${input.userClubName}의 한 해`,
+        `위기를 우승으로 바꾼 ${input.userClubName}의 반등 드라마`,
+        `고비 끝에서 더 강해진 챔피언 · ${input.userClubName}`,
+      ],
+      `${storySeed}:epi:reb_t`,
+    );
     epilogueDetail = pickVariant(
       [
         `슬럼프와 위기의 순간마다 포기하지 않고 해법을 찾아낸 끝에 트로피로 보상받았다. 단순한 우승을 넘어 팀의 단단한 정체성을 증명한 시즌이었다.`,
         `돌아보면 가장 힘들었던 고비가 오히려 팀을 하나로 묶어준 전환점이었다. 굴곡 끝에 들어 올린 우승컵은 어느 때보다 값졌다.`,
+        `흔들리던 중반을 이겨내고 끝내 정상까지 도달한 이 여정은 팬들에게 오래도록 회자될 명장면으로 남았다.`,
       ],
       `${storySeed}:epi:rebound_win`,
     );
     epilogueMetric = finalRank === 1 ? '🏆 반등 우승' : '🏆 트로피';
-  } else if (attackDuoNames.length >= 2 && stableHash(`${storySeed}:epi`) % 3 === 0) {
+  } else if (awakenedPlayers.length >= 2 && epiHash % 4 === 0) {
+    const firstAwk = formatPlayerRecordName(awakenedPlayers[0]);
+    const secondAwk = formatPlayerRecordName(awakenedPlayers[1]);
+    epilogueTitle = `원석이 별이 된 시즌 · ${joinPair(firstAwk, secondAwk)}`;
+    epilogueDetail = pickVariant(
+      [
+        `${joinPair(firstAwk, secondAwk)} 등 ${awakenedPlayers.length}명의 잠재력 각성이 팀의 한계를 새로 썼다. 훈련장의 땀이 피치 위 기적으로 이어진 값진 한 해였다.`,
+        `이름값 대신 가능성을 믿고 키워낸 ${awakenedPlayers.length}인의 각성이 ${input.userClubName}의 색깔을 완전히 바꿔놓으며 시즌의 막을 내렸다.`,
+      ],
+      `${storySeed}:epi:awk`,
+    );
+    epilogueMetric = `🔥 ${awakenedPlayers.length}인 각성`;
+  } else if (gaPerMatch <= 0.78 && userRow && epiHash % 4 === 1) {
+    const anchorLabel =
+      defenseLineNames.length >= 2
+        ? joinPair(defenseLineNames[0], defenseLineNames[1])
+        : defAnchorStat?.playerName ?? '철벽 수비진';
+    epilogueTitle = `골문을 걸어 잠근 요새 · 리그 ${userRow.goalsAgainst}실점`;
+    epilogueDetail = pickVariant(
+      [
+        `${josa(anchorLabel, '을/를')} 축으로 리그 ${userRow.played}경기 단 ${userRow.goalsAgainst}실점만 허용한 철벽 조직력이 ${input.userClubName}의 시즌을 상징하는 자부심으로 남았다.`,
+        `화려함보다 단단함으로 승부한 시즌이었다. 쉽게 무너지지 않았던 ${anchorLabel}의 집중력이 긴 레이스를 끝까지 떠받쳤다.`,
+      ],
+      `${storySeed}:epi:def`,
+    );
+    epilogueMetric = `🛡️ ${userRow.goalsAgainst}실점`;
+  } else if (attackDuoNames.length >= 2 && epiHash % 4 === 2) {
     epilogueTitle = `시즌을 이끈 쌍포 · ${joinPair(attackDuoNames[0], attackDuoNames[1])}`;
-    epilogueDetail = `${joinPair(attackDuoNames[0], attackDuoNames[1])}의 꾸준한 호흡과 팀 전체의 조직력이 어우러지며 ${input.userClubName}만의 색깔이 또렷하게 남은 시즌이었다.`;
+    epilogueDetail = pickVariant(
+      [
+        `${joinPair(attackDuoNames[0], attackDuoNames[1])}의 꾸준한 호흡과 팀 전체의 조직력이 어우러지며 ${input.userClubName}만의 색깔이 또렷하게 남은 시즌이었다.`,
+        `상대 수비를 매 라운드 괴롭힌 ${joinPair(attackDuoNames[0], attackDuoNames[1])} 콤비의 파괴력이 팬들에게 잊지 못할 득점 장면을 선사하며 시즌이 마무리됐다.`,
+      ],
+      `${storySeed}:epi:duo`,
+    );
     epilogueMetric = userRow ? `${userRow.goalsFor}득점` : undefined;
   } else if (aceStat) {
     epilogueTitle = `시즌의 얼굴 · ${aceStat.playerName} (${aceStat.goals}골 ${aceStat.assists}도움)`;
@@ -2379,13 +2738,20 @@ export function generateSoloSeasonTeamStory(
       [
         `공식전 ${aceStat.appearances}경기 ${aceStat.goals}골 ${aceStat.assists}도움(평균 평점 ${aceStat.avgRating.toFixed(2)})을 남긴 ${josa(aceStat.playerName, '이/가')} 기쁨과 고비의 순간을 모두 함께하며 한 시즌의 막을 내렸다.`,
         `좋은 날에도, 힘들었던 날에도 피치 중심을 지킨 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A · 평점 ${aceStat.avgRating.toFixed(2)})과 함께 ${input.userClubName}의 시즌이 기록으로 남았다.`,
+        `매 경기 팀의 해결사로 나선 ${aceStat.playerName}(평점 ${aceStat.avgRating.toFixed(2)})의 활약 위에 ${input.formation} 조직력이 빛나며 뜻깊은 한 해가 마무리됐다.`,
       ],
       `${storySeed}:epi:ace`,
     );
     epilogueMetric = `${aceStat.goals}G ${aceStat.assists}A`;
   } else {
     epilogueTitle = `${input.userClubName}의 시즌을 돌아보며`;
-    epilogueDetail = `환호와 아쉬움이 교차했던 긴 여정 끝에, ${input.formation} 전술 아래 다져진 팀의 색깔이 또렷한 기억으로 남았다.`;
+    epilogueDetail = pickVariant(
+      [
+        `환호와 아쉬움이 교차했던 긴 여정 끝에, ${input.formation} 전술 아래 다져진 팀의 색깔이 또렷한 기억으로 남았다.`,
+        `매 라운드 치열하게 부딪히며 쌓아 올린 팀워크와 경험이 ${input.userClubName}의 다음 시즌을 향한 단단한 밑거름이 됐다.`,
+      ],
+      `${storySeed}:epi:fallback`,
+    );
   }
 
   beats.push({

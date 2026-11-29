@@ -1,10 +1,10 @@
 import type { ManagerEventTemplate } from '../types/condition';
 
 /**
- * 36 Locker Room Talk Events:
- * - 10 Team-wide
- * - 12 Position-group targeted (4 FW, 4 MF, 4 DF_GK)
- * - 14 Individual player targeted (encouragement, Ferguson hairdryer criticism, 1:1 talks)
+ * 50 Locker Room Talk Events:
+ * - 18 Team-wide
+ * - 15 Position-group targeted (5 FW, 5 MF, 5 DF_GK)
+ * - 17 Individual player targeted (encouragement, Ferguson hairdryer criticism, 1:1 talks, medical/bus chats)
  * Every event includes real risk/trade-off choices where harsh or mistimed answers can lower morale.
  */
 export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
@@ -1750,6 +1750,696 @@ export const LOCKER_ROOM_EVENTS: ManagerEventTemplate[] = [
           "targetMoraleDelta": 2,
           "teamMoraleDelta": 1,
           "reactionText": "🔥 동료들의 환호 속에 {playerName}과(와) 팀 전체의 훈련 열기가 뜨거워집니다!"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_11_away_bus_rally",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "big_match",
+    "title": "원정길 야간 버스 안 결의 다지기",
+    "speakerLabel": "원정 구단 버스 · {opponentName} 원정 이동 중",
+    "prompt": "밤 고속도로 불빛이 버스 창문을 스쳐 지나갑니다. 이어폰을 낀 선수들 사이에 빅매치를 앞둔 묵직한 침묵이 흐릅니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "원정 사냥꾼 멘탈리티 주입",
+        "toneTag": "비장한 결의",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"잠깐 이어폰 빼 봐. 지금 {opponentName} 팬들은 우리가 원정 와서 떨고 있을 거라 믿고 있대. 오늘 밤 저 경기장 주인공은 우리가 돼서 웃으면서 이 버스에 다시 타자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 버스 뒤쪽부터 박수와 환호가 터져 나오며 원정길 공기가 단숨에 뜨거워집니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 비장한 분위기가 오히려 일부 선수들의 긴장감을 키워 버립니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "편안한 농담으로 긴장 풀기",
+        "toneTag": "분위기 해동",
+        "quote": "\"야, 다들 표정이 무슨 시험 보러 가는 학생들 같냐. 이기면 돌아가는 버스에서 피자랑 탄산 내가 쏜다. 편하게 즐기면서 평소대로만 하자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🚌 버스 안에 웃음소리가 퍼지며 굳어 있던 선수들의 표정이 한결 밝아집니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "초반 15분 집중력만 딱 강조",
+        "toneTag": "전술 집중",
+        "quote": "\"원정 초반 15분만 실점 없이 버티면 홈팬들 야유가 조급함으로 바뀐다. 첫 휘슬부터 서로 콜 크게 하면서 집중하자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🚌 명확한 경기 플랜에 수비진과 선수단이 차분하게 고개를 끄덕입니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_12_video_room_conceded",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "conceded_many",
+    "title": "전술 비디오 분석실 실점 복기 미팅",
+    "speakerLabel": "전술 비디오 분석실 · 실점 장면 리플레이",
+    "prompt": "어두운 분석실 대형 스크린에 직전 경기 실점 장면이 슬로우 모션으로 멈춰 있습니다. 선수들이 숨을 죽이고 화면을 바라봅니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "누구 탓 없이 구조적 간격만 교정",
+        "toneTag": "건설적 분석",
+        "quote": "\"개인 실수 찾으려고 부른 거 아니야. 여기 봐, 미드필더랑 수비 사이가 5미터 벌어졌지? 다 같이 반 발짝만 당기면 절대 안 먹힐 골이었어.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🎬 탓하지 않는 명확한 분석에 선수들이 고개를 끄덕이며 수비 조직력을 다시 맞춥니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "실점 장면 반복 재생하며 강력 질책",
+        "toneTag": "냉혹한 피드백",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"이 장면 세 번 더 볼 거야. 공만 쳐다보다가 침투하는 선수 놓친 거 보이지? 우승할 팀이 이런 수비하면 안 돼. 똑똑히 기억해!\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🔥 뼈아픈 복기가 선수들의 정신을 바짝 깨웠습니다! 다음 경기 집중력이 확 올라갑니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -2,
+          "reactionText": "❄️ 공개적인 반복 지적에 실점 관여 선수들이 크게 위축되며 분석실 공기가 얼어붙습니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "잘 막아낸 장면 먼저 틀어주기",
+        "toneTag": "자신감 회복",
+        "quote": "\"실점은 잊지 말되 기죽진 마. 전반 20분 이 완벽한 압박 커버 봐. 이게 우리 본래 실력이야. 이 감각을 90분으로 늘리자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🎬 긍정적인 레퍼런스 덕분에 무겁던 분위기가 빠르게 회복됩니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_13_video_room_xg_finish",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "xg_underperform",
+    "title": "비디오 분석실: 결정적 찬스 마무리 점검",
+    "speakerLabel": "전술 비디오 분석실 · 공격 패턴 브리핑",
+    "prompt": "스크린에 골대를 스쳐 지나간 결정적 슈팅 장면들이 이어집니다. 선수들이 아쉬움에 탄식을 내뱉습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "빌드업 과정 칭찬 + 침착함 강조",
+        "toneTag": "긍정적 조율",
+        "quote": "\"슈팅 직전까지 전개는 교과서였어. 마지막 1초에 힘만 빼고 구석 보고 차면 다음 경기엔 3골 이상 무조건 터진다. 자신 있게 때려!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🎬 부담을 덜어주는 조언에 공격진과 선수단이 다시 웃으며 마무리 감각을 다잡습니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "추가 마무리 슈팅 특훈 선포",
+        "toneTag": "승부수 특훈",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"찬스 만들고 못 넣는 건 상대에게 숨 쉴 구멍 주는 거야. 오늘 미팅 끝나고 골대 모서리 맞출 때까지 30분만 더 차고 들어가자!\"",
+        "successEffect": {
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 3,
+          "reactionText": "🔥 승부욕에 불붙은 공격수들이 자발적으로 슈팅 대결을 벌이며 감각을 끌어올립니다!"
+        },
+        "failEffect": {
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": -1,
+          "reactionText": "❄️ 가뜩이나 지친 일정 속 추가 특훈에 공격수들이 다소 피곤한 기색을 보입니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "미드필더 2선 침투 루트 다변화",
+        "toneTag": "전술 보강",
+        "quote": "\"공격수에게만 부담 주지 말자. 박스 바깥에서 2선 중거리와 컷백 타이밍을 늘리면 상대 수비가 갈라질 거야.\"",
+        "successEffect": {
+          "secondaryGroup": "MF",
+          "secondaryGroupDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🎬 새로운 득점 해법에 미드필더진과 공격진이 활발하게 의견을 주고받습니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_14_medical_recovery_talk",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "fatigue_overload",
+    "title": "메디컬·회복실 컨디션 점검 미팅",
+    "speakerLabel": "구단 메디컬·회복실 · 회복 세션 중",
+    "prompt": "아이스배스와 마사지 베드에서 땀을 식히는 선수들 얼굴에 연전의 피로가 묻어납니다. 트레이너가 회복 관리의 중요성을 보고합니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "전원 반나절 리커버리 휴식 부여",
+        "toneTag": "꿀맛 휴식",
+        "quote": "\"오늘 오후 전술 훈련은 취소야! 회복실에서 충분히 풀고 집에 가서 맛있는 거 먹고 푹 자. 충전된 다리로 {opponentName}전 찢어놓자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🩺 깜짝 휴식 선언에 회복실에서 환호가 터지며 팀 분위기가 확 살아납니다!"
+        }
+      },
+      {
+        "id": "b",
+        "label": "정신력으로 한계 돌파 독려",
+        "toneTag": "강철 멘탈",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"다리가 무거운 건 상대도 똑같아. 여기서 한 번 더 버티는 팀이 결국 트로피를 가져간다. 힘든 거 알지만 조금만 더 밀어붙이자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 베테랑들이 앞장서서 \"할 수 있다\"고 외치며 피로를 이겨내는 투지가 솟구칩니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -2,
+          "reactionText": "❄️ 지친 몸에 또다시 투혼만 강조하자 선수들의 표정이 어두워집니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "벤치 자원 출격 예고로 분담",
+        "toneTag": "로테이션 약속",
+        "quote": "\"주전들 혼자 다 짊어지지 마. 벤치에 몸 근질거리는 선수들 많잖아? 다음 경기엔 힘을 나눠 쓰면서 신선한 템포로 간다.\"",
+        "successEffect": {
+          "benchMoraleDelta": 2,
+          "teamMoraleDelta": 1,
+          "reactionText": "🩺 로테이션 예고에 주전은 안도하고 벤치 선수들은 눈빛을 반짝입니다!"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_15_rainy_match_grit",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "any",
+    "title": "폭우 경기 직전 터치라인 결속",
+    "speakerLabel": "우중 터치라인 · 빗속 워밍업 직후",
+    "prompt": "굵은 빗줄기가 쏟아지며 경기장 전체가 물보라로 가득합니다. 비에 젖은 선수들이 터치라인에 모여 감독님의 마지막 지시를 기다립니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "중거리 슛·세컨드볼 집중 지시",
+        "toneTag": "실전 맞춤",
+        "quote": "\"잔디가 미끄러우니까 골키퍼가 공 잡기 힘들어. 각도 열리면 주저 말고 낮고 빠르게 때려! 세컨드볼은 무조건 우리가 먼저 딴다!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "FW",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🌧️ 우중전 특화 지시에 공격수와 미드필더들이 자신 있게 고개를 끄덕입니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "폭풍 속 전사 콘셉트 점화",
+        "toneTag": "열정 폭발",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"날씨 기가 막히지 않냐? 오늘 같은 밤에 이기는 팀이 진짜 강팀이야. 유니폼 새까매질 때까지 미친 듯이 부딪혀 보자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 빗속 포효에 선수들이 주먹을 불끈 쥐며 뜨거운 함성으로 화답합니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 과열된 분위기에 일부 선수들이 거친 태클·실수 부담감을 느끼며 살짝 흥분합니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "침착한 짧은 패스 & 미끄럼 주의",
+        "toneTag": "안정 운영",
+        "quote": "\"흥분해서 무리한 태클하다 카드 받으면 손해야. 스텝 짧게 밟고 안전하게 볼 돌리면서 상대 실수를 기다리자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "🌧️ 노련한 주의 당부에 수비진이 침착하게 우중전 리듬을 잡습니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_16_boardroom_target_speech",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "title_race",
+    "title": "구단 보드진 라운지 시즌 결승선 미팅",
+    "speakerLabel": "구단 보드진 라운지 · 주장단·선수단 전체",
+    "prompt": "우승 레이스가 막바지로 향하며 구단 라운지에서 특별 결속 미팅이 열렸습니다. 창밖으로 홈 구장 그라운드가 내려다보입니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "역사에 이름 남길 기회 강조",
+        "toneTag": "명예 자극",
+        "riskLabel": "하이리스크 (60%)",
+        "successChance": 0.6,
+        "quote": "\"저 벽에 걸린 구단 레전드 사진들 보이지? 몇 주 뒤엔 너희 사진이 저 자리에 걸릴 거야. 우승 문턱에서 절대 멈추지 말자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 3,
+          "reactionText": "🔥 구단 역사에 이름을 새기겠다는 자부심에 선수단 전체가 하나로 타오릅니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 거대한 역사적 무게감에 일부 선수들이 우승 압박을 느끼기 시작합니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "눈앞의 한 경기 원칙 유지",
+        "toneTag": "평정심",
+        "quote": "\"순위표 계산기 두드리는 순간 발이 꼬인다. 보드진이 뭐라 하든 우린 오직 다음 {opponentName}전 90분만 생각하자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🏛️ 단순하고 명쾌한 원칙에 선수들이 불필요한 잡념을 털어냅니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "우승 시 구단 특별 포상 예고",
+        "toneTag": "동기 부여",
+        "quote": "\"방금 구단주랑 딜 끝냈어. 목표 달성하면 시즌 끝나고 팀 전체 초호화 휴가 보너스 나온다! 자, 보너스 타러 가자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "benchMoraleDelta": 1,
+          "reactionText": "🔥 유쾌한 보너스 소식에 라운지에 환호성과 웃음이 가득 퍼집니다!"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_17_unbeaten_stay_hungry",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "unbeaten_run",
+    "title": "무패 행진 속 방심 경계 라커룸 미팅",
+    "speakerLabel": "홈 라커룸 · {streak}경기 무패 중",
+    "prompt": "{streak}경기 연속 무패로 팀 분위기가 최고조지만, 훈련 중 작은 느슨함이 보이기 시작했습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "도전자 정신 재점화",
+        "toneTag": "배고픔 유지",
+        "quote": "\"우리가 지금 무패라서 이기는 게 아니라, 매 경기 배고프게 뛰어서 무패인 거야. 오늘도 순위표 꼴찌라는 마음으로 덤벼들자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 초심을 일깨우는 연설에 선수들이 느슨함을 털고 다시 눈빛을 조입니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "완벽주의 채찍질",
+        "toneTag": "긴장감 주입",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"솔직히 오늘 훈련 텐션 마음에 안 들었어. 이 정도 집중력이면 {opponentName}전에서 무패 바로 깨진다. 정신 똑바로 차려!\"",
+        "successEffect": {
+          "teamMoraleDelta": 2,
+          "reactionText": "🔥 따끔한 경고에 라커룸 공기가 순식간에 프로페셔널한 긴장감으로 채워집니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -1,
+          "reactionText": "❄️ 잘 나가고 있는데 갑작스러운 질책이 이어지자 선수들이 살짝 의아해합니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "서로의 헌신에 박수 치기",
+        "toneTag": "긍정 에너지",
+        "quote": "\"여기까지 안 지고 온 건 정말 대단한 일이야. 옆 동료 어깨 한 번씩 두드려줘. 이 팀워크만 지키면 아무도 우리 못 막아.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 훈훈한 격려 속에 선수단이 탄탄한 자신감을 이어갑니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_team_18_heavy_loss_video_reset",
+    "category": "locker_room",
+    "targetScope": "team",
+    "trigger": "heavy_loss",
+    "title": "대패 다음 날 비디오 분석실의 침묵",
+    "speakerLabel": "전술 비디오 분석실 · 대패 직후 미팅",
+    "prompt": "충격적인 대패 다음 날, 비디오 분석실 스크린 앞에 모인 선수들의 고개가 푹 숙여져 있습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "프로젝터 끄고 과감한 리셋 선언",
+        "toneTag": "충격 해동",
+        "quote": "(리모컨으로 스크린을 끄며) \"어제 영상 안 볼 거야. 다 지워. 한 번 크게 졌다고 시즌 끝난 거 아니야. 오늘부터 0-0으로 다시 시작한다!\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 2,
+          "reactionText": "🎬 파격적인 리셋 선언에 무겁게 짓눌렸던 선수들의 표정이 한결 풀립니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "굴욕의 장면 직시 & 복수 다짐",
+        "toneTag": "독기 자극",
+        "riskLabel": "하이리스크 (55%)",
+        "successChance": 0.55,
+        "quote": "\"눈 피하지 마. 어제 우리가 얼마나 쉽게 무너졌는지 똑똑히 봐야 다시는 이런 밤이 안 와. 이 분노를 다음 경기장에서 쏟아내자!\"",
+        "successEffect": {
+          "teamMoraleDelta": 3,
+          "reactionText": "🔥 쓰라린 직면이 선수들의 독기를 깨웠습니다! 라커룸에 무서운 반격 의지가 감돕니다!"
+        },
+        "failEffect": {
+          "teamMoraleDelta": -2,
+          "reactionText": "❄️ 대패 장면을 다시 보며 선수들의 자책감과 트라우마가 깊어져 버립니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "전술 실수 인정 & 새 해법 제시",
+        "toneTag": "책임 리더십",
+        "quote": "\"어제는 내 전술 준비가 상대한테 읽혔어. 미안하다. 밤새 수정안 짜 왔으니 오늘은 새 패턴에 집중해 보자.\"",
+        "successEffect": {
+          "teamMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🎬 솔직한 인정과 명쾌한 대안에 선수들이 감독을 다시 굳게 신뢰합니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_group_13_fw_box_movement",
+    "category": "locker_room",
+    "targetScope": "position_group",
+    "positionGroup": "FW",
+    "trigger": "xg_underperform",
+    "title": "공격진 박스 침투 타이밍 비디오 특훈",
+    "speakerLabel": "전술 비디오 분석실 · 공격진 소그룹 미팅",
+    "prompt": "공격수들과 함께 페널티 박스 안 움직임 클립을 돌려봅니다. 크로스와 스루패스 타이밍이 반 박자씩 엇갈렸던 장면들이 눈에 띕니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "니어·파포스트 교차 침투 약속",
+        "toneTag": "패턴 정교화",
+        "quote": "\"둘이 같은 공간으로 뛰어들면 수비 한 명한테 다 막혀. 한 명이 니어로 끌고 가면 다른 한 명이 뒤로 돌아 들어가자. 완벽할 거야.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🎬 깔끔한 동선 정리에 공격수들이 \"아, 이거다!\" 하며 눈을 반짝입니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "이기적인 킬러 본능 요구",
+        "toneTag": "골 본능 자극",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"박스 안에서 착한 선수 될 필요 없어. 각도 나오면 동료 눈치 보지 말고 네가 직접 끝장내! 골잡이는 욕심이 있어야 해.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 킬러 본능을 깨우는 한마디에 공격진의 자신감이 화끈하게 살아납니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 개인 해결을 강조하자 공격수들 사이의 연계 호흡에 묘한 어색함이 감돕니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "동료와 연계 즐기기 당부",
+        "toneTag": "부담 해소",
+        "quote": "\"골 안 들어간다고 너무 힘주지 마. 원투 패스 즐기다 보면 빈 골대가 눈앞에 열릴 거야. 너희 실력 내가 제일 잘 알아.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🎬 편안한 격려에 공격진의 경직됐던 마음이 부드럽게 풀립니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_group_14_mf_transition_drill",
+    "category": "locker_room",
+    "targetScope": "position_group",
+    "positionGroup": "MF",
+    "trigger": "any",
+    "title": "훈련장 중원 원터치 탈압박 특훈",
+    "speakerLabel": "훈련장 피치 · 미드필더진 집중 훈련",
+    "prompt": "훈련장 좁은 구역에서 론도(볼 돌리기) 훈련이 한창입니다. 템포를 한 단계 끌어올릴 절호의 순간입니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "원터치 전환 속도 극한 챌린지",
+        "toneTag": "템포 업",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"좋아, 지금부터 투터치 금지! 무조건 원터치로만 20회 연속 성공하면 오늘 훈련 조기 종료다. 보여줘!\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 팽팽한 승부욕 속에 20연속 원터치 패스가 터지자 훈련장이 환호성으로 가득 찹니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 패스 미스가 연달아 나오며 미드필더진이 살짝 답답해합니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "공수 연결고리 역할 치켜세우기",
+        "toneTag": "자부심 고취",
+        "quote": "\"결국 경기의 심장은 너희야. 너희가 고개 들고 방향 한 번 바꿀 때마다 상대 11명이 흔들린다. 오늘 감각 정말 좋아!\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "⚽ 감독의 인정에 미드필더진의 패스 발끝이 한층 더 경쾌해집니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "수비 커버 동선 차분히 다듬기",
+        "toneTag": "밸런스 강조",
+        "quote": "\"전진 패스도 좋지만 한 명이 올라가면 옆 동료가 반드시 뒷문을 잠가줘야 해. 이 균형만 맞으면 중원은 무적이야.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "secondaryGroup": "DF_GK",
+          "secondaryGroupDelta": 1,
+          "reactionText": "⚽ 안정적인 밸런스 조율에 중원과 수비진 모두 든든함을 느낍니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_group_15_df_setpiece_focus",
+    "category": "locker_room",
+    "targetScope": "position_group",
+    "positionGroup": "DF_GK",
+    "trigger": "conceded_many",
+    "title": "수비진·GK 세트피스 대인 마크 비디오 점검",
+    "speakerLabel": "전술 비디오 분석실 · 수비진·GK 미팅",
+    "prompt": "코너킥과 프리킥 수비 장면을 확대해 보며 수비진과 골키퍼가 마크 분담을 재확인하고 있습니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "골키퍼 중심의 명확한 콜 체계 확립",
+        "toneTag": "소통 강화",
+        "quote": "\"박스 안에서는 골키퍼 목소리가 법이야. 주저하지 말고 크게 외쳐주고, 수비수들은 첫 헤더 경합에서 절대 뒤로 물러서지 마!\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🎬 명확한 지휘 체계에 골키퍼와 수비수들이 든든하게 눈을 맞춥니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "세트피스 무실점 강철 약속",
+        "toneTag": "승부수 결의",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"필드골은 어쩔 수 없어도 세트피스 실점은 집중력 싸움이야. 앞으로 코너킥에서 한 골도 안 준다는 각오로 몸 날려 막자!\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 수비진이 주먹을 맞부딪히며 철벽 세트피스 수비를 다짐합니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 실수하면 안 된다는 강박이 수비진의 세트피스 부담감을 조금 키웁니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "공격 세트피스 득점 보너스 제안",
+        "toneTag": "기분 전환",
+        "quote": "\"막기만 하면 억울하잖아? 다음 경기 코너킥에서 우리 수비수가 헤더골 넣으면 저녁 식사 풀코스로 쏠게!\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "frozenReliefBonus": 1,
+          "reactionText": "🎬 유쾌한 제안에 수비진의 무거웠던 표정이 환하게 피어납니다!"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_player_15_medical_return_care",
+    "category": "locker_room",
+    "targetScope": "player",
+    "trigger": "player_returning_injury",
+    "title": "메디컬실 부상 복귀 선수 1:1 페이스 조절",
+    "speakerLabel": "구단 메디컬·회복실 · 1:1 복귀 면담",
+    "prompt": "부상에서 갓 돌아온 {playerName}이(가) 회복실에서 테이핑을 점검하고 있습니다. 빨리 예전 폼을 되찾고 싶어 조급한 눈치입니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "완벽한 회복 우선 · 조급함 덜어주기",
+        "toneTag": "따뜻한 배려",
+        "quote": "\"{playerName}, 돌아와 줘서 정말 고마워. 첫 경기부터 100% 보여줄 필요 없어. 천천히 리듬만 끌어올려, 네 자리는 아무 데도 안 가.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "frozenReliefBonus": 2,
+          "reactionText": "🩺 감독의 진심 어린 배려에 {playerName}이(가) 안도하며 밝은 미소를 짓습니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "복귀전 화려한 컴백 주인공 예고",
+        "toneTag": "자신감 점화",
+        "riskLabel": "도박 (60%)",
+        "successChance": 0.6,
+        "quote": "\"기다렸던 팬들이 박수 치며 맞을 거야. 부상 전보다 더 날카로운 모습으로 네 복귀를 리그 전체에 알리자고!\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 뜨거운 기대에 {playerName}의 눈빛이 복귀전 의욕으로 가득 찹니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 아직 감각이 덜 올라온 상태에서 큰 기대를 받자 {playerName}이(가) 살짝 부담을 느낍니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "메디컬팀과 출전 시간 단계별 합의",
+        "toneTag": "체계적 관리",
+        "quote": "\"트레이너랑 얘기 끝냈어. 무리하지 않고 컨디션 보면서 단계적으로 출전 시간 늘려갈 거야. 아프면 바로 손들어, 약속해.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🩺 체계적인 복귀 플랜에 {playerName}이(가) 믿음을 갖고 훈련에 합류합니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_player_16_injury_cover_trust",
+    "category": "locker_room",
+    "targetScope": "player",
+    "trigger": "player_injury_cover",
+    "title": "부상 공백 메울 대체 자원 1:1 격려",
+    "speakerLabel": "구단 메디컬·회복실 복도 · 1:1 면담",
+    "prompt": "주전 부상 소식이 전해진 직후, 대체 출전을 준비하는 {playerName}을(를) 복도에서 따로 불렀습니다. 설렘과 긴장이 교차하는 표정입니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "대체자가 아닌 '주전 기회'로 격려",
+        "toneTag": "강력한 신뢰",
+        "riskLabel": "도박 (65%)",
+        "successChance": 0.65,
+        "quote": "\"누구 빈자리 메우는 땜빵이라고 생각하지 마. 오늘 네가 맹활약해서 아예 주전 자리를 뺏어 봐! 난 네가 해낼 거라 믿어.\"",
+        "successEffect": {
+          "targetMoraleDelta": 3,
+          "reactionText": "🔥 감독의 파격적인 신뢰에 {playerName}이(가) 주먹을 불끈 쥐며 각오를 다집니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -1,
+          "reactionText": "❄️ 갑작스러운 중책과 기대에 {playerName}이(가) 다소 긴장한 모습을 보입니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "평소 장점만 살리라고 안심시키기",
+        "toneTag": "부담 제거",
+        "quote": "\"무리해서 화려한 플레이할 필요 없어. 훈련장에서 보여주던 네 특유의 성실한 움직임 그대로만 보여주면 팀에 엄청난 힘이 될 거야.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🩺 편안한 조언에 {playerName}이(가) 긴장을 내려놓고 자신감 있게 고개를 끄덕입니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "주변 동료들의 지원 약속",
+        "toneTag": "팀 케어",
+        "quote": "\"옆 포지션 선수들한테 네가 편하게 뛸 수 있게 많이 도와주라고 이미 말해뒀어. 혼자 다 하려 하지 말고 팀을 믿고 뛰어!\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "teamMoraleDelta": 1,
+          "reactionText": "🔥 세심한 배려에 {playerName}과(와) 동료들의 연대감이 한층 깊어집니다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lr_player_17_away_bus_ace_chat",
+    "category": "locker_room",
+    "targetScope": "player",
+    "trigger": "player_big_game_ace",
+    "title": "원정 버스 옆자리 에이스 1:1 대화",
+    "speakerLabel": "원정 구단 버스 · {opponentName}전 이동 중",
+    "prompt": "빅매치 원정길, 창밖을 보며 집중하고 있는 {playerName}의 옆자리에 조용히 앉았습니다. 오늘 경기의 열쇠를 쥔 핵심 선수입니다.",
+    "choices": [
+      {
+        "id": "a",
+        "label": "빅매치 주인공 선언",
+        "toneTag": "에이스 점화",
+        "riskLabel": "하이리스크 (60%)",
+        "successChance": 0.6,
+        "quote": "\"오늘 저 원정 경기장 5만 관중을 한 방에 침묵시킬 사람, 난 너밖에 없다고 생각해. 결정적 순간이 오면 주저 없이 끝내버려!\"",
+        "successEffect": {
+          "targetMoraleDelta": 4,
+          "reactionText": "🔥 감독의 절대적 신뢰에 {playerName}의 눈빛이 무섭도록 차갑고 뜨겁게 타오릅니다!"
+        },
+        "failEffect": {
+          "targetMoraleDelta": -2,
+          "reactionText": "❄️ 모든 승패를 혼자 짊어진 듯한 압박감에 {playerName}의 표정이 굳어집니다."
+        }
+      },
+      {
+        "id": "b",
+        "label": "소소한 일상 대화로 긴장 완화",
+        "toneTag": "여유 케어",
+        "quote": "\"너무 힘주지 마. 어제 저녁 메뉴 맛있었지? 큰 경기일수록 평소처럼 가볍게 공 차는 놈이 제일 무서운 법이야.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🚌 감독의 다정한 농담에 {playerName}이(가) 피식 웃으며 완벽한 평정심을 찾습니다."
+        }
+      },
+      {
+        "id": "c",
+        "label": "상대 약점 공간 귀띔",
+        "toneTag": "전술 팁",
+        "quote": "\"{opponentName} 풀백이 후반 60분 넘어가면 꼭 뒷공간을 비워. 전반엔 아껴뒀다가 후반 승부처에 거길 파고들면 100% 찬스 온다.\"",
+        "successEffect": {
+          "targetMoraleDelta": 1,
+          "reactionText": "🚌 핵심 공략 포인트를 들은 {playerName}이(가) 확신에 찬 표정으로 고개를 끄덕입니다."
         }
       }
     ]

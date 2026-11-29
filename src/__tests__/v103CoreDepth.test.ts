@@ -554,13 +554,19 @@ describe('v10.3.0 Pillar 1: Per-Club Stints & Strict Trophy Attribution', () => 
 });
 
 describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakening Trigger', () => {
-  it('enforces OVR <= 84 active-only eligibility for focused development', () => {
+  it('enforces OVR <= 89 active-only eligibility for focused development (85~89 hard mode allowed, 90+ excluded)', () => {
     expect(MAX_FOCUSED_DEVELOPMENT_PLAYERS).toBe(2);
     expect(
       isEligibleForFocusedDevelopment(makePlayer({ id: 'p84', ovr: 84, isLegend: false })),
     ).toBe(true);
     expect(
       isEligibleForFocusedDevelopment(makePlayer({ id: 'p85', ovr: 85, isLegend: false })),
+    ).toBe(true);
+    expect(
+      isEligibleForFocusedDevelopment(makePlayer({ id: 'p89', ovr: 89, isLegend: false })),
+    ).toBe(true);
+    expect(
+      isEligibleForFocusedDevelopment(makePlayer({ id: 'p90', ovr: 90, isLegend: false })),
     ).toBe(false);
     expect(
       isEligibleForFocusedDevelopment(makePlayer({ id: 'leg80', ovr: 80, isLegend: true })),

@@ -97,7 +97,7 @@ function getContextBadge(tpl: ManagerEventTemplate): string {
 }
 
 /**
- * Automatically selects the most atmospheric pixel-art scene among 8 distinct environments
+ * Automatically selects the most atmospheric pixel-art scene among 14 distinct environments
  * based on event category, target scope, trigger context, speaker label, and competition.
  */
 export function resolveManagerEventSceneId(params: {
@@ -108,8 +108,40 @@ export function resolveManagerEventSceneId(params: {
   const { template, isCupOrUclNext = false, lastMatch = null } = params;
   const sp = template.speakerLabel;
   const tr = template.trigger;
+  const id = template.id;
+
+  // Explicit atmospheric scene keywords shared across press & locker events
+  if (sp.includes('우중') || id.includes('rainy')) {
+    return 'press_rainy_pitch';
+  }
+  if (sp.includes('버스') || id.includes('bus')) {
+    return 'team_bus_away';
+  }
+  if (sp.includes('비디오') || id.includes('video_room')) {
+    return 'video_analysis_room';
+  }
+  if (sp.includes('메디컬') || sp.includes('회복실') || id.includes('medical')) {
+    return 'medical_rehab_room';
+  }
+  if (sp.includes('보드진') || sp.includes('라운지') || id.includes('boardroom')) {
+    return 'club_boardroom';
+  }
 
   if (template.category === 'press_conference') {
+    if (
+      sp.includes('전술 분석') ||
+      sp.includes('스튜디오') ||
+      sp.includes('패널') ||
+      id.includes('studio')
+    ) {
+      return 'tv_broadcast_studio';
+    }
+    if (
+      tr === 'transfer_rumor' &&
+      (sp.includes('이적') || sp.includes('구단') || id.includes('market') || id.includes('contract'))
+    ) {
+      return 'club_boardroom';
+    }
     if (
       tr === 'cup_or_ucl' ||
       tr === 'big_match' ||
@@ -138,14 +170,26 @@ export function resolveManagerEventSceneId(params: {
     return 'press_official';
   }
 
-  // Locker room / Club internal scenes (5 distinct environments)
+  // Locker room / Club internal scenes
+  if (
+    tr === 'player_returning_injury' ||
+    tr === 'player_injury_cover' ||
+    tr === 'fatigue_overload'
+  ) {
+    return 'medical_rehab_room';
+  }
+
   if (
     sp.includes('훈련장') ||
     sp.includes('훈련 후') ||
     tr === 'player_goal_drought' ||
-    template.id.includes('training')
+    id.includes('training')
   ) {
     return 'training_pitch';
+  }
+
+  if (tr === 'xg_underperform' || tr === 'conceded_many') {
+    return 'video_analysis_room';
   }
 
   if (template.targetScope === 'position_group') {
