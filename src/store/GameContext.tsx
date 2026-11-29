@@ -24,6 +24,9 @@ import { getPlayerAttributes } from '../engine/attributeEngine';
 import {
   applyAwakeningToPlayer,
   AWAKENING_MAX_VALID_PER_TEAM,
+  filterAwakenedMapToSeason,
+  inferAwakeningSeasonFromSnapshots,
+  isAwakeningRecordFromSeason,
   evaluatePostMatchAwakening,
   isEligibleForFocusedDevelopment,
   isValidAwakeningRecord,
@@ -9573,6 +9576,35 @@ export function loadSavedGameState(): GameState {
           : {};
       const validAwakenedMap: Record<string, PlayerAwakeningRecord> = {};
       let validAwakenedCount = 0;
+      // v11.3.0: `season.awakenedPlayers` is the CURRENT season's list only. Lifetime awakenings stay on the
+      // player (boost + ember frame) but must never be re-inserted into this season's list on reload.
+      const loadSeasonNumber = (parsed.season?.seasonNumber ??
+        parsed.dynasty?.currentSeasonNumber ??
+        1) as 1 | 2 | 3;
+      const loadSnapshots = Array.isArray(parsed.dynasty?.seasonSnapshots)
+        ? parsed.dynasty.seasonSnapshots
+        : [];
+      const priorLifetimeAwakenedIds = new Set<string>(
+        Array.isArray(parsed.dynasty?.lifetimeAwakenedPlayerIds)
+          ? parsed.dynasty.lifetimeAwakenedPlayerIds
+          : [],
+      );
+      const repairAwakeningSeason = (
+        playerId: string,
+        rec: PlayerAwakeningRecord,
+        fromSeasonMap: boolean,
+      ): PlayerAwakeningRecord => {
+        const inferred = inferAwakeningSeasonFromSnapshots(playerId, rec, loadSnapshots);
+        if (inferred.awakenedSeasonNumber !== undefined || loadSeasonNumber === 1) {
+          return inferred;
+        }
+        // Unstamped record in Season 2/3 with no snapshot evidence: the dynasty's lifetime list only
+        // holds earlier seasons' awakenings until the current season ends.
+        if (fromSeasonMap && !priorLifetimeAwakenedIds.has(playerId)) {
+          return { ...inferred, awakenedSeasonNumber: loadSeasonNumber };
+        }
+        return inferred;
+      };
 
       const seenSquadIds = new Set<string>();
       const sanitizeSquadSlot = (p: Player | null): Player | null => {
@@ -9580,12 +9612,21 @@ export function loadSavedGameState(): GameState {
         const hydrated = hydratePlayerFromCatalog(p);
         if (!hydrated || seenSquadIds.has(hydrated.id)) return null;
         seenSquadIds.add(hydrated.id);
-        const rec = rawAwakenedMap[hydrated.id] ?? p.awakening;
-        if (
-          rec &&
-          validAwakenedCount < AWAKENING_MAX_VALID_PER_TEAM &&
-          isValidAwakeningRecord(hydrated, rec)
-        ) {
+        const mapRec = rawAwakenedMap[hydrated.id];
+        // A season-stamped record on the player wins over an unstamped copy in the season map.
+        const rawRec =
+          p.awakening?.awakenedSeasonNumber !== undefined ? p.awakening : (mapRec ?? p.awakening);
+        if (!rawRec || !isValidAwakeningRecord(hydrated, rawRec)) return hydrated;
+        const rec = repairAwakeningSeason(
+          hydrated.id,
+          rawRec,
+          Boolean(mapRec),
+        );
+        if (!isAwakeningRecordFromSeason(rec, loadSeasonNumber)) {
+          // Earlier-season awakening: keep the permanent boost, never list it as this season's.
+          return applyAwakeningToPlayer(hydrated, rec);
+        }
+        if (validAwakenedCount < AWAKENING_MAX_VALID_PER_TEAM) {
           validAwakenedCount += 1;
           validAwakenedMap[hydrated.id] = rec;
           return applyAwakeningToPlayer(hydrated, rec);
@@ -10456,7 +10497,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
         cupWon: wonCup,
         uclWon: wonUcl,
         isTreble: wonLeague && wonCup && wonUcl,
-        awakenedCountThisSeason: Object.keys(s.awakenedPlayers ?? {}).length,
+        awakenedCountThisSeason: Object.keys(
+          filterAwakenedMapToSeason(s.awakenedPlayers, s.seasonNumber ?? 1),
+        ).length,
         seasonScore: score.totalScore,
       });
       setLegacyState(updated);

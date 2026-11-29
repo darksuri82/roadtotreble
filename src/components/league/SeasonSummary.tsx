@@ -108,6 +108,11 @@ import {
   getLeagueTrophyDisplayName,
   LeagueFinaleBannerModal,
 } from './LeagueFinaleBannerModal';
+import {
+  filterAwakenedMapToSeason,
+  getThisSeasonAwakenedPlayers,
+  isAwakeningRecordFromSeason,
+} from '../../engine/awakeningEngine';
 import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
 
@@ -499,10 +504,26 @@ export function SeasonSummary() {
   );
   const currentSeasonNumber =
     season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
-  const thisSeasonAwakenedIds = useMemo(
-    () => Object.keys(season?.awakenedPlayers ?? {}),
-    [season?.awakenedPlayers],
-  );
+  // v11.3.0: only players who newly awakened THIS season (earlier-season awakeners keep their boost
+  // and ember frame but are franchise stars, not this season's harvest)
+  const thisSeasonAwakenedIds = useMemo(() => {
+    const ids = new Set<string>(
+      Object.keys(filterAwakenedMapToSeason(season?.awakenedPlayers, currentSeasonNumber)),
+    );
+    for (const p of getThisSeasonAwakenedPlayers(
+      [...state.starters, ...state.bench],
+      currentSeasonNumber,
+    )) {
+      ids.add(p.id);
+    }
+    // A stamped record on the player always wins over the season map
+    for (const p of [...state.starters, ...state.bench]) {
+      if (p?.awakening && !isAwakeningRecordFromSeason(p.awakening, currentSeasonNumber)) {
+        ids.delete(p.id);
+      }
+    }
+    return Array.from(ids);
+  }, [season?.awakenedPlayers, currentSeasonNumber, state.starters, state.bench]);
 
   const seasonEndNewsFeed = useMemo(() => {
     if (!season) return undefined;
@@ -2790,13 +2811,7 @@ export function SeasonSummary() {
           );
           const thisSeasonSet = new Set(thisSeasonAwakenedIds);
           const awakenedHighlights = allSquad
-            .filter((p) => {
-              if (!p.awakening) return false;
-              if (p.awakening.awakenedSeasonNumber !== undefined) {
-                return p.awakening.awakenedSeasonNumber === currentSeasonNumber;
-              }
-              return thisSeasonSet.has(p.id);
-            })
+            .filter((p) => Boolean(p.awakening) && thisSeasonSet.has(p.id))
             .map((p) => ({
               playerId: p.id,
               playerName: p.name,

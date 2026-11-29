@@ -11,6 +11,7 @@ import {
   UserCheck,
   Zap,
 } from 'lucide-react';
+import { isAwakeningRecordFromSeason } from '../../engine/awakeningEngine';
 import { useMemo, useState } from 'react';
 import {
   evaluateManagerTeamEffect,
@@ -202,11 +203,10 @@ export function TeamSeasonArchiveTab({
     const priorSeasons: Player[] = [];
     for (const p of allSquadPlayers) {
       if (!p.awakening) continue;
-      const isCurrent = idSet
-        ? idSet.has(p.id)
-        : p.awakening.awakenedSeasonNumber !== undefined
-          ? p.awakening.awakenedSeasonNumber === currentSeasonNumber
-          : currentSeasonNumber === 1;
+      // v11.3.0: the season stamp decides; the id list only rescues legacy unstamped records
+      const isCurrent =
+        isAwakeningRecordFromSeason(p.awakening, currentSeasonNumber) ||
+        (p.awakening.awakenedSeasonNumber === undefined && Boolean(idSet?.has(p.id)));
       if (isCurrent) thisSeason.push(p);
       else priorSeasons.push(p);
     }

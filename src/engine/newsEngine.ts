@@ -22,6 +22,7 @@ import {
   type CommunityPostTemplate,
   type CommunityTemplateContext,
 } from '../data/newsTemplates';
+import { isAwakeningRecordFromSeason } from './awakeningEngine';
 import type {
   AiOffseasonTransferLog,
   CommunityBoardPost,
@@ -973,9 +974,7 @@ export function generateRoundNewsFeed(
     (p) =>
       p.awakening &&
       p.awakening.ovrGain >= 7 &&
-      (p.awakening.awakenedSeasonNumber === undefined
-        ? seasonNumber === 1
-        : p.awakening.awakenedSeasonNumber === seasonNumber),
+      isAwakeningRecordFromSeason(p.awakening, seasonNumber),
   );
 
   if (megaAwakened && !recentNewsTopicKeys.has(`mega-${megaAwakened.id}`)) {

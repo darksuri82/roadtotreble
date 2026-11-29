@@ -1,3 +1,4 @@
+import { filterAwakenedMapToSeason } from '../engine/awakeningEngine';
 import type {
   AiOffseasonTransferLog,
   DynastyCareerState,
@@ -222,7 +223,12 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     teamAvgOvr,
     chemistry: chem.total,
     seasonScore: season.seasonScore,
-    awakenedCountThisSeason: Object.keys(season.awakenedPlayers ?? {}).length,
+    awakenedCountThisSeason: Object.keys(
+      filterAwakenedMapToSeason(
+        season.awakenedPlayers,
+        season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
+      ),
+    ).length,
     topScorerSummary: top ? `${top.playerName} (${top.goals}골 ${top.assists}도움)` : '-',
     completedAt: new Date().toISOString(),
     formation: state.formation,

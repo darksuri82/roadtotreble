@@ -1667,3 +1667,93 @@ export function evaluateSquadAwakeningReadiness(params: {
   };
 }
 
+
+// ── v11.3.0 Season-scoped awakening helpers (single source of truth) ─────────
+//
+// A player's `awakening` record is PERMANENT (boosted OVR/attrs, ember card frame, lifetime 1x lock)
+// and stays on the player in Seasons 2 and 3. "This season's awakening" lists (training ground,
+// season summary, harvest showcase, team story, news) must only contain players whose record was
+// created in the current dynasty season. Every such list goes through these helpers.
+
+export type AwakeningSeasonNumber = 1 | 2 | 3;
+
+/** Season the record belongs to. Unstamped records predate season stamping and count as Season 1. */
+export function resolveAwakenedSeasonNumber(
+  record: PlayerAwakeningRecord | null | undefined,
+): AwakeningSeasonNumber | null {
+  if (!record) return null;
+  return record.awakenedSeasonNumber ?? 1;
+}
+
+/** True only when the record was created in `seasonNumber` (the player's lifetime boost is irrelevant). */
+export function isAwakeningRecordFromSeason(
+  record: PlayerAwakeningRecord | null | undefined,
+  seasonNumber: number,
+): boolean {
+  const resolved = resolveAwakenedSeasonNumber(record);
+  return resolved !== null && resolved === seasonNumber;
+}
+
+/** True when the player newly awakened in `seasonNumber`. */
+export function isAwakenedThisSeason(
+  player: Pick<Player, 'awakening'> | null | undefined,
+  seasonNumber: number,
+): boolean {
+  return Boolean(player && isAwakeningRecordFromSeason(player.awakening, seasonNumber));
+}
+
+/** True when the player carries an awakening from an EARLIER season (franchise star, not "this season"). */
+export function isAwakenedPriorSeason(
+  player: Pick<Player, 'awakening'> | null | undefined,
+  seasonNumber: number,
+): boolean {
+  const resolved = resolveAwakenedSeasonNumber(player?.awakening);
+  return resolved !== null && resolved < seasonNumber;
+}
+
+/** Players of the squad who awakened in `seasonNumber`, biggest gain first. */
+export function getThisSeasonAwakenedPlayers<T extends Pick<Player, 'awakening'>>(
+  squad: readonly (T | null | undefined)[],
+  seasonNumber: number,
+): T[] {
+  return squad
+    .filter((p): p is T => Boolean(p) && isAwakenedThisSeason(p, seasonNumber))
+    .sort((a, b) => (b.awakening?.ovrGain ?? 0) - (a.awakening?.ovrGain ?? 0));
+}
+
+/** Season map (`season.awakenedPlayers`) restricted to records created in `seasonNumber`. */
+export function filterAwakenedMapToSeason(
+  map: Record<string, PlayerAwakeningRecord> | null | undefined,
+  seasonNumber: number,
+): Record<string, PlayerAwakeningRecord> {
+  const out: Record<string, PlayerAwakeningRecord> = {};
+  for (const [id, rec] of Object.entries(map ?? {})) {
+    if (isAwakeningRecordFromSeason(rec, seasonNumber)) out[id] = rec;
+  }
+  return out;
+}
+
+/**
+ * Save-restore repair: infers the season of an unstamped record from the frozen end-of-season
+ * dynasty snapshots (a player who already carried the awakening when Season N ended awakened in
+ * Season N or earlier). Records with no snapshot evidence are left as-is.
+ */
+export function inferAwakeningSeasonFromSnapshots(
+  playerId: string,
+  record: PlayerAwakeningRecord,
+  snapshots: readonly {
+    seasonNumber: AwakeningSeasonNumber;
+    startersSnapshot?: { id: string; awakening?: PlayerAwakeningRecord }[];
+    benchSnapshot?: { id: string; awakening?: PlayerAwakeningRecord }[];
+  }[],
+): PlayerAwakeningRecord {
+  if (record.awakenedSeasonNumber !== undefined) return record;
+  const ordered = [...snapshots].sort((a, b) => a.seasonNumber - b.seasonNumber);
+  for (const snap of ordered) {
+    const members = [...(snap.startersSnapshot ?? []), ...(snap.benchSnapshot ?? [])];
+    if (members.some((m) => m.id === playerId && m.awakening)) {
+      return { ...record, awakenedSeasonNumber: snap.seasonNumber };
+    }
+  }
+  return record;
+}

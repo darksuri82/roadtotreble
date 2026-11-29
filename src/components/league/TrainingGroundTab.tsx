@@ -18,6 +18,7 @@ import {
   FOCUSED_DEVELOPMENT_MAX_OVR,
   FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR,
   getAwakeningExpectedGainRange,
+  isAwakeningRecordFromSeason,
   isEligibleForFocusedDevelopment,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
   PREMONITION_PROGRESS_THRESHOLD,
@@ -343,14 +344,11 @@ export function TrainingGroundTab({
       const premonition = awakeningPremonitions[item.player.id] ?? null;
       const seasonAwakeningRec = awakenedPlayers[item.player.id] ?? null;
       const awakeningRec =
-        seasonAwakeningRec ?? item.player.awakening ?? null;
-      // Only count as "this season awakened" if recorded in current season's map or stamped with currentSeasonNumber
-      const isAwakenedThisSeason = Boolean(
-        seasonAwakeningRec ||
-          (item.player.awakening &&
-            (item.player.awakening.awakenedSeasonNumber === currentSeasonNumber ||
-              (currentSeasonNumber === 1 &&
-                item.player.awakening.awakenedSeasonNumber === undefined))),
+        item.player.awakening ?? seasonAwakeningRec ?? null;
+      // v11.3.0: the season stamp decides, never mere presence in the (reload-sensitive) season map
+      const isAwakenedThisSeason = isAwakeningRecordFromSeason(
+        awakeningRec,
+        currentSeasonNumber,
       );
       const isAwakenedPriorSeason = Boolean(
         awakeningRec && !isAwakenedThisSeason,
