@@ -957,9 +957,18 @@ export function UclDashboard() {
                   }
                 />
               </div>
-              <h1 className="mt-1 truncate text-base sm:text-xl font-black text-white">
-                {state.userClub.name} {ucl.seasonLabel ?? '챔피언스리그'}
-              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-base sm:text-xl font-black text-white">
+                  {state.userClub.name} {ucl.seasonLabel ?? '챔피언스리그'}
+                </h1>
+                {season.staffCoach?.hiredCoachId && (
+                  <StaffCoachBadge
+                    coachId={season.staffCoach.hiredCoachId}
+                    activeTactic={activeTactic}
+                    compact
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -973,107 +982,118 @@ export function UclDashboard() {
                 type="button"
                 onClick={() => setLpStandingsModalOpen(true)}
                 title="클릭하여 36팀 리그 페이즈 순위표 팝업 열기"
-                className="rounded-xl border border-slate-800 bg-[#090e18] px-2.5 py-2 text-center sm:px-3.5 hover:border-sky-400/50 transition-colors cursor-pointer"
+                className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#090e18] px-3 py-2.5 text-center sm:min-w-[116px] sm:px-4 hover:border-sky-400/50 transition-colors cursor-pointer"
               >
-                <div className="text-[10px] text-slate-400">리그 페이즈 ↗</div>
-                <div className="font-mono text-xs sm:text-sm font-black text-sky-300">
+                <div className="text-[10px] font-semibold text-slate-400">
+                  리그 페이즈 ↗
+                </div>
+                <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-sky-300">
                   {ucl.leaguePhaseRound > 0
                     ? `${ucl.userLeaguePhaseRank ?? userUclRank}위/36`
                     : '순위표'}
                 </div>
               </button>
             )}
-            <div className="rounded-xl border border-slate-800 bg-[#090e18] px-2.5 py-2 text-center sm:px-3.5">
-              <div className="text-[10px] text-slate-400">현재 성적</div>
-              <div className="truncate text-xs sm:text-sm font-black text-amber-300">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#090e18] px-3 py-2.5 text-center sm:min-w-[116px] sm:px-4">
+              <div className="text-[10px] font-semibold text-slate-400">
+                현재 성적
+              </div>
+              <div className="mt-0.5 truncate max-w-full text-xs sm:text-sm font-black text-amber-300">
                 {getUserUclResultLabel(ucl, USER_CLUB_ID)}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#090e18] px-2.5 py-2 text-center sm:px-3.5">
-              <div className="text-[10px] text-slate-400">팀 전력</div>
-              <div className="font-mono text-xs sm:text-sm font-black text-emerald-300">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#090e18] px-3 py-2.5 text-center sm:min-w-[116px] sm:px-4">
+              <div className="text-[10px] font-semibold text-slate-400">
+                팀 전력
+              </div>
+              <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-emerald-300">
                 {ratings.ovr} · {chemistry.total}
               </div>
-              {season.staffCoach?.hiredCoachId && (
-                <div className="mt-1">
-                  <StaffCoachBadge
-                    coachId={season.staffCoach.hiredCoachId}
-                    activeTactic={activeTactic}
-                    compact
-                  />
-                </div>
-              )}
-              {!state.storyMode && (
-                <div className="mt-1.5 flex justify-center">
-                  <button
-                    id="ucl-news-feed-btn"
-                    type="button"
-                    onClick={() => setNewsModalOpen(true)}
-                    className={`relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[10.5px] font-black transition cursor-pointer whitespace-nowrap shadow-sm ${
-                      (season.newsFeed?.unreadCount ?? 0) > 0
-                        ? 'border-amber-400/75 bg-gradient-to-r from-amber-500/25 via-orange-500/20 to-rose-500/20 text-amber-100 hover:brightness-115 shadow-amber-500/15'
-                        : 'border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-300 hover:bg-amber-500/20'
-                    }`}
-                    title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
-                  >
-                    <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span>뉴스·커뮤</span>
-                    {(season.newsFeed?.unreadCount ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-rose-500 px-1 py-px font-mono text-[9px] font-black text-white">
-                        N{season.newsFeed!.unreadCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
 
-        {/* Clean Unified Navigation Tabs */}
+        {/* Clean Unified Navigation Tabs (includes prominent News & Community tab) */}
         {(() => {
           const activePremonitionCount = Object.keys(
             season.awakeningPremonitions ?? {},
           ).length;
-          const uclNavTabs: [UclTab, string][] = ucl.isDirectR16
-            ? [
-                ['match', '경기'],
-                ['bracket', '대진표'],
-                ['stats', '개인기록'],
-                ['squad', '스쿼드'],
-              ]
-            : [
-                ['match', '경기'],
-                ['standings', '리그페이즈 순위'],
-                ['bracket', '대진표'],
-                ['stats', '개인기록'],
-                ['squad', '스쿼드'],
-              ];
+          const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
+          const showNewsTab = !state.storyMode;
+          const uclNavTabs: { id: UclTab; label: string; mobileLabel?: string }[] =
+            ucl.isDirectR16
+              ? [
+                  { id: 'match', label: '경기' },
+                  { id: 'bracket', label: '대진표' },
+                  { id: 'stats', label: '개인기록' },
+                  { id: 'squad', label: '스쿼드' },
+                ]
+              : [
+                  { id: 'match', label: '경기' },
+                  { id: 'standings', label: '리그페이즈 순위', mobileLabel: '리그 순위' },
+                  { id: 'bracket', label: '대진표' },
+                  { id: 'stats', label: '개인기록' },
+                  { id: 'squad', label: '스쿼드' },
+                ];
+          const gridColsCls = ucl.isDirectR16
+            ? showNewsTab
+              ? 'grid-cols-3 sm:grid-cols-5'
+              : 'grid-cols-2 sm:grid-cols-4'
+            : showNewsTab
+              ? 'grid-cols-3 sm:grid-cols-6'
+              : 'grid-cols-3 sm:grid-cols-5';
           return (
             <div
-              className={`mt-3.5 flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800/90 bg-[#090e18] p-1 sm:grid ${
-                ucl.isDirectR16 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'
-              }`}
+              className={`mt-3.5 grid gap-1.5 rounded-xl border border-slate-800/90 bg-[#090e18] p-1.5 ${gridColsCls}`}
             >
-              {uclNavTabs.map(([id, label]) => (
+              {uclNavTabs.map(({ id, label, mobileLabel }) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`shrink-0 flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                     tab === id
                       ? 'bg-slate-800 text-white border border-sky-400/50 shadow-sm'
                       : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
                   }`}
                 >
-                  <span>{label}</span>
+                  {mobileLabel ? (
+                    <>
+                      <span className="sm:hidden truncate">{mobileLabel}</span>
+                      <span className="hidden sm:inline truncate">{label}</span>
+                    </>
+                  ) : (
+                    <span className="truncate">{label}</span>
+                  )}
                   {id === 'squad' && activePremonitionCount > 0 && (
-                    <span className="rounded bg-gradient-to-r from-violet-500 to-cyan-400 px-1 py-px text-[9px] font-black text-white leading-none">
+                    <span className="rounded bg-gradient-to-r from-violet-500 to-cyan-400 px-1 py-px text-[9px] font-black text-white leading-none shrink-0">
                       ⚡
                     </span>
                   )}
                 </button>
               ))}
+              {showNewsTab && (
+                <button
+                  id="ucl-news-feed-btn"
+                  type="button"
+                  onClick={() => setNewsModalOpen(true)}
+                  title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
+                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                    unreadNewsCount > 0
+                      ? 'border-amber-400/85 bg-gradient-to-r from-amber-500/28 via-orange-500/22 to-amber-500/24 text-amber-100 hover:brightness-115 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
+                      : 'border-amber-400/55 bg-amber-500/14 text-amber-200 hover:border-amber-300 hover:bg-amber-500/22'
+                  }`}
+                >
+                  <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="sm:hidden">뉴스</span>
+                  <span className="hidden sm:inline">뉴스·커뮤</span>
+                  {unreadNewsCount > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9px] font-black text-white leading-tight shrink-0">
+                      N{unreadNewsCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           );
         })()}

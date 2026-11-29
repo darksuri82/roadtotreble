@@ -12,14 +12,38 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.0.5';
+export const CURRENT_APP_VERSION = 'v11.0.6';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.0.6',
+    codename: '리그·챔피언스리그 상단 헤더 레이아웃 정비 & 메인 탭 바 [뉴스·커뮤] 전용 탭 승격',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '정규 리그와 UEFA 챔피언스리그 대시보드 상단에서 작게 묻혀 있던 뉴스 버튼을 메인 네비게이션 탭 바의 전용 강조 탭([📰 뉴스·커뮤])으로 승격해 PC·모바일 어디서든 한눈에 보이도록 개선하고, UCL 상단 KPI 카드(리그 페이즈/현재 성적/팀 전력) 높이 불균형과 수석 코치 배지 배치를 말끔하게 정비했습니다.',
+    sections: [
+      {
+        category: '1. 메인 탭 바 [📰 뉴스·커뮤] 전용 강조 탭 승격 & 모바일 3×2 완전체 (`SeasonDashboard.tsx`, `UclDashboard.tsx`)',
+        items: [
+          '**리그·UCL 공용 6탭 바 개편**: `뉴스·커뮤` 버튼을 메인 네비게이션 탭 바의 6번째 전용 탭(앰버-골드 테두리·은은한 그라데이션·신문 아이콘·미읽음 `N` 뱃지)으로 승격해 경기/순위/스쿼드와 같은 시선선에서 즉시 눈에 띄도록 개선했습니다.',
+          '**360px 모바일 가로 스크롤 없는 3×2 그리드**: 모바일에서도 뉴스 탭이 화면 밖으로 밀리지 않도록 `grid-cols-3 sm:grid-cols-6` 2행 3열 그리드로 배치하고, 좁은 화면에서도 글자가 잘리지 않도록 반응형 라벨(`뉴스` / `뉴스·커뮤`)을 적용했습니다.',
+        ],
+      },
+      {
+        category: '2. UCL & 리그 상단 상태 헤더 정렬 개선 (`UclDashboard.tsx`, `SeasonDashboard.tsx`)',
+        items: [
+          '**UCL 상단 3종 KPI 카드 균등화**: `팀 전력` 카드 안에 겹쳐 있던 수석 코치 배지와 뉴스 버튼을 분리해 수석 코치는 구단 타이틀 옆에 깔끔하게 배치하고, `리그 페이즈`·`현재 성적`·`팀 전력` 3개 카드를 동일한 높이와 수직 중앙 정렬로 정돈했습니다.',
+          '**리그 상단 2단 풀폭 구조 통일**: 1행 좌측 리그·라운드·순위·컵 배지와 우측 전력·케미·사기·예산·수석 코치 지표를 여유롭게 분리하고, 2행에 6탭 네비게이션 바를 풀폭 배치해 가독성을 높였습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.0.5',
     codename: '싱글플레이 리그 종료 → 챔피언스리그(UCL) 진입 검정 화면 크래시 핫픽스',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '싱글플레이에서 정규 리그를 마치고 챔피언스리그(UCL)로 넘어가거나 결산·오프시즌을 진행할 때, 저장 후 새로고침한 세이브에서 외부 16개 UCL 구단 로스터(`dynasty.uclExternalRosters`)가 복원되지 않아 화면이 검게 멈추던 치명적 오류(`p.mainPositions is not iterable`)를 근본 수정하고 기존 세이브도 자동 자가 치유되도록 보강했습니다.',
     sections: [

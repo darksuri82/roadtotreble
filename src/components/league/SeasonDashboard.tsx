@@ -723,203 +723,217 @@ export function SeasonDashboard() {
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-3 sm:space-y-5">
       {state.storyMode && <StoryChecklistTracker />}
-      {/* Compact Season Status + Clean Top 5-Tab Navigation */}
-      <section className="rounded-xl sm:rounded-2xl border border-slate-800 bg-[#111822] p-2.5 sm:p-4 space-y-2 sm:space-y-3.5">
-        <div className="flex flex-col gap-2 sm:gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span
-                className="rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-slate-950"
-                style={{ backgroundColor: league.accentColor }}
-              >
-                {league.koreanName}
+      {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Community tab) */}
+      <section className="rounded-xl sm:rounded-2xl border border-slate-800 bg-[#111822] p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
+            <span
+              className="rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-slate-950"
+              style={{ backgroundColor: league.accentColor }}
+            >
+              {league.koreanName}
+            </span>
+            <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums">
+              {displayRound}/{season.totalRounds}R
+            </span>
+            <span
+              className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${
+                inUclZone
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
+              {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
+            </span>
+            {season.cup && (
+              <span className="rounded bg-amber-500/15 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-300">
+                🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
               </span>
-              <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums">
-                {displayRound}/{season.totalRounds}R
+            )}
+            <InfoHelpButton
+              title="시즌 진행 · 자동진행 · 스킵 안내"
+              align="left"
+              size="xs"
+              guideTab="legacy"
+              items={[
+                '2D 중계: 직접 경기를 관전하며 하프타임(45\') 전술 수싸움 및 최대 5명 교체 지휘',
+                '라이브 자동진행(5/7/9초): 경기 사이 3초 대기 중 전술 수정 시 다음 경기에 즉시 반영 · 일시정지 후 [2D 경기 중계 입장] 가능',
+                '자동진행 중 [전술 수정] → [수정 확정]으로 다음 경기 전술 즉시 반영 · 컵/이적/부상 시 자동 멈춤',
+                state.storyMode && !state.storyMode.hasUcl
+                  ? (getStoryNoUclReason(state.storyMode.scenarioId) ??
+                    '아쉬웠던 직전 시즌 성적으로 이번 시즌 챔피언스리그에는 출전하지 않습니다.')
+                  : '리그 4위 이내 진입 시 36팀 UEFA 챔피언스리그 자동 진출',
+              ]}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums lg:justify-end">
+            <span>
+              A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
+              <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
+              <strong className="text-slate-200">{ratings.effectiveDef}</strong>
+            </span>
+            <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold">
+              <Zap className="w-3 h-3" />
+              {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
+              {chemistry.chemistryOvrBonus.toFixed(1)})
+            </span>
+            {(() => {
+              const condMap = season.playerConditions;
+              const teamMorale = season.managerEvents?.teamMorale ?? 0;
+              const mTier = getMoraleTier(teamMorale);
+              const injuredCount = [...state.starters, ...state.bench].filter(
+                (p) => p && isPlayerActivelyInjured(condMap?.[p.id]),
+              ).length;
+
+              return (
+                <>
+                  <span
+                    title="팀 사기 · 기자회견/라커룸 연설과 경기 결과에 연동"
+                    className={`inline-flex items-center gap-1 font-semibold ${
+                      mTier === 'ecstatic' || mTier === 'high'
+                        ? 'text-amber-300'
+                        : mTier === 'low' || mTier === 'frozen'
+                          ? 'text-sky-300'
+                          : 'text-slate-300'
+                    }`}
+                  >
+                    {mTier === 'ecstatic' && (
+                      <PixelStatusIcon variant="morale_high" size={11} />
+                    )}
+                    {mTier === 'frozen' && (
+                      <PixelStatusIcon variant="morale_low" size={11} />
+                    )}
+                    사기 {getMoraleLabel(teamMorale)}
+                  </span>
+                  {injuredCount > 0 && (
+                    <span
+                      title="현재 우리 팀 부상자 수"
+                      className="inline-flex items-center gap-1 rounded bg-rose-500/15 border border-rose-400/35 px-1.5 py-px text-[10px] font-bold text-rose-200"
+                    >
+                      <PixelStatusIcon variant="injury" size={10} />
+                      부상 {injuredCount}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
+            {nextTransferRound !== null && (
+              <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
+                <Calendar className="w-3 h-3" />
+                이적 {nextTransferRound}R
               </span>
-              <span
-                className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${
-                  inUclZone
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
-                {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
-              </span>
-              {season.cup && (
-                <span className="rounded bg-amber-500/15 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-300">
-                  🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
+            )}
+            {season.budgetState && (
+              <span className="inline-flex items-center gap-1">
+                <span
+                  title={
+                    season.budgetState.ffpTier >= 1
+                      ? buildFfpPenaltyHelpItems(season.budgetState).join(' · ')
+                      : `이적시장 협상에 얹을 수 있는 잔여 예산 €${season.budgetState.transferCashM}M`
+                  }
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
+                    season.budgetState.ffpTier === 2
+                      ? 'border-rose-500/45 bg-rose-500/18 text-rose-200'
+                      : season.budgetState.ffpTier === 1
+                        ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  }`}
+                >
+                  {season.budgetState.ffpTier >= 1
+                    ? formatFfpBadgeSummary(season.budgetState.ffpTier)
+                    : `자금 €${season.budgetState.transferCashM}M`}
                 </span>
-              )}
-              {!state.storyMode && (
+                {season.budgetState.ffpTier >= 1 && (
+                  <InfoHelpButton
+                    title={
+                      season.budgetState.ffpTier === 2
+                        ? `FFP 2단계 징계 적용 중 (+${season.budgetState.excessPct}%)`
+                        : `FFP 1단계 주의 적용 중 (+${season.budgetState.excessPct}%)`
+                    }
+                    align="right"
+                    size="xs"
+                    guideTab="budget"
+                    items={buildFfpPenaltyHelpItems(season.budgetState)}
+                  />
+                )}
+              </span>
+            )}
+            {season.staffCoach?.hiredCoachId && (
+              <StaffCoachBadge
+                coachId={season.staffCoach.hiredCoachId}
+                activeTactic={activeTactic}
+                compact
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Full-Width Navigation Bar (6-Tab with prominent News & Community tab in solo career) */}
+        {(() => {
+          const showNewsTab = !state.storyMode;
+          const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
+          return (
+            <nav
+              className={
+                showNewsTab
+                  ? 'grid grid-cols-3 sm:grid-cols-6 gap-1.5 rounded-xl border border-slate-800 bg-[#0b1018] p-1.5'
+                  : 'flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018] p-1 sm:grid sm:grid-cols-5'
+              }
+            >
+              {navTabs.map((t) => {
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      !showNewsTab ? 'shrink-0 flex-1' : ''
+                    } ${
+                      active
+                        ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
+                        : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
+                    }`}
+                  >
+                    <span className={`hidden sm:inline-flex shrink-0 ${active ? 'text-emerald-300' : ''}`}>
+                      {t.icon}
+                    </span>
+                    <span className="truncate">{t.label}</span>
+                    {t.badge && (
+                      <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200 shrink-0">
+                        {t.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {showNewsTab && (
                 <button
                   id="season-news-feed-btn"
                   type="button"
                   onClick={() => setNewsModalOpen(true)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11px] font-black transition cursor-pointer whitespace-nowrap shadow-sm ${
-                    (season.newsFeed?.unreadCount ?? 0) > 0
-                      ? 'border-amber-400/75 bg-gradient-to-r from-amber-500/25 via-orange-500/20 to-rose-500/20 text-amber-100 hover:brightness-115 shadow-amber-500/15'
-                      : 'border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-300 hover:bg-amber-500/20'
-                  }`}
                   title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
+                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg border px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                    unreadNewsCount > 0
+                      ? 'border-amber-400/85 bg-gradient-to-r from-amber-500/28 via-orange-500/22 to-amber-500/24 text-amber-100 hover:brightness-115 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
+                      : 'border-amber-400/55 bg-amber-500/14 text-amber-200 hover:border-amber-300 hover:bg-amber-500/22'
+                  }`}
                 >
                   <Newspaper className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>뉴스·커뮤</span>
-                  {(season.newsFeed?.unreadCount ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-rose-500 px-1 py-px font-mono text-[9px] font-black text-white">
-                      N{season.newsFeed!.unreadCount}
+                  <span className="sm:hidden">뉴스</span>
+                  <span className="hidden sm:inline">뉴스·커뮤</span>
+                  {unreadNewsCount > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-px font-mono text-[9px] font-black text-white leading-tight shrink-0">
+                      N{unreadNewsCount}
                     </span>
                   )}
                 </button>
               )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums">
-              <span>
-                A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
-                <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
-                <strong className="text-slate-200">{ratings.effectiveDef}</strong>
-              </span>
-              <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold">
-                <Zap className="w-3 h-3" />
-                {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
-                {chemistry.chemistryOvrBonus.toFixed(1)})
-              </span>
-              {(() => {
-                const condMap = season.playerConditions;
-                const teamMorale = season.managerEvents?.teamMorale ?? 0;
-                const mTier = getMoraleTier(teamMorale);
-                const injuredCount = [...state.starters, ...state.bench].filter(
-                  (p) => p && isPlayerActivelyInjured(condMap?.[p.id]),
-                ).length;
-
-                return (
-                  <>
-                    <span
-                      title="팀 사기 · 기자회견/라커룸 연설과 경기 결과에 연동"
-                      className={`inline-flex items-center gap-1 font-semibold ${
-                        mTier === 'ecstatic' || mTier === 'high'
-                          ? 'text-amber-300'
-                          : mTier === 'low' || mTier === 'frozen'
-                            ? 'text-sky-300'
-                            : 'text-slate-300'
-                      }`}
-                    >
-                      {mTier === 'ecstatic' && (
-                        <PixelStatusIcon variant="morale_high" size={11} />
-                      )}
-                      {mTier === 'frozen' && (
-                        <PixelStatusIcon variant="morale_low" size={11} />
-                      )}
-                      사기 {getMoraleLabel(teamMorale)}
-                    </span>
-                    {injuredCount > 0 && (
-                      <span
-                        title="현재 우리 팀 부상자 수"
-                        className="inline-flex items-center gap-1 rounded bg-rose-500/15 border border-rose-400/35 px-1.5 py-px text-[10px] font-bold text-rose-200"
-                      >
-                        <PixelStatusIcon variant="injury" size={10} />
-                        부상 {injuredCount}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
-              {nextTransferRound !== null && (
-                <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
-                  <Calendar className="w-3 h-3" />
-                  이적 {nextTransferRound}R
-                </span>
-              )}
-              {season.budgetState && (
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    title={
-                      season.budgetState.ffpTier >= 1
-                        ? buildFfpPenaltyHelpItems(season.budgetState).join(' · ')
-                        : `이적시장 협상에 얹을 수 있는 잔여 예산 €${season.budgetState.transferCashM}M`
-                    }
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
-                      season.budgetState.ffpTier === 2
-                        ? 'border-rose-500/45 bg-rose-500/18 text-rose-200'
-                        : season.budgetState.ffpTier === 1
-                          ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                          : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                    }`}
-                  >
-                    {season.budgetState.ffpTier >= 1
-                      ? formatFfpBadgeSummary(season.budgetState.ffpTier)
-                      : `자금 €${season.budgetState.transferCashM}M`}
-                  </span>
-                  {season.budgetState.ffpTier >= 1 && (
-                    <InfoHelpButton
-                      title={
-                        season.budgetState.ffpTier === 2
-                          ? `FFP 2단계 징계 적용 중 (+${season.budgetState.excessPct}%)`
-                          : `FFP 1단계 주의 적용 중 (+${season.budgetState.excessPct}%)`
-                      }
-                      align="right"
-                      size="xs"
-                      guideTab="budget"
-                      items={buildFfpPenaltyHelpItems(season.budgetState)}
-                    />
-                  )}
-                </span>
-              )}
-              {season.staffCoach?.hiredCoachId && (
-                <StaffCoachBadge
-                  coachId={season.staffCoach.hiredCoachId}
-                  activeTactic={activeTactic}
-                  compact
-                />
-              )}
-              <InfoHelpButton
-                title="시즌 진행 · 자동진행 · 스킵 안내"
-                align="right"
-                size="xs"
-                guideTab="legacy"
-                items={[
-                  '2D 중계: 직접 경기를 관전하며 하프타임(45\') 전술 수싸움 및 최대 5명 교체 지휘',
-                  '라이브 자동진행(5/7/9초): 경기 사이 3초 대기 중 전술 수정 시 다음 경기에 즉시 반영 · 일시정지 후 [2D 경기 중계 입장] 가능',
-                  '자동진행 중 [전술 수정] → [수정 확정]으로 다음 경기 전술 즉시 반영 · 컵/이적/부상 시 자동 멈춤',
-                  state.storyMode && !state.storyMode.hasUcl
-                    ? (getStoryNoUclReason(state.storyMode.scenarioId) ??
-                      '아쉬웠던 직전 시즌 성적으로 이번 시즌 챔피언스리그에는 출전하지 않습니다.')
-                    : '리그 4위 이내 진입 시 36팀 UEFA 챔피언스리그 자동 진출',
-                ]}
-              />
-            </div>
-          </div>
-
-          {/* 5-Tab Clean Navigation */}
-          <nav className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018] p-1 sm:grid sm:grid-cols-5">
-            {navTabs.map((t) => {
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex shrink-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 sm:px-2 sm:py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
-                    active
-                      ? 'bg-slate-800 text-white border border-emerald-500/45 shadow-sm'
-                      : 'text-slate-400 border border-transparent hover:text-slate-200'
-                  }`}
-                >
-                  <span className={`hidden sm:inline-flex ${active ? 'text-emerald-300' : ''}`}>
-                    {t.icon}
-                  </span>
-                  <span>{t.label}</span>
-                  {t.badge && (
-                    <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200">
-                      {t.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+            </nav>
+          );
+        })()}
 
         {/* Minimal Season Progress Bar */}
         <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-900">
