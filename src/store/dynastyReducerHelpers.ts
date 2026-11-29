@@ -105,6 +105,10 @@ import {
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
 import {
+  buildEpilogueBetrayalFacts,
+  collectSeasonEpilogueFacts,
+} from '../engine/dynastyEpilogueEngine';
+import {
   buildTrophyCabinetFromDynastyEntry,
   collectSeasonTrophyItems,
   generateDynastyChronicleStory,
@@ -203,6 +207,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     );
   });
   const trophyItems = collectSeasonTrophyItems(state);
+  const epilogueFacts = collectSeasonEpilogueFacts(season, USER_CLUB_ID);
 
   return {
     seasonNumber: season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
@@ -237,6 +242,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     startersSnapshot,
     benchSnapshot,
     trophyItems,
+    ...(epilogueFacts ? { epilogueFacts } : {}),
   };
 }
 
@@ -2479,5 +2485,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     dynastyStory,
   };
   baseEntry.trophyCabinet = buildTrophyCabinetFromDynastyEntry(baseEntry);
+  const epilogueBetrayals = buildEpilogueBetrayalFacts(dynasty.rivalBetrayalEvents);
+  if (epilogueBetrayals) baseEntry.epilogueBetrayals = epilogueBetrayals;
   return baseEntry;
 }

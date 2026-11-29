@@ -332,6 +332,43 @@ export interface DynastySquadDiffReport {
   declined: DynastySquadDiffEntry[];
 }
 
+/**
+ * v11.3.0: Optional cinematic epilogue facts captured when each season completes.
+ * Older snapshots omit this entirely; every field is optional.
+ */
+export interface DynastySeasonEpilogueFacts {
+  /** Best-placed other club in the user's league (champion if user missed out, else runner-up) */
+  titleRivalName?: string;
+  titleRivalPrimaryColor?: string;
+  titleRivalRank?: number;
+  titleRivalPoints?: number;
+  /** User-first league head-to-head scores vs the title rival (e.g. "2-1") */
+  rivalH2HScores?: string[];
+  cupFinalOpponentName?: string;
+  /** User-first final score including extra time (e.g. "2-1") */
+  cupFinalScore?: string;
+  cupFinalDecidedBy?: 'regular' | 'et' | 'penalties';
+  /** User-first shootout score (e.g. "4-3") */
+  cupFinalPenaltyScore?: string;
+  uclFinalOpponentName?: string;
+  uclFinalScore?: string;
+  uclFinalDecidedBy?: 'regular' | 'et' | 'penalties';
+  uclFinalPenaltyScore?: string;
+}
+
+/** v11.3.0: Compact former-player-to-rival move persisted for the dynasty epilogue */
+export interface DynastyEpilogueBetrayalFact {
+  playerName: string;
+  position: Position;
+  ovr: number;
+  toClubName: string;
+  toClubPrimaryColor?: string;
+  seasonNumber: DynastySeasonNumber;
+  appearancesWithUser: number;
+  goalsWithUser: number;
+  wonTrophyWithUser: boolean;
+}
+
 export interface DynastySeasonSnapshot {
   seasonNumber: DynastySeasonNumber;
   leagueId: LeagueId;
@@ -364,6 +401,8 @@ export interface DynastySeasonSnapshot {
   trophyItems?: TrophyCabinetItem[];
   /** IDs of players retired immediately following this season */
   retiredAfterSeasonIds?: string[];
+  /** v11.3.0: Rival / final-opponent facts for the cinematic dynasty epilogue */
+  epilogueFacts?: DynastySeasonEpilogueFacts;
 }
 
 export interface DynastyCareerState {
@@ -565,6 +604,8 @@ export interface DynastyHallOfFameEntry {
   dynastyStory?: DynastyChronicleStory;
   /** v11.1.0: Cumulative club + individual trophy cabinet across Seasons 1..3 */
   trophyCabinet?: TrophyCabinetItem[];
+  /** v11.3.0: Former user players who moved to rival clubs (for the cinematic epilogue) */
+  epilogueBetrayals?: DynastyEpilogueBetrayalFact[];
 }
 
 export interface GlobalDynastyRankingEntry {
