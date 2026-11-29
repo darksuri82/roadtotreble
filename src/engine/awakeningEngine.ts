@@ -186,7 +186,8 @@ export function evaluateFocusedDevConditionStatus(params: {
       : isHighOvrHardMode
         ? isNaturalPos && hasStrongSynergy && (hasManagerFit || seasonAdjAvg >= 7.6)
         : isNaturalPos &&
-          (hasStrongSynergy || (hasManagerFit && hasAnySynergy) || seasonAdjAvg >= 7.45);
+          (hasStrongSynergy ||
+            (hasManagerFit && lineCount >= 3 && seasonAdjAvg >= 7.65));
 
   if (!isStarter) {
     return {
@@ -259,7 +260,7 @@ export function evaluateFocusedDevConditionStatus(params: {
       paceTone: 'emerald',
     };
   }
-  if (isNaturalPos && (hasStrongSynergy || (hasManagerFit && hasAnySynergy))) {
+  if (isNaturalPos && hasStrongSynergy) {
     return {
       isStarter: true,
       isNaturalPos,
@@ -338,7 +339,8 @@ export function getAwakeningExpectedGainRange(
   }
   if (baseOvr <= 76) return { min: 6, max: Math.min(10, maxAllowed) };
   if (baseOvr <= 79) return { min: 5, max: Math.min(10, maxAllowed) };
-  if (baseOvr <= 81) return { min: 4, max: Math.min(7, maxAllowed) };
+  if (baseOvr <= 81) return { min: 4, max: Math.min(9, maxAllowed) };
+  if (baseOvr <= 83) return { min: 3, max: Math.min(7, maxAllowed) };
   if (baseOvr <= 84) return { min: 3, max: Math.min(6, maxAllowed) };
   return { min: 2, max: Math.min(4, maxAllowed) };
 }
@@ -364,8 +366,7 @@ function pickWeightedInt(
  * Rolls the permanent OVR gain (+2..+10) conditioned on the player's base OVR.
  * - baseOvr >= 88: strictly +2 (capped at 94)
  * - Low-OVR gems (<= 79) can rarely hit a massive +9 or +10 breakthrough jackpot!
- *   - <= 76: +9 (7%), +10 (4%)
- *   - 77..79: +9 (3.5%), +10 (1.5%)
+ * - Early-80s gems (80..81: +4..+9, 82..83: +3..+7) also enjoy meaningful high-upside rolls.
  */
 export function rollAwakeningOvrGain(
   baseOvr: number,
@@ -399,16 +400,26 @@ export function rollAwakeningOvrGain(
     ];
   } else if (baseOvr <= 81) {
     table = [
-      [4, 24],
-      [5, 36],
+      [4, 18],
+      [5, 30],
       [6, 26],
-      [7, 14],
+      [7, 16],
+      [8, 7],
+      [9, 3],
+    ];
+  } else if (baseOvr <= 83) {
+    table = [
+      [3, 18],
+      [4, 34],
+      [5, 26],
+      [6, 15],
+      [7, 7],
     ];
   } else if (baseOvr <= 84) {
     table = [
-      [3, 22],
+      [3, 24],
       [4, 38],
-      [5, 28],
+      [5, 26],
       [6, 12],
     ];
   } else {
@@ -823,16 +834,16 @@ export function computeAwakeningCandidateProbability(params: {
   // 2) Comprehensive manager utilization multiplier
   let utilMult = 1.0;
 
-  // 2a. Neighbor synergy lines (v10.3.4: 4+ lines unlock full resonance; under 4 lines are sharply attenuated)
+  // 2a. Neighbor synergy lines (v10.3.5: 4+ lines unlock full resonance; under 4 lines are heavily suppressed even for low-OVR gems)
   if (syn) {
     if (synLines >= 8) utilMult *= 1.48;
-    else if (synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES) utilMult *= 1.3;
-    else if (synLines === 3) utilMult *= 0.72;
-    else if (synLines === 2) utilMult *= 0.56;
-    else if (synLines === 1) utilMult *= 0.34;
-    else utilMult *= 0.24;
+    else if (synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES) utilMult *= 1.32;
+    else if (synLines === 3) utilMult *= 0.42;
+    else if (synLines === 2) utilMult *= 0.3;
+    else if (synLines === 1) utilMult *= 0.18;
+    else utilMult *= 0.12;
   } else if (hasSynergyContext) {
-    utilMult *= 0.24;
+    utilMult *= 0.12;
   }
 
   // 2b. Manager trait compatibility
@@ -882,26 +893,31 @@ export function computeAwakeningCandidateProbability(params: {
     utilMult *= 0.14;
   }
 
-  // 2f. Low-OVR Cultivation Resonance: rewards pairing low-OVR gems with manager fit + synergy + natural role
+  // 2f. Low-OVR Cultivation Resonance: rewards pairing low-OVR gems with manager fit + 4+ synergy lines + natural role
   if (wellUtilized) {
     if (player.ovr <= 77) utilMult *= 1.24;
     else if (player.ovr <= 80) utilMult *= 1.18;
     else if (player.ovr <= 83) utilMult *= 1.1;
   }
 
-  // 3) Tier multiplier (<=76 x2.25, 77..79 x1.95, 80..81 x1.65, 82..84 x1.40, 85..87 x0.80, 88+ x0.04)
+  // 3) Tier multiplier (<=76 x2.30, 77..79 x2.00, 80..81 x1.65, 82..84 x1.40, 85..87 x0.78, 88+ x0.04)
   const tierMult = getAwakeningTierRateMultiplier(player.ovr);
   const baseMaxCandidateProb =
     player.ovr <= 80
       ? AWAKENING_LOW_OVR_MAX_CANDIDATE_PROB
       : AWAKENING_MAX_CANDIDATE_PROB;
-  const maxCandidateProb = mvpSeasonForm
+  const rawMaxCandidateProb = mvpSeasonForm
     ? (st?.appearances ?? 0) >= 24 && wellUtilized
       ? 0.22
       : 0.16
     : eliteSeasonForm
       ? 0.095
       : baseMaxCandidateProb;
+  // Even low-OVR players require 4+ synergy lines to access full awakening probability ceiling
+  const maxCandidateProb =
+    hasSynergyContext && !hasFullSynergy && !mvpSeasonForm
+      ? rawMaxCandidateProb * 0.4
+      : rawMaxCandidateProb;
 
   const finalProb = clamp(
     AWAKENING_BASE_ELIGIBLE_PROB *
@@ -1068,20 +1084,31 @@ export function evaluatePostMatchAwakening(
         delta += 2.0;
       }
 
-      // Under 4 synergy lines damping (applies even when manager fit is active)
+      // Under 4 synergy lines damping (even low-OVR players need 4+ synergy lines for healthy cultivation)
       if (synLines < 2) {
-        delta *= 0.48;
+        delta *= 0.32;
+      } else if (synLines === 2) {
+        delta *= 0.42;
       } else if (!hasFullSynergy) {
-        delta *= 0.7;
+        delta *= 0.52;
       }
 
-      const hasTacticalSupport = hasFullSynergy || (mgrFit.isMatch && synLines >= 2);
+      const hasTacticalSupport = hasFullSynergy;
       if (!hasTacticalSupport) {
-        // Without 4+ synergy lines (or manager fit + 2~3 lines), cultivation creeps very slowly
-        delta *= synLines >= 2 ? 0.62 : 0.42;
+        delta *= synLines >= 3 ? 0.72 : synLines >= 2 ? 0.56 : 0.4;
         delta = Math.min(
           delta,
-          rating >= 8.0 ? (synLines >= 2 ? 3.8 : 2.6) : synLines >= 2 ? 2.4 : 1.8,
+          rating >= 8.0
+            ? synLines >= 3
+              ? 3.4
+              : synLines >= 2
+                ? 2.5
+                : 1.8
+            : synLines >= 3
+              ? 2.4
+              : synLines >= 2
+                ? 1.8
+                : 1.3,
         );
       }
 
@@ -1089,10 +1116,10 @@ export function evaluatePostMatchAwakening(
       if (staffCoachId === 'sys_potential_dev') {
         delta *= 1.2;
       }
-      // OVR-tier cultivation speed scaling (85..89 late-80s stars are intentionally hard to cultivate)
+      // OVR-tier cultivation speed scaling: low-OVR gems only get speed boost when 4+ synergy lines are connected
       const isHighOvrHardMode = p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
-      if (p.ovr <= 78) delta *= 1.15;
-      else if (p.ovr <= 81) delta *= 1.08;
+      if (hasFullSynergy && p.ovr <= 78) delta *= 1.18;
+      else if (hasFullSynergy && p.ovr <= 81) delta *= 1.1;
       else if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.16;
       else if (p.ovr === 87) delta *= 0.28;
       else if (p.ovr >= 85) delta *= 0.4;
@@ -1111,7 +1138,9 @@ export function evaluatePostMatchAwakening(
           ? posPen === 0 && hasFullSynergy && mgrFit.isMatch && seasonAdjAvg >= 7.75
           : isHighOvrHardMode
             ? posPen === 0 && hasFullSynergy && (mgrFit.isMatch || seasonAdjAvg >= 7.6)
-            : posPen === 0 && (hasTacticalSupport || seasonAdjAvg >= 7.45);
+            : posPen === 0 &&
+              (hasFullSynergy ||
+                (mgrFit.isMatch && synLines >= 3 && seasonAdjAvg >= 7.65));
 
       const prevProg = nextProgressByPlayerId[p.id] ?? 0;
       const maxCap = meetsPremonitionSupportGate
@@ -1332,19 +1361,18 @@ export function evaluatePostMatchAwakening(
           ? 0.13
           : hasFullSynergy
             ? 0.09
-            : synLines === 3
-              ? 0.02
-              : 0;
+            : 0;
       const synergyScale =
         synLines >= 8
-          ? 1.08
+          ? 1.1
           : hasFullSynergy
             ? 1.0
             : synLines === 3
-              ? 0.56
+              ? 0.36
               : synLines === 2
-                ? 0.44
-                : 0.24;
+                ? 0.24
+                : 0.12;
+      // Low-OVR gems have higher ignition odds ONLY when 4+ synergy lines are connected
       const ovrIgniteScale =
         player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
           ? 0.1
@@ -1352,7 +1380,15 @@ export function evaluatePostMatchAwakening(
             ? 0.26
             : player.ovr >= 85
               ? 0.4
-              : 1.0;
+              : hasFullSynergy
+                ? player.ovr <= 76
+                  ? 1.18
+                  : player.ovr <= 79
+                    ? 1.12
+                    : player.ovr <= 81
+                      ? 1.06
+                      : 1.0
+                : 1.0;
 
       if (isDecisive && positionPenalty >= -3 && !cond?.injury) {
         const baseIgnite = 0.18;

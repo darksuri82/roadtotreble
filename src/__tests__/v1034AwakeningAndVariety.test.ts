@@ -278,11 +278,12 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     expect(testIgnite(p89, 0.2)).toBe(false);
   });
 
-  it('3) supports rare +9/+10 awakening jackpots for low-OVR (<=79) while blocking inflated gains on higher OVR', () => {
+  it('3) supports rare +9/+10 awakening jackpots for low-OVR (<=79) and expanded early-80s (80..83) upside while blocking inflated gains', () => {
     expect(AWAKENING_MAX_GAIN).toBe(10);
     expect(getAwakeningExpectedGainRange(74)).toEqual({ min: 6, max: 10 });
     expect(getAwakeningExpectedGainRange(78)).toEqual({ min: 5, max: 10 });
-    expect(getAwakeningExpectedGainRange(81)).toEqual({ min: 4, max: 7 });
+    expect(getAwakeningExpectedGainRange(81)).toEqual({ min: 4, max: 9 });
+    expect(getAwakeningExpectedGainRange(82)).toEqual({ min: 3, max: 7 });
     expect(getAwakeningExpectedGainRange(84)).toEqual({ min: 3, max: 6 });
 
     const rng = makeSeededRng(10342026);
@@ -290,6 +291,8 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     let count10_75 = 0;
     let count9_75 = 0;
     let count10_78 = 0;
+    let count8Plus_81 = 0;
+    let count7_82 = 0;
     for (let i = 0; i < TRIALS; i += 1) {
       const g75 = rollAwakeningOvrGain(75, rng);
       expect(g75).toBeGreaterThanOrEqual(6);
@@ -301,6 +304,16 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
       expect(g78).toBeGreaterThanOrEqual(5);
       expect(g78).toBeLessThanOrEqual(10);
       if (g78 === 10) count10_78 += 1;
+
+      const g81 = rollAwakeningOvrGain(81, rng);
+      expect(g81).toBeGreaterThanOrEqual(4);
+      expect(g81).toBeLessThanOrEqual(9);
+      if (g81 >= 8) count8Plus_81 += 1;
+
+      const g82 = rollAwakeningOvrGain(82, rng);
+      expect(g82).toBeGreaterThanOrEqual(3);
+      expect(g82).toBeLessThanOrEqual(7);
+      if (g82 === 7) count7_82 += 1;
     }
 
     // Rare but genuinely possible: ~4% for <=76, ~1.5% for 77..79
@@ -309,12 +322,53 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     expect(count9_75).toBeGreaterThan(150);
     expect(count10_78).toBeGreaterThan(20);
     expect(count10_78).toBeLessThan(120);
+    // Early-80s upside: 80..81 hits +8/+9 (~10%), 82..83 hits +7 (~7%)
+    expect(count8Plus_81).toBeGreaterThan(250);
+    expect(count7_82).toBeGreaterThan(160);
 
-    // Anti-cheat validation: +10 legal for OVR 75, illegal for OVR 82 or 86
+    // Even low-OVR (75) players require 4+ synergy lines for reliable awakening odds
+    const p75 = makePlayer({ id: 'p75-syn', ovr: 75 });
+    const eval75_2lines = computeAwakeningCandidateProbability({
+      player: p75,
+      rating: 7.7,
+      goals: 1,
+      assists: 0,
+      minutes: 90,
+      cleanSheet: false,
+      synergy: makeSynergy(p75.id, 2),
+      hasSynergyContext: true,
+      managerTraitId: 'midfield_maestro',
+      positionPenalty: 0,
+      teamCountMult: 1,
+      coachMult: 1,
+    });
+    const eval75_4lines = computeAwakeningCandidateProbability({
+      player: p75,
+      rating: 7.7,
+      goals: 1,
+      assists: 0,
+      minutes: 90,
+      cleanSheet: false,
+      synergy: makeSynergy(p75.id, 4),
+      hasSynergyContext: true,
+      managerTraitId: 'midfield_maestro',
+      positionPenalty: 0,
+      teamCountMult: 1,
+      coachMult: 1,
+    });
+    expect(eval75_2lines.finalProb).toBeLessThan(eval75_4lines.finalProb * 0.45);
+
+    // Anti-cheat validation: +10 legal for OVR 75, +9 legal for OVR 81, +10 illegal for OVR 82
     expect(
       isValidAwakeningRecord(
         { ovr: 75, isLegend: false },
         { originalOvr: 75, ovrGain: 10, round: 14, competition: 'league', statDeltas: [] },
+      ),
+    ).toBe(true);
+    expect(
+      isValidAwakeningRecord(
+        { ovr: 81, isLegend: false },
+        { originalOvr: 81, ovrGain: 9, round: 14, competition: 'league', statDeltas: [] },
       ),
     ).toBe(true);
     expect(
@@ -513,7 +567,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     expect(story.highlights.some((h) => h.tag === '후반 극장골')).toBe(true);
 
     // Release version sync
-    expect(CURRENT_APP_VERSION).toBe('v10.3.4');
+    expect(CURRENT_APP_VERSION).toBe('v10.3.5');
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
   });

@@ -943,16 +943,16 @@ export function SystemGuideContent({
                 <tbody className="divide-y divide-rose-500/15 bg-[#110c10]">
                   <tr>
                     <td className="px-2.5 py-1.5 font-bold text-emerald-200 whitespace-nowrap">
-                      원석·중위권 (≤76 / 77~79 / 80~81 / 82~84)
+                      원석·중위권 (≤76 / 77~79 / 80~81 / 82~83 / 84)
                     </td>
                     <td className="px-2.5 py-1.5 text-emerald-300 font-mono whitespace-nowrap">
                       ×2.30 / ×2.00 / ×1.65 / ×1.40
                     </td>
                     <td className="px-2.5 py-1.5 font-mono text-rose-200 whitespace-nowrap">
-                      +6~+{AWAKENING_MAX_GAIN} / +5~+{AWAKENING_MAX_GAIN} / +4~+7 / +3~+6
+                      +6~+{AWAKENING_MAX_GAIN} / +5~+{AWAKENING_MAX_GAIN} / +4~+9 / +3~+7 / +3~+6
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      79 이하 원석은 드물게 +9~+10 대각성 가능 · 시너지 4선+ 공명 시 기준 완화
+                      79 이하 드물게 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 저OVR도 시너지 4선+ 필수
                     </td>
                   </tr>
                   <tr>

@@ -514,9 +514,9 @@ export function TrainingGroundTab({
 
           {/* Synergy 4-Line Callout */}
           <div className="rounded-lg border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
-            <span className="font-extrabold text-sky-300">시너지 4선(+2) 기준:</span>{' '}
-            좌측 포메이션에서 연결 시너지가 <strong className="text-white">4선 이상</strong>일 때 육성과 각성이 본격 공명합니다.{' '}
-            <span className="text-slate-400">4선 미만(0~3선)은 속도와 발동 확률이 크게 낮아집니다.</span>
+            <span className="font-extrabold text-sky-300">시너지 4선(+2) 필수 기준:</span>{' '}
+            저OVR 원석일수록 기본 확률이 높지만, 좌측 포메이션에서 연결 시너지가 <strong className="text-white">4선 이상</strong>이어야 본격적으로 육성·각성이 터집니다.{' '}
+            <span className="text-slate-400">4선 미만(0~3선)은 저OVR라도 속도와 발동 확률이 크게 억제됩니다.</span>
           </div>
 
           {/* Compact OVR Tier Reference Grid */}
@@ -524,12 +524,12 @@ export function TrainingGroundTab({
             <div className="rounded-lg border border-emerald-500/25 bg-[#0f181c] px-2.5 py-2 space-y-0.5">
               <div className="font-black text-emerald-300">OVR ~79 원석</div>
               <div className="font-bold text-white">+5~+8 <span className="text-amber-300">(드물게 +10)</span></div>
-              <div className="text-slate-400">가장 빠른 육성</div>
+              <div className="text-slate-400">4선+ 시 가장 높은 확률</div>
             </div>
             <div className="rounded-lg border border-sky-500/25 bg-[#0f1620] px-2.5 py-2 space-y-0.5">
               <div className="font-black text-sky-300">OVR 80~84 유망</div>
-              <div className="font-bold text-white">+3~+7</div>
-              <div className="text-slate-400">표준 추천 구간</div>
+              <div className="font-bold text-white">+3~+9 <span className="text-sky-300">(80~81 최대+9)</span></div>
+              <div className="text-slate-400">82~83 최대+7 · 표준 추천</div>
             </div>
             <div className="rounded-lg border border-amber-500/25 bg-[#18140f] px-2.5 py-2 space-y-0.5">
               <div className="font-black text-amber-300">OVR 85~87 주전</div>
