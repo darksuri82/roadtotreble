@@ -588,4 +588,179 @@ describe('v11.0.0 Dynasty Score, Weekly Top 30 Isolation & News Feed', () => {
     expect(feed.items.some((i) => i.category === 'tactics')).toBe(true);
     expect(getPlayerAge(starters[0])).toBeGreaterThanOrEqual(16);
   });
+
+  it('auto-upgrades v1 feeds, populates rich player visualMeta, and avoids repeating community phrasing across 5 consecutive rounds', () => {
+    const epl = getLeagueById('epl');
+    const starters = ACTIVE_PLAYERS.slice(0, 11).map((p, idx) =>
+      idx === 0 ? { ...p, position: 'GK' as const } : { ...p },
+    );
+    const bench = ACTIVE_PLAYERS.slice(11, 16);
+    const aiRosters: Record<string, Player[]> = {};
+    for (const c of epl.clubs) {
+      aiRosters[c.id] = buildAiClubRoster(c, 'epl', new Set(starters.map((p) => p.id)));
+    }
+    const standings = [
+      {
+        teamId: USER_CLUB_ID,
+        teamName: '테스트 FC',
+        shortName: 'TST',
+        primaryColor: '#10b981',
+        secondaryColor: '#fff',
+        isUser: true,
+        played: 20,
+        won: 14,
+        drawn: 3,
+        lost: 3,
+        goalsFor: 42,
+        goalsAgainst: 18,
+        goalDifference: 24,
+        points: 45,
+        form: ['W', 'W', 'D', 'W', 'W'] as ('W' | 'D' | 'L')[],
+      },
+      ...epl.clubs.slice(0, 19).map((c, idx) => ({
+        teamId: c.id,
+        teamName: c.name,
+        shortName: c.shortName,
+        primaryColor: c.primaryColor,
+        secondaryColor: c.secondaryColor,
+        isUser: false,
+        played: 20,
+        won: Math.max(2, 13 - Math.floor(idx / 2)),
+        drawn: 4,
+        lost: 3 + Math.floor(idx / 2),
+        goalsFor: Math.max(12, 38 - idx),
+        goalsAgainst: 18 + idx,
+        goalDifference: 20 - idx * 2,
+        points: Math.max(10, 43 - idx * 2),
+        form: ['W', 'L', 'D'] as ('W' | 'D' | 'L')[],
+      })),
+    ];
+
+    const allPlayerStats: Record<string, PlayerSeasonStats> = {};
+    starters.forEach((p, idx) => {
+      allPlayerStats[p.id] = makeStats(p, {
+        appearances: 20,
+        goals: idx >= 8 ? 14 - (idx - 8) * 3 : idx >= 5 ? 4 : 0,
+        assists: idx === 5 ? 11 : idx === 6 ? 7 : 2,
+        avgRating: idx === 5 ? 7.65 : idx === 0 ? 7.32 : 7.05,
+        cleanSheets: idx === 0 ? 11 : 0,
+      });
+    });
+
+    // Simulate legacy v1 feed from an old save at round 21
+    let currentFeed: ReturnType<typeof generateRoundNewsFeed> = {
+      items: [
+        {
+          id: 'legacy-1',
+          round: 21,
+          competition: 'league',
+          category: 'media',
+          sourceLabel: 'Legacy Paper',
+          headline: '구버전 뉴스',
+          body: 'visualMeta 없음',
+        },
+      ],
+      communityPosts: [
+        {
+          id: 'legacy-comm-1',
+          round: 21,
+          competition: 'league',
+          boardTag: '개념글',
+          title: '구버전 중복 글',
+          author: 'ㅇㅇ',
+          body: '반복 멘트',
+          views: 1000,
+          upvotes: 10,
+          downvotes: 1,
+          comments: [],
+        },
+      ],
+      unreadCount: 1,
+      lastGeneratedKey: 's1-league-r21',
+    };
+
+    const roundTopTitles: string[] = [];
+    const seenTemplateIds = new Set<string>();
+    let totalGeneratedPosts = 0;
+
+    for (let r = 21; r <= 25; r += 1) {
+      const oppClub = epl.clubs[(r - 21) % epl.clubs.length];
+      currentFeed = generateRoundNewsFeed({
+        prevFeed: currentFeed,
+        seasonNumber: 1,
+        round: r,
+        totalRounds: 38,
+        competition: 'league',
+        leagueId: 'epl',
+        userClubName: '테스트 FC',
+        formation: '4-3-3',
+        activeTactic: 'possession',
+        starters,
+        bench,
+        clubs: epl.clubs,
+        aiRosters,
+        standings,
+        transferWindows: [10, 19, 28],
+        completedWindows: [10, 19],
+        lastUserMatch: {
+          fixtureId: `f-${r}`,
+          round: r,
+          homeTeamId: r % 2 === 0 ? USER_CLUB_ID : oppClub.id,
+          awayTeamId: r % 2 === 0 ? oppClub.id : USER_CLUB_ID,
+          homeGoals: r % 2 === 0 ? (r === 22 ? 3 : 1) : r === 23 ? 2 : 0,
+          awayGoals: r % 2 === 0 ? (r === 22 ? 0 : 1) : r === 23 ? 0 : 2,
+          homeXg: 1.8,
+          awayXg: 0.9,
+          homePossession: 56,
+          homeShots: 14,
+          awayShots: 8,
+          homeShotsOnTarget: 6,
+          awayShotsOnTarget: 3,
+          homeTactic: 'possession',
+          awayTactic: 'counter',
+          homeFormation: '4-3-3',
+          awayFormation: '4-4-2',
+          homeTacticBonus: 0,
+          awayTacticBonus: 0,
+          events: [],
+          playerRatings: [],
+          momPlayerId: starters[8].id,
+          momPlayerName: starters[8].name,
+          momRating: 8.1,
+        },
+        allPlayerStats,
+        focusedDevelopmentPlayerIds: [starters[2].id],
+        awakeningProgressByPlayerId: { [starters[2].id]: 78 },
+        tacticalAdaptation: undefined,
+      });
+
+      // Legacy feed must be purged on round 21 upgrade
+      if (r === 21) {
+        expect(currentFeed.items.some((it) => it.id === 'legacy-1')).toBe(false);
+        expect((currentFeed.communityPosts ?? []).some((p) => p.id === 'legacy-comm-1')).toBe(false);
+      }
+
+      const thisRoundNews = currentFeed.items.filter((it) => it.round === r);
+      expect(thisRoundNews.length).toBeGreaterThanOrEqual(2);
+      for (const n of thisRoundNews) {
+        expect(n.visualMeta).toBeDefined();
+        expect(n.visualMeta?.kind).toBeTruthy();
+      }
+
+      const thisRoundPosts = (currentFeed.communityPosts ?? []).filter((p) => p.round === r);
+      expect(thisRoundPosts.length).toBeGreaterThanOrEqual(2);
+      roundTopTitles.push(thisRoundPosts[0].title);
+      for (const p of thisRoundPosts) {
+        totalGeneratedPosts += 1;
+        if (p.templateId) seenTemplateIds.add(p.templateId);
+      }
+    }
+
+    // Across 5 rounds, top community post titles must be highly diverse (no consecutive repeats)
+    for (let i = 1; i < roundTopTitles.length; i += 1) {
+      expect(roundTopTitles[i]).not.toBe(roundTopTitles[i - 1]);
+    }
+    // At least 80% unique templateIds across 5 consecutive rounds
+    expect(seenTemplateIds.size).toBeGreaterThanOrEqual(Math.floor(totalGeneratedPosts * 0.8));
+  });
 });

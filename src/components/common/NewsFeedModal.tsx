@@ -70,31 +70,73 @@ function buildFallbackHeroVisual(
   clubName: string,
 ): NewsHeroVisualMeta {
   if (item.visualMeta) return item.visualMeta;
-  if (item.category === 'transfer_spoiler') {
+  const h = item.headline;
+  const seed = item.id || h;
+  if (/은퇴|라스트 댄스|작별|고별/.test(h)) {
+    return {
+      kind: 'last_dance',
+      playerName: item.spoilerTag ?? clubName,
+      playerSeed: seed,
+      playerAge: 36,
+      leftLabel: clubName,
+      badgeText: item.spoilerTag ?? 'LAST DANCE',
+    };
+  }
+  if (item.category === 'transfer_spoiler' || /이적|빅딜|NFS|하이재킹|영입/.test(h)) {
     return {
       kind: 'transfer_deal',
-      leftLabel: 'RIVAL',
+      leftLabel: 'MARKET',
       rightLabel: clubName,
+      playerSeed: seed,
       badgeText: item.spoilerTag ?? 'TRANSFER SCOOP',
     };
   }
-  if (item.category === 'training') {
+  if (/충격패|덜미|패배|침묵/.test(h)) {
+    return {
+      kind: 'shock_defeat',
+      leftLabel: clubName,
+      rightLabel: 'RIVAL',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'UPSET SHOCK',
+    };
+  }
+  if (/대파|완승|제압|승리|승점 3/.test(h)) {
+    return {
+      kind: 'big_win',
+      leftLabel: clubName,
+      rightLabel: 'RIVAL',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'MATCHDAY WIN',
+    };
+  }
+  if (item.category === 'training' || /각성|꿈틀|훈련장/.test(h)) {
     return {
       kind: 'training_boom',
-      playerName: clubName,
+      leftLabel: clubName,
+      playerSeed: seed,
       badgeText: item.spoilerTag ?? '⚡ TRAINING REPORT',
     };
   }
-  if (item.category === 'tactics') {
+  if (/득점왕|골든부츠|발롱|평점/.test(h)) {
+    return {
+      kind: 'golden_race',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'GOLDEN RACE',
+    };
+  }
+  if (item.category === 'tactics' || /전술|패턴|노출/.test(h)) {
     return {
       kind: 'tactics_alert',
+      leftLabel: clubName,
+      playerSeed: seed,
       badgeText: item.spoilerTag ?? 'TACTICAL BRIEF',
     };
   }
   return {
     kind: 'rising_star',
     leftLabel: clubName,
-    playerName: item.sourceLabel,
+    playerSeed: seed,
     badgeText: item.spoilerTag ?? 'BREAKING NEWS',
   };
 }

@@ -220,9 +220,13 @@ export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tact
 export type NewsHeroVisualKind =
   | 'transfer_deal'
   | 'big_match'
+  | 'big_win'
+  | 'shock_defeat'
   | 'training_boom'
   | 'tactics_alert'
-  | 'rising_star';
+  | 'rising_star'
+  | 'last_dance'
+  | 'golden_race';
 
 export interface NewsHeroVisualMeta {
   kind: NewsHeroVisualKind;
@@ -231,10 +235,14 @@ export interface NewsHeroVisualMeta {
   leftColor?: string;
   rightColor?: string;
   playerName?: string;
+  playerSeed?: string;
   playerOvr?: number;
   ovrBefore?: number;
+  playerAge?: number;
+  playerPosition?: Position;
   scoreText?: string;
   badgeText?: string;
+  statChip?: string;
   isWin?: boolean;
   isLoss?: boolean;
 }
@@ -266,6 +274,9 @@ export interface CommunityBoardPost {
   upvotes: number;
   downvotes: number;
   comments: NewsCommunityComment[];
+  /** Deduplication keys to prevent repeating the same topic/phrasing in recent rounds */
+  topicKey?: string;
+  templateId?: string;
 }
 
 export interface SeasonNewsItem {
@@ -283,6 +294,8 @@ export interface SeasonNewsItem {
   /** Concise actionable gameplay hint / spoiler tag */
   spoilerTag?: string;
   comments?: NewsCommunityComment[];
+  topicKey?: string;
+  templateId?: string;
 }
 
 export interface SeasonNewsFeedState {
