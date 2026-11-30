@@ -5,6 +5,22 @@
 
 ---
 
+## v11.3.2 — 고밀도 도트 일러스트 전면 고급화 · 라이벌 배신 이적 기사 기준 엄격화 · 문장 다양성 대폭 확장
+
+- **1. 도트 일러스트 고밀도 리뉴얼 (`NewsHeroVisualSvg.tsx`, `StoryPixelSceneSvg.tsx`, `SeasonBridgePixelSceneSvg.tsx`, `PixelDynastyEpilogueSvg.tsx`)**:
+  - `NewsHeroVisualSvg`: `280×112` 소수점 배율(`1.45x`~`2.05x`) 및 겹치는 SVG 텍스트 스탬프를 제거하고 `360×144` 1px 네이티브 격자 + 6종 포즈 아웃라인 선수 스프라이트 + Bayer 디더링 배경 + 하단 전용 HTML 자막 바로 전면 재구축.
+  - `StoryPixelSceneSvg` (`360×144`) · `SeasonBridgePixelSceneSvg` (`360×152`): 1px 아웃라인 캐릭터, 디더링 하늘·경기장 랜드마크·미세 관중/빗줄기/폭죽 적용 및 이름표 분리.
+  - `PixelDynastyEpilogueSvg`: `560×236` 마이크로 픽셀 격자(`scale(2)` + `0.5`-unit 별/관중/색종이/비/눈/불티/디더링) 및 감독 스프라이트 배율 정렬.
+- **2. 친정 배신 · 라이벌 이적 기사 기준 엄격화 (`offseasonEngine.ts`, `dynastyAgingEngine.ts`, `dynastyReducerHelpers.ts`, `GameContext.tsx`, `newsEngine.ts`)**:
+  - `isRivalClub`: 동일 리그 `전력 ≥ 82.5` 또는 `8경기+ & Top 3 & 전력 ≥ 80.5`, 타 리그 `전력 ≥ 84.0` 최상위 빅클럽으로 기준 상향.
+  - `isWorthyRivalBetrayal`: 실질적 클럽 활약(성골/각성/15경기+/공포 8+/클린시트 8+) 및 OVR `85+`(성골·각성 `82+`, 유저 트레이드 `87+`/`84+`) 조건 도입, AI 시즌 중 하이재킹 확률 `0.55 → 0.22`, 라이벌 배신 기사 `6라운드 쿨다운` 및 구 세이브 이벤트 재검증.
+- **3. 문장 다양성 대폭 확장 (`newsTemplates.ts`, `newsEngine.ts`, `dynastyEpilogueEngine.ts`, `SeasonBridgeStoryModal.tsx`, `teamStoryEngine.ts`)**:
+  - 뉴스/커뮤니티 템플릿 22종 추가 + 라이벌 배신 기사 5종 변주 + 중복 방지 lookback `36/6R → 140/14R` 확대.
+  - 왕조 에필로그 12개 챕터 전 구간(각 3~5종), 시즌 전환 5종 무드(각 3~4종), 팀 소개 5개 아키타입 문장 풀 확장.
+- **테스트**: `v1132PolishAndRivalFilter.test.ts` 추가.
+
+---
+
 ## v11.3.1 — 오프시즌 재정 정산 기준 정립 · 재계약/매각 오퍼 양방향 연동 · 리로드 시 성장 보존 & 전 소속팀 구단 케미 복구
 
 - **1. 오프시즌 재계약 ↔ 빅클럽 매각 오퍼 양방향 자동 정리 (`dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`)**:

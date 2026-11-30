@@ -23,6 +23,7 @@ import {
   type CommunityTemplateContext,
 } from '../data/newsTemplates';
 import { isAwakeningRecordFromSeason } from './awakeningEngine';
+import { isRivalClub, isWorthyRivalBetrayal } from './offseasonEngine';
 import type {
   AiOffseasonTransferLog,
   CommunityBoardPost,
@@ -243,10 +244,10 @@ export function generateRoundNewsFeed(
       .map((p) => p.topicKey!),
   );
   const recentPostTemplateIds = new Set<string>([
-    ...dynastyUsedTemplateIds.slice(-36),
-    ...(prevFeed?.usedTemplateIds ?? []).slice(-36),
+    ...dynastyUsedTemplateIds.slice(-140),
+    ...(prevFeed?.usedTemplateIds ?? []).slice(-140),
     ...existingPosts
-      .filter((p) => Math.abs(round - p.round) <= 6 && p.templateId)
+      .filter((p) => Math.abs(round - p.round) <= 14 && p.templateId)
       .map((p) => p.templateId!),
   ]);
   const recentNewsTopicKeys = new Set<string>(
@@ -389,10 +390,40 @@ export function generateRoundNewsFeed(
     streak: Math.max(3, exposure.consecutiveExactStreak),
   };
 
-  // ── 0) FORMER USER PLAYER JOINING RIVAL CLUB → UNCONDITIONAL #1 MAIN HEADLINE (priority 115!) ──
-  const unseenBetrayal = rivalBetrayalEvents.find(
-    (ev) => !allSeenNewsTopicKeys.has(`betrayal-${ev.id}`),
+  // ── 0) FORMER USER STAR JOINING TRUE RIVAL CLUB (strictly filtered + 6R cooldown) ──
+  const hasRecentBetrayalNews = existingItems.some(
+    (it) =>
+      it.visualMeta?.kind === 'rival_betrayal' &&
+      Math.abs(round - it.round) <= 6,
   );
+  const unseenBetrayal = hasRecentBetrayalNews
+    ? undefined
+    : rivalBetrayalEvents.find((ev) => {
+        if (allSeenNewsTopicKeys.has(`betrayal-${ev.id}`)) return false;
+        if (
+          !isWorthyRivalBetrayal({
+            playerOvr: ev.ovr,
+            formerRecord: ev.formerRecord,
+            transferKind: ev.transferKind,
+          })
+        ) {
+          return false;
+        }
+        // Re-verify domestic club against strict rival rule so older saves with mid-table clubs never trigger
+        const matchedDomesticClub = clubs.find((c) => c.name === ev.toClubName);
+        if (
+          matchedDomesticClub &&
+          !isRivalClub({
+            club: matchedDomesticClub,
+            clubLeagueId: leagueId,
+            userLeagueId: leagueId,
+            userLeagueStandings: standings,
+          })
+        ) {
+          return false;
+        }
+        return true;
+      });
   if (unseenBetrayal) {
     const rec = unseenBetrayal.formerRecord;
     const topicKey = `betrayal-${unseenBetrayal.id}`;
@@ -408,7 +439,7 @@ export function generateRoundNewsFeed(
     const formerSummary =
       legacyBits.length > 0
         ? legacyBits.slice(0, 2).join(' · ')
-        : `${userClubName} 유니폼을 입고 활약했던 전력`;
+        : `${userClubName} 유니폼을 입고 활약했던 핵심 전력`;
 
     const moveLabel =
       unseenBetrayal.transferKind === 'fa_departure'
@@ -419,54 +450,96 @@ export function generateRoundNewsFeed(
             ? '충격 맞트레이드 합류'
             : `타 구단 경유 끝 €${unseenBetrayal.feeM}M 라이벌행`;
 
+    const bVariant = stableHash(`${genKey}-${unseenBetrayal.playerId}-bv`) % 5;
+    const pName = unseenBetrayal.playerName;
+    const destName = unseenBetrayal.toClubName;
+    const headlinePool = [
+      `⚡ [충격 이적] ${userClubName} 핵심 ${pName}(OVR ${unseenBetrayal.ovr}), 라이벌 ${destName} 전격 입단!`,
+      `⚡ [금단의 이적] 옛 주축 ${pName}(OVR ${unseenBetrayal.ovr}), 우승 경쟁팀 ${destName} 유니폼 입다`,
+      `⚡ [현지 속보] ${pName}(OVR ${unseenBetrayal.ovr})의 선택은 하필 ${destName}… ${userClubName} 팬덤 들썩`,
+      `⚡ [라이벌행 확정] ${userClubName}을 떠난 ${pName}(OVR ${unseenBetrayal.ovr}), ${destName} 합류로 칼날 겨눈다`,
+      `⚡ [오피셜] ${destName}, ${userClubName} 출신 간판 ${pName}(OVR ${unseenBetrayal.ovr}) 전격 영입`,
+    ];
+    const bodyPool = [
+      `${formerSummary}이었던 ${josa(pName, '이/가')} 끝내 우승 경쟁 구단 ${destName}의 유니폼을 입었습니다(${moveLabel}). ${userClubName} 서포터들은 배신감과 충격에 휩싸였고, 다가오는 맞대결에서 뜨거운 야유와 설욕전이 예고됩니다.`,
+      `${userClubName}에서 핵심 역할을 맡았던 ${pName}(${formerSummary})의 다음 행선지가 하필 라이벌 ${destName}으로 확정됐습니다(${moveLabel}). 현지 언론은 "올 시즌 가장 뜨거운 재회 매치가 완성됐다"고 대서특필했습니다.`,
+      `${formerSummary} ${josa(pName, '이/가')} ${moveLabel} 형식으로 ${destName}에 합류했습니다. ${userClubName}의 전술과 약점을 누구보다 잘 아는 선수가 경쟁 구단에 가세한 만큼, 향후 빅매치의 최대 변수로 떠올랐습니다.`,
+      `금단의 경계를 넘었습니다. ${userClubName} 시절 ${formerSummary}로 사랑받던 ${josa(pName, '이/가')} ${destName}의 엠블럼에 입을 맞췄습니다(${moveLabel}). 홈 팬들은 다음 맞대결에서 확실한 응징을 요구하고 있습니다.`,
+      `${destName}이 ${userClubName} 출신 간판 ${josa(pName, '을/를')} 품었습니다(${moveLabel}). ${formerSummary}였던 그가 적으로 돌아오면서, 양 구단의 자존심 싸움에 기름이 부어졌습니다.`,
+    ];
+    const c1Pool = [
+      `우리 팀에서 키워놨더니 하필 ${destName}으로 가냐 ㅋㅋㅋㅋ 역대급 배신자 등극`,
+      `갈 팀이 그렇게 없었냐… 다른 리그면 몰라도 ${destName}은 선 넘었지`,
+      `솔직히 이적할 수는 있는데 ${destName} 유니폼 입고 웃는 사진 보니까 속이 뒤집어지네`,
+      `${pName} 응원하려고 했는데 행선지 보고 바로 마음 접었다`,
+    ];
+    const c2Pool = [
+      `다음 맞대결 야유 예약 완료!! 경기 내내 전담 마크 걸어서 공도 못 잡게 해라`,
+      `홈으로 돌아오는 날 관중석 데시벨 역대 최고 찍겠다 ㄹㅇ`,
+      `우리 전술 다 알고 갔을 텐데 감독님이 오히려 역이용해서 참교육해 주길`,
+      `친정팀 상대로 세리머니만 해봐라 진짜 가만 안 둔다`,
+    ];
+    const c4Pool = [
+      `${destName} 팬인데 ${pName} 잘 쓰겠습니다~ 친정팀 상대로 결승골 넣으면 꿀잼일 듯 ㅋ`,
+      `${destName} 입장에서는 우승 조각 완벽하게 채웠네 ㅋㅋ 고맙습니다`,
+      `우리 팀(${destName})에 딱 필요했던 포지션인데 이걸 내주네 ㄷㄷ`,
+      `${destName} 팬덤 축제 분위기임ㅋㅋ 다음 맞대결 기대한다`,
+    ];
+    const c5Pool = [
+      `ㄴ 어그로 컷. 우리가 우승컵 들고 ${pName} 이적 후회하게 만들어주자`,
+      `ㄴ ㅋ 어차피 맞대결에서 3-0으로 눌러버리면 그만임`,
+      `ㄴ 데려가서 잘 써라~ 우리는 더 젊은 에이스로 왕조 세운다`,
+      `ㄴ 다음 라운드에서 바로 실력으로 증명해 줄게 딱 기다려`,
+    ];
+
     newItems.push({
       id: `${genKey}-rival-betrayal-${unseenBetrayal.playerId}`,
       round,
       competition,
       category: 'transfer_spoiler',
-      sourceLabel: '타블로이드 긴급 속보 · 친정 배신',
-      priority: 115,
+      sourceLabel: '타블로이드 긴급 속보 · 라이벌 이적',
+      priority: 112,
       topicKey,
-      headline: `⚡ [충격 배신 속보] ${userClubName} 출신 ${unseenBetrayal.playerName}(OVR ${unseenBetrayal.ovr}), 라이벌 ${unseenBetrayal.toClubName} 전격 입단!`,
-      body: `${formerSummary}이었던 ${josa(unseenBetrayal.playerName, '이/가')} 끝내 경쟁 구단 ${unseenBetrayal.toClubName}의 유니폼을 입었습니다(${moveLabel}). ${userClubName} 팬덤은 충격과 분노로 들끓고 있으며, 다가오는 맞대결에서 거센 야유와 치열한 복수전이 예고되고 있습니다.`,
-      spoilerTag: `⚡ 친정 배신 · ${unseenBetrayal.toClubName} 합류 (${moveLabel})`,
+      headline: headlinePool[bVariant],
+      body: bodyPool[bVariant],
+      spoilerTag: `⚡ 라이벌 이적 · ${destName} 합류 (${moveLabel})`,
       visualMeta: {
         kind: 'rival_betrayal',
         leftLabel: userClubName,
-        rightLabel: unseenBetrayal.toClubName,
+        rightLabel: destName,
         leftColor: userClubPrimaryColor,
         rightColor: unseenBetrayal.toClubPrimaryColor ?? '#ef4444',
-        playerName: unseenBetrayal.playerName,
+        playerName: pName,
         playerSeed: unseenBetrayal.playerId,
         playerOvr: unseenBetrayal.ovr,
         playerPosition: unseenBetrayal.position,
-        badgeText: '⚡ SHOCK RIVAL MOVE · 친정 배신',
+        badgeText: '⚡ SHOCK RIVAL MOVE',
       },
       comments: [
         {
           author: h1,
-          text: `우리 팀에서 키워놨더니 하필 ${unseenBetrayal.toClubName}으로 가냐 ㅋㅋㅋㅋ 역대급 배신자 등극이네`,
+          text: c1Pool[bVariant % c1Pool.length],
           likes: 412 + (stableHash(`${genKey}-bl1`) % 280),
         },
         {
           author: h2,
-          text: `다음 맞대결 야유 예약 완료!! 2D 중계 때 전담 마크 걸어서 아예 경기장에서 지워버려라`,
+          text: c2Pool[(bVariant + 1) % c2Pool.length],
           likes: 318 + (stableHash(`${genKey}-bl2`) % 210),
         },
         {
           author: h3,
-          text: `ㄴ ${rec.wasAwakenedByUser ? '직접 각성까지 시켜줬는데 은혜를 원수로 갚네 ㄹㅇ' : '등번호 마킹한 유니폼 바로 서랍 깊숙이 봉인했다 ㅠㅠ'}`,
+          text: `ㄴ ${rec.wasAwakenedByUser ? '직접 각성까지 시켜줬는데 은혜를 원수로 갚네 ㄹㅇ' : rec.wasYouthGraduate ? '유스부터 키운 성골이 라이벌로 가는 게 제일 아프다…' : '등번호 마킹한 유니폼 바로 서랍 깊숙이 봉인했다 ㅠㅠ'}`,
           likes: 204 + (stableHash(`${genKey}-bl3`) % 150),
           isReply: true,
         },
         {
           author: h4,
-          text: `${unseenBetrayal.toClubName} 팬인데 ${unseenBetrayal.playerName} 잘 쓰겠습니다~ 친정팀 상대로 골 넣으면 개꿀잼일 듯 ㅋ`,
+          text: c4Pool[(bVariant + 2) % c4Pool.length],
           likes: 129 + (stableHash(`${genKey}-bl4`) % 110),
         },
         {
           author: h5,
-          text: `ㄴ 어어 어그로 컷. 우리가 우승컵 들고 ${unseenBetrayal.playerName} 이적 후회하게 만들어주자`,
+          text: c5Pool[(bVariant + 3) % c5Pool.length],
           likes: 176 + (stableHash(`${genKey}-bl5`) % 120),
           isReply: true,
         },

@@ -182,6 +182,41 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `일단 경기력만 보면 리그 최강 맞는 듯 인정` },
     ],
   },
+  {
+    id: 'bw-7',
+    boardTag: '경기후기',
+    title: (c) => `[직관 후기] ${c.opp}전 ${c.score} 대승… 오늘 ${c.mom} 진짜 미친 폼이었음`,
+    body: (c) =>
+      `전반 초반부터 라인 끌어올려서 숨도 못 쉬게 몰아붙이더라. ${c.mom}(평점 ${c.momRating}) 공 잡을 때마다 관중석에서 탄성 터짐 ㅋㅋ 이 맛에 응원하지`,
+    comments: () => [
+      { text: `직관 부럽다 ㅠㅠ 오늘 경기 하이라이트만 열 번 돌려보는 중` },
+      { text: `전반에 이미 승부 갈린 느낌이라 후반은 마음 편하게 봤네` },
+      { text: `ㄴ 다음 원정에서도 이 기세 그대로 이어가자!`, isReply: true },
+    ],
+  },
+  {
+    id: 'bw-8',
+    boardTag: '개념글',
+    title: (c) => `${c.club} 요즘 화력 실화냐? ${c.opp} 상대로도 ${c.score} 완승 ㄷㄷ`,
+    body: (c) =>
+      `${c.formation} 전환 속도가 리그 평균을 아득히 뛰어넘네. 한 번 흐름 타면 상대 수비진이 정신을 못 차림. 지금 페이스면 골득실 싸움도 압도적일 듯`,
+    comments: () => [
+      { text: `골득실 벌어지는 속도 보소 ㅋㅋㅋ 우승 경쟁에서 엄청난 무기임` },
+      { text: `공격진 시너지가 확실히 물이 올랐다` },
+      { text: `ㄴ 벤치에서 들어온 선수들까지 공격 포인트 쌓는 게 진짜 무섭네`, isReply: true },
+    ],
+  },
+  {
+    id: 'bw-9',
+    boardTag: '실시간',
+    title: (c) => `오늘 ${c.club} 경기 보고 상대 팬들 멘탈 나간 이유 (${c.score})`,
+    body: (c) =>
+      `점유율·슈팅·압박 전부 완벽하게 눌러버림. ${c.tacticName} 전술이 이렇게까지 매끄럽게 굴러가는 거 오랜만에 본다`,
+    comments: () => [
+      { text: `상대 감독 인터뷰에서 할 말 잃은 표정 ㅋㅋㅋㅋ` },
+      { text: `우리 팀 경기력 요즘 물올라서 보는 맛이 남다름` },
+    ],
+  },
 ];
 
 /** 2. Shock Defeat / Loss (6 distinct spicy FMKorea/DC reactions) */
@@ -260,6 +295,40 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `ㄴ 수비수 문제가 아니라 중원 압박이 아예 안 되던데?`, isReply: true },
     ],
   },
+  {
+    id: 'ls-7',
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.score} 패배… 결정력 실종에 속 터지는 밤`,
+    body: () =>
+      `찬스는 분명 우리가 더 많이 만들었는데 마무리가 하나도 안 들어가네. 이러다 상대 역습 한 방에 무너지는 패턴 벌써 몇 번째냐 ㅠㅠ`,
+    comments: () => [
+      { text: `골대 맞고 나올 때 진짜 육성으로 욕 나왔다` },
+      { text: `공격수 컨디션이랑 사기 체크 좀 하고 선발 짜자` },
+      { text: `ㄴ 다음 라운드엔 꼭 반등해서 승점 챙겨오길`, isReply: true },
+    ],
+  },
+  {
+    id: 'ls-8',
+    boardTag: '실시간',
+    title: (c) => `솔직히 오늘 ${c.opp}한테 진 건 중원 싸움에서 완패한 탓임`,
+    body: (c) =>
+      `세컨드볼을 하나도 못 따내니까 공격 전개 자체가 끊기네. ${c.formation}이 상대 전술에 딱 물린 느낌이라 다음 경기엔 전술 변화가 필요할 듯`,
+    comments: () => [
+      { text: `ㄹㅇ 중원에서 계속 밀리니까 수비 라인만 죽어나더라` },
+      { text: `하프타임에 전술 한 번 틀어봤으면 어땠을까 아쉽네` },
+    ],
+  },
+  {
+    id: 'ls-9',
+    boardTag: '개념글',
+    title: (c) => `[냉정 분석] ${c.club} ${c.round}R 패배(${c.score}), 예방주사로 삼아야 할 이유`,
+    body: () =>
+      `무패로만 가면 오히려 약점이 가려지는데 오늘 패배로 취약 포지션이랑 체력 관리 문제가 확실히 드러났다. 여기서 흔들리지 않고 바로 다음 경기 잡으면 오히려 약이 됨`,
+    comments: () => [
+      { text: `맞는 말임. 연패만 안 타면 순위 싸움은 아직 충분함` },
+      { text: `감독님이 라커룸 분위기 잘 추슬러주길 믿는다` },
+    ],
+  },
 ];
 
 /** 3. Normal Win / Draw (6 varied angles) */
@@ -332,6 +401,50 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `ㄹㅇ 컵대회랑 리그 병행하면 주전 혹사 금방 옴` },
       { text: `벤치에서 대기하는 애들 사기 떨어지기 전에 한 경기씩 선발 넣어주자` },
+    ],
+  },
+  {
+    id: 'nm-7',
+    boardTag: '경기후기',
+    title: (c) => `${c.round}R ${c.opp}전 ${c.score}, 화려하진 않았지만 실속 챙긴 경기`,
+    body: (c) =>
+      `리그 38라운드는 매 경기 대승할 수 없는 법. ${c.mom}(평점 ${c.momRating}) 중심으로 실점 억제하면서 안정적으로 운영한 게 인상적이었다`,
+    comments: () => [
+      { text: `이런 빡빡한 경기에서 승점 안 흘리는 팀이 결국 우승하더라` },
+      { text: `수비 집중력이 시즌 초반보다 확실히 올라온 느낌` },
+    ],
+  },
+  {
+    id: 'nm-8',
+    boardTag: '실시간',
+    title: (c) => `오늘 ${c.club} 경기 보면서 느낀 점: ${c.tacticName} 숙련도가 확 올랐다`,
+    body: (c) =>
+      `${c.opp} 상대로도 당황하지 않고 빌드업 풀어가는 거 보니 팀 케미가 단단해졌네. 이제 강팀 원정만 잘 버티면 상위권 굳히기 가능할 듯`,
+    comments: () => [
+      { text: `선수들 호흡이 갈수록 자연스러워짐` },
+      { text: `ㄴ 다음 달 일정 빡세니까 체력 안배만 신경 쓰자`, isReply: true },
+    ],
+  },
+  {
+    id: 'nm-9',
+    boardTag: '경기후기',
+    title: (c) => `[스탯 정리] ${c.club} 현재 ${c.rank}위(승점 ${c.points})… 후반 스퍼트 구간 진입`,
+    body: (c) =>
+      `${c.opp}전(${c.score})까지 치르며 팀 밸런스가 꽤 안정권에 들어왔다. 이제 승점 6점짜리 상위권 맞대결에서 집중력만 유지하면 목표 달성 가능`,
+    comments: () => [
+      { text: `순항 중이네! 부상 변수만 안 터지면 좋겠다` },
+      { text: `주전 라인업 고정도 좋은데 벤치 조커 활용이 핵심일 듯` },
+    ],
+  },
+  {
+    id: 'nm-10',
+    boardTag: '개념글',
+    title: (c) => `오늘 ${c.mom} 숨은 MVP 아니냐? 평점 ${c.momRating} 찍은 이유`,
+    body: (c) =>
+      `${c.opp} 상대로 ${c.score} 만드는 과정에서 공수 연결고리 역할을 완벽하게 해냄. 스탯에 다 안 잡히는 활동량 덕분에 팀 전체가 편하게 뛰었다`,
+    comments: () => [
+      { text: `ㄹㅇ 눈에 안 띄는 궂은일 다 해줘서 진짜 고마운 선수` },
+      { text: `이런 선수가 있어야 장기 레이스를 버팀` },
     ],
   },
 ];
@@ -715,6 +828,28 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `ㄴ 플랜 B 없는 팀은 38라운드 끝까지 못 버틴다 ㅇㅈ`, isReply: true },
     ],
   },
+  {
+    id: 'ta-3',
+    boardTag: '실시간',
+    title: (c) => `상대 팀들이 ${c.club} ${c.formation} 빌드업 경로 다 꿰뚫고 나온 거 보임?`,
+    body: (c) =>
+      `${c.streak}경기 연속 같은 전술로 밀어붙이니까 요즘 전반부터 압박 타이밍을 칼같이 맞춰 들어오더라. 잠깐만 변칙 포메이션 섞어줘도 상대 수비 확 흔들릴 텐데`,
+    comments: () => [
+      { text: `전술 노출 경고등 떴을 때 한 번 바꿔주면 바로 풀리더라` },
+      { text: `강팀 원정 가기 전에 미리 전술 신선도 챙겨두자` },
+    ],
+  },
+  {
+    id: 'ta-4',
+    boardTag: '경기후기',
+    title: (c) => `[전술 노트] ${c.tacticName} 원툴은 위험하다 — 로테이션 플랜 B 제안`,
+    body: (c) =>
+      `현재 ${c.streak}연속 동일 패턴 가동 중. 전술 완성도는 높지만 상대 감독들이 맞춤 대응을 준비할 시간을 주고 있다. 1~2경기만 템포를 바꿔도 훨씬 수월해질 것`,
+    comments: () => [
+      { text: `감독님 전술판 한 번만 뒤집어주세요 제발 ㅋㅋ` },
+      { text: `확실히 한 번씩 전술 틀어주면 상대가 당황하는 게 보임` },
+    ],
+  },
 ];
 
 /** 12. Rival Betrayal (Former User Player Joining Rival Club — Explosive Main Drama) */
@@ -834,6 +969,17 @@ export const FA_CONTRACT_DRAMA_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `ㄴ 근데 보낸 선수가 같은 리그 라이벌로 들어가면 멘탈 터진다 조심해라 ㅋㅋ`, isReply: true },
     ],
   },
+  {
+    id: 'fa-3',
+    boardTag: '이적루머',
+    title: (c) => `[계약 동향] ${c.player} 에이전트, 타 구단과 물밑 접촉설… 구단 결단 임박`,
+    body: (c) =>
+      `${c.club} 핵심 자원 ${josa(c.player, '을/를')} 둘러싼 재계약 줄다리기가 길어지고 있다. 오프시즌 정산 전까지 현금 여력을 얼마나 남겨두느냐가 관건`,
+    comments: () => [
+      { text: `이적시장 막판에 괜히 무리하지 말고 재계약 실탄 챙겨둬야겠다` },
+      { text: `성적 상금 최대한 끌어올려서 핵심 축은 꼭 지키자` },
+    ],
+  },
 ];
 
 /** 15. Summer Bosman FA & Relegation Buyout Sale */
@@ -861,6 +1007,17 @@ export const BOSMAN_BUYOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `재계약비로 현금 빠듯할 때 베테랑 FA나 20대 원석 주워오면 개꿀이더라` },
       { text: `보스만 대어는 무조건 입찰 전쟁 붙던데 현금 넉넉할 때만 들어가라 ㅋㅋ` },
       { text: `ㄴ 취약 포지션은 €8M 포지션 스카우팅 돌리는 것도 은근 꿀팁임`, isReply: true },
+    ],
+  },
+  {
+    id: 'bb-3',
+    boardTag: '실시간',
+    title: (c) => `[스카우팅 메모] ${c.otherClub} 강등권 위기… 여름 바이아웃 매물 주시 중`,
+    body: (c) =>
+      `순위표 하위권에 갇힌 ${c.otherClub}에서 ${c.otherPlayer}의 바이아웃 조항이 발동될 가능성이 높아졌다. 시즌 종료 직후 여름 창이 열리면 치열한 영입전이 예상된다`,
+    comments: () => [
+      { text: `스쿼드 빈자리 생기면 바이아웃부터 열어보는 게 국룰이지` },
+      { text: `현금 여유만 있으면 정가 절반 값에 주전급 보강 가능함` },
     ],
   },
 ];
@@ -894,6 +1051,29 @@ export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `ㄴ 다음 시즌 트로피 보관함에 컵 하나 더 추가할 기세다`, isReply: true },
     ],
   },
+  {
+    id: 'dc-3',
+    boardTag: '경기후기',
+    hotWeight: 2,
+    title: (c) => `[추가시간 기적] ${c.mom}의 한 방으로 뒤집은 ${c.opp}전 ${c.score} 대역전극`,
+    body: (c) =>
+      `90분 내내 팽팽하게 맞서던 승부가 종료 직전 단 한 번의 침투로 갈렸다. ${c.club} 선수들의 끝까지 물고 늘어지는 집념이 빛난 밤`,
+    comments: () => [
+      { text: `심박수 160 찍었다 진짜… 이 팀 응원하면 수명 줄어듦 ㅋㅋ` },
+      { text: `후반 교체 투입된 선수들이 경기 흐름을 완전히 뒤집어 놨네` },
+    ],
+  },
+  {
+    id: 'dc-4',
+    boardTag: '개념글',
+    title: (c) => `${c.club} 특: 질 것 같은 경기도 끝내 ${c.score}로 이겨버림 ㅋㅋ`,
+    body: (c) =>
+      `${c.opp} 상대로 후반 중반까지 답답했는데 막판 집중력이 미쳤다. ${c.mom}(평점 ${c.momRating}) 결정력 한 번 터지니까 경기장 분위기 단숨에 뒤집힘`,
+    comments: () => [
+      { text: `강팀의 조건 = 안 풀리는 날에도 승점 3점 가져오는 힘` },
+      { text: `오늘 골 장면 움짤 100번 돌려보는 중` },
+    ],
+  },
 ];
 
 /** 17. Youth Graduate Debut & Touchline Tactics */
@@ -910,6 +1090,28 @@ export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `ㄴ 성골 유스 각성 터지면 구단 레전드 등극 확정이지 ㄹㅇ`, isReply: true },
     ],
   },
+  {
+    id: 'yd-2',
+    boardTag: '경기후기',
+    title: (c) => `${c.club} 아카데미 대박 났다 — ${c.player}(${c.playerAge}세) 오늘 움직임 봤음?`,
+    body: (c) =>
+      `어린 나이인데도 주눅 들지 않고 베테랑들 사이에서 자기 플레이를 펼친다. ${c.player} 중심으로 세대교체 그림이 벌써 그려지기 시작함`,
+    comments: () => [
+      { text: `유스 콜업 하나 잘 뽑아놓으면 3시즌 내내 든든하더라` },
+      { text: `등번호 박고 평생 원클럽맨으로 키워보자!!` },
+    ],
+  },
+  {
+    id: 'yd-3',
+    boardTag: '실시간',
+    title: (c) => `성골 ${c.player}(${c.playerAge}세) 성장 곡선 미쳤네… 곧 주전 꿰찰 기세`,
+    body: () =>
+      `출전 기회를 받을 때마다 경기 감각이 눈에 띄게 올라온다. 팬들 사이에서는 벌써 차기 주장 후보로 거론되는 중`,
+    comments: () => [
+      { text: `아카데미 투자한 보람이 제대로 터지네 ㅋㅋ` },
+      { text: `오프시즌 성장까지 받으면 진짜 괴물 될 듯` },
+    ],
+  },
 ];
 
 export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
@@ -923,6 +1125,28 @@ export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `상대 핵심 에이스 공 한 번 제대로 못 잡는 거 보고 감탄했음` },
       { text: `후반 65분쯤 리드 잡자마자 잠그기 전환하는 판단력 지렸네` },
       { text: `ㄴ 괜히 총공세 유지하다 동점골 먹히는 초보 감독들이랑 급이 다름`, isReply: true },
+    ],
+  },
+  {
+    id: 'tt-2',
+    boardTag: '경기후기',
+    title: (c) => `하프타임 수정 하나로 경기 뒤집은 ${c.club} 벤치 지휘력 분석`,
+    body: (c) =>
+      `전반전 막히던 측면을 후반 들어 ${c.tacticName} 템포 변화로 깔끔하게 열어젖혔다. 상대가 대응하기도 전에 승부를 결정지은 노련한 경기 운영`,
+    comments: () => [
+      { text: `전술 변경 타이밍이 진짜 예술이었음` },
+      { text: `라인업만 좋은 게 아니라 벤치 지휘가 확실히 살아있네` },
+    ],
+  },
+  {
+    id: 'tt-3',
+    boardTag: '개념글',
+    title: (c) => `[데이터 줌인] ${c.formation} + ${c.tacticName}, ${c.opp}전 압박 지도가 말해주는 것`,
+    body: (c) =>
+      `중원 간격을 촘촘히 유지하면서 전환 순간마다 수적 우위를 만들어냈다. ${c.club}이 왜 강팀 상대로도 밀리지 않는지 보여준 한 판`,
+    comments: () => [
+      { text: `공수 밸런스가 진짜 교과서 수준으로 맞물려 돌아감` },
+      { text: `다음 빅매치에서도 이 전술 완성도 그대로 보여주길` },
     ],
   },
 ];

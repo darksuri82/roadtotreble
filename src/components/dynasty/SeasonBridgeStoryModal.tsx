@@ -103,6 +103,16 @@ export function resolveSeasonBridgeNarrative(params: {
     priorUclTitles,
   } = params;
 
+  const pickBridge = <T,>(arr: readonly T[], salt: string): T => {
+    const key = `${clubName}|${managerName}|${seasonNumber}|${finalLeagueRank}|${leagueLosses}|${salt}`;
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i += 1) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return arr[Math.abs(h) % arr.length];
+  };
+
   const isBackToBackIntoS3 =
     seasonNumber === 2 &&
     ((priorLeagueTitles >= 1 && finalLeagueRank === 1) ||
@@ -112,9 +122,31 @@ export function resolveSeasonBridgeNarrative(params: {
     return {
       mood: 'threepeat_tunnel',
       kicker: 'THE FINAL CHAPTER · 쓰리핏의 문턱',
-      title: '두 번의 정상, 이제 역사에 남을 3연패 라스트 댄스',
-      narration: `${clubName}은 두 시즌 연속 왕좌를 지켜내며 유럽 전역에 왕조의 위엄을 각인했습니다. 이제 ${managerName} 감독 앞에는 단 한 번의 시즌, 누구도 쉽게 범접할 수 없는 쓰리핏(3연패)의 문이 열렸습니다.`,
-      nextChapterHook: '마지막 오프시즌에서 세대교체와 전력을 가다듬고 시즌 3 라스트 댄스에 돌입합니다.',
+      title: pickBridge(
+        [
+          '두 번의 정상, 이제 역사에 남을 3연패 라스트 댄스',
+          '연패의 무게를 넘어 — 마지막 황금 장을 향해',
+          '전설까지 단 한 시즌, 쓰리핏의 터널이 열린다',
+          '두 해를 지배한 왕조, 마지막 정점을 겨냥하다',
+        ],
+        'tp-t',
+      ),
+      narration: pickBridge(
+        [
+          `${clubName}은 두 시즌 연속 왕좌를 지켜내며 유럽 전역에 왕조의 위엄을 각인했습니다. 이제 ${managerName} 감독 앞에는 단 한 번의 시즌, 누구도 쉽게 범접할 수 없는 쓰리핏(3연패)의 문이 열렸습니다.`,
+          `두 번의 우승은 우연이 아니었습니다. ${managerName} 감독의 ${clubName}은 이제 역사의 문턱에 서 있습니다 — 마지막 시즌까지 왕좌를 지켜낸다면 이 시대는 영원히 당신의 이름으로 기억될 것입니다.`,
+          `라커룸의 분위기는 그 어느 때보다 단단합니다. 두 시즌 연속 정상에 선 ${clubName} 앞에 남은 과제는 오직 하나, 전설적인 3연패의 완성입니다.`,
+        ],
+        'tp-n',
+      ),
+      nextChapterHook: pickBridge(
+        [
+          '마지막 오프시즌에서 세대교체와 전력을 가다듬고 시즌 3 라스트 댄스에 돌입합니다.',
+          '황금 세대의 마지막 질주를 위해 여름 정산과 전력 보강에 나섭니다.',
+          '시즌 3 최종장을 완벽히 준비하기 위한 마지막 오프시즌이 시작됩니다.',
+        ],
+        'tp-h',
+      ),
     };
   }
 
@@ -123,10 +155,38 @@ export function resolveSeasonBridgeNarrative(params: {
       mood: 'treble_ucl',
       kicker: isTreble ? 'IMMORTAL TREBLE · 유럽 완전 제패' : 'KINGS OF EUROPE · 빅이어의 밤',
       title: isTreble
-        ? '유럽 정상에 깃발을 꽂은 밤, 이제 전 유럽의 표적이 된다'
-        : '별빛 아래 들어 올린 빅이어, 왕좌를 지켜낼 시간',
-      narration: `${managerName} 감독이 이끈 ${clubName}은 축포가 터지는 밤 유럽 최정상에 우뚝 섰습니다. 하지만 정상을 지키는 일은 오르는 것보다 더 가혹합니다 — 이제 모든 강호가 당신의 전술을 연구하며 도전해 올 것입니다.`,
-      nextChapterHook: `시즌 ${seasonNumber + 1} 디펜딩 챔피언의 무게를 견뎌낼 여름 오프시즌이 시작됩니다.`,
+        ? pickBridge(
+            [
+              '유럽 정상에 깃발을 꽂은 밤, 이제 전 유럽의 표적이 된다',
+              '트레블의 환희가 채 가시기도 전에 — 방어전의 막이 오른다',
+              '모든 트로피를 품에 안은 왕조, 다음 시즌 시험대에 서다',
+            ],
+            'tr-t',
+          )
+        : pickBridge(
+            [
+              '별빛 아래 들어 올린 빅이어, 왕좌를 지켜낼 시간',
+              '유럽 최정상의 환호 뒤, 디펜딩 챔피언의 여름이 시작된다',
+              '빅이어의 주인공이 된 밤 — 이제 수성의 싸움이 열린다',
+            ],
+            'ucl-t',
+          ),
+      narration: pickBridge(
+        [
+          `${managerName} 감독이 이끈 ${clubName}은 축포가 터지는 밤 유럽 최정상에 우뚝 섰습니다. 하지만 정상을 지키는 일은 오르는 것보다 더 가혹합니다 — 이제 모든 강호가 당신의 전술을 연구하며 도전해 올 것입니다.`,
+          `화려한 퍼레이드와 박수갈채가 지나간 자리, ${clubName}의 다음 과제는 분명합니다. 유럽 챔피언이라는 이름값에 걸맞은 새 시즌 스쿼드를 다시 빚어낼 시간입니다.`,
+          `가장 높은 곳에서 내려다본 밤은 눈부셨지만, 경쟁 구단들은 이미 반격을 준비하고 있습니다. ${managerName} 감독은 우승의 여운을 접고 곧바로 다음 시즌 설계에 착수합니다.`,
+        ],
+        'tr-n',
+      ),
+      nextChapterHook: pickBridge(
+        [
+          `시즌 ${seasonNumber + 1} 디펜딩 챔피언의 무게를 견뎌낼 여름 오프시즌이 시작됩니다.`,
+          `유럽 정상의 전력을 유지하며 시즌 ${seasonNumber + 1} 연속 우승에 도전합니다.`,
+          `우승 상금과 새 영입 전략으로 시즌 ${seasonNumber + 1} 왕좌 방어전에 돌입합니다.`,
+        ],
+        'tr-h',
+      ),
     };
   }
 
@@ -139,9 +199,31 @@ export function resolveSeasonBridgeNarrative(params: {
         : cupWon
           ? 'DOMESTIC DOUBLE · 국내 무대 평정'
           : `${leagueKoreanName} CHAMPIONS`,
-      title: '챔피언의 자격을 증명했다 — 더 높은 무대와 연패를 향해',
-      narration: `홈 구장을 가득 메운 환호 속에서 ${clubName}이 ${leagueKoreanName} 정상에 섰습니다. ${managerName} 감독의 축구가 옳았음을 증명한 지금, 시선은 자연스럽게 연패와 유럽 정복으로 향합니다.`,
-      nextChapterHook: `우승 상금을 발판 삼아 시즌 ${seasonNumber + 1} 왕조 방어전을 준비합니다.`,
+      title: pickBridge(
+        [
+          '챔피언의 자격을 증명했다 — 더 높은 무대와 연패를 향해',
+          `${leagueKoreanName} 왕좌를 거머쥔 밤, 시선은 다음 정상으로`,
+          '국내 무대를 평정한 저력, 이제 진정한 왕조를 세울 차례',
+          '우승 트로피는 끝이 아닌 출발선 — 연패의 여름이 열린다',
+        ],
+        'lg-t',
+      ),
+      narration: pickBridge(
+        [
+          `홈 구장을 가득 메운 환호 속에서 ${clubName}이 ${leagueKoreanName} 정상에 섰습니다. ${managerName} 감독의 축구가 옳았음을 증명한 지금, 시선은 자연스럽게 연패와 유럽 정복으로 향합니다.`,
+          `긴 레이스 끝에 ${leagueKoreanName} 우승컵이 ${clubName}의 품에 안겼습니다. 하지만 경쟁 팀들의 추격은 더 거세질 것이고, 진짜 시험은 시즌 ${seasonNumber + 1}부터 시작됩니다.`,
+          `시즌 내내 흔들리지 않았던 ${managerName} 감독의 지휘 아래 ${clubName}이 리그를 제패했습니다. 이제 우승 스쿼드의 핵심을 지키고 약점을 메우는 여름이 다가옵니다.`,
+        ],
+        'lg-n',
+      ),
+      nextChapterHook: pickBridge(
+        [
+          `우승 상금을 발판 삼아 시즌 ${seasonNumber + 1} 왕조 방어전을 준비합니다.`,
+          `재계약과 여름 보강을 거쳐 시즌 ${seasonNumber + 1} 더 큰 무대로 나아갑니다.`,
+          `챔피언의 전력을 다듬어 시즌 ${seasonNumber + 1} 연속 제패에 도전합니다.`,
+        ],
+        'lg-h',
+      ),
     };
   }
 
@@ -151,19 +233,68 @@ export function resolveSeasonBridgeNarrative(params: {
       kicker: uclRunnerUp || finalLeagueRank === 2 ? 'SO CLOSE · 한 끗 차의 결의' : 'CONTENDER · 정상 도약 예고',
       title:
         uclRunnerUp || finalLeagueRank === 2
-          ? '한 끗 차이로 놓친 정상, 다음 시즌 반드시 되찾는다'
-          : '유럽 무대의 발판을 마련했다 — 이제 우승을 겨냥할 때',
-      narration: `석양이 내려앉은 훈련장에서 ${managerName} 감독과 선수들은 지난 시즌의 아쉬움을 조용히 되새깁니다. 우승에 필요한 마지막 퍼즐은 이미 선명합니다.`,
-      nextChapterHook: `여름 오프시즌 유스 콜업과 정밀 보강으로 시즌 ${seasonNumber + 1} 정상 탈환에 나섭니다.`,
+          ? pickBridge(
+              [
+                '한 끗 차이로 놓친 정상, 다음 시즌 반드시 되찾는다',
+                '손끝을 스친 우승컵 — 아쉬움을 연료로 다시 달린다',
+                '준우승의 밤을 기억하며, 마지막 퍼즐을 맞출 여름',
+              ],
+              'nm2-t',
+            )
+          : pickBridge(
+              [
+                '유럽 무대의 발판을 마련했다 — 이제 우승을 겨냥할 때',
+                '상위권 안착을 넘어, 다음 시즌엔 트로피를 정조준한다',
+                '가능성을 증명한 시즌, 이제 한 단계 더 도약할 시간',
+              ],
+              'nm4-t',
+            ),
+      narration: pickBridge(
+        [
+          `석양이 내려앉은 훈련장에서 ${managerName} 감독과 선수들은 지난 시즌의 아쉬움을 조용히 되새깁니다. 우승에 필요한 마지막 퍼즐은 이미 선명합니다.`,
+          `충분히 경쟁력을 보여줬지만, 가장 높은 자리에 오르기엔 결정적인 한 방이 모자랐습니다. ${clubName}의 여름은 그 간격을 지우는 시간으로 채워질 것입니다.`,
+          `상위권의 치열한 공기를 몸으로 익힌 시즌이었습니다. ${managerName} 감독은 냉정한 전력 점검 끝에 다음 시즌 정상 도전을 선언합니다.`,
+        ],
+        'nm-n',
+      ),
+      nextChapterHook: pickBridge(
+        [
+          `여름 오프시즌 유스 콜업과 정밀 보강으로 시즌 ${seasonNumber + 1} 정상 탈환에 나섭니다.`,
+          `부족했던 포지션을 채우고 시즌 ${seasonNumber + 1} 우승 경쟁의 중심으로 뛰어듭니다.`,
+          `재정 정산과 영입 전략을 가다듬어 시즌 ${seasonNumber + 1} 반격을 시작합니다.`,
+        ],
+        'nm-h',
+      ),
     };
   }
 
   return {
     mood: 'rebuild',
     kicker: 'REBUILDING · 새벽 전술실의 다짐',
-    title: '뼈아픈 시즌을 거름 삼아, 대대적 리빌딩으로 반격한다',
-    narration: `빗방울이 떨어지는 터치라인을 뒤로하고, ${clubName}의 새벽 전술실에 불이 켜집니다. 흔들렸던 시즌은 끝났습니다 — ${managerName} 감독은 젊은 피와 과감한 개편으로 완전히 다른 팀을 예고합니다.`,
-    nextChapterHook: `시즌 ${seasonNumber + 1} 대반전을 향한 여름 리빌딩을 시작합니다.`,
+    title: pickBridge(
+      [
+        '뼈아픈 시즌을 거름 삼아, 대대적 리빌딩으로 반격한다',
+        '흔들린 시즌은 끝났다 — 새 판을 짜는 여름의 결단',
+        '시련 뒤에 찾아온 전환점, 완전히 다른 팀으로 돌아온다',
+      ],
+      'rb-t',
+    ),
+    narration: pickBridge(
+      [
+        `빗방울이 떨어지는 터치라인을 뒤로하고, ${clubName}의 새벽 전술실에 불이 켜집니다. 흔들렸던 시즌은 끝났습니다 — ${managerName} 감독은 젊은 피와 과감한 개편으로 완전히 다른 팀을 예고합니다.`,
+        `기대에 미치지 못했던 성적표는 쓰라리지만, 변화의 명분만큼은 분명해졌습니다. ${clubName}은 과감한 세대교체와 전술 재정비로 다음 시즌 반등을 노립니다.`,
+        `비판의 목소리가 커질수록 전술실의 불은 더 늦게까지 꺼지지 않습니다. ${managerName} 감독은 냉정하게 스쿼드를 해체하고 다시 조립할 준비를 마쳤습니다.`,
+      ],
+      'rb-n',
+    ),
+    nextChapterHook: pickBridge(
+      [
+        `시즌 ${seasonNumber + 1} 대반전을 향한 여름 리빌딩을 시작합니다.`,
+        `새로운 얼굴과 전술로 시즌 ${seasonNumber + 1} 명예 회복에 나섭니다.`,
+        `과감한 스쿼드 재편과 함께 시즌 ${seasonNumber + 1} 반격의 서막을 엽니다.`,
+      ],
+      'rb-h',
+    ),
   };
 }
 

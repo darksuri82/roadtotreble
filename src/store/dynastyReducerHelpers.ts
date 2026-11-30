@@ -71,6 +71,7 @@ import {
   generateYouthAcademyCandidates,
   insertPlayerIntoEmptySlot,
   isRivalClub,
+  isWorthyRivalBetrayal,
   OFFSEASON_SUMMER_MAX_ATTEMPTS,
   POSITION_SCOUT_COST_M,
   PRESEASON_ADAPTATION_MATCHES,
@@ -604,6 +605,11 @@ export function handleEnterDynastyOffseason(
         clubLeagueId: destEntry.leagueId,
         userLeagueId: season.leagueId,
         userLeagueStandings: season.standings,
+      }) &&
+      isWorthyRivalBetrayal({
+        playerOvr: move.ovr,
+        formerRecord: former,
+        transferKind: 'subsequent_rival_move',
       })
     ) {
       offseasonBetrayals.push({
@@ -826,7 +832,14 @@ export function handleOffseasonDecideExpiringContract(
         initialDestinationClubName: dest.club.name,
       });
 
-      if (dest.isRival) {
+      if (
+        dest.isRival &&
+        isWorthyRivalBetrayal({
+          playerOvr: departedPlayer.ovr,
+          formerRecord: formerRec,
+          transferKind: 'fa_departure',
+        })
+      ) {
         nextBetrayals.unshift({
           id: `betrayal-fa-s${off.targetSeasonNumber}-${departedPlayer.id}`,
           playerId: departedPlayer.id,
@@ -1007,6 +1020,11 @@ export function handleOffseasonDecideBigClubBid(
       clubLeagueId: bid.buyingLeagueId,
       userLeagueId: state.season.leagueId,
       userLeagueStandings: state.season.standings,
+    }) &&
+    isWorthyRivalBetrayal({
+      playerOvr: removed.removed.ovr,
+      formerRecord: formerRec,
+      transferKind: 'direct_sale',
     })
   ) {
     nextBetrayals.unshift({
@@ -1571,7 +1589,14 @@ export function handleOffseasonAttemptSummerTrade(
       initialDestinationClubName: clubOffer.club.name,
     });
     nextFormer[p.id] = rec;
-    if (tradedToRival && p.ovr >= 82) {
+    if (
+      tradedToRival &&
+      isWorthyRivalBetrayal({
+        playerOvr: p.ovr,
+        formerRecord: rec,
+        transferKind: 'trade',
+      })
+    ) {
       nextBetrayals.unshift({
         id: `betrayal-trade-s${off.targetSeasonNumber}-${p.id}`,
         playerId: p.id,

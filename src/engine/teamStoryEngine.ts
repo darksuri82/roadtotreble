@@ -1069,6 +1069,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `개인의 기량보다 11명의 연결이 먼저 빛났다 — 높은 조직력과 ${josa(tacticInfo.flavor, '으로/로')} 매 경기 주도권을 놓치지 않았다.`,
           `${josa(mgrLead, '와/과')} 선수단 시너지가 극대화되며, 실제 체감 전력이 스쿼드 평균을 훌쩍 뛰어넘었다.`,
           `물 흐르듯 이어지는 측면·중원 호흡이 가장 큰 무기였고, ${input.formation} 전형 안에서 완벽한 하모니를 이뤘다.`,
+          `패스 한 번의 템포까지 약속된 움직임으로 ${input.chemistry} 케미스트리의 위력을 매 라운드 증명해낸 팀이다.`,
+          `톱니바퀴처럼 맞물린 11인의 연계 플레이가 ${input.formation} 대형의 빈틈을 완벽히 메웠다.`,
+          `개별 선수들의 합을 훌쩍 뛰어넘는 응집력으로 경기 내내 일관된 ${josa(tacticInfo.flavor, '을/를')} 구현했다.`,
         ],
         `${seed}:s1:chem_machine`,
       );
@@ -1090,6 +1093,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `큰 무대일수록 더 차갑고 강했다 — ${josa(tacticInfo.flavor, '와/과')} 단단한 위닝 멘탈리티로 트로피 레이스를 지배했다.`,
           `개막부터 피날레까지 우승 후보의 품격을 잃지 않았고, ${input.formation} 대형 위에서 완벽한 경기 운영을 선보였다.`,
           `경쟁 팀들에게 틈을 주지 않는 꾸준함과 승부처 결정력으로 구단의 황금기를 활짝 열어젖힌 팀이다.`,
+          `한 번 잡은 주도권을 놓지 않는 냉정한 경기력으로 ${input.formation} 우승 공식을 완성했다.`,
+          `강팀과의 정면 승부에서도 흔들리지 않은 배짱과 ${josa(tacticInfo.phrase, '이/가')} 정상 등극의 열쇠가 됐다.`,
+          `위기 관리 능력과 폭발력을 동시에 갖춘 완성형 스쿼드로 시즌 내내 우승권의 기준을 제시했다.`,
         ],
         `${seed}:s1:dynasty`,
       );
@@ -1117,6 +1123,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
             ? `${mgrLead}에 ${coachTag}의 디테일이 더해지며, ${input.formation} ${josa(tacticInfo.phrase, '이/가')} 한층 날카롭게 다듬어진 팀이다.`
             : `${traitInfo ? `${traitInfo.vibe} ` : ''}${input.formation} ${josa(tacticInfo.phrase, '와/과')} ${josa(rotationNote, '으로/로')} 자기만의 팀 색깔을 선명하게 각인시켰다.`,
           `화려한 개인 전술보다 짜임새 있는 구조로 답을 찾았다 — ${input.formation} 대형의 균형감과 ${josa(tacticInfo.flavor, '이/가')} 돋보인 시즌이었다.`,
+          `전술판 위의 설계가 그대로 그라운드에 옮겨진 팀으로, ${josa(rotationNote, '와/과')} ${josa(tacticInfo.phrase, '이/가')} 깔끔한 시너지를 냈다.`,
+          `상대 맞춤형 대응과 ${input.formation} 라인 간격 유지로 시즌 내내 기복 적은 안정감을 보여줬다.`,
+          `선수 개개인의 장점을 ${josa(mgrLead, '으로/로')} 한데 묶어내며 뚜렷한 전술 정체성을 구축한 시즌이었다.`,
         ],
         `${seed}:s1:tactical`,
       );
@@ -1137,6 +1146,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${joinPair(attackDuo[0], attackDuo[1])} 공격 듀오가 최전방에서 호흡을 맞추며 ${input.formation} ${tacticInfo.phrase}의 파괴력을 극대화한 팀이다.`,
           `상대 수비를 양옆으로 찢어놓은 ${joinPair(attackDuo[0], attackDuo[1])} 콤비가 ${tacticInfo.flavor}의 마침표를 책임졌다.`,
           `최전방에서 찰떡 호흡을 자랑한 ${joinPair(attackDuo[0], attackDuo[1])}의 결정력이 ${input.formation} 전술에 날개를 달아줬다.`,
+          `서로의 공간을 열어주며 득점을 합작한 ${joinPair(attackDuo[0], attackDuo[1])} 투톱 라인이 매 라운드 상대 골문을 위협했다.`,
         );
       }
       if (midfieldAxis.length >= 2) {
@@ -1144,18 +1154,21 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `${joinPair(midfieldAxis[0], midfieldAxis[1])} 중원 콤비가 경기의 템포를 쥐고 흔들며 ${input.formation} ${tacticInfo.phrase}에 생기를 불어넣었다.`,
           `허리에서 중심을 잡은 ${joinPair(midfieldAxis[0], midfieldAxis[1])}의 안정감 위에 ${josa(mgrLead, '이/가')} 자연스럽게 얹힌 팀이다.`,
           `공수 전환의 나침반 역할을 해낸 ${joinPair(midfieldAxis[0], midfieldAxis[1])} 듀오가 경기의 주도권을 단단히 틀어쥐었다.`,
+          `중원 싸움에서 좀처럼 밀리지 않았던 ${joinPair(midfieldAxis[0], midfieldAxis[1])} 라인이 팀 전체의 리듬을 지휘했다.`,
         );
       }
       if (defenseLine.length >= 2) {
         subPool.push(
           `${joinPair(defenseLine[0], defenseLine[1])}의 탄탄한 후방 지지대 덕분에 ${input.formation} ${josa(tacticInfo.phrase, '을/를')} 자신 있게 밀어붙일 수 있었던 팀이다.`,
           `뒷문을 든든히 지킨 ${joinPair(defenseLine[0], defenseLine[1])} 수비 축이 공격진의 과감한 전진을 뒷받침했다.`,
+          `위험 지역을 빈틈없이 차단한 ${joinPair(defenseLine[0], defenseLine[1])}의 호흡이 승점 관리의 버팀목이 됐다.`,
         );
       }
       if (trio.length >= 3) {
         subPool.push(
           `${trio[0]}·${trio[1]}·${trio[2]} 삼각 편대가 공수의 뼈대를 세우고, ${josa(tacticInfo.flavor, '으로/로')} 매 경기 주도권을 쥔 팀이다.`,
           `${trio[0]}에서 ${trio[1]}, 그리고 ${josa(trio[2], '으로/로')} 이어지는 척추 라인이 ${input.formation} 축구의 완성도를 끌어올렸다.`,
+          `${trio[0]}·${trio[1]}·${trio[2]}로 이어진 핵심 삼각축이 공수 전환마다 날카로운 결을 만들어냈다.`,
         );
       }
       s1 = pickVariant(
@@ -1186,6 +1199,8 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
           `승부처마다 해결사로 나선 ${leadAce}의 존재감과 ${josa(tacticInfo.flavor, '이/가')} 조화를 이룬 시즌이었다.`,
           `팀이 답을 찾을 때마다 앞장선 ${leadAce}의 클래스가 ${input.formation} 스쿼드 전체에 확신을 불어넣었다.`,
           `${leadAce}의 꾸준한 퍼포먼스 위에 ${tacticInfo.phrase}의 조직력을 정교하게 얹으며 안정적인 시즌을 치렀다.`,
+          `결정적인 순간마다 경기의 균형을 깬 ${leadAce}의 영향력이 ${input.formation} 전형 속에서 유독 빛났다.`,
+          `공수 전반에 안정감을 불어넣은 ${leadAce}의 활약과 ${josa(mgrLead, '이/가')} 어우러져 단단한 시즌을 완성했다.`,
         ],
         `${seed}:s1:ace`,
       );

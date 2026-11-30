@@ -208,6 +208,7 @@ import {
 import {
   buildFormerUserPlayerRecord,
   isRivalClub,
+  isWorthyRivalBetrayal,
 } from '../engine/offseasonEngine';
 import type {
   DynastyHallOfFameEntry,
@@ -3473,7 +3474,14 @@ function executeBidirectionalTrade(params: {
         initialDestinationClubName: partnerClub.name,
       });
       nextFormer[sp.id] = rec;
-      if (movedToRival && sp.ovr >= 82) {
+      if (
+        movedToRival &&
+        isWorthyRivalBetrayal({
+          playerOvr: sp.ovr,
+          formerRecord: rec,
+          transferKind: 'trade',
+        })
+      ) {
         newBetrayals.push({
           id: `betrayal-trade-s${curSeasonNum}-r${season.currentRound}-${sp.id}`,
           playerId: sp.id,

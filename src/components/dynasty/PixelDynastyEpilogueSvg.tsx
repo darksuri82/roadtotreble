@@ -167,17 +167,18 @@ function Trophy({ variant, x, y, s = 1 }: { variant: PixelTrophyVariant; x: numb
   return <Px rects={trophyData(variant).rects} x={x} y={y} s={s} />;
 }
 
-/** Ordered 2-row pixel dither seam between two horizontal sky/turf bands. */
+/** Ordered fine-pixel dither seam (1px native on 560x236) between horizontal sky/turf bands. */
 function DitherSeam({ y, upper, lower, x0 = 0, x1 = 280 }: { y: number; upper: string; lower: string; x0?: number; x1?: number }) {
   const cells: number[] = [];
-  for (let x = x0; x < x1; x += 4) cells.push(x);
+  for (let x = x0; x < x1; x += 2) cells.push(x);
   return (
     <g>
       {cells.map((x) => (
         <g key={x}>
-          <rect x={x} y={y - 1} width={2} height={1} fill={lower} />
-          <rect x={x + 2} y={y} width={2} height={1} fill={upper} />
-          <rect x={x + 1} y={y - 2} width={1} height={1} fill={lower} opacity={0.6} />
+          <rect x={x} y={y - 1} width={0.5} height={0.5} fill={lower} opacity={0.55} />
+          <rect x={x} y={y - 0.5} width={1} height={0.5} fill={lower} />
+          <rect x={x + 1} y={y} width={1} height={0.5} fill={upper} />
+          <rect x={x + 1.5} y={y + 0.5} width={0.5} height={0.5} fill={upper} opacity={0.55} />
         </g>
       ))}
     </g>
@@ -206,9 +207,9 @@ function Stars({ seed, n, yMax, x0 = 0, x1 = 280, colors = ['#e2e8f0', '#fde68a'
   colors?: readonly string[];
 }) {
   const rnd = lcg(seed);
-  const stars = Array.from({ length: n }, (_, i) => ({
-    x: Math.floor(x0 + rnd() * (x1 - x0)),
-    y: Math.floor(1 + rnd() * yMax),
+  const stars = Array.from({ length: Math.round(n * 1.4) }, (_, i) => ({
+    x: Math.floor((x0 + rnd() * (x1 - x0)) * 2) / 2,
+    y: Math.floor((1 + rnd() * yMax) * 2) / 2,
     big: rnd() > 0.86,
     c: colors[i % colors.length],
     cls: ['dynEpi-tw1', 'dynEpi-tw2', 'dynEpi-tw3', ''][i % 4],
@@ -218,18 +219,18 @@ function Stars({ seed, n, yMax, x0 = 0, x1 = 280, colors = ['#e2e8f0', '#fde68a'
       {stars.map((s, i) =>
         s.big ? (
           <g key={i} className={s.cls || undefined}>
-            <rect x={s.x} y={s.y - 1} width={1} height={3} fill={s.c} />
-            <rect x={s.x - 1} y={s.y} width={3} height={1} fill={s.c} />
+            <rect x={s.x} y={s.y - 0.5} width={0.5} height={1.5} fill={s.c} />
+            <rect x={s.x - 0.5} y={s.y} width={1.5} height={0.5} fill={s.c} />
           </g>
         ) : (
-          <rect key={i} x={s.x} y={s.y} width={1} height={1} fill={s.c} className={s.cls || undefined} opacity={0.85} />
+          <rect key={i} x={s.x} y={s.y} width={0.5} height={0.5} fill={s.c} className={s.cls || undefined} opacity={0.85} />
         ),
       )}
     </g>
   );
 }
 
-/** Stadium crowd pixels (heads / scarves / camera flashes). */
+/** Fine-pixel stadium crowd (1px native on 560x236: dense heads, scarves, camera flashes). */
 function Crowd({
   seed,
   x,
@@ -251,25 +252,25 @@ function Crowd({
 }) {
   const rnd = lcg(seed);
   const dots: { x: number; y: number; c: string }[] = [];
-  for (let yy = y; yy < y + h; yy += 2) {
-    const off = ((yy - y) / 2) % 2 === 0 ? 0 : 1;
-    for (let xx = x + off; xx < x + w; xx += 2) {
+  for (let yy = y; yy < y + h; yy += 1) {
+    const off = (yy - y) % 2 === 0 ? 0 : 0.5;
+    for (let xx = x + off; xx < x + w; xx += 1.5) {
       if (rnd() > density) continue;
       dots.push({ x: xx, y: yy, c: colors[Math.floor(rnd() * colors.length)] });
     }
   }
   const fl = Array.from({ length: flashes }, () => ({
-    x: Math.floor(x + rnd() * w),
-    y: Math.floor(y + rnd() * h),
+    x: Math.floor((x + rnd() * w) * 2) / 2,
+    y: Math.floor((y + rnd() * h) * 2) / 2,
     cls: rnd() > 0.5 ? 'dynEpi-tw1' : 'dynEpi-tw2',
   }));
   return (
     <g>
       {dots.map((d, i) => (
-        <rect key={i} x={d.x} y={d.y} width={1} height={1} fill={d.c} />
+        <rect key={i} x={d.x} y={d.y} width={0.5} height={0.5} fill={d.c} />
       ))}
       {fl.map((f, i) => (
-        <rect key={`f-${i}`} x={f.x} y={f.y} width={1} height={1} fill="#ffffff" className={f.cls} />
+        <rect key={`f-${i}`} x={f.x} y={f.y} width={0.5} height={0.5} fill="#ffffff" className={f.cls} />
       ))}
     </g>
   );
@@ -517,7 +518,7 @@ function Confetti({ seed, n, x0, x1, y0, y1, colors }: {
   return (
     <g>
       {bits.map((b, i) => (
-        <rect key={i} x={b.x} y={b.y} width={b.tall ? 1 : 2} height={b.tall ? 2 : 1} fill={b.c} className={b.cls} />
+        <rect key={i} x={b.x} y={b.y} width={b.tall ? 0.5 : 1} height={b.tall ? 1 : 0.5} fill={b.c} className={b.cls} />
       ))}
     </g>
   );
@@ -532,15 +533,15 @@ function Rain({ seed, n, color = '#93c5fd', opacity = 0.35, cls = 'dynEpi-rain' 
 }) {
   const rnd = lcg(seed);
   const drops = Array.from({ length: n }, () => ({
-    x: Math.floor(rnd() * 284),
-    y: Math.floor(rnd() * 120) - 8,
+    x: Math.floor(rnd() * 568) / 2,
+    y: Math.floor(rnd() * 240) / 2 - 8,
   }));
   return (
     <g className={cls} opacity={opacity}>
       {drops.map((d, i) => (
         <g key={i}>
-          <rect x={d.x} y={d.y} width={1} height={3} fill={color} />
-          <rect x={d.x - 1} y={d.y + 3} width={1} height={2} fill={color} />
+          <rect x={d.x} y={d.y} width={0.5} height={2.5} fill={color} />
+          <rect x={d.x - 0.5} y={d.y + 2.5} width={0.5} height={2} fill={color} />
         </g>
       ))}
     </g>
@@ -550,9 +551,9 @@ function Rain({ seed, n, color = '#93c5fd', opacity = 0.35, cls = 'dynEpi-rain' 
 function Snow({ seed, n, cls = 'dynEpi-snow' }: { seed: string; n: number; cls?: string }) {
   const rnd = lcg(seed);
   const flakes = Array.from({ length: n }, () => ({
-    x: Math.floor(rnd() * 280),
-    y: Math.floor(rnd() * 116),
-    big: rnd() > 0.8,
+    x: Math.floor(rnd() * 560) / 2,
+    y: Math.floor(rnd() * 232) / 2,
+    big: rnd() > 0.82,
   }));
   return (
     <g className={cls}>
@@ -561,8 +562,8 @@ function Snow({ seed, n, cls = 'dynEpi-snow' }: { seed: string; n: number; cls?:
           key={i}
           x={f.x}
           y={f.y}
-          width={f.big ? 2 : 1}
-          height={f.big ? 2 : 1}
+          width={f.big ? 1 : 0.5}
+          height={f.big ? 1 : 0.5}
           fill="#f8fafc"
           opacity={f.big ? 0.9 : 0.7}
         />
@@ -582,8 +583,8 @@ function Embers({ seed, n, x0, x1, y0, y1, colors = ['#fb923c', '#fbbf24', '#ef4
 }) {
   const rnd = lcg(seed);
   const pts = Array.from({ length: n }, (_, i) => ({
-    x: Math.floor(x0 + rnd() * (x1 - x0)),
-    y: Math.floor(y0 + rnd() * (y1 - y0)),
+    x: Math.floor((x0 + rnd() * (x1 - x0)) * 2) / 2,
+    y: Math.floor((y0 + rnd() * (y1 - y0)) * 2) / 2,
     c: colors[i % colors.length],
     delay: `${(rnd() * 1.6).toFixed(2)}s`,
   }));
@@ -591,7 +592,7 @@ function Embers({ seed, n, x0, x1, y0, y1, colors = ['#fb923c', '#fbbf24', '#ef4
     <g>
       {pts.map((p, i) => (
         <g key={i} className="dynEpi-rise" style={{ animationDelay: p.delay }}>
-          <rect x={p.x} y={p.y} width={1} height={1} fill={p.c} />
+          <rect x={p.x} y={p.y} width={0.5} height={0.5} fill={p.c} />
         </g>
       ))}
     </g>
@@ -1390,7 +1391,7 @@ function SceneParade({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       {deckTrophies.map((v, i) => (
         <Trophy key={`${v}-${i}`} variant={v} x={[78, 106, 134, 162, 190][i] - 1} y={36} s={0.46} />
       ))}
-      <Px rects={mgr} x={200} y={48} s={0.56} />
+      <Px rects={mgr} x={200} y={50} s={0.5} />
       <Confetti seed={`pp-cf-${uid}`} n={40} x0={10} x1={270} y0={30} y1={100} colors={['#fde047', primary, '#ffffff', secondary, '#fb7185']} />
     </g>
   );
@@ -1490,7 +1491,7 @@ function SceneTrophyHall({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
         </g>
       )}
       <Shadow x={134} y={112} w={14} opacity={0.5} />
-      <Px rects={mgr} x={131} y={94} s={0.55} />
+      <Px rects={mgr} x={131} y={95} s={0.5} />
       <Embers seed={`th-dust-${uid}`} n={14} x0={10} x1={270} y0={20} y1={80} colors={['#fde68a', '#fbbf24', '#fef3c7']} />
     </g>
   );
@@ -1556,9 +1557,9 @@ function SceneBittersweet({ primary, secondary, mgrBack }: SceneCtx) {
       {/* Long shadow toward the camera */}
       <polygon points="134,100 150,100 162,118 122,118" fill="#020617" opacity={0.5} />
       {/* Manager, back to camera, facing the empty stand */}
-      <Px rects={rim} x={132} y={75} s={1.1} opacity={0.55} />
-      <Px rects={rim} x={134} y={75} s={1.1} opacity={0.55} />
-      <Px rects={mgrBack} x={133} y={76} s={1.1} />
+      <Px rects={rim} x={132} y={77} s={1} opacity={0.55} />
+      <Px rects={rim} x={134} y={77} s={1} opacity={0.55} />
+      <Px rects={mgrBack} x={133} y={78} s={1} />
     </g>
   );
 }
@@ -1734,7 +1735,7 @@ export function PixelDynastyEpilogueSvg({
 
   return (
     <svg
-      viewBox="0 0 280 118"
+      viewBox="0 0 560 236"
       role="img"
       aria-label={SCENE_LABEL[sceneId]}
       shapeRendering="crispEdges"
@@ -1742,18 +1743,22 @@ export function PixelDynastyEpilogueSvg({
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >
       <style>{STYLE_CSS}</style>
-      {sceneId === 'dynasty_genesis' && <SceneGenesis {...ctx} />}
-      {sceneId === 'dynasty_breakout' && <SceneBreakout {...ctx} />}
-      {sceneId === 'dynasty_youth_star' && <SceneYouthStar {...ctx} />}
-      {sceneId === 'dynasty_title_clash' && <SceneTitleClash {...ctx} />}
-      {sceneId === 'dynasty_rival_betrayal' && <SceneRivalBetrayal {...ctx} />}
-      {sceneId === 'dynasty_cup_night' && <SceneCupNight {...ctx} />}
-      {sceneId === 'dynasty_rebuild_winter' && <SceneRebuildWinter {...ctx} />}
-      {sceneId === 'dynasty_ucl_summit' && <SceneUclSummit {...ctx} />}
-      {sceneId === 'dynasty_threepeat_parade' && <SceneParade {...ctx} />}
-      {sceneId === 'dynasty_trophy_hall' && <SceneTrophyHall {...ctx} />}
-      {sceneId === 'dynasty_bittersweet_sunset' && <SceneBittersweet {...ctx} />}
-      {sceneId === 'dynasty_monument' && <SceneMonument {...ctx} />}
+      <g transform="scale(2)">
+        {sceneId === 'dynasty_genesis' && <SceneGenesis {...ctx} />}
+        {sceneId === 'dynasty_breakout' && <SceneBreakout {...ctx} />}
+        {sceneId === 'dynasty_youth_star' && <SceneYouthStar {...ctx} />}
+        {sceneId === 'dynasty_title_clash' && <SceneTitleClash {...ctx} />}
+        {sceneId === 'dynasty_rival_betrayal' && <SceneRivalBetrayal {...ctx} />}
+        {sceneId === 'dynasty_cup_night' && <SceneCupNight {...ctx} />}
+        {sceneId === 'dynasty_rebuild_winter' && <SceneRebuildWinter {...ctx} />}
+        {sceneId === 'dynasty_ucl_summit' && <SceneUclSummit {...ctx} />}
+        {sceneId === 'dynasty_threepeat_parade' && <SceneParade {...ctx} />}
+        {sceneId === 'dynasty_trophy_hall' && <SceneTrophyHall {...ctx} />}
+        {sceneId === 'dynasty_bittersweet_sunset' && <SceneBittersweet {...ctx} />}
+        {sceneId === 'dynasty_monument' && <SceneMonument {...ctx} />}
+      </g>
+      <rect x={0} y={0} width={560} height={3} fill="#02040a" opacity={0.55} />
+      <rect x={0} y={233} width={560} height={3} fill="#02040a" opacity={0.65} />
     </svg>
   );
 }

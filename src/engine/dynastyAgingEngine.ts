@@ -1210,13 +1210,28 @@ export function executeMidSeasonWorldTransfers(params: {
 
   const checkRival = (club: Club, leagueId: LeagueId): boolean => {
     const str = (club.att + club.mid + club.def) / 3;
-    if (str >= 82.5) return true;
     if (leagueId === userLeagueId) {
+      if (str >= 82.5) return true;
       const idx = userLeagueStandings.findIndex((r) => r.teamId === club.id);
-      if (idx !== -1 && idx < 6) return true;
-      if (str >= 79.5) return true;
+      const row = idx !== -1 ? userLeagueStandings[idx] : undefined;
+      if (idx !== -1 && idx < 3 && (row?.played ?? 0) >= 8 && str >= 80.5) {
+        return true;
+      }
+      return false;
     }
-    return false;
+    return str >= 84.0;
+  };
+
+  const isWorthyFormerStar = (playerOvr: number, rec: FormerUserPlayerRecord): boolean => {
+    const icon = Boolean(rec.wasYouthGraduate || rec.wasAwakenedByUser);
+    const stint =
+      icon ||
+      rec.appearances >= 15 ||
+      rec.goals + rec.assists >= 8 ||
+      rec.cleanSheets >= 8 ||
+      (rec.wonTrophyWithUser && rec.appearances >= 10);
+    if (!stint) return false;
+    return icon ? playerOvr >= 82 : playerOvr >= 85;
   };
 
   const allClubRefs: ClubSlotRef[] = [
@@ -1312,7 +1327,7 @@ export function executeMidSeasonWorldTransfers(params: {
     });
 
     const formerRec = formerUserPlayers[incoming.id];
-    if (formerRec && buyer.isRival) {
+    if (formerRec && buyer.isRival && isWorthyFormerStar(incoming.ovr, formerRec)) {
       rivalBetrayals.push({
         id: `betrayal-mid-s${seasonNumber}-r${round}-${incoming.id}`,
         playerId: incoming.id,
@@ -1333,20 +1348,22 @@ export function executeMidSeasonWorldTransfers(params: {
     }
   };
 
-  // Priority dramatic pass: check if any former user-club player on a non-rival club can be poached by a rival!
+  // Priority dramatic pass: occasionally check if a high-profile former star on a non-rival club is poached by a true rival
   const formerIds = Object.keys(formerUserPlayers);
-  if (formerIds.length > 0 && rng() < 0.55) {
+  if (formerIds.length > 0 && rng() < 0.22) {
     for (const seller of allClubRefs) {
       if (seller.isRival) continue;
       const sRoster = seller.rostersRef[seller.club.id] ?? [];
-      const formerStar = sRoster.find(
-        (p) =>
-          Boolean(formerUserPlayers[p.id]) &&
+      const formerStar = sRoster.find((p) => {
+        const rec = formerUserPlayers[p.id];
+        return (
+          Boolean(rec) &&
           !userOwnedIds.has(p.id) &&
           !retiredSet.has(p.id) &&
           !isPlayerRetiringLocked(p) &&
-          p.ovr >= 81,
-      );
+          isWorthyFormerStar(p.ovr, rec)
+        );
+      });
       if (!formerStar) continue;
       const rivalBuyers = allClubRefs
         .filter(

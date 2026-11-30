@@ -1133,8 +1133,10 @@ export function buildExpiringContractsList(params: {
 }
 
 /**
- * Determines whether a destination club counts as a Rival Club for our club
- * (Top 6 in our league OR a major European UCL contender with avg rating >= 82.5).
+ * Determines whether a destination club genuinely counts as a Rival Club for our club:
+ * - Same league: true domestic powerhouse (strength >= 82.5) OR proven Top-3 title rival
+ *   (rank <= 3 after at least 8 rounds played AND strength >= 80.5 — never mid/lower-table clubs).
+ * - Other Big-5 league: elite European UCL superclub only (strength >= 84.0).
  */
 export function isRivalClub(params: {
   club: Club;
@@ -1145,15 +1147,53 @@ export function isRivalClub(params: {
   const { club, clubLeagueId, userLeagueId, userLeagueStandings } = params;
   if (club.isUser) return false;
   const strength = (club.att + club.mid + club.def) / 3;
-  if (strength >= 82.5) return true;
   if (clubLeagueId === userLeagueId) {
+    if (strength >= 82.5) return true;
     if (userLeagueStandings && userLeagueStandings.length > 0) {
       const idx = userLeagueStandings.findIndex((r) => r.teamId === club.id);
-      if (idx !== -1 && idx < 6) return true;
+      const row = idx !== -1 ? userLeagueStandings[idx] : undefined;
+      if (idx !== -1 && idx < 3 && (row?.played ?? 0) >= 8 && strength >= 80.5) {
+        return true;
+      }
     }
-    if (strength >= 79.5) return true;
+    return false;
   }
-  return false;
+  return strength >= 84.0;
+}
+
+/**
+ * Checks whether a former user player moving to a rival club is genuinely dramatic enough
+ * to warrant a SHOCK RIVAL MOVE headline (filters out low-impact squad/bench moves).
+ */
+export function isWorthyRivalBetrayal(params: {
+  playerOvr: number;
+  formerRecord: FormerUserPlayerRecord;
+  transferKind: 'fa_departure' | 'direct_sale' | 'trade' | 'subsequent_rival_move';
+}): boolean {
+  const { playerOvr, formerRecord, transferKind } = params;
+  const isHomegrownOrAwakened = Boolean(
+    formerRecord.wasYouthGraduate || formerRecord.wasAwakenedByUser,
+  );
+  const hasMeaningfulStint =
+    isHomegrownOrAwakened ||
+    formerRecord.appearances >= 15 ||
+    formerRecord.goals + formerRecord.assists >= 8 ||
+    formerRecord.cleanSheets >= 8 ||
+    (formerRecord.wonTrophyWithUser && formerRecord.appearances >= 10);
+
+  if (!hasMeaningfulStint) return false;
+
+  if (transferKind === 'trade') {
+    // Voluntary trades only make shock betrayal headlines for genuine franchise stars
+    const strongIconStint =
+      isHomegrownOrAwakened ||
+      formerRecord.appearances >= 18 ||
+      formerRecord.goals + formerRecord.assists >= 12;
+    if (!strongIconStint) return false;
+    return isHomegrownOrAwakened ? playerOvr >= 84 : playerOvr >= 87;
+  }
+
+  return isHomegrownOrAwakened ? playerOvr >= 82 : playerOvr >= 85;
 }
 
 /**
@@ -1200,11 +1240,11 @@ export function findFaDestinationClub(params: {
       userLeagueId,
       userLeagueStandings,
     });
-    const sameLeagueBonus = leagueId === userLeagueId ? 3.5 : 0;
+    const sameLeagueBonus = leagueId === userLeagueId ? 3.0 : 0;
     const score =
       strength * 0.7 +
       upgradeNeed * 2.2 +
-      (rival ? 4.5 : 0) +
+      (rival ? 2.5 : 0) +
       sameLeagueBonus +
       rng() * 5;
     candidates.push({ club, leagueId, score, isRival: rival });
