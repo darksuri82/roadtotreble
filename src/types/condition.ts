@@ -56,7 +56,10 @@ export interface InjuryReturnNotification {
   slotLabel?: string;
 }
 
-export type ManagerEventCategory = 'press_conference' | 'locker_room';
+export type ManagerEventCategory =
+  | 'press_conference'
+  | 'locker_room'
+  | 'commercial';
 
 export type ManagerEventTargetScope = 'team' | 'position_group' | 'player';
 
@@ -84,7 +87,10 @@ export type ManagerEventTriggerType =
   | 'transfer_rumor'
   | 'title_race'
   | 'unbeaten_run'
-  | 'comeback_win';
+  | 'comeback_win'
+  | 'commercial_opportunity';
+
+export type CommercialNewsTone = 'positive' | 'mixed' | 'scandal' | 'deficit';
 
 export interface ManagerEventChoiceEffect {
   targetMoraleDelta?: number;
@@ -94,6 +100,14 @@ export interface ManagerEventChoiceEffect {
   secondaryGroup?: PositionGroupId;
   secondaryGroupDelta?: number;
   frozenReliefBonus?: number;
+  /** v11.4.0: Deferred offseason settlement cash impact (€M, signed; never applied to mid-season transferCashM) */
+  deferredCashDeltaM?: number;
+  /** v11.4.0: Season matchday/ticket revenue modifier (€M, signed) */
+  ticketRevenueDeltaM?: number;
+  /** v11.4.0: Optional news headline template triggered in [뉴스 · 여론] */
+  newsHeadlineTemplate?: string;
+  /** v11.4.0: Editorial tone for commercial news reaction */
+  newsTone?: CommercialNewsTone;
   reactionText: string;
 }
 
@@ -106,6 +120,8 @@ export interface ManagerEventChoiceDef {
   quote: string;
   riskTier?: ManagerChoiceRiskTier;
   riskLabel?: string;
+  /** v11.4.0: Concise commercial financial/risk preview tag shown on choice card */
+  previewCashTag?: string;
   successChance?: number; // 0..1, omitted => deterministic success
   successEffect: ManagerEventChoiceEffect;
   failEffect?: ManagerEventChoiceEffect;
@@ -117,6 +133,8 @@ export interface ManagerEventTemplate {
   targetScope: ManagerEventTargetScope;
   positionGroup?: PositionGroupId;
   trigger: ManagerEventTriggerType;
+  /** v11.4.0: Explicit pixel scene override (used by commercial/sponsor scenarios) */
+  sceneIdOverride?: ManagerEventSceneId;
   title: string;
   speakerLabel: string;
   prompt: string;
@@ -137,7 +155,16 @@ export type ManagerEventSceneId =
   | 'celebration_locker'
   | 'team_bus_away'
   | 'video_analysis_room'
-  | 'medical_rehab_room';
+  | 'medical_rehab_room'
+  // v11.4.0: 8 high-density (360x144) Club Commercial / Sponsor / Investment scenes
+  | 'commercial_boardroom'
+  | 'commercial_sponsor_wall'
+  | 'commercial_stadium_vip'
+  | 'commercial_megastore'
+  | 'commercial_ott_studio'
+  | 'commercial_finance_desk'
+  | 'commercial_concert_pitch'
+  | 'commercial_tour_stage';
 
 export interface ManagerEventPlayerMatchStat {
   playerId: string;
@@ -213,6 +240,13 @@ export interface ManagerEventResolution {
   riskSucceeded: boolean;
   reactionText: string;
   outcomes: ManagerEventOutcomeItem[];
+  /** v11.4.0: Deferred offseason cash impact (€M, signed) */
+  deferredCashDeltaM?: number;
+  /** v11.4.0: Matchday/ticket revenue impact (€M, signed) */
+  ticketRevenueDeltaM?: number;
+  /** v11.4.0: News cue metadata for [뉴스 · 여론] */
+  commercialNewsHeadline?: string;
+  commercialNewsTone?: CommercialNewsTone;
 }
 
 export interface ManagerEventsState {

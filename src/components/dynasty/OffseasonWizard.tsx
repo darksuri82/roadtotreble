@@ -599,17 +599,17 @@ export function OffseasonWizard() {
               <div className="flex items-center gap-1.5">
                 <Coins className="w-4 h-4 text-emerald-400 shrink-0" />
                 <h2 className="text-sm font-extrabold text-white">
-                  직전 시즌 재정 정산 · 우승 상금 & 유지비
+                  직전 시즌 재정 정산 · 상금 · 티켓 · 경영
                 </h2>
                 <InfoHelpButton
-                  title="Step 2 · 우승 상금 · 재계약/FA 이탈 · 수석 코치"
+                  title="Step 2 · 3대 구단 수익 · 재계약/FA 이탈 · 수석 코치"
                   align="left"
                   guideTab="legacy"
                   items={[
-                    '리그 순위·자국 컵·UCL 상금이 대폭 상향되어 우승팀에게 두둑한 생존 자금이 지급됩니다.',
-                    '대신 매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 모두 재계약하면 여름 실탄이 빠듯해져 선택과 집중이 필요합니다.',
-                    '성골 유스(3시즌 내내)·21세 이하/OVR 80 이하 원석·팀 유일 GK는 재계약 면제 보호 대상이며, 직접 키워 각성시킨 선수는 충성도 -30% 할인을 받습니다.',
-                    'FA로 떠나보낸 선수는 증발하지 않고 5대 리그 경쟁 구단에 실제 입단해 다음 시즌 적으로 돌아옵니다!',
+                    '대회 상금(리그·컵·UCL 리그 페이즈+토너먼트) + 홈 구장 티켓·관중 흥행 수익 + 시즌 중 경영·스폰서 이연 손익이 한 번에 정산됩니다.',
+                    '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
+                    '매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 성골 유스·21세 이하/OVR 80 이하·유일 GK는 면제 보호됩니다.',
+                    '직접 키워 각성시킨 선수는 유지비 50% 감면 + 재계약 충성도 -30% 할인을 받습니다.',
                   ]}
                 />
               </div>
@@ -632,22 +632,139 @@ export function OffseasonWizard() {
                     +€{off.finance.cupPrizeM}M
                   </strong>
                 </div>
-                <div className="flex justify-between text-slate-300">
-                  <span>UEFA 챔피언스리그 상금</span>
+                <div className="flex justify-between gap-2 text-slate-300">
+                  <span className="truncate">
+                    UEFA 챔피언스리그 상금
+                    {off.finance.uclPrizeM > 0 &&
+                    typeof off.finance.uclLeaguePhaseBonusM === 'number' &&
+                    typeof off.finance.uclKnockoutPrizeM === 'number' ? (
+                      <span className="ml-1 text-[10.5px] text-slate-400">
+                        (LP {off.finance.uclLeaguePhaseBonusM} + 토너먼트 {off.finance.uclKnockoutPrizeM})
+                      </span>
+                    ) : null}
+                  </span>
                   <strong
                     className={
                       off.finance.uclPrizeM > 0
-                        ? 'text-emerald-300'
-                        : 'text-slate-500'
+                        ? 'text-emerald-300 shrink-0'
+                        : 'text-slate-500 shrink-0'
                     }
                   >
                     +€{off.finance.uclPrizeM}M
                   </strong>
                 </div>
                 <div className="flex justify-between text-[11.5px] font-bold text-emerald-200/90 pt-0.5">
-                  <span>총 상금 합계</span>
+                  <span>대회 상금 소계</span>
                   <span>+€{off.finance.totalPrizeM}M</span>
                 </div>
+
+                {/* v11.4.0 Matchday / Ticket Revenue Row */}
+                {typeof off.finance.matchdayRevenueM === 'number' &&
+                  off.finance.matchdayRevenueM > 0 && (
+                    <div className="rounded-lg border border-amber-400/25 bg-amber-500/8 px-2.5 py-2 space-y-1">
+                      <div className="flex justify-between text-amber-200 font-bold">
+                        <span>🎟️ 티켓 · 관중 흥행 수익</span>
+                        <strong className="text-emerald-300">
+                          +€{off.finance.matchdayRevenueM}M
+                        </strong>
+                      </div>
+                      {off.finance.matchdayBreakdown && (
+                        <div className="text-[10.5px] text-slate-300/90 leading-relaxed break-keep">
+                          평균 관중률 {off.finance.matchdayBreakdown.avgAttendancePct}% · 홈 매진{' '}
+                          {off.finance.matchdayBreakdown.selloutCount}회 · 빅매치 +€
+                          {off.finance.matchdayBreakdown.bigMatchBonusM}M · 화력{' '}
+                          {off.finance.matchdayBreakdown.attackEntertainmentBonusM >= 0
+                            ? `+€${off.finance.matchdayBreakdown.attackEntertainmentBonusM}M`
+                            : `-€${Math.abs(off.finance.matchdayBreakdown.attackEntertainmentBonusM)}M`}{' '}
+                          · 스타 +€{off.finance.matchdayBreakdown.starPowerBonusM}M
+                          {off.finance.matchdayBreakdown.commercialTicketDeltaM !== 0 && (
+                            <span
+                              className={
+                                off.finance.matchdayBreakdown.commercialTicketDeltaM > 0
+                                  ? ' text-emerald-300'
+                                  : ' text-rose-300'
+                              }
+                            >
+                              {' '}
+                              · 경영{' '}
+                              {off.finance.matchdayBreakdown.commercialTicketDeltaM > 0
+                                ? `+€${off.finance.matchdayBreakdown.commercialTicketDeltaM}M`
+                                : `-€${Math.abs(off.finance.matchdayBreakdown.commercialTicketDeltaM)}M`}
+                            </span>
+                          )}
+                          {off.finance.matchdayBreakdown.squadIdentityPenaltyM < 0 &&
+                            off.finance.matchdayBreakdown.squadIdentityPenaltyReason && (
+                              <span className="block text-rose-300 font-semibold mt-0.5">
+                                ⚠ {off.finance.matchdayBreakdown.squadIdentityPenaltyReason}
+                              </span>
+                            )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                {/* v11.4.0 Deferred Commercial / Sponsor / Investment P&L Row */}
+                {((off.finance.commercialDecisionLogs?.length ?? 0) > 0 ||
+                  (off.finance.commercialRevenueM ?? 0) !== 0) && (
+                  <div
+                    className={`rounded-lg border px-2.5 py-2 space-y-1 ${
+                      (off.finance.commercialRevenueM ?? 0) >= 0
+                        ? 'border-sky-500/25 bg-sky-500/8'
+                        : 'border-rose-500/35 bg-rose-500/10'
+                    }`}
+                  >
+                    <div className="flex justify-between font-bold">
+                      <span className="text-slate-200">
+                        💼 스폰서 · 구단 경영 이연 정산 (
+                        {off.finance.commercialDecisionLogs?.length ?? 0}건)
+                      </span>
+                      <strong
+                        className={
+                          (off.finance.commercialRevenueM ?? 0) > 0
+                            ? 'text-emerald-300'
+                            : (off.finance.commercialRevenueM ?? 0) < 0
+                              ? 'text-rose-300'
+                              : 'text-slate-400'
+                        }
+                      >
+                        {(off.finance.commercialRevenueM ?? 0) >= 0
+                          ? `+€${off.finance.commercialRevenueM ?? 0}M`
+                          : `-€${Math.abs(off.finance.commercialRevenueM ?? 0)}M`}
+                      </strong>
+                    </div>
+                    {off.finance.commercialDecisionLogs &&
+                      off.finance.commercialDecisionLogs.length > 0 && (
+                        <div className="space-y-0.5 pt-0.5 border-t border-slate-800/70">
+                          {off.finance.commercialDecisionLogs.map((log) => (
+                            <div
+                              key={log.id}
+                              className="flex items-center justify-between gap-2 text-[10.5px] text-slate-300"
+                            >
+                              <span className="truncate">
+                                {log.round}R · {log.eventTitle}
+                              </span>
+                              <span
+                                className={`shrink-0 font-bold ${
+                                  log.deferredCashDeltaM > 0
+                                    ? 'text-emerald-300'
+                                    : log.deferredCashDeltaM < 0
+                                      ? 'text-rose-300'
+                                      : 'text-slate-400'
+                                }`}
+                              >
+                                {log.deferredCashDeltaM > 0
+                                  ? `+€${log.deferredCashDeltaM}M`
+                                  : log.deferredCashDeltaM < 0
+                                    ? `-€${Math.abs(log.deferredCashDeltaM)}M`
+                                    : '€0M'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                  </div>
+                )}
+
                 <div className="border-t border-slate-800 my-1.5" />
                 <div className="flex justify-between text-slate-300">
                   <span>16인 스쿼드 유지비 (직전 시즌 기준 18%)</span>
@@ -679,7 +796,7 @@ export function OffseasonWizard() {
                   >
                     +€{off.finance.netOffseasonCashM}M
                     {off.finance.wasDeficit
-                      ? ' (유지비 초과 · 적자 0M 보호)'
+                      ? ' (적자 0M 하한 보호)'
                       : ''}
                   </span>
                 </div>
@@ -689,6 +806,14 @@ export function OffseasonWizard() {
                     +€{off.finance.carryOverCashBeforeM}M
                   </strong>
                 </div>
+                {(off.finance.commercialDeficitDeductedFromCarryM ?? 0) > 0 && (
+                  <div className="flex justify-between text-xs text-rose-300">
+                    <span>경영 투자 적자 이월금 차감</span>
+                    <strong>
+                      -€{off.finance.commercialDeficitDeductedFromCarryM}M
+                    </strong>
+                  </div>
+                )}
                 <div className="flex justify-between text-xs text-slate-400">
                   <span>정산 직후 시작 자금 (이월 상한 €400M)</span>
                   <strong className="text-slate-200">

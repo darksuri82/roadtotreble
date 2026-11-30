@@ -207,10 +207,14 @@ import {
 } from '../engine/dynastyAgingEngine';
 import {
   buildFormerUserPlayerRecord,
+  computeSeasonMatchdayRevenue,
   isRivalClub,
   isWorthyRivalBetrayal,
 } from '../engine/offseasonEngine';
 import type {
+  CommercialDecisionLog,
+  CommercialNewsCue,
+  DepartedCorePlayerRecord,
   DynastyHallOfFameEntry,
   DynastySeasonNumber,
   GlobalDynastySubmitResult,
@@ -665,6 +669,8 @@ interface PostUserMatchUpdateResult {
   pendingPremonitionAlerts: AwakeningPremonitionAlertItem[];
   playerAdaptationMatches: Record<string, number>;
   storyCrisisLog: SeasonStoryCrisisLog;
+  commercialEventsTriggeredCount: number;
+  matchesSinceLastCommercialEvent: number;
 }
 
 function mergePostMatchUpdatesToSeason(
@@ -685,6 +691,8 @@ function mergePostMatchUpdatesToSeason(
     pendingPremonitionAlerts: postCond.pendingPremonitionAlerts,
     playerAdaptationMatches: postCond.playerAdaptationMatches,
     storyCrisisLog: postCond.storyCrisisLog,
+    commercialEventsTriggeredCount: postCond.commercialEventsTriggeredCount,
+    matchesSinceLastCommercialEvent: postCond.matchesSinceLastCommercialEvent,
   };
 }
 
@@ -703,6 +711,8 @@ function applyPostUserMatchConditionAndEvents(params: {
   teamName?: string;
   managerName?: string;
   allowEventTrigger?: boolean;
+  isStoryMode?: boolean;
+  dynastyUsedCommercialIds?: string[];
   liveSubs?: LiveSubRecord[];
   halftimeSubIds?: string[];
 }): PostUserMatchUpdateResult {
@@ -721,6 +731,8 @@ function applyPostUserMatchConditionAndEvents(params: {
     teamName = season.clubs.find((c) => c.id === USER_CLUB_ID)?.name ?? '우리 팀',
     managerName = DEFAULT_MANAGER_NAME,
     allowEventTrigger = true,
+    isStoryMode = false,
+    dynastyUsedCommercialIds = [],
     liveSubs = [],
     halftimeSubIds = [],
   } = params;
@@ -758,6 +770,8 @@ function applyPostUserMatchConditionAndEvents(params: {
       pendingPremonitionAlerts: prevPremonitionAlerts,
       playerAdaptationMatches: prevAdaptationMatches,
       storyCrisisLog: prevCrisisLog,
+      commercialEventsTriggeredCount: season.commercialEventsTriggeredCount ?? 0,
+      matchesSinceLastCommercialEvent: season.matchesSinceLastCommercialEvent ?? 0,
     };
   }
 
@@ -1182,7 +1196,15 @@ function applyPostUserMatchConditionAndEvents(params: {
     recentUnbeatenStreak: nextUnbeatenStreak,
   };
 
-  // Trigger a non-repeating press conference / locker room event if allowed & no higher-priority alert blocks it
+  let nextCommercialCount = season.commercialEventsTriggeredCount ?? 0;
+  let nextMatchesSinceCommercial = (season.matchesSinceLastCommercialEvent ?? 0) + 1;
+  // Double guard: NEVER allow commercial events in Story Mode (neither explicit flag nor Story budget/run markers)
+  const isActuallyStoryMode =
+    Boolean(isStoryMode) ||
+    (season.budgetState?.capM ?? 0) >= 9000 ||
+    Boolean(season.runId?.startsWith('story-'));
+
+  // Trigger a non-repeating press conference / locker room / commercial event if allowed & no higher-priority alert blocks it
   if (
     allowEventTrigger &&
     !nextEventsState.activeEvent &&
@@ -1216,6 +1238,11 @@ function applyPostUserMatchConditionAndEvents(params: {
       lastMatchMomPlayerId: momPlayerId,
       lastMatchRatings: ratingsByPlayerId,
       recentInjuryJustOccurred: userCondUpdate.newInjuries.length > 0,
+      allowCommercialEvents: !isActuallyStoryMode,
+      commercialEventsTriggeredCount: nextCommercialCount,
+      matchesSinceLastCommercialEvent: nextMatchesSinceCommercial,
+      dynastyUsedCommercialIds,
+      matchesPlayed: totalUserMatchesPlayed,
     });
     if (picked) {
       nextEventsState = {
@@ -1225,6 +1252,10 @@ function applyPostUserMatchConditionAndEvents(params: {
         activeEvent: picked,
         lastResolution: null,
       };
+      if (picked.category === 'commercial') {
+        nextCommercialCount += 1;
+        nextMatchesSinceCommercial = 0;
+      }
     }
   }
 
@@ -1241,6 +1272,8 @@ function applyPostUserMatchConditionAndEvents(params: {
     pendingPremonitionAlerts: nextPendingPremonitionAlerts,
     playerAdaptationMatches: nextAdaptationMatches,
     storyCrisisLog: nextStoryCrisisLog,
+    commercialEventsTriggeredCount: nextCommercialCount,
+    matchesSinceLastCommercialEvent: nextMatchesSinceCommercial,
   };
 }
 
@@ -1257,6 +1290,8 @@ function simulateFullSingleRound(
     teamName?: string;
     managerName?: string;
     allowEventTrigger?: boolean;
+    isStoryMode?: boolean;
+    dynastyUsedCommercialIds?: string[];
   },
 ): SeasonState {
   const nextRound = season.currentRound + 1;
@@ -1482,6 +1517,8 @@ function simulateFullSingleRound(
     teamName: options?.teamName,
     managerName: options?.managerName,
     allowEventTrigger: options?.allowEventTrigger ?? false,
+    isStoryMode: options?.isStoryMode,
+    dynastyUsedCommercialIds: options?.dynastyUsedCommercialIds,
   });
 
   return mergePostMatchUpdatesToSeason(interimSeason, postCond);
@@ -1542,6 +1579,8 @@ function syncCupAfterRound(params: {
   teamName?: string;
   managerName?: string;
   allowEventTrigger?: boolean;
+  isStoryMode?: boolean;
+  dynastyUsedCommercialIds?: string[];
 }): SeasonState {
   const {
     season,
@@ -1556,6 +1595,8 @@ function syncCupAfterRound(params: {
     teamName,
     managerName,
     allowEventTrigger = false,
+    isStoryMode = false,
+    dynastyUsedCommercialIds = [],
   } = params;
   if (!season.cup || season.cup.completed) return season;
 
@@ -1681,6 +1722,8 @@ function syncCupAfterRound(params: {
         teamName,
         managerName,
         allowEventTrigger,
+        isStoryMode,
+        dynastyUsedCommercialIds,
       });
       current = mergePostMatchUpdatesToSeason(interimCupSeason, postCond);
     } else {
@@ -2430,6 +2473,8 @@ function commitLiveMatchResult(
       teamName: state.userClub.name,
       managerName: state.manager.name,
       allowEventTrigger: true,
+      isStoryMode: Boolean(state.storyMode),
+      dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
@@ -2510,6 +2555,8 @@ function commitLiveMatchResult(
       teamName: state.userClub.name,
       managerName: state.manager.name,
       allowEventTrigger: true,
+      isStoryMode: Boolean(state.storyMode),
+      dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
@@ -2680,6 +2727,8 @@ function commitLiveMatchResult(
     teamName: state.userClub.name,
     managerName: state.manager.name,
     allowEventTrigger: true,
+    isStoryMode: Boolean(state.storyMode),
+    dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
     liveSubs: halftime.liveSubs,
   });
 
@@ -3448,12 +3497,20 @@ function executeBidirectionalTrade(params: {
     delete nextAwakeningProgress[pid];
   }
 
-  // v11.2.0: Track departed user players & rival betrayal events across Dynasty
+  // v11.2.0 + v11.4.0: Track departed user players, rival betrayals & squad continuity/churn
   let nextDynastyForTrade = state.dynasty;
   let nextSeasonBetrayals = season.rivalBetrayalEvents;
+  let nextSeasonTurnoverCount = season.seasonTurnoverCount ?? 0;
+  let nextDepartedCorePlayers: DepartedCorePlayerRecord[] = [
+    ...(season.departedCorePlayers ?? []),
+  ];
   if (!state.storyMode && userSentPlayers.length > 0) {
     const curSeasonNum = (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as DynastySeasonNumber;
     const baseDyn = state.dynasty ?? createInitialDynastyState(state.draftLeaguePool);
+    const originalIdSet = new Set<string>([
+      ...(baseDyn.originalSquadIds ?? []),
+      ...(season.seasonOriginalSquadIds ?? []),
+    ]);
     const nextFormer = { ...baseDyn.formerUserPlayers };
     const newBetrayals: RivalBetrayalTransferEvent[] = [];
     const movedToRival = isRivalClub({
@@ -3462,7 +3519,24 @@ function executeBidirectionalTrade(params: {
       userLeagueId: season.leagueId,
       userLeagueStandings: season.standings,
     });
+    nextSeasonTurnoverCount += userSentPlayers.length;
     for (const sp of userSentPlayers) {
+      const isOrig = originalIdSet.has(sp.id);
+      if (
+        (isOrig || Boolean(sp.awakening) || sp.ovr >= 85) &&
+        !nextDepartedCorePlayers.some((d) => d.playerId === sp.id)
+      ) {
+        nextDepartedCorePlayers.push({
+          playerId: sp.id,
+          name: sp.name,
+          position: sp.position,
+          ovr: sp.ovr,
+          wasOriginal: isOrig,
+          wasAwakened: Boolean(sp.awakening),
+          departureKind: 'trade',
+          round: Math.max(1, season.currentRound),
+        });
+      }
       const rec = buildFormerUserPlayerRecord({
         player: sp,
         departedSeason: curSeasonNum,
@@ -3528,6 +3602,8 @@ function executeBidirectionalTrade(params: {
       aiRosters: nextAiRosters,
       otherLeagues: nextOtherLeagues,
       departedPlayerIds: nextDepartedPlayerIds,
+      seasonTurnoverCount: nextSeasonTurnoverCount,
+      departedCorePlayers: nextDepartedCorePlayers.slice(-16),
       allPlayerStats: nextStats,
       cupPlayerStats: nextCupStats,
       ucl: nextUcl,
@@ -4269,6 +4345,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         seasonNumber: 1,
         defendingChampionLeague: false,
         newsFeed: createInitialNewsFeedState(),
+        pendingCommercialRevenueM: 0,
+        commercialTicketDeltaM: 0,
+        commercialDecisionLogs: [],
+        commercialEventsTriggeredCount: 0,
+        matchesSinceLastCommercialEvent: 0,
+        pendingCommercialNews: [],
+        seasonOriginalSquadIds: [...state.starters, ...state.bench]
+          .filter((p): p is Player => p !== null)
+          .map((p) => p.id),
+        seasonTurnoverCount: 0,
+        departedCorePlayers: [],
       };
 
       return {
@@ -4276,7 +4363,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         phase: 'season',
         season,
         phase2Handoff: null,
-        dynasty: createInitialDynastyState(state.draftLeaguePool),
+        dynasty: createInitialDynastyState(state.draftLeaguePool, [
+          ...state.starters,
+          ...state.bench,
+        ]),
       };
     }
 
@@ -5932,6 +6022,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               teamName: state.userClub.name,
               managerName: state.manager.name,
               allowEventTrigger: true,
+              isStoryMode: Boolean(state.storyMode),
+              dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
             })
           : null;
 
@@ -5961,6 +6053,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: true,
+          isStoryMode: Boolean(state.storyMode),
+          dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
         });
         return {
           ...state,
@@ -5988,6 +6082,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: true,
+          isStoryMode: Boolean(state.storyMode),
+          dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
         },
       );
 
@@ -8155,19 +8251,98 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       if (!state.season) return state;
       const evState = state.season.managerEvents;
       if (!evState?.activeEvent) return state;
+      const activeEv = evState.activeEvent;
       const resolved = resolveManagerEventChoice({
-        event: evState.activeEvent,
+        event: activeEv,
         choiceId: action.payload.choiceId,
         starters: state.starters,
         bench: state.bench,
         conditionMap: state.season.playerConditions ?? {},
         currentTeamMorale: evState.teamMorale,
       });
+
+      // v11.4.0: Deferred commercial settlement — NEVER modifies mid-season `budgetState.transferCashM`!
+      let nextPendingCommercialM = state.season.pendingCommercialRevenueM ?? 0;
+      let nextCommercialTicketDeltaM = state.season.commercialTicketDeltaM ?? 0;
+      let nextCommercialLogs = state.season.commercialDecisionLogs ?? [];
+      let nextPendingCommercialNews = state.season.pendingCommercialNews ?? [];
+      let nextDynasty = state.dynasty;
+
+      if (activeEv.category === 'commercial' && !state.storyMode) {
+        const cashDelta = resolved.resolution.deferredCashDeltaM ?? 0;
+        const ticketDelta = resolved.resolution.ticketRevenueDeltaM ?? 0;
+        const tone = resolved.resolution.commercialNewsTone ?? (cashDelta < 0 ? 'deficit' : 'positive');
+        const comp: 'league' | 'cup' | 'ucl' =
+          state.phase === 'ucl' ? 'ucl' : 'league';
+        const roundNum =
+          comp === 'ucl'
+            ? (state.season.ucl?.leaguePhaseRound ?? 1)
+            : Math.max(1, state.season.currentRound);
+
+        nextPendingCommercialM += cashDelta;
+        nextCommercialTicketDeltaM += ticketDelta;
+
+        const parts: string[] = [];
+        if (cashDelta !== 0) {
+          parts.push(`오프시즌 ${cashDelta > 0 ? `+€${cashDelta}M` : `-€${Math.abs(cashDelta)}M`}`);
+        }
+        if (ticketDelta !== 0) {
+          parts.push(`티켓 ${ticketDelta > 0 ? `+€${ticketDelta}M` : `-€${Math.abs(ticketDelta)}M`}`);
+        }
+        if (parts.length === 0) parts.push('재정 변동 €0M (선수단·팬 보호)');
+
+        const logEntry: CommercialDecisionLog = {
+          id: `com-${activeEv.templateId}-r${roundNum}-${Date.now().toString(36)}`,
+          eventTitle: activeEv.title,
+          chosenLabel: resolved.resolution.chosenLabel,
+          round: roundNum,
+          competition: comp,
+          deferredCashDeltaM: cashDelta,
+          ticketRevenueDeltaM: ticketDelta,
+          wasRisky: resolved.resolution.wasRisky,
+          riskSucceeded: resolved.resolution.riskSucceeded,
+          tone,
+          summary: parts.join(' · '),
+        };
+        nextCommercialLogs = [...nextCommercialLogs, logEntry];
+
+        const newsCue: CommercialNewsCue = {
+          id: `cnews-${activeEv.templateId}-r${roundNum}`,
+          eventTitle: activeEv.title,
+          chosenLabel: resolved.resolution.chosenLabel,
+          headline:
+            resolved.resolution.commercialNewsHeadline ??
+            `${state.userClub.name}, '${activeEv.title}' 결정 확정`,
+          reactionText: resolved.resolution.reactionText,
+          deferredCashDeltaM: cashDelta,
+          ticketRevenueDeltaM: ticketDelta,
+          tone,
+          round: roundNum,
+          competition: comp,
+        };
+        nextPendingCommercialNews = [newsCue, ...nextPendingCommercialNews].slice(0, 6);
+
+        if (state.dynasty) {
+          const prevUsed = state.dynasty.usedCommercialEventIds ?? [];
+          if (!prevUsed.includes(activeEv.templateId)) {
+            nextDynasty = {
+              ...state.dynasty,
+              usedCommercialEventIds: [...prevUsed, activeEv.templateId],
+            };
+          }
+        }
+      }
+
       return {
         ...state,
+        ...(nextDynasty !== state.dynasty ? { dynasty: nextDynasty } : {}),
         season: {
           ...state.season,
           playerConditions: resolved.nextConditionMap,
+          pendingCommercialRevenueM: nextPendingCommercialM,
+          commercialTicketDeltaM: nextCommercialTicketDeltaM,
+          commercialDecisionLogs: nextCommercialLogs,
+          pendingCommercialNews: nextPendingCommercialNews,
           managerEvents: {
             ...evState,
             teamMorale: resolved.nextTeamMorale,
@@ -8550,6 +8725,21 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         !isUcl && s.lastUserMatch?.competition === 'cup'
           ? s.userMatchHistory[s.userMatchHistory.length - 1] ?? null
           : s.lastUserMatch;
+      const liveMatchday = computeSeasonMatchdayRevenue({
+        leagueMatches: s.userMatchHistory ?? [],
+        cupMatches: s.userCupMatchHistory ?? [],
+        uclMatches: s.userUclMatchHistory ?? [],
+        clubs: s.clubs,
+        standings: s.standings,
+        cup: s.cup,
+        ucl: s.ucl,
+        squad: [...state.starters, ...state.bench],
+        allPlayerStats: s.allPlayerStats,
+        seasonNumber: newsSeasonNumber,
+        commercialTicketDeltaM: s.commercialTicketDeltaM ?? 0,
+        seasonTurnoverCount: s.seasonTurnoverCount ?? 0,
+        departedCorePlayers: s.departedCorePlayers ?? [],
+      });
       const roundFeed = generateRoundNewsFeed({
         prevFeed: s.newsFeed,
         seasonNumber: newsSeasonNumber,
@@ -8581,6 +8771,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         youthGraduateIds: state.dynasty?.youthGraduateIds ?? [],
         dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
         fixtures: isUcl ? undefined : s.fixtures,
+        matchdayBreakdown: liveMatchday,
+        pendingCommercialNews: s.pendingCommercialNews ?? [],
+        seasonTurnoverCount: s.seasonTurnoverCount ?? 0,
+        departedCorePlayers: s.departedCorePlayers ?? [],
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
@@ -8601,6 +8795,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             dynastyUsedTemplateIds: state.dynasty?.usedNewsTemplateIds ?? [],
           });
       if (nextFeed === s.newsFeed) return state;
+      const publishedTopicKeys = new Set(
+        nextFeed.items.map((it) => it.topicKey).filter(Boolean),
+      );
+      const remainingCommercialNews = (s.pendingCommercialNews ?? []).filter(
+        (cue) => !publishedTopicKeys.has(`commercial-${cue.id}`),
+      );
       return {
         ...state,
         ...(state.dynasty && nextFeed.usedTemplateIds
@@ -8614,6 +8814,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         season: {
           ...s,
           newsFeed: nextFeed,
+          pendingCommercialNews: remainingCommercialNews,
         },
       };
     }
@@ -9947,6 +10148,40 @@ export function loadSavedGameState(): GameState {
         }
         if (!parsed.season.playerAdaptationMatches) {
           parsed.season.playerAdaptationMatches = {};
+        }
+        // Backfill v11.4.0 Club Economy & Squad Continuity fields for legacy saves (zero-breakage fallback)
+        if (typeof parsed.season.pendingCommercialRevenueM !== 'number') {
+          parsed.season.pendingCommercialRevenueM = 0;
+        }
+        if (typeof parsed.season.commercialTicketDeltaM !== 'number') {
+          parsed.season.commercialTicketDeltaM = 0;
+        }
+        if (!Array.isArray(parsed.season.commercialDecisionLogs)) {
+          parsed.season.commercialDecisionLogs = [];
+        }
+        if (typeof parsed.season.commercialEventsTriggeredCount !== 'number') {
+          parsed.season.commercialEventsTriggeredCount =
+            parsed.season.commercialDecisionLogs.length;
+        }
+        if (typeof parsed.season.matchesSinceLastCommercialEvent !== 'number') {
+          parsed.season.matchesSinceLastCommercialEvent = 0;
+        }
+        if (!Array.isArray(parsed.season.pendingCommercialNews)) {
+          parsed.season.pendingCommercialNews = [];
+        }
+        if (typeof parsed.season.seasonTurnoverCount !== 'number') {
+          parsed.season.seasonTurnoverCount =
+            (parsed.season.transferMarket?.history?.length ?? 0) +
+            (parsed.season.transferMarket?.tradeHistory?.reduce(
+              (sum, t) => sum + t.sentPlayers.length,
+              0,
+            ) ?? 0);
+        }
+        if (!Array.isArray(parsed.season.departedCorePlayers)) {
+          parsed.season.departedCorePlayers = [];
+        }
+        if (!Array.isArray(parsed.season.seasonOriginalSquadIds)) {
+          parsed.season.seasonOriginalSquadIds = Array.from(seenSquadIds);
         }
         // Migrate legacy v2.4 `user::${id}` stat keys into unified single-player keys & backfill clubStints
         parsed.season.allPlayerStats = normalizeLegacyPlayerStatsMap(

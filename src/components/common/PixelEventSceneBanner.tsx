@@ -83,7 +83,88 @@ export const SCENE_META: Record<
     icon: '🩺',
     accentClass: 'border-teal-400/45 bg-teal-950/85 text-teal-200',
   },
+  // v11.4.0: 8 high-density (360×144) Club Commercial / Sponsor / Investment scenes
+  commercial_boardroom: {
+    label: '구단 이사회 계약실',
+    icon: '🏛️',
+    accentClass: 'border-amber-400/50 bg-amber-950/85 text-amber-200',
+  },
+  commercial_sponsor_wall: {
+    label: '스폰서 공식 조인식',
+    icon: '🤝',
+    accentClass: 'border-sky-400/50 bg-sky-950/85 text-sky-200',
+  },
+  commercial_stadium_vip: {
+    label: '스타디움 VIP 스카이박스',
+    icon: '🏟️',
+    accentClass: 'border-emerald-400/50 bg-emerald-950/85 text-emerald-200',
+  },
+  commercial_megastore: {
+    label: '구단 공식 메가스토어',
+    icon: '👕',
+    accentClass: 'border-amber-300/50 bg-slate-900/90 text-amber-200',
+  },
+  commercial_ott_studio: {
+    label: '글로벌 미디어·OTT 촬영장',
+    icon: '🎬',
+    accentClass: 'border-violet-400/50 bg-violet-950/85 text-violet-200',
+  },
+  commercial_finance_desk: {
+    label: '구단 재무·투자 오피스',
+    icon: '📈',
+    accentClass: 'border-cyan-400/50 bg-cyan-950/85 text-cyan-200',
+  },
+  commercial_concert_pitch: {
+    label: '스타디움 콘서트 특설무대',
+    icon: '🎵',
+    accentClass: 'border-fuchsia-400/50 bg-fuchsia-950/85 text-fuchsia-200',
+  },
+  commercial_tour_stage: {
+    label: '해외 프리시즌 투어 무대',
+    icon: '✈️',
+    accentClass: 'border-indigo-400/50 bg-indigo-950/85 text-indigo-200',
+  },
 };
+
+/** 4x4 Bayer ordered dithering band for native 360x144 crispEdges pixel gradients */
+function BayerDitherBand({
+  x = 0,
+  y,
+  width = 360,
+  height,
+  fill,
+  density = 1,
+}: {
+  x?: number;
+  y: number;
+  width?: number;
+  height: number;
+  fill: string;
+  density?: 1 | 2 | 3;
+}) {
+  const stepX = density === 3 ? 2 : density === 2 ? 3 : 4;
+  const rects: { rx: number; ry: number }[] = [];
+  for (let row = 0; row < height; row += 2) {
+    const offset = (row % 4 === 0 ? 0 : Math.floor(stepX / 2));
+    for (let col = offset; col < width; col += stepX) {
+      rects.push({ rx: x + col, ry: y + row });
+    }
+  }
+  return (
+    <g>
+      {rects.map((r, i) => (
+        <rect
+          key={`${y}-${i}`}
+          x={r.rx}
+          y={r.ry}
+          width="1"
+          height="1"
+          fill={fill}
+        />
+      ))}
+    </g>
+  );
+}
 
 interface PixelEventSceneBannerProps {
   sceneId: ManagerEventSceneId;
@@ -851,6 +932,550 @@ function SceneBackgroundSvg({
           <rect x="0" y="48" width="160" height="1" fill="#2dd4bf" opacity="0.35" />
         </svg>
       );
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // v11.4.0: 8 High-Density Native 360×144 1px Pixel-Art Commercial Scenes
+    // (crispEdges · Bayer ordered dithering · zero fractional scaling · club colors)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    case 'commercial_boardroom':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Mahogany executive walls + Bayer ambient shading */}
+          <rect x="0" y="0" width="360" height="114" fill="#171210" />
+          <rect x="0" y="0" width="360" height="22" fill="#0f0b0a" />
+          <BayerDitherBand y={22} height={10} fill="#1f1713" density={2} />
+          {/* Vertical oak panelling */}
+          {[14, 30, 46, 62, 78, 282, 298, 314, 330, 346].map((wx) => (
+            <g key={`bw-${wx}`}>
+              <rect x={wx} y="16" width="1" height="96" fill="#29201b" />
+              <rect x={wx + 1} y="16" width="1" height="96" fill="#0e0a09" />
+            </g>
+          ))}
+          {/* Brass ceiling chandelier bar & warm lights */}
+          <rect x="74" y="6" width="212" height="3" fill="#78350f" />
+          <rect x="74" y="9" width="212" height="1" fill="#f59e0b" />
+          {[96, 146, 214, 264].map((lx) => (
+            <g key={`ch-${lx}`}>
+              <rect x={lx} y="10" width="10" height="4" fill="#fef08a" />
+              <rect x={lx + 2} y="11" width="6" height="2" fill="#ffffff" />
+              <polygon
+                points={`${lx - 4},14 ${lx + 14},14 ${lx + 30},114 ${lx - 20},114`}
+                fill="#fbbf24"
+                opacity="0.06"
+              />
+            </g>
+          ))}
+          {/* Panoramic Night Stadium Glass Window */}
+          <rect x="92" y="20" width="176" height="74" fill="#09101f" />
+          <rect x="94" y="22" width="172" height="36" fill="#0d1930" />
+          <BayerDitherBand x={94} y={22} width={172} height={14} fill="#070d1a" density={2} />
+          {/* Distant stadium bowl & floodlights */}
+          <rect x="108" y="34" width="18" height="4" fill="#fef9c3" />
+          <rect x="234" y="34" width="18" height="4" fill="#fef9c3" />
+          <rect x="94" y="54" width="172" height="14" fill="#17233a" />
+          <rect x="94" y="68" width="172" height="24" fill="#14532d" />
+          <rect x="94" y="76" width="172" height="1" fill="#dcfce7" opacity="0.45" />
+          <rect x="179" y="68" width="2" height="24" fill="#dcfce7" opacity="0.3" />
+          {/* Gold brass window mullions */}
+          <rect x="92" y="20" width="176" height="2" fill="#b45309" />
+          <rect x="92" y="92" width="176" height="2" fill="#b45309" />
+          <rect x="150" y="20" width="3" height="74" fill="#29201b" />
+          <rect x="207" y="20" width="3" height="74" fill="#29201b" />
+          {/* Left Club Crest Banner & Right Golden Trophy Alcove */}
+          <rect x="20" y="26" width="52" height="66" fill="#221915" />
+          <rect x="22" y="28" width="48" height="62" fill="#120e0c" />
+          <rect x="28" y="34" width="36" height="46" fill={primary} />
+          <rect x="34" y="42" width="24" height="26" fill={secondary} opacity="0.9" />
+          <rect x="40" y="48" width="12" height="14" fill={primary} />
+          <rect x="288" y="26" width="52" height="66" fill="#221915" />
+          <rect x="290" y="28" width="48" height="62" fill="#120e0c" />
+          {/* Pixel trophy & contract ledger shelves */}
+          <rect x="307" y="40" width="14" height="16" fill="#facc15" />
+          <rect x="304" y="43" width="3" height="8" fill="#eab308" />
+          <rect x="321" y="43" width="3" height="8" fill="#eab308" />
+          <rect x="309" y="56" width="10" height="5" fill="#b45309" />
+          <rect x="304" y="61" width="20" height="4" fill="#78350f" />
+          <rect x="296" y="72" width="36" height="2" fill="#44403c" />
+          <rect x="298" y="76" width="8" height="10" fill={primary} />
+          <rect x="308" y="77" width="8" height="9" fill="#38bdf8" />
+          <rect x="318" y="75" width="8" height="11" fill="#f59e0b" />
+          {/* Floor */}
+          <rect x="0" y="112" width="360" height="32" fill="#0d0a08" />
+          <rect x="0" y="112" width="360" height="1" fill="#92400e" opacity="0.6" />
+        </svg>
+      );
+
+    case 'commercial_sponsor_wall':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Press ceremony backdrop */}
+          <rect x="0" y="0" width="360" height="144" fill="#0a101d" />
+          <rect x="0" y="0" width="360" height="20" fill="#060a14" />
+          {/* Overhead light rig */}
+          {[42, 118, 180, 242, 318].map((lx) => (
+            <g key={`sw-l-${lx}`}>
+              <rect x={lx - 10} y="4" width="20" height="4" fill="#e0f2fe" />
+              <rect x={lx - 8} y="5" width="16" height="2" fill="#ffffff" />
+              <polygon
+                points={`${lx - 8},8 ${lx + 8},8 ${lx + 28},144 ${lx - 28},144`}
+                fill="#38bdf8"
+                opacity="0.06"
+              />
+            </g>
+          ))}
+          {/* Giant Branded Step-and-Repeat Sponsor Wall */}
+          <rect x="18" y="20" width="324" height="96" fill="#121d30" />
+          <BayerDitherBand x={18} y={20} width={324} height={12} fill="#0c1524" density={2} />
+          <rect x="18" y="20" width="324" height="5" fill={primary} />
+          <rect x="18" y="25" width="324" height="2" fill={secondary} />
+          <rect x="18" y="112" width="324" height="4" fill={primary} />
+          {/* Repeating 1px outlined sponsor logo tiles */}
+          {[32, 88, 144, 200, 256, 308].map((tx, colIdx) => (
+            <g key={`tile-${tx}`}>
+              {[34, 58, 82].map((ty, rowIdx) => {
+                const ox = rowIdx % 2 === 1 ? -12 : 0;
+                const xPos = tx + ox;
+                if (xPos < 22 || xPos + 40 > 338) return null;
+                return (
+                  <g key={`t-${colIdx}-${rowIdx}`}>
+                    <rect x={xPos} y={ty} width="40" height="15" fill="#0b1322" />
+                    <rect x={xPos + 1} y={ty + 1} width="38" height="13" fill="#182740" />
+                    <rect
+                      x={xPos + 4}
+                      y={ty + 5}
+                      width="10"
+                      height="5"
+                      fill={(colIdx + rowIdx) % 2 === 0 ? primary : '#f59e0b'}
+                    />
+                    <rect x={xPos + 17} y={ty + 5} width="18" height="2" fill="#e2e8f0" opacity="0.8" />
+                    <rect x={xPos + 17} y={ty + 9} width="12" height="2" fill={secondary} opacity="0.6" />
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+          {/* Side velvet stanchions & cameras */}
+          <rect x="0" y="20" width="18" height="124" fill="#090e18" />
+          <rect x="342" y="20" width="18" height="124" fill="#090e18" />
+          {/* Crisp 1px Cross Camera Flashes */}
+          {[
+            [44, 46, '#ffffff'],
+            [316, 42, '#e0f2fe'],
+            [74, 78, '#fef08a'],
+            [288, 72, '#ffffff'],
+          ].map(([fx, fy, col], i) => (
+            <g key={`fl-${i}`}>
+              <rect x={(fx as number) - 1} y={(fy as number) - 1} width="3" height="3" fill={col as string} />
+              <rect x={(fx as number) - 7} y={fy as number} width="15" height="1" fill={col as string} opacity="0.7" />
+              <rect x={fx as number} y={(fy as number) - 7} width="1" height="15" fill={col as string} opacity="0.7" />
+            </g>
+          ))}
+          {/* Red carpet floor */}
+          <rect x="0" y="116" width="360" height="28" fill="#141a28" />
+          <rect x="44" y="116" width="272" height="28" fill="#450a0a" opacity="0.65" />
+          <rect x="44" y="116" width="272" height="2" fill="#facc15" opacity="0.75" />
+        </svg>
+      );
+
+    case 'commercial_stadium_vip':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Night Stadium Sky + Bayer Dithering */}
+          <rect x="0" y="0" width="360" height="56" fill="#060c1a" />
+          <BayerDitherBand y={16} height={16} fill="#0c1830" density={1} />
+          <BayerDitherBand y={32} height={18} fill="#122444" density={2} />
+          {/* Twin Stadium Floodlight Towers */}
+          {[32, 304].map((fx) => (
+            <g key={`vip-fl-${fx}`}>
+              <rect x={fx} y="10" width="24" height="12" fill="#cbd5e1" />
+              <rect x={fx + 2} y="12" width="20" height="8" fill="#ffffff" />
+              <rect x={fx + 10} y="22" width="4" height="26" fill="#334155" />
+              <polygon
+                points={`${fx},22 ${fx + 24},22 ${fx + 62},120 ${fx - 38},120`}
+                fill="#bae6fd"
+                opacity="0.08"
+              />
+            </g>
+          ))}
+          {/* Giant Stadium Roof + Illuminated LED Naming Board */}
+          <rect x="64" y="18" width="232" height="24" fill="#0f172a" />
+          <rect x="66" y="20" width="228" height="20" fill="#1e293b" />
+          <rect x="70" y="23" width="220" height="14" fill={primary} />
+          <rect x="70" y="23" width="220" height="2" fill={secondary} />
+          <rect x="92" y="28" width="54" height="4" fill="#ffffff" opacity="0.9" />
+          <rect x="156" y="28" width="48" height="4" fill="#facc15" />
+          <rect x="214" y="28" width="54" height="4" fill="#ffffff" opacity="0.9" />
+          {/* Packed 2-Tier Stadium Stands with Micro Crowd Pixels */}
+          <rect x="0" y="46" width="360" height="46" fill="#111a2c" />
+          <rect x="0" y="68" width="360" height="3" fill={primary} opacity="0.85" />
+          <rect x="0" y="71" width="360" height="1" fill="#facc15" opacity="0.7" />
+          {Array.from({ length: 44 }).map((_, i) => {
+            const cx = 6 + i * 8;
+            const c1 = i % 3 === 0 ? primary : i % 2 === 0 ? secondary : '#94a3b8';
+            const c2 = i % 4 === 0 ? '#facc15' : i % 2 === 0 ? primary : '#cbd5e1';
+            return (
+              <g key={`vc-${i}`}>
+                <rect x={cx} y={50 + (i % 3) * 5} width="4" height="3" fill={c1} opacity="0.8" />
+                <rect x={cx + 2} y={75 + ((i + 1) % 3) * 4} width="4" height="3" fill={c2} opacity="0.75" />
+              </g>
+            );
+          })}
+          {/* Pitch visible below stands */}
+          <rect x="0" y="92" width="360" height="26" fill="#14532d" />
+          <rect x="0" y="96" width="360" height="6" fill="#166534" />
+          <rect x="0" y="100" width="360" height="1" fill="#f8fafc" opacity="0.65" />
+          {/* VIP Skybox Framing Pillars & Glass Balcony */}
+          <rect x="0" y="0" width="16" height="144" fill="#181412" />
+          <rect x="344" y="0" width="16" height="144" fill="#181412" />
+          <rect x="16" y="0" width="2" height="144" fill="#b45309" />
+          <rect x="342" y="0" width="2" height="144" fill="#b45309" />
+          {/* Balcony Glass Rail & Lounge Floor */}
+          <rect x="16" y="106" width="328" height="3" fill="#d97706" />
+          <rect x="16" y="109" width="328" height="14" fill="#38bdf8" opacity="0.12" />
+          <rect x="0" y="120" width="360" height="24" fill="#141110" />
+          <rect x="0" y="120" width="360" height="2" fill="#78350f" />
+        </svg>
+      );
+
+    case 'commercial_megastore':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Flagship Club Megastore Interior */}
+          <rect x="0" y="0" width="360" height="116" fill="#111827" />
+          <rect x="0" y="0" width="360" height="18" fill="#090d16" />
+          <BayerDitherBand y={18} height={10} fill="#182234" density={2} />
+          {/* Ceiling Track Spotlights */}
+          {[54, 126, 234, 306].map((sx) => (
+            <g key={`ms-l-${sx}`}>
+              <rect x={sx - 6} y="6" width="12" height="4" fill="#fde68a" />
+              <polygon
+                points={`${sx - 4},10 ${sx + 4},10 ${sx + 26},116 ${sx - 26},116`}
+                fill="#fef08a"
+                opacity="0.07"
+              />
+            </g>
+          ))}
+          {/* Top Club Store Header Strip */}
+          <rect x="116" y="14" width="128" height="18" fill="#0b1220" />
+          <rect x="116" y="14" width="128" height="3" fill={primary} />
+          <rect x="116" y="29" width="128" height="2" fill={secondary} />
+          <rect x="136" y="21" width="88" height="4" fill="#f8fafc" opacity="0.9" />
+          {/* Left & Right Illuminated Jersey Display Alcoves (4 Mannequin Kits!) */}
+          {[22, 82, 240, 300].map((kx, idx) => (
+            <g key={`kit-${kx}`}>
+              <rect x={kx} y="24" width="44" height="82" fill="#1a2438" />
+              <rect x={kx + 2} y="26" width="40" height="78" fill="#0d1422" />
+              <rect x={kx + 2} y="26" width="40" height="4" fill={idx % 2 === 0 ? primary : '#f59e0b'} />
+              {/* 1px Outlined Pixel Jersey on Display */}
+              <rect x={kx + 11} y="40" width="22" height="30" fill="#0a0d14" />
+              <rect x={kx + 7} y="41" width="5" height="11" fill={idx % 2 === 0 ? primary : secondary} />
+              <rect x={kx + 32} y="41" width="5" height="11" fill={idx % 2 === 0 ? primary : secondary} />
+              <rect x={kx + 12} y="41" width="20" height="28" fill={idx % 2 === 0 ? primary : secondary} />
+              {/* Pattern stripe */}
+              <rect x={kx + 18} y="41" width="8" height="28" fill={idx % 2 === 0 ? secondary : primary} opacity="0.85" />
+              {/* Price/Edition plaque */}
+              <rect x={kx + 10} y="78" width="24" height="6" fill="#1e293b" />
+              <rect x={kx + 13} y="80" width="18" height="2" fill="#facc15" />
+              {/* Folded scarves on lower shelf */}
+              <rect x={kx + 6} y="92" width="32" height="3" fill="#334155" />
+              <rect x={kx + 8} y="88" width="12" height="4" fill={primary} />
+              <rect x={kx + 22} y="88" width="12" height="4" fill={secondary} />
+            </g>
+          ))}
+          {/* Center Retro Heritage Showcase Wall */}
+          <rect x="138" y="38" width="84" height="68" fill="#162033" />
+          <rect x="140" y="40" width="80" height="64" fill="#0a101c" />
+          <rect x="144" y="44" width="72" height="2" fill="#facc15" opacity="0.7" />
+          <rect x="164" y="52" width="32" height="34" fill={primary} opacity="0.35" />
+          <rect x="172" y="58" width="16" height="22" fill={primary} />
+          <rect x="177" y="61" width="6" height="16" fill={secondary} />
+          {/* Polished retail floor */}
+          <rect x="0" y="114" width="360" height="30" fill="#0b101b" />
+          <rect x="0" y="114" width="360" height="2" fill="#334155" />
+          <BayerDitherBand y={118} height={14} fill="#131c2e" density={1} />
+        </svg>
+      );
+
+    case 'commercial_ott_studio':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Dark Documentary / Commercial Film Set */}
+          <rect x="0" y="0" width="360" height="114" fill="#0b0d17" />
+          <BayerDitherBand y={10} height={24} fill="#14182b" density={2} />
+          {/* Overhead Truss & Cinema Softbox Lights */}
+          <rect x="0" y="6" width="360" height="4" fill="#1e293b" />
+          {[62, 180, 298].map((lx) => (
+            <g key={`ott-l-${lx}`}>
+              <rect x={lx - 18} y="10" width="36" height="8" fill="#334155" />
+              <rect x={lx - 15} y="12" width="30" height="5" fill="#f8fafc" />
+              <polygon
+                points={`${lx - 15},17 ${lx + 15},17 ${lx + 46},114 ${lx - 46},114`}
+                fill="#c4b5fd"
+                opacity="0.07"
+              />
+            </g>
+          ))}
+          {/* Illuminated Backstage Locker / Interview Backdrop */}
+          <rect x="92" y="26" width="176" height="82" fill="#141b2d" />
+          <rect x="92" y="26" width="176" height="3" fill={primary} />
+          <rect x="92" y="29" width="176" height="1" fill="#a78bfa" />
+          {/* Glowing Neon Club Bars */}
+          <rect x="104" y="38" width="4" height="60" fill={primary} />
+          <rect x="252" y="38" width="4" height="60" fill={primary} />
+          <rect x="116" y="42" width="3" height="52" fill="#a78bfa" opacity="0.7" />
+          <rect x="241" y="42" width="3" height="52" fill="#a78bfa" opacity="0.7" />
+          {/* REC ● LIVE Indicator Monitor on Back Wall */}
+          <rect x="150" y="34" width="60" height="14" fill="#090d16" />
+          <rect x="156" y="38" width="6" height="6" fill="#ef4444" />
+          <rect x="166" y="39" width="36" height="4" fill="#f8fafc" opacity="0.85" />
+          {/* Left Cinema Camera Rig on Tripod */}
+          <rect x="26" y="54" width="36" height="22" fill="#1e293b" />
+          <rect x="28" y="56" width="32" height="18" fill="#0f172a" />
+          <rect x="62" y="58" width="12" height="14" fill="#334155" />
+          <rect x="74" y="60" width="4" height="10" fill="#38bdf8" opacity="0.8" />
+          <rect x="34" y="46" width="18" height="8" fill="#334155" />
+          <rect x="52" y="57" width="4" height="4" fill="#ef4444" />
+          {/* Tripod legs */}
+          <polygon points="42,76 46,76 30,126 26,126" fill="#334155" />
+          <polygon points="44,76 48,76 62,126 58,126" fill="#334155" />
+          <rect x="43" y="76" width="3" height="48" fill="#475569" />
+          {/* Right Boom Mic & Clapboard Prop */}
+          <polygon points="274,24 344,12 344,15 274,27" fill="#64748b" />
+          <rect x="262" y="21" width="16" height="8" fill="#334155" />
+          <rect x="264" y="23" width="12" height="4" fill="#94a3b8" />
+          {/* Studio Monitor Stack Right */}
+          <rect x="286" y="56" width="52" height="36" fill="#1e293b" />
+          <rect x="290" y="60" width="44" height="26" fill="#0f2942" />
+          <rect x="294" y="64" width="16" height="16" fill={primary} opacity="0.8" />
+          <rect x="314" y="66" width="16" height="3" fill="#38bdf8" />
+          <rect x="314" y="72" width="12" height="3" fill="#facc15" />
+          <rect x="304" y="92" width="16" height="24" fill="#0f172a" />
+          {/* Studio Floor with gaffer cables */}
+          <rect x="0" y="114" width="360" height="30" fill="#070910" />
+          <rect x="0" y="114" width="360" height="2" fill="#6d28d9" opacity="0.45" />
+          <rect x="38" y="124" width="66" height="2" fill="#facc15" opacity="0.5" />
+        </svg>
+      );
+
+    case 'commercial_finance_desk':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Modern Night Finance / CFO Office */}
+          <rect x="0" y="0" width="360" height="114" fill="#0a1220" />
+          <BayerDitherBand y={0} height={24} fill="#060b14" density={2} />
+          {/* City Skyline Night Window Left & Right */}
+          <rect x="14" y="16" width="96" height="82" fill="#070d1c" />
+          <rect x="250" y="16" width="96" height="82" fill="#070d1c" />
+          {[22, 42, 62, 84, 258, 278, 298, 320].map((bx, idx) => (
+            <g key={`sky-${bx}`}>
+              <rect
+                x={bx}
+                y={34 + (idx % 3) * 10}
+                width="16"
+                height={64 - (idx % 3) * 10}
+                fill="#13223f"
+              />
+              <rect x={bx + 3} y={40 + (idx % 3) * 10} width="3" height="3" fill="#fde047" opacity="0.8" />
+              <rect x={bx + 10} y={48 + (idx % 2) * 10} width="3" height="3" fill="#38bdf8" opacity="0.75" />
+              <rect x={bx + 3} y={60 + (idx % 2) * 8} width="3" height="3" fill="#fde047" opacity="0.65" />
+            </g>
+          ))}
+          <rect x="14" y="16" width="96" height="2" fill="#334155" />
+          <rect x="250" y="16" width="96" height="2" fill="#334155" />
+          {/* Center Giant Financial Telemetry & Candlestick Chart Wall */}
+          <rect x="118" y="14" width="124" height="86" fill="#0f1b2e" />
+          <rect x="120" y="16" width="120" height="82" fill="#08101c" />
+          <rect x="120" y="16" width="120" height="3" fill="#22d3ee" />
+          {/* Grid lines */}
+          {[32, 48, 64, 80].map((gy) => (
+            <rect key={`fg-${gy}`} x="124" y={gy} width="112" height="1" fill="#1e293b" />
+          ))}
+          {/* Pixel Candlestick Financial Bars */}
+          {[
+            [132, 64, 14, '#34d399'],
+            [144, 58, 16, '#34d399'],
+            [156, 62, 12, '#fb7185'],
+            [168, 50, 18, '#34d399'],
+            [180, 44, 20, '#34d399'],
+            [192, 48, 14, '#fb7185'],
+            [204, 38, 22, '#22d3ee'],
+            [216, 32, 24, '#34d399'],
+            [228, 28, 20, '#facc15'],
+          ].map(([cx, cy, ch, col], i) => (
+            <g key={`bar-${i}`}>
+              <rect x={(cx as number) + 3} y={(cy as number) - 5} width="1" height={(ch as number) + 10} fill={col as string} opacity="0.7" />
+              <rect x={cx as number} y={cy as number} width="7" height={ch as number} fill={col as string} />
+            </g>
+          ))}
+          {/* Club Badge Accent Top-Left of Monitor */}
+          <rect x="126" y="22" width="22" height="6" fill={primary} />
+          <rect x="152" y="23" width="28" height="4" fill="#94a3b8" opacity="0.6" />
+          {/* Floor */}
+          <rect x="0" y="112" width="360" height="32" fill="#070d17" />
+          <rect x="0" y="112" width="360" height="2" fill="#0e7490" opacity="0.55" />
+        </svg>
+      );
+
+    case 'commercial_concert_pitch':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Deep Concert Night Sky + Bayer Gradient */}
+          <rect x="0" y="0" width="360" height="66" fill="#09061a" />
+          <BayerDitherBand y={18} height={18} fill="#180c36" density={1} />
+          <BayerDitherBand y={36} height={24} fill="#26104a" density={2} />
+          {/* Vibrant Concert Laser Beams */}
+          <polygon points="48,14 58,14 148,144 96,144" fill="#ec4899" opacity="0.14" />
+          <polygon points="302,14 312,14 264,144 212,144" fill="#38bdf8" opacity="0.14" />
+          <polygon points="174,10 186,10 236,144 124,144" fill="#facc15" opacity="0.1" />
+          {/* Stadium Bowl & Lightstick Crowd */}
+          <rect x="0" y="54" width="360" height="36" fill="#120f24" />
+          {Array.from({ length: 44 }).map((_, i) => (
+            <g key={`glow-${i}`}>
+              <rect
+                x={6 + i * 8}
+                y={58 + (i % 4) * 7}
+                width="2"
+                height="2"
+                fill={i % 3 === 0 ? '#f472b6' : i % 2 === 0 ? '#38bdf8' : '#fde047'}
+              />
+            </g>
+          ))}
+          {/* Giant Center Concert Stage Truss */}
+          <rect x="78" y="20" width="204" height="6" fill="#334155" />
+          <rect x="78" y="20" width="6" height="84" fill="#334155" />
+          <rect x="276" y="20" width="6" height="84" fill="#334155" />
+          {/* Stage LED Giant Screen */}
+          <rect x="92" y="30" width="176" height="58" fill="#0f0a24" />
+          <rect x="94" y="32" width="172" height="54" fill="#1b1140" />
+          <rect x="94" y="32" width="172" height="3" fill="#ec4899" />
+          <rect x="94" y="83" width="172" height="3" fill="#38bdf8" />
+          {/* Pixel Equalizer Bars on Stage Screen */}
+          {[104, 118, 132, 146, 160, 174, 188, 202, 216, 230, 244].map((ex, i) => {
+            const h = 14 + ((i * 11) % 30);
+            return (
+              <rect
+                key={`eq-${ex}`}
+                x={ex}
+                y={80 - h}
+                width="8"
+                height={h}
+                fill={i % 3 === 0 ? primary : i % 2 === 0 ? '#ec4899' : '#38bdf8'}
+                opacity="0.85"
+              />
+            );
+          })}
+          {/* Pitch Floor & Stage Platform */}
+          <rect x="0" y="90" width="360" height="54" fill="#0f3d26" />
+          <rect x="64" y="96" width="232" height="20" fill="#1e1b2e" />
+          <rect x="64" y="96" width="232" height="3" fill="#facc15" />
+          <rect x="0" y="116" width="360" height="28" fill="#0a291a" />
+          <BayerDitherBand y={116} height={12} fill="#14532d" density={2} />
+        </svg>
+      );
+
+    case 'commercial_tour_stage':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Global Tour Twilight City Skyline + Bayer Dithering */}
+          <rect x="0" y="0" width="360" height="72" fill="#091129" />
+          <BayerDitherBand y={18} height={18} fill="#13224a" density={1} />
+          <BayerDitherBand y={36} height={24} fill="#1d3266" density={2} />
+          {/* Iconic Metropolis Skyline Silhouettes */}
+          {[
+            [12, 28, 22], [38, 18, 18], [62, 34, 24], [90, 22, 16],
+            [254, 20, 20], [278, 32, 22], [304, 16, 18], [326, 26, 24],
+          ].map(([bx, by, bw], idx) => (
+            <g key={`ts-${idx}`}>
+              <rect x={bx} y={by} width={bw} height={90 - by} fill="#0b1530" />
+              <rect x={bx + 3} y={by + 6} width="3" height="3" fill="#fde047" opacity="0.85" />
+              <rect x={bx + 10} y={by + 12} width="3" height="3" fill="#38bdf8" opacity="0.8" />
+              <rect x={bx + 4} y={by + 22} width="3" height="3" fill="#fde047" opacity="0.65" />
+            </g>
+          ))}
+          {/* Center Outdoor Global Fan Festival Stage Arch */}
+          <rect x="104" y="18" width="152" height="84" fill="#0f172a" />
+          <rect x="104" y="18" width="152" height="6" fill={primary} />
+          <rect x="104" y="24" width="152" height="2" fill={secondary} />
+          <rect x="110" y="30" width="140" height="66" fill="#132038" />
+          {/* Globe & Club Banner Graphic on Tour Stage */}
+          <rect x="122" y="38" width="116" height="12" fill={primary} opacity="0.9" />
+          <rect x="136" y="42" width="88" height="4" fill={secondary} />
+          <rect x="148" y="56" width="64" height="30" fill="#0b1322" />
+          <rect x="166" y="61" width="28" height="20" fill="#1d4ed8" opacity="0.7" />
+          <rect x="172" y="65" width="16" height="12" fill="#38bdf8" opacity="0.75" />
+          {/* Side Festival Flags in Club Colors */}
+          <rect x="86" y="28" width="3" height="76" fill="#94a3b8" />
+          <rect x="66" y="30" width="20" height="28" fill={primary} />
+          <rect x="70" y="36" width="12" height="14" fill={secondary} />
+          <rect x="271" y="28" width="3" height="76" fill="#94a3b8" />
+          <rect x="274" y="30" width="20" height="28" fill={primary} />
+          <rect x="278" y="36" width="12" height="14" fill={secondary} />
+          {/* Stage Deck & Cheering Overseas Fans */}
+          <rect x="0" y="102" width="360" height="42" fill="#0c1220" />
+          <rect x="84" y="102" width="192" height="8" fill={primary} opacity="0.8" />
+          <rect x="84" y="110" width="192" height="2" fill="#facc15" />
+          {Array.from({ length: 34 }).map((_, i) => (
+            <rect
+              key={`fan-${i}`}
+              x={10 + i * 10}
+              y={122 + (i % 3) * 5}
+              width="6"
+              height="6"
+              fill={i % 3 === 0 ? primary : i % 2 === 0 ? '#64748b' : secondary}
+              opacity="0.75"
+            />
+          ))}
+        </svg>
+      );
   }
 }
 
@@ -924,23 +1549,78 @@ function ForegroundDeskOverlay({
     );
   }
 
-  if (sceneId === 'club_boardroom') {
+  if (sceneId === 'club_boardroom' || sceneId === 'commercial_boardroom') {
     return (
       <svg
-        viewBox="0 0 160 24"
+        viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] w-full"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
         aria-hidden="true"
       >
-        {/* Executive press dossier & water glass */}
-        <rect x="54" y="4" width="12" height="4" fill={primary} />
-        <rect x="56" y="5" width="8" height="1" fill={secondary} />
-        <rect x="100" y="3" width="3" height="5" fill="#e0f2fe" opacity="0.75" />
-        {/* Polished Mahogany Boardroom Table */}
-        <rect x="32" y="8" width="96" height="16" fill="#3b1808" />
-        <rect x="30" y="7" width="100" height="2" fill="#78350f" />
-        <rect x="32" y="10" width="96" height="1" fill="#d97706" opacity="0.55" />
+        {/* Executive Contract Dossier & Fountain Pen */}
+        <rect x="114" y="10" width="32" height="9" fill="#f8fafc" />
+        <rect x="116" y="12" width="20" height="2" fill="#334155" />
+        <rect x="116" y="16" width="14" height="1" fill="#94a3b8" />
+        <rect x="148" y="14" width="14" height="2" fill="#facc15" />
+        <rect x="220" y="9" width="24" height="10" fill={primary} />
+        <rect x="224" y="12" width="16" height="3" fill={secondary} />
+        {/* Polished Mahogany Boardroom Contract Table */}
+        <rect x="64" y="19" width="232" height="37" fill="#3b1808" />
+        <rect x="60" y="17" width="240" height="4" fill="#78350f" />
+        <rect x="64" y="21" width="232" height="2" fill="#d97706" opacity="0.65" />
+        <rect x="150" y="30" width="60" height="10" fill="#1c0d05" />
+        <rect x="158" y="34" width="44" height="2" fill="#facc15" opacity="0.85" />
+      </svg>
+    );
+  }
+
+  if (sceneId === 'commercial_sponsor_wall') {
+    return (
+      <svg
+        viewBox="0 0 360 56"
+        preserveAspectRatio="xMidYMax meet"
+        shapeRendering="crispEdges"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        aria-hidden="true"
+      >
+        {/* Signing contract folder & dual desk mics */}
+        <rect x="118" y="11" width="28" height="8" fill={primary} />
+        <rect x="122" y="13" width="20" height="2" fill="#ffffff" />
+        <rect x="218" y="4" width="2" height="15" fill="#cbd5e1" />
+        <rect x="214" y="1" width="10" height="6" fill="#0f172a" />
+        <rect x="216" y="3" width="6" height="2" fill="#38bdf8" />
+        {/* Sponsor Signing Table */}
+        <rect x="68" y="19" width="224" height="37" fill="#111a2c" />
+        <rect x="64" y="17" width="232" height="4" fill="#1e2d45" />
+        <rect x="68" y="21" width="224" height="3" fill={primary} />
+        <rect x="68" y="24" width="224" height="1" fill={secondary} />
+        <rect x="140" y="32" width="80" height="12" fill="#09101d" />
+        <rect x="152" y="37" width="56" height="3" fill="#facc15" />
+      </svg>
+    );
+  }
+
+  if (sceneId === 'commercial_finance_desk') {
+    return (
+      <svg
+        viewBox="0 0 360 56"
+        preserveAspectRatio="xMidYMax meet"
+        shapeRendering="crispEdges"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        aria-hidden="true"
+      >
+        {/* Laptop & Financial Ledger */}
+        <rect x="108" y="6" width="34" height="13" fill="#1e293b" />
+        <rect x="111" y="8" width="28" height="9" fill="#0e7490" />
+        <rect x="114" y="12" width="8" height="3" fill="#34d399" />
+        <rect x="124" y="10" width="10" height="5" fill="#22d3ee" />
+        <rect x="220" y="11" width="26" height="8" fill="#f8fafc" />
+        <rect x="223" y="13" width="18" height="2" fill="#0f172a" />
+        {/* Sleek Slate CFO Desk */}
+        <rect x="62" y="19" width="236" height="37" fill="#0d1626" />
+        <rect x="58" y="17" width="244" height="3" fill="#38bdf8" opacity="0.8" />
+        <rect x="62" y="24" width="236" height="2" fill={primary} opacity="0.7" />
       </svg>
     );
   }
@@ -990,7 +1670,10 @@ export function PixelEventSceneBanner({
     sceneId === 'press_ucl_night' ||
     sceneId === 'tv_broadcast_studio' ||
     sceneId === 'club_boardroom' ||
-    sceneId === 'manager_office';
+    sceneId === 'manager_office' ||
+    sceneId === 'commercial_boardroom' ||
+    sceneId === 'commercial_sponsor_wall' ||
+    sceneId === 'commercial_finance_desk';
 
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
 

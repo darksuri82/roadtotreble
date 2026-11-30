@@ -2,6 +2,7 @@ import {
   ADAPTING_FLOP_TEMPLATES,
   BIG_WIN_TEMPLATES,
   BOSMAN_BUYOUT_TEMPLATES,
+  COMMERCIAL_EVENT_TEMPLATES,
   COMMUNITY_HANDLES,
   DRAMATIC_COMEBACK_TEMPLATES,
   FA_CONTRACT_DRAMA_TEMPLATES,
@@ -11,7 +12,10 @@ import {
   NORMAL_MATCH_TEMPLATES,
   RIVAL_BETRAYAL_TEMPLATES,
   RIVAL_SLUMP_TEMPLATES,
+  SQUAD_EXODUS_TEMPLATES,
   TACTICS_ALERT_TEMPLATES,
+  TICKET_SELLOUT_TEMPLATES,
+  TICKET_SLUMP_TEMPLATES,
   TITLE_RACE_TEMPLATES,
   TOUCHLINE_TACTICS_TEMPLATES,
   TRAINING_AND_VET_TEMPLATES,
@@ -26,7 +30,10 @@ import { isAwakeningRecordFromSeason } from './awakeningEngine';
 import { isRivalClub, isWorthyRivalBetrayal } from './offseasonEngine';
 import type {
   AiOffseasonTransferLog,
+  CommercialNewsCue,
   CommunityBoardPost,
+  DepartedCorePlayerRecord,
+  MatchdayRevenueBreakdown,
   RivalBetrayalTransferEvent,
   SeasonNewsFeedState,
   SeasonNewsItem,
@@ -182,6 +189,14 @@ export interface GenerateRoundNewsParams {
   dynastyUsedTemplateIds?: string[];
   /** v11.3.0: League fixtures (title-race six-pointer previews / pre-round table reconstruction) */
   fixtures?: Fixture[];
+  /** v11.4.0: Live matchday/ticket revenue & attendance metrics */
+  matchdayBreakdown?: MatchdayRevenueBreakdown;
+  /** v11.4.0: Pending commercial/sponsor decision news cues */
+  pendingCommercialNews?: CommercialNewsCue[];
+  /** v11.4.0: Outgoing transfers/sales count this season */
+  seasonTurnoverCount?: number;
+  /** v11.4.0: Departed original/core players for severe fan-exodus news */
+  departedCorePlayers?: DepartedCorePlayerRecord[];
 }
 
 /**
@@ -223,6 +238,10 @@ export function generateRoundNewsFeed(
     youthGraduateIds = [],
     dynastyUsedTemplateIds = [],
     fixtures,
+    matchdayBreakdown,
+    pendingCommercialNews = [],
+    seasonTurnoverCount = 0,
+    departedCorePlayers = [],
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -1651,6 +1670,326 @@ export function generateRoundNewsFeed(
       },
       weight: 75,
     });
+  }
+
+  // ── E) v11.4.0 CLUB COMMERCIAL, SEVERE SQUAD EXODUS & MATCHDAY TICKET NEWS ──
+  const unseenCommercialCue = pendingCommercialNews.find(
+    (cue) => !allSeenNewsTopicKeys.has(`commercial-${cue.id}`),
+  );
+  if (unseenCommercialCue) {
+    const [h1, h2, h3] = pickDistinctHandles(`${genKey}-com`, 3);
+    const isDeficit =
+      unseenCommercialCue.tone === 'deficit' ||
+      unseenCommercialCue.deferredCashDeltaM < 0;
+    const isScandal = unseenCommercialCue.tone === 'scandal';
+    const cashTag =
+      unseenCommercialCue.deferredCashDeltaM > 0
+        ? `오프시즌 정산 +€${unseenCommercialCue.deferredCashDeltaM}M`
+        : unseenCommercialCue.deferredCashDeltaM < 0
+          ? `오프시즌 정산 -€${Math.abs(unseenCommercialCue.deferredCashDeltaM)}M`
+          : unseenCommercialCue.ticketRevenueDeltaM !== 0
+            ? `티켓 수익 ${unseenCommercialCue.ticketRevenueDeltaM > 0 ? `+€${unseenCommercialCue.ticketRevenueDeltaM}M` : `-€${Math.abs(unseenCommercialCue.ticketRevenueDeltaM)}M`}`
+            : '구단 경영 결정';
+    newItems.push({
+      id: `${genKey}-commercial-${unseenCommercialCue.id}`,
+      round,
+      competition,
+      category: 'media',
+      sourceLabel: `${outlet} · 구단 비즈니스`,
+      priority: isDeficit || isScandal ? 95 : 88,
+      topicKey: `commercial-${unseenCommercialCue.id}`,
+      headline: unseenCommercialCue.headline,
+      body: `${unseenCommercialCue.reactionText} 해당 손익은 시즌 종료 후 오프시즌 재정 정산에 일괄 반영됩니다.`,
+      spoilerTag: cashTag,
+      visualMeta: {
+        kind: isDeficit || isScandal ? 'crisis_press' : 'title_parade',
+        leftColor: userClubPrimaryColor,
+        playerName: userClubName,
+        playerSeed: unseenCommercialCue.id,
+        badgeText: isDeficit
+          ? `📉 ${cashTag}`
+          : isScandal
+            ? `⚠️ 여론 논란 · ${cashTag}`
+            : `💼 ${cashTag}`,
+      },
+      comments: [
+        {
+          author: h1,
+          text: isDeficit
+            ? `아니 거기서 먹튀 적자가 터지냐고 ㅠㅠ 여름 재계약 자금 어떡하냐 진짜`
+            : isScandal
+              ? `팬들 여론 들끓는 거 보소… 실리도 좋은데 선은 지켜야지`
+              : `보드진 일 처리 시원하네 ㅋㅋ 오프시즌에 주축 잡을 실탄 든든하다`,
+          likes: 185 + (stableHash(`${genKey}-cml1`) % 150),
+        },
+        {
+          author: h2,
+          text: isDeficit
+            ? `안정 계약 갔으면 깔끔했을 텐데 욕심이 화를 불렀네 ㅋㅋ`
+            : `시즌 중에 바로 뿌리지 않고 오프시즌에 정산되는 구조라 더 기대됨`,
+          likes: 112 + (stableHash(`${genKey}-cml2`) % 95),
+        },
+        {
+          author: h3,
+          text: isDeficit
+            ? `그래도 리그·챔스 상금으로 메꿀 수 있음! 경기력에 집중하자`
+            : `이번 시즌 티켓 수익이랑 합치면 여름 시장 제대로 흔들겠다 ㄹㅇ`,
+          likes: 76 + (stableHash(`${genKey}-cml3`) % 65),
+          isReply: true,
+        },
+      ],
+    });
+
+    const comPool = isDeficit
+      ? COMMERCIAL_EVENT_TEMPLATES.filter((t) => t.id.startsWith('com-def-'))
+      : isScandal
+        ? COMMERCIAL_EVENT_TEMPLATES.filter((t) => t.id.startsWith('com-scan-'))
+        : unseenCommercialCue.tone === 'mixed'
+          ? COMMERCIAL_EVENT_TEMPLATES.filter((t) => t.id.startsWith('com-mix-'))
+          : COMMERCIAL_EVENT_TEMPLATES.filter((t) => t.id.startsWith('com-pos-'));
+    secondaryCandidates.push({
+      topicKey: `com-post-${unseenCommercialCue.id}`,
+      pool: comPool.length > 0 ? comPool : COMMERCIAL_EVENT_TEMPLATES,
+      ctx: {
+        ...baseCtx,
+        commercialHeadline: unseenCommercialCue.headline,
+        commercialCashDeltaM: unseenCommercialCue.deferredCashDeltaM,
+        commercialTone: unseenCommercialCue.tone,
+      },
+      weight: 96,
+    });
+  }
+
+  // Severe-only Squad Identity / Line Dismantling Fan Exodus news (6R cooldown)
+  const hasRecentExodusNews = existingItems.some(
+    (it) =>
+      it.topicKey?.startsWith('squad-exodus-') && Math.abs(round - it.round) <= 6,
+  );
+  if (
+    matchdayBreakdown &&
+    matchdayBreakdown.squadIdentityPenaltyM < 0 &&
+    !hasRecentExodusNews
+  ) {
+    const line = matchdayBreakdown.dismantledLine;
+    const departedNamesStr = departedCorePlayers
+      .slice(-3)
+      .map((d) => d.name)
+      .join('·');
+    const [h1, h2, h3] = pickDistinctHandles(`${genKey}-exodus`, 3);
+    const exodusHeadline =
+      line === 'DF'
+        ? pick(
+            [
+              `🚨 "철의 포백 수비라인이 무너졌다"… ${userClubName}, 수비 핵심 줄이탈에 서포터즈 분노`,
+              `💔 수비 뼈대 통째로 해체한 ${userClubName}, 팬심 냉각 속 홈 예매율 하락세`,
+            ],
+            `${genKey}-exdf`,
+          )
+        : line === 'FW'
+          ? pick(
+              [
+                `🚨 "${userClubName} 환상의 공격 라인 해체"… 팬들 '팀의 상징을 버렸다' 직격탄`,
+                `💔 간판 공격진 연쇄 이탈에 관중석 싸늘… ${userClubName} 티켓 흥행 적신호`,
+              ],
+              `${genKey}-exfw`,
+            )
+          : line === 'MF'
+            ? `🚨 "중원 심장부가 통째로 사라졌다"… ${userClubName} 주축 연쇄 방출에 팬들 등 돌려`
+            : seasonTurnoverCount >= 5
+              ? pick(
+                  [
+                    `🚨 "얼굴도 못 외우겠다"… 시즌 ${seasonTurnoverCount}명 갈아엎은 ${userClubName}, 정체성 실종·관중 이탈`,
+                    `💔 이적 회전목마에 지친 팬들… ${userClubName} 원년 멤버 이탈 속 홈 관중석 빈자리`,
+                  ],
+                  `${genKey}-exch`,
+                )
+              : `🚨 "팀의 핵심을 버렸다"… ${departedNamesStr || '원년 주축'} 연쇄 이탈에 ${userClubName} 팬심 급랭`;
+
+    newItems.push({
+      id: `${genKey}-squad-exodus`,
+      round,
+      competition,
+      category: 'media',
+      sourceLabel: `${outlet} · 서포터즈 리포트`,
+      priority: 93,
+      topicKey: `squad-exodus-${line ?? 'churn'}-${departedCorePlayers.length}`,
+      headline: exodusHeadline,
+      body: `${departedNamesStr ? `${josa(departedNamesStr, '을/를')} 비롯한 ` : ''}기존 주축 선수들의 연쇄 이탈과 잦은 스쿼드 개편으로 오랜 팬들의 유대감이 흔들리고 있습니다. ${matchdayBreakdown.squadIdentityPenaltyReason ?? '매치데이 티켓 수익 하락이 불가피한 상황입니다.'}`,
+      spoilerTag: `팬심 이탈 · 티켓 ${matchdayBreakdown.squadIdentityPenaltyM}M`,
+      visualMeta: {
+        kind: 'crisis_press',
+        leftColor: userClubPrimaryColor,
+        playerName: departedCorePlayers[departedCorePlayers.length - 1]?.name ?? userClubName,
+        playerSeed: `exodus-${round}`,
+        badgeText: `💔 팬심 이탈 · 티켓 ${matchdayBreakdown.squadIdentityPenaltyM}M`,
+      },
+      comments: [
+        {
+          author: h1,
+          text:
+            line === 'DF'
+              ? `철의 포백 수비라인 해체된 날 내 마음도 같이 무너졌다 ㅠㅠ`
+              : line === 'FW'
+                ? `환상의 공격진 보는 맛에 직관 다녔는데 이걸 찢어놓네 진짜…`
+                : `등번호 마킹해놓은 유니폼만 벌써 세 벌째 휴지조각 됐다고!!`,
+          likes: 218 + (stableHash(`${genKey}-exl1`) % 180),
+        },
+        {
+          author: h2,
+          text: `보강도 좋지만 팀 뼈대는 남겨놔야 팬들이 정을 붙이지 너무 갈아엎었음`,
+          likes: 146 + (stableHash(`${genKey}-exl2`) % 120),
+        },
+        {
+          author: h3,
+          text: `남은 프랜차이즈 주축이랑 성골 유스라도 끝까지 지켜서 근본 되살리자`,
+          likes: 94 + (stableHash(`${genKey}-exl3`) % 75),
+          isReply: true,
+        },
+      ],
+    });
+
+    const exodusPool =
+      line === 'DF'
+        ? SQUAD_EXODUS_TEMPLATES.filter((t) => t.id.startsWith('ex-df') || t.id.startsWith('ex-core'))
+        : line === 'FW'
+          ? SQUAD_EXODUS_TEMPLATES.filter((t) => t.id.startsWith('ex-fw') || t.id.startsWith('ex-core'))
+          : line === 'MF'
+            ? SQUAD_EXODUS_TEMPLATES.filter((t) => t.id.startsWith('ex-mf') || t.id.startsWith('ex-core'))
+            : SQUAD_EXODUS_TEMPLATES;
+    secondaryCandidates.push({
+      topicKey: `exodus-post-${line ?? 'churn'}`,
+      pool: exodusPool,
+      ctx: {
+        ...baseCtx,
+        turnoverCount: seasonTurnoverCount,
+        departedNames: departedNamesStr || undefined,
+      },
+      weight: 94,
+    });
+  }
+
+  // Matchday Ticket Boom / Slump news (5R cooldown)
+  const hasRecentTicketNews = existingItems.some(
+    (it) =>
+      (it.topicKey === 'ticket-boom' || it.topicKey === 'ticket-slump') &&
+      Math.abs(round - it.round) <= 5,
+  );
+  if (matchdayBreakdown && round >= 4 && !hasRecentTicketNews) {
+    const isTicketBoom =
+      matchdayBreakdown.currentSelloutStreak >= 3 ||
+      (matchdayBreakdown.avgAttendancePct >= 93 && uGoals > oGoals) ||
+      (isHome && uGoals - oGoals >= 3 && matchdayBreakdown.goalsPerMatch >= 2.0);
+    const isTicketSlump =
+      !isTicketBoom &&
+      matchdayBreakdown.squadIdentityPenaltyM === 0 &&
+      (matchdayBreakdown.fanSentiment === 'boycott' ||
+        (matchdayBreakdown.fanSentiment === 'restless' && uGoals <= 1 && oGoals > uGoals));
+
+    if (isTicketBoom) {
+      const [h1, h2, h3] = pickDistinctHandles(`${genKey}-tkb`, 3);
+      const starName = ourTopScorer?.p.name ?? momPlayerObj?.name ?? '에이스';
+      const boomHeadlines = [
+        `🎟️ "${matchdayBreakdown.selloutCount}경기 매진 행렬" ${userClubName} 홈 구장 암표값 폭등… 직관 전쟁 점화`,
+        `🔥 유럽 최고 '직관 맛집' ${userClubName}, 화끈한 화력(경기당 ${matchdayBreakdown.goalsPerMatch.toFixed(1)}골)에 관중석 열광`,
+        `⭐ ${starName} 유니폼·홈 티켓 매출 구단 신기록! ${userClubName} 흥행 수익 가파른 상승세`,
+      ];
+      newItems.push({
+        id: `${genKey}-ticket-boom`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: `${outlet} · 흥행 포커스`,
+        priority: 85,
+        topicKey: 'ticket-boom',
+        headline: pick(boomHeadlines, `${genKey}-tkbh`),
+        body: `평균 관중률 ${matchdayBreakdown.avgAttendancePct}%·매진 ${matchdayBreakdown.selloutCount}회를 기록 중인 ${userClubName}의 홈 구장이 연일 뜨겁습니다. 현재 추세라면 시즌 종료 후 약 €${matchdayBreakdown.totalMatchdayRevenueM}M 규모의 티켓 흥행 수익이 오프시즌 자금에 합산될 전망입니다.`,
+        spoilerTag: `예상 티켓 수익 €${matchdayBreakdown.totalMatchdayRevenueM}M · 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
+        visualMeta: {
+          kind: 'title_parade',
+          leftColor: userClubPrimaryColor,
+          playerName: starName,
+          playerSeed: ourTopScorer?.p.id ?? 'tk-star',
+          badgeText: `🎟️ 매진 ${matchdayBreakdown.selloutCount}회 · 예상 €${matchdayBreakdown.totalMatchdayRevenueM}M`,
+        },
+        comments: [
+          {
+            author: h1,
+            text: `직관 표 구하기가 별 따기네 ㅠㅠ 암표값 보니까 정가 3배더라`,
+            likes: 172 + (stableHash(`${genKey}-tbl1`) % 130),
+          },
+          {
+            author: h2,
+            text: `화끈하게 골 많이 넣고 빅매치 이기니까 관중석 꽉 차는 거 당연하지 ㅋㅋ`,
+            likes: 118 + (stableHash(`${genKey}-tbl2`) % 90),
+          },
+          {
+            author: h3,
+            text: `매치데이 수익 든든하게 모아서 여름에 핵심 선수들 꼭 재계약하자!`,
+            likes: 88 + (stableHash(`${genKey}-tbl3`) % 70),
+            isReply: true,
+          },
+        ],
+      });
+      secondaryCandidates.push({
+        topicKey: `tk-boom-post-r${Math.floor(round / 5)}`,
+        pool: TICKET_SELLOUT_TEMPLATES,
+        ctx: {
+          ...baseCtx,
+          player: starName,
+          attendancePct: matchdayBreakdown.avgAttendancePct,
+          selloutStreak: Math.max(3, matchdayBreakdown.currentSelloutStreak),
+        },
+        weight: 87,
+      });
+    } else if (isTicketSlump) {
+      const [h1, h2] = pickDistinctHandles(`${genKey}-tks`, 2);
+      newItems.push({
+        id: `${genKey}-ticket-slump`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: `${outlet} · 현장 리포트`,
+        priority: 80,
+        topicKey: 'ticket-slump',
+        headline: pick(
+          [
+            `📉 관중석 군데군데 빈자리… ${userClubName} 빈공·부진 속 팬들 "티켓값 아깝다" 아우성`,
+            `❄️ 식어버린 홈 구장 열기… ${userClubName} 평균 관중률 ${matchdayBreakdown.avgAttendancePct}%로 하락`,
+          ],
+          `${genKey}-tksh`,
+        ),
+        body: `최근 답답한 공격력과 승점 부진이 겹치면서 홈 구장 예매 열기가 눈에 띄게 식었습니다. 화끈한 반등과 빅매치 승리가 나와야 시즌 티켓 흥행 수익을 끌어올릴 수 있습니다.`,
+        spoilerTag: `관중률 ${matchdayBreakdown.avgAttendancePct}% · 반등 필요`,
+        visualMeta: {
+          kind: 'crisis_press',
+          leftColor: userClubPrimaryColor,
+          playerName: userClubName,
+          playerSeed: `tks-${round}`,
+          badgeText: `📉 관중률 ${matchdayBreakdown.avgAttendancePct}% · 흥행 부진`,
+        },
+        comments: [
+          {
+            author: h1,
+            text: `돈 내고 직관 갔는데 골 한 번 못 보고 오면 다음 경기 누가 가냐고 ㅠㅠ`,
+            likes: 124 + (stableHash(`${genKey}-tsl1`) % 95),
+          },
+          {
+            author: h2,
+            text: `연승 한 번만 타면 금방 다시 꽉 찰 팬들임. 다음 홈 경기 꼭 잡자`,
+            likes: 82 + (stableHash(`${genKey}-tsl2`) % 65),
+          },
+        ],
+      });
+      secondaryCandidates.push({
+        topicKey: `tk-slump-post-r${Math.floor(round / 5)}`,
+        pool: TICKET_SLUMP_TEMPLATES,
+        ctx: {
+          ...baseCtx,
+          attendancePct: matchdayBreakdown.avgAttendancePct,
+        },
+        weight: 82,
+      });
+    }
   }
 
   // 7) Title / Top 4 Standings Race Drama (skipped when a dedicated six-pointer post already ran)

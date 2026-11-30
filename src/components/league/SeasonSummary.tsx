@@ -67,7 +67,10 @@ import type {
 } from '../../types/league';
 import type { Player } from '../../types/player';
 import type { UclKnockoutTie } from '../../types/ucl';
-import { generateRelegationBuyoutPool } from '../../engine/offseasonEngine';
+import {
+  computeSeasonMatchdayRevenue,
+  generateRelegationBuyoutPool,
+} from '../../engine/offseasonEngine';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -1195,6 +1198,70 @@ export function SeasonSummary() {
             </section>
           );
         })()}
+
+      {/* v11.4.0: Compact Matchday Attendance & Deferred Commercial Economy Summary (Solo/Dynasty only) */}
+      {!isStoryMode && (() => {
+        const md = computeSeasonMatchdayRevenue({
+          leagueMatches: season.userMatchHistory ?? [],
+          cupMatches: season.userCupMatchHistory ?? [],
+          uclMatches: season.userUclMatchHistory ?? [],
+          clubs: season.clubs,
+          standings: season.standings,
+          cup: season.cup,
+          ucl: season.ucl,
+          squad: [...state.starters, ...state.bench],
+          allPlayerStats: combinedStatsMap,
+          seasonNumber: currentSeasonNumber,
+          commercialTicketDeltaM: season.commercialTicketDeltaM ?? 0,
+          seasonTurnoverCount: season.seasonTurnoverCount ?? 0,
+          departedCorePlayers: season.departedCorePlayers ?? [],
+        });
+        const comM = season.pendingCommercialRevenueM ?? 0;
+        const comLogs = season.commercialDecisionLogs ?? [];
+        return (
+          <section className="rounded-2xl border border-slate-800 bg-[#0e141d] px-4 py-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
+                <span>🎟️ 시즌 흥행 · 구단 경영 결산</span>
+                {currentSeasonNumber < 3 && (
+                  <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                    오프시즌 Step 2 정산 반영
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                <span className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-extrabold text-amber-200 whitespace-nowrap">
+                  티켓 수익 +€{md.totalMatchdayRevenueM}M
+                </span>
+                <span
+                  className={`rounded-lg border px-2 py-0.5 font-extrabold whitespace-nowrap ${
+                    comM > 0
+                      ? 'border-sky-400/35 bg-sky-500/10 text-sky-200'
+                      : comM < 0
+                        ? 'border-rose-400/40 bg-rose-500/12 text-rose-200'
+                        : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                  }`}
+                >
+                  경영 손익 {comM >= 0 ? `+€${comM}M` : `-€${Math.abs(comM)}M`}
+                  {comLogs.length > 0 ? ` (${comLogs.length}건)` : ''}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 tabular-nums">
+              <span>평균 관중률 <strong className="text-slate-200">{md.avgAttendancePct}%</strong></span>
+              <span>홈 매진 <strong className="text-slate-200">{md.selloutCount}회</strong></span>
+              <span>빅매치·유럽 <strong className="text-emerald-300">+€{md.bigMatchBonusM}M</strong></span>
+              <span>화력 <strong className={md.attackEntertainmentBonusM >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{md.attackEntertainmentBonusM >= 0 ? `+€${md.attackEntertainmentBonusM}M` : `-€${Math.abs(md.attackEntertainmentBonusM)}M`}</strong></span>
+              <span>스타 파워 <strong className="text-emerald-300">+€{md.starPowerBonusM}M</strong></span>
+              {md.squadIdentityPenaltyM < 0 && md.squadIdentityPenaltyReason && (
+                <span className="text-rose-300 font-semibold">
+                  ⚠ {md.squadIdentityPenaltyReason}
+                </span>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Season Score Breakdown Card (with Individual Awards Bonus!) */}
       {score && (

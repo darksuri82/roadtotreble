@@ -1,6 +1,7 @@
 import { filterAwakenedMapToSeason } from '../engine/awakeningEngine';
 import type {
   AiOffseasonTransferLog,
+  DepartedCorePlayerRecord,
   DynastyCareerState,
   DynastyHallOfFameEntry,
   DynastySeasonNumber,
@@ -61,6 +62,7 @@ import {
   buildFormerUserPlayerRecord,
   computeDynastyScore,
   computeOffseasonFinanceSummary,
+  computeSeasonMatchdayRevenue,
   countSquadGoalkeepers,
   countSquadPlayers,
   findFaDestinationClub,
@@ -128,10 +130,25 @@ export function generateDynastyRunId(): string {
 
 export function createInitialDynastyState(
   draftLeaguePool: LeagueId[],
+  initialSquad?: readonly (Player | null)[],
 ): DynastyCareerState {
   const uclExternalRosters: Record<string, Player[]> = {};
   for (const entry of UCL_EXTERNAL_TEAMS) {
     uclExternalRosters[entry.club.id] = entry.roster.map((p) => ({ ...p }));
+  }
+
+  const validInitial = (initialSquad ?? []).filter((p): p is Player => p !== null);
+  const originalSquadIds = validInitial.map((p) => p.id);
+  const originalCoreMetaById: Record<
+    string,
+    { name: string; position: Position; ovr: number }
+  > = {};
+  for (const p of validInitial) {
+    originalCoreMetaById[p.id] = {
+      name: p.name,
+      position: p.position,
+      ovr: p.ovr,
+    };
   }
 
   return {
@@ -147,6 +164,8 @@ export function createInitialDynastyState(
     uclExternalRosters,
     offseason: null,
     dynastyArchived: false,
+    ...(originalSquadIds.length > 0 ? { originalSquadIds, originalCoreMetaById } : {}),
+    usedCommercialEventIds: [],
   };
 }
 
@@ -482,10 +501,25 @@ export function handleEnterDynastyOffseason(
       : nextSnapshots;
 
   // Step 2: Finance settlement (uses finished-season squad upkeep, not post-growth next-season OVR),
-  // Expiring contracts (Classics + active stars), Big-club cash bids, Staff coach 3-pick
+  // Matchday/Ticket revenue + Deferred Commercial P&L + Expiring contracts + Big-club cash bids + Staff coach
   const leagueRank = getUserRank(season.standings, USER_CLUB_ID);
   const preSquad = [...state.starters, ...state.bench];
   const postSquad = [...evolution.nextUserStarters, ...evolution.nextUserBench];
+  const matchdayBreakdown = computeSeasonMatchdayRevenue({
+    leagueMatches: season.userMatchHistory ?? [],
+    cupMatches: season.userCupMatchHistory ?? [],
+    uclMatches: season.userUclMatchHistory ?? [],
+    clubs: season.clubs,
+    standings: season.standings,
+    cup: season.cup,
+    ucl: season.ucl,
+    squad: preSquad,
+    allPlayerStats: combinedStats,
+    seasonNumber: curSeasonNum,
+    commercialTicketDeltaM: season.commercialTicketDeltaM ?? 0,
+    seasonTurnoverCount: season.seasonTurnoverCount ?? 0,
+    departedCorePlayers: season.departedCorePlayers ?? [],
+  });
   const finance = computeOffseasonFinanceSummary({
     leagueRank,
     leagueSize: season.standings.length || 20,
@@ -493,6 +527,10 @@ export function handleEnterDynastyOffseason(
     ucl: season.ucl,
     squad: preSquad,
     carryOverCashM: season.budgetState?.transferCashM ?? 0,
+    matchdayRevenueM: matchdayBreakdown.totalMatchdayRevenueM,
+    matchdayBreakdown,
+    commercialRevenueM: season.pendingCommercialRevenueM ?? 0,
+    commercialDecisionLogs: season.commercialDecisionLogs ?? [],
   });
 
   const prevSeasonSignedIds = Array.from(
@@ -2380,6 +2418,55 @@ export function handleStartNextDynastySeason(
     rivalBetrayalEvents: [...(state.dynasty.rivalBetrayalEvents ?? [])]
       .filter((e) => e.seasonNumber === off.targetSeasonNumber)
       .slice(0, 6),
+    // v11.4.0: Reset per-season deferred commercial & matchday accumulators for the new season
+    pendingCommercialRevenueM: 0,
+    commercialTicketDeltaM: 0,
+    commercialDecisionLogs: [],
+    commercialEventsTriggeredCount: 0,
+    matchesSinceLastCommercialEvent: 0,
+    pendingCommercialNews: [],
+    seasonOriginalSquadIds: all16.map((p) => p.id),
+    seasonTurnoverCount: 0,
+    // Carry forward any severe offseason dumping of Season-1 original/core stars (e.g. FA release / big-club sale)
+    departedCorePlayers: (() => {
+      const origSet = new Set(state.dynasty.originalSquadIds ?? []);
+      const offDeparted: DepartedCorePlayerRecord[] = [];
+      for (const exp of off.expiringContracts ?? []) {
+        if (exp.decision === 'released' && !exp.player.isLegend) {
+          const isOrig = origSet.has(exp.player.id);
+          if (isOrig || Boolean(exp.player.awakening) || exp.player.ovr >= 85) {
+            offDeparted.push({
+              playerId: exp.player.id,
+              name: exp.player.name,
+              position: exp.player.position,
+              ovr: exp.player.ovr,
+              wasOriginal: isOrig,
+              wasAwakened: Boolean(exp.player.awakening),
+              departureKind: 'fa_release',
+              round: 1,
+            });
+          }
+        }
+      }
+      for (const bid of off.bigClubBids ?? []) {
+        if (bid.status === 'accepted') {
+          const isOrig = origSet.has(bid.player.id);
+          if (isOrig || Boolean(bid.player.awakening) || bid.player.ovr >= 85) {
+            offDeparted.push({
+              playerId: bid.player.id,
+              name: bid.player.name,
+              position: bid.player.position,
+              ovr: bid.player.ovr,
+              wasOriginal: isOrig,
+              wasAwakened: Boolean(bid.player.awakening),
+              departureKind: 'big_club_sale',
+              round: 1,
+            });
+          }
+        }
+      }
+      return offDeparted;
+    })(),
   };
 
   return {

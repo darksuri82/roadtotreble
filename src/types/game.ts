@@ -649,6 +649,24 @@ export interface SeasonState {
   worldTransferLogs?: import('./dynasty').AiOffseasonTransferLog[];
   /** v11.2.0: Former user-club players who transferred to rival clubs (promoted to Main Headline) */
   rivalBetrayalEvents?: import('./dynasty').RivalBetrayalTransferEvent[];
+  /** v11.4.0: Deferred commercial / sponsor / investment cash P&L (NEVER added to mid-season transferCashM) */
+  pendingCommercialRevenueM?: number;
+  /** v11.4.0: Accumulated commercial event impact on season matchday/ticket revenue (€M, signed) */
+  commercialTicketDeltaM?: number;
+  /** v11.4.0: History of club commercial/sponsor/investment choices in this season */
+  commercialDecisionLogs?: import('./dynasty').CommercialDecisionLog[];
+  /** v11.4.0: Number of commercial events triggered this season (capped at 4) */
+  commercialEventsTriggeredCount?: number;
+  /** v11.4.0: Matches elapsed since the last commercial event (spacing guard) */
+  matchesSinceLastCommercialEvent?: number;
+  /** v11.4.0: Pending commercial outcome cues consumed by newsEngine */
+  pendingCommercialNews?: import('./dynasty').CommercialNewsCue[];
+  /** v11.4.0: Opening 16-player IDs for this season (tracks heavy mid-season churn) */
+  seasonOriginalSquadIds?: string[];
+  /** v11.4.0: Total outgoing transfers/sales/releases in this season */
+  seasonTurnoverCount?: number;
+  /** v11.4.0: Core/original players who departed this season (for severe fan-exodus ticket penalty & news) */
+  departedCorePlayers?: import('./dynasty').DepartedCorePlayerRecord[];
 }
 
 export interface SeasonStoryInjuryLogEntry {

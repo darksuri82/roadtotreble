@@ -5,6 +5,24 @@
 
 ---
 
+## v11.4.0 — 구단 재정 경제 대개편 · 티켓/관중 흥행 수익 · 구단 경영/스폰서 팝업 15종(이연 정산) & 고밀도 도트 8씬 · 뉴스/팀스토리 다양화
+
+- **1. 대회 상금 상향 & 오프시즌 정산 밸런스 재조정 (`offseasonEngine.ts`, `OffseasonWizard.tsx`, `types/dynasty.ts`)**:
+  - 리그 순위 상금(`218/200/188/178/165/154/138/122M`), 자국 컵(`48/26/15/9/4M`), UCL 리그 페이즈 보너스(승 `+2M` · 무 `+1M` · Top 8 `+5M` · PO `+2M`, 최대 `21M`) + 토너먼트 상금(`105/72/50/34/20/14/12M`) 상향.
+  - 유지비율 `18%`(각성 상승분 50% 감면) 유지, 경영 적자는 순수익→이월금 순 차감 및 최종 자금 `€0M` 하한 보호.
+- **2. 티켓 · 관중 흥행 수익 신설 & 심각한 스쿼드 해체 시 팬 이탈 감액 (`offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `GameContext.tsx`, `OffseasonWizard.tsx`, `SeasonSummary.tsx`)**:
+  - `computeSeasonMatchdayRevenue`: 기본 `€10M` + 빅매치/컵/UCL 홈(`0~+10M`) + 화끈한 득점력(`-1~+8M`) + 스타 파워(`0~+8M`) + 경영 이벤트 티켓 변동(`-6~+8M`) + 심각한 스쿼드 이탈 페널티(`0~-5M`, 시즌 5명+ 과도한 이적 회전 또는 원년·핵심 라인 2명+ 해체 시에만 발동).
+  - Step 2 정산 카드 및 `SeasonSummary`(스토리 모드 제외)에 세부 요인(평균 관중률·매진 수·스타/화력·팬 이탈 사유) 표시.
+- **3. 구단 경영 · 스폰서 · 투자 팝업 15종 & 360×144 고밀도 도트 8씬 (`managerEventsCommercial.ts`, `managerEvents.ts`, `PixelEventSceneBanner.tsx`, `ManagerEventModal.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`)**:
+  - 기존 기자회견/라커룸 이벤트 슬롯의 약 23%(시즌당 2~4회, 최소 7경기 간격, 왕조 단위 중복 방지 `usedCommercialEventIds`)를 대체 통합해 전체 팝업 피로도 증가 차단.
+  - `RESOLVE_MANAGER_EVENT`에서 시즌 중 `transferCashM`은 일절 변경하지 않고 `pendingCommercialRevenueM` · `commercialDecisionLogs` · `commercialTicketDeltaM`에 누적 후 오프시즌 Step 2에서 일괄 이연 정산.
+  - 8종 `360×144` 네이티브 1px `crispEdges` + Bayer 디더링 + 구단 컬러·커스텀 감독 연동 도트 씬 신설. 스토리 모드 및 멀티플레이(`1v1`·`멀티리그`) 원천 격리.
+- **4. 뉴스 · 해축 커뮤 · 팀 스토리 문장 다양화 (`newsTemplates.ts`, `newsEngine.ts`, `teamStoryEngine.ts`)**:
+  - 매진 흥행·빈자리·경영 대박/적자·스쿼드 해체("철의 포백 수비라인 붕괴", "환상의 공격 라인 해체" 등) 4개 신규 템플릿 뱅크 + 20종 신규 닉네임 + 대승/패배/일반 경기/팀 스토리 문장 풀 확장(메타 용어 0건).
+- **테스트**: `src/__tests__/v114ClubEconomy.test.ts` (7개 회귀 케이스) 추가.
+
+---
+
 ## v11.3.3 — 시즌 2·3 왕조 결산 화면 일일 랭킹 상태 바 격리 수정
 
 - **시즌 결산 일일 랭킹 UI 시즌 1 전용 격리 (`SeasonSummary.tsx`)**:

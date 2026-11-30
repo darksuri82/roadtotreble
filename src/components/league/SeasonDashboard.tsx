@@ -893,6 +893,39 @@ export function SeasonDashboard() {
                 )}
               </span>
             )}
+            {!state.storyMode &&
+              (season.commercialDecisionLogs?.length ?? 0) > 0 && (() => {
+                const pendingM = season.pendingCommercialRevenueM ?? 0;
+                const logs = season.commercialDecisionLogs ?? [];
+                return (
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
+                        pendingM > 0
+                          ? 'border-sky-500/35 bg-sky-500/12 text-sky-200'
+                          : pendingM < 0
+                            ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                            : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                      }`}
+                    >
+                      정산예정{' '}
+                      {pendingM >= 0 ? `+€${pendingM}M` : `-€${Math.abs(pendingM)}M`}
+                    </span>
+                    <InfoHelpButton
+                      title={`이번 시즌 구단 경영 · 스폰서 누적 (${logs.length}건)`}
+                      align="right"
+                      size="xs"
+                      guideTab="legacy"
+                      items={[
+                        '경영 이벤트 손익은 시즌 중 이적 현금에 반영되지 않고, 시즌 종료 후 오프시즌 Step 2 정산에 합산됩니다.',
+                        ...logs.map(
+                          (l) => `${l.round}R · ${l.eventTitle}: ${l.summary}`,
+                        ),
+                      ]}
+                    />
+                  </span>
+                );
+              })()}
             {season.staffCoach?.hiredCoachId && (
               <StaffCoachBadge
                 coachId={season.staffCoach.hiredCoachId}

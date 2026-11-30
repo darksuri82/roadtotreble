@@ -1,9 +1,11 @@
 import {
   ArrowLeftRight,
   BookOpen,
+  Briefcase,
   Calendar,
   Check,
   Clapperboard,
+  Coins,
   Crown,
   Flame,
   Globe,
@@ -12,6 +14,7 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
+  Ticket,
   TrendingDown,
   Users,
   Wand2,
@@ -41,6 +44,7 @@ import { RoadToTrebleHeroSvg } from '../setup/RoadToTrebleHeroSvg';
 import { StoryPixelSceneSvg } from '../story/StoryPixelSceneSvg';
 import { DynastyHeroBannerSvg } from './DynastyHeroBannerSvg';
 import { JerseySvg } from './JerseySvg';
+import { PixelEventSceneBanner } from './PixelEventSceneBanner';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { PlayerCard } from './PlayerCard';
 
@@ -48,7 +52,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.3.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -84,6 +88,7 @@ export function clearWhatsNewDismissal(): void {
 }
 
 type WhatsNewTabId =
+  | 'v1140'
   | 'v1130'
   | 'v1120'
   | 'v1110'
@@ -106,6 +111,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
+  { id: 'v1140', label: '💼 구단 재정 · 티켓 수익 · 스폰서 경영', badge: '11.4.0', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
@@ -135,7 +141,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1130');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1140');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -249,6 +255,68 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1140' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                    <Briefcase className="h-3 w-3 text-amber-300 shrink-0" />
+                    v11.4.0 구단 재정 경제 대개편 · 티켓 흥행 · 스폰서 경영 15종
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW UPDATE
+                  </span>
+                </div>
+                <PixelEventSceneBanner
+                  sceneId="commercial_boardroom"
+                  userClub={activeProfile.clubProfile}
+                  managerAvatar={activeProfile.managerAvatar}
+                  managerName={activeProfile.managerName}
+                />
+                <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                  3시즌 왕조 오프시즌에서 재계약·매각·여름 영입을 전략적으로 고민할 수 있도록 <strong className="text-amber-200">대회 상금 상향</strong>, <strong className="text-emerald-200">티켓·관중 흥행 수익</strong>, <strong className="text-sky-200">스폰서·경영 선택지 15종(시즌 종료 후 이연 정산)</strong>의 3대 수익 축을 구축했습니다.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
+                <div className="rounded-xl border border-emerald-500/30 bg-[#0d1420] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
+                    <Coins className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>1. 대회 상금 &amp; 정산 균형</span>
+                  </div>
+                  <p>
+                    리그 우승(€218M)·자국 컵(€48M)·UCL 리그 페이즈 승/무/순위 보너스 + 우승(€105M) 상금을 현실화해 성적 보상이 확실히 체감되도록 조정했습니다.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-amber-500/30 bg-[#0d1420] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
+                    <Ticket className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span>2. 티켓·관중 수익 &amp; 팬심</span>
+                  </div>
+                  <p>
+                    빅매치·컵/UCL 홈 경기·화끈한 다득점·슈퍼스타·각성 활약에 따라 €10~40M 차등 정산! 단 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 뉴스와 함께 소폭 감액됩니다.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-sky-500/30 bg-[#0d1420] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
+                    <Briefcase className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <span>3. 경영 팝업 15종 &amp; 도트 8씬</span>
+                  </div>
+                  <p>
+                    기존 이벤트 비율 일부(시즌당 2~4회)를 대체해 피로도 없이 등장하며, 손익은 시즌 중 이적시장에 섞이지 않고 오프시즌 Step 2에 일괄 정산됩니다.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-[#0d131d] p-3 text-[11px] text-slate-300 leading-relaxed space-y-1">
+                <div className="font-extrabold text-white">📰 뉴스·해축 커뮤·팀 스토리 문장 대폭 다양화</div>
+                <p>
+                  매진 행렬·암표 폭등·관중석 빈자리·스폰서 대박/적자·&ldquo;철의 포백 수비라인 붕괴&rdquo;·&ldquo;환상의 공격 라인 해체&rdquo; 등 실제 축구 커뮤니티·스포츠지 어투의 신규 기사와 대승·패배·일반 경기·팀 스토리 문장 풀을 대폭 확장했습니다. (스토리 모드·멀티플레이 완전 격리)
+                </p>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1130' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/20 p-4 space-y-2">
@@ -257,8 +325,8 @@ export function WhatsNewModal({
                     <Globe className="h-3 w-3 text-emerald-300 shrink-0" />
                     v11.3.3 시즌 2·3 왕조 결산 일일 랭킹 UI 정리
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW UPDATE
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.3.3
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">

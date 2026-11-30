@@ -1,10 +1,13 @@
 import {
   Activity,
   Award,
+  Briefcase,
   CheckCircle2,
+  Coins,
   Flame,
   Megaphone,
   Mic,
+  Ticket,
   Zap,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
@@ -179,8 +182,16 @@ export function ManagerEventModal({
   // Phase 2: Resolution Report Modal
   if (!activeEvent && lastResolution) {
     const isPress = lastResolution.category === 'press_conference';
+    const isCommercial = lastResolution.category === 'commercial';
     const sceneId: ManagerEventSceneId =
-      lastResolution.sceneId ?? (isPress ? 'press_official' : 'locker_home');
+      lastResolution.sceneId ??
+      (isCommercial
+        ? 'commercial_boardroom'
+        : isPress
+          ? 'press_official'
+          : 'locker_home');
+    const deferredCash = lastResolution.deferredCashDeltaM ?? 0;
+    const ticketDelta = lastResolution.ticketRevenueDeltaM ?? 0;
     return (
       <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
         <div className="modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-emerald-500/40 bg-[#0e1520] shadow-2xl">
@@ -196,15 +207,21 @@ export function ManagerEventModal({
 
           <div
             className={`flex shrink-0 items-center gap-2.5 border-b px-5 py-3.5 ${
-              isPress
-                ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/60 via-[#121a28] to-[#0e1520]'
-                : 'border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-[#121a28] to-[#0e1520]'
+              isCommercial
+                ? 'border-amber-500/35 bg-gradient-to-r from-amber-950/55 via-[#131a26] to-[#0e1520]'
+                : isPress
+                  ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/60 via-[#121a28] to-[#0e1520]'
+                  : 'border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-[#121a28] to-[#0e1520]'
             }`}
           >
             <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-slate-400">
-                {isPress ? '기자회견 결과 리포트' : '라커룸 연설 결과 리포트'}
+                {isCommercial
+                  ? '구단 경영 결정 리포트'
+                  : isPress
+                    ? '기자회견 결과 리포트'
+                    : '라커룸 연설 결과 리포트'}
               </div>
               <h3 className="truncate text-base font-extrabold text-white">
                 {lastResolution.eventTitle}
@@ -227,51 +244,104 @@ export function ManagerEventModal({
                         : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
                     }`}
                   >
-                    {lastResolution.riskSucceeded ? '⚡ 도박 대성공!' : '❄️ 역효과 발생'}
+                    {lastResolution.riskSucceeded
+                      ? isCommercial
+                        ? '⚡ 승부수 대성공!'
+                        : '⚡ 도박 대성공!'
+                      : isCommercial
+                        ? '📉 리스크 적자 발생'
+                        : '❄️ 역효과 발생'}
                   </span>
                 )}
               </div>
-              <p className="text-xs italic text-slate-300 leading-relaxed">
+              <p className="text-xs italic text-slate-300 leading-relaxed break-keep">
                 {lastResolution.chosenQuote}
               </p>
             </div>
 
             {/* Reaction Commentary */}
-            <div className="rounded-xl border border-slate-700/70 bg-[#121b29] px-4 py-3 text-sm font-medium text-slate-100 leading-relaxed">
+            <div className="rounded-xl border border-slate-700/70 bg-[#121b29] px-4 py-3 text-sm font-medium text-slate-100 leading-relaxed break-keep">
               {lastResolution.reactionText}
             </div>
 
-            {/* Intuitive Morale Outcome Chips */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold text-slate-400">사기 변화 내역</div>
-              <div className="flex flex-wrap gap-2">
-                {lastResolution.outcomes.map((o, idx) => {
-                  const positive = o.delta > 0;
-                  return (
+            {/* Deferred Commercial Financial & Ticket Impact Banner */}
+            {isCommercial && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold text-slate-400">
+                  재정 · 흥행 반영 내역 (시즌 중 이적 현금 미변동)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
+                      deferredCash > 0
+                        ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
+                        : deferredCash < 0
+                          ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
+                          : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                    }`}
+                  >
+                    <Coins className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      시즌 종료 후 오프시즌 정산 반영 예정:{' '}
+                      {deferredCash > 0
+                        ? `+€${deferredCash}M`
+                        : deferredCash < 0
+                          ? `-€${Math.abs(deferredCash)}M`
+                          : '€0M'}
+                    </span>
+                  </div>
+                  {ticketDelta !== 0 && (
                     <div
-                      key={`${o.label}-${idx}`}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold ${
-                        positive
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
+                        ticketDelta > 0
                           ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                          : 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                          : 'border-rose-400/45 bg-rose-500/15 text-rose-200'
                       }`}
                     >
-                      <PixelStatusIcon
-                        variant={positive ? 'morale_high' : 'morale_low'}
-                        size={14}
-                      />
-                      <span>{o.label}</span>
-                      <span className={positive ? 'text-emerald-300' : 'text-rose-300'}>
-                        사기 {o.delta > 0 ? `+${o.delta}` : o.delta}
-                      </span>
-                      <span className="text-[10px] font-semibold opacity-85">
-                        ({o.note})
+                      <Ticket className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        시즌 티켓 흥행 수익:{' '}
+                        {ticketDelta > 0 ? `+€${ticketDelta}M` : `-€${Math.abs(ticketDelta)}M`}
                       </span>
                     </div>
-                  );
-                })}
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Intuitive Morale Outcome Chips */}
+            {lastResolution.outcomes.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold text-slate-400">사기 변화 내역</div>
+                <div className="flex flex-wrap gap-2">
+                  {lastResolution.outcomes.map((o, idx) => {
+                    const positive = o.delta > 0;
+                    return (
+                      <div
+                        key={`${o.label}-${idx}`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold ${
+                          positive
+                            ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                            : 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                        }`}
+                      >
+                        <PixelStatusIcon
+                          variant={positive ? 'morale_high' : 'morale_low'}
+                          size={14}
+                        />
+                        <span>{o.label}</span>
+                        <span className={positive ? 'text-emerald-300' : 'text-rose-300'}>
+                          사기 {o.delta > 0 ? `+${o.delta}` : o.delta}
+                        </span>
+                        <span className="text-[10px] font-semibold opacity-85">
+                          ({o.note})
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0b1018] px-5 py-3.5">
@@ -290,10 +360,16 @@ export function ManagerEventModal({
 
   if (!activeEvent) return null;
 
-  // Phase 1: Interactive Prompt & 3 Choices with 8-Scene Pixel Art Backdrop + Custom Manager Avatar
+  // Phase 1: Interactive Prompt & 3 Choices with Pixel Art Backdrop + Custom Manager Avatar
   const isPress = activeEvent.category === 'press_conference';
+  const isCommercial = activeEvent.category === 'commercial';
   const sceneId: ManagerEventSceneId =
-    activeEvent.sceneId ?? (isPress ? 'press_official' : 'locker_home');
+    activeEvent.sceneId ??
+    (isCommercial
+      ? 'commercial_boardroom'
+      : isPress
+        ? 'press_official'
+        : 'locker_home');
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
@@ -327,19 +403,25 @@ export function ManagerEventModal({
         {/* Compact Title Strip */}
         <div
           className={`flex items-center gap-3 border-b px-5 py-3 shrink-0 ${
-            isPress
-              ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/55 via-[#131c2c] to-[#0e1520]'
-              : 'border-amber-500/30 bg-gradient-to-r from-amber-950/45 via-[#161b26] to-[#0e1520]'
+            isCommercial
+              ? 'border-emerald-500/35 bg-gradient-to-r from-emerald-950/50 via-[#131d28] to-[#0e1520]'
+              : isPress
+                ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/55 via-[#131c2c] to-[#0e1520]'
+                : 'border-amber-500/30 bg-gradient-to-r from-amber-950/45 via-[#161b26] to-[#0e1520]'
           }`}
         >
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-              isPress
-                ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
-                : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+              isCommercial
+                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
+                : isPress
+                  ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
+                  : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
             }`}
           >
-            {isPress ? (
+            {isCommercial ? (
+              <Briefcase className="h-4 w-4" />
+            ) : isPress ? (
               <Mic className="h-4 w-4" />
             ) : (
               <Megaphone className="h-4 w-4" />
@@ -348,10 +430,12 @@ export function ManagerEventModal({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`rounded px-2 py-0.5 text-[10px] font-extrabold ${
-                  isPress
-                    ? 'bg-sky-500/20 text-sky-200 border border-sky-400/35'
-                    : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
+                className={`rounded px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                  isCommercial
+                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
+                    : isPress
+                      ? 'bg-sky-500/20 text-sky-200 border border-sky-400/35'
+                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
                 }`}
               >
                 {activeEvent.contextBadge}
@@ -359,6 +443,11 @@ export function ManagerEventModal({
               <span className="text-[11px] font-semibold text-slate-400 truncate">
                 {activeEvent.speakerLabel}
               </span>
+              {isCommercial && (
+                <span className="rounded border border-slate-700 bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+                  오프시즌 정산 반영
+                </span>
+              )}
             </div>
             <h3 className="mt-0.5 text-sm sm:text-base font-extrabold text-white truncate">
               {activeEvent.title}
@@ -374,14 +463,18 @@ export function ManagerEventModal({
           )}
 
           {/* Prompt Box */}
-          <div className="rounded-xl border border-slate-800 bg-[#090e16] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-100 leading-relaxed">
+          <div className="rounded-xl border border-slate-800 bg-[#090e16] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-100 leading-relaxed break-keep">
             {activeEvent.prompt}
           </div>
 
           {/* 3 Choices */}
           <div className="space-y-2">
             <div className="text-[11px] font-bold text-slate-400">
-              {managerName ? `${managerName} 감독님의 답변을 선택하세요` : '감독님의 답변을 선택하세요'}
+              {isCommercial
+                ? `${managerName ? `${managerName} 감독님의 ` : ''}구단 경영 방침을 선택하세요 (손익은 시즌 종료 후 오프시즌 정산에 일괄 반영)`
+                : managerName
+                  ? `${managerName} 감독님의 답변을 선택하세요`
+                  : '감독님의 답변을 선택하세요'}
             </div>
             {activeEvent.choices.map((choice, idx) => {
               const tier =
@@ -408,44 +501,61 @@ export function ManagerEventModal({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-[10px] font-black text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-black text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950">
                         {idx + 1}
                       </span>
-                      <span className="text-xs sm:text-sm font-extrabold text-white">
+                      <span className="text-xs sm:text-sm font-extrabold text-white break-keep">
                         {choice.label}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {choice.previewCashTag && (
+                        <span className="rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                          {choice.previewCashTag}
+                        </span>
+                      )}
+                      <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
                         {choice.toneTag}
                       </span>
                       {isHigh ? (
                         <span
-                          title="하이리스크 · 하이리턴: 성공 시 사기 대폭 상승(OVR 각성 가능), 실패 시 큰 역풍"
-                          className="inline-flex items-center gap-0.5 rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-200"
+                          title={
+                            isCommercial
+                              ? '고위험 베팅: 대박 수익 가능, 실패 시 오프시즌 정산 적자·역풍 발생'
+                              : '하이리스크 · 하이리턴: 성공 시 사기 대폭 상승(OVR 각성 가능), 실패 시 큰 역풍'
+                          }
+                          className="inline-flex items-center gap-0.5 rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-200 whitespace-nowrap"
                         >
                           <Flame className="h-2.5 w-2.5 text-rose-300" />
                           고위험
                         </span>
                       ) : isMedium ? (
                         <span
-                          title="승부수: 성공 시 사기 상승(OVR +1 도달 가능), 실패 시 소폭 하락"
-                          className="inline-flex items-center gap-0.5 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200"
+                          title={
+                            isCommercial
+                              ? '승부수: 높은 기대수익, 실패 시 손실·사기 하락 위험'
+                              : '승부수: 성공 시 사기 상승(OVR +1 도달 가능), 실패 시 소폭 하락'
+                          }
+                          className="inline-flex items-center gap-0.5 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap"
                         >
                           <Zap className="h-2.5 w-2.5 text-amber-300" />
                           승부수
                         </span>
                       ) : (
                         <span
-                          title="안정 답변: 역풍 위험 없이 안정적 사기 관리"
-                          className="inline-flex items-center gap-0.5 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300"
+                          title={
+                            isCommercial
+                              ? '안정 선택: 적자 리스크 없는 안정적 구단 운영'
+                              : '안정 답변: 역풍 위험 없이 안정적 사기 관리'
+                          }
+                          className="inline-flex items-center gap-0.5 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap"
                         >
                           안정
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-slate-300 group-hover:text-slate-100 leading-relaxed pl-7">
+                  <p className="text-xs text-slate-300 group-hover:text-slate-100 leading-relaxed pl-7 break-keep">
                     {choice.quote}
                   </p>
                 </button>

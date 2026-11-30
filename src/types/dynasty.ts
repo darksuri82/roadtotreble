@@ -61,12 +61,89 @@ export interface OffseasonAgingReport {
   postAgingStarterAvgOvr: number;
 }
 
+export type FanSentimentTier =
+  | 'euphoric'
+  | 'buzzing'
+  | 'steady'
+  | 'restless'
+  | 'boycott';
+
+export interface CommercialDecisionLog {
+  id: string;
+  eventTitle: string;
+  chosenLabel: string;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+  deferredCashDeltaM: number;
+  ticketRevenueDeltaM: number;
+  wasRisky: boolean;
+  riskSucceeded: boolean;
+  tone: 'positive' | 'mixed' | 'scandal' | 'deficit';
+  summary: string;
+}
+
+export interface CommercialNewsCue {
+  id: string;
+  eventTitle: string;
+  chosenLabel: string;
+  headline: string;
+  reactionText: string;
+  deferredCashDeltaM: number;
+  ticketRevenueDeltaM: number;
+  tone: 'positive' | 'mixed' | 'scandal' | 'deficit';
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+}
+
+export interface DepartedCorePlayerRecord {
+  playerId: string;
+  name: string;
+  position: Position;
+  ovr: number;
+  wasOriginal: boolean;
+  wasAwakened: boolean;
+  departureKind: 'trade' | 'fa_release' | 'big_club_sale' | 'released';
+  round: number;
+}
+
+export interface MatchdayRevenueBreakdown {
+  baseHomeGateM: number;
+  bigMatchBonusM: number;
+  attackEntertainmentBonusM: number;
+  starPowerBonusM: number;
+  commercialTicketDeltaM: number;
+  /** Negative (€M, 0..-5) ONLY when severe franchise dismantling or heavy squad churn occurs */
+  squadIdentityPenaltyM: number;
+  squadIdentityPenaltyReason?: string;
+  /** Position line most affected when multiple core players departed (for news headlines) */
+  dismantledLine?: 'DF' | 'FW' | 'MF' | 'CORE';
+  totalMatchdayRevenueM: number;
+  avgAttendancePct: number;
+  homeMatchesPlayed: number;
+  selloutCount: number;
+  currentSelloutStreak: number;
+  goalsPerMatch: number;
+  starPowerCount: number;
+  fanSentiment: FanSentimentTier;
+}
+
 export interface OffseasonFinanceSummary {
   leagueRank: number;
   leaguePrizeM: number;
   cupPrizeM: number;
   uclPrizeM: number;
+  /** v11.4.0: Breakdown of UCL prize into League Phase performance + Knockout stage */
+  uclLeaguePhaseBonusM?: number;
+  uclKnockoutPrizeM?: number;
   totalPrizeM: number;
+  /** v11.4.0: Season Matchday / Ticket revenue settled in Step 2 */
+  matchdayRevenueM?: number;
+  matchdayBreakdown?: MatchdayRevenueBreakdown;
+  /** v11.4.0: Deferred commercial / sponsor / investment P&L settled in Step 2 */
+  commercialRevenueM?: number;
+  commercialDecisionLogs?: CommercialDecisionLog[];
+  /** v11.4.0: Amount of uncovered commercial deficit deducted from carry-over cash (floored at €0M) */
+  commercialDeficitDeductedFromCarryM?: number;
   rawSquadUpkeepM: number;
   awakeningUpkeepDiscountM: number;
   finalSquadUpkeepM: number;
@@ -435,6 +512,15 @@ export interface DynastyCareerState {
   rivalBetrayalEvents?: RivalBetrayalTransferEvent[];
   /** v11.2.0: Dynasty-wide used news/community template IDs to suppress repetition across 3 seasons */
   usedNewsTemplateIds?: string[];
+  /** v11.4.0: Season 1 opening 16-player IDs for franchise continuity & fan loyalty tracking */
+  originalSquadIds?: string[];
+  /** v11.4.0: Metadata of Season 1 original players preserved even after transfers/FA departures */
+  originalCoreMetaById?: Record<
+    string,
+    { name: string; position: Position; ovr: number }
+  >;
+  /** v11.4.0: Dynasty-wide used commercial/sponsor event template IDs */
+  usedCommercialEventIds?: string[];
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';

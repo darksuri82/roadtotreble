@@ -2,6 +2,8 @@ import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy, MANAGER_TRAITS } from '../data/managerTraits';
 import type { DomesticCupState } from '../types/cup';
 import type {
+  CommercialDecisionLog,
+  DepartedCorePlayerRecord,
   DynastyBestXiSlot,
   DynastyCareerPlayerStats,
   DynastyGrade,
@@ -9,7 +11,9 @@ import type {
   DynastySeasonNumber,
   DynastySeasonSnapshot,
   ExpiringContractReasonType,
+  FanSentimentTier,
   FormerUserPlayerRecord,
+  MatchdayRevenueBreakdown,
   OffseasonBigClubBid,
   OffseasonClassicContractItem,
   OffseasonExpiringContractItem,
@@ -23,12 +27,14 @@ import type { ManagerTraitId, OtherLeagueSeasonState } from '../types/game';
 import type {
   Club,
   LeagueId,
+  MatchResult,
   PlayerSeasonStats,
   StandingRow,
 } from '../types/league';
 import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { getPlayerAttributes } from './attributeEngine';
+import { isAwakeningRecordFromSeason } from './awakeningEngine';
 import { computePlayerDraftCostM } from './budgetEngine';
 import { didUserWinCup } from './cupEngine';
 import { ACTIVE_PLAYERS, getLeagueById } from './dataLoader';
@@ -144,11 +150,307 @@ export function removePlayerFromSquadById(
 }
 
 /**
- * Computes Offseason Step 2 Prize Money vs Squad Upkeep settlement (v11.2.0 rebalanced).
- * - Trophy & finish prizes are boosted as survival war-chest funding (Treble yields ~€105~125M net on a champion squad),
- *   paired with Step 2 Expiring Contract Renewals (50~65%+ of MV) so even treble winners face tough retention choices.
- * - Players developed & awakened by the user receive a 50% upkeep discount on their awakened OVR gain cost.
- * - Deficit never causes bankruptcy/negative cash; net offseason inflow clamps to €0M.
+ * Computes season Matchday & Ticket Revenue (`€8M ~ €42M`, standard `€10M ~ €40M`)
+ * directly from actual matches, attack entertainment, squad star power, commercial decisions,
+ * and severe-only squad identity / franchise dismantling penalties.
+ */
+export function computeSeasonMatchdayRevenue(params: {
+  leagueMatches: readonly MatchResult[];
+  cupMatches?: readonly MatchResult[];
+  uclMatches?: readonly MatchResult[];
+  clubs: readonly Club[];
+  standings: readonly StandingRow[];
+  cup?: DomesticCupState | null;
+  ucl?: UclTournamentState | null;
+  squad: readonly (Player | null)[];
+  allPlayerStats?: Record<string, PlayerSeasonStats>;
+  seasonNumber?: number;
+  commercialTicketDeltaM?: number;
+  seasonTurnoverCount?: number;
+  departedCorePlayers?: readonly DepartedCorePlayerRecord[];
+}): MatchdayRevenueBreakdown {
+  const {
+    leagueMatches,
+    cupMatches = [],
+    uclMatches = [],
+    clubs,
+    standings,
+    cup = null,
+    ucl = null,
+    squad,
+    allPlayerStats = {},
+    seasonNumber = 1,
+    commercialTicketDeltaM = 0,
+    seasonTurnoverCount = 0,
+    departedCorePlayers = [],
+  } = params;
+
+  const validSquad = squad.filter((p): p is Player => p !== null);
+  const clubsById = new Map(clubs.map((c) => [c.id, c]));
+  const rankByClubId = new Map<string, number>();
+  standings.forEach((row, idx) => {
+    rankByClubId.set(row.teamId, idx + 1);
+  });
+
+  const allMatches = [...leagueMatches, ...cupMatches, ...uclMatches];
+  const baseHomeGateM = 10;
+
+  // 1) Big Match Wins & Cup / UCL Home Gate (0 .. +10M)
+  let bigMatchFloat = 0;
+  let homeMatchesPlayed = 0;
+  let selloutCount = 0;
+  let currentSelloutStreak = 0;
+  let attendanceSum = 0;
+
+  const userRank = rankByClubId.get(USER_CLUB_ID) ?? 10;
+  const leagueSize = Math.max(10, standings.length || 20);
+
+  let totalGoalsFor = 0;
+  let bigWinOrThrillerCount = 0;
+
+  for (const m of allMatches) {
+    const isHome = m.homeTeamId === USER_CLUB_ID;
+    const isAway = m.awayTeamId === USER_CLUB_ID;
+    if (!isHome && !isAway) continue;
+
+    const uGoals = isHome ? m.homeGoals : m.awayGoals;
+    const oGoals = isHome ? m.awayGoals : m.homeGoals;
+    const oppId = isHome ? m.awayTeamId : m.homeTeamId;
+    const oppClub = clubsById.get(oppId);
+    const oppStrength = oppClub
+      ? (oppClub.att + oppClub.mid + oppClub.def) / 3
+      : 78;
+    const oppRank = rankByClubId.get(oppId) ?? 12;
+    const isBigOpponent = oppRank <= 5 || oppStrength >= 81;
+
+    const won =
+      uGoals > oGoals ||
+      (m.extraTime?.penalties?.winnerTeamId === USER_CLUB_ID);
+    const drew = !won && uGoals === oGoals;
+
+    totalGoalsFor += uGoals;
+    if ((won && uGoals - oGoals >= 3) || (won && uGoals + oGoals >= 4)) {
+      bigWinOrThrillerCount += 1;
+    }
+
+    const comp = m.competition ?? 'league';
+    if (comp === 'league' && isHome && isBigOpponent) {
+      if (won) bigMatchFloat += 1.5;
+      else if (drew) bigMatchFloat += 0.5;
+    } else if (comp === 'ucl') {
+      const isKnockout = Boolean(
+        m.competitionLabel?.includes('플레이오프') ||
+          m.competitionLabel?.includes('16강') ||
+          m.competitionLabel?.includes('8강') ||
+          m.competitionLabel?.includes('4강') ||
+          m.competitionLabel?.includes('결승'),
+      );
+      if (isHome) {
+        if (isKnockout) bigMatchFloat += won ? 2.0 : 1.4;
+        else bigMatchFloat += won ? 1.3 : 0.8;
+      }
+    }
+
+    if (isHome) {
+      homeMatchesPlayed += 1;
+      // Match-level attendance estimate (64..100%)
+      let matchAtt = 74;
+      if (userRank <= 1) matchAtt += 14;
+      else if (userRank <= 4) matchAtt += 9;
+      else if (userRank <= 6) matchAtt += 4;
+      else if (userRank >= leagueSize - 4) matchAtt -= 7;
+
+      if (comp === 'ucl') matchAtt += 11;
+      else if (comp === 'cup') matchAtt += 5;
+      else if (isBigOpponent) matchAtt += 9;
+
+      if (uGoals >= 3) matchAtt += 4;
+      else if (uGoals === 0 && !won) matchAtt -= 4;
+
+      if (commercialTicketDeltaM > 0) matchAtt += Math.min(5, commercialTicketDeltaM);
+      else if (commercialTicketDeltaM < 0) matchAtt += Math.max(-8, commercialTicketDeltaM * 1.5);
+
+      const clampedAtt = clamp(Math.round(matchAtt), 58, 100);
+      attendanceSum += clampedAtt;
+      if (clampedAtt >= 95) {
+        selloutCount += 1;
+        currentSelloutStreak += 1;
+      } else {
+        currentSelloutStreak = 0;
+      }
+    }
+  }
+
+  // Cup deep-run gate bonus
+  if (cup) {
+    if (didUserWinCup(cup, USER_CLUB_ID)) bigMatchFloat += 2.5;
+    else if (cup.userEliminatedAt === 'final') bigMatchFloat += 2.0;
+    else if (cup.userEliminatedAt === 'sf') bigMatchFloat += 1.2;
+    else if (cup.userEliminatedAt === 'qf') bigMatchFloat += 0.6;
+  }
+  if (ucl && ucl.userParticipated) {
+    if (didUserWinUcl(ucl, USER_CLUB_ID) || ucl.userEliminatedAt === 'final') {
+      bigMatchFloat += 2.0;
+    }
+  }
+
+  const bigMatchBonusM = clamp(Math.round(bigMatchFloat), 0, 10);
+
+  // 2) Fiery Attack Entertainment Bonus (-1 .. +8M)
+  const totalMatches = Math.max(1, allMatches.length);
+  const goalsPerMatch = Math.round((totalGoalsFor / totalMatches) * 100) / 100;
+  let attackBase = 0;
+  if (allMatches.length >= 4) {
+    if (goalsPerMatch >= 2.5) attackBase = 4;
+    else if (goalsPerMatch >= 2.1) attackBase = 3;
+    else if (goalsPerMatch >= 1.7) attackBase = 1.5;
+    else if (goalsPerMatch < 1.1) attackBase = -1;
+  }
+  const thrillerBonus = Math.min(4, bigWinOrThrillerCount * 0.6);
+  const attackEntertainmentBonusM = clamp(
+    Math.round(attackBase + thrillerBonus),
+    -1,
+    8,
+  );
+
+  // 3) Star Power & Ticket Power Bonus (0 .. +8M)
+  const superstars = validSquad.filter((p) => !p.isLegend && p.ovr >= 88).length;
+  const classics = validSquad.filter((p) => p.isLegend).length;
+  const awakenedThisSeason = validSquad.filter(
+    (p) => p.awakening && isAwakeningRecordFromSeason(p.awakening, seasonNumber),
+  ).length;
+
+  let starFloat =
+    Math.min(4.5, superstars * 1.5) +
+    Math.min(4, classics * 2.5) +
+    Math.min(4, awakenedThisSeason * 2.0);
+
+  // Top-3 league scorer or assister on user squad
+  const statsList = Object.values(allPlayerStats).filter((s) => s.appearances >= 4);
+  if (statsList.length >= 6) {
+    const top3Scorers = [...statsList]
+      .sort((a, b) => b.goals - a.goals)
+      .slice(0, 3);
+    const top3Assisters = [...statsList]
+      .sort((a, b) => b.assists - a.assists)
+      .slice(0, 3);
+    const hasTopLeader =
+      top3Scorers.some((s) => s.isUserTeam && s.goals >= 8) ||
+      top3Assisters.some((s) => s.isUserTeam && s.assists >= 6);
+    if (hasTopLeader) starFloat += 1.5;
+  }
+
+  const starPowerBonusM = clamp(Math.round(starFloat), 0, 8);
+  const starPowerCount = superstars + classics + awakenedThisSeason;
+
+  // 4) Severe-only Squad Identity / Core Dismantling Penalty (0 .. -5M)
+  // Normal transfers (1~4 changes) NEVER incur any penalty; triggers strictly on heavy churn or dumping core pillars.
+  let squadIdentityPenaltyM = 0;
+  let squadIdentityPenaltyReason: string | undefined;
+  let dismantledLine: 'DF' | 'FW' | 'MF' | 'CORE' | undefined;
+
+  const severeCoreDepartures = departedCorePlayers.filter(
+    (d) => d.wasOriginal || d.wasAwakened || d.ovr >= 85,
+  );
+  const dfCoreGone = severeCoreDepartures.filter((d) => d.position === 'DF').length;
+  const fwCoreGone = severeCoreDepartures.filter((d) => d.position === 'FW').length;
+  const mfCoreGone = severeCoreDepartures.filter((d) => d.position === 'MF').length;
+
+  let churnPenalty = 0;
+  if (seasonTurnoverCount >= 7) churnPenalty = 3;
+  else if (seasonTurnoverCount >= 5) churnPenalty = 2;
+
+  let corePenalty = 0;
+  if (severeCoreDepartures.length >= 3) corePenalty = 3;
+  else if (severeCoreDepartures.length >= 2) corePenalty = 2;
+
+  if (dfCoreGone >= 2) dismantledLine = 'DF';
+  else if (fwCoreGone >= 2) dismantledLine = 'FW';
+  else if (mfCoreGone >= 2) dismantledLine = 'MF';
+  else if (severeCoreDepartures.length >= 2) dismantledLine = 'CORE';
+
+  const rawIdentityLoss = Math.min(5, churnPenalty + corePenalty);
+  if (rawIdentityLoss > 0) {
+    squadIdentityPenaltyM = -rawIdentityLoss;
+    if (dismantledLine === 'DF') {
+      squadIdentityPenaltyReason = `수비 핵심 라인 해체 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+    } else if (dismantledLine === 'FW') {
+      squadIdentityPenaltyReason = `주축 공격진 해체 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+    } else if (dismantledLine === 'MF') {
+      squadIdentityPenaltyReason = `중원 사령탑 이탈 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+    } else if (corePenalty > 0 && churnPenalty > 0) {
+      squadIdentityPenaltyReason = `원년 핵심 방출 & 잦은 이적 갈아엎기 (-€${rawIdentityLoss}M)`;
+    } else if (corePenalty > 0) {
+      squadIdentityPenaltyReason = `원년·핵심 주축 연쇄 방출 팬심 이탈 (-€${rawIdentityLoss}M)`;
+    } else {
+      squadIdentityPenaltyReason = `잦은 선수단 갈아엎기(${seasonTurnoverCount}명 이탈) 팬심 냉각 (-€${rawIdentityLoss}M)`;
+    }
+  }
+
+  const safeCommercialTicketDelta = clamp(Math.round(commercialTicketDeltaM), -6, 8);
+  const rawTotal =
+    baseHomeGateM +
+    bigMatchBonusM +
+    attackEntertainmentBonusM +
+    starPowerBonusM +
+    safeCommercialTicketDelta +
+    squadIdentityPenaltyM;
+
+  // Standard range €10M..€40M; extreme boycott/exodus floor €8M, VIP skybox cap €42M
+  const minFloor = safeCommercialTicketDelta < 0 || squadIdentityPenaltyM < 0 ? 8 : 10;
+  const maxCap = safeCommercialTicketDelta >= 4 ? 42 : 40;
+  const totalMatchdayRevenueM = clamp(Math.round(rawTotal), minFloor, maxCap);
+
+  // Derive average attendance percentage adjusted by star power & identity penalty
+  const baseAvgAtt =
+    homeMatchesPlayed > 0
+      ? Math.round(attendanceSum / homeMatchesPlayed)
+      : clamp(72 + (userRank <= 4 ? 12 : userRank <= 8 ? 4 : -4), 60, 96);
+  const avgAttendancePct = clamp(
+    baseAvgAtt +
+      Math.min(7, starPowerCount * 2) +
+      Math.max(-10, squadIdentityPenaltyM * 2),
+    56,
+    100,
+  );
+
+  let fanSentiment: FanSentimentTier = 'steady';
+  if (squadIdentityPenaltyM <= -3 || safeCommercialTicketDelta <= -4 || avgAttendancePct <= 65) {
+    fanSentiment = 'boycott';
+  } else if (squadIdentityPenaltyM < 0 || avgAttendancePct <= 72 || attackEntertainmentBonusM < 0) {
+    fanSentiment = 'restless';
+  } else if (avgAttendancePct >= 95 || currentSelloutStreak >= 3) {
+    fanSentiment = 'euphoric';
+  } else if (avgAttendancePct >= 85 || selloutCount >= 6) {
+    fanSentiment = 'buzzing';
+  }
+
+  return {
+    baseHomeGateM,
+    bigMatchBonusM,
+    attackEntertainmentBonusM,
+    starPowerBonusM,
+    commercialTicketDeltaM: safeCommercialTicketDelta,
+    squadIdentityPenaltyM,
+    ...(squadIdentityPenaltyReason ? { squadIdentityPenaltyReason } : {}),
+    ...(dismantledLine ? { dismantledLine } : {}),
+    totalMatchdayRevenueM,
+    avgAttendancePct,
+    homeMatchesPlayed,
+    selloutCount,
+    currentSelloutStreak,
+    goalsPerMatch,
+    starPowerCount,
+    fanSentiment,
+  };
+}
+
+/**
+ * Computes Offseason Step 2 full club finance settlement (v11.4.0 Club Economy):
+ * 1) Upgraded Competition Prizes: League TV/rank distribution + Domestic Cup + UCL (League Phase performance + Knockout).
+ * 2) Matchday & Ticket Revenue (`matchdayRevenueM`, €10~40M standard).
+ * 3) Deferred Commercial / Sponsor / Investment P&L (`commercialRevenueM`, signed; losses genuinely bite while clamping final cash >= €0M).
+ * 4) Squad Upkeep (`18%`, with 50% awakening gain discount).
  */
 export function computeOffseasonFinanceSummary(params: {
   leagueRank: number;
@@ -157,39 +459,82 @@ export function computeOffseasonFinanceSummary(params: {
   ucl: UclTournamentState | null;
   squad: readonly (Player | null)[];
   carryOverCashM: number;
+  matchdayRevenueM?: number;
+  matchdayBreakdown?: MatchdayRevenueBreakdown;
+  commercialRevenueM?: number;
+  commercialDecisionLogs?: CommercialDecisionLog[];
 }): OffseasonFinanceSummary {
-  const { leagueRank, leagueSize, cup, ucl, squad, carryOverCashM } = params;
+  const {
+    leagueRank,
+    leagueSize,
+    cup,
+    ucl,
+    squad,
+    carryOverCashM,
+    matchdayRevenueM = 0,
+    matchdayBreakdown,
+    commercialRevenueM = 0,
+    commercialDecisionLogs,
+  } = params;
 
-  let leaguePrizeM = 72;
-  if (leagueRank === 1) leaguePrizeM = 185;
-  else if (leagueRank === 2) leaguePrizeM = 162;
-  else if (leagueRank === 3) leaguePrizeM = 148;
-  else if (leagueRank === 4) leaguePrizeM = 136;
-  else if (leagueRank <= 6) leaguePrizeM = 118;
-  else if (leagueRank <= 10) leaguePrizeM = 100;
-  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 86;
+  // 1) League TV distribution + rank prize
+  let leaguePrizeM = 122;
+  if (leagueRank === 1) leaguePrizeM = 218;
+  else if (leagueRank === 2) leaguePrizeM = 200;
+  else if (leagueRank === 3) leaguePrizeM = 188;
+  else if (leagueRank === 4) leaguePrizeM = 178;
+  else if (leagueRank <= 6) leaguePrizeM = 165;
+  else if (leagueRank <= 10) leaguePrizeM = 154;
+  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 138;
 
+  // 2) Domestic Cup prize (R16 participation bonus added)
   let cupPrizeM = 0;
   if (cup) {
-    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 40;
-    else if (cup.userEliminatedAt === 'final') cupPrizeM = 20;
-    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 10;
-    else if (cup.userEliminatedAt === 'qf') cupPrizeM = 5;
+    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 48;
+    else if (cup.userEliminatedAt === 'final') cupPrizeM = 26;
+    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 15;
+    else if (cup.userEliminatedAt === 'qf') cupPrizeM = 9;
+    else if (cup.userEliminatedAt === 'r16' || cup.completed) cupPrizeM = 4;
   }
 
-  let uclPrizeM = 0;
+  // 3) UCL prize = League Phase Performance (wins/draws/Top-8/PO) + Knockout Round
+  let uclLeaguePhaseBonusM = 0;
+  let uclKnockoutPrizeM = 0;
   if (ucl && ucl.userParticipated) {
-    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclPrizeM = 115;
-    else if (ucl.userEliminatedAt === 'final') uclPrizeM = 78;
-    else if (ucl.userEliminatedAt === 'sf') uclPrizeM = 54;
-    else if (ucl.userEliminatedAt === 'qf') uclPrizeM = 36;
-    else if (ucl.userEliminatedAt === 'r16') uclPrizeM = 22;
-    else if (ucl.userEliminatedAt === 'playoff') uclPrizeM = 16;
-    else uclPrizeM = 12;
+    const lpRow = ucl.standings?.find((r) => r.teamId === USER_CLUB_ID);
+    const lpWins = lpRow?.won ?? 0;
+    const lpDraws = lpRow?.drawn ?? 0;
+    const lpRank =
+      ucl.userLeaguePhaseRank ??
+      (ucl.standings
+        ? (() => {
+            const idx = ucl.standings.findIndex((r) => r.teamId === USER_CLUB_ID);
+            return idx >= 0 ? idx + 1 : null;
+          })()
+        : null);
+    const lpRankBonus =
+      lpRank !== null && lpRank <= 8
+        ? 5
+        : lpRank !== null && lpRank <= 24
+          ? 2
+          : 0;
+    uclLeaguePhaseBonusM = Math.min(21, lpWins * 2 + lpDraws * 1 + lpRankBonus);
+
+    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclKnockoutPrizeM = 105;
+    else if (ucl.userEliminatedAt === 'final') uclKnockoutPrizeM = 72;
+    else if (ucl.userEliminatedAt === 'sf') uclKnockoutPrizeM = 50;
+    else if (ucl.userEliminatedAt === 'qf') uclKnockoutPrizeM = 34;
+    else if (ucl.userEliminatedAt === 'r16') uclKnockoutPrizeM = 20;
+    else if (ucl.userEliminatedAt === 'playoff') uclKnockoutPrizeM = 14;
+    else uclKnockoutPrizeM = 12;
   }
+  const uclPrizeM = uclLeaguePhaseBonusM + uclKnockoutPrizeM;
 
   const totalPrizeM = leaguePrizeM + cupPrizeM + uclPrizeM;
+  const safeMatchdayM = Math.max(0, Math.round(matchdayRevenueM));
+  const safeCommercialM = Math.round(commercialRevenueM);
 
+  // 4) Squad Upkeep (18% on finished-season squad, 50% awakening discount)
   let rawUpkeepFloat = 0;
   let discountFloat = 0;
   for (const p of squad) {
@@ -211,21 +556,60 @@ export function computeOffseasonFinanceSummary(params: {
   const rawSquadUpkeepM = Math.round(rawUpkeepFloat);
   const awakeningUpkeepDiscountM = Math.round(discountFloat);
   const finalSquadUpkeepM = Math.max(0, rawSquadUpkeepM - awakeningUpkeepDiscountM);
-  const rawNet = totalPrizeM - finalSquadUpkeepM;
-  const wasDeficit = rawNet < 0;
-  const netOffseasonCashM = Math.max(0, rawNet);
+
   const safeCarryBefore = Math.max(0, Math.round(carryOverCashM));
-  const totalCashAfterM = Math.min(
-    OFFSEASON_CASH_CARRY_CAP_M,
-    safeCarryBefore + netOffseasonCashM,
-  );
+  const operatingBeforeCommercial = totalPrizeM + safeMatchdayM - finalSquadUpkeepM;
+  const rawNet = operatingBeforeCommercial + safeCommercialM;
+  const wasDeficit = rawNet < 0;
+
+  let netOffseasonCashM: number;
+  let commercialDeficitDeductedFromCarryM = 0;
+  let totalCashAfterM: number;
+
+  if (safeCommercialM >= 0) {
+    netOffseasonCashM = Math.max(0, rawNet);
+    totalCashAfterM = Math.min(
+      OFFSEASON_CASH_CARRY_CAP_M,
+      safeCarryBefore + netOffseasonCashM,
+    );
+  } else {
+    // Commercial loss genuinely deducts from operating surplus first, then carry-over (floored at €0M, no negative bankruptcy)
+    const baseOperatingSurplus = Math.max(0, operatingBeforeCommercial);
+    const afterCommercial = baseOperatingSurplus + safeCommercialM;
+    if (afterCommercial >= 0) {
+      netOffseasonCashM = afterCommercial;
+      totalCashAfterM = Math.min(
+        OFFSEASON_CASH_CARRY_CAP_M,
+        safeCarryBefore + netOffseasonCashM,
+      );
+    } else {
+      netOffseasonCashM = 0;
+      const uncoveredLoss = Math.abs(afterCommercial);
+      commercialDeficitDeductedFromCarryM = Math.min(safeCarryBefore, uncoveredLoss);
+      totalCashAfterM = Math.max(
+        0,
+        Math.min(OFFSEASON_CASH_CARRY_CAP_M, safeCarryBefore - uncoveredLoss),
+      );
+    }
+  }
 
   return {
     leagueRank,
     leaguePrizeM,
     cupPrizeM,
     uclPrizeM,
+    uclLeaguePhaseBonusM,
+    uclKnockoutPrizeM,
     totalPrizeM,
+    matchdayRevenueM: safeMatchdayM,
+    ...(matchdayBreakdown ? { matchdayBreakdown } : {}),
+    commercialRevenueM: safeCommercialM,
+    ...(commercialDecisionLogs && commercialDecisionLogs.length > 0
+      ? { commercialDecisionLogs }
+      : {}),
+    ...(commercialDeficitDeductedFromCarryM > 0
+      ? { commercialDeficitDeductedFromCarryM }
+      : {}),
     rawSquadUpkeepM,
     awakeningUpkeepDiscountM,
     finalSquadUpkeepM,

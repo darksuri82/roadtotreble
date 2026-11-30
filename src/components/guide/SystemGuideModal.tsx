@@ -1280,11 +1280,13 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 2 · 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
+                  <div className="font-bold text-white">Step 2 · 3대 구단 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
                   <div className="text-slate-300">
-                    상향된 성적 상금(트레블 시 약 <strong className="text-emerald-300">€100M+</strong>) vs 유지비 정산(<strong className="text-emerald-300">각성 OVR 상승분 유지비 50% 감면</strong> · 적자 시 추가 현금 €0M).
-                    클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성시킨 선수 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    FA로 떠나보낸 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단해 다음 시즌 적</strong>이 됩니다(유스 콜업·21세 이하·OVR 80 이하·유일 GK는 면제). <strong className="text-sky-300">수석 코치 시즌별 3택1 재선임</strong>도 진행합니다.
+                    <strong className="text-emerald-300">① 상향된 대회 상금</strong>(리그 우승 €218M · 컵 우승 €48M · UCL 리그 페이즈 승/무/순위 보너스 + 우승 €105M) +{' '}
+                    <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€10~40M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동, 단 한 시즌 5명+ 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 감액) +{' '}
+                    <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 유지비(18%, <strong className="text-emerald-300">각성 상승분 50% 감면</strong>)를 정산합니다(적자 시 최종 자금 €0M 하한 보호).
+                    클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
+                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">
@@ -1302,6 +1304,8 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
+                • <strong className="text-amber-200">시즌 중 구단 경영 · 스폰서 · 투자 팝업(15종 · 고밀도 도트 8씬)</strong>: 싱글/3시즌 왕조 전용으로 기존 기자회견·라커룸 이벤트 비율 일부(약 23%, 시즌당 2~4회)를 대체해 등장하며, 발생한 손익은 <strong className="text-emerald-300">시즌 중 이적 예산에 섞이지 않고 시즌 종료 후 오프시즌 Step 2 정산에 일괄 반영</strong>됩니다.<br />
+                • <strong className="text-sky-300">홈 구장 흥행 · 팬심 여론 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈·빈자리 논란 기사가 뉴스·커뮤에 실시간 보도됩니다.<br />
                 • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-rose-300">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
                 • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
                 • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.<br />

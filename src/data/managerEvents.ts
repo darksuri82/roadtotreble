@@ -23,6 +23,7 @@ import type {
 } from '../types/condition';
 import type { MatchResult } from '../types/league';
 import type { Player } from '../types/player';
+import { COMMERCIAL_MANAGER_EVENTS } from './managerEventsCommercial';
 import { LOCKER_ROOM_EVENTS } from './managerEventsLocker';
 import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
 
@@ -30,6 +31,10 @@ export const ALL_MANAGER_EVENTS: ManagerEventTemplate[] = [
   ...PRESS_CONFERENCE_EVENTS,
   ...LOCKER_ROOM_EVENTS,
 ];
+
+export const COMMERCIAL_EVENT_REPLACEMENT_BASE_RATE = 0.23;
+export const COMMERCIAL_EVENT_MAX_PER_SEASON = 4;
+export const COMMERCIAL_EVENT_MIN_MATCH_GAP = 7;
 
 export interface ManagerEventContextVars {
   teamName: string;
@@ -72,6 +77,12 @@ export interface ManagerEventSelectionInput {
   lastMatchMomPlayerId?: string | null;
   lastMatchRatings?: Record<string, number>;
   recentInjuryJustOccurred?: boolean;
+  /** v11.4.0: Strictly opt-in (true ONLY in Solo Career/Dynasty; false in Story Mode & Multiplayer) */
+  allowCommercialEvents?: boolean;
+  commercialEventsTriggeredCount?: number;
+  matchesSinceLastCommercialEvent?: number;
+  dynastyUsedCommercialIds?: string[];
+  matchesPlayed?: number;
   rng?: () => number;
 }
 
@@ -86,6 +97,9 @@ function getAllSquadPlayers(
 }
 
 function getContextBadge(tpl: ManagerEventTemplate): string {
+  if (tpl.category === 'commercial') {
+    return '구단 경영 · 재정 결정';
+  }
   const scopeLabel =
     tpl.targetScope === 'player'
       ? '개인 타겟'
@@ -97,8 +111,8 @@ function getContextBadge(tpl: ManagerEventTemplate): string {
 }
 
 /**
- * Automatically selects the most atmospheric pixel-art scene among 14 distinct environments
- * based on event category, target scope, trigger context, speaker label, and competition.
+ * Automatically selects the most atmospheric pixel-art scene among 14 press/locker + 8 commercial environments
+ * based on event category, explicit override, target scope, trigger context, speaker label, and competition.
  */
 export function resolveManagerEventSceneId(params: {
   template: ManagerEventTemplate;
@@ -106,6 +120,9 @@ export function resolveManagerEventSceneId(params: {
   lastMatch?: MatchResult | null;
 }): ManagerEventSceneId {
   const { template, isCupOrUclNext = false, lastMatch = null } = params;
+  if (template.sceneIdOverride) {
+    return template.sceneIdOverride;
+  }
   const sp = template.speakerLabel;
   const tr = template.trigger;
   const id = template.id;
@@ -403,6 +420,11 @@ export function pickNextManagerEvent(
     lastMatchMomPlayerId = null,
     lastMatchRatings = {},
     recentInjuryJustOccurred = false,
+    allowCommercialEvents = false,
+    commercialEventsTriggeredCount = 0,
+    matchesSinceLastCommercialEvent = 99,
+    dynastyUsedCommercialIds = [],
+    matchesPlayed = 10,
     rng = Math.random,
   } = input;
 
@@ -616,8 +638,8 @@ export function pickNextManagerEvent(
     since >= 3 ? 1.0 : since === 2 ? 0.62 : hasHighDrama ? 0.42 : 0;
   if (rng() > triggerChance) return null;
 
-  // Pick matching template (prefer contextual triggers, fallback to 'any' / 'transfer_rumor')
-  const sortedTriggers = [...triggerCandidates].sort((a, b) => b.priority - a.priority);
+  // v11.4.0: Ratio-replacement slot for Club Commercial / Sponsor / Investment events (Solo/Dynasty ONLY).
+  // NEVER increases overall popup frequency; replaces ~23% of normal event slots (max 4/season, min 7-match gap).
   let chosenTemplate: ManagerEventTemplate | null = null;
   let targetPlayer: Player | undefined;
   let streakVal = Math.max(
@@ -628,13 +650,44 @@ export function pickNextManagerEvent(
     2,
   );
 
-  for (const tc of sortedTriggers) {
-    const matching = available.filter((e) => e.trigger === tc.trigger);
-    if (matching.length > 0) {
-      chosenTemplate = matching[Math.floor(rng() * matching.length)];
-      targetPlayer = tc.player;
-      if (tc.streakOverride) streakVal = tc.streakOverride;
-      break;
+  if (
+    allowCommercialEvents &&
+    matchesPlayed >= 3 &&
+    commercialEventsTriggeredCount < COMMERCIAL_EVENT_MAX_PER_SEASON &&
+    matchesSinceLastCommercialEvent >= COMMERCIAL_EVENT_MIN_MATCH_GAP
+  ) {
+    const dynastyUsedSet = new Set([...usedSet, ...dynastyUsedCommercialIds]);
+    const freshCommercial = COMMERCIAL_MANAGER_EVENTS.filter(
+      (e) => !dynastyUsedSet.has(e.id),
+    );
+    const commercialPool =
+      freshCommercial.length > 0
+        ? freshCommercial
+        : COMMERCIAL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id));
+
+    if (commercialPool.length > 0) {
+      const replaceRate =
+        matchesPlayed >= 24 && commercialEventsTriggeredCount < 2
+          ? 0.3
+          : COMMERCIAL_EVENT_REPLACEMENT_BASE_RATE;
+      if (rng() < replaceRate) {
+        chosenTemplate =
+          commercialPool[Math.floor(rng() * commercialPool.length)];
+      }
+    }
+  }
+
+  // Pick matching press/locker template if not replaced by a commercial decision
+  if (!chosenTemplate) {
+    const sortedTriggers = [...triggerCandidates].sort((a, b) => b.priority - a.priority);
+    for (const tc of sortedTriggers) {
+      const matching = available.filter((e) => e.trigger === tc.trigger);
+      if (matching.length > 0) {
+        chosenTemplate = matching[Math.floor(rng() * matching.length)];
+        targetPlayer = tc.player;
+        if (tc.streakOverride) streakVal = tc.streakOverride;
+        break;
+      }
     }
   }
 
@@ -667,10 +720,12 @@ export function pickNextManagerEvent(
       : undefined,
   };
 
+  const isCommercial = chosenTemplate.category === 'commercial';
   const interpolatedChoices: ManagerEventChoiceDef[] = chosenTemplate.choices.map((c) => {
     const tier = classifyChoiceRiskTier(c);
-    const tunedChance =
-      tier === 'high'
+    const tunedChance = isCommercial
+      ? c.successChance
+      : tier === 'high'
         ? Math.min(0.58, Math.max(0.48, (c.successChance ?? 0.55) - 0.06))
         : tier === 'medium'
           ? Math.min(0.72, Math.max(0.64, c.successChance ?? 0.68))
@@ -684,11 +739,27 @@ export function pickNextManagerEvent(
       successEffect: {
         ...c.successEffect,
         reactionText: interpolateEventText(c.successEffect.reactionText, vars),
+        ...(c.successEffect.newsHeadlineTemplate
+          ? {
+              newsHeadlineTemplate: interpolateEventText(
+                c.successEffect.newsHeadlineTemplate,
+                vars,
+              ),
+            }
+          : {}),
       },
       failEffect: c.failEffect
         ? {
             ...c.failEffect,
             reactionText: interpolateEventText(c.failEffect.reactionText, vars),
+            ...(c.failEffect.newsHeadlineTemplate
+              ? {
+                  newsHeadlineTemplate: interpolateEventText(
+                    c.failEffect.newsHeadlineTemplate,
+                    vars,
+                  ),
+                }
+              : {}),
           }
         : undefined,
     };
@@ -701,14 +772,16 @@ export function pickNextManagerEvent(
   });
 
   const targetCond = targetPlayer ? conditionMap[targetPlayer.id] : undefined;
-  const matchContext = buildManagerEventMatchContext({
-    lastMatch,
-    lastMatchWasUserHome,
-    teamName,
-    opponentName: lastMatchOpponentName,
-    targetPlayer,
-    squad,
-  });
+  const matchContext = isCommercial
+    ? null
+    : buildManagerEventMatchContext({
+        lastMatch,
+        lastMatchWasUserHome,
+        teamName,
+        opponentName: lastMatchOpponentName,
+        targetPlayer,
+        squad,
+      });
 
   return {
     templateId: chosenTemplate.id,
@@ -858,11 +931,15 @@ export function resolveManagerEventChoice(params: {
   const outcomes: ManagerEventOutcomeItem[] = [];
   let nextTeamMorale = currentTeamMorale;
 
+  const isCommercial = event.category === 'commercial';
+  const rawDelta = (raw: number | undefined, isIndividual: boolean) =>
+    isCommercial
+      ? (raw ?? 0)
+      : scaleChoiceDelta(raw, riskTier, riskSucceeded, isIndividual);
+
   // 1. Primary target effect (player or position_group)
-  const scaledTargetDelta = scaleChoiceDelta(
+  const scaledTargetDelta = rawDelta(
     effect.targetMoraleDelta,
-    riskTier,
-    riskSucceeded,
     event.targetScope === 'player',
   );
   if (scaledTargetDelta !== 0) {
@@ -893,12 +970,7 @@ export function resolveManagerEventChoice(params: {
   }
 
   // 2. Whole-team effect
-  const scaledTeamDelta = scaleChoiceDelta(
-    effect.teamMoraleDelta,
-    riskTier,
-    riskSucceeded,
-    false,
-  );
+  const scaledTeamDelta = rawDelta(effect.teamMoraleDelta, false);
   if (scaledTeamDelta !== 0) {
     for (const p of allPlayers) {
       applyDeltaToPlayer(p.id, scaledTeamDelta, {
@@ -914,12 +986,7 @@ export function resolveManagerEventChoice(params: {
   }
 
   // 3. Starter-only / Bench-only effects
-  const scaledStarterDelta = scaleChoiceDelta(
-    effect.starterMoraleDelta,
-    riskTier,
-    riskSucceeded,
-    false,
-  );
+  const scaledStarterDelta = rawDelta(effect.starterMoraleDelta, false);
   if (scaledStarterDelta !== 0) {
     for (const p of starterPlayers) {
       applyDeltaToPlayer(p.id, scaledStarterDelta, {
@@ -933,12 +1000,7 @@ export function resolveManagerEventChoice(params: {
     });
   }
 
-  const scaledBenchDelta = scaleChoiceDelta(
-    effect.benchMoraleDelta,
-    riskTier,
-    riskSucceeded,
-    false,
-  );
+  const scaledBenchDelta = rawDelta(effect.benchMoraleDelta, false);
   if (scaledBenchDelta !== 0) {
     for (const p of benchPlayers) {
       applyDeltaToPlayer(p.id, scaledBenchDelta, {
@@ -953,12 +1015,7 @@ export function resolveManagerEventChoice(params: {
   }
 
   // 4. Secondary position-group bonus
-  const scaledSecDelta = scaleChoiceDelta(
-    effect.secondaryGroupDelta,
-    riskTier,
-    riskSucceeded,
-    false,
-  );
+  const scaledSecDelta = rawDelta(effect.secondaryGroupDelta, false);
   if (effect.secondaryGroup && scaledSecDelta !== 0) {
     for (const p of allPlayers) {
       if (getPositionGroup(p.position) === effect.secondaryGroup) {
@@ -1009,6 +1066,16 @@ export function resolveManagerEventChoice(params: {
       riskSucceeded,
       reactionText: effect.reactionText,
       outcomes,
+      ...(typeof effect.deferredCashDeltaM === 'number'
+        ? { deferredCashDeltaM: effect.deferredCashDeltaM }
+        : {}),
+      ...(typeof effect.ticketRevenueDeltaM === 'number'
+        ? { ticketRevenueDeltaM: effect.ticketRevenueDeltaM }
+        : {}),
+      ...(effect.newsHeadlineTemplate
+        ? { commercialNewsHeadline: effect.newsHeadlineTemplate }
+        : {}),
+      ...(effect.newsTone ? { commercialNewsTone: effect.newsTone } : {}),
     },
   };
 }

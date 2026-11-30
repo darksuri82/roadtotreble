@@ -63,6 +63,26 @@ export const COMMUNITY_HANDLES = [
   '등번호불태움',
   '90분극장단',
   '히어위고속보통',
+  '직관매진실패',
+  '철의포백수호대',
+  '등번호마킹파산',
+  '암표단속반장',
+  '시즌권연장완료',
+  '스폰서먹튀감시단',
+  '축구도사영접',
+  '새벽해축생존자',
+  '전술덕후20년차',
+  '그라운드낭만주의',
+  '원클럽맨바라기',
+  '골잡이감별사',
+  '클린시트성애자',
+  '오프시즌새벽반',
+  '재정건전성수호',
+  '티켓팅광클장인',
+  '홈구장지박령',
+  '역전극중독자',
+  '유니폼콜렉터',
+  '야간조명성애자',
 ] as const;
 
 export interface CommunityTemplateContext {
@@ -95,6 +115,15 @@ export interface CommunityTemplateContext {
   feeM?: number;
   fromClub?: string;
   formerSummary?: string;
+  /** v11.4.0: Matchday, Commercial & Squad Identity news context */
+  attendancePct?: number;
+  selloutStreak?: number;
+  commercialHeadline?: string;
+  commercialCashDeltaM?: number;
+  commercialTone?: 'positive' | 'mixed' | 'scandal' | 'deficit';
+  dismantledLineLabel?: string;
+  turnoverCount?: number;
+  departedNames?: string;
 }
 
 export interface CommunityPostTemplate {
@@ -217,6 +246,41 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
       { text: `우리 팀 경기력 요즘 물올라서 보는 맛이 남다름` },
     ],
   },
+  {
+    id: 'bw-10',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `아니 ${c.mom} 오늘 축구도사 강림했네 ㅋㅋㅋ ${c.opp} 수비수들 단체로 넋 나감`,
+    body: (c) =>
+      `탈압박 한 번 치고 나가는 순간 경기장 분위기 끝남. ${c.score} 스코어도 스코어인데 내용 자체가 그냥 한 체급 위 클럽이었다 ㄹㅇ`,
+    comments: () => [
+      { text: `진심 저 폼이면 어느 리그 가도 주전 1픽이다 ㅋㅋㅋ` },
+      { text: `상대 풀백 오늘 밤 악몽 꿀 듯 ㄷㄷ` },
+      { text: `ㄴ 경기 끝나고 유니폼 교환 부탁하러 가더라 ㅋㅋㅋㅋ`, isReply: true },
+    ],
+  },
+  {
+    id: 'bw-11',
+    boardTag: '경기후기',
+    title: (c) => `[하이라이트 무한재생] ${c.club}의 ${c.tacticName} 딸깍 완성형 보여준 ${c.opp}전 (${c.score})`,
+    body: (c) =>
+      `원터치 패스 세 번에 상대 2선·3선이 통째로 무너짐. ${c.formation} 간격이 자로 잰 듯 맞물리니까 공 뺏어도 바로 역습 각이 나온다`,
+    comments: () => [
+      { text: `전술 숙련도 만렙 찍은 팀이 이런 거구나 싶다` },
+      { text: `요즘 경기 끝나고 하이라이트 돌려보는 게 유일한 낙임` },
+    ],
+  },
+  {
+    id: 'bw-12',
+    boardTag: '실시간',
+    title: (c) => `오늘 ${c.club} 경기 보고 "우승 각 떴다" 느낀 사람 나뿐임? (${c.score})`,
+    body: (c) =>
+      `원래 대승 다음 라운드에 방심하기 쉬운데 선수들 끝까지 뛰는 거 보소. ${c.mom}(평점 ${c.momRating}) 세리머니 보니까 라커룸 결속력도 역대급인 듯`,
+    comments: () => [
+      { text: `방심 금지! 그래도 지금 폼이 리그 최강인 건 부정 불가 ㅇㅈ` },
+      { text: `이 페이스 그대로 챔스까지 가져가자!!` },
+    ],
+  },
 ];
 
 /** 2. Shock Defeat / Loss (6 distinct spicy FMKorea/DC reactions) */
@@ -327,6 +391,39 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `맞는 말임. 연패만 안 타면 순위 싸움은 아직 충분함` },
       { text: `감독님이 라커룸 분위기 잘 추슬러주길 믿는다` },
+    ],
+  },
+  {
+    id: 'ls-10',
+    boardTag: '실시간',
+    title: (c) => `오늘 ${c.opp}전(${c.score}) 진짜 억까냐 실력이냐? 솔직히 말해봐라`,
+    body: () =>
+      `결정적 찬스 두 번 날린 게 너무 뼈아프네… 거기서 한 골만 먼저 넣었어도 경기 양상 완전히 달라졌을 텐데, 상대 역습 한 방에 와르르 무너져 버림`,
+    comments: () => [
+      { text: `전반전 골대 맞은 순간 오늘 안 되는 날이구나 직감했음 ㅠㅠ` },
+      { text: `그래도 후반 수비 집중력 빠진 건 변명 불가다. 정신 바짝 차리자` },
+    ],
+  },
+  {
+    id: 'ls-11',
+    boardTag: '경기후기',
+    title: (c) => `${c.opp}전 ${c.score} 패배 직후 라커룸 분위기 어떨지 상상도 안 간다…`,
+    body: (c) =>
+      `선수들 표정이 경기 끝나고 완전히 굳어 있더라. ${c.round}R 기준 ${c.rank}위인데 여기서 사기 꺾여서 연패 타면 시즌 농사 통째로 망함. 다음 경기 무조건 반등해야 된다`,
+    comments: () => [
+      { text: `인터뷰에서 감독이 선수들 잘 감싸줬으면 좋겠음` },
+      { text: `라커룸 연설 한 방으로 분위기 뒤집어 보자!!` },
+    ],
+  },
+  {
+    id: 'ls-12',
+    boardTag: '갈드컵',
+    title: (c) => `[솔직 발언] ${c.club} 요즘 ${c.tacticName} 전술 상대팀한테 다 읽힌 거 아님??`,
+    body: (c) =>
+      `${c.opp}가 시작부터 우리 약점만 집요하게 파고드는데 대응이 한 박자씩 늦더라. 플랜 B 포메이션 하나쯤은 진지하게 준비해야 될 타이밍임`,
+    comments: () => [
+      { text: `ㅇㅈ 전술 노출도 관리 안 하면 빅매치에서 바로 카운터 맞음` },
+      { text: `다음 라운드는 과감하게 포메이션 한 번 틀어보자` },
     ],
   },
 ];
@@ -445,6 +542,39 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
     comments: () => [
       { text: `ㄹㅇ 눈에 안 띄는 궂은일 다 해줘서 진짜 고마운 선수` },
       { text: `이런 선수가 있어야 장기 레이스를 버팀` },
+    ],
+  },
+  {
+    id: 'nm-11',
+    boardTag: '실시간',
+    title: (c) => `${c.opp} 상대로 ${c.score} — 내용보다 승점이 중요한 구간 돌입했다`,
+    body: (c) =>
+      `${c.round}R 넘어가면서 체력전 시작됐네. 화려한 패스워크도 좋지만 지금처럼 실리 챙기면서 ${c.rank}위(승점 ${c.points}) 버티는 운영이 진짜 명장 스타일임`,
+    comments: () => [
+      { text: `맞음. 시즌 막판 가면 저 1점 3점이 우승을 가르더라` },
+      { text: `수비 라인 집중력 끝까지 유지한 거 칭찬한다` },
+    ],
+  },
+  {
+    id: 'nm-12',
+    boardTag: '경기후기',
+    title: (c) => `오늘 ${c.club} 벤치에서 투입된 조커들이 경기 살렸다 (${c.score})`,
+    body: (c) =>
+      `후반 65분 이후 다리 풀릴 때쯤 교체 카드가 제대로 먹혔네. ${c.mom}(평점 ${c.momRating})이랑 호흡 맞으면서 경기 템포가 확 살아남`,
+    comments: () => [
+      { text: `스쿼드 뎁스 두꺼워진 티가 확 난다 ㅋㅋ` },
+      { text: `벤치 멤버 사기 관리 잘해둔 보람이 있네` },
+    ],
+  },
+  {
+    id: 'nm-13',
+    boardTag: '개념글',
+    title: (c) => `[잔잔한 호평] ${c.club}의 ${c.formation}, 이제는 리그에서도 손꼽히는 조직력`,
+    body: (c) =>
+      `${c.opp}전(${c.score})에서 위기가 몇 번 있었는데도 라인 간격이 전혀 안 무너지더라. 선수들이 서로 눈빛만 봐도 움직이는 수준까지 올라온 듯`,
+    comments: () => [
+      { text: `시너지 4선+ 맞춰놓은 효과가 경기력에서 그대로 나오네` },
+      { text: `이 멤버 오래오래 같이 뛰었으면 좋겠다 ㅠㅠ` },
     ],
   },
 ];
@@ -1150,3 +1280,290 @@ export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
     ],
   },
 ];
+
+// =============================================================================
+// v11.4.0: Matchday Ticket Boom/Slump, Commercial Deals & Severe Squad Exodus
+// =============================================================================
+
+/** 18. Matchday Sellout Boom / Attacking Entertainment / Star Merch Mania */
+export const TICKET_SELLOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'tk-boom-1',
+    boardTag: '실시간',
+    hotWeight: 2,
+    title: (c) => `[티켓팅 지옥] ${c.club} 홈 구장 ${c.selloutStreak ?? 3}연속 전석 매진! 암표값 정가 4배 폭등 실화냐`,
+    body: (c) =>
+      `예매 오픈 30초 만에 서버 터지고 전석 매진 뜸 ㅋㅋㅋ 평균 관중률 ${c.attendancePct ?? 97}% 찍는다던데 요즘 ${c.club} 직관 표 구하기가 아이돌 콘서트보다 어렵네 진심`,
+    comments: (c) => [
+      { text: `광클하다가 결제창에서 튕김 ㅠㅠ 암표상들 다 잡아라 진짜` },
+      { text: `근데 요즘 ${c.club} 경기력 보면 정가 2배 주고 가도 돈 안 아까움 ㄹㅇ` },
+      { text: `ㄴ 매치데이 수익 달달하게 쌓여서 오프시즌 재계약 자금에 큰 보탬 되겠네 ㅋㅋ`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-boom-2',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `유럽 최고 '직관 맛집' ${c.club} — 요즘 경기 보면 왜 관중석 꽉 차는지 단번에 이해됨`,
+    body: (c) =>
+      `수비만 잠그는 노잼 축구가 아니라 매 경기 쉴 새 없이 두들겨 패니까 홈 팬들 목청이 안 터질 수가 없음. ${c.mom} 골 터질 때마다 경기장 바닥이 울리더라 ㄷㄷ`,
+    comments: () => [
+      { text: `지난주 직관 갔다 왔는데 전반 20분 만에 표값 본전 뽑고 남았음 ㅋㅋㅋ` },
+      { text: `이런 공격 축구 하면 신규 팬 유입은 알아서 따라오는 거지` },
+      { text: `ㄴ 오프시즌 티켓 흥행 보너스 제대로 터질 각이다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-boom-3',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `[매출 신기록] ${c.player} 유니폼·홈 티켓 판매 구단 역대 최고치 경신 ㄷㄷ`,
+    body: (c) =>
+      `경기장 주변 10명 중 7명이 ${c.player} 등번호 마킹 유니폼 입고 돌아다니네 ㅋㅋㅋ 스타 한 명이 구단 티켓 파워랑 브랜드 체급을 통째로 끌어올려 버림`,
+    comments: (c) => [
+      { text: `메가스토어 가봤더니 ${c.player} 마킹 품절이라 예약 걸고 옴 ㅠㅠ` },
+      { text: `이래서 구단이 슈퍼스타랑 프랜차이즈 스타를 꼭 지켜야 하는 거임` },
+      { text: `ㄴ 재계약 때 돈 좀 써도 티켓·굿즈로 다 뽑아먹고 남는다 ㄹㅇ`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-boom-4',
+    boardTag: '경기후기',
+    title: (c) => `오늘 ${c.club} 홈 구장 응원 소리 중계 뚫고 나오네 ㅋㅋㅋㅋ 원정팀 기죽은 거 보임`,
+    body: (c) =>
+      `관중률 ${c.attendancePct ?? 96}% 꽉 찬 스탠드에서 90분 내내 떼창 나오니까 상대 선수들 패스 미스 연발함. 홈 구장이 진짜 요새가 따로 없다`,
+    comments: () => [
+      { text: `현장 있었는데 귀 멍멍할 정도로 분위기 미쳤었음!!` },
+      { text: `이게 바로 만원 관중의 힘이지. 홈 무패 행진 가보자` },
+    ],
+  },
+  {
+    id: 'tk-boom-5',
+    boardTag: '실시간',
+    title: (c) => `${c.club} 시즌권 대기자만 수만 명 돌파했다는데 진짜임??`,
+    body: (c) =>
+      `리그 ${c.rank}위 질주에 화끈한 다득점까지 겹치니까 해외 원정 직관러들까지 몰려드는 중 ㅋㅋ 구단 재무팀 요즘 싱글벙글하겠네`,
+    comments: () => [
+      { text: `작년에 시즌권 안 끊은 과거의 나 반성해라 ㅠㅠ` },
+      { text: `매치데이 수익 든든하게 모아서 여름에 보스만 대어 한 명 더 데려오자!` },
+    ],
+  },
+  {
+    id: 'tk-boom-6',
+    boardTag: '개념글',
+    title: (c) => `[화력 폭발] ${c.club} 직관 가면 최소 3골은 보고 온다는 게 학계의 정설 ㅋㅋ`,
+    body: (c) =>
+      `${c.opp}전 ${c.score} 포함해서 요즘 홈 경기마다 골 폭죽 터지는 중. ${c.formation} 공격 전개가 워낙 시원시원해서 중립 팬들도 경기 챙겨본다더라`,
+    comments: (c) => [
+      { text: `타팀 팬인데 인정함. 새벽에 졸릴 때 ${c.club} 경기 틀면 잠 확 깸 ㅋㅋ` },
+      { text: `구단 흥행 최고점 찍는 시즌이네 진짜` },
+    ],
+  },
+];
+
+/** 19. Matchday Empty Seats / Slump / Ticket Price Backlash */
+export const TICKET_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'tk-slump-1',
+    boardTag: '실시간',
+    title: (c) => `오늘 ${c.club} 홈 구장 중계 보는데 관중석 군데군데 빈자리 왜 이리 많냐…`,
+    body: (c) =>
+      `관중률 ${c.attendancePct ?? 68}%대까지 떨어졌다던데 최근 답답한 빈공이랑 연패 겹치니까 팬들도 발길 끊기 시작하네. 분위기 반전 안 되면 티켓 수익 타격 클 듯`,
+    comments: () => [
+      { text: `돈 내고 직관 갔는데 유효슈팅 2개 보고 오면 다음 주에 누가 가냐고 ㅠㅠ` },
+      { text: `일단 화끈하게 한 번 이겨서 분위기부터 살려야 함` },
+      { text: `ㄴ 전술이랑 선발 조합 좀 과감하게 바꿔봤으면 좋겠다`, isReply: true },
+    ],
+  },
+  {
+    id: 'tk-slump-2',
+    boardTag: '경기후기',
+    title: () => `[직관 후기] 솔직히 오늘 경기력은 티켓값 아까웠다… 후반 70분부터 조기 퇴장 속출`,
+    body: (c) =>
+      `${c.opp} 상대로 ${c.score}… 끝까지 응원하려 했는데 공격 의지가 안 보이니까 옆자리 팬들도 하나둘 일어나더라. 홈 팬들한테 미안한 경기였음`,
+    comments: () => [
+      { text: `비 오는 날 2시간 걸려 갔는데 진짜 허탈하더라…` },
+      { text: `다음 홈 경기에서는 제발 뛰는 모습이라도 보여줘라` },
+    ],
+  },
+  {
+    id: 'tk-slump-3',
+    boardTag: '갈드컵',
+    title: (c) => `${c.club} 팬심 식어가는 거 눈에 보이네 ㅋㅋ 직관 열기 작년이랑 딴판임`,
+    body: () =>
+      `예전엔 표 구하기 하늘의 별 따기였는데 요즘은 경기 당일에도 남는 좌석이 보임. 성적이랑 경기력 둘 다 못 잡으면 구단 흥행도 금방 꺾이는 법이지`,
+    comments: () => [
+      { text: `팩트라서 반박을 못 하겠네 ㅠㅠ 반등 한 방이 시급하다` },
+      { text: `연승 한 번만 타면 다시 꽉 찰 팬들임. 라커룸부터 다잡자` },
+    ],
+  },
+  {
+    id: 'tk-slump-4',
+    boardTag: '실시간',
+    title: () => `"이 경기력에 티켓값이 아깝다" 현지 서포터즈 게시판 들끓는 중`,
+    body: (c) =>
+      `${c.round}R 현재 리그 ${c.rank}위, 홈 경기 빈자리 증가세에 현지 언론도 구단 흥행 적신호를 보도했다. 선수단과 보드진 모두 위기감을 느껴야 할 시점`,
+    comments: () => [
+      { text: `팬들 지갑은 공짜가 아니다. 경기장에서 증명해라` },
+      { text: `다음 빅매치 이기면 여론 확 바뀐다 제발 정신 차리자` },
+    ],
+  },
+];
+
+/** 20. Commercial / Sponsor / Investment Decision Reactions */
+export const COMMERCIAL_EVENT_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'com-pos-1',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `[경영 대박] ${c.commercialHeadline ?? `${c.club} 대형 스폰서 계약 체결!`} 오프시즌 실탄 든든하네 ㅋㅋ`,
+    body: (c) =>
+      `이번 경영 결정으로 시즌 종료 후 오프시즌 정산에 ${c.commercialCashDeltaM ? `+€${c.commercialCashDeltaM}M` : '두둑한 수익'}이 반영된다는 소식! 여름 재계약 전쟁 앞두고 진짜 꿀같은 자금이다`,
+    comments: () => [
+      { text: `보드진 일 처리 폼 미쳤다 ㅋㅋㅋㅋ 여름에 에이스 무조건 지킨다` },
+      { text: `시즌 중 돈 풀어서 밸런스 깨는 게 아니라 오프시즌 정산에 딱 들어오는 거 깔끔하네` },
+      { text: `ㄴ 이 돈 모아서 보스만 대어랑 핵심 재계약 둘 다 노려보자!`, isReply: true },
+    ],
+  },
+  {
+    id: 'com-pos-2',
+    boardTag: '개념글',
+    title: (c) => `${c.club} 구단 운영 진짜 프로페셔널하네… 스폰서·마케팅까지 완벽`,
+    body: (c) =>
+      `${c.commercialHeadline ?? `${c.club} 상업 파트너십 성사`}. 경기장 안팎으로 체급이 빅클럽답게 커지는 게 눈에 보인다. 팬들 반응도 대체로 대만족 분위기`,
+    comments: () => [
+      { text: `재정이 튼튼해야 왕조도 3년 내내 유지되는 법이지 ㅇㅈ` },
+      { text: `감독이 전술만 잘 짜는 게 아니라 구단 경영 감각도 수준급이네` },
+    ],
+  },
+  {
+    id: 'com-def-1',
+    boardTag: '실시간',
+    hotWeight: 2,
+    title: (c) => `[보드진 대참사ㅋㅋㅋ] ${c.commercialHeadline ?? `${c.club} 스폰서·투자 대형 적자 발생!`}`,
+    body: (c) =>
+      `아니 하이리스크 승부수 던지더니 결국 먹튀·적자(${c.commercialCashDeltaM ? `-€${Math.abs(c.commercialCashDeltaM)}M` : '손실'}) 터졌네 ㅋㅋㅋㅋ 시즌 끝나고 오프시즌 재계약 자금에서 고스란히 까인다는데 멘탈 나간다 진짜`,
+    comments: () => [
+      { text: `욕심부리다 제대로 물렸네 ㅠㅠ 안정 계약 갈 걸 왜 베팅했냐고!!` },
+      { text: `타팀 팬인데 너무 고소해서 팝콘 뜯는 중 ㅋㅋㅋㅋ` },
+      { text: `ㄴ 팩트는 그래도 우승 상금으로 메꾸면 된다는 거임… 제발 우승하자 ㅠㅠ`, isReply: true },
+    ],
+  },
+  {
+    id: 'com-def-2',
+    boardTag: '갈드컵',
+    hotWeight: 2,
+    title: (c) => `${c.club} 재무팀 당장 사퇴해라!! 오프시즌 정산 -€${Math.abs(c.commercialCashDeltaM ?? 6)}M 손실 실화냐`,
+    body: (c) =>
+      `${c.commercialHeadline ?? '무리한 상업 투자가 대형 적자로 돌아왔다'}. 여름에 주축 한 명 재계약할 돈이 공중분해됐다며 팬 커뮤니티가 완전히 뒤집어졌다`,
+    comments: () => [
+      { text: `이래서 사기 냄새 나는 고액 제안은 거르라고 했잖아 ㅠㅠ` },
+      { text: `다음 경영 이벤트 뜨면 무조건 안전빵 가야겠다 진짜` },
+    ],
+  },
+  {
+    id: 'com-mix-1',
+    boardTag: '갈드컵',
+    title: (c) => `[찬반 격돌] ${c.commercialHeadline ?? `${c.club} 상업화 논란`} — 실리냐 낭만이냐 투표 ㄱㄱ`,
+    body: () =>
+      `거액 자금 확보 vs 구단 전통·팬심 수호 사이에서 팬덤이 반으로 갈렸다. "돈 없으면 에이스 다 뺏긴다"는 실리파와 "근본 팔아먹었다"는 전통파가 댓글창에서 밤새 싸우는 중`,
+    comments: () => [
+      { text: `솔직히 재계약 때 돈 없어서 에이스 라이벌팀 가는 거 보느니 돈 버는 게 맞음` },
+      { text: `ㄴ 그래도 팬 여론 너무 꺾이면 홈 분위기랑 티켓값 다 무너지는데 선 넘었지`, isReply: true },
+      { text: `결국 성적으로 우승컵 들어 올리면 다 해결된다. 경기나 이기자` },
+    ],
+  },
+  {
+    id: 'com-scan-1',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `[여론 폭발] ${c.commercialHeadline ?? `${c.club} 구단 운영 논란에 서포터즈 분노!`}`,
+    body: () =>
+      `무리한 상업 행보가 역풍을 맞으며 선수단 사기와 홈 팬 여론이 동시에 얼어붙었다. 경기장 앞에 항의 걸개까지 등장하며 보드진을 향한 비판이 거세지는 상황`,
+    comments: () => [
+      { text: `돈 몇 푼 더 벌려다가 라커룸 분위기랑 팬심 둘 다 날려먹었네 ㅋㅋ` },
+      { text: `다음 경기 지면 진짜 트럭 시위 각이다` },
+    ],
+  },
+];
+
+/** 21. Severe Squad Turnover / Core Line Dismantling / Fan Exodus (ONLY when genuinely severe!) */
+export const SQUAD_EXODUS_TEMPLATES: readonly CommunityPostTemplate[] = [
+  {
+    id: 'ex-df-1',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `[팬심 붕괴] "철의 포백 수비라인이 무너졌다" ${c.club}, 수비 핵심 줄이탈에 관중석 싸늘`,
+    body: (c) =>
+      `${c.departedNames ? `${c.departedNames} 등 ` : ''}팀의 골문을 지키던 수비 뼈대를 통째로 갈아엎자 서포터즈가 등을 돌렸다. "정든 수비진을 한순간에 해체해버렸다"며 홈 예매율까지 눈에 띄게 하락하는 중`,
+    comments: () => [
+      { text: `철의 포백 해체한 날 내 심장도 같이 무너졌다 진짜 ㅠㅠ` },
+      { text: `수비 조직력은 돈으로 하루아침에 못 사는데 이걸 다 팔아넘기네` },
+      { text: `ㄴ 등번호 마킹해놓은 유니폼만 벌써 몇 벌째 휴지조각이냐고!!`, isReply: true },
+      { text: `이러니까 팬들이 정 못 붙이고 티켓 수익도 깎이지…` },
+    ],
+  },
+  {
+    id: 'ex-fw-1',
+    boardTag: '속보',
+    hotWeight: 2,
+    title: (c) => `[충격 해체] "${c.club} 환상의 공격 라인 해체"… 팬들 '이럴 거면 누굴 보러 직관 가냐' 분노`,
+    body: (c) =>
+      `팀의 상징이던 공격 주축(${c.departedNames ?? '핵심 공격진'})이 연달아 짐을 싸면서 팬심이 급속도로 식었다. "BBC·MSN급으로 키울 공격진을 자기 손으로 찢어놨다"는 원성이 자자하다`,
+    comments: () => [
+      { text: `공격 트리오 보는 맛에 매주 직관 갔는데 다 보내버리면 어떡함 ㅠㅠ` },
+      { text: `선수단 갈아엎는 것도 적당히 해야지 낭만 1도 없네 진짜` },
+      { text: `ㄴ 새로 온 애들이 우승 못 시키면 감독 평생 욕먹는다`, isReply: true },
+    ],
+  },
+  {
+    id: 'ex-mf-1',
+    boardTag: '개념글',
+    hotWeight: 2,
+    title: (c) => `${c.club} 중원 심장부 통째로 뜯어냈네… "팀의 색깔이 사라졌다" 팬들 대거 이탈`,
+    body: (c) =>
+      `중원을 조율하던 핵심 미드필더들(${c.departedNames ?? '주축 미드필더진'})을 연쇄 이탈시키자 구단 정체성 논란이 터졌다. 현지 매체는 "단기 스펙만 쫓다 팬들이 사랑한 팀의 영혼을 잃었다"고 직격했다`,
+    comments: () => [
+      { text: `중원 사령관들 다 내보내고 나니까 남의 팀 경기 보는 것 같음;;` },
+      { text: `이러면 매치데이 티켓 수익 깎이는 게 당연하지. 팬들이 바보냐` },
+    ],
+  },
+  {
+    id: 'ex-core-1',
+    boardTag: '갈드컵',
+    hotWeight: 2,
+    title: (c) => `[근본 실종] 원년 핵심 ${c.departedNames ?? '주축들'}까지 다 버린 ${c.club}… 용병 구단 전락 논란`,
+    body: () =>
+      `개막 원년부터 팀을 지탱하던 주축들을 줄줄이 내보내고 매 창구마다 스쿼드를 갈아엎자 서포터즈의 애정이 식어버렸다. 홈 경기장 빈자리가 늘며 티켓 흥행에도 적신호가 켜졌다`,
+    comments: (c) => [
+      { text: `내가 응원하던 ${c.club} 멤버 중에 지금 남아있는 선수가 몇 명이나 되냐 진짜 ㅠㅠ` },
+      { text: `유니폼 마킹할 선수가 없어서 그냥 노마킹으로 다닌다 ㅋㅋㅋㅋ` },
+      { text: `ㄴ 프랜차이즈 스타 최소 2~3명은 끝까지 안고 갔어야지 너무하네`, isReply: true },
+    ],
+  },
+  {
+    id: 'ex-churn-1',
+    boardTag: '실시간',
+    hotWeight: 2,
+    title: (c) => `이적 회전목마 실화냐?? 한 시즌에 ${c.turnoverCount ?? 6}명 갈아엎은 ${c.club}, 팬들 "얼굴도 못 외우겠다"`,
+    body: () =>
+      `이적시장마다 선수단이 통째로 바뀌는 과도한 리빌딩에 팬들이 피로감을 호소하고 있다. 현지 언론은 "잦은 선수단 교체로 유대감이 무너지며 홈 구장 흥행이 하락세"라고 분석했다`,
+    comments: () => [
+      { text: `응원가 새로 외울 만하면 또 트레이드해버리네 ㅋㅋㅋㅋㅋ` },
+      { text: `무슨 축구 구단이 아니라 중고 거래 장터냐고` },
+      { text: `ㄴ 솔직히 보강은 좋은데 너무 심하게 갈아엎긴 했음. 팬들 떠날 만함`, isReply: true },
+    ],
+  },
+  {
+    id: 'ex-core-2',
+    boardTag: '경기후기',
+    title: (c) => `"팀의 핵심을 버린 대가"… ${c.departedNames ?? '프랜차이즈 스타'} 떠난 자리, 홈 관중석도 비어간다`,
+    body: () =>
+      `팬들의 절대적 지지를 받던 핵심 선수들을 떠나보낸 여파가 관중석에서 그대로 드러나고 있다. 구단 수익의 기둥인 매치데이 흥행에도 부정적 영향이 불가피한 상황`,
+    comments: () => [
+      { text: `그 선수 보러 시즌권 끊었던 팬들 절반은 돌아섰을 듯…` },
+      { text: `성골 유스나 남은 원년 멤버라도 꼭 지켜서 팀 근본 되살려라` },
+    ],
+  },
+];
+
