@@ -5,6 +5,26 @@
 
 ---
 
+## v11.3.1 — 오프시즌 재정 정산 기준 정립 · 재계약/매각 오퍼 양방향 연동 · 리로드 시 성장 보존 & 전 소속팀 구단 케미 복구
+
+- **1. 오프시즌 재계약 ↔ 빅클럽 매각 오퍼 양방향 자동 정리 (`dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`)**:
+  - `handleOffseasonDecideExpiringContract`: 재계약 확정 또는 FA 방출 시 동일 선수의 `bigClubBids` 오퍼를 자동 제거.
+  - `handleOffseasonDecideBigClubBid`: 매각 수락 시 `expiringContracts`·`classicContracts` 및 동일 선수 중복 오퍼를 자동 제거하고, 이미 재계약/방출이 확정된 선수에 대한 중복 매각을 차단(오퍼 거절 시 재계약 목록 유지).
+  - `OffseasonWizard`: 기존 세이브에 이미 남아있던 중복 카드(재계약 완료 선수의 미결정 오퍼, 매각 완료 선수의 재계약 카드)도 화면에서 자동 필터링.
+- **2. 오프시즌/다이너스티 리로드 시 선수 성장·노화 보존 & 자동 복구 (`GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - `hydratePlayerFromCatalog`·`loadSavedGameState`: `preserveDynastyDeltas` 상태에서 유저 스쿼드의 성장·노화된 `ovr`·`age`·`att`·`mid`·`def`·`stamina`·`attrs`·`awakening`이 시즌 1 원본 카탈로그로 덮어써지던 버그 수정.
+  - 이미 이 버그로 능력치가 되돌아간 진행 중 오프시즌 세이브도 `agingReport.userChanges`·`expiringContracts`·`bigClubBids` 스냅샷 기준으로 자동 복구.
+  - `handleEnterDynastyOffseason` 및 오프시즌 로드 시 직전 시즌 `playerConditions` 초기화.
+- **3. 이적 시 전 소속팀(`formerClubs`) 자동 보존 & 구단 케미 복구 (`formerClubs.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `dynastyAgingEngine.ts`)**:
+  - `appendFormerClubOnTransfer` 헬퍼를 도입해 정규/여름 트레이드·보스만 FA·바이아웃·하이재킹·AI 구단 간 이적 시 이전 소속 구단을 `formerClubs`에 누적.
+  - `VERIFIED_CAREER_CLUBS_BY_NAME`에 `마일스 루이스스켈리`·`맥스 다우먼`(`아스널`) 추가 및 `hydratePlayerFromCatalog`에서 `club !== canonical.club`인 실존 선수 전원에게 원본 구단 이력 자동 복원.
+- **4. 오프시즌 재정 정산 기준 정립 & 전체 내역 표시 (`offseasonEngine.ts`, `dynastyReducerHelpers.ts`, `OffseasonWizard.tsx`)**:
+  - 유지비 계산 기준을 성장 후 다음 시즌 스쿼드(`postSquad`)에서 직전 시즌 스쿼드(`preSquad`)로 교정, `OFFSEASON_UPKEEP_RATE`를 `0.235 → 0.18`로 안정화, 자국 컵 8강 상금 `+€5M` 추가.
+  - Step 2 재정 카드에 총 상금 합계·최종 유지비·직전 시즌 이월 잔금·정산 직후 시작 자금(이월 상한 €400M)·재계약/매각 변동액을 모두 표시.
+- **테스트**: `offseasonContractBidOverlap.test.ts`, `offseasonSquadReloadPreservation.test.ts` 추가.
+
+---
+
 ## v11.3.0 — 3시즌 왕조 도트 에필로그 · 자국 컵대회 & 우승 레이스 뉴스/커뮤 · 시즌마다 다른 팀 스토리 · 이전 시즌 각성 혼입 버그 근본 수정
 
 - **1. 이전 시즌 각성 혼입 버그 근본 수정 (`awakeningEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `TrainingGroundTab.tsx`, `SeasonSummary.tsx`, `TeamSeasonArchiveTab.tsx`, `newsEngine.ts`, `teamStoryEngine.ts`)**:
