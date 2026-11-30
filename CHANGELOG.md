@@ -5,6 +5,13 @@
 
 ---
 
+## v11.3.3 — 시즌 2·3 왕조 결산 화면 일일 랭킹 상태 바 격리 수정
+
+- **시즌 결산 일일 랭킹 UI 시즌 1 전용 격리 (`SeasonSummary.tsx`)**:
+  - `🌍 일일 TOP 20 · 주간 TOP 10` 상태 바와 일일 랭킹 커트라인 조회(`fetchGlobalTop15Rankings`)에 `currentSeasonNumber === 1` 가드를 추가해 시즌 2·3 왕조 결산 화면에 일일 랭킹 바가 노출되지 않도록 수정.
+
+---
+
 ## v11.3.2 — 고밀도 도트 일러스트 전면 고급화 · 라이벌 배신 이적 기사 기준 엄격화 · 문장 다양성 대폭 확장
 
 - **1. 도트 일러스트 고밀도 리뉴얼 (`NewsHeroVisualSvg.tsx`, `StoryPixelSceneSvg.tsx`, `SeasonBridgePixelSceneSvg.tsx`, `PixelDynastyEpilogueSvg.tsx`)**:

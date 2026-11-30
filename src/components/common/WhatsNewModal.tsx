@@ -48,7 +48,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.3.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.3.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -106,7 +106,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.2', icon: Clapperboard },
+  { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
   { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
@@ -251,14 +251,28 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1130' && (
             <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/20 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Globe className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.3.3 시즌 2·3 왕조 결산 일일 랭킹 UI 정리
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW UPDATE
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  일일 TOP 20 · 주간 TOP 10 랭킹이 시즌 1 전용으로 격리되어 있음에도 시즌 2·3 왕조 결산 화면에 일일 랭킹 상태 바가 표시되던 UI 어긋남을 수정했습니다.
+                </p>
+              </div>
               <div className="overflow-hidden rounded-2xl border border-sky-400/45 bg-gradient-to-b from-sky-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-sky-950/20 p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 text-[10px] font-black text-sky-200">
                     <Palette className="h-3 w-3 text-sky-300 shrink-0" />
                     v11.3.2 고밀도 도트 리뉴얼 · 라이벌 이적 엄격화 · 문장 다양화
                   </span>
-                  <span className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-sky-300">
-                    NEW UPDATE
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.3.2
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-300 leading-relaxed">

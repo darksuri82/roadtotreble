@@ -301,9 +301,18 @@ export function SeasonSummary() {
   );
   const [bridgeStoryOpen, setBridgeStoryOpen] = useState(false);
   const season = state.season;
+  const currentSeasonNumber =
+    season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !season?.ucl?.completed || state.storyMode) return;
+    if (
+      !isSupabaseConfigured ||
+      !season?.ucl?.completed ||
+      state.storyMode ||
+      currentSeasonNumber !== 1
+    ) {
+      return;
+    }
     let cancelled = false;
     void fetchGlobalTop15Rankings().then((res) => {
       if (cancelled || !res.ok) return;
@@ -315,7 +324,12 @@ export function SeasonSummary() {
     return () => {
       cancelled = true;
     };
-  }, [season?.ucl?.completed, globalRankingsVersion, state.storyMode]);
+  }, [
+    season?.ucl?.completed,
+    globalRankingsVersion,
+    state.storyMode,
+    currentSeasonNumber,
+  ]);
 
   const openPlayerById = (
     playerId: string,
@@ -502,8 +516,6 @@ export function SeasonSummary() {
     () => collectSeasonTrophyItems(state),
     [state],
   );
-  const currentSeasonNumber =
-    season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
   // v11.3.0: only players who newly awakened THIS season (earlier-season awakeners keep their boost
   // and ember frame but are franchise stars, not this season's harvest)
   const thisSeasonAwakenedIds = useMemo(() => {
@@ -1342,7 +1354,10 @@ export function SeasonSummary() {
             );
           })()}
 
-          {!isStoryMode && isSupabaseConfigured && uclCompleted && (() => {
+          {!isStoryMode &&
+            currentSeasonNumber === 1 &&
+            isSupabaseConfigured &&
+            uclCompleted && (() => {
             const fullPoolEligible = isFullFiveLeagueDraftPool(
               state.draftLeaguePool,
             );

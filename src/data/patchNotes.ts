@@ -12,15 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.3.2';
+export const CURRENT_APP_VERSION = 'v11.3.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.3.3',
+    codename: '시즌 2·3 왕조 결산 화면 일일 랭킹 상태 바 격리 수정',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '일일 TOP 20 · 주간 TOP 10 랭킹이 시즌 1 전용으로 격리되어 있음에도 시즌 2·3 왕조 결산 화면에 일일 랭킹 상태 바와 커트라인 조회가 노출되던 UI 어긋남을 수정했습니다.',
+    sections: [
+      {
+        category: '1. 시즌 결산 일일 랭킹 UI 시즌 1 전용 격리 (`SeasonSummary.tsx`)',
+        items: [
+          '**시즌 2·3 결산 화면 일일 랭킹 바 숨김**: `SeasonSummary`의 `🌍 일일 TOP 20 · 주간 TOP 10` 상태 바와 일일 랭킹 커트라인 조회(`fetchGlobalTop15Rankings`)를 `currentSeasonNumber === 1`일 때만 실행·노출하도록 수정했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.3.2',
     codename:
       '고밀도 도트 일러스트 전면 고급화 · 라이벌 배신 이적 기사 기준 엄격화 · 뉴스/팀스토리/에필로그/시즌전환 문장 다양성 대폭 확장',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '뉴스·스토리 모드·시즌 전환·왕조 에필로그 전반의 도트 일러스트를 더 촘촘한 고밀도 픽셀 격자로 전면 리뉴얼해 깨짐과 번잡함을 없앴습니다. 중하위권 구단까지 라이벌 이적으로 보도되던 친정 배신 기사 기준을 진정한 우승 경쟁 라이벌·핵심 출신 스타 중심으로 대폭 엄격화했고, 뉴스·팀 소개·시즌 전환·왕조 에필로그 문장 풀을 크게 늘려 반복 문구 노출을 줄였습니다.',
     sections: [
