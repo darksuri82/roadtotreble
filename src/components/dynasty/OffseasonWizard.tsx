@@ -199,19 +199,36 @@ export function OffseasonWizard() {
   const ovrDelta =
     Math.round((currentStarterAvgOvr - off.prevTeamAvgOvr) * 10) / 10;
 
-  const expiringList: OffseasonExpiringContractItem[] =
-    off.expiringContracts && off.expiringContracts.length > 0
+  const acceptedBidPlayerIds = new Set(
+    off.bigClubBids
+      .filter((bid) => bid.status === 'accepted')
+      .map((bid) => bid.player.id),
+  );
+
+  const expiringList: OffseasonExpiringContractItem[] = (
+    off.expiringContracts !== undefined
       ? off.expiringContracts
       : off.classicContracts.map((cc) => ({
           player: cc.player,
-          reasonType: 'classic_special',
+          reasonType: 'classic_special' as const,
           reasonBadge: '클래식 1시즌 특별 계약',
           loyaltyDiscountPct: 0,
           surchargePct: 0,
           baseMarketValueM: Math.round(cc.renewalCostM * 1.4),
           renewalCostM: cc.renewalCostM,
           decision: cc.decision,
-        }));
+        }))
+  ).filter((item) => !acceptedBidPlayerIds.has(item.player.id));
+
+  const decidedContractPlayerIds = new Set(
+    expiringList
+      .filter((c) => c.decision !== 'pending')
+      .map((c) => c.player.id),
+  );
+  const visibleBigClubBids = off.bigClubBids.filter(
+    (bid) =>
+      !(bid.status === 'pending' && decidedContractPlayerIds.has(bid.player.id)),
+  );
 
   const pendingExpiringCount = expiringList.filter(
     (c) => c.decision === 'pending',
@@ -603,25 +620,37 @@ export function OffseasonWizard() {
                     +€{off.finance.leaguePrizeM}M
                   </strong>
                 </div>
-                {off.finance.cupPrizeM > 0 && (
-                  <div className="flex justify-between text-slate-300">
-                    <span>자국 컵 상금</span>
-                    <strong className="text-emerald-300">
-                      +€{off.finance.cupPrizeM}M
-                    </strong>
-                  </div>
-                )}
-                {off.finance.uclPrizeM > 0 && (
-                  <div className="flex justify-between text-slate-300">
-                    <span>UEFA 챔피언스리그 상금</span>
-                    <strong className="text-emerald-300">
-                      +€{off.finance.uclPrizeM}M
-                    </strong>
-                  </div>
-                )}
+                <div className="flex justify-between text-slate-300">
+                  <span>자국 컵 상금</span>
+                  <strong
+                    className={
+                      off.finance.cupPrizeM > 0
+                        ? 'text-emerald-300'
+                        : 'text-slate-500'
+                    }
+                  >
+                    +€{off.finance.cupPrizeM}M
+                  </strong>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>UEFA 챔피언스리그 상금</span>
+                  <strong
+                    className={
+                      off.finance.uclPrizeM > 0
+                        ? 'text-emerald-300'
+                        : 'text-slate-500'
+                    }
+                  >
+                    +€{off.finance.uclPrizeM}M
+                  </strong>
+                </div>
+                <div className="flex justify-between text-[11.5px] font-bold text-emerald-200/90 pt-0.5">
+                  <span>총 상금 합계</span>
+                  <span>+€{off.finance.totalPrizeM}M</span>
+                </div>
                 <div className="border-t border-slate-800 my-1.5" />
                 <div className="flex justify-between text-slate-300">
-                  <span>16인 스쿼드 기본 유지비</span>
+                  <span>16인 스쿼드 유지비 (직전 시즌 기준 18%)</span>
                   <strong className="text-rose-300">
                     -€{off.finance.rawSquadUpkeepM}M
                   </strong>
@@ -634,6 +663,10 @@ export function OffseasonWizard() {
                     </strong>
                   </div>
                 )}
+                <div className="flex justify-between text-[11.5px] font-bold text-rose-200/90 pt-0.5">
+                  <span>최종 유지비</span>
+                  <span>-€{off.finance.finalSquadUpkeepM}M</span>
+                </div>
                 <div className="border-t border-slate-800 my-1.5" />
                 <div className="flex justify-between text-sm font-extrabold">
                   <span className="text-white">오프시즌 순유입 현금</span>
@@ -646,11 +679,38 @@ export function OffseasonWizard() {
                   >
                     +€{off.finance.netOffseasonCashM}M
                     {off.finance.wasDeficit
-                      ? ' (유지비 초과 · 적자 0M 처리)'
+                      ? ' (유지비 초과 · 적자 0M 보호)'
                       : ''}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs text-slate-400">
+                  <span>직전 시즌 이월 잔금</span>
+                  <strong className="text-slate-200">
+                    +€{off.finance.carryOverCashBeforeM}M
+                  </strong>
+                </div>
+                <div className="flex justify-between text-xs text-slate-400">
+                  <span>정산 직후 시작 자금 (이월 상한 €400M)</span>
+                  <strong className="text-slate-200">
+                    €{off.finance.totalCashAfterM}M
+                  </strong>
+                </div>
+                {cashM !== off.finance.totalCashAfterM && (
+                  <div className="flex justify-between text-xs text-slate-400">
+                    <span>재계약 · 매각 정산 변동</span>
+                    <strong
+                      className={
+                        cashM - off.finance.totalCashAfterM >= 0
+                          ? 'text-emerald-300'
+                          : 'text-rose-300'
+                      }
+                    >
+                      {cashM - off.finance.totalCashAfterM >= 0 ? '+' : '-'}€
+                      {Math.abs(cashM - off.finance.totalCashAfterM)}M
+                    </strong>
+                  </div>
+                )}
+                <div className="flex justify-between text-xs font-bold text-slate-200 pt-1 border-t border-slate-800/80">
                   <span>현재 가용 여름 이적 자금</span>
                   <strong className="text-emerald-300">€{cashM}M</strong>
                 </div>
@@ -803,12 +863,12 @@ export function OffseasonWizard() {
                 </p>
               )}
 
-              {off.bigClubBids.length > 0 ? (
+              {visibleBigClubBids.length > 0 ? (
                 <div className="space-y-2 pt-2 border-t border-slate-800">
                   <div className="text-[11px] font-bold text-sky-300">
                     빅클럽 에이스 현금 매각 오퍼 (수락 시 해당 구단으로 이적)
                   </div>
-                  {off.bigClubBids.map((bid) => (
+                  {visibleBigClubBids.map((bid) => (
                     <div
                       key={bid.id}
                       className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-2.5 space-y-2 text-xs"

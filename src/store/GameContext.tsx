@@ -11,6 +11,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../data/formations';
+import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import {
   pickNextManagerEvent,
   resolveManagerEventChoice,
@@ -200,6 +201,7 @@ import {
   handleStartNextDynastySeason,
 } from './dynastyReducerHelpers';
 import {
+  applyOffseasonDeltaToPlayer,
   executeMidSeasonWorldTransfers,
   getPlayerAge,
 } from '../engine/dynastyAgingEngine';
@@ -2886,11 +2888,13 @@ function executeBidirectionalTrade(params: {
     ...p,
     club: state.userClub.name,
     leagueId: season.leagueId,
+    formerClubs: appendFormerClubOnTransfer(p, state.userClub.name),
   }));
   const allSentForPartner: Player[] = userSentPlayers.map((p) => ({
     ...p,
     club: partnerClub.name,
     leagueId: partnerLeagueId,
+    formerClubs: appendFormerClubOnTransfer(p, partnerClub.name),
   }));
 
   // 1) Update user starters & bench (exact 16-player Option 3 invariant)
@@ -8405,6 +8409,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         const signedPlayer: Player = {
           ...hijack.targetPlayer,
           club: state.userClub.name,
+          formerClubs: appendFormerClubOnTransfer(
+            hijack.targetPlayer,
+            state.userClub.name,
+          ),
         };
         const nextStarters = state.starters.map((p, idx) =>
           idx === sIdx ? signedPlayer : p,
@@ -8972,6 +8980,7 @@ function compactPlayerForStorage(
 
 function hydratePlayerFromCatalog(
   raw: Player | CompactPlayerRef,
+  preserveDynastyDeltas = false,
 ): Player | null {
   if (!raw || typeof raw.id !== 'string') return null;
   if ('_ref' in raw && raw._ref === 1) {
@@ -8989,6 +8998,11 @@ function hydratePlayerFromCatalog(
       raw.potentialCap !== undefined ||
       raw.isRetiringThisSeason === true;
     if (!hasDelta) return canonical;
+    const nextClub = raw.club ?? canonical.club;
+    const formerClubs =
+      nextClub !== canonical.club
+        ? appendFormerClubOnTransfer(canonical, nextClub)
+        : canonical.formerClubs;
     const merged: Player = {
       ...canonical,
       ...(raw.ovr !== undefined ? { ovr: raw.ovr } : {}),
@@ -9001,13 +9015,67 @@ function hydratePlayerFromCatalog(
       ...(raw.leagueId !== undefined ? { leagueId: raw.leagueId } : {}),
       ...(raw.potentialCap !== undefined ? { potentialCap: raw.potentialCap } : {}),
       ...(raw.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
+      ...(formerClubs ? { formerClubs } : {}),
     };
     return { ...merged, attrs: getPlayerAttributes(merged) };
   }
   const player = raw as Player;
   if (!player.isGenerated) {
     const canonical = CANONICAL_PLAYERS_BY_ID.get(player.id);
-    if (canonical) return canonical;
+    if (canonical) {
+      if (!preserveDynastyDeltas) return canonical;
+      const hasDelta =
+        player.ovr !== canonical.ovr ||
+        (player.age !== undefined && player.age !== canonical.age) ||
+        player.att !== canonical.att ||
+        player.mid !== canonical.mid ||
+        player.def !== canonical.def ||
+        player.stamina !== canonical.stamina ||
+        player.club !== canonical.club ||
+        player.leagueId !== canonical.leagueId ||
+        (player.potentialCap !== undefined &&
+          player.potentialCap !== canonical.potentialCap) ||
+        player.isRetiringThisSeason === true ||
+        Boolean(player.awakening) ||
+        Boolean(player.formerClubs && player.formerClubs.length > 0);
+      if (!hasDelta) return canonical;
+      const combinedFormerBase =
+        player.club !== canonical.club
+          ? appendFormerClubOnTransfer(
+              {
+                ...canonical,
+                formerClubs: Array.from(
+                  new Set([
+                    ...(canonical.formerClubs ?? []),
+                    ...(player.formerClubs ?? []),
+                  ]),
+                ),
+              },
+              player.club,
+            )
+          : player.formerClubs ?? canonical.formerClubs;
+      const merged: Player = {
+        ...canonical,
+        ovr: player.ovr,
+        ...(player.age !== undefined ? { age: player.age } : {}),
+        att: player.att,
+        mid: player.mid,
+        def: player.def,
+        stamina: player.stamina,
+        club: player.club,
+        leagueId: player.leagueId,
+        ...(combinedFormerBase ? { formerClubs: combinedFormerBase } : {}),
+        ...(player.potentialCap !== undefined
+          ? { potentialCap: player.potentialCap }
+          : {}),
+        ...(player.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
+        ...(player.awakening ? { awakening: player.awakening } : {}),
+        ...(player.attrs ? { attrs: player.attrs } : {}),
+      };
+      return merged.attrs
+        ? merged
+        : { ...merged, attrs: getPlayerAttributes(merged) };
+    }
   }
   if (!player.attrs) {
     return { ...player, attrs: getPlayerAttributes(player) };
@@ -9038,7 +9106,7 @@ function hydrateRosterMapFromCatalog(
   for (const [clubId, list] of Object.entries(rosters)) {
     if (!Array.isArray(list)) continue;
     out[clubId] = (list as (Player | CompactPlayerRef)[])
-      .map(hydratePlayerFromCatalog)
+      .map((p) => hydratePlayerFromCatalog(p))
       .filter((p): p is Player => p !== null);
   }
   return out;
@@ -9635,36 +9703,126 @@ export function loadSavedGameState(): GameState {
         return inferred;
       };
 
+      const preserveDynastyDeltas = Boolean(
+        parsed.dynasty?.isDynastyContinuation ||
+          (parsed.dynasty?.currentSeasonNumber ?? 1) >= 2 ||
+          (parsed.season?.seasonNumber ?? 1) >= 2 ||
+          parsed.phase === 'offseason',
+      );
+
+      // Self-heal mid-offseason saves whose user squad was previously reverted to Season 1 catalog stats on reload.
+      const offseasonChangeById = new Map<
+        string,
+        { oldOvr: number; newOvr: number; newAge: number; newStamina: number }
+      >();
+      const offseasonSnapshotById = new Map<string, Player>();
+      if (parsed.phase === 'offseason' && parsed.dynasty?.offseason) {
+        const off = parsed.dynasty.offseason;
+        for (const ch of off.agingReport?.userChanges ?? []) {
+          if (!ch.retired) {
+            offseasonChangeById.set(ch.playerId, {
+              oldOvr: ch.oldOvr,
+              newOvr: ch.newOvr,
+              newAge: ch.newAge,
+              newStamina: ch.newStamina,
+            });
+          }
+        }
+        for (const exp of off.expiringContracts ?? []) {
+          if (exp?.player?.id) offseasonSnapshotById.set(exp.player.id, exp.player);
+        }
+        for (const bid of off.bigClubBids ?? []) {
+          if (bid?.player?.id && !offseasonSnapshotById.has(bid.player.id)) {
+            offseasonSnapshotById.set(bid.player.id, bid.player);
+          }
+        }
+      }
+
+      const repairRevertedOffseasonPlayer = (player: Player): Player => {
+        const ch = offseasonChangeById.get(player.id);
+        if (!ch) return player;
+        if (player.ovr === ch.newOvr && getPlayerAge(player) === ch.newAge) {
+          return player;
+        }
+        const snap = offseasonSnapshotById.get(player.id);
+        if (snap && snap.ovr === ch.newOvr) {
+          const restored: Player = {
+            ...player,
+            ovr: snap.ovr,
+            age: snap.age ?? ch.newAge,
+            att: snap.att,
+            mid: snap.mid,
+            def: snap.def,
+            stamina: snap.stamina,
+            ...(snap.attrs ? { attrs: snap.attrs } : {}),
+            ...(snap.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
+          };
+          return restored.attrs
+            ? restored
+            : { ...restored, attrs: getPlayerAttributes(restored) };
+        }
+        if (player.ovr === ch.oldOvr) {
+          return applyOffseasonDeltaToPlayer({
+            player,
+            newAge: ch.newAge,
+            ovrDelta: ch.newOvr - player.ovr,
+            staminaDelta: ch.newStamina - player.stamina,
+            phyDelta: Math.max(0, ch.newOvr - player.ovr),
+          });
+        }
+        return player;
+      };
+
       const seenSquadIds = new Set<string>();
       const sanitizeSquadSlot = (p: Player | null): Player | null => {
         if (!p) return null;
-        const hydrated = hydratePlayerFromCatalog(p);
+        const hydrated = hydratePlayerFromCatalog(p, preserveDynastyDeltas);
         if (!hydrated || seenSquadIds.has(hydrated.id)) return null;
         seenSquadIds.add(hydrated.id);
         const mapRec = rawAwakenedMap[hydrated.id];
         // A season-stamped record on the player wins over an unstamped copy in the season map.
         const rawRec =
           p.awakening?.awakenedSeasonNumber !== undefined ? p.awakening : (mapRec ?? p.awakening);
-        if (!rawRec || !isValidAwakeningRecord(hydrated, rawRec)) return hydrated;
+        const canonicalBase = !hydrated.isGenerated
+          ? CANONICAL_PLAYERS_BY_ID.get(hydrated.id)
+          : undefined;
+        const awakeningBaseline =
+          preserveDynastyDeltas && p.awakening && typeof rawRec?.originalOvr === 'number'
+            ? { ovr: rawRec.originalOvr, isLegend: hydrated.isLegend }
+            : (canonicalBase ?? hydrated);
+        if (!rawRec || !isValidAwakeningRecord(awakeningBaseline, rawRec)) {
+          return repairRevertedOffseasonPlayer(hydrated);
+        }
         const rec = repairAwakeningSeason(
           hydrated.id,
           rawRec,
           Boolean(mapRec),
         );
+        const applyOrPreserveAwakening = (target: Player): Player => {
+          // If dynasty evolution was preserved on a player that already had awakening baked in,
+          // keep the evolved stats (e.g. post-awakening offseason growth) and only stamp `awakening`.
+          if (preserveDynastyDeltas && target.awakening) {
+            return { ...target, awakening: rec };
+          }
+          return applyAwakeningToPlayer(target, rec);
+        };
         if (!isAwakeningRecordFromSeason(rec, loadSeasonNumber)) {
           // Earlier-season awakening: keep the permanent boost, never list it as this season's.
-          return applyAwakeningToPlayer(hydrated, rec);
+          return repairRevertedOffseasonPlayer(applyOrPreserveAwakening(hydrated));
         }
         if (validAwakenedCount < AWAKENING_MAX_VALID_PER_TEAM) {
           validAwakenedCount += 1;
           validAwakenedMap[hydrated.id] = rec;
-          return applyAwakeningToPlayer(hydrated, rec);
+          return repairRevertedOffseasonPlayer(applyOrPreserveAwakening(hydrated));
         }
-        return hydrated;
+        return repairRevertedOffseasonPlayer(hydrated);
       };
       parsed.starters = parsed.starters.map(sanitizeSquadSlot);
       if (Array.isArray(parsed.bench)) {
         parsed.bench = parsed.bench.map(sanitizeSquadSlot);
+      }
+      if (parsed.phase === 'offseason' && parsed.season) {
+        parsed.season.playerConditions = {};
       }
 
       if (parsed.dynasty?.uclExternalRosters) {

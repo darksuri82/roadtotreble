@@ -20,6 +20,7 @@ import type {
 } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
+import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
 import {
   createDefaultSeasonBudgetState,
@@ -261,6 +262,7 @@ export function addPlayerToAiClubRoster(params: {
     ...player,
     club: targetClub.name,
     leagueId: targetLeagueId,
+    formerClubs: appendFormerClubOnTransfer(player, targetClub.name),
   };
 
   if (targetLeagueId === season.leagueId) {
@@ -478,15 +480,17 @@ export function handleEnterDynastyOffseason(
         )
       : nextSnapshots;
 
-  // Step 2: Finance settlement, Expiring contracts (Classics + active stars), Big-club cash bids, Staff coach 3-pick
+  // Step 2: Finance settlement (uses finished-season squad upkeep, not post-growth next-season OVR),
+  // Expiring contracts (Classics + active stars), Big-club cash bids, Staff coach 3-pick
   const leagueRank = getUserRank(season.standings, USER_CLUB_ID);
+  const preSquad = [...state.starters, ...state.bench];
   const postSquad = [...evolution.nextUserStarters, ...evolution.nextUserBench];
   const finance = computeOffseasonFinanceSummary({
     leagueRank,
     leagueSize: season.standings.length || 20,
     cup: season.cup,
     ucl: season.ucl,
-    squad: postSquad,
+    squad: preSquad,
     carryOverCashM: season.budgetState?.transferCashM ?? 0,
   });
 
@@ -668,6 +672,7 @@ export function handleEnterDynastyOffseason(
       aiRosters: evolution.nextUserAiRosters,
       otherLeagues: evolution.nextOtherLeagues,
       budgetState: nextBudget,
+      playerConditions: {},
     },
     dynasty: {
       ...baseDynasty,
@@ -739,6 +744,8 @@ export function handleOffseasonDecideExpiringContract(
     const nextClassics = off.classicContracts.map((c) =>
       c.player.id === playerId ? { ...c, decision: 'renewed' as const } : c,
     );
+    // Auto-remove any big-club sale offer for the same player once renewed
+    const nextBids = off.bigClubBids.filter((b) => b.player.id !== playerId);
     return {
       ...state,
       season: {
@@ -751,6 +758,7 @@ export function handleOffseasonDecideExpiringContract(
           ...off,
           expiringContracts: nextExpiring,
           classicContracts: nextClassics,
+          bigClubBids: nextBids,
         },
       },
     };
@@ -862,12 +870,8 @@ export function handleOffseasonDecideExpiringContract(
   const nextClassics = off.classicContracts.map((c) =>
     c.player.id === playerId ? { ...c, decision: 'released' as const } : c,
   );
-  // Also auto-dismiss any pending big-club bid for the same player who just left on FA
-  const nextBids = off.bigClubBids.map((b) =>
-    b.player.id === playerId && b.status === 'pending'
-      ? { ...b, status: 'rejected' as const }
-      : b,
-  );
+  // Also auto-remove any big-club bid for the same player who just left on FA
+  const nextBids = off.bigClubBids.filter((b) => b.player.id !== playerId);
 
   return {
     ...state,
@@ -910,11 +914,10 @@ export function handleOffseasonDecideBigClubBid(
   const bid = off.bigClubBids.find((b) => b.id === bidId);
   if (!bid || bid.status !== 'pending') return state;
 
-  const nextBids = off.bigClubBids.map((b) =>
-    b.id === bidId ? { ...b, status: decision } : b,
-  );
-
   if (decision === 'rejected') {
+    const nextBids = off.bigClubBids.map((b) =>
+      b.id === bidId ? { ...b, status: decision } : b,
+    );
     return {
       ...state,
       dynasty: {
@@ -927,12 +930,26 @@ export function handleOffseasonDecideBigClubBid(
     };
   }
 
+  // Guard: never sell a player whose expiring contract was already decided (e.g., renewed)
+  const alreadyDecidedContract =
+    (off.expiringContracts ?? []).some(
+      (c) => c.player.id === bid.player.id && c.decision !== 'pending',
+    ) ||
+    off.classicContracts.some(
+      (c) => c.player.id === bid.player.id && c.decision !== 'pending',
+    );
+  if (alreadyDecidedContract) return state;
+
   // Guard: never sell sole GK
   const gkCount = countSquadGoalkeepers(state.starters, state.bench);
   if (bid.player.position === 'GK' && gkCount <= 1) return state;
 
   const removed = removePlayerFromSquadById(state.starters, state.bench, bid.player.id);
   if (!removed.removed) return state;
+
+  const nextBids = off.bigClubBids
+    .filter((b) => b.id === bidId || b.player.id !== bid.player.id)
+    .map((b) => (b.id === bidId ? { ...b, status: 'accepted' as const } : b));
 
   const nextSeasonWithAi = addPlayerToAiClubRoster({
     season: state.season,
@@ -947,16 +964,12 @@ export function handleOffseasonDecideBigClubBid(
     transferCashM: prevCash + bid.offerCashM,
   };
 
-  // Mark any pending expiring contract for this sold player as resolved
-  const nextExpiring = (off.expiringContracts ?? []).map((c) =>
-    c.player.id === bid.player.id && c.decision === 'pending'
-      ? {
-          ...c,
-          decision: 'released' as const,
-          signedByClubName: bid.buyingClub.name,
-          signedByLeagueId: bid.buyingLeagueId,
-        }
-      : c,
+  // Auto-remove any overlapping contract renewal entry for the sold player
+  const nextExpiring = (off.expiringContracts ?? []).filter(
+    (c) => c.player.id !== bid.player.id,
+  );
+  const nextClassics = off.classicContracts.filter(
+    (c) => c.player.id !== bid.player.id,
   );
 
   const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
@@ -1034,6 +1047,7 @@ export function handleOffseasonDecideBigClubBid(
       offseason: {
         ...off,
         expiringContracts: nextExpiring,
+        classicContracts: nextClassics,
         bigClubBids: nextBids,
       },
     },
@@ -1497,7 +1511,11 @@ export function handleOffseasonAttemptSummerTrade(
   let nextBench = [...state.bench];
   for (let i = 0; i < userSent.length; i += 1) {
     const outId = userSent[i].id;
-    const inPlayer: Player = { ...allIncoming[i], club: state.userClub.name };
+    const inPlayer: Player = {
+      ...allIncoming[i],
+      club: state.userClub.name,
+      formerClubs: appendFormerClubOnTransfer(allIncoming[i], state.userClub.name),
+    };
     const sIdx = nextStarters.findIndex((p) => p?.id === outId);
     if (sIdx !== -1) nextStarters[sIdx] = inPlayer;
     else {
@@ -1700,6 +1718,7 @@ export function handleOffseasonSignBosman(
     ...target.player,
     club: state.userClub.name,
     leagueId: state.season.leagueId,
+    formerClubs: appendFormerClubOnTransfer(target.player, state.userClub.name),
   };
 
   if (totalCount < 16) {
@@ -1856,6 +1875,7 @@ export function handleOffseasonTriggerBuyout(
     ...target.player,
     club: state.userClub.name,
     leagueId: state.season.leagueId,
+    formerClubs: appendFormerClubOnTransfer(target.player, state.userClub.name),
   };
 
   if (totalCount < 16) {
@@ -1939,6 +1959,7 @@ export function handleOffseasonResolveHijack(
       ...hijack.targetPlayer,
       club: state.userClub.name,
       leagueId: state.season.leagueId,
+      formerClubs: appendFormerClubOnTransfer(hijack.targetPlayer, state.userClub.name),
     };
 
     if (hijack.isOffseasonCashOnly && countSquadPlayers(nextStarters, nextBench) < 16) {

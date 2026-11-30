@@ -268,6 +268,8 @@ export const VERIFIED_CAREER_CLUBS_BY_NAME: Record<string, string[]> = {
   '케프랑 튀람': ['AS 모나코', 'OGC 니스', '유벤투스'],
   '커티스 존스': ['리버풀', '인테르 밀란'],
   '트레보 찰로바': ['입스위치 타운', 'FC 로리앙', '첼시', '크리스탈 팰리스', '코모 1907'],
+  '마일스 루이스스켈리': ['아스널'],
+  '맥스 다우먼': ['아스널'],
 
   // --- Additional Notable Veterans & Hall-of-Fame Era Stars ---
   '모하메드 살라': ['첼시', '피오렌티나', 'AS 로마', '리버풀'],
@@ -495,4 +497,30 @@ export function evaluateSharedClubHeritage(
     }
   }
   return { type: 'none' };
+}
+
+/**
+ * Returns updated `formerClubs` when a player moves to a new club so their previous
+ * real-world club is never lost after user signings, trades, or AI world transfers.
+ */
+export function appendFormerClubOnTransfer(
+  player: Pick<Player, 'name' | 'club' | 'formerClubs' | 'isLegend'>,
+  newClubName: string,
+  excludedClubNames?: string[],
+): string[] | undefined {
+  if (player.isLegend) return player.formerClubs;
+  const excluded = new Set<string>([
+    '레전드',
+    'ICON',
+    'FA',
+    '유스 아카데미',
+    newClubName,
+    ...(excludedClubNames ?? []),
+  ]);
+  const merged = new Set<string>(getPlayerFormerClubs(player));
+  if (player.club && !excluded.has(player.club)) {
+    merged.add(player.club);
+  }
+  merged.delete(newClubName);
+  return merged.size > 0 ? Array.from(merged) : undefined;
 }

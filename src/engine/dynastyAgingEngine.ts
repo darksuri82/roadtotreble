@@ -18,6 +18,7 @@ import type {
   StandingRow,
 } from '../types/league';
 import type { Player, PlayerAttributes, Position } from '../types/player';
+import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { getPlayerAttributes } from './attributeEngine';
 import { ACTIVE_PLAYERS, pickReplacementForAiClub } from './dataLoader';
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
@@ -1009,11 +1010,13 @@ export function runOffseasonWorldEvolution(params: {
       ...chosenPlayer,
       club: buyer.club.name,
       leagueId: buyer.leagueId,
+      formerClubs: appendFormerClubOnTransfer(chosenPlayer, buyer.club.name),
     };
     const movedOut: Player = {
       ...weakest,
       club: chosenSeller.club.name,
       leagueId: chosenSeller.leagueId,
+      formerClubs: appendFormerClubOnTransfer(weakest, chosenSeller.club.name),
     };
 
     buyer.rostersRef[buyer.club.id] = [...buyerWithoutWeakest, movedIn];
@@ -1259,11 +1262,13 @@ export function executeMidSeasonWorldTransfers(params: {
       ...incoming,
       club: buyer.club.name,
       leagueId: buyer.leagueId,
+      formerClubs: appendFormerClubOnTransfer(incoming, buyer.club.name),
     };
     const movedOut: Player = {
       ...outgoing,
       club: seller.club.name,
       leagueId: seller.leagueId,
+      formerClubs: appendFormerClubOnTransfer(outgoing, seller.club.name),
     };
 
     const optBuyer = reoptimizeAiClubRoster({

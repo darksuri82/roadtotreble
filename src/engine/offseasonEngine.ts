@@ -39,7 +39,7 @@ import { computePlayerMarketValueM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
 
 export const OFFSEASON_CASH_CARRY_CAP_M = 400;
-export const OFFSEASON_UPKEEP_RATE = 0.235; // ~€200M upkeep on an €850M squad
+export const OFFSEASON_UPKEEP_RATE = 0.18; // ~€153M upkeep on an €850M squad
 export const OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE = 0.5; // 50% discount on awakened OVR gain cost
 export const OFFSEASON_SUMMER_MAX_ATTEMPTS = 4;
 export const PRESEASON_ADAPTATION_MATCHES = 1;
@@ -174,6 +174,7 @@ export function computeOffseasonFinanceSummary(params: {
     if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 40;
     else if (cup.userEliminatedAt === 'final') cupPrizeM = 20;
     else if (cup.userEliminatedAt === 'sf') cupPrizeM = 10;
+    else if (cup.userEliminatedAt === 'qf') cupPrizeM = 5;
   }
 
   let uclPrizeM = 0;
