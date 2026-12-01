@@ -818,11 +818,19 @@ const YOUTH_NAMES_BY_LEAGUE: Record<
   },
 };
 
+// v11.5: 윙백(LWB/RWB)·측면 미드필더(LM/RM)도 유스에서 배출 (DF의 2/6, MF의 2/5 비중)
 const POS_SUBPOS_MAP: Record<Position, SubPosition[]> = {
   GK: ['GK'],
-  DF: ['CB', 'LB', 'RB'],
-  MF: ['CM', 'CDM', 'CAM'],
+  DF: ['CB', 'CB', 'LB', 'RB', 'LWB', 'RWB'],
+  MF: ['CM', 'CDM', 'CAM', 'LM', 'RM'],
   FW: ['ST', 'LW', 'RW'],
+};
+
+const YOUTH_WIDE_SECONDARY: Partial<Record<SubPosition, SubPosition>> = {
+  LWB: 'LB',
+  RWB: 'RB',
+  LM: 'LW',
+  RM: 'RW',
 };
 
 const POS_PLAYSTYLES: Record<Position, PlaystyleId[]> = {
@@ -950,7 +958,10 @@ export function generateYouthAcademyCandidates(params: {
     const pos = slot.pos;
     const subChoices = POS_SUBPOS_MAP[pos];
     const mainSub = subChoices[Math.floor(rng() * subChoices.length)];
-    const secondary = subChoices.filter((s) => s !== mainSub).slice(0, 1);
+    const wideSecondary = YOUTH_WIDE_SECONDARY[mainSub];
+    const secondary = wideSecondary
+      ? [wideSecondary]
+      : subChoices.filter((s) => s !== mainSub).slice(0, 1);
 
     let playstyles: PlaystyleId[] = [];
     const posStyles = POS_PLAYSTYLES[pos];

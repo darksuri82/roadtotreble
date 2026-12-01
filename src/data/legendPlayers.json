@@ -692,11 +692,12 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB"
     ],
     "secondaryPositions": [
-      "LWB",
-      "CDM"
+      "CDM",
+      "RWB"
     ],
     "ovr": 91,
     "nationality": "독일",
@@ -1892,7 +1893,11 @@
       "LB",
       "CDM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB",
+      "LWB",
+      "RM"
+    ],
     "ovr": 92,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -2249,11 +2254,13 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CDM"
+      "CDM",
+      "RWB"
     ],
     "secondaryPositions": [
       "LB",
-      "CM"
+      "CM",
+      "RM"
     ],
     "ovr": 91,
     "nationality": "아르헨티나",
@@ -2512,11 +2519,11 @@
     "mainPositions": [
       "CM",
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
-      "LM",
-      "RM",
       "CDM"
     ],
     "ovr": 88,
@@ -3333,11 +3340,13 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "ST",
-      "LB"
+      "LB",
+      "LWB"
     ],
     "ovr": 91,
     "nationality": "웨일스",
@@ -3595,10 +3604,12 @@
     "mainPositions": [
       "LB",
       "CB",
-      "CDM"
+      "CDM",
+      "LWB"
     ],
     "secondaryPositions": [
-      "CM"
+      "CM",
+      "LM"
     ],
     "ovr": 89,
     "nationality": "오스트리아",
