@@ -589,6 +589,7 @@ export function MpLeagueDashboard({
       formation: mySquad.formation,
       tactic: mySquad.tactic,
       staffCoachId: hiredStaffCoachId,
+      managerTraitId: mySquad.managerTraitId,
     });
   }, [mine?.tacticalAdaptation?.history, mySquad, hiredStaffCoachId]);
 

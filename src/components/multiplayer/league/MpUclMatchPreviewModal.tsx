@@ -565,6 +565,7 @@ export function MpUclMatchPreviewModal({
       formation: myEffectiveSquad.formation,
       tactic: myEffectiveSquad.tactic,
       staffCoachId: myStaffCoachId,
+      managerTraitId: myEffectiveSquad.managerTraitId,
     });
   }, [myEffectiveSquad, myTacticalHistory, myStaffCoachId]);
 

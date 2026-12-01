@@ -31,13 +31,13 @@ describe('V4 Multi-MainPosition Fit, No-Same-League Multi-Line Chemistry & Match
     expect(evaluatePositionFit(valverde, 'CDM').penalty).toBe(-3);
     expect(evaluatePositionFit(valverde, 'CDM', 'total_football').penalty).toBe(0);
 
-    // Same line out-of-pos CB -> LB -> -6 (-2 with Total Football)
+    // Same line out-of-pos CB -> LB -> -6 (-1 with Total Football, v11.5)
     expect(evaluatePositionFit(saliba, 'LB').penalty).toBe(-6);
-    expect(evaluatePositionFit(saliba, 'LB', 'total_football').penalty).toBe(-2);
+    expect(evaluatePositionFit(saliba, 'LB', 'total_football').penalty).toBe(-1);
 
-    // Different line or GK mismatch -> -15 (-8 outfield, -15 GK with Total Football)
+    // Different line or GK mismatch -> -15 (-4 outfield, -15 GK with Total Football, v11.5)
     expect(evaluatePositionFit(mbappe, 'CB').penalty).toBe(-15);
-    expect(evaluatePositionFit(mbappe, 'CB', 'total_football').penalty).toBe(-8);
+    expect(evaluatePositionFit(mbappe, 'CB', 'total_football').penalty).toBe(-4);
     expect(evaluatePositionFit(mbappe, 'GK').penalty).toBe(-15);
     expect(evaluatePositionFit(mbappe, 'GK', 'total_football').penalty).toBe(-15);
   });

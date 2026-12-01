@@ -118,15 +118,15 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(ALL_MANAGER_EVENTS.length).toBe(100);
     expect(ACTIVE_PLAYERS.length + LEGEND_PLAYERS.length).toBe(2305);
 
-    // Total Football exact penalties: 0 / -2 / -8 (GK remains -15)
+    // Total Football exact penalties (v11.5): 0 / -1 / -4 (GK remains -15)
     const testMid = {
       ovr: 85,
       mainPositions: ['CM' as const],
       secondaryPositions: ['CAM' as const],
     };
     expect(evaluatePositionFit(testMid, 'CAM', 'total_football').penalty).toBe(0);
-    expect(evaluatePositionFit(testMid, 'CDM', 'total_football').penalty).toBe(-2);
-    expect(evaluatePositionFit(testMid, 'ST', 'total_football').penalty).toBe(-8);
+    expect(evaluatePositionFit(testMid, 'CDM', 'total_football').penalty).toBe(-1);
+    expect(evaluatePositionFit(testMid, 'ST', 'total_football').penalty).toBe(-4);
     expect(evaluatePositionFit(testMid, 'GK', 'total_football').penalty).toBe(-15);
 
     // Decoupled +3 neighbor synergy + +1 manager compatibility = +4 total

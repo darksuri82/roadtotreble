@@ -980,6 +980,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     formation,
     tactic,
     staffCoachId,
+    managerTraitId,
   });
 
   // v9.7 Record notable injuries & tactical counter crises for documentary season storytelling

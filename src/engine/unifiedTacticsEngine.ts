@@ -449,7 +449,13 @@ export function evaluateTeamTacticalProfile(
       // Flexible traits (halftime_wizard, total_football, big_game_hunter, etc.)
       managerFitBase += 3;
     }
-    const mgrMatchedPlayers = countStyles(players, traitCfg.synergyPlaystyles);
+    // v11.5: Total Football has no playstyle list, so its manager fit counts 3+ position multi players instead
+    const mgrMatchedPlayers =
+      managerTraitId === 'total_football'
+        ? players.filter(
+            (p) => p.mainPositions.length + p.secondaryPositions.length >= 3,
+          ).length
+        : countStyles(players, traitCfg.synergyPlaystyles);
     managerFitBase += Math.min(4, mgrMatchedPlayers * 0.9);
   }
   const managerFit = clamp(Math.round(managerFitBase), 58, 96);

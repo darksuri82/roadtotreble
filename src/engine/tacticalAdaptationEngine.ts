@@ -1,6 +1,7 @@
 import type {
   AiManagerProfile,
   FormationId,
+  ManagerTraitId,
   StaffCoachId,
   TacticalAdaptationAlert,
   TacticalAdaptationState,
@@ -21,6 +22,8 @@ import { getBestCounterTactic } from './tacticEngine';
  * - Higher-OVR AI managers (`aiManagers.ts`, especially elite OVR 85+ tacticians) read high exposure
  *   and deploy unpredicted kickoff or 1st-half counter tactics plus calibrated pattern-read penalties.
  * - `sys_tactical_mastery` assistant coach mitigates exposure buildup by 45%.
+ * - `total_football` manager mitigates buildup by 38%, halves partial-variation residue and takes
+ *   40% less counter damage (coach + manager buildup mitigation capped at 60% combined).
  */
 export const ADAPTATION_HISTORY_WINDOW = 8;
 export const EXPOSURE_WARNING_THRESHOLD = 45;
@@ -28,6 +31,26 @@ export const EXPOSURE_DANGER_THRESHOLD = 72;
 export const EXPOSURE_RESET_ALERT_BELOW = 35;
 export const ELITE_AI_COUNTER_OVR_THRESHOLD = 85;
 export const COACH_ADAPTATION_MITIGATION = 0.45; // -45% buildup with Tactical Mastery Coach
+// v11.5 Total Football identity: fluid positional switching neutralises opponent analysis
+export const TOTAL_FOOTBALL_EXPOSURE_MITIGATION = 0.38; // -38% exposure buildup
+export const TOTAL_FOOTBALL_VARIATION_RESIDUAL_MULT = 0.5; // partial (formation-only / tactic-only) residue halved
+export const TOTAL_FOOTBALL_COUNTER_DAMAGE_REDUCTION = 0.4; // -40% counter penalties / xG damage
+export const MAX_COMBINED_EXPOSURE_MITIGATION = 0.6; // Coach + Total Football combined cap (-60%)
+
+/**
+ * Share of raw exposure that remains (0.40..1.00) after the Tactical Mastery coach and the Total Football manager.
+ * Multiplicative stacking (0.55 * 0.62 = 0.341) is floored at 0.40, i.e. combined mitigation is capped at -60%.
+ */
+export function getExposureKeepMultiplier(
+  staffCoachId?: StaffCoachId | null,
+  managerTraitId?: ManagerTraitId | null,
+): number {
+  const coachKeep =
+    staffCoachId === 'sys_tactical_mastery' ? 1 - COACH_ADAPTATION_MITIGATION : 1;
+  const traitKeep =
+    managerTraitId === 'total_football' ? 1 - TOTAL_FOOTBALL_EXPOSURE_MITIGATION : 1;
+  return Math.max(1 - MAX_COMBINED_EXPOSURE_MITIGATION, coachKeep * traitKeep);
+}
 
 const RECENCY_WEIGHTS = [1.15, 1.05, 0.95, 0.88, 0.82, 0.76, 0.7, 0.64] as const;
 
@@ -74,6 +97,8 @@ export interface TacticalExposureEvaluation {
   consecutiveExactStreak: number;
   exactMatchesInWindow: number;
   mitigatedByCoach: boolean;
+  /** True when the Total Football manager trait reduced exposure buildup */
+  mitigatedByManager?: boolean;
 }
 
 export function getExposureTier(score: number): TacticalExposureTier {
@@ -99,10 +124,21 @@ export function evaluateTacticalExposure(params: {
   formation: FormationId;
   tactic: TacticId;
   staffCoachId?: StaffCoachId | null;
+  managerTraitId?: ManagerTraitId | null;
 }): TacticalExposureEvaluation {
-  const { history, formation, tactic, staffCoachId = null } = params;
+  const {
+    history,
+    formation,
+    tactic,
+    staffCoachId = null,
+    managerTraitId = null,
+  } = params;
   const recent = history.slice(-ADAPTATION_HISTORY_WINDOW);
   const mitigatedByCoach = staffCoachId === 'sys_tactical_mastery';
+  const mitigatedByManager = managerTraitId === 'total_football';
+  const partialMult = mitigatedByManager
+    ? TOTAL_FOOTBALL_VARIATION_RESIDUAL_MULT
+    : 1;
 
   if (recent.length === 0) {
     return {
@@ -113,6 +149,7 @@ export function evaluateTacticalExposure(params: {
       consecutiveExactStreak: 0,
       exactMatchesInWindow: 0,
       mitigatedByCoach,
+      mitigatedByManager,
     };
   }
 
@@ -129,9 +166,9 @@ export function evaluateTacticalExposure(params: {
       raw += 8.5 * w;
       exactMatchesInWindow += 1;
     } else if (sameTac) {
-      raw += 3.0 * w;
+      raw += 3.0 * w * partialMult;
     } else if (sameForm) {
-      raw += 2.4 * w;
+      raw += 2.4 * w * partialMult;
     }
   }
 
@@ -152,9 +189,11 @@ export function evaluateTacticalExposure(params: {
   else if (consecutiveExactStreak === 4) raw += 2;
 
   const rawExposureScore = clamp(Math.round(raw), 0, 100);
-  const exposureScore = mitigatedByCoach
-    ? clamp(Math.round(rawExposureScore * (1 - COACH_ADAPTATION_MITIGATION)), 0, 100)
-    : rawExposureScore;
+  const keepMult = getExposureKeepMultiplier(staffCoachId, managerTraitId);
+  const exposureScore =
+    keepMult < 1
+      ? clamp(Math.round(rawExposureScore * keepMult), 0, 100)
+      : rawExposureScore;
   const tier = getExposureTier(exposureScore);
 
   return {
@@ -165,6 +204,7 @@ export function evaluateTacticalExposure(params: {
     consecutiveExactStreak,
     exactMatchesInWindow,
     mitigatedByCoach,
+    mitigatedByManager,
   };
 }
 
@@ -210,6 +250,7 @@ export interface AiPreMatchCounterEvaluation {
 export function computePitchCounterSeverity(
   exposureScore: number,
   aiManagerOvr: number,
+  userManagerTraitId?: ManagerTraitId | null,
 ): number {
   if (exposureScore < EXPOSURE_WARNING_THRESHOLD) return 0;
   const aiIntelScale = clamp((aiManagerOvr - 70) / 16, 0.30, 1.0);
@@ -223,7 +264,13 @@ export function computePitchCounterSeverity(
     aiManagerOvr >= ELITE_AI_COUNTER_OVR_THRESHOLD
       ? 1.15
       : 1.0;
-  return round2(clamp(severity * aiIntelScale * eliteDangerBoost, 0, 1.0));
+  const damageMult =
+    userManagerTraitId === 'total_football'
+      ? 1 - TOTAL_FOOTBALL_COUNTER_DAMAGE_REDUCTION
+      : 1;
+  return round2(
+    clamp(severity * aiIntelScale * eliteDangerBoost, 0, 1.0) * damageMult,
+  );
 }
 
 /**
@@ -238,9 +285,18 @@ export function evaluateAiPreMatchCounter(params: {
   userTactic: TacticId;
   aiDefaultTactic: TacticId;
   aiManager: Pick<AiManagerProfile, 'ovr' | 'traitId' | 'preferredTactics'>;
+  /** User manager trait: `total_football` shrugs off 40% of every counter penalty */
+  userManagerTraitId?: ManagerTraitId | null;
   rng?: () => number;
 }): AiPreMatchCounterEvaluation {
-  const { exposure, userTactic, aiDefaultTactic, aiManager, rng } = params;
+  const {
+    exposure,
+    userTactic,
+    aiDefaultTactic,
+    aiManager,
+    userManagerTraitId = null,
+    rng,
+  } = params;
   const aiManagerOvr = aiManager.ovr;
   const aiIntelScale = round2(clamp((aiManagerOvr - 70) / 16, 0.30, 1.0));
 
@@ -289,7 +345,11 @@ export function evaluateAiPreMatchCounter(params: {
       : exposure.tier === 'danger' && exposure.consecutiveExactStreak >= 10
         ? 1.2
         : 1.0;
-  const effectivePenaltyScale = counterStrength * rigidityMult;
+  const counterDamageMult =
+    userManagerTraitId === 'total_football'
+      ? 1 - TOTAL_FOOTBALL_COUNTER_DAMAGE_REDUCTION
+      : 1;
+  const effectivePenaltyScale = counterStrength * rigidityMult * counterDamageMult;
 
   // Determine whether the AI switches its 1st-half tactic to counter the user's predictable style
   const idealCounter = getBestCounterTactic(userTactic);
@@ -389,6 +449,7 @@ export function recordMatchTacticalAdaptation(params: {
   round: number;
   competition: 'league' | 'cup' | 'ucl';
   staffCoachId?: StaffCoachId | null;
+  managerTraitId?: ManagerTraitId | null;
 }): TacticalAdaptationState {
   const base = params.prev ?? createInitialTacticalAdaptationState();
   const nextHistory: TacticalHistoryEntry[] = [
@@ -407,6 +468,7 @@ export function recordMatchTacticalAdaptation(params: {
     formation: params.formation,
     tactic: params.tactic,
     staffCoachId: params.staffCoachId,
+    managerTraitId: params.managerTraitId,
   });
 
   let nextHighest = base.highestAlertedTier;
