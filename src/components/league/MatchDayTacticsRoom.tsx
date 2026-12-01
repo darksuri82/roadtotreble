@@ -213,8 +213,9 @@ export function MatchDayTacticsRoom({
       formation,
       tactic: activeTactic,
       staffCoachId,
+      managerTraitId,
     });
-  }, [tacticalHistory, formation, activeTactic, staffCoachId]);
+  }, [tacticalHistory, formation, activeTactic, staffCoachId, managerTraitId]);
 
   const liveManagerEffect = useMemo(() => {
     if (!managerTraitId) return null;

@@ -136,9 +136,14 @@ function renderPopoverBody(
                 </span>
               )}
               {detail.traitId === 'total_football' && (
-                <span className="rounded bg-slate-900 border border-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-violet-300 whitespace-nowrap">
-                  부포 페널티 0
-                </span>
+                <>
+                  <span className="rounded bg-slate-900 border border-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-violet-300 whitespace-nowrap">
+                    부포 페널티 0
+                  </span>
+                  <span className="rounded bg-slate-900 border border-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-teal-300 whitespace-nowrap">
+                    노출 -38% · 파훼 피해 -40%
+                  </span>
+                </>
               )}
               {detail.personalMatchedCount > 0 && (
                 <span className="rounded bg-amber-500/12 border border-amber-400/30 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">

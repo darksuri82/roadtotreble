@@ -3,6 +3,9 @@ import { FORMATIONS } from '../data/formations';
 import {
   evaluateManagerPlayerSynergy,
   evaluateManagerTeamEffect,
+  JOKER_ASSIST_BOOST_SUPER_SUB,
+  JOKER_SCORER_BOOST_DEFAULT,
+  JOKER_SCORER_BOOST_SUPER_SUB,
 } from '../data/managerTraits';
 import type {
   FormationId,
@@ -494,6 +497,7 @@ function resolveMatchStrengths(params: {
       formation: homeUserCtx.formation,
       tactic: homeUserCtx.tactic,
       staffCoachId: homeUserCtx.staffCoachId,
+      managerTraitId: homeUserCtx.managerTraitId,
     });
     const lastRound = homeUserCtx.tacticalHistory?.at(-1)?.round ?? 0;
     const seedVal = makeDeterministicSeed(
@@ -502,6 +506,7 @@ function resolveMatchStrengths(params: {
     awayPreMatchCounter = evaluateAiPreMatchCounter({
       exposure: exp,
       userTactic: homeUserCtx.tactic,
+      userManagerTraitId: homeUserCtx.managerTraitId,
       aiManager: awayManager,
       aiDefaultTactic: awayClub.defaultTactic,
       rng: () => seedVal,
@@ -512,6 +517,7 @@ function resolveMatchStrengths(params: {
       formation: awayUserCtx.formation,
       tactic: awayUserCtx.tactic,
       staffCoachId: awayUserCtx.staffCoachId,
+      managerTraitId: awayUserCtx.managerTraitId,
     });
     const lastRound = awayUserCtx.tacticalHistory?.at(-1)?.round ?? 0;
     const seedVal = makeDeterministicSeed(
@@ -520,6 +526,7 @@ function resolveMatchStrengths(params: {
     homePreMatchCounter = evaluateAiPreMatchCounter({
       exposure: exp,
       userTactic: awayUserCtx.tactic,
+      userManagerTraitId: awayUserCtx.managerTraitId,
       aiManager: homeManager,
       aiDefaultTactic: homeClub.defaultTactic,
       rng: () => seedVal,
@@ -1535,10 +1542,16 @@ function generateHalfGoalEvents(params: {
       roster: activeRoster,
       rng,
     });
+    // v11.5: super_sub manager sharpens joker goal / assist involvement in every path (live, skip, fast-sim)
+    const isSuperSubSide =
+      managerTraitId === 'super_sub' && activeFreshIds.size > 0;
     const scorer = pickChainScorer({
       roster: activeRoster,
       route: attackRoute,
       freshSubIds: activeFreshIds,
+      freshSubBoost: isSuperSubSide
+        ? JOKER_SCORER_BOOST_SUPER_SUB
+        : JOKER_SCORER_BOOST_DEFAULT,
       defendingRoster,
       markedTargetId,
       markedTargetMult,
@@ -1548,6 +1561,8 @@ function generateHalfGoalEvents(params: {
       roster: activeRoster,
       scorerId: scorer.id,
       route: attackRoute,
+      freshSubIds: isSuperSubSide ? activeFreshIds : undefined,
+      freshSubBoost: isSuperSubSide ? JOKER_ASSIST_BOOST_SUPER_SUB : 1.0,
       markedTargetId,
       markedTargetMult,
       rng,

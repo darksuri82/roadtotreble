@@ -223,7 +223,7 @@ describe('v8.14 Manager Fit Detail (Single Source of Truth across all 14 traits)
     expect(tDetail.teamScalingMatchedCount).toBe(1);
     expect(tDetail.personalMatchedCount).toBe(1);
     expect(tDetail.matchedCount).toBe(1);
-    expect(tDetail.effect.baseAttDelta).toBeCloseTo(0.55, 2); // 1/5 * 2.75 = 0.55
+    expect(tDetail.effect.baseAttDelta).toBeCloseTo(0.65, 2); // v11.5: 1/5 * 3.25 = 0.65
   });
 
   it('updates matchedCount immediately on starter swap / candidate preview', () => {

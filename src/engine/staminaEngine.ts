@@ -360,7 +360,12 @@ export function computeLineupStaminaImpact(params: {
  * Plans 3 to 5 realistic automatic substitutions between minutes 60' and 82'
  * for quick-skip / fast-sim matches (or instant-finish matches), prioritizing
  * the most fatigued outfield starters and matching position-compatible bench players.
+ * v11.5: the `super_sub` manager always uses 4..5 subs and sends them on earlier (55'~77').
  */
+/** v11.5: super_sub manager auto-substitution plan for skip / auto-progress / fast-sim matches */
+export const SUPER_SUB_AUTO_MIN_SUBS = 4;
+export const SUPER_SUB_AUTO_SUB_WINDOWS: readonly number[] = [56, 60, 65, 70, 75];
+
 export function planAutoSubstitutions(params: {
   starters: Player[];
   bench: Player[];
@@ -389,10 +394,12 @@ export function planAutoSubstitutions(params: {
     return { subs: [], endingStarters: [...starters] };
   }
 
+  const isSuperSub = managerTraitId === 'super_sub';
+  const subCountRoll = 3 + Math.floor(rng() * 3); // 3..5 realistic subs per match
   const desiredSubs = Math.min(
     maxRemaining,
     availableBench.length,
-    3 + Math.floor(rng() * 3), // 3..5 realistic subs per match
+    isSuperSub ? Math.max(SUPER_SUB_AUTO_MIN_SUBS, subCountRoll) : subCountRoll,
   );
 
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
@@ -416,7 +423,11 @@ export function planAutoSubstitutions(params: {
   const endingStarters = [...starters];
   const usedBenchIds = new Set<string>();
   const subs: LiveSubRecord[] = [];
-  const subMinuteWindows = [61, 67, 72, 77, 81];
+  const subMinuteWindows = isSuperSub
+    ? SUPER_SUB_AUTO_SUB_WINDOWS
+    : [61, 67, 72, 77, 81];
+  const minSubMinute = isSuperSub ? 55 : 60;
+  const maxSubMinute = isSuperSub ? 77 : 82;
 
   for (const cand of starterCandidates) {
     if (subs.length >= desiredSubs) break;
@@ -441,8 +452,11 @@ export function planAutoSubstitutions(params: {
     if (!bestBench) continue;
 
     usedBenchIds.add(bestBench.id);
-    const baseMin = subMinuteWindows[subs.length] ?? 78;
-    const subMinute = Math.min(82, Math.max(60, baseMin + Math.floor(rng() * 3) - 1));
+    const baseMin = subMinuteWindows[subs.length] ?? (isSuperSub ? 74 : 78);
+    const subMinute = Math.min(
+      maxSubMinute,
+      Math.max(minSubMinute, baseMin + Math.floor(rng() * 3) - 1),
+    );
 
     endingStarters[cand.slotIndex] = bestBench;
     subs.push({

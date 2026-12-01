@@ -661,6 +661,7 @@ function applyPostHumanMatch(params: {
     formation: squad.formation,
     tactic: squad.tactic,
     staffCoachId,
+    managerTraitId: squad.managerTraitId,
   });
 
   const prevAwakened = prev.awakenedPlayers ?? {};

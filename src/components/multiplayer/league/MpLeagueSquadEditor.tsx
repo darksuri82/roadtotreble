@@ -91,8 +91,9 @@ export function MpLeagueSquadEditor({
       formation,
       tactic,
       staffCoachId,
+      managerTraitId,
     });
-  }, [tacticalHistory, formation, tactic, staffCoachId]);
+  }, [tacticalHistory, formation, tactic, staffCoachId, managerTraitId]);
 
   const swap = (from: SlotRef, to: SlotRef) => {
     if (from.area === to.area && from.index === to.index) return;

@@ -69,8 +69,8 @@ export function isCompatibleSubPosition(
  * Evaluates a player's fit for a specific formation slot subPosition.
  * - Any position in `mainPositions`: 0 penalty (100%)
  * - `secondaryPositions` or compatible pair (LB<->LWB, RB<->RWB, LW<->LM, RW<->RM): -3 OVR (0 with Total Football)
- * - Same line out-of-position (e.g. CB->LB, CDM->CAM, ST->LW): -6 OVR (-2 with Total Football)
- * - Different line: -15 OVR (-8 with Total Football for outfielders; GK mismatch stays -15)
+ * - Same line out-of-position (e.g. CB->LB, CDM->CAM, ST->LW): -6 OVR (-1 with Total Football)
+ * - Different line: -15 OVR (-4 with Total Football for outfielders; GK mismatch stays -15)
  */
 export function evaluatePositionFit(
   player: Pick<Player, 'ovr' | 'mainPositions' | 'secondaryPositions'>,
@@ -118,7 +118,7 @@ export function evaluatePositionFit(
     });
 
   if (sharesLine) {
-    const penalty = isTotalFootball ? -2 : -6;
+    const penalty = isTotalFootball ? -1 : -6;
     return {
       fit: 'out_of_pos',
       penalty,
@@ -129,7 +129,7 @@ export function evaluatePositionFit(
 
   const isGkMismatch =
     slotSubPosition === 'GK' || player.mainPositions.includes('GK');
-  const severePenalty = isTotalFootball && !isGkMismatch ? -8 : -15;
+  const severePenalty = isTotalFootball && !isGkMismatch ? -4 : -15;
   return {
     fit: 'severe',
     penalty: severePenalty,

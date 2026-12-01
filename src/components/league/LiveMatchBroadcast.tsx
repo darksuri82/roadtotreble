@@ -2407,6 +2407,7 @@ export function LiveMatchBroadcast({
                       ? computePitchCounterSeverity(
                           activePreMatchCounter.exposureScore,
                           activePreMatchCounter.managerOvr,
+                          state.manager.traitId,
                         )
                       : 0
                   }
@@ -2415,6 +2416,7 @@ export function LiveMatchBroadcast({
                       ? computePitchCounterSeverity(
                           activePreMatchCounter.exposureScore,
                           activePreMatchCounter.managerOvr,
+                          state.manager.traitId,
                         )
                       : 0
                   }

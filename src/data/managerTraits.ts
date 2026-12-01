@@ -102,7 +102,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '하프타임 마법사',
     tagline: '라커룸 연설로 경기를 뒤집는 전략가',
     effectSummary:
-      '하프타임 전술·포메이션 변경 시 후반 스윙 1.8배 · A/M/D +1.6/+1.4/+1.2 · xG +0.20 (열세 시 추가 ATT +0.8 · xG +0.12)',
+      '하프타임 전술·포메이션 변경 시 후반 스윙 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (열세 시 추가 ATT +1.0 · xG +0.12)',
     draftGuideTip:
       '후반 전술 전환에 강한 플레이메이커·딥라잉·박스투박스·완성형 FW로 다재다능한 스쿼드를 구성하세요.',
     badgeColor: '#f59e0b',
@@ -156,7 +156,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '언더독 킬러',
     tagline: '약팀을 이끌고 거인을 쓰러뜨리는 자이언트 킬러',
     effectSummary:
-      '상대 OVR ≥ 우리 OVR 시 격차 비례 A·M·D +1.8 / +2.6 / +3.5 + 역전 xG·실점 억제 | 궁합 +1',
+      '상대 OVR이 우리와 비슷(-1.5 이내)하거나 높을수록 A·M·D +1.2 / +2.0 / +2.8 / +3.5 + 역전 xG·실점 억제 | 궁합 +1',
     draftGuideTip:
       '강팀 뒷공간을 찌르는 라인브레이커·볼위너·선방형 GK·박스투박스 조합이 자이언트 킬링에 최적입니다.',
     badgeColor: '#eab308',
@@ -174,9 +174,9 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '토탈 풋볼',
     tagline: '포지션의 경계를 허무는 유연한 스위칭 전술',
     effectSummary:
-      '부포지션 페널티 0 · 동일라인 -2 · 타라인 -8 | 3포지션+ 멀티 1~5명 A·M·D +0.55/명 (최대 +2.75) · 개인 OVR +1',
+      '전술 노출 누적 -38% · 파훼 피해 -40% | 부포지션 0 · 동일라인 -1 · 타라인 -4 | 3포지션+ 멀티 1~5명 A·M·D +0.65/명 (최대 +3.25) · 개인 OVR +1',
     draftGuideTip:
-      '포지션 3개 이상 소화 가능한 멀티 선수를 최대 5명까지 모으면 개인 +1과 팀 A·M·D가 함께 오릅니다.',
+      '포지션 3개 이상 소화 가능한 멀티 선수를 최대 5명까지 모으면 개인 +1과 팀 A·M·D가 함께 오르고, 같은 전술을 반복해도 상대 감독의 분석에 잘 읽히지 않습니다.',
     badgeColor: '#06b6d4',
     category: 'specialist',
     philosophyTarget: 5,
@@ -237,7 +237,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '중원 지배자',
     tagline: '허리를 장악하는 자가 경기를 지배한다',
     effectSummary:
-      '전술 무관 상시 궁합 1~6명 MID +3.0 · 점유율 최대 +6% | 중원·빌드업 핵심 자원 개인 OVR +1',
+      '전술 무관 상시 궁합 1~6명 MID +3.0 · 점유율 최대 +6% · xG 최대 +0.08 · 상대 xG 최대 -0.06 | 중원·빌드업 핵심 자원 개인 OVR +1',
     draftGuideTip:
       '후방조율·찬스메이커·B2B·볼위너·빌드업 CB 6명을 모으면 어떤 전술을 써도 중원을 완전히 장악합니다.',
     badgeColor: '#34d399',
@@ -256,7 +256,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '교체 카드의 귀재',
     tagline: '후반전 벤치 투입으로 흐름을 단숨에 바꾼다',
     effectSummary:
-      '후반 교체 투입 선수 전원 조커 OVR +3.0 · 팀 A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11(최대 +0.33)',
+      '후반 교체 투입 선수 전원 조커 OVR +3.0 · 팀 A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11(최대 +0.33) · 자동 진행 시 55분부터 4~5명 조기 투입',
     draftGuideTip:
       '벤치까지 라인브레이커·포처·크랙 및 체력(STA) 86+ 자원을 두텁게 챙겨 후반 승부를 뒤집으세요.',
     badgeColor: '#f472b6',
@@ -270,6 +270,15 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     ],
   },
 };
+
+/** v11.5: Total Football max A·M·D lift at 5 multi-position starters (+0.65 / player) */
+export const TOTAL_FOOTBALL_MAX_LINE_LIFT = 3.25;
+/** v11.5: Underdog Killer also fires in near-even matches (our OVR up to 1.5 above the opponent) */
+export const UNDERDOG_NEAR_EVEN_OVR_MARGIN = 1.5;
+/** Fresh-substitute scorer / assister selection weights (default vs super_sub manager) */
+export const JOKER_SCORER_BOOST_DEFAULT = 1.52;
+export const JOKER_SCORER_BOOST_SUPER_SUB = 1.9;
+export const JOKER_ASSIST_BOOST_SUPER_SUB = 1.35;
 
 export const MANAGER_TRAIT_LIST: ManagerTraitConfig[] =
   Object.values(MANAGER_TRAITS);
@@ -568,6 +577,9 @@ export function evaluateManagerTeamEffect(
     case 'midfield_maestro':
       baseMidDelta += 3.0 * progressRatio;
       possessionBonus += 6 * progressRatio;
+      // v11.5: midfield control now also creates chances and chokes the opponent's supply
+      xgBonus += 0.08 * progressRatio;
+      oppXgPenalty += 0.06 * progressRatio;
       break;
 
     case 'direct_football':
@@ -586,8 +598,9 @@ export function evaluateManagerTeamEffect(
 
     // ── Group C: Signature Specialists ─────────────────────────────────────
     case 'total_football': {
-      // Position penalty 0/-2/-8 in positionEngine + 3+ position multi-player bonus (1..5 players, +0.55/player, max +2.75 A·M·D)
-      const lift = 2.75 * progressRatio;
+      // Position penalty 0/-1/-4 in positionEngine + 3+ position multi-player bonus (1..5 players, +0.65/player, max +3.25 A·M·D)
+      // Tactical exposure -38% / counter damage -40% lives in tacticalAdaptationEngine
+      const lift = TOTAL_FOOTBALL_MAX_LINE_LIFT * progressRatio;
       baseAttDelta += lift;
       baseMidDelta += lift;
       baseDefDelta += lift;
@@ -617,7 +630,12 @@ export function evaluateManagerTeamEffect(
     }
 
     case 'underdog_killer': {
-      if (userAvgOvr !== undefined && oppAvgOvr !== undefined && userAvgOvr <= oppAvgOvr) {
+      // v11.5: near-even matches (our OVR up to +1.5) also fire a reduced tier; lower tiers gained xG / defensive edge
+      if (
+        userAvgOvr !== undefined &&
+        oppAvgOvr !== undefined &&
+        userAvgOvr <= oppAvgOvr + UNDERDOG_NEAR_EVEN_OVR_MARGIN
+      ) {
         const gap = oppAvgOvr - userAvgOvr;
         isSituationalActive = true;
         if (gap >= 5) {
@@ -628,16 +646,23 @@ export function evaluateManagerTeamEffect(
           oppXgPenalty += 0.12;
           situationalBadge = '자이언트 킬러 A·M·D +3.5';
         } else if (gap >= 2) {
-          situationalAttDelta += 2.6;
-          situationalMidDelta += 2.6;
-          situationalDefDelta += 2.6;
+          situationalAttDelta += 2.8;
+          situationalMidDelta += 2.8;
+          situationalDefDelta += 2.8;
+          xgBonus += 0.06;
           oppXgPenalty += 0.1;
-          situationalBadge = '언더독 A·M·D +2.6';
+          situationalBadge = '언더독 A·M·D +2.8';
+        } else if (gap >= 0) {
+          situationalAttDelta += 2.0;
+          situationalMidDelta += 2.0;
+          situationalDefDelta += 2.0;
+          oppXgPenalty += 0.05;
+          situationalBadge = '언더독 A·M·D +2.0';
         } else {
-          situationalAttDelta += 1.8;
-          situationalMidDelta += 1.8;
-          situationalDefDelta += 1.8;
-          situationalBadge = '언더독 A·M·D +1.8';
+          situationalAttDelta += 1.2;
+          situationalMidDelta += 1.2;
+          situationalDefDelta += 1.2;
+          situationalBadge = '접전 A·M·D +1.2';
         }
       }
       break;
@@ -647,20 +672,20 @@ export function evaluateManagerTeamEffect(
       if (isSecondHalf && halftimeAdjusted) {
         isSituationalActive = true;
         halftimeTacticMultiplier = 1.8;
-        situationalAttDelta += 1.6 + (trailingAtHalftime ? 0.8 : 0);
-        situationalMidDelta += 1.4;
-        situationalDefDelta += 1.2;
-        xgBonus += 0.2 + (trailingAtHalftime ? 0.12 : 0);
+        situationalAttDelta += 2.0 + (trailingAtHalftime ? 1.0 : 0);
+        situationalMidDelta += 1.7;
+        situationalDefDelta += 1.4;
+        xgBonus += 0.24 + (trailingAtHalftime ? 0.12 : 0);
         situationalBadge = trailingAtHalftime
           ? '라커룸 역전 · 스윙 1.8배'
           : '하프타임 전환 · 스윙 1.8배';
       } else if (isFullMatchQuickSim) {
         // Quick/auto-sim averages the coach's 2nd-half halftime adaptation across 90 minutes
         isSituationalActive = true;
-        situationalAttDelta += 1.0;
-        situationalMidDelta += 0.9;
-        situationalDefDelta += 0.8;
-        xgBonus += 0.14;
+        situationalAttDelta += 1.2;
+        situationalMidDelta += 1.0;
+        situationalDefDelta += 0.9;
+        xgBonus += 0.16;
       }
       break;
 
@@ -705,13 +730,13 @@ export function evaluateManagerTeamEffect(
     } else if (traitId === 'big_game_hunter') {
       compactSummary = situationalBadge ?? '강팀·토너먼트 A·M·D +2.6';
     } else if (traitId === 'underdog_killer') {
-      compactSummary = situationalBadge ?? '동급↑ 상대 A·M·D +1.8~3.5';
+      compactSummary = situationalBadge ?? '동급↑ 상대 A·M·D +1.2~3.5';
     } else if (traitId === 'halftime_wizard') {
       compactSummary = '하프타임 전환 1.8배';
     } else if (traitId === 'super_sub') {
       compactSummary = '교체 조커 OVR +3.0';
     } else if (traitId === 'total_football') {
-      compactSummary = '부포지션 0 · 3포지션+ 멀티';
+      compactSummary = '부포지션 0 · 파훼 저항';
     }
   } else if (isTacticSynergyActive && cfg.synergyTactic) {
     compactSummary = `${compactSummary} (추천 전술)`;
@@ -843,9 +868,9 @@ const PER_PLAYER_STEP_LABELS: Partial<Record<ManagerTraitId, string>> = {
   wing_bomber: '+1명당 ATT +0.40 (최대 6명)',
   direct_football: '+1명당 ATT +0.50 · xG +0.027 (최대 6명)',
   defensive_architect: '+1명당 DEF +0.50 · 상대 xG -0.025 (최대 6명)',
-  midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% (최대 6명)',
+  midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
   galactico_manager: '+1명당 A·M·D +0.80 (최대 4명)',
-  total_football: '+1명당 A·M·D +0.55 (최대 5명)',
+  total_football: '+1명당 A·M·D +0.65 (최대 5명)',
   set_piece_master: '기본 xG +0.14 + 1명당 +0.023 (최대 6명 · +0.28)',
 };
 
@@ -859,22 +884,22 @@ const SITUATIONAL_RULES: Partial<
     note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 조건 충족 시 100% 발동합니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
   },
   underdog_killer: {
-    shortTrigger: '동급↑ 상대 +1.8~3.5',
-    triggerLabel: '상대 팀 평균 OVR ≥ 우리 팀 평균 OVR',
-    effectLabel: '격차별 A·M·D +1.8 / +2.6 / +3.5 · xG/수비 보정',
+    shortTrigger: '동급↑ 상대 +1.2~3.5',
+    triggerLabel: '상대 팀 평균 OVR이 우리와 비슷(-1.5 이내)하거나 높을 때',
+    effectLabel: '격차별 A·M·D +1.2 / +2.0 / +2.8 / +3.5 · xG/수비 보정',
     note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 상대 전력 조건 충족 시 100% 발동합니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
   },
   halftime_wizard: {
     shortTrigger: '하프타임 전환 1.8배',
     triggerLabel: '하프타임 전술 또는 포메이션 변경 시',
-    effectLabel: '후반 스윙 1.8배 · A/M/D +1.6/+1.4/+1.2 · xG +0.20 (열세 시 추가)',
+    effectLabel: '후반 스윙 1.8배 · A/M/D +2.0/+1.7/+1.4 · xG +0.24 (열세 시 추가)',
     note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 하프타임 조정 시 100% 발동합니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
   },
   super_sub: {
     shortTrigger: '후반 조커 +3.0',
     triggerLabel: '후반 벤치 선수 교체 투입 시',
     effectLabel: '조커 OVR +3.0 · A/M/D +2.0/+1.5/+1.2 · 교체당 xG +0.11',
-    note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 후반 교체 시 100% 발동합니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
+    note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 후반 교체 시 100% 발동합니다. 스킵·자동 진행 경기에서도 55분부터 4~5명이 조기 투입되어 동일하게 적용됩니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
   },
 };
 
@@ -911,7 +936,7 @@ function buildMilestoneAtCount(
       break;
     case 'midfield_maestro':
       mid = 3.0 * ratio;
-      extra = `점유 +${(6 * ratio).toFixed(1)}%`;
+      extra = `점유 +${(6 * ratio).toFixed(1)}% · xG +${(0.08 * ratio).toFixed(2)} · 상대 xG -${(0.06 * ratio).toFixed(2)}`;
       break;
     case 'direct_football':
       att = 3.0 * ratio;
@@ -925,7 +950,7 @@ function buildMilestoneAtCount(
       break;
     }
     case 'total_football': {
-      const lift = 2.75 * ratio;
+      const lift = TOTAL_FOOTBALL_MAX_LINE_LIFT * ratio;
       att = lift;
       mid = lift;
       def = lift;
@@ -1059,6 +1084,7 @@ export function evaluateManagerFitDetail(params: {
       }
       if (traitId === 'total_football') {
         activeBoostChips.push('부포 페널티 0');
+        activeBoostChips.push('노출 -38% · 파훼 피해 -40%');
       }
       if (traitId === 'gegenpress_guru' && effect.isTacticSynergyActive) {
         activeBoostChips.push('체력소모↓');

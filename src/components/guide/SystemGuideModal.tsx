@@ -737,7 +737,7 @@ export function SystemGuideContent({
                 복수 주포지션 &amp; 적합도 페널티
               </div>
               <span className="rounded bg-cyan-500/15 border border-cyan-400/35 px-2 py-0.5 text-[10px] font-bold text-cyan-300 whitespace-nowrap">
-                토탈 풋볼 감독 시 0 / -2 / -8 완화
+                토탈 풋볼 감독 시 0 / -1 / -4 완화
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
@@ -756,13 +756,13 @@ export function SystemGuideContent({
               <div className="rounded-lg border border-orange-500/30 bg-orange-950/15 p-2.5">
                 <div className="font-black text-orange-300">같은 라인 · -6</div>
                 <div className="text-[10.5px] text-slate-400 mt-0.5">
-                  예: CB→LB (토탈 -2)
+                  예: CB→LB (토탈 -1)
                 </div>
               </div>
               <div className="rounded-lg border border-rose-500/30 bg-rose-950/15 p-2.5">
                 <div className="font-black text-rose-300">다른 라인 · -15</div>
                 <div className="text-[10.5px] text-slate-400 mt-0.5">
-                  필드 토탈 -8 (GK 유지)
+                  필드 토탈 -4 (GK 유지)
                 </div>
               </div>
             </div>

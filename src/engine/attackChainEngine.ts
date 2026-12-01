@@ -204,6 +204,8 @@ export function pickChainScorer(params: {
   roster: Player[];
   route: AttackRouteId;
   freshSubIds: Set<string>;
+  /** Scorer weight multiplier for fresh substitutes (default 1.52, raised by the super_sub manager) */
+  freshSubBoost?: number;
   defendingRoster?: Player[];
   markedTargetId?: string | null;
   markedTargetMult?: number;
@@ -213,6 +215,7 @@ export function pickChainScorer(params: {
     roster,
     route,
     freshSubIds,
+    freshSubBoost = 1.52,
     defendingRoster,
     markedTargetId = null,
     markedTargetMult = 1.0,
@@ -237,7 +240,7 @@ export function pickChainScorer(params: {
     const attrs = fastAttr(p);
     const sub = getPrimarySubPosition(p);
     const boxMult = getBoxPresenceMultiplier(sub, route);
-    const jokerBoost = freshSubIds.has(p.id) ? 1.52 : 1.0;
+    const jokerBoost = freshSubIds.has(p.id) ? freshSubBoost : 1.0;
 
     let attrScore = 1.0;
     switch (route) {
@@ -402,6 +405,9 @@ export function pickChainAssister(params: {
   roster: Player[];
   scorerId: string;
   route: AttackRouteId;
+  /** Fresh substitutes + assist weight multiplier (only passed for the super_sub manager) */
+  freshSubIds?: Set<string>;
+  freshSubBoost?: number;
   markedTargetId?: string | null;
   markedTargetMult?: number;
   rng: () => number;
@@ -410,6 +416,8 @@ export function pickChainAssister(params: {
     roster,
     scorerId,
     route,
+    freshSubIds,
+    freshSubBoost = 1.0,
     markedTargetId = null,
     markedTargetMult = 1.0,
     rng,
@@ -509,9 +517,11 @@ export function pickChainAssister(params: {
     const markMod =
       markedTargetId && p.id === markedTargetId ? markedTargetMult : 1.0;
 
+    const jokerMod = freshSubIds?.has(p.id) ? freshSubBoost : 1.0;
+
     return {
       item: p,
-      weight: Math.max(0.01, roleMult * skillScore * markMod),
+      weight: Math.max(0.01, roleMult * skillScore * markMod * jokerMod),
     };
   });
 
