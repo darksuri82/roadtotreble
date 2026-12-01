@@ -871,6 +871,11 @@ export function UclDashboard() {
             : []
         }
         statsMap={season.uclPlayerStats}
+        staffCoachId={
+          inspectedClub?.id === USER_CLUB_ID
+            ? (season.staffCoach?.hiredCoachId ?? null)
+            : null
+        }
         conditionMap={season.playerConditions}
         onSelectPlayer={(player) => {
           setInspectedClub(null);

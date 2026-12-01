@@ -27,6 +27,7 @@ import type {
   ManagerAvatarConfig,
   ManagerTraitId,
   PlayerSlotSynergy,
+  StaffCoachId,
 } from '../../types/game';
 import type { Club, PlayerSeasonStats, TacticId } from '../../types/league';
 import {
@@ -57,6 +58,8 @@ export interface ClubSquadModalProps {
   formation?: FormationId;
   tactic?: TacticId;
   managerOverride?: ClubSquadManagerOverride | null;
+  /** Hired staff coach of the inspected club. Only pass it for the user's own club. */
+  staffCoachId?: StaffCoachId | null;
   defaultViewMode?: 'formation' | 'list';
   statsMap?: Record<string, PlayerSeasonStats>;
   conditionMap?: PlayerConditionMap;
@@ -222,6 +225,7 @@ export function ClubSquadModal({
   formation,
   tactic,
   managerOverride,
+  staffCoachId = null,
   defaultViewMode = 'formation',
   statsMap,
   conditionMap,
@@ -461,6 +465,8 @@ export function ClubSquadModal({
               bench={resolvedLineup.bench}
               chemistry={chemistry}
               managerTraitId={resolvedManager?.traitId ?? null}
+              staffCoachId={staffCoachId}
+              showStaffCoachBadge={Boolean(staffCoachId)}
               tactic={resolvedLineup.tactic}
               conditionByPlayerId={conditionMap}
               onInspectPlayer={onSelectPlayer}

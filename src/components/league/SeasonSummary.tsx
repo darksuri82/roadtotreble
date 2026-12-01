@@ -2816,6 +2816,11 @@ export function SeasonSummary() {
               )
             : combinedStatsMap
         }
+        staffCoachId={
+          inspectedClub?.club.id === USER_CLUB_ID
+            ? (season.staffCoach?.hiredCoachId ?? null)
+            : null
+        }
         conditionMap={season.playerConditions}
         onSelectPlayer={(player) => {
           setInspectedClub(null);
