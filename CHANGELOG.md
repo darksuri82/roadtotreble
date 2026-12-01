@@ -5,6 +5,31 @@
 
 ---
 
+## v11.5.0 — 선수 1인 1구단 불변식 · 이적 뉴스 시점 게이트 · 각성 우리 팀 전용화 · 감독 특성 밸런스 · 윙백/측면 미드필더 풀 확충
+
+- **1. 전 세계 선수 유일성 근본 수정 (`globalPlayerUniqueness.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `dynastyAgingEngine.ts`)**:
+  - 원인: `season.departedPlayerIds`가 새 시즌마다 은퇴자만 남기고 초기화되고, 오프시즌 매각·FA·구단 간 이적은 기록되지 않아 카탈로그 기반 로스터 빌더(`buildAiClubSquad16`, `getClubRealDepthPool`, `pickReplacementForAiClub`)가 원소속 구단에 원본 선수를 재생성. `runOffseasonWorldEvolution` 유망주 승격 중복, 1시즌 세이브 압축 시 이적 선수 성장치 유실도 수정.
+  - `enforceGlobalPlayerUniqueness`: 로스터·스쿼드가 바뀐 모든 리듀서 액션 뒤와 세이브 로드 시 실행. 우선순위 `유저 > 최근 이적 도착지 > 성장본 > 원소속 원본`, 제거된 자리는 1:1 보충, `departedPlayerIds`를 전역 할당 목록으로 동기화. `deduplicateSeasonWorldRosters`는 이 함수에 위임.
+- **2. 이적·라이벌 이적 뉴스 시점 게이트 (`transferNewsTiming.ts`, `newsEngine.ts`, `types/dynasty.ts`)**:
+  - 이벤트에 `seasonNumber` · `occurredPhase` · `occurredRound` · `newsPublished` 기록, `publishedTransferNewsKeys`(최대 60)로 소비 이력 유지.
+  - 오프시즌 이적은 `round <= 2`, 시즌 중 이적은 발생 후 2라운드 이내 1회만 발행. 시점 미기재 과거 이벤트는 `round > 3`에서 미발행. 라이벌 이적 6라운드 쿨다운은 이벤트별 1회 발행으로 대체.
+- **3. 각성 우리 팀 전용화 · 타 구단 폭풍 성장 축소 (`awakeningEngine.ts`, `dynastyAgingEngine.ts`, `offseasonEngine.ts`, `OffseasonWizard.tsx`)**:
+  - 타 구단 선수에게 `player.awakening` 미부여, 로드 시 타 구단 출신 기록(`round 0` 서명) 정리(OVR 유지). 유저가 각성시킨 선수 매각 시 기록 제거 + `awakeningSpent`로 재각성 잠금.
+  - 폭풍 성장: 리그당 최대 1명(50%)·시즌 최대 4명, 조건 `age <= 21` · `potentialCap >= 85` · 20경기 이상 · 포지션별 평점/공격포인트/클린시트 기준, +4~+6. 그 외 타 구단 성장은 +3 상한. 브리핑 배지 `폭풍 성장`.
+- **4. 감독 특성 밸런스 (`managerTraits.ts`, `tacticalAdaptationEngine.ts`, `matchEngine.ts`, `positionEngine.ts`, `staminaEngine.ts`, `attackChainEngine.ts`)**:
+  - `토탈 풋볼`: 노출 누적 -38%, 변주 시 잔여 노출 절반, 파훼 피해 -40%, 멀티 보너스 +0.65/명(최대 +3.25), 포지션 페널티 0/-1/-4, 코치 중첩 상한 -60%.
+  - 상향: `중원 지배자`, `하프타임 마법사`, `언더독 킬러`. 유지: `세트피스 장인`, `갈락티코 매니저`.
+  - `교체 카드의 귀재`: 자동 교체 55'~77' 4~5장, 교체 선수 득점 가중 ×1.9 · 도움 가중 ×1.35.
+  - 뉴스의 전술 노출 경고도 코치·토탈 풋볼 완화를 반영.
+- **5. LWB·RWB·LM·RM 풀 확충 (`activePlayers.json`, `legendPlayers.json`, `offseasonEngine.ts`)**:
+  - 현역 주포지션 LWB 87→171, RWB 84→164, LM 99→183, RM 85→174. 96구단 전부 네 포지션 자연 주포지션 1명 이상. 능력치·소속·나이는 변경 없음.
+  - 유스 아카데미 포지션 풀에 `LWB`·`RWB`·`LM`·`RM` 추가.
+- **6. 상대 구단 스쿼드 팝업 수석 코치 표시 오류 (`ClubSquadModal.tsx`)**: 내 구단을 열 때만 코치 배지 표시.
+- **메타 용어 정리**: 전술 노출 경고·전술 가이드·튜토리얼 등 화면 문구에 남아 있던 표현을 `상대 감독`·`타 구단`으로 교체.
+- **테스트**: `v115GlobalPlayerUniqueness`(7) · `v115TransferNewsTiming`(7) · `v115AwakeningUserOnlyAndBreakout`(9) · `v115ManagerTraitBalance`(13) · `v115WingbackPoolExpansion`(9) 추가.
+
+---
+
 ## v11.4.3 — 2D 시뮬레이션 GOAL 표시 후 득점 미반영 근본 수정
 
 - **2D 피치 골 하이라이트 · 스코어보드 완전 동기화 (`pitchSimEngine.ts`, `matchEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:

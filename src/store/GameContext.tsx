@@ -8987,6 +8987,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         lastUserMatch: contextMatch,
         allPlayerStats: isUcl ? s.uclPlayerStats : s.allPlayerStats,
         tacticalAdaptation: s.tacticalAdaptation,
+        exposureStaffCoachId: s.staffCoach?.hiredCoachId ?? null,
+        exposureManagerTraitId: state.manager.traitId,
         focusedDevelopmentPlayerIds: s.focusedDevelopmentPlayerIds,
         awakeningProgressByPlayerId: s.awakeningProgressByPlayerId,
         awakeningPremonitions: s.awakeningPremonitions,

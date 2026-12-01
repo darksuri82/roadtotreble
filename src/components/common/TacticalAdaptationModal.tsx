@@ -176,7 +176,7 @@ export function TacticalAdaptationModal({
     '상대 감독들이 우리 전술 패턴을 완벽히 읽어냈습니다';
   const detail =
     alert.detail ??
-    `최근 ${alert.consecutiveCount}경기 연속 동일 패턴이 노출되어(노출도 ${alert.exposureScore}/100), 다음 경기부터 명장 AI 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`;
+    `최근 ${alert.consecutiveCount}경기 연속 동일 패턴이 노출되어(노출도 ${alert.exposureScore}/100), 다음 경기부터 상대 명장 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`;
   const accentBorder = isDanger
     ? 'border-rose-500/50 shadow-[0_0_36px_-10px_rgba(244,63,94,0.45)]'
     : 'border-amber-500/45 shadow-[0_0_36px_-10px_rgba(245,158,11,0.4)]';

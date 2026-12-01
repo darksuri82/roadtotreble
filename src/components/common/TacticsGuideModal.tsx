@@ -69,7 +69,7 @@ function TacticsGuideModalInner({
               </h2>
               <p className="text-[11px] text-slate-400">
                 통합 전술 수싸움 원리, {FORMATION_LIST.length}종 포메이션, 4원칙
-                시너지 &amp; 감독 궁합, 하프타임 AI 감독 대응을 안내합니다.
+                시너지 &amp; 감독 궁합, 하프타임 상대 감독 대응을 안내합니다.
               </p>
             </div>
           </div>
@@ -283,7 +283,7 @@ function TacticsGuideModalInner({
               <section className="space-y-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-300">
                   <Swords className="w-4 h-4 shrink-0" />
-                  4. AI 감독 역량(OVR) &amp; 하프타임 실시간 수싸움
+                  4. 상대 감독 역량(OVR) &amp; 하프타임 실시간 수싸움
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3 text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
                   <p>
@@ -296,7 +296,7 @@ function TacticsGuideModalInner({
                     적용됩니다.
                   </p>
                   <p>
-                    • 하프타임에 상대 AI 감독도 전반 스코어·xG·5대 구역 열세를
+                    • 하프타임에 상대 감독도 전반 스코어·xG·5대 구역 열세를
                     읽고{' '}
                     <strong className="text-slate-200">
                       포메이션 전환 · 전술 변경 · 벤치 교체(최대 2명)

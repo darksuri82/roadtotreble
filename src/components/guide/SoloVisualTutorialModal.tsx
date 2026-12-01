@@ -336,7 +336,7 @@ function Step4Visual() {
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 px-2.5 py-1.5 text-[10.5px] text-rose-200">
           <span className="inline-flex items-center gap-1.5 font-bold">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            명장 AI 파훼 위험: 프리뷰와 다른 전반 카운터 전술 가능
+            상대 명장 파훼 위험: 프리뷰와 다른 전반 카운터 전술 가능
           </span>
           <span className="text-[9.5px] font-bold text-rose-300/90 whitespace-nowrap">
             변주 시 즉시 해소
@@ -564,7 +564,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '도트 훈련장 2슬롯 집중 육성 & 수석 코치 · 하이재킹',
     bullets: [
       '스쿼드 우측 [훈련장]에 OVR ≤89 현역 최대 2명을 배치하고 주포지션 + 시너지 4선+를 맞추면 ⚡꿈틀 전조를 거쳐 영구 각성(≤79 최대 +10 · 80~81 최대 +9 · 클래식 0%)이 폭발합니다.',
-      '2차 이적시장 수석 코치 3택1 선임으로 후반기를 강화하세요. 이적시장에서는 AI 핵심 🔒NFS·은퇴 예정 잠금·신규 영입 적응기(3경기)·라이벌 🚨하이재킹 변수가 작동합니다.',
+      '2차 이적시장 수석 코치 3택1 선임으로 후반기를 강화하세요. 이적시장에서는 타 구단 핵심 🔒NFS·은퇴 예정 잠금·신규 영입 적응기(3경기)·라이벌 🚨하이재킹 변수가 작동합니다.',
     ],
     visual: <Step5Visual />,
   },

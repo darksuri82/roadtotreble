@@ -154,7 +154,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
     { id: 'guide-tactics-5zone', label: '5대 전술·5구역 상성' },
     { id: 'guide-tactics-formations', label: '10종 포메이션' },
     { id: 'guide-tactics-exposure', label: '8경기 노출도·경고' },
-    { id: 'guide-tactics-impact', label: 'AI 등급별 파훼 타격' },
+    { id: 'guide-tactics-impact', label: '감독 등급별 파훼 타격' },
   ],
   squad: [
     { id: 'guide-squad-position', label: '포지션 적합도' },
@@ -647,7 +647,7 @@ export function SystemGuideContent({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-bold text-white">
                 <Swords className="w-4 h-4 text-rose-400 shrink-0" />
-                AI 감독 등급별 파훼 타격 (전술 변주 필수)
+                상대 감독 등급별 파훼 타격 (전술 변주 필수)
               </div>
               <span className="rounded bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 whitespace-nowrap">
                 명장 기준 OVR {ELITE_AI_COUNTER_OVR_THRESHOLD}+
@@ -657,7 +657,7 @@ export function SystemGuideContent({
               <table className="w-full text-left text-[11px] tabular-nums">
                 <thead className="bg-[#111927] text-slate-400">
                   <tr>
-                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">AI 감독 등급</th>
+                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">상대 감독 등급</th>
                     <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">대응 수준</th>
                     <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">카운터 전술 전환</th>
                     <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">최대 파훼 타격</th>
@@ -713,7 +713,7 @@ export function SystemGuideContent({
                 <strong className="text-rose-300">×1.35</strong>로 추가 증폭됩니다.
               </div>
               <div>
-                • 2D 중계에서도 파훼 발동 시 상대 AI의 압박 반경·라인 규율·역습 가속이 즉시 상승하고,
+                • 2D 중계에서도 파훼 발동 시 상대의 압박 반경·라인 규율·역습 가속이 즉시 상승하고,
                 상단 <strong className="text-rose-200">[전술 파훼 발동]</strong> 배너와 경기 리포트에 기록됩니다.
               </div>
             </div>
@@ -1088,13 +1088,13 @@ export function SystemGuideContent({
                 로스터 16인·GK 최소 1명 규칙이 항상 유지됩니다.
               </div>
               <div>
-                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; 은퇴 예정 잠금:</strong> OVR 84+ 핵심 자원·급매 타깃 협상 시 라이벌 빅클럽이 기습 개입할 수 있으며, 추가 현금(+€15~35M) 맞불로 지켜내거나 철수 시 해당 선수가 실제 라이벌 AI 로스터로 합류합니다(몸값 나이 할인 미적용 · 올 시즌 은퇴 예정 노장은 영입 불가 잠금).
+                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; 은퇴 예정 잠금:</strong> OVR 84+ 핵심 자원·급매 타깃 협상 시 라이벌 빅클럽이 기습 개입할 수 있으며, 추가 현금(+€15~35M) 맞불로 지켜내거나 철수 시 해당 선수가 실제 라이벌 구단 로스터로 합류합니다(몸값 나이 할인 미적용 · 올 시즌 은퇴 예정 노장은 영입 불가 잠금).
               </div>
               <div>
                 • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 16명 미만 빈자리가 있을 때는 선수 방출 없이 <strong className="text-white">현금 단독 영입</strong>이 가능하며, 프리시즌 영입생의 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 충원 가능).
               </div>
               <div>
-                • 리그 순위가 높을수록 타 구단의 AI 영입 제안 수신 확률·건수가 증가합니다 (1위 최소 2건·2~4위 최소 1건 보장 / 이적시장 룰렛 클래식 출현율 {transferLegendPct}% 고정 · 클래식 FA 기본 성사율 15~30%, 우승 시 최대 34% + 현금 최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p).
+                • 리그 순위가 높을수록 타 구단의 영입 제안 수신 확률·건수가 증가합니다 (1위 최소 2건·2~4위 최소 1건 보장 / 이적시장 룰렛 클래식 출현율 {transferLegendPct}% 고정 · 클래식 FA 기본 성사율 15~30%, 우승 시 최대 34% + 현금 최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p).
               </div>
             </div>
           </div>
@@ -1276,7 +1276,7 @@ export function SystemGuideContent({
                   <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
                   <div className="text-slate-300">
                     전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결됩니다.
-                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, 유럽 5대 리그 구단들도 유망주 잠재력 폭발·포텐 각성·대형 이적으로 세대교체를 진행합니다.
+                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">

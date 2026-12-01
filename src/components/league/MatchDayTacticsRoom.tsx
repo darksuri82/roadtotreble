@@ -741,14 +741,14 @@ export function MatchDayTacticsRoom({
                         {oppManager.name}({oppManager.ovr}) {aiLevelLabel}
                       </span>
                       <InfoHelpButton
-                        title="AI 사전 전술 파훼(노출도)"
+                        title="상대 사전 전술 파훼(노출도)"
                         align="left"
                         size="xs"
                         guideTab="tactics"
                         items={[
                           '최근 8경기에서 같은 포메이션+전술을 반복하면 노출도가 완만하게 누적됩니다(약 8경기 연속 시 파훼 경계 도달).',
                           `노출도 ${EXPOSURE_WARNING_THRESHOLD} 이상 시 주의(배지 표시), ${EXPOSURE_DANGER_THRESHOLD} 이상 시 파훼 경계(스카우팅 팝업 1회 알림) 구간에 진입합니다.`,
-                          'OVR 85+ 명장 AI는 높은 노출도에서 프리뷰와 다른 전반 카운터 전술을 킥오프 또는 전반 중반에 기습 가동할 수 있습니다.',
+                          'OVR 85+ 상대 명장은 높은 노출도에서 프리뷰와 다른 전반 카운터 전술을 킥오프 또는 전반 중반에 기습 가동할 수 있습니다.',
                           '포메이션이나 전술 스타일을 1경기라도 변주하면 노출도가 즉시 낮아집니다.',
                         ]}
                       />
@@ -776,7 +776,7 @@ export function MatchDayTacticsRoom({
                   }`}
                 >
                   <span className="font-bold break-keep">
-                    명장 AI 파훼 위험 ({oppManager.name} OVR {oppManager.ovr}): 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전반 카운터 전술 가능
+                    상대 명장 파훼 위험 ({oppManager.name} OVR {oppManager.ovr}): 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전반 카운터 전술 가능
                   </span>
                   <span className="text-[10px] font-semibold opacity-85 whitespace-nowrap">
                     전술·포메이션 변주 권장

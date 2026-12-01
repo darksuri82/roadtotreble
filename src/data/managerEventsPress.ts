@@ -64,7 +64,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "trigger": "fatigue_overload",
     "title": "주전 혹사·로테이션 논란",
     "speakerLabel": "공식 기자회견 · 스포츠 데일리",
-    "prompt": "최근 일정이 살인적인데 주전 선수들을 거의 빼지 않고 있습니다. SNS에서는 \"감독님이 선수들을 AI 봇처럼 갈아 넣는다\"는 밈까지 돌고 있는데, 로테이션 계획은 없으신가요?",
+    "prompt": "최근 일정이 살인적인데 주전 선수들을 거의 빼지 않고 있습니다. SNS에서는 \"감독님이 선수들을 기계 부품처럼 갈아 넣는다\"는 밈까지 돌고 있는데, 로테이션 계획은 없으신가요?",
     "choices": [
       {
         "id": "a",

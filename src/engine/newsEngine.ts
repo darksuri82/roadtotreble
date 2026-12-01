@@ -186,6 +186,9 @@ export interface GenerateRoundNewsParams {
   lastUserMatch: MatchResult | null;
   allPlayerStats: Record<string, PlayerSeasonStats>;
   tacticalAdaptation?: TacticalAdaptationState;
+  /** Exposure mitigation sources so news never warns about an exposure the match engine does not apply */
+  exposureStaffCoachId?: import('../types/game').StaffCoachId | null;
+  exposureManagerTraitId?: import('../types/game').ManagerTraitId | null;
   focusedDevelopmentPlayerIds?: string[];
   awakeningProgressByPlayerId?: Record<string, number>;
   awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
@@ -280,6 +283,8 @@ export function generateRoundNewsFeed(
     lastUserMatch,
     allPlayerStats,
     tacticalAdaptation,
+    exposureStaffCoachId = null,
+    exposureManagerTraitId = null,
     focusedDevelopmentPlayerIds = [],
     awakeningProgressByPlayerId = {},
     awakeningPremonitions = {},
@@ -473,6 +478,8 @@ export function generateRoundNewsFeed(
     history: tacticalAdaptation?.history ?? [],
     formation,
     tactic: activeTactic,
+    staffCoachId: exposureStaffCoachId,
+    managerTraitId: exposureManagerTraitId,
   });
 
   const baseCtx: CommunityTemplateContext = {

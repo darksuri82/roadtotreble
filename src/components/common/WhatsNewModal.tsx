@@ -52,7 +52,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.5.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -111,7 +111,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1140', label: '💼 구단 재정 · 컵/UCL 뉴스 · 완성도 정비', badge: '11.4.2', icon: Briefcase },
+  { id: 'v1140', label: '💼 구단 재정 · 컵/UCL 뉴스 · 완성도 정비', badge: '11.5.0', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
@@ -257,6 +257,37 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1140' && (
             <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/25 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/18 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.5.0 선수 중복 근본 차단 · 감독 특성 밸런스 · 윙백 풀 확충
+                  </span>
+                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.5.0
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-rose-200">• 선수 1인 1구단:</strong> 매각한 선수가 원소속 구단에 다시 생기던 복제 버그 근본 수정 + 기존 세이브 자동 정리
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-sky-200">• 이적 뉴스 시점:</strong> 오프시즌 이적 기사는 개막 2라운드까지 한 번만, 시즌 중반 재등장 차단
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-amber-200">• 각성은 우리 팀 전용:</strong> 붉은 불꽃은 내가 키운 선수만, 타 구단은 드문 <strong className="text-white">폭풍 성장</strong>(시즌 최대 4명)
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-cyan-200">• 토탈 풋볼 개편:</strong> 전술 노출 -38% · 파훼 피해 -40% · 포지션 페널티 0 / -1 / -4, 중원 지배자·하프타임 마법사·언더독 킬러 상향
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-emerald-200">• 윙백·측면 미드필더 확충:</strong> LWB·RWB·LM·RM 주포지션 선수 약 2배, 96구단 전부 보유
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-violet-200">• 교체 카드의 귀재:</strong> 스킵·자동진행에서도 55&apos;부터 조기 투입, 교체 선수 득점·도움 관여 강화
+                  </div>
+                </div>
+              </div>
               <div className="overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/25 p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/18 px-2 py-0.5 text-[10px] font-black text-emerald-200">
@@ -264,7 +295,7 @@ export function WhatsNewModal({
                     v11.4.3 2D 시뮬레이션 GOAL 표시 · 득점 동기화 완전 수정
                   </span>
                   <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.4.3
+                    v11.4.3
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
@@ -307,7 +338,7 @@ export function WhatsNewModal({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  시즌 후반·UCL·2~3시즌 왕조에서 브라우저 저장 용량 한도(5MB) 초과로 저장이 누락되어 새로고침 시 직전 라운드로 되돌아가던 오류를 수정했습니다. AI 중복 통계·타 리그 컵 데이터를 대폭 압축하고 <strong className="text-emerald-200">3단계 초경량 긴급 폴백</strong>을 추가해 명예의 전당·스토리 세이브와 공존해도 안정적으로 즉시 저장됩니다.
+                  시즌 후반·UCL·2~3시즌 왕조에서 브라우저 저장 용량 한도(5MB) 초과로 저장이 누락되어 새로고침 시 직전 라운드로 되돌아가던 오류를 수정했습니다. 타 구단 중복 통계·타 리그 컵 데이터를 대폭 압축하고 <strong className="text-emerald-200">3단계 초경량 긴급 폴백</strong>을 추가해 명예의 전당·스토리 세이브와 공존해도 안정적으로 즉시 저장됩니다.
                 </p>
               </div>
               <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
@@ -426,7 +457,7 @@ export function WhatsNewModal({
                     <strong className="text-sky-200">• 리로드 시 성장 능력치 보존:</strong> 새로고침해도 오프시즌 성장 OVR·나이 유지 + 되돌아간 세이브 자동 복구
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-amber-200">• 이적 후 전 소속팀 케미 유지:</strong> 영입/AI 이적 시 원래 구단이 `formerClubs`에 보존되어 구단 연결(초록선) 정상 발동
+                    <strong className="text-amber-200">• 이적 후 전 소속팀 케미 유지:</strong> 영입/타 구단 이적 시 원래 구단이 `formerClubs`에 보존되어 구단 연결(초록선) 정상 발동
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
                     <strong className="text-violet-200">• 오프시즌 정산 기준 정립:</strong> 직전 시즌 스쿼드 기준 유지비 18%·컵 8강 상금 €5M·이월 잔금/재계약 변동 전체 표시
@@ -595,7 +626,7 @@ export function WhatsNewModal({
                     </div>
                     <p className="text-slate-300 leading-relaxed">
                       • 리그·UCL 종료 후에도 <strong className="text-white">[뉴스·여론]</strong> 탭에서 트레블·발롱도르·영입 평가·베테랑 작별 기사 및 팬 반응 열람<br />
-                      • 2·3시즌 이전 각성 잔존 및 OVR 증가폭 불일치 해결 · 인게임 AI 메타 용어 전면 정리 · 성인 선수 나이 오기재 415건 교정 · 스쿼드 기본 탭 <strong className="text-emerald-300">[훈련장]</strong> 우선 노출
+                      • 2·3시즌 이전 각성 잔존 및 OVR 증가폭 불일치 해결 · 인게임 메타 용어 전면 정리 · 성인 선수 나이 오기재 415건 교정 · 스쿼드 기본 탭 <strong className="text-emerald-300">[훈련장]</strong> 우선 노출
                     </p>
                   </div>
                 </div>
