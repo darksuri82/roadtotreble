@@ -71,6 +71,10 @@ import {
   findUserCupMatch,
 } from '../engine/cupEngine';
 import {
+  didWorldRostersChange,
+  enforceGlobalPlayerUniqueness,
+} from '../engine/globalPlayerUniqueness';
+import {
   ACTIVE_PLAYERS,
   buildAiClubRoster,
   buildAiClubSquad16,
@@ -9254,6 +9258,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
+  // v11.5.0: world-wide "one player id = one club" invariant after any roster-changing action
+  if (!next.storyMode && didWorldRostersChange(state, next)) {
+    next = enforceGlobalPlayerUniqueness(next);
+  }
   if (next.season?.awakenedPlayers) {
     const syncedStarters = applyAwakenedPlayersToSlots(
       next.starters,
@@ -9351,7 +9359,9 @@ function compactPlayerForStorage(
     const canonical = CANONICAL_PLAYERS_BY_ID.get(player.id);
     if (canonical) {
       const ref: CompactPlayerRef = { id: player.id, _ref: 1 };
-      if (preserveDynastyDeltas) {
+      // v11.5.0: a player living away from his catalog club (transferred / sold copy) always keeps
+      // his deltas so a reload can never reset him to the original-club catalog copy.
+      if (preserveDynastyDeltas || player.club !== canonical.club) {
         if (player.ovr !== canonical.ovr) ref.ovr = player.ovr;
         if (player.age !== undefined && player.age !== canonical.age) ref.age = player.age;
         if (player.att !== canonical.att) ref.att = player.att;
@@ -10539,11 +10549,22 @@ export function loadSavedGameState(): GameState {
           parsed.season.uclPlayerStats,
         );
         // Self-heal any duplicate players across Big-5 leagues & UCL rosters from earlier saves
-        parsed.season = deduplicateSeasonWorldRosters({
-          season: parsed.season,
-          userOwnedIds: seenSquadIds,
-          retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
-        });
+        if (parsed.storyMode) {
+          parsed.season = deduplicateSeasonWorldRosters({
+            season: parsed.season,
+            userOwnedIds: seenSquadIds,
+            retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
+          });
+        } else {
+          // v11.5.0: canonical world-uniqueness self-heal (user > grown/transferred copy > catalog copy)
+          const healedWorld = enforceGlobalPlayerUniqueness(parsed, {
+            forceUclLeagueSync: true,
+          });
+          parsed.starters = healedWorld.starters;
+          parsed.bench = healedWorld.bench;
+          if (healedWorld.season) parsed.season = healedWorld.season;
+          if (healedWorld.dynasty) parsed.dynasty = healedWorld.dynasty;
+        }
 
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream
         // OR 2D live broadcast), immediately simulate remaining time and commit the result!

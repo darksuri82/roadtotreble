@@ -734,6 +734,16 @@ export function runOffseasonWorldEvolution(params: {
 
   // Track globally assigned AI player IDs to guarantee zero duplicates
   const assignedAiIds = new Set<string>(userOwnedIds);
+  // v11.5.0: pre-seed with EVERY roster in the world (not only the clubs already processed) so a
+  // catalog reserve who already plays for a later-processed club is never promoted a second time.
+  for (const bundle of allBundles) {
+    for (const roster of Object.values(bundle.rosters)) {
+      for (const p of roster) assignedAiIds.add(p.id);
+    }
+  }
+  for (const roster of Object.values(params.uclExternalRosters ?? {})) {
+    for (const p of roster) assignedAiIds.add(p.id);
+  }
 
   for (const bundle of allBundles) {
     // Collect AI youth breakout candidates across this league
