@@ -34,7 +34,7 @@ export interface PlayerOffseasonChange {
   retired: boolean;
   /** True when player received guaranteed +2~+3 step-up from prior season premonition */
   fromPremonition?: boolean;
-  /** True when AI youngster experienced a major breakout awakening */
+  /** True when an other-club prospect made a rare performance-driven big jump (v11.5.0: no `awakening` record) */
   isAiBreakout?: boolean;
   reason: string;
 }

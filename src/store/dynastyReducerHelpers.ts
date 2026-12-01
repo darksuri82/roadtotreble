@@ -1,4 +1,7 @@
-import { filterAwakenedMapToSeason } from '../engine/awakeningEngine';
+import {
+  filterAwakenedMapToSeason,
+  stripAwakeningFromOtherClubRosters,
+} from '../engine/awakeningEngine';
 import type {
   AiOffseasonTransferLog,
   DepartedCorePlayerRecord,
@@ -2730,7 +2733,7 @@ export function handleStartNextDynastySeason(
       currentRound: 0,
       totalRounds: bg.totalRounds,
       standings: createInitialStandings(bg.clubs),
-      aiRosters: bg.aiRosters,
+      aiRosters: bg.aiRosters && stripAwakeningFromOtherClubRosters(bg.aiRosters),
       playerStats: {},
       cup: createDomesticCupState(lid, bg.clubs, bg.totalRounds, rng, '__bg_no_user__'),
       cupPlayerStats: {},
@@ -2762,7 +2765,8 @@ export function handleStartNextDynastySeason(
     defaultTactic: state.defaultTactic,
     nextMatchTactic: null,
     clubs: nextClubs,
-    aiRosters: prevSeason.aiRosters,
+    // v11.5.0: players who left the user's club in the offseason never carry the ember elsewhere
+    aiRosters: stripAwakeningFromOtherClubRosters(prevSeason.aiRosters),
     fixtures,
     currentRound: 0,
     totalRounds: league.totalRounds,

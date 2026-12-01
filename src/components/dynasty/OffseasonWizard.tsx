@@ -516,7 +516,7 @@ export function OffseasonWizard() {
                           </span>
                           {b.isAiBreakout && (
                             <span className="ml-1 rounded bg-amber-500/20 px-1 text-[9px] font-extrabold text-amber-300">
-                              포텐 각성
+                              폭풍 성장
                             </span>
                           )}
                         </div>

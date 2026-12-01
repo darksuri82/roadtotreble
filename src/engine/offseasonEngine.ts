@@ -34,7 +34,7 @@ import type {
 import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { getPlayerAttributes } from './attributeEngine';
-import { isAwakeningRecordFromSeason } from './awakeningEngine';
+import { isAwakeningRecordFromSeason, isForeignAwakeningRecord } from './awakeningEngine';
 import { computePlayerDraftCostM } from './budgetEngine';
 import { didUserWinCup } from './cupEngine';
 import { ACTIVE_PLAYERS, getLeagueById } from './dataLoader';
@@ -542,7 +542,12 @@ export function computeOffseasonFinanceSummary(params: {
     const currentCost = computePlayerDraftCostM(p);
     rawUpkeepFloat += currentCost * OFFSEASON_UPKEEP_RATE;
 
-    if (!p.isLegend && p.awakening && p.awakening.ovrGain > 0) {
+    if (
+      !p.isLegend &&
+      p.awakening &&
+      p.awakening.ovrGain > 0 &&
+      !isForeignAwakeningRecord(p.awakening)
+    ) {
       const baseCost = computePlayerDraftCostM({
         ovr: p.awakening.originalOvr,
         isLegend: false,

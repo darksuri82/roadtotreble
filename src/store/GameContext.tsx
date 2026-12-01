@@ -24,13 +24,16 @@ import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
 import { getPlayerAttributes } from '../engine/attributeEngine';
 import {
   applyAwakeningToPlayer,
+  dropForeignAwakeningFromUserPlayer,
   AWAKENING_MAX_VALID_PER_TEAM,
   filterAwakenedMapToSeason,
   inferAwakeningSeasonFromSnapshots,
   isAwakeningRecordFromSeason,
   evaluatePostMatchAwakening,
   isEligibleForFocusedDevelopment,
+  isForeignAwakeningRecord,
   isValidAwakeningRecord,
+  stripAwakeningForOtherClub,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../engine/awakeningEngine';
 import { computeGlobalSeasonAwards, computeSeasonAwards } from '../engine/awardsEngine';
@@ -653,7 +656,7 @@ function applyAwakenedPlayersToSlots(
   const next = slots.map((p) => {
     if (!p) return null;
     const rec = awakenedMap[p.id];
-    if (!rec || p.awakening) return p;
+    if (!rec || p.awakening || p.awakeningSpent) return p;
     changed = true;
     return applyAwakeningToPlayer(p, rec);
   });
@@ -2945,7 +2948,7 @@ function executeBidirectionalTrade(params: {
     formerClubs: appendFormerClubOnTransfer(p, state.userClub.name),
   }));
   const allSentForPartner: Player[] = userSentPlayers.map((p) => ({
-    ...p,
+    ...stripAwakeningForOtherClub(p),
     club: partnerClub.name,
     leagueId: partnerLeagueId,
     formerClubs: appendFormerClubOnTransfer(p, partnerClub.name),
@@ -9341,6 +9344,7 @@ type CompactPlayerRef = {
   leagueId?: Player['leagueId'];
   potentialCap?: number;
   isRetiringThisSeason?: boolean;
+  awakeningSpent?: boolean;
 };
 
 function compactPlayerForStorage(
@@ -9367,6 +9371,7 @@ function compactPlayerForStorage(
           ref.potentialCap = player.potentialCap;
         }
         if (player.isRetiringThisSeason) ref.isRetiringThisSeason = true;
+        if (player.awakeningSpent) ref.awakeningSpent = true;
       }
       return ref;
     }
@@ -9394,6 +9399,7 @@ function compactPlayerForStorage(
     ...(player.isYouthAcademy ? { isYouthAcademy: true } : {}),
     ...(player.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
     ...(player.isGenerated ? { isGenerated: true } : {}),
+    ...(player.awakeningSpent ? { awakeningSpent: true } : {}),
   };
 }
 
@@ -9415,7 +9421,8 @@ function hydratePlayerFromCatalog(
       raw.club !== undefined ||
       raw.leagueId !== undefined ||
       raw.potentialCap !== undefined ||
-      raw.isRetiringThisSeason === true;
+      raw.isRetiringThisSeason === true ||
+      raw.awakeningSpent === true;
     if (!hasDelta) return canonical;
     const nextClub = raw.club ?? canonical.club;
     const formerClubs =
@@ -9434,6 +9441,7 @@ function hydratePlayerFromCatalog(
       ...(raw.leagueId !== undefined ? { leagueId: raw.leagueId } : {}),
       ...(raw.potentialCap !== undefined ? { potentialCap: raw.potentialCap } : {}),
       ...(raw.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
+      ...(raw.awakeningSpent ? { awakeningSpent: true } : {}),
       ...(formerClubs ? { formerClubs } : {}),
     };
     return { ...merged, attrs: getPlayerAttributes(merged) };
@@ -9455,6 +9463,7 @@ function hydratePlayerFromCatalog(
         (player.potentialCap !== undefined &&
           player.potentialCap !== canonical.potentialCap) ||
         player.isRetiringThisSeason === true ||
+        player.awakeningSpent === true ||
         Boolean(player.awakening) ||
         Boolean(player.formerClubs && player.formerClubs.length > 0);
       if (!hasDelta) return canonical;
@@ -9489,6 +9498,7 @@ function hydratePlayerFromCatalog(
           : {}),
         ...(player.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
         ...(player.awakening ? { awakening: player.awakening } : {}),
+        ...(player.awakeningSpent ? { awakeningSpent: true } : {}),
         ...(player.attrs ? { attrs: player.attrs } : {}),
       };
       return merged.attrs
@@ -10328,12 +10338,20 @@ export function loadSavedGameState(): GameState {
       };
 
       const seenSquadIds = new Set<string>();
-      const sanitizeSquadSlot = (p: Player | null): Player | null => {
-        if (!p) return null;
+      // v11.5.0: awakening belongs to the user's club only. Records that originated at another club
+      // (pre-v11.5 offseason breakouts carried in by a signing) become plain grown stats on load.
+      const foreignAwakeningIds = new Set<string>();
+      const sanitizeSquadSlot = (slot: Player | null): Player | null => {
+        if (!slot) return null;
+        const p = dropForeignAwakeningFromUserPlayer(slot);
+        if (p !== slot) foreignAwakeningIds.add(slot.id);
         const hydrated = hydratePlayerFromCatalog(p, preserveDynastyDeltas);
         if (!hydrated || seenSquadIds.has(hydrated.id)) return null;
         seenSquadIds.add(hydrated.id);
-        const mapRec = rawAwakenedMap[hydrated.id];
+        const mapRec =
+          p.awakeningSpent || isForeignAwakeningRecord(rawAwakenedMap[hydrated.id])
+            ? undefined
+            : rawAwakenedMap[hydrated.id];
         // A season-stamped record on the player wins over an unstamped copy in the season map.
         const rawRec =
           p.awakening?.awakenedSeasonNumber !== undefined ? p.awakening : (mapRec ?? p.awakening);
@@ -10345,7 +10363,14 @@ export function loadSavedGameState(): GameState {
             ? { ovr: rawRec.originalOvr, isLegend: hydrated.isLegend }
             : (canonicalBase ?? hydrated);
         if (!rawRec || !isValidAwakeningRecord(awakeningBaseline, rawRec)) {
-          return repairRevertedOffseasonPlayer(hydrated);
+          // A returning player the user already awakened once keeps the lifetime lock without the record.
+          const lockedReturnee =
+            !hydrated.awakening &&
+            !foreignAwakeningIds.has(hydrated.id) &&
+            priorLifetimeAwakenedIds.has(hydrated.id);
+          return repairRevertedOffseasonPlayer(
+            lockedReturnee ? { ...hydrated, awakeningSpent: true } : hydrated,
+          );
         }
         const rec = repairAwakeningSeason(
           hydrated.id,
@@ -10374,6 +10399,25 @@ export function loadSavedGameState(): GameState {
       parsed.starters = parsed.starters.map(sanitizeSquadSlot);
       if (Array.isArray(parsed.bench)) {
         parsed.bench = parsed.bench.map(sanitizeSquadSlot);
+      }
+      if (foreignAwakeningIds.size > 0 && parsed.dynasty) {
+        if (Array.isArray(parsed.dynasty.lifetimeAwakenedPlayerIds)) {
+          parsed.dynasty.lifetimeAwakenedPlayerIds =
+            parsed.dynasty.lifetimeAwakenedPlayerIds.filter(
+              (id) => !foreignAwakeningIds.has(id),
+            );
+        }
+        if (Array.isArray(parsed.dynasty.seasonSnapshots)) {
+          parsed.dynasty.seasonSnapshots = parsed.dynasty.seasonSnapshots.map((snap) => ({
+            ...snap,
+            ...(snap.startersSnapshot
+              ? { startersSnapshot: snap.startersSnapshot.map(dropForeignAwakeningFromUserPlayer) }
+              : {}),
+            ...(snap.benchSnapshot
+              ? { benchSnapshot: snap.benchSnapshot.map(dropForeignAwakeningFromUserPlayer) }
+              : {}),
+          }));
+        }
       }
       if (parsed.phase === 'offseason' && parsed.season) {
         parsed.season.playerConditions = {};
