@@ -516,9 +516,12 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
+      "CAM",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 89,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -628,9 +631,12 @@
     "name": "아슈라프 하키미",
     "position": "DF",
     "mainPositions": [
+      "RWB",
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RM"
+    ],
     "ovr": 89,
     "nationality": "모로코",
     "nationalityCode": "MA",
@@ -962,9 +968,12 @@
     "name": "누누 멘데스",
     "position": "DF",
     "mainPositions": [
+      "LWB",
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LM"
+    ],
     "ovr": 88,
     "nationality": "포르투갈",
     "nationalityCode": "PT",
@@ -1288,12 +1297,13 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "ST"
+      "ST",
+      "RM",
+      "LM"
     ],
     "secondaryPositions": [
       "CAM",
-      "RW",
-      "LM"
+      "RW"
     ],
     "ovr": 89,
     "nationality": "브라질",
@@ -1369,7 +1379,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "ST",
@@ -1512,8 +1524,10 @@
     "name": "알폰소 데이비스",
     "position": "DF",
     "mainPositions": [
+      "LWB",
       "LB",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 86,
@@ -1548,7 +1562,8 @@
     "name": "루이스 디아스",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 87,
@@ -1806,7 +1821,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 86,
     "nationality": "크로아티아",
     "nationalityCode": "HR",
@@ -2025,7 +2042,8 @@
     "name": "트렌트 알렉산더아놀드",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 85,
@@ -2059,7 +2077,8 @@
     "name": "니코 윌리엄스",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 85,
@@ -2163,9 +2182,12 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "LW"
+      "LW",
+      "LWB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LB"
+    ],
     "ovr": 86,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -2382,7 +2404,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "CB"
@@ -2422,7 +2446,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 84,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -2649,7 +2675,8 @@
     "name": "쥘 쿤데",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 86,
@@ -2759,11 +2786,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
-    ],
-    "secondaryPositions": [
+      "LM",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 84,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -3430,11 +3456,12 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
-      "ST",
-      "RM"
+      "ST"
     ],
     "ovr": 85,
     "nationality": "가나",
@@ -3577,7 +3604,8 @@
     "name": "벤 화이트",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 84,
@@ -3725,7 +3753,8 @@
     "position": "MF",
     "mainPositions": [
       "CDM",
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 84,
@@ -3869,7 +3898,8 @@
     "name": "알레한드로 발데",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 85,
@@ -3942,7 +3972,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "ST"
+      "ST",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 85,
@@ -4091,12 +4122,11 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [
-      "RM",
-      "LM"
-    ],
+    "secondaryPositions": [],
     "ovr": 82,
     "nationality": "코트디부아르",
     "nationalityCode": "CI",
@@ -4778,6 +4808,7 @@
     "name": "덴젤 둠프리스",
     "position": "DF",
     "mainPositions": [
+      "RWB",
       "RB",
       "RM"
     ],
@@ -5065,11 +5096,11 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
-    ],
-    "secondaryPositions": [
+      "LB",
+      "LWB",
       "RWB"
     ],
+    "secondaryPositions": [],
     "ovr": 84,
     "nationality": "크로아티아",
     "nationalityCode": "HR",
@@ -5102,7 +5133,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "CDM",
@@ -5362,7 +5395,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 83,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -5397,7 +5432,9 @@
       "CB",
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 82,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -5430,11 +5467,11 @@
     "position": "FW",
     "mainPositions": [
       "ST",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "CAM",
-      "RM",
       "CM"
     ],
     "ovr": 84,
@@ -5862,7 +5899,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 84,
@@ -6821,7 +6859,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 83,
@@ -7300,7 +7340,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 84,
@@ -7334,9 +7376,12 @@
     "name": "밀로시 케르케즈",
     "position": "DF",
     "mainPositions": [
+      "LWB",
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LM"
+    ],
     "ovr": 82,
     "nationality": "헝가리",
     "nationalityCode": "HU",
@@ -7369,7 +7414,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -7471,8 +7518,10 @@
     "name": "라얀 아이트누리",
     "position": "DF",
     "mainPositions": [
+      "LWB",
       "LB",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -7542,7 +7591,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "RWB"
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -7577,10 +7627,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "LB"
+      "LB",
+      "LWB",
+      "LM"
     ],
     "secondaryPositions": [
-      "LWB",
       "RW"
     ],
     "ovr": 82,
@@ -7655,7 +7706,8 @@
     "name": "아드리앵 트뤼페르",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 83,
@@ -7759,9 +7811,13 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 84,
     "nationality": "감비아",
     "nationalityCode": "GM",
@@ -7938,7 +7994,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -8053,7 +8111,8 @@
     "name": "이안 마트센",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 83,
@@ -8333,12 +8392,12 @@
     "name": "말로 귀스토",
     "position": "DF",
     "mainPositions": [
+      "RWB",
       "RB",
-      "LB"
+      "LB",
+      "LWB"
     ],
-    "secondaryPositions": [
-      "RWB"
-    ],
+    "secondaryPositions": [],
     "ovr": 82,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -8371,7 +8430,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "RWB",
@@ -8409,6 +8470,7 @@
     "name": "페드로 포로",
     "position": "DF",
     "mainPositions": [
+      "RWB",
       "RB",
       "RM"
     ],
@@ -8483,11 +8545,10 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
-    ],
-    "secondaryPositions": [
+      "CAM",
       "RM"
     ],
+    "secondaryPositions": [],
     "ovr": 84,
     "nationality": "가나",
     "nationalityCode": "GH",
@@ -8628,7 +8689,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CB"
+      "CB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -8840,7 +8902,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "RWB"
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [
       "LM",
@@ -9093,7 +9156,8 @@
     "name": "마티아 자카니",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 84,
@@ -9241,12 +9305,12 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "RWB",
+      "LWB"
     ],
     "secondaryPositions": [
-      "RWB",
-      "LM",
-      "LWB"
+      "LM"
     ],
     "ovr": 82,
     "nationality": "잉글랜드",
@@ -9705,7 +9769,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "RWB",
@@ -9780,7 +9846,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 81,
     "nationality": "코트디부아르",
     "nationalityCode": "CI",
@@ -10150,7 +10218,9 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM",
+      "LM"
     ],
     "secondaryPositions": [
       "LW",
@@ -10298,7 +10368,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -10407,11 +10479,10 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
-    ],
-    "secondaryPositions": [
+      "CAM",
       "RM"
     ],
+    "secondaryPositions": [],
     "ovr": 81,
     "nationality": "스웨덴",
     "nationalityCode": "SE",
@@ -10513,8 +10584,10 @@
     "name": "제레미 프림퐁",
     "position": "DF",
     "mainPositions": [
+      "RWB",
       "RB",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -10625,12 +10698,11 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "RWB",
+      "LWB"
     ],
-    "secondaryPositions": [
-      "LWB",
-      "RWB"
-    ],
+    "secondaryPositions": [],
     "ovr": 81,
     "nationality": "포르투갈",
     "nationalityCode": "PT",
@@ -10838,11 +10910,11 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
-      "LWB",
-      "RWB",
       "RW"
     ],
     "ovr": 81,
@@ -10982,7 +11054,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LW"
+      "LW",
+      "LWB",
+      "LM"
     ],
     "secondaryPositions": [
       "RW",
@@ -11020,7 +11094,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"
@@ -11129,7 +11205,8 @@
     "name": "마테오 루제리",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -11387,7 +11464,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "LW",
@@ -12655,7 +12733,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -12869,7 +12948,8 @@
     "position": "MF",
     "mainPositions": [
       "CDM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "CM"
@@ -13627,7 +13707,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CM"
+      "CM",
+      "RWB"
     ],
     "secondaryPositions": [
       "CDM"
@@ -13699,7 +13780,8 @@
     "name": "코너 브래들리",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 80,
@@ -13734,7 +13816,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 80,
@@ -13878,7 +13962,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CM"
+      "CM",
+      "RWB"
     ],
     "secondaryPositions": [
       "LB"
@@ -14128,7 +14213,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 80,
     "nationality": "네덜란드",
     "nationalityCode": "NL",
@@ -14161,11 +14248,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "LB"
+      "LB",
+      "LWB",
+      "LM"
     ],
-    "secondaryPositions": [
-      "LWB"
-    ],
+    "secondaryPositions": [],
     "ovr": 80,
     "nationality": "벨기에",
     "nationalityCode": "BE",
@@ -14235,7 +14322,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CM"
+      "CM",
+      "RM"
     ],
     "secondaryPositions": [
       "LW",
@@ -14487,7 +14575,8 @@
     "name": "말릭 포파나",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 80,
@@ -14632,7 +14721,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "RM"
@@ -14668,7 +14758,8 @@
     "name": "비탈리 미콜렌코",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 80,
@@ -14738,7 +14829,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RM"
+      "RM",
+      "LM"
     ],
     "secondaryPositions": [
       "RW"
@@ -14919,7 +15011,9 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "RM",
+      "LM"
     ],
     "secondaryPositions": [
       "RW"
@@ -15024,10 +15118,12 @@
     "name": "데스티니 우도기",
     "position": "DF",
     "mainPositions": [
-      "LB",
-      "LWB"
+      "LWB",
+      "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LM"
+    ],
     "ovr": 80,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -15130,11 +15226,10 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
-    ],
-    "secondaryPositions": [
+      "LW",
       "RM"
     ],
+    "secondaryPositions": [],
     "ovr": 82,
     "nationality": "노르웨이",
     "nationalityCode": "NO",
@@ -15270,7 +15365,8 @@
     "name": "카를로스 로메로",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 80,
@@ -16704,7 +16800,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"
@@ -17606,7 +17704,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "CB"
@@ -17746,7 +17846,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 79,
@@ -17988,7 +18090,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 79,
@@ -18092,7 +18196,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CB"
+      "CB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 79,
@@ -18309,7 +18414,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
+      "CAM",
+      "RM"
     ],
     "secondaryPositions": [
       "CM",
@@ -18381,7 +18487,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RW"
+      "RW",
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [
       "CDM"
@@ -18456,11 +18564,12 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "LW",
-      "RM"
+      "RWB"
     ],
     "ovr": 79,
     "nationality": "웨일스",
@@ -18493,7 +18602,8 @@
     "name": "잭 그릴리시",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 79,
@@ -18528,7 +18638,8 @@
     "name": "레이프 다비스",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -19096,8 +19207,8 @@
     "name": "안토니 로빈슨",
     "position": "DF",
     "mainPositions": [
-      "LB",
-      "LWB"
+      "LWB",
+      "LB"
     ],
     "secondaryPositions": [
       "LM"
@@ -19239,7 +19350,8 @@
     "position": "MF",
     "mainPositions": [
       "CDM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "CAM"
@@ -19416,7 +19528,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RW"
+      "RW",
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 82,
@@ -19816,7 +19930,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CB"
+      "CB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 79,
@@ -19888,10 +20003,11 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CM"
+      "CM",
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [
-      "RM",
       "CDM"
     ],
     "ovr": 79,
@@ -20034,7 +20150,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "ST"
+      "ST",
+      "RM"
     ],
     "secondaryPositions": [
       "LW"
@@ -20110,11 +20227,10 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
-    ],
-    "secondaryPositions": [
+      "LW",
       "LM"
     ],
+    "secondaryPositions": [],
     "ovr": 83,
     "nationality": "러시아",
     "nationalityCode": "RU",
@@ -21242,7 +21358,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "ST"
@@ -21468,11 +21585,12 @@
     "position": "DF",
     "mainPositions": [
       "CB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [
       "RM",
-      "LWB"
+      "LB"
     ],
     "ovr": 83,
     "nationality": "브라질",
@@ -22048,7 +22166,8 @@
     "name": "다비트 라움",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -22225,11 +22344,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "CB"
-    ],
-    "secondaryPositions": [
+      "CB",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 78,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -22476,11 +22594,10 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
-    ],
-    "secondaryPositions": [
+      "CAM",
       "RM"
     ],
+    "secondaryPositions": [],
     "ovr": 78,
     "nationality": "그리스",
     "nationalityCode": "GR",
@@ -22695,10 +22812,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [
-      "LWB",
       "RM"
     ],
     "ovr": 78,
@@ -22732,7 +22849,8 @@
     "name": "니코로 사보나",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -22802,9 +22920,13 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 78,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -23237,9 +23359,12 @@
     "name": "미토마 카오루",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 78,
     "nationality": "일본",
     "nationalityCode": "JP",
@@ -23341,11 +23466,12 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
-      "CAM",
-      "LM"
+      "CAM"
     ],
     "ovr": 78,
     "nationality": "잉글랜드",
@@ -23560,7 +23686,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 78,
     "nationality": "아일랜드",
     "nationalityCode": "IE",
@@ -23592,7 +23720,8 @@
     "name": "타이리크 조지",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -23801,7 +23930,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "CAM"
+      "CAM",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -23838,7 +23968,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 78,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -23906,11 +24038,11 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RW"
+      "RW",
+      "RM",
+      "RWB"
     ],
-    "secondaryPositions": [
-      "RM"
-    ],
+    "secondaryPositions": [],
     "ovr": 78,
     "nationality": "네덜란드",
     "nationalityCode": "NL",
@@ -24267,7 +24399,8 @@
     "name": "미하일로 무드리크",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -24338,7 +24471,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 78,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -24477,7 +24612,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "CM"
@@ -24593,7 +24730,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 78,
     "nationality": "아르헨티나",
     "nationalityCode": "AR",
@@ -24661,7 +24800,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 78,
     "nationality": "베네수엘라",
     "nationalityCode": "VE",
@@ -24693,7 +24834,8 @@
     "name": "세르히오 고메스",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -24913,7 +25055,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 78,
     "nationality": "미국",
     "nationalityCode": "US",
@@ -25847,7 +25991,8 @@
       "RM"
     ],
     "secondaryPositions": [
-      "CM"
+      "CM",
+      "LWB"
     ],
     "ovr": 78,
     "nationality": "프랑스",
@@ -26214,7 +26359,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RWB"
+      "RWB",
+      "LM"
     ],
     "secondaryPositions": [
       "RM",
@@ -26712,7 +26858,8 @@
     "name": "아르망 로리앙테",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 81,
@@ -27368,7 +27515,8 @@
     "name": "카이키",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -27547,7 +27695,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RW"
+      "RW",
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -27650,7 +27800,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RWB"
+      "RWB",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -27831,7 +27982,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "RW"
@@ -27867,7 +28020,8 @@
     "name": "마치 로치",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -27902,7 +28056,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LM"
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "ST",
@@ -28303,7 +28458,8 @@
     "position": "DF",
     "mainPositions": [
       "RWB",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -28516,11 +28672,11 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "RWB"
+      "RWB",
+      "RM"
     ],
     "secondaryPositions": [
       "CAM",
-      "RM",
       "CM"
     ],
     "ovr": 77,
@@ -28556,11 +28712,13 @@
     "position": "FW",
     "mainPositions": [
       "ST",
-      "LW"
+      "LW",
+      "RWB"
     ],
     "secondaryPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "ovr": 77,
     "nationality": "독일",
@@ -28851,9 +29009,13 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "ST"
+      "ST",
+      "RM",
+      "LM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 77,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -29216,7 +29378,8 @@
     "name": "코스티냐",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -29253,7 +29416,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 77,
     "nationality": "알제리",
     "nationalityCode": "DZ",
@@ -30332,7 +30497,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -30550,7 +30717,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
       "CB",
@@ -30763,7 +30932,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RM"
+      "RM",
+      "LM"
     ],
     "secondaryPositions": [
       "RW",
@@ -30941,7 +31111,8 @@
     "name": "크빌린치 하르트만",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -31011,11 +31182,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
-    ],
-    "secondaryPositions": [
+      "LM",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 77,
     "nationality": "포르투갈",
     "nationalityCode": "PT",
@@ -31153,7 +31323,8 @@
     "name": "티아구 산투스",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -31188,7 +31359,8 @@
     "position": "DF",
     "mainPositions": [
       "LWB",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -31367,7 +31539,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "RM"
     ],
     "secondaryPositions": [
       "LM"
@@ -31586,7 +31759,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -31732,7 +31906,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 77,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -31799,11 +31975,10 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "LWB"
-    ],
-    "secondaryPositions": [
+      "LWB",
       "LB"
     ],
+    "secondaryPositions": [],
     "ovr": 77,
     "nationality": "에콰도르",
     "nationalityCode": "EC",
@@ -32014,7 +32189,8 @@
     "name": "누누 타바레스",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -32220,11 +32396,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
-    ],
-    "secondaryPositions": [
+      "LM",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 77,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -32726,11 +32901,11 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [
-      "CB",
-      "LWB"
+      "CB"
     ],
     "ovr": 77,
     "nationality": "슬로바키아",
@@ -32942,7 +33117,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "RW",
@@ -33049,7 +33225,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 77,
@@ -33262,7 +33439,8 @@
     "position": "DF",
     "mainPositions": [
       "LWB",
-      "LB"
+      "LB",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -33364,7 +33542,8 @@
     "name": "리들레 바쿠",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -33434,7 +33613,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 76,
     "nationality": "콩고민주공화국",
     "nationalityCode": "CD",
@@ -34043,11 +34224,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
-    ],
-    "secondaryPositions": [
+      "LM",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 76,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -34080,7 +34260,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"
@@ -34477,7 +34658,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 76,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -34546,7 +34729,8 @@
     "name": "리코 헨리",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -34730,7 +34914,8 @@
     "name": "티렐 디브링",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -34974,7 +35159,8 @@
     "name": "에프론 마손 크랄크",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -35541,7 +35727,8 @@
     "name": "프란 가르시아",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -35654,7 +35841,8 @@
     "name": "아르센 자하랸",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -36009,12 +36197,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [
-      "RM",
-      "LM"
-    ],
+    "secondaryPositions": [],
     "ovr": 76,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -36221,12 +36408,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [
-      "RM",
-      "LM"
-    ],
+    "secondaryPositions": [],
     "ovr": 76,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -36405,10 +36591,10 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
-      "LM",
       "ST",
       "CM"
     ],
@@ -36618,10 +36804,11 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
-      "LWB",
       "LM"
     ],
     "ovr": 76,
@@ -36693,12 +36880,12 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "ST",
-      "LW",
-      "RM"
+      "LW"
     ],
     "ovr": 76,
     "nationality": "요르단",
@@ -36982,7 +37169,8 @@
     "name": "어니스트 누아마",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -37520,7 +37708,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 76,
     "nationality": "스웨덴",
     "nationalityCode": "SE",
@@ -37773,7 +37963,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -38140,7 +38331,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 76,
@@ -38355,7 +38548,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "ST",
@@ -38393,7 +38587,8 @@
     "name": "마크스 핀크그라페",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -38427,7 +38622,8 @@
     "name": "베냐민 헨리히스",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -38563,7 +38759,8 @@
     "name": "얀니클라스 베스테",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -38776,7 +38973,8 @@
     "name": "사샤 보이",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -38923,7 +39121,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "CM"
@@ -39030,12 +39229,12 @@
     "position": "MF",
     "mainPositions": [
       "CDM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "CM",
-      "CAM",
-      "LM"
+      "CAM"
     ],
     "ovr": 75,
     "nationality": "알제리",
@@ -39104,7 +39303,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LB"
+      "LB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -39321,7 +39522,8 @@
     "name": "후리안 아라우호",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -39355,7 +39557,8 @@
     "name": "후리오 소렐",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -39389,7 +39592,8 @@
     "name": "구스타보 누네스",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -39674,7 +39878,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -39956,7 +40161,8 @@
       "LB"
     ],
     "secondaryPositions": [
-      "RWB"
+      "RWB",
+      "LWB"
     ],
     "ovr": 75,
     "nationality": "벨기에",
@@ -39989,7 +40195,8 @@
     "name": "케니 테트",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -40204,7 +40411,8 @@
     "name": "안헬 올티스",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -40422,7 +40630,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LM"
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "LW"
@@ -40669,10 +40878,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
-      "LM",
       "CAM"
     ],
     "ovr": 75,
@@ -41185,7 +41395,9 @@
       "LB",
       "LM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 75,
     "nationality": "아르헨티나",
     "nationalityCode": "AR",
@@ -41850,10 +42062,10 @@
     "position": "DF",
     "mainPositions": [
       "RWB",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
-      "RM",
       "CAM"
     ],
     "ovr": 75,
@@ -42063,11 +42275,10 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
-    ],
-    "secondaryPositions": [
+      "RM",
       "RWB"
     ],
+    "secondaryPositions": [],
     "ovr": 75,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -42282,7 +42493,8 @@
     "name": "벤하 도민궤스",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -42972,10 +43184,10 @@
     "position": "MF",
     "mainPositions": [
       "RM",
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [
-      "RWB",
       "LB"
     ],
     "ovr": 75,
@@ -43183,7 +43395,8 @@
     "name": "발데",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 75,
@@ -43389,7 +43602,8 @@
     "position": "MF",
     "mainPositions": [
       "CM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -43532,7 +43746,8 @@
     "name": "바렌틴 젠드레이",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -43918,7 +44133,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 74,
     "nationality": "브라질",
     "nationalityCode": "BR",
@@ -43986,7 +44203,8 @@
     "position": "MF",
     "mainPositions": [
       "CDM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "CM",
@@ -44455,7 +44673,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
+      "CAM",
+      "RM"
     ],
     "secondaryPositions": [
       "CDM"
@@ -45000,7 +45219,8 @@
     "name": "마뉄 산체스",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -45253,7 +45473,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 74,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -45323,10 +45545,10 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LWB"
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [
-      "RWB",
       "CB",
       "RM"
     ],
@@ -45465,7 +45687,8 @@
     "name": "헤수스 아레소",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -46173,7 +46396,8 @@
     "name": "에탕 음바페",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -46277,12 +46501,12 @@
     "position": "DF",
     "mainPositions": [
       "RWB",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
       "LWB",
-      "RW",
-      "LM"
+      "RW"
     ],
     "ovr": 74,
     "nationality": "폴란드",
@@ -46676,10 +46900,10 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [
-      "RWB",
       "LB"
     ],
     "ovr": 74,
@@ -46715,7 +46939,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 74,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -46890,7 +47116,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 74,
     "nationality": "아르헨티나",
     "nationalityCode": "AR",
@@ -46924,7 +47152,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -46997,7 +47227,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"
@@ -47425,7 +47656,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [
       "LM"
@@ -47464,7 +47696,10 @@
       "RB",
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB",
+      "RWB"
+    ],
     "ovr": 74,
     "nationality": "몬테네그로",
     "nationalityCode": "ME",
@@ -47703,7 +47938,8 @@
     "name": "조시 도익",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -48062,7 +48298,8 @@
     "name": "이반 스몰시크",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -48201,7 +48438,8 @@
     "name": "네이선 패터슨",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 74,
@@ -48490,7 +48728,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LM"
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "LB"
@@ -48704,7 +48943,8 @@
     "name": "벨카이 이일마지",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -48806,7 +49046,8 @@
     "name": "빈첸초 그리포",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -49304,7 +49545,8 @@
     "name": "유김 코노프랴",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -50666,7 +50908,9 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LW"
+      "LW",
+      "LM",
+      "RWB"
     ],
     "secondaryPositions": [
       "ST"
@@ -51240,7 +51484,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 73,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -51742,7 +51988,10 @@
       "LB",
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB",
+      "RWB"
+    ],
     "ovr": 73,
     "nationality": "슬로베니아",
     "nationalityCode": "SI",
@@ -51809,7 +52058,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -51881,7 +52132,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 73,
     "nationality": "가나",
     "nationalityCode": "GH",
@@ -51986,7 +52239,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -52380,7 +52634,8 @@
       "LB"
     ],
     "secondaryPositions": [
-      "RWB"
+      "RWB",
+      "LWB"
     ],
     "ovr": 73,
     "nationality": "미국",
@@ -52557,7 +52812,8 @@
     "name": "노아 에주마",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -52627,7 +52883,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CDM"
+      "CDM",
+      "RM"
     ],
     "secondaryPositions": [
       "CM"
@@ -53337,7 +53594,8 @@
     "name": "아드리안 프지보레크",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -53371,7 +53629,8 @@
     "name": "마테오 칸첼리에리",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -53478,7 +53737,8 @@
     "name": "라힘 알하산",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 73,
@@ -53587,7 +53847,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 73,
     "nationality": "폴란드",
     "nationalityCode": "PL",
@@ -54209,7 +54471,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 73,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -54458,7 +54722,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 72,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -54632,7 +54898,8 @@
     "name": "라세 군텔",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -54705,7 +54972,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -54739,7 +55008,8 @@
     "name": "벨날도",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -54815,7 +55085,8 @@
     "position": "DF",
     "mainPositions": [
       "CB",
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -54956,7 +55227,8 @@
     "name": "무사 느디아예",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -54991,11 +55263,10 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
-    ],
-    "secondaryPositions": [
+      "RW",
       "RM"
     ],
+    "secondaryPositions": [],
     "ovr": 72,
     "nationality": "튀르키예",
     "nationalityCode": "TR",
@@ -55411,7 +55682,8 @@
     "name": "아레크산델 뢰싱",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -55447,7 +55719,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 72,
     "nationality": "잉글랜드",
     "nationalityCode": "GB",
@@ -55516,7 +55790,8 @@
     "name": "앙헬리뇨",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -55689,7 +55964,8 @@
     "name": "엑토르 베예린",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -55759,7 +56035,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -56200,7 +56478,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "CB"
+      "CB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 78,
@@ -56417,7 +56696,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 72,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -56484,7 +56765,8 @@
     "name": "안도니 고로사벨",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -56737,7 +57019,8 @@
     "name": "바렌틴 로실",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -56840,7 +57123,8 @@
     "name": "라울 모로",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -57471,7 +57755,8 @@
     "name": "우리세스 갈시아",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -57760,7 +58045,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -57865,7 +58151,8 @@
     "name": "알폰소 페드라사",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -58198,11 +58485,11 @@
     "position": "DF",
     "mainPositions": [
       "RWB",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
-      "RB",
-      "RM"
+      "RB"
     ],
     "ovr": 72,
     "nationality": "코소보",
@@ -58592,7 +58879,8 @@
     "name": "벤자민 크레마스치",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 72,
@@ -58732,7 +59020,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 71,
     "nationality": "가나",
     "nationalityCode": "GH",
@@ -58869,7 +59159,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "LM"
+      "LM",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -59161,7 +59452,8 @@
     "name": "크리스티안 귄터",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -59197,7 +59489,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -59697,7 +59991,8 @@
     "name": "롭 알홉",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -60357,9 +60652,12 @@
     "name": "아다마 트라오레",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -60435,7 +60733,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 71,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -60828,7 +61128,8 @@
     "name": "예레미 토랸",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -61268,11 +61569,10 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LM"
-    ],
-    "secondaryPositions": [
+      "LM",
       "LWB"
     ],
+    "secondaryPositions": [],
     "ovr": 71,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -61700,7 +62000,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "가나",
     "nationalityCode": "GH",
@@ -62021,7 +62323,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "CM"
+      "CM",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62233,7 +62536,8 @@
     "name": "제네시스 안튀",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62268,11 +62572,10 @@
     "position": "DF",
     "mainPositions": [
       "LWB",
-      "LW"
-    ],
-    "secondaryPositions": [
+      "LW",
       "LM"
     ],
+    "secondaryPositions": [],
     "ovr": 71,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -62378,7 +62681,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -62444,7 +62749,8 @@
     "name": "파트 므부",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62586,7 +62892,8 @@
     "name": "안토니 벨몬",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62730,7 +63037,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [
       "LM"
@@ -62767,7 +63075,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CDM"
+      "CDM",
+      "RWB"
     ],
     "secondaryPositions": [
       "CM"
@@ -62803,7 +63112,8 @@
     "name": "이반 티티",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62838,7 +63148,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -62987,11 +63299,10 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "CM"
-    ],
-    "secondaryPositions": [
+      "CM",
       "RWB"
     ],
+    "secondaryPositions": [],
     "ovr": 71,
     "nationality": "말리",
     "nationalityCode": "ML",
@@ -63199,7 +63510,9 @@
       "RB",
       "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "포르투갈",
     "nationalityCode": "PT",
@@ -63265,7 +63578,8 @@
     "name": "루카 펠레그리니",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -63301,7 +63615,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 71,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -63473,7 +63789,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 71,
     "nationality": "기니비사우",
     "nationalityCode": "GW",
@@ -63642,7 +63960,8 @@
     "name": "코디 드라메흐",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -63711,7 +64030,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -63781,7 +64101,9 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 71,
@@ -63892,7 +64214,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 71,
     "nationality": "스위스",
     "nationalityCode": "CH",
@@ -63966,10 +64290,10 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [
-      "LWB",
       "LW"
     ],
     "ovr": 71,
@@ -64927,7 +65251,8 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM"
     ],
     "secondaryPositions": [
       "ST",
@@ -65078,7 +65403,9 @@
     "mainPositions": [
       "LB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 70,
     "nationality": "오스트리아",
     "nationalityCode": "AT",
@@ -65111,11 +65438,11 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CAM"
+      "CAM",
+      "RM"
     ],
     "secondaryPositions": [
       "CM",
-      "RM",
       "RWB"
     ],
     "ovr": 70,
@@ -65290,7 +65617,9 @@
       "RB",
       "LWB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 70,
     "nationality": "크로아티아",
     "nationalityCode": "HR",
@@ -65576,7 +65905,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 70,
     "nationality": "네덜란드",
     "nationalityCode": "NL",
@@ -65755,7 +66086,8 @@
     "name": "알바로 가르시아",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 70,
@@ -65861,7 +66193,8 @@
     "name": "호세 사리나스",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 70,
@@ -66151,7 +66484,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LM"
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 70,
@@ -66261,7 +66595,8 @@
       "CB"
     ],
     "secondaryPositions": [
-      "LB"
+      "LB",
+      "RWB"
     ],
     "ovr": 70,
     "nationality": "스페인",
@@ -68087,7 +68422,8 @@
     ],
     "secondaryPositions": [
       "CB",
-      "RWB"
+      "RWB",
+      "LWB"
     ],
     "ovr": 70,
     "nationality": "말리",
@@ -68562,7 +68898,8 @@
     "name": "산티아고 피에로티",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 70,
@@ -68638,7 +68975,8 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [
       "LM"
@@ -68677,7 +69015,9 @@
       "RWB",
       "LM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 70,
     "nationality": "이탈리아",
     "nationalityCode": "IT",
@@ -69277,7 +69617,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 70,
     "nationality": "가봉",
     "nationalityCode": "GA",
@@ -69378,7 +69720,8 @@
     "name": "엔조 차토",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 70,
@@ -69550,7 +69893,8 @@
     "name": "기안 루카 발드슈미드트",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -69656,7 +70000,8 @@
       "CB"
     ],
     "secondaryPositions": [
-      "RM"
+      "RM",
+      "RWB"
     ],
     "ovr": 69,
     "nationality": "독일",
@@ -69724,11 +70069,10 @@
     "position": "DF",
     "mainPositions": [
       "LWB",
-      "LW"
-    ],
-    "secondaryPositions": [
+      "LW",
       "LM"
     ],
+    "secondaryPositions": [],
     "ovr": 69,
     "nationality": "필리핀",
     "nationalityCode": "PH",
@@ -69935,7 +70279,8 @@
     "name": "톰 치멜시드",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -70011,11 +70356,11 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [
-      "LW",
-      "LWB"
+      "LW"
     ],
     "ovr": 69,
     "nationality": "오스트리아",
@@ -70350,7 +70695,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 69,
     "nationality": "독일",
     "nationalityCode": "DE",
@@ -70743,10 +71090,10 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RM"
+      "RM",
+      "RWB"
     ],
     "secondaryPositions": [
-      "RWB",
       "RW"
     ],
     "ovr": 69,
@@ -70994,7 +71341,8 @@
     "name": "알바로 만티야",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -71098,7 +71446,8 @@
     "name": "이켈 루케",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -71276,7 +71625,8 @@
     "position": "MF",
     "mainPositions": [
       "LM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -71387,7 +71737,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "RB"
+      "RB",
+      "LWB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -71455,7 +71807,8 @@
     "name": "칼로스 푸가",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -71565,10 +71918,11 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
-      "RM",
       "CAM"
     ],
     "ovr": 69,
@@ -71639,7 +71993,9 @@
       "LB",
       "LM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 69,
     "nationality": "모로코",
     "nationalityCode": "MA",
@@ -71819,9 +72175,12 @@
     "position": "DF",
     "mainPositions": [
       "RB",
-      "RW"
+      "RW",
+      "RM"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 69,
     "nationality": "스페인",
     "nationalityCode": "ES",
@@ -71962,7 +72321,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "CM"
+      "CM",
+      "RM"
     ],
     "secondaryPositions": [
       "CAM"
@@ -72226,7 +72586,8 @@
     "name": "세쿠 포파나 주니오르",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -72578,7 +72939,9 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "LW"
+      "LW",
+      "LWB",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -72943,7 +73306,9 @@
       "RB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 69,
     "nationality": "아이티",
     "nationalityCode": "HT",
@@ -73092,7 +73457,8 @@
     "name": "아니 우제나지",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -73381,7 +73747,9 @@
       "LB",
       "CB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "LWB"
+    ],
     "ovr": 69,
     "nationality": "아일랜드",
     "nationalityCode": "IE",
@@ -73519,7 +73887,8 @@
     "name": "리히 사그라도",
     "position": "MF",
     "mainPositions": [
-      "LM"
+      "LM",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 69,
@@ -73934,7 +74303,8 @@
     "name": "니초라스 미켈손",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 68,
@@ -73968,7 +74338,8 @@
     "name": "잔 쟈메라흐",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 68,
@@ -75581,7 +75952,8 @@
     "name": "루크 조급",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 68,
@@ -75651,7 +76023,8 @@
     "position": "DF",
     "mainPositions": [
       "LB",
-      "CB"
+      "CB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 68,
@@ -75687,7 +76060,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 68,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -75756,7 +76131,8 @@
     "name": "파오로 고지",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 68,
@@ -76968,7 +77344,9 @@
     "mainPositions": [
       "RB"
     ],
-    "secondaryPositions": [],
+    "secondaryPositions": [
+      "RWB"
+    ],
     "ovr": 67,
     "nationality": "프랑스",
     "nationalityCode": "FR",
@@ -77158,7 +77536,8 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 67,
@@ -77193,11 +77572,11 @@
     "position": "MF",
     "mainPositions": [
       "CAM",
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [
-      "CM",
-      "LM"
+      "CM"
     ],
     "ovr": 67,
     "nationality": "일본",
@@ -77773,7 +78152,8 @@
     "name": "타지딘 마디",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 67,
@@ -77923,7 +78303,8 @@
     "name": "루카 마로닐",
     "position": "DF",
     "mainPositions": [
-      "RB"
+      "RB",
+      "RWB"
     ],
     "secondaryPositions": [],
     "ovr": 67,
@@ -77993,11 +78374,11 @@
     "position": "FW",
     "mainPositions": [
       "LW",
-      "RW"
+      "RW",
+      "LM",
+      "RM"
     ],
-    "secondaryPositions": [
-      "LM"
-    ],
+    "secondaryPositions": [],
     "ovr": 67,
     "nationality": "기니",
     "nationalityCode": "GN",
@@ -78397,7 +78778,8 @@
     "name": "레안 만덴궤",
     "position": "FW",
     "mainPositions": [
-      "RW"
+      "RW",
+      "RM"
     ],
     "secondaryPositions": [],
     "ovr": 66,
@@ -78506,7 +78888,8 @@
     "name": "라민 느디아예",
     "position": "DF",
     "mainPositions": [
-      "LB"
+      "LB",
+      "LWB"
     ],
     "secondaryPositions": [],
     "ovr": 66,
@@ -78712,7 +79095,8 @@
     "name": "이랴 아지지",
     "position": "FW",
     "mainPositions": [
-      "LW"
+      "LW",
+      "LM"
     ],
     "secondaryPositions": [],
     "ovr": 66,
@@ -78826,7 +79210,8 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"
@@ -79228,7 +79613,9 @@
     "position": "FW",
     "mainPositions": [
       "RW",
-      "LW"
+      "LW",
+      "LM",
+      "RM"
     ],
     "secondaryPositions": [
       "ST"

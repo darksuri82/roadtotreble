@@ -115,7 +115,7 @@ describe('V4 2026-27 Data Integrity & Multi MainPositions', () => {
     expect(cr7.mainPositions).toEqual(['LW', 'ST']);
     expect(son.ovr).toBe(89);
     expect(son.mainPositions).toEqual(['LW', 'ST']);
-    expect(park.mainPositions).toEqual(['CM', 'LW', 'RW']);
+    expect(park.mainPositions).toEqual(['CM', 'LW', 'RW', 'LM', 'RM']); // v11.5: 측면 미드필더(LM/RM) 주포지션 추가
     expect(park.stamina).toBeGreaterThanOrEqual(96);
     expect(maldini.mainPositions).toEqual(['LB', 'CB']);
     expect(cruyff.ovr).toBe(95);

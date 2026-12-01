@@ -234,7 +234,10 @@ describe('v8.0 multi league — snake draft', () => {
     const humans = makeHumans(2);
     const { picks } = runSnakeDraft(humans, mulberry32(21));
     const keeper = picks.map((p) => p.player_json.player).find((p) => p.position === 'GK');
-    const striker = picks.map((p) => p.player_json.player).find((p) => p.position === 'FW');
+    // v11.5: FW 라인이면서 윙백 주포지션을 가진 선수(예: 도르구)는 3-5-2에서 LWB로 배치되므로 순수 ST로 검증
+    const striker = picks
+      .map((p) => p.player_json.player)
+      .find((p) => p.position === 'FW' && p.mainPositions.includes('ST'));
     if (!keeper || !striker) throw new Error('missing sample players');
     const empty = {
       starters: Array.from({ length: 11 }, () => null),
