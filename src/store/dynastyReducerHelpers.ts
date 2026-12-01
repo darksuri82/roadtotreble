@@ -103,6 +103,7 @@ import {
   rollTransferHijackingEvent,
   spinTransferClubs,
 } from '../engine/transferEngine';
+import { stampTransferTiming } from '../engine/transferNewsTiming';
 import {
   didUserWinUcl,
   getUserUclResultLabel,
@@ -1051,6 +1052,8 @@ export function handleEnterDynastyOffseason(
         formerRecord: former,
         round: 1,
         seasonNumber: targetSeasonNumber,
+        occurredPhase: 'offseason',
+        occurredRound: 0,
       });
     }
   }
@@ -1243,6 +1246,9 @@ export function handleOffseasonDecideExpiringContract(
         toClubName: dest.club.name,
         leagueId: dest.leagueId,
         feeM: 0,
+        seasonNumber: off.targetSeasonNumber,
+        occurredPhase: 'offseason',
+        occurredRound: 0,
       });
 
       const formerRec = buildFormerUserPlayerRecord({
@@ -1279,6 +1285,8 @@ export function handleOffseasonDecideExpiringContract(
           formerRecord: formerRec,
           round: 1,
           seasonNumber: off.targetSeasonNumber,
+          occurredPhase: 'offseason',
+          occurredRound: 0,
         });
       }
     }
@@ -1430,6 +1438,9 @@ export function handleOffseasonDecideBigClubBid(
       toClubName: bid.buyingClub.name,
       leagueId: bid.buyingLeagueId,
       feeM: bid.offerCashM,
+      seasonNumber: off.targetSeasonNumber,
+      occurredPhase: 'offseason' as const,
+      occurredRound: 0,
     },
     ...(state.dynasty.recentWorldTransfers ?? []),
   ].slice(0, 12);
@@ -1466,6 +1477,8 @@ export function handleOffseasonDecideBigClubBid(
       formerRecord: formerRec,
       round: 1,
       seasonNumber: off.targetSeasonNumber,
+      occurredPhase: 'offseason',
+      occurredRound: 0,
     });
   }
 
@@ -2036,6 +2049,8 @@ export function handleOffseasonAttemptSummerTrade(
         formerRecord: rec,
         round: 1,
         seasonNumber: off.targetSeasonNumber,
+        occurredPhase: 'offseason',
+        occurredRound: 0,
       });
     }
   }
@@ -2537,6 +2552,9 @@ export function handleOffseasonResolveHijack(
       leagueId: hijack.hijackingLeagueId,
       feeM: hijack.isBosmanAuction ? 0 : hijack.originalCashOfferM + hijack.matchCashRequiredM,
       round: 0,
+      seasonNumber: off.targetSeasonNumber,
+      occurredPhase: 'offseason' as const,
+      occurredRound: 0,
     },
     ...(state.dynasty.recentWorldTransfers ?? []),
   ].slice(0, 12);
@@ -2808,10 +2826,27 @@ export function handleStartNextDynastySeason(
       ...createInitialNewsFeedState(),
       usedTemplateIds: [...(state.dynasty.usedNewsTemplateIds ?? [])],
     },
-    worldTransferLogs: [...(state.dynasty.recentWorldTransfers ?? [])].slice(0, 12),
+    // v11.5.0: everything seeded here happened in the just-finished offseason → stamp it explicitly
+    worldTransferLogs: [...(state.dynasty.recentWorldTransfers ?? [])]
+      .filter((t) => t.seasonNumber === undefined || t.seasonNumber === off.targetSeasonNumber)
+      .slice(0, 12)
+      .map((t) =>
+        stampTransferTiming(t, {
+          seasonNumber: off.targetSeasonNumber,
+          occurredPhase: 'offseason',
+          occurredRound: 0,
+        }),
+      ),
     rivalBetrayalEvents: [...(state.dynasty.rivalBetrayalEvents ?? [])]
       .filter((e) => e.seasonNumber === off.targetSeasonNumber)
-      .slice(0, 6),
+      .slice(0, 6)
+      .map((e) =>
+        stampTransferTiming(e, {
+          seasonNumber: off.targetSeasonNumber,
+          occurredPhase: 'offseason',
+          occurredRound: 0,
+        }),
+      ),
     // v11.4.0: Reset per-season deferred commercial & matchday accumulators for the new season
     pendingCommercialRevenueM: 0,
     commercialTicketDeltaM: 0,
