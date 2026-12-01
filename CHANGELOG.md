@@ -5,6 +5,26 @@
 
 ---
 
+## v11.6.0 — 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 챔스/이적/구역 지표 밸런스 · 고밀도 도트 & 팝업 정돈
+
+- **1. 1:1 밀착 마크 수비·피지컬 적합도 & 추천 UI (`matchEngine.ts`, `LiveMatchBroadcast.tsx`)**:
+  - `evaluateManMarkSuitability(marker, target)` 신설: 마커의 `DEF`·`PHY`·체력(`STA`)·포지션 상성·수비 플레이스타일(`ball_winner`, `stopper` 등)을 종합해 0~100 적합도 점수(`optimal`/`good`/`fair`/`poor`) 산출.
+  - 라이브 중계 밀착 마크 선택 UI에서 우리 팀 선발을 적합도 순으로 자동 정렬하고 `★ 최적` / `✓ 추천` 배지, `DEF/PHY/STA` 수치, 예상 억제율을 표시.
+  - `evaluateLiveTouchlineImpact` 밀착 마크 체감 상향: 최적 마커 투입 시 상대 에이스 관여 최대 `-74%`, 상대 xG 페널티 강화 및 포지션 이탈 부담 경감.
+- **2. 오프시즌 Step 2 [선수 판매] 매물 등록 & 3초 대기 현금 러브콜 (`offseasonEngine.ts`, `OffseasonPlayerSaleModal.tsx`, `OffseasonWizard.tsx`, `dynastyReducerHelpers.ts`, `GameContext.tsx`, `types/dynasty.ts`)**:
+  - 재계약·매각 단계에서 유저가 직접 스쿼드 선수를 매물로 등록 가능(유일 GK 보호).
+  - 팝업에서 선수 몸값·예상 판매가 구간·시장 관심도 표를 확인한 뒤 등록 시 **3초 대기 연출**을 거쳐 타 구단 현금 단독 오퍼 `0~3건`(관심 구단이 없으면 0건) 도착, 수락 시 즉시 자금 유입 및 매수 구단 로스터 반영.
+- **3. 챔피언스리그 AI 보정 완화 · 타 클럽 간 이적 축소 · 구역별 지표 보정 (`matchEngine.ts`, `dynastyAgingEngine.ts`, `unifiedTacticsEngine.ts`, `MatchDayTacticsRoom.tsx`)**:
+  - UCL AI `uclPrestigeBonus`를 `+0.4`로 낮춰 리그보다 살짝 어려운 수준으로 조정.
+  - 타 구단 간 이적 빈도 약 절반 축소(오프시즌 `12~17건 → 6~9건`, 시즌 중 이적창 `2~4건 → 1~2건`).
+  - 구역별 지표의 `boxCompactness`(-9)·`pressResistance`(-5) 상한(99) 포화를 해소하고, 경기 전 프리뷰에도 `applySlotSynergiesToStarters`를 적용해 실제 경기 계산과 100% 일치시킴.
+- **4. 고밀도 도트 업그레이드 · 깔끔한 팝업 정돈 · 업데이트 팝업 최근 5개 유지 (`TrainingGroundTab.tsx`, `PixelEventSceneBanner.tsx`, `NewsHeroVisualSvg.tsx`, `TacticalAdaptationModal.tsx`, `ManagerEventModal.tsx`, `AwakeningCelebrationModal.tsx`, `AwakeningPremonitionModal.tsx`, `WhatsNewModal.tsx`, `SoloVisualTutorialModal.tsx`, `SystemGuideModal.tsx`)**:
+  - 훈련장 360px 고밀도 도트 배너 및 뉴스·경영 씬 디테일 보강, 주요 팝업의 과한 네온 테두리 제거 및 다크 슬레이트 프레임 통일.
+  - 첫 화면 업데이트 안내 팝업(`WhatsNewModal`)을 최신 5개 업데이트(`WHATS_NEW_MAX_UPDATES = 5`)만 유지하도록 정리하고 튜토리얼·시스템 가이드북 자동 동기화.
+- **테스트**: `src/__tests__/v116BalanceManMarkAndOffseasonSale.test.ts` 추가.
+
+---
+
 ## v11.5.0 — 선수 1인 1구단 불변식 · 이적 뉴스 시점 게이트 · 각성 우리 팀 전용화 · 감독 특성 밸런스 · 윙백/측면 미드필더 풀 확충
 
 - **1. 전 세계 선수 유일성 근본 수정 (`globalPlayerUniqueness.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `dynastyAgingEngine.ts`)**:

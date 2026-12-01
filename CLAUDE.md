@@ -28,8 +28,9 @@
 1. 바로 수정하지 말고 **현재 `origin/main` 요약 + 수정 계획(건드릴 파일 목록)**을 한국어로 짧게 보고해 승인을 받는다.
 2. 구현 후 `npm run build`(타입 체크 포함) 오류 0건, `npm run test`, `npm run lint`를 확인한다.
    - `balanceVerification.test.ts`는 난수 기반이라 가끔 실패한다. 실패하면 그 테스트만 다시 돌려 구분한다.
-3. 기존 버전을 덮어쓰지 말고 새 버전으로 `src/data/patchNotes.ts`(`CURRENT_APP_VERSION` + `PATCH_NOTES` 최상단), `CHANGELOG.md`, `PROJECT_HANDOFF.md`를 갱신한다.
-   - 첫 화면 업데이트 안내 팝업(`src/components/common/WhatsNewModal.tsx`)도 매 업데이트마다 최신 변경점으로 콘텐츠를 갱신하고 `CURRENT_APP_VERSION` 버전 키(`WHATS_NEW_DISMISSED_STORAGE_KEY`)가 함께 올라가 새 버전 배포 시 `다시 보지 않기`를 눌렀던 사용자에게도 자동 재노출되도록 유지한다.
+3. 기존 버전을 덮어쓰지 말고 새 버전으로 `src/data/patchNotes.ts`(`CURRENT_APP_VERSION` + `PATCH_NOTES` 최상단), `CHANGELOG.md`, `PROJECT_HANDOFF.md`를 **항상 자동 갱신**한다.
+   - 첫 화면 업데이트 안내 팝업(`src/components/common/WhatsNewModal.tsx`)도 매 업데이트마다 최신 변경점으로 갱신하고 `CURRENT_APP_VERSION` 키가 함께 올라가 자동 재노출되게 하며, **최근 5개 업데이트 탭(`WHATS_NEW_MAX_UPDATES = 5`)만 유지하고 그 이전 오래된 탭은 자동 삭제**한다.
+   - 입문 튜토리얼(`src/components/guide/SoloVisualTutorialModal.tsx`)과 시스템 가이드북(`src/components/guide/SystemGuideModal.tsx`)도 변경된 규칙·기능·밸런스에 맞춰 매 업데이트마다 항상 함께 갱신한다.
 4. 커밋 후 푸시한다. `main`에 직접 푸시하지 않고 `claude/...` 브랜치에 올렸다면, 사용자가 GitHub에서 PR을 머지해야 반영·배포된다는 점을 마지막에 알린다.
 
 ## 5. 참고

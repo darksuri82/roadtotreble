@@ -1189,7 +1189,7 @@ export function SystemGuideContent({
                 <div className="mt-0.5 text-slate-400">
                   하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·{' '}
                   <strong className="text-slate-200">🔒 잠그기 / ⚖️ 균형 / 🔥 총공세</strong> 원탭 전환 및{' '}
-                  <strong className="text-amber-300">상대 에이스 1:1 전담 마크</strong>(담당자 체력↑·타 구역 소폭 이완)
+                  <strong className="text-amber-300">1:1 밀착 마크</strong>(수비·피지컬·체력·포지션·볼위너/스토퍼 적합도 기반 ★최적/✓추천 표시 · 타깃 최대 -74% 봉쇄 · 담당자 체력 ×1.32)
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
@@ -1286,7 +1286,7 @@ export function SystemGuideContent({
                     <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€10~40M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동, 단 한 시즌 5명+ 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 감액) +{' '}
                     <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 유지비(18%, <strong className="text-emerald-300">각성 상승분 50% 감면</strong>)를 정산합니다(적자 시 최종 자금 €0M 하한 보호).
                     클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
+                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면(몸값·예상 판매가 표 확인) <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5 space-y-1">

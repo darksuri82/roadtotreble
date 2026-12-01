@@ -1,58 +1,32 @@
 import {
   ArrowLeftRight,
-  BookOpen,
   Briefcase,
-  Calendar,
   Check,
   Clapperboard,
   Coins,
   Crown,
-  Flame,
   Globe,
   Palette,
   ScrollText,
   Shield,
-  SlidersHorizontal,
   Sparkles,
   Ticket,
-  TrendingDown,
-  Users,
-  Wand2,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { FORMATIONS } from '../../data/formations';
-import legendPlayersRaw from '../../data/legendPlayers.json';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
-import { getPlayerAttributes } from '../../engine/attributeEngine';
-import {
-  CASH_LEGEND_CHANCE_MAX_BONUS,
-  CASH_LEGEND_CHANCE_PER_10M,
-  DRAFT_BUDGET_CAP_M,
-} from '../../engine/budgetEngine';
-import { BIG_CLUB_RANDOM_DRAFT_MIN_AVG } from '../../engine/draftEngine';
-import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import {
-  GLOBAL_DAILY_TOP_LIMIT,
-  GLOBAL_PAST_DAY_ARCHIVE_LIMIT,
-  GLOBAL_WEEKLY_TOP_LIMIT,
-} from '../../services/globalRankingService';
-import type { Player } from '../../types/player';
 import { loadActiveUserProfile } from '../../utils/clubPresets';
-import { RoadToTrebleHeroSvg } from '../setup/RoadToTrebleHeroSvg';
-import { StoryPixelSceneSvg } from '../story/StoryPixelSceneSvg';
-import { DynastyHeroBannerSvg } from './DynastyHeroBannerSvg';
-import { JerseySvg } from './JerseySvg';
 import { PixelEventSceneBanner } from './PixelEventSceneBanner';
-import { PixelManagerAvatar } from './PixelManagerAvatar';
-import { PlayerCard } from './PlayerCard';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
+/** Rolling cap: What's New keeps only the latest 5 updates (older entries live in full Patch Notes). */
+export const WHATS_NEW_MAX_UPDATES = 5;
+
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.5.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.1.0 ~ v11.6.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -87,23 +61,7 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId =
-  | 'v1140'
-  | 'v1130'
-  | 'v1120'
-  | 'v1110'
-  | 'v1100'
-  | 'v1030'
-  | 'v1020'
-  | 'v1018'
-  | 'v100'
-  | 'v910'
-  | 'v99'
-  | 'v98'
-  | 'v97'
-  | 'story'
-  | 'ranking'
-  | 'classics';
+type WhatsNewTabId = 'v1160' | 'v1140' | 'v1130' | 'v1120' | 'v1110';
 
 const TABS: Array<{
   id: WhatsNewTabId;
@@ -111,25 +69,14 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1140', label: '💼 구단 재정 · 컵/UCL 뉴스 · 완성도 정비', badge: '11.5.0', icon: Briefcase },
+  { id: 'v1160', label: '🎯 밀착 마크 · 선수 판매 · 도트/팝업', badge: '11.6.0', icon: Shield },
+  { id: 'v1140', label: '💼 구단 재정 · 1인 1구단 · 윙백', badge: '11.5.0', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
-  { id: 'v1100', label: '🔥 3시즌 왕조 도전!', badge: '11.0', icon: Crown },
-  { id: 'v1030', label: '각성·훈련장 · 예산 €850M', badge: '10.3.6', icon: Sparkles },
-  { id: 'v1020', label: 'QA 안정화 · 모바일 최적화', badge: '10.2.0', icon: Shield },
-  { id: 'v1018', label: '감독·유니폼 커스텀 · 빠른선발', badge: '10.1.9', icon: Palette },
-  { id: 'v100', label: '스토리 모드 7종 · 시대 룰렛!', badge: '10.1.9', icon: BookOpen },
-  { id: 'v910', label: '난이도 상승!', badge: '9.10', icon: Flame },
-  { id: 'v99', label: '타이틀 도트 · 빠른 시작', badge: '9.9', icon: SlidersHorizontal },
-  { id: 'v98', label: '멀티리그 대규모 정비', badge: '9.8', icon: Users },
-  { id: 'v97', label: '이적 프리뷰 · 각성', badge: '9.7', icon: ArrowLeftRight },
-  { id: 'story', label: '팀 소개 · 위기 서사', badge: '9.7', icon: ScrollText },
-  { id: 'ranking', label: '일일 랭킹 · 공정성', badge: '9.5~9.6', icon: Globe },
-  { id: 'classics', label: '3-2-4-1 · 클래식', badge: '9.4~9.5', icon: Crown },
 ];
 
-const LEGEND_PLAYERS = legendPlayersRaw as Player[];
+export const WHATS_NEW_TAB_COUNT = TABS.length;
 
 interface WhatsNewModalProps {
   onClose: () => void;
@@ -141,24 +88,9 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1140');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1160');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
-
-  const previewPlayers = useMemo(() => {
-    const busquets = LEGEND_PLAYERS.find((p) => p.id === 'cls-10s-cdm-01');
-    const vanDijk = LEGEND_PLAYERS.find((p) => p.id === 'cls-10s-cb-01');
-    return {
-      busquets: busquets
-        ? { ...busquets, attrs: getPlayerAttributes(busquets) }
-        : null,
-      vanDijk: vanDijk
-        ? { ...vanDijk, attrs: getPlayerAttributes(vanDijk) }
-        : null,
-    };
-  }, []);
-
-  const formation3241 = FORMATIONS['3-2-4-1'];
 
   const handleClose = () => {
     if (dontShowAgain) {
@@ -169,7 +101,7 @@ export function WhatsNewModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[92] flex items-center justify-center bg-black/80 p-3 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[92] flex items-center justify-center bg-black/82 p-3 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="whats-new-modal-title"
@@ -177,11 +109,11 @@ export function WhatsNewModal({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0b111b] shadow-2xl">
+      <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0a0f18] shadow-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-[#0f1724] px-4 py-3.5 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/90 bg-[#0d1421] px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/12 text-emerald-300">
               <Sparkles className="h-4.5 w-4.5" />
             </div>
             <div className="min-w-0">
@@ -192,15 +124,15 @@ export function WhatsNewModal({
                 >
                   업데이트 주요 안내
                 </h2>
-                <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                <span className="rounded-md border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-300 whitespace-nowrap">
                   {CURRENT_APP_VERSION}
                 </span>
                 <span className="hidden sm:inline font-mono text-[10px] text-slate-400 whitespace-nowrap">
-                  {WHATS_NEW_HIGHLIGHT_RANGE} 핵심 요약
+                  최근 {WHATS_NEW_MAX_UPDATES}개 업데이트 ({WHATS_NEW_HIGHLIGHT_RANGE})
                 </span>
               </div>
               <p className="mt-0.5 text-[11px] text-slate-400 truncate">
-                최근 대규모 개편과 이번 패치의 핵심 변경점을 한눈에 확인하세요.
+                최근 {WHATS_NEW_MAX_UPDATES}개 주요 패치의 핵심 변경점만 깔끔하게 모아 보여드립니다.
               </p>
             </div>
           </div>
@@ -209,7 +141,7 @@ export function WhatsNewModal({
             type="button"
             onClick={handleClose}
             aria-label="업데이트 안내 닫기"
-            className="rounded-lg border border-slate-700 bg-slate-900/90 p-1.5 text-slate-400 transition hover:border-slate-500 hover:text-white cursor-pointer shrink-0"
+            className="rounded-lg border border-slate-700/80 bg-slate-900/90 p-1.5 text-slate-400 transition hover:border-slate-500 hover:text-white cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -219,7 +151,7 @@ export function WhatsNewModal({
         <div
           role="tablist"
           aria-label="업데이트 카테고리"
-          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-[#090e17] px-3.5 py-2 sm:px-5"
+          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-[#080c14] px-3.5 py-2 sm:px-5"
         >
           {TABS.map((t) => {
             const Icon = t.icon;
@@ -233,7 +165,7 @@ export function WhatsNewModal({
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200 shadow-sm shadow-emerald-500/10'
+                    ? 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200'
                     : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
                 }`}
               >
@@ -255,16 +187,77 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1160' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.6.0 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 밸런스 · 도트/팝업 고급화
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.6.0
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                  라이브 중계 <strong className="text-white">1:1 밀착 마크</strong>에 마커의 수비·피지컬·체력 적합도를 반영하고, 오프시즌 재계약 단계에서 직접 선수를 매물로 올려 <strong className="text-amber-200">3초 대기 후 현금 러브콜</strong>을 받을 수 있습니다. 챔스 난이도·타 구단 이적 빈도·구역별 지표와 도트/팝업 완성도도 함께 정비했습니다.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
+                    <Shield className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>1. 1:1 밀착 마크 수비·피지컬 적합도</span>
+                  </div>
+                  <p>
+                    마커의 <strong className="text-white">DEF · PHY · 체력(STA) · 포지션 상성 · 볼위너/스토퍼 특성</strong>으로 적합도 점수를 산출합니다. 선택창 상단에 <strong className="text-emerald-300">★ 최적</strong> / <strong className="text-sky-300">✓ 추천</strong> 배지와 예상 억제력이 표시되며, 최적 마커 투입 시 상대 에이스 관여를 최대 <strong className="text-white">-74%</strong>까지 억제합니다.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
+                    <Coins className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span>2. 오프시즌 Step 2 [선수 판매] 매물 등록</span>
+                  </div>
+                  <p>
+                    시즌 사이 재계약 화면에서 원하는 선수를 직접 매물로 올릴 수 있습니다. 몸값·예상 판매가·관심도 표 확인 후 등록하면 <strong className="text-amber-200">3초 대기</strong> 뒤 타 구단 현금 러브콜(<strong className="text-white">0~3건</strong>, 입찰 없음 가능)이 도착합니다.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
+                    <ArrowLeftRight className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <span>3. 챔스(+0.4) · 타 구단 이적 축소 · 구역 지표 보정</span>
+                  </div>
+                  <p>
+                    UCL 상대 보정을 리그보다 살짝 어려운 <strong className="text-white">+0.4</strong>로 완화하고 타 클럽 간 이적 건수를 약 절반으로 줄였습니다. 구역별 지표의 천장 포화(99 고정)와 경기 전 프리뷰 시너지 누락도 수정해 우세/열세가 정확히 드러납니다.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-violet-200">
+                    <Palette className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                    <span>4. 고밀도 도트 업그레이드 &amp; 깔끔한 팝업 정돈</span>
+                  </div>
+                  <p>
+                    훈련장 360px 고밀도 도트 배너와 뉴스·경영 씬 디테일을 보강하고, 전술 파훼·감독 이벤트·각성 팝업을 깔끔한 다크 슬레이트 프레임으로 통일했습니다. 업데이트 안내 팝업은 최신 <strong className="text-white">5개 패치</strong>만 유지해 한눈에 보기 쉽도록 정리했습니다.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1140' && (
             <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/25 p-4 space-y-2.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/40 bg-gradient-to-b from-emerald-950/30 via-[#0c121e] to-[#0a0f18] p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/18 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
                     <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
                     v11.5.0 선수 중복 근본 차단 · 감독 특성 밸런스 · 윙백 풀 확충
                   </span>
-                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.5.0
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.5.0
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">
@@ -573,8 +566,8 @@ export function WhatsNewModal({
                     <Crown className="h-3 w-3 text-amber-400 shrink-0" />
                     v11.1.0 왕조 완성도 · 연출 · UX 9대 개편
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW UPDATE
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.1.0
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
@@ -629,976 +622,6 @@ export function WhatsNewModal({
                       • 2·3시즌 이전 각성 잔존 및 OVR 증가폭 불일치 해결 · 인게임 메타 용어 전면 정리 · 성인 선수 나이 오기재 415건 교정 · 스쿼드 기본 탭 <strong className="text-emerald-300">[훈련장]</strong> 우선 노출
                     </p>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1100' && (
-            <div className="space-y-3.5">
-              {/* Hero Announcement Card with Pixel-Art Dynasty Illustration */}
-              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20">
-                {/* Top Pixel-Art Dynasty Banner */}
-                <div className="relative border-b border-amber-500/25 bg-[#070a12]">
-                  <DynastyHeroBannerSvg
-                    managerAvatar={activeProfile.managerAvatar}
-                    clubPrimaryColor={activeProfile.clubProfile.primaryColor}
-                    clubSecondaryColor={activeProfile.clubProfile.secondaryColor}
-                  />
-                  {/* Compact Corner Badges */}
-                  <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-[#090d16]/85 px-2 py-0.5 text-[10px] font-black tracking-wide text-amber-200 backdrop-blur-xs whitespace-nowrap">
-                      <Crown className="h-3 w-3 text-amber-400 shrink-0" />
-                      3-SEASON DYNASTY UPDATE
-                    </span>
-                    <span className="rounded-md border border-rose-400/50 bg-rose-950/85 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
-                      v11.0 MAJOR
-                    </span>
-                  </div>
-                  {/* 3-Season Progression Caption Strip */}
-                  <div className="flex items-center justify-between gap-1 bg-[#0a0f18]/95 px-3 py-1.5 text-[10px] font-extrabold border-t border-amber-500/20">
-                    <span className="text-emerald-300 whitespace-nowrap">
-                      S1 · 첫 정상 제패
-                    </span>
-                    <span className="text-slate-600">→</span>
-                    <span className="text-sky-300 whitespace-nowrap">
-                      S2 · 세대교체·수성전
-                    </span>
-                    <span className="text-slate-600">→</span>
-                    <span className="text-amber-300 whitespace-nowrap">
-                      S3 · 전설의 쓰리핏 왕조 👑
-                    </span>
-                  </div>
-                </div>
-
-                {/* Stirring Dynasty Call-to-Arms Copy */}
-                <div className="p-4 space-y-3">
-                  <div className="space-y-1.5">
-                    <h3 className="text-base sm:text-lg font-black leading-snug tracking-tight text-white">
-                      “한 시즌의 기적은 누구나 꿈꾼다.
-                      <br className="hidden sm:inline" />{' '}
-                      <span className="bg-gradient-to-r from-amber-200 via-yellow-300 to-orange-300 bg-clip-text text-transparent">
-                        세 시즌을 지배해야 비로소 ‘왕조’다.”
-                      </span>
-                    </h3>
-                    <p className="text-xs leading-relaxed text-slate-300">
-                      에이스는 나이를 먹고, 라이벌 구단은 유망주 폭풍 성장과 빅딜로 칼을 갑니다.
-                      숨 막히는 유지비 압박과 빅클럽의 기습 하이재킹을 뚫어내고 — 당신의 전술과
-                      육성으로 <strong className="text-amber-200">3시즌 연속 유럽 제패(THREE-PEAT)</strong>에
-                      도전하세요. 이제 진짜 명장의 시대,{' '}
-                      <strong className="text-white">3시즌 왕조 커리어</strong>가 개막합니다!
-                    </p>
-                  </div>
-
-                  {/* 4 Key Update Pillars */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11.5px]">
-                    <div className="rounded-xl border border-amber-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                      <div className="font-black text-amber-200">
-                        1. 3시즌 왕조 &amp; 4단계 오프시즌 위저드
-                      </div>
-                      <p className="text-slate-300 leading-relaxed">
-                        • <strong>Step 1 에이징/성장</strong>: 전 선수(2,380명) 실존 나이·직전 시즌 성적 연동 성장/노화/은퇴 + <span className="text-violet-300">⚡꿈틀 미각성 +2~+3 스텝업 보장</span><br />
-                        • <strong>Step 2 재정/클래식/코치</strong>: 상금 vs 유지비(<span className="text-emerald-300">각성 OVR 유지비 50% 감면</span>) · 클래식 1시즌 재계약 · 빅클럽 매각 오퍼 · 수석 코치 시즌별 교체<br />
-                        • <strong>Step 3 유스 · Step 4 여름 이적</strong>: OVR 66~82 광폭 성골 유스 콜업 · 빈자리 현금 단독 영입 · 프리시즌 <span className="text-sky-300">적응기 1경기</span>
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-emerald-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                      <div className="font-black text-emerald-200">
-                        2. 글로벌 주간 왕조 랭킹(TOP 30) &amp; 격리
-                      </div>
-                      <p className="text-slate-300 leading-relaxed">
-                        • 기존 <strong className="text-white">일일 TOP 20 · 주간 TOP 10</strong>은 오직 <strong>시즌 1(단판)</strong> 전용으로 완전 격리<br />
-                        • 3시즌 완주 시 <strong className="text-amber-300">주간 글로벌 왕조 TOP 30</strong>(매주 월요일 00:00 KST 리셋 · 5대 리그 전체 풀 필수)에 등록, 3시즌 통산 베스트 11 &amp; 시즌 3 피치 1v1 도전
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-rose-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                      <div className="font-black text-rose-200">
-                        3. 5대 리그 세대교체 · 하이재킹 · 리그 뉴스/여론
-                      </div>
-                      <p className="text-slate-300 leading-relaxed">
-                        • 타팀 유망주 폭풍 성장·포텐 각성·유럽 5대 리그 대형 이적으로 매 시즌 리그 판도 변화<br />
-                        • OVR 84+/급매 협상 시 라이벌 <strong className="text-rose-300">🚨 하이재킹</strong>(+€15~35M 맞불 vs 철수) · 올 시즌 은퇴 노장 잠금<br />
-                        • 상단 <strong className="text-sky-300">📰 뉴스</strong> 버튼으로 이적 스포일러·훈련 근접·현지 언론·팬 댓글 확인
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-sky-500/25 bg-[#0a1019]/90 p-3 space-y-1">
-                      <div className="font-black text-sky-200">
-                        4. 영구 감독 커리어 프로필 &amp; 셀프 드림 매치
-                      </div>
-                      <p className="text-slate-300 leading-relaxed">
-                        • 5대 리그별 우승 뱃지 · UCL · 트레블 · 각성 배출 · 왕조 쓰리핏을 브라우저에 영구 누적<br />
-                        • 드림 매치 <strong className="text-amber-200">🏆 내 명전 팀</strong> 탭에서 과거 나의 단일 시즌/왕조 시즌 3 팀과 1대1 정면 승부!
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Inspiring Challenge Footer Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 px-3 py-2 text-[11px]">
-                    <span className="font-bold text-amber-100">
-                      🔥 시즌 1 결산에서 <strong className="text-amber-300">[다음 시즌 왕조 이어가기]</strong>를 눌러, 지금 바로 3시즌 왕조의 첫 장을 열어보세요!
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1030' && (
-            <div className="space-y-3.5">
-              <div className="rounded-2xl border border-rose-400/35 bg-gradient-to-br from-rose-950/30 via-[#0d1420] to-emerald-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-rose-200">
-                    <Sparkles className="h-4.5 w-4.5 text-orange-400 shrink-0" />
-                    각성 팝업·육성 리밸런싱 &amp; 인터뷰 100종 · 도트 14씬
-                  </span>
-                  <span className="rounded-md border border-rose-400/45 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
-                    v10.3.0 ~ v10.3.6
-                  </span>
-                </div>
-                <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  영구 각성 팝업을 붉은 엠버 클라이맥스 연출로 업그레이드하고, <strong className="text-white">드래프트 예산 €850M 하향 · 시너지 4선+ 필수 기준 · 80초반(+9/+7) 성장폭 상향 · 85~89 난육성 허용 · 저OVR 드문 +10 대각성 · 훈련장 직관 안내</strong>를 적용했습니다.
-                  감독 인터뷰·배경 도트·팀 설명·팀 스토리 다양성도 대폭 넓혔습니다.
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-xl border border-rose-400/35 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-rose-300">
-                      1. 각성 팝업 클라이맥스 &amp; 저OVR +10 대각성
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 붉은 엠버 색감 유지 + 용암 글로우·불티·3단계 완결 바·스탯 게이지 업그레이드</li>
-                      <li>• 저OVR 원석(≤79) 각성 시 드물게 <strong className="text-white">+9~+10 초대박 대각성</strong> 가능</li>
-                      <li>• 훈련장 탭 1줄 3단계 흐름 요약 + 펼치기형 시스템 안내표 추가</li>
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-violet-400/30 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-violet-300">
-                      2. 시너지 4선+ 기준 &amp; 80후반(85~89) 난육성
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 연결 시너지 <strong className="text-white">4선+(+2↑)</strong>부터 본격 공명 · 4선 미만(0~3선) 효율 대폭 감쇠</li>
-                      <li>• 집중 육성 대상 <strong className="text-white">OVR 89 이하</strong> 확대 (85~89 투입 가능 · 매우 느림/희박)</li>
-                      <li>• 리그·UCL 공통 좌측 포메이션 연동 도트 훈련장 실시간 조건 표시</li>
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-sky-400/30 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-sky-300">
-                      3. 감독 인터뷰 100종 &amp; 배경 도트 14씬
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 기자회견 50종 + 라커룸 50종 = <strong className="text-white">총 100종</strong> 상황별 이벤트</li>
-                      <li>• TV 전술 스튜디오 · 우중 터치라인 · 보드진 라운지 · 원정 버스 · 비디오 분석실 · 메디컬실 6씬 신설</li>
-                      <li>• 14종 도트 배경 + 전용 테이블/데스크 오버레이 자동 매칭</li>
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-emerald-400/30 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-emerald-300">
-                      4. 팀 설명 13종 정체성 &amp; 팀 스토리 확장
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 위기 반등·로테이션·극강 시너지·다관왕 제왕 등 <strong className="text-white">13종 팀 소개</strong> 문체 다각화</li>
-                      <li>• 팀 스토리에 <strong className="text-white">연속 무실점 행진 · 85분+ 극장 결승골 · 초대박 대각성</strong> 챕터 추가</li>
-                      <li>• 7분기 에필로그 + 기존 코어 4대 개편(Stint·NFS·2D 터치라인) 통합 유지</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1020' && (
-            <div className="space-y-3.5">
-              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-sky-950/25 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-emerald-200">
-                    <Shield className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
-                    전 모드 안정성 QA 마감 &amp; 모바일 전면 최적화
-                  </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                    v10.2.0 QA RELEASE
-                  </span>
-                </div>
-                <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  스토리 모드·싱글·멀티플레이·일일/주간 랭킹·커스텀 감독 전 영역의 잠재 버그를
-                  일괄 수정하고, <strong className="text-white">360px~430px 스마트폰 실사용 기준</strong>
-                  으로 레이아웃·터치·모달 스크롤·2D 중계 성능을 전면 최적화했습니다.
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-amber-300">
-                      전 모드 크리티컬 버그 수정
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• 스토리 UCL 16강 직행 스킵·타이틀 복귀 세이브 보호 &amp; ★ 미션 배지 전 구간 통일</li>
-                      <li>• 멀티리그 방장 커밋 원자성·이탈 잠금 자동 해제·드래프트 타이머 안정화</li>
-                      <li>• 드림 매치 연장 전반 이벤트·스킵 연장/PK 판정·주간 TOP 10 라벨 정합화</li>
-                      <li>• 신규 모자/장발/의상 도트 표정·포즈 보정 및 포텐 각성 중복 적용 차단</li>
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-1.5">
-                    <div className="font-extrabold text-sky-300">
-                      모바일(360px~430px) UI · 터치 · 성능 최적화
-                    </div>
-                    <ul className="space-y-1 text-slate-300 leading-relaxed">
-                      <li>• ? 도움말·감독 궁합 팝오버 모바일 화면 이탈 해결 &amp; 수석 코치 터치 팝오버 전환</li>
-                      <li>• 헤더·랭킹 모달·피치 벤치 3열·이적시장·실시간 스탯·순위표 가로 넘침 제거</li>
-                      <li>• 전 모달 <code className="text-emerald-300">90dvh</code> 단일 스크롤 통일 &amp; 하단 버튼 잘림 해소</li>
-                      <li>• 2D 피치/UCL 멀티캐스트 유휴 시 60fps 정지·캐싱·메모리 해제 경량화</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1018' && (
-            <div className="space-y-3.5">
-              <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/30 via-[#0d1420] to-sky-950/25 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-emerald-200">
-                    <Palette className="h-4.5 w-4.5 text-emerald-400 shrink-0" />
-                    나만의 감독 &amp; 구단 유니폼 커스텀 대폭 확장!
-                  </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                    v10.1.8 UPDATE
-                  </span>
-                </div>
-                <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  남녀 감독의 <strong className="text-white">헤어스타일 · 머리색 · 의상</strong>과
-                  구단 <strong className="text-white">유니폼 패턴 · 자유 컬러 피커</strong>가 대폭
-                  확장되었습니다. 타이틀 화면 상단 프로필 바에서 바로 나만의 감독과 유니폼을
-                  제작해 보세요.
-                </p>
-
-                {/* Live Pixel Showcase */}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-2">
-                    <div className="text-[11px] font-extrabold text-emerald-300">
-                      신규 남녀 감독 스타일 미리보기
-                    </div>
-                    <div className="flex items-end justify-around py-1">
-                      <PixelManagerAvatar
-                        avatar={{
-                          gender: 'male',
-                          skinTone: 'peach',
-                          hairStyle: 'cap',
-                          hairColor: 'brown',
-                          outfit: 'team_polo',
-                        }}
-                        clubPrimaryColor="#10b981"
-                        clubSecondaryColor="#f8fafc"
-                        size={48}
-                      />
-                      <PixelManagerAvatar
-                        avatar={{
-                          gender: 'male',
-                          skinTone: 'warm',
-                          hairStyle: 'curly',
-                          hairColor: 'auburn',
-                          outfit: 'tuxedo',
-                        }}
-                        size={48}
-                      />
-                      <PixelManagerAvatar
-                        avatar={{
-                          gender: 'female',
-                          skinTone: 'light',
-                          hairStyle: 'half_up',
-                          hairColor: 'ash_pink',
-                          outfit: 'female_coat_scarf',
-                        }}
-                        size={48}
-                      />
-                      <PixelManagerAvatar
-                        avatar={{
-                          gender: 'female',
-                          skinTone: 'peach',
-                          hairStyle: 'braid',
-                          hairColor: 'blonde',
-                          outfit: 'female_team_polo',
-                        }}
-                        clubPrimaryColor="#2563eb"
-                        clubSecondaryColor="#fbbf24"
-                        size={48}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-800 bg-[#090e17] p-3 space-y-2">
-                    <div className="text-[11px] font-extrabold text-sky-300">
-                      신규 유니폼 패턴 7종 (총 12종)
-                    </div>
-                    <div className="flex items-center justify-around py-1.5">
-                      <JerseySvg
-                        primaryColor="#1e3a8a"
-                        secondaryColor="#fbbf24"
-                        pattern="chevron"
-                        label="CHV"
-                        size={42}
-                      />
-                      <JerseySvg
-                        primaryColor="#b91c1c"
-                        secondaryColor="#ffffff"
-                        pattern="checkered"
-                        label="CHK"
-                        size={42}
-                      />
-                      <JerseySvg
-                        primaryColor="#0f172a"
-                        secondaryColor="#10b981"
-                        pattern="center_band"
-                        label="BND"
-                        size={42}
-                      />
-                      <JerseySvg
-                        primaryColor="#7c3aed"
-                        secondaryColor="#38bdf8"
-                        pattern="gradient"
-                        label="GRD"
-                        size={42}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="rounded-xl border border-slate-800 bg-[#0d1420] p-3.5 space-y-1.5">
-                  <div className="text-xs font-extrabold text-white">
-                    1. 남녀 감독 헤어 · 머리색 · 의상 확장
-                  </div>
-                  <ul className="space-y-1 text-[11px] text-slate-300 list-disc pl-4">
-                    <li>
-                      <strong className="text-emerald-300">남성 헤어 9종</strong>: 컬리 펌 · 모히칸
-                      페이드 · 장발 묶음머리 · 팀 컬러 연동 터치라인 캡 추가
-                    </li>
-                    <li>
-                      <strong className="text-emerald-300">여성 헤어 8종</strong>: 숏 픽시컷 · 로우
-                      트윈테일 · 반묶음 롱헤어 · 사이드 브레이드 추가
-                    </li>
-                    <li>
-                      <strong className="text-emerald-300">머리색 9종 · 남 9 / 여 8 의상</strong>:
-                      턱시도 · 니트 베스트 · 레더 재킷 · 울 코트 &amp; 머플러 · 가디건 · 팀 폴로 및
-                      랜덤 외형 지원
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-[#0d1420] p-3.5 space-y-1.5">
-                  <div className="text-xs font-extrabold text-white">
-                    2. 유니폼 12종 패턴 · 자유 컬러 피커
-                  </div>
-                  <ul className="space-y-1 text-[11px] text-slate-300 list-disc pl-4">
-                    <li>
-                      <strong className="text-sky-300">신규 패턴 7종</strong>: 핀스트라이프 · V
-                      쉐브론 · 쿼터 · 센터 밴드 · 체스트 밴드 · 체커보드 · 그라데이션
-                    </li>
-                    <li>
-                      <strong className="text-sky-300">자유 컬러 피커 &amp; 스왑</strong>: 메인
-                      18종 · 보조 16종 추천 팔레트 + 직접 색상 선택(HEX) + 색상 반전 · 랜덤 유니폼
-                    </li>
-                    <li>
-                      <strong className="text-sky-300">프리셋 10슬롯</strong>: 나만의 감독·유니폼
-                      조합을 최대 10개까지 보관하고 즉시 전환
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v100' && (
-            <div className="space-y-3.5">
-              {/* Hero Story Banner + Live Pixel Scene */}
-              <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-950/30 via-[#0d1420] to-emerald-950/25 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-amber-200">
-                    <BookOpen className="h-4.5 w-4.5 text-amber-400 shrink-0" />
-                    「스토리 모드」 7종 · 그 시절 5대 리그 룰렛 통합 개편!
-                  </span>
-                  <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-amber-200 whitespace-nowrap">
-                    v10.1.6 UPDATE
-                  </span>
-                </div>
-                <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  <strong className="text-white">
-                    23-24 바이엘 레버쿠젠
-                  </strong>
-                  ·{' '}
-                  <strong className="text-white">
-                    09-10 인테르 밀란
-                  </strong>
-                  을 포함한 7종 스토리 모드와{' '}
-                  <strong className="text-sky-200">
-                    시나리오별 익명 도전 · 완주 · ★★★ 달성률 집계
-                  </strong>
-                  , 그리고{' '}
-                  <strong className="text-amber-200">
-                    KST 일일(오늘 TOP 20) + 주간(월~일 TOP 10) 통합 랭킹 제도
-                  </strong>
-                  를 함께 제공합니다.
-                </p>
-                <div className="overflow-hidden rounded-xl border border-slate-800/90 bg-[#070b12]">
-                  <StoryPixelSceneSvg
-                    backdrop="bayarena_unbeaten"
-                    accentColor="#dc2626"
-                    characters={STORY_SCENARIOS[5].introSlides[1].characters}
-                  />
-                </div>
-              </div>
-
-              {/* 7 Scenarios Compact Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] tabular-nums">
-                {STORY_SCENARIOS.map((sc) => (
-                  <div
-                    key={sc.id}
-                    className="rounded-xl border border-slate-800 bg-[#090f19] p-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-white truncate">
-                        {sc.seasonLabel} {sc.clubName}
-                      </span>
-                      <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-amber-300 whitespace-nowrap">
-                        €{sc.cashBudgetM}M
-                      </span>
-                    </div>
-                    <div className="text-[11px] font-bold text-emerald-300">
-                      《{sc.title}》
-                    </div>
-                    <div className="text-[10.5px] text-slate-400">
-                      {sc.leagueLabel} · {sc.cupLabel}
-                      {sc.uclLabel ? ` · ${sc.uclLabel}` : ''} · {sc.transferRuleLabel}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* 3 Core Design Highlights */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3 space-y-1">
-                  <div className="font-extrabold text-rose-200">
-                    수동 지휘 · 라이벌 밸런스
-                  </div>
-                  <p className="text-slate-400 leading-relaxed">
-                    [빠른 선발]과 수동 배치·전술 로테이션을 모두 지원하며, 맨유·아스널 라이벌 전력 보정으로 7종 모두 팽팽한 긴장감을 제공합니다.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 space-y-1">
-                  <div className="font-extrabold text-sky-200">
-                    그 시절 5대 리그 룰렛 (3+1회)
-                  </div>
-                  <p className="text-slate-400 leading-relaxed">
-                    싱글플레이와 동일한 시즌 3회 + UCL 직전 1회(창당 3회) 룰렛으로 진행되며, 풀은 100% 그 시절 자국 전체 + 타 4대 리그 상위 4팀입니다.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 space-y-1">
-                  <div className="font-extrabold text-emerald-200">
-                    도전과제 · 일일 랭킹 완전 분리
-                  </div>
-                  <p className="text-slate-400 leading-relaxed">
-                    일반 커리어 세이브·레거시 도전과제 24종·일일 랭킹과 완전 격리되며 전용 ★★★ 별 도감(최대 21★)으로 기록됩니다.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v910' && (
-            <div className="space-y-3.5">
-              {/* Hero Difficulty Banner */}
-              <div className="rounded-2xl border border-rose-500/35 bg-gradient-to-br from-rose-950/30 via-[#0d1420] to-amber-950/20 p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-rose-200">
-                    <Flame className="h-4.5 w-4.5 text-rose-400 shrink-0" />
-                    난이도 상승! 전략 · 시너지 · 각성 중심 밸런스 개편
-                  </span>
-                  <span className="rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-rose-200 whitespace-nowrap">
-                    v9.10.0 BALANCE
-                  </span>
-                </div>
-                <p className="text-[11.5px] leading-relaxed text-slate-300">
-                  단순 오버롤 찍누 대신{' '}
-                  <strong className="text-white">
-                    드래프트 · 4색 케미 · 감독 궁합 · 전술 변주 · 포텐 각성
-                  </strong>
-                  이 모두 맞물렸을 때 역사 최강 보스(14-15 바르사 등)에 도전할 수 있도록 출발선과 클래식 유입 속도를 다듬었습니다.
-                </p>
-              </div>
-
-              {/* 3 Key Balance Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] tabular-nums">
-                <div className="rounded-xl border border-emerald-500/30 bg-[#090f19] p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-extrabold text-emerald-200">
-                      드래프트 예산 축소
-                    </span>
-                    <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-emerald-300">
-                      €950M → €{DRAFT_BUDGET_CAP_M}M
-                    </span>
-                  </div>
-                  <p className="leading-relaxed text-slate-400">
-                    초반 무페널티 슈퍼팀 구성을 억제하고 FFP 경계 압박을 높였습니다. 아낀 잔여 예산은{' '}
-                    <strong className="text-slate-200">상한 없이 100% 이적 현금</strong>으로 이월됩니다.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-sky-500/30 bg-[#090f19] p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-extrabold text-sky-200">
-                      빅클럽 균등 랜덤 룰렛
-                    </span>
-                    <span className="rounded bg-sky-500/15 border border-sky-400/35 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-sky-300">
-                      평균 {BIG_CLUB_RANDOM_DRAFT_MIN_AVG}+ (12팀)
-                    </span>
-                  </div>
-                  <p className="leading-relaxed text-slate-400">
-                    유럽 빅클럽 12팀은 포지션 버킷 내{' '}
-                    <strong className="text-slate-200">균등 랜덤 추출</strong>(표시 3장은 OVR순 정렬)로 개편하고, 중하위권 84팀은 OVR 상위순을 유지합니다(싱글·멀티 공용).
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-amber-500/30 bg-[#090f19] p-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-extrabold text-amber-200">
-                      클래식 FA 확률 하향
-                    </span>
-                    <span className="rounded bg-amber-500/15 border border-amber-400/35 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-amber-300">
-                      15~30% (우승 34%)
-                    </span>
-                  </div>
-                  <p className="leading-relaxed text-slate-400">
-                    일반 현역 트레이드는 유지하고, 시대별 클래식 FA 성사율만 30%대 → 20%대 및 현금 가산{' '}
-                    <strong className="text-slate-200">
-                      €10M당 +{CASH_LEGEND_CHANCE_PER_10M}%p(최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p)
-                    </strong>
-                    로 낮췄습니다.
-                  </p>
-                </div>
-              </div>
-
-              {/* Engine Preservation Note */}
-              <div className="rounded-xl border border-slate-800 bg-[#0b111c] px-3.5 py-2.5 text-[11px] text-slate-300 flex items-center gap-2">
-                <Shield className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>
-                  <strong className="text-white">경기 엔진 케미·시너지·전술 비중 현행 유지:</strong>{' '}
-                  낮아진 출발선 위에서 시너지·감독 궁합·수석 코치·포텐 각성으로 만드는 역전의 가치가 더 선명해집니다.
-                </span>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v99' && (
-            <div className="space-y-3.5">
-              {/* 1. Upgraded Retro Pixel Hero Art Preview */}
-              <div className="rounded-2xl border border-emerald-500/30 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-300">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    첫 화면 고급 도트 일러스트 리디자인
-                  </span>
-                  <span className="rounded bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                    280×108 픽셀 · 실시간 감독 연동
-                  </span>
-                </div>
-                <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-[#060b14]">
-                  <RoadToTrebleHeroSvg />
-                </div>
-                <p className="text-[11px] leading-relaxed text-slate-300">
-                  디더링 야간 스타디움·관중석·투광등 빛줄기·잔디 스트라이프·3D 트로피 받침대·정상 빅이어 &amp; 고트(GOAT) 반짝임을 고밀도 도트 아트로 업그레이드하고, 출발선에 <strong className="text-emerald-200">내가 커스텀한 감독 도트 캐릭터와 구단 깃발</strong>이 실시간 반영됩니다.
-                </p>
-              </div>
-
-              {/* 2. Compact Profile Bar + Streamlined Quick Start Flow */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-300">
-                <div className="rounded-xl border border-slate-800 bg-[#090f19] p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    첫 화면 1줄 감독 · 구단 커스텀 바
-                  </div>
-                  <p className="leading-relaxed text-slate-400">
-                    첫 화면 슬림 프로필 바에서 감독 외형·이름·구단명·유니폼 디자인을 한 번에 커스텀하고 영구 저장합니다(싱글·멀티플레이 자동 연동 · 프리셋 6개 지원).
-                  </p>
-                </div>
-                <div className="rounded-xl border border-slate-800 bg-[#090f19] p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
-                    <Wand2 className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                    새 시즌 빠른 시작 (중복 입력 제거)
-                  </div>
-                  <p className="leading-relaxed text-slate-400">
-                    [새 시즌 시작] 클릭 시 구단·외형 입력을 생략하고 바로 <strong className="text-white">드래프트 풀 · 포메이션 · 전술 → 감독 특성 선택</strong>으로 진입합니다. 각 단계 상단 칩에서 언제든 모달 수정도 가능합니다.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v98' && (
-            <div className="space-y-3.5">
-              {/* 1. Draft Quick Lineup + UCL Preview Inline Tactics */}
-              <div className="rounded-2xl border border-emerald-500/30 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-300">
-                    <Wand2 className="h-3.5 w-3.5" />
-                    멀티리그 드래프트 [빠른 선발] &amp; UCL 프리뷰 실시간 전술 수정
-                  </span>
-                  <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
-                    방장 · 참가자 전원 지원
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
-                  <div className="rounded-xl border border-slate-800 bg-[#090f19] p-3 space-y-1">
-                    <div className="font-extrabold text-emerald-200">
-                      드래프트 원클릭 [빠른 선발]
-                    </div>
-                    <p className="leading-relaxed text-slate-400">
-                      싱글과 동일한 최적 라인업 엔진으로 11선발·5벤치를 원클릭 자동 배치하고, 중복 픽·턴 꼬임 가드와 v9.4 룰렛 포텐/시너지 프리뷰를 통일했습니다.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090f19] p-3 space-y-1">
-                    <div className="font-extrabold text-sky-200">
-                      UCL 1·2차전 프리뷰 직접 전술 정비
-                    </div>
-                    <p className="leading-relaxed text-slate-400">
-                      토너먼트 매 라운드(~강) 프리뷰에서 10종 포메이션(3-2-4-1 포함)·5대 전술·공용 피치보드 라인업을 직접 수정하고 시뮬 전 호스트에 즉시 동기화합니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* 2. Awakening Summary Fix & Dedup + Popup Queue & v9.x Parity */}
-              <div className="rounded-2xl border border-orange-500/25 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-orange-300">
-                    <Flame className="h-3.5 w-3.5" />
-                    각성 결산 반영 · 중복 팝업 차단 · 싱글 v9.x 디자인/기능 통일
-                  </span>
-                </div>
-                <ul className="space-y-1.5 text-[11px] text-slate-300">
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span>
-                      <strong className="text-white">각자 팀 결산 각성 완벽 반영:</strong> 방장·참가자 전원 결산 피치·카드·표·점수에 각성 상승 OVR, 붉은 불꽃 효과, 각성 목록이 정상 표시됩니다.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span>
-                      <strong className="text-white">각성 팝업 1회 노출 가드 &amp; 단일 팝업 큐:</strong> 시즌·선수 고유 키 기반 1회 가드로 중복 노출을 차단하고, 모든 모달이 겹치지 않고 순차 표시됩니다.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
-                    <span>
-                      <strong className="text-white">싱글 v9.x 완전 동기화:</strong> FFP 케미 페널티(-8/-14) 교정, 수석 코치·전술 노출도·시대 클래식 배지·H2H 팀 스토리까지 멀티리그 전역 통일.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v97' && (
-            <div className="space-y-4">
-              {/* Transfer Market Virtual Swap Preview Mockup */}
-              <div className="rounded-2xl border border-emerald-500/30 bg-[#0d1522] p-3.5 sm:p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-300">
-                    <ArrowLeftRight className="h-3.5 w-3.5" />
-                    이적시장 가상 교체(스왑) 시너지 프리뷰 → 제안 확정
-                  </span>
-                  <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
-                    싱글 · 클래식 FA · 멀티리그 공통
-                  </span>
-                </div>
-
-                {/* Compact Before -> After Delta Preview Bar */}
-                <div className="rounded-xl border border-slate-800 bg-[#090f19] p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                    <span className="font-bold text-slate-200">
-                      내 포메이션 피치에 임시 교체 투입
-                    </span>
-                    <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200 whitespace-nowrap">
-                      제안 확정 전 무제한 비교 · 원복 가능
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
-                    {[
-                      { label: '시너지 연결선', val: '24 → 28', delta: '+4', tone: 'text-emerald-300' },
-                      { label: '팀 케미', val: '82 → 91', delta: '+9', tone: 'text-emerald-300' },
-                      { label: '감독 궁합', val: '6 → 7명', delta: '+1 ★', tone: 'text-amber-300' },
-                      { label: '실효 OVR', val: '84.6 → 86.1', delta: '+1.5', tone: 'text-sky-300' },
-                    ].map((stat) => (
-                      <div
-                        key={stat.label}
-                        className="rounded-lg border border-slate-800/90 bg-[#0d1421] px-2 py-1.5"
-                      >
-                        <div className="text-[10px] text-slate-400 whitespace-nowrap">
-                          {stat.label}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11px] font-black text-white whitespace-nowrap">
-                          {stat.val}
-                        </div>
-                        <div className={`font-mono text-[10px] font-black ${stat.tone}`}>
-                          {stat.delta}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-slate-300">
-                    내 스쿼드 선수와 상대·클래식 선수를 클릭하면 즉시 거래되지 않고 피치 위 시너지선·케미·감독 궁합·포지션 적합도·A/M/D·현금 잔액 변화를 먼저 확인한 뒤{' '}
-                    <strong className="text-emerald-200">제안 확정</strong>으로 최종 요청합니다.
-                  </p>
-                </div>
-              </div>
-
-              {/* Awakening 100-Season Diagnostic Calibration */}
-              <div className="rounded-2xl border border-orange-500/25 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-orange-300">
-                    <Flame className="h-3.5 w-3.5" />
-                    포텐 각성 실측 진단 &amp; 저발동 병목 해소
-                  </span>
-                  <span className="rounded bg-orange-500/15 border border-orange-400/35 px-2 py-0.5 font-mono text-[10px] font-bold text-orange-200 whitespace-nowrap">
-                    시즌 0~3명 체감 최적화
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-xl border border-slate-800 bg-[#090f19] p-2.5 space-y-1">
-                    <div className="font-bold text-white">저발동 병목 원인 수정</div>
-                    <p className="text-[10.5px] leading-relaxed text-slate-300">
-                      연속 출전 과감쇠(주전 고정 시 확률 55% 증발)를 해소하고, 윙·풀백·GK의 인접 시너지 +1↑ 공명 및 UCL 토너먼트 자동진행 각성 판정 누락을 수정했습니다.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#090f19] p-2.5 space-y-1">
-                    <div className="font-bold text-white">인플레·남발 억제 원칙 유지</div>
-                    <p className="text-[10.5px] leading-relaxed text-slate-300">
-                      저활용(케미·궁합 불일치) 0% 억제, 시대별 클래식 0%, 88~89+ 극희박(×0.04 · 최대 +2), 4명+ 남발 차단은 그대로 유지됩니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'story' && (
-            <div className="space-y-4">
-              {/* Diverse Team Intro Preview */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
-                    <BookOpen className="h-3.5 w-3.5" />
-                    팀 소개 표현 다양성 대폭 확장
-                  </span>
-                  <span className="rounded bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                    9가지 시즌 정체성 분기
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-xl border border-slate-800/90 bg-[#090f19] p-2.5 space-y-1">
-                    <div className="text-[10px] font-black text-emerald-300">
-                      선수명 없는 팀·감독 정체성 서술
-                    </div>
-                    <p className="leading-relaxed text-slate-200">
-                      “특정 스타에 기대기보다 3-2-4-1 점유율 축구와 빈틈없는 로테이션으로 시즌 내내 균형을 지킨 팀이었다.”
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-800/90 bg-[#090f19] p-2.5 space-y-1">
-                    <div className="text-[10px] font-black text-sky-300">
-                      듀오·트리오 · 언더독 · 각성 군단 · 신구 조화
-                    </div>
-                    <p className="leading-relaxed text-slate-200">
-                      공격 듀오·중원 사령탑 축·철벽 수비 라인, FFP 제약 돌파, 포텐 각성 군단 등 시즌 색깔에 맞춰 매번 다른 톤으로 완성됩니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Crisis & Rebound Documentary Team Story Preview */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0d1522] p-3.5 sm:p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-rose-300">
-                    <TrendingDown className="h-3.5 w-3.5" />
-                    팀 스토리 — 부진·위기와 반등의 다큐멘터리 회고
-                  </span>
-                  <span className="rounded bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 text-[10px] font-bold text-rose-200 whitespace-nowrap">
-                    기승전결 흐름 연결
-                  </span>
-                </div>
-                <div className="space-y-2 text-[11px]">
-                  <div className="rounded-xl border border-rose-500/25 bg-rose-950/15 px-3 py-2 text-slate-200 leading-relaxed">
-                    <span className="mr-1.5 rounded bg-rose-500/25 px-1.5 py-0.5 font-mono text-[9.5px] font-black text-rose-200">
-                      16~19R · 슬럼프
-                    </span>
-                    연패·무승 늪, 강팀전 대패·역전패, 핵심 선수 부상 이탈, 전술 파훼 위기, 리그 순위 추락, 컵·UCL 조기 탈락과 준우승의 아쉬움까지 실제 시즌 로그에서 자동 포착합니다.
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    단순 사건 나열이 아니라{' '}
-                    <strong className="text-slate-200">
-                      위기·부진 → 수석 코치 합류·이적 보강·전술 변주·각성을 통한 반등(또는 끝내 넘지 못한 벽)
-                    </strong>
-                    으로 이어지는 입체적인 시즌 연대기를 완성합니다.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'ranking' && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-800 bg-[#0d1522] p-3.5 sm:p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-sky-300">
-                    <Globe className="h-3.5 w-3.5" />
-                    KST 일일 TOP 20 + 주간(월~일) TOP 10 랭킹 &amp; 5대 리그 공정성 기준
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded bg-slate-900 border border-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-400 whitespace-nowrap">
-                    <Calendar className="h-3 w-3 text-sky-400" />
-                    매주 월요일 00:00(KST) 초기화
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  {[
-                    { label: '🏆 주간 (월~일)', badge: `TOP ${GLOBAL_WEEKLY_TOP_LIMIT}`, active: true },
-                    { label: '오늘', badge: `TOP ${GLOBAL_DAILY_TOP_LIMIT}`, active: true },
-                    { label: '어제', badge: `TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`, active: false },
-                    { label: '이번 주 이전 날짜', badge: `TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} 아카이브`, active: false },
-                  ].map((tabItem) => (
-                    <div
-                      key={tabItem.label}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${
-                        tabItem.active
-                          ? 'border-sky-400/55 bg-sky-500/18 text-sky-200'
-                          : 'border-slate-800 bg-[#090f19] text-slate-400'
-                      }`}
-                    >
-                      <span>{tabItem.label}</span>
-                      <span className="rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
-                        {tabItem.badge}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <p className="text-[11px] leading-relaxed text-slate-300">
-                  당일은 <strong className="text-sky-200">일일 TOP 20</strong>으로 실시간 경쟁하고, 월요일~일요일 전체 최고 기록은{' '}
-                  <strong className="text-amber-300">주간 TOP 10</strong>으로 일주일 내내 유지됩니다(지난 날짜별{' '}
-                  <strong className="text-slate-200">TOP 3</strong> 아카이브 병행). 공정성을 위해{' '}
-                  <strong className="text-rose-300">
-                    5대 리그 풀 전체 체크 + 오늘(KST) 완료 시즌
-                  </strong>
-                  만 제출할 수 있으며, 모든 명전 기록에 완료 날짜가 표기됩니다.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'classics' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                {/* 3-2-4-1 Mini Pitch SVG */}
-                <div className="sm:col-span-5 rounded-2xl border border-slate-800 bg-[#0d1522] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black text-emerald-300">
-                      {formation3241.name} 포메이션
-                    </span>
-                    <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
-                      중원 밀도 96
-                    </span>
-                  </div>
-                  <div className="pitch-surface relative mx-auto aspect-[4/3.1] w-full max-w-[260px] overflow-hidden rounded-xl border border-emerald-500/25">
-                    <svg
-                      viewBox="0 0 100 100"
-                      className="h-full w-full"
-                      aria-label="3-2-4-1 포메이션 구조 프리뷰"
-                    >
-                      <rect x="4" y="4" width="92" height="92" rx="2" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="0.6" />
-                      <line x1="4" y1="50" x2="96" y2="50" stroke="rgba(255,255,255,0.14)" strokeWidth="0.5" />
-                      <circle cx="50" cy="50" r="11" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.5" />
-                      <rect x="28" y="31" width="44" height="30" rx="3" fill="rgba(16,185,129,0.10)" stroke="rgba(52,211,153,0.45)" strokeDasharray="2 1.5" strokeWidth="0.6" />
-                      {formation3241.links.map(([a, b]) => {
-                        const sa = formation3241.slots[a];
-                        const sb = formation3241.slots[b];
-                        if (!sa || !sb) return null;
-                        return (
-                          <line key={`${a}-${b}`} x1={sa.x} y1={sa.y} x2={sb.x} y2={sb.y} stroke="rgba(52,211,153,0.38)" strokeWidth="0.65" />
-                        );
-                      })}
-                      {formation3241.slots.map((s) => (
-                        <g key={s.index}>
-                          <circle
-                            cx={s.x}
-                            cy={s.y}
-                            r="4.2"
-                            fill="#0f172a"
-                            stroke={
-                              s.position === 'MF'
-                                ? '#34d399'
-                                : s.position === 'FW'
-                                  ? '#fbbf24'
-                                  : s.position === 'DF'
-                                    ? '#38bdf8'
-                                    : '#94a3b8'
-                            }
-                            strokeWidth="1"
-                          />
-                          <text x={s.x} y={s.y + 1.3} textAnchor="middle" fontSize="2.7" fontWeight="800" fill="#f8fafc">
-                            {s.label}
-                          </text>
-                        </g>
-                      ))}
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Era Classics Sub-Attribute Contrast */}
-                <div className="sm:col-span-7 rounded-2xl border border-slate-800 bg-[#0d1522] p-3.5 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
-                      <Crown className="h-3.5 w-3.5" />
-                      시대별 클래식(60s~10s) · 세부능력치 차별화
-                    </span>
-                    <span className="rounded bg-slate-900 border border-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-400 whitespace-nowrap">
-                      동일 OVR 92
-                    </span>
-                  </div>
-                  {previewPlayers.busquets && previewPlayers.vanDijk && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {[
-                        {
-                          player: previewPlayers.busquets,
-                          bars: [
-                            { label: 'PAS', val: previewPlayers.busquets.attrs.pas, color: 'bg-emerald-400' },
-                            { label: 'PHY', val: previewPlayers.busquets.attrs.phy, color: 'bg-amber-400/80' },
-                          ],
-                        },
-                        {
-                          player: previewPlayers.vanDijk,
-                          bars: [
-                            { label: 'PAS', val: previewPlayers.vanDijk.attrs.pas, color: 'bg-emerald-400/80' },
-                            { label: 'PHY', val: previewPlayers.vanDijk.attrs.phy, color: 'bg-rose-400' },
-                          ],
-                        },
-                      ].map(({ player, bars }) => (
-                        <div key={player.id} className="rounded-xl border border-slate-800/90 bg-[#090f19] p-2 space-y-1.5">
-                          <div className="pointer-events-none">
-                            <PlayerCard player={player} compact />
-                          </div>
-                          {bars.map((b) => (
-                            <div key={b.label} className="flex items-center gap-1.5 px-1 text-[10px]">
-                              <span className="w-6 font-mono font-bold text-slate-400">{b.label}</span>
-                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
-                                <div className={`h-full rounded-full ${b.color}`} style={{ width: `${b.val}%` }} />
-                              </div>
-                              <span className="w-5 text-right font-mono font-black text-slate-200 tabular-nums">{b.val}</span>
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
