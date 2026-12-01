@@ -29,6 +29,7 @@ import {
 } from '../engine/budgetEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { createDefaultManagerEventsState } from '../engine/conditionEngine';
+import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
 import {
   createDomesticCupState,
   didUserWinCup,
@@ -600,208 +601,13 @@ export function deduplicateSeasonWorldRosters(params: {
   userOwnedIds: ReadonlySet<string>;
   retiredPlayerIds?: readonly string[];
 }): SeasonState {
-  const { season, userOwnedIds, retiredPlayerIds = [] } = params;
-  const latestDestByPlayerId = new Map<string, string>();
-  for (const log of season.worldTransferLogs ?? []) {
-    if (!latestDestByPlayerId.has(log.playerId)) {
-      latestDestByPlayerId.set(log.playerId, log.toClubName);
-    }
-  }
-
-  type RosterSlot = {
-    scope: 'league' | 'other';
-    leagueId: LeagueId;
-    club: Club;
-    roster: Player[];
-  };
-
-  const slots: RosterSlot[] = [];
-  for (const club of season.clubs) {
-    if (club.isUser) continue;
-    const roster = season.aiRosters[club.id];
-    if (roster) slots.push({ scope: 'league', leagueId: season.leagueId, club, roster });
-  }
-  if (season.otherLeagues) {
-    for (const [lid, bg] of Object.entries(season.otherLeagues) as [
-      LeagueId,
-      OtherLeagueSeasonState | undefined,
-    ][]) {
-      if (!bg?.aiRosters) continue;
-      for (const club of bg.clubs) {
-        const roster = bg.aiRosters[club.id];
-        if (roster) slots.push({ scope: 'other', leagueId: lid, club, roster });
-      }
-    }
-  }
-
-  // Determine canonical owner clubId for every AI playerId
-  const occurrences = new Map<string, RosterSlot[]>();
-  for (const slot of slots) {
-    for (const p of slot.roster) {
-      const arr = occurrences.get(p.id);
-      if (arr) arr.push(slot);
-      else occurrences.set(p.id, [slot]);
-    }
-  }
-
-  const keepClubForPlayer = new Map<string, string>();
-  let hasAnyIssue = false;
-  for (const [pid, list] of occurrences.entries()) {
-    if (userOwnedIds.has(pid)) {
-      hasAnyIssue = true;
-      continue;
-    }
-    if (list.length <= 1) {
-      keepClubForPlayer.set(pid, list[0].club.id);
-      continue;
-    }
-    hasAnyIssue = true;
-    const loggedClubName = latestDestByPlayerId.get(pid);
-    const winner =
-      (loggedClubName
-        ? list.find((s) => s.club.name === loggedClubName)
-        : undefined) ??
-      list.find((s) => {
-        const p = s.roster.find((x) => x.id === pid);
-        return p && p.club === s.club.name;
-      }) ??
-      list[0];
-    keepClubForPlayer.set(pid, winner.club.id);
-  }
-
-  if (!hasAnyIssue && !season.ucl) return season;
-
-  const globalBlocked = collectAllWorldPlayerIds(season, [
-    ...userOwnedIds,
-    ...retiredPlayerIds,
-  ]);
-  const nextAiRosters: Record<string, Player[]> = { ...season.aiRosters };
-  let nextClubs = season.clubs;
-  const nextOtherLeagues: SeasonState['otherLeagues'] = season.otherLeagues
-    ? { ...season.otherLeagues }
-    : {};
-  let mutatedLeague = false;
-  const mutatedOther = new Set<LeagueId>();
-
-  for (const slot of slots) {
-    const badPlayers = slot.roster.filter(
-      (p) => userOwnedIds.has(p.id) || keepClubForPlayer.get(p.id) !== slot.club.id,
-    );
-    if (badPlayers.length === 0) continue;
-    let working = slot.roster.filter(
-      (p) => !userOwnedIds.has(p.id) && keepClubForPlayer.get(p.id) === slot.club.id,
-    );
-    for (const dep of badPlayers) {
-      const rep = pickReplacementForAiClub({
-        club: slot.club,
-        leagueId: slot.leagueId,
-        departedPlayer: dep,
-        currentRoster: working,
-        excludeIds: globalBlocked,
-        round: season.currentRound,
-      });
-      globalBlocked.add(rep.id);
-      working = [...working, rep];
-    }
-    const optimized = reoptimizeAiClubRoster({
-      roster: working,
-      formation: slot.club.formation,
-      managerTraitId: slot.club.manager?.traitId ?? null,
-    });
-    if (slot.scope === 'league') {
-      nextAiRosters[slot.club.id] = optimized;
-      nextClubs = nextClubs.map((c) =>
-        c.id === slot.club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
-      );
-      mutatedLeague = true;
-    } else {
-      const bg = nextOtherLeagues[slot.leagueId];
-      if (bg?.aiRosters) {
-        nextOtherLeagues[slot.leagueId] = {
-          ...bg,
-          clubs: bg.clubs.map((c) =>
-            c.id === slot.club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
-          ),
-          aiRosters: {
-            ...bg.aiRosters,
-            [slot.club.id]: optimized,
-          },
-        };
-        mutatedOther.add(slot.leagueId);
-      }
-    }
-  }
-
-  // Sync UCL AI rosters against canonical league rosters & scrub user-owned / duplicate copies
-  let nextUcl = season.ucl;
-  if (season.ucl?.aiRosters) {
-    const nextUclRosters: Record<string, Player[]> = { ...season.ucl.aiRosters };
-    let uclChanged = false;
-    const seenUclIds = new Set<string>(userOwnedIds);
-    const uclClubById = new Map(season.ucl.clubs.map((c) => [c.id, c]));
-    for (const [cid, roster] of Object.entries(season.ucl.aiRosters)) {
-      if (cid === USER_CLUB_ID) continue;
-      const canonicalLeagueRoster =
-        nextAiRosters[cid] ??
-        Object.values(nextOtherLeagues).find((bg) => bg?.aiRosters?.[cid])
-          ?.aiRosters?.[cid];
-      if (canonicalLeagueRoster) {
-        const diff =
-          canonicalLeagueRoster.length !== roster.length ||
-          canonicalLeagueRoster.some((p, i) => roster[i]?.id !== p.id);
-        if (diff) {
-          nextUclRosters[cid] = canonicalLeagueRoster;
-          uclChanged = true;
-        }
-        for (const p of nextUclRosters[cid]) seenUclIds.add(p.id);
-        continue;
-      }
-      const bad = roster.filter((p) => seenUclIds.has(p.id));
-      if (bad.length > 0) {
-        const club = uclClubById.get(cid);
-        if (club) {
-          let working = roster.filter((p) => !seenUclIds.has(p.id));
-          for (const dep of bad) {
-            const rep = pickReplacementForAiClub({
-              club,
-              leagueId: 'epl',
-              departedPlayer: dep,
-              currentRoster: working,
-              excludeIds: globalBlocked,
-              round: season.currentRound,
-            });
-            globalBlocked.add(rep.id);
-            working = [...working, rep];
-          }
-          nextUclRosters[cid] = reoptimizeAiClubRoster({
-            roster: working,
-            formation: club.formation,
-            managerTraitId: club.manager?.traitId ?? null,
-          });
-          uclChanged = true;
-        }
-      }
-      for (const p of nextUclRosters[cid]) seenUclIds.add(p.id);
-    }
-    if (uclChanged) {
-      nextUcl = {
-        ...season.ucl,
-        aiRosters: nextUclRosters,
-      };
-    }
-  }
-
-  if (!mutatedLeague && mutatedOther.size === 0 && nextUcl === season.ucl) {
-    return season;
-  }
-
-  return {
-    ...season,
-    clubs: nextClubs,
-    aiRosters: nextAiRosters,
-    otherLeagues: nextOtherLeagues,
-    ucl: nextUcl,
-  };
+  // v11.5.0: delegates to the single canonical world-uniqueness pass
+  return enforceSeasonWorldUniqueness({
+    season: params.season,
+    userOwnedIds: params.userOwnedIds,
+    retiredPlayerIds: params.retiredPlayerIds,
+    forceUclLeagueSync: true,
+  }).season;
 }
 
 /**
@@ -2803,7 +2609,11 @@ export function handleStartNextDynastySeason(
     achievementTrackers: createInitialTrackers(),
     seasonScore: null,
     legacyArchived: false,
-    departedPlayerIds: [...state.dynasty.retiredPlayerIds],
+    // v11.5.0: carry every previously displaced id forward — a player sold / released / moved in an
+    // earlier season must stay blocked from his original club's catalog pool in later seasons too.
+    departedPlayerIds: Array.from(
+      new Set([...(prevSeason.departedPlayerIds ?? []), ...state.dynasty.retiredPlayerIds]),
+    ),
     playerConditions: {},
     managerEvents: createDefaultManagerEventsState(),
     pendingInjuryAlerts: [],
