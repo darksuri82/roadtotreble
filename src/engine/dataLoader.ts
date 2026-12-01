@@ -7,6 +7,7 @@ import legendPlayersRaw from '../data/legendPlayers.json';
 import type { Club, LeagueData, LeagueId } from '../types/league';
 import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
 import { getPlayerAttributes } from './attributeEngine';
+import { stripAwakeningForOtherClub } from './awakeningEngine';
 import { getLineForSubPosition } from './positionEngine';
 
 export const ACTIVE_PLAYERS: Player[] = (activePlayersRaw as Player[]).map((p) => {
@@ -494,7 +495,7 @@ export function pickReplacementForAiClub(params: {
     !rosterIds.has(swapOutPlayer.id)
   ) {
     return {
-      ...swapOutPlayer,
+      ...stripAwakeningForOtherClub(swapOutPlayer),
       club: club.name,
       leagueId,
     };

@@ -90,13 +90,17 @@ export function getEffectiveSynergyLineCount(
 }
 
 export function isEligibleForFocusedDevelopment(
-  player: Pick<Player, 'id' | 'ovr' | 'isLegend' | 'awakening'> | null | undefined,
+  player:
+    | Pick<Player, 'id' | 'ovr' | 'isLegend' | 'awakening' | 'awakeningSpent'>
+    | null
+    | undefined,
   existingAwakenedPlayers?: Record<string, PlayerAwakeningRecord>,
 ): boolean {
   if (!player) return false;
   return (
     !player.isLegend &&
     !player.awakening &&
+    !player.awakeningSpent &&
     !existingAwakenedPlayers?.[player.id] &&
     player.ovr <= FOCUSED_DEVELOPMENT_MAX_OVR
   );
@@ -1231,7 +1235,7 @@ export function evaluatePostMatchAwakening(
   const candidates = allPlayers
     .filter((p) => {
       if (p.isLegend) return false; // Hard guard: Era Classics 0%
-      if (p.awakening || existingAwakenedPlayers[p.id]) return false;
+      if (p.awakening || p.awakeningSpent || existingAwakenedPlayers[p.id]) return false;
       if (p.ovr >= AWAKENING_OVR_HARD_CAP) return false;
       const mins = minutesByPlayerId[p.id] ?? 0;
       if (mins < 45) return false;
@@ -1756,4 +1760,60 @@ export function inferAwakeningSeasonFromSnapshots(
     }
   }
   return record;
+}
+
+// ── v11.5.0 Awakening is the user's club's system only ───────────────────────
+//
+// `player.awakening` (ember frame, upkeep discount, training-ground history, lifetime 1x lock) may only
+// sit on players the user's own training ground awakened. Other clubs' prospects grow through plain
+// offseason growth and never receive a record.
+
+/**
+ * Signature of the pre-v11.5 other-club offseason breakout record (`round: 0` league, never produced
+ * by a real match: user awakenings always carry the match round, which starts at 1).
+ */
+export function isForeignAwakeningRecord(
+  record: PlayerAwakeningRecord | null | undefined,
+): boolean {
+  return Boolean(record && record.round === 0 && record.competition === 'league');
+}
+
+/**
+ * Player as he exists at a club other than the user's: grown stats stay, the awakening record is
+ * dropped. A record the user's club created leaves `awakeningSpent` behind (lifetime lock on return);
+ * a foreign record leaves nothing, so the user may still develop him.
+ */
+export function stripAwakeningForOtherClub(player: Player): Player {
+  if (!player.awakening) return player;
+  const { awakening, ...rest } = player;
+  return isForeignAwakeningRecord(awakening) ? rest : { ...rest, awakeningSpent: true };
+}
+
+/** Roster map with every awakening record dropped (same reference when nothing changes). */
+export function stripAwakeningFromOtherClubRosters(
+  rosters: Record<string, Player[]>,
+): Record<string, Player[]> {
+  let changed = false;
+  const out: Record<string, Player[]> = {};
+  for (const [clubId, roster] of Object.entries(rosters)) {
+    if (roster.some((p) => p.awakening)) {
+      changed = true;
+      out[clubId] = roster.map(stripAwakeningForOtherClub);
+    } else {
+      out[clubId] = roster;
+    }
+  }
+  return changed ? out : rosters;
+}
+
+/**
+ * Old-save repair for a user squad member: a foreign-origin record is converted to plain grown stats
+ * (OVR/attributes untouched). Records created by the user's training ground are returned as-is.
+ */
+export function dropForeignAwakeningFromUserPlayer<T extends Pick<Player, 'awakening'>>(
+  player: T,
+): T {
+  if (!isForeignAwakeningRecord(player.awakening)) return player;
+  const { awakening: _foreign, ...rest } = player;
+  return rest as T;
 }

@@ -250,6 +250,11 @@ export interface Player {
   formerClubs?: string[];
   /** Permanent potential breakthrough growth stored strictly on cloned roster instances (never mutating static DB) */
   awakening?: PlayerAwakeningRecord;
+  /**
+   * v11.5.0: Set when a player the user's club awakened leaves for another club. The ember record is
+   * dropped there (grown stats stay) and this lock keeps the once-per-lifetime awakening rule if he returns.
+   */
+  awakeningSpent?: boolean;
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

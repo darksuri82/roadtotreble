@@ -213,7 +213,9 @@ describe('v11.0.0 Performance-Sensitive Aging, Premonition Step-Up & AI Rebuildi
       rng,
     });
 
-    expect(evo.report.worldYouthBreakouts.some((b) => b.isAiBreakout)).toBe(true);
+    // v11.5.0: breakouts need a real season behind them (no stats here) and never create awakening records
+    expect(evo.report.worldYouthBreakouts.some((b) => b.isAiBreakout)).toBe(false);
+    expect(Object.values(evo.nextUserAiRosters).flat().some((p) => p.awakening)).toBe(false);
     expect(evo.report.aiTransfers.length).toBeGreaterThan(0);
     // All AI clubs maintain >= 11 playable players
     for (const c of epl.clubs) {

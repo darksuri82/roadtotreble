@@ -20,6 +20,7 @@ import type {
 import type { Player, PlayerAttributes, Position } from '../types/player';
 import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { getPlayerAttributes } from './attributeEngine';
+import { stripAwakeningForOtherClub } from './awakeningEngine';
 import { ACTIVE_PLAYERS, pickReplacementForAiClub } from './dataLoader';
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { computePlayerMarketValueM } from './transferEngine';
@@ -210,6 +211,8 @@ export function evaluatePlayerOffseasonEvolution(params: {
   seasonStats?: PlayerSeasonStats;
   hadPremonitionUnawakened?: boolean;
   hadSevereInjury?: boolean;
+  /** Upper bound on a single offseason's OVR growth (other clubs: natural growth only) */
+  maxGrowthDelta?: number;
   rng?: () => number;
 }): {
   updatedPlayer: Player | null; // null if retired
@@ -222,6 +225,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
     seasonStats,
     hadPremonitionUnawakened = false,
     hadSevereInjury = false,
+    maxGrowthDelta,
     rng = Math.random,
   } = params;
 
@@ -515,6 +519,12 @@ export function evaluatePlayerOffseasonEvolution(params: {
     }
   }
 
+  if (maxGrowthDelta !== undefined && ovrDelta > maxGrowthDelta) {
+    ovrDelta = maxGrowthDelta;
+    phyDelta = Math.min(phyDelta, maxGrowthDelta);
+    reason = '유망주 자연 성장';
+  }
+
   // Flag players approaching certain retirement next season
   const nextEffAge = player.position === 'GK' ? newAge - 2 : newAge;
   const markRetiringNextSeason = nextEffAge >= 37 || (nextEffAge === 36 && perf.tier === 'poor');
@@ -547,6 +557,49 @@ export function evaluatePlayerOffseasonEvolution(params: {
       reason,
     },
   };
+}
+
+// ── v11.5.0 Other-club prospect breakout (rare, performance-driven; never an `awakening` record) ──
+export const OTHER_CLUB_NATURAL_GROWTH_MAX = 3;
+export const PROSPECT_BREAKOUT_MIN_POTENTIAL = 85;
+export const PROSPECT_BREAKOUT_MAX_AGE = 21;
+export const PROSPECT_BREAKOUT_MIN_APPEARANCES = 20;
+export const PROSPECT_BREAKOUT_MIN_GAIN = 4;
+export const PROSPECT_BREAKOUT_MAX_GAIN = 6;
+/** Chance that a league with a qualifying prospect actually produces its single breakout */
+export const PROSPECT_BREAKOUT_LEAGUE_CHANCE = 0.5;
+export const PROSPECT_BREAKOUT_MAX_PER_SEASON = 4;
+
+/**
+ * Scores a prospect's finished season for the rare big jump, or `null` when he does not qualify.
+ * Requires a true high-ceiling youngster (potential 85+, 21 or younger, room for +4) who was a regular
+ * and produced: high average rating, attacking points (FW/MF) or clean sheets (DF/GK).
+ */
+export function evaluateProspectBreakoutScore(
+  player: Pick<Player, 'age' | 'ovr' | 'potentialCap' | 'position' | 'isLegend'>,
+  stats: PlayerSeasonStats | undefined,
+): number | null {
+  if (player.isLegend || !stats) return null;
+  if (getPlayerAge(player) > PROSPECT_BREAKOUT_MAX_AGE) return null;
+  const potCap = getPlayerPotentialCap(player);
+  if (potCap < PROSPECT_BREAKOUT_MIN_POTENTIAL) return null;
+  if (potCap - player.ovr < PROSPECT_BREAKOUT_MIN_GAIN) return null;
+  if (stats.appearances < PROSPECT_BREAKOUT_MIN_APPEARANCES) return null;
+
+  const rating = stats.avgRating;
+  const ga = stats.goals + stats.assists;
+  const cs = stats.cleanSheets;
+  const qualifies =
+    player.position === 'FW'
+      ? rating >= 7.3 || (ga >= 20 && rating >= 7.0)
+      : player.position === 'MF'
+        ? rating >= 7.3 || (ga >= 16 && rating >= 7.0)
+        : rating >= 7.25 || (cs >= 15 && rating >= 7.0);
+  if (!qualifies) return null;
+
+  const output =
+    player.position === 'FW' || player.position === 'MF' ? ga * 0.05 : cs * 0.05;
+  return rating + output;
 }
 
 /**
@@ -744,12 +797,14 @@ export function runOffseasonWorldEvolution(params: {
   for (const roster of Object.values(params.uclExternalRosters ?? {})) {
     for (const p of roster) assignedAiIds.add(p.id);
   }
+  let worldBreakoutCount = 0;
 
   for (const bundle of allBundles) {
-    // Collect AI youth breakout candidates across this league
+    // v11.5.0: other-club prospects who earned a rare big jump through last season's real performance
     const breakoutCandidates: Array<{
       club: Club;
-      player: Player;
+      playerId: string;
+      oldOvr: number;
       score: number;
     }> = [];
 
@@ -764,6 +819,7 @@ export function runOffseasonWorldEvolution(params: {
           clubId: club.id,
           clubName: club.name,
           seasonStats: bundle.statsMap[p.id],
+          maxGrowthDelta: OTHER_CLUB_NATURAL_GROWTH_MAX,
           rng,
         });
 
@@ -775,23 +831,21 @@ export function runOffseasonWorldEvolution(params: {
           continue;
         }
 
-        nextRoster.push(updatedPlayer);
+        // Awakening is the user's club's system only: other clubs never hold a record.
+        nextRoster.push(stripAwakeningForOtherClub(updatedPlayer));
         assignedAiIds.add(updatedPlayer.id);
 
         if (change.ovrDelta >= 3 && updatedPlayer.ovr >= 80) {
           worldYouthBreakouts.push(change);
         }
 
-        // Check eligibility for AI breakout awakening (youngsters <= 22, OVR <= 84)
-        const age = getPlayerAge(updatedPlayer);
-        const st = bundle.statsMap[p.id];
-        if (!updatedPlayer.isLegend && !updatedPlayer.awakening && age <= 22 && updatedPlayer.ovr <= 84) {
-          const potGap = getPlayerPotentialCap(updatedPlayer) - updatedPlayer.ovr;
-          const formScore = st && st.appearances >= 12 ? (st.avgRating - 6.6) * 10 : 1.5;
+        const breakoutScore = evaluateProspectBreakoutScore(p, bundle.statsMap[p.id]);
+        if (breakoutScore !== null) {
           breakoutCandidates.push({
             club,
-            player: updatedPlayer,
-            score: potGap * 1.6 + formScore + (age <= 20 ? 3.5 : 0) + rng() * 4,
+            playerId: p.id,
+            oldOvr: p.ovr,
+            score: breakoutScore + rng() * 0.5,
           });
         }
       }
@@ -808,7 +862,7 @@ export function runOffseasonWorldEvolution(params: {
       );
       for (const rk of reserveWonderkids) {
         const evolvedAge = getPlayerAge(rk) + params.seasonNumberCompleted;
-        const boost = 2 + Math.floor(rng() * 4); // +2..+5 reserve surge
+        const boost = 1 + Math.floor(rng() * OTHER_CLUB_NATURAL_GROWTH_MAX); // +1..+3 natural growth
         const pot = getPlayerPotentialCap(rk);
         const newOvr = Math.min(pot, rk.ovr + boost);
         if (newOvr > rk.ovr) {
@@ -823,11 +877,6 @@ export function runOffseasonWorldEvolution(params: {
           if (promoted.ovr >= 78 && nextRoster.length < 18) {
             nextRoster.push(promoted);
             assignedAiIds.add(promoted.id);
-            breakoutCandidates.push({
-              club,
-              player: promoted,
-              score: (pot - promoted.ovr) * 1.8 + 6 + rng() * 4,
-            });
           }
         }
       }
@@ -835,63 +884,56 @@ export function runOffseasonWorldEvolution(params: {
       bundle.rosters[club.id] = nextRoster;
     }
 
-    // Trigger 2..4 AI Breakout Awakenings per league so 85..90+ young stars emerge!
+    // Rare event: at most one per league, and only when a qualifying prospect exists.
     breakoutCandidates.sort((a, b) => b.score - a.score);
-    const breakoutQuota = 2 + Math.floor(rng() * 3); // 2..4 per league
-    const triggeredIds = new Set<string>();
+    const breakoutPick = breakoutCandidates[0];
+    if (
+      breakoutPick &&
+      worldBreakoutCount < PROSPECT_BREAKOUT_MAX_PER_SEASON &&
+      rng() < PROSPECT_BREAKOUT_LEAGUE_CHANCE
+    ) {
+      const roster = bundle.rosters[breakoutPick.club.id] ?? [];
+      const idx = roster.findIndex((p) => p.id === breakoutPick.playerId);
+      const cur = idx === -1 ? null : roster[idx];
+      if (cur) {
+        const targetGain =
+          PROSPECT_BREAKOUT_MIN_GAIN +
+          Math.floor(rng() * (PROSPECT_BREAKOUT_MAX_GAIN - PROSPECT_BREAKOUT_MIN_GAIN + 1)); // +4..+6
+        const newOvr = Math.min(getPlayerPotentialCap(cur), breakoutPick.oldOvr + targetGain);
+        const totalGain = newOvr - breakoutPick.oldOvr;
+        const extraGain = newOvr - cur.ovr;
+        if (totalGain >= PROSPECT_BREAKOUT_MIN_GAIN && extraGain > 0) {
+          const boosted = applyOffseasonDeltaToPlayer({
+            player: cur,
+            newAge: getPlayerAge(cur),
+            ovrDelta: extraGain,
+            staminaDelta: 1,
+            phyDelta: extraGain,
+          });
+          roster[idx] = boosted;
+          worldBreakoutCount += 1;
 
-    for (const cand of breakoutCandidates) {
-      if (triggeredIds.size >= breakoutQuota) break;
-      if (triggeredIds.has(cand.player.id)) continue;
-      const roster = bundle.rosters[cand.club.id];
-      if (!roster) continue;
-      const idx = roster.findIndex((p) => p.id === cand.player.id);
-      if (idx === -1) continue;
-
-      const cur = roster[idx];
-      const potCap = Math.min(92, getPlayerPotentialCap(cur) + 2);
-      const gain = clamp(4 + Math.floor(rng() * 4), 4, Math.max(4, potCap - cur.ovr)); // +4..+7
-      const newOvr = Math.min(92, cur.ovr + gain);
-      const actualGain = newOvr - cur.ovr;
-      if (actualGain < 3) continue;
-
-      const boosted = applyOffseasonDeltaToPlayer({
-        player: cur,
-        newAge: getPlayerAge(cur),
-        ovrDelta: actualGain,
-        staminaDelta: 3,
-        phyDelta: actualGain,
-      });
-      const awakenedPlayer: Player = {
-        ...boosted,
-        awakening: {
-          originalOvr: cur.ovr,
-          ovrGain: actualGain,
-          round: 0,
-          competition: 'league',
-          statDeltas: [],
-        },
-      };
-      roster[idx] = awakenedPlayer;
-      triggeredIds.add(cur.id);
-
-      worldYouthBreakouts.push({
-        playerId: cur.id,
-        playerName: cur.name,
-        clubId: cand.club.id,
-        clubName: cand.club.name,
-        position: cur.position,
-        oldAge: getPlayerAge(cur) - 1,
-        newAge: getPlayerAge(cur),
-        oldOvr: cur.ovr,
-        newOvr: awakenedPlayer.ovr,
-        ovrDelta: actualGain,
-        oldStamina: cur.stamina,
-        newStamina: awakenedPlayer.stamina,
-        retired: false,
-        isAiBreakout: true,
-        reason: `유망주 잠재력 폭발 (+${actualGain} 대도약!)`,
-      });
+          const prevIdx = worldYouthBreakouts.findIndex((c) => c.playerId === cur.id);
+          if (prevIdx !== -1) worldYouthBreakouts.splice(prevIdx, 1);
+          worldYouthBreakouts.push({
+            playerId: cur.id,
+            playerName: cur.name,
+            clubId: breakoutPick.club.id,
+            clubName: breakoutPick.club.name,
+            position: cur.position,
+            oldAge: getPlayerAge(cur) - 1,
+            newAge: getPlayerAge(cur),
+            oldOvr: breakoutPick.oldOvr,
+            newOvr: boosted.ovr,
+            ovrDelta: boosted.ovr - breakoutPick.oldOvr,
+            oldStamina: cur.stamina,
+            newStamina: boosted.stamina,
+            retired: false,
+            isAiBreakout: true,
+            reason: `직전 시즌 맹활약 · 폭풍 성장 (+${boosted.ovr - breakoutPick.oldOvr})`,
+          });
+        }
+      }
     }
 
     // Replenish any depleted AI club rosters back to at least 11 playable players
@@ -1104,10 +1146,11 @@ export function runOffseasonWorldEvolution(params: {
           player: p,
           clubId: cid,
           clubName: p.club,
+          maxGrowthDelta: OTHER_CLUB_NATURAL_GROWTH_MAX,
           rng,
         });
         if (updatedPlayer) {
-          nextR.push(updatedPlayer);
+          nextR.push(stripAwakeningForOtherClub(updatedPlayer));
         } else {
           retiredSet.add(p.id);
         }
