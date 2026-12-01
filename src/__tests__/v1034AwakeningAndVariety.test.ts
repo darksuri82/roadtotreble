@@ -389,7 +389,7 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     expect(PRESS_CONFERENCE_EVENTS.length).toBe(50);
     expect(LOCKER_ROOM_EVENTS.length).toBe(50);
     expect(ALL_MANAGER_EVENTS.length).toBe(100);
-    expect(Object.keys(SCENE_META).length).toBe(14);
+    expect(Object.keys(SCENE_META).length).toBe(22);
 
     const mappedScenes = new Set<ManagerEventSceneId>();
     for (const ev of ALL_MANAGER_EVENTS) {
