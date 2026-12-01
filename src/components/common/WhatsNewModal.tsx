@@ -52,7 +52,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -111,7 +111,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1140', label: '💼 구단 재정 · 티켓 수익 · 스폰서 경영', badge: '11.4.0', icon: Briefcase },
+  { id: 'v1140', label: '💼 구단 재정 · 티켓 수익 · 세이브 안정화', badge: '11.4.1', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
@@ -257,14 +257,28 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1140' && (
             <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/20 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Shield className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.4.1 세이브 용량 대폭 경량화 &amp; 새로고침 롤백 방지 강화
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    v11.4.1 HOTFIX
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  시즌 후반·UCL·2~3시즌 왕조에서 브라우저 저장 용량 한도(5MB) 초과로 저장이 누락되어 새로고침 시 직전 라운드로 되돌아가던 오류를 수정했습니다. AI 중복 통계·타 리그 컵 데이터를 대폭 압축하고 <strong className="text-emerald-200">3단계 초경량 긴급 폴백</strong>을 추가해 명예의 전당·스토리 세이브와 공존해도 안정적으로 즉시 저장됩니다.
+                </p>
+              </div>
               <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
                     <Briefcase className="h-3 w-3 text-amber-300 shrink-0" />
                     v11.4.0 구단 재정 경제 대개편 · 티켓 흥행 · 스폰서 경영 15종
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW UPDATE
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.4.0
                   </span>
                 </div>
                 <PixelEventSceneBanner

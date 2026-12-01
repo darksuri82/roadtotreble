@@ -9347,12 +9347,40 @@ function hydrateDynastyExternalRosters(
   return out;
 }
 
+function stripRedundantSingleClubAiStints(
+  st: PlayerSeasonStats,
+): PlayerSeasonStats {
+  if (st.isUserTeam) return st;
+  if (st.transferHistory && st.transferHistory.length > 0) return st;
+  const stintKeys = st.clubStints ? Object.keys(st.clubStints) : [];
+  if (stintKeys.length > 1) return st;
+  if (stintKeys.length === 1 && stintKeys[0] !== st.teamId) return st;
+  const regKeys = st.registeredCompetitionsByClub
+    ? Object.keys(st.registeredCompetitionsByClub)
+    : [];
+  const stripReg =
+    regKeys.length === 0 || (regKeys.length === 1 && regKeys[0] === st.teamId);
+  if (!st.clubStints && (!st.registeredCompetitionsByClub || !stripReg)) {
+    return st;
+  }
+  const {
+    clubStints: _droppedStints,
+    registeredCompetitionsByClub: droppedReg,
+    ...rest
+  } = st;
+  return stripReg || !droppedReg
+    ? rest
+    : { ...rest, registeredCompetitionsByClub: droppedReg };
+}
+
 function compactPlayerStatsMapForStorage(
   map: Record<string, PlayerSeasonStats> | undefined,
   pruneZeroContributionAi = false,
+  maxAiEntries?: number,
 ): Record<string, PlayerSeasonStats> {
   if (!map) return {};
   const out: Record<string, PlayerSeasonStats> = {};
+  const aiCandidates: [string, PlayerSeasonStats, number][] = [];
   for (const [id, st] of Object.entries(map)) {
     if (st.isUserTeam) {
       out[id] = st;
@@ -9375,7 +9403,21 @@ function compactPlayerStatsMapForStorage(
     ) {
       continue;
     }
-    out[id] = st;
+    const compactEntry = stripRedundantSingleClubAiStints(st);
+    if (maxAiEntries !== undefined) {
+      const score =
+        st.goals * 4 + st.assists * 3 + st.cleanSheets * 3 + st.avgRating;
+      aiCandidates.push([id, compactEntry, score]);
+    } else {
+      out[id] = compactEntry;
+    }
+  }
+  if (maxAiEntries !== undefined) {
+    aiCandidates.sort((a, b) => b[2] - a[2]);
+    for (let i = 0; i < Math.min(maxAiEntries, aiCandidates.length); i += 1) {
+      const [id, entry] = aiCandidates[i];
+      out[id] = entry;
+    }
   }
   return out;
 }
@@ -9383,12 +9425,22 @@ function compactPlayerStatsMapForStorage(
 function compactConditionsForLocalStorage(
   map: PlayerConditionMap | undefined,
   userSquadIds: Set<string>,
+  activeLeaguePlayerIds?: Set<string>,
+  dropNonInjuredAi = false,
 ): PlayerConditionMap {
   const base = compactConditionMapForStorage(map);
   const out: PlayerConditionMap = {};
   for (const [id, c] of Object.entries(base)) {
-    // Preserve full condition state for user squad; for AI players only persist active injury or non-neutral morale
-    if (userSquadIds.has(id) || c.injury !== null || c.morale !== 0) {
+    if (userSquadIds.has(id) || c.injury !== null) {
+      out[id] = c;
+      continue;
+    }
+    if (dropNonInjuredAi) continue;
+    // For non-injured AI players, only persist non-neutral morale for active league / UCL rosters
+    if (
+      c.morale !== 0 &&
+      (!activeLeaguePlayerIds || activeLeaguePlayerIds.has(id))
+    ) {
       out[id] = c;
     }
   }
@@ -9420,6 +9472,7 @@ function compactMatchResultForStorage(
 
 function compactCupForLocalStorage(
   cup: SeasonState['cup'],
+  compactUserNodes = false,
 ): SeasonState['cup'] {
   if (!cup) return cup;
   const compactNodes = (nodes: typeof cup.rounds.r16) =>
@@ -9427,10 +9480,12 @@ function compactCupForLocalStorage(
       if (!node.result) return node;
       const isUserNode =
         node.homeTeamId === USER_CLUB_ID || node.awayTeamId === USER_CLUB_ID;
-      if (isUserNode) return node;
+      if (isUserNode && !compactUserNodes) return node;
       return {
         ...node,
-        result: compactMatchResultForStorage(node.result),
+        result: compactMatchResultForStorage(node.result, {
+          keepGoalEventsOnly: isUserNode,
+        }),
       };
     });
   return {
@@ -9447,17 +9502,30 @@ function compactCupForLocalStorage(
 function compactUclForLocalStorage(
   ucl: SeasonState['ucl'],
   preserveDynastyDeltas = false,
+  compactUserTies = false,
 ): SeasonState['ucl'] {
   if (!ucl) return ucl;
   const compactTies = (ties: typeof ucl.ties.r16) =>
     ties.map((tie) => {
       const isUserTie =
         tie.teamAId === USER_CLUB_ID || tie.teamBId === USER_CLUB_ID;
-      if (isUserTie) return tie;
+      if (isUserTie && !compactUserTies) return tie;
       return {
         ...tie,
-        ...(tie.leg1 ? { leg1: compactMatchResultForStorage(tie.leg1) } : {}),
-        ...(tie.leg2 ? { leg2: compactMatchResultForStorage(tie.leg2) } : {}),
+        ...(tie.leg1
+          ? {
+              leg1: compactMatchResultForStorage(tie.leg1, {
+                keepGoalEventsOnly: isUserTie,
+              }),
+            }
+          : {}),
+        ...(tie.leg2
+          ? {
+              leg2: compactMatchResultForStorage(tie.leg2, {
+                keepGoalEventsOnly: isUserTie,
+              }),
+            }
+          : {}),
       };
     });
   return {
@@ -9487,9 +9555,13 @@ function compactUclForLocalStorage(
 function compactOtherLeaguesForLocalStorage(
   otherLeagues: SeasonState['otherLeagues'],
   preserveDynastyDeltas = false,
+  aggressive = false,
+  emergency = false,
 ): SeasonState['otherLeagues'] {
   if (!otherLeagues) return otherLeagues;
   const out: SeasonState['otherLeagues'] = {};
+  const leagueStatsCap = emergency ? 20 : aggressive ? 45 : 80;
+  const cupStatsCap = emergency ? 10 : aggressive ? 20 : 35;
   for (const [lid, lg] of Object.entries(otherLeagues) as [
     LeagueId,
     SeasonState['otherLeagues'][LeagueId],
@@ -9499,8 +9571,17 @@ function compactOtherLeaguesForLocalStorage(
       ...lg,
       aiRosters: compactRosterMapForStorage(lg.aiRosters, preserveDynastyDeltas),
       fixtures: lg.fixtures.filter((f) => !f.played),
-      playerStats: compactPlayerStatsMapForStorage(lg.playerStats, true),
-      cupPlayerStats: compactPlayerStatsMapForStorage(lg.cupPlayerStats, true),
+      ...(lg.cup ? { cup: compactCupForLocalStorage(lg.cup, true) } : {}),
+      playerStats: compactPlayerStatsMapForStorage(
+        lg.playerStats,
+        true,
+        leagueStatsCap,
+      ),
+      cupPlayerStats: compactPlayerStatsMapForStorage(
+        lg.cupPlayerStats,
+        true,
+        cupStatsCap,
+      ),
     };
   }
   return out;
@@ -9508,17 +9589,18 @@ function compactOtherLeaguesForLocalStorage(
 
 /**
  * Compacts GameState for localStorage persistence so a full 38R + 4-league + Cup + UCL
- * season stays well under the 5MB browser quota (preventing silent QuotaExceededError
+ * 3-season dynasty stays well under the 5MB browser quota (preventing silent QuotaExceededError
  * save failures that previously rolled users back to earlier rounds on refresh).
  * Deliberately preserves in-progress `liveHalftime` (including `streamAutoMode`) so
  * refreshing mid-match can NEVER cancel a losing match.
  */
 export function compactGameStateForStorage(
   state: GameState,
-  options?: { aggressive?: boolean },
+  options?: { aggressive?: boolean; emergency?: boolean },
 ): GameState {
   if (!state.season) return state;
-  const aggressive = Boolean(options?.aggressive);
+  const aggressive = Boolean(options?.aggressive || options?.emergency);
+  const emergency = Boolean(options?.emergency);
   const season = state.season;
   const userSquadIds = getAllSquadIds(state.starters, state.bench);
   const preserveDynastyDeltas = Boolean(
@@ -9526,19 +9608,40 @@ export function compactGameStateForStorage(
       (state.dynasty?.currentSeasonNumber ?? 1) >= 2,
   );
 
+  const activeLeaguePlayerIds = new Set<string>();
+  for (const list of Object.values(season.aiRosters ?? {})) {
+    for (const p of list) activeLeaguePlayerIds.add(p.id);
+  }
+  if (season.ucl?.aiRosters) {
+    for (const list of Object.values(season.ucl.aiRosters)) {
+      for (const p of list) activeLeaguePlayerIds.add(p.id);
+    }
+  }
+
   const compactUserHistory = (history: MatchResult[]) => {
-    const keepFullCount = aggressive ? 2 : 6;
+    const keepFullCount = emergency ? 0 : aggressive ? 2 : 6;
     if (history.length <= keepFullCount) return history;
     const cutoff = history.length - keepFullCount;
     return history.map((m, idx) =>
       idx < cutoff
         ? compactMatchResultForStorage(m, {
-            keepGoalEventsOnly: true,
+            keepGoalEventsOnly: !emergency || idx >= history.length - 5,
             keepPlayerRatings: false,
           })
         : m,
     );
   };
+
+  const compactedNewsFeed =
+    emergency && season.newsFeed
+      ? {
+          ...season.newsFeed,
+          items: season.newsFeed.items.slice(0, 6),
+          ...(season.newsFeed.communityPosts
+            ? { communityPosts: season.newsFeed.communityPosts.slice(0, 4) }
+            : {}),
+        }
+      : season.newsFeed;
 
   const sanitizedSeason: SeasonState = {
     ...season,
@@ -9557,20 +9660,45 @@ export function compactGameStateForStorage(
     otherLeagues: compactOtherLeaguesForLocalStorage(
       season.otherLeagues,
       preserveDynastyDeltas,
+      aggressive,
+      emergency,
     ),
-    allPlayerStats: compactPlayerStatsMapForStorage(season.allPlayerStats, aggressive),
-    cup: compactCupForLocalStorage(season.cup),
-    cupPlayerStats: compactPlayerStatsMapForStorage(season.cupPlayerStats, true),
-    ucl: compactUclForLocalStorage(season.ucl, preserveDynastyDeltas),
-    uclPlayerStats: compactPlayerStatsMapForStorage(season.uclPlayerStats, true),
+    allPlayerStats: compactPlayerStatsMapForStorage(
+      season.allPlayerStats,
+      aggressive,
+      emergency ? 40 : undefined,
+    ),
+    cup: compactCupForLocalStorage(season.cup, emergency),
+    cupPlayerStats: compactPlayerStatsMapForStorage(
+      season.cupPlayerStats,
+      true,
+      emergency ? 20 : undefined,
+    ),
+    ucl: compactUclForLocalStorage(season.ucl, preserveDynastyDeltas, emergency),
+    uclPlayerStats: compactPlayerStatsMapForStorage(
+      season.uclPlayerStats,
+      true,
+      emergency ? 35 : aggressive ? 100 : undefined,
+    ),
     userMatchHistory: compactUserHistory(season.userMatchHistory),
     userCupMatchHistory: compactUserHistory(season.userCupMatchHistory),
     userUclMatchHistory: compactUserHistory(season.userUclMatchHistory),
+    ...(emergency && season.lastUserMatch
+      ? {
+          lastUserMatch: compactMatchResultForStorage(season.lastUserMatch, {
+            keepGoalEventsOnly: true,
+            keepPlayerRatings: true,
+          }),
+        }
+      : {}),
+    ...(compactedNewsFeed ? { newsFeed: compactedNewsFeed } : {}),
     ...(season.playerConditions
       ? {
           playerConditions: compactConditionsForLocalStorage(
             season.playerConditions,
             userSquadIds,
+            activeLeaguePlayerIds,
+            aggressive,
           ),
         }
       : {}),
@@ -9609,21 +9737,28 @@ export function persistGameStateToStorage(state: GameState): boolean {
     return true;
   }
   const targetKey = state.storyMode ? STORY_ACTIVE_SAVE_KEY : GAME_STORAGE_KEY;
+  const storage = window.localStorage;
+  if (!storage) return false;
   try {
-    const storage = window.localStorage;
-    if (!storage) return false;
     const compact = compactGameStateForStorage(state);
     storage.setItem(targetKey, JSON.stringify(compact));
     return true;
   } catch {
     try {
-      const storage = window.localStorage;
-      if (!storage) return false;
       const aggressive = compactGameStateForStorage(state, { aggressive: true });
       storage.setItem(targetKey, JSON.stringify(aggressive));
       return true;
     } catch {
-      return false;
+      try {
+        const emergency = compactGameStateForStorage(state, {
+          aggressive: true,
+          emergency: true,
+        });
+        storage.setItem(targetKey, JSON.stringify(emergency));
+        return true;
+      } catch {
+        return false;
+      }
     }
   }
 }

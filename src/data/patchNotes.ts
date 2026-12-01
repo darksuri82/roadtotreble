@@ -12,15 +12,33 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.4.0';
+export const CURRENT_APP_VERSION = 'v11.4.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.4.1',
+    codename: '세이브 용량 대폭 경량화 · 3단계 쿼터 폴백 & 새로고침 롤백(무한 리트라이) 재발 차단',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '시즌 후반부·UCL·2~3시즌 왕조 진행 중 직렬화 용량이 브라우저 localStorage 5MB 한도를 초과해 저장이 조용히 실패하면서 새로고침 시 직전 라운드로 롤백되던 문제를 근본 수정했습니다.',
+    sections: [
+      {
+        category: '세이브 직렬화 경량화 & 3단계 쿼터 보호 (`GameContext.tsx`, `v817AntiExploitAndPersistence.test.ts`)',
+        items: [
+          '**단일 구단 AI 통계 3중 중복 제거**: 이적 이력이 없는 단일 구단 AI 선수의 `PlayerSeasonStats` 내부 중복 `clubStints`·`registeredCompetitionsByClub`를 저장 시 제거(유저 선수·이적 선수는 100% 보존, 로드 시 기존 정규화로 무손실 복원)해 전체 세이브 용량을 5.16~5.30MB → 2.5MB 미만으로 대폭 감축했습니다.',
+          '**타 리그 컵/통계·컨디션 정리**: `otherLeagues` 자국 컵 경기 이벤트 원본 압축, 타 리그 AI 통계 상위권 유지 및 비부상 타 리그 AI 사기 엔트리 정리로 시즌 후반·3시즌 왕조에서도 여유 용량을 확보했습니다.',
+          '**3단계 초경량 긴급 폴백 (`emergency`)**: 명예의 전당·스토리 세이브가 공존해 남은 브라우저 쿼터가 1.2MB 수준으로 좁아진 환경에서도 `compact → aggressive → emergency` 순으로 자동 폴백 저장해 `QuotaExceededError`로 인한 새로고침 롤백(세이브 스컴)을 원천 차단했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.4.0',
     codename:
       '구단 재정 경제 대개편 · 티켓·관중 흥행 수익 · 스폰서/경영 팝업 15종(이연 정산) & 고밀도 도트 8씬 · 팬심 이탈 & 뉴스/팀스토리 다양화',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '3시즌 왕조 오프시즌에서 재계약·매각·여름 영입을 전략적으로 선택할 수 있도록 ① 대회 상금 상향(리그·컵·UCL 리그 페이즈+토너먼트), ② 홈 구장 티켓·관중 흥행 수익(€10~40M + 과도한 이적 회전·핵심 라인 해체 시 팬 이탈 감액), ③ 시즌 중 구단 경영·스폰서·투자 선택지 15종(기존 이벤트 비율 대체 · 시즌 종료 후 이연 정산 · 360×144 고밀도 도트 8씬)의 3대 수익 축을 구축하고, 뉴스·해축 커뮤·팀 스토리 문장을 대폭 다양화했습니다.',
     sections: [

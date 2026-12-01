@@ -5,6 +5,18 @@
 
 ---
 
+## v11.4.1 — 세이브 용량 대폭 경량화 · 3단계 쿼터 폴백 & 새로고침 롤백(무한 리트라이) 재발 차단
+
+- **원인**: 시즌 후반부(38R)·UCL·2~3시즌 왕조에서 `PlayerSeasonStats` 내부 AI `clubStints`/`byCompetition` 3중 중복과 전 리그 AI `playerConditions` 누적으로 직렬화 크기가 **5.16~5.30MB UTF-16**에 도달해 브라우저 `localStorage` 5MB 한도(`QuotaExceededError`)로 저장이 조용히 실패하면서 새로고침 시 직전 라운드로 롤백되던 문제를 수정했습니다.
+- **세이브 압축 강화 (`GameContext.tsx`)**:
+  - `stripRedundantSingleClubAiStints`: 단일 구단 비이적 AI 선수의 중복 `clubStints`·`registeredCompetitionsByClub` 제거 (유저 선수·이적 선수는 완전 보존, 로드 시 `normalizeLegacyPlayerStatsMap`으로 무손실 복원).
+  - `compactOtherLeaguesForLocalStorage`: 타 리그 `cup` 이벤트 원본 압축 및 타 리그 AI 통계 상한 조정.
+  - `compactConditionsForLocalStorage`: 유저 스쿼드·부상 AI 완전 보존, 비부상 타 리그 AI 사기 엔트리 정리.
+  - `persistGameStateToStorage`: `compact → aggressive → emergency` 3단계 폴백 추가(잔여 쿼터 1.2MB 환경에서도 저장 보장).
+- **테스트**: `src/__tests__/v817AntiExploitAndPersistence.test.ts` — 실제 38R 완주 검증(기존 중간 팝업 정지 보완) + 1.2MB 쿼터 모킹 3단계 폴백 회귀 테스트 추가.
+
+---
+
 ## v11.4.0 — 구단 재정 경제 대개편 · 티켓/관중 흥행 수익 · 구단 경영/스폰서 팝업 15종(이연 정산) & 고밀도 도트 8씬 · 뉴스/팀스토리 다양화
 
 - **1. 대회 상금 상향 & 오프시즌 정산 밸런스 재조정 (`offseasonEngine.ts`, `OffseasonWizard.tsx`, `types/dynasty.ts`)**:
