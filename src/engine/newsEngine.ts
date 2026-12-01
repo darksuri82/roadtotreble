@@ -41,6 +41,7 @@ import type {
 import type {
   AwakeningPremonitionRecord,
   FormationId,
+  OtherLeagueSeasonState,
   TacticalAdaptationState,
   TransferHistoryEntry,
 } from '../types/game';
@@ -54,6 +55,7 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, Position } from '../types/player';
+import type { UclKnockoutTie, UclTournamentState } from '../types/ucl';
 import {
   buildTitleRaceStories,
   createUsedTemplateTracker,
@@ -197,6 +199,50 @@ export interface GenerateRoundNewsParams {
   seasonTurnoverCount?: number;
   /** v11.4.0: Departed original/core players for severe fan-exodus news */
   departedCorePlayers?: DepartedCorePlayerRecord[];
+  /** v11.4.2: Active UCL tournament state for full knockout/final/big-match UCL news */
+  ucl?: UclTournamentState | null;
+  /** v11.4.2: Background Big-5 leagues for verifying a player's current actual club before reporting */
+  otherLeagues?: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+}
+
+/**
+ * Computes a monotonically advancing step number for UCL news generation so that
+ * League Phase (1..8), Playoff (9..10), R16 (11..12), QF (13..14), SF (15..16),
+ * Final preview (17), and Final completion (18) each trigger fresh news cleanly.
+ */
+export function computeUclNewsStep(ucl: UclTournamentState | null | undefined): number {
+  if (!ucl) return 0;
+  const lp = Math.max(0, ucl.leaguePhaseRound ?? 0);
+  if (ucl.stage === 'special_transfer' || ucl.stage === 'league_phase') {
+    return lp;
+  }
+  const countPlayedLegs = (ties: readonly UclKnockoutTie[] | undefined): number => {
+    if (!ties || ties.length === 0) return 0;
+    const anyLeg1 = ties.some((t) => Boolean(t.leg1));
+    const anyLeg2 = ties.some((t) => Boolean(t.leg2));
+    return (anyLeg1 ? 1 : 0) + (anyLeg2 ? 1 : 0);
+  };
+  const poSteps = countPlayedLegs(ucl.ties?.playoff);
+  const r16Steps = countPlayedLegs(ucl.ties?.r16);
+  const qfSteps = countPlayedLegs(ucl.ties?.qf);
+  const sfSteps = countPlayedLegs(ucl.ties?.sf);
+  const finalTie = ucl.ties?.final?.[0];
+  if (ucl.completed || finalTie?.leg1) {
+    return 18;
+  }
+  if (ucl.stage === 'final' && finalTie) {
+    return 17;
+  }
+  const koSum = poSteps + r16Steps + qfSteps + sfSteps;
+  const stageFloor =
+    ucl.stage === 'sf'
+      ? 14
+      : ucl.stage === 'qf'
+        ? 12
+        : ucl.stage === 'r16'
+          ? 10
+          : 8;
+  return Math.max(lp, stageFloor + Math.min(2, koSum), 8 + koSum);
 }
 
 /**
@@ -242,6 +288,8 @@ export function generateRoundNewsFeed(
     pendingCommercialNews = [],
     seasonTurnoverCount = 0,
     departedCorePlayers = [],
+    ucl = null,
+    otherLeagues,
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -362,17 +410,51 @@ export function generateRoundNewsFeed(
   const nearTransferWindow =
     competition === 'league' && nextWinRound !== null && nextWinRound - round <= 3;
 
+  // v11.4.2: Build ground-truth current club lookup across user squad + league + otherLeagues
+  // so stale transfer / betrayal logs NEVER report a player under an outdated club name.
+  const actualClubNameByPlayerId = new Map<string, string>();
+  for (const p of validSquad) {
+    actualClubNameByPlayerId.set(p.id, userClubName);
+  }
+  for (const [cid, roster] of Object.entries(aiRosters)) {
+    const club = clubsById.get(cid);
+    if (!club || club.isUser) continue;
+    for (const p of roster) {
+      if (!actualClubNameByPlayerId.has(p.id)) {
+        actualClubNameByPlayerId.set(p.id, club.name);
+      }
+    }
+  }
+  if (otherLeagues) {
+    for (const bg of Object.values(otherLeagues)) {
+      if (!bg?.aiRosters) continue;
+      const bgClubs = new Map(bg.clubs.map((c) => [c.id, c.name]));
+      for (const [cid, roster] of Object.entries(bg.aiRosters)) {
+        const cname = bgClubs.get(cid);
+        if (!cname) continue;
+        for (const p of roster) {
+          if (!actualClubNameByPlayerId.has(p.id)) {
+            actualClubNameByPlayerId.set(p.id, cname);
+          }
+        }
+      }
+    }
+  }
+
   const slumpThreshold = Math.max(10, Math.ceil(standings.length * 0.55));
-  const slumpingAceClubs = standings
-    .map((row, idx) => ({ row, rank: idx + 1 }))
-    .filter(({ row, rank }) => !row.isUser && rank >= slumpThreshold)
-    .map(({ row, rank }) => {
-      const roster = aiRosters[row.teamId] ?? [];
-      const coreIds = getClubCoreAceIds(roster);
-      const ace = roster.find((p) => coreIds.has(p.id));
-      return ace ? { clubName: row.teamName, rank, ace } : null;
-    })
-    .filter((x): x is { clubName: string; rank: number; ace: Player } => Boolean(x));
+  const slumpingAceClubs =
+    competition === 'league' && round >= 7
+      ? standings
+          .map((row, idx) => ({ row, rank: idx + 1 }))
+          .filter(({ row, rank }) => !row.isUser && rank >= slumpThreshold)
+          .map(({ row, rank }) => {
+            const roster = aiRosters[row.teamId] ?? [];
+            const coreIds = getClubCoreAceIds(roster);
+            const ace = roster.find((p) => coreIds.has(p.id));
+            return ace ? { clubName: row.teamName, rank, ace } : null;
+          })
+          .filter((x): x is { clubName: string; rank: number; ace: Player } => Boolean(x))
+      : [];
 
   const exposure = evaluateTacticalExposure({
     history: tacticalAdaptation?.history ?? [],
@@ -415,34 +497,38 @@ export function generateRoundNewsFeed(
       it.visualMeta?.kind === 'rival_betrayal' &&
       Math.abs(round - it.round) <= 6,
   );
-  const unseenBetrayal = hasRecentBetrayalNews
-    ? undefined
-    : rivalBetrayalEvents.find((ev) => {
-        if (allSeenNewsTopicKeys.has(`betrayal-${ev.id}`)) return false;
-        if (
-          !isWorthyRivalBetrayal({
-            playerOvr: ev.ovr,
-            formerRecord: ev.formerRecord,
-            transferKind: ev.transferKind,
-          })
-        ) {
-          return false;
-        }
-        // Re-verify domestic club against strict rival rule so older saves with mid-table clubs never trigger
-        const matchedDomesticClub = clubs.find((c) => c.name === ev.toClubName);
-        if (
-          matchedDomesticClub &&
-          !isRivalClub({
-            club: matchedDomesticClub,
-            clubLeagueId: leagueId,
-            userLeagueId: leagueId,
-            userLeagueStandings: standings,
-          })
-        ) {
-          return false;
-        }
-        return true;
-      });
+  const unseenBetrayal =
+    hasRecentBetrayalNews || competition !== 'league'
+      ? undefined
+      : rivalBetrayalEvents.find((ev) => {
+          if (allSeenNewsTopicKeys.has(`betrayal-${ev.id}`)) return false;
+          // Verify player is STILL actually at ev.toClubName (not re-transferred or re-signed)
+          const actualClub = actualClubNameByPlayerId.get(ev.playerId);
+          if (actualClub && actualClub !== ev.toClubName) return false;
+          if (
+            !isWorthyRivalBetrayal({
+              playerOvr: ev.ovr,
+              formerRecord: ev.formerRecord,
+              transferKind: ev.transferKind,
+            })
+          ) {
+            return false;
+          }
+          // Re-verify domestic club against strict rival rule so older saves with mid-table clubs never trigger
+          const matchedDomesticClub = clubs.find((c) => c.name === ev.toClubName);
+          if (
+            matchedDomesticClub &&
+            !isRivalClub({
+              club: matchedDomesticClub,
+              clubLeagueId: leagueId,
+              userLeagueId: leagueId,
+              userLeagueStandings: standings,
+            })
+          ) {
+            return false;
+          }
+          return true;
+        });
   if (unseenBetrayal) {
     const rec = unseenBetrayal.formerRecord;
     const topicKey = `betrayal-${unseenBetrayal.id}`;
@@ -681,13 +767,22 @@ export function generateRoundNewsFeed(
         }),
       );
     }
-  } else if (recentAiTransfers.length > 0) {
-    const unseenBigMove = recentAiTransfers.find(
-      (t) => t.ovr >= 82 && !allSeenNewsTopicKeys.has(`world-trade-${t.playerId}-${t.toClubName}`),
-    );
-    const shouldBroadcast =
-      Boolean(unseenBigMove) &&
-      (round <= 3 || completedWindows.length > 0 || round % 4 === 0);
+  } else if (competition === 'league' && recentAiTransfers.length > 0) {
+    const unseenBigMove = recentAiTransfers.find((t) => {
+      if (t.ovr < 82) return false;
+      if (allSeenNewsTopicKeys.has(`world-trade-${t.playerId}-${t.toClubName}`)) {
+        return false;
+      }
+      // Verify the player is STILL actually at t.toClubName (not moved again or signed by user)
+      const actualClub = actualClubNameByPlayerId.get(t.playerId);
+      if (actualClub && actualClub !== t.toClubName) return false;
+      // Only report genuinely fresh transfers (opening 3 rounds for offseason, or within 3 rounds of mid-season deal)
+      const moveRound = t.round ?? 0;
+      const isTimely =
+        moveRound <= 0 ? round <= 3 : round >= moveRound && round - moveRound <= 3;
+      return isTimely;
+    });
+    const shouldBroadcast = Boolean(unseenBigMove);
 
     if (shouldBroadcast && unseenBigMove) {
       const topicKey = `world-trade-${unseenBigMove.playerId}-${unseenBigMove.toClubName}`;
@@ -939,7 +1034,14 @@ export function generateRoundNewsFeed(
           .map((p) => ({ clubName: club.name, clubColor: club.primaryColor, player: p }));
       });
 
-    if (ourTopScorer && ourTopScorer.st!.goals >= 6 && round % 3 === 0 && !recentNewsTopicKeys.has(`gold-${ourTopScorer.p.id}`)) {
+    if (
+      competition === 'league' &&
+      round >= 10 &&
+      ourTopScorer &&
+      ourTopScorer.st!.goals >= 7 &&
+      round % 3 === 0 &&
+      !recentNewsTopicKeys.has(`gold-${ourTopScorer.p.id}`)
+    ) {
       const [h1, h2] = pickDistinctHandles(`${genKey}-gold`, 2);
       newItems.push({
         id: `${genKey}-golden-race`,
@@ -976,7 +1078,7 @@ export function generateRoundNewsFeed(
           },
         ],
       });
-    } else if (retiringStars.length > 0 && round % 4 === 0) {
+    } else if (competition === 'league' && round >= 16 && retiringStars.length > 0 && round % 4 === 0) {
       const vet = pick(retiringStars, `${genKey}-ret`);
       const topicKey = `retire-${vet.player.id}`;
       if (!recentNewsTopicKeys.has(topicKey)) {
@@ -1236,6 +1338,321 @@ export function generateRoundNewsFeed(
     });
   }
 
+  // ── D2) v11.4.2 DEDICATED UCL COVERAGE (Final Preview / Final Result / Knockouts / Big-Club Nights) ──
+  const isUclComp = competition === 'ucl';
+  let handledByUclSpecial = false;
+  if (isUclComp && ucl) {
+    const UCL_KO_STAGE_LABEL: Record<string, string> = {
+      playoff: 'UCL 플레이오프',
+      r16: 'UCL 16강',
+      qf: 'UCL 8강',
+      sf: 'UCL 4강',
+      final: 'UCL 결승',
+    };
+    const uclClubStrength = (cid: string): number => {
+      const c = clubsById.get(cid);
+      return c ? (c.att + c.mid + c.def) / 3 : 80;
+    };
+
+    const finalTie = ucl.ties?.final?.[0];
+    const userInFinal =
+      finalTie &&
+      (finalTie.teamAId === USER_CLUB_ID || finalTie.teamBId === USER_CLUB_ID);
+
+    // (1) UCL FINAL RESULT (Completed!)
+    if (userInFinal && finalTie.leg1 && !allSeenNewsTopicKeys.has(`ucl-final-res-s${seasonNumber}`)) {
+      const finOppId =
+        finalTie.teamAId === USER_CLUB_ID ? finalTie.teamBId : finalTie.teamAId;
+      const finOppName = clubsById.get(finOppId)?.name ?? '결승 상대';
+      const finOppColor = clubsById.get(finOppId)?.primaryColor ?? '#64748b';
+      const wonFinal = finalTie.winnerId === USER_CLUB_ID;
+      const res = finalTie.leg1;
+      const isUserHomeFin = res.homeTeamId === USER_CLUB_ID;
+      const gf = isUserHomeFin ? res.homeGoals : res.awayGoals;
+      const ga = isUserHomeFin ? res.awayGoals : res.homeGoals;
+      const pen = res.extraTime?.penalties;
+      const penStr = pen
+        ? isUserHomeFin
+          ? ` (PK ${pen.homePenGoals}-${pen.awayPenGoals})`
+          : ` (PK ${pen.awayPenGoals}-${pen.homePenGoals})`
+        : '';
+      const finScore = `${gf} - ${ga}${penStr}`;
+      const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-uclfinres`, 4);
+      newItems.push({
+        id: `${genKey}-ucl-final-result`,
+        round,
+        competition: 'ucl',
+        category: 'media',
+        sourceLabel: 'UEFA 챔피언스리그 결승 특보',
+        priority: wonFinal ? 118 : 110,
+        topicKey: `ucl-final-res-s${seasonNumber}`,
+        headline: wonFinal
+          ? `👑 [유럽 최정상!!] ${userClubName}, ${finOppName} ${finScore} 제압하고 빅이어 들어 올렸다!`
+          : `💔 [빅이어 문턱의 눈물] ${userClubName}, ${finOppName}에 ${finScore} 석패… 유럽 정상 코앞에서 멈추다`,
+        body: wonFinal
+          ? `전 유럽이 숨죽여 지켜본 UEFA 챔피언스리그 결승에서 ${josa(userClubName, '이/가')} ${josa(finOppName, '을/를')} ${finScore}로 꺾고 마침내 빅이어의 주인이 됐습니다. 결승 MOM ${res.momPlayerName}(평점 ${res.momRating.toFixed(1)})을 비롯한 선수단의 투혼이 역사를 새로 썼습니다.`
+          : `치열했던 UEFA 챔피언스리그 결승 무대에서 ${josa(userClubName, '이/가')} ${finOppName}에게 ${finScore}로 아쉽게 패하며 준우승에 머물렀습니다. 뼈아픈 밤이지만 유럽 최정상 무대까지 올라온 저력은 전 유럽에 강렬한 인상을 남겼습니다.`,
+        spoilerTag: wonFinal
+          ? `🏆 UCL 우승 · 결승 ${finScore}`
+          : `UCL 결승 준우승 · ${finScore}`,
+        visualMeta: {
+          kind: wonFinal ? 'title_parade' : 'crisis_press',
+          leftLabel: userClubName,
+          rightLabel: finOppName,
+          leftColor: userClubPrimaryColor,
+          rightColor: finOppColor,
+          scoreText: `${gf} - ${ga}`,
+          playerName: res.momPlayerName,
+          playerSeed: momPlayerObj?.id ?? res.momPlayerName,
+          playerOvr: momPlayerObj?.ovr,
+          playerPosition: momPlayerObj?.position,
+          badgeText: wonFinal ? 'UEFA CHAMPIONS · 빅이어 우승' : 'UCL FINAL RUNNER-UP · 준우승',
+          isWin: wonFinal,
+          isLoss: !wonFinal,
+        },
+        comments: wonFinal
+          ? [
+              { author: h1, text: `우리가 진짜 빅이어를 들었다고?!?! ㅠㅠㅠㅠ 새벽에 눈물 터졌다 진짜 미쳤다!!`, likes: 612 + (stableHash(`${genKey}-ufr1`) % 350) },
+              { author: h2, text: `결승에서 ${finOppName} 상대로 ${finScore}라니… ${res.momPlayerName} 동상 세워라 당장!!`, likes: 428 + (stableHash(`${genKey}-ufr2`) % 240) },
+              { author: h3, text: `ㄴ 타팀 팬인데 인정할 수밖에 없다. 오늘 경기력은 그냥 유럽 최강 그 자체였음 ㄹㅇ`, likes: 254 + (stableHash(`${genKey}-ufr3`) % 160), isReply: true },
+              { author: h4, text: `이제 다음 시즌 디펜딩 챔피언으로 유럽 2연패 가즈아!!`, likes: 186 + (stableHash(`${genKey}-ufr4`) % 120) },
+            ]
+          : [
+              { author: h1, text: `결승까지 진짜 고생 많았다… 마지막 한 걸음이 너무 아쉽다 ㅠㅠ`, likes: 382 + (stableHash(`${genKey}-ufr1`) % 220) },
+              { author: h2, text: `${finOppName} 상대로 끝까지 잘 싸웠음. 내년엔 반드시 빅이어 되찾아오자`, likes: 244 + (stableHash(`${genKey}-ufr2`) % 150) },
+              { author: h3, text: `ㄴ 준우승 상금도 든든하니까 여름에 약점 보강해서 다시 도전하자!!`, likes: 162 + (stableHash(`${genKey}-ufr3`) % 110), isReply: true },
+              { author: h4, text: `결승 무대 경험 자체가 스쿼드한테 엄청 큰 자산 될 듯`, likes: 118 + (stableHash(`${genKey}-ufr4`) % 80) },
+            ],
+      });
+      newPosts.push({
+        id: `${genKey}-post-ucl-final-res`,
+        round,
+        competition: 'ucl',
+        boardTag: wonFinal ? '개념글' : '속보',
+        title: wonFinal
+          ? `[속보] ${userClubName} 챔피언스리그 우승 확정!! ${finOppName} ${finScore} 격파 레전드 경기 ㄷㄷ`
+          : `[결승 후기] ${userClubName} vs ${finOppName} ${finScore}… 빅이어 코앞에서 아쉽다 ㅠㅠ`,
+        author: h1,
+        body: wonFinal
+          ? `별들의 전쟁 최종 승자는 ${userClubName}이었다!! ${finOppName} 상대로 ${finScore} 승리, MOM ${res.momPlayerName}(${res.momRating.toFixed(1)}) 미친 활약으로 빅이어 들어 올림 ㅋㅋ 오늘 밤 잠 다 잤다!!`
+          : `결승전 특유의 살벌한 압박 속에서 ${finOppName}에게 ${finScore}로 석패… 그래도 여기까지 올라온 것만으로도 박수받을 자격 충분하다. 다음 시즌 설욕전 기대한다.`,
+        views: wonFinal ? 18420 + (stableHash(`${genKey}-ufv`) % 6500) : 12800 + (stableHash(`${genKey}-ufv`) % 4200),
+        upvotes: wonFinal ? 980 + (stableHash(`${genKey}-ufu`) % 450) : 520 + (stableHash(`${genKey}-ufu`) % 260),
+        downvotes: 18 + (stableHash(`${genKey}-ufd`) % 35),
+        comments: [
+          { author: h2, text: wonFinal ? `역대급 챔스 결승이었다 ㄹㅇ 소름이 안 가심` : `아 진짜 연장/후반 찬스 하나만 들어갔어도 ㅠㅠ`, likes: 312 },
+          { author: h3, text: wonFinal ? `감독님 전술 완성도 보소 유럽 제패 ㄷㄷ` : `수고했다 선수들아 고개 숙이지 마라`, likes: 214, isReply: true },
+        ],
+        topicKey: `post-ucl-final-res-s${seasonNumber}`,
+      });
+      handledByUclSpecial = true;
+    }
+    // (2) UCL FINAL PREVIEW (Upcoming!)
+    else if (userInFinal && !finalTie.leg1 && !allSeenNewsTopicKeys.has(`ucl-final-prev-s${seasonNumber}`)) {
+      const finOppId =
+        finalTie.teamAId === USER_CLUB_ID ? finalTie.teamBId : finalTie.teamAId;
+      const finOppName = clubsById.get(finOppId)?.name ?? '결승 상대';
+      const finOppColor = clubsById.get(finOppId)?.primaryColor ?? '#38bdf8';
+      const finOppStr = uclClubStrength(finOppId);
+      const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-uclfinprev`, 4);
+      newItems.push({
+        id: `${genKey}-ucl-final-preview`,
+        round,
+        competition: 'ucl',
+        category: 'tactics',
+        sourceLabel: 'UEFA 챔피언스리그 결승 프리뷰',
+        priority: 114,
+        topicKey: `ucl-final-prev-s${seasonNumber}`,
+        headline: `🔥 [UCL 결승 D-DAY] 빅이어까지 단 90분! ${userClubName} vs ${finOppName}, 유럽 최강을 가리는 운명의 단판 승부`,
+        body: `유럽 최고의 클럽을 가리는 챔피언스리그 결승 대진이 완성됐습니다. ${finOppStr >= 84 ? `전력 ${finOppStr.toFixed(1)}의 초강호 ` : ''}${josa(finOppName, '과/와')} 빅이어를 놓고 맞붙는 ${josa(userClubName, '은/는')} 총력전 라인업과 맞춤 전술로 역사의 한 페이지를 겨냥합니다.`,
+        spoilerTag: `🏆 UCL 결승 임박 · vs ${finOppName}`,
+        visualMeta: {
+          kind: 'tactical_bigmatch',
+          leftLabel: userClubName,
+          rightLabel: finOppName,
+          leftColor: userClubPrimaryColor,
+          rightColor: finOppColor,
+          scoreText: 'FINAL',
+          playerName: ourTopScorer?.p.name ?? momPlayerObj?.name ?? userClubName,
+          playerSeed: ourTopScorer?.p.id ?? momPlayerObj?.id ?? 'ucl-final',
+          playerOvr: ourTopScorer?.p.ovr ?? momPlayerObj?.ovr,
+          playerPosition: ourTopScorer?.p.position ?? momPlayerObj?.position,
+          badgeText: 'UCL FINAL · 빅이어 운명의 결승',
+        },
+        comments: [
+          { author: h1, text: `드디어 챔스 결승이다 ㄷㄷㄷ 심장 터질 것 같네 ${finOppName} 꺾고 빅이어 들자!!`, likes: 486 + (stableHash(`${genKey}-ufp1`) % 260) },
+          { author: h2, text: `단판 결승이니까 체력·사기 100% 맞추고 전술 노출도 체크 필수!!`, likes: 312 + (stableHash(`${genKey}-ufp2`) % 180) },
+          { author: h3, text: `ㄴ ${finOppName} 화력 장난 아니던데 수비 라인 집중력이 승부 가를 듯 ㄹㅇ`, likes: 194 + (stableHash(`${genKey}-ufp3`) % 120), isReply: true },
+          { author: h4, text: `유럽 전역이 이 경기만 기다린다. 오늘 밤 새 역사가 쓰인다`, likes: 152 + (stableHash(`${genKey}-ufp4`) % 95) },
+        ],
+      });
+      newPosts.push({
+        id: `${genKey}-post-ucl-final-prev`,
+        round,
+        competition: 'ucl',
+        boardTag: '실시간',
+        title: `[결승 D-DAY] ${userClubName} vs ${finOppName} 챔스 결승전 예상 스코어 투표 간다 ㄷㄷ`,
+        author: h1,
+        body: `드디어 빅이어 결승전까지 왔다!! 상대는 ${finOppName}(전력 ${finOppStr.toFixed(1)}). 단판 승부라 한 방에 갈릴 텐데 님들 예상 스코어랑 키플레이어 누구 봄?`,
+        views: 14650 + (stableHash(`${genKey}-ufpv`) % 4800),
+        upvotes: 640 + (stableHash(`${genKey}-ufpu`) % 310),
+        downvotes: 14 + (stableHash(`${genKey}-ufpd`) % 25),
+        comments: [
+          { author: h2, text: `${ourTopScorer?.p.name ?? '우리 에이스'} 결승골 박고 2-1 우승 간다 ㄹㅇ`, likes: 248 },
+          { author: h3, text: `전반 버티고 후반 교체 카드로 승부 보면 무조건 잡는다`, likes: 164, isReply: true },
+        ],
+        topicKey: `post-ucl-final-prev-s${seasonNumber}`,
+      });
+      handledByUclSpecial = true;
+    }
+    // (3) UCL KNOCKOUT TIE (PO / R16 / QF / SF)
+    else if (ucl.stage !== 'league_phase' && ucl.stage !== 'special_transfer') {
+      const koOrder: Array<'sf' | 'qf' | 'r16' | 'playoff'> = ['sf', 'qf', 'r16', 'playoff'];
+      let latestUserTie: { stageKey: 'sf' | 'qf' | 'r16' | 'playoff'; tie: UclKnockoutTie } | null = null;
+      for (const sk of koOrder) {
+        const found = (ucl.ties?.[sk] ?? []).find(
+          (t) =>
+            (t.teamAId === USER_CLUB_ID || t.teamBId === USER_CLUB_ID) &&
+            (Boolean(t.leg2) || Boolean(t.leg1)),
+        );
+        if (found) {
+          latestUserTie = { stageKey: sk, tie: found };
+          break;
+        }
+      }
+      if (latestUserTie) {
+        const { stageKey, tie } = latestUserTie;
+        const stageKo = UCL_KO_STAGE_LABEL[stageKey] ?? 'UCL 토너먼트';
+        const isLeg2 = Boolean(tie.leg2);
+        const legRes = (isLeg2 ? tie.leg2 : tie.leg1)!;
+        const tieOppId = tie.teamAId === USER_CLUB_ID ? tie.teamBId : tie.teamAId;
+        const tieOppName = clubsById.get(tieOppId)?.name ?? oppName;
+        const tieOppColor = clubsById.get(tieOppId)?.primaryColor ?? '#38bdf8';
+        const tieOppStr = uclClubStrength(tieOppId);
+        const isBigGiant = tieOppStr >= 83.5;
+        const isUserHomeLeg = legRes.homeTeamId === USER_CLUB_ID;
+        const lgf = isUserHomeLeg ? legRes.homeGoals : legRes.awayGoals;
+        const lga = isUserHomeLeg ? legRes.awayGoals : legRes.homeGoals;
+        const legScore = `${lgf} - ${lga}`;
+        const userAgg = tie.teamAId === USER_CLUB_ID ? tie.aggTeamA : tie.aggTeamB;
+        const oppAgg = tie.teamAId === USER_CLUB_ID ? tie.aggTeamB : tie.aggTeamA;
+        const aggText = `합산 ${userAgg}-${oppAgg}`;
+        const advanced = isLeg2 && tie.winnerId === USER_CLUB_ID;
+        const eliminated = isLeg2 && Boolean(tie.winnerId) && tie.winnerId !== USER_CLUB_ID;
+        const wonLeg = lgf > lga;
+        const lostLeg = lgf < lga;
+        const koHasLateWinner = Boolean(
+          legRes.events?.some((ev) => ev.type === 'goal' && ev.minute >= 85),
+        );
+        const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-uclko`, 4);
+
+        const koPriority =
+          stageKey === 'sf'
+            ? (isLeg2 ? 109 : 104)
+            : stageKey === 'qf'
+              ? (isBigGiant ? 104 : 100)
+              : isBigGiant
+                ? 100
+                : 96;
+
+        const koHeadline = advanced
+          ? `🔥 [${stageKo} 돌파!!] ${userClubName}, ${isBigGiant ? '유럽 강호 ' : ''}${tieOppName} ${aggText}로 격파하고 다음 라운드 진출!`
+          : eliminated
+            ? `💔 [${stageKo} 탈락] ${userClubName}, ${tieOppName}에 ${aggText}로 무릎… 유럽 여정 마침표`
+            : wonLeg
+              ? `⚡ [${stageKo} 1차전 기선제압] ${userClubName}, ${isBigGiant ? '강호 ' : ''}${tieOppName} ${legScore} 완파… 2차전 유리한 고지!`
+              : lostLeg
+                ? `🚨 [${stageKo} 1차전 적신호] ${userClubName}, ${tieOppName}에 ${legScore} 패배… 2차전 대역전극 절실`
+                : `[${stageKo} 1차전 혈투] ${userClubName}, ${josa(tieOppName, '과/와')} ${legScore} 팽팽한 균형… 2차전서 운명 가른다`;
+
+        newItems.push({
+          id: `${genKey}-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}`,
+          round,
+          competition: 'ucl',
+          category: 'tactics',
+          sourceLabel: `UEFA 챔피언스리그 · ${stageKo}`,
+          priority: koPriority,
+          topicKey: `ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}-s${seasonNumber}`,
+          headline: koHeadline,
+          body: isLeg2
+            ? `${stageKo} 2차전(${legScore}) 끝에 ${aggText}로 승부가 갈렸습니다. ${advanced ? `MOM ${legRes.momPlayerName}(평점 ${legRes.momRating.toFixed(1)})의 활약을 앞세워 ${stageKey === 'sf' ? '꿈의 UCL 결승 무대' : '다음 토너먼트'}로 당당히 올라섰습니다.` : `끝까지 추격했지만 ${tieOppName}의 벽을 넘지 못하며 아쉬운 유럽 원정을 마무리했습니다.`}`
+            : `${stageKo} 1차전에서 ${isBigGiant ? `유럽 최강급 전력(${tieOppStr.toFixed(1)})의 ` : ''}${josa(tieOppName, '과/와')} 격돌해 ${legScore}를 기록했습니다. MOM ${legRes.momPlayerName}(평점 ${legRes.momRating.toFixed(1)})의 활약 속에 운명의 2차전 승부에 전 유럽의 시선이 쏠립니다.`,
+          spoilerTag: isLeg2
+            ? `${stageKo} ${advanced ? '진출' : '탈락'} · ${aggText}`
+            : `${stageKo} 1차전 ${legScore} · 2차전 예정`,
+          visualMeta: {
+            kind: eliminated || lostLeg ? 'crisis_press' : koHasLateWinner ? 'dramatic_comeback' : 'tactical_bigmatch',
+            leftLabel: userClubName,
+            rightLabel: tieOppName,
+            leftColor: userClubPrimaryColor,
+            rightColor: tieOppColor,
+            scoreText: legScore,
+            playerName: legRes.momPlayerName,
+            playerSeed: momPlayerObj?.id ?? legRes.momPlayerName,
+            playerOvr: momPlayerObj?.ovr,
+            playerPosition: momPlayerObj?.position,
+            badgeText: `${stageKo} · ${isLeg2 ? aggText : '1ST LEG'}`,
+            isWin: advanced || (!isLeg2 && wonLeg),
+            isLoss: eliminated || (!isLeg2 && lostLeg),
+          },
+          comments: [
+            {
+              author: h1,
+              text: advanced
+                ? `${tieOppName} 상대로 ${stageKo}를 뚫어버리네 ㅋㅋㅋㅋ 진짜 유럽 빅클럽 다 됐다!!`
+                : eliminated
+                  ? `아 ${aggText} 너무 아깝다 ㅠㅠ 그래도 챔스 ${stageKo}에서 ${tieOppName}랑 대등하게 붙었음`
+                  : wonLeg
+                    ? `1차전 ${legScore} 승리면 2차전 운영 엄청 편해졌다 ㅋㅋㅋ ${legRes.momPlayerName} 폼 미쳤다`
+                    : `2차전 홈/원정에서 뒤집으면 된다!! 아직 안 끝났다 끝까지 가보자`,
+              likes: 320 + (stableHash(`${genKey}-ukl1`) % 210),
+            },
+            {
+              author: h2,
+              text: isBigGiant
+                ? `전력 ${tieOppStr.toFixed(1)}짜리 ${tieOppName} 상대로 이 경기력 나온 거 실화냐 ㄷㄷ`
+                : `챔스 토너먼트는 역시 한 골 싸움이라 90분 내내 손에 땀을 쥐게 하네`,
+              likes: 196 + (stableHash(`${genKey}-ukl2`) % 130),
+            },
+            {
+              author: h3,
+              text: advanced && stageKey === 'sf'
+                ? `ㄴ 이제 빅이어까지 딱 한 경기 남았다!! 결승전 준비 제대로 하자!!`
+                : `ㄴ 토너먼트에선 체력 관리랑 후반 교체 타이밍이 진짜 생명임 ㄹㅇ`,
+              likes: 128 + (stableHash(`${genKey}-ukl3`) % 85),
+              isReply: true,
+            },
+            {
+              author: h4,
+              text: `오늘 경기 하이라이트 열 번 돌려보는 중 ㅋㅋ 챔스 밤은 역시 다르다`,
+              likes: 94 + (stableHash(`${genKey}-ukl4`) % 65),
+            },
+          ],
+        });
+        newPosts.push({
+          id: `${genKey}-post-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}`,
+          round,
+          competition: 'ucl',
+          boardTag: advanced ? '개념글' : eliminated ? '속보' : '경기후기',
+          title: advanced
+            ? `[${stageKo}] ${userClubName}, ${tieOppName} ${aggText} 격파!! ${stageKey === 'sf' ? '결승 진출 실화냐 ㄷㄷ' : '다음 라운드 간다 ㅋㅋ'}`
+            : `[${stageKo}] ${userClubName} vs ${tieOppName} ${legScore} (${isLeg2 ? aggText : '1차전'}) 경기 후기`,
+          author: h1,
+          body: `${stageKo} ${isLeg2 ? `2차전(${legScore}, ${aggText})` : `1차전(${legScore})`}에서 ${tieOppName}과 정면 승부! MOM ${legRes.momPlayerName}(평점 ${legRes.momRating.toFixed(1)}) 활약에 해축 커뮤 반응 폭발 중.`,
+          views: (stageKey === 'sf' ? 11200 : 7800) + (stableHash(`${genKey}-ukv`) % 3800),
+          upvotes: (stageKey === 'sf' ? 540 : 320) + (stableHash(`${genKey}-uku`) % 220),
+          downvotes: 14 + (stableHash(`${genKey}-ukd`) % 30),
+          comments: [
+            { author: h2, text: advanced ? `이 기세면 진짜 빅이어까지 노려볼 만하다!!` : `2차전/다음 시즌에 반드시 설욕하자`, likes: 184 },
+            { author: h3, text: `챔스 토너먼트 텐션 미쳤네 진짜`, likes: 112, isReply: true },
+          ],
+          topicKey: `post-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}-s${seasonNumber}`,
+        });
+        handledByUclSpecial = true;
+      }
+    }
+  }
+
   const hasLateWinner = Boolean(
     lastUserMatch &&
       uGoals > oGoals &&
@@ -1248,8 +1665,19 @@ export function generateRoundNewsFeed(
       ),
   );
 
-  if (lastUserMatch) {
-    const oppClubColor = clubsById.get(oppId)?.primaryColor ?? '#64748b';
+  if (lastUserMatch && !handledByUclSpecial) {
+    const oppClubObj = clubsById.get(oppId);
+    const oppClubColor = oppClubObj?.primaryColor ?? '#64748b';
+    const oppStrength = oppClubObj
+      ? (oppClubObj.att + oppClubObj.mid + oppClubObj.def) / 3
+      : 78;
+    const isStrongOpp = isUclComp
+      ? oppStrength >= 83.5 || oppRank <= 8
+      : oppRank <= 6 || oppStrength >= 82.5;
+    const remainingRounds = Math.max(0, totalRounds - round);
+    const rankContextLabel = isUclComp
+      ? `UCL 리그 페이즈 ${userRank}위`
+      : `리그 ${userRank}위`;
     const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-match`, 4);
 
     if (hasLateWinner) {
@@ -1263,12 +1691,14 @@ export function generateRoundNewsFeed(
         round,
         competition,
         category: 'media',
-        sourceLabel: `${outlet} · 극장 매치 리포트`,
-        priority: 96,
+        sourceLabel: isUclComp
+          ? `UEFA 챔피언스리그 · 극장 매치 리포트`
+          : `${outlet} · 극장 매치 리포트`,
+        priority: isStrongOpp ? 99 : 96,
         topicKey: `comeback-r${round}`,
-        headline: `⚡ [${lateMin}' 극장 결승골!!] ${heroName} 종료 직전 폭발… ${userClubName}, ${oppName}에 ${scoreText} 짜릿한 승리!`,
-        body: `패색 혹은 무승부 그림자가 짙어지던 ${lateMin}분, ${josa(heroName, '이/가')} 경기장을 뒤흔드는 극장골을 터뜨리며 승점 3점을 낚아챘습니다. 팬들은 코너플래그 세리머니에 열광하며 우승의 기운을 외쳤습니다.`,
-        spoilerTag: `${lateMin}' 극장골 · 리그 ${userRank}위`,
+        headline: `⚡ [${lateMin}' 극장 결승골!!] ${heroName} 종료 직전 폭발… ${userClubName}, ${isStrongOpp ? '강호 ' : ''}${oppName}에 ${scoreText} 짜릿한 승리!`,
+        body: `패색 혹은 무승부 그림자가 짙어지던 ${lateMin}분, ${josa(heroName, '이/가')} 경기장을 뒤흔드는 극장골을 터뜨리며 귀중한 승점 3점을 낚아챘습니다. 팬들은 코너플래그 세리머니에 열광하며 환호했습니다.`,
+        spoilerTag: `${lateMin}' 극장골 · ${rankContextLabel}`,
         visualMeta: {
           kind: 'dramatic_comeback',
           leftLabel: userClubName,
@@ -1291,7 +1721,7 @@ export function generateRoundNewsFeed(
           },
           {
             author: h2,
-            text: `${heroName} 코너플래그 슬라이딩할 때 소름 돋았다… 이게 우승팀 위닝 멘탈리티지`,
+            text: `${heroName} 코너플래그 슬라이딩할 때 소름 돋았다… 이게 강팀의 위닝 멘탈리티지`,
             likes: 214 + (stableHash(`${genKey}-cml2`) % 150),
           },
           {
@@ -1307,25 +1737,33 @@ export function generateRoundNewsFeed(
           },
         ],
       });
-    } else if (uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)) {
-      const winHeadlines = [
-        `"완벽한 화력쇼" ${userClubName}, ${oppName} ${scoreText} 대파… ${lastUserMatch.momPlayerName} 원맨쇼`,
-        `"명장의 수싸움" ${userClubName}, ${oppName}(${oppRank}위) 상대로 ${scoreText} 완승`,
-        `"유럽 최강 폼" ${lastUserMatch.momPlayerName} 맹활약 앞세운 ${userClubName}, ${oppName} ${scoreText} 격파`,
-      ];
+    } else if (uGoals >= oGoals + 3 || (uGoals > oGoals && isStrongOpp)) {
+      const winHeadlines = isUclComp
+        ? [
+            `⭐ [UCL 빅매치] ${userClubName}, 유럽 강호 ${oppName} ${scoreText} 제압… ${lastUserMatch.momPlayerName} 원맨쇼`,
+            `🔥 [별들의 전쟁] ${userClubName}, ${oppName} 상대로 ${scoreText} 완승… 16강 직행 청신호`,
+            `"유럽이 놀랐다" ${lastUserMatch.momPlayerName} 맹활약 앞세운 ${userClubName}, ${oppName} ${scoreText} 격파`,
+          ]
+        : [
+            `"완벽한 화력쇼" ${userClubName}, ${oppName} ${scoreText} 대파… ${lastUserMatch.momPlayerName} 원맨쇼`,
+            `"명장의 수싸움" ${userClubName}, ${round >= 6 ? `${oppName}(${oppRank}위)` : `강호 ${oppName}`} 상대로 ${scoreText} 완승`,
+            `"절정의 폼" ${lastUserMatch.momPlayerName} 맹활약 앞세운 ${userClubName}, ${oppName} ${scoreText} 격파`,
+          ];
       newItems.push({
         id: `${genKey}-our-bigwin`,
         round,
         competition,
         category: 'tactics',
-        sourceLabel: `전술 분석 칼럼 · ${outlet}`,
-        priority: uGoals >= oGoals + 3 ? 94 : 85,
+        sourceLabel: isUclComp
+          ? `UEFA 챔피언스리그 · 빅매치 리포트`
+          : `전술 분석 칼럼 · ${outlet}`,
+        priority: isUclComp && isStrongOpp ? 97 : uGoals >= oGoals + 3 ? 94 : isStrongOpp ? 90 : 85,
         topicKey: `bigwin-r${round}`,
         headline: pick(winHeadlines, `${genKey}-wh`),
-        body: `치밀한 경기 운영과 압도적 공격 전개로 ${josa(oppName, '을/를')} 무력화했습니다. MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})의 활약으로 리그 ${userRank}위를 질주 중입니다.`,
-        spoilerTag: `리그 ${userRank}위 · MOM ${lastUserMatch.momPlayerName} (${lastUserMatch.momRating.toFixed(1)})`,
+        body: `치밀한 경기 운영과 압도적 공격 전개로 ${isStrongOpp ? '강호 ' : ''}${josa(oppName, '을/를')} 무력화했습니다. MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})의 활약으로 ${rankContextLabel}를 질주 중입니다.`,
+        spoilerTag: `${rankContextLabel} · MOM ${lastUserMatch.momPlayerName} (${lastUserMatch.momRating.toFixed(1)})`,
         visualMeta: {
-          kind: oppRank <= 6 ? 'tactical_bigmatch' : 'big_win',
+          kind: isStrongOpp ? 'tactical_bigmatch' : 'big_win',
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -1335,7 +1773,11 @@ export function generateRoundNewsFeed(
           playerSeed: momPlayerObj?.id ?? lastUserMatch.momPlayerName,
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
-          badgeText: uGoals >= oGoals + 3 ? 'DOMINANT WIN · 대승' : 'BIG MATCH VICTORY',
+          badgeText: isUclComp
+            ? 'UCL BIG MATCH VICTORY'
+            : uGoals >= oGoals + 3
+              ? 'DOMINANT WIN · 대승'
+              : 'BIG MATCH VICTORY',
           isWin: true,
         },
         comments: [
@@ -1351,7 +1793,11 @@ export function generateRoundNewsFeed(
           },
           {
             author: h3,
-            text: `ㄴ 이 폼이면 트레블에 3시즌 왕조까지 그냥 각 잡히는데? ㄷㄷ`,
+            text: isUclComp
+              ? `ㄴ 챔스에서 ${oppName}을 이 정도로 누르면 빅이어 우승 후보 확정 아니냐 ㄷㄷ`
+              : round >= 20
+                ? `ㄴ 이 폼이면 트레블에 왕조까지 그냥 각 잡히는데? ㄷㄷ`
+                : `ㄴ 시즌 초반부터 팀 완성도가 이 정도면 올해 진짜 기대된다 ㄷㄷ`,
             likes: 112 + (stableHash(`${genKey}-wl3`) % 95),
             isReply: true,
           },
@@ -1363,22 +1809,49 @@ export function generateRoundNewsFeed(
         ],
       });
     } else if (uGoals < oGoals) {
-      const lossHeadlines = [
-        `"충격의 ${oppName}전 ${scoreText} 패배"… ${userClubName}, 우승 레이스 비상등 켜졌나`,
-        `"무너진 수비 라인" ${userClubName}, ${oppName}전에서 뼈아픈 ${scoreText} 패배`,
-        `${oppName}의 맞춤 카운터에 당했다… ${userClubName}, ${scoreText} 패배로 분위기 반전 시급`,
-      ];
+      const lossHeadlines = isUclComp
+        ? [
+            `"유럽 무대의 높은 벽" ${userClubName}, ${oppName}에 ${scoreText} 패배… UCL 순위 경쟁 비상`,
+            `"뼈아픈 원정/홈 일격" ${userClubName}, ${oppName}전에서 ${scoreText} 석패`,
+            `${oppName}의 노련한 압박에 당했다… ${userClubName}, UCL ${scoreText} 패배로 반등 시급`,
+          ]
+        : remainingRounds <= 8
+          ? [
+              `"막판 뼈아픈 발목" ${userClubName}, ${oppName}전 ${scoreText} 패배… 우승 레이스 적신호`,
+              `"결정적 승점 손실" ${userClubName}, ${oppName}전에서 치명적 ${scoreText} 패배`,
+              `${oppName}의 맞춤 카운터에 당했다… ${userClubName}, 시즌 막판 ${scoreText} 충격패`,
+            ]
+          : round <= 5
+            ? [
+                `"시즌 초반 첫 고비" ${userClubName}, ${oppName}전 ${scoreText} 패배… 빠른 재정비 과제`,
+                `"아쉬운 초반 일격" ${userClubName}, ${oppName}에 ${scoreText} 덜미`,
+                `${oppName}의 역습에 흔들렸다… ${userClubName}, ${scoreText} 패배로 전술 점검 시급`,
+              ]
+            : [
+                `"충격의 ${oppName}전 ${scoreText} 패배"… ${userClubName}, 분위기 반전 비상등`,
+                `"무너진 수비 라인" ${userClubName}, ${oppName}전에서 뼈아픈 ${scoreText} 패배`,
+                `${oppName}의 맞춤 카운터에 당했다… ${userClubName}, ${scoreText} 패배로 반등 시급`,
+              ];
+      const timingRebuttalComment = isUclComp
+        ? `ㄴ 챔스 리그 페이즈 아직 기회 남았음! 다음 경기 꼭 잡아서 TOP 8 지키자`
+        : remainingRounds > 14
+          ? `ㄴ 야 아직 ${userRank}위고 남은 경기 한참 많음 ㅋㅋ 한 경기 졌다고 벌써 경질 타령이냐`
+          : remainingRounds > 6
+            ? `ㄴ 지금 ${userRank}위라 정신만 차리면 충분히 뒤집는다. 다음 경기 무조건 반등하자`
+            : `ㄴ 시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 전승 말고 답이 없다 ㅠㅠ`;
       newItems.push({
         id: `${genKey}-our-loss`,
         round,
         competition,
         category: 'media',
-        sourceLabel: `타블로이드 속보 · 긴급 진단`,
-        priority: oGoals - uGoals >= 2 ? 92 : 83,
+        sourceLabel: isUclComp
+          ? `UEFA 챔피언스리그 · 긴급 진단`
+          : `타블로이드 속보 · 긴급 진단`,
+        priority: isStrongOpp ? 94 : oGoals - uGoals >= 2 ? 92 : 83,
         topicKey: `loss-r${round}`,
         headline: pick(lossHeadlines, `${genKey}-lh`),
-        body: `${oppName}에게 뼈아픈 패배를 당하며 분위기가 가라앉았습니다. 현지 언론은 "전술 변화와 로테이션으로 빠르게 반등하지 못하면 순위표 경쟁에서 밀릴 수 있다"고 지적했습니다.`,
-        spoilerTag: `리그 ${userRank}위 · 전술/라인업 재정비 필요`,
+        body: `${oppName}에게 뼈아픈 패배를 당하며 분위기가 가라앉았습니다. 현지 언론은 "전술 변화와 로테이션으로 빠르게 반등하지 못하면 ${isUclComp ? '유럽 무대 16강 직행' : '순위표'} 경쟁에서 밀릴 수 있다"고 지적했습니다.`,
+        spoilerTag: `${rankContextLabel} · 전술/라인업 재정비 필요`,
         visualMeta: {
           kind: 'crisis_press',
           leftLabel: userClubName,
@@ -1390,23 +1863,23 @@ export function generateRoundNewsFeed(
           playerSeed: momPlayerObj?.id ?? 'loss-player',
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
-          badgeText: 'PRESSURE ON · 반등 시급',
+          badgeText: isUclComp ? 'UCL PRESSURE · 반등 시급' : 'PRESSURE ON · 반등 시급',
           isLoss: true,
         },
         comments: [
           {
             author: h1,
-            text: `아니 ${oppName}한테 ${scoreText} 쳐발리는 게 말이 되냐?? 눈 썩는 줄 알았네 진짜`,
+            text: `아니 ${oppName}한테 ${scoreText} 패배라니… 오늘 경기력 진짜 아쉬웠음`,
             likes: 224 + (stableHash(`${genKey}-ll1`) % 180),
           },
           {
             author: h2,
-            text: `감독 전술 다 읽혀서 털리는데 왜 하프타임에 라인업을 안 흔듬? 명장 호소인 검거 완료`,
+            text: `상대 맞춤 전술에 말리는데 하프타임에 라인업이나 전술 변주가 조금 늦었던 듯`,
             likes: 158 + (stableHash(`${genKey}-ll2`) % 130),
           },
           {
             author: h3,
-            text: `ㄴ 야 아직 ${userRank}위고 시즌 한참 남았음 ㅋㅋ 한 경기 졌다고 벌써 경질 타령이냐`,
+            text: timingRebuttalComment,
             likes: 94 + (stableHash(`${genKey}-ll3`) % 75),
             isReply: true,
           },
@@ -1423,15 +1896,15 @@ export function generateRoundNewsFeed(
         round,
         competition,
         category: 'media',
-        sourceLabel: outlet,
-        priority: 77,
+        sourceLabel: isUclComp ? 'UEFA 챔피언스리그 리포트' : outlet,
+        priority: isUclComp ? 84 : 77,
         topicKey: `match-r${round}`,
         headline:
           uGoals > oGoals
-            ? `${userClubName}, ${oppName} ${scoreText} 꺾고 승점 3점 수확… 리그 ${userRank}위 순항`
+            ? `${userClubName}, ${oppName} ${scoreText} 꺾고 승점 3점 수확… ${rankContextLabel} 순항`
             : `${userClubName}, ${josa(oppName, '과/와')} 치열한 접전 끝 ${scoreText} 무승부`,
-        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${josa(userClubName, '이/가')} ${round}라운드를 마무리했습니다.`,
-        spoilerTag: `리그 ${userRank}위 · ${scoreText}`,
+        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${josa(userClubName, '이/가')} ${isUclComp ? `UCL 리그 페이즈 ${round}라운드` : `${round}라운드`}를 마무리했습니다.`,
+        spoilerTag: `${rankContextLabel} · ${scoreText}`,
         visualMeta: {
           kind: uGoals > oGoals ? 'big_win' : 'tactical_bigmatch',
           leftLabel: userClubName,
@@ -1443,7 +1916,11 @@ export function generateRoundNewsFeed(
           playerSeed: momPlayerObj?.id ?? lastUserMatch.momPlayerName,
           playerOvr: momPlayerObj?.ovr,
           playerPosition: momPlayerObj?.position,
-          badgeText: uGoals > oGoals ? `ROUND ${round} · VICTORY` : `ROUND ${round} · DRAW`,
+          badgeText: isUclComp
+            ? `UCL MD${round} · ${uGoals > oGoals ? 'VICTORY' : 'DRAW'}`
+            : uGoals > oGoals
+              ? `ROUND ${round} · VICTORY`
+              : `ROUND ${round} · DRAW`,
           isWin: uGoals > oGoals,
         },
         comments: [
@@ -1457,7 +1934,9 @@ export function generateRoundNewsFeed(
           },
           {
             author: h2,
-            text: `현재 ${userRank}위면 페이스 괜찮음. 훈련장 원석들도 슬슬 출전 시간 챙겨주자`,
+            text: isUclComp
+              ? `현재 UCL ${userRank}위면 16강 직행 페이스 좋다. 다음 유럽 원정도 집중하자`
+              : `현재 ${userRank}위면 페이스 괜찮음. 훈련장 원석들도 슬슬 출전 시간 챙겨주자`,
             likes: 74 + (stableHash(`${genKey}-nl2`) % 65),
           },
           {
@@ -1473,7 +1952,7 @@ export function generateRoundNewsFeed(
 
   // ── E) DIVERSE NON-REPETITIVE COMMUNITY BOARD POSTS (2~3 Fresh Angles Every Round!) ──
   // Slot 1: Match reaction post (Late winner / Big win / Shock loss / Normal match) — guaranteed unique template
-  if (lastUserMatch) {
+  if (lastUserMatch && !handledByUclSpecial) {
     const matchPool = hasLateWinner
       ? DRAMATIC_COMEBACK_TEMPLATES
       : uGoals >= oGoals + 3 || (uGoals > oGoals && oppRank <= 6)
@@ -1702,7 +2181,7 @@ export function generateRoundNewsFeed(
       body: `${unseenCommercialCue.reactionText} 해당 손익은 시즌 종료 후 오프시즌 재정 정산에 일괄 반영됩니다.`,
       spoilerTag: cashTag,
       visualMeta: {
-        kind: isDeficit || isScandal ? 'crisis_press' : 'title_parade',
+        kind: isDeficit || isScandal ? 'crisis_press' : 'commercial_deal',
         leftColor: userClubPrimaryColor,
         playerName: userClubName,
         playerSeed: unseenCommercialCue.id,
@@ -1905,7 +2384,7 @@ export function generateRoundNewsFeed(
         body: `평균 관중률 ${matchdayBreakdown.avgAttendancePct}%·매진 ${matchdayBreakdown.selloutCount}회를 기록 중인 ${userClubName}의 홈 구장이 연일 뜨겁습니다. 현재 추세라면 시즌 종료 후 약 €${matchdayBreakdown.totalMatchdayRevenueM}M 규모의 티켓 흥행 수익이 오프시즌 자금에 합산될 전망입니다.`,
         spoilerTag: `예상 티켓 수익 €${matchdayBreakdown.totalMatchdayRevenueM}M · 관중률 ${matchdayBreakdown.avgAttendancePct}%`,
         visualMeta: {
-          kind: 'title_parade',
+          kind: 'stadium_sellout',
           leftColor: userClubPrimaryColor,
           playerName: starName,
           playerSeed: ourTopScorer?.p.id ?? 'tk-star',
@@ -1992,8 +2471,8 @@ export function generateRoundNewsFeed(
     }
   }
 
-  // 7) Title / Top 4 Standings Race Drama (skipped when a dedicated six-pointer post already ran)
-  if (!hasTitleRacePost) {
+  // 7) Title / Top 4 Standings Race Drama (skipped in opening 5 rounds, UCL, or when a six-pointer post ran)
+  if (!hasTitleRacePost && competition === 'league' && round >= 6) {
     secondaryCandidates.push({
       topicKey: `title-race-r${Math.floor(round / 3)}`,
       pool: TITLE_RACE_TEMPLATES,

@@ -1324,6 +1324,7 @@ export function executeMidSeasonWorldTransfers(params: {
       toClubName: buyer.club.name,
       leagueId: buyer.leagueId,
       feeM,
+      round,
     });
 
     const formerRec = formerUserPlayers[incoming.id];

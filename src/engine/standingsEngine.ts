@@ -493,6 +493,63 @@ export function normalizeLegacyPlayerStatsMap(
   return normalized;
 }
 
+/**
+ * Computes a position-fair Season Team Ace score combining average rating,
+ * appearance reliability (games played), and cumulative contributions (G/A/CS/MOM).
+ */
+export function computeSeasonAceScore(
+  st: PlayerSeasonStats,
+  maxTeamAppearances: number,
+): number {
+  const safeMax = Math.max(1, maxTeamAppearances);
+  const appShare = Math.min(1, st.appearances / safeMax);
+  const ratingScore = st.avgRating * 10;
+  const availabilityBonus = appShare * 10 + Math.min(st.appearances, 55) * 0.14;
+  let cumulativeBonus = 0;
+  if (st.position === 'GK') {
+    cumulativeBonus = st.cleanSheets * 0.95 + st.momCount * 1.4;
+  } else if (st.position === 'DF') {
+    cumulativeBonus =
+      st.cleanSheets * 0.7 + st.goals * 1.1 + st.assists * 0.95 + st.momCount * 1.3;
+  } else if (st.position === 'MF') {
+    cumulativeBonus = st.goals * 0.85 + st.assists * 0.85 + st.momCount * 1.2;
+  } else {
+    cumulativeBonus = st.goals * 0.75 + st.assists * 0.6 + st.momCount * 1.1;
+  }
+  return ratingScore + availabilityBonus + cumulativeBonus;
+}
+
+/**
+ * Selects the team's true Season Ace by enforcing a minimum appearances threshold
+ * (>= 35% of the squad's highest appearances, minimum 8 games in full seasons)
+ * and ranking by composite rating + appearances + cumulative stats.
+ */
+export function selectSeasonTeamAce(
+  statsList: readonly PlayerSeasonStats[],
+): PlayerSeasonStats | null {
+  const active = statsList.filter((s) => s.appearances > 0);
+  if (active.length === 0) return null;
+  const maxApps = active.reduce((m, s) => Math.max(m, s.appearances), 1);
+  const minApps =
+    maxApps >= 12
+      ? Math.max(8, Math.ceil(maxApps * 0.35))
+      : Math.max(1, Math.ceil(maxApps * 0.5));
+  const qualified = active.filter((s) => s.appearances >= minApps);
+  const pool = qualified.length > 0 ? qualified : active;
+  return (
+    [...pool].sort((a, b) => {
+      const diff =
+        computeSeasonAceScore(b, maxApps) - computeSeasonAceScore(a, maxApps);
+      if (Math.abs(diff) > 0.001) return diff;
+      return (
+        b.appearances - a.appearances ||
+        b.goals + b.assists - (a.goals + a.assists) ||
+        b.avgRating - a.avgRating
+      );
+    })[0] ?? null
+  );
+}
+
 export function createInitialPlayerStatsMap(params: {
   clubs: Club[];
   userClub: Club;

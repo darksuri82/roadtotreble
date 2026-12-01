@@ -1563,7 +1563,7 @@ function TransferMarketModalInner({
       >
         {/* Big-Club Transfer Hijacking / Bosman Bidding War Banner */}
         {tm.pendingHijack && (
-          <div className="rounded-2xl border-2 border-rose-500/75 bg-rose-950/45 px-4 py-3.5 space-y-2.5">
+          <div className="rounded-2xl border-2 border-amber-400/75 ring-1 ring-rose-500/35 bg-gradient-to-r from-amber-950/45 via-rose-950/45 to-[#120e16] px-4 py-3.5 space-y-2.5 shadow-[0_0_32px_-12px_rgba(245,158,11,0.4)]">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded bg-rose-600/90 px-2 py-0.5 text-[10px] font-black text-white whitespace-nowrap">

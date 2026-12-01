@@ -49,6 +49,8 @@ export interface AiOffseasonTransferLog {
   toClubName: string;
   leagueId: LeagueId;
   feeM: number;
+  /** Round when this mid-season/hijack deal occurred (undefined or 0 for offseason deals) */
+  round?: number;
 }
 
 export interface OffseasonAgingReport {
@@ -540,6 +542,9 @@ export type NewsHeroVisualKind =
   | 'wonderkid_rising'
   | 'summer_bosman'
   | 'dramatic_comeback'
+  // v11.4.2 dedicated club economy & packed-stadium scenes
+  | 'commercial_deal'
+  | 'stadium_sellout'
   // Backward-compatible v11.0/v11.1 scene kinds
   | 'transfer_deal'
   | 'big_match'

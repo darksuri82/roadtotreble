@@ -12,14 +12,55 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.4.1';
+export const CURRENT_APP_VERSION = 'v11.4.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.4.2',
+    codename:
+      '시즌 결산 에이스 기준 정교화 · 하이재킹/다중이적 선수 중복 근본 차단 · 컵·UCL 결승/빅매치 뉴스 & 깔끔한 도트 2씬 · 재정 팝업 테두리 구분',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '시즌 결산 팀 에이스가 소수 경기 반짝 평점 선수로 뽑히던 문제와 하이재킹 포기·다중 이적 시 선수가 두 팀에 동시 잔존하던 버그를 근본 수정하고, 자국 컵·UCL 토너먼트/결승/강호 빅매치 뉴스 및 시기 적합성, 깔끔한 신규 도트 씬, 재정(돈) 팝업 전용 골드·앰버 테두리 구분을 적용했습니다.',
+    sections: [
+      {
+        category:
+          '1. 시즌 결산 팀 에이스 판정기준 개편 (`standingsEngine.ts`, `SeasonSummary.tsx`, `SeasonBridgeStoryModal.tsx`, `teamStoryEngine.ts`)',
+        items: [
+          '**출전 경기수 + 누적 스탯 종합 평가 (`selectSeasonTeamAce`)**: 팀 최다 출전의 35% 이상(풀 시즌 최소 8경기 이상) 출전 선수를 우선 대상으로 평균 평점·출전 비중·포지션별 누적 스탯(골·도움·클린시트·MOM)을 종합해 진짜 시즌 에이스를 선정하고, 시즌 수확 카드에 출전 경기수도 함께 표기합니다.',
+        ],
+      },
+      {
+        category:
+          '2. 하이재킹 포기 잔존 · 다중 이적 선수 중복 & 뉴스 오소속 근본 수정 (`dynastyReducerHelpers.ts`, `GameContext.tsx`, `newsEngine.ts`)',
+        items: [
+          '**전역 단일 인스턴스 동기화**: 하이재킹 포기/맞불 시 원 소속팀(`aiRosters` · `otherLeagues` · `ucl.aiRosters`) 및 열려 있는 이적시장(`rolledClubs` · `incomingOffers` · `summerRolledClubs`)에서 해당 선수를 즉시 제거하고 영입 구단 1곳에만 남도록 교정했습니다.',
+          '**대체 영입 복제 차단 & 구 세이브 자가 치유**: `removePlayerFromSellingAiClub` · `addPlayerToAiClubRoster`가 전 세계 AI 로스터 보유 ID를 차단하고, 세이브 로드 시에도 중복 선수를 자동 정리합니다. 뉴스도 실제 현재 로스터와 대조해 구 소속팀 오보도를 차단합니다.',
+        ],
+      },
+      {
+        category:
+          '3. 뉴스 시기 적합성 · 컵/UCL 결승·강호 빅매치 강화 & 깔끔한 도트 일러스트 (`newsEngine.ts`, `cupTitleRaceNews.ts`, `NewsHeroVisualSvg.tsx`, `GameContext.tsx`)',
+        items: [
+          '**UCL 토너먼트·결승 & 자국 컵 집중 보도**: UCL 진행 스텝(`computeUclNewsStep`)으로 리그 페이즈 빅매치·PO·16강·8강·4강·결승 프리뷰/결과까지 매 단계 실시간 기사와 커뮤 반응을 생성하고, 자국 컵 16강·8강 강호 격파 및 결승전 우선순위를 대폭 상향했습니다.',
+          '**시기 적합화 & 깔끔한 도트 2씬**: 초반 라운드 추락/득점왕/은퇴/우승 레이스 오발동을 막고 잔여 라운드별 반응 문구를 세분화했으며, 경영 계약(`commercial_deal`)·홈 매진(`stadium_sellout`) 전용 깔끔한 1px 도트 씬과 경기장 실루엣 마감을 추가했습니다.',
+        ],
+      },
+      {
+        category:
+          '4. 돈·재정 관련 팝업 테두리 색감 구분 (`ManagerEventModal.tsx`, `FfpOpeningNoticeModal.tsx`, `TransferMarketModal.tsx`)',
+        items: [
+          '**직관적인 팝업 프레임 분리**: 구단 경영·스폰서·투자 팝업은 **골드/앰버 2px 테두리**(적자 리포트는 로즈-앰버), 기자회견은 **스카이 블루**, 라커룸은 **슬레이트/인디고** 테두리로 한눈에 구분되도록 개선하고, FFP 안내 모달과 하이재킹 현금 맞불 배너도 동일한 재정 강조 톤으로 통일했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.4.1',
     codename: '세이브 용량 대폭 경량화 · 3단계 쿼터 폴백 & 새로고침 롤백(무한 리트라이) 재발 차단',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '시즌 후반부·UCL·2~3시즌 왕조 진행 중 직렬화 용량이 브라우저 localStorage 5MB 한도를 초과해 저장이 조용히 실패하면서 새로고침 시 직전 라운드로 롤백되던 문제를 근본 수정했습니다.',
     sections: [

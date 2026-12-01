@@ -203,8 +203,8 @@ export function FfpOpeningNoticeModal({
 
   const isTier2 = budgetState.ffpTier === 2;
   const accentBorder = isTier2
-    ? 'border-rose-500/55 shadow-[0_0_40px_-10px_rgba(244,63,94,0.45)]'
-    : 'border-amber-500/45 shadow-[0_0_36px_-10px_rgba(245,158,11,0.38)]';
+    ? 'border-2 border-rose-400/75 ring-1 ring-amber-400/25 shadow-[0_0_44px_-10px_rgba(244,63,94,0.5)]'
+    : 'border-2 border-amber-400/75 ring-1 ring-amber-300/20 shadow-[0_0_44px_-10px_rgba(245,158,11,0.45)]';
   const badgeStyle = isTier2
     ? 'bg-rose-500/18 text-rose-200 border-rose-400/50'
     : 'bg-amber-500/15 text-amber-200 border-amber-400/45';
@@ -265,7 +265,7 @@ export function FfpOpeningNoticeModal({
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border ${accentBorder} bg-[#0d131c] overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl ${accentBorder} bg-[#0d131c] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Audit Committee Banner */}

@@ -42,6 +42,7 @@ import {
   getUserRank,
   hasPlayerEarnedCompetitionTrophy,
   projectStatsMapForClub,
+  selectSeasonTeamAce,
 } from '../../engine/standingsEngine';
 import { generateSoloSeasonTeamStory } from '../../engine/teamStoryEngine';
 import {
@@ -2914,12 +2915,7 @@ export function SeasonSummary() {
           const userStatsList = Object.values(
             projectStatsMapForClub(combinedStatsMap, USER_CLUB_ID),
           ).filter((s) => s.appearances > 0);
-          const topAce =
-            [...userStatsList].sort(
-              (a, b) =>
-                b.avgRating - a.avgRating ||
-                b.goals + b.assists - (a.goals + a.assists),
-            )[0] ?? null;
+          const topAce = selectSeasonTeamAce(userStatsList);
 
           const priorSnaps = (state.dynasty?.seasonSnapshots ?? []).filter(
             (s) => s.seasonNumber < currentSeasonNumber,
@@ -2999,6 +2995,7 @@ export function SeasonSummary() {
                   ? {
                       name: topAce.playerName,
                       position: topAce.position,
+                      appearances: topAce.appearances,
                       goals: topAce.goals,
                       assists: topAce.assists,
                       avgRating: topAce.avgRating,

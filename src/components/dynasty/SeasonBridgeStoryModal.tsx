@@ -59,6 +59,7 @@ export interface SeasonBridgeStoryModalProps {
   topAceSummary: {
     name: string;
     position: string;
+    appearances?: number;
     goals: number;
     assists: number;
     avgRating: number;
@@ -621,6 +622,9 @@ export function SeasonBridgeStoryModal({
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-300 tabular-nums">
+                        {typeof topAceSummary.appearances === 'number' && topAceSummary.appearances > 0
+                          ? `${topAceSummary.appearances}경기 · `
+                          : ''}
                         {topAceSummary.position === 'GK' || topAceSummary.position === 'DF'
                           ? `클린시트 ${topAceSummary.cleanSheets}회 · ${topAceSummary.goals}골 ${topAceSummary.assists}도움`
                           : `${topAceSummary.goals}골 ${topAceSummary.assists}도움 (공격P ${topAceSummary.goals + topAceSummary.assists})`}

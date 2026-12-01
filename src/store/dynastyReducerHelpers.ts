@@ -268,86 +268,55 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
 }
 
 /**
- * Transfers a player into an AI club's roster across either the user's league or another Big-5 league,
- * keeping global uniqueness intact and re-optimizing the receiving club's lineup.
+ * Collects every player ID currently present across all AI clubs in the user's league,
+ * background Big-5 leagues, and active UCL rosters so replacements never clone an existing player.
  */
-export function addPlayerToAiClubRoster(params: {
-  season: SeasonState;
-  targetClub: Club;
-  targetLeagueId: LeagueId;
-  player: Player;
-}): SeasonState {
-  const { season, targetClub, targetLeagueId, player } = params;
-  const movedPlayer: Player = {
-    ...player,
-    club: targetClub.name,
-    leagueId: targetLeagueId,
-    formerClubs: appendFormerClubOnTransfer(player, targetClub.name),
-  };
-
-  if (targetLeagueId === season.leagueId) {
-    const cur = season.aiRosters[targetClub.id] ?? [];
-    const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
-    const optimized = reoptimizeAiClubRoster({
-      roster: [...withoutDup, movedPlayer],
-      formation: targetClub.formation,
-      managerTraitId: targetClub.manager?.traitId ?? null,
-    });
-    const nextClubs = season.clubs.map((c) =>
-      c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
-    );
-    return {
-      ...season,
-      clubs: nextClubs,
-      aiRosters: {
-        ...season.aiRosters,
-        [targetClub.id]: optimized,
-      },
-    };
+export function collectAllWorldPlayerIds(
+  season: SeasonState,
+  extraIds?: Iterable<string>,
+): Set<string> {
+  const ids = new Set<string>(extraIds ?? []);
+  for (const roster of Object.values(season.aiRosters ?? {})) {
+    for (const p of roster) ids.add(p.id);
   }
-
-  const bg = season.otherLeagues?.[targetLeagueId];
-  if (!bg) return season;
-  const cur = bg.aiRosters?.[targetClub.id] ?? [];
-  const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
-  const optimized = reoptimizeAiClubRoster({
-    roster: [...withoutDup, movedPlayer],
-    formation: targetClub.formation,
-    managerTraitId: targetClub.manager?.traitId ?? null,
-  });
-  const nextBgClubs = bg.clubs.map((c) =>
-    c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
-  );
-  return {
-    ...season,
-    otherLeagues: {
-      ...season.otherLeagues,
-      [targetLeagueId]: {
-        ...bg,
-        clubs: nextBgClubs,
-        aiRosters: {
-          ...bg.aiRosters,
-          [targetClub.id]: optimized,
-        },
-      },
-    },
-  };
+  if (season.otherLeagues) {
+    for (const bg of Object.values(season.otherLeagues)) {
+      if (!bg?.aiRosters) continue;
+      for (const roster of Object.values(bg.aiRosters)) {
+        for (const p of roster) ids.add(p.id);
+      }
+    }
+  }
+  if (season.ucl?.aiRosters) {
+    for (const roster of Object.values(season.ucl.aiRosters)) {
+      for (const p of roster) ids.add(p.id);
+    }
+  }
+  return ids;
 }
 
 /**
- * Removes a signed player from their selling AI club and fills the vacancy with a clean replacement.
+ * Removes a signed or hijacked player from ALL selling AI clubs across the user's league,
+ * background Big-5 leagues, and active UCL rosters, backfilling each vacated slot with a
+ * globally unique replacement.
  */
-function removePlayerFromSellingAiClub(params: {
+export function removePlayerFromSellingAiClub(params: {
   season: SeasonState;
   playerId: string;
   excludeIds: Set<string>;
+  exceptClubId?: string;
 }): SeasonState {
-  const { season, playerId, excludeIds } = params;
+  const { season, playerId, excludeIds, exceptClubId } = params;
+  const globalBlocked = collectAllWorldPlayerIds(season, excludeIds);
+  globalBlocked.add(playerId);
 
-  // Check user's league AI rosters
+  let nextAiRosters = season.aiRosters;
+  let nextClubs = season.clubs;
+  let changedLeague = false;
+
   for (const club of season.clubs) {
-    if (club.isUser) continue;
-    const roster = season.aiRosters[club.id];
+    if (club.isUser || club.id === exceptClubId) continue;
+    const roster = nextAiRosters[club.id];
     if (!roster) continue;
     const idx = roster.findIndex((p) => p.id === playerId);
     if (idx === -1) continue;
@@ -358,30 +327,40 @@ function removePlayerFromSellingAiClub(params: {
       leagueId: season.leagueId,
       departedPlayer: departed,
       currentRoster: roster,
-      excludeIds: new Set([...excludeIds, ...remaining.map((p) => p.id)]),
+      excludeIds: globalBlocked,
+      round: season.currentRound,
     });
-    return {
-      ...season,
-      aiRosters: {
-        ...season.aiRosters,
-        [club.id]: reoptimizeAiClubRoster({
-          roster: [...remaining, rep],
-          formation: club.formation,
-          managerTraitId: club.manager?.traitId ?? null,
-        }),
-      },
-    };
+    globalBlocked.add(rep.id);
+    const optimized = reoptimizeAiClubRoster({
+      roster: [...remaining, rep],
+      formation: club.formation,
+      managerTraitId: club.manager?.traitId ?? null,
+    });
+    if (!changedLeague) {
+      nextAiRosters = { ...season.aiRosters };
+      nextClubs = [...season.clubs];
+      changedLeague = true;
+    }
+    nextAiRosters[club.id] = optimized;
+    nextClubs = nextClubs.map((c) =>
+      c.id === club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+    );
   }
 
-  // Check background Big-5 leagues
+  let nextOtherLeagues = season.otherLeagues;
+  let changedOther = false;
   if (season.otherLeagues) {
     for (const [lid, bg] of Object.entries(season.otherLeagues) as [
       LeagueId,
       OtherLeagueSeasonState | undefined,
     ][]) {
       if (!bg?.aiRosters) continue;
+      let nextBgRosters = bg.aiRosters;
+      let nextBgClubs = bg.clubs;
+      let changedBg = false;
       for (const club of bg.clubs) {
-        const roster = bg.aiRosters[club.id];
+        if (club.id === exceptClubId) continue;
+        const roster = nextBgRosters[club.id];
         if (!roster) continue;
         const idx = roster.findIndex((p) => p.id === playerId);
         if (idx === -1) continue;
@@ -392,30 +371,436 @@ function removePlayerFromSellingAiClub(params: {
           leagueId: lid,
           departedPlayer: departed,
           currentRoster: roster,
-          excludeIds: new Set([...excludeIds, ...remaining.map((p) => p.id)]),
+          excludeIds: globalBlocked,
+          round: season.currentRound,
         });
-        return {
-          ...season,
-          otherLeagues: {
-            ...season.otherLeagues,
-            [lid]: {
-              ...bg,
-              aiRosters: {
-                ...bg.aiRosters,
-                [club.id]: reoptimizeAiClubRoster({
-                  roster: [...remaining, rep],
-                  formation: club.formation,
-                  managerTraitId: club.manager?.traitId ?? null,
-                }),
-              },
-            },
-          },
+        globalBlocked.add(rep.id);
+        const optimized = reoptimizeAiClubRoster({
+          roster: [...remaining, rep],
+          formation: club.formation,
+          managerTraitId: club.manager?.traitId ?? null,
+        });
+        if (!changedBg) {
+          nextBgRosters = { ...bg.aiRosters };
+          nextBgClubs = [...bg.clubs];
+          changedBg = true;
+        }
+        nextBgRosters[club.id] = optimized;
+        nextBgClubs = nextBgClubs.map((c) =>
+          c.id === club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+        );
+      }
+      if (changedBg) {
+        if (!changedOther) {
+          nextOtherLeagues = { ...season.otherLeagues };
+          changedOther = true;
+        }
+        nextOtherLeagues[lid] = {
+          ...bg,
+          clubs: nextBgClubs,
+          aiRosters: nextBgRosters,
         };
       }
     }
   }
 
-  return season;
+  let nextUcl = season.ucl;
+  if (season.ucl?.aiRosters) {
+    let nextUclRosters = season.ucl.aiRosters;
+    let nextUclClubs = season.ucl.clubs;
+    let changedUcl = false;
+    const uclClubById = new Map(season.ucl.clubs.map((c) => [c.id, c]));
+    for (const [cid, roster] of Object.entries(season.ucl.aiRosters)) {
+      if (cid === USER_CLUB_ID || cid === exceptClubId) continue;
+      const idx = roster.findIndex((p) => p.id === playerId);
+      if (idx === -1) continue;
+      const club = uclClubById.get(cid);
+      if (!club) continue;
+      // Prefer the already-updated league roster if available so league & UCL stay 100% synced
+      const syncedRoster =
+        nextAiRosters[cid] ??
+        Object.values(nextOtherLeagues ?? {}).find((bg) => bg?.aiRosters?.[cid])
+          ?.aiRosters?.[cid];
+      let optimized: Player[];
+      if (syncedRoster && !syncedRoster.some((p) => p.id === playerId)) {
+        optimized = syncedRoster;
+      } else {
+        const departed = roster[idx];
+        const remaining = roster.filter((p) => p.id !== playerId);
+        const entryLeague =
+          season.ucl.teams.find((t) => t.club.id === cid)?.originLeagueId ?? 'epl';
+        const rep = pickReplacementForAiClub({
+          club,
+          leagueId: entryLeague === 'other' ? 'epl' : entryLeague,
+          departedPlayer: departed,
+          currentRoster: roster,
+          excludeIds: globalBlocked,
+          round: season.currentRound,
+        });
+        globalBlocked.add(rep.id);
+        optimized = reoptimizeAiClubRoster({
+          roster: [...remaining, rep],
+          formation: club.formation,
+          managerTraitId: club.manager?.traitId ?? null,
+        });
+      }
+      if (!changedUcl) {
+        nextUclRosters = { ...season.ucl.aiRosters };
+        nextUclClubs = [...season.ucl.clubs];
+        changedUcl = true;
+      }
+      nextUclRosters[cid] = optimized;
+      nextUclClubs = nextUclClubs.map((c) =>
+        c.id === cid ? recalculateClubStrengthFromRoster(c, optimized) : c,
+      );
+    }
+    if (changedUcl) {
+      nextUcl = {
+        ...season.ucl,
+        clubs: nextUclClubs,
+        aiRosters: nextUclRosters,
+      };
+    }
+  }
+
+  if (!changedLeague && !changedOther && nextUcl === season.ucl) {
+    return season;
+  }
+
+  return {
+    ...season,
+    clubs: nextClubs,
+    aiRosters: nextAiRosters,
+    otherLeagues: nextOtherLeagues,
+    ucl: nextUcl,
+  };
+}
+
+/**
+ * Transfers a player into an AI club's roster across the user's league, other Big-5 leagues,
+ * AND active UCL rosters while scrubbing any previous club copy to guarantee global uniqueness.
+ */
+export function addPlayerToAiClubRoster(params: {
+  season: SeasonState;
+  targetClub: Club;
+  targetLeagueId: LeagueId;
+  player: Player;
+  excludeIds?: Set<string>;
+}): SeasonState {
+  const { season, targetClub, targetLeagueId, player, excludeIds } = params;
+  // First scrub player from every OTHER club across all leagues + UCL so no duplicate can ever persist
+  const scrubbedSeason = removePlayerFromSellingAiClub({
+    season,
+    playerId: player.id,
+    excludeIds: excludeIds ?? new Set<string>(),
+    exceptClubId: targetClub.id,
+  });
+
+  const movedPlayer: Player = {
+    ...player,
+    club: targetClub.name,
+    leagueId: targetLeagueId,
+    formerClubs: appendFormerClubOnTransfer(player, targetClub.name),
+  };
+
+  let nextSeason = scrubbedSeason;
+  let updatedTargetRoster: Player[] | null = null;
+
+  if (targetLeagueId === scrubbedSeason.leagueId) {
+    const cur = scrubbedSeason.aiRosters[targetClub.id] ?? [];
+    const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
+    const optimized = reoptimizeAiClubRoster({
+      roster: [...withoutDup, movedPlayer],
+      formation: targetClub.formation,
+      managerTraitId: targetClub.manager?.traitId ?? null,
+    });
+    updatedTargetRoster = optimized;
+    const nextClubs = scrubbedSeason.clubs.map((c) =>
+      c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+    );
+    nextSeason = {
+      ...scrubbedSeason,
+      clubs: nextClubs,
+      aiRosters: {
+        ...scrubbedSeason.aiRosters,
+        [targetClub.id]: optimized,
+      },
+    };
+  } else {
+    const bg = scrubbedSeason.otherLeagues?.[targetLeagueId];
+    if (bg) {
+      const cur = bg.aiRosters?.[targetClub.id] ?? [];
+      const withoutDup = cur.filter((p) => p.id !== movedPlayer.id);
+      const optimized = reoptimizeAiClubRoster({
+        roster: [...withoutDup, movedPlayer],
+        formation: targetClub.formation,
+        managerTraitId: targetClub.manager?.traitId ?? null,
+      });
+      updatedTargetRoster = optimized;
+      const nextBgClubs = bg.clubs.map((c) =>
+        c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+      );
+      nextSeason = {
+        ...scrubbedSeason,
+        otherLeagues: {
+          ...scrubbedSeason.otherLeagues,
+          [targetLeagueId]: {
+            ...bg,
+            clubs: nextBgClubs,
+            aiRosters: {
+              ...bg.aiRosters,
+              [targetClub.id]: optimized,
+            },
+          },
+        },
+      };
+    }
+  }
+
+  // Also sync receiving club inside active UCL rosters if present
+  if (nextSeason.ucl?.aiRosters?.[targetClub.id]) {
+    const uclClub = nextSeason.ucl.clubs.find((c) => c.id === targetClub.id) ?? targetClub;
+    const uclRoster =
+      updatedTargetRoster ??
+      reoptimizeAiClubRoster({
+        roster: [
+          ...nextSeason.ucl.aiRosters[targetClub.id].filter((p) => p.id !== movedPlayer.id),
+          movedPlayer,
+        ],
+        formation: uclClub.formation,
+        managerTraitId: uclClub.manager?.traitId ?? null,
+      });
+    nextSeason = {
+      ...nextSeason,
+      ucl: {
+        ...nextSeason.ucl,
+        clubs: nextSeason.ucl.clubs.map((c) =>
+          c.id === targetClub.id ? recalculateClubStrengthFromRoster(c, uclRoster) : c,
+        ),
+        aiRosters: {
+          ...nextSeason.ucl.aiRosters,
+          [targetClub.id]: uclRoster,
+        },
+      },
+    };
+  }
+
+  return nextSeason;
+}
+
+/**
+ * Self-heals any duplicate player instances across all Big-5 leagues and UCL rosters
+ * (for example in older saves created before hijack/multi-transfer deduplication).
+ * Always keeps user-owned players exclusively in the user's squad, and among AI clubs
+ * keeps the copy whose club matches the latest transfer log or `player.club`.
+ */
+export function deduplicateSeasonWorldRosters(params: {
+  season: SeasonState;
+  userOwnedIds: ReadonlySet<string>;
+  retiredPlayerIds?: readonly string[];
+}): SeasonState {
+  const { season, userOwnedIds, retiredPlayerIds = [] } = params;
+  const latestDestByPlayerId = new Map<string, string>();
+  for (const log of season.worldTransferLogs ?? []) {
+    if (!latestDestByPlayerId.has(log.playerId)) {
+      latestDestByPlayerId.set(log.playerId, log.toClubName);
+    }
+  }
+
+  type RosterSlot = {
+    scope: 'league' | 'other';
+    leagueId: LeagueId;
+    club: Club;
+    roster: Player[];
+  };
+
+  const slots: RosterSlot[] = [];
+  for (const club of season.clubs) {
+    if (club.isUser) continue;
+    const roster = season.aiRosters[club.id];
+    if (roster) slots.push({ scope: 'league', leagueId: season.leagueId, club, roster });
+  }
+  if (season.otherLeagues) {
+    for (const [lid, bg] of Object.entries(season.otherLeagues) as [
+      LeagueId,
+      OtherLeagueSeasonState | undefined,
+    ][]) {
+      if (!bg?.aiRosters) continue;
+      for (const club of bg.clubs) {
+        const roster = bg.aiRosters[club.id];
+        if (roster) slots.push({ scope: 'other', leagueId: lid, club, roster });
+      }
+    }
+  }
+
+  // Determine canonical owner clubId for every AI playerId
+  const occurrences = new Map<string, RosterSlot[]>();
+  for (const slot of slots) {
+    for (const p of slot.roster) {
+      const arr = occurrences.get(p.id);
+      if (arr) arr.push(slot);
+      else occurrences.set(p.id, [slot]);
+    }
+  }
+
+  const keepClubForPlayer = new Map<string, string>();
+  let hasAnyIssue = false;
+  for (const [pid, list] of occurrences.entries()) {
+    if (userOwnedIds.has(pid)) {
+      hasAnyIssue = true;
+      continue;
+    }
+    if (list.length <= 1) {
+      keepClubForPlayer.set(pid, list[0].club.id);
+      continue;
+    }
+    hasAnyIssue = true;
+    const loggedClubName = latestDestByPlayerId.get(pid);
+    const winner =
+      (loggedClubName
+        ? list.find((s) => s.club.name === loggedClubName)
+        : undefined) ??
+      list.find((s) => {
+        const p = s.roster.find((x) => x.id === pid);
+        return p && p.club === s.club.name;
+      }) ??
+      list[0];
+    keepClubForPlayer.set(pid, winner.club.id);
+  }
+
+  if (!hasAnyIssue && !season.ucl) return season;
+
+  const globalBlocked = collectAllWorldPlayerIds(season, [
+    ...userOwnedIds,
+    ...retiredPlayerIds,
+  ]);
+  const nextAiRosters: Record<string, Player[]> = { ...season.aiRosters };
+  let nextClubs = season.clubs;
+  const nextOtherLeagues: SeasonState['otherLeagues'] = season.otherLeagues
+    ? { ...season.otherLeagues }
+    : {};
+  let mutatedLeague = false;
+  const mutatedOther = new Set<LeagueId>();
+
+  for (const slot of slots) {
+    const badPlayers = slot.roster.filter(
+      (p) => userOwnedIds.has(p.id) || keepClubForPlayer.get(p.id) !== slot.club.id,
+    );
+    if (badPlayers.length === 0) continue;
+    let working = slot.roster.filter(
+      (p) => !userOwnedIds.has(p.id) && keepClubForPlayer.get(p.id) === slot.club.id,
+    );
+    for (const dep of badPlayers) {
+      const rep = pickReplacementForAiClub({
+        club: slot.club,
+        leagueId: slot.leagueId,
+        departedPlayer: dep,
+        currentRoster: working,
+        excludeIds: globalBlocked,
+        round: season.currentRound,
+      });
+      globalBlocked.add(rep.id);
+      working = [...working, rep];
+    }
+    const optimized = reoptimizeAiClubRoster({
+      roster: working,
+      formation: slot.club.formation,
+      managerTraitId: slot.club.manager?.traitId ?? null,
+    });
+    if (slot.scope === 'league') {
+      nextAiRosters[slot.club.id] = optimized;
+      nextClubs = nextClubs.map((c) =>
+        c.id === slot.club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+      );
+      mutatedLeague = true;
+    } else {
+      const bg = nextOtherLeagues[slot.leagueId];
+      if (bg?.aiRosters) {
+        nextOtherLeagues[slot.leagueId] = {
+          ...bg,
+          clubs: bg.clubs.map((c) =>
+            c.id === slot.club.id ? recalculateClubStrengthFromRoster(c, optimized) : c,
+          ),
+          aiRosters: {
+            ...bg.aiRosters,
+            [slot.club.id]: optimized,
+          },
+        };
+        mutatedOther.add(slot.leagueId);
+      }
+    }
+  }
+
+  // Sync UCL AI rosters against canonical league rosters & scrub user-owned / duplicate copies
+  let nextUcl = season.ucl;
+  if (season.ucl?.aiRosters) {
+    const nextUclRosters: Record<string, Player[]> = { ...season.ucl.aiRosters };
+    let uclChanged = false;
+    const seenUclIds = new Set<string>(userOwnedIds);
+    const uclClubById = new Map(season.ucl.clubs.map((c) => [c.id, c]));
+    for (const [cid, roster] of Object.entries(season.ucl.aiRosters)) {
+      if (cid === USER_CLUB_ID) continue;
+      const canonicalLeagueRoster =
+        nextAiRosters[cid] ??
+        Object.values(nextOtherLeagues).find((bg) => bg?.aiRosters?.[cid])
+          ?.aiRosters?.[cid];
+      if (canonicalLeagueRoster) {
+        const diff =
+          canonicalLeagueRoster.length !== roster.length ||
+          canonicalLeagueRoster.some((p, i) => roster[i]?.id !== p.id);
+        if (diff) {
+          nextUclRosters[cid] = canonicalLeagueRoster;
+          uclChanged = true;
+        }
+        for (const p of nextUclRosters[cid]) seenUclIds.add(p.id);
+        continue;
+      }
+      const bad = roster.filter((p) => seenUclIds.has(p.id));
+      if (bad.length > 0) {
+        const club = uclClubById.get(cid);
+        if (club) {
+          let working = roster.filter((p) => !seenUclIds.has(p.id));
+          for (const dep of bad) {
+            const rep = pickReplacementForAiClub({
+              club,
+              leagueId: 'epl',
+              departedPlayer: dep,
+              currentRoster: working,
+              excludeIds: globalBlocked,
+              round: season.currentRound,
+            });
+            globalBlocked.add(rep.id);
+            working = [...working, rep];
+          }
+          nextUclRosters[cid] = reoptimizeAiClubRoster({
+            roster: working,
+            formation: club.formation,
+            managerTraitId: club.manager?.traitId ?? null,
+          });
+          uclChanged = true;
+        }
+      }
+      for (const p of nextUclRosters[cid]) seenUclIds.add(p.id);
+    }
+    if (uclChanged) {
+      nextUcl = {
+        ...season.ucl,
+        aiRosters: nextUclRosters,
+      };
+    }
+  }
+
+  if (!mutatedLeague && mutatedOther.size === 0 && nextUcl === season.ucl) {
+    return season;
+  }
+
+  return {
+    ...season,
+    clubs: nextClubs,
+    aiRosters: nextAiRosters,
+    otherLeagues: nextOtherLeagues,
+    ucl: nextUcl,
+  };
 }
 
 /**
@@ -2072,15 +2457,21 @@ export function handleOffseasonResolveHijack(
         });
 
     const nextBosman = (off.bosmanPool ?? []).map((b) =>
-      hijack.bosmanTargetId && b.id === hijack.bosmanTargetId
+      (hijack.bosmanTargetId && b.id === hijack.bosmanTargetId) ||
+      b.player.id === hijack.targetPlayer.id
         ? { ...b, status: 'signed' as const }
         : b,
     );
     const nextBuyouts = (off.buyoutTargets ?? []).map((b) =>
-      hijack.buyoutTargetId && b.id === hijack.buyoutTargetId
+      (hijack.buyoutTargetId && b.id === hijack.buyoutTargetId) ||
+      b.player.id === hijack.targetPlayer.id
         ? { ...b, status: 'signed' as const }
         : b,
     );
+    const nextSummerRolledClubs = off.summerRolledClubs.map((reel) => ({
+      ...reel,
+      squad: reel.squad.filter((t) => t.player.id !== hijack.targetPlayer.id),
+    }));
 
     return {
       ...state,
@@ -2092,6 +2483,7 @@ export function handleOffseasonResolveHijack(
         formerUserPlayers: nextFormer,
         offseason: {
           ...off,
+          summerRolledClubs: nextSummerRolledClubs,
           bosmanPool: nextBosman,
           buyoutTargets: nextBuyouts,
           pendingHijack: null,
@@ -2108,30 +2500,30 @@ export function handleOffseasonResolveHijack(
   const ownedIds = new Set(
     [...state.starters, ...state.bench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  let nextSeason = hijack.isBosmanAuction
-    ? state.season
-    : removePlayerFromSellingAiClub({
-        season: state.season,
-        playerId: hijack.targetPlayer.id,
-        excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-      });
-  nextSeason = addPlayerToAiClubRoster({
-    season: nextSeason,
+  const nextSeason = addPlayerToAiClubRoster({
+    season: state.season,
     targetClub: hijack.hijackingClub,
     targetLeagueId: hijack.hijackingLeagueId,
     player: hijack.targetPlayer,
+    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
   });
 
   const nextBosman = (off.bosmanPool ?? []).map((b) =>
-    hijack.bosmanTargetId && b.id === hijack.bosmanTargetId
+    (hijack.bosmanTargetId && b.id === hijack.bosmanTargetId) ||
+    b.player.id === hijack.targetPlayer.id
       ? { ...b, status: 'lost' as const, lostToClubName: hijack.hijackingClub.name }
       : b,
   );
   const nextBuyouts = (off.buyoutTargets ?? []).map((b) =>
-    hijack.buyoutTargetId && b.id === hijack.buyoutTargetId
+    (hijack.buyoutTargetId && b.id === hijack.buyoutTargetId) ||
+    b.player.id === hijack.targetPlayer.id
       ? { ...b, status: 'lost' as const, lostToClubName: hijack.hijackingClub.name }
       : b,
   );
+  const nextSummerRolledClubs = off.summerRolledClubs.map((reel) => ({
+    ...reel,
+    squad: reel.squad.filter((t) => t.player.id !== hijack.targetPlayer.id),
+  }));
 
   const nextWorldTransfers: AiOffseasonTransferLog[] = [
     {
@@ -2144,6 +2536,7 @@ export function handleOffseasonResolveHijack(
       toClubName: hijack.hijackingClub.name,
       leagueId: hijack.hijackingLeagueId,
       feeM: hijack.isBosmanAuction ? 0 : hijack.originalCashOfferM + hijack.matchCashRequiredM,
+      round: 0,
     },
     ...(state.dynasty.recentWorldTransfers ?? []),
   ].slice(0, 12);
@@ -2156,6 +2549,7 @@ export function handleOffseasonResolveHijack(
       recentWorldTransfers: nextWorldTransfers,
       offseason: {
         ...off,
+        summerRolledClubs: nextSummerRolledClubs,
         bosmanPool: nextBosman,
         buyoutTargets: nextBuyouts,
         pendingHijack: null,

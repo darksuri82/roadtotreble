@@ -52,7 +52,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -111,7 +111,7 @@ const TABS: Array<{
   badge: string;
   icon: typeof Crown;
 }> = [
-  { id: 'v1140', label: '💼 구단 재정 · 티켓 수익 · 세이브 안정화', badge: '11.4.1', icon: Briefcase },
+  { id: 'v1140', label: '💼 구단 재정 · 컵/UCL 뉴스 · 완성도 정비', badge: '11.4.2', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
   { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
@@ -257,14 +257,39 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1140' && (
             <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/25 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/18 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                    <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
+                    v11.4.2 에이스 기준 · 선수 중복 차단 · 컵/UCL 뉴스 &amp; 재정 테두리
+                  </span>
+                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.4.2
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-emerald-200">• 결산 에이스 판정 개편:</strong> 1~2경기 반짝 평점 제외, 출전 경기수·누적 스탯(골·도움·클린시트·MOM)·평점을 종합 선정
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-rose-200">• 하이재킹·다중이적 중복 차단:</strong> 포기 시 원 구단·역제안·UCL 로스터에서 즉시 제거 + 구 세이브 중복 자동 치유
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-sky-200">• 컵·UCL 결승 &amp; 시기 적합 뉴스:</strong> UCL 토너먼트/결승·컵 강호 격파 집중 보도, 시기별 문구 정리 + 깔끔한 경영/매진 도트 2씬
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
+                    <strong className="text-amber-200">• 재정(돈) 팝업 테두리 구분:</strong> 구단 경영·FFP·현금 맞불 팝업을 골드/앰버 테두리로 기자회견·라커룸과 명확히 분리
+                  </div>
+                </div>
+              </div>
               <div className="overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/20 p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
                     <Shield className="h-3 w-3 text-emerald-300 shrink-0" />
                     v11.4.1 세이브 용량 대폭 경량화 &amp; 새로고침 롤백 방지 강화
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    v11.4.1 HOTFIX
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.4.1
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">

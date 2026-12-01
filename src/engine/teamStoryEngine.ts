@@ -31,7 +31,7 @@ import type { Player } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { USER_CLUB_ID } from './matchEngine';
 import { STAFF_COACHES } from './staffCoachEngine';
-import { projectStatsMapForClub } from './standingsEngine';
+import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
 
 // =============================================================================
@@ -1660,7 +1660,7 @@ export function generateSoloSeasonTeamStory(
     (a, b) =>
       b.goals + b.assists - (a.goals + a.assists) || b.avgRating - a.avgRating,
   );
-  const aceStat = sortedByGA[0];
+  const aceStat = selectSeasonTeamAce(userStats) ?? sortedByGA[0];
   const attackDuoNames = sortedByGA
     .filter((s) => s.position === 'FW' || s.position === 'MF')
     .filter((s) => s.goals + s.assists >= 8)

@@ -192,9 +192,18 @@ export function ManagerEventModal({
           : 'locker_home');
     const deferredCash = lastResolution.deferredCashDeltaM ?? 0;
     const ticketDelta = lastResolution.ticketRevenueDeltaM ?? 0;
+    const resolutionBorderCls = isCommercial
+      ? deferredCash < 0
+        ? 'border-2 border-rose-400/70 ring-1 ring-amber-400/25 shadow-[0_0_44px_-12px_rgba(244,63,94,0.45)]'
+        : 'border-2 border-amber-400/75 ring-1 ring-emerald-400/20 shadow-[0_0_44px_-12px_rgba(245,158,11,0.45)]'
+      : isPress
+        ? 'border border-sky-500/45 shadow-2xl'
+        : 'border border-emerald-500/40 shadow-2xl';
     return (
       <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
-        <div className="modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-emerald-500/40 bg-[#0e1520] shadow-2xl">
+        <div
+          className={`modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[#0e1520] ${resolutionBorderCls}`}
+        >
           <div className="shrink-0">
             <PixelEventSceneBanner
               sceneId={sceneId}
@@ -208,17 +217,31 @@ export function ManagerEventModal({
           <div
             className={`flex shrink-0 items-center gap-2.5 border-b px-5 py-3.5 ${
               isCommercial
-                ? 'border-amber-500/35 bg-gradient-to-r from-amber-950/55 via-[#131a26] to-[#0e1520]'
+                ? deferredCash < 0
+                  ? 'border-rose-400/40 bg-gradient-to-r from-rose-950/55 via-[#1c1419] to-[#0e1520]'
+                  : 'border-amber-400/45 bg-gradient-to-r from-amber-950/60 via-[#1a1710] to-[#0e1520]'
                 : isPress
                   ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/60 via-[#121a28] to-[#0e1520]'
                   : 'border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-[#121a28] to-[#0e1520]'
             }`}
           >
-            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+            {isCommercial ? (
+              <Coins className={`h-5 w-5 shrink-0 ${deferredCash < 0 ? 'text-rose-400' : 'text-amber-300'}`} />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+            )}
             <div className="min-w-0">
-              <div className="text-[11px] font-bold text-slate-400">
+              <div
+                className={`text-[11px] font-bold ${
+                  isCommercial
+                    ? deferredCash < 0
+                      ? 'text-rose-300'
+                      : 'text-amber-300'
+                    : 'text-slate-400'
+                }`}
+              >
                 {isCommercial
-                  ? '구단 경영 결정 리포트'
+                  ? '💰 구단 재정 · 경영 결정 리포트'
                   : isPress
                     ? '기자회견 결과 리포트'
                     : '라커룸 연설 결과 리포트'}
@@ -371,9 +394,17 @@ export function ManagerEventModal({
         ? 'press_official'
         : 'locker_home');
 
+  const promptBorderCls = isCommercial
+    ? 'border-2 border-amber-400/75 ring-1 ring-amber-300/20 shadow-[0_0_48px_-12px_rgba(245,158,11,0.48)]'
+    : isPress
+      ? 'border border-sky-500/45 shadow-2xl'
+      : 'border border-slate-600/80 shadow-2xl';
+
   return (
     <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
-      <div className="modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0e1520] shadow-2xl">
+      <div
+        className={`modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#0e1520] ${promptBorderCls}`}
+      >
         {/* Situational Pixel-Art Backdrop Scene + Custom Manager Sprite + Target Player Card */}
         <div className="shrink-0">
           <PixelEventSceneBanner
@@ -404,19 +435,19 @@ export function ManagerEventModal({
         <div
           className={`flex items-center gap-3 border-b px-5 py-3 shrink-0 ${
             isCommercial
-              ? 'border-emerald-500/35 bg-gradient-to-r from-emerald-950/50 via-[#131d28] to-[#0e1520]'
+              ? 'border-amber-400/40 bg-gradient-to-r from-amber-950/60 via-[#1a1610] to-[#0e1520]'
               : isPress
                 ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/55 via-[#131c2c] to-[#0e1520]'
-                : 'border-amber-500/30 bg-gradient-to-r from-amber-950/45 via-[#161b26] to-[#0e1520]'
+                : 'border-indigo-400/30 bg-gradient-to-r from-indigo-950/45 via-[#141927] to-[#0e1520]'
           }`}
         >
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               isCommercial
-                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
+                ? 'border-amber-400/55 bg-amber-500/18 text-amber-300'
                 : isPress
                   ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
-                  : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                  : 'border-indigo-400/40 bg-indigo-500/15 text-indigo-300'
             }`}
           >
             {isCommercial ? (
@@ -432,10 +463,10 @@ export function ManagerEventModal({
               <span
                 className={`rounded px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
                   isCommercial
-                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
+                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                     : isPress
                       ? 'bg-sky-500/20 text-sky-200 border border-sky-400/35'
-                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
+                      : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/35'
                 }`}
               >
                 {activeEvent.contextBadge}
@@ -444,8 +475,9 @@ export function ManagerEventModal({
                 {activeEvent.speakerLabel}
               </span>
               {isCommercial && (
-                <span className="rounded border border-slate-700 bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-                  오프시즌 정산 반영
+                <span className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                  <Coins className="h-2.5 w-2.5 text-amber-300" />
+                  오프시즌 재정 정산
                 </span>
               )}
             </div>

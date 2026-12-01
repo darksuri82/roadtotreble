@@ -1091,6 +1091,11 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       ctx.rotatedNames = benchedRegulars.slice(0, 2).map((x) => x.p.name).join('·');
 
       const oppRank = ctx.oppRank;
+      const oppClubObj = clubsById.get(oppId);
+      const oppStrength = oppClubObj
+        ? (oppClubObj.att + oppClubObj.mid + oppClubObj.def) / 3
+        : 78;
+      const isStrongCupOpp = oppRank <= 4 || oppStrength >= 82.5;
       const tableMeaningful = (table.find((r) => r.teamId === USER_CLUB_ID)?.played ?? 0) >= 3;
       const underdogWin = tableMeaningful && won && userRank - oppRank >= giantGap;
       const victim = tableMeaningful && !won && oppRank - userRank >= giantGap;
@@ -1102,6 +1107,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       else if (underdogWin) kind = 'giant_kill_win';
       else if (victim) kind = rotationGamble ? 'cup_exit_rotation' : 'giant_kill_victim';
       else if (stage === 'sf') kind = won ? 'sf_win' : 'sf_loss';
+      else if (won && isStrongCupOpp) kind = 'sf_win';
       else if (!won) kind = rotationGamble ? 'cup_exit_rotation' : 'cup_exit';
       else kind = null;
       if (underdogWin || victim) ctx.rankGap = Math.abs(userRank - oppRank);
@@ -1109,19 +1115,20 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       if (pens && (kind === 'final_win' || kind === 'final_loss')) ctx.score = `${score} (PK ${pens})`;
 
       if (kind) {
+        const strongBonus = isStrongCupOpp && stage !== 'final' ? 4 : 0;
         const priorityMap: Partial<Record<CupStoryKind, number>> = {
-          final_win: 104,
-          final_loss: 97,
-          shootout_win: 96,
-          shootout_loss: 95,
-          extra_time_win: 94,
-          extra_time_loss: 93,
-          giant_kill_win: 98,
-          giant_kill_victim: 96,
+          final_win: 112,
+          final_loss: 104,
+          shootout_win: 98 + strongBonus,
+          shootout_loss: 96 + strongBonus,
+          extra_time_win: 96 + strongBonus,
+          extra_time_loss: 94 + strongBonus,
+          giant_kill_win: 100,
+          giant_kill_victim: 97,
           cup_exit_rotation: 95,
-          sf_win: 93,
-          sf_loss: 94,
-          cup_exit: 89,
+          sf_win: (stage === 'sf' ? 96 : 92) + strongBonus,
+          sf_loss: 96 + strongBonus,
+          cup_exit: 90 + strongBonus,
         };
         const heroPlayer = hero ? squad.find((p) => p.id === hero.playerId) : undefined;
         const visualBase: NewsHeroVisualMeta = {
@@ -1138,7 +1145,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
         };
         const visual: NewsHeroVisualMeta =
           kind === 'final_win'
-            ? { ...visualBase, kind: 'title_parade', badgeText: `${cup.meta.name.toUpperCase()} WINNERS · 우승`, isWin: true }
+            ? { ...visualBase, kind: 'title_parade', badgeText: `${cup.meta.name.toUpperCase()} WINNERS · 결승 우승`, isWin: true }
             : won
               ? {
                   ...visualBase,
@@ -1150,7 +1157,9 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
                         ? 'PENALTY SHOOTOUT · 승부차기 승리'
                         : res.extraTime
                           ? 'EXTRA TIME WIN · 연장 승리'
-                          : `${CUP_STAGE_KO[stage]} WIN · ${CUP_NEXT_STEP[stage]}`,
+                          : isStrongCupOpp
+                            ? `${CUP_STAGE_KO[stage]} BIG MATCH · 강호 격파`
+                            : `${CUP_STAGE_KO[stage]} WIN · ${CUP_NEXT_STEP[stage]}`,
                   isWin: true,
                 }
               : {
@@ -1161,7 +1170,9 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
                       ? 'ROTATION GAMBLE FAILED · 탈락'
                       : kind === 'giant_kill_victim'
                         ? 'GIANT KILLED · 충격 탈락'
-                        : `${CUP_STAGE_KO[stage]} 탈락`,
+                        : stage === 'final'
+                          ? `${cup.meta.name.toUpperCase()} FINAL · 결승 준우승`
+                          : `${CUP_STAGE_KO[stage]} 탈락`,
                   isLoss: true,
                 };
         drafts.push({
@@ -1171,8 +1182,8 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
           ctx,
           visual,
           spoiler: won
-            ? `${cupName} ${CUP_NEXT_STEP[stage]} · ${score}${pens ? ` (PK ${pens})` : ''}`
-            : `${cupName} ${CUP_STAGE_KO[stage]} 탈락 · ${score}${pens ? ` (PK ${pens})` : ''}`,
+            ? `${cupName} ${CUP_NEXT_STEP[stage]}${isStrongCupOpp && stage !== 'final' ? ' · 강호 격파' : ''} · ${score}${pens ? ` (PK ${pens})` : ''}`
+            : `${cupName} ${CUP_STAGE_KO[stage]} ${stage === 'final' ? '준우승' : '탈락'} · ${score}${pens ? ` (PK ${pens})` : ''}`,
           postTone: won ? 'up' : 'down',
         });
       }
@@ -1270,10 +1281,15 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
     const ctx = baseCtx(stage, oppId);
     const kind: CupStoryKind = stage === 'final' ? 'final_preview' : 'sf_preview';
     const starPlayer = ourStar ? squad.find((p) => p.id === ourStar.id) : undefined;
+    const oppClubObj = clubsById.get(oppId);
+    const oppStrength = oppClubObj
+      ? (oppClubObj.att + oppClubObj.mid + oppClubObj.def) / 3
+      : 78;
+    const isStrongCupOpp = ctx.oppRank <= 4 || oppStrength >= 82.5;
     drafts.push({
       kind,
       stage,
-      priority: stage === 'final' ? 97 : 90,
+      priority: stage === 'final' ? (isStrongCupOpp ? 108 : 104) : isStrongCupOpp ? 96 : 91,
       ctx,
       visual: {
         kind: 'tactical_bigmatch',
@@ -1286,9 +1302,14 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
         playerSeed: starPlayer?.id ?? ctx.ourStar,
         playerOvr: starPlayer?.ovr,
         playerPosition: starPlayer?.position,
-        badgeText: stage === 'final' ? `${cup.meta.name.toUpperCase()} FINAL · 결승` : `${cup.meta.name.toUpperCase()} SEMI-FINAL · 4강`,
+        badgeText:
+          stage === 'final'
+            ? `${cup.meta.name.toUpperCase()} FINAL · 결승 빅매치`
+            : isStrongCupOpp
+              ? `${cup.meta.name.toUpperCase()} 4강 · 강호 격돌`
+              : `${cup.meta.name.toUpperCase()} SEMI-FINAL · 4강`,
       },
-      spoiler: `${cupName} ${CUP_STAGE_KO[stage]} · 상대 ${ctx.opp}(리그 ${ctx.oppRank}위) · 경계 ${ctx.oppStar}`,
+      spoiler: `${stage === 'final' ? '🔥 ' : ''}${cupName} ${CUP_STAGE_KO[stage]} · 상대 ${ctx.opp}(리그 ${ctx.oppRank}위) · 경계 ${ctx.oppStar}`,
     });
   }
 

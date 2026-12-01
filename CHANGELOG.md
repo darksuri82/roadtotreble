@@ -5,6 +5,24 @@
 
 ---
 
+## v11.4.2 — 시즌 결산 에이스 기준 개편 · 하이재킹/다중이적 선수 중복 차단 · 컵·UCL 결승/빅매치 뉴스 & 깔끔한 도트 2씬 · 재정 팝업 테두리 구분
+
+- **1. 시즌 결산 팀 에이스 판정기준 개편 (`standingsEngine.ts`, `SeasonSummary.tsx`, `SeasonBridgeStoryModal.tsx`, `teamStoryEngine.ts`)**:
+  - `selectSeasonTeamAce` 신설: 팀 최다 출전의 35% 이상(풀 시즌 최소 8경기 이상) 출전 선수를 우선 필터링하고, 평균 평점 + 출전 비중 + 포지션별 누적 스탯(골·도움·클린시트·MOM)을 종합 산정해 소수 경기 고평점 반짝 선수가 에이스로 뽑히는 문제 해결. 시즌 수확 카드에 출전 경기수 병기.
+- **2. 하이재킹 포기 잔존 · 다중 이적 선수 중복 & 뉴스 오소속 근본 수정 (`dynastyReducerHelpers.ts`, `GameContext.tsx`, `dynastyAgingEngine.ts`)**:
+  - `TRANSFER_RESOLVE_HIJACK` 포기/맞불 양쪽 경로 모두 전 리그(`aiRosters` · `otherLeagues`) + `ucl.aiRosters` + 열려 있는 이적시장(`rolledClubs` · `incomingOffers`)까지 완전 동기화.
+  - `collectAllWorldPlayerIds` · `removePlayerFromSellingAiClub` · `addPlayerToAiClubRoster` · `deduplicateSeasonWorldRosters`로 전 세계 1인 1구단 불변성 보장 및 구 세이브 중복 자동 자가 치유.
+- **3. 뉴스 시기 적합성 · 자국 컵 & UCL 결승/토너먼트/빅매치 강화 + 깔끔한 도트 일러스트 (`newsEngine.ts`, `cupTitleRaceNews.ts`, `NewsHeroVisualSvg.tsx`, `GameContext.tsx`)**:
+  - `computeUclNewsStep`: UCL 리그 페이즈(1~8) + PO/16강/8강/4강(9~16) + 결승 프리뷰(17) + 결승 결과(18) 매 단계 뉴스 자동 갱신 및 UCL 전용 구단·순위·빅매치·결승 특집 기사/커뮤 글 생성.
+  - 자국 컵 16강·8강 강호 격파 보도 및 컵 결승 프리뷰/결과 최상위 우선순위 적용.
+  - 이적 속보 실제 현 소속팀 검증 + 신선도(3R 이내) 제한, 추락/NFS(7R+)·득점왕(10R+)·은퇴(16R+)·우승 레이스(6R+) 시기 적합화 및 잔여 라운드별 패배 반응 분기.
+  - 깔끔한 1px 전용 씬 `commercial_deal`(경영 보드룸) · `stadium_sellout`(매진 야간 구장) 신설 및 경기장 지붕/LED 보드 마감 강화.
+- **4. 돈·재정 관련 팝업 테두리 색감 구분 (`ManagerEventModal.tsx`, `FfpOpeningNoticeModal.tsx`, `TransferMarketModal.tsx`)**:
+  - 구단 경영·스폰서·투자 팝업은 골드/앰버 2px 테두리(적자 시 로즈-앰버), 기자회견은 스카이 블루, 라커룸은 슬레이트/인디고로 명확히 구분하고 FFP 모달·하이재킹 현금 맞불 배너도 재정 강조 톤으로 통일.
+- **테스트**: `src/__tests__/v1142AceHijackNewsPolish.test.ts` (4개 회귀 케이스) 추가.
+
+---
+
 ## v11.4.1 — 세이브 용량 대폭 경량화 · 3단계 쿼터 폴백 & 새로고침 롤백(무한 리트라이) 재발 차단
 
 - **원인**: 시즌 후반부(38R)·UCL·2~3시즌 왕조에서 `PlayerSeasonStats` 내부 AI `clubStints`/`byCompetition` 3중 중복과 전 리그 AI `playerConditions` 누적으로 직렬화 크기가 **5.16~5.30MB UTF-16**에 도달해 브라우저 `localStorage` 5MB 한도(`QuotaExceededError`)로 저장이 조용히 실패하면서 새로고침 시 직전 라운드로 롤백되던 문제를 수정했습니다.

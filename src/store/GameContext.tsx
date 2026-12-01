@@ -173,6 +173,7 @@ import {
   spinTransferClubs,
 } from '../engine/transferEngine';
 import {
+  computeUclNewsStep,
   createInitialNewsFeedState,
   generateRoundNewsFeed,
 } from '../engine/newsEngine';
@@ -184,6 +185,7 @@ import {
   addPlayerToAiClubRoster,
   buildDynastyHallOfFameEntryFromState,
   createInitialDynastyState,
+  deduplicateSeasonWorldRosters,
   handleEnterDynastyOffseason,
   handleOffseasonAttemptCashSigning,
   handleOffseasonAttemptSummerTrade,
@@ -199,6 +201,7 @@ import {
   handleOffseasonSpinSummerClubs,
   handleOffseasonTriggerBuyout,
   handleStartNextDynastySeason,
+  removePlayerFromSellingAiClub,
 } from './dynastyReducerHelpers';
 import {
   applyOffseasonDeltaToPlayer,
@@ -212,6 +215,7 @@ import {
   isWorthyRivalBetrayal,
 } from '../engine/offseasonEngine';
 import type {
+  AiOffseasonTransferLog,
   CommercialDecisionLog,
   CommercialNewsCue,
   DepartedCorePlayerRecord,
@@ -7345,6 +7349,32 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         }
       }
 
+      const closedSeasonBase: SeasonState = {
+        ...state.season,
+        clubs: nextClubs,
+        aiRosters: nextAiRosters,
+        otherLeagues: nextOtherLeagues,
+        worldTransferLogs: nextWorldLogs,
+        rivalBetrayalEvents: nextSeasonBetrayals,
+        ucl: nextUcl,
+        transferMarket: createClosedTransferState(
+          nextCompleted,
+          tm.history,
+          tm.tradeHistory ?? [],
+        ),
+      };
+      const finalClosedSeason = state.storyMode
+        ? closedSeasonBase
+        : deduplicateSeasonWorldRosters({
+            season: closedSeasonBase,
+            userOwnedIds: new Set(
+              [...state.starters, ...state.bench]
+                .filter((p): p is Player => p !== null)
+                .map((p) => p.id),
+            ),
+            retiredPlayerIds: state.dynasty?.retiredPlayerIds ?? [],
+          });
+
       return {
         ...state,
         ...(nextDynasty !== state.dynasty ? { dynasty: nextDynasty } : {}),
@@ -7356,20 +7386,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               },
             }
           : {}),
-        season: {
-          ...state.season,
-          clubs: nextClubs,
-          aiRosters: nextAiRosters,
-          otherLeagues: nextOtherLeagues,
-          worldTransferLogs: nextWorldLogs,
-          rivalBetrayalEvents: nextSeasonBetrayals,
-          ucl: nextUcl,
-          transferMarket: createClosedTransferState(
-            nextCompleted,
-            tm.history,
-            tm.tradeHistory ?? [],
-          ),
-        },
+        season: finalClosedSeason,
       };
     }
 
@@ -8579,19 +8596,99 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const hijack = tm.pendingHijack!;
       const availableCashM = state.season.budgetState?.transferCashM ?? 0;
 
+      const userOwnedIdsNow = new Set<string>(
+        [...state.starters, ...state.bench]
+          .filter((p): p is Player => p !== null)
+          .map((p) => p.id),
+      );
+      const allExcludedIds = new Set<string>([
+        ...userOwnedIdsNow,
+        ...(state.season.departedPlayerIds ?? []),
+        ...(state.dynasty?.retiredPlayerIds ?? []),
+      ]);
+
       if (action.payload.matchBid) {
         const totalCostM = hijack.originalCashOfferM + hijack.matchCashRequiredM;
         if (availableCashM < totalCostM) return state;
         const outPlayerId = hijack.userSentPlayerIds[0];
         const sIdx = state.starters.findIndex((p) => p?.id === outPlayerId);
         const bIdx = state.bench.findIndex((p) => p?.id === outPlayerId);
+        const outSlot: { area: 'starter' | 'bench'; index: number } | null =
+          sIdx !== -1
+            ? { area: 'starter', index: sIdx }
+            : bIdx !== -1
+              ? { area: 'bench', index: bIdx }
+              : null;
         const outPlayer =
           sIdx !== -1 ? state.starters[sIdx] : bIdx !== -1 ? state.bench[bIdx] : null;
-        if (!outPlayer) return state;
+        if (!outPlayer || !outSlot) return state;
 
+        // Locate selling club so we can execute a 100% bidirectional trade across all leagues + UCL + TM UI
+        const sellingLeagueIdTyped =
+          hijack.sellingLeagueId !== 'LEGEND' ? hijack.sellingLeagueId : null;
+        const sellingClub =
+          (sellingLeagueIdTyped === state.season.leagueId
+            ? state.season.clubs.find((c) => c.name === hijack.sellingClubName)
+            : sellingLeagueIdTyped
+              ? state.season.otherLeagues?.[sellingLeagueIdTyped]?.clubs.find(
+                  (c) => c.name === hijack.sellingClubName,
+                )
+              : undefined) ??
+          state.season.clubs.find((c) => c.name === hijack.sellingClubName) ??
+          Object.values(state.season.otherLeagues ?? {})
+            .flatMap((ol) => ol?.clubs ?? [])
+            .find((c) => c.name === hijack.sellingClubName) ??
+          tm.rolledClubs.find((r) => r.club?.name === hijack.sellingClubName)?.club ??
+          null;
+
+        if (sellingClub && sellingLeagueIdTyped) {
+          const traded = executeBidirectionalTrade({
+            state: {
+              ...state,
+              season: {
+                ...state.season,
+                transferMarket: {
+                  ...tm,
+                  pendingHijack: null,
+                },
+              },
+            },
+            partnerClub: sellingClub,
+            partnerLeagueId: sellingLeagueIdTyped,
+            userSentSlots: [outSlot],
+            aiTargetPlayers: [hijack.targetPlayer],
+            aiFillerPlayers: [],
+            acceptanceChance: 100,
+            gmReaction: `${sellingClub.shortName} 단장: "맞불 제안을 수락합니다! ${hijack.targetPlayer.name}의 행선지는 ${state.userClub.name}입니다."`,
+            isIncomingOffer: false,
+            nextAttempts: tm.attemptsRemaining,
+            cashOfferM: totalCostM,
+          });
+          if (traded.season) {
+            return {
+              ...traded,
+              season: {
+                ...traded.season,
+                transferMarket: {
+                  ...traded.season.transferMarket,
+                  pendingHijack: null,
+                  lastOfferResult: traded.season.transferMarket.lastOfferResult
+                    ? {
+                        ...traded.season.transferMarket.lastOfferResult,
+                        message: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                      }
+                    : null,
+                },
+              },
+            };
+          }
+        }
+
+        // Fallback if selling club was an external/non-Big-5 club: scrub globally across all leagues + UCL + TM UI
         const signedPlayer: Player = {
           ...hijack.targetPlayer,
           club: state.userClub.name,
+          leagueId: state.season.leagueId,
           formerClubs: appendFormerClubOnTransfer(
             hijack.targetPlayer,
             state.userClub.name,
@@ -8603,24 +8700,38 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         const nextBench = state.bench.map((p, idx) =>
           idx === bIdx ? signedPlayer : p,
         );
-
         const nextOwnedIds = new Set<string>(
           [...nextStarters, ...nextBench]
             .filter((p): p is Player => p !== null)
             .map((p) => p.id),
         );
-        const nextExcludeIds = new Set<string>([
-          ...nextOwnedIds,
-          ...(state.season.departedPlayerIds ?? []),
-          outPlayer.id,
-        ]);
-
-        const syncedOtherLeagues = syncTransferToOtherLeagues({
-          otherLeagues: state.season.otherLeagues,
-          signedPlayerId: signedPlayer.id,
-          excludeIds: nextExcludeIds,
+        const nextDepartedIds = Array.from(
+          new Set([
+            ...(state.season.departedPlayerIds ?? []),
+            signedPlayer.id,
+            outPlayer.id,
+          ]),
+        );
+        const scrubbedSeason = removePlayerFromSellingAiClub({
+          season: state.season,
+          playerId: signedPlayer.id,
+          excludeIds: new Set([
+            ...nextOwnedIds,
+            ...nextDepartedIds,
+            ...(state.dynasty?.retiredPlayerIds ?? []),
+          ]),
         });
-
+        const nextRolledClubs = tm.rolledClubs.map((offer) => ({
+          ...offer,
+          squad: offer.squad.filter((t) => t.player.id !== signedPlayer.id),
+        }));
+        const nextIncomingOffers = (tm.incomingOffers ?? []).map((off) =>
+          off.status === 'pending' &&
+          (off.aiOffersPlayers.some((p) => p.id === signedPlayer.id) ||
+            off.userRequestedPlayers.some((p) => p.id === outPlayer.id))
+            ? { ...off, status: 'rejected' as const }
+            : off,
+        );
         const adaptCount = tm.isUclSpecial
           ? UCL_TRANSFER_ADAPTATION_MATCHES
           : REGULAR_TRANSFER_ADAPTATION_MATCHES;
@@ -8630,16 +8741,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: nextStarters,
           bench: nextBench,
           season: {
-            ...state.season,
-            otherLeagues: syncedOtherLeagues,
-            budgetState: deductTransferCash(state.season.budgetState, totalCostM),
+            ...scrubbedSeason,
+            departedPlayerIds: nextDepartedIds,
+            budgetState: deductTransferCash(scrubbedSeason.budgetState, totalCostM),
             playerAdaptationMatches: {
-              ...state.season.playerAdaptationMatches,
+              ...scrubbedSeason.playerAdaptationMatches,
               [signedPlayer.id]: adaptCount,
             },
             transferMarket: {
               ...tm,
               pendingHijack: null,
+              rolledClubs: nextRolledClubs,
+              incomingOffers: nextIncomingOffers,
               signedPlayerIds: [...tm.signedPlayerIds, signedPlayer.id],
               lastOfferResult: {
                 success: true,
@@ -8657,22 +8770,113 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
-      // Withdrawn: rival big club steals the target into its real aiRosters!
+      // Withdrawn: scrub player from selling club across ALL leagues + UCL, then transfer into hijackingClub!
       const nextSeasonWithRival = addPlayerToAiClubRoster({
         season: state.season,
         targetClub: hijack.hijackingClub,
         targetLeagueId: hijack.hijackingLeagueId,
         player: hijack.targetPlayer,
+        excludeIds: allExcludedIds,
       });
+
+      const hijackedId = hijack.targetPlayer.id;
+      const nextDepartedIds = Array.from(
+        new Set([...(nextSeasonWithRival.departedPlayerIds ?? []), hijackedId]),
+      );
+
+      // Scrub hijacked player immediately from open Transfer Market rolledClubs AND pending incomingOffers
+      const nextRolledClubs = tm.rolledClubs.map((offer) => {
+        if (offer.isLegendSlot || !offer.club || offer.leagueId === 'LEGEND') {
+          return offer;
+        }
+        const hadPlayer = offer.squad.some((t) => t.player.id === hijackedId);
+        const isSellingOrHijacking =
+          offer.club.name === hijack.sellingClubName ||
+          offer.club.id === hijack.hijackingClub.id;
+        if (!hadPlayer && !isSellingOrHijacking) return offer;
+        const liveRoster =
+          offer.leagueId === nextSeasonWithRival.leagueId
+            ? nextSeasonWithRival.aiRosters[offer.club.id]
+            : nextSeasonWithRival.otherLeagues?.[offer.leagueId]?.aiRosters?.[
+                offer.club.id
+              ];
+        if (liveRoster) {
+          const rebuiltSquad = buildTransferClubSquad({
+            club: offer.club,
+            leagueId: offer.leagueId,
+            ownedIds: userOwnedIdsNow,
+            excludeIds: new Set([...allExcludedIds, ...nextDepartedIds]),
+            aiRoster: liveRoster,
+            clubRank: offer.clubRank,
+            leagueSize: offer.leagueSize,
+            currentRound: nextSeasonWithRival.currentRound,
+            totalRounds: nextSeasonWithRival.totalRounds,
+            windowIndex: tm.windowIndex,
+            userRank: getUserRank(nextSeasonWithRival.standings, USER_CLUB_ID),
+            userLeagueSize: nextSeasonWithRival.standings.length || 20,
+            allPlayerStats: nextSeasonWithRival.allPlayerStats,
+            isUserLeague: offer.leagueId === nextSeasonWithRival.leagueId,
+            championBonusActive: Boolean(tm.championBonusActive),
+            strictRosterOnly: Boolean(state.storyMode),
+          });
+          return {
+            ...offer,
+            squad: rebuiltSquad,
+            clubNeeds: analyzeClubPositionNeeds(rebuiltSquad.map((s) => s.player)),
+          };
+        }
+        return {
+          ...offer,
+          squad: offer.squad.filter((t) => t.player.id !== hijackedId),
+        };
+      });
+
+      const nextIncomingOffers = (tm.incomingOffers ?? []).map((off) =>
+        off.status === 'pending' &&
+        off.aiOffersPlayers.some((p) => p.id === hijackedId)
+          ? { ...off, status: 'rejected' as const }
+          : off,
+      );
+
+      const hijackWorldLog: AiOffseasonTransferLog = {
+        playerId: hijack.targetPlayer.id,
+        playerName: hijack.targetPlayer.name,
+        ovr: hijack.targetPlayer.ovr,
+        age: getPlayerAge(hijack.targetPlayer),
+        position: hijack.targetPlayer.position,
+        fromClubName: hijack.sellingClubName,
+        toClubName: hijack.hijackingClub.name,
+        leagueId: hijack.hijackingLeagueId,
+        feeM: hijack.originalCashOfferM + hijack.matchCashRequiredM,
+        round: nextSeasonWithRival.currentRound,
+      };
+      const nextWorldLogs = [
+        hijackWorldLog,
+        ...(nextSeasonWithRival.worldTransferLogs ?? []),
+      ].slice(0, 14);
+      const nextDynasty = state.dynasty
+        ? {
+            ...state.dynasty,
+            recentWorldTransfers: [
+              hijackWorldLog,
+              ...(state.dynasty.recentWorldTransfers ?? []),
+            ].slice(0, 14),
+          }
+        : state.dynasty;
 
       return {
         ...state,
+        ...(nextDynasty !== state.dynasty ? { dynasty: nextDynasty } : {}),
         season: {
           ...nextSeasonWithRival,
+          departedPlayerIds: nextDepartedIds,
+          worldTransferLogs: nextWorldLogs,
           transferMarket: {
             ...tm,
             pendingHijack: null,
-            attemptedPlayerIds: [...tm.attemptedPlayerIds, hijack.targetPlayer.id],
+            rolledClubs: nextRolledClubs,
+            incomingOffers: nextIncomingOffers,
+            attemptedPlayerIds: [...tm.attemptedPlayerIds, hijackedId],
             lastOfferResult: {
               success: false,
               isTrade: true,
@@ -8705,8 +8909,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
     case 'REFRESH_ROUND_NEWS': {
       if (!state.season || state.storyMode) return state;
       const s = state.season;
-      const isUcl = state.phase === 'ucl' && Boolean(s.ucl);
-      const roundNum = isUcl ? (s.ucl?.leaguePhaseRound ?? 1) : s.currentRound;
+      const isUcl =
+        (state.phase === 'ucl' || (state.phase === 'season_end' && Boolean(s.ucl?.completed))) &&
+        Boolean(s.ucl);
+      const roundNum = isUcl ? computeUclNewsStep(s.ucl) : s.currentRound;
       if (roundNum <= 0) return state;
       const comp: 'league' | 'cup' | 'ucl' = isUcl ? 'ucl' : 'league';
       const worldMoves =
@@ -8721,8 +8927,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : state.dynasty?.rivalBetrayalEvents ?? [];
       const newsSeasonNumber = s.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
       // v11.3.0: a Domestic Cup result must never be reported as a league round result
-      const leagueContextMatch =
-        !isUcl && s.lastUserMatch?.competition === 'cup'
+      const contextMatch = isUcl
+        ? s.userUclMatchHistory[s.userUclMatchHistory.length - 1] ??
+          (s.lastUserMatch?.competition === 'ucl' ? s.lastUserMatch : null)
+        : s.lastUserMatch?.competition === 'cup'
           ? s.userMatchHistory[s.userMatchHistory.length - 1] ?? null
           : s.lastUserMatch;
       const liveMatchday = computeSeasonMatchdayRevenue({
@@ -8753,13 +8961,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         activeTactic: s.nextMatchTactic ?? s.defaultTactic,
         starters: state.starters,
         bench: state.bench,
-        clubs: s.clubs,
-        aiRosters: s.aiRosters,
-        standings: s.standings,
+        clubs: isUcl && s.ucl ? s.ucl.clubs : s.clubs,
+        aiRosters: isUcl && s.ucl ? s.ucl.aiRosters : s.aiRosters,
+        standings: isUcl && s.ucl ? s.ucl.standings : s.standings,
         transferWindows: s.transferWindows,
         completedWindows: s.transferMarket.completedWindows,
-        lastUserMatch: leagueContextMatch,
-        allPlayerStats: s.allPlayerStats,
+        lastUserMatch: contextMatch,
+        allPlayerStats: isUcl ? s.uclPlayerStats : s.allPlayerStats,
         tacticalAdaptation: s.tacticalAdaptation,
         focusedDevelopmentPlayerIds: s.focusedDevelopmentPlayerIds,
         awakeningProgressByPlayerId: s.awakeningProgressByPlayerId,
@@ -8775,6 +8983,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         pendingCommercialNews: s.pendingCommercialNews ?? [],
         seasonTurnoverCount: s.seasonTurnoverCount ?? 0,
         departedCorePlayers: s.departedCorePlayers ?? [],
+        ucl: s.ucl,
+        otherLeagues: s.otherLeagues,
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
@@ -10328,6 +10538,12 @@ export function loadSavedGameState(): GameState {
         parsed.season.uclPlayerStats = normalizeLegacyPlayerStatsMap(
           parsed.season.uclPlayerStats,
         );
+        // Self-heal any duplicate players across Big-5 leagues & UCL rosters from earlier saves
+        parsed.season = deduplicateSeasonWorldRosters({
+          season: parsed.season,
+          userOwnedIds: seenSquadIds,
+          retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
+        });
 
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream
         // OR 2D live broadcast), immediately simulate remaining time and commit the result!
@@ -11108,28 +11324,49 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [state, ratings, chemistry, submitDynastyEntryToGlobal]);
 
-  // Auto-generate compact round news & fan community reactions whenever a new league/UCL round finishes
+  // Auto-generate compact round news & fan community reactions whenever a new league/Cup/UCL step finishes
   const newsSeasonNum = state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
-  const newsIsUcl = state.phase === 'ucl' && Boolean(state.season?.ucl);
+  const newsIsUcl =
+    (state.phase === 'ucl' || (state.phase === 'season_end' && Boolean(state.season?.ucl?.completed))) &&
+    Boolean(state.season?.ucl);
   const newsRound = newsIsUcl
-    ? (state.season?.ucl?.leaguePhaseRound ?? 0)
+    ? computeUclNewsStep(state.season?.ucl)
     : (state.season?.currentRound ?? 0);
+  const newsCupSignature = state.season?.cup
+    ? `${state.season.cup.pendingStage ?? 'none'}-${state.season.cup.rounds.r16.every((m) => m.played) ? 1 : 0}${state.season.cup.rounds.qf.every((m) => m.played) ? 1 : 0}${state.season.cup.rounds.sf.every((m) => m.played) ? 1 : 0}${state.season.cup.rounds.final.every((m) => m.played) ? 1 : 0}`
+    : '';
   const newsLastKey = state.season?.newsFeed?.lastGeneratedKey ?? '';
   useEffect(() => {
     if (state.storyMode || !state.season || newsRound <= 0) return;
-    // v11.3.0: also cover the final league round (title decided / final-day drama) on the season-end screen
+    // v11.3.0/v11.4.2: also cover final league round and completed UCL final on season_end screen
     const isLeagueFinalRoundEnd =
       state.phase === 'season_end' &&
       !state.season.ucl &&
       newsRound >= state.season.totalRounds;
-    if (state.phase !== 'season' && state.phase !== 'ucl' && !isLeagueFinalRoundEnd) return;
-    const expectedKey = `s${newsSeasonNum}-${newsIsUcl ? 'ucl' : 'league'}-r${newsRound}`;
-    if (newsLastKey === expectedKey) return;
+    const isUclFinalEnd =
+      state.phase === 'season_end' && Boolean(state.season.ucl?.completed);
+    if (
+      state.phase !== 'season' &&
+      state.phase !== 'ucl' &&
+      !isLeagueFinalRoundEnd &&
+      !isUclFinalEnd
+    ) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       dispatch({ type: 'REFRESH_ROUND_NEWS' });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [state.storyMode, state.season, state.phase, newsSeasonNum, newsIsUcl, newsRound, newsLastKey]);
+  }, [
+    state.storyMode,
+    state.season,
+    state.phase,
+    newsSeasonNum,
+    newsIsUcl,
+    newsRound,
+    newsCupSignature,
+    newsLastKey,
+  ]);
 
   const storyChecklist = useMemo<StoryChecklistSummary | null>(() => {
     if (!state.storyMode || !state.season) return null;

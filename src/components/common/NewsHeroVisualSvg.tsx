@@ -130,7 +130,9 @@ type CanonicalSceneKind =
   | 'veteran_farewell'
   | 'wonderkid_rising'
   | 'summer_bosman'
-  | 'dramatic_comeback';
+  | 'dramatic_comeback'
+  | 'commercial_deal'
+  | 'stadium_sellout';
 
 function resolveSceneKind(meta: NewsHeroVisualMeta): CanonicalSceneKind {
   const k: NewsHeroVisualKind = meta.kind;
@@ -168,6 +170,10 @@ function resolveSceneKind(meta: NewsHeroVisualMeta): CanonicalSceneKind {
       return 'summer_bosman';
     case 'dramatic_comeback':
       return 'dramatic_comeback';
+    case 'commercial_deal':
+      return 'commercial_deal';
+    case 'stadium_sellout':
+      return 'stadium_sellout';
     case 'big_win':
       return 'tactical_bigmatch';
     case 'big_match':
@@ -826,9 +832,12 @@ function MowedPitch({
   for (let x = 0; x < W; x += 36) stripes.push(x);
   return (
     <g>
-      {/* LED Pitchside Hoarding */}
-      <rect x={0} y={y - 5} width={W} height={5} fill="#090e18" />
-      <rect x={0} y={y - 4} width={W} height={2} fill={hoardingColor} opacity={0.55} />
+      {/* Crisp LED Pitchside Hoarding */}
+      <rect x={0} y={y - 5} width={W} height={5} fill="#070c16" />
+      <rect x={0} y={y - 4} width={W} height={2} fill={hoardingColor} opacity={0.58} />
+      {[18, 66, 114, 162, 210, 258, 306].map((hx) => (
+        <rect key={hx} x={hx} y={y - 4} width={22} height={1} fill="#f8fafc" opacity={0.28} />
+      ))}
       <rect x={0} y={y - 1} width={W} height={1} fill="#1e293b" />
       {/* Turf */}
       <rect x={0} y={y} width={W} height={h} fill={dark} />
@@ -849,9 +858,11 @@ function MowedPitch({
           ))}
         </g>
       ))}
-      {/* Chalk touchline & subtle center circle arc */}
-      <rect x={0} y={y + 4} width={W} height={1} fill="#e2e8f0" opacity={0.34} />
+      {/* Crisp chalk touchline, halfway line & center circle hint */}
+      <rect x={0} y={y + 4} width={W} height={1} fill="#e2e8f0" opacity={0.38} />
       <rect x={179} y={y + 4} width={2} height={h - 4} fill="#e2e8f0" opacity={0.14} />
+      <rect x={164} y={y + 22} width={32} height={1} fill="#e2e8f0" opacity={0.12} />
+      <rect x={164} y={y + 38} width={32} height={1} fill="#e2e8f0" opacity={0.12} />
     </g>
   );
 }
@@ -899,16 +910,18 @@ function StadiumArchitecture({
           <rect x={170} y={36} width={20} height={10} fill="#fde047" opacity={0.62} />
         </g>
       )}
-      {/* Distant Cantilever Stadium Roof */}
+      {/* Clean Cantilever Stadium Roof with crisp 1px rim highlight */}
+      <rect x={0} y={43} width={W} height={1} fill="#334155" opacity={0.75} />
       <rect x={0} y={44} width={W} height={3} fill="#1e293b" />
       <rect x={0} y={47} width={W} height={2} fill="#0c1220" />
       {/* Roof Pillars */}
       {[36, 96, 156, 204, 264, 324].map((px) => (
-        <rect key={px} x={px} y={47} width={2} height={32} fill="#172236" opacity={0.7} />
+        <rect key={px} x={px} y={47} width={2} height={32} fill="#172236" opacity={0.72} />
       ))}
-      {/* Upper & Lower Tiered Stands */}
-      <rect x={0} y={49} width={W} height={14} fill="#0c1322" />
-      <rect x={0} y={63} width={W} height={1} fill="#25344d" />
+      {/* Upper & Lower Tiered Stands with clean club fascia divider */}
+      <rect x={0} y={49} width={W} height={13} fill="#0c1322" />
+      <rect x={0} y={62} width={W} height={2} fill="#162238" />
+      <rect x={0} y={62} width={W} height={1} fill={accentA} opacity={0.32} />
       <rect x={0} y={64} width={W} height={15} fill="#10192b" />
       <StadiumCrowd
         seed={`${seed}-cr`}
@@ -994,7 +1007,10 @@ export function NewsHeroVisualSvg({
       case 'transfer_here_we_go':
       case 'awards_gala':
       case 'title_parade':
+      case 'commercial_deal':
         return '#f59e0b';
+      case 'stadium_sellout':
+        return '#10b981';
       case 'fa_contract_drama':
       case 'summer_bosman':
         return '#14b8a6';
@@ -1705,6 +1721,135 @@ export function NewsHeroVisualSvg({
               accentColor="#fde047"
               seed={playerSeed}
               isGoalkeeper={isGk}
+            />
+          </g>
+        )}
+
+        {/* ── 14) COMMERCIAL DEAL (Clean Executive Boardroom + Club Crest + Signed Deal + Manager) ── */}
+        {kind === 'commercial_deal' && (
+          <g>
+            <IndoorBackdrop wallTop="#0b101b" wallMid="#131c2b" floor="#15131c" accent="#f59e0b" />
+            <g shapeRendering="auto">
+              <ellipse cx={180} cy={66} rx={148} ry={52} fill={`url(#${glowId})`} />
+            </g>
+
+            {/* Clean Framed Club Crest & Warm Wall Sconces */}
+            <rect x={156} y={14} width={48} height={36} fill="#0a0f18" />
+            <rect x={156} y={14} width={48} height={2} fill="#f59e0b" opacity={0.75} />
+            <rect x={156} y={48} width={48} height={2} fill="#78350f" />
+            <rect x={156} y={14} width={2} height={36} fill="#92400e" />
+            <rect x={202} y={14} width={2} height={36} fill="#92400e" />
+            <PixelShield x={170} y={20} primary={leftColor} accent="#fde047" rim="#f59e0b" />
+
+            {/* Clean Panoramic Window (Left) */}
+            <rect x={22} y={18} width={88} height={50} fill="#07111e" />
+            <rect x={22} y={18} width={88} height={2} fill="#334155" />
+            <rect x={65} y={18} width={2} height={50} fill="#334155" />
+            {[30, 42, 54, 74, 86, 98].map((bx, i) => (
+              <rect
+                key={bx}
+                x={bx}
+                y={54 - (i % 3) * 8}
+                width={7}
+                height={14 + (i % 3) * 8}
+                fill="#16263d"
+              />
+            ))}
+
+            {/* Custom Manager Standing Proudly Beside Executive Desk */}
+            <EmbeddedManagerSprite
+              x={236}
+              y={78}
+              avatar={managerAvatar}
+              clubPrimaryColor={userKitColor}
+              clubSecondaryColor={clubSecondaryColor}
+              expression="smug_wink"
+              pose="fist_pump"
+            />
+
+            {/* Clean Mahogany Executive Desk */}
+            <rect x={44} y={102} width={168} height={26} fill="#3b2316" />
+            <rect x={44} y={102} width={168} height={3} fill="#6b4228" />
+            <rect x={44} y={105} width={168} height={1} fill="#24130b" />
+
+            {/* Crisp Gold-Trimmed Contract + Stacked Euro Notes + Gold Coins */}
+            <rect x={66} y={76} width={52} height={26} fill="#fef3c7" />
+            <rect x={65} y={75} width={54} height={1} fill="#d97706" />
+            <rect x={65} y={102} width={54} height={1} fill="#d97706" />
+            <rect x={72} y={81} width={34} height={2} fill="#78350f" opacity={0.7} />
+            <rect x={72} y={86} width={40} height={1} fill="#92400e" opacity={0.55} />
+            <rect x={72} y={91} width={28} height={1} fill="#92400e" opacity={0.55} />
+            <rect x={104} y={90} width={8} height={8} fill="#f59e0b" />
+            <rect x={106} y={92} width={4} height={4} fill="#fef08a" />
+
+            {/* Clean Euro Bill Stack */}
+            <rect x={136} y={92} width={34} height={10} fill="#059669" />
+            <rect x={136} y={92} width={34} height={2} fill="#34d399" />
+            <rect x={148} y={92} width={8} height={10} fill="#fde047" opacity={0.85} />
+
+            {/* Crisp Gold Coin Stack */}
+            {[98, 95, 92, 89].map((cy, idx) => (
+              <g key={cy}>
+                <rect x={180} y={cy} width={14} height={3} fill={idx % 2 === 0 ? '#f59e0b' : '#d97706'} />
+                <rect x={182} y={cy} width={10} height={1} fill="#fef08a" />
+              </g>
+            ))}
+          </g>
+        )}
+
+        {/* ── 15) STADIUM SELLOUT (Packed Night Stadium + Crossing Floodlights + Club Banners + Hero) ── */}
+        {kind === 'stadium_sellout' && (
+          <g>
+            <StadiumArchitecture seed={`so-${playerSeed}`} accentA={leftColor} accentB="#fde047" />
+            <g shapeRendering="auto">
+              <polygon points="22,16 112,144 176,144 36,16" fill={`url(#${beamId})`} />
+              <polygon points="338,16 184,144 248,144 324,16" fill={`url(#${beamId})`} />
+              <ellipse cx={180} cy={70} rx={152} ry={54} fill={`url(#${glowId})`} />
+            </g>
+
+            {/* Clean Upper-Tier Club Banners (Uncluttered Geometric Stripes) */}
+            {[46, 118, 212, 284].map((bx) => (
+              <g key={bx}>
+                <rect x={bx} y={62} width={30} height={4} fill={leftColor} />
+                <rect x={bx + 2} y={63} width={26} height={1} fill="#fde047" opacity={0.85} />
+              </g>
+            ))}
+
+            {/* Clean Stadium Jumbotron Banner */}
+            <rect x={132} y={14} width={96} height={22} fill="#070d19" />
+            <rect x={132} y={14} width={96} height={2} fill="#10b981" />
+            <rect x={132} y={34} width={96} height={2} fill="#1e293b" />
+            <text
+              x={180}
+              y={29}
+              textAnchor="middle"
+              fill="#6ee7b7"
+              fontSize="10"
+              fontWeight="900"
+              fontFamily="monospace"
+            >
+              SOLD OUT
+            </text>
+
+            {/* Club Shield & Celebrating Star */}
+            <PixelShield x={64} y={56} primary={leftColor} accent="#fde047" rim="#10b981" />
+            <PixelFootballer
+              x={170}
+              y={84}
+              pose="celebrate"
+              jerseyColor={leftColor}
+              accentColor="#fde047"
+              seed={playerSeed}
+              isGoalkeeper={isGk}
+            />
+            <EmbeddedManagerSprite
+              x={262}
+              y={84}
+              avatar={managerAvatar}
+              clubPrimaryColor={userKitColor}
+              clubSecondaryColor={clubSecondaryColor}
+              expression="cheer_grin"
+              pose="fist_pump"
             />
           </g>
         )}
