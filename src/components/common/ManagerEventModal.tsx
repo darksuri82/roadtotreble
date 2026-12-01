@@ -194,15 +194,15 @@ export function ManagerEventModal({
     const ticketDelta = lastResolution.ticketRevenueDeltaM ?? 0;
     const resolutionBorderCls = isCommercial
       ? deferredCash < 0
-        ? 'border-2 border-rose-400/70 ring-1 ring-amber-400/25 shadow-[0_0_44px_-12px_rgba(244,63,94,0.45)]'
-        : 'border-2 border-amber-400/75 ring-1 ring-emerald-400/20 shadow-[0_0_44px_-12px_rgba(245,158,11,0.45)]'
+        ? 'border border-rose-400/45 shadow-2xl'
+        : 'border border-amber-400/45 shadow-2xl'
       : isPress
-        ? 'border border-sky-500/45 shadow-2xl'
-        : 'border border-emerald-500/40 shadow-2xl';
+        ? 'border border-sky-500/35 shadow-2xl'
+        : 'border border-slate-700/80 shadow-2xl';
     return (
-      <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
+      <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
         <div
-          className={`modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[#0e1520] ${resolutionBorderCls}`}
+          className={`modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[#0b1018] ${resolutionBorderCls}`}
         >
           <div className="shrink-0">
             <PixelEventSceneBanner
@@ -215,15 +215,7 @@ export function ManagerEventModal({
           </div>
 
           <div
-            className={`flex shrink-0 items-center gap-2.5 border-b px-5 py-3.5 ${
-              isCommercial
-                ? deferredCash < 0
-                  ? 'border-rose-400/40 bg-gradient-to-r from-rose-950/55 via-[#1c1419] to-[#0e1520]'
-                  : 'border-amber-400/45 bg-gradient-to-r from-amber-950/60 via-[#1a1710] to-[#0e1520]'
-                : isPress
-                  ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/60 via-[#121a28] to-[#0e1520]'
-                  : 'border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-[#121a28] to-[#0e1520]'
-            }`}
+            className={`flex shrink-0 items-center gap-2.5 border-b border-slate-800 px-5 py-3.5 bg-[#0e1521]`}
           >
             {isCommercial ? (
               <Coins className={`h-5 w-5 shrink-0 ${deferredCash < 0 ? 'text-rose-400' : 'text-amber-300'}`} />
@@ -395,15 +387,15 @@ export function ManagerEventModal({
         : 'locker_home');
 
   const promptBorderCls = isCommercial
-    ? 'border-2 border-amber-400/75 ring-1 ring-amber-300/20 shadow-[0_0_48px_-12px_rgba(245,158,11,0.48)]'
+    ? 'border border-amber-400/45 shadow-2xl'
     : isPress
-      ? 'border border-sky-500/45 shadow-2xl'
-      : 'border border-slate-600/80 shadow-2xl';
+      ? 'border border-sky-500/35 shadow-2xl'
+      : 'border border-slate-700/80 shadow-2xl';
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
+    <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
       <div
-        className={`modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#0e1520] ${promptBorderCls}`}
+        className={`modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#0b1018] ${promptBorderCls}`}
       >
         {/* Situational Pixel-Art Backdrop Scene + Custom Manager Sprite + Target Player Card */}
         <div className="shrink-0">
@@ -431,16 +423,8 @@ export function ManagerEventModal({
           />
         </div>
 
-        {/* Compact Title Strip */}
-        <div
-          className={`flex items-center gap-3 border-b px-5 py-3 shrink-0 ${
-            isCommercial
-              ? 'border-amber-400/40 bg-gradient-to-r from-amber-950/60 via-[#1a1610] to-[#0e1520]'
-              : isPress
-                ? 'border-sky-500/30 bg-gradient-to-r from-sky-950/55 via-[#131c2c] to-[#0e1520]'
-                : 'border-indigo-400/30 bg-gradient-to-r from-indigo-950/45 via-[#141927] to-[#0e1520]'
-          }`}
-        >
+        {/* Clean Title Strip */}
+        <div className="flex items-center gap-3 border-b border-slate-800 bg-[#0e1521] px-5 py-3 shrink-0">
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
               isCommercial

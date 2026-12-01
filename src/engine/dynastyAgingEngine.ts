@@ -982,7 +982,7 @@ export function runOffseasonWorldEvolution(params: {
     }
   }
 
-  // ── 3) Realistic AI-to-AI Offseason Rebuilding Transfers (12..18 deals across Big 5) ──
+  // ── 3) Realistic AI-to-AI Offseason Rebuilding Transfers (6..9 deals across Big 5) ──
   const aiTransfers: AiOffseasonTransferLog[] = [];
   const allClubsFlat = allBundles.flatMap((b) =>
     b.clubs.map((club) => ({
@@ -1000,7 +1000,7 @@ export function runOffseasonWorldEvolution(params: {
     .slice(0, 18);
 
   const movedPlayerIds = new Set<string>();
-  const targetDealCount = 12 + Math.floor(rng() * 6); // 12..17 real AI deals
+  const targetDealCount = 6 + Math.floor(rng() * 4); // 6..9 real AI deals
 
   for (const buyer of sortedBuyers) {
     if (aiTransfers.length >= targetDealCount) break;
@@ -1318,7 +1318,7 @@ export function executeMidSeasonWorldTransfers(params: {
   const rivalBetrayals: RivalBetrayalTransferEvent[] = [];
   const movedPlayerIds = new Set<string>();
   const touchedClubIds = new Set<string>();
-  const targetDeals = 2 + Math.floor(rng() * 3); // 2..4 real deals per window
+  const targetDeals = 1 + Math.floor(rng() * 2); // 1..2 real deals per window
 
   const executeSwap = (
     buyer: ClubSlotRef,

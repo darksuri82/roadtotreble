@@ -24,7 +24,10 @@ import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { calculateChemistry } from '../../engine/chemistryEngine';
 import { buildAiClubRoster } from '../../engine/dataLoader';
-import { USER_CLUB_ID } from '../../engine/matchEngine';
+import {
+  evaluateManMarkSuitability,
+  USER_CLUB_ID,
+} from '../../engine/matchEngine';
 import {
   indexMatchEventsWithStableKeys,
   resolvePitchFinalTheme,
@@ -1506,18 +1509,25 @@ export function LiveMatchBroadcast({
   const markableOppCandidates = [...oppOnPitchStarters]
     .filter((p) => p.position === 'FW' || p.position === 'MF')
     .sort((a, b) => b.ovr - a.ovr);
-  const userMarkerCandidates = [...myOnPitchStarters]
-    .filter(
-      (p) =>
-        p.position === 'DF' ||
-        p.mainPositions.includes('CDM') ||
-        p.position === 'MF',
-    )
-    .sort((a, b) => {
-      const aPri = a.position === 'DF' || a.mainPositions.includes('CDM') ? 1 : 0;
-      const bPri = b.position === 'DF' || b.mainPositions.includes('CDM') ? 1 : 0;
-      return bPri - aPri || b.ovr - a.ovr;
-    });
+
+  const selectedDraftTarget =
+    markableOppCandidates.find((p) => p.id === draftMarkTargetId) ??
+    markableOppCandidates[0] ??
+    null;
+
+  const rankedMarkerCandidates = [...myOnPitchStarters]
+    .filter((p) => p.position !== 'GK')
+    .map((player) => ({
+      player,
+      suit: evaluateManMarkSuitability(player, selectedDraftTarget),
+    }))
+    .sort((a, b) => b.suit.score - a.suit.score || b.player.ovr - a.player.ovr);
+
+  const userMarkerCandidates = rankedMarkerCandidates.map((x) => x.player);
+  const selectedDraftMarkerEntry =
+    rankedMarkerCandidates.find((x) => x.player.id === draftMarkMarkerId) ??
+    rankedMarkerCandidates[0] ??
+    null;
 
   const activeManMark = currentTouchline.manMark ?? null;
   const activeMarkTarget = activeManMark
@@ -1554,12 +1564,19 @@ export function LiveMatchBroadcast({
       setManMarkPickerOpen(false);
       return;
     }
-    setDraftMarkTargetId(
-      activeMarkTarget?.id ?? markableOppCandidates[0]?.id ?? '',
-    );
-    setDraftMarkMarkerId(
-      activeMarkMarker?.id ?? userMarkerCandidates[0]?.id ?? '',
-    );
+    const initTarget = activeMarkTarget ?? markableOppCandidates[0] ?? null;
+    setDraftMarkTargetId(initTarget?.id ?? '');
+    const bestInitialMarker =
+      activeMarkMarker ??
+      [...myOnPitchStarters]
+        .filter((p) => p.position !== 'GK')
+        .sort(
+          (a, b) =>
+            evaluateManMarkSuitability(b, initTarget).score -
+            evaluateManMarkSuitability(a, initTarget).score,
+        )[0] ??
+      null;
+    setDraftMarkMarkerId(bestInitialMarker?.id ?? '');
     setManMarkPickerOpen(true);
   };
 
@@ -1657,7 +1674,7 @@ export function LiveMatchBroadcast({
           <button
             type="button"
             onClick={handleOpenManMarkPicker}
-            title="상대 공격수/미드필더 1명 전담 마크 (담당자 체력 소모↑)"
+            title="상대 공격수/미드필더 1명 전담 마크 (수비·피지컬·체력이 높은 선수일수록 강력)"
             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
               activeMarkTarget && activeMarkMarker
                 ? 'border-amber-400/55 bg-amber-500/18 text-amber-200 hover:bg-amber-500/25'
@@ -1676,58 +1693,132 @@ export function LiveMatchBroadcast({
             items={[
               '🔒 잠그기: 라인을 낮춰 실점 억제·체력 절약(×0.78) 대신 역습·득점 기회가 감소합니다.',
               '🔥 총공세: 전방 압박과 박스 침투를 극대화하지만 체력 소모(×1.38)와 뒷공간 위험이 커집니다.',
-              '🎯 에이스 마크: 상대 FW/MF 1명을 우리 DF/CDM이 밀착 봉쇄해 위협도를 크게 줄이는 대신 담당자 체력이 더 빨리 소모(×1.32)됩니다.',
+              '🎯 에이스 마크: 담당 선수의 수비력·피지컬·체력·포지션(CDM/CB/풀백)·볼위너/스토퍼 성향에 따라 상대 에이스 찬스를 최대 -74%까지 봉쇄하고 팀 xG를 강하게 억제합니다. (담당자 체력 ×1.32)',
             ]}
           />
         </div>
       </div>
 
       {manMarkPickerOpen && (
-        <div className="rounded-lg border border-slate-700/80 bg-[#0e141d] p-2 space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-            <label className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
+        <div className="rounded-xl border border-slate-700/80 bg-[#0d1420] p-2.5 space-y-2.5">
+          {/* Row 1: Opponent Target Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <label className="flex items-center gap-2 flex-1 min-w-[200px]">
+              <span className="text-[10px] font-extrabold text-rose-300 whitespace-nowrap">
                 상대 타깃
               </span>
               <select
                 value={draftMarkTargetId}
                 onChange={(e) => setDraftMarkTargetId(e.target.value)}
-                className="flex-1 min-w-0 rounded-md border border-slate-700 bg-[#090d13] px-2 py-1 text-[11px] text-slate-100"
+                className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-[#090d13] px-2.5 py-1.5 text-[11px] font-semibold text-slate-100"
               >
                 {markableOppCandidates.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.position} · {p.ovr})
+                    {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr} · ATT {p.att})
                   </option>
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
-                마크 담당
-              </span>
-              <select
-                value={draftMarkMarkerId}
-                onChange={(e) => setDraftMarkMarkerId(e.target.value)}
-                className="flex-1 min-w-0 rounded-md border border-slate-700 bg-[#090d13] px-2 py-1 text-[11px] text-slate-100"
-              >
-                {userMarkerCandidates.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.mainPositions[0] ?? p.position} · {p.ovr})
-                  </option>
-                ))}
-              </select>
-            </label>
+            {selectedDraftMarkerEntry && selectedDraftTarget && (
+              <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums">
+                <span className="text-slate-400">예상 봉쇄</span>
+                <strong className="text-emerald-300">
+                  타깃 -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
+                </strong>
+                <span className="text-slate-600">·</span>
+                <strong className="text-sky-300">
+                  상대 xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
+                </strong>
+              </div>
+            )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+
+          {/* Row 2: Ranked Marker Candidates with Suitability Badges (DEF / PHY / STA) */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-extrabold text-emerald-300">
+                마크 담당 선수 선택 (수비·피지컬·체력 적합도 순)
+              </span>
+              <span className="text-slate-500">★ 최적 · ✓ 추천</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
+              {rankedMarkerCandidates.map(({ player, suit }) => {
+                const isSelected = player.id === draftMarkMarkerId;
+                const tierBadgeCls =
+                  suit.tier === 'optimal'
+                    ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
+                    : suit.tier === 'good'
+                      ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                      : suit.tier === 'fair'
+                        ? 'border-slate-600 bg-slate-800/80 text-slate-300'
+                        : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
+                return (
+                  <button
+                    key={player.id}
+                    type="button"
+                    onClick={() => setDraftMarkMarkerId(player.id)}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left transition cursor-pointer ${
+                      isSelected
+                        ? 'border-amber-400/75 bg-amber-500/14 ring-1 ring-amber-400/25'
+                        : suit.tier === 'optimal'
+                          ? 'border-emerald-500/30 bg-[#0b1519] hover:border-emerald-400/55'
+                          : 'border-slate-800 bg-[#090d13] hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-white truncate">
+                          {player.name}
+                        </span>
+                        <span className="rounded bg-slate-800 px-1 py-px font-mono text-[9.5px] font-bold text-slate-300 shrink-0">
+                          {player.mainPositions[0] ?? player.position}
+                        </span>
+                        {(suit.tier === 'optimal' || suit.tier === 'good') && (
+                          <span
+                            className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${tierBadgeCls}`}
+                          >
+                            {suit.tier === 'optimal' ? '★ 최적' : '✓ 추천'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9.5px] tabular-nums text-slate-400">
+                        <span>
+                          수비 <strong className="text-slate-200">{suit.defStat}</strong>
+                        </span>
+                        <span>
+                          피지컬 <strong className="text-slate-200">{suit.phyStat}</strong>
+                        </span>
+                        <span>
+                          체력 <strong className="text-slate-200">{suit.staminaStat}</strong>
+                        </span>
+                        {suit.reasons.some((r) => r === '볼위너' || r === '스토퍼') && (
+                          <span className="text-emerald-300 font-bold">
+                            · {suit.reasons.find((r) => r === '볼위너' || r === '스토퍼')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${tierBadgeCls}`}
+                    >
+                      {suit.score}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80 text-[10px]">
             <span className="text-slate-400 break-keep">
-              타깃 위협도·xG 억제 / 담당자 체력 소모↑ · 타 구역 소폭 이완
+              적합도 높은 수비수·수미 배치 시 지역방어 손실 최소화 · 담당자 체력 소모 ×1.32
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               {activeManMark && (
                 <button
                   type="button"
                   onClick={handleClearManMark}
-                  className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10.5px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
                 >
                   해제
                 </button>
@@ -1735,7 +1826,7 @@ export function LiveMatchBroadcast({
               <button
                 type="button"
                 onClick={handleConfirmManMark}
-                className="rounded-md bg-amber-400 px-2.5 py-1 text-[10px] font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+                className="rounded-lg bg-amber-400 px-3 py-1 text-[10.5px] font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
               >
                 전담 마크 적용
               </button>

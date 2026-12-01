@@ -106,6 +106,155 @@ export interface UserMatchContext {
   touchlineTimeline?: LiveTouchlineSegment[];
 }
 
+export interface ManMarkSuitabilityResult {
+  score: number; // 0..100 overall marker suitability
+  tier: 'optimal' | 'good' | 'fair' | 'poor';
+  tierLabel: '최적' | '추천' | '보통' | '비추천';
+  defStat: number;
+  phyStat: number;
+  staminaStat: number;
+  duelEdge: number; // -1..+1 relative to target (or 0..+1 baseline if no target)
+  /** Estimated suppression of target's chance/goal share (e.g. 64 means -64%) */
+  estimatedTargetSuppressionPct: number;
+  /** Estimated opponent team xG reduction (e.g. 0.28) */
+  estimatedOppXgSuppress: number;
+  reasons: string[];
+}
+
+const MAN_MARK_ROLE_WEIGHT: Record<SubPosition, number> = {
+  CDM: 6.5,
+  CB: 6.0,
+  LB: 4.5,
+  RB: 4.5,
+  LWB: 3.5,
+  RWB: 3.5,
+  CM: 1.5,
+  LM: -2.0,
+  RM: -2.0,
+  CAM: -5.5,
+  LW: -7.5,
+  RW: -7.5,
+  ST: -8.5,
+  GK: -40,
+};
+
+/**
+ * Evaluates how well a defender/midfielder is suited to execute a 1v1 man-mark assignment,
+ * explicitly factoring in defensive skill (DEF), physicality (PHY), stamina (STA),
+ * natural marking position (CDM/CB/FB), and defensive playstyles against an optional target.
+ */
+export function evaluateManMarkSuitability(
+  marker: Player,
+  target?: Player | null,
+): ManMarkSuitabilityResult {
+  const mAttrs = getPlayerAttributes(marker);
+  const defStat = Math.round(marker.def * 0.55 + mAttrs.def * 0.45);
+  const phyStat = Math.round(mAttrs.phy);
+  const staminaStat = Math.round(marker.stamina ?? 80);
+
+  const primarySub = getPrimaryPosition(marker);
+  const allSubs: SubPosition[] = [...marker.mainPositions, ...marker.secondaryPositions];
+  const bestRoleWeight =
+    allSubs.length > 0
+      ? Math.max(...allSubs.map((sub) => MAN_MARK_ROLE_WEIGHT[sub] ?? -4))
+      : (MAN_MARK_ROLE_WEIGHT[primarySub] ?? -4);
+
+  let styleBonus = 0;
+  const reasons: string[] = [];
+  if (marker.playstyles.includes('ball_winner')) {
+    styleBonus += 5.5;
+    reasons.push('볼위너');
+  }
+  if (marker.playstyles.includes('stopper_cb')) {
+    styleBonus += 5.0;
+    reasons.push('스토퍼');
+  }
+  if (marker.playstyles.includes('box_to_box')) {
+    styleBonus += 2.8;
+    reasons.push('활동량');
+  }
+  if (
+    marker.playstyles.includes('attacking_wingback') &&
+    target &&
+    (target.mainPositions.includes('LW') ||
+      target.mainPositions.includes('RW') ||
+      target.mainPositions.includes('LM') ||
+      target.mainPositions.includes('RM'))
+  ) {
+    styleBonus += 2.2;
+    reasons.push('측면 대응');
+  }
+
+  // Weighted defensive + physical + stamina core score
+  const markerCombatScore =
+    defStat * 0.48 +
+    phyStat * 0.32 +
+    staminaStat * 0.20 +
+    bestRoleWeight * 0.85 +
+    styleBonus * 0.75;
+
+  const targetAttrs = target ? getPlayerAttributes(target) : null;
+  const targetThreatScore = target && targetAttrs
+    ? target.att * 0.44 +
+      targetAttrs.dri * 0.28 +
+      targetAttrs.phy * 0.14 +
+      target.ovr * 0.14
+    : 82;
+
+  const duelEdge = clamp((markerCombatScore - targetThreatScore) / 14, -1, 1);
+
+  // Absolute suitability score (0..100) for UI sorting & recommendation badges
+  const rawScore =
+    (defStat - 55) * 1.15 +
+    (phyStat - 55) * 0.72 +
+    (staminaStat - 60) * 0.38 +
+    bestRoleWeight * 2.1 +
+    styleBonus * 1.8 +
+    (target ? duelEdge * 8 : 0);
+  const score = Math.round(clamp(rawScore, 15, 99));
+
+  if (defStat >= 84) reasons.unshift(`수비 ${defStat}`);
+  if (phyStat >= 82) reasons.push(`피지컬 ${phyStat}`);
+  if (staminaStat >= 84 && reasons.length < 3) reasons.push(`체력 ${staminaStat}`);
+  if (bestRoleWeight >= 4.5 && reasons.length < 3) reasons.push('전담 포지션');
+
+  const tier: ManMarkSuitabilityResult['tier'] =
+    score >= 78 ? 'optimal' : score >= 64 ? 'good' : score >= 46 ? 'fair' : 'poor';
+  const tierLabel: ManMarkSuitabilityResult['tierLabel'] =
+    tier === 'optimal'
+      ? '최적'
+      : tier === 'good'
+        ? '추천'
+        : tier === 'fair'
+          ? '보통'
+          : '비추천';
+
+  const roleStyleFactor = clamp((bestRoleWeight + styleBonus) / 12, -0.6, 1.0);
+  const markedMult = clamp(
+    0.40 - duelEdge * 0.11 - roleStyleFactor * 0.055,
+    0.26,
+    0.56,
+  );
+  const estOppXgSuppress = clamp(
+    0.22 + duelEdge * 0.085 + roleStyleFactor * 0.045,
+    0.08,
+    0.36,
+  );
+
+  return {
+    score,
+    tier,
+    tierLabel,
+    defStat,
+    phyStat,
+    staminaStat,
+    duelEdge: Math.round(duelEdge * 100) / 100,
+    estimatedTargetSuppressionPct: Math.round((1 - markedMult) * 100),
+    estimatedOppXgSuppress: Math.round(estOppXgSuppress * 100) / 100,
+    reasons: reasons.slice(0, 3),
+  };
+}
+
 export interface LiveTouchlineImpactResult {
   attDelta: number;
   midDelta: number;
@@ -115,8 +264,10 @@ export interface LiveTouchlineImpactResult {
   possessionBonus: number;
   /** Opponent playerId being shadowed 1v1 (null if inactive or player off pitch) */
   markedTargetId: string | null;
-  /** Weight multiplier (0.42..0.58) applied to the marked ace's goal/assist/chance share */
+  /** Weight multiplier (0.26..0.56) applied to the marked ace's goal/assist/chance share */
   markedTargetMult: number;
+  /** Suitability score (0..100) of the assigned man-marker if active */
+  markerSuitabilityScore?: number;
 }
 
 /**
@@ -126,8 +277,9 @@ export interface LiveTouchlineImpactResult {
  *    - 'balanced' (균형): neutral
  *    - 'all_out' (총공세): pushes line & box runs -> big attack/xG surge, but exposes space behind for counters (+ extra stamina drain)
  * 2) 1v1 Ace Man-Marking:
- *    - Suppresses marked ace's chance/goal share (x0.42..0.58) and trims opponent xG proportional to ace threat
- *    - Tradeoff: marker burns x1.32 stamina (in staminaEngine) and leaves slight zone-cover opening (-0.65 def) for other attackers
+ *    - Explicitly evaluates marker DEF, PHY, STA, natural marking role, and defensive playstyles vs target threat
+ *    - Strong specialist markers shut down target share to ~0.26..0.36 and cut opponent team xG by ~0.24..0.38
+ *    - Tradeoff: marker burns x1.32 stamina (in staminaEngine) and leaves zone-cover opening (-0.22..-0.75 def scaled by suitability)
  */
 export function evaluateLiveTouchlineImpact(params: {
   directives?: LiveTouchlineDirectives | null;
@@ -174,6 +326,7 @@ export function evaluateLiveTouchlineImpact(params: {
 
   let markedTargetId: string | null = null;
   let markedTargetMult = 1.0;
+  let markerSuitabilityScore: number | undefined;
 
   if (directives.manMark) {
     const marker = userRoster.find(
@@ -183,34 +336,35 @@ export function evaluateLiveTouchlineImpact(params: {
       (p) => p.id === directives.manMark!.targetPlayerId,
     );
     if (marker && target && marker.position !== 'GK' && target.position !== 'GK') {
-      const markerAttrs = getPlayerAttributes(marker);
-      const targetAttrs = getPlayerAttributes(target);
-      const markerDefScore =
-        marker.def * 0.55 + markerAttrs.def * 0.25 + markerAttrs.phy * 0.2;
-      const targetThreatScore =
-        target.att * 0.55 + targetAttrs.dri * 0.25 + target.ovr * 0.2;
-      const duelEdge = clamp((markerDefScore - targetThreatScore) / 14, -1, 1);
-
+      const suit = evaluateManMarkSuitability(marker, target);
+      markerSuitabilityScore = suit.score;
       markedTargetId = target.id;
-      // Strong defender shuts down target's share to ~0.42; weaker mismatch still limits to ~0.58
-      markedTargetMult = Math.round(clamp(0.49 - duelEdge * 0.08, 0.41, 0.58) * 100) / 100;
+      markedTargetMult =
+        Math.round(clamp(1 - suit.estimatedTargetSuppressionPct / 100, 0.26, 0.56) * 100) /
+        100;
 
-      // Team xG suppression scales with how much of a star threat the marked ace is
+      // Team xG suppression scales with both marker suitability (DEF/PHY/STA/role/style) and target star share
       const oppOutfield = oppRoster.filter((p) => p.position !== 'GK');
-      const oppAvgAtt =
+      const oppAvgOvr =
         oppOutfield.length > 0
           ? oppOutfield.reduce((s, p) => s + p.ovr, 0) / oppOutfield.length
           : 80;
-      const targetStarPremium = clamp((target.ovr - oppAvgAtt + 4) / 12, 0.25, 1.35);
+      const targetStarPremium = clamp((target.ovr - oppAvgOvr + 4.5) / 11, 0.45, 1.38);
       const teamXgSuppress = clamp(
-        (0.14 + duelEdge * 0.045) * targetStarPremium,
-        0.05,
-        0.24,
+        suit.estimatedOppXgSuppress * targetStarPremium,
+        0.08,
+        0.38,
       );
 
       oppXgPenalty += teamXgSuppress;
-      // Realistic zone-cover tradeoff: committing 1 defender to shadow a target opens slight space elsewhere
-      defDelta -= 0.65;
+      // Zone-cover tradeoff scales with marker quality: elite DEF/PHY specialists keep shape much better (-0.22..-0.38)
+      // while throwing an attacker/poor marker opens larger defensive gaps (-0.60..-0.75)
+      const zoneGapPenalty = clamp(
+        -0.46 + suit.duelEdge * 0.16 + ((suit.score - 65) / 100) * 0.22,
+        -0.75,
+        -0.22,
+      );
+      defDelta += zoneGapPenalty;
     }
   }
 
@@ -223,6 +377,7 @@ export function evaluateLiveTouchlineImpact(params: {
     possessionBonus: Math.round(possessionBonus * 100) / 100,
     markedTargetId,
     markedTargetMult,
+    ...(markerSuitabilityScore !== undefined ? { markerSuitabilityScore } : {}),
   };
 }
 
@@ -645,7 +800,7 @@ function resolveMatchStrengths(params: {
       (0.28 + 0.72 * contenderScale);
     const uclPrestigeBonus =
       userContext?.competition === 'ucl' && clubBaseAvg >= 81
-        ? 0.75
+        ? 0.4
         : 0;
     const totalAiLift =
       cohesionSynLift + chemOrgBonus * 0.26 + mgrCoachingBonus + uclPrestigeBonus;

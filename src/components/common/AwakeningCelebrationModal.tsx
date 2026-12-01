@@ -22,83 +22,96 @@ export function AwakeningCelebrationModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[74] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
-      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border border-rose-400/75 bg-[#0c080d] shadow-[0_0_68px_-8px_rgba(225,29,72,0.78),0_0_36px_-6px_rgba(249,115,22,0.52)] overflow-hidden">
-        {/* Top Molten Crimson-Ember Accent Line */}
-        <div
-          className="h-1.5 w-full shrink-0 bg-gradient-to-r from-red-600 via-rose-400 to-amber-400 shadow-[0_2px_16px_rgba(244,63,94,0.75)]"
-          aria-hidden="true"
-        />
-
-        {/* Header */}
-        <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-rose-400/25 bg-gradient-to-r from-[#2c0d15] via-[#180c13] to-[#26110b] px-4 py-3.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-300/55 bg-gradient-to-br from-red-600/35 via-rose-500/30 to-amber-400/30 text-amber-200 shadow-[0_0_22px_-2px_rgba(249,115,22,0.75)]">
-              <Flame className="w-5 h-5 fill-orange-400/45 text-amber-200" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md border border-rose-300/55 bg-gradient-to-r from-red-600/35 via-rose-500/30 to-orange-500/30 px-2 py-0.5 text-[10px] font-black text-amber-100 shadow-[0_0_12px_-3px_rgba(244,63,94,0.7)] whitespace-nowrap">
-                  🔥 포텐 폭발 · 영구 각성
-                </span>
-                {isJackpot && (
-                  <span className="rounded-md border border-amber-300/65 bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-black text-amber-200 whitespace-nowrap">
-                    초대박 +{alert.ovrGain}
-                  </span>
-                )}
-                <span className="text-[10.5px] font-semibold text-rose-200/75 whitespace-nowrap">
-                  {COMP_LABELS[alert.competition]} {alert.round}R
-                </span>
-              </div>
-              <h3 className="bg-gradient-to-r from-white via-rose-100 to-amber-200 bg-clip-text text-base sm:text-lg font-black text-transparent truncate mt-0.5">
-                {alert.playerName}
-              </h3>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/5 hover:text-white transition cursor-pointer shrink-0"
-            aria-label="닫기"
+      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border border-amber-400/40 bg-[#0b1018] shadow-2xl overflow-hidden">
+        {/* Crisp 360x72 Pixel Breakthrough Spotlight Banner */}
+        <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-slate-800 bg-[#080c14]">
+          <svg
+            viewBox="0 0 360 72"
+            preserveAspectRatio="xMidYMid slice"
+            shapeRendering="crispEdges"
+            className="pixel-crisp h-full w-full"
+            aria-hidden="true"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <rect x="0" y="0" width="360" height="24" fill="#0d0a14" />
+            <rect x="0" y="24" width="360" height="24" fill="#1a111d" />
+            <rect x="0" y="48" width="360" height="24" fill="#101724" />
+            {Array.from({ length: 90 }, (_, i) => (
+              <g key={`ac-d-${i}`}>
+                <rect x={i * 4} y={23} width={2} height={1} fill="#1a111d" />
+                <rect x={i * 4 + 2} y={24} width={2} height={1} fill="#0d0a14" />
+              </g>
+            ))}
+            {/* Twin warm amber/crimson stadium beams */}
+            <g shapeRendering="auto">
+              <polygon points="48,0 70,0 164,72 96,72" fill="#fb923c" opacity="0.11" />
+              <polygon points="290,0 312,0 264,72 196,72" fill="#f43f5e" opacity="0.11" />
+            </g>
+            {/* Fine ember & star pixels */}
+            {[26, 62, 108, 152, 206, 254, 298, 334].map((ex, idx) => (
+              <rect
+                key={`em-${ex}`}
+                x={ex}
+                y={10 + (idx % 3) * 12}
+                width="2"
+                height="2"
+                fill={idx % 2 === 0 ? '#fde047' : '#fb923c'}
+                opacity="0.72"
+              />
+            ))}
+            <rect x="0" y="47" width="360" height="1" fill="#fb923c" opacity="0.45" />
+          </svg>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-[#0b1018]/35 to-transparent"
+          />
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-slate-950/85 text-amber-300">
+                <Flame className="w-4.5 h-4.5 fill-orange-400/35 text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-md border border-amber-400/45 bg-slate-950/85 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
+                    포텐 폭발 · 영구 각성
+                  </span>
+                  {isJackpot && (
+                    <span className="rounded-md border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.5 text-[9.5px] font-black text-rose-200 whitespace-nowrap">
+                      초대박 +{alert.ovrGain}
+                    </span>
+                  )}
+                  <span className="text-[10.5px] font-semibold text-slate-300 whitespace-nowrap">
+                    {COMP_LABELS[alert.competition]} {alert.round}R
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white truncate mt-0.5">
+                  {alert.playerName}
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-1.5 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
+              aria-label="닫기"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
-          {/* Hero Molten OVR Breakthrough Card */}
-          <div className="card-awakened-hero relative overflow-hidden rounded-xl p-4">
-            {/* Animated Molten Light Sweep */}
-            <div
-              className="legend-shimmer-bar pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-amber-200/20 to-transparent"
-              aria-hidden="true"
-            />
-            {/* Crisp Subtle Rising Ember Sparks */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-              <span className="ember-spark-rise absolute bottom-2 left-[14%] h-1 w-1 rounded-full bg-amber-300/80" />
-              <span
-                className="ember-spark-rise absolute bottom-3 left-[44%] h-1.5 w-1.5 rounded-full bg-rose-400/75"
-                style={{ animationDelay: '0.7s' }}
-              />
-              <span
-                className="ember-spark-rise absolute bottom-2 right-[26%] h-1 w-1 rounded-full bg-orange-300/85"
-                style={{ animationDelay: '1.3s' }}
-              />
-              <span
-                className="ember-spark-rise absolute bottom-4 right-[10%] h-1.5 w-1.5 rounded-full bg-amber-200/75"
-                style={{ animationDelay: '1.9s' }}
-              />
-            </div>
-
+          {/* Clean OVR Breakthrough Card */}
+          <div className="relative overflow-hidden rounded-xl border border-amber-400/30 bg-[#101622] p-3.5">
             <div className="relative space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-gradient-to-r from-rose-200 via-white to-amber-200 bg-clip-text text-xs sm:text-[13.5px] font-black text-transparent leading-snug break-keep">
+                <div className="text-xs sm:text-[13.5px] font-black text-amber-100 leading-snug break-keep">
                   {isJackpot
                     ? `${alert.playerName}, 기적의 한계 돌파!`
                     : `${alert.playerName}, 잠재력 완전 개방!`}
                 </div>
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-orange-300/45 bg-gradient-to-br from-red-600/35 to-amber-500/30 text-amber-200 shadow-[0_0_16px_-2px_rgba(249,115,22,0.7)]">
-                  <Sparkles className="w-4 h-4 animate-pulse" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-500/12 text-amber-300">
+                  <Sparkles className="w-3.5 h-3.5" />
                 </div>
               </div>
 
@@ -162,11 +175,11 @@ export function AwakeningCelebrationModal({
                   return (
                     <div
                       key={d.key}
-                      className="rounded-xl border border-rose-500/25 bg-gradient-to-b from-[#1a0f15] to-[#120c11] px-3 py-2 space-y-1.5"
+                      className="rounded-xl border border-slate-800 bg-[#0e1521] px-3 py-2 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[9.5px] font-extrabold text-rose-300/80 whitespace-nowrap">
+                          <div className="text-[9.5px] font-extrabold text-amber-300/85 whitespace-nowrap">
                             {d.key}
                           </div>
                           <div className="text-xs font-bold text-slate-100 truncate">
@@ -176,16 +189,16 @@ export function AwakeningCelebrationModal({
                         <div className="text-right shrink-0 tabular-nums">
                           <div className="text-xs font-black text-white">
                             {d.before} →{' '}
-                            <span className="text-amber-200">{d.after}</span>
+                            <span className="text-amber-300">{d.after}</span>
                           </div>
-                          <span className="inline-block rounded bg-rose-500/20 border border-rose-400/35 px-1 py-px text-[9.5px] font-black text-orange-300">
+                          <span className="inline-block rounded bg-amber-500/15 border border-amber-400/35 px-1 py-px text-[9.5px] font-black text-amber-300">
                             +{delta}
                           </span>
                         </div>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-slate-900/90">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400"
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -197,8 +210,8 @@ export function AwakeningCelebrationModal({
           )}
 
           {/* Narrative Report */}
-          <div className="rounded-xl border border-rose-500/25 border-l-2 border-l-orange-400 bg-[#150c12] px-3.5 py-2.5">
-            <p className="text-xs font-medium text-rose-50/90 leading-relaxed break-keep">
+          <div className="rounded-xl border border-slate-800 border-l-2 border-l-amber-400 bg-[#0e1521] px-3.5 py-2.5">
+            <p className="text-xs font-medium text-slate-200 leading-relaxed break-keep">
               {alert.reason ??
                 `뛰어난 실전 활약 속에 잠재력이 완전히 만개했습니다! 기본 OVR이 영구적으로 ${alert.originalOvr}에서 ${alert.newOvr}(+${alert.ovrGain})로 성장했습니다.`}
             </p>
@@ -206,13 +219,13 @@ export function AwakeningCelebrationModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 justify-end border-t border-rose-500/25 bg-[#0a070b] px-4 py-3">
+        <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0e1521] px-4 py-3">
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 via-rose-500 to-orange-400 px-5 py-2 text-xs font-black text-white shadow-[0_0_24px_-4px_rgba(244,63,94,0.82)] hover:brightness-110 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
           >
-            <Flame className="w-3.5 h-3.5 fill-amber-200/40" />
+            <Flame className="w-3.5 h-3.5" />
             확인
           </button>
         </div>

@@ -202,6 +202,8 @@ import {
   handleOffseasonAttemptCashSigning,
   handleOffseasonAttemptSummerTrade,
   handleOffseasonDecideBigClubBid,
+  handleOffseasonMarkPlayerListed,
+  handleOffseasonSellListedPlayer,
   handleOffseasonDecideClassic,
   handleOffseasonDecideExpiringContract,
   handleOffseasonDecideYouth,
@@ -2237,6 +2239,19 @@ type GameAction =
   | {
       type: 'OFFSEASON_DECIDE_BIG_CLUB_BID';
       payload: { bidId: string; decision: 'accepted' | 'rejected' };
+    }
+  | {
+      type: 'OFFSEASON_MARK_PLAYER_LISTED';
+      payload: { playerId: string };
+    }
+  | {
+      type: 'OFFSEASON_SELL_LISTED_PLAYER';
+      payload: {
+        playerId: string;
+        buyingClub: Club;
+        buyingLeagueId: LeagueId;
+        offerCashM: number;
+      };
     }
   | {
       type: 'OFFSEASON_SELECT_STAFF_COACH';
@@ -8535,6 +8550,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
     }
 
+    case 'OFFSEASON_MARK_PLAYER_LISTED': {
+      return handleOffseasonMarkPlayerListed(state, action.payload.playerId);
+    }
+
+    case 'OFFSEASON_SELL_LISTED_PLAYER': {
+      return handleOffseasonSellListedPlayer(state, action.payload);
+    }
+
     case 'OFFSEASON_SELECT_STAFF_COACH': {
       return handleOffseasonSelectStaffCoach(state, action.payload.coachId);
     }
@@ -10851,6 +10874,13 @@ interface GameContextValue {
     decision: 'renewed' | 'released',
   ) => void;
   offseasonDecideBigClubBid: (bidId: string, decision: 'accepted' | 'rejected') => void;
+  offseasonMarkPlayerListed: (playerId: string) => void;
+  offseasonSellListedPlayer: (payload: {
+    playerId: string;
+    buyingClub: Club;
+    buyingLeagueId: LeagueId;
+    offerCashM: number;
+  }) => void;
   offseasonSelectStaffCoach: (coachId: StaffCoachId | null) => void;
   offseasonDecideYouth: (candidatePlayerId: string | null, releasePlayerId?: string) => void;
   offseasonSpinSummerClubs: (preferredPosition?: Position) => void;
@@ -11846,6 +11876,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({
           type: 'OFFSEASON_DECIDE_BIG_CLUB_BID',
           payload: { bidId, decision },
+        }),
+      offseasonMarkPlayerListed: (playerId) =>
+        dispatch({
+          type: 'OFFSEASON_MARK_PLAYER_LISTED',
+          payload: { playerId },
+        }),
+      offseasonSellListedPlayer: (payload) =>
+        dispatch({
+          type: 'OFFSEASON_SELL_LISTED_PLAYER',
+          payload,
         }),
       offseasonSelectStaffCoach: (coachId) =>
         dispatch({

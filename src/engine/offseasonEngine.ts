@@ -18,6 +18,8 @@ import type {
   OffseasonClassicContractItem,
   OffseasonExpiringContractItem,
   OffseasonFinanceSummary,
+  OffseasonListingOffer,
+  OffseasonListingValuation,
   RelegationBuyoutTarget,
   SummerBosmanTarget,
   YouthAcademyCandidate,
@@ -735,6 +737,187 @@ export function generateBigClubCashBids(params: {
   }
 
   return bids;
+}
+
+const LEAGUE_KOREAN_SHORT: Record<LeagueId, string> = {
+  epl: '프리미어리그',
+  laliga: '라리가',
+  seriea: '세리에 A',
+  bundesliga: '분데스리가',
+  ligue1: '리그 1',
+};
+
+/**
+ * Estimates market valuation, expected cash sale band, and buyer interest tier
+ * when the user proactively lists a squad player for sale during Offseason Step 2.
+ */
+export function estimateOffseasonListingValuation(
+  player: Player,
+  stats?: PlayerSeasonStats | null,
+): OffseasonListingValuation {
+  const age = getPlayerAge(player);
+  const marketValueM = computePlayerMarketValueM(player);
+
+  // Demand & pricing adjustment by OVR, age, awakening, and recent form
+  let demandScore = (player.ovr - 74) * 3.4;
+  if (age <= 24) demandScore += 14;
+  else if (age <= 28) demandScore += 8;
+  else if (age >= 34) demandScore -= 24;
+  else if (age >= 31) demandScore -= 12;
+
+  if (player.awakening) demandScore += 14;
+  if (stats && stats.appearances >= 12) {
+    if (stats.avgRating >= 7.3) demandScore += 12;
+    else if (stats.avgRating >= 7.0) demandScore += 5;
+    else if (stats.avgRating < 6.4) demandScore -= 8;
+  }
+  if (player.isLegend) demandScore -= 10;
+
+  const offerChancePct = Math.round(clamp(46 + demandScore * 0.72, 34, 92));
+  const demandTier: OffseasonListingValuation['demandTier'] =
+    offerChancePct >= 78 ? 'high' : offerChancePct >= 58 ? 'medium' : 'low';
+  const demandLabel =
+    demandTier === 'high'
+      ? '높음'
+      : demandTier === 'medium'
+        ? '보통'
+        : '낮음';
+
+  const minMult = demandTier === 'high' ? 0.92 : demandTier === 'medium' ? 0.82 : 0.72;
+  const maxMult = demandTier === 'high' ? 1.24 : demandTier === 'medium' ? 1.12 : 0.98;
+  const expectedMinM = Math.max(3, Math.round(marketValueM * minMult));
+  const expectedMaxM = Math.max(expectedMinM + 2, Math.round(marketValueM * maxMult));
+
+  return {
+    marketValueM,
+    expectedMinM,
+    expectedMaxM,
+    demandTier,
+    demandLabel,
+    offerChancePct,
+  };
+}
+
+/**
+ * Generates 0 to 3 cash-only offers from realistic Big-5 European clubs when
+ * a user lists a player for sale during Offseason Step 2.
+ * Can genuinely return an empty array (`[]`) when no club steps forward.
+ */
+export function generateOffseasonListingCashOffers(params: {
+  player: Player;
+  combinedStats: Record<string, PlayerSeasonStats>;
+  userLeagueId: LeagueId;
+  userLeagueClubs: Club[];
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  rng?: () => number;
+}): OffseasonListingOffer[] {
+  const { player, combinedStats, userLeagueId, userLeagueClubs, otherLeagues } = params;
+  const rng = params.rng ?? Math.random;
+
+  if (player.isRetiringThisSeason) return [];
+
+  const stats = combinedStats[player.id];
+  const val = estimateOffseasonListingValuation(player, stats);
+
+  // Genuine possibility of zero incoming offers!
+  if (rng() * 100 > val.offerChancePct) {
+    return [];
+  }
+
+  // Gather realistic buyer clubs across all 5 leagues matching the player's tier
+  const allClubs: Array<{ club: Club; leagueId: LeagueId; strength: number }> = [];
+  for (const c of userLeagueClubs) {
+    if (!c.isUser) {
+      allClubs.push({
+        club: c,
+        leagueId: userLeagueId,
+        strength: (c.att + c.mid + c.def) / 3,
+      });
+    }
+  }
+  for (const [lid, bg] of Object.entries(otherLeagues) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    if (!bg) continue;
+    for (const c of bg.clubs) {
+      allClubs.push({
+        club: c,
+        leagueId: lid,
+        strength: (c.att + c.mid + c.def) / 3,
+      });
+    }
+  }
+  if (allClubs.length === 0) return [];
+
+  // Match club tier to player OVR so OVR 87+ draws contenders & OVR 75..81 draws mid/upper-mid clubs
+  const minBuyerStr =
+    player.ovr >= 88 ? 81.5 : player.ovr >= 84 ? 79.0 : player.ovr >= 79 ? 75.5 : 70.0;
+  const maxBuyerStr =
+    player.ovr >= 83 ? 99 : player.ovr >= 78 ? 83.5 : 80.5;
+
+  let eligibleBuyers = allClubs.filter(
+    (entry) => entry.strength >= minBuyerStr && entry.strength <= maxBuyerStr,
+  );
+  if (eligibleBuyers.length < 3) {
+    eligibleBuyers = allClubs;
+  }
+
+  // Decide how many clubs submit a formal cash bid (1..3)
+  const rollCount = rng();
+  const desiredCount =
+    val.demandTier === 'high'
+      ? rollCount < 0.35
+        ? 3
+        : rollCount < 0.8
+          ? 2
+          : 1
+      : val.demandTier === 'medium'
+        ? rollCount < 0.15
+          ? 3
+          : rollCount < 0.58
+            ? 2
+            : 1
+        : rollCount < 0.25
+          ? 2
+          : 1;
+
+  const shuffled = [...eligibleBuyers].sort(() => rng() - 0.5);
+  const picked = shuffled.slice(0, Math.min(desiredCount, shuffled.length));
+
+  const offers: OffseasonListingOffer[] = picked.map((entry, idx) => {
+    const spread = val.expectedMaxM - val.expectedMinM;
+    const clubAmbitionBias = clamp((entry.strength - 78) / 10, -0.15, 0.22);
+    const ratio = clamp(0.15 + rng() * 0.78 + clubAmbitionBias * 0.35, 0.0, 1.05);
+    const offerCashM = Math.max(
+      3,
+      Math.round(val.expectedMinM + spread * ratio),
+    );
+    const leagueLabel = LEAGUE_KOREAN_SHORT[entry.leagueId];
+    const premiumPct = Math.round(((offerCashM - val.marketValueM) / Math.max(1, val.marketValueM)) * 100);
+
+    const pitch =
+      premiumPct >= 10
+        ? `${entry.club.name}이(가) 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
+        : entry.strength >= 82
+          ? `${entry.club.name} 보드진이 스쿼드 강화를 위해 €${offerCashM}M 전액 현금 영입을 요청했습니다.`
+          : `${entry.club.name}이(가) ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
+
+    return {
+      id: `list-offer-${entry.club.id}-${player.id}-${idx}`,
+      player,
+      buyingClub: entry.club,
+      buyingLeagueId: entry.leagueId,
+      leagueLabel,
+      offerCashM,
+      marketValueM: val.marketValueM,
+      pitch,
+    };
+  });
+
+  // Sort highest cash offer first
+  offers.sort((a, b) => b.offerCashM - a.offerCashM);
+  return offers;
 }
 
 const YOUTH_NAMES_BY_LEAGUE: Record<

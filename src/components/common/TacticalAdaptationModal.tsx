@@ -36,69 +36,104 @@ function PixelTacticalScoutBanner({
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
   return (
-    <div className="relative h-28 sm:h-32 w-full overflow-hidden border-b border-white/10 bg-[#080d16]">
-      {/* Crisp Pixel-Art Video Analysis / Tactical Scouting Room SVG */}
+    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-slate-800 bg-[#080d16]">
+      {/* High-density 360x136 Crisp Pixel-Art Video Analysis / Tactical War Room SVG */}
       <svg
-        viewBox="0 0 160 64"
+        viewBox="0 0 360 136"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
         className="h-full w-full pixel-crisp"
         aria-hidden="true"
       >
-        {/* Room dark wall & floor */}
-        <rect x="0" y="0" width="160" height="46" fill="#0d1523" />
-        <rect x="0" y="46" width="160" height="18" fill="#090f19" />
-        <rect x="0" y="45" width="160" height="1" fill="#1e293b" />
+        {/* Layered dark architectural slate wall & floor with 1px dither */}
+        <rect x="0" y="0" width="360" height="44" fill="#09101c" />
+        <rect x="0" y="44" width="360" height="52" fill="#0e1727" />
+        <rect x="0" y="96" width="360" height="40" fill="#080d16" />
+        <rect x="0" y="95" width="360" height="1" fill="#1e293b" />
+        {Array.from({ length: 90 }, (_, i) => (
+          <g key={`ta-d-${i}`}>
+            <rect x={i * 4} y={43} width={2} height={1} fill="#0e1727" />
+            <rect x={i * 4 + 2} y={44} width={2} height={1} fill="#09101c" />
+          </g>
+        ))}
 
-        {/* Ceiling warm/alert lamp */}
-        <rect x="70" y="0" width="20" height="3" fill="#1e293b" />
-        <rect x="73" y="3" width="14" height="2" fill={accent} opacity="0.85" />
-        <polygon points="73,5 87,5 106,46 54,46" fill={accent} opacity="0.08" />
+        {/* Overhead Recessed Lighting Rail & Soft Volumetric Cone */}
+        <rect x="148" y="0" width="64" height="4" fill="#1e293b" />
+        <rect x="156" y="4" width="48" height="2" fill={accent} opacity="0.8" />
+        <g shapeRendering="auto">
+          <polygon points="156,6 204,6 254,102 106,102" fill={accent} opacity="0.06" />
+        </g>
 
-        {/* Left Side: Green Tactical Pitch Chalkboard with X/O & Counter Arrows */}
-        <rect x="8" y="8" width="58" height="32" fill="#1e293b" />
-        <rect x="10" y="10" width="54" height="28" fill="#11382a" />
-        {/* Pitch lines */}
-        <rect x="12" y="12" width="50" height="24" fill="none" stroke="#34d399" strokeWidth="0.6" opacity="0.55" />
-        <rect x="37" y="12" width="1" height="24" fill="#34d399" opacity="0.45" />
-        {/* Our formation dots (emerald) */}
-        <rect x="16" y="23" width="2" height="2" fill="#34d399" />
-        <rect x="23" y="15" width="2" height="2" fill="#34d399" />
-        <rect x="23" y="21" width="2" height="2" fill="#34d399" />
-        <rect x="23" y="27" width="2" height="2" fill="#34d399" />
-        <rect x="23" y="32" width="2" height="2" fill="#34d399" />
-        <rect x="31" y="18" width="2" height="2" fill="#34d399" />
-        <rect x="31" y="28" width="2" height="2" fill="#34d399" />
-        {/* Enemy counter X marks & dashed warning arrows (rose/amber) */}
-        <rect x="44" y="16" width="3" height="3" fill={accent} />
-        <rect x="44" y="23" width="3" height="3" fill={accent} />
-        <rect x="44" y="30" width="3" height="3" fill={accent} />
-        <rect x="35" y="17" width="7" height="1" fill={accent} />
-        <rect x="35" y="24" width="7" height="1" fill={accent} />
-        <rect x="35" y="31" width="7" height="1" fill={accent} />
+        {/* Left Side: Wall-Mounted Illuminated Tactical Pitch Board */}
+        <rect x="16" y="16" width="124" height="68" fill="#172234" />
+        <rect x="18" y="18" width="120" height="64" fill="#0c2c21" />
+        <rect x="18" y="18" width="120" height="2" fill="#10b981" opacity="0.35" />
+        {/* Fine pitch markings */}
+        <rect x="24" y="24" width="108" height="52" fill="none" stroke="#34d399" strokeWidth="1" opacity="0.4" />
+        <rect x="78" y="24" width="1" height="52" fill="#34d399" opacity="0.35" />
+        <rect x="71" y="43" width="15" height="14" fill="none" stroke="#34d399" strokeWidth="1" opacity="0.28" />
+        {/* Our formation nodes (emerald) */}
+        {[
+          [32, 49],
+          [48, 32],
+          [48, 43],
+          [48, 55],
+          [48, 66],
+          [66, 38],
+          [66, 50],
+          [66, 62],
+        ].map(([nx, ny], i) => (
+          <g key={`fn-${i}`}>
+            <rect x={nx} y={ny} width="4" height="4" fill="#34d399" />
+            <rect x={nx + 1} y={ny + 1} width="2" height="2" fill="#d1fae5" />
+          </g>
+        ))}
+        {/* Opponent counter read arrows & markers */}
+        {[34, 49, 64].map((ry) => (
+          <g key={`ca-${ry}`}>
+            <rect x="102" y={ry} width="5" height="5" fill={accent} />
+            <rect x="82" y={ry + 2} width="16" height="1" fill={accent} opacity="0.85" />
+            <rect x="80" y={ry + 1} width="2" height="3" fill={accent} />
+          </g>
+        ))}
 
-        {/* Right Side: Opponent Scout Video Monitor */}
-        <rect x="102" y="10" width="48" height="26" fill="#1e293b" />
-        <rect x="104" y="12" width="44" height="22" fill="#0b1220" />
-        {/* Monitor scan bars & alert graph */}
-        <rect x="107" y="15" width="16" height="2" fill={accent} />
-        <rect x="107" y="19" width="36" height="1" fill="#334155" />
-        <rect x="108" y="28" width="4" height="4" fill="#38bdf8" />
-        <rect x="114" y="26" width="4" height="6" fill="#38bdf8" />
-        <rect x="120" y="23" width="4" height="9" fill="#f59e0b" />
-        <rect x="126" y="20" width="4" height="12" fill={accent} />
-        <rect x="132" y="17" width="4" height="15" fill={accent} />
-        <rect x="140" y="15" width="5" height="5" fill={accent} opacity="0.9" />
-        {/* Monitor stand */}
-        <rect x="122" y="36" width="8" height="4" fill="#334155" />
-        <rect x="116" y="40" width="20" height="2" fill="#475569" />
+        {/* Right Side: Dual Scout Video Analytics Monitors */}
+        <rect x="220" y="18" width="122" height="60" fill="#172234" />
+        <rect x="223" y="21" width="116" height="54" fill="#09111f" />
+        <rect x="223" y="21" width="116" height="2" fill={accent} opacity="0.7" />
+        {/* Top ticker line */}
+        <rect x="229" y="27" width="44" height="3" fill={accent} opacity="0.85" />
+        <rect x="279" y="27" width="26" height="3" fill="#334155" />
+        <rect x="319" y="27" width="14" height="3" fill={accent} opacity="0.55" />
+        {/* Horizontal grid lines */}
+        {[38, 48, 58, 68].map((gy) => (
+          <rect key={`mg-${gy}`} x="229" y={gy} width="104" height="1" fill="#1e293b" opacity="0.7" />
+        ))}
+        {/* Exposure trend bar chart */}
+        {[
+          { x: 234, h: 10, fill: '#38bdf8' },
+          { x: 248, h: 14, fill: '#38bdf8' },
+          { x: 262, h: 18, fill: '#fbbf24' },
+          { x: 276, h: 24, fill: '#f59e0b' },
+          { x: 290, h: 30, fill: accent },
+          { x: 304, h: 34, fill: accent },
+        ].map((b) => (
+          <g key={`bar-${b.x}`}>
+            <rect x={b.x} y={69 - b.h} width="9" height={b.h} fill={b.fill} opacity="0.88" />
+            <rect x={b.x} y={69 - b.h} width="9" height="2" fill="#ffffff" opacity="0.3" />
+          </g>
+        ))}
+        {/* Monitor stand & console desk */}
+        <rect x="275" y="78" width="12" height="10" fill="#25344d" />
+        <rect x="262" y="88" width="38" height="3" fill="#334155" />
 
-        {/* Desk silhouette */}
-        <rect x="10" y="47" width="140" height="3" fill="#1b2638" />
+        {/* Foreground Analysis Table Trim */}
+        <rect x="0" y="96" width="360" height="3" fill={primary} opacity="0.35" />
+        <rect x="20" y="102" width="320" height="4" fill="#141f30" />
       </svg>
 
       {/* Bottom dark gradient for crisp readability */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d131c] via-transparent to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-transparent to-black/35" />
 
       {/* Pixel Manager Avatar standing in the tactical analysis room */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex flex-col items-center">
@@ -107,7 +142,7 @@ function PixelTacticalScoutBanner({
             avatar={managerAvatar}
             clubPrimaryColor={primary}
             clubSecondaryColor={secondary}
-            size={62}
+            size={66}
             expression={isDanger ? 'dizzy_shock' : 'default'}
             pose="default"
           />
@@ -119,8 +154,8 @@ function PixelTacticalScoutBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black backdrop-blur-sm ${
             isDanger
-              ? 'border-rose-400/50 bg-rose-950/80 text-rose-200'
-              : 'border-amber-400/50 bg-amber-950/80 text-amber-200'
+              ? 'border-rose-400/45 bg-slate-950/85 text-rose-200'
+              : 'border-amber-400/45 bg-slate-950/85 text-amber-200'
           }`}
         >
           {isDanger ? (
@@ -134,11 +169,11 @@ function PixelTacticalScoutBanner({
 
       {/* Bottom-Right Formation & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
-        <span className="rounded border border-white/15 bg-slate-950/80 px-1.5 py-0.5 font-mono text-slate-200">
+        <span className="rounded border border-slate-700/80 bg-slate-950/85 px-1.5 py-0.5 font-mono text-slate-200">
           {formation}
         </span>
         {managerName && (
-          <span className="rounded border border-white/15 bg-slate-950/80 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
+          <span className="rounded border border-slate-700/80 bg-slate-950/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
             {managerName}
           </span>
         )}
@@ -178,8 +213,8 @@ export function TacticalAdaptationModal({
     alert.detail ??
     `최근 ${alert.consecutiveCount}경기 연속 동일 패턴이 노출되어(노출도 ${alert.exposureScore}/100), 다음 경기부터 상대 명장 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`;
   const accentBorder = isDanger
-    ? 'border-rose-500/50 shadow-[0_0_36px_-10px_rgba(244,63,94,0.45)]'
-    : 'border-amber-500/45 shadow-[0_0_36px_-10px_rgba(245,158,11,0.4)]';
+    ? 'border-rose-500/40 shadow-2xl'
+    : 'border-amber-500/40 shadow-2xl';
   const badgeStyle = isDanger
     ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
     : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
@@ -189,11 +224,11 @@ export function TacticalAdaptationModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4"
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border ${accentBorder} bg-[#0d131c] overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border ${accentBorder} bg-[#0b1018] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Scouting Room Banner */}

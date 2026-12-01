@@ -274,6 +274,26 @@ export interface OffseasonBigClubBid {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+export interface OffseasonListingValuation {
+  marketValueM: number;
+  expectedMinM: number;
+  expectedMaxM: number;
+  demandTier: 'high' | 'medium' | 'low';
+  demandLabel: string;
+  offerChancePct: number;
+}
+
+export interface OffseasonListingOffer {
+  id: string;
+  player: Player;
+  buyingClub: Club;
+  buyingLeagueId: LeagueId;
+  leagueLabel: string;
+  offerCashM: number;
+  marketValueM: number;
+  pitch: string;
+}
+
 export type YouthProspectTier = 'raw' | 'rotation' | 'prospect' | 'elite' | 'generational';
 
 export interface YouthAcademyCandidate {
@@ -321,6 +341,10 @@ export interface OffseasonWizardState {
   /** v11.2.0: Full expiring contract list (Classics + mid-season signings + aces + unhappy/veterans) */
   expiringContracts?: OffseasonExpiringContractItem[];
   bigClubBids: OffseasonBigClubBid[];
+  /** Players listed for cash sale by user during Step 2 */
+  listedAttemptedPlayerIds?: string[];
+  /** Players sold via user cash listing during Step 2 */
+  listedSoldPlayerIds?: string[];
   offeredStaffCoachIds: StaffCoachId[];
   selectedStaffCoachId: StaffCoachId | null;
   staffCoachDecisionDone: boolean;

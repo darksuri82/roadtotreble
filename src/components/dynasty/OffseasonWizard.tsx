@@ -6,6 +6,7 @@ import {
   Flame,
   Info,
   Sparkles,
+  Tag,
   TrendingDown,
   TrendingUp,
   UserCheck,
@@ -37,6 +38,7 @@ import { PitchBoard } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
+import { OffseasonPlayerSaleModal } from './OffseasonPlayerSaleModal';
 
 const STEP_LABELS: { step: OffseasonStep; title: string; short: string }[] = [
   { step: 1, title: '에이징·성장·이적 브리핑', short: '1. 에이징' },
@@ -66,6 +68,8 @@ export function OffseasonWizard() {
     offseasonSetStep,
     offseasonDecideExpiringContract,
     offseasonDecideBigClubBid,
+    offseasonMarkPlayerListed,
+    offseasonSellListedPlayer,
     offseasonSelectStaffCoach,
     offseasonDecideYouth,
     startNextDynastySeason,
@@ -75,6 +79,7 @@ export function OffseasonWizard() {
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(null);
   const [soleGkNotice, setSoleGkNotice] = useState<string | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
+  const [saleModalOpen, setSaleModalOpen] = useState(false);
 
   const season = state.season;
   const dynasty = state.dynasty;
@@ -1041,6 +1046,32 @@ export function OffseasonWizard() {
                   이번 오프시즌에 도착한 빅클럽 현금 오퍼가 없습니다.
                 </p>
               )}
+
+              {/* Proactive User Player Sale Listing Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-800/90">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
+                    <Tag className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>우리 팀 선수 매물 등록 · 현금 매각</span>
+                    {(off.listedSoldPlayerIds?.length ?? 0) > 0 && (
+                      <span className="rounded-md border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-px text-[10px] font-black text-emerald-300 tabular-nums">
+                        {off.listedSoldPlayerIds!.length}명 매각
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5 break-keep">
+                    선수를 매물로 올리면 예상 몸값 기준으로 유럽 구단들의 현금 오퍼가 도착합니다.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSaleModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-400 hover:text-slate-950 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Tag className="w-3.5 h-3.5" />
+                  선수 판매
+                </button>
+              </div>
             </section>
           </div>
 
@@ -1546,6 +1577,23 @@ export function OffseasonWizard() {
           onClose={() => setInspectedPlayer(null)}
         />
       )}
+
+      <OffseasonPlayerSaleModal
+        open={saleModalOpen}
+        onClose={() => setSaleModalOpen(false)}
+        userClub={state.userClub}
+        starters={state.starters}
+        bench={state.bench}
+        cashM={cashM}
+        combinedStats={season.allPlayerStats}
+        userLeagueId={season.leagueId}
+        userLeagueClubs={season.clubs}
+        otherLeagues={season.otherLeagues ?? {}}
+        listedAttemptedPlayerIds={off.listedAttemptedPlayerIds ?? []}
+        listedSoldPlayerIds={off.listedSoldPlayerIds ?? []}
+        onMarkListed={offseasonMarkPlayerListed}
+        onConfirmSale={offseasonSellListedPlayer}
+      />
     </div>
   );
 }

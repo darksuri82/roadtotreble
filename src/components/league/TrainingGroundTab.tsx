@@ -92,191 +92,249 @@ function PixelTrainingGroundBanner({
   }>;
 }) {
   const skinTones = ['#f3c9a4', '#d8a378'];
-  const hairTones = ['#1e293b', '#451a03'];
+  const skinShades = ['#d59f76', '#b57b52'];
+  const hairTones = ['#172030', '#4a2511'];
+  const W = 360;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-emerald-500/25 bg-[#09121a] h-[94px] sm:h-[104px]">
+    <div className="relative overflow-hidden rounded-xl border border-slate-700/80 bg-[#080f18] h-[112px] sm:h-[126px]">
       <svg
-        viewBox="0 0 240 76"
+        viewBox="0 0 360 112"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
-        className="h-full w-full"
+        className="pixel-crisp h-full w-full"
         aria-hidden="true"
       >
-        {/* Dusk training sky */}
-        <rect x="0" y="0" width="240" height="32" fill="#0b1d33" />
-        <rect x="0" y="16" width="240" height="16" fill="#10364c" opacity="0.65" />
-        <rect x="0" y="26" width="240" height="6" fill="#164e63" opacity="0.45" />
-
-        {/* Subtle pixel clouds */}
-        <rect x="22" y="6" width="22" height="3" fill="#bae6fd" opacity="0.18" />
-        <rect x="27" y="4" width="12" height="2" fill="#bae6fd" opacity="0.14" />
-        <rect x="134" y="8" width="24" height="3" fill="#bae6fd" opacity="0.16" />
-        <rect x="140" y="6" width="12" height="2" fill="#bae6fd" opacity="0.12" />
-
-        {/* Twin training floodlight towers */}
-        <rect x="52" y="7" width="2" height="25" fill="#334155" />
-        <rect x="49" y="5" width="8" height="3" fill="#e2e8f0" />
-        <rect x="50" y="6" width="6" height="1" fill="#fef08a" />
-        <polygon points="49,8 57,8 78,44 28,44" fill="#fef08a" opacity="0.06" />
-
-        <rect x="184" y="7" width="2" height="25" fill="#334155" />
-        <rect x="181" y="5" width="8" height="3" fill="#e2e8f0" />
-        <rect x="182" y="6" width="6" height="1" fill="#fef08a" />
-        <polygon points="181,8 189,8 210,44 160,44" fill="#fef08a" opacity="0.06" />
-
-        {/* Club Training Clubhouse (left) */}
-        <rect x="6" y="17" width="38" height="15" fill="#172030" />
-        <rect x="6" y="17" width="38" height="2" fill={primary} />
-        <rect x="6" y="19" width="38" height="1" fill={secondary} opacity="0.75" />
-        <rect x="11" y="22" width="6" height="4" fill="#38bdf8" opacity="0.55" />
-        <rect x="21" y="22" width="6" height="4" fill="#38bdf8" opacity="0.55" />
-        <rect x="31" y="22" width="6" height="4" fill="#38bdf8" opacity="0.55" />
-
-        {/* Distant treeline silhouette */}
-        {[62, 74, 88, 102, 118, 132, 148, 162, 198, 212, 224].map((tx, idx) => (
-          <rect
-            key={`tr-${idx}`}
-            x={tx}
-            y={23 + (idx % 2) * 2}
-            width="13"
-            height={9 - (idx % 2) * 2}
-            fill={idx % 2 === 0 ? '#064e3b' : '#065f46'}
-          />
-        ))}
-
-        {/* Striped Training Pitch */}
-        <rect x="0" y="32" width="240" height="44" fill="#146c3a" />
-        {[0, 32, 64, 96, 128, 160, 192, 224].map((sx) => (
-          <rect
-            key={`grass-${sx}`}
-            x={sx}
-            y="32"
-            width="16"
-            height="44"
-            fill="#168043"
-            opacity="0.55"
-          />
-        ))}
-        {/* Pitch chalk markings */}
-        <rect x="0" y="36" width="240" height="1" fill="#f8fafc" opacity="0.55" />
-        <rect x="0" y="66" width="240" height="1" fill="#f8fafc" opacity="0.35" />
-        <rect x="120" y="36" width="1" height="30" fill="#f8fafc" opacity="0.28" />
-
-        {/* Mini training goal (left) */}
-        <rect x="14" y="39" width="22" height="12" fill="#ffffff" opacity="0.08" />
-        <rect x="14" y="39" width="22" height="1" fill="#f8fafc" />
-        <rect x="14" y="39" width="1" height="12" fill="#f8fafc" />
-        <rect x="35" y="39" width="1" height="12" fill="#f8fafc" />
-        {[18, 22, 26, 30].map((gx) => (
-          <rect key={`netx-${gx}`} x={gx} y="40" width="1" height="11" fill="#e2e8f0" opacity="0.22" />
-        ))}
-        {[43, 47].map((gy) => (
-          <rect key={`nety-${gy}`} x="15" y={gy} width="20" height="1" fill="#e2e8f0" opacity="0.22" />
-        ))}
-
-        {/* Agility ladder & orange training cones */}
-        <rect x="48" y="55" width="16" height="1" fill="#facc15" opacity="0.6" />
-        <rect x="48" y="59" width="16" height="1" fill="#facc15" opacity="0.6" />
-        {[48, 52, 56, 60, 64].map((lx) => (
-          <rect key={`lad-${lx}`} x={lx} y="55" width="1" height="5" fill="#facc15" opacity="0.6" />
-        ))}
-
-        {[78, 126, 168].map((cx, idx) => (
-          <g key={`cone-${idx}`}>
-            <rect x={cx} y={55 + (idx % 2) * 3} width="4" height="1" fill="#ea580c" />
-            <rect x={cx + 1} y={53 + (idx % 2) * 3} width="2" height="2" fill="#f97316" />
+        {/* Layered twilight sky with fine 1px dither bands */}
+        <rect x="0" y="0" width={W} height="16" fill="#071222" />
+        <rect x="0" y="16" width={W} height="16" fill="#0c2038" />
+        <rect x="0" y="32" width={W} height="14" fill="#12314a" />
+        <rect x="0" y="46" width={W} height="8" fill="#17445c" />
+        {Array.from({ length: 90 }, (_, i) => (
+          <g key={`tg-d-${i}`}>
+            <rect x={i * 4} y={15} width={2} height={1} fill="#0c2038" />
+            <rect x={i * 4 + 2} y={16} width={2} height={1} fill="#071222" />
+            <rect x={i * 4} y={31} width={2} height={1} fill="#12314a" />
+            <rect x={i * 4 + 2} y={32} width={2} height={1} fill="#0c2038" />
+            <rect x={i * 4} y={45} width={2} height={1} fill="#17445c" />
+            <rect x={i * 4 + 2} y={46} width={2} height={1} fill="#12314a" />
           </g>
         ))}
 
-        {/* Portable Tactics Board near manager (right) */}
-        <rect x="192" y="39" width="13" height="11" fill="#cbd5e1" />
-        <rect x="193" y="40" width="11" height="9" fill="#14532d" />
-        <rect x="195" y="43" width="2" height="2" fill="#facc15" />
-        <rect x="199" y="45" width="2" height="2" fill="#38bdf8" />
-        <rect x="195" y="50" width="1" height="5" fill="#94a3b8" />
-        <rect x="201" y="50" width="1" height="5" fill="#94a3b8" />
+        {/* Fine 1px dusk stars & layered pixel clouds */}
+        {[28, 72, 118, 166, 214, 268, 318].map((sx, idx) => (
+          <rect
+            key={`tgs-${sx}`}
+            x={sx}
+            y={5 + (idx % 3) * 4}
+            width="1"
+            height="1"
+            fill={idx % 2 === 0 ? '#fef9c3' : '#bae6fd'}
+            opacity="0.7"
+          />
+        ))}
+        <rect x="34" y="12" width="32" height="3" fill="#bae6fd" opacity="0.12" />
+        <rect x="42" y="10" width="16" height="2" fill="#e0f2fe" opacity="0.1" />
+        <rect x="208" y="14" width="38" height="3" fill="#bae6fd" opacity="0.12" />
+        <rect x="218" y="12" width="18" height="2" fill="#e0f2fe" opacity="0.1" />
 
-        {/* Active Pixel Trainees (0, 1, or 2 sprites on the grass) */}
-        {trainees.map((t, idx) => {
-          const baseX = trainees.length === 1 ? 108 : idx === 0 ? 92 : 142;
-          const baseY = idx === 0 ? 42 : 44;
-          const skin = skinTones[idx % skinTones.length];
-          const hair = hairTones[idx % hairTones.length];
+        {/* Twin Lattice Floodlight Towers */}
+        {[82, 276].map((fx) => (
+          <g key={`tg-fl-${fx}`}>
+            <rect x={fx} y="10" width="2" height="44" fill="#334155" />
+            <rect x={fx + 2} y="14" width="1" height="40" fill="#1e293b" />
+            <rect x={fx - 6} y="6" width="15" height="5" fill="#1e293b" />
+            <rect x={fx - 5} y="7" width="13" height="3" fill="#fef9c3" />
+            <rect x={fx - 4} y="8" width="11" height="1" fill="#ffffff" />
+            <g shapeRendering="auto">
+              <polygon
+                points={`${fx - 6},11 ${fx + 9},11 ${fx + 46},74 ${fx - 44},74`}
+                fill="#fef08a"
+                opacity="0.06"
+              />
+            </g>
+          </g>
+        ))}
+
+        {/* Modern 2-Story Club Training Pavilion (left) */}
+        <rect x="10" y="24" width="60" height="30" fill="#141e2e" />
+        <rect x="10" y="24" width="60" height="2" fill="#25344d" />
+        <rect x="10" y="26" width="60" height="2" fill={primary} />
+        <rect x="10" y="28" width="60" height="1" fill={secondary} opacity="0.8" />
+        {/* Upper glass facade with reflections */}
+        {[15, 28, 41, 54].map((wx) => (
+          <g key={`pav-u-${wx}`}>
+            <rect x={wx} y="31" width="10" height="7" fill="#0d2238" />
+            <rect x={wx + 1} y="32" width="8" height="5" fill="#38bdf8" opacity="0.42" />
+            <rect x={wx + 1} y="32" width="3" height="1" fill="#e0f2fe" opacity="0.65" />
+          </g>
+        ))}
+        {/* Lower lobby & club doors */}
+        <rect x="15" y="42" width="22" height="12" fill="#0c1829" />
+        <rect x="16" y="43" width="20" height="10" fill="#fbbf24" opacity="0.22" />
+        <rect x="42" y="42" width="22" height="12" fill="#0c1829" />
+        <rect x="43" y="43" width="20" height="10" fill="#38bdf8" opacity="0.22" />
+        <rect x="10" y="53" width="60" height="1" fill="#09101a" />
+
+        {/* Layered Pine Treeline Silhouette */}
+        {[94, 112, 130, 148, 166, 184, 202, 220, 238, 256, 294, 312, 330, 346].map((tx, idx) => {
+          const h = 13 + (idx % 3) * 3;
           return (
-            <g key={t.id}>
-              {/* Electric violet-cyan pixel aura when in Premonition state! */}
-              {t.isPremonition && (
-                <>
-                  <rect x={baseX - 3} y={baseY - 3} width="14" height="20" fill="#a855f7" opacity="0.22" />
-                  <rect x={baseX - 2} y={baseY - 2} width="12" height="1" fill="#38bdf8" opacity="0.85" />
-                  <rect x={baseX - 2} y={baseY + 16} width="12" height="1" fill="#c084fc" opacity="0.85" />
-                  <rect x={baseX - 3} y={baseY + 2} width="1" height="2" fill="#22d3ee" />
-                  <rect x={baseX + 10} y={baseY + 5} width="1" height="2" fill="#e879f9" />
-                  <rect x={baseX + 4} y={baseY - 5} width="2" height="2" fill="#67e8f9" />
-                </>
-              )}
-              {/* Shadow */}
-              <rect x={baseX} y={baseY + 14} width="8" height="2" fill="#052e16" opacity="0.65" />
-              {/* Hair & Head */}
-              <rect x={baseX + 2} y={baseY} width="4" height="2" fill={hair} />
-              <rect x={baseX + 2} y={baseY + 2} width="4" height="3" fill={skin} />
-              {/* Club training jersey */}
-              <rect x={baseX + 1} y={baseY + 5} width="6" height="5" fill={primary} />
-              <rect x={baseX + 2} y={baseY + 6} width="4" height="1" fill={secondary} />
-              {/* Shorts & legs */}
-              <rect x={baseX + 2} y={baseY + 10} width="4" height="2" fill={secondary} />
-              <rect x={baseX + 2} y={baseY + 12} width="1" height="3" fill={skin} />
-              <rect x={baseX + 5} y={baseY + 12} width="1" height="3" fill={skin} />
-              {/* Football at feet */}
-              <rect x={baseX + 9} y={baseY + 12} width="3" height="3" fill="#f8fafc" />
-              <rect x={baseX + 10} y={baseY + 13} width="1" height="1" fill="#0f172a" />
+            <g key={`pine-${tx}`}>
+              <rect x={tx} y={54 - h} width="16" height={h} fill={idx % 2 === 0 ? '#073b2c' : '#094935'} />
+              <rect x={tx + 2} y={52 - h} width="12" height="3" fill={idx % 2 === 0 ? '#0a4f3b' : '#0d5e45'} />
+              <rect x={tx + 5} y={50 - h} width="6" height="2" fill="#0f6c4f" />
             </g>
           );
         })}
 
-        {/* If no trainees yet, leave a neat football in center circle */}
+        {/* Perimeter Advertising / Club Training Fence */}
+        <rect x="0" y="52" width={W} height="2" fill="#1e293b" />
+        {[80, 128, 176, 224, 272].map((bx) => (
+          <rect key={`bd-${bx}`} x={bx} y="52" width="24" height="2" fill={primary} opacity="0.7" />
+        ))}
+
+        {/* Striped Mowed Training Pitch */}
+        <rect x="0" y="54" width={W} height="58" fill="#0f552e" />
+        {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((sx) => (
+          <rect key={`grs-${sx}`} x={sx} y="54" width="18" height="58" fill="#13693a" opacity="0.65" />
+        ))}
+        {/* Crisp chalk lines */}
+        <rect x="0" y="59" width={W} height="1" fill="#f8fafc" opacity="0.52" />
+        <rect x="0" y="96" width={W} height="1" fill="#f8fafc" opacity="0.32" />
+        <rect x="180" y="59" width="1" height="37" fill="#f8fafc" opacity="0.28" />
+        <rect x="176" y="75" width="9" height="5" fill="none" stroke="#f8fafc" strokeWidth="1" opacity="0.25" />
+
+        {/* Detailed Training Mini-Goal (left) */}
+        <rect x="18" y="62" width="32" height="18" fill="#ffffff" opacity="0.06" />
+        <rect x="18" y="80" width="32" height="2" fill="#062e19" opacity="0.45" />
+        <rect x="18" y="62" width="32" height="2" fill="#f8fafc" />
+        <rect x="18" y="62" width="2" height="18" fill="#f8fafc" />
+        <rect x="48" y="62" width="2" height="18" fill="#f8fafc" />
+        {[24, 30, 36, 42].map((gx) => (
+          <rect key={`nx-${gx}`} x={gx} y="64" width="1" height="16" fill="#e2e8f0" opacity="0.24" />
+        ))}
+        {[68, 74].map((gy) => (
+          <rect key={`ny-${gy}`} x="20" y={gy} width="28" height="1" fill="#e2e8f0" opacity="0.24" />
+        ))}
+
+        {/* Agility Ladder & Training Cones */}
+        <rect x="70" y="82" width="26" height="1" fill="#facc15" opacity="0.7" />
+        <rect x="70" y="87" width="26" height="1" fill="#facc15" opacity="0.7" />
+        {[70, 75, 80, 85, 90, 95].map((lx) => (
+          <rect key={`ld-${lx}`} x={lx} y="82" width="1" height="6" fill="#facc15" opacity="0.7" />
+        ))}
+        {[114, 168, 228, 260].map((cx, idx) => (
+          <g key={`cn-${idx}`}>
+            <rect x={cx} y={82 + (idx % 2) * 4} width="5" height="1" fill="#c2410c" />
+            <rect x={cx + 1} y={79 + (idx % 2) * 4} width="3" height="3" fill="#f97316" />
+            <rect x={cx + 2} y={78 + (idx % 2) * 4} width="1" height="1" fill="#fdba74" />
+          </g>
+        ))}
+
+        {/* Portable Tactics Board near manager (right) */}
+        <rect x="288" y="60" width="22" height="16" fill="#334155" />
+        <rect x="289" y="61" width="20" height="14" fill="#14532d" />
+        <rect x="290" y="62" width="18" height="12" fill="none" stroke="#86efac" strokeWidth="1" opacity="0.35" />
+        <rect x="293" y="65" width="2" height="2" fill="#fde047" />
+        <rect x="299" y="69" width="2" height="2" fill="#38bdf8" />
+        <rect x="303" y="65" width="2" height="2" fill="#f87171" />
+        <rect x="293" y="76" width="2" height="8" fill="#64748b" />
+        <rect x="303" y="76" width="2" height="8" fill="#64748b" />
+
+        {/* Crisp 1px-Outlined Active Pixel Trainees (0, 1, or 2 sprites) */}
+        {trainees.map((t, idx) => {
+          const baseX = trainees.length === 1 ? 168 : idx === 0 ? 136 : 206;
+          const baseY = idx === 0 ? 63 : 66;
+          const skin = skinTones[idx % skinTones.length];
+          const skinSh = skinShades[idx % skinShades.length];
+          const hair = hairTones[idx % hairTones.length];
+          return (
+            <g key={t.id}>
+              {/* Refined Premonition Electric Ring */}
+              {t.isPremonition && (
+                <>
+                  <rect x={baseX - 3} y={baseY + 20} width="18" height="3" fill="#38bdf8" opacity="0.28" />
+                  <rect x={baseX - 2} y={baseY - 4} width="16" height="1" fill="#a855f7" opacity="0.6" />
+                  <rect x={baseX - 4} y={baseY + 4} width="1" height="3" fill="#22d3ee" opacity="0.85" />
+                  <rect x={baseX + 15} y={baseY + 7} width="1" height="3" fill="#c084fc" opacity="0.85" />
+                  <rect x={baseX + 5} y={baseY - 7} width="2" height="2" fill="#67e8f9" />
+                </>
+              )}
+              {/* Ground Shadow */}
+              <rect x={baseX + 1} y={baseY + 21} width="10" height="2" fill="#052e16" opacity="0.7" />
+              {/* Outlined Head & Hair */}
+              <rect x={baseX + 3} y={baseY} width="6" height="1" fill="#0b1018" />
+              <rect x={baseX + 2} y={baseY + 1} width="8" height="2" fill={hair} />
+              <rect x={baseX + 3} y={baseY + 3} width="6" height="4" fill={skin} />
+              <rect x={baseX + 3} y={baseY + 6} width="6" height="1" fill={skinSh} />
+              <rect x={baseX + 4} y={baseY + 4} width="1" height="1" fill="#0b1018" />
+              <rect x={baseX + 7} y={baseY + 4} width="1" height="1" fill="#0b1018" />
+              {/* Club Training Jersey with Outline & Trim */}
+              <rect x={baseX + 1} y={baseY + 7} width="10" height="8" fill="#0b1018" />
+              <rect x={baseX + 2} y={baseY + 8} width="8" height="6" fill={primary} />
+              <rect x={baseX + 2} y={baseY + 9} width="8" height="2" fill={secondary} opacity="0.9" />
+              <rect x={baseX} y={baseY + 9} width="2" height="4" fill={skin} />
+              <rect x={baseX + 10} y={baseY + 9} width="2" height="4" fill={skin} />
+              {/* Shorts & Legs & Socks & Boots */}
+              <rect x={baseX + 2} y={baseY + 14} width="8" height="3" fill={secondary} />
+              <rect x={baseX + 3} y={baseY + 17} width="2" height="2" fill={skin} />
+              <rect x={baseX + 7} y={baseY + 17} width="2" height="2" fill={skin} />
+              <rect x={baseX + 3} y={baseY + 19} width="2" height="2" fill={primary} />
+              <rect x={baseX + 7} y={baseY + 19} width="2" height="2" fill={primary} />
+              <rect x={baseX + 2} y={baseY + 20} width="3" height="2" fill="#0f172a" />
+              <rect x={baseX + 7} y={baseY + 20} width="3" height="2" fill="#0f172a" />
+              {/* Match Ball */}
+              <rect x={baseX + 13} y={baseY + 18} width="4" height="4" fill="#f8fafc" />
+              <rect x={baseX + 14} y={baseY + 19} width="2" height="2" fill="#0f172a" />
+            </g>
+          );
+        })}
+
+        {/* Clean football in center circle when no trainees assigned */}
         {trainees.length === 0 && (
           <g>
-            <rect x="118" y="51" width="4" height="4" fill="#f8fafc" />
-            <rect x="119" y="52" width="2" height="2" fill="#0f172a" />
+            <rect x="177" y="76" width="6" height="2" fill="#052e16" opacity="0.6" />
+            <rect x="178" y="73" width="5" height="5" fill="#f8fafc" />
+            <rect x="179" y="74" width="2" height="2" fill="#0f172a" />
+            <rect x="181" y="76" width="1" height="1" fill="#0f172a" />
           </g>
         )}
       </svg>
 
       {/* Bottom dark scrim for clean readability */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#081018]/90 via-[#081018]/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#080f18]/92 via-[#080f18]/45 to-transparent"
         aria-hidden="true"
       />
 
       {/* Manager pixel sprite observing on the right touchline */}
-      <div className="pointer-events-none absolute right-2 bottom-1.5 flex items-end gap-1.5">
-        <div className="rounded-lg border border-white/10 bg-slate-950/75 p-0.5 shadow-lg">
+      <div className="pointer-events-none absolute right-2.5 bottom-2 flex items-end gap-1.5">
+        <div className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-0.5 shadow-lg">
           <PixelManagerAvatar
             avatar={managerAvatar}
             clubPrimaryColor={primary}
             clubSecondaryColor={secondary}
-            size={36}
+            size={40}
             pose="default"
           />
         </div>
       </div>
 
       {/* Compact Top-Left Club Training Tag */}
-      <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1.5">
-        <span className="rounded-md border border-emerald-400/35 bg-slate-950/75 px-2 py-0.5 text-[10px] font-black text-emerald-200 backdrop-blur-xs whitespace-nowrap">
+      <div className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-1.5">
+        <span className="rounded-md border border-emerald-400/35 bg-slate-950/80 px-2 py-0.5 text-[10px] font-black text-emerald-200 backdrop-blur-xs whitespace-nowrap">
           {clubName} 훈련장
         </span>
         {trainees.length > 0 && (
-          <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-slate-950/70 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-950/80 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
             {trainees.map((t) => (t.isPremonition ? `⚡${t.shortName}` : t.shortName)).join(' · ')}
           </span>
         )}
       </div>
 
       {/* Bottom-left minimal status caption */}
-      <div className="pointer-events-none absolute left-2.5 bottom-1.5 text-[10px] font-semibold text-slate-300/95">
+      <div className="pointer-events-none absolute left-3 bottom-2 text-[10px] font-semibold text-slate-300/95">
         {trainees.length === 0
           ? '좌측 포메이션 시너지를 보며 원석을 훈련장에 투입하세요'
           : '좌측 포메이션에서 포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}

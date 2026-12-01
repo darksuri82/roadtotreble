@@ -555,7 +555,7 @@ export function evaluateTeamTacticalProfile(
   ]) * 2.2;
   const boxCompactness = clamp(
     Math.round(
-      (fProf.boxDefenseDensity * 0.46 + (cbDef * 0.38 + cbAer * 0.26 + gkShotStop * 0.22 + midDef * 0.14) * 0.54 + tacticBoxDefMod + mgrDefMod + Math.min(8, defStyleBoost)) *
+      (fProf.boxDefenseDensity * 0.46 + (cbDef * 0.38 + cbAer * 0.26 + gkShotStop * 0.22 + midDef * 0.14) * 0.54 + tacticBoxDefMod + mgrDefMod + Math.min(7, defStyleBoost) - 9) *
         (0.92 + (tacticalFit - 50) / 250),
     ),
     30,
@@ -580,10 +580,10 @@ export function evaluateTeamTacticalProfile(
     'ball_playing_cb',
     'sweeper_keeper',
     'playmaker_10',
-  ]) * 3.0;
+  ]) * 2.6;
   const pressResistance = clamp(
     Math.round(
-      (midPas * 0.35 + midDri * 0.25 + cbPas * 0.25 + gkKic * 0.15 + Math.min(10, resistStyleBoost) + (tactic === 'possession' ? 6 : tactic === 'counter' ? 3 : tactic === 'balanced' ? 2 : tactic === 'gegenpressing' ? -2 : 0)) *
+      (midPas * 0.35 + midDri * 0.25 + cbPas * 0.25 + gkKic * 0.15 + Math.min(8, resistStyleBoost) + (tactic === 'possession' ? 6 : tactic === 'counter' ? 3 : tactic === 'balanced' ? 2 : tactic === 'gegenpressing' ? -2 : 0) - 5) *
         (0.92 + (tacticalFit - 50) / 250),
     ),
     30,

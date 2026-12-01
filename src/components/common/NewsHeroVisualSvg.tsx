@@ -1049,12 +1049,12 @@ export function NewsHeroVisualSvg({
       >
         <defs>
           <radialGradient id={glowId} cx="50%" cy="46%" r="52%">
-            <stop offset="0%" stopColor={glowColor} stopOpacity="0.34" />
-            <stop offset="62%" stopColor="#0f172a" stopOpacity="0.08" />
+            <stop offset="0%" stopColor={glowColor} stopOpacity="0.24" />
+            <stop offset="62%" stopColor="#0f172a" stopOpacity="0.06" />
             <stop offset="100%" stopColor="#060911" stopOpacity="0" />
           </radialGradient>
           <linearGradient id={beamId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.16" />
             <stop offset="100%" stopColor="#fef9c3" stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -1859,10 +1859,9 @@ export function NewsHeroVisualSvg({
         <rect x={0} y={H - 2} width={W} height={2} fill="#02040a" opacity={0.65} />
       </svg>
 
-      {/* Razor-Sharp HTML Broadcast Lower-Third Bar (never overlaps pixel art!) */}
+      {/* Crisp Editorial Lower-Third Bar (never overlaps pixel art) */}
       <div
-        className="flex items-center justify-between gap-2 border-t px-3 py-1.5 bg-[#060a12]"
-        style={{ borderTopColor: `${glowColor}88` }}
+        className="flex items-center justify-between gap-2 border-t border-slate-800/90 px-3 py-1.5 bg-[#090e17]"
       >
         <div className="flex items-center gap-2 min-w-0">
           <span
@@ -1870,11 +1869,11 @@ export function NewsHeroVisualSvg({
             style={{ backgroundColor: glowColor }}
             aria-hidden="true"
           />
-          <span className="text-[11px] sm:text-xs font-black text-white truncate">
+          <span className="text-[11px] sm:text-xs font-extrabold text-slate-100 truncate">
             {captionPrimary}
           </span>
         </div>
-        <span className="text-[10px] sm:text-[11px] font-extrabold text-amber-300/95 truncate shrink-0">
+        <span className="text-[10px] sm:text-[11px] font-bold text-amber-300/95 truncate shrink-0">
           {captionSub}
         </span>
       </div>

@@ -16,7 +16,10 @@ import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
-import { calculateTeamRatings } from '../../engine/chemistryEngine';
+import {
+  applySlotSynergiesToStarters,
+  calculateTeamRatings,
+} from '../../engine/chemistryEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import {
   evaluateTacticalExposure,
@@ -291,11 +294,22 @@ export function MatchDayTacticsRoom({
     ? MANAGER_TRAITS[managerTraitId]?.synergyTactic
     : undefined;
 
+  const synergyStarters = useMemo(() => {
+    if (filledStarters.length === 0) return starters;
+    const lifted = applySlotSynergiesToStarters(
+      filledStarters,
+      chemistry.slotSynergies,
+      staffCoachId,
+    );
+    let idx = 0;
+    return starters.map((p) => (p ? (lifted[idx++] ?? p) : null));
+  }, [starters, filledStarters, chemistry.slotSynergies, staffCoachId]);
+
   const unifiedMatchup = useMemo(
     () =>
       evaluateUnifiedTacticalMatchup(
         {
-          starters,
+          starters: synergyStarters,
           formation,
           tactic: activeTactic,
           managerTraitId,
@@ -310,7 +324,7 @@ export function MatchDayTacticsRoom({
         },
       ),
     [
-      starters,
+      synergyStarters,
       formation,
       activeTactic,
       managerTraitId,
@@ -331,7 +345,7 @@ export function MatchDayTacticsRoom({
     };
     for (const t of TACTIC_LIST) {
       map[t.id] = evaluateTeamTacticalProfile({
-        starters,
+        starters: synergyStarters,
         formation,
         tactic: t.id,
         managerTraitId,
@@ -339,7 +353,7 @@ export function MatchDayTacticsRoom({
       }).tacticalFit;
     }
     return map;
-  }, [starters, formation, managerTraitId]);
+  }, [synergyStarters, formation, managerTraitId]);
 
   const tacticCompareRows = useMemo(() => {
     if (blindOpponentStatus) return [];
@@ -347,7 +361,7 @@ export function MatchDayTacticsRoom({
     return TACTIC_LIST.map((t) => {
       const m = evaluateUnifiedTacticalMatchup(
         {
-          starters,
+          starters: synergyStarters,
           formation,
           tactic: t.id,
           managerTraitId,
