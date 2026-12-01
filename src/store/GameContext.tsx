@@ -178,6 +178,11 @@ import {
   generateRoundNewsFeed,
 } from '../engine/newsEngine';
 import {
+  getRivalBetrayalNewsKey,
+  getWorldTransferNewsKey,
+  markTransferNewsPublished,
+} from '../engine/transferNewsTiming';
+import {
   generateCupStageNewsFeed,
   mergeUsedNewsTemplateIds,
 } from '../engine/cupTitleRaceNews';
@@ -3576,6 +3581,8 @@ function executeBidirectionalTrade(params: {
           formerRecord: rec,
           round: Math.max(1, season.currentRound),
           seasonNumber: curSeasonNum,
+          occurredPhase: 'mid_season',
+          occurredRound: Math.max(1, season.currentRound),
         });
       }
     }
@@ -8849,6 +8856,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         leagueId: hijack.hijackingLeagueId,
         feeM: hijack.originalCashOfferM + hijack.matchCashRequiredM,
         round: nextSeasonWithRival.currentRound,
+        seasonNumber: nextSeasonWithRival.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
+        occurredPhase: 'mid_season',
+        occurredRound: nextSeasonWithRival.currentRound,
       };
       const nextWorldLogs = [
         hijackWorldLog,
@@ -9011,6 +9021,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const remainingCommercialNews = (s.pendingCommercialNews ?? []).filter(
         (cue) => !publishedTopicKeys.has(`commercial-${cue.id}`),
       );
+      // v11.5.0: flag consumed transfer / rival-move events so they are never reported twice
+      const markedWorldLogs = markTransferNewsPublished(
+        s.worldTransferLogs,
+        nextFeed.publishedTransferNewsKeys,
+        getWorldTransferNewsKey,
+      );
+      const markedBetrayals = markTransferNewsPublished(
+        s.rivalBetrayalEvents,
+        nextFeed.publishedTransferNewsKeys,
+        getRivalBetrayalNewsKey,
+      );
       return {
         ...state,
         ...(state.dynasty && nextFeed.usedTemplateIds
@@ -9025,6 +9046,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...s,
           newsFeed: nextFeed,
           pendingCommercialNews: remainingCommercialNews,
+          ...(markedWorldLogs !== s.worldTransferLogs ? { worldTransferLogs: markedWorldLogs } : {}),
+          ...(markedBetrayals !== s.rivalBetrayalEvents ? { rivalBetrayalEvents: markedBetrayals } : {}),
         },
       };
     }

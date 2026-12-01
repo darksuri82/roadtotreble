@@ -66,6 +66,12 @@ import { USER_CLUB_ID } from './matchEngine';
 import { TACTICS } from './tacticEngine';
 import { evaluateTacticalExposure } from './tacticalAdaptationEngine';
 import { getClubCoreAceIds, getNextTransferWindowRound } from './transferEngine';
+import {
+  getRivalBetrayalNewsKey,
+  getWorldTransferNewsKey,
+  isTransferNewsTimely,
+  mergePublishedTransferNewsKeys,
+} from './transferNewsTiming';
 
 const NEWS_ENGINE_SCHEMA_VERSION = 'v3';
 const MAX_STORED_NEWS_ITEMS = 16;
@@ -325,6 +331,13 @@ export function generateRoundNewsFeed(
   const allSeenNewsTopicKeys = new Set<string>(
     existingItems.filter((it) => it.topicKey).map((it) => it.topicKey!),
   );
+  // v11.5.0: transfer / rival-move articles are consumed exactly once per season. The rolling
+  // item buffer above forgets old topic keys, so consumed keys are tracked separately.
+  const publishedTransferNewsKeys = new Set<string>(
+    isLegacyFeed ? [] : (prevFeed?.publishedTransferNewsKeys ?? []),
+  );
+  const newlyPublishedTransferNewsKeys: string[] = [];
+  const transferNewsNow = { seasonNumber, round };
 
   const outlet = pick(MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl, `${genKey}-outlet`);
   const validSquad = [...starters, ...bench].filter((p): p is Player => p !== null);
@@ -491,17 +504,17 @@ export function generateRoundNewsFeed(
     streak: Math.max(3, exposure.consecutiveExactStreak),
   };
 
-  // ── 0) FORMER USER STAR JOINING TRUE RIVAL CLUB (strictly filtered + 6R cooldown) ──
-  const hasRecentBetrayalNews = existingItems.some(
-    (it) =>
-      it.visualMeta?.kind === 'rival_betrayal' &&
-      Math.abs(round - it.round) <= 6,
-  );
+  // ── 0) FORMER USER STAR JOINING TRUE RIVAL CLUB (strictly filtered) ──
+  // v11.5.0: only inside the event's own publication window (offseason → opening 2 rounds,
+  // mid-season window → within 2 rounds), exactly once. Never resurfaces later in the season.
   const unseenBetrayal =
-    hasRecentBetrayalNews || competition !== 'league'
+    competition !== 'league'
       ? undefined
       : rivalBetrayalEvents.find((ev) => {
-          if (allSeenNewsTopicKeys.has(`betrayal-${ev.id}`)) return false;
+          const betrayalKey = getRivalBetrayalNewsKey(ev);
+          if (allSeenNewsTopicKeys.has(betrayalKey)) return false;
+          if (publishedTransferNewsKeys.has(betrayalKey)) return false;
+          if (!isTransferNewsTimely(ev, transferNewsNow)) return false;
           // Verify player is STILL actually at ev.toClubName (not re-transferred or re-signed)
           const actualClub = actualClubNameByPlayerId.get(ev.playerId);
           if (actualClub && actualClub !== ev.toClubName) return false;
@@ -531,7 +544,8 @@ export function generateRoundNewsFeed(
         });
   if (unseenBetrayal) {
     const rec = unseenBetrayal.formerRecord;
-    const topicKey = `betrayal-${unseenBetrayal.id}`;
+    const topicKey = getRivalBetrayalNewsKey(unseenBetrayal);
+    newlyPublishedTransferNewsKeys.push(topicKey);
     const [h1, h2, h3, h4, h5] = pickDistinctHandles(`${genKey}-betrayal`, 5);
 
     const legacyBits: string[] = [];
@@ -770,22 +784,21 @@ export function generateRoundNewsFeed(
   } else if (competition === 'league' && recentAiTransfers.length > 0) {
     const unseenBigMove = recentAiTransfers.find((t) => {
       if (t.ovr < 82) return false;
-      if (allSeenNewsTopicKeys.has(`world-trade-${t.playerId}-${t.toClubName}`)) {
+      const worldKey = getWorldTransferNewsKey(t);
+      if (allSeenNewsTopicKeys.has(worldKey) || publishedTransferNewsKeys.has(worldKey)) {
         return false;
       }
       // Verify the player is STILL actually at t.toClubName (not moved again or signed by user)
       const actualClub = actualClubNameByPlayerId.get(t.playerId);
       if (actualClub && actualClub !== t.toClubName) return false;
-      // Only report genuinely fresh transfers (opening 3 rounds for offseason, or within 3 rounds of mid-season deal)
-      const moveRound = t.round ?? 0;
-      const isTimely =
-        moveRound <= 0 ? round <= 3 : round >= moveRound && round - moveRound <= 3;
-      return isTimely;
+      // v11.5.0: strict timing gate (offseason deal → opening 2 rounds, mid-season deal → within 2 rounds)
+      return isTransferNewsTimely(t, transferNewsNow);
     });
     const shouldBroadcast = Boolean(unseenBigMove);
 
     if (shouldBroadcast && unseenBigMove) {
-      const topicKey = `world-trade-${unseenBigMove.playerId}-${unseenBigMove.toClubName}`;
+      const topicKey = getWorldTransferNewsKey(unseenBigMove);
+      newlyPublishedTransferNewsKeys.push(topicKey);
       const [h1, h2, h3, h4] = pickDistinctHandles(`${genKey}-wmove`, 4);
       const feeText = unseenBigMove.feeM > 0 ? `추정 이적료 €${unseenBigMove.feeM}M` : '자유계약 FA';
       newItems.push({
@@ -2542,6 +2555,11 @@ export function generateRoundNewsFeed(
     items: mergedItems,
     communityPosts: mergedPosts,
     lastGeneratedKey: genKey,
+    publishedTransferNewsKeys: mergePublishedTransferNewsKeys(
+      Array.from(publishedTransferNewsKeys),
+      // Only consume events whose article actually made this round's final cut
+      newlyPublishedTransferNewsKeys.filter((k) => sortedNewItems.some((it) => it.topicKey === k)),
+    ),
     unreadCount: Math.min(9, (isLegacyFeed ? 0 : prevFeed?.unreadCount ?? 0) + sortedNewItems.length),
     usedTemplateIds: mergeUsedNewsTemplateIds(
       dynastyUsedTemplateIds,
@@ -3225,5 +3243,6 @@ export function generateSeasonEndNewsFeed(
     lastGeneratedKey: genKey,
     unreadCount: Math.min(9, (prevFeed?.unreadCount ?? 0) + sortedEndItems.length),
     usedTemplateIds: prevFeed?.usedTemplateIds,
+    publishedTransferNewsKeys: prevFeed?.publishedTransferNewsKeys,
   };
 }

@@ -39,7 +39,21 @@ export interface PlayerOffseasonChange {
   reason: string;
 }
 
-export interface AiOffseasonTransferLog {
+/** v11.5.0: When a transfer actually happened (strict transfer-news timing gate) */
+export type TransferOccurredPhase = 'offseason' | 'mid_season';
+
+export interface TransferNewsTiming {
+  /** Season in which the transfer occurred (undefined on pre-v11.5 saves) */
+  seasonNumber?: number;
+  /** 'offseason' = summer market before the season, 'mid_season' = in-season window (undefined on pre-v11.5 saves) */
+  occurredPhase?: TransferOccurredPhase;
+  /** League round at the time of the transfer (0 for offseason) */
+  occurredRound?: number;
+  /** True once a news article has been published for this event (never published twice) */
+  newsPublished?: boolean;
+}
+
+export interface AiOffseasonTransferLog extends TransferNewsTiming {
   playerId: string;
   playerName: string;
   ovr: number;
@@ -243,6 +257,10 @@ export interface RivalBetrayalTransferEvent {
   formerRecord: FormerUserPlayerRecord;
   round: number;
   seasonNumber: DynastySeasonNumber;
+  /** v11.5.0: explicit occurrence timing + news-consumed flag (optional for old saves) */
+  occurredPhase?: TransferOccurredPhase;
+  occurredRound?: number;
+  newsPublished?: boolean;
 }
 
 export interface OffseasonBigClubBid {
@@ -634,6 +652,8 @@ export interface SeasonNewsFeedState {
   unreadCount: number;
   /** v11.2.0: Track used template IDs across rounds/seasons */
   usedTemplateIds?: string[];
+  /** v11.5.0: Transfer / rival-move news keys already published this season (never re-published) */
+  publishedTransferNewsKeys?: string[];
 }
 
 export type DynastyGrade = 'S++' | 'S+' | 'S' | 'A+' | 'A' | 'B+' | 'B' | 'C';

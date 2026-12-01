@@ -1034,6 +1034,9 @@ export function runOffseasonWorldEvolution(params: {
       toClubName: buyer.club.name,
       leagueId: buyer.leagueId,
       feeM: computePlayerMarketValueM(chosenPlayer),
+      seasonNumber: params.seasonNumberCompleted + 1,
+      occurredPhase: 'offseason',
+      occurredRound: 0,
     });
   }
 
@@ -1325,6 +1328,9 @@ export function executeMidSeasonWorldTransfers(params: {
       leagueId: buyer.leagueId,
       feeM,
       round,
+      seasonNumber,
+      occurredPhase: 'mid_season',
+      occurredRound: round,
     });
 
     const formerRec = formerUserPlayers[incoming.id];
@@ -1345,6 +1351,8 @@ export function executeMidSeasonWorldTransfers(params: {
         formerRecord: formerRec,
         round,
         seasonNumber,
+        occurredPhase: 'mid_season',
+        occurredRound: round,
       });
     }
   };
