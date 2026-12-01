@@ -220,7 +220,7 @@ describe('v11.6 Man-Mark Suitability (DEF/PHY/STA), Zone Ceiling Calibration & O
 
   it('keeps release docs and What\'s New popup synced to CURRENT_APP_VERSION with a strict 5-update cap', () => {
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
-    expect(CURRENT_APP_VERSION).toBe('v11.6.0');
+    expect(PATCH_NOTES.some((entry) => entry.version === 'v11.6.0')).toBe(true);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBeLessThanOrEqual(WHATS_NEW_MAX_UPDATES);

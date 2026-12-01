@@ -649,7 +649,7 @@ export interface UnifiedTacticalMatchup {
   oppXgPenalty: number; // 0 .. +0.28 (my defensive suppression on opp)
   awayXgBonus: number; // 0 .. +0.38 (opp side symmetric)
   awayOppXgPenalty: number; // 0 .. +0.28 (opp defensive suppression on me)
-  possessionDelta: number; // -8.5 .. +8.5
+  possessionDelta: number; // uncapped tactical possession edge (%)
   netOvrEquivalent: number; // -3.5 .. +3.5 summary metric
   verdict: 'advantage' | 'slight_advantage' | 'neutral' | 'slight_disadvantage' | 'disadvantage';
   routeWeightMods: RouteWeightModifiers;
@@ -782,9 +782,7 @@ export function evaluateUnifiedTacticalMatchup(
   const awayOppXgPenalty = Math.round(clamp(Math.max(0, -defSignal - 6) * 0.015, 0, 0.22) * 100) / 100;
 
   const possessionDelta =
-    Math.round(
-      clamp(midDeltaRaw * 0.34 + pressDeltaRaw * 0.14 + fitDiff * 0.09, -8.5, 8.5) * 10,
-    ) / 10;
+    Math.round((midDeltaRaw * 0.34 + pressDeltaRaw * 0.14 + fitDiff * 0.09) * 10) / 10;
 
   const netOvrEquivalent =
     Math.round(

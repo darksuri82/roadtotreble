@@ -1,10 +1,10 @@
 import {
+  Activity,
   ArrowLeftRight,
   Briefcase,
   Check,
   Clapperboard,
   Coins,
-  Crown,
   Globe,
   Palette,
   ScrollText,
@@ -26,7 +26,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.1.0 ~ v11.6.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.2 ~ v11.6.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -61,19 +61,19 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1160' | 'v1140' | 'v1130' | 'v1120' | 'v1110';
+type WhatsNewTabId = 'v1161' | 'v1160' | 'v1140' | 'v1130' | 'v1120';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
-  icon: typeof Crown;
+  icon: typeof Shield;
 }> = [
+  { id: 'v1161', label: '📊 점유율·xG 상한 제거 · 실축 곡선', badge: '11.6.1', icon: Activity },
   { id: 'v1160', label: '🎯 밀착 마크 · 선수 판매 · 도트/팝업', badge: '11.6.0', icon: Shield },
   { id: 'v1140', label: '💼 구단 재정 · 1인 1구단 · 윙백', badge: '11.5.0', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
   { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
-  { id: 'v1110', label: '🏆 왕조 완성 · 보관함', badge: '11.1', icon: Crown },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -88,7 +88,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1160');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1161');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -187,16 +187,57 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
-          {activeTab === 'v1160' && (
+          {activeTab === 'v1161' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
                     <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.6.0 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 밸런스 · 도트/팝업 고급화
+                    v11.6.1 경기 지표 인위적 상·하한 제거 · 실축형 자연 곡선화
                   </span>
                   <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.6.0
+                    NEW v11.6.1
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-slate-300 leading-relaxed">
+                  점유율이 <strong className="text-white">69%</strong>에서 멈추던 하드 캡과 2D 중계 <strong className="text-white">20~80%</strong> 제한, 기대득점(xG <strong className="text-white">4.10/3.85</strong>)·슈팅·포아송 득점(<strong className="text-white">14골</strong>)의 인위적 상·하한을 모두 제거했습니다. 강제 제한은 없애되 실축처럼 완만하게 수렴하는 자연 곡선을 적용했습니다.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
+                    <Activity className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>1. 점유율 69% 천장 제거 &amp; 실축 로지스틱 곡선</span>
+                  </div>
+                  <p>
+                    매치 엔진(<strong className="text-white">31~69%</strong>)과 2D 피치 중계(<strong className="text-white">20~80%</strong>), 전술·패스 점유 보정의 상·하한을 전면 해제했습니다. 양 팀 중원·패스·전술 상성에 따라 압도 경기에서는 <strong className="text-emerald-300">72~85%</strong>까지 자연스럽게 올라가되, 비현실적 90:10은 남발되지 않습니다.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
+                    <Sparkles className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <span>2. xG · 슈팅 · 유효슈팅 · 득점 상한 해제</span>
+                  </div>
+                  <p>
+                    기대득점(xG) <strong className="text-white">4.10 / 3.85</strong> 상한과 <strong className="text-white">0.18 / 0.16</strong> 하한, 포아송 <strong className="text-white">14골</strong> 샘플링 캡을 제거했습니다. 일반 경기 밸런스는 유지하면서 압도적 전력차나 수비 봉쇄 경기의 xG·슈팅·득점이 실축처럼 자연스럽게 반영됩니다.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'v1160' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.6.0 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 밸런스 · 도트/팝업 고급화
+                  </span>
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.6.0
                   </span>
                 </div>
                 <p className="text-[11.5px] text-slate-300 leading-relaxed">
@@ -551,75 +592,6 @@ export function WhatsNewModal({
                       • 메인 뉴스 도트 씬 13종 고급화 + 막판 역전·유스 데뷔·전술 등 기사·커뮤니티 반응 대폭 확충<br />
                       • 대시보드에 황금 <strong className="text-white">트로피함</strong> 버튼(개수·NEW 배지), 고대비 진열장과 시즌 필터<br />
                       • 시즌 사이 화면 전환 시 스크롤이 잠기던 문제 수정
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1110' && (
-            <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                    <Crown className="h-3 w-3 text-amber-400 shrink-0" />
-                    v11.1.0 왕조 완성도 · 연출 · UX 9대 개편
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.1.0
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
-                  픽셀 트로피 보관함 · 시즌 전환 도트 스토리 · 시즌별 피치/변화 Diff &amp; 오프시즌 완전 통합
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-amber-200">
-                      1. 픽셀 아트 트로피 보관함 &amp; 개인상 5종 도트 신설
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 리그·컵·UCL·발롱도르 + <strong className="text-white">MVP · 최우수 수비수 · 득점왕 · 도움왕 · 골든 글러브</strong> 도트 5종 신설<br />
-                      • 마호가니 원목·스포트라이트 2단 진열장을 리그/UCL·결산·왕조 아카이브/랭킹에서 열람
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-emerald-200">
-                      2. 시즌 전환 도트 스토리 &amp; 이번 시즌의 수확
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • <strong className="text-white">[다음 시즌 왕조 이어가기]</strong> 클릭 시 커스텀 감독 아바타·구단 컬러가 반영된 5종 성적 분기 도트 씬과 수확 쇼케이스를 거쳐 오프시즌 진입
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-sky-200">
-                      3. 오프시즌 유스 피치 연동 &amp; 여름 이적시장 100% 통합
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • Step 3 유스 콜업에 공용 <strong className="text-white">PitchBoard</strong> 실시간 시너지 프리뷰·직접 클릭 방출 적용<br />
-                      • Step 4 여름 이적시장을 정규 시즌 이적시장 UI로 완전 통일(빈자리 현금 단독 영입 → 16명 시 즉시 트레이드 전환)
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-violet-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-violet-200">
-                      4. 왕조 3년 연대기 · 시즌 1|2|3 스냅샷 &amp; 변화 Diff
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 왕조 결산/아카이브/랭킹 전 화면에 <strong className="text-white">커스텀 감독 아바타</strong> + 3년 연대기 스토리<br />
-                      • 시즌 1·2·3 종료 당시 OVR/나이 피치 스냅샷과 은퇴·영입·유스·성장·노화 변화 리포트 제공
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-rose-500/30 bg-[#0a1019]/90 p-3 space-y-1 sm:col-span-2">
-                    <div className="font-black text-rose-200">
-                      5. 결산 [📰 뉴스·여론] 탭 · 시즌별 각성 분리 · 나이 415건 교정 · 기본 탭 [훈련장]
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 리그·UCL 종료 후에도 <strong className="text-white">[뉴스·여론]</strong> 탭에서 트레블·발롱도르·영입 평가·베테랑 작별 기사 및 팬 반응 열람<br />
-                      • 2·3시즌 이전 각성 잔존 및 OVR 증가폭 불일치 해결 · 인게임 메타 용어 전면 정리 · 성인 선수 나이 오기재 415건 교정 · 스쿼드 기본 탭 <strong className="text-emerald-300">[훈련장]</strong> 우선 노출
                     </p>
                   </div>
                 </div>

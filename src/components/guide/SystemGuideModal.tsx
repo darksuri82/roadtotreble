@@ -1207,6 +1207,9 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
+            <div className="rounded-lg border border-slate-800 bg-[#0d1421] px-3 py-2 text-[11px] text-slate-400">
+              <strong className="text-slate-200">실축형 무상한 경기 지표:</strong> 점유율·기대득점(xG)·슈팅·유효슈팅·득점에는 인위적 상·하한이 없으며, 양 팀 선수 능력치·라인업·전술 상성·경기 흐름에 따라 자연스러운 곡선으로 산출되어 2D 중계와 결과표에 1:1 동기화됩니다.
+            </div>
           </div>
 
           {/* 5-2. Injury, Stamina & Morale (Shared Engine-Synced Module) */}

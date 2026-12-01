@@ -5,6 +5,19 @@
 
 ---
 
+## v11.6.1 — 경기 지표 인위적 상·하한 제거 · 실축형 점유율·xG·슈팅·득점 자연 곡선화
+
+- **1. 점유율 하드 캡(31~69% · 2D 20~80%) 전면 제거 & 실축형 로지스틱 곡선 (`matchEngine.ts`, `pitchSimEngine.ts`, `pitchSimTypes.ts`, `unifiedTacticsEngine.ts`, `attackChainEngine.ts`)**:
+  - `matchEngine.ts`의 `clamp(rawPoss, 31, 69)`와 `pitchSimEngine.ts`의 `targetHomePossession`(`31~69%`) · `liveMetrics.homePossession`(`20~80%`) 이중 제한, `unifiedTacticsEngine.ts`(`±8.5%`) · `attackChainEngine.ts`(`±2.5%`) 점유 보정 상·하한을 모두 제거.
+  - `computeRealisticPossession` 로지스틱 곡선(`S = 30`, 퍼센트 성립 범위 `1~99%`) 및 소폭 경기 흐름 변동(`±3%` 삼각 분포)을 도입해, 팽팽한 경기는 `48~52%`, 강팀 점유 전술 압도 경기는 `72~85%`까지 자연스럽게 확장되면서도 비현실적 `90:10`이 남발되지 않도록 실축화.
+- **2. 기대득점(xG) · 슈팅 · 유효슈팅 · 포아송 득점 상·하한 해제 (`matchEngine.ts`)**:
+  - `computeExpectedGoals`의 홈 `0.18~4.10` / 원정 `0.16~3.85` 하드 캡을 C1-연속 완만 곡선 `softenExpectedGoals`로 교체해 일반 구간(`0.25~3.60`) 밸런스는 보존하면서 압도 경기 xG·슈팅·유효슈팅이 천장 없이 자연 반영.
+  - `samplePoisson`의 `k < 15`(최대 14골) 제한을 분할 Knuth 샘플링으로 교체해 상한·언더플로우 없이 정확히 추출, 라이브 재시뮬레이션 `유효슈팅 ≤ 총 슈팅` 정합성 보강.
+- **3. 문서·팝업·가이드 동기화 & 테스트 (`patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`, `v1161MatchStatCapsRemoved.test.ts`)**:
+  - `WhatsNewModal` 5개 업데이트 롤링 유지(`v11.2 ~ v11.6.1`, `v11.1` 탭 자동 정리), 튜토리얼·가이드북 동기화 및 회귀 테스트 5건 추가.
+
+---
+
 ## v11.6.0 — 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 챔스/이적/구역 지표 밸런스 · 고밀도 도트 & 팝업 정돈
 
 - **1. 1:1 밀착 마크 수비·피지컬 적합도 & 추천 UI (`matchEngine.ts`, `LiveMatchBroadcast.tsx`)**:

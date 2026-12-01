@@ -898,10 +898,7 @@ export function computeTeamSubAttributeModifier(params: {
   }
 
   const xgDelta = Math.max(-0.06, Math.min(0.06, rawXgDelta));
-  const possessionDelta = Math.max(
-    -2.5,
-    Math.min(2.5, (atkPasSum / atkCount - defPasSum / defCount) * 0.18),
-  );
+  const possessionDelta = (atkPasSum / atkCount - defPasSum / defCount) * 0.18;
 
   return { xgDelta, possessionDelta };
 }

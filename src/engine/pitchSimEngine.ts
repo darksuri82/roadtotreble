@@ -785,7 +785,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
   const initMetrics = config.initialLiveMetrics;
   const initialLiveMetrics: PitchSimLiveMetrics = {
     homePossession: Math.round(
-      clamp(initMetrics?.homePossession ?? 50, 20, 80),
+      clamp(initMetrics?.homePossession ?? 50, 1, 99),
     ),
     homeShots: Math.max(
       config.homeGoalsSoFar,
@@ -819,7 +819,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     completed: false,
     homeTeamId: config.homeTeamId,
     awayTeamId: config.awayTeamId,
-    targetHomePossession: clamp(config.targetHomePossession, 31, 69),
+    targetHomePossession: clamp(config.targetHomePossession, 1, 99),
     homeShotsTarget: config.homeShotsTarget,
     awayShotsTarget: config.awayShotsTarget,
     homeShotsOnTargetTarget: homeSotTarget,
@@ -930,7 +930,7 @@ export function syncPitchSimTargetsOnly(
     awayXgTarget: number;
   },
 ) {
-  state.targetHomePossession = clamp(params.targetHomePossession, 31, 69);
+  state.targetHomePossession = clamp(params.targetHomePossession, 1, 99);
   state.homeShotsTarget = params.homeShotsTarget;
   state.awayShotsTarget = params.awayShotsTarget;
   if (typeof params.homeShotsOnTargetTarget === 'number') {
@@ -1153,10 +1153,10 @@ function updateLiveMetrics(state: PitchSimState, dt: number, finalize = false) {
   const blendedPoss = rawSimPoss * (1 - targetWeight) + state.targetHomePossession * targetWeight;
 
   const m = state.liveMetrics;
-  m.homePossession = Math.round(clamp(blendedPoss, 20, 80));
+  m.homePossession = Math.round(clamp(blendedPoss, 1, 99));
 
   if (finalize) {
-    m.homePossession = Math.round(clamp(state.targetHomePossession, 20, 80));
+    m.homePossession = Math.round(clamp(state.targetHomePossession, 1, 99));
     m.homeShots = Math.max(state.homeGoalsLive, Math.round(state.homeShotsTarget));
     m.awayShots = Math.max(state.awayGoalsLive, Math.round(state.awayShotsTarget));
     m.homeShotsOnTarget = Math.min(

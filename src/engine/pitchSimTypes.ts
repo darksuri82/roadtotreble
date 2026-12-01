@@ -326,7 +326,7 @@ export interface PitchSimInitConfig {
   startMinute: number;
   endMinute: number;
   half: 1 | 2;
-  targetHomePossession: number; // 31..69 from matchEngine
+  targetHomePossession: number; // 1..99 from matchEngine (logistic curve, no hard cap)
   homeShotsTarget: number;
   awayShotsTarget: number;
   homeShotsOnTargetTarget?: number;

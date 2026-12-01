@@ -393,16 +393,71 @@ export function samplePoisson(
   rng: () => number = Math.random,
 ): number {
   const safeLambda = Math.max(0.01, lambda);
-  const L = Math.exp(-safeLambda);
-  let k = 0;
-  let p = 1.0;
+  // Sum of independent Poisson(chunk) is exactly Poisson(sum(chunk)), keeping
+  // Math.exp(-chunk) underflow-free while imposing zero artificial goal cap.
+  let remaining = safeLambda;
+  let total = 0;
+  while (remaining > 0) {
+    const chunk = Math.min(12, remaining);
+    remaining -= chunk;
+    const L = Math.exp(-chunk);
+    let k = 0;
+    let p = 1.0;
 
-  do {
-    k += 1;
-    p *= Math.max(1e-12, rng());
-  } while (p > L && k < 15);
+    do {
+      k += 1;
+      p *= Math.max(1e-12, rng());
+    } while (p > L);
 
-  return k - 1;
+    total += k - 1;
+  }
+
+  return total;
+}
+
+/**
+ * Converts an unbounded possession edge (0 = 50/50) into a realistic football possession %
+ * via a smooth logistic curve:
+ * - Zero hard ceiling (no flat 69% / 80% wall) — stronger midfield, passing, and tactics
+ *   always keep increasing possession share.
+ * - Balanced matches stay near-linear (42%..58%), dominant displays naturally reach 70%..84%,
+ *   and extreme mismatches taper smoothly so absurd 90:10 scores stay exceedingly rare.
+ */
+export function computeRealisticPossession(possEdge: number): number {
+  const pct = 100 / (1 + Math.exp(-possEdge / 30));
+  return Math.round(clamp(pct, 1, 99));
+}
+
+function computeMatchFlowPossessionJitter(seedKey: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seedKey.length; i += 1) {
+    h ^= seedKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const u1 = ((h >>> 0) % 10000) / 10000;
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  const u2 = ((h >>> 0) % 10000) / 10000;
+  return (u1 + u2 - 1) * 3.0;
+}
+
+/**
+ * Smoothly maps raw expected goals (lambda) without any hard upper ceiling or abrupt floor:
+ * - Untouched in normal football range (0.25 .. 3.60).
+ * - Above 3.60: C1-smooth logarithmic continuation (no flat 4.10/3.85 cap, yet prevents runaway explosions).
+ * - Below 0.25: C1-smooth positive tail (no flat 0.18/0.16 floor; stays strictly positive for Poisson).
+ */
+export function softenExpectedGoals(rawXg: number): number {
+  const HIGH_KNEE = 3.6;
+  const HIGH_SCALE = 2.4;
+  const LOW_KNEE = 0.25;
+
+  if (rawXg > HIGH_KNEE) {
+    return HIGH_KNEE + HIGH_SCALE * Math.log(1 + (rawXg - HIGH_KNEE) / HIGH_SCALE);
+  }
+  if (rawXg < LOW_KNEE) {
+    return Math.max(0.02, LOW_KNEE * Math.exp((rawXg - LOW_KNEE) / LOW_KNEE));
+  }
+  return rawXg;
 }
 
 function pickWeighted<T>(
@@ -594,6 +649,7 @@ function resolveMatchStrengths(params: {
   homeFormation: FormationId;
   awayFormation: FormationId;
   homePossession: number;
+  rawPossEdge: number;
   unifiedMatchup: UnifiedTacticalMatchup | null;
   aiPreMatchCounter: AiPreMatchCounterInfo | null;
   /** Opponent player on away team being man-marked by home manager */
@@ -1331,15 +1387,15 @@ function resolveMatchStrengths(params: {
       awayTouchline.possessionBonus,
   };
 
-  const rawPoss =
-    50.5 +
+  const rawPossEdge =
+    0.5 +
     (home.mid - away.mid) * 0.85 +
     (unifiedMatchup
       ? unifiedMatchup.possessionDelta
       : (TACTICS[homeTactic].possessionMod - TACTICS[awayTactic].possessionMod) +
         fallbackPossHome) +
     (home.possessionBonus - away.possessionBonus);
-  const homePossession = Math.round(clamp(rawPoss, 31, 69));
+  const homePossession = computeRealisticPossession(rawPossEdge);
 
   let aiPreMatchCounter: AiPreMatchCounterInfo | null = null;
   if (!isSecondHalf) {
@@ -1400,6 +1456,7 @@ function resolveMatchStrengths(params: {
     homeFormation,
     awayFormation,
     homePossession,
+    rawPossEdge,
     unifiedMatchup,
     aiPreMatchCounter,
     awayMarkedTargetId: homeTouchline.markedTargetId,
@@ -1413,6 +1470,7 @@ function resolveMatchStrengths(params: {
  * Calibrated Exponential Poisson expected goals model:
  * - Rewards tailored tactical counters, playstyle matchups, and individual synergy OVR.
  * - Keeps title races competitive against organized AI giants and tough away grounds.
+ * - Uses C1-smooth tail softening with zero hard upper/lower cutoff.
  */
 export function computeExpectedGoals(
   home: EffectiveTeamStrength,
@@ -1426,15 +1484,11 @@ export function computeExpectedGoals(
   const awayExp =
     kAtt * (away.att - home.def) + kMid * (away.mid - home.mid);
 
-  const lambdaHome = clamp(
+  const lambdaHome = softenExpectedGoals(
     1.40 * Math.exp(homeExp) + home.xgBonus - away.oppXgPenalty,
-    0.18,
-    4.1,
   );
-  const lambdaAway = clamp(
+  const lambdaAway = softenExpectedGoals(
     1.11 * Math.exp(awayExp) + away.xgBonus - home.oppXgPenalty,
-    0.16,
-    3.85,
   );
 
   return { lambdaHome, lambdaAway };
@@ -2747,7 +2801,12 @@ export function simulateFirstHalf(params: {
     awayGoals,
     homeXg: h1Xg,
     awayXg: a1Xg,
-    homePossession: resolved.homePossession,
+    homePossession: computeRealisticPossession(
+      resolved.rawPossEdge +
+        computeMatchFlowPossessionJitter(
+          `${fixture.id}|h1|${fixture.round}|${homeGoals}-${awayGoals}|${homeShots}-${awayShots}`,
+        ),
+    ),
     homeShots,
     awayShots,
     homeShotsOnTarget,
@@ -2966,8 +3025,14 @@ export function simulateSecondHalf(params: {
   const totalAwayGoals = halftime.awayGoals + a2Goals;
   const totalHomeXg = Math.round((halftime.homeXg + h2Xg) * 100) / 100;
   const totalAwayXg = Math.round((halftime.awayXg + a2Xg) * 100) / 100;
+  const h2Possession = computeRealisticPossession(
+    resolved.rawPossEdge +
+      computeMatchFlowPossessionJitter(
+        `${halftime.fixtureId}|h2|${halftime.round}|${h2Goals}-${a2Goals}|${h2Shots}-${a2Shots}`,
+      ),
+  );
   const avgPossession = Math.round(
-    (halftime.homePossession + resolved.homePossession) / 2,
+    (halftime.homePossession + h2Possession) / 2,
   );
 
   const secondHalfEvents: MatchEvent[] = [];
@@ -3473,6 +3538,15 @@ export function resimulateRemainingSecondHalf(params: {
     rng,
   });
 
+  const resimHomeShots = Math.max(
+    totalHomeGoals + 1,
+    Math.round(totalHomeXg * 6.5 + 2),
+  );
+  const resimAwayShots = Math.max(
+    totalAwayGoals + 1,
+    Math.round(totalAwayXg * 6.3 + 2),
+  );
+
   return {
     ...currentResult,
     homeGoals: totalHomeGoals,
@@ -3484,21 +3558,15 @@ export function resimulateRemainingSecondHalf(params: {
     homePossession: Math.round(
       currentResult.homePossession * 0.6 + resolved.homePossession * 0.4,
     ),
-    homeShots: Math.max(
-      totalHomeGoals + 1,
-      Math.round(totalHomeXg * 6.5 + 2),
+    homeShots: resimHomeShots,
+    awayShots: resimAwayShots,
+    homeShotsOnTarget: Math.min(
+      resimHomeShots,
+      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.5 + 1)),
     ),
-    awayShots: Math.max(
-      totalAwayGoals + 1,
-      Math.round(totalAwayXg * 6.3 + 2),
-    ),
-    homeShotsOnTarget: Math.max(
-      totalHomeGoals,
-      Math.round(totalHomeXg * 2.5 + 1),
-    ),
-    awayShotsOnTarget: Math.max(
-      totalAwayGoals,
-      Math.round(totalAwayXg * 2.4 + 1),
+    awayShotsOnTarget: Math.min(
+      resimAwayShots,
+      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.4 + 1)),
     ),
     halftimeAdjusted: true,
     halftimeHomeGoals: halftime.homeGoals,
@@ -3673,6 +3741,15 @@ export function resimulateRemainingFirstHalf(params: {
     return 0;
   });
 
+  const resimHomeShots = Math.max(
+    totalHomeGoals + 1,
+    Math.round(totalHomeXg * 6.4 + 1),
+  );
+  const resimAwayShots = Math.max(
+    totalAwayGoals + 1,
+    Math.round(totalAwayXg * 6.2 + 1),
+  );
+
   return {
     ...halftime,
     homeGoals: totalHomeGoals,
@@ -3683,15 +3760,15 @@ export function resimulateRemainingFirstHalf(params: {
       halftime.homePossession * elapsedFrac +
         resolved.homePossession * (1 - elapsedFrac),
     ),
-    homeShots: Math.max(totalHomeGoals + 1, Math.round(totalHomeXg * 6.4 + 1)),
-    awayShots: Math.max(totalAwayGoals + 1, Math.round(totalAwayXg * 6.2 + 1)),
-    homeShotsOnTarget: Math.max(
-      totalHomeGoals,
-      Math.round(totalHomeXg * 2.5 + 0.5),
+    homeShots: resimHomeShots,
+    awayShots: resimAwayShots,
+    homeShotsOnTarget: Math.min(
+      resimHomeShots,
+      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.5 + 0.5)),
     ),
-    awayShotsOnTarget: Math.max(
-      totalAwayGoals,
-      Math.round(totalAwayXg * 2.4 + 0.5),
+    awayShotsOnTarget: Math.min(
+      resimAwayShots,
+      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.4 + 0.5)),
     ),
     firstHalfEvents,
     touchlineDirectives: userContext.touchlineDirectives,
@@ -4174,7 +4251,12 @@ export function simulateMatch(
     halftimeAwayGoals: h1Away,
     homeXg,
     awayXg,
-    homePossession: resolved.homePossession,
+    homePossession: computeRealisticPossession(
+      resolved.rawPossEdge +
+        computeMatchFlowPossessionJitter(
+          `${fixture.id}|full|${fixture.round}|${homeGoals}-${awayGoals}|${homeShots}-${awayShots}`,
+        ),
+    ),
     homeShots,
     awayShots,
     homeShotsOnTarget,
@@ -4221,6 +4303,8 @@ export function simulateBackgroundClubMatch(
   const awayXg = Math.round(lambdaAway * 100) / 100;
   const homeGoals = samplePoisson(lambdaHome, rng);
   const awayGoals = samplePoisson(lambdaAway, rng);
+  const bgHomeShots = Math.max(homeGoals + 2, Math.round(lambdaHome * 6.4));
+  const bgAwayShots = Math.max(awayGoals + 2, Math.round(lambdaAway * 6.2));
 
   return {
     fixtureId: fixture.id,
@@ -4233,11 +4317,22 @@ export function simulateBackgroundClubMatch(
     awayGoals90: awayGoals,
     homeXg,
     awayXg,
-    homePossession: resolved.homePossession,
-    homeShots: Math.max(homeGoals + 2, Math.round(lambdaHome * 6.4)),
-    awayShots: Math.max(awayGoals + 2, Math.round(lambdaAway * 6.2)),
-    homeShotsOnTarget: Math.max(homeGoals, Math.round(lambdaHome * 2.5)),
-    awayShotsOnTarget: Math.max(awayGoals, Math.round(lambdaAway * 2.4)),
+    homePossession: computeRealisticPossession(
+      resolved.rawPossEdge +
+        computeMatchFlowPossessionJitter(
+          `${fixture.id}|bg|${fixture.round}|${homeGoals}-${awayGoals}|${bgHomeShots}-${bgAwayShots}`,
+        ),
+    ),
+    homeShots: bgHomeShots,
+    awayShots: bgAwayShots,
+    homeShotsOnTarget: Math.min(
+      bgHomeShots,
+      Math.max(homeGoals, Math.round(lambdaHome * 2.5)),
+    ),
+    awayShotsOnTarget: Math.min(
+      bgAwayShots,
+      Math.max(awayGoals, Math.round(lambdaAway * 2.4)),
+    ),
     homeTactic: resolved.homeTactic,
     awayTactic: resolved.awayTactic,
     homeFormation: resolved.homeFormation,
