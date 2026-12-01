@@ -52,7 +52,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v9.7.0 ~ v11.4.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -257,14 +257,28 @@ export function WhatsNewModal({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
           {activeTab === 'v1140' && (
             <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-gradient-to-b from-amber-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/25 p-4 space-y-2.5">
+              <div className="overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/25 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/18 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.4.3 2D 시뮬레이션 GOAL 표시 · 득점 동기화 완전 수정
+                  </span>
+                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.4.3
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  2D 라이브 중계 중 터치라인 지시(잠그기/올인/1:1 마크)·라이브 교체나 막판 극장골 구간에서 <strong className="text-amber-200">GOAL 표시가 뜨고도 점수가 안 오르던 동기화 버그</strong>를 안정 이벤트 키·진행 중 하이라이트 보호·유령 디렉터 차단으로 근본 해결했습니다.
+                </p>
+              </div>
+              <div className="overflow-hidden rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/18 px-2 py-0.5 text-[10px] font-black text-amber-200">
                     <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
                     v11.4.2 에이스 기준 · 선수 중복 차단 · 컵/UCL 뉴스 &amp; 재정 테두리
                   </span>
-                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.4.2
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.4.2
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">

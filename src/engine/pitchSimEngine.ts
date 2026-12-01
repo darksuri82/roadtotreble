@@ -944,6 +944,22 @@ export function syncPitchSimTargetsOnly(
 }
 
 /**
+ * Builds stable, array-index-independent event keys so inserting a mid-match sub
+ * or re-simulating remaining minutes NEVER shifts the key of already-played or active highlights.
+ */
+export function indexMatchEventsWithStableKeys(
+  events: MatchEvent[],
+): { ev: MatchEvent; key: string }[] {
+  const seen = new Map<string, number>();
+  return events.map((ev) => {
+    const base = `${ev.half}-${ev.minute}-${ev.type}-${ev.teamId}-${ev.scorerId ?? ''}-${ev.assistId ?? ''}-${ev.highlightOutcome ?? ''}`;
+    const occ = seen.get(base) ?? 0;
+    seen.set(base, occ + 1);
+    return { ev, key: `${base}#${occ}` };
+  });
+}
+
+/**
  * Hot-syncs rosters, formations, tactics, stamina, and scheduled events mid-match
  * (e.g. after a live 2nd-half substitution or halftime tactical switch) with ZERO player teleporting.
  */
@@ -965,6 +981,45 @@ export function syncPitchSimConfig(
   const curMin = state.matchMinuteFloat;
   syncPitchSimTargetsOnly(state, params);
   state.scheduledEvents = [...params.events];
+
+  // Reconcile active director cue & handledEventKeys against updated scheduledEvents:
+  // guarantees a deleted/resimulated future event can NEVER display a phantom GOAL banner
+  // that fails to increment the scoreboard.
+  const validKeySet = new Set(params.events.map((e) => e.key));
+  if (state.director && !validKeySet.has(state.director.key)) {
+    const dEv = state.director.event;
+    const rebound = params.events.find(
+      ({ key, event }) =>
+        !state.revealedEventKeys.has(key) &&
+        event.half === dEv.half &&
+        event.minute === dEv.minute &&
+        event.type === dEv.type &&
+        event.teamId === dEv.teamId &&
+        (event.scorerId ?? '') === (dEv.scorerId ?? '') &&
+        (event.assistId ?? '') === (dEv.assistId ?? ''),
+    );
+    if (rebound) {
+      state.director.key = rebound.key;
+      state.handledEventKeys.add(rebound.key);
+      if (state.director.revealed) {
+        state.revealedEventKeys.add(rebound.key);
+      }
+    } else if (!state.director.revealed) {
+      // Event no longer exists in the resimulated timeline -> cleanly abort before reveal!
+      state.director = null;
+      state.goalRipple = null;
+      state.localPaceMult = 1.0;
+    }
+  }
+  for (const key of Array.from(state.handledEventKeys)) {
+    if (
+      !validKeySet.has(key) &&
+      !state.revealedEventKeys.has(key) &&
+      state.director?.key !== key
+    ) {
+      state.handledEventKeys.delete(key);
+    }
+  }
 
   const homeEffDiff =
     state.aggHomeBeforeMatch +

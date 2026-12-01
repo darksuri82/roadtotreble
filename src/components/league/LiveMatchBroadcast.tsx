@@ -25,7 +25,10 @@ import { PLAYSTYLES } from '../../data/playstyles';
 import { calculateChemistry } from '../../engine/chemistryEngine';
 import { buildAiClubRoster } from '../../engine/dataLoader';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
-import { resolvePitchFinalTheme } from '../../engine/pitchSimEngine';
+import {
+  indexMatchEventsWithStableKeys,
+  resolvePitchFinalTheme,
+} from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
 import {
   computePlayerStaminaPct,
@@ -166,13 +169,6 @@ interface LiveMatchBroadcastProps {
 
 type BroadcastSpeed = 1 | 2 | 4;
 
-function makeEventKey(
-  ev: { minute: number; half: 1 | 2; type: string; teamId: string; description: string },
-  idx: number,
-): string {
-  return `${ev.half}-${ev.minute}-${ev.type}-${ev.teamId}-${idx}`;
-}
-
 function getStaminaBarColor(pct: number): string {
   if (pct >= 70) return 'bg-emerald-400';
   if (pct >= 55) return 'bg-yellow-400';
@@ -299,6 +295,7 @@ export function LiveMatchBroadcast({
 
   // Spoiler-free highlight reveal tracking driven directly by PitchMatch2D Fixed-Timestep engine
   const [highlightActive, setHighlightActive] = useState<boolean>(false);
+  const activeHighlightMinuteRef = useRef<number | null>(null);
   const [revealedHighlightKeys, setRevealedHighlightKeys] = useState<string[]>([]);
   const [halfCompleted, setHalfCompleted] = useState<boolean>(false);
 
@@ -323,12 +320,12 @@ export function LiveMatchBroadcast({
     if (!halftime) return;
     const resumeMin = halftime.resumeFromMinute;
     const keysUpTo = (targetMin: number, eventsSource: MatchEvent[]) =>
-      eventsSource
-        .map((ev, idx) => ({ ev, key: makeEventKey(ev, idx) }))
+      indexMatchEventsWithStableKeys(eventsSource)
         .filter(({ ev }) => ev.minute <= targetMin)
         .map(({ key }) => key);
 
     setHighlightActive(false);
+    activeHighlightMinuteRef.current = null;
     setHalfCompleted(false);
 
     if (phase === 'first_half') {
@@ -434,11 +431,7 @@ export function LiveMatchBroadcast({
   }, [halftime, phase]);
 
   const indexedEvents = useMemo(
-    () =>
-      allMatchEvents.map((ev, idx) => ({
-        ev,
-        key: makeEventKey(ev, idx),
-      })),
+    () => indexMatchEventsWithStableKeys(allMatchEvents),
     [allMatchEvents],
   );
 
@@ -502,9 +495,16 @@ export function LiveMatchBroadcast({
     );
   }, []);
 
-  const handleSimHighlightActiveChange = useCallback((active: boolean) => {
-    setHighlightActive(active);
-  }, []);
+  const handleSimHighlightActiveChange = useCallback(
+    (active: boolean, activeEventMinute?: number | null) => {
+      setHighlightActive(active);
+      activeHighlightMinuteRef.current =
+        active && typeof activeEventMinute === 'number'
+          ? activeEventMinute
+          : null;
+    },
+    [],
+  );
 
   const handleSimLiveMetricsChange = useCallback(
     (metrics: PitchSimLiveMetrics) => {
@@ -646,12 +646,12 @@ export function LiveMatchBroadcast({
     revealedPenKicks >= penaltiesData.kicks.length;
   const isExtraTimeDone =
     phase === 'extra_time_2' &&
-    (halfCompleted || minute >= 120) &&
+    halfCompleted &&
     !highlightActive &&
     !penaltiesData;
   const isSecondHalfDone =
     (phase === 'second_half' &&
-      (halfCompleted || minute >= 90) &&
+      halfCompleted &&
       !highlightActive &&
       !needsExtraTimeAt90) ||
     isExtraTimeDone ||
@@ -1359,13 +1359,17 @@ export function LiveMatchBroadcast({
       setLiveSubOpen(false);
       return;
     }
+    const effectiveSubMinute =
+      activeHighlightMinuteRef.current !== null
+        ? Math.max(minute, activeHighlightMinuteRef.current)
+        : minute;
     const newInIds = pendingLiveSubs.map((s) => s.inPlayerId);
     if (newInIds.length > 0) {
       setSubbedInIds((prev) => Array.from(new Set([...prev, ...newInIds])));
       setConfirmedSubRecords((prev) => [
         ...prev,
         ...pendingLiveSubs.map((s) => ({
-          minute,
+          minute: effectiveSubMinute,
           outPlayerId: s.outPlayerId,
           outPlayerName: s.outPlayerName,
           inPlayerId: s.inPlayerId,
@@ -1376,7 +1380,7 @@ export function LiveMatchBroadcast({
     }
 
     applySecondHalfLiveSub({
-      minute,
+      minute: effectiveSubMinute,
       subs: pendingLiveSubs.map((s) => ({
         outPlayerId: s.outPlayerId,
         inPlayerId: s.inPlayerId,
@@ -1525,11 +1529,16 @@ export function LiveMatchBroadcast({
       null
     : null;
 
+  const getEffectiveDirectiveMinute = () =>
+    activeHighlightMinuteRef.current !== null
+      ? Math.max(minute, activeHighlightMinuteRef.current)
+      : minute;
+
   const handleSetTouchlineTempo = (nextTempo: LiveTempoMode) => {
     if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
     if (currentTouchline.tempo === nextTempo) return;
     applyLiveTouchlineDirectives({
-      minute,
+      minute: getEffectiveDirectiveMinute(),
       directives: {
         tempo: nextTempo,
         manMark: currentTouchline.manMark ?? null,
@@ -1561,7 +1570,7 @@ export function LiveMatchBroadcast({
     const mPlayer = userMarkerCandidates.find((p) => p.id === draftMarkMarkerId);
     if (!tPlayer || !mPlayer) return;
     applyLiveTouchlineDirectives({
-      minute,
+      minute: getEffectiveDirectiveMinute(),
       directives: {
         tempo: currentTouchline.tempo,
         manMark: {
@@ -1580,7 +1589,7 @@ export function LiveMatchBroadcast({
   const handleClearManMark = () => {
     if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
     applyLiveTouchlineDirectives({
-      minute,
+      minute: getEffectiveDirectiveMinute(),
       directives: {
         tempo: currentTouchline.tempo,
         manMark: null,

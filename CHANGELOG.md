@@ -5,6 +5,16 @@
 
 ---
 
+## v11.4.3 — 2D 시뮬레이션 GOAL 표시 후 득점 미반영 근본 수정
+
+- **2D 피치 골 하이라이트 · 스코어보드 완전 동기화 (`pitchSimEngine.ts`, `matchEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - `indexMatchEventsWithStableKeys`: 이벤트 배열 인덱스 대신 안정적인 이벤트 정체성 기반 키를 사용해 라이브 교체/재시뮬레이션 시 골 키 불일치로 스코어보드가 안 오르거나 점수가 사라지는 버그 해결.
+  - 진행 중인 2D 하이라이트 분을 `activeHighlightMinuteRef`로 추적해 터치라인 지시(잠그기/올인/1:1 마크)·라이브 교체 시 이미 전개 중인 골(45'/90'/105'/120' 포함)이 삭제되지 않도록 보호.
+  - `syncPitchSimConfig`에서 갱신된 이벤트 목록에 없는 미공개 디렉터 큐를 리빌 전 즉시 중단해 유령 `GOAL` 배너 원천 차단, 및 `halfCompleted` 완료 전 조기 풀타임 동결 방지.
+- **테스트**: `src/__tests__/v1143Pitch2dGoalSync.test.ts` (2개 회귀 케이스) 추가.
+
+---
+
 ## v11.4.2 — 시즌 결산 에이스 기준 개편 · 하이재킹/다중이적 선수 중복 차단 · 컵·UCL 결승/빅매치 뉴스 & 깔끔한 도트 2씬 · 재정 팝업 테두리 구분
 
 - **1. 시즌 결산 팀 에이스 판정기준 개편 (`standingsEngine.ts`, `SeasonSummary.tsx`, `SeasonBridgeStoryModal.tsx`, `teamStoryEngine.ts`)**:

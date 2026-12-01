@@ -3092,7 +3092,7 @@ export function resimulateRemainingSecondHalf(params: {
   const isHomeUser = halftime.isUserHome;
   const isAwayUser = !isHomeUser;
   const userClub = isHomeUser ? homeClub : awayClub;
-  const safeFrom = clamp(fromMinute, 46, 89);
+  const safeFrom = clamp(Math.floor(fromMinute), 46, 90);
 
   // Keep all events up to `safeFrom` (excluding fulltime)
   const keptEvents = currentResult.events.filter(
@@ -3124,7 +3124,7 @@ export function resimulateRemainingSecondHalf(params: {
     freshSubEntryMap.set(rec.inPlayerId, rec.minute);
   }
 
-  const remainingMinutes = Math.max(1, 90 - safeFrom);
+  const remainingMinutes = Math.max(0, 90 - safeFrom);
   const remainingFraction = remainingMinutes / 90;
   const midRemaining = Math.min(88, Math.round((safeFrom + 90) / 2));
 
@@ -3158,11 +3158,17 @@ export function resimulateRemainingSecondHalf(params: {
     resolved.away,
   );
 
-  const remHomeXg = Math.round(lambdaHome * remainingFraction * 1.12 * 100) / 100;
-  const remAwayXg = Math.round(lambdaAway * remainingFraction * 1.12 * 100) / 100;
+  const remHomeXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaHome * remainingFraction * 1.12 * 100) / 100
+      : 0;
+  const remAwayXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaAway * remainingFraction * 1.12 * 100) / 100
+      : 0;
 
-  const remHomeGoals = samplePoisson(remHomeXg, rng);
-  const remAwayGoals = samplePoisson(remAwayXg, rng);
+  const remHomeGoals = remainingMinutes > 0 ? samplePoisson(remHomeXg, rng) : 0;
+  const remAwayGoals = remainingMinutes > 0 ? samplePoisson(remAwayXg, rng) : 0;
 
   const homeEventRosterRem = isHomeUser
     ? applyUserSynergyToRoster(homeRoster, userContext)
@@ -3172,61 +3178,64 @@ export function resimulateRemainingSecondHalf(params: {
     : awayRoster;
 
   const remStart = Math.min(89, safeFrom + 1);
-  const remEvents: MatchEvent[] = [
-    ...generateHalfGoalEvents({
-      goals: remHomeGoals,
-      half: 2,
-      club: homeClub,
-      roster: homeEventRosterRem,
-      defendingRoster: awayEventRosterRem,
-      tactic: resolved.homeTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isHomeUser,
-      minStart: remStart,
-      maxMinute: 89,
-      freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
-      markedTargetId: resolved.homeMarkedTargetId,
-      markedTargetMult: resolved.homeMarkedTargetMult,
-      rng,
-    }),
-    ...generateHalfGoalEvents({
-      goals: remAwayGoals,
-      half: 2,
-      club: awayClub,
-      roster: awayEventRosterRem,
-      defendingRoster: homeEventRosterRem,
-      tactic: resolved.awayTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isAwayUser,
-      minStart: remStart,
-      maxMinute: 89,
-      freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
-      markedTargetId: resolved.awayMarkedTargetId,
-      markedTargetMult: resolved.awayMarkedTargetMult,
-      rng,
-    }),
-    ...(remainingMinutes >= 10
-      ? generateHalfFlavorEvents({
-          half: 2,
-          homeClub,
-          awayClub,
-          homeRoster: homeEventRosterRem,
-          awayRoster: awayEventRosterRem,
-          homeTactic: resolved.homeTactic,
-          awayTactic: resolved.awayTactic,
-          isHomeUser,
-          isAwayUser,
-          managerTraitId: userContext.managerTraitId,
-          minStart: remStart,
-          maxMinute: 89,
-          homeMarkedTargetId: resolved.homeMarkedTargetId,
-          homeMarkedTargetMult: resolved.homeMarkedTargetMult,
-          awayMarkedTargetId: resolved.awayMarkedTargetId,
-          awayMarkedTargetMult: resolved.awayMarkedTargetMult,
-          rng,
-        })
-      : []),
-  ];
+  const remEvents: MatchEvent[] =
+    remainingMinutes > 0
+      ? [
+          ...generateHalfGoalEvents({
+            goals: remHomeGoals,
+            half: 2,
+            club: homeClub,
+            roster: homeEventRosterRem,
+            defendingRoster: awayEventRosterRem,
+            tactic: resolved.homeTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isHomeUser,
+            minStart: remStart,
+            maxMinute: 89,
+            freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+            markedTargetId: resolved.homeMarkedTargetId,
+            markedTargetMult: resolved.homeMarkedTargetMult,
+            rng,
+          }),
+          ...generateHalfGoalEvents({
+            goals: remAwayGoals,
+            half: 2,
+            club: awayClub,
+            roster: awayEventRosterRem,
+            defendingRoster: homeEventRosterRem,
+            tactic: resolved.awayTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isAwayUser,
+            minStart: remStart,
+            maxMinute: 89,
+            freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+            markedTargetId: resolved.awayMarkedTargetId,
+            markedTargetMult: resolved.awayMarkedTargetMult,
+            rng,
+          }),
+          ...(remainingMinutes >= 10
+            ? generateHalfFlavorEvents({
+                half: 2,
+                homeClub,
+                awayClub,
+                homeRoster: homeEventRosterRem,
+                awayRoster: awayEventRosterRem,
+                homeTactic: resolved.homeTactic,
+                awayTactic: resolved.awayTactic,
+                isHomeUser,
+                isAwayUser,
+                managerTraitId: userContext.managerTraitId,
+                minStart: remStart,
+                maxMinute: 89,
+                homeMarkedTargetId: resolved.homeMarkedTargetId,
+                homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+                awayMarkedTargetId: resolved.awayMarkedTargetId,
+                awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+                rng,
+              })
+            : []),
+        ]
+      : [];
 
   const elapsedHomeGoals = keptEvents.filter(
     (e) => e.type === 'goal' && e.teamId === homeClub.id,
@@ -3356,7 +3365,7 @@ export function resimulateRemainingFirstHalf(params: {
 
   const isHomeUser = halftime.isUserHome;
   const isAwayUser = !isHomeUser;
-  const safeFrom = clamp(Math.floor(fromMinute), 1, 44);
+  const safeFrom = clamp(Math.floor(fromMinute), 1, 45);
 
   const keptEvents = halftime.firstHalfEvents.filter(
     (ev) => ev.type !== 'halftime' && ev.minute <= safeFrom,
@@ -3368,7 +3377,7 @@ export function resimulateRemainingFirstHalf(params: {
     (e) => e.type === 'goal' && e.teamId === awayClub.id,
   ).length;
 
-  const remainingMinutes = Math.max(1, 45 - safeFrom);
+  const remainingMinutes = Math.max(0, 45 - safeFrom);
   const remainingFraction = remainingMinutes / 90;
   const midRemaining = Math.min(44, Math.round((safeFrom + 45) / 2));
 
@@ -3390,10 +3399,16 @@ export function resimulateRemainingFirstHalf(params: {
     resolved.away,
   );
 
-  const remHomeXg = Math.round(lambdaHome * remainingFraction * 0.96 * 100) / 100;
-  const remAwayXg = Math.round(lambdaAway * remainingFraction * 0.96 * 100) / 100;
-  const remHomeGoals = samplePoisson(remHomeXg, rng);
-  const remAwayGoals = samplePoisson(remAwayXg, rng);
+  const remHomeXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaHome * remainingFraction * 0.96 * 100) / 100
+      : 0;
+  const remAwayXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaAway * remainingFraction * 0.96 * 100) / 100
+      : 0;
+  const remHomeGoals = remainingMinutes > 0 ? samplePoisson(remHomeXg, rng) : 0;
+  const remAwayGoals = remainingMinutes > 0 ? samplePoisson(remAwayXg, rng) : 0;
 
   const homeEventRoster = isHomeUser
     ? applyUserSynergyToRoster(homeRoster, userContext)
@@ -3403,59 +3418,62 @@ export function resimulateRemainingFirstHalf(params: {
     : awayRoster;
 
   const remStart = Math.min(44, safeFrom + 1);
-  const remEvents: MatchEvent[] = [
-    ...generateHalfGoalEvents({
-      goals: remHomeGoals,
-      half: 1,
-      club: homeClub,
-      roster: homeEventRoster,
-      defendingRoster: awayEventRoster,
-      tactic: resolved.homeTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isHomeUser,
-      minStart: remStart,
-      maxMinute: 44,
-      markedTargetId: resolved.homeMarkedTargetId,
-      markedTargetMult: resolved.homeMarkedTargetMult,
-      rng,
-    }),
-    ...generateHalfGoalEvents({
-      goals: remAwayGoals,
-      half: 1,
-      club: awayClub,
-      roster: awayEventRoster,
-      defendingRoster: homeEventRoster,
-      tactic: resolved.awayTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isAwayUser,
-      minStart: remStart,
-      maxMinute: 44,
-      markedTargetId: resolved.awayMarkedTargetId,
-      markedTargetMult: resolved.awayMarkedTargetMult,
-      rng,
-    }),
-    ...(remainingMinutes >= 10
-      ? generateHalfFlavorEvents({
-          half: 1,
-          homeClub,
-          awayClub,
-          homeRoster: homeEventRoster,
-          awayRoster: awayEventRoster,
-          homeTactic: resolved.homeTactic,
-          awayTactic: resolved.awayTactic,
-          isHomeUser,
-          isAwayUser,
-          managerTraitId: userContext.managerTraitId,
-          minStart: remStart,
-          maxMinute: 44,
-          homeMarkedTargetId: resolved.homeMarkedTargetId,
-          homeMarkedTargetMult: resolved.homeMarkedTargetMult,
-          awayMarkedTargetId: resolved.awayMarkedTargetId,
-          awayMarkedTargetMult: resolved.awayMarkedTargetMult,
-          rng,
-        })
-      : []),
-  ];
+  const remEvents: MatchEvent[] =
+    remainingMinutes > 0
+      ? [
+          ...generateHalfGoalEvents({
+            goals: remHomeGoals,
+            half: 1,
+            club: homeClub,
+            roster: homeEventRoster,
+            defendingRoster: awayEventRoster,
+            tactic: resolved.homeTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isHomeUser,
+            minStart: remStart,
+            maxMinute: 44,
+            markedTargetId: resolved.homeMarkedTargetId,
+            markedTargetMult: resolved.homeMarkedTargetMult,
+            rng,
+          }),
+          ...generateHalfGoalEvents({
+            goals: remAwayGoals,
+            half: 1,
+            club: awayClub,
+            roster: awayEventRoster,
+            defendingRoster: homeEventRoster,
+            tactic: resolved.awayTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isAwayUser,
+            minStart: remStart,
+            maxMinute: 44,
+            markedTargetId: resolved.awayMarkedTargetId,
+            markedTargetMult: resolved.awayMarkedTargetMult,
+            rng,
+          }),
+          ...(remainingMinutes >= 10
+            ? generateHalfFlavorEvents({
+                half: 1,
+                homeClub,
+                awayClub,
+                homeRoster: homeEventRoster,
+                awayRoster: awayEventRoster,
+                homeTactic: resolved.homeTactic,
+                awayTactic: resolved.awayTactic,
+                isHomeUser,
+                isAwayUser,
+                managerTraitId: userContext.managerTraitId,
+                minStart: remStart,
+                maxMinute: 44,
+                homeMarkedTargetId: resolved.homeMarkedTargetId,
+                homeMarkedTargetMult: resolved.homeMarkedTargetMult,
+                awayMarkedTargetId: resolved.awayMarkedTargetId,
+                awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+                rng,
+              })
+            : []),
+        ]
+      : [];
 
   const totalHomeGoals = elapsedHomeGoals + remHomeGoals;
   const totalAwayGoals = elapsedAwayGoals + remAwayGoals;
@@ -3544,7 +3562,7 @@ export function resimulateRemainingExtraTime(params: {
   const safeFrom = clamp(
     Math.floor(fromMinute),
     endMinute === 105 ? 91 : 106,
-    endMinute - 1,
+    endMinute,
   );
   const keptEvents = currentResult.events.filter(
     (ev) => ev.type !== 'fulltime' && ev.minute <= safeFrom,
@@ -3556,7 +3574,7 @@ export function resimulateRemainingExtraTime(params: {
     (e) => e.type === 'goal' && e.teamId === awayClub.id,
   ).length;
 
-  const remainingMinutes = Math.max(1, endMinute - safeFrom);
+  const remainingMinutes = Math.max(0, endMinute - safeFrom);
   const remainingFraction = remainingMinutes / 90;
 
   const resolved = resolveMatchStrengths({
@@ -3577,10 +3595,16 @@ export function resimulateRemainingExtraTime(params: {
     resolved.away,
   );
 
-  const remHomeXg = Math.round(lambdaHome * remainingFraction * 1.1 * 100) / 100;
-  const remAwayXg = Math.round(lambdaAway * remainingFraction * 1.1 * 100) / 100;
-  const remHomeGoals = samplePoisson(remHomeXg, rng);
-  const remAwayGoals = samplePoisson(remAwayXg, rng);
+  const remHomeXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaHome * remainingFraction * 1.1 * 100) / 100
+      : 0;
+  const remAwayXg =
+    remainingMinutes > 0
+      ? Math.round(lambdaAway * remainingFraction * 1.1 * 100) / 100
+      : 0;
+  const remHomeGoals = remainingMinutes > 0 ? samplePoisson(remHomeXg, rng) : 0;
+  const remAwayGoals = remainingMinutes > 0 ? samplePoisson(remAwayXg, rng) : 0;
 
   const homeEventRoster = isHomeUser
     ? applyUserSynergyToRoster(homeRoster, userContext)
@@ -3590,38 +3614,41 @@ export function resimulateRemainingExtraTime(params: {
     : awayRoster;
 
   const remStart = Math.min(endMinute - 1, safeFrom + 1);
-  const remEvents: MatchEvent[] = [
-    ...generateHalfGoalEvents({
-      goals: remHomeGoals,
-      half: 2,
-      club: homeClub,
-      roster: homeEventRoster,
-      defendingRoster: awayEventRoster,
-      tactic: resolved.homeTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isHomeUser,
-      minStart: remStart,
-      maxMinute: endMinute - 1,
-      markedTargetId: resolved.homeMarkedTargetId,
-      markedTargetMult: resolved.homeMarkedTargetMult,
-      rng,
-    }),
-    ...generateHalfGoalEvents({
-      goals: remAwayGoals,
-      half: 2,
-      club: awayClub,
-      roster: awayEventRoster,
-      defendingRoster: homeEventRoster,
-      tactic: resolved.awayTactic,
-      managerTraitId: userContext.managerTraitId,
-      isUser: isAwayUser,
-      minStart: remStart,
-      maxMinute: endMinute - 1,
-      markedTargetId: resolved.awayMarkedTargetId,
-      markedTargetMult: resolved.awayMarkedTargetMult,
-      rng,
-    }),
-  ];
+  const remEvents: MatchEvent[] =
+    remainingMinutes > 0
+      ? [
+          ...generateHalfGoalEvents({
+            goals: remHomeGoals,
+            half: 2,
+            club: homeClub,
+            roster: homeEventRoster,
+            defendingRoster: awayEventRoster,
+            tactic: resolved.homeTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isHomeUser,
+            minStart: remStart,
+            maxMinute: endMinute - 1,
+            markedTargetId: resolved.homeMarkedTargetId,
+            markedTargetMult: resolved.homeMarkedTargetMult,
+            rng,
+          }),
+          ...generateHalfGoalEvents({
+            goals: remAwayGoals,
+            half: 2,
+            club: awayClub,
+            roster: awayEventRoster,
+            defendingRoster: homeEventRoster,
+            tactic: resolved.awayTactic,
+            managerTraitId: userContext.managerTraitId,
+            isUser: isAwayUser,
+            minStart: remStart,
+            maxMinute: endMinute - 1,
+            markedTargetId: resolved.awayMarkedTargetId,
+            markedTargetMult: resolved.awayMarkedTargetMult,
+            rng,
+          }),
+        ]
+      : [];
 
   const totalHomeGoals = keptHomeGoals + remHomeGoals;
   const totalAwayGoals = keptAwayGoals + remAwayGoals;

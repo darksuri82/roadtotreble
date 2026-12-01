@@ -12,15 +12,34 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.4.2';
+export const CURRENT_APP_VERSION = 'v11.4.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.4.3',
+    codename: '2D 시뮬레이션 GOAL 표시 후 득점 미반영(유령 골 · 키 불일치) 근본 수정',
+    date: '2026.11',
+    tag: 'LATEST',
+    summary:
+      '2D 라이브 중계 중 골 하이라이트가 진행되거나 같은 분에 라이브 교체·터치라인 지시(잠그기/올인/1:1 마크)를 누를 때, 또는 종료 직전 극장골 구간에서 GOAL 배너가 뜨고도 스코어보드 점수가 오르지 않던 동기화 버그를 근본 수정했습니다.',
+    sections: [
+      {
+        category:
+          '1. 2D 피치 골 하이라이트 · 스코어보드 100% 동기화 (`pitchSimEngine.ts`, `matchEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)',
+        items: [
+          '**배열 인덱스 무관 안정 이벤트 키 (`indexMatchEventsWithStableKeys`)**: 라이브 교체 로그 삽입·재정렬로 이벤트 배열 인덱스가 밀려도 기존/진행 중 골 이벤트 키가 절대 바뀌지 않아 스코어보드 누락·재재생을 차단했습니다.',
+          '**진행 중 하이라이트 보호 & 유령 GOAL 배너 차단**: 골 하이라이트가 2D 피치에서 이미 전개 중일 때 터치라인 지시·라이브 교체를 실행해도 진행 중인 골이 삭제되지 않도록 컷오프 분을 보호하고, `syncPitchSimConfig`에서도 미존재 이벤트의 미공개 디렉터 큐는 리빌 전 즉시 중단해 유령 GOAL 표시를 원천 봉쇄했습니다.',
+          '**90분/120분 막판 하이라이트 조기 동결 방지**: `halfCompleted` 완료 전 조기 풀타임 동결을 막고 `sim.revealedEventKeys` 누락 없이 모든 리빌 키를 스코어보드에 즉시 전달합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.4.2',
     codename:
       '시즌 결산 에이스 기준 정교화 · 하이재킹/다중이적 선수 중복 근본 차단 · 컵·UCL 결승/빅매치 뉴스 & 깔끔한 도트 2씬 · 재정 팝업 테두리 구분',
     date: '2026.11',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '시즌 결산 팀 에이스가 소수 경기 반짝 평점 선수로 뽑히던 문제와 하이재킹 포기·다중 이적 시 선수가 두 팀에 동시 잔존하던 버그를 근본 수정하고, 자국 컵·UCL 토너먼트/결승/강호 빅매치 뉴스 및 시기 적합성, 깔끔한 신규 도트 씬, 재정(돈) 팝업 전용 골드·앰버 테두리 구분을 적용했습니다.',
     sections: [

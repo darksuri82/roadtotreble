@@ -87,7 +87,7 @@ export interface PitchMatch2DProps {
   preHandledKeys?: string[];
   onMinuteChange?: (minute: number) => void;
   onEventReveal?: (eventKey: string) => void;
-  onHighlightActiveChange?: (active: boolean) => void;
+  onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null) => void;
   onLiveMetricsChange?: (metrics: PitchSimLiveMetrics) => void;
   onHalfComplete?: () => void;
 }
@@ -483,6 +483,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let activeLoopSession: string | null = null;
     let lastNotifiedMin = -1;
     let lastNotifiedHighlight = false;
+    let lastNotifiedHighlightMin: number | null = null;
     let lastCompletedSession: string | null = null;
     let lastBadgeLabel: TacticalPhaseLabel = '후방 빌드업';
     let lastBadgeHome = true;
@@ -741,9 +742,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         activeLoopSession = sessionKeyRef.current;
         lastNotifiedMin = -1;
         lastNotifiedHighlight = false;
+        lastNotifiedHighlightMin = null;
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
         emittedReveals.clear();
+        for (const preKey of sim.revealedEventKeys) {
+          emittedReveals.add(preKey);
+        }
         dirty = true;
       }
 
@@ -782,11 +787,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           accumulatorRef.current -= FIXED_DT;
           safetySteps += 1;
 
-          // Emit exact-frame event reveals (zero spoilers before impact)
+          // Emit exact-frame event reveals (zero spoilers before impact, zero missed reveals)
           if (sim.director && sim.director.revealed && !emittedReveals.has(sim.director.key)) {
             emittedReveals.add(sim.director.key);
             revealedThisFrame = true;
             callbacksRef.current.onEventReveal?.(sim.director.key);
+          }
+          if (sim.revealedEventKeys.size > emittedReveals.size) {
+            for (const rKey of sim.revealedEventKeys) {
+              if (!emittedReveals.has(rKey)) {
+                emittedReveals.add(rKey);
+                revealedThisFrame = true;
+                callbacksRef.current.onEventReveal?.(rKey);
+              }
+            }
           }
         }
         if (sim.completed) {
@@ -801,10 +815,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         callbacksRef.current.onMinuteChange?.(intMin);
       }
 
-      const highlightActive = Boolean(sim.director && !sim.director.revealed);
-      if (highlightActive !== lastNotifiedHighlight) {
+      const highlightActive = Boolean(
+        sim.director || (sim.matchMinuteFloat >= sim.endMinute && !sim.completed),
+      );
+      const activeEventMin = sim.director ? sim.director.event.minute : null;
+      if (
+        highlightActive !== lastNotifiedHighlight ||
+        activeEventMin !== lastNotifiedHighlightMin
+      ) {
         lastNotifiedHighlight = highlightActive;
-        callbacksRef.current.onHighlightActiveChange?.(highlightActive);
+        lastNotifiedHighlightMin = activeEventMin;
+        callbacksRef.current.onHighlightActiveChange?.(highlightActive, activeEventMin);
       }
 
       // Emit real-time 2D-synced match stats only when values change (throttled ≤2Hz, immediate on reveal/completion)
