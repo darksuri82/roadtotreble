@@ -343,7 +343,7 @@ export function DynastyRankingPanel() {
           <button
             type="button"
             onClick={() => setSubTab('global')}
-            className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'global'
                 ? 'border-emerald-400 text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -354,7 +354,7 @@ export function DynastyRankingPanel() {
           <button
             type="button"
             onClick={() => setSubTab('local')}
-            className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'local'
                 ? 'border-emerald-400 text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'

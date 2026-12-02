@@ -57,7 +57,7 @@ function PixelFfpAuditBanner({
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
   return (
-    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-white/10 bg-canvas">
+    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-line bg-canvas">
       {/* Crisp Pixel-Art FFP Audit & Disciplinary Committee Room SVG */}
       <svg
         viewBox="0 0 160 68"
@@ -148,7 +148,7 @@ function PixelFfpAuditBanner({
       {/* Top-Left Scene Chip */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
             isTier2
               ? 'border-rose-400/55 bg-rose-950/85 text-rose-200'
               : 'border-amber-400/55 bg-amber-950/85 text-amber-200'
@@ -166,7 +166,7 @@ function PixelFfpAuditBanner({
       {/* Bottom-Right Overrun & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
         <span
-          className={`rounded border px-1.5 py-0.5 font-mono font-black tabular-nums whitespace-nowrap ${
+          className={`rounded border px-1.5 py-0.5 font-black tabular-nums whitespace-nowrap ${
             isTier2
               ? 'border-rose-400/50 bg-rose-950/85 text-rose-200'
               : 'border-amber-400/50 bg-amber-950/85 text-amber-200'
@@ -175,7 +175,7 @@ function PixelFfpAuditBanner({
           +{excessPct}% 초과
         </span>
         {managerName && (
-          <span className="rounded border border-white/15 bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
+          <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
             {managerName}
           </span>
         )}

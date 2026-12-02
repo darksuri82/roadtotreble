@@ -152,7 +152,7 @@ function PixelTacticalScoutBanner({
       {/* Top-Left Scene Chip */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
             isDanger
               ? 'border-rose-400/45 bg-canvas/85 text-rose-200'
               : 'border-amber-400/45 bg-canvas/85 text-amber-200'
@@ -169,7 +169,7 @@ function PixelTacticalScoutBanner({
 
       {/* Bottom-Right Formation & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
-        <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 font-mono text-slate-200">
+        <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 tabular-nums text-slate-200 whitespace-nowrap">
           {formation}
         </span>
         {managerName && (
