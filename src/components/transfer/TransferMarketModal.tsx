@@ -3088,7 +3088,7 @@ function TransferMarketModalInner({
 
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-slate-300">
+                            <span className="min-w-0 font-bold text-slate-300 break-keep">
                               {isOffseasonEmptySlotMode
                                 ? '빈자리 가상 투입 피치 프리뷰 (방출 선수 없이 현금 단독 영입):'
                                 : '교체(가상 투입)할 우리 팀 선수를 선택하세요:'}
@@ -3105,21 +3105,21 @@ function TransferMarketModalInner({
                                 : null;
                               if (!pickedOut) {
                                 return (
-                                  <span className="rounded-md border border-line-strong bg-panel/70 px-2 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                                  <span className="hud-chip text-slate-500 whitespace-nowrap">
                                     미선택 · 아래 선수 클릭 시 프리뷰
                                   </span>
                                 );
                               }
                               return (
-                                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-950/45 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
-                                  <span>
+                                <span className="hud-chip max-w-full gap-1.5 border-line-strong py-0.5 text-slate-100 whitespace-nowrap">
+                                  <span className="min-w-0 truncate">
                                     OUT {formatPlayerRecordName(pickedOut)} ({pickedOut.ovr}) → IN{' '}
                                     {formatPlayerRecordName(legTarget.player)} ({legTarget.player.ovr})
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => setLegendOutSlot(null)}
-                                    className="rounded bg-raised/90 px-1 text-[9px] text-slate-200 hover:bg-rose-500/45 cursor-pointer"
+                                    className="shrink-0 rounded border border-line-strong px-1.5 py-0.5 text-[9.5px] text-slate-300 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer"
                                   >
                                     원복
                                   </button>
@@ -3223,15 +3223,15 @@ function TransferMarketModalInner({
                   activeClubOffer.club && (
                     <div className="space-y-4">
                       {/* Live Trade Table Evaluation Summary */}
-                      <div className="rounded-lg border border-line-strong bg-gradient-to-r from-raised via-raised to-raised p-4 space-y-3">
+                      <div className="rounded-lg border border-line bg-canvas p-3 sm:p-4 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs sm:text-sm font-black text-white">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="hud-title text-xs sm:text-sm">
                               {isOffseasonEmptySlotMode
                                 ? `💰 현금 단독 영입 테이블 · ${activeClubOffer.club.name}`
                                 : `📋 트레이드 협상 테이블 · ${activeClubOffer.club.name}`}
                             </span>
-                            <span className="rounded bg-raised px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                            <span className="hud-chip">
                               {isOffseasonEmptySlotMode
                                 ? `빈자리 ${16 - userSquadPlayers.length}석 · 방출 없음`
                                 : `${selectedUserPlayers.length} : ${selectedAiPlayers.length}${
@@ -3248,40 +3248,39 @@ function TransferMarketModalInner({
                                 type="button"
                                 onClick={() => setHighlightNeedsOnly((v) => !v)}
                                 title="상대 구단이 필요로 하는 포지션(🔥/✨)의 우리 선수를 한눈에 강조합니다"
-                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                                   highlightNeedsOnly
-                                    ? 'border-amber-400/60 bg-amber-500/18 text-amber-200'
-                                    : 'border-line bg-canvas text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200'
+                                    : 'border-line-strong bg-transparent text-slate-300 hover:bg-hover hover:text-white'
                                 }`}
                               >
-                                <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
                                 니즈 강조
                               </button>
                             )}
                             {/* Formation / List View Toggle */}
-                            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 gap-0.5">
+                            <div className="inline-flex rounded-md border border-line-strong p-0.5 gap-0.5">
                               <button
                                 type="button"
                                 onClick={() => setPickerViewMode('formation')}
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                                className={`inline-flex min-h-7 items-center gap-1 rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                                   pickerViewMode === 'formation'
-                                    ? 'bg-raised text-white border border-slate-600/80'
-                                    : 'text-slate-400 border border-transparent hover:text-slate-200'
+                                    ? 'bg-hover text-white'
+                                    : 'text-slate-400 hover:text-slate-200'
                                 }`}
                               >
-                                <LayoutGrid className="h-3 w-3 text-emerald-300" />
+                                <LayoutGrid className="h-3 w-3" />
                                 포메이션 보기
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setPickerViewMode('list')}
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                                className={`inline-flex min-h-7 items-center gap-1 rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                                   pickerViewMode === 'list'
-                                    ? 'bg-raised text-white border border-slate-600/80'
-                                    : 'text-slate-400 border border-transparent hover:text-slate-200'
+                                    ? 'bg-hover text-white'
+                                    : 'text-slate-400 hover:text-slate-200'
                                 }`}
                               >
-                                <List className="h-3 w-3 text-slate-200" />
+                                <List className="h-3 w-3" />
                                 리스트 보기
                               </button>
                             </div>
@@ -3290,7 +3289,7 @@ function TransferMarketModalInner({
                               <button
                                 type="button"
                                 onClick={resetTradeBuilder}
-                                className="rounded-lg border border-line-strong bg-panel px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer"
+                                className="btn-ghost min-h-8 rounded-md px-2.5 py-1 text-[10px]"
                               >
                                 초기화
                               </button>
@@ -3301,9 +3300,9 @@ function TransferMarketModalInner({
                         {/* Side-by-side Package Chips */}
                         <div className="grid grid-cols-1 md:grid-cols-11 gap-2.5 items-stretch">
                           {/* AI Sending (Targets + Option 3 Auto Fillers) */}
-                          <div className="md:col-span-5 rounded-lg border border-emerald-500/30 bg-emerald-950/15 p-2.5 space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-extrabold text-emerald-300">
+                          <div className="md:col-span-5 rounded-md border border-line bg-panel p-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="font-extrabold text-slate-100">
                                 {isOffseasonEmptySlotMode
                                   ? `📥 영입할 선수 (${selectedAiPlayers.length}/1)`
                                   : `📥 받는 선수 (${selectedAiPlayers.length}/3${
@@ -3313,20 +3312,20 @@ function TransferMarketModalInner({
                                     })`}
                               </span>
                               {isOffseasonEmptySlotMode && offseasonCashEval ? (
-                                <span className="font-mono font-bold text-emerald-200 tabular-nums">
+                                <span className="font-mono font-bold text-slate-300 tabular-nums whitespace-nowrap">
                                   이적료 €{offseasonCashEval.totalCostM}M
                                 </span>
                               ) : (
                                 !isOffseasonEmptySlotMode &&
                                 tradeEval && (
-                                  <span className="font-mono font-bold text-emerald-200 tabular-nums">
+                                  <span className="font-mono font-bold text-slate-300 tabular-nums whitespace-nowrap">
                                     요구 가치 {tradeEval.aiEffectiveTp}
                                   </span>
                                 )
                               )}
                             </div>
                             {selectedAiPlayers.length === 0 ? (
-                              <div className="py-2.5 text-center text-[11px] text-slate-500">
+                              <div className="py-2.5 text-center text-[11px] text-slate-500 break-keep">
                                 좌측 상대 포메이션/벤치에서 영입할 선수를 클릭하세요
                               </div>
                             ) : (
@@ -3342,7 +3341,7 @@ function TransferMarketModalInner({
                                   return (
                                     <div
                                       key={`rec-${p.id}`}
-                                      className="flex items-center justify-between gap-2 rounded-lg bg-canvas/75 px-2.5 py-1.5 text-xs"
+                                      className="flex items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5 text-xs"
                                     >
                                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                         <CountryFlagSvg
@@ -3367,14 +3366,14 @@ function TransferMarketModalInner({
                                         )}
                                         {(val?.isShockBargain ||
                                           targetMeta?.isShockBargain) && (
-                                          <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
+                                          <span className="whitespace-nowrap rounded border border-emerald-500/40 px-1 py-px text-[9px] font-black text-emerald-300">
                                             🚨 급매 -35%
                                           </span>
                                         )}
                                       </div>
                                       <div className="flex items-center gap-1.5 shrink-0">
                                         {isOffseasonEmptySlotMode ? (
-                                          <span className="whitespace-nowrap font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                                          <span className="whitespace-nowrap font-mono text-[10px] font-bold text-slate-200 tabular-nums">
                                             €{computePlayerMarketValueM(p, {
                                               marketValueMOverride:
                                                 targetMeta?.marketValueM,
@@ -3384,7 +3383,7 @@ function TransferMarketModalInner({
                                           </span>
                                         ) : (
                                           val && (
-                                            <span className="whitespace-nowrap font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                                            <span className="whitespace-nowrap font-mono text-[10px] font-bold text-slate-200 tabular-nums">
                                               €{computePlayerMarketValueM(p, {
                                                 isShockBargain: val.isShockBargain,
                                               })}M · TP {val.effectiveTp}
@@ -3396,7 +3395,7 @@ function TransferMarketModalInner({
                                           onClick={() =>
                                             handleToggleAiPlayer(p.id)
                                           }
-                                          className="text-slate-500 hover:text-rose-300 cursor-pointer"
+                                          className="-my-1 -mr-1 inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer"
                                           aria-label={`${p.name} 제거`}
                                         >
                                           <X className="h-3.5 w-3.5" />
@@ -3411,10 +3410,10 @@ function TransferMarketModalInner({
                                   autoFillerPlayers.map((fp, fIdx) => (
                                     <div
                                       key={`filler-${fp.id}`}
-                                      className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-400/40 bg-raised/25 px-2.5 py-1.5 text-[11px]"
+                                      className="flex items-center justify-between gap-2 rounded-md border border-dashed border-line-strong px-2.5 py-1.5 text-[11px]"
                                     >
                                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        <span className="whitespace-nowrap rounded bg-slate-400/20 px-1 py-px text-[9px] font-black text-slate-200 shrink-0">
+                                        <span className="hud-chip text-[9px] shrink-0">
                                           16인 백업
                                         </span>
                                         <PlayerNameButton
@@ -3436,7 +3435,7 @@ function TransferMarketModalInner({
                                         <button
                                           type="button"
                                           onClick={() => handleCycleFiller(fIdx)}
-                                          className="rounded border border-slate-400/40 bg-panel px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-400/20 cursor-pointer shrink-0"
+                                          className="btn-ghost min-h-7 rounded-md px-2 py-0.5 text-[10px] shrink-0"
                                         >
                                           변경
                                         </button>
@@ -3448,39 +3447,39 @@ function TransferMarketModalInner({
                           </div>
 
                           <div className="md:col-span-1 flex items-center justify-center">
-                            <ArrowLeftRight className="h-5 w-5 text-slate-300" />
+                            <ArrowLeftRight className="h-4 w-4 text-slate-500" />
                           </div>
 
                           {/* User Sending OR Empty-Slot Auto Insert Box */}
                           {isOffseasonEmptySlotMode ? (
-                            <div className="md:col-span-5 rounded-lg border border-slate-400/35 bg-raised/15 p-2.5 flex flex-col justify-between gap-1.5">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="font-extrabold text-slate-200">
+                            <div className="md:col-span-5 rounded-md border border-line bg-panel p-2.5 flex flex-col justify-between gap-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 text-[11px]">
+                                <span className="font-extrabold text-slate-100">
                                   💺 빈자리 자동 합류 (방출 선수 없음)
                                 </span>
-                                <span className="font-mono font-bold text-slate-200 tabular-nums">
+                                <span className="font-mono font-bold text-slate-300 tabular-nums whitespace-nowrap">
                                   현재 {userSquadPlayers.length}/16명
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-300 leading-relaxed break-keep">
+                              <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
                                 은퇴·결원으로 빈자리가 {16 - userSquadPlayers.length}석 남아 있어{' '}
                                 <strong className="text-slate-200">현금 단독 영입</strong>으로 바로 합류합니다. 16명이 채워지면 즉시 일반 트레이드 모드로 전환됩니다.
                               </p>
                             </div>
                           ) : (
-                            <div className="md:col-span-5 rounded-lg border border-rose-500/30 bg-rose-950/15 p-2.5 space-y-1.5">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="font-extrabold text-rose-300">
+                            <div className="md:col-span-5 rounded-md border border-line bg-panel p-2.5 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="font-extrabold text-slate-100">
                                   📤 보내는 선수 ({selectedUserPlayers.length}/3)
                                 </span>
                                 {tradeEval && (
-                                  <span className="font-mono font-bold text-rose-200 tabular-nums">
+                                  <span className="font-mono font-bold text-slate-300 tabular-nums whitespace-nowrap">
                                     제시 가치 {tradeEval.userEffectiveTp}
                                   </span>
                                 )}
                               </div>
                               {selectedUserPlayers.length === 0 ? (
-                                <div className="py-2.5 text-center text-[11px] text-slate-500">
+                                <div className="py-2.5 text-center text-[11px] text-slate-500 break-keep">
                                   우측 우리 팀 포메이션/벤치에서 보낼 선수를 클릭하세요
                                 </div>
                               ) : (
@@ -3492,7 +3491,7 @@ function TransferMarketModalInner({
                                     return (
                                       <div
                                         key={`sent-${p.id}`}
-                                        className="flex items-center justify-between gap-2 rounded-lg bg-canvas/75 px-2.5 py-1.5 text-xs"
+                                        className="flex items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5 text-xs"
                                       >
                                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                           <CountryFlagSvg
@@ -3515,12 +3514,12 @@ function TransferMarketModalInner({
                                             'short',
                                           )}
                                           {val && val.needModPct > 0 && (
-                                            <span className="whitespace-nowrap rounded bg-emerald-500/20 px-1 py-px text-[9px] font-black text-emerald-300">
+                                            <span className="whitespace-nowrap text-[9.5px] font-black text-emerald-300 tabular-nums">
                                               +{val.needModPct}%
                                             </span>
                                           )}
                                           {val && val.needModPct < 0 && (
-                                            <span className="whitespace-nowrap rounded bg-rose-500/20 px-1 py-px text-[9px] font-black text-rose-300">
+                                            <span className="whitespace-nowrap text-[9.5px] font-black text-rose-300 tabular-nums">
                                               {val.needModPct}%
                                             </span>
                                           )}
@@ -3538,7 +3537,7 @@ function TransferMarketModalInner({
                                                 selectedUserSlots[idx],
                                               )
                                             }
-                                            className="text-slate-500 hover:text-rose-300 cursor-pointer"
+                                            className="-my-1 -mr-1 inline-flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer"
                                             aria-label={`${p.name} 제거`}
                                           >
                                             <X className="h-3.5 w-3.5" />
@@ -3557,9 +3556,9 @@ function TransferMarketModalInner({
                         {isOffseasonEmptySlotMode ? (
                           offseasonCashTarget &&
                           offseasonCashEval && (
-                            <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
+                            <div className="border-t border-line pt-3 space-y-2.5">
                               {offseasonCashEval.blockedReason && (
-                                <div className="flex items-center gap-2 rounded-lg border border-rose-500/45 bg-rose-950/35 px-3 py-2 text-xs font-bold text-rose-200">
+                                <div className="flex items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/[0.06] px-3 py-2 text-xs font-bold text-rose-200 break-keep">
                                   <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
                                   {offseasonCashEval.blockedReason}
                                 </div>
@@ -3571,24 +3570,24 @@ function TransferMarketModalInner({
                                       현금 영입 성공 확률:
                                     </span>
                                     <span
-                                      className={`rounded-md border px-2 py-0.5 text-sm font-black tabular-nums ${
+                                      className={`rounded border px-1.5 py-px text-sm font-black tabular-nums ${
                                         offseasonCashEval.signingChance >= 72
-                                          ? 'bg-emerald-500/18 text-emerald-300 border-emerald-500/40'
+                                          ? 'text-emerald-300 border-emerald-500/40'
                                           : offseasonCashEval.signingChance >= 45
-                                            ? 'bg-amber-500/18 text-amber-200 border-amber-400/40'
-                                            : 'bg-orange-500/20 text-orange-200 border-orange-400/40'
+                                            ? 'text-amber-200 border-amber-400/40'
+                                            : 'text-rose-300 border-rose-500/45'
                                       }`}
                                     >
                                       {offseasonCashEval.signingChance}%
                                     </span>
-                                    <span className="text-[11px] font-mono text-emerald-300 font-bold tabular-nums">
+                                    <span className="text-[11px] font-mono text-white font-bold tabular-nums">
                                       총 이적료 €{offseasonCashEval.totalCostM}M
                                     </span>
                                     <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                                       (보유 €{availableCashM}M)
                                     </span>
                                   </div>
-                                  <p className="text-xs text-slate-300 leading-relaxed break-keep">
+                                  <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed break-keep">
                                     {offseasonCashTarget.player.name}({offseasonCashTarget.player.position} · OVR {offseasonCashTarget.player.ovr}) 영입 제안 — 추가 현금을 얹어 성사 확률을 끌어올릴 수 있습니다.
                                   </p>
                                 </div>
@@ -3598,7 +3597,7 @@ function TransferMarketModalInner({
                                   type="button"
                                   disabled={!canSubmitTrade}
                                   onClick={handleSubmitTrade}
-                                  className="rounded-lg bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-emerald-950/40 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors whitespace-nowrap"
+                                  className="btn-primary ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
                                 >
                                   현금 단독 영입 확정 (€{offseasonCashEval.totalCostM}M · {offseasonCashEval.signingChance}%)
                                 </button>
@@ -3617,9 +3616,9 @@ function TransferMarketModalInner({
                           tradeEval &&
                           (selectedAiPlayers.length > 0 ||
                             selectedUserPlayers.length > 0) && (
-                            <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
+                            <div className="border-t border-line pt-3 space-y-2.5">
                               {tradeEval.requiredUserReleaseCount > 0 && (
-                                <div className="flex items-center gap-2 rounded-lg border border-amber-400/45 bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-200">
+                                <div className="flex items-center gap-2 rounded-md border border-amber-400/40 bg-amber-500/[0.06] px-3 py-2 text-xs font-bold text-amber-200 break-keep">
                                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" />
                                   로스터 16인 유지를 위해 우리 팀에서{' '}
                                   {tradeEval.requiredUserReleaseCount}명을 더
@@ -3629,7 +3628,7 @@ function TransferMarketModalInner({
 
                               {tradeEval.blockedReason &&
                                 tradeEval.requiredUserReleaseCount === 0 && (
-                                  <div className="flex items-center gap-2 rounded-lg border border-rose-500/45 bg-rose-950/35 px-3 py-2 text-xs font-bold text-rose-200">
+                                  <div className="flex items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/[0.06] px-3 py-2 text-xs font-bold text-rose-200 break-keep">
                                     <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
                                     {tradeEval.blockedReason}
                                   </div>
@@ -3642,12 +3641,12 @@ function TransferMarketModalInner({
                                       예상 성사 확률:
                                     </span>
                                     <span
-                                      className={`rounded-md border px-2 py-0.5 text-sm font-black tabular-nums ${
+                                      className={`rounded border px-1.5 py-px text-sm font-black tabular-nums ${
                                         tradeEval.acceptanceChance >= 72
-                                          ? 'bg-emerald-500/18 text-emerald-300 border-emerald-500/40'
+                                          ? 'text-emerald-300 border-emerald-500/40'
                                           : tradeEval.acceptanceChance >= 45
-                                            ? 'bg-amber-500/18 text-amber-200 border-amber-400/40'
-                                            : 'bg-orange-500/20 text-orange-200 border-orange-400/40'
+                                            ? 'text-amber-200 border-amber-400/40'
+                                            : 'text-rose-300 border-rose-500/45'
                                       }`}
                                     >
                                       {tradeEval.acceptanceChance}%
@@ -3675,7 +3674,7 @@ function TransferMarketModalInner({
                                         </div>
                                         <div className="flex justify-between">
                                           <span className="text-slate-400">상대 요구 TP</span>
-                                          <span className="font-bold text-emerald-300">
+                                          <span className="font-bold text-white">
                                             {tradeEval.aiEffectiveTp} TP
                                           </span>
                                         </div>
@@ -3696,7 +3695,7 @@ function TransferMarketModalInner({
                                       </div>
                                     </InfoHelpButton>
                                   </div>
-                                  <p className="text-xs text-slate-200 leading-relaxed">
+                                  <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed break-keep">
                                     {tradeEval.gmReaction}
                                   </p>
                                 </div>
@@ -3706,7 +3705,7 @@ function TransferMarketModalInner({
                                   type="button"
                                   disabled={!canSubmitTrade}
                                   onClick={handleSubmitTrade}
-                                  className="rounded-lg bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-emerald-950/40 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors whitespace-nowrap"
+                                  className="btn-primary ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
                                 >
                                   제안 확정 (트레이드 요청 · {tradeEval.acceptanceChance}%)
                                 </button>
@@ -3742,7 +3741,7 @@ function TransferMarketModalInner({
                         partnerFormationLayout && (
                           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                             {/* LEFT: Partner Club Formation Pitch + 5 Core Bench Below */}
-                            <div className="lg:col-span-6 rounded-lg border border-line bg-panel p-3.5 space-y-3">
+                            <div className="lg:col-span-6 rounded-lg border border-line bg-canvas p-3 sm:p-3.5 space-y-3">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <JerseySvg
@@ -3762,7 +3761,7 @@ function TransferMarketModalInner({
                                       {partnerFormationLayout.formationId} · 주전 11 + 벤치 {partnerFormationLayout.bench.length})
                                     </div>
                                     {activeClubNeeds && (
-                                      <div className="text-[10px] font-bold text-slate-200">
+                                      <div className="text-[10px] font-bold text-slate-400 break-keep">
                                         {activeClubNeeds.summaryText}
                                       </div>
                                     )}
@@ -3770,11 +3769,11 @@ function TransferMarketModalInner({
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   {isMirrorSwapPreviewActive && (
-                                    <span className="rounded bg-rose-500/18 border border-rose-400/45 px-1.5 py-0.5 text-[9.5px] font-black text-rose-200 whitespace-nowrap">
+                                    <span className="hud-chip border-line-strong text-[9.5px] text-white whitespace-nowrap">
                                       가상 교체 중
                                     </span>
                                   )}
-                                  <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                                  <span className="hud-chip whitespace-nowrap">
                                     받는 선수 {selectedAiPlayers.length}/3
                                   </span>
                                 </div>

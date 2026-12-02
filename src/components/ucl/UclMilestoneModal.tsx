@@ -395,7 +395,7 @@ export function UclMilestoneModal({
         <button
           type="button"
           onClick={onClose}
-          className="modal-close absolute right-3 top-3"
+          className="modal-close absolute right-3 top-3 z-10"
           aria-label="닫기"
         >
           <X className="h-4 w-4" />
