@@ -12,14 +12,47 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.6.3';
+export const CURRENT_APP_VERSION = 'v11.7.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.7.0',
+    codename: '멀티리그 핵심 코어 시스템 포팅 (훈련장 2슬롯 · ⚡꿈틀 · 적응기 · clubStints · NFS UI)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '싱글 커리어의 핵심 코어 시스템 4종을 2~4인 공유 멀티리그에 완전 포팅했습니다. 이제 멀티리그에서도 스쿼드 모달 내 전용 훈련장(2슬롯 집중 육성 · ⚡꿈틀 전조 · 결정적 활약 영구 각성)을 활용할 수 있으며, 신규 영입 적응기(리그 3경기 / UCL 2경기), 구단별 clubStints 스탯 분리, 이적시장 핵심 에이스 🔒 판매 불가(NFS) UI 잠금이 방장·게스트 전원에게 실시간 동기화됩니다.',
+    sections: [
+      {
+        category:
+          '1. 멀티리그 전용 훈련장 2슬롯 집중 육성 & ⚡꿈틀 전조 포팅 (`mpLeagueEngine.ts`, `useMpLeagueHost.ts`, `MpLeagueSquadEditor.tsx`, `MpLeagueDashboard.tsx`, `TrainingGroundTab.tsx`)',
+        items: [
+          '**스쿼드 모달 [피치·전술 ↔ 훈련장] 탭 신설**: 멀티리그 전술실 모달 상단에서 훈련장 탭으로 전환해 OVR 89 이하 현역 최대 2명을 집중 육성 슬롯에 즉시 지정·해제할 수 있으며(`focus_toggle` 호스트 권위 동기화), 피치와 선수 상세 카드에서도 육성·`⚡꿈틀` 상태가 실시간 표시됩니다.',
+          '**⚡꿈틀 전조 팝업 & 결정적 활약 각성**: 경기 후 `evaluatePostMatchAwakening`에 집중 육성·전조·숙련도·MOM·강팀전·연속 공격포인트가 완전 연동되어 숙련도 100% 도달 시 `AwakeningPremonitionModal`이 팝업되고, 결정적 활약 시 영구 각성 및 슬롯 자동 정리가 수행됩니다.',
+        ],
+      },
+      {
+        category:
+          '2. 신규 영입 적응기 & 이적시장 🔒 NFS(판매 불가) UI 반영 (`mpLeagueEngine.ts`, `mpLeagueH2H.ts`, `MpLeagueTransferModal.tsx`, `MpLeagueH2HView.tsx`, `PlayerDetailModal.tsx`)',
+        items: [
+          '**신규 영입 적응기(리그 3G / UCL 2G)**: 멀티리그 트레이드 성사 시 영입 선수에게 적응기가 자동 부여되어 리그·컵·UCL·친구 맞대결(H2H) 케미스트리 계산 및 피치/상세 카드에 실시간 반영되며, 실제 출전 경기(`minutes > 0`)마다 1경기씩 차감됩니다. 트레이드 방출 선수의 육성·전조·적응기 잔여 데이터도 깔끔히 정리됩니다.',
+          '**이적시장 핵심 에이스 🔒 판매 불가(NFS) UI 잠금**: 기존 엔진 백엔드에서만 차단되던 상대 구단 핵심 에이스(`isCoreAceNfs`)를 피치·벤치·목록 UI에서 `🔒 판매불가 / NFS` 잠금 배지와 사유 툴팁으로 명확히 표시하고 클릭 선택을 차단했습니다.',
+        ],
+      },
+      {
+        category:
+          '3. 구단별 `clubStints` 스탯 분리 & 결산 정합성 (`mpLeagueEngine.ts`, `mpLeagueScore.ts`, `v1170MpLeagueCorePort.test.ts`)',
+        items: [
+          '**이적 시 이전 구단 기록 보존 & 구단 귀속 분리**: 시즌 중(리그·컵·UCL) 트레이드 시 `retagStats`가 이전 구단 기록을 `clubStints`·`transferHistory`에 보존하고, 리그 결산(`summary.squadStats`)과 최종 보드(`final.squadStats`)는 각 친구 구단 소속 구간(`extractClubStintAsSeasonStats`)만 정확히 집계합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.6.3',
     codename: '스토리 모드 훈련장·집중 육성 공명 조화 & 이적시장 가이드 정합화',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '스토리 모드 7종 시나리오의 핵심 육성 선수(박지성·바디·마레즈·비르츠·그리말도·손흥민·밀리토·스네이더르 등)가 개막 즉시 훈련장 2슬롯에 자동 배치되고, OVR 85~89 구간 및 시대 포메이션(시너지 2~3선)에서도 정체 없이 ⚡꿈틀·각성으로 이어지도록 스토리 공명 규칙을 정비했습니다. 싱글 커리어 밸런스는 100% 그대로 유지됩니다.',
     sections: [

@@ -25,7 +25,11 @@ import { TACTICS } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { PlayerConditionState } from '../../types/condition';
-import type { ManagerTraitId, PlayerSlotSynergy } from '../../types/game';
+import type {
+  AwakeningPremonitionRecord,
+  ManagerTraitId,
+  PlayerSlotSynergy,
+} from '../../types/game';
 import type { PlayerSeasonStats } from '../../types/league';
 import {
   getCardTier,
@@ -35,7 +39,11 @@ import {
   LEAGUE_LABELS,
   POSITION_LABELS,
 } from '../../types/player';
-import type { Player, SubPosition } from '../../types/player';
+import type {
+  Player,
+  PlayerAwakeningRecord,
+  SubPosition,
+} from '../../types/player';
 import type { PlayerCompetitionStatsBreakdown } from '../../utils/playerLookup';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelStatusIcon } from './PixelStatusIcon';
@@ -50,8 +58,14 @@ interface PlayerDetailModalProps {
   seasonStats?: PlayerSeasonStats | null;
   competitionStats?: PlayerCompetitionStatsBreakdown | null;
   condition?: PlayerConditionState | null;
-  /** When true (e.g. Dream Match / Hall of Fame), do not fall back to the active regular season's playerConditions */
+  /** When true (e.g. Dream Match / Hall of Fame / Multiplayer), do not fall back to single-player GameContext season state */
   ignoreSeasonCondition?: boolean;
+  /** Optional explicit overrides for Multiplayer League / isolated views */
+  adaptationMatchesRemaining?: number;
+  focusedPlayerIdsOverride?: string[];
+  awakeningPremonitionsOverride?: Record<string, AwakeningPremonitionRecord>;
+  awakenedPlayersOverride?: Record<string, PlayerAwakeningRecord>;
+  onToggleFocusedPlayerOverride?: (playerId: string) => void;
   onClose: () => void;
 }
 
@@ -65,6 +79,11 @@ export function PlayerDetailModal({
   competitionStats = null,
   condition: conditionProp = null,
   ignoreSeasonCondition = false,
+  adaptationMatchesRemaining,
+  focusedPlayerIdsOverride,
+  awakeningPremonitionsOverride,
+  awakenedPlayersOverride,
+  onToggleFocusedPlayerOverride,
   onClose,
 }: PlayerDetailModalProps) {
   const { state, toggleFocusedDevelopmentPlayer } = useGame();
@@ -85,22 +104,40 @@ export function PlayerDetailModal({
 
   if (!player) return null;
 
-  const isInUserCurrentSquad =
-    !ignoreSeasonCondition &&
-    Boolean(state.season) &&
-    [...state.starters, ...state.bench].some((p) => p?.id === player.id);
-  const focusedIds = state.season?.focusedDevelopmentPlayerIds ?? [];
+  const hasExplicitOverride = Boolean(
+    focusedPlayerIdsOverride !== undefined ||
+      awakeningPremonitionsOverride !== undefined ||
+      adaptationMatchesRemaining !== undefined ||
+      onToggleFocusedPlayerOverride !== undefined,
+  );
+  const isInUserCurrentSquad = hasExplicitOverride
+    ? Boolean(onToggleFocusedPlayerOverride)
+    : !ignoreSeasonCondition &&
+      Boolean(state.season) &&
+      [...state.starters, ...state.bench].some((p) => p?.id === player.id);
+  const effectiveAwakenedPlayers = hasExplicitOverride
+    ? awakenedPlayersOverride
+    : state.season?.awakenedPlayers;
+  const focusedIds = hasExplicitOverride
+    ? (focusedPlayerIdsOverride ?? [])
+    : (state.season?.focusedDevelopmentPlayerIds ?? []);
   const isFocusedDev = isInUserCurrentSquad && focusedIds.includes(player.id);
   const canToggleFocusedDev =
     isInUserCurrentSquad &&
-    isEligibleForFocusedDevelopment(player, state.season?.awakenedPlayers) &&
+    isEligibleForFocusedDevelopment(player, effectiveAwakenedPlayers) &&
     (isFocusedDev || focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS);
-  const premonitionRec = isInUserCurrentSquad
-    ? (state.season?.awakeningPremonitions?.[player.id] ?? null)
-    : null;
-  const adaptationRem = isInUserCurrentSquad
-    ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
-    : 0;
+  const premonitionRec = hasExplicitOverride
+    ? (awakeningPremonitionsOverride?.[player.id] ?? null)
+    : isInUserCurrentSquad
+      ? (state.season?.awakeningPremonitions?.[player.id] ?? null)
+      : null;
+  const adaptationRem =
+    adaptationMatchesRemaining !== undefined
+      ? adaptationMatchesRemaining
+      : isInUserCurrentSquad
+        ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
+        : 0;
+  const handleToggleFocused = onToggleFocusedPlayerOverride ?? toggleFocusedDevelopmentPlayer;
 
   const tier = getCardTier(player);
   const isLegend = tier === 'legend';
@@ -512,12 +549,12 @@ export function PlayerDetailModal({
                 {isInUserCurrentSquad &&
                   isEligibleForFocusedDevelopment(
                     player,
-                    state.season?.awakenedPlayers,
+                    effectiveAwakenedPlayers,
                   ) && (
                     <button
                       type="button"
                       disabled={!canToggleFocusedDev}
-                      onClick={() => toggleFocusedDevelopmentPlayer(player.id)}
+                      onClick={() => handleToggleFocused(player.id)}
                       className={`rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors ${
                         isFocusedDev
                           ? 'border-teal-400/60 bg-teal-500/20 text-teal-200 hover:bg-teal-500/30 cursor-pointer'

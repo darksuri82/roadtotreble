@@ -60,6 +60,8 @@ interface TrainingGroundTabProps {
   currentSeasonNumber?: number;
   /** True when rendered inside History Story Mode (hides Dynasty offseason copy & enables Story focus resonance) */
   isStoryMode?: boolean;
+  /** True when rendered inside Multiplayer League (hides Dynasty offseason copy) */
+  isMultiplayer?: boolean;
   storyFocusPlayerIds?: string[];
   missionKeyPlayerIds?: string[];
   editLocked?: boolean;
@@ -363,6 +365,7 @@ export function TrainingGroundTab({
   allPlayerStats,
   currentSeasonNumber = 1,
   isStoryMode = false,
+  isMultiplayer = false,
   storyFocusPlayerIds,
   missionKeyPlayerIds,
   editLocked = false,
@@ -656,6 +659,12 @@ export function TrainingGroundTab({
                 <span className="text-amber-200/90">
                   • 📖 스토리 공명 선수는 주포지션·시너지 2선+만 맞춰도 OVR 85~89 포함 정상 속도로 ⚡꿈틀·각성
                 </span>
+                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
+              </>
+            ) : isMultiplayer ? (
+              <>
+                <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 선수당 1회)</span>
+                <span>• 슬롯 교체 시 숙련도(%) 보존 · 훈련 지정은 즉시 호스트에 반영</span>
                 <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
               </>
             ) : (

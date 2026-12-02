@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Loader2,
+  Lock,
   Send,
   ShieldAlert,
   SlidersHorizontal,
@@ -51,6 +52,7 @@ import {
 } from '../../../engine/transferEngine';
 import type { PlayerConditionMap } from '../../../types/condition';
 import type {
+  AwakeningPremonitionRecord,
   FormationId,
   IncomingTradeOffer,
   ManagerTraitId,
@@ -111,6 +113,9 @@ export interface MpLeagueTransferModalProps {
   ffpTier?: 0 | 1 | 2;
   ffpChemPenalty?: number;
   staffCoachId?: StaffCoachId | null;
+  focusedPlayerIds?: string[];
+  awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
+  playerAdaptationMatches?: Record<string, number>;
 }
 
 type MpTransferTab = 'offers' | 'tactics';
@@ -256,8 +261,15 @@ export function MpLeagueTransferModal({
   ffpTier = 0,
   ffpChemPenalty = 0,
   staffCoachId = null,
+  focusedPlayerIds,
+  awakeningPremonitions,
+  playerAdaptationMatches,
 }: MpLeagueTransferModalProps) {
   useBodyScrollLock(true);
+  const premonitionPlayerIds = useMemo(
+    () => (awakeningPremonitions ? Object.keys(awakeningPremonitions) : undefined),
+    [awakeningPremonitions],
+  );
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<MpTransferTab>('offers');
   const [tacticsSelectedSlot, setTacticsSelectedSlot] =
@@ -362,8 +374,17 @@ export function MpLeagueTransferModal({
       calculateChemistry(myFormation, myStarters, myTactic, managerTraitId, undefined, {
         staffCoachId,
         ffpChemPenalty,
+        adaptationMatches: playerAdaptationMatches,
       }),
-    [myFormation, myStarters, myTactic, managerTraitId, staffCoachId, ffpChemPenalty],
+    [
+      myFormation,
+      myStarters,
+      myTactic,
+      managerTraitId,
+      staffCoachId,
+      ffpChemPenalty,
+      playerAdaptationMatches,
+    ],
   );
   const myRatings = useMemo(
     () =>
@@ -673,6 +694,8 @@ export function MpLeagueTransferModal({
   };
 
   const handleToggleAiPlayer = (pid: string) => {
+    const target = activeClubOffer?.squad.find((t) => t.player.id === pid);
+    if (target?.isCoreAceNfs && !selectedAiPlayerIds.includes(pid)) return;
     setCustomFillerIds(null);
     setSelectedAiPlayerIds((prev) => {
       if (prev.includes(pid)) return prev.filter((id) => id !== pid);
@@ -1066,6 +1089,9 @@ export function MpLeagueTransferModal({
                   staffCoachId={staffCoachId}
                   tactic={myTactic}
                   conditionByPlayerId={conditionMap}
+                  focusedPlayerIds={focusedPlayerIds}
+                  premonitionPlayerIds={premonitionPlayerIds}
+                  adaptationMatches={playerAdaptationMatches}
                   isolateFromGameContext
                   selectedSlot={tacticsSelectedSlot}
                   onSlotClick={handleTacticsSlotClick}
@@ -2013,6 +2039,7 @@ export function MpLeagueTransferModal({
                         const p = mirroredPair ? mirroredPair.outPlayer : origP;
                         const selected = selectedAiPlayerIds.includes(origP.id);
                         const isBargain = Boolean(t.isShockBargain);
+                        const isNfs = Boolean(t.isCoreAceNfs) && !mirroredPair;
                         const tier = getCardTier(p);
                         const tpVal = mirroredPair
                           ? computePlayerTradePoints({
@@ -2041,6 +2068,7 @@ export function MpLeagueTransferModal({
                             key={`p-st-${slot.index}`}
                             type="button"
                             onClick={() => {
+                              if (isNfs) return;
                               if (mirroredPair?.isFiller) {
                                 handleToggleUserSlot({
                                   area: mirroredPair.area,
@@ -2055,28 +2083,37 @@ export function MpLeagueTransferModal({
                               setInspectedPlayer(p);
                             }}
                             title={
-                              mirroredPair
-                                ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                : `${origP.name} (${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                              isNfs
+                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 우클릭 상세)`
+                                : mirroredPair
+                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
+                                  : `${origP.name} (${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
                             }
                             style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                            className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[66px] max-w-[78px] text-center transition-colors cursor-pointer touch-manipulation ${
-                              mirroredPair
-                                ? 'bg-rose-950/95 border-2 border-rose-400 ring-2 ring-rose-400/55 z-30'
-                                : selected
-                                  ? 'bg-emerald-950/95 border-2 border-emerald-400 ring-2 ring-emerald-400/50'
-                                  : isBargain
-                                    ? 'bg-rose-950/90 border border-rose-400/80'
-                                    : myFit.bonus > 0
-                                      ? 'bg-[#0f1621]/95 border border-amber-400/60 hover:border-emerald-400/70'
-                                      : tier === 'legend'
-                                        ? 'bg-amber-950/90 border border-amber-400/80'
-                                        : tier === 'superstar'
-                                          ? 'bg-cyan-950/90 border border-cyan-400/80'
-                                          : 'bg-[#0f1621]/95 border border-slate-700/80 hover:border-emerald-400/60'
+                            className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[66px] max-w-[78px] text-center transition-colors touch-manipulation ${
+                              isNfs
+                                ? 'bg-slate-950/92 border border-rose-500/45 opacity-75 cursor-not-allowed'
+                                : mirroredPair
+                                  ? 'bg-rose-950/95 border-2 border-rose-400 ring-2 ring-rose-400/55 z-30 cursor-pointer'
+                                  : selected
+                                    ? 'bg-emerald-950/95 border-2 border-emerald-400 ring-2 ring-emerald-400/50 cursor-pointer'
+                                    : isBargain
+                                      ? 'bg-rose-950/90 border border-rose-400/80 cursor-pointer'
+                                      : myFit.bonus > 0
+                                        ? 'bg-[#0f1621]/95 border border-amber-400/60 hover:border-emerald-400/70 cursor-pointer'
+                                        : tier === 'legend'
+                                          ? 'bg-amber-950/90 border border-amber-400/80 cursor-pointer'
+                                          : tier === 'superstar'
+                                            ? 'bg-cyan-950/90 border border-cyan-400/80 cursor-pointer'
+                                            : 'bg-[#0f1621]/95 border border-slate-700/80 hover:border-emerald-400/60 cursor-pointer'
                             }`}
                           >
-                            {mirroredPair ? (
+                            {isNfs ? (
+                              <span className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-0.5 rounded bg-rose-900/95 border border-rose-400/60 px-1 text-[7px] font-black text-rose-100 whitespace-nowrap shadow">
+                                <Lock className="w-2 h-2" />
+                                판매불가
+                              </span>
+                            ) : mirroredPair ? (
                               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 max-w-[76px] truncate rounded bg-rose-500 px-1 text-[7px] font-black text-white whitespace-nowrap shadow">
                                 ↔{shortPitchName(origP.name)}
                               </span>
@@ -2102,8 +2139,8 @@ export function MpLeagueTransferModal({
                             <span className="mt-0.5 max-w-[68px] truncate text-[8.5px] font-semibold text-white leading-tight">
                               {shortPitchName(p.name)}
                             </span>
-                            <span className={`font-mono text-[7.5px] tabular-nums leading-none ${mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
-                              TP {Math.round(tpVal.effectiveTp)}
+                            <span className={`font-mono text-[7.5px] tabular-nums leading-none ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
+                              {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
                             </span>
                           </button>
                         );
@@ -2120,6 +2157,7 @@ export function MpLeagueTransferModal({
                         const p = mirroredPair ? mirroredPair.outPlayer : origP;
                         const selected = selectedAiPlayerIds.includes(origP.id);
                         const isBargain = Boolean(t.isShockBargain);
+                        const isNfs = Boolean(t.isCoreAceNfs) && !mirroredPair;
                         const tpVal = mirroredPair
                           ? computePlayerTradePoints({
                               player: p,
@@ -2147,6 +2185,7 @@ export function MpLeagueTransferModal({
                             key={`p-bn-${origP.id}`}
                             type="button"
                             onClick={() => {
+                              if (isNfs) return;
                               if (mirroredPair?.isFiller) {
                                 handleToggleUserSlot({
                                   area: mirroredPair.area,
@@ -2161,26 +2200,32 @@ export function MpLeagueTransferModal({
                               setInspectedPlayer(p);
                             }}
                             title={
-                              mirroredPair
-                                ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                              isNfs
+                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 우클릭 상세)`
+                                : mirroredPair
+                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
+                                  : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
                             }
-                            className={`rounded-lg border p-1.5 text-center transition-colors cursor-pointer touch-manipulation ${
-                              mirroredPair
-                                ? 'border-rose-400 bg-rose-950/55 ring-1 ring-rose-400/55'
-                                : selected
-                                  ? 'border-emerald-400 bg-emerald-500/20'
-                                  : isBargain
-                                    ? 'border-rose-400/70 bg-rose-950/30'
-                                    : myFit.bonus > 0
-                                      ? 'border-amber-400/50 bg-[#0a0f18] hover:border-emerald-400/60'
-                                      : 'border-slate-800 bg-[#0a0f18] hover:border-slate-600'
+                            className={`rounded-lg border p-1.5 text-center transition-colors touch-manipulation ${
+                              isNfs
+                                ? 'border-rose-500/40 bg-slate-950/75 opacity-70 cursor-not-allowed'
+                                : mirroredPair
+                                  ? 'border-rose-400 bg-rose-950/55 ring-1 ring-rose-400/55 cursor-pointer'
+                                  : selected
+                                    ? 'border-emerald-400 bg-emerald-500/20 cursor-pointer'
+                                    : isBargain
+                                      ? 'border-rose-400/70 bg-rose-950/30 cursor-pointer'
+                                      : myFit.bonus > 0
+                                        ? 'border-amber-400/50 bg-[#0a0f18] hover:border-emerald-400/60 cursor-pointer'
+                                        : 'border-slate-800 bg-[#0a0f18] hover:border-slate-600 cursor-pointer'
                             }`}
                           >
-                            <div className={`truncate text-[8px] font-bold ${mirroredPair ? 'text-rose-200' : 'text-slate-400'}`}>
-                              {mirroredPair
-                                ? `↔${shortPitchName(origP.name)}`
-                                : origP.position}
+                            <div className={`truncate text-[8px] font-bold ${isNfs ? 'text-rose-300' : mirroredPair ? 'text-rose-200' : 'text-slate-400'}`}>
+                              {isNfs
+                                ? '🔒불가'
+                                : mirroredPair
+                                  ? `↔${shortPitchName(origP.name)}`
+                                  : origP.position}
                             </div>
                             <div className="inline-flex items-center justify-center gap-0.5 font-display text-xs font-bold text-white tabular-nums">
                               {!mirroredPair &&
@@ -2194,8 +2239,8 @@ export function MpLeagueTransferModal({
                             <div className="truncate text-[9px] text-slate-200">
                               {shortPitchName(p.name)}
                             </div>
-                            <div className={`font-mono text-[8px] tabular-nums ${mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
-                              TP {Math.round(tpVal.effectiveTp)}
+                            <div className={`font-mono text-[8px] tabular-nums ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
+                              {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
                             </div>
                           </button>
                         );
@@ -2249,6 +2294,9 @@ export function MpLeagueTransferModal({
                           staffCoachId={staffCoachId}
                           tactic={myTactic}
                           conditionByPlayerId={conditionMap}
+                          focusedPlayerIds={focusedPlayerIds}
+                          premonitionPlayerIds={premonitionPlayerIds}
+                          adaptationMatches={playerAdaptationMatches}
                           isolateFromGameContext
                           highlightedPlayerIds={highlightedNeedUserIds}
                           selectedSlotKeys={selectedUserSlotKeys}
@@ -2372,6 +2420,7 @@ export function MpLeagueTransferModal({
                         const p = mirroredPair ? mirroredPair.outPlayer : origP;
                         const selected = selectedAiPlayerIds.includes(origP.id);
                         const isBargain = Boolean(t.isShockBargain);
+                        const isNfs = Boolean(t.isCoreAceNfs) && !mirroredPair;
                         const tpVal = mirroredPair
                           ? computePlayerTradePoints({
                               player: p,
@@ -2394,18 +2443,23 @@ export function MpLeagueTransferModal({
                           <div
                             key={`lp-${origP.id}`}
                             className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
-                              mirroredPair
-                                ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50'
-                                : selected
-                                  ? 'border-emerald-400 bg-emerald-500/15'
-                                  : isBargain
-                                    ? 'border-rose-400/60 bg-rose-950/25'
-                                    : 'border-slate-800/80 bg-[#101827]'
+                              isNfs
+                                ? 'border-rose-500/35 bg-slate-950/75 opacity-75'
+                                : mirroredPair
+                                  ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50'
+                                  : selected
+                                    ? 'border-emerald-400 bg-emerald-500/15'
+                                    : isBargain
+                                      ? 'border-rose-400/60 bg-rose-950/25'
+                                      : 'border-slate-800/80 bg-[#101827]'
                             }`}
                           >
                             <button
                               type="button"
+                              disabled={isNfs}
+                              title={isNfs ? (t.nfsReason ?? '핵심 에이스(판매 불가)') : undefined}
                               onClick={() => {
+                                if (isNfs) return;
                                 if (mirroredPair?.isFiller) {
                                   handleToggleUserSlot({
                                     area: mirroredPair.area,
@@ -2415,7 +2469,7 @@ export function MpLeagueTransferModal({
                                   handleToggleAiPlayer(origP.id);
                                 }
                               }}
-                              className="flex flex-1 flex-wrap items-center gap-1.5 min-w-0 text-left cursor-pointer"
+                              className={`flex flex-1 flex-wrap items-center gap-1.5 min-w-0 text-left ${isNfs ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                             >
                               <span className="w-8 shrink-0 text-[10px] font-bold text-slate-400">
                                 {p.mainPositions[0] ?? p.position}
@@ -2428,6 +2482,12 @@ export function MpLeagueTransferModal({
                               <span className="truncate text-xs font-bold text-white">
                                 {p.name}
                               </span>
+                              {isNfs && (
+                                <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded bg-rose-500/20 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  판매불가
+                                </span>
+                              )}
                               {mirroredPair && (
                                 <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/45 px-1 py-px text-[9px] font-black text-rose-200">
                                   ↔ {shortPitchName(origP.name)}
@@ -2439,7 +2499,7 @@ export function MpLeagueTransferModal({
                                   managerTraitId,
                                   'pill',
                                 )}
-                              {!mirroredPair && isBargain && (
+                              {!mirroredPair && !isNfs && isBargain && (
                                 <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
                                   🚨-35%
                                 </span>
@@ -2447,8 +2507,8 @@ export function MpLeagueTransferModal({
                               <span className="ml-auto whitespace-nowrap font-mono text-xs font-bold text-emerald-300 tabular-nums shrink-0">
                                 {p.ovr}
                               </span>
-                              <span className={`whitespace-nowrap font-mono text-[10px] tabular-nums shrink-0 ${mirroredPair ? 'text-rose-300' : 'text-sky-300'}`}>
-                                €{mv}M · TP {tpVal.effectiveTp}
+                              <span className={`whitespace-nowrap font-mono text-[10px] tabular-nums shrink-0 ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-300' : 'text-sky-300'}`}>
+                                {isNfs ? 'NFS' : `€${mv}M · TP ${tpVal.effectiveTp}`}
                               </span>
                             </button>
                             <button
@@ -2694,6 +2754,8 @@ export function MpLeagueTransferModal({
           managerTraitId={managerTraitId}
           condition={conditionMap?.[inspectedPlayer.id] ?? null}
           ignoreSeasonCondition
+          adaptationMatchesRemaining={playerAdaptationMatches?.[inspectedPlayer.id] ?? 0}
+          awakeningPremonitionsOverride={awakeningPremonitions}
           onClose={() => setInspectedPlayer(null)}
         />
       )}

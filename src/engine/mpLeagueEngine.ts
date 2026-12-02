@@ -39,6 +39,8 @@ import type { UclKnockoutStage, UclKnockoutTie, UclPhaseStage } from '../types/u
 import {
   applyAwakeningToPlayer,
   evaluatePostMatchAwakening,
+  isEligibleForFocusedDevelopment,
+  MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from './awakeningEngine';
 import { computeSeasonAwards } from './awardsEngine';
 import {
@@ -47,7 +49,12 @@ import {
   getFfpWindowMaxAttempts,
   isFfpEmbargoWindow,
 } from './budgetEngine';
-import { calculateChemistry, calculateTeamRatings } from './chemistryEngine';
+import {
+  calculateChemistry,
+  calculateTeamRatings,
+  REGULAR_TRANSFER_ADAPTATION_MATCHES,
+  UCL_TRANSFER_ADAPTATION_MATCHES,
+} from './chemistryEngine';
 import {
   applyConditionToPlayers,
   clampMorale,
@@ -87,6 +94,8 @@ import {
   applyRoundResults,
   createInitialPlayerStatsMap,
   createInitialStandings,
+  extractClubStintAsSeasonStats,
+  synthesizeClubStintsFromEntry,
 } from './standingsEngine';
 import {
   createInitialTacticalAdaptationState,
@@ -246,13 +255,14 @@ export function buildHumanMatchSetup(params: {
   const effBench = applyConditionToPlayers(lineup.bench, conditions, teamMorale);
   const staffCoachId = humanSeason?.staffCoach?.hiredCoachId ?? null;
   const ffpChemPenalty = humanSeason?.budget?.chemPenalty ?? 0;
+  const adaptationMatches = humanSeason?.playerAdaptationMatches;
   const chem = calculateChemistry(
     squad.formation,
     effStarters,
     squad.tactic,
     human.managerTraitId,
     undefined,
-    { staffCoachId, ffpChemPenalty },
+    { staffCoachId, ffpChemPenalty, adaptationMatches },
   );
   const ratings = calculateTeamRatings(
     squad.formation,
@@ -667,6 +677,15 @@ function applyPostHumanMatch(params: {
   const prevAwakened = prev.awakenedPlayers ?? {};
   let nextAwakenedPlayers = prevAwakened;
   let nextPendingAwakeningAlerts = prev.pendingAwakeningAlerts ?? [];
+  let nextFocusedIds = [...(prev.focusedDevelopmentPlayerIds ?? [])];
+  const prevPremonitions = prev.awakeningPremonitions ?? {};
+  let nextPremonitions = { ...prevPremonitions };
+  let nextPendingPremonitionAlerts = prev.pendingPremonitionAlerts ?? [];
+  const hadPreviousMatchGaByPlayerId: Record<string, boolean> = {};
+  for (const pid of prev.lastMatchGaPlayerIds ?? []) {
+    hadPreviousMatchGaByPlayerId[pid] = true;
+  }
+
   const awakeningResult = evaluatePostMatchAwakening({
     starters: setup.rawStarters,
     bench: setup.rawBench,
@@ -674,6 +693,7 @@ function applyPostHumanMatch(params: {
     matchPlayedNumber: prev.history.length + 1,
     round,
     competition,
+    seasonNumber: 1,
     ratingsByPlayerId,
     goalsByPlayerId,
     assistsByPlayerId,
@@ -685,8 +705,35 @@ function applyPostHumanMatch(params: {
     managerTraitId: human.managerTraitId,
     staffCoachId,
     existingAwakenedPlayers: prevAwakened,
+    focusedPlayerIds: nextFocusedIds,
+    existingPremonitions: prevPremonitions,
+    awakeningProgressByPlayerId: prev.awakeningProgressByPlayerId ?? {},
+    momPlayerId: result.momPlayerId ?? null,
+    isStrongOpponent: params.isBigMatch,
+    hadPreviousMatchGaByPlayerId,
     rng,
   });
+
+  const nextAwakeningProgress: Record<string, number> = {
+    ...(awakeningResult.nextProgressByPlayerId ?? prev.awakeningProgressByPlayerId),
+  };
+
+  if (
+    awakeningResult.premonitionTriggered &&
+    awakeningResult.newPremonition &&
+    awakeningResult.premonitionAlert &&
+    !nextPremonitions[awakeningResult.newPremonition.playerId]
+  ) {
+    const premPid = awakeningResult.newPremonition.playerId;
+    nextPremonitions[premPid] = awakeningResult.newPremonition;
+    if (!nextPendingPremonitionAlerts.some((a) => a.playerId === premPid)) {
+      nextPendingPremonitionAlerts = [
+        ...nextPendingPremonitionAlerts,
+        awakeningResult.premonitionAlert,
+      ];
+    }
+  }
+
   if (
     awakeningResult.triggered &&
     awakeningResult.awakenedPlayer &&
@@ -699,6 +746,12 @@ function applyPostHumanMatch(params: {
       ...prevAwakened,
       [pid]: awakeningResult.record,
     };
+    nextFocusedIds = nextFocusedIds.filter((id) => id !== pid);
+    delete nextPremonitions[pid];
+    delete nextAwakeningProgress[pid];
+    nextPendingPremonitionAlerts = nextPendingPremonitionAlerts.filter(
+      (a) => a.playerId !== pid,
+    );
     if (!nextPendingAwakeningAlerts.some((a) => a.playerId === pid)) {
       nextPendingAwakeningAlerts = [
         ...nextPendingAwakeningAlerts,
@@ -706,6 +759,20 @@ function applyPostHumanMatch(params: {
       ];
     }
   }
+
+  // Decrement new-signing adaptation matches for every player who featured in this match
+  const prevAdapt = prev.playerAdaptationMatches ?? {};
+  const nextAdaptationMatches: Record<string, number> = {};
+  for (const [pid, remaining] of Object.entries(prevAdapt)) {
+    if (remaining <= 0) continue;
+    const playedMins = minutesByPlayerId[pid] ?? 0;
+    const nextRem = playedMins > 0 ? remaining - 1 : remaining;
+    if (nextRem > 0) nextAdaptationMatches[pid] = nextRem;
+  }
+
+  const nextLastMatchGaPlayerIds = Array.from(
+    new Set([...goalScorerIds, ...assisterIds]),
+  );
 
   let baseMorale = prev.events.teamMorale;
   if (baseMorale >= 4 && update.teamMoraleDelta <= 0) baseMorale = 3;
@@ -737,6 +804,12 @@ function applyPostHumanMatch(params: {
     tacticalAdaptation: nextTacticalAdaptation,
     awakenedPlayers: nextAwakenedPlayers,
     pendingAwakeningAlerts: nextPendingAwakeningAlerts,
+    focusedDevelopmentPlayerIds: nextFocusedIds,
+    awakeningProgressByPlayerId: nextAwakeningProgress,
+    awakeningPremonitions: nextPremonitions,
+    pendingPremonitionAlerts: nextPendingPremonitionAlerts,
+    playerAdaptationMatches: nextAdaptationMatches,
+    lastMatchGaPlayerIds: nextLastMatchGaPlayerIds,
   };
 }
 
@@ -1027,6 +1100,7 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
             teamMorale: homeHs?.events.teamMorale ?? 0,
             staffCoachId: homeHs?.staffCoach?.hiredCoachId ?? null,
             ffpChemPenalty: homeHs?.budget?.chemPenalty ?? 0,
+            adaptationMatches: homeHs?.playerAdaptationMatches,
             tacticalHistory: homeHs?.tacticalAdaptation?.history,
           },
           away: {
@@ -1038,6 +1112,7 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
             teamMorale: awayHs?.events.teamMorale ?? 0,
             staffCoachId: awayHs?.staffCoach?.hiredCoachId ?? null,
             ffpChemPenalty: awayHs?.budget?.chemPenalty ?? 0,
+            adaptationMatches: awayHs?.playerAdaptationMatches,
             tacticalHistory: awayHs?.tacticalAdaptation?.history,
           },
           conditions,
@@ -1788,19 +1863,63 @@ function setTradeNote(
 function retagStats(
   stats: Record<string, PlayerSeasonStats>,
   player: Player,
-  club: { id: string; name: string; shortName: string; primaryColor: string; secondaryColor: string },
+  toClub: {
+    id: string;
+    name: string;
+    shortName: string;
+    primaryColor: string;
+    secondaryColor: string;
+  },
+  meta: {
+    fromClubId: string;
+    fromClubName: string;
+    round: number;
+    windowIndex: number;
+    mapCompetition: 'league' | 'cup' | 'ucl';
+    registerCompetitions: ('league' | 'cup' | 'ucl')[];
+  },
 ): Record<string, PlayerSeasonStats> {
   const existing = stats[player.id];
   if (!existing) return stats;
+  const preservedStints = existing.clubStints
+    ? { ...existing.clubStints }
+    : existing.appearances > 0
+      ? synthesizeClubStintsFromEntry(existing, meta.mapCompetition)
+      : undefined;
+  const prevReg = existing.registeredCompetitionsByClub
+    ? { ...existing.registeredCompetitionsByClub }
+    : existing.appearances > 0
+      ? { [existing.teamId]: [meta.mapCompetition] }
+      : {};
+  const mergedReg: Record<string, ('league' | 'cup' | 'ucl')[]> = { ...prevReg };
+  if (meta.registerCompetitions.length > 0) {
+    mergedReg[toClub.id] = Array.from(
+      new Set([...(mergedReg[toClub.id] ?? []), ...meta.registerCompetitions]),
+    );
+  }
+  const prevHistory = existing.transferHistory ?? [];
+  const transferRec = {
+    fromClubId: meta.fromClubId,
+    fromClubName: meta.fromClubName,
+    toClubId: toClub.id,
+    toClubName: toClub.name,
+    round: meta.round,
+    windowIndex: meta.windowIndex,
+  };
   return {
     ...stats,
     [player.id]: {
       ...existing,
-      teamId: club.id,
-      teamName: club.name,
-      teamShortName: club.shortName,
-      teamPrimaryColor: club.primaryColor,
-      teamSecondaryColor: club.secondaryColor,
+      teamId: toClub.id,
+      teamName: toClub.name,
+      teamShortName: toClub.shortName,
+      teamPrimaryColor: toClub.primaryColor,
+      teamSecondaryColor: toClub.secondaryColor,
+      transferHistory: [...prevHistory, transferRec],
+      ...(preservedStints ? { clubStints: preservedStints } : {}),
+      ...(Object.keys(mergedReg).length > 0
+        ? { registeredCompetitionsByClub: mergedReg }
+        : {}),
     },
   };
 }
@@ -1906,13 +2025,74 @@ function executeMpTradePackage(params: {
 
   const humanClub = nextClubs.find((c) => c.id === human.clubId);
   let allPlayerStats = state.allPlayerStats;
+  let cupPlayerStats = state.cupPlayerStats;
+  let uclPlayerStats = state.uclPlayerStats;
+  const winIdx = state.transferWindowIndex ?? 1;
+  const isUclStage = state.stage === 'ucl';
+  const regForHuman: ('league' | 'cup' | 'ucl')[] = isUclStage
+    ? ['ucl']
+    : ['league', ...(state.cup && !state.cup.completed ? (['cup'] as const) : [])];
+  const regForPartner: ('league' | 'cup' | 'ucl')[] = isUclStage
+    ? ['ucl']
+    : ['league', 'cup'];
+
   if (humanClub) {
     for (const inc of incomingPlayers) {
-      allPlayerStats = retagStats(allPlayerStats, inc, humanClub);
+      allPlayerStats = retagStats(allPlayerStats, inc, humanClub, {
+        fromClubId: offer.club.id,
+        fromClubName: offer.club.name,
+        round: state.round,
+        windowIndex: winIdx,
+        mapCompetition: 'league',
+        registerCompetitions: regForHuman,
+      });
+      cupPlayerStats = retagStats(cupPlayerStats, inc, humanClub, {
+        fromClubId: offer.club.id,
+        fromClubName: offer.club.name,
+        round: state.round,
+        windowIndex: winIdx,
+        mapCompetition: 'cup',
+        registerCompetitions: regForHuman,
+      });
+      if (isUclStage) {
+        uclPlayerStats = retagStats(uclPlayerStats, inc, humanClub, {
+          fromClubId: offer.club.id,
+          fromClubName: offer.club.name,
+          round: state.round,
+          windowIndex: winIdx,
+          mapCompetition: 'ucl',
+          registerCompetitions: regForHuman,
+        });
+      }
     }
   }
   for (const sent of sentPlayers) {
-    allPlayerStats = retagStats(allPlayerStats, sent, offer.club);
+    allPlayerStats = retagStats(allPlayerStats, sent, offer.club, {
+      fromClubId: human.clubId,
+      fromClubName: human.profile.name,
+      round: state.round,
+      windowIndex: winIdx,
+      mapCompetition: 'league',
+      registerCompetitions: regForPartner,
+    });
+    cupPlayerStats = retagStats(cupPlayerStats, sent, offer.club, {
+      fromClubId: human.clubId,
+      fromClubName: human.profile.name,
+      round: state.round,
+      windowIndex: winIdx,
+      mapCompetition: 'cup',
+      registerCompetitions: regForPartner,
+    });
+    if (isUclStage) {
+      uclPlayerStats = retagStats(uclPlayerStats, sent, offer.club, {
+        fromClubId: human.clubId,
+        fromClubName: human.profile.name,
+        round: state.round,
+        windowIndex: winIdx,
+        mapCompetition: 'ucl',
+        registerCompetitions: regForPartner,
+      });
+    }
   }
 
   return {
@@ -1923,6 +2103,8 @@ function executeMpTradePackage(params: {
       aiRosters,
       otherLeagues,
       allPlayerStats,
+      cupPlayerStats,
+      uclPlayerStats,
       departedIds: Array.from(
         new Set([...state.departedIds, ...Array.from(moved)]),
       ),
@@ -2161,6 +2343,39 @@ export function submitMpLeagueTrade(params: {
     safeCashOfferM > 0 && nextHs.budget
       ? deductTransferCash(nextHs.budget, safeCashOfferM)
       : nextHs.budget;
+  const adaptationCount =
+    state.stage === 'ucl'
+      ? UCL_TRANSFER_ADAPTATION_MATCHES
+      : REGULAR_TRANSFER_ADAPTATION_MATCHES;
+  const nextAdaptationMatches: Record<string, number> = {
+    ...nextHs.playerAdaptationMatches,
+  };
+  for (const sent of sentPlayers) {
+    delete nextAdaptationMatches[sent.id];
+  }
+  for (const inc of incomingPlayers) {
+    nextAdaptationMatches[inc.id] = adaptationCount;
+  }
+  const nextFocused = (nextHs.focusedDevelopmentPlayerIds ?? []).filter(
+    (id) => !sentIdSet.has(id),
+  );
+  const nextPremonitions = nextHs.awakeningPremonitions
+    ? Object.fromEntries(
+        Object.entries(nextHs.awakeningPremonitions).filter(
+          ([id]) => !sentIdSet.has(id),
+        ),
+      )
+    : undefined;
+  const nextProgress = nextHs.awakeningProgressByPlayerId
+    ? Object.fromEntries(
+        Object.entries(nextHs.awakeningProgressByPlayerId).filter(
+          ([id]) => !sentIdSet.has(id),
+        ),
+      )
+    : undefined;
+  const nextPremonitionAlerts = nextHs.pendingPremonitionAlerts
+    ? nextHs.pendingPremonitionAlerts.filter((a) => !sentIdSet.has(a.playerId))
+    : undefined;
   return {
     squad: traded.squad,
     note,
@@ -2174,6 +2389,24 @@ export function submitMpLeagueTrade(params: {
           offers: markOffer(nextHs, offerId, 'accepted'),
           attemptsLeft: Math.max(0, nextHs.attemptsLeft - 1),
           tradeNote: note,
+          playerAdaptationMatches:
+            Object.keys(nextAdaptationMatches).length > 0
+              ? nextAdaptationMatches
+              : undefined,
+          focusedDevelopmentPlayerIds:
+            nextFocused.length > 0 ? nextFocused : undefined,
+          awakeningPremonitions:
+            nextPremonitions && Object.keys(nextPremonitions).length > 0
+              ? nextPremonitions
+              : undefined,
+          awakeningProgressByPlayerId:
+            nextProgress && Object.keys(nextProgress).length > 0
+              ? nextProgress
+              : undefined,
+          pendingPremonitionAlerts:
+            nextPremonitionAlerts && nextPremonitionAlerts.length > 0
+              ? nextPremonitionAlerts
+              : undefined,
         },
       },
     },
@@ -2268,6 +2501,73 @@ export function dismissMpLeagueAwakeningAlert(
       [clubId]: {
         ...hs,
         pendingAwakeningAlerts: nextAlerts,
+      },
+    },
+  };
+}
+
+export function dismissMpLeaguePremonitionAlert(
+  state: MpLeagueHostState,
+  clubId: string,
+  playerId?: string,
+): MpLeagueHostState {
+  const hs = state.perHuman[clubId];
+  if (!hs?.pendingPremonitionAlerts?.length) return state;
+  const nextAlerts = playerId
+    ? hs.pendingPremonitionAlerts.filter((a) => a.playerId !== playerId)
+    : hs.pendingPremonitionAlerts.slice(1);
+  if (nextAlerts.length === hs.pendingPremonitionAlerts.length) return state;
+  return {
+    ...state,
+    perHuman: {
+      ...state.perHuman,
+      [clubId]: {
+        ...hs,
+        pendingPremonitionAlerts:
+          nextAlerts.length > 0 ? nextAlerts : undefined,
+      },
+    },
+  };
+}
+
+export function toggleMpLeagueFocusedPlayer(
+  state: MpLeagueHostState,
+  squads: Record<string, MpSquadInput>,
+  clubId: string,
+  playerId: string,
+): MpLeagueHostState {
+  const hs = state.perHuman[clubId];
+  const squad = squads[clubId] ?? state.squads[clubId];
+  if (!hs || !squad || !playerId) return state;
+  const current = hs.focusedDevelopmentPlayerIds ?? [];
+  if (current.includes(playerId)) {
+    const next = current.filter((id) => id !== playerId);
+    return {
+      ...state,
+      perHuman: {
+        ...state.perHuman,
+        [clubId]: {
+          ...hs,
+          focusedDevelopmentPlayerIds: next.length > 0 ? next : undefined,
+        },
+      },
+    };
+  }
+  if (current.length >= MAX_FOCUSED_DEVELOPMENT_PLAYERS) return state;
+  const hydrated = hydrateMpSquadWithAwakenings(squad, hs.awakenedPlayers);
+  const player = [...hydrated.starters, ...hydrated.bench].find(
+    (p) => p.id === playerId,
+  );
+  if (!isEligibleForFocusedDevelopment(player, hs.awakenedPlayers)) {
+    return state;
+  }
+  return {
+    ...state,
+    perHuman: {
+      ...state.perHuman,
+      [clubId]: {
+        ...hs,
+        focusedDevelopmentPlayerIds: [...current, playerId],
       },
     },
   };
@@ -2416,7 +2716,10 @@ function stepFinishLeague(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueH
     const squad = hydratedSummarySquads[h.clubId] ?? env.squads[h.clubId];
     squadStats[h.clubId] = squad
       ? [...squad.starters, ...squad.bench]
-          .map((p) => state.allPlayerStats[p.id])
+          .map((p) => {
+            const st = state.allPlayerStats[p.id];
+            return st ? extractClubStintAsSeasonStats(st, h.clubId) : null;
+          })
           .filter((x): x is PlayerSeasonStats => Boolean(x))
       : [];
   }
@@ -3427,6 +3730,11 @@ export function buildMpLeagueLive(
       staffCoach: hs.staffCoach,
       awakenedPlayers: hs.awakenedPlayers,
       pendingAwakeningAlerts: hs.pendingAwakeningAlerts,
+      focusedDevelopmentPlayerIds: hs.focusedDevelopmentPlayerIds,
+      awakeningProgressByPlayerId: hs.awakeningProgressByPlayerId,
+      awakeningPremonitions: hs.awakeningPremonitions,
+      pendingPremonitionAlerts: hs.pendingPremonitionAlerts,
+      playerAdaptationMatches: hs.playerAdaptationMatches,
     };
   }
 

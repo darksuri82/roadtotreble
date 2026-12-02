@@ -25,6 +25,7 @@ import {
   dismissMpLeagueAdaptationAlert,
   dismissMpLeagueAwakeningAlert,
   dismissMpLeagueFfpOpeningNotice,
+  dismissMpLeaguePremonitionAlert,
   endMpLeagueCast,
   getMpCastDurationMs,
   getMpTickerExtraPkMs,
@@ -37,6 +38,7 @@ import {
   runMpLeague,
   skipMpLeagueStaffCoach,
   submitMpLeagueTrade,
+  toggleMpLeagueFocusedPlayer,
 } from '../../../engine/mpLeagueEngine';
 import type { StaffCoachId } from '../../../types/game';
 import type { MpH2HSideInput } from '../../../engine/mpLeagueH2H';
@@ -466,6 +468,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           staffCoachId,
           ffpChemPenalty,
           tacticalHistory,
+          adaptationMatches: hs?.playerAdaptationMatches,
         };
       }
       const rawSquad = squads[clubId];
@@ -481,6 +484,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         staffCoachId,
         ffpChemPenalty,
         tacticalHistory,
+        adaptationMatches: hs?.playerAdaptationMatches,
       };
     };
 
@@ -519,6 +523,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           staffCoachId: hs?.staffCoach?.hiredCoachId ?? null,
           ffpChemPenalty: hs?.budget?.chemPenalty ?? 0,
           tacticalHistory: hs?.tacticalAdaptation?.history,
+          adaptationMatches: hs?.playerAdaptationMatches,
         };
       }
       const offline = !p.onlinePlayerIds.includes(human.playerId);
@@ -783,6 +788,25 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
               ? action.payload.playerId
               : undefined;
           current = dismissMpLeagueAwakeningAlert(current, human.clubId, dismissedPid);
+        } else if (action.kind === 'premonition_dismiss') {
+          const dismissedPid =
+            typeof action.payload.playerId === 'string'
+              ? action.payload.playerId
+              : undefined;
+          current = dismissMpLeaguePremonitionAlert(current, human.clubId, dismissedPid);
+        } else if (action.kind === 'focus_toggle') {
+          const targetPid =
+            typeof action.payload.playerId === 'string'
+              ? action.payload.playerId
+              : '';
+          if (targetPid) {
+            current = toggleMpLeagueFocusedPlayer(
+              current,
+              nextSquads,
+              human.clubId,
+              targetPid,
+            );
+          }
         } else if (action.kind === 'tactics_update') {
           const toIdList = (val: unknown): string[] | undefined =>
             Array.isArray(val) ? val.map(String).filter(Boolean) : undefined;

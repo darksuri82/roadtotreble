@@ -2,22 +2,19 @@ import {
   Activity,
   ArrowLeftRight,
   BookOpen,
-  Briefcase,
   Check,
   Coins,
+  Dumbbell,
   Palette,
   ScrollText,
   Shield,
   ShieldCheck,
   Sparkles,
-  Ticket,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import { loadActiveUserProfile } from '../../utils/clubPresets';
-import { PixelEventSceneBanner } from './PixelEventSceneBanner';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -26,7 +23,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.4 ~ v11.6.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.0 ~ v11.7.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -61,7 +58,7 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1163' | 'v1162' | 'v1161' | 'v1160' | 'v1140';
+type WhatsNewTabId = 'v1170' | 'v1163' | 'v1162' | 'v1161' | 'v1160';
 
 const TABS: Array<{
   id: WhatsNewTabId;
@@ -69,11 +66,11 @@ const TABS: Array<{
   badge: string;
   icon: typeof Shield;
 }> = [
+  { id: 'v1170', label: '🏋️ 멀티리그 훈련장 · 적응기 · NFS', badge: '11.7.0', icon: Dumbbell },
   { id: 'v1163', label: '📖 스토리 훈련장 공명 · 이적 가이드', badge: '11.6.3', icon: BookOpen },
   { id: 'v1162', label: '🛡️ 멀티·스토리 격리 & 핵심 핫픽스', badge: '11.6.2', icon: ShieldCheck },
   { id: 'v1161', label: '📊 점유율·xG 상한 제거 · 실축 곡선', badge: '11.6.1', icon: Activity },
   { id: 'v1160', label: '🎯 밀착 마크 · 선수 판매 · 도트/팝업', badge: '11.6.0', icon: Shield },
-  { id: 'v1140', label: '💼 구단 재정 · 1인 1구단 · 윙백', badge: '11.5.0', icon: Briefcase },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -88,9 +85,8 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1163');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1170');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
-  const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
   const handleClose = () => {
     if (dontShowAgain) {
@@ -187,6 +183,41 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1170' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-teal-400/35 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-teal-400/35 bg-teal-500/12 px-2 py-0.5 text-[10px] font-black text-teal-200">
+                    <Dumbbell className="h-3 w-3 text-teal-300 shrink-0" />
+                    v11.7.0 멀티리그 핵심 코어 시스템 포팅
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.7.0
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  2~4인 공유 멀티리그에도 훈련장 2슬롯 · ⚡꿈틀 · 적응기 · 구단별 스탯 분리 · 🔒 NFS UI 완전 적용!
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-teal-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-teal-200">1. 멀티리그 훈련장 2슬롯 &amp; ⚡꿈틀 전조</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 스쿼드·전술 모달에 <strong className="text-white">[피치·전술 ↔ 훈련장]</strong> 탭을 추가해 OVR 89 이하 현역 최대 2명을 집중 육성할 수 있습니다.<br />
+                      • 숙련도 100% 도달 시 <strong className="text-cyan-200">⚡꿈틀 전조 팝업</strong>이 열리고, 결정적 활약 시 영구 각성이 호스트·게스트 전원에게 동기화됩니다.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-sky-200">2. 신규 영입 적응기 · 🔒 NFS UI · 구단별 스탯 분리</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 시즌 중 영입 선수는 <strong className="text-white">리그 3경기 / UCL 2경기</strong> 적응기가 적용되어 리그·컵·UCL·친구 맞대결 케미에 반영됩니다.<br />
+                      • 이적시장 상대 에이스에 <strong className="text-rose-200">🔒 판매불가(NFS)</strong> 잠금 UI를 표시하고, 이적 시 이전 구단 기록을 <strong className="text-white">clubStints</strong>로 엄격 분리했습니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1163' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-sky-400/35 bg-[#0d1421] p-4 space-y-3">
@@ -195,8 +226,8 @@ export function WhatsNewModal({
                     <BookOpen className="h-3 w-3 text-sky-300 shrink-0" />
                     v11.6.3 스토리 모드 훈련장 공명 조화 &amp; 이적 가이드 정합화
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.6.3
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.6.3
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
@@ -363,152 +394,6 @@ export function WhatsNewModal({
                     훈련장 360px 고밀도 도트 배너와 뉴스·경영 씬 디테일을 보강하고, 전술 파훼·감독 이벤트·각성 팝업을 깔끔한 다크 슬레이트 프레임으로 통일했습니다. 업데이트 안내 팝업은 최신 <strong className="text-white">5개 패치</strong>만 유지해 한눈에 보기 쉽도록 정리했습니다.
                   </p>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1140' && (
-            <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border border-emerald-400/40 bg-gradient-to-b from-emerald-950/30 via-[#0c121e] to-[#0a0f18] p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.5.0 선수 중복 근본 차단 · 감독 특성 밸런스 · 윙백 풀 확충
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.5.0
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-rose-200">• 선수 1인 1구단:</strong> 매각한 선수가 원소속 구단에 다시 생기던 복제 버그 근본 수정 + 기존 세이브 자동 정리
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-sky-200">• 이적 뉴스 시점:</strong> 오프시즌 이적 기사는 개막 2라운드까지 한 번만, 시즌 중반 재등장 차단
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-amber-200">• 각성은 우리 팀 전용:</strong> 붉은 불꽃은 내가 키운 선수만, 타 구단은 드문 <strong className="text-white">폭풍 성장</strong>(시즌 최대 4명)
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-cyan-200">• 토탈 풋볼 개편:</strong> 전술 노출 -38% · 파훼 피해 -40% · 포지션 페널티 0 / -1 / -4, 중원 지배자·하프타임 마법사·언더독 킬러 상향
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-emerald-200">• 윙백·측면 미드필더 확충:</strong> LWB·RWB·LM·RM 주포지션 선수 약 2배, 96구단 전부 보유
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-violet-200">• 교체 카드의 귀재:</strong> 스킵·자동진행에서도 55&apos;부터 조기 투입, 교체 선수 득점·도움 관여 강화
-                  </div>
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/25 p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/18 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.4.3 2D 시뮬레이션 GOAL 표시 · 득점 동기화 완전 수정
-                  </span>
-                  <span className="rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    v11.4.3
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  2D 라이브 중계 중 터치라인 지시(잠그기/올인/1:1 마크)·라이브 교체나 막판 극장골 구간에서 <strong className="text-amber-200">GOAL 표시가 뜨고도 점수가 안 오르던 동기화 버그</strong>를 안정 이벤트 키·진행 중 하이라이트 보호·유령 디렉터 차단으로 근본 해결했습니다.
-                </p>
-              </div>
-              <div className="overflow-hidden rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/18 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                    <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
-                    v11.4.2 에이스 기준 · 선수 중복 차단 · 컵/UCL 뉴스 &amp; 재정 테두리
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.4.2
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300 leading-relaxed">
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-emerald-200">• 결산 에이스 판정 개편:</strong> 1~2경기 반짝 평점 제외, 출전 경기수·누적 스탯(골·도움·클린시트·MOM)·평점을 종합 선정
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-rose-200">• 하이재킹·다중이적 중복 차단:</strong> 포기 시 원 구단·역제안·UCL 로스터에서 즉시 제거 + 구 세이브 중복 자동 치유
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-sky-200">• 컵·UCL 결승 &amp; 시기 적합 뉴스:</strong> UCL 토너먼트/결승·컵 강호 격파 집중 보도, 시기별 문구 정리 + 깔끔한 경영/매진 도트 2씬
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019]/90 p-2.5">
-                    <strong className="text-amber-200">• 재정(돈) 팝업 테두리 구분:</strong> 구단 경영·FFP·현금 맞불 팝업을 골드/앰버 테두리로 기자회견·라커룸과 명확히 분리
-                  </div>
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-emerald-400/45 bg-gradient-to-b from-emerald-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-emerald-950/20 p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                    <Shield className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.4.1 세이브 용량 대폭 경량화 &amp; 새로고침 롤백 방지 강화
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.4.1
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  시즌 후반·UCL·2~3시즌 왕조에서 브라우저 저장 용량 한도(5MB) 초과로 저장이 누락되어 새로고침 시 직전 라운드로 되돌아가던 오류를 수정했습니다. 타 구단 중복 통계·타 리그 컵 데이터를 대폭 압축하고 <strong className="text-emerald-200">3단계 초경량 긴급 폴백</strong>을 추가해 명예의 전당·스토리 세이브와 공존해도 안정적으로 즉시 저장됩니다.
-                </p>
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/30 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-amber-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                    <Briefcase className="h-3 w-3 text-amber-300 shrink-0" />
-                    v11.4.0 구단 재정 경제 대개편 · 티켓 흥행 · 스폰서 경영 15종
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.4.0
-                  </span>
-                </div>
-                <PixelEventSceneBanner
-                  sceneId="commercial_boardroom"
-                  userClub={activeProfile.clubProfile}
-                  managerAvatar={activeProfile.managerAvatar}
-                  managerName={activeProfile.managerName}
-                />
-                <p className="text-[11.5px] text-slate-300 leading-relaxed">
-                  3시즌 왕조 오프시즌에서 재계약·매각·여름 영입을 전략적으로 고민할 수 있도록 <strong className="text-amber-200">대회 상금 상향</strong>, <strong className="text-emerald-200">티켓·관중 흥행 수익</strong>, <strong className="text-sky-200">스폰서·경영 선택지 15종(시즌 종료 후 이연 정산)</strong>의 3대 수익 축을 구축했습니다.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
-                <div className="rounded-xl border border-emerald-500/30 bg-[#0d1420] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
-                    <Coins className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <span>1. 대회 상금 &amp; 정산 균형</span>
-                  </div>
-                  <p>
-                    리그 우승(€218M)·자국 컵(€48M)·UCL 리그 페이즈 승/무/순위 보너스 + 우승(€105M) 상금을 현실화해 성적 보상이 확실히 체감되도록 조정했습니다.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-amber-500/30 bg-[#0d1420] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
-                    <Ticket className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                    <span>2. 티켓·관중 수익 &amp; 팬심</span>
-                  </div>
-                  <p>
-                    빅매치·컵/UCL 홈 경기·화끈한 다득점·슈퍼스타·각성 활약에 따라 €10~40M 차등 정산! 단 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 뉴스와 함께 소폭 감액됩니다.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-sky-500/30 bg-[#0d1420] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
-                    <Briefcase className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                    <span>3. 경영 팝업 15종 &amp; 도트 8씬</span>
-                  </div>
-                  <p>
-                    기존 이벤트 비율 일부(시즌당 2~4회)를 대체해 피로도 없이 등장하며, 손익은 시즌 중 이적시장에 섞이지 않고 오프시즌 Step 2에 일괄 정산됩니다.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-800 bg-[#0d131d] p-3 text-[11px] text-slate-300 leading-relaxed space-y-1">
-                <div className="font-extrabold text-white">📰 뉴스·해축 커뮤·팀 스토리 문장 대폭 다양화</div>
-                <p>
-                  매진 행렬·암표 폭등·관중석 빈자리·스폰서 대박/적자·&ldquo;철의 포백 수비라인 붕괴&rdquo;·&ldquo;환상의 공격 라인 해체&rdquo; 등 실제 축구 커뮤니티·스포츠지 어투의 신규 기사와 대승·패배·일반 경기·팀 스토리 문장 풀을 대폭 확장했습니다. (스토리 모드·멀티플레이 완전 격리)
-                </p>
               </div>
             </div>
           )}

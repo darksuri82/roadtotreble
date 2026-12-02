@@ -155,6 +155,8 @@ export type MpLeagueActionKind =
   | 'ffp_notice_dismiss'
   | 'adaptation_dismiss'
   | 'awakening_dismiss'
+  | 'premonition_dismiss'
+  | 'focus_toggle'
   | 'tactics_update';
 
 export interface MpLeagueActionRow {
@@ -269,6 +271,13 @@ export interface MpHumanSeasonState {
   staffCoach?: import('./game').StaffCoachState;
   awakenedPlayers?: Record<string, import('./player').PlayerAwakeningRecord>;
   pendingAwakeningAlerts?: import('./game').AwakeningAlertItem[];
+  focusedDevelopmentPlayerIds?: string[];
+  awakeningProgressByPlayerId?: Record<string, number>;
+  awakeningPremonitions?: Record<string, import('./game').AwakeningPremonitionRecord>;
+  pendingPremonitionAlerts?: import('./game').AwakeningPremonitionAlertItem[];
+  playerAdaptationMatches?: Record<string, number>;
+  /** Host-only previous match G+A player IDs for consecutive-GA premonition ignition */
+  lastMatchGaPlayerIds?: string[];
 }
 
 export interface MpCastMatch {
@@ -436,6 +445,11 @@ export interface MpHumanLive {
   staffCoach?: import('./game').StaffCoachState;
   awakenedPlayers?: Record<string, import('./player').PlayerAwakeningRecord>;
   pendingAwakeningAlerts?: import('./game').AwakeningAlertItem[];
+  focusedDevelopmentPlayerIds?: string[];
+  awakeningProgressByPlayerId?: Record<string, number>;
+  awakeningPremonitions?: Record<string, import('./game').AwakeningPremonitionRecord>;
+  pendingPremonitionAlerts?: import('./game').AwakeningPremonitionAlertItem[];
+  playerAdaptationMatches?: Record<string, number>;
 }
 
 export interface MpDraftLive {

@@ -60,6 +60,7 @@ import type { Player } from '../../../types/player';
 import type { UclKnockoutStage } from '../../../types/ucl';
 import { resolvePlayerById } from '../../../utils/playerLookup';
 import { AwakeningCelebrationModal } from '../../common/AwakeningCelebrationModal';
+import { AwakeningPremonitionModal } from '../../common/AwakeningPremonitionModal';
 import { ClubSquadModal } from '../../common/ClubSquadModal';
 import { FfpOpeningNoticeModal } from '../../common/FfpOpeningNoticeModal';
 import { InfoHelpButton } from '../../common/InfoHelpButton';
@@ -191,6 +192,8 @@ interface MpLeagueDashboardProps {
   onDismissFfpNotice?: () => void;
   onDismissAdaptationAlert?: () => void;
   onDismissAwakeningAlert?: (playerId?: string) => void;
+  onDismissPremonitionAlert?: (playerId?: string) => void;
+  onToggleFocusedPlayer?: (playerId: string) => void;
   onSetAutoMs: (ms: number) => void;
   onForceResume: () => void;
   onLeaveRoom: () => void;
@@ -414,6 +417,8 @@ export function MpLeagueDashboard({
   onDismissFfpNotice,
   onDismissAdaptationAlert,
   onDismissAwakeningAlert,
+  onDismissPremonitionAlert,
+  onToggleFocusedPlayer,
   onSetAutoMs,
   onForceResume,
   onLeaveRoom,
@@ -426,6 +431,7 @@ export function MpLeagueDashboard({
   const [summaryReviewOpen, setSummaryReviewOpen] = useState(false);
   const [showPastUclRound, setShowPastUclRound] = useState(false);
   const [dismissedAwakeningKeys, setDismissedAwakeningKeys] = useState<string[]>([]);
+  const [dismissedPremonitionKeys, setDismissedPremonitionKeys] = useState<string[]>([]);
   const [dismissedFfpKeys, setDismissedFfpKeys] = useState<string[]>([]);
   const [dismissedAdaptationKeys, setDismissedAdaptationKeys] = useState<string[]>([]);
   const [castLive, setCastLive] = useState<{
@@ -561,10 +567,11 @@ export function MpLeagueDashboard({
             {
               staffCoachId: hiredStaffCoachId,
               ffpChemPenalty,
+              adaptationMatches: mine?.playerAdaptationMatches,
             },
           )
         : null,
-    [mySquad, hiredStaffCoachId, ffpChemPenalty],
+    [mySquad, hiredStaffCoachId, ffpChemPenalty, mine?.playerAdaptationMatches],
   );
   const ratings = useMemo(
     () =>
@@ -886,6 +893,28 @@ export function MpLeagueDashboard({
     dismissedAwakeningKeys,
   ]);
 
+  // 1-time Premonition popup guard per (roomCode, seasonKey, clubId, playerId)
+  const visiblePremonitionEntry = useMemo(() => {
+    if (!mine?.pendingPremonitionAlerts?.length || !myClubId) return null;
+    for (const alert of mine.pendingPremonitionAlerts) {
+      const seenKey = `${roomCode}:${live.seasonKey}:${myClubId}:premonition:${alert.playerId}`;
+      if (
+        dismissedPremonitionKeys.includes(seenKey) ||
+        hasMpPopupBeenSeen(seenKey)
+      ) {
+        continue;
+      }
+      return { alert, seenKey };
+    }
+    return null;
+  }, [
+    mine?.pendingPremonitionAlerts,
+    myClubId,
+    roomCode,
+    live.seasonKey,
+    dismissedPremonitionKeys,
+  ]);
+
   // Optimistic tactical adaptation alert guard
   const pendingAdaptation = mine?.tacticalAdaptation?.pendingAlert ?? null;
   const adaptationAlertKey = pendingAdaptation
@@ -918,6 +947,16 @@ export function MpLeagueDashboard({
     onDismissAwakeningAlert?.(alert.playerId);
   }, [visibleAwakeningEntry, onDismissAwakeningAlert]);
 
+  const handleDismissPremonition = useCallback(() => {
+    if (!visiblePremonitionEntry) return;
+    const { alert, seenKey } = visiblePremonitionEntry;
+    markMpPopupSeen(seenKey);
+    setDismissedPremonitionKeys((prev) =>
+      prev.includes(seenKey) ? prev : [...prev, seenKey],
+    );
+    onDismissPremonitionAlert?.(alert.playerId);
+  }, [visiblePremonitionEntry, onDismissPremonitionAlert]);
+
   const handleDismissAdaptation = useCallback(() => {
     if (visibleAdaptationEntry) {
       const k = visibleAdaptationEntry.key;
@@ -935,6 +974,7 @@ export function MpLeagueDashboard({
     popupsAllowed &&
       !visibleFfpNotice &&
       !visibleAwakeningEntry &&
+      !visiblePremonitionEntry &&
       !showTransfer &&
       !visibleEvent &&
       !showResolution &&
@@ -953,6 +993,7 @@ export function MpLeagueDashboard({
       popupsAllowed &&
       !visibleFfpNotice &&
       !visibleAwakeningEntry &&
+      !visiblePremonitionEntry &&
       !showCupChampion &&
       !cupPending) ||
       summaryReviewOpen) &&
@@ -962,6 +1003,7 @@ export function MpLeagueDashboard({
     popupsAllowed &&
       !visibleFfpNotice &&
       !visibleAwakeningEntry &&
+      !visiblePremonitionEntry &&
       !showSummary &&
       !showCupChampion &&
       !cupPending &&
@@ -975,6 +1017,7 @@ export function MpLeagueDashboard({
     popupsAllowed &&
       !visibleFfpNotice &&
       !visibleAwakeningEntry &&
+      !visiblePremonitionEntry &&
       !showSummary &&
       !showCupChampion &&
       !cupPending &&
@@ -1012,6 +1055,7 @@ export function MpLeagueDashboard({
     | 'lp_ticker'
     | 'ffp_notice'
     | 'awakening'
+    | 'premonition'
     | 'cup_champ'
     | 'summary'
     | 'lp_table'
@@ -1032,6 +1076,7 @@ export function MpLeagueDashboard({
     if (!popupsAllowed) return null;
     if (visibleFfpNotice) return 'ffp_notice';
     if (visibleAwakeningEntry) return 'awakening';
+    if (visiblePremonitionEntry) return 'premonition';
     if (showCupChampion) return 'cup_champ';
     if (cupPending) return null;
     if (showSummary) return 'summary';
@@ -2319,6 +2364,15 @@ export function MpLeagueDashboard({
           ffpChemPenalty={ffpChemPenalty}
           tacticalHistory={mine?.tacticalAdaptation?.history}
           conditions={mine?.conditions ?? {}}
+          userClub={myHuman?.profile}
+          managerName={myHuman?.nickname}
+          managerAvatar={myHuman?.avatar}
+          focusedPlayerIds={mine?.focusedDevelopmentPlayerIds}
+          awakeningProgressByPlayerId={mine?.awakeningProgressByPlayerId}
+          awakeningPremonitions={mine?.awakeningPremonitions}
+          awakenedPlayers={mine?.awakenedPlayers}
+          playerAdaptationMatches={mine?.playerAdaptationMatches}
+          onToggleFocusedPlayer={onToggleFocusedPlayer}
           onSave={onSaveSquad}
           onClose={onCloseEditor}
         />
@@ -2453,6 +2507,9 @@ export function MpLeagueDashboard({
             managerTraitId={mySquad.managerTraitId}
             staffCoachId={hiredStaffCoachId}
             ffpChemPenalty={ffpChemPenalty}
+            focusedPlayerIds={mine.focusedDevelopmentPlayerIds}
+            awakeningPremonitions={mine.awakeningPremonitions}
+            playerAdaptationMatches={mine.playerAdaptationMatches}
             myRank={myRank}
             leagueSize={live.standings.length || 20}
             conditionMap={mine.conditions}
@@ -2483,6 +2540,13 @@ export function MpLeagueDashboard({
         <AwakeningCelebrationModal
           alert={visibleAwakeningEntry.alert}
           onDismiss={handleDismissAwakening}
+        />
+      )}
+
+      {activeOverlayModal === 'premonition' && visiblePremonitionEntry && (
+        <AwakeningPremonitionModal
+          alert={visiblePremonitionEntry.alert}
+          onDismiss={handleDismissPremonition}
         />
       )}
 

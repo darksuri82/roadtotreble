@@ -1477,10 +1477,9 @@ export function SystemGuideContent({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
-                <div className="font-bold text-white">공유 시즌 · 방장 권위형</div>
+                <div className="font-bold text-white">공유 시즌 · 방장 권위형 · 최신 코어 반영</div>
                 <div className="mt-0.5 text-slate-400">
-                  균등 순환 룰렛 드래프트 · 전 경기 맞대결 2배속 고정(4인 리그는 2차전 2D 집중, 1차전 자동 경기 포함 각성·코치·FFP·자동교체 동일 적용) ·
-                  싱글 세이브와 완전 격리
+                  균등 순환 룰렛 드래프트 · 훈련장 2슬롯 집중 육성 &amp; ⚡꿈틀 전조 · 신규 영입 적응기(리그 3G/UCL 2G) · 이적시장 🔒 NFS 잠금 &amp; 구단별 스탯 분리(`clubStints`) · 전 경기 맞대결 2배속 고정 · 싱글 세이브와 완전 격리
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">

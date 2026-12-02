@@ -198,7 +198,11 @@ function MpLeagueH2HInner({
         current?.tactic ?? 'balanced',
         traitId,
         undefined,
-        { staffCoachId: viewStaffCoachId, ffpChemPenalty: viewFfpChemPenalty },
+        {
+          staffCoachId: viewStaffCoachId,
+          ffpChemPenalty: viewFfpChemPenalty,
+          adaptationMatches: viewLive?.playerAdaptationMatches,
+        },
       ),
     [
       current?.formation,
@@ -207,6 +211,7 @@ function MpLeagueH2HInner({
       traitId,
       viewStaffCoachId,
       viewFfpChemPenalty,
+      viewLive?.playerAdaptationMatches,
     ],
   );
 

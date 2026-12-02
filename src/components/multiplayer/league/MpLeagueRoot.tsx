@@ -551,6 +551,8 @@ export function MpLeagueRoot({
     async (kind: MpLeagueActionKind, payload: Record<string, unknown>) => {
       const isDismissOnly =
         kind === 'awakening_dismiss' ||
+        kind === 'premonition_dismiss' ||
+        kind === 'focus_toggle' ||
         kind === 'ffp_notice_dismiss' ||
         kind === 'adaptation_dismiss';
       if (!isDismissOnly) setPendingActionId('sending');
@@ -850,6 +852,15 @@ export function MpLeagueRoot({
           'awakening_dismiss',
           awakenedPlayerId ? { playerId: awakenedPlayerId } : {},
         )
+      }
+      onDismissPremonitionAlert={(premonitionPlayerId) =>
+        void sendAction(
+          'premonition_dismiss',
+          premonitionPlayerId ? { playerId: premonitionPlayerId } : {},
+        )
+      }
+      onToggleFocusedPlayer={(targetPlayerId) =>
+        void sendAction('focus_toggle', { playerId: targetPlayerId })
       }
       onSetAutoMs={host.setAutoMs}
       onForceResume={host.forceResume}

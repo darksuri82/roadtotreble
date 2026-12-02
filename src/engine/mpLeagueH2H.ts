@@ -36,6 +36,7 @@ export interface MpH2HSideInput {
   teamMorale: number;
   staffCoachId?: StaffCoachId | null;
   ffpChemPenalty?: number;
+  adaptationMatches?: Record<string, number>;
   tacticalHistory?: readonly TacticalHistoryEntry[];
 }
 
@@ -66,6 +67,7 @@ export function sideFromSubmission(
   options?: {
     staffCoachId?: StaffCoachId | null;
     ffpChemPenalty?: number;
+    adaptationMatches?: Record<string, number>;
     tacticalHistory?: readonly TacticalHistoryEntry[];
   },
 ): MpH2HSideInput {
@@ -78,6 +80,7 @@ export function sideFromSubmission(
     teamMorale,
     staffCoachId: options?.staffCoachId ?? null,
     ffpChemPenalty: options?.ffpChemPenalty ?? 0,
+    adaptationMatches: options?.adaptationMatches,
     tacticalHistory: options?.tacticalHistory,
   };
 }
@@ -89,11 +92,16 @@ function buildClub(
   tactic: TacticId,
   starters: Player[],
   traitId: ManagerTraitId,
-  options?: { staffCoachId?: StaffCoachId | null; ffpChemPenalty?: number },
+  options?: {
+    staffCoachId?: StaffCoachId | null;
+    ffpChemPenalty?: number;
+    adaptationMatches?: Record<string, number>;
+  },
 ): Club {
   const chem = calculateChemistry(formation, starters, tactic, traitId, undefined, {
     staffCoachId: options?.staffCoachId ?? null,
     ffpChemPenalty: options?.ffpChemPenalty ?? 0,
+    adaptationMatches: options?.adaptationMatches,
   });
   const ratings = calculateTeamRatings(
     formation,
@@ -135,6 +143,7 @@ function buildCtx(params: {
   competition: 'league' | 'cup' | 'ucl';
   staffCoachId?: StaffCoachId | null;
   ffpChemPenalty?: number;
+  adaptationMatches?: Record<string, number>;
   tacticalHistory?: readonly TacticalHistoryEntry[];
   halftimeAdjusted?: boolean;
   halftimeSubsMade?: number;
@@ -151,6 +160,7 @@ function buildCtx(params: {
     {
       staffCoachId: params.staffCoachId ?? null,
       ffpChemPenalty: params.ffpChemPenalty ?? 0,
+      adaptationMatches: params.adaptationMatches,
     },
   );
   const ratings = calculateTeamRatings(
@@ -230,7 +240,11 @@ function prepareSide(side: MpH2HSideInput, conditions: PlayerConditionMap): Prep
       side.tactic,
       eff,
       side.human.managerTraitId,
-      { staffCoachId: side.staffCoachId, ffpChemPenalty: side.ffpChemPenalty },
+      {
+        staffCoachId: side.staffCoachId,
+        ffpChemPenalty: side.ffpChemPenalty,
+        adaptationMatches: side.adaptationMatches,
+      },
     ),
   };
 }
@@ -274,6 +288,7 @@ export function kickoffMpH2H(params: {
       competition,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
+      adaptationMatches: home.adaptationMatches,
       tacticalHistory: home.tacticalHistory,
     }),
     opponentUserContext: buildCtx({
@@ -286,6 +301,7 @@ export function kickoffMpH2H(params: {
       competition,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
+      adaptationMatches: away.adaptationMatches,
       tacticalHistory: away.tacticalHistory,
     }),
     rng: params.rng,
@@ -362,6 +378,7 @@ export function secondHalfMpH2H(params: {
       competition,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
+      adaptationMatches: home.adaptationMatches,
       tacticalHistory: home.tacticalHistory,
       halftimeAdjusted:
         home.tactic !== match.hostTactic ||
@@ -382,6 +399,7 @@ export function secondHalfMpH2H(params: {
       competition,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
+      adaptationMatches: away.adaptationMatches,
       tacticalHistory: away.tacticalHistory,
       halftimeAdjusted:
         away.tactic !== match.guestTactic ||
@@ -466,6 +484,7 @@ function etContexts(params: {
       competition,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
+      adaptationMatches: home.adaptationMatches,
       tacticalHistory: home.tacticalHistory,
       halftimeAdjusted: true,
       halftimeSubsMade: match.hostHalftimeSubIds.length + params.homeEtSubCount,
@@ -482,6 +501,7 @@ function etContexts(params: {
       competition,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
+      adaptationMatches: away.adaptationMatches,
       tacticalHistory: away.tacticalHistory,
       halftimeAdjusted: true,
       halftimeSubsMade: match.guestHalftimeSubIds.length + params.awayEtSubCount,
@@ -638,6 +658,7 @@ export function buildMpH2HClubs(
     {
       staffCoach?: { hiredCoachId?: StaffCoachId | null } | null;
       budget?: { chemPenalty?: number } | null;
+      playerAdaptationMatches?: Record<string, number>;
     }
   >,
 ): Record<string, Club> {
@@ -656,6 +677,7 @@ export function buildMpH2HClubs(
       {
         staffCoachId: hClub?.staffCoach?.hiredCoachId ?? null,
         ffpChemPenalty: hClub?.budget?.chemPenalty ?? 0,
+        adaptationMatches: hClub?.playerAdaptationMatches,
       },
     );
   }
@@ -671,6 +693,7 @@ export function buildMpH2HClubs(
       {
         staffCoachId: aClub?.staffCoach?.hiredCoachId ?? null,
         ffpChemPenalty: aClub?.budget?.chemPenalty ?? 0,
+        adaptationMatches: aClub?.playerAdaptationMatches,
       },
     );
   }

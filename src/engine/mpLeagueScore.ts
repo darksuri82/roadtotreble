@@ -19,6 +19,7 @@ import { computeGlobalSeasonAwards } from './awardsEngine';
 import { calculateChemistry, calculateTeamRatings } from './chemistryEngine';
 import { getUserCupResultLabel } from './cupEngine';
 import { computeSeasonScore, computeUserSeasonManagerRating } from './legacyEngine';
+import { extractClubStintAsSeasonStats } from './standingsEngine';
 import { evaluateTeamTacticalProfile } from './unifiedTacticsEngine';
 import { getUserUclResultLabel } from './uclEngine';
 
@@ -347,7 +348,11 @@ export function finalizeMpLeagueSeason(
     const sq = hydratedFinalSquads[h.clubId] ?? rawSq;
     squadStats[h.clubId] = sq
       ? [...sq.starters, ...sq.bench]
-          .map((p) => combinedStats[p.id])
+          .map((p) => {
+            const st = combinedStats[p.id];
+            if (!st) return null;
+            return extractClubStintAsSeasonStats(st, h.clubId);
+          })
           .filter((x): x is PlayerSeasonStats => Boolean(x))
       : [];
   }

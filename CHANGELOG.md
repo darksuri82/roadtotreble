@@ -5,6 +5,23 @@
 
 ---
 
+## v11.7.0 — 멀티리그 핵심 코어 시스템 포팅 (훈련장 2슬롯 · ⚡꿈틀 · 적응기 · clubStints · NFS UI)
+
+- **1. 멀티리그 전용 훈련장 2슬롯 집중 육성 & ⚡꿈틀 전조 포팅 (`types/mpLeague.ts`, `mpLeagueEngine.ts`, `useMpLeagueHost.ts`, `MpLeagueRoot.tsx`, `MpLeagueSquadEditor.tsx`, `MpLeagueDashboard.tsx`, `TrainingGroundTab.tsx`, `PlayerDetailModal.tsx`)**:
+  - 호스트 상태(`MpHumanSeasonState`) 및 실시간 동기화(`MpHumanLive`)에 `focusedDevelopmentPlayerIds`, `awakeningProgressByPlayerId`, `awakeningPremonitions`, `pendingPremonitionAlerts` 추가, `focus_toggle` · `premonition_dismiss` 호스트 권위 액션 신설.
+  - `applyPostHumanMatch`에서 `evaluatePostMatchAwakening`에 집중 육성·전조·숙련도·MOM·강팀전·연속 공격포인트(`lastMatchGaPlayerIds`)·`seasonNumber: 1`을 완전 연동.
+  - `MpLeagueSquadEditor`에 `[피치·전술 ↔ 훈련장 (N/2)]` 탭 전환과 `TrainingGroundTab(isMultiplayer)`을 추가하고, `MpLeagueDashboard` 오버레이 큐에 `AwakeningPremonitionModal`을 연동.
+- **2. 신규 영입 적응기 & 이적시장 🔒 NFS(판매 불가) UI 반영 (`mpLeagueEngine.ts`, `mpLeagueH2H.ts`, `MpLeagueTransferModal.tsx`, `MpLeagueH2HView.tsx`, `PlayerDetailModal.tsx`)**:
+  - `submitMpLeagueTrade` 성사 시 영입 선수에게 적응기(정규 리그 `3경기` / UCL `2경기`)를 부여하고 방출 선수의 육성·전조·적응기 잔여 상태를 자동 정리. `applyPostHumanMatch`에서 출전 선수(`minutes > 0`) 적응기를 1경기씩 차감.
+  - 리그·컵·UCL(`buildHumanMatchSetup`)·4인 1차전 자동 맞대결·라이브 H2H(`mpLeagueH2H.ts`, `useMpLeagueHost.ts`, `MpLeagueH2HView.tsx`) 및 대시보드/전술실/이적시장 케미스트리 계산과 피치/상세 카드에 적응기 실시간 반영.
+  - `MpLeagueTransferModal` 상대 구단 피치·벤치·목록 UI에 `isCoreAceNfs` 잠금(`🔒 판매불가 / NFS`) 배지·사유 툴팁·선택 차단 가드 추가.
+- **3. 구단별 `clubStints` 스탯 분리 & 문서·테스트 동기화 (`mpLeagueEngine.ts`, `mpLeagueScore.ts`, `patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `PROJECT_HANDOFF.md`, `v1170MpLeagueCorePort.test.ts`)**:
+  - `executeMpTradePackage`의 `retagStats`가 리그·컵·UCL 이적 시 `synthesizeClubStintsFromEntry`로 이전 구단 기록을 보존하고 `transferHistory`·`registeredCompetitionsByClub`을 기록.
+  - `stepFinishLeague`(`summary.squadStats`)와 `finalizeMpLeagueSeason`(`final.squadStats`)이 `extractClubStintAsSeasonStats(st, h.clubId)`로 해당 친구 구단 소속 구간만 엄격 집계.
+  - `WhatsNewModal` 최근 5개 롤링 유지(`v11.6.0 ~ v11.7.0`, `v11.4~11.5` 탭 자동 정리) 및 회귀 테스트 `v1170MpLeagueCorePort.test.ts` 추가.
+
+---
+
 ## v11.6.3 — 스토리 모드 훈련장·집중 육성 공명 조화 & 이적시장 가이드 정합화
 
 - **1. 스토리 모드 개막 시 훈련장 핵심 육성 선수 자동 배치 (`storyModeEngine.ts`, `GameContext.tsx`)**:
