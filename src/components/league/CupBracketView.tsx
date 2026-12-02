@@ -31,7 +31,7 @@ function CupNodeCard({
 }) {
   if (!node) {
     return (
-      <div className="flex h-[58px] w-[188px] items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-3 text-[11px] font-medium text-slate-600">
+      <div className="flex h-[58px] w-[188px] items-center justify-center rounded-md border border-dashed border-line px-3 text-[11px] font-medium text-slate-600">
         {placeholderLabel}
       </div>
     );
@@ -59,12 +59,12 @@ function CupNodeCard({
       {/* Home Row */}
       <div
         className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] ${
-          homeWon ? 'bg-slate-800/60 font-bold text-white' : 'text-slate-300'
+          homeWon ? 'bg-white/[0.05] font-bold text-white' : 'text-slate-300'
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/15"
+            className="h-2 w-2 shrink-0 rounded-full border border-white/15"
             style={{ backgroundColor: home?.primaryColor ?? '#64748b' }}
           />
           <span
@@ -82,8 +82,8 @@ function CupNodeCard({
           </span>
         </div>
         <span
-          className={`w-4 shrink-0 text-right font-mono text-xs font-bold tabular-nums ${
-            homeWon ? 'text-amber-300' : 'text-slate-300'
+          className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
+            homeWon ? 'text-white' : 'text-slate-400'
           }`}
         >
           {node.played && node.result ? node.result.homeGoals : '-'}
@@ -91,9 +91,9 @@ function CupNodeCard({
       </div>
 
       {/* Divider + Optional PK/ET badge */}
-      <div className="relative h-px bg-slate-800/90">
+      <div className="relative h-px bg-line">
         {badge && (
-          <span className="absolute right-2 -top-2 rounded bg-slate-950/95 px-1.5 py-px text-[9px] font-bold text-amber-300 ring-1 ring-slate-700/80">
+          <span className="absolute right-2 -top-2 whitespace-nowrap rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-purple-300 ring-1 ring-line">
             {badge}
           </span>
         )}
@@ -102,12 +102,12 @@ function CupNodeCard({
       {/* Away Row */}
       <div
         className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] ${
-          awayWon ? 'bg-slate-800/60 font-bold text-white' : 'text-slate-300'
+          awayWon ? 'bg-white/[0.05] font-bold text-white' : 'text-slate-300'
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/15"
+            className="h-2 w-2 shrink-0 rounded-full border border-white/15"
             style={{ backgroundColor: away?.primaryColor ?? '#64748b' }}
           />
           <span
@@ -125,8 +125,8 @@ function CupNodeCard({
           </span>
         </div>
         <span
-          className={`w-4 shrink-0 text-right font-mono text-xs font-bold tabular-nums ${
-            awayWon ? 'text-amber-300' : 'text-slate-300'
+          className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
+            awayWon ? 'text-white' : 'text-slate-400'
           }`}
         >
           {node.played && node.result ? node.result.awayGoals : '-'}
@@ -135,11 +135,9 @@ function CupNodeCard({
     </>
   );
 
-  const boxClass = `w-[188px] overflow-hidden rounded-xl border text-left transition ${
-    involvesUser
-      ? 'border-emerald-500/55 bg-[#101e1c] shadow-sm shadow-emerald-500/10'
-      : 'border-slate-800 bg-[#121923]'
-  } ${clickable ? 'hover:border-amber-400/70 hover:brightness-110 cursor-pointer' : ''}`;
+  const boxClass = `w-[188px] overflow-hidden rounded-md border bg-raised text-left transition-colors duration-150 ${
+    involvesUser ? 'border-emerald-500/45' : 'border-line'
+  } ${clickable ? 'hover:border-line-strong hover:bg-hover cursor-pointer' : ''}`;
 
   if (clickable && node.result && onSelectMatch) {
     return (
@@ -221,22 +219,16 @@ export function CupBracketView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15"
-            style={{ backgroundColor: `${cup.meta.accentColor}22` }}
-          >
-            <Trophy className="h-5 w-5" style={{ color: cup.meta.accentColor }} />
-          </div>
-          <div>
-            <h3 className="text-base font-extrabold text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel p-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="min-w-0">
+            <h3 className="hud-title hud-title--gold text-base">
               {cup.meta.koreanName}{' '}
               <span className="text-xs font-semibold text-slate-400">
                 ({cup.meta.name})
               </span>
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="mt-1 break-keep text-xs tabular-nums text-slate-400">
               16팀 단판 토너먼트 · 트리거: {cup.triggerRounds.map((r) => `${r}R`).join(' · ')}
               {onSelectMatch ? ' · 종료된 경기 클릭 시 상세 리포트' : ''}
             </p>
@@ -244,28 +236,28 @@ export function CupBracketView({
         </div>
 
         {champion ? (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300">
-            <Trophy className="h-4 w-4 text-amber-400" />
+          <div className="flex min-w-0 items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300">
+            <Trophy className="h-4 w-4 shrink-0 text-amber-400" />
             우승: {champion.name}
           </div>
         ) : cup.userEliminatedAt ? (
-          <span className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300">
+          <span className="whitespace-nowrap rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-300">
             우리 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
           </span>
         ) : (
-          <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+          <span className="whitespace-nowrap rounded-md border border-line bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-slate-200">
             생존 중 · 현재 {CUP_STAGE_LABELS[cup.currentStage]}
           </span>
         )}
       </div>
 
       {/* Authentic Orthogonal Left-to-Right Knockout Bracket Tree */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d141f] p-4">
+      <div className="rounded-lg border border-line bg-panel p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+          <h4 className="hud-title hud-title--mono text-sm">
             {cup.meta.koreanName} 토너먼트 대진표 (16강 → 결승)
           </h4>
-          <span className="text-[11px] text-slate-500">
+          <span className="break-keep text-[11px] text-slate-500">
             ← 가로 스크롤 · 종료된 경기 클릭 시 스코어·득점자·xG·MOM 확인 →
           </span>
         </div>
@@ -273,11 +265,11 @@ export function CupBracketView({
         <div className="overflow-x-auto pb-2">
           <div className="inline-flex min-w-[1040px] flex-col">
             {/* Column Headers */}
-            <div className="mb-3 flex items-center text-center text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="mb-3 flex items-center border-b border-line pb-2 text-center text-[11px] font-bold tabular-nums text-slate-400">
               <div className="w-[188px]">
                 16강 ({cup.triggerRounds[0]}R)
                 {cup.pendingStage === 'r16' && (
-                  <span className="ml-1 rounded bg-amber-500/20 px-1 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 text-[9px]">
                     대기
                   </span>
                 )}
@@ -286,7 +278,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 8강 ({cup.triggerRounds[1]}R)
                 {cup.pendingStage === 'qf' && (
-                  <span className="ml-1 rounded bg-amber-500/20 px-1 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 text-[9px]">
                     대기
                   </span>
                 )}
@@ -295,13 +287,13 @@ export function CupBracketView({
               <div className="w-[188px]">
                 4강 ({cup.triggerRounds[2]}R)
                 {cup.pendingStage === 'sf' && (
-                  <span className="ml-1 rounded bg-amber-500/20 px-1 text-[9px] text-amber-300">
+                  <span className="hud-chip ml-1 text-[9px]">
                     대기
                   </span>
                 )}
               </div>
               <div className="w-[34px]" />
-              <div className="w-[188px] text-amber-300">
+              <div className="w-[188px] text-white">
                 결승전 ({cup.triggerRounds[3]}R)
               </div>
               <div className="w-[26px]" />
@@ -405,12 +397,12 @@ export function CupBracketView({
               {/* Champion Trophy Card */}
               <div className="flex h-full w-[160px] items-center justify-center">
                 <div
-                  className={`flex w-full flex-col items-center rounded-2xl border p-4 text-center ${
+                  className={`flex w-full flex-col items-center rounded-lg border p-4 text-center ${
                     userWonCup
-                      ? 'border-amber-400/60 bg-amber-500/12 shadow-lg shadow-amber-500/15'
+                      ? 'border-amber-400/50 bg-amber-500/10'
                       : champion
-                        ? 'border-emerald-400/40 bg-slate-900/90'
-                        : 'border-dashed border-slate-800 bg-slate-900/40'
+                        ? 'border-line-strong bg-raised'
+                        : 'border-dashed border-line'
                   }`}
                 >
                   <PixelTrophySvg
@@ -418,13 +410,10 @@ export function CupBracketView({
                     size={54}
                     animate={Boolean(champion)}
                   />
-                  <div className="mt-2 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    CUP WINNER
-                  </div>
                   <div
-                    className={`mt-1 text-xs font-bold ${
+                    className={`mt-2 max-w-full truncate text-xs font-bold ${
                       userWonCup
-                        ? 'text-emerald-300'
+                        ? 'text-amber-200'
                         : champion
                           ? 'text-white'
                           : 'text-slate-500'

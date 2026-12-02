@@ -65,9 +65,9 @@ const TIER_STYLES: Record<
 > = {
   common: {
     wrapper: 'card-common hover:border-slate-500/60',
-    badge: 'bg-slate-800 text-slate-300',
+    badge: 'bg-raised text-slate-300',
     ovrText: 'text-slate-100',
-    posBadge: 'bg-slate-800/90 text-slate-200',
+    posBadge: 'bg-raised/90 text-slate-200',
   },
   key: {
     wrapper: 'card-key hover:border-emerald-400/60',
@@ -165,7 +165,7 @@ export function PlayerCard({
         onClick={onClick}
         disabled={disabled}
         title={ovrBr.summaryLine}
-        className={`relative w-full overflow-hidden rounded-xl p-3 text-left transition-colors duration-150 ${effectiveWrapper} ${
+        className={`relative w-full overflow-hidden rounded-lg p-3 text-left transition-colors duration-150 ${effectiveWrapper} ${
           selected ? 'ring-2 ring-emerald-400' : ''
         } ${
           onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
@@ -272,7 +272,7 @@ export function PlayerCard({
               </span>
             )}
             {player.playstyles[0] && (
-              <span className="rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+              <span className="rounded bg-panel/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
                 {PLAYSTYLES[player.playstyles[0]]?.shortName ?? player.playstyles[0]}
               </span>
             )}
@@ -340,13 +340,13 @@ export function PlayerCard({
               </span>
             )}
             {isAwakened && player.awakening ? (
-              <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/50 bg-rose-500/20 px-1.5 py-px text-[8.5px] font-black text-rose-200 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 rounded-md border border-rose-400/50 bg-rose-500/20 px-1.5 py-px text-[8.5px] font-black text-rose-200 whitespace-nowrap">
                 <Flame className="w-2.5 h-2.5 text-orange-300" />
                 각성+{player.awakening.ovrGain}
               </span>
             ) : isLegend || isSuperstar ? (
               <span
-                className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[8.5px] shrink-0 ${style.badge}`}
+                className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-px text-[8.5px] shrink-0 ${style.badge}`}
               >
                 {isLegend ? (
                   <>
@@ -399,7 +399,7 @@ export function PlayerCard({
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8.5px] font-extrabold leading-none tabular-nums ${
                   expectedLinkCount >= 2
                     ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                    : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
+                    : 'border-line-strong bg-panel/90 text-slate-300'
                 }`}
               >
                 <Link2 className="w-2 h-2 shrink-0" />
@@ -412,7 +412,7 @@ export function PlayerCard({
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded border px-1 py-px text-[8px] font-extrabold leading-none whitespace-nowrap ${
                   awakeningHint.level === 'high'
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
-                    : 'border-slate-600/70 bg-slate-900/85 text-rose-300/85'
+                    : 'border-slate-600/70 bg-panel/85 text-rose-300/85'
                 }`}
               >
                 <Flame className="w-2 h-2 text-rose-300 shrink-0" />
@@ -429,7 +429,7 @@ export function PlayerCard({
                   className={`truncate rounded px-1 py-px text-[8.5px] font-semibold leading-tight ${
                     isMatchedStyle
                       ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
-                      : 'bg-slate-900/90 text-emerald-300/85'
+                      : 'bg-panel/90 text-emerald-300/85'
                   }`}
                 >
                   {PLAYSTYLES[ps]?.shortName ?? PLAYSTYLES[ps]?.name ?? ps}
@@ -440,7 +440,7 @@ export function PlayerCard({
         </div>
 
         {/* Row 3: Inline A/M/D + Compact Action/Lock */}
-        <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-slate-800/75 pt-1 tabular-nums">
+        <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-line pt-1 tabular-nums">
           <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-slate-400">
             <span>
               A<strong className="ml-0.5 font-display text-[11px] text-slate-200">{player.att}</strong>
@@ -454,13 +454,13 @@ export function PlayerCard({
           </div>
 
           {lockedBadgeLabel ? (
-            <span className="inline-flex max-w-[92px] items-center gap-0.5 rounded border border-slate-700/80 bg-slate-950/90 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-400">
+            <span className="inline-flex max-w-[92px] items-center gap-0.5 rounded border border-line-strong bg-canvas/90 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-400">
               <Lock className="w-2.5 h-2.5 shrink-0" />
               <span className="truncate">{lockedBadgeLabel}</span>
             </span>
           ) : onConfirmAction && selected ? (
             disableConfirmAction ? (
-              <span className="rounded border border-slate-700 bg-slate-900/90 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">
+              <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">
                 대기
               </span>
             ) : (
@@ -503,7 +503,7 @@ export function PlayerCard({
           onClick?.();
         }
       }}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-xl p-3.5 text-left transition-colors duration-150 ${effectiveWrapper} ${
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-lg p-3.5 text-left transition-colors duration-150 ${effectiveWrapper} ${
         selected ? 'ring-2 ring-emerald-400' : ''
       } ${
         onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
@@ -565,13 +565,13 @@ export function PlayerCard({
 
         <div className="flex flex-col items-end gap-1 shrink-0">
           {isAwakened && player.awakening ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
               <Flame className="w-3 h-3 text-orange-300" />
               각성 +{player.awakening.ovrGain}
             </span>
           ) : (isLegend || isSuperstar) ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] shrink-0 ${style.badge}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] shrink-0 ${style.badge}`}
             >
               {isLegend ? (
                 <>
@@ -662,7 +662,7 @@ export function PlayerCard({
             className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-extrabold ${
               awakeningHint.level === 'high'
                 ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
-                : 'border-slate-600/75 bg-slate-900/85 text-rose-300/85'
+                : 'border-slate-600/75 bg-panel/85 text-rose-300/85'
             }`}
           >
             <Flame className="w-2.5 h-2.5 text-rose-300" />
@@ -677,7 +677,7 @@ export function PlayerCard({
               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                 isMatchedStyle
                   ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
-                  : 'bg-slate-900/90 text-emerald-300/90'
+                  : 'bg-panel/90 text-emerald-300/90'
               }`}
             >
               {PLAYSTYLES[ps]?.name ?? ps}
@@ -687,7 +687,7 @@ export function PlayerCard({
       </div>
 
       {/* Clean Compact ATT / MID / DEF */}
-      <div className="relative z-10 grid grid-cols-3 gap-1.5 border-t border-slate-800/80 pt-2 text-center">
+      <div className="relative z-10 grid grid-cols-3 gap-1.5 border-t border-line pt-2 text-center">
         <div>
           <div className="text-[9px] text-slate-500">ATT</div>
           <div className="font-display text-sm font-bold text-slate-200">{player.att}</div>
@@ -703,7 +703,7 @@ export function PlayerCard({
       </div>
 
       {lockedBadgeLabel ? (
-        <div className="relative z-10 mt-2.5 flex w-full items-center justify-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/90 py-2 text-center text-xs font-extrabold text-slate-400">
+        <div className="relative z-10 mt-2.5 flex w-full items-center justify-center gap-1 rounded-lg border border-line-strong bg-canvas/90 py-2 text-center text-xs font-extrabold text-slate-400">
           <Lock className="w-3 h-3 shrink-0" />
           <span className="truncate">선택됨 · {lockedBadgeLabel}</span>
         </div>
@@ -714,7 +714,7 @@ export function PlayerCard({
               type="button"
               disabled
               onClick={(e) => e.stopPropagation()}
-              className="relative z-10 mt-2.5 w-full rounded-lg border border-slate-700 bg-slate-900/90 py-2 text-center text-xs font-bold text-slate-400 cursor-not-allowed"
+              className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/90 py-2 text-center text-xs font-bold text-slate-400 cursor-not-allowed"
             >
               {disabledActionLabel ?? '상대 지명 중'}
             </button>
@@ -735,7 +735,7 @@ export function PlayerCard({
             </button>
           )
         ) : (
-          <div className="relative z-10 mt-2.5 w-full rounded-lg border border-slate-700/80 bg-slate-900/75 py-2 text-center text-xs font-semibold text-slate-400 group-hover:border-emerald-500/50 group-hover:text-emerald-200">
+          <div className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/75 py-2 text-center text-xs font-semibold text-slate-400 group-hover:border-emerald-500/50 group-hover:text-emerald-200">
             클릭하여 피치 임시 배치 · 프리뷰
           </div>
         )
@@ -747,7 +747,7 @@ export function PlayerCard({
                 ? (eraMeta?.confirmBtnClass ?? 'bg-amber-400 text-slate-950 group-hover:bg-amber-300')
                 : isSuperstar
                   ? 'bg-cyan-300 text-slate-950 group-hover:bg-cyan-200'
-                  : 'bg-slate-800 text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950'
+                  : 'bg-raised text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950'
             }`}
           >
             {actionLabel}

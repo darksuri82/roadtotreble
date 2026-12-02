@@ -33,7 +33,7 @@ interface MpLiveTickerProps {
 
 const FEED_TONE: Record<string, string> = {
   goal: 'text-amber-200',
-  save: 'text-sky-200',
+  save: 'text-slate-200',
   chance: 'text-slate-300',
   var: 'text-rose-200',
 };
@@ -47,8 +47,8 @@ const FEED_TAG: Record<string, string> = {
 
 const FEED_TAG_STYLE: Record<string, string> = {
   goal: 'bg-amber-400/20 text-amber-200 border-amber-400/40',
-  save: 'bg-sky-500/20 text-sky-200 border-sky-400/35',
-  chance: 'bg-slate-800 text-slate-300 border-slate-700',
+  save: 'bg-white/[0.06] text-slate-200 border-line-strong',
+  chance: 'bg-raised text-slate-300 border-line-strong',
   var: 'bg-rose-500/20 text-rose-200 border-rose-400/35',
 };
 
@@ -191,7 +191,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
             {club?.shortName ?? club?.name ?? '-'}
           </div>
           {friend && (
-            <div className="truncate text-[9px] font-bold text-emerald-300">
+            <div className={`truncate text-[9px] font-bold ${isMySide ? 'text-emerald-300' : 'text-slate-400'}`}>
               {isMySide ? '나' : friend.nickname}
             </div>
           )}
@@ -233,18 +233,18 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border px-2.5 py-2 transition-colors duration-300 ${
+      className={`relative overflow-hidden rounded-lg border px-2.5 py-2 transition-colors duration-300 ${
         pkInProgress
           ? 'border-amber-400/75 bg-[#161510]'
           : goalFlash
             ? 'scoreboard-goal-flash border-amber-400/75 bg-amber-500/12'
             : isMine
-              ? 'border-emerald-500/40 bg-[#0e1722]'
-              : 'border-slate-800/90 bg-[#0d131c]'
+              ? 'border-emerald-500/40 bg-raised'
+              : 'border-line bg-panel'
       }`}
     >
       {/* Top 60fps progress strip */}
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-slate-800/80">
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-raised/80">
         <div
           ref={barRef}
           className={`h-full origin-left ${
@@ -256,7 +256,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
                   ? 'bg-amber-400'
                   : isMine
                     ? 'bg-emerald-400'
-                    : 'bg-sky-400/80'
+                    : 'bg-slate-400/80'
           }`}
           style={{
             transform: `scaleX(${clockEnded ? 1 : barRatio})`,
@@ -269,12 +269,12 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
         <span className="truncate">{match.label}</span>
         <div className="flex shrink-0 items-center gap-1.5">
           {pkInProgress && (
-            <span className="rounded bg-amber-400/20 border border-amber-400/50 px-1 py-px text-[8px] font-black tracking-wider text-amber-200 animate-pulse">
+            <span className="rounded bg-amber-400/20 border border-amber-400/50 px-1 py-px text-[8px] font-black whitespace-nowrap text-amber-200 animate-pulse">
               승부차기
             </span>
           )}
           {goalFlash && !pkInProgress && (
-            <span className="scoreboard-feed-in rounded bg-amber-400/20 border border-amber-400/50 px-1 py-px text-[8px] font-black tracking-wider text-amber-200">
+            <span className="scoreboard-feed-in rounded bg-amber-400/20 border border-amber-400/50 px-1 py-px text-[8px] font-black whitespace-nowrap text-amber-200">
               GOAL
             </span>
           )}
@@ -330,9 +330,9 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
             variant="compact"
           />
         ) : (
-        <div className="mt-2 rounded-lg border border-amber-400/30 bg-[#0b1018]/90 px-2 py-1.5 space-y-1.5">
+        <div className="mt-2 rounded-md border border-line-strong bg-canvas px-2 py-1.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-[9px] font-extrabold">
-            <span className="flex items-center gap-1 text-amber-200">
+            <span className="flex items-center gap-1 whitespace-nowrap text-slate-200">
               승부차기
               {isSuddenDeath && (
                 <span className="rounded bg-rose-500/25 border border-rose-400/45 px-1 py-px text-[8px] text-rose-200">
@@ -340,7 +340,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
                 </span>
               )}
             </span>
-            <span className="font-mono text-[11px] font-black text-amber-300 tabular-nums">
+            <span className="font-mono text-[11px] font-black text-white tabular-nums whitespace-nowrap">
               PK {liveHomePen} : {liveAwayPen}
             </span>
           </div>
@@ -398,7 +398,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
                           className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[8px] ${
                             isSteppingUp
                               ? 'border-amber-400 bg-amber-400/20 text-amber-200 animate-pulse'
-                              : 'border-slate-700 bg-slate-900/70 text-slate-600'
+                              : 'border-line-strong bg-panel/70 text-slate-600'
                           }`}
                         >
                           {isSteppingUp ? '•' : ''}
@@ -414,7 +414,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
           {latestKick && (
             <div
               key={`pk-${latestKick.round}-${latestKick.teamId}-${latestKick.kickerName}`}
-              className="scoreboard-feed-in flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-1 text-[10px] font-bold"
+              className="scoreboard-feed-in flex items-center justify-between gap-1.5 border-t border-line pt-1 text-[10px] font-bold"
             >
               <span className="truncate text-slate-200">
                 <span className="mr-1 font-mono text-[9px] text-slate-500">
@@ -455,7 +455,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
           </span>
           <span
             className={`shrink-0 rounded border px-1 py-px text-[8px] font-extrabold ${
-              FEED_TAG_STYLE[feedItem.kind] ?? 'bg-slate-800 text-slate-300 border-slate-700'
+              FEED_TAG_STYLE[feedItem.kind] ?? 'bg-raised text-slate-300 border-line-strong'
             }`}
           >
             {FEED_TAG[feedItem.kind] ?? feedItem.kind}

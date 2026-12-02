@@ -23,7 +23,7 @@ export function ClubTag({
         className={`inline-flex items-center gap-1 rounded font-bold tracking-wide ${pad} ${
           isUserTeam
             ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
-            : 'bg-slate-800/90 text-slate-300 border border-slate-700/70'
+            : 'bg-raised/90 text-slate-300 border border-line-strong'
         }`}
       >
         <span

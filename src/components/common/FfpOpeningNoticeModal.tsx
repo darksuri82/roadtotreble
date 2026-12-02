@@ -57,7 +57,7 @@ function PixelFfpAuditBanner({
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
   return (
-    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-white/10 bg-[#080c14]">
+    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-line bg-canvas">
       {/* Crisp Pixel-Art FFP Audit & Disciplinary Committee Room SVG */}
       <svg
         viewBox="0 0 160 68"
@@ -129,7 +129,7 @@ function PixelFfpAuditBanner({
       </svg>
 
       {/* Bottom dark fade */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d131c] via-transparent to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/35" />
 
       {/* User's own Manager Avatar looking flustered/shocked at the audit hearing */}
       <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex flex-col items-center">
@@ -148,7 +148,7 @@ function PixelFfpAuditBanner({
       {/* Top-Left Scene Chip */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black backdrop-blur-sm whitespace-nowrap ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
             isTier2
               ? 'border-rose-400/55 bg-rose-950/85 text-rose-200'
               : 'border-amber-400/55 bg-amber-950/85 text-amber-200'
@@ -166,7 +166,7 @@ function PixelFfpAuditBanner({
       {/* Bottom-Right Overrun & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
         <span
-          className={`rounded border px-1.5 py-0.5 font-mono font-black tabular-nums whitespace-nowrap ${
+          className={`rounded border px-1.5 py-0.5 font-black tabular-nums whitespace-nowrap ${
             isTier2
               ? 'border-rose-400/50 bg-rose-950/85 text-rose-200'
               : 'border-amber-400/50 bg-amber-950/85 text-amber-200'
@@ -175,7 +175,7 @@ function PixelFfpAuditBanner({
           +{excessPct}% 초과
         </span>
         {managerName && (
-          <span className="rounded border border-white/15 bg-slate-950/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
+          <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
             {managerName}
           </span>
         )}
@@ -203,11 +203,11 @@ export function FfpOpeningNoticeModal({
 
   const isTier2 = budgetState.ffpTier === 2;
   const accentBorder = isTier2
-    ? 'border-2 border-rose-400/75 ring-1 ring-amber-400/25 shadow-[0_0_44px_-10px_rgba(244,63,94,0.5)]'
-    : 'border-2 border-amber-400/75 ring-1 ring-amber-300/20 shadow-[0_0_44px_-10px_rgba(245,158,11,0.45)]';
+    ? 'modal-panel--crimson'
+    : 'modal-panel--gold';
   const badgeStyle = isTier2
-    ? 'bg-rose-500/18 text-rose-200 border-rose-400/50'
-    : 'bg-amber-500/15 text-amber-200 border-amber-400/45';
+    ? 'bg-rose-500/10 text-rose-200 border-rose-400/40'
+    : 'bg-amber-500/10 text-amber-200 border-amber-400/40';
 
   const penaltyItems: { label: string; detail: string; severe?: boolean }[] = isTier2
     ? [
@@ -261,11 +261,11 @@ export function FfpOpeningNoticeModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-4"
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl ${accentBorder} bg-[#0d131c] overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col ${accentBorder} overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Audit Committee Banner */}
@@ -280,7 +280,7 @@ export function FfpOpeningNoticeModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="absolute top-2 right-2 rounded-lg bg-slate-950/75 border border-white/15 p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition cursor-pointer"
+            className="modal-close absolute top-2 right-2"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />
@@ -288,7 +288,7 @@ export function FfpOpeningNoticeModal({
         </div>
 
         {/* Title Header */}
-        <div className="shrink-0 border-b border-white/10 bg-[#111822] px-4 py-3">
+        <div className="shrink-0 border-b border-line px-4 py-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${badgeStyle}`}
@@ -302,7 +302,11 @@ export function FfpOpeningNoticeModal({
               개막 전 재정 감사 결과
             </span>
           </div>
-          <h3 className="text-sm sm:text-base font-black text-white mt-1 break-keep">
+          <h3
+            className={`modal-title mt-1.5 break-keep ${
+              isTier2 ? 'modal-title--crimson' : 'modal-title--gold'
+            }`}
+          >
             {isTier2
               ? '드래프트 예산 대폭 초과로 FFP 2단계 징계가 확정되었습니다'
               : '드래프트 예산 초과로 FFP 1단계 제한 조치가 적용됩니다'}
@@ -312,7 +316,7 @@ export function FfpOpeningNoticeModal({
         {/* Scrollable Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Spend Summary Box */}
-          <div className="rounded-xl border border-white/10 bg-[#111822]/90 p-3 space-y-2 tabular-nums">
+          <div className="rounded-md bg-canvas p-3 space-y-2 tabular-nums">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
                 스쿼드 총 지출 / 한도
@@ -339,18 +343,16 @@ export function FfpOpeningNoticeModal({
           </div>
 
           {/* Active Penalty Checklist */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-extrabold text-slate-300">
+          <div className="space-y-2">
+            <div className="hud-title hud-title--mono text-xs tabular-nums">
               이번 시즌 적용 페널티 ({penaltyItems.length}건)
             </div>
-            <div className="space-y-1.5">
+            <div className="overflow-hidden rounded-md border border-line divide-y divide-line">
               {penaltyItems.map((item) => (
                 <div
                   key={item.label}
-                  className={`rounded-lg border px-3 py-2 ${
-                    item.severe
-                      ? 'border-rose-500/35 bg-rose-950/25'
-                      : 'border-slate-800 bg-[#0b1018]'
+                  className={`px-3 py-2 ${
+                    item.severe ? 'bg-rose-950/25' : ''
                   }`}
                 >
                   <div
@@ -374,18 +376,14 @@ export function FfpOpeningNoticeModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-[#0b1018] px-4 py-3">
-          <span className="text-[10.5px] text-slate-500 break-keep">
+        <div className="modal-footer shrink-0 justify-between">
+          <span className="min-w-0 text-[10.5px] text-slate-500 break-keep">
             상세 내용은 대시보드 상단 FFP 배지에서 언제든 확인할 수 있습니다.
           </span>
           <button
             type="button"
             onClick={onDismiss}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-black transition whitespace-nowrap cursor-pointer ${
-              isTier2
-                ? 'bg-rose-500 text-white hover:bg-rose-400'
-                : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-            }`}
+            className="btn-primary shrink-0 px-4 py-2 text-xs"
           >
             <Check className="w-3.5 h-3.5" />
             확인하고 개막

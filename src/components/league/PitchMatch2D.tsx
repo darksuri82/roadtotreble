@@ -1396,21 +1396,21 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
   return (
     <div
-      className={`rounded-xl overflow-hidden border ${
+      className={`rounded-lg overflow-hidden border ${
         isUclFinal
-          ? 'border-amber-400/55 bg-[#081122] ring-1 ring-amber-400/20 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
+          ? 'border-amber-400/55 bg-panel ring-1 ring-amber-400/20 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
           : isCupFinal
-            ? 'border-amber-400/45 bg-[#0b1018] ring-1 ring-amber-400/15 shadow-[0_0_20px_rgba(245,158,11,0.10)]'
-            : 'border-slate-800 bg-[#0b1018]'
+            ? 'border-amber-400/45 bg-canvas ring-1 ring-amber-400/15 shadow-[0_0_20px_rgba(245,158,11,0.10)]'
+            : 'border-line bg-canvas'
       }`}
     >
       <div
         className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] ${
           isUclFinal
-            ? 'border-amber-400/25 bg-gradient-to-r from-[#0b1730] via-[#0e1d3b] to-[#0b1730]'
+            ? 'border-amber-400/25 bg-gradient-to-r from-raised via-hover to-raised'
             : isCupFinal
-              ? 'border-amber-400/20 bg-gradient-to-r from-[#13141a] via-[#191815] to-[#13141a]'
-              : 'border-slate-800/80'
+              ? 'border-amber-400/20 bg-gradient-to-r from-panel via-[#191815] to-panel'
+              : 'border-line'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -1428,7 +1428,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         </div>
 
         {/* Restrained Live Tactical Phase Pill */}
-        <div className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#0f1621] px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
+        <div className="flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
           <span
             className="inline-block h-1.5 w-1.5 rounded-full"
             style={{

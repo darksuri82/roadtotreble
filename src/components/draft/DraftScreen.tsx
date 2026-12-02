@@ -1,9 +1,4 @@
-import {
-  ArrowLeftRight,
-  FastForward,
-  Wand2,
-  Zap,
-} from 'lucide-react';
+import { ArrowLeftRight, FastForward, Wand2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
@@ -282,9 +277,9 @@ export function DraftScreen() {
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-2.5 sm:space-y-3.5">
       {/* Compact Manager Strip + ? Help Popovers */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0e141d] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-          <div className="flex h-6 w-5 sm:h-7 sm:w-6 shrink-0 items-center justify-center rounded-md border border-slate-800 bg-[#090d14]">
+          <div className="flex h-6 w-5 sm:h-7 sm:w-6 shrink-0 items-center justify-center rounded-md border border-line bg-canvas">
             <PixelManagerAvatar
               avatar={state.manager.avatar}
               clubPrimaryColor={state.userClub.primaryColor}
@@ -324,23 +319,23 @@ export function DraftScreen() {
                 {activeTrait.synergyPlaystyles.map((ps) => (
                   <span
                     key={ps}
-                    className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                    className="hud-chip"
                   >
                     {PLAYSTYLES[ps]?.name ?? ps}
                   </span>
                 ))}
                 {activeTrait.id === 'galactico_manager' && (
-                  <span className="rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+                  <span className="hud-chip">
                     OVR 87+ · 클래식
                   </span>
                 )}
                 {activeTrait.id === 'total_football' && (
-                  <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                  <span className="hud-chip">
                     3포지션+ 멀티
                   </span>
                 )}
                 {activeTrait.id === 'super_sub' && (
-                  <span className="rounded border border-pink-400/40 bg-pink-500/15 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
+                  <span className="hud-chip">
                     STA 86+
                   </span>
                 )}
@@ -379,15 +374,15 @@ export function DraftScreen() {
       </div>
 
       {/* Compact Draft Progress Bar */}
-      <div className="rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0e141d] px-3 py-2 sm:p-4">
+      <div className="rounded-lg border border-line bg-panel px-3 py-2 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] sm:text-xs font-bold text-emerald-300 tabular-nums">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-0.5 text-[11px] sm:text-xs font-bold text-emerald-300 tabular-nums whitespace-nowrap">
               {isStarterPick
                 ? `선발 ${draft.currentSlotIndex + 1}/11`
                 : `벤치 ${draft.currentSlotIndex + 1}/5`}
             </span>
-            <h1 className="text-xs sm:text-base font-extrabold text-white">
+            <h1 className="min-w-0 truncate text-xs sm:text-base font-extrabold text-white">
               {currentSlot.label} ({POSITION_LABELS[currentSlot.position]})
             </h1>
             <InfoHelpButton
@@ -409,7 +404,7 @@ export function DraftScreen() {
               setPreviewCandidate(null);
               autoCompleteDraft();
             }}
-            className="inline-flex items-center gap-1 rounded-lg sm:rounded-xl border border-slate-700/80 bg-[#0a0f17] px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors cursor-pointer shrink-0 touch-manipulation"
+            className="btn-ghost min-h-[32px] px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs transition-colors duration-150 shrink-0 touch-manipulation"
           >
             <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             자동 완성
@@ -419,11 +414,11 @@ export function DraftScreen() {
         <div className="mt-1.5 sm:mt-2.5">
           <div className="mb-1 flex items-center justify-between text-[10px] sm:text-[11px] tabular-nums">
             <span className="text-slate-400">{completedCount} / 16</span>
-            <span className="font-semibold text-emerald-400">{progressPct}%</span>
+            <span className="font-semibold text-slate-300">{progressPct}%</span>
           </div>
-          <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
+          <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-raised">
             <div
-              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -440,7 +435,7 @@ export function DraftScreen() {
       <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 lg:grid-cols-12 items-start">
         {/* Right/Top: Roulette & Candidates (7 cols) */}
         <div className="lg:col-span-7 flex flex-col gap-2 order-1 lg:order-2">
-          <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-[#111822] p-2 sm:p-2.5">
+          <div className="min-w-0">
             <RouletteReelsView
               key={`${draft.currentSlotType}-${draft.currentSlotIndex}`}
               hasSpun={draft.hasSpun}
@@ -478,7 +473,7 @@ export function DraftScreen() {
 
           {/* Live Team Ratings Strip (reflects previewCandidate in real time) */}
           <div className="grid grid-cols-4 gap-1.5 tabular-nums">
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">ATT</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.att || '-'}
@@ -489,7 +484,7 @@ export function DraftScreen() {
                       className={`ml-0.5 text-[10px] ${
                         displayedRatings.att > ratings.att
                           ? 'text-emerald-300'
-                          : 'text-amber-300'
+                          : 'text-rose-300'
                       }`}
                     >
                       ({displayedRatings.att > ratings.att ? '+' : ''}
@@ -498,7 +493,7 @@ export function DraftScreen() {
                   )}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">MID</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.mid || '-'}
@@ -509,7 +504,7 @@ export function DraftScreen() {
                       className={`ml-0.5 text-[10px] ${
                         displayedRatings.mid > ratings.mid
                           ? 'text-emerald-300'
-                          : 'text-amber-300'
+                          : 'text-rose-300'
                       }`}
                     >
                       ({displayedRatings.mid > ratings.mid ? '+' : ''}
@@ -518,7 +513,7 @@ export function DraftScreen() {
                   )}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-panel p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">DEF</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.def || '-'}
@@ -529,7 +524,7 @@ export function DraftScreen() {
                       className={`ml-0.5 text-[10px] ${
                         displayedRatings.def > ratings.def
                           ? 'text-emerald-300'
-                          : 'text-amber-300'
+                          : 'text-rose-300'
                       }`}
                     >
                       ({displayedRatings.def > ratings.def ? '+' : ''}
@@ -539,23 +534,22 @@ export function DraftScreen() {
               </div>
             </div>
             <div
-              className={`rounded-xl border p-1.5 sm:py-2 text-center ${
+              className={`rounded-lg border p-1.5 sm:py-2 text-center ${
                 previewCandidate
-                  ? 'border-emerald-400/50 bg-emerald-950/20'
-                  : 'border-emerald-500/25 bg-[#111822]'
+                  ? 'border-emerald-500/40 bg-emerald-500/[0.07]'
+                  : 'border-line bg-panel'
               }`}
             >
-              <div className="flex items-center justify-center gap-0.5 text-[10px] text-emerald-300">
-                <Zap className="w-2.5 h-2.5" />
+              <div className="text-[10px] text-slate-400 whitespace-nowrap">
                 케미 ({displayedChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
                 {displayedChemistry.chemistryOvrBonus.toFixed(1)})
               </div>
-              <div className="font-display text-sm sm:text-base font-bold text-emerald-300">
+              <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedChemistry.total}
                 {previewCandidate && previewChemDelta !== 0 && (
                   <span
                     className={`ml-0.5 text-[10px] ${
-                      previewChemDelta > 0 ? 'text-emerald-200' : 'text-rose-300'
+                      previewChemDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
                     }`}
                   >
                     ({previewChemDelta > 0 ? '+' : ''}
@@ -570,8 +564,8 @@ export function DraftScreen() {
         {/* Left: Interactive Live Pitch with Free Swapping & Quick Lineup (5 cols) */}
         <div className="lg:col-span-5 order-2 lg:order-1 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px]">
-            <span className="inline-flex items-center gap-1 font-semibold text-slate-300 truncate">
-              <ArrowLeftRight className="w-3 h-3 text-emerald-400 shrink-0" />
+            <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-slate-300 truncate">
+              <ArrowLeftRight className="w-3 h-3 text-slate-400 shrink-0" />
               {selectedSlot
                 ? '이동/교환할 슬롯 클릭'
                 : previewCandidate
@@ -586,7 +580,7 @@ export function DraftScreen() {
                     setPreviewSwaps([]);
                     setSelectedSlot(null);
                   }}
-                  className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+                  className="btn-ghost min-h-[28px] px-2 py-0.5 text-[10px] transition-colors duration-150"
                 >
                   배치 원복
                 </button>
@@ -595,7 +589,7 @@ export function DraftScreen() {
                 <button
                   type="button"
                   onClick={() => setSelectedSlot(null)}
-                  className="text-amber-300 hover:underline cursor-pointer"
+                  className="min-h-[28px] px-1 font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap"
                 >
                   취소
                 </button>
@@ -616,11 +610,7 @@ export function DraftScreen() {
                       ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
                       : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
                   }
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
-                    draft.hasSpun
-                      ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
-                      : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
-                  }`}
+                  className="btn-ghost min-h-[28px] px-2 py-0.5 text-[10.5px] transition-colors duration-150"
                 >
                   <Wand2 className="w-3 h-3" />
                   빠른 선발
@@ -658,7 +648,7 @@ export function DraftScreen() {
 
       {/* Mobile Sticky Confirm Bar when previewing a candidate */}
       {previewCandidate && (
-        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/60 bg-[#0b1518] px-3 py-2 shadow-2xl">
+        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-lg border border-line-strong bg-raised px-3 py-2 shadow-[0_10px_28px_rgba(0,0,0,0.55)]">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-xs font-extrabold text-white">
@@ -682,7 +672,7 @@ export function DraftScreen() {
             <button
               type="button"
               onClick={() => handleSelectPreviewCandidate(null)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-slate-300 cursor-pointer touch-manipulation"
+              className="btn-ghost min-h-[36px] px-3 py-1.5 text-[11px] touch-manipulation"
             >
               취소
             </button>
@@ -699,7 +689,7 @@ export function DraftScreen() {
                   swapSquadPositions(from, to);
                 }
               }}
-              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-slate-950 hover:bg-emerald-400 cursor-pointer touch-manipulation"
+              className="btn-primary min-h-[36px] px-3.5 py-1.5 text-xs touch-manipulation"
             >
               영입 확정
             </button>

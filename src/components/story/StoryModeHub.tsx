@@ -1,18 +1,15 @@
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   Coins,
   Loader2,
   Lock,
   Play,
   ShieldAlert,
-  Sparkles,
   Star,
   Trash2,
   Trophy,
-  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -97,38 +94,33 @@ export function StoryModeHub() {
     <>
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
         {/* Header Bar */}
-        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5">
+        <section className="rounded-lg border border-line bg-panel p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={exitStoryToTitle}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#111822] px-2.5 py-1 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
+                  className="btn-ghost h-8 gap-1 px-2.5 text-xs text-slate-300 hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   타이틀
                 </button>
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
-                  <BookOpen className="h-3 w-3" />
-                  HISTORY STORY MODE
-                </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight break-keep">
                 스토리 모드 — 역사 속 그 시즌으로
               </h1>
               <p
-                className="text-xs sm:text-[13px] text-slate-400"
+                className="max-w-2xl text-xs sm:text-[13px] leading-relaxed text-slate-400"
                 style={{ wordBreak: 'keep-all' }}
               >
                 실제 그 시절 스쿼드와 전술로 시즌에 뛰어듭니다. 빠른 선발과 직접 라인업·전술 지휘를 모두 지원하며, 일일 글로벌 랭킹과 분리된 별 도감(★★★)으로 기록됩니다.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-stretch divide-x divide-line rounded-lg border border-line bg-canvas">
               {globalStats && globalStats.totalStarted > 0 && (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2 shrink-0">
-                  <Users className="h-4 w-4 text-sky-400 shrink-0" />
+                <div className="flex items-center gap-2 px-3 py-2 shrink-0">
                   <div className="leading-tight">
                     <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                       누적 도전
@@ -145,10 +137,10 @@ export function StoryModeHub() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-[#0b1018] px-3.5 py-2 shrink-0">
+              <div className="flex items-center gap-2.5 px-3.5 py-2 shrink-0">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-300 shrink-0" />
                 <div className="leading-tight">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 whitespace-nowrap">
+                  <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                     수집한 별
                   </div>
                   <div className="font-display text-lg font-extrabold text-white tabular-nums whitespace-nowrap">
@@ -161,17 +153,17 @@ export function StoryModeHub() {
 
           {/* Resume Active Story Save Banner */}
           {activeStorySaveAvailable && (
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
-                <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>진행 중인 스토리 모드 시즌 세이브가 있습니다.</span>
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
+              <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-slate-200">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                <span className="break-keep">진행 중인 스토리 모드 시즌 세이브가 있습니다.</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   id="story-resume-save-btn"
                   type="button"
                   onClick={() => resumeStorySave()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
+                  className="btn-primary h-8 px-3.5 text-xs"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   이어하기
@@ -179,7 +171,7 @@ export function StoryModeHub() {
                 <button
                   type="button"
                   onClick={abandonStorySave}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/40 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap"
+                  className="btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200"
                   title="진행 중인 스토리 세이브 삭제 (별 도감은 유지)"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -190,7 +182,7 @@ export function StoryModeHub() {
           )}
 
           {errorMsg && (
-            <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-200">
+            <div className="mt-3 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-xs font-semibold text-rose-200 break-keep">
               {errorMsg}
             </div>
           )}
@@ -207,10 +199,10 @@ export function StoryModeHub() {
             return (
               <article
                 key={meta.id}
-                className={`flex min-w-0 flex-col justify-between rounded-2xl border p-3.5 sm:p-4 transition-colors ${
+                className={`flex min-w-0 flex-col justify-between rounded-lg border p-3.5 sm:p-4 transition-colors duration-150 ${
                   meta.isPlayable
-                    ? 'border-slate-800 bg-[#0e141d] hover:border-slate-600/90'
-                    : 'border-slate-800/60 bg-[#0b1018]/85 opacity-80'
+                    ? 'border-line bg-panel hover:border-line-strong'
+                    : 'border-line bg-canvas/85 opacity-80'
                 }`}
               >
                 <div className="space-y-3">
@@ -227,19 +219,19 @@ export function StoryModeHub() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="hud-eyebrow font-mono text-amber-300/80 whitespace-nowrap">
                             {meta.seasonLabel}
                           </span>
-                          <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 break-keep leading-snug">
+                          <span className="text-[10px] font-semibold text-slate-500 break-keep leading-snug">
                             {meta.leagueLabel} · {meta.cupLabel}
                             {meta.hasUcl && meta.uclLabel ? ` · ${meta.uclLabel}` : ''}
                           </span>
                         </div>
-                        <h2 className="mt-1 text-base font-extrabold text-white truncate">
+                        <h2 className="mt-1 text-base font-extrabold leading-tight text-white truncate">
                           {meta.clubName}
                         </h2>
-                        <p className="text-xs font-bold text-amber-200/90 truncate">
+                        <p className="mt-0.5 text-xs font-semibold text-slate-300 truncate">
                           《{meta.title}》
                         </p>
                       </div>
@@ -259,12 +251,12 @@ export function StoryModeHub() {
                         ))}
                       </div>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                        className={`rounded border bg-white/[0.04] px-1.5 py-px text-[10px] font-bold leading-[1.4] whitespace-nowrap ${
                           meta.difficulty === '극한'
-                            ? 'bg-rose-500/15 text-rose-300 border border-rose-500/35'
+                            ? 'border-rose-500/35 text-rose-300'
                             : meta.difficulty === '어려움'
-                              ? 'bg-amber-500/15 text-amber-300 border border-amber-500/35'
-                              : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                              ? 'border-amber-500/35 text-amber-300'
+                              : 'border-line text-slate-300'
                         }`}
                       >
                         난이도 {meta.difficulty}
@@ -273,7 +265,7 @@ export function StoryModeHub() {
                   </div>
 
                   {/* Manager & Transfer Rule / Era Cash */}
-                  <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2 space-y-1.5">
+                  <div className="rounded-md bg-canvas px-3 py-2 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <PixelManagerAvatar
@@ -286,13 +278,13 @@ export function StoryModeHub() {
                           {meta.managerName} 감독
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-extrabold text-emerald-300 whitespace-nowrap shrink-0">
-                        <Coins className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-slate-200 tabular-nums whitespace-nowrap shrink-0">
+                        <Coins className="h-3 w-3 text-slate-400" />
                         €{meta.cashBudgetM}M
                       </span>
                     </div>
                     <div className="flex items-start gap-1.5 text-[10.5px] text-slate-400 leading-snug">
-                      <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-400/80" />
+                      <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
                       <span style={{ wordBreak: 'keep-all' }}>
                         <strong className="text-slate-200">{meta.transferRuleLabel}</strong>
                         {' — '}
@@ -302,16 +294,16 @@ export function StoryModeHub() {
                   </div>
 
                   {/* 3-Star Checklist */}
-                  <ul className="space-y-1">
+                  <ul className="divide-y divide-line">
                     {meta.checklist.map((item) => {
                       const done = achievedIds.has(item.id);
                       return (
                         <li
                           key={item.id}
-                          className={`flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                          className={`flex items-start gap-1.5 py-1.5 text-[11px] leading-snug ${
                             done
-                              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                              : 'border-slate-800/85 bg-[#0b1018] text-slate-300'
+                              ? 'text-slate-200'
+                              : 'text-slate-400'
                           }`}
                         >
                           {done ? (
@@ -320,7 +312,7 @@ export function StoryModeHub() {
                             <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
                           )}
                           <span className="min-w-0" style={{ wordBreak: 'keep-all' }}>
-                            <strong className="text-white">★{item.starIndex}</strong>{' '}
+                            <strong className={done ? 'text-amber-300' : 'text-slate-200'}>★{item.starIndex}</strong>{' '}
                             {item.detail}
                           </span>
                         </li>
@@ -330,7 +322,7 @@ export function StoryModeHub() {
                 </div>
 
                 {/* Card Footer CTA */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                   <div className="min-w-0 flex-1 space-y-0.5 text-[10.5px] text-slate-400">
                     <div className="truncate">
                       {rec?.bestSummaryText ? (
@@ -350,8 +342,7 @@ export function StoryModeHub() {
                       return (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-slate-400 tabular-nums">
                           {rates.startedCount > 0 && (
-                            <span className="inline-flex items-center gap-1 text-sky-300/90">
-                              <Users className="h-2.5 w-2.5 shrink-0" />
+                            <span className="text-slate-300">
                               도전 {rates.startedCount.toLocaleString()}
                             </span>
                           )}
@@ -376,7 +367,7 @@ export function StoryModeHub() {
                       type="button"
                       disabled={Boolean(loadingId)}
                       onClick={() => handleSelectScenario(meta)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="btn-ghost bg-raised enabled:hover:bg-hover px-3.5 py-2 text-xs text-white shrink-0"
                     >
                       {isLoading ? (
                         <>
@@ -391,7 +382,7 @@ export function StoryModeHub() {
                       )}
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-[11px] font-bold text-slate-400 whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0">
                       <Lock className="h-3 w-3" />
                       2차 업데이트 예정
                     </span>

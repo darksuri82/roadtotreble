@@ -1,4 +1,3 @@
-import { Award, Crown } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { PlayerSeasonStats } from '../../types/league';
 import { getPlayerNationalityMeta } from '../../utils/playerLookup';
@@ -41,14 +40,14 @@ function LeaderRows({
 
   if (sliced.length === 0) {
     return (
-      <div className="py-3 text-center text-[11px] text-slate-500">
+      <div className="empty-state py-3 text-[11px]">
         기록 집계 중
       </div>
     );
   }
 
   return (
-    <div className="space-y-1">
+    <div className="divide-y divide-line">
       {sliced.map((entry, idx) => {
         const isMine =
           entry.isUserTeam || (myClubId != null && entry.teamId === myClubId);
@@ -59,12 +58,8 @@ function LeaderRows({
         return (
           <div
             key={`${mode}-${entry.teamId}-${entry.playerId}`}
-            className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-[11px] tabular-nums ${
-              isMine
-                ? 'border-emerald-500/35 bg-emerald-500/12'
-                : friendLabel
-                  ? 'border-sky-500/25 bg-sky-500/8'
-                  : 'border-transparent bg-[#0b1018]'
+            className={`flex items-center justify-between gap-1.5 px-1.5 py-1.5 text-[11px] tabular-nums ${
+              isMine ? 'bg-white/[0.04]' : ''
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -85,12 +80,12 @@ function LeaderRows({
               {onSelectPlayer ? (
                 <PlayerNameButton
                   onClick={() => onSelectPlayer(entry)}
-                  className="truncate font-bold text-slate-100"
+                  className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}
                 >
                   {entry.playerName}
                 </PlayerNameButton>
               ) : (
-                <span className="truncate font-bold text-slate-100">
+                <span className={`truncate text-slate-100 ${isMine ? 'font-extrabold' : 'font-semibold'}`}>
                   {entry.playerName}
                 </span>
               )}
@@ -101,15 +96,13 @@ function LeaderRows({
                 size="xs"
               />
               {friendLabel && (
-                <span className="shrink-0 rounded bg-sky-400/90 px-1 py-px text-[8px] font-black leading-none text-slate-950">
+                <span className="shrink-0 rounded border border-line-strong px-1 py-0.5 text-[8px] font-bold leading-none text-slate-200">
                   {friendLabel}
                 </span>
               )}
             </div>
             <span
-              className={`shrink-0 font-display text-xs font-bold ${
-                mode === 'goals' ? 'text-emerald-300' : 'text-sky-300'
-              }`}
+              className="shrink-0 whitespace-nowrap font-display text-xs font-bold text-white"
             >
               {mode === 'goals' ? `${entry.goals}골` : `${entry.assists}도움`}
             </span>
@@ -144,8 +137,9 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
 
   const cardSurface =
     accent === 'ucl'
-      ? 'border-sky-500/30 bg-[#0b1324]'
-      : 'border-slate-800/90 bg-[#0d131c]';
+      ? 'border-line-strong bg-panel'
+      : 'border-line bg-panel';
+  const titleTone = accent === 'ucl' ? 'hud-title--mono' : '';
   const prefix = competitionPrefix ? `${competitionPrefix} ` : '';
 
   return (
@@ -156,13 +150,12 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           desktopLayout === 'two-col' ? 'grid-cols-2' : 'grid-cols-1'
         }`}
       >
-        <div className={`rounded-xl border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
           <div className="flex items-center justify-between px-0.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
+            <span className={`hud-title text-[11px] ${titleTone}`}>
               {prefix}득점 순위
             </span>
-            <span className="text-[10px] font-semibold text-slate-500">TOP {maxRows}</span>
+            <span className="hud-eyebrow tabular-nums">TOP {maxRows}</span>
           </div>
           <LeaderRows
             entries={scorers}
@@ -174,13 +167,12 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           />
         </div>
 
-        <div className={`rounded-xl border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
           <div className="flex items-center justify-between px-0.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-              <Award className="w-3.5 h-3.5 text-sky-400" />
+            <span className={`hud-title text-[11px] ${titleTone}`}>
               {prefix}도움 순위
             </span>
-            <span className="text-[10px] font-semibold text-slate-500">TOP {maxRows}</span>
+            <span className="hud-eyebrow tabular-nums">TOP {maxRows}</span>
           </div>
           <LeaderRows
             entries={assisters}
@@ -194,24 +186,19 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
       </div>
 
       {/* Mobile (<lg): Compact single card with instant [득점 | 도움] toggle */}
-      <div className={`lg:hidden rounded-xl border p-2.5 space-y-2 ${cardSurface}`}>
+      <div className={`lg:hidden rounded-lg border p-2.5 space-y-2 ${cardSurface}`}>
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-            {mobileTab === 'goals' ? (
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
-            ) : (
-              <Award className="w-3.5 h-3.5 text-sky-400" />
-            )}
+          <span className={`hud-title min-w-0 text-[11px] tabular-nums ${titleTone}`}>
             {prefix}개인 기록 TOP {maxRows}
           </span>
-          <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b1018] p-0.5 text-[10px]">
+          <div className="inline-flex shrink-0 rounded-md border border-line bg-canvas p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setMobileTab('goals')}
-              className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation ${
+              className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'goals'
-                  ? 'bg-slate-800 text-emerald-300 border border-emerald-500/45'
-                  : 'border border-transparent text-slate-400'
+                  ? 'bg-hover text-white'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               득점
@@ -219,10 +206,10 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
             <button
               type="button"
               onClick={() => setMobileTab('assists')}
-              className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation ${
+              className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'assists'
-                  ? 'bg-slate-800 text-sky-300 border border-sky-400/45'
-                  : 'border border-transparent text-slate-400'
+                  ? 'bg-hover text-white'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               도움

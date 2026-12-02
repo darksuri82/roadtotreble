@@ -1,4 +1,3 @@
-import { Trophy } from 'lucide-react';
 import { memo } from 'react';
 import type { Club, StandingRow } from '../../types/league';
 import { JerseySvg } from '../common/JerseySvg';
@@ -35,35 +34,26 @@ export const StandingsTable = memo(function StandingsTable({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border shadow-xl ${
-        accent === 'ucl'
-          ? 'border-sky-500/30 bg-[#0b1324]'
-          : 'border-slate-800 bg-[#101822]'
+      className={`overflow-hidden rounded-lg border bg-panel ${
+        accent === 'ucl' ? 'border-line-strong' : 'border-line'
       }`}
     >
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 ${
-          accent === 'ucl' ? 'border-sky-500/20 bg-sky-950/20' : 'border-slate-800'
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <Trophy className={`w-4 h-4 ${accent === 'ucl' ? 'text-sky-300' : 'text-emerald-400'}`} />
-          <h2 className="text-sm font-extrabold text-white">{title}</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
-          <span className="flex items-center gap-1.5 text-emerald-300">
-            <span className="h-2.5 w-1 rounded-full bg-emerald-400" />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-3 sm:px-4 py-2.5">
+        <h2 className={`hud-title text-sm ${accent === 'ucl' ? 'hud-title--mono' : ''}`}>{title}</h2>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
+          <span className="flex items-center gap-1.5 text-slate-200">
+            <span className="h-2.5 w-[3px] rounded-sm bg-slate-100" />
             {resolvedTopLabel}
           </span>
           {midZoneSpots && midZoneLabel && (
-            <span className="hidden sm:flex items-center gap-1.5 text-sky-300">
-              <span className="h-2.5 w-1 rounded-full bg-sky-400" />
+            <span className="hidden sm:flex items-center gap-1.5 text-slate-400">
+              <span className="h-2.5 w-[3px] rounded-sm bg-slate-500" />
               {midZoneLabel}
             </span>
           )}
           {relegationSpots > 0 && (
             <span className="hidden sm:flex items-center gap-1.5 text-rose-400">
-              <span className="h-2.5 w-1 rounded-full bg-rose-500" />
+              <span className="h-2.5 w-[3px] rounded-sm bg-rose-500" />
               {bottomZoneLabel}
             </span>
           )}
@@ -71,9 +61,9 @@ export const StandingsTable = memo(function StandingsTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[11px] sm:text-xs">
+        <table className="w-full text-left text-[11px] sm:text-xs tabular-nums">
           <thead>
-            <tr className="border-b border-slate-800/80 bg-slate-950/50 text-[10px] sm:text-[11px] font-bold text-slate-400">
+            <tr className="border-b border-line bg-canvas/50 text-[10px] sm:text-[11px] font-semibold text-slate-500">
               <th className="py-1.5 sm:py-2.5 pl-2 sm:pl-3 pr-1 sm:pr-2 w-8 sm:w-10 text-center whitespace-nowrap">#</th>
               <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 whitespace-nowrap">구단</th>
               <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">경기</th>
@@ -83,11 +73,11 @@ export const StandingsTable = memo(function StandingsTable({
               <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">득</th>
               <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">실</th>
               <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">득실</th>
-              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 text-center text-white whitespace-nowrap">승점</th>
+              <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 text-center text-slate-200 whitespace-nowrap">승점</th>
               <th className="py-1.5 sm:py-2.5 pr-3 pl-2 text-right hidden md:table-cell whitespace-nowrap">최근</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60">
+          <tbody className="divide-y divide-line">
             {standings.map((row, idx) => {
               const rank = idx + 1;
               const isUcl = rank <= uclSpots;
@@ -99,34 +89,30 @@ export const StandingsTable = memo(function StandingsTable({
                 <tr
                   key={row.teamId}
                   onClick={onSelectClub ? () => onSelectClub(row.teamId) : undefined}
-                  className={`relative transition-colors ${
+                  className={`relative transition-colors duration-150 ${
                     onSelectClub ? 'cursor-pointer' : ''
                   } ${
                     row.isUser
-                      ? 'bg-emerald-500/15 hover:bg-emerald-500/20'
-                      : isUcl
-                        ? 'bg-emerald-950/15 hover:bg-slate-800/40'
-                        : isMidZone
-                          ? 'bg-sky-950/10 hover:bg-slate-800/35'
-                          : 'hover:bg-slate-800/35'
+                      ? 'bg-white/[0.04] hover:bg-white/[0.07]'
+                      : 'hover:bg-white/[0.03]'
                   }`}
                 >
                   <td className="relative py-1 sm:py-2 pl-2 sm:pl-3 pr-1 sm:pr-2 text-center font-display text-xs sm:text-sm font-bold">
                     {isUcl && (
-                      <span className="absolute inset-y-0.5 left-0 w-1 rounded-r bg-emerald-400" />
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-slate-100" />
                     )}
                     {isMidZone && (
-                      <span className="absolute inset-y-0.5 left-0 w-1 rounded-r bg-sky-400/80" />
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-slate-500" />
                     )}
                     {isRelegation && (
-                      <span className="absolute inset-y-0.5 left-0 w-1 rounded-r bg-rose-500/80" />
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-rose-500" />
                     )}
                     <span
                       className={
                         isUcl
-                          ? 'text-emerald-300'
+                          ? 'text-white'
                           : isMidZone
-                            ? 'text-sky-300'
+                            ? 'text-slate-300'
                             : isRelegation
                               ? 'text-rose-400'
                               : 'text-slate-400'
@@ -148,18 +134,18 @@ export const StandingsTable = memo(function StandingsTable({
                         className={`truncate ${
                           row.isUser
                             ? 'font-extrabold text-white'
-                            : 'font-semibold text-slate-200'
-                        } ${onSelectClub ? 'hover:text-emerald-300 hover:underline' : ''}`}
+                            : 'font-medium text-slate-200'
+                        } ${onSelectClub ? 'hover:text-white hover:underline' : ''}`}
                       >
                         {row.teamName}
                       </span>
                       {row.isUser && (
-                        <span className="rounded border border-emerald-500/40 bg-emerald-500/18 px-1 py-px text-[8px] sm:text-[9px] font-bold text-emerald-300 shrink-0">
+                        <span className="rounded border border-line-strong px-1 py-px text-[8px] sm:text-[9px] font-bold text-white shrink-0">
                           MY
                         </span>
                       )}
                       {isUcl && rank === 1 && row.played > 0 && (
-                        <span className="hidden sm:inline rounded bg-amber-400/20 px-1 py-0.5 text-[9px] font-bold text-amber-300 border border-amber-400/30">
+                        <span className="hidden sm:inline shrink-0 rounded border border-amber-400/30 px-1 py-px text-[9px] font-bold text-amber-300">
                           1위
                         </span>
                       )}
@@ -212,7 +198,7 @@ export const StandingsTable = memo(function StandingsTable({
                               f === 'W'
                                 ? 'bg-emerald-500/25 text-emerald-300'
                                 : f === 'D'
-                                  ? 'bg-slate-700 text-slate-300'
+                                  ? 'bg-hover text-slate-300'
                                   : 'bg-rose-500/25 text-rose-300'
                             }`}
                           >

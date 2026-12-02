@@ -130,19 +130,19 @@ function pickPodiumLine(
 const BUBBLE_TONE: Record<PodiumRank, string> = {
   1: 'border-amber-400/40 text-amber-100',
   2: 'border-slate-600 text-slate-200',
-  3: 'border-sky-400/35 text-sky-100',
-  4: 'border-sky-400/35 text-sky-100',
+  3: 'border-slate-400/35 text-slate-100',
+  4: 'border-slate-400/35 text-slate-100',
 };
 
 function SpeechBubble({ text, rank }: { text: string; rank: PodiumRank }) {
   if (!text) return null;
   return (
     <div
-      className={`relative mb-2 max-w-full rounded-lg border bg-[#111822] px-1.5 py-1 text-center text-[10px] font-bold leading-tight break-keep ${BUBBLE_TONE[rank]}`}
+      className={`relative mb-2 max-w-full rounded-lg border bg-raised px-1.5 py-1 text-center text-[10px] font-bold leading-tight break-keep ${BUBBLE_TONE[rank]}`}
     >
       {text}
       <span
-        className="absolute left-1/2 top-full -mt-[4px] h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-b border-r border-inherit bg-[#111822]"
+        className="absolute left-1/2 top-full -mt-[4px] h-1.5 w-1.5 -translate-x-1/2 rotate-45 border-b border-r border-inherit bg-raised"
         aria-hidden="true"
       />
     </div>
@@ -188,7 +188,7 @@ function TearOverlay({
       {tears.map((t, idx) => (
         <span
           key={idx}
-          className="absolute bg-sky-300"
+          className="absolute bg-slate-200"
           style={
             {
               left: `${t.left}%`,
@@ -225,7 +225,7 @@ function NameAndScore({
       {rankLabel && (
         <div className="text-[10px] font-bold text-slate-500">{rankLabel}</div>
       )}
-      <div className="font-mono text-[11px] font-bold text-slate-300">
+      <div className="font-mono text-[11px] font-bold tabular-nums text-slate-300">
         {row.total.toLocaleString()}
       </div>
     </div>
@@ -235,7 +235,7 @@ function NameAndScore({
 const STEP_STYLE: Record<1 | 2 | 3, { height: string; border: string; text: string }> = {
   1: { height: 'h-24', border: 'border-t-amber-400', text: 'text-amber-300' },
   2: { height: 'h-16', border: 'border-t-slate-300', text: 'text-slate-300' },
-  3: { height: 'h-10', border: 'border-t-orange-700', text: 'text-orange-400' },
+  3: { height: 'h-10', border: 'border-t-slate-500', text: 'text-slate-400' },
 };
 
 function PodiumColumn({
@@ -280,9 +280,9 @@ function PodiumColumn({
         {place === 3 && <TearOverlay avatarSize={size} />}
       </div>
       <div
-        className={`flex w-full items-center justify-center rounded-t-md border border-t-4 border-slate-800 bg-[#111822] ${step.height} ${step.border}`}
+        className={`flex w-full items-center justify-center rounded-t-md border border-t-[3px] border-line bg-raised ${step.height} ${step.border}`}
       >
-        <span className={`font-mono text-2xl font-black ${step.text}`}>
+        <span className={`font-mono text-2xl font-black tabular-nums ${step.text}`}>
           {place}
         </span>
       </div>
@@ -308,7 +308,7 @@ function FloorCharacter({
       <SpeechBubble text={line} rank={4} />
       {/* Floor line clips the lower body so the character reads as sitting on the ground */}
       <div
-        className="relative w-full overflow-hidden border-b-2 border-slate-700"
+        className="relative w-full overflow-hidden border-b-2 border-line-strong"
         style={{ height: visibleH + 6 }}
       >
         <div
@@ -339,7 +339,7 @@ function FloorCharacter({
       </div>
       {/* Puddle */}
       <div
-        className="mt-0.5 rounded-[50%] bg-sky-400/35"
+        className="mt-0.5 rounded-[50%] bg-slate-400/35"
         style={{ width: size + 14, height: 7 }}
         aria-hidden="true"
       />
@@ -361,21 +361,21 @@ export function MpLeaguePodiumPopup({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="최종 시상식"
     >
       <ModalBodyLock />
       <style>{PODIUM_KEYFRAMES}</style>
-      <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-[#0b1018] px-4 py-3">
-          <h3 className="text-sm font-extrabold text-white">최종 시상식</h3>
+      <div className="modal-panel modal-panel--gold flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
+        <div className="modal-header sheen-sweep shrink-0">
+          <h3 className="modal-title modal-title--gold">최종 시상식</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="cursor-pointer rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white"
+            className="modal-close"
           >
             <X className="h-4 w-4" />
           </button>

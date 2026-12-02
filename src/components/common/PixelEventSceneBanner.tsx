@@ -36,7 +36,7 @@ export const SCENE_META: Record<
   press_rainy_pitch: {
     label: '우중 터치라인 인터뷰',
     icon: '🌧️',
-    accentClass: 'border-slate-400/45 bg-slate-900/90 text-sky-200',
+    accentClass: 'border-slate-400/45 bg-panel/90 text-sky-200',
   },
   club_boardroom: {
     label: '구단 보드진 라운지',
@@ -56,7 +56,7 @@ export const SCENE_META: Record<
   manager_office: {
     label: '감독실 1:1 면담실',
     icon: '💼',
-    accentClass: 'border-amber-300/40 bg-slate-900/90 text-amber-200',
+    accentClass: 'border-amber-300/40 bg-panel/90 text-amber-200',
   },
   training_pitch: {
     label: '훈련장 피치',
@@ -71,7 +71,7 @@ export const SCENE_META: Record<
   team_bus_away: {
     label: '원정 구단 버스',
     icon: '🚌',
-    accentClass: 'border-indigo-400/40 bg-slate-950/90 text-indigo-200',
+    accentClass: 'border-indigo-400/40 bg-canvas/90 text-indigo-200',
   },
   video_analysis_room: {
     label: '전술 비디오 분석실',
@@ -102,7 +102,7 @@ export const SCENE_META: Record<
   commercial_megastore: {
     label: '구단 공식 메가스토어',
     icon: '👕',
-    accentClass: 'border-amber-300/50 bg-slate-900/90 text-amber-200',
+    accentClass: 'border-amber-300/50 bg-panel/90 text-amber-200',
   },
   commercial_ott_studio: {
     label: '글로벌 미디어·OTT 촬영장',
@@ -1746,7 +1746,7 @@ export function PixelEventSceneBanner({
 
   return (
     <div
-      className={`relative w-full overflow-hidden border-b border-slate-800 bg-[#090e16] ${
+      className={`relative w-full overflow-hidden border-b border-line bg-canvas ${
         compact ? 'h-24 sm:h-28' : 'h-36 sm:h-44'
       }`}
     >
@@ -1762,7 +1762,7 @@ export function PixelEventSceneBanner({
       {/* Subtle Vignette for readability */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090e16]/85 via-transparent to-[#090e16]/45"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/85 via-transparent to-canvas/45"
       />
 
       {/* Top-Left Scene Badge */}
@@ -1774,7 +1774,7 @@ export function PixelEventSceneBanner({
           <span>{meta.label}</span>
         </span>
         {userClub?.shortName && (
-          <span className="hidden sm:inline-flex items-center rounded-md border border-slate-700/80 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+          <span className="hidden sm:inline-flex items-center rounded-md border border-line-strong bg-canvas/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
             {userClub.name}
           </span>
         )}
@@ -1783,7 +1783,7 @@ export function PixelEventSceneBanner({
       {/* Top-Right Scope Pill (if team or position group) */}
       {!hasTargetPlayer && (
         <div className="absolute top-2.5 right-3 z-20">
-          <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-950/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+          <span className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-canvas/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
             {targetScope === 'position_group'
               ? positionGroup === 'FW'
                 ? '🎯 공격진 미팅'
@@ -1828,14 +1828,14 @@ export function PixelEventSceneBanner({
 
       {/* Manager Nameplate at bottom-left */}
       {managerName && (
-        <div className="absolute bottom-2 left-3 z-20 rounded-md border border-slate-700/80 bg-slate-950/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+        <div className="absolute bottom-2 left-3 z-20 rounded-md border border-line-strong bg-canvas/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
           {managerName} 감독
         </div>
       )}
 
       {/* Right-Side Target Player Mini Card for 1:1 / Individual Player Events */}
       {hasTargetPlayer && targetPlayer && (
-        <div className="absolute right-3 bottom-2.5 z-20 flex items-center gap-2 rounded-xl border border-emerald-400/45 bg-slate-950/90 px-2.5 py-2 shadow-xl max-w-[54%] sm:max-w-[230px]">
+        <div className="absolute right-3 bottom-2.5 z-20 flex items-center gap-2 rounded-lg border border-emerald-400/45 bg-canvas/90 px-2.5 py-2 shadow-xl max-w-[54%] sm:max-w-[230px]">
           <div className="flex flex-col items-center shrink-0 gap-1">
             <CountryFlagSvg
               code={targetPlayer.nationalityCode}
@@ -1850,7 +1850,7 @@ export function PixelEventSceneBanner({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="rounded bg-slate-800 px-1 py-0.2 text-[9px] font-extrabold text-emerald-300">
+              <span className="rounded bg-raised px-1 py-0.2 text-[9px] font-extrabold text-emerald-300">
                 {targetPlayer.mainPosition ?? targetPlayer.position ?? 'PLY'}
               </span>
               {targetPlayer.injured && (

@@ -7,7 +7,6 @@ import {
   LogOut,
   Palette,
   Play,
-  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -140,15 +139,14 @@ export function MpLeagueLobbyRoom({
     `rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
       active
         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-        : 'border-slate-800 bg-[#111822] text-slate-500'
+        : 'border-line bg-raised text-slate-500'
     } ${isHost ? 'cursor-pointer hover:border-emerald-400/60' : 'cursor-default'}`;
 
   return (
     <div className="mx-auto max-w-4xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/10 px-2.5 py-1 text-xs font-extrabold text-sky-300">
-            <Users className="w-3.5 h-3.5" />
+          <span className="hud-title text-base whitespace-nowrap">
             멀티 리그 로비
           </span>
           <span
@@ -166,19 +164,19 @@ export function MpLeagueLobbyRoom({
             {connectionStatus === 'connected' ? '실시간' : '연결 중'}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+            className="btn-ghost px-3 py-1.5 text-xs"
           >
-            <Palette className="w-3.5 h-3.5" />
+            <Palette className="w-3.5 h-3.5 text-slate-400" />
             감독 · 구단 커스텀
           </button>
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             방 나가기
@@ -196,12 +194,12 @@ export function MpLeagueLobbyRoom({
         />
       )}
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="rounded-lg border border-line bg-panel p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="hud-eyebrow">
             초대 코드
           </div>
-          <div className="font-mono text-2xl sm:text-3xl font-black tracking-[0.25em] text-white">
+          <div className="mt-1 font-mono text-2xl sm:text-3xl font-black tracking-[0.25em] text-white tabular-nums">
             {room.code}
           </div>
         </div>
@@ -209,7 +207,7 @@ export function MpLeagueLobbyRoom({
           <button
             type="button"
             onClick={() => void copy('code', room.code)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer"
+            className="btn-ghost px-3.5 py-2 text-xs"
           >
             {copied === 'code' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -221,12 +219,12 @@ export function MpLeagueLobbyRoom({
           <button
             type="button"
             onClick={() => void copy('link', buildInviteUrl(room.code))}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+            className="btn-ghost px-3.5 py-2 text-xs"
           >
             {copied === 'link' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
-              <Link2 className="w-3.5 h-3.5" />
+              <Link2 className="w-3.5 h-3.5 text-slate-400" />
             )}
             {copied === 'link' ? '링크 복사됨' : '초대 링크 복사'}
           </button>
@@ -234,7 +232,7 @@ export function MpLeagueLobbyRoom({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
           {errorMsg}
         </div>
       )}
@@ -247,14 +245,14 @@ export function MpLeagueLobbyRoom({
           return (
             <div
               key={player?.player_id ?? `empty-${idx}`}
-              className={`rounded-2xl border p-3.5 ${
-                isMe ? 'border-emerald-500/40 bg-[#0e1722]' : 'border-slate-800/90 bg-[#0d131c]'
+              className={`rounded-lg border p-3.5 ${
+                isMe ? 'border-emerald-500/40 bg-raised' : 'border-line bg-panel'
               }`}
             >
               {player ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-11 w-10 items-center justify-center rounded-xl border border-slate-800 bg-[#111822] shrink-0">
+                    <div className="flex h-11 w-10 items-center justify-center rounded-lg border border-line bg-raised shrink-0">
                       <PixelManagerAvatar
                         avatar={player.avatar_json}
                         clubPrimaryColor={player.club_profile.primaryColor}
@@ -271,10 +269,10 @@ export function MpLeagueLobbyRoom({
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1 truncate text-sm font-extrabold text-white">
-                        {isHostSeat && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                        {isHostSeat && <Crown className="w-3.5 h-3.5 text-slate-300 shrink-0" />}
                         <span className="truncate">{player.nickname}</span>
                         {isMe && (
-                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
+                          <span className="hud-chip shrink-0">
                             나
                           </span>
                         )}
@@ -290,19 +288,19 @@ export function MpLeagueLobbyRoom({
                     </div>
                   </div>
                   <span
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold shrink-0 ${
+                    className={`rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
                       isHostSeat
-                        ? 'border-amber-400/35 bg-amber-500/10 text-amber-300'
+                        ? 'border-line-strong bg-white/[0.04] text-slate-200'
                         : player.is_ready
                           ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
-                          : 'border-slate-700 bg-slate-900 text-slate-400'
+                          : 'border-line text-slate-500'
                     }`}
                   >
                     {isHostSeat ? '방장' : player.is_ready ? '준비 완료' : '대기 중'}
                   </span>
                 </div>
               ) : (
-                <div className="flex h-11 items-center justify-center rounded-xl border border-dashed border-slate-800 bg-[#090e15] text-xs font-bold text-slate-600">
+                <div className="flex h-11 items-center justify-center rounded-md border border-dashed border-line-strong text-xs font-bold text-slate-500">
                   빈 자리
                 </div>
               )}
@@ -311,9 +309,9 @@ export function MpLeagueLobbyRoom({
         })}
       </div>
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 space-y-3">
+      <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-extrabold text-white">리그 설정</span>
+          <span className="hud-title text-sm">리그 설정</span>
           <span className="text-[10px] font-bold text-slate-400">
             {isHost ? '방장이 변경 가능' : '방장 설정'}
           </span>
@@ -360,13 +358,13 @@ export function MpLeagueLobbyRoom({
             onClick={() => patchLeague({ uclEnabled: !league.uclEnabled })}
             className={`rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
               league.uclEnabled
-                ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
-                : 'border-slate-800 bg-[#111822] text-slate-400'
+                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                : 'border-line bg-raised text-slate-500'
             } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
           >
             챔피언스리그: {league.uclEnabled ? 'ON' : 'OFF'}
           </button>
-          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-2 py-1">
+          <div className="flex items-center gap-1 rounded-lg border border-line bg-canvas px-2 py-1">
             <span className="text-[10px] font-bold text-slate-500">드래프트 턴</span>
             {MP_LEAGUE_TURN_SEC_OPTIONS.map((sec) => (
               <button
@@ -394,7 +392,7 @@ export function MpLeagueLobbyRoom({
             type="button"
             disabled={busy || !canStart}
             onClick={onStart}
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-45 cursor-pointer"
+            className="btn-primary w-full sm:w-auto gap-2 px-6 py-3 text-sm"
           >
             {busy ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -413,10 +411,8 @@ export function MpLeagueLobbyRoom({
             type="button"
             disabled={busy || !myPlayer}
             onClick={() => onToggleReady(!myPlayer?.is_ready)}
-            className={`inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-extrabold transition-colors cursor-pointer ${
-              myPlayer?.is_ready
-                ? 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+            className={`w-full sm:w-auto gap-2 px-6 py-3 text-sm ${
+              myPlayer?.is_ready ? 'btn-ghost' : 'btn-primary'
             }`}
           >
             <Check className="w-4 h-4" />

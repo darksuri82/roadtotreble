@@ -83,12 +83,12 @@ export function StaffCoachBadge({
         aria-label={`${coach.name} 수석 코치 효과 보기`}
         className={`inline-flex items-center gap-2 rounded-lg border text-left transition-colors cursor-pointer touch-manipulation ${
           isTacticActive
-            ? 'border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-400/55'
-            : 'border-white/10 bg-[#111822] hover:border-slate-600'
+            ? 'border-emerald-500/30 bg-emerald-500/[0.07] hover:border-emerald-500/50'
+            : 'border-line bg-raised hover:border-line-strong'
         } ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}
         title={`${coach.name} (${coach.roleTitle}) · ${coach.effectSummary}`}
       >
-        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-[#090d13] overflow-hidden border border-white/10">
+        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-white/10">
           <PixelManagerAvatar
             avatar={coach.avatar}
             clubPrimaryColor={coach.clubPrimaryColor}
@@ -118,9 +118,9 @@ export function StaffCoachBadge({
           aria-label={`${coach.name} 수석 코치 상세`}
           onClick={(e) => e.stopPropagation()}
           style={shiftX !== 0 ? { transform: `translateX(${shiftX}px)` } : undefined}
-          className="absolute left-0 top-full z-[70] mt-1.5 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-slate-700/90 bg-[#0b111b] p-3 text-left shadow-2xl break-keep space-y-1.5"
+          className="absolute left-0 top-full z-[70] mt-1.5 w-[min(18rem,calc(100vw-1.5rem))] rounded-lg border border-line-strong bg-panel p-3 text-left shadow-2xl break-keep space-y-1.5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
             <div className="min-w-0">
               <div className="text-xs font-extrabold text-white truncate">
                 {coach.name}
@@ -132,7 +132,7 @@ export function StaffCoachBadge({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md p-1.5 -mr-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer shrink-0"
+              className="modal-close -mr-1 shrink-0"
               aria-label="닫기"
             >
               <X className="h-3.5 w-3.5" />
@@ -142,7 +142,7 @@ export function StaffCoachBadge({
             {coach.effectSummary}
           </p>
           {!isTacticActive && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+            <div className="rounded-md bg-canvas px-2 py-1 text-[10px] text-slate-400">
               현재 선택한 전술에서는 전술 특화 보너스가 비활성 상태입니다.
             </div>
           )}

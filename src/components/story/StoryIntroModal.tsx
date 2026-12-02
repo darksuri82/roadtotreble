@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, FastForward, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FastForward, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { StoryScenarioMeta } from '../../types/storyMode';
@@ -38,7 +38,7 @@ export function StoryIntroModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2.5 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${meta.clubName} 스토리 프롤로그`}
@@ -46,10 +46,10 @@ export function StoryIntroModal({
         if (onClose && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+      <div className="modal-panel modal-panel--gold flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden">
         {/* Top Bar */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0b1018] px-3 py-2.5 sm:px-5">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="modal-header shrink-0 sm:px-5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="shrink-0">
               <JerseySvg
                 primaryColor={meta.clubProfile.primaryColor}
@@ -60,11 +60,10 @@ export function StoryIntroModal({
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">
-                <BookOpen className="h-3 w-3 shrink-0" />
+              <div className="hud-eyebrow mb-0.5 pl-2.5 font-mono text-amber-300/80">
                 <span className="whitespace-nowrap">{meta.seasonLabel} STORY</span>
               </div>
-              <h2 className="truncate text-xs sm:text-sm font-extrabold text-white">
+              <h2 className="modal-title modal-title--gold truncate text-[13px] sm:text-[15px]">
                 {meta.clubName} — 《{meta.title}》
               </h2>
             </div>
@@ -74,7 +73,7 @@ export function StoryIntroModal({
             <button
               type="button"
               onClick={onProceed}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#111822] px-2 sm:px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+              className="btn-ghost h-8 gap-1 px-2 sm:px-2.5 text-[11px] text-slate-300 hover:text-white"
             >
               <FastForward className="h-3 w-3" />
               건너뛰기
@@ -83,7 +82,7 @@ export function StoryIntroModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-800 bg-[#111822] p-1 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="modal-close"
                 aria-label="닫기"
               >
                 <X className="h-4 w-4" />
@@ -93,7 +92,7 @@ export function StoryIntroModal({
         </div>
 
         {/* Interactive Chapter Tabs */}
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-800/80 bg-[#0b1018] px-3 py-2 sm:px-5 overflow-x-auto">
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-line px-4 py-2 sm:px-5 overflow-x-auto">
           {slides.map((slide, idx) => {
             const active = idx === slideIdx;
             return (
@@ -101,13 +100,13 @@ export function StoryIntroModal({
                 key={slide.id}
                 type="button"
                 onClick={() => setSlideIdx(idx)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   active
-                    ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                    : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                    ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                    : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
                 }`}
               >
-                <span className="font-mono text-[10px]">0{idx + 1}</span>
+                <span className="font-mono text-[10px] tabular-nums text-slate-500">0{idx + 1}</span>
                 <span>{slide.chapterLabel.replace('CHAPTER ', '')}막</span>
               </button>
             );
@@ -115,9 +114,9 @@ export function StoryIntroModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-3.5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {/* Pixel Art Scene Frame */}
-          <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-[#060911]">
+          <div className="overflow-hidden rounded-md border border-line-strong bg-canvas p-1">
             <StoryPixelSceneSvg
               backdrop={current.backdrop}
               characters={current.characters}
@@ -126,13 +125,12 @@ export function StoryIntroModal({
           </div>
 
           {/* Literary Narrative Block */}
-          <div className="rounded-xl border border-slate-800 bg-[#111822] p-3.5 sm:p-4 space-y-2.5">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap">
-                <Sparkles className="h-2.5 w-2.5 shrink-0" />
+              <span className="hud-eyebrow font-mono text-amber-300/80 whitespace-nowrap">
                 {current.eraTag}
               </span>
-              <span className="font-mono text-[10px] text-slate-500">
+              <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                 {slideIdx + 1} / {slides.length}
               </span>
             </div>
@@ -153,7 +151,7 @@ export function StoryIntroModal({
 
             {current.quote && (
               <blockquote
-                className="border-l-2 border-amber-400/60 bg-[#0b1018] px-3 py-2 text-[11.5px] sm:text-xs italic text-amber-100/90 rounded-r-lg"
+                className="border-l-2 border-amber-400/50 py-0.5 pl-3 text-[11.5px] sm:text-xs italic leading-relaxed text-slate-300"
                 style={{ wordBreak: 'keep-all' }}
               >
                 {current.quote}
@@ -163,12 +161,12 @@ export function StoryIntroModal({
         </div>
 
         {/* Footer Controls */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-[#0b1018] px-3 py-3 sm:px-5">
+        <div className="modal-footer shrink-0 justify-between sm:px-5">
           <button
             type="button"
             disabled={isFirst}
             onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-[#111822] px-3 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-ghost gap-1 px-3 py-2 text-xs"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             이전
@@ -178,10 +176,10 @@ export function StoryIntroModal({
             {slides.map((s, idx) => (
               <span
                 key={s.id}
-                className={`h-1.5 rounded-full transition-all ${
+                className={`h-1.5 rounded-full transition-colors duration-150 ${
                   idx === slideIdx
-                    ? 'w-5 bg-amber-400'
-                    : 'w-1.5 bg-slate-700'
+                    ? 'w-5 bg-slate-200'
+                    : 'w-1.5 bg-hover'
                 }`}
               />
             ))}
@@ -191,7 +189,7 @@ export function StoryIntroModal({
             <button
               type="button"
               onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap"
+              className="btn-ghost bg-raised hover:bg-hover px-4 py-2 text-xs text-white"
             >
               다음 장면
               <ArrowRight className="h-3.5 w-3.5" />
@@ -201,7 +199,7 @@ export function StoryIntroModal({
               id="story-intro-proceed-btn"
               type="button"
               onClick={onProceed}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
+              className="btn-primary px-4 py-2 text-xs sm:text-sm"
             >
               <span>{proceedLabel}</span>
               <ArrowRight className="h-4 w-4" />

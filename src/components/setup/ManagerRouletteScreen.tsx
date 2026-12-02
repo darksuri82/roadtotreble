@@ -1,16 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Award,
-  Check,
-  Crown,
-  Dices,
-  Flame,
-  Shield,
-  Sparkles,
-  Target,
-  Zap,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Dices } from 'lucide-react';
 import { useState } from 'react';
 import {
   MANAGER_TRAIT_LIST,
@@ -20,36 +8,8 @@ import {
 import { PLAYSTYLES } from '../../data/playstyles';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
-import type { ManagerTraitId } from '../../types/game';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { InfoHelpButton } from '../common/InfoHelpButton';
-
-function TraitIcon({ traitId }: { traitId: ManagerTraitId }) {
-  switch (traitId) {
-    case 'tiki_taka':
-    case 'midfield_maestro':
-    case 'total_football':
-      return <Sparkles className="h-4 w-4" />;
-    case 'gegenpress_guru':
-    case 'wing_bomber':
-    case 'direct_football':
-      return <Flame className="h-4 w-4" />;
-    case 'catenaccio':
-    case 'defensive_architect':
-      return <Shield className="h-4 w-4" />;
-    case 'big_game_hunter':
-    case 'galactico_manager':
-      return <Crown className="h-4 w-4" />;
-    case 'set_piece_master':
-    case 'underdog_killer':
-      return <Target className="h-4 w-4" />;
-    case 'halftime_wizard':
-    case 'super_sub':
-      return <Zap className="h-4 w-4" />;
-    default:
-      return <Award className="h-4 w-4" />;
-  }
-}
 
 export function ManagerRouletteScreen() {
   const {
@@ -89,12 +49,12 @@ export function ManagerRouletteScreen() {
           <button
             type="button"
             onClick={backToClubSetup}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0e141d] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs transition-colors duration-150"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
             1단계 포메이션·전술 설정
           </button>
-          <span className="rounded-lg border border-slate-800/80 bg-[#0a1018] px-2.5 py-1 text-[11px] font-semibold text-slate-300 whitespace-nowrap">
+          <span className="hud-chip px-2 py-1 text-[11px]">
             {state.formation} · {TACTICS[state.defaultTactic].shortName}
           </span>
         </div>
@@ -105,9 +65,7 @@ export function ManagerRouletteScreen() {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-bold tracking-[0.22em] text-emerald-400 uppercase">
-            STEP 2 · MANAGER SPECIALTY
-          </p>
+          <p className="hud-eyebrow">STEP 2</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
             감독 특성 선택
           </h1>
@@ -125,10 +83,10 @@ export function ManagerRouletteScreen() {
               key={key}
               type="button"
               onClick={() => setTraitFilter(key)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 traitFilter === key
-                  ? 'border-emerald-400/60 bg-slate-800 text-white'
-                  : 'border-slate-800 bg-[#0a1018] text-slate-400 hover:text-slate-200'
+                  ? 'border-emerald-500/50 bg-emerald-500/[0.07] text-white'
+                  : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
               }`}
             >
               {label}
@@ -138,7 +96,7 @@ export function ManagerRouletteScreen() {
             id="spin-manager-btn"
             type="button"
             onClick={spinManagerTrait}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#121a26] px-3 py-1 text-[11px] font-bold text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/10 transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-ghost min-h-[32px] px-3 py-1 text-[11px] transition-colors duration-150"
           >
             <Dices className="h-3.5 w-3.5 shrink-0" />
             랜덤 선택
@@ -147,10 +105,10 @@ export function ManagerRouletteScreen() {
       </div>
 
       {/* Full-Width Direct Selection Workspace for All 14 Manager Traits */}
-      <section className="rounded-2xl border border-slate-800/90 bg-[#0e141d] p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-sm font-bold text-white">
+      <section className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="hud-title text-sm">
               감독 능력(강점) 직접 선택 ({MANAGER_TRAIT_LIST.length}종)
             </h2>
             <InfoHelpButton
@@ -181,28 +139,27 @@ export function ManagerRouletteScreen() {
                 key={t.id}
                 type="button"
                 onClick={() => selectManagerTrait(t.id)}
-                className={`group relative flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all cursor-pointer break-keep ${
+                className={`group relative flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors duration-150 cursor-pointer break-keep ${
                   selected
-                    ? 'border-emerald-400 bg-emerald-950/30 shadow-md shadow-emerald-500/10'
-                    : 'border-slate-800 bg-[#0a1018] hover:border-slate-600 hover:bg-[#101824]'
+                    ? 'border-emerald-500 bg-emerald-500/[0.07]'
+                    : 'border-line bg-canvas hover:border-line-strong hover:bg-raised'
                 }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-950"
+                        className="h-7 w-[3px] shrink-0 rounded-sm"
                         style={{ backgroundColor: t.badgeColor }}
-                      >
-                        <TraitIcon traitId={t.id} />
-                      </span>
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-extrabold text-white truncate">
                             {t.name}
                           </span>
                           {selected && (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-400 px-1.5 py-px text-[9px] font-black text-slate-950 whitespace-nowrap shrink-0">
+                            <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/45 px-1.5 py-px text-[10px] font-extrabold text-emerald-300 whitespace-nowrap shrink-0">
                               <Check className="h-2.5 w-2.5" />
                               선택됨
                             </span>
@@ -214,16 +171,12 @@ export function ManagerRouletteScreen() {
                       </div>
                     </div>
                     {synTactic ? (
-                      <span className="shrink-0 rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 whitespace-nowrap">
+                      <span className="hud-chip shrink-0">
                         ★ {synTactic.shortName} · 1~{t.philosophyTarget}명
                       </span>
                     ) : (
                       <span
-                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[9.5px] font-semibold whitespace-nowrap ${
-                          t.philosophyTarget > 0
-                            ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                            : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
-                        }`}
+                        className="hud-chip shrink-0"
                       >
                         {t.philosophyTarget > 0
                           ? `1~${t.philosophyTarget}명 비례`
@@ -231,7 +184,7 @@ export function ManagerRouletteScreen() {
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] leading-relaxed text-slate-300">
+                  <p className="text-[11px] leading-relaxed text-slate-400">
                     {t.effectSummary}
                   </p>
                 </div>
@@ -241,17 +194,12 @@ export function ManagerRouletteScreen() {
         </div>
 
         {/* Selected Trait Footer + Compatible Playstyles + CTA */}
-        <div className="rounded-xl border border-slate-800 bg-[#090e15] p-4 space-y-3">
+        <div className="border-t border-line pt-4 space-y-3">
           {activeTrait ? (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="rounded px-2 py-0.5 text-[10px] font-black text-slate-950 whitespace-nowrap"
-                    style={{ backgroundColor: activeTrait.badgeColor }}
-                  >
-                    선택한 능력
-                  </span>
+                  <span className="hud-chip">선택한 능력</span>
                   <span className="text-sm font-extrabold text-white">
                     {activeTrait.name}
                   </span>
@@ -263,7 +211,7 @@ export function ManagerRouletteScreen() {
                         onClick={() =>
                           setDefaultTactic(activeTrait.synergyTactic!)
                         }
-                        className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+                        className="btn-ghost min-h-[28px] px-2 py-0.5 text-[10px] transition-colors duration-150"
                       >
                         추천 전술({synergyTacticDef.shortName}) 즉시 적용
                       </button>
@@ -279,23 +227,23 @@ export function ManagerRouletteScreen() {
                   {activeTrait.synergyPlaystyles.map((ps) => (
                     <span
                       key={ps}
-                      className="rounded border border-slate-700/90 bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
+                      className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
                     >
                       {PLAYSTYLES[ps]?.shortName ?? ps}
                     </span>
                   ))}
                   {activeTrait.id === 'galactico_manager' && (
-                    <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 whitespace-nowrap">
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap">
                       OVR 87+ · 클래식
                     </span>
                   )}
                   {activeTrait.id === 'total_football' && (
-                    <span className="rounded border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200 whitespace-nowrap">
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap">
                       3포지션+ 멀티
                     </span>
                   )}
                   {activeTrait.id === 'super_sub' && (
-                    <span className="rounded border border-pink-400/35 bg-pink-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-pink-200 whitespace-nowrap">
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap">
                       STA 86+
                     </span>
                   )}
@@ -306,7 +254,7 @@ export function ManagerRouletteScreen() {
                 id="confirm-manager-btn"
                 type="button"
                 onClick={confirmManagerTrait}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
+                className="btn-primary shrink-0 gap-2 px-6 py-3 text-sm transition-colors duration-150"
               >
                 <span>16인 드래프트 시작</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -314,14 +262,14 @@ export function ManagerRouletteScreen() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-              <span>
+              <span className="break-keep">
                 원하는 감독 특성 1가지를 선택하거나{' '}
-                <strong className="text-amber-300">[랜덤 선택]</strong>을 눌러주세요.
+                <strong className="text-slate-200">[랜덤 선택]</strong>을 눌러주세요.
               </span>
               <button
                 type="button"
                 disabled
-                className="rounded-xl bg-slate-800 px-5 py-2.5 text-xs font-bold text-slate-500 cursor-not-allowed whitespace-nowrap"
+                className="btn-ghost px-5 py-2.5 text-xs"
               >
                 특성을 먼저 선택하세요
               </button>

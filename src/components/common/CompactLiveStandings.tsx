@@ -89,29 +89,29 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
 
   return (
     <div
-      className={`rounded-xl border overflow-hidden shadow-md ${
+      className={`rounded-lg border overflow-hidden ${
         isUcl
-          ? 'border-sky-500/30 bg-[#0b1324]'
-          : 'border-slate-800/90 bg-[#0d131c]'
+          ? 'border-slate-400/30 bg-panel'
+          : 'border-line bg-panel'
       }`}
     >
       {/* Header */}
       <div
         className={`flex items-center justify-between gap-2 border-b px-2.5 py-1.5 text-[10px] ${
           isUcl
-            ? 'border-sky-500/20 bg-[#08101f]'
-            : 'border-slate-800/80 bg-[#0b1018]'
+            ? 'border-slate-400/20 bg-canvas'
+            : 'border-line bg-canvas'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-              isUcl ? 'bg-sky-400' : 'bg-emerald-400'
+              isUcl ? 'bg-slate-200' : 'bg-emerald-400'
             }`}
           />
           <span
             className={`font-extrabold truncate ${
-              isUcl ? 'text-sky-100' : 'text-slate-100'
+              isUcl ? 'text-slate-100' : 'text-slate-100'
             }`}
           >
             {title}
@@ -128,7 +128,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={onOpenFullModal}
-              className="text-[9px] font-bold text-sky-400 hover:text-sky-300 cursor-pointer"
+              className="text-[9px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
               팝업↗
             </button>
@@ -136,8 +136,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
           <div
             className={`inline-flex rounded-md border p-0.5 text-[9px] ${
               isUcl
-                ? 'border-sky-500/25 bg-[#0c162b]'
-                : 'border-slate-800 bg-[#090d14]'
+                ? 'border-slate-400/25 bg-panel'
+                : 'border-line bg-canvas'
             }`}
           >
             <button
@@ -146,7 +146,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
                 mode === 'focus'
                   ? isUcl
-                    ? 'bg-sky-500/25 text-sky-200'
+                    ? 'bg-slate-400/25 text-slate-200'
                     : 'bg-emerald-500/20 text-emerald-200'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -159,7 +159,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
                 mode === 'all'
                   ? isUcl
-                    ? 'bg-sky-500/25 text-sky-200'
+                    ? 'bg-slate-400/25 text-slate-200'
                     : 'bg-emerald-500/20 text-emerald-200'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -174,8 +174,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
       <div
         className={`flex items-center justify-between border-b px-2.5 py-1 text-[9px] text-slate-400 ${
           isUcl
-            ? 'border-slate-800/80 bg-[#091120]'
-            : 'border-slate-800/70 bg-[#0a0f17]'
+            ? 'border-line bg-panel'
+            : 'border-line bg-canvas'
         }`}
       >
         {isUcl ? (
@@ -196,7 +196,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
         ) : (
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-200" />
               UCL (1~{uclSpots})
             </span>
             {relegationSpots > 0 && (
@@ -210,7 +210,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
       </div>
 
       {/* Table Columns: # | 구단 | 경 | 승 | 무 | 패 | 득실 | 승점 */}
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-slate-800/80 px-2 py-1 text-[9px] font-bold text-slate-500">
+      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[9px] font-bold text-slate-500">
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
@@ -231,7 +231,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
           const rankCls = isUcl
             ? uclZoneOf(idx + 1).rankCls
             : idx < uclSpots
-              ? 'text-sky-300'
+              ? 'text-slate-200'
               : relegationSpots > 0 && idx >= relegationStart
                 ? 'text-rose-300/85'
                 : 'text-slate-500';
@@ -240,12 +240,12 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               ? 'border-b border-emerald-400/45'
               : idx === 23
                 ? 'border-b border-amber-400/45'
-                : 'border-b border-slate-800/35 last:border-b-0'
+                : 'border-b border-line last:border-b-0'
             : idx === uclSpots - 1
-              ? 'border-b border-sky-400/35'
+              ? 'border-b border-slate-400/35'
               : relegationSpots > 0 && idx === relegationStart - 1
                 ? 'border-b border-rose-400/35'
-                : 'border-b border-slate-800/35 last:border-b-0';
+                : 'border-b border-line last:border-b-0';
 
           const rowContent = (
             <>
@@ -285,8 +285,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <div key={r.teamId}>
               {showGap && (
                 <div
-                  className={`border-b border-slate-800/45 py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600 ${
-                    isUcl ? 'bg-[#080f1d]' : 'bg-[#090d14]'
+                  className={`border-b border-line py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600 ${
+                    isUcl ? 'bg-canvas' : 'bg-canvas'
                   }`}
                 >
                   ···
@@ -299,7 +299,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                   className={`grid w-full grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 px-2 py-[3.5px] text-left text-[10px] tabular-nums transition-colors cursor-pointer ${
                     isMine
                       ? 'bg-emerald-500/16 hover:bg-emerald-500/22'
-                      : 'hover:bg-slate-800/40'
+                      : 'hover:bg-hover/40'
                   } ${cutBorder}`}
                 >
                   {rowContent}

@@ -1,4 +1,4 @@
-import { CheckCircle2, Crown, Dices, Flame, Link2, Sparkles, Star, X } from 'lucide-react';
+import { CheckCircle2, Crown, Dices, Flame, Link2, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { evaluateDraftAwakeningPotential } from '../../engine/awakeningEngine';
@@ -213,15 +213,14 @@ export function RouletteReelsView({
   return (
     <div className="space-y-2">
       {/* Compact Club Roulette Machine */}
-      <div className="rounded-xl border border-slate-800 bg-[#0d131c] p-2 sm:p-2.5">
+      <div className="rounded-lg border border-line bg-panel p-2 sm:p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-            <Dices className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="hud-title text-[11px] tabular-nums">
             {effectiveReelCount}구단 룰렛 · 구단당 3명
           </div>
           <span
             title="60s·70s·80s·90s·00s·10s 시대별 클래식 통합 출현 확률"
-            className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-px text-[10px] font-bold text-amber-300"
+            className="inline-flex items-center gap-1 rounded border border-amber-400/30 bg-amber-500/[0.07] px-1.5 py-px text-[10px] font-bold text-amber-300 tabular-nums whitespace-nowrap"
           >
             <Crown className="w-2.5 h-2.5" />
             CLASSIC {legendRatePercent.toFixed(1)}%
@@ -254,16 +253,16 @@ export function RouletteReelsView({
             return (
               <div
                 key={reelIdx}
-                className={`relative flex flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-center min-h-[54px] sm:min-h-[60px] transition-all duration-200 ${
+                className={`relative flex flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-center min-h-[54px] sm:min-h-[60px] transition-colors duration-150 ${
                   reelData
                     ? reelData.isLegendSlot
                       ? (reelEraMeta?.cardClass ?? 'card-legend-glow')
-                      : 'border-emerald-500/35 bg-[#121a25]'
+                      : 'border-line-strong bg-raised'
                     : animating
                       ? showGoldFlash
                         ? 'border-amber-400 bg-amber-950/35'
-                        : 'border-sky-400/40 bg-slate-900/80'
-                      : 'border-dashed border-slate-800 bg-slate-950/50'
+                        : 'border-line-strong bg-raised'
+                      : 'border-dashed border-line-strong bg-canvas'
                 }`}
               >
                 <span className="absolute top-1 left-1.5 text-[8.5px] font-bold text-slate-500">
@@ -329,8 +328,7 @@ export function RouletteReelsView({
                     </div>
                   )
                 ) : (
-                  <div className="flex items-center gap-1 text-slate-600">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <div className="flex items-center gap-1 text-slate-500">
                     <span className="text-[10px]">대기</span>
                   </div>
                 )}
@@ -346,13 +344,13 @@ export function RouletteReelsView({
               id="spin-club-roulette-btn"
               type="button"
               onClick={handleSpinClick}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition-all cursor-pointer"
+              className="btn-primary mt-2 min-h-[36px] w-full py-2 text-xs transition-colors duration-150"
             >
               <Dices className="w-3.5 h-3.5" />
               룰렛 돌리기 ({targetSubPosition} · {effectiveReelCount}구단 추첨)
             </button>
           ) : (
-            <div className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-[#0b1018] py-2 text-[11px] font-bold text-slate-400">
+            <div className="mt-2 flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2 text-[11px] font-bold text-slate-400">
               <Dices className="w-3.5 h-3.5 text-slate-500" />
               {waitingStatusLabel ?? '상대 룰렛 대기 중'}
             </div>
@@ -364,10 +362,10 @@ export function RouletteReelsView({
       {allRevealed && reels.length > 0 && (
         <div className="space-y-1.5">
           {selectedCandidate && selectedFit ? (
-            <div className="min-h-[44px] flex flex-col justify-center rounded-xl border border-emerald-400/70 bg-emerald-950/30 px-2.5 py-1.5 gap-1">
+            <div className="min-h-[44px] flex flex-col justify-center rounded-lg border border-emerald-500/50 bg-emerald-500/[0.07] px-2.5 py-1.5 gap-1">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="rounded bg-emerald-400 px-1 py-px text-[9px] font-black text-slate-950">
+                  <span className="rounded border border-emerald-500/45 px-1 py-px text-[9px] font-extrabold text-emerald-300 whitespace-nowrap">
                     프리뷰
                   </span>
                   <CountryFlagSvg
@@ -388,7 +386,7 @@ export function RouletteReelsView({
                       {getClassicEra(selectedCandidate) ?? 'CLASSIC'}
                     </span>
                   )}
-                  <span className="rounded bg-slate-950/85 border border-slate-700/80 px-1.5 py-px text-[10px] font-bold text-slate-200 tabular-nums">
+                  <span className="rounded bg-canvas border border-line px-1.5 py-px text-[10px] font-bold text-slate-200 tabular-nums whitespace-nowrap">
                     {previewSlotArea === 'bench'
                       ? `벤치(${effectivePreviewSubPosition})`
                       : effectivePreviewSubPosition}{' '}
@@ -442,10 +440,10 @@ export function RouletteReelsView({
                   <span
                     className={`rounded border px-1 py-px text-[9px] font-bold tabular-nums ${
                       previewChemDelta > 0
-                        ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
                         : previewChemDelta < 0
                           ? 'border-rose-400/40 bg-rose-500/15 text-rose-200'
-                          : 'border-slate-800 bg-slate-900/80 text-slate-400'
+                          : 'border-line bg-canvas text-slate-400'
                     }`}
                   >
                     케미 {previewChemDelta > 0 ? `+${previewChemDelta}` : previewChemDelta}
@@ -458,7 +456,7 @@ export function RouletteReelsView({
                       id="confirm-draft-pick-btn"
                       type="button"
                       onClick={() => handleConfirmPick(selectedCandidate)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+                      className="btn-primary min-h-[32px] px-3 py-1 text-[11px] transition-colors duration-150"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {pickActionLabel || '영입'} 확정
@@ -467,7 +465,7 @@ export function RouletteReelsView({
                     <button
                       type="button"
                       disabled
-                      className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-[10px] font-bold text-slate-400 cursor-not-allowed"
+                      className="btn-ghost min-h-[32px] px-2.5 py-1 text-[10px]"
                     >
                       {waitingStatusLabel ?? '상대 지명 중'}
                     </button>
@@ -476,7 +474,7 @@ export function RouletteReelsView({
                     type="button"
                     onClick={() => updateSelectedCandidate(null)}
                     title="임시 배치 해제"
-                    className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900/90 p-1 text-slate-400 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                    className="modal-close"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -504,7 +502,7 @@ export function RouletteReelsView({
                 {selectedCandidate.playstyles.map((ps) => (
                   <span
                     key={ps}
-                    className="rounded bg-slate-900 px-1 py-px font-semibold text-amber-300"
+                    className="rounded bg-canvas px-1 py-px font-semibold text-slate-300 whitespace-nowrap"
                   >
                     {PLAYSTYLES[ps]?.shortName ?? PLAYSTYLES[ps]?.name ?? ps}
                   </span>
@@ -512,10 +510,10 @@ export function RouletteReelsView({
               </div>
             </div>
           ) : (
-            <div className="min-h-[34px] flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-800 bg-[#0d131c] px-2.5 py-1.5 text-[11px] text-slate-400">
+            <div className="min-h-[34px] flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] text-slate-400 break-keep">
               {canPick ? (
                 <span>
-                  <strong className="text-emerald-300">1클릭</strong> 프리뷰 ·{' '}
+                  <strong className="text-white">1클릭</strong> 프리뷰 ·{' '}
                   <strong className="text-white">확정</strong>(재클릭) 지명
                 </span>
               ) : (
@@ -535,10 +533,10 @@ export function RouletteReelsView({
             <button
               type="button"
               onClick={() => setActiveClubTab('all')}
-              className={`rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer ${
+              className={`min-h-[28px] rounded-md border px-2 py-1 text-[10.5px] font-bold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 activeClubTab === 'all'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
-                  : 'bg-[#111822] text-slate-400 border-slate-800 hover:text-white'
+                  ? 'bg-emerald-500/[0.07] text-white border-emerald-500/50'
+                  : 'bg-transparent text-slate-400 border-line hover:text-white'
               }`}
             >
               전체 ({remainingCount})
@@ -553,14 +551,14 @@ export function RouletteReelsView({
                   key={reel.reelIndex}
                   type="button"
                   onClick={() => setActiveClubTab(reel.reelIndex)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-[28px] items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                     active
                       ? reel.isLegendSlot
-                        ? 'bg-amber-500/18 text-amber-200 border-amber-400/55'
-                        : 'bg-slate-800 text-white border-slate-500/70'
+                        ? 'bg-amber-500/10 text-amber-200 border-amber-400/55'
+                        : 'bg-emerald-500/[0.07] text-white border-emerald-500/50'
                       : reel.isLegendSlot
-                        ? 'bg-amber-950/35 text-amber-300/85 border-amber-400/30 hover:border-amber-400/50'
-                        : 'bg-[#111822] text-slate-300 border-slate-800 hover:border-slate-600'
+                        ? 'bg-transparent text-amber-300/85 border-amber-400/30 hover:border-amber-400/50'
+                        : 'bg-transparent text-slate-400 border-line hover:text-white'
                   }`}
                 >
                   {reel.isLegendSlot ? (
@@ -592,11 +590,11 @@ export function RouletteReelsView({
               return (
                 <div
                   key={reel.reelIndex}
-                  className={`rounded-xl border p-1.5 sm:p-2 space-y-1.5 ${
+                  className={`rounded-lg border p-1.5 sm:p-2 space-y-1.5 ${
                     reel.isLegendSlot
                       ? (eraMeta?.reelSectionClass ??
                         'border-amber-400/60 bg-gradient-to-br from-amber-950/35 via-[#15120c] to-amber-950/20')
-                      : 'border-slate-800 bg-[#0d131c]'
+                      : 'border-line bg-panel'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1.5 px-0.5">

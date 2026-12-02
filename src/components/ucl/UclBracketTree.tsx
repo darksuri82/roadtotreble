@@ -122,7 +122,7 @@ function TieCard({
   if (!tie) {
     return (
       <div
-        className={`flex h-[58px] ${widthCls} items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-2.5 text-[10px] sm:text-[11px] font-medium text-slate-600`}
+        className={`flex h-[58px] ${widthCls} items-center justify-center rounded-lg border border-dashed border-line px-2.5 text-[10px] sm:text-[11px] font-medium text-slate-600`}
       >
         {placeholderLabel}
       </div>
@@ -186,10 +186,10 @@ function TieCard({
       <div
         className={`flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] transition-opacity ${
           won
-            ? 'bg-slate-800/70 font-bold text-white'
+            ? 'bg-white/[0.04] font-extrabold text-white'
             : lost
               ? 'opacity-45 text-slate-500'
-              : 'text-slate-200'
+              : 'text-slate-300'
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
@@ -208,22 +208,22 @@ function TieCard({
               isMe
                 ? 'font-extrabold text-emerald-300'
                 : participant
-                  ? 'font-bold text-sky-200'
+                  ? 'font-bold text-slate-100'
                   : won
-                    ? 'font-bold text-white'
+                    ? 'font-extrabold text-white'
                     : lost
                       ? 'text-slate-500'
-                      : 'text-slate-200'
+                      : 'text-slate-300'
             }`}
           >
             {club?.name ?? teamId}
           </span>
           {isMe ? (
-            <span className="shrink-0 rounded bg-emerald-400 px-1 py-px text-[7px] font-black text-slate-950">
+            <span className="shrink-0 rounded border border-emerald-500/45 px-1 py-px text-[8px] font-bold leading-none text-emerald-300">
               MY
             </span>
           ) : participant ? (
-            <span className="shrink-0 rounded border border-sky-400/35 bg-sky-500/15 px-1 py-px text-[7px] font-bold text-sky-200">
+            <span className="shrink-0 rounded border border-line-strong px-1 py-px text-[8px] font-bold leading-none text-slate-300">
               {Array.from(participant.nickname.trim()).slice(0, 3).join('')}
             </span>
           ) : null}
@@ -237,10 +237,12 @@ function TieCard({
           <span
             className={`min-w-[20px] sm:min-w-[22px] rounded px-1 py-0.5 text-center text-[11px] sm:text-xs font-black border ${
               isLive
-                ? 'border-rose-400/60 bg-rose-500/15 text-white'
+                ? 'border-rose-400/50 bg-rose-500/10 text-white'
                 : won
-                  ? 'border-amber-400/55 bg-amber-500/18 text-amber-200'
-                  : 'border-slate-700/80 bg-slate-950/90 text-slate-200'
+                  ? tie.stage === 'final'
+                    ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
+                    : 'border-line-strong bg-white/[0.08] text-white'
+                  : 'border-line bg-canvas text-slate-300'
             }`}
           >
             {hasPlayed ? agg : '-'}
@@ -253,13 +255,13 @@ function TieCard({
   const inner = (
     <>
       {isLive && (
-        <div className="flex items-center justify-between gap-1 border-b border-rose-500/30 bg-rose-950/45 px-2 py-0.5 text-[9px] font-black text-rose-200">
+        <div className="flex items-center justify-between gap-1 border-b border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-rose-200">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
             LIVE {overlay?.clockLabel}
           </span>
           {isFriendH2H && (
-            <span className="inline-flex items-center gap-0.5 text-amber-300">
+            <span className="inline-flex items-center gap-0.5 text-slate-200">
               <Swords className="h-2.5 w-2.5" />
               H2H
             </span>
@@ -267,7 +269,7 @@ function TieCard({
         </div>
       )}
       {!isLive && isFriendH2H && (
-        <div className="flex items-center justify-end border-b border-amber-500/20 bg-amber-500/8 px-2 py-px text-[8px] font-black text-amber-300">
+        <div className="flex items-center justify-end border-b border-line px-2 py-px text-[9px] font-bold text-slate-300">
           <span className="inline-flex items-center gap-0.5">
             <Swords className="h-2.5 w-2.5" />
             친구 맞대결
@@ -277,9 +279,9 @@ function TieCard({
 
       {renderRow(clubA, tie.teamAId, 'A', aIsMe, pA, aWon, displayAggA)}
 
-      <div className="relative h-px bg-slate-800/90">
+      <div className="relative h-px bg-white/[0.08]">
         {badge && (
-          <span className="absolute right-2 -top-2 rounded bg-slate-950/95 px-1.5 py-px text-[9px] font-bold text-sky-300 ring-1 ring-slate-700/80">
+          <span className="absolute right-2 -top-2 rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-slate-300 ring-1 ring-line-strong">
             {badge}
           </span>
         )}
@@ -289,15 +291,15 @@ function TieCard({
     </>
   );
 
-  const cls = `${widthCls} overflow-hidden rounded-xl border text-left transition-colors touch-manipulation ${
+  const cls = `${widthCls} overflow-hidden rounded-md border text-left transition-colors duration-150 touch-manipulation ${
     isLive
-      ? 'border-rose-400/70 bg-[#151220] shadow-md shadow-rose-500/15'
+      ? 'border-rose-400/60 bg-raised'
       : involvesMe
-        ? 'border-emerald-500/55 bg-[#101e1c] shadow-sm shadow-emerald-500/10'
+        ? 'border-emerald-500/45 bg-raised'
         : involvesAnyHuman
-          ? 'border-sky-400/45 bg-[#0e1a2d]'
-          : 'border-slate-800 bg-[#121923]'
-  } ${clickable ? 'hover:border-sky-400/75 cursor-pointer' : ''}`;
+          ? 'border-line-strong bg-raised'
+          : 'border-line bg-raised'
+  } ${clickable ? 'hover:border-slate-400/70 hover:bg-hover cursor-pointer' : ''}`;
 
   if (clickable && onSelectTie) {
     return (
@@ -352,7 +354,7 @@ function BracketConnectorSvg({
           key={idx}
           d={d}
           fill="none"
-          stroke={active ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.3)'}
+          stroke={active ? 'rgba(255, 255, 255, 0.5)' : 'rgba(148, 163, 184, 0.3)'}
           strokeWidth={active ? 1.8 : 1.5}
           strokeLinecap="square"
           strokeLinejoin="miter"
@@ -421,17 +423,19 @@ export function UclBracketTree({
       <div className="flex flex-col items-center gap-0.5">
         <span
           className={
-            isCurrent
-              ? 'text-sky-200 font-black'
-              : stageId === 'final'
-                ? 'text-amber-300'
-                : 'text-slate-400'
+            stageId === 'final'
+              ? isCurrent
+                ? 'text-amber-200 font-black'
+                : 'text-amber-300/80'
+              : isCurrent
+                ? 'text-white font-black'
+                : 'text-slate-500'
           }
         >
           {title}
         </span>
         {isCurrent && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/20 px-1.5 py-px text-[9px] font-extrabold text-sky-200">
+          <span className="hud-chip text-[9px]">
             {anyLive && <Radio className="h-2.5 w-2.5 text-rose-400 animate-pulse" />}
             {stageId === 'final' ? '진행 중' : `${ucl.knockoutLeg}차전`}
           </span>
@@ -454,7 +458,7 @@ export function UclBracketTree({
     <div className="space-y-3">
       {/* Mobile (<md) Quick Round Switcher + Full Tree Toggle */}
       <div className="md:hidden space-y-2.5">
-        <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-end justify-between gap-2">
           {(() => {
             const visibleStages =
               playoffTies.length === 0 && ucl.stage !== 'playoff'
@@ -462,7 +466,7 @@ export function UclBracketTree({
                 : KO_STAGES;
             return (
           <div
-            className={`grid flex-1 gap-1 rounded-xl border border-sky-500/25 bg-[#08101f] p-1 ${
+            className={`grid min-w-0 flex-1 border-b border-line ${
               visibleStages.length === 4 ? 'grid-cols-4' : 'grid-cols-5'
             }`}
           >
@@ -477,17 +481,17 @@ export function UclBracketTree({
                     setMobileViewMode('round');
                     setMobileStageChoice(st.id);
                   }}
-                  className={`relative rounded-lg px-1 py-1.5 text-[10px] font-extrabold transition-colors cursor-pointer touch-manipulation ${
+                  className={`relative -mb-px min-h-8 whitespace-nowrap border-b-2 px-1 py-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                     active
-                      ? 'bg-sky-500/25 text-sky-100 border border-sky-400/50'
+                      ? 'border-emerald-500 text-white'
                       : isCurrent
-                        ? 'text-sky-300 border border-sky-500/25'
-                        : 'text-slate-400 border border-transparent'
+                        ? 'border-transparent text-slate-200'
+                        : 'border-transparent text-slate-500'
                   }`}
                 >
                   {st.label}
                   {isCurrent && (
-                    <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-sky-400" />
+                    <span className="absolute right-1 top-1 h-1 w-1 rounded-full bg-slate-300" />
                   )}
                 </button>
               );
@@ -500,10 +504,10 @@ export function UclBracketTree({
             onClick={() =>
               setMobileViewMode((m) => (m === 'round' ? 'tree' : 'round'))
             }
-            className={`shrink-0 rounded-xl border px-2.5 py-2 text-[10px] font-extrabold cursor-pointer touch-manipulation ${
+            className={`shrink-0 min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
               mobileViewMode === 'tree'
-                ? 'border-amber-400/55 bg-amber-500/18 text-amber-200'
-                : 'border-slate-700 bg-[#0d1422] text-slate-300'
+                ? 'border-line-strong bg-hover text-white'
+                : 'border-line-strong text-slate-300'
             }`}
           >
             {mobileViewMode === 'tree' ? '라운드별' : '전체 트리'}
@@ -511,21 +515,25 @@ export function UclBracketTree({
         </div>
 
         {mobileViewMode === 'round' && (
-          <div className="rounded-2xl border border-sky-500/25 bg-[#0b1324] p-3 space-y-2.5">
+          <div className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-extrabold text-sky-200">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={`hud-title whitespace-nowrap text-xs ${
+                    activeMobileStage === 'final' ? 'hud-title--gold' : 'hud-title--mono'
+                  }`}
+                >
                   {KO_STAGES.find((s) => s.id === activeMobileStage)?.label} 대진
                 </span>
                 {ucl.stage === activeMobileStage && (
-                  <span className="rounded border border-sky-400/40 bg-sky-500/18 px-1.5 py-0.5 text-[9px] font-black text-sky-200">
+                  <span className="hud-chip">
                     {activeMobileStage === 'final'
                       ? '결승 진행'
                       : `${ucl.knockoutLeg}차전`}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-semibold text-slate-500">
+              <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-500">
                 (1차·2차) · 합산
               </span>
             </div>
@@ -550,14 +558,14 @@ export function UclBracketTree({
             </div>
 
             {activeMobileStage === 'final' && championClub && (
-              <div className="flex items-center justify-center gap-2.5 rounded-xl border border-amber-400/45 bg-amber-500/12 p-3">
+              <div className="flex items-center justify-center gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] p-3">
                 <PixelTrophySvg variant="ucl" size={34} animate />
-                <div>
-                  <div className="text-[9px] font-black uppercase tracking-wider text-amber-300">
+                <div className="min-w-0">
+                  <div className="hud-eyebrow text-amber-300/90">
                     UEFA WINNER
                   </div>
                   <div
-                    className={`text-sm font-black ${
+                    className={`mt-0.5 truncate text-sm font-black ${
                       championIsMe ? 'text-emerald-300' : 'text-white'
                     }`}
                   >
@@ -575,25 +583,25 @@ export function UclBracketTree({
         {/* Playoff Round Strip */}
         {(playoffTies.length > 0 || ucl.stage === 'playoff') && (
           <div
-            className={`rounded-2xl border p-3.5 ${
+            className={`rounded-lg border p-3.5 ${
               ucl.stage === 'playoff'
-                ? 'border-sky-400/45 bg-[#0c162b]'
-                : 'border-slate-800/90 bg-[#0e1520]'
+                ? 'border-line-strong bg-panel'
+                : 'border-line bg-panel'
             }`}
           >
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h4 className="text-xs font-extrabold tracking-wide text-sky-200">
+                <h4 className="hud-title hud-title--mono text-xs">
                   16강 플레이오프 (9~24위)
                 </h4>
                 {ucl.stage === 'playoff' && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/45 bg-sky-500/20 px-2 py-0.5 text-[10px] font-black text-sky-200">
+                  <span className="hud-chip">
                     {anyLive && <Radio className="h-2.5 w-2.5 text-rose-400 animate-pulse" />}
                     진행 중 · {ucl.knockoutLeg}차전
                   </span>
                 )}
               </div>
-              <span className="rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+              <span className="whitespace-nowrap text-[10px] text-slate-500">
                 (1차전·2차전) 합산 AGG
               </span>
             </div>
@@ -619,14 +627,14 @@ export function UclBracketTree({
         )}
 
         {/* Main Authentic Orthogonal Knockout Tree: R16 -> QF -> SF -> FINAL -> CHAMPION */}
-        <div className="rounded-2xl border border-sky-500/25 bg-[#0b1324] p-3.5">
+        <div className="rounded-lg border border-line bg-panel p-3.5">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h4 className="text-xs font-extrabold tracking-wide text-amber-300">
+              <h4 className="hud-title hud-title--gold text-xs">
                 UEFA 챔피언스리그 토너먼트 대진표 (16강 → 결승)
               </h4>
               {anyLive && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/45 bg-rose-500/15 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                <span className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-px text-[10px] font-bold text-rose-200">
                   <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
                   LIVE
                 </span>
@@ -640,7 +648,7 @@ export function UclBracketTree({
           <div className="overflow-x-auto pb-2">
             <div className="inline-flex min-w-[1060px] flex-col">
               {/* Column Headers */}
-              <div className="mb-3 flex items-center text-center text-[11px] font-bold uppercase tracking-wider">
+              <div className="mb-3 flex items-center border-b border-line pb-2 text-center text-[11px] font-bold">
                 <div className="w-[206px]">{stageHeader('r16', '16강')}</div>
                 <div className="w-[30px]" />
                 <div className="w-[206px]">{stageHeader('qf', '8강')}</div>
@@ -649,7 +657,7 @@ export function UclBracketTree({
                 <div className="w-[30px]" />
                 <div className="w-[206px]">{stageHeader('final', '결승전')}</div>
                 <div className="w-[24px]" />
-                <div className="w-[144px] text-amber-300">CHAMPION</div>
+                <div className="w-[144px] text-amber-300/80">CHAMPION</div>
               </div>
 
               {/* Tree Grid */}
@@ -770,12 +778,12 @@ export function UclBracketTree({
                 {/* Champion Trophy Card */}
                 <div className="flex h-full w-[144px] items-center justify-center">
                   <div
-                    className={`flex w-full flex-col items-center rounded-2xl border p-3.5 text-center ${
+                    className={`flex w-full flex-col items-center rounded-lg border p-3.5 text-center ${
                       championIsMe
-                        ? 'border-amber-400/60 bg-amber-500/12 shadow-lg shadow-amber-500/15'
+                        ? 'border-amber-400/55 bg-amber-500/[0.08]'
                         : championClub
-                          ? 'border-sky-400/40 bg-slate-900/90'
-                          : 'border-dashed border-slate-800 bg-slate-900/40'
+                          ? 'border-amber-500/30 bg-raised'
+                          : 'border-dashed border-line'
                     }`}
                   >
                     <PixelTrophySvg
@@ -783,11 +791,11 @@ export function UclBracketTree({
                       size={50}
                       animate={Boolean(championClub)}
                     />
-                    <div className="mt-2 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    <div className="hud-eyebrow mt-2 text-amber-300/90">
                       UEFA WINNER
                     </div>
                     <div
-                      className={`mt-1 text-xs font-bold ${
+                      className={`mt-1 break-keep text-xs font-bold ${
                         championIsMe
                           ? 'text-emerald-300'
                           : championClub

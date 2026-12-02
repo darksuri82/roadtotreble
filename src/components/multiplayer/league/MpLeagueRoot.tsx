@@ -623,17 +623,21 @@ export function MpLeagueRoot({
   if (!live) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-        <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
         <div className="text-sm font-bold text-slate-300">멀티 리그 동기화 중</div>
+        <div className="w-44 space-y-1.5" aria-hidden="true">
+          <div className="skeleton-line" />
+          <div className="skeleton-line mx-auto w-2/3" />
+        </div>
         {errorMsg && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
+          <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
             {errorMsg}
           </div>
         )}
         <button
           type="button"
           onClick={onLeaveRoom}
-          className="rounded-lg border border-slate-700 bg-[#111822] px-4 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+          className="btn-ghost px-4 py-2 text-xs"
         >
           로비로 돌아가기
         </button>
@@ -646,7 +650,7 @@ export function MpLeagueRoot({
       <>
         {(errorMsg || host.hostError) && (
           <div className="mx-auto mt-3 max-w-6xl px-2.5 sm:px-4">
-            <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
+            <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
               {errorMsg ?? host.hostError}
             </div>
           </div>

@@ -130,7 +130,7 @@ export function InfoHelpButton({
         className={`inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer touch-manipulation ${btnClass} ${
           open
             ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-            : 'border-slate-700/80 bg-[#0d141e] text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
         }`}
       >
         <HelpCircle
@@ -154,16 +154,16 @@ export function InfoHelpButton({
               ? { transform: `translateX(${shiftX}px)` }
               : undefined
           }
-          className={`absolute ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-[65] max-h-[min(65dvh,24rem)] overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-slate-700/90 bg-[#0b111b] p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
+          className={`absolute ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-[65] max-h-[min(65dvh,24rem)] overflow-y-auto overscroll-contain touch-pan-y rounded-lg border border-line-strong bg-panel p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-1.5 mb-2">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5 mb-2">
             <span className="text-[11px] font-bold text-slate-100">
               {title}
             </span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md p-1.5 -mr-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 cursor-pointer shrink-0"
+              className="modal-close -mr-1 shrink-0"
               aria-label="닫기"
             >
               <X className="h-3.5 w-3.5" />
@@ -173,7 +173,7 @@ export function InfoHelpButton({
             <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-300">
               {items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400/80" />
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -181,14 +181,14 @@ export function InfoHelpButton({
           )}
           {children}
           {guideTab && (
-            <div className="mt-2.5 pt-2 border-t border-slate-800/90 flex justify-end">
+            <div className="mt-2.5 pt-2 border-t border-line flex justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setOpen(false);
                   openSystemGuide(guideTab);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-[28px] px-2 py-1 text-[10px] transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
                 {guideLinkLabel ?? `가이드북 · ${GUIDE_TAB_LABELS[guideTab]} →`}

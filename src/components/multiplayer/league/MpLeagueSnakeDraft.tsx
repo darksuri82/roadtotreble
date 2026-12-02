@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Dices, Loader2, LogOut, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Check, Dices, Loader2, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { FORMATION_LIST } from '../../../data/formations';
 import { MANAGER_TRAIT_LIST } from '../../../data/managerTraits';
@@ -65,18 +65,17 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
   };
 
   const header = (
-    <div className="rounded-xl border border-slate-800/90 bg-[#0d131c] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/10 px-2 py-0.5 text-[11px] font-extrabold text-sky-300">
-          <Users className="w-3 h-3" />
+        <span className="hud-title text-sm whitespace-nowrap">
           감독 선택
         </span>
-        <span className="font-mono text-xs font-bold text-slate-400">#{room.code}</span>
+        <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">#{room.code}</span>
       </div>
       <button
         type="button"
         onClick={onLeaveRoom}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#111822] px-2.5 py-1 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
       >
         <LogOut className="w-3 h-3" />
         나가기
@@ -93,10 +92,10 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
         {players.map((p) => (
           <div
             key={p.player_id}
-            className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
+            className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${
               p.league_payload?.setupReady
                 ? 'border-emerald-500/40 bg-emerald-500/10'
-                : 'border-slate-800 bg-[#0d131c]'
+                : 'border-line bg-panel'
             }`}
           >
             <PixelManagerAvatar
@@ -115,10 +114,9 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 sm:p-5 space-y-4">
+      <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" />
+          <h2 className="hud-title text-base">
             감독 능력 · 포메이션
           </h2>
           <button
@@ -129,9 +127,9 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 MANAGER_TRAIT_LIST[Math.floor(Math.random() * MANAGER_TRAIT_LIST.length)];
               if (picked) setTraitId(picked.id);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            className="btn-ghost px-3 py-1.5 text-xs"
           >
-            <Dices className="w-3.5 h-3.5 text-amber-400" />
+            <Dices className="w-3.5 h-3.5 text-slate-400" />
             랜덤 추천
           </button>
         </div>
@@ -145,10 +143,10 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 type="button"
                 disabled={iAmReady}
                 onClick={() => setTraitId(trait.id)}
-                className={`min-w-0 rounded-xl border p-2.5 sm:p-3 text-left transition-colors cursor-pointer space-y-1 disabled:cursor-default ${
+                className={`min-w-0 rounded-lg border p-2.5 sm:p-3 text-left transition-colors cursor-pointer space-y-1 disabled:cursor-default ${
                   active
                     ? 'border-emerald-400/60 bg-emerald-500/12 text-white'
-                    : 'border-slate-800 bg-[#111822] text-slate-300 hover:border-slate-700'
+                    : 'border-line bg-raised text-slate-300 hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -160,10 +158,8 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 </div>
                 <div>
                   <span
-                    className={`inline-block rounded border px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
-                      trait.philosophyTarget > 0
-                        ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                        : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
+                    className={`inline-block rounded border border-line bg-white/[0.04] px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
+                      trait.philosophyTarget > 0 ? 'text-slate-200' : 'text-slate-400'
                     }`}
                   >
                     {trait.philosophyTarget > 0
@@ -176,7 +172,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-800/80">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-line">
           <div className="space-y-1.5 min-w-0">
             <div className="text-[11px] font-bold text-slate-400">포메이션</div>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
@@ -188,8 +184,8 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   onClick={() => setFormationDraft(f.id)}
                   className={`min-w-0 rounded-lg border py-1.5 px-1 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     formationDraft === f.id
-                      ? 'border-sky-400/55 bg-sky-500/18 text-white'
-                      : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                      ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
+                      : 'border-line bg-raised text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {f.id === '4-4-2-diamond'
@@ -213,7 +209,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   className={`min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     tacticDraft === t.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
-                      : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                      : 'border-line bg-raised text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {t.shortName}
@@ -225,8 +221,8 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
 
         <div className="flex justify-end pt-1">
           {iAmReady ? (
-            <div className="inline-flex items-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/15 px-5 py-2.5 text-sm font-extrabold text-sky-200">
-              <Loader2 className="w-4 h-4 animate-spin" />
+            <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line-strong px-5 py-2.5 text-sm font-bold text-slate-300">
+              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
               다른 감독 대기 중
             </div>
           ) : (
@@ -235,7 +231,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
               type="button"
               disabled={savingSetup}
               onClick={() => void handleConfirmSetup()}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+              className="btn-primary gap-2 px-6 py-2.5 text-sm"
             >
               준비 완료
               <ArrowRight className="w-4 h-4" />

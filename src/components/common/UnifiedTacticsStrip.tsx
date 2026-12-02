@@ -30,13 +30,13 @@ export function UnifiedTacticsStrip({
     p.tacticalFit >= 84
       ? 'bg-emerald-500/20 text-emerald-300'
       : p.tacticalFit >= 72
-        ? 'bg-sky-500/15 text-sky-300'
+        ? 'bg-slate-400/15 text-slate-200'
         : 'bg-rose-500/20 text-rose-300';
 
   return (
     <div className="space-y-1.5">
       {/* Minimal 1-Line Unified Tactical Zone Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#090e15] px-2.5 py-1.5 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px]">
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-black tabular-nums ${fitBadgeCls}`}
@@ -53,7 +53,7 @@ export function UnifiedTacticsStrip({
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
                 : z.status === 'down'
                   ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
-                  : 'border-slate-700/80 bg-slate-800/50 text-slate-400';
+                  : 'border-line-strong bg-raised/50 text-slate-400';
             const arrow = z.status === 'up' ? '▲' : z.status === 'down' ? '▼' : '▬';
             return (
               <span
@@ -74,8 +74,8 @@ export function UnifiedTacticsStrip({
             title="완성도 · 5대 구역 지표 안내"
             className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
               helpOpen
-                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-                : 'border-slate-700/80 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                ? 'border-slate-400/60 bg-slate-400/20 text-slate-200'
+                : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" />
@@ -85,7 +85,7 @@ export function UnifiedTacticsStrip({
 
       {/* Compact On-Demand ? Explanation Panel (Zero clutter when closed) */}
       {helpOpen && (
-        <div className="rounded-lg border border-slate-700/80 bg-[#0d1420] px-3 py-2.5 text-[11px] text-slate-300 space-y-2 break-keep">
+        <div className="rounded-lg border border-line-strong bg-panel px-3 py-2.5 text-[11px] text-slate-300 space-y-2 break-keep">
           <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold text-slate-100 text-[11px]">
               통합 전술 지표 안내
@@ -94,7 +94,7 @@ export function UnifiedTacticsStrip({
               type="button"
               onClick={() => setHelpOpen(false)}
               aria-label="안내 닫기"
-              className="rounded-md p-1.5 -mr-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="modal-close -mr-1"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -112,7 +112,7 @@ export function UnifiedTacticsStrip({
               전술 버튼 아래 <span className="text-slate-200 font-bold">%</span>는
               현재 포메이션·선발 기준 각 전술의 완성도입니다.
             </div>
-            <div className="pt-1 border-t border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
+            <div className="pt-1 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
               {matchup.zones.map((z) => {
                 const arrow =
                   z.status === 'up' ? '▲' : z.status === 'down' ? '▼' : '▬';
@@ -143,19 +143,19 @@ export function UnifiedTacticsStrip({
               })}
             </div>
             {isHalftime && (
-              <div className="pt-1 border-t border-slate-800/90 text-[10px] text-amber-300/90">
+              <div className="pt-1 border-t border-line text-[10px] text-amber-300/90">
                 ※ 전반 상대 전술 기준 예상이며, 후반 시작 시 상대 감독도 전술·포메이션을
                 변경할 수 있습니다.
               </div>
             )}
-            <div className="pt-1.5 border-t border-slate-800/90 flex justify-end">
+            <div className="pt-1.5 border-t border-line flex justify-end">
               <button
                 type="button"
                 onClick={() => {
                   setHelpOpen(false);
                   openSystemGuide('tactics');
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-[28px] px-2 py-1 text-[10px] transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
                 가이드북 · 통합 전술·포메이션 →

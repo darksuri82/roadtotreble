@@ -1,12 +1,4 @@
-import {
-  AlertTriangle,
-  Award,
-  CheckCircle2,
-  Crown,
-  Sparkles,
-  Star,
-  Trophy,
-} from 'lucide-react';
+import { AlertTriangle, Trophy } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, StandingRow } from '../../types/league';
@@ -73,53 +65,49 @@ export function LeagueFinaleBannerModal({
   const trophyName = getLeagueTrophyDisplayName(leagueId);
 
   const containerThemeCls = isChampion
-    ? 'border-amber-400/75 bg-gradient-to-b from-amber-950/90 via-[#111822] to-[#0d131c] shadow-[0_0_55px_rgba(251,191,36,0.28)]'
+    ? 'modal-panel--gold'
     : isUclSpot
-      ? 'border-sky-400/70 bg-gradient-to-b from-sky-950/85 via-[#111822] to-[#0d131c] shadow-[0_0_50px_rgba(56,189,248,0.24)]'
+      ? ''
       : isRelegated
-        ? 'border-rose-500/75 bg-gradient-to-b from-rose-950/90 via-[#141118] to-[#0d131c] shadow-[0_0_50px_rgba(244,63,94,0.25)]'
-        : 'border-emerald-500/50 bg-gradient-to-b from-emerald-950/60 via-[#111822] to-[#0d131c] shadow-2xl';
+        ? 'modal-panel--crimson'
+        : '';
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/88 p-3 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5"
       onClick={onClose}
     >
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-3xl border-2 p-5 sm:p-6 text-center transition-all ${containerThemeCls}`}
+        className={`modal-panel modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 sm:p-6 text-center ${containerThemeCls}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Tag Pill */}
+        {/* Top status line */}
         <div className="flex items-center justify-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black tracking-wide ${
+            className={`break-keep text-[11px] font-bold tabular-nums ${
               isChampion
-                ? 'border-amber-300/60 bg-amber-400/20 text-amber-200'
+                ? 'text-amber-300'
                 : isUclSpot
-                  ? 'border-sky-300/50 bg-sky-400/20 text-sky-200'
+                  ? 'text-slate-400'
                   : isRelegated
-                    ? 'border-rose-400/60 bg-rose-500/20 text-rose-200'
-                    : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    ? 'text-rose-300'
+                    : 'text-slate-400'
             }`}
           >
             {isChampion ? (
               <>
-                <Crown className="w-3.5 h-3.5 text-amber-300" />
                 {leagueName} {totalRounds}R 최종 우승!
               </>
             ) : isUclSpot ? (
               <>
-                <Star className="w-3.5 h-3.5 fill-sky-300 text-sky-300" />
                 {leagueName} {totalRounds}R 종료 · TOP {uclSpots}
               </>
             ) : isRelegated ? (
               <>
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-300" />
                 {leagueName} {totalRounds}R 종료 · 하위 {relegationSpots}팀 강등권
               </>
             ) : (
               <>
-                <Award className="w-3.5 h-3.5 text-emerald-300" />
                 {leagueName} {totalRounds}R 정규 시즌 완주
               </>
             )}
@@ -130,28 +118,27 @@ export function LeagueFinaleBannerModal({
         <div className="my-4 flex flex-col items-center justify-center">
           {isChampion ? (
             <div className="relative flex flex-col items-center">
-              <div className="flex items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3.5 shadow-inner">
+              <div className="sheen-sweep flex items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/10 p-3.5">
                 <PixelTrophySvg
                   variant={getLeagueTrophyVariant(leagueId)}
                   size={84}
                   animate
                 />
               </div>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
-                <Sparkles className="w-3 h-3 text-amber-300" />
+              <span className="mt-2 break-keep text-[11px] font-bold text-amber-200">
                 {trophyName} 획득
               </span>
             </div>
           ) : isUclSpot ? (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-sky-400/45 bg-sky-500/15 shadow-inner">
-              <Trophy className="h-10 w-10 text-sky-300" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-line-strong bg-canvas">
+              <Trophy className="h-10 w-10 text-slate-200" />
             </div>
           ) : isRelegated ? (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-rose-500/45 bg-rose-500/15 shadow-inner">
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/10">
               <AlertTriangle className="h-10 w-10 text-rose-400" />
             </div>
           ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80">
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-line-strong bg-canvas">
               <JerseySvg
                 primaryColor={userClub.primaryColor}
                 secondaryColor={userClub.secondaryColor}
@@ -165,20 +152,20 @@ export function LeagueFinaleBannerModal({
 
         {/* Headline Verdict */}
         <div className="space-y-1">
-          <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-300">
+          <div className="flex min-w-0 items-center justify-center gap-2 text-xs font-bold text-slate-300">
             <span
-              className="h-2.5 w-2.5 rounded-full"
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: userClub.primaryColor }}
             />
-            <span>{userClub.name}</span>
+            <span className="min-w-0 truncate">{userClub.name}</span>
           </div>
 
           <h2
-            className={`font-display text-2xl sm:text-3xl font-black tracking-tight ${
+            className={`font-display break-keep text-2xl sm:text-3xl font-black tracking-tight ${
               isChampion
                 ? 'text-amber-300'
                 : isUclSpot
-                  ? 'text-sky-300'
+                  ? 'text-slate-200'
                   : isRelegated
                     ? 'text-rose-300'
                     : 'text-white'
@@ -195,7 +182,7 @@ export function LeagueFinaleBannerModal({
                   : `${leagueName} 최종 ${finalRank}위`}
           </h2>
 
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="break-keep text-xs leading-relaxed text-slate-400">
             {storyNoUclReason
               ? isChampion
                 ? `${totalRounds}라운드 대장정 끝에 리그 정상을 차지했습니다! (${storyNoUclReason})`
@@ -213,15 +200,15 @@ export function LeagueFinaleBannerModal({
         </div>
 
         {/* 4-Column Pure Regular League Summary Strip (Rank / Record / Points / GD) */}
-        <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl border border-slate-800/90 bg-[#090e15]/90 p-3 text-center tabular-nums">
+        <div className="stagger-in mt-5 grid grid-cols-4 divide-x divide-line rounded-lg border border-line bg-canvas py-3 text-center tabular-nums">
           <div>
-            <div className="text-[10px] font-bold text-slate-400">최종 순위</div>
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">최종 순위</div>
             <div
               className={`mt-0.5 font-display text-xl font-black ${
                 isChampion
                   ? 'text-amber-300'
                   : isUclSpot
-                    ? 'text-sky-300'
+                    ? 'text-slate-200'
                     : isRelegated
                       ? 'text-rose-300'
                       : 'text-white'
@@ -233,8 +220,8 @@ export function LeagueFinaleBannerModal({
           </div>
 
           <div>
-            <div className="text-[10px] font-bold text-slate-400">최종 전적</div>
-            <div className="mt-0.5 font-display text-base sm:text-lg font-extrabold text-white">
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">최종 전적</div>
+            <div className="mt-0.5 whitespace-nowrap font-display text-[13px] sm:text-lg font-extrabold leading-7 text-white">
               {userStanding.won}승 {userStanding.drawn}무 {userStanding.lost}패
             </div>
             <div className="text-[9px] text-slate-500">
@@ -243,19 +230,19 @@ export function LeagueFinaleBannerModal({
           </div>
 
           <div>
-            <div className="text-[10px] font-bold text-slate-400">정규 승점</div>
-            <div className="mt-0.5 font-display text-xl font-black text-emerald-300">
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">정규 승점</div>
+            <div className="mt-0.5 font-display text-xl font-black text-white">
               {userStanding.points}
             </div>
             <div className="text-[9px] text-slate-500">PTS</div>
           </div>
 
           <div>
-            <div className="text-[10px] font-bold text-slate-400">득실차</div>
+            <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">득실차</div>
             <div
               className={`mt-0.5 font-display text-xl font-black ${
                 gd > 0
-                  ? 'text-sky-300'
+                  ? 'text-slate-200'
                   : gd < 0
                     ? 'text-rose-300'
                     : 'text-slate-200'
@@ -270,7 +257,7 @@ export function LeagueFinaleBannerModal({
         </div>
 
         {/* Action Buttons */}
-        <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+        <div className="mt-5 flex flex-col sm:flex-row-reverse items-center justify-center gap-2.5">
           {canEnterUcl && onEnterUcl && (
             <button
               type="button"
@@ -278,9 +265,12 @@ export function LeagueFinaleBannerModal({
                 onClose();
                 onEnterUcl();
               }}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-sky-400 px-5 py-3 text-xs font-extrabold text-slate-950 hover:bg-sky-300 transition-colors cursor-pointer"
+              className={`w-full sm:w-auto px-5 py-3 text-xs ${
+                isChampion
+                  ? 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-400 font-extrabold text-slate-950 transition-colors duration-150 hover:bg-amber-300 cursor-pointer'
+                  : 'btn-primary'
+              }`}
             >
-              <Trophy className="w-4 h-4" />
               챔피언스리그(UCL) 바로 진입 →
             </button>
           )}
@@ -288,15 +278,14 @@ export function LeagueFinaleBannerModal({
             id="close-league-finale-banner-btn"
             type="button"
             onClick={onClose}
-            className={`inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-xs font-extrabold transition-colors cursor-pointer ${
-              isChampion
-                ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                : canEnterUcl
-                  ? 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500 hover:text-white'
-                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+            className={`w-full sm:w-auto px-5 py-3 text-xs ${
+              canEnterUcl && onEnterUcl
+                ? 'btn-ghost'
+                : isChampion
+                  ? 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-400 font-extrabold text-slate-950 transition-colors duration-150 hover:bg-amber-300 cursor-pointer'
+                  : 'btn-primary'
             }`}
           >
-            <CheckCircle2 className="w-4 h-4" />
             시즌 결과 및 상세 결산 보기
           </button>
         </div>

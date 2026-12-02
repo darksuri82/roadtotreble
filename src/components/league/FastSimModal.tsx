@@ -1,14 +1,10 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  CheckCircle2,
-  FastForward,
   Minus,
   Pause,
   Play,
   SkipForward,
-  Trophy,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -309,7 +305,7 @@ function FastSimModalInner({
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-3 sm:p-5">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       {uncelebratedCupWin && season.cup && (
         <CupChampionModal
           cup={season.cup}
@@ -322,20 +318,24 @@ function FastSimModalInner({
         />
       )}
 
-      <div className="modal-panel flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0f1621] shadow-2xl">
+      <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0a0f17] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
+        <div className="modal-header shrink-0 flex-wrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="modal-title tabular-nums">
+              {hasUpcomingTransfer
+                ? `경기 스킵 (이적시장 ${targetRound}R 자동 정지)`
+                : `경기 스킵 (${season.totalRounds}R까지)`}
+            </h2>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-black ${
+              className={`hud-chip ${
                 isTargetReached
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'border-emerald-500/40 text-emerald-300'
                   : blockedByPopup || pendingCupNode || paused
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-sky-500 text-slate-950'
+                    ? 'border-amber-500/40 text-amber-300'
+                    : ''
               }`}
             >
-              <FastForward className="w-3 h-3" />
               {hasPendingEvent
                 ? '인터뷰 일시정지'
                 : hasPendingInjury
@@ -350,23 +350,18 @@ function FastSimModalInner({
                           ? '일시정지'
                           : '경기 스킵 중'}
             </span>
-            <h2 className="text-sm sm:text-base font-extrabold text-white">
-              {hasUpcomingTransfer
-                ? `경기 스킵 (이적시장 ${targetRound}R 자동 정지)`
-                : `경기 스킵 (${season.totalRounds}R까지)`}
-            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             {!isTargetReached && !pendingCupNode && (
               <>
-                <div className="flex items-center rounded-lg border border-slate-800 bg-[#111822] p-0.5 text-[11px]">
+                <div className="flex items-center rounded-lg border border-line bg-canvas p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setSpeed('fast')}
-                    className={`rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors ${
+                    className={`min-h-7 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
                       speed === 'fast'
-                        ? 'bg-slate-800 text-white border-emerald-500/50'
+                        ? 'bg-hover text-white border-emerald-500/50'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -375,9 +370,9 @@ function FastSimModalInner({
                   <button
                     type="button"
                     onClick={() => setSpeed('ultra')}
-                    className={`rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors ${
+                    className={`min-h-7 whitespace-nowrap rounded-md border px-2.5 py-1 font-bold cursor-pointer transition-colors duration-150 ${
                       speed === 'ultra'
-                        ? 'bg-slate-800 text-white border-emerald-500/50'
+                        ? 'bg-hover text-white border-emerald-500/50'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -388,7 +383,7 @@ function FastSimModalInner({
                 <button
                   type="button"
                   onClick={() => setPaused((p) => !p)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/60 hover:text-amber-200 cursor-pointer"
+                  className="btn-ghost min-h-8 px-3 text-xs"
                 >
                   {paused ? (
                     <>
@@ -407,52 +402,39 @@ function FastSimModalInner({
                   type="button"
                   onClick={handleInstantComplete}
                   disabled={blockedByPopup}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-45 cursor-pointer"
+                  className="btn-ghost min-h-8 px-3 text-xs"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   즉시 완료
                 </button>
               </>
             )}
-
-            {isTargetReached && (
-              <button
-                type="button"
-                onClick={handleFinishAction}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {season.transferMarket.isOpen
-                  ? '이적시장 입장 →'
-                  : '확인 및 계속 →'}
-              </button>
-            )}
           </div>
         </div>
 
         {/* Domestic Cup Knockout Auto-Pause Prompt */}
         {pendingCupNode && pendingCupStage && season.cup && (
-          <div className="mx-5 mt-4 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-950/45 via-[#171d28] to-[#111822] p-4 shadow-lg">
+          <div className="mx-4 mt-4 shrink-0 rounded-lg border border-amber-400/30 bg-raised p-3.5 sm:mx-5 sm:p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/10">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/10">
                   <PixelTrophySvg
                     variant={getDomesticCupTrophyVariant(season.leagueId)}
                     size={40}
                   />
                 </div>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-amber-300">
                     🏆 자국 컵대회 토너먼트 도달
                   </div>
-                  <p className="mt-0.5 text-sm font-bold text-white">
+                  <p className="mt-0.5 break-keep text-sm font-bold text-white">
                     {season.cup.meta.koreanName} {CUP_STAGE_LABELS[pendingCupStage]} (vs{' '}
-                    <span className="text-emerald-300">
+                    <span className="text-amber-200">
                       {pendingCupOpponent?.name ?? '상대팀'}
                     </span>
                     ) 경기가 다가왔습니다. 직접 지휘하시겠습니까?
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
+                  <p className="mt-0.5 break-keep text-[11px] text-slate-400">
                     단판 토너먼트 경기입니다. 동점 시 연장전 및 승부차기가 진행됩니다.
                   </p>
                 </div>
@@ -461,7 +443,7 @@ function FastSimModalInner({
                 <button
                   type="button"
                   onClick={handlePlayCupLive}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition-colors cursor-pointer"
+                  className="btn-primary px-4 py-2.5 text-xs"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   프리뷰 후 2D 지휘
@@ -469,7 +451,7 @@ function FastSimModalInner({
                 <button
                   type="button"
                   onClick={handleSkipCupAndContinue}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                  className="btn-ghost px-4 py-2.5 text-xs"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                   이 경기 스킵하고 계속
@@ -480,45 +462,45 @@ function FastSimModalInner({
         )}
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {/* Progress Bar + Live Rank Strip */}
-          <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-4 space-y-3">
+          <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-              <div className="flex items-center gap-2">
-                <span className="font-display text-lg font-bold text-white">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-display whitespace-nowrap text-lg font-bold text-white">
                   ROUND {season.currentRound} / {season.totalRounds}
                 </span>
                 <span className="text-slate-500">
                   (목표: {targetRound}R · {doneSteps}/{totalSteps}경기)
                 </span>
               </div>
-              <span className="font-display text-sm font-bold text-emerald-400">
+              <span className="font-display text-sm font-bold text-slate-200">
                 {progressPct}%
               </span>
             </div>
 
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 pt-1 tabular-nums">
-              <div className="rounded-lg bg-[#111822] px-3 py-2 flex items-center justify-between">
+            <div className="grid grid-cols-3 divide-x divide-line border-t border-line pt-3 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-x-1 pr-2 sm:pr-3">
                 <div>
-                  <div className="text-[10px] text-slate-500">현재 순위</div>
-                  <div className="font-display text-xl font-bold text-white">
+                  <div className="whitespace-nowrap text-[10px] text-slate-500">현재 순위</div>
+                  <div className="font-display whitespace-nowrap text-base sm:text-xl font-bold text-white">
                     {currentRank}위
                   </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-bold ${
+                  className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[11px] sm:text-xs font-bold ${
                     rankDelta > 0
                       ? 'bg-emerald-500/15 text-emerald-300'
                       : rankDelta < 0
                         ? 'bg-rose-500/15 text-rose-300'
-                        : 'bg-slate-800 text-slate-400'
+                        : 'text-slate-500'
                   }`}
                 >
                   {rankDelta > 0 ? (
@@ -538,9 +520,9 @@ function FastSimModalInner({
                 </span>
               </div>
 
-              <div className="rounded-lg bg-[#111822] px-3 py-2">
-                <div className="text-[10px] text-slate-500">승점 / 득실</div>
-                <div className="font-display text-xl font-bold text-emerald-300">
+              <div className="px-2 sm:px-3">
+                <div className="whitespace-nowrap text-[10px] text-slate-500">승점 / 득실</div>
+                <div className="font-display whitespace-nowrap text-base sm:text-xl font-bold text-white">
                   {userRow?.points ?? 0}점{' '}
                   <span className="text-xs text-slate-400">
                     ({(userRow?.goalDifference ?? 0) >= 0 ? '+' : ''}
@@ -549,9 +531,9 @@ function FastSimModalInner({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-[#111822] px-3 py-2">
-                <div className="text-[10px] text-slate-500">구간 전적</div>
-                <div className="font-display text-xl font-bold text-white">
+              <div className="pl-2 sm:pl-3">
+                <div className="whitespace-nowrap text-[10px] text-slate-500">구간 전적</div>
+                <div className="font-display whitespace-nowrap text-sm sm:text-xl font-bold leading-6 sm:leading-7 text-white">
                   <span className="text-emerald-300">{runWins}승</span>{' '}
                   <span className="text-slate-300">{runDraws}무</span>{' '}
                   <span className="text-rose-300">{runLosses}패</span>
@@ -563,10 +545,9 @@ function FastSimModalInner({
           {/* 2-Column Live Feed & Live Top Standings */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
             {/* Match Results Feed */}
-            <div className="md:col-span-7 rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2">
+            <div className="md:col-span-7 rounded-lg border border-line bg-canvas p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
-                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="hud-title text-[13px]">
                   라운드별 경기 결과
                 </span>
                 <span className="text-[11px] text-slate-500 tabular-nums">
@@ -576,7 +557,7 @@ function FastSimModalInner({
 
               <div className="max-h-64 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
                 {sessionMatches.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-slate-500">
+                  <p className="empty-state">
                     시뮬레이션 준비 중...
                   </p>
                 ) : (
@@ -597,10 +578,10 @@ function FastSimModalInner({
                     return (
                       <div
                         key={m.fixtureId}
-                        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs tabular-nums transition-all ${
+                        className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs tabular-nums transition-colors duration-150 ${
                           idx === 0
-                            ? 'border border-emerald-500/40 bg-emerald-500/10'
-                            : 'bg-[#111822]'
+                            ? 'border-line-strong bg-hover'
+                            : 'border-transparent bg-raised'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -627,9 +608,8 @@ function FastSimModalInner({
             </div>
 
             {/* Live Top Standings */}
-            <div className="md:col-span-5 rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+            <div className="md:col-span-5 rounded-lg border border-line bg-canvas p-3.5 space-y-2">
+              <div className="hud-title text-[13px]">
                 실시간 상위권 순위표
               </div>
 
@@ -637,16 +617,16 @@ function FastSimModalInner({
                 {topStandings.map((row, idx) => (
                   <div
                     key={row.teamId}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-2 ${
+                    className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 ${
                       row.isUser
-                        ? 'border border-emerald-500/45 bg-emerald-500/15 font-bold text-emerald-200'
-                        : 'bg-[#111822] text-slate-200'
+                        ? 'border-emerald-500/40 bg-emerald-500/10 font-bold text-white'
+                        : 'border-transparent bg-raised text-slate-200'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-4 text-center font-display font-bold ${
-                          idx < 4 ? 'text-emerald-400' : 'text-slate-500'
+                          idx < 4 ? 'text-slate-200' : 'text-slate-500'
                         }`}
                       >
                         {idx + 1}
@@ -674,9 +654,9 @@ function FastSimModalInner({
                     <div className="py-0.5 text-center text-[10px] text-slate-600">
                       ···
                     </div>
-                    <div className="flex items-center justify-between rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-2 font-bold text-emerald-200">
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 font-bold text-white">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 text-center font-display font-bold text-emerald-300">
+                        <span className="w-5 text-center font-display font-bold text-white">
                           {currentRank}
                         </span>
                         <span
@@ -686,7 +666,7 @@ function FastSimModalInner({
                         <span className="truncate">{userRow.teamName}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[10px] text-emerald-200/80">
+                        <span className="text-[10px] text-slate-400">
                           {userRow.goalDifference >= 0 ? '+' : ''}
                           {userRow.goalDifference}
                         </span>
@@ -701,6 +681,20 @@ function FastSimModalInner({
             </div>
           </div>
         </div>
+
+        {isTargetReached && (
+          <div className="modal-footer shrink-0">
+            <button
+              type="button"
+              onClick={handleFinishAction}
+              className="btn-primary w-full px-5 py-2.5 text-sm sm:w-auto"
+            >
+              {season.transferMarket.isOpen
+                ? '이적시장 입장 →'
+                : '확인 및 계속 →'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

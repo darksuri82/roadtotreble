@@ -72,7 +72,7 @@ export function PlayerSubAttributesCard({
     .join(' ');
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
       {/* Header + Archetype Tag */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
@@ -93,7 +93,7 @@ export function PlayerSubAttributesCard({
 
       {/* Radar Chart + Stat Bars */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[152px_1fr] items-center">
-        <div className="flex flex-col items-center justify-center rounded-lg border border-slate-800/80 bg-[#0e1520] py-1.5">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-line bg-panel py-1.5">
           <svg
             width={size}
             height={size}
@@ -196,7 +196,7 @@ export function PlayerSubAttributesCard({
                     {it.value}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised/90">
                   <div
                     className={`h-full rounded-full ${statBarColor(it.value)}`}
                     style={{ width: `${pct.toFixed(0)}%` }}
@@ -209,7 +209,7 @@ export function PlayerSubAttributesCard({
       </div>
 
       {/* Concise archetype trait summary */}
-      <p className="text-[11px] leading-snug text-slate-400 border-t border-slate-800/80 pt-2">
+      <p className="text-[11px] leading-snug text-slate-400 border-t border-line pt-2">
         {archetype.description}
       </p>
     </div>

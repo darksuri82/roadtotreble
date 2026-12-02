@@ -57,7 +57,7 @@ export function SeasonBridgePixelSceneSvg({
           : 'arms_crossed_smug';
 
   return (
-    <div className="relative overflow-hidden rounded-t-2xl border-b border-slate-800 bg-[#080d16] h-[168px] sm:h-[196px]">
+    <div className="sheen-sweep relative overflow-hidden border-b border-line-strong bg-canvas h-[168px] sm:h-[196px]">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid slice"
@@ -291,23 +291,23 @@ export function SeasonBridgePixelSceneSvg({
 
       {/* Bottom atmospheric gradient vignette */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0b111b] via-[#0b111b]/65 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-panel via-panel/65 to-transparent"
         aria-hidden="true"
       />
 
       {/* Top Season Transition Pill */}
-      <div className="pointer-events-none absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/45 bg-slate-950/85 px-2.5 py-1 text-[10px] font-black tracking-wider text-amber-200 backdrop-blur-xs uppercase">
+      <div className="pointer-events-none absolute top-3 left-3.5 right-12 flex items-center justify-between gap-2">
+        <span className="hud-eyebrow shrink-0 rounded-sm bg-canvas/85 px-2 py-1 tracking-wide text-amber-200/85 tabular-nums">
           SEASON {seasonNumber} COMPLETE → SEASON {seasonNumber + 1}
         </span>
-        <span className="rounded-md border border-slate-700/80 bg-slate-950/80 px-2 py-0.5 text-[10px] font-bold text-slate-300 backdrop-blur-xs">
+        <span className="min-w-0 truncate rounded-sm bg-canvas/85 px-2 py-1 text-[10px] font-bold text-slate-300">
           {userClub.name}
         </span>
       </div>
 
       {/* Custom PixelManagerAvatar positioned cleanly on the stage */}
       <div className="pointer-events-none absolute bottom-3 left-4 flex items-end gap-2.5">
-        <div className="rounded-xl border border-amber-400/40 bg-slate-950/85 p-1 shadow-xl">
+        <div className="rounded-md border border-line-strong bg-canvas/85 p-1">
           <PixelManagerAvatar
             avatar={managerAvatar}
             clubPrimaryColor={primary}
@@ -317,9 +317,6 @@ export function SeasonBridgePixelSceneSvg({
           />
         </div>
         <div className="pb-0.5">
-          <div className="text-[10px] font-bold text-amber-300/90 uppercase tracking-wider">
-            MANAGER DIARY
-          </div>
           <div className="text-xs sm:text-sm font-black text-white drop-shadow">
             {managerName} 감독
           </div>

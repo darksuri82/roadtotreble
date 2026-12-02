@@ -1,4 +1,4 @@
-import { Activity, Award, Clock, Shield, Star, X } from 'lucide-react';
+import { Award, Clock, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
@@ -36,16 +36,16 @@ function MetricBar({
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px] tabular-nums">
         <span className="font-bold text-emerald-300">{homeText}</span>
-        <span className="text-slate-400 font-semibold">{label}</span>
-        <span className="font-bold text-sky-300">{awayText}</span>
+        <span className="text-slate-400 font-semibold whitespace-nowrap">{label}</span>
+        <span className="font-bold text-slate-200">{awayText}</span>
       </div>
-      <div className="flex h-1.5 overflow-hidden rounded-full bg-slate-800">
+      <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
           className="bg-emerald-400 transition-all"
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-sky-400 transition-all"
+          className="bg-slate-200 transition-all"
           style={{ width: `${100 - homePct}%` }}
         />
       </div>
@@ -115,26 +115,23 @@ export function MatchDetailModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[58] flex items-center justify-center bg-slate-950/82 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[58] flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0e1520] shadow-2xl"
+        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-[#0a1019] px-5 py-3.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <Activity className="h-4 w-4 text-emerald-400 shrink-0" />
-            <span className="truncate text-sm font-extrabold text-white">
-              {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 상세 리포트
-            </span>
-          </div>
+        <div className="modal-header shrink-0 sm:px-5">
+          <h2 className="modal-title min-w-0 truncate">
+            {activeMatch.competitionLabel ?? `리그 ${activeMatch.round}라운드`} · 경기 상세 리포트
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+            className="modal-close"
           >
             <X className="h-4 w-4" />
           </button>
@@ -142,33 +139,31 @@ export function MatchDetailModal({
 
         {/* Optional 2-Leg Aggregate & Leg Switcher for UCL Ties */}
         {tie && tie.stage !== 'final' && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#101928] px-5 py-2.5 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                1·2차전 합산
-              </span>
-              <span className="font-bold text-white">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 sm:px-5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hud-chip">1·2차전 합산</span>
+              <span className="font-bold text-white tabular-nums whitespace-nowrap">
                 {tieTeamA?.shortName ?? 'A'} {tie.aggTeamA} - {tie.aggTeamB}{' '}
                 {tieTeamB?.shortName ?? 'B'}
               </span>
               {tie.decidedBy === 'penalties' &&
                 tie.penaltyScoreA !== undefined &&
                 tie.penaltyScoreB !== undefined && (
-                  <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
+                  <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 whitespace-nowrap">
                     PK {tie.penaltyScoreA}-{tie.penaltyScoreB}
                   </span>
                 )}
             </div>
             {hasTwoLegs && (
-              <div className="flex gap-1 rounded-lg bg-slate-950 p-0.5">
+              <div className="flex gap-1 rounded-md bg-canvas p-0.5">
                 {([1, 2] as const).map((leg) => (
                   <button
                     key={leg}
                     type="button"
                     onClick={() => setSelectedLeg(leg)}
-                    className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                       selectedLeg === leg
-                        ? 'bg-slate-800 text-white border-sky-400/50'
+                        ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -181,14 +176,14 @@ export function MatchDetailModal({
         )}
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {activeMatch.aiPreMatchCounter && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
+            <div className="rounded-md border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
               ⚡ {activeMatch.aiPreMatchCounter.headline}
             </div>
           )}
           {/* Scoreboard */}
-          <div className="grid grid-cols-3 items-center gap-2 rounded-2xl border border-slate-800 bg-[#090e16] px-4 py-4">
+          <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-4 sm:px-4">
             <div className="flex flex-col items-center text-center">
               <JerseySvg
                 primaryColor={home?.primaryColor ?? '#64748b'}
@@ -198,7 +193,7 @@ export function MatchDetailModal({
                 size={46}
               />
               <span
-                className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight ${
+                className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight break-keep ${
                   activeMatch.homeTeamId === USER_CLUB_ID
                     ? 'text-emerald-300'
                     : 'text-white'
@@ -206,7 +201,7 @@ export function MatchDetailModal({
               >
                 {homeName}
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 break-keep">
                 {activeMatch.homeFormation} ·{' '}
                 {TACTICS[activeMatch.homeTactic]?.shortName ?? activeMatch.homeTactic}
               </span>
@@ -225,13 +220,13 @@ export function MatchDetailModal({
                   </div>
                 )}
               {activeMatch.extraTime && (
-                <div className="mt-1 rounded bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                <div className="mt-1 rounded bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-purple-200 break-keep">
                   {activeMatch.extraTime.penalties
                     ? `승부차기 PK ${activeMatch.extraTime.penalties.homePenGoals} - ${activeMatch.extraTime.penalties.awayPenGoals}`
                     : '연장전 종료 (AET)'}
                 </div>
               )}
-              <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              <div className="mt-1.5 inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300">
                 <Star className="h-3 w-3 fill-current shrink-0" />
                 <span>MOM</span>
                 {onSelectPlayer ? (
@@ -257,7 +252,7 @@ export function MatchDetailModal({
                 size={46}
               />
               <span
-                className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight ${
+                className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight break-keep ${
                   activeMatch.awayTeamId === USER_CLUB_ID
                     ? 'text-emerald-300'
                     : 'text-white'
@@ -265,7 +260,7 @@ export function MatchDetailModal({
               >
                 {awayName}
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 break-keep">
                 {activeMatch.awayFormation} ·{' '}
                 {TACTICS[activeMatch.awayTactic]?.shortName ?? activeMatch.awayTactic}
               </span>
@@ -274,11 +269,11 @@ export function MatchDetailModal({
 
           {/* Scorers + Assists */}
           {(homeGoalsList.length > 0 || awayGoalsList.length > 0) && (
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-[#090e16] p-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-canvas p-3 text-xs">
               <div className="space-y-1">
                 {homeGoalsList.map((ev, idx) => (
                   <div key={idx} className="flex flex-wrap items-center gap-1 text-slate-200">
-                    <span className="font-mono text-[11px] font-bold text-emerald-400">
+                    <span className="tabular-nums text-[11px] font-bold text-emerald-400">
                       {ev.minute}&apos;
                     </span>
                     <span>⚽</span>
@@ -344,7 +339,7 @@ export function MatchDetailModal({
                       <span className="font-bold">{ev.scorerName}</span>
                     )}
                     <span>⚽</span>
-                    <span className="font-mono text-[11px] font-bold text-sky-400">
+                    <span className="tabular-nums text-[11px] font-bold text-slate-300">
                       {ev.minute}&apos;
                     </span>
                   </div>
@@ -354,7 +349,7 @@ export function MatchDetailModal({
           )}
 
           {/* Comparison Metrics */}
-          <div className="rounded-xl border border-slate-800 bg-[#090e16] p-3.5 space-y-2.5">
+          <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
             <MetricBar
               label="점유율"
               homeVal={activeMatch.homePossession}
@@ -380,10 +375,9 @@ export function MatchDetailModal({
 
           {/* Penalty Shootout Kick Log */}
           {activeMatch.extraTime?.penalties && (
-            <div className="rounded-xl border border-purple-500/35 bg-purple-950/20 p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-purple-200">
-                <span className="inline-flex items-center gap-1.5">
-                  <Shield className="h-3.5 w-3.5 text-purple-300" />
+            <div className="rounded-lg border border-purple-500/35 bg-purple-950/20 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold tabular-nums text-purple-200">
+                <span>
                   승부차기 결과 ({homeShort}{' '}
                   {activeMatch.extraTime.penalties.homePenGoals} -{' '}
                   {activeMatch.extraTime.penalties.awayPenGoals} {awayShort})
@@ -398,7 +392,7 @@ export function MatchDetailModal({
                 {activeMatch.extraTime.penalties.kicks.map((k, idx) => (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1 ${
+                    className={`flex items-center justify-between gap-1.5 rounded px-2.5 py-1 tabular-nums ${
                       k.scored
                         ? 'bg-emerald-500/10 text-emerald-200'
                         : 'bg-rose-500/10 text-rose-300'
@@ -407,7 +401,7 @@ export function MatchDetailModal({
                     <span className="truncate">
                       {k.round}R [{k.teamShortName}] {k.kickerName}
                     </span>
-                    <span className="font-bold shrink-0">
+                    <span className="font-bold shrink-0 whitespace-nowrap">
                       {k.scored ? '⚽ 성공' : '✕ 실축'}
                     </span>
                   </div>
@@ -417,13 +411,13 @@ export function MatchDetailModal({
           )}
 
           {/* Sub-tabs: Timeline vs Player Ratings */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-[#090e16] p-1 text-xs">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1 text-xs">
             <button
               type="button"
               onClick={() => setSubTab('overview')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-md border py-2 font-bold tabular-nums cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                 subTab === 'overview'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
+                  ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
@@ -433,9 +427,9 @@ export function MatchDetailModal({
             <button
               type="button"
               onClick={() => setSubTab('ratings')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-md border py-2 font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                 subTab === 'ratings'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
+                  ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-white'
               }`}
             >
@@ -445,7 +439,7 @@ export function MatchDetailModal({
           </div>
 
           {subTab === 'overview' ? (
-            <div className="max-h-56 overflow-y-auto overscroll-contain touch-pan-y space-y-1 rounded-xl border border-slate-800 bg-[#090e16] p-3 text-xs">
+            <div className="max-h-56 overflow-y-auto overscroll-contain touch-pan-y space-y-1 rounded-lg border border-line bg-canvas p-3 text-xs">
               {allEvents.map((ev, idx) => {
                 const evClub = clubsById[ev.teamId];
                 return (
@@ -453,15 +447,15 @@ export function MatchDetailModal({
                     key={idx}
                     className={`flex items-start gap-2 rounded-md px-2 py-1 ${
                       ev.type === 'goal'
-                        ? 'bg-emerald-500/15 font-semibold text-emerald-100'
+                        ? 'bg-emerald-500/10 font-semibold text-emerald-100'
                         : ev.type === 'var_offside'
                           ? 'bg-purple-500/15 text-purple-200'
                           : ev.type === 'sub'
-                            ? 'bg-amber-500/10 text-amber-200'
+                            ? 'text-slate-200'
                             : 'text-slate-400'
                     }`}
                   >
-                    <span className="w-8 shrink-0 font-mono text-[11px] font-bold text-slate-500">
+                    <span className="w-8 shrink-0 tabular-nums text-[11px] font-bold text-slate-500">
                       {ev.minute}&apos;
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -475,7 +469,7 @@ export function MatchDetailModal({
                             isUserTeam={evClub.id === USER_CLUB_ID}
                           />
                         )}
-                      <span>{ev.description}</span>
+                      <span className="break-keep">{ev.description}</span>
                     </div>
                   </div>
                 );
@@ -489,9 +483,9 @@ export function MatchDetailModal({
               ].map((side) => (
                 <div
                   key={side.title}
-                  className="rounded-xl border border-slate-800 bg-[#090e16] p-3 space-y-1.5"
+                  className="rounded-lg border border-line bg-canvas p-3 space-y-1.5"
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-white pb-1 border-b border-slate-800">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-white pb-1.5 border-b border-line min-w-0">
                     {side.club && (
                       <ClubTag
                         shortName={side.club.shortName}
@@ -507,10 +501,8 @@ export function MatchDetailModal({
                       return (
                         <div
                           key={`${r.teamId}-${r.playerId}`}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left ${
-                            isMom
-                              ? 'border border-amber-400/45 bg-amber-500/12'
-                              : 'hover:bg-slate-800/35'
+                          className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left ${
+                            isMom ? 'bg-amber-500/10' : ''
                           }`}
                         >
                           <div className="flex items-center gap-1 min-w-0 text-slate-200">
@@ -535,7 +527,7 @@ export function MatchDetailModal({
                             )}
                           </div>
                           <span
-                            className={`font-mono text-xs font-bold shrink-0 ml-2 ${
+                            className={`tabular-nums text-xs font-bold shrink-0 ml-2 ${
                               isMom
                                 ? 'text-amber-300'
                                 : r.rating >= 7.5

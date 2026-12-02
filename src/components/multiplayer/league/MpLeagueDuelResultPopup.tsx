@@ -73,7 +73,7 @@ function lineSeed(row: MpFriendRankRow): number {
 
 function MeChip() {
   return (
-    <span className="shrink-0 rounded border border-sky-400/45 bg-sky-500/15 px-1 text-[9px] font-black leading-4 text-sky-200">
+    <span className="hud-chip shrink-0">
       나
     </span>
   );
@@ -115,14 +115,14 @@ export function MpLeagueDuelResultPopup({
   const iWon = myClubId !== null && myClubId === winRow.clubId;
   const iLost = myClubId !== null && myClubId === loseRow.clubId;
   const cardBorder = iWon
-    ? 'border-emerald-500/35'
+    ? 'modal-panel--gold'
     : iLost
-      ? 'border-rose-500/35'
-      : 'border-slate-700/85';
+      ? 'modal-panel--crimson'
+      : '';
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="최종 결과"
@@ -130,18 +130,22 @@ export function MpLeagueDuelResultPopup({
       <ModalBodyLock />
       <style>{DUEL_KEYFRAMES}</style>
       <div
-        className={`modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border bg-[#0e141d] shadow-2xl ${cardBorder}`}
+        className={`modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden ${cardBorder}`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0b1018] px-4 py-3">
+        <div className="modal-header shrink-0">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="text-sm font-extrabold text-white">최종 결과</h3>
+            <h3
+              className={`modal-title ${
+                iWon ? 'modal-title--gold' : iLost ? 'modal-title--crimson' : 'modal-title--mono'
+              }`}
+            >최종 결과</h3>
             {iWon && (
-              <span className="rounded-md border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+              <span className="rounded border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-black text-amber-300 whitespace-nowrap">
                 우승
               </span>
             )}
             {iLost && (
-              <span className="rounded-md border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
+              <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
                 패배
               </span>
             )}
@@ -150,13 +154,13 @@ export function MpLeagueDuelResultPopup({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="cursor-pointer rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white shrink-0"
+            className="modal-close shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4">
+        <div className="modal-scroll stagger-in flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 sm:gap-2">
             {/* Winner */}
             <div className="flex min-w-0 flex-col items-center text-center">
@@ -189,7 +193,7 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iWon && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
+              <div className="max-w-full truncate text-[10px] font-bold text-slate-400">
                 {winner?.profile.name ?? '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
@@ -239,11 +243,11 @@ export function MpLeagueDuelResultPopup({
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="min-w-0 rounded-lg border border-amber-400/35 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-amber-100">
+            <div className="min-w-0 rounded-md border border-amber-400/30 bg-canvas px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-amber-100">
               {cheerLine}
             </div>
-            <div className="min-w-0 rounded-lg border border-slate-700 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
-              <div className="truncate text-[9px] font-black text-amber-300/80">
+            <div className="min-w-0 rounded-md border border-line bg-canvas px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
+              <div className="truncate text-[9px] font-bold text-slate-500">
                 {winnerNick} →
               </div>
               {teaseLine}

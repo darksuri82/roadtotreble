@@ -1,7 +1,5 @@
 import {
-  Flame,
   MessageSquareQuote,
-  Swords,
   Trophy,
   X,
 } from 'lucide-react';
@@ -556,59 +554,57 @@ export function MpPostMatchManagerPopup({
   const speakerRow = outcome === 'LOSS' ? oppRow : myRow;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <ModalBodyLock />
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-2xl border shadow-2xl ${
+        className={`modal-panel modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden ${
           outcome === 'WIN'
-            ? 'border-amber-400/55 bg-gradient-to-b from-[#17160d] via-[#0e1520] to-[#0b1018] shadow-[0_0_32px_rgba(251,191,36,0.22)]'
+            ? 'modal-panel--gold'
             : outcome === 'LOSS'
-              ? 'border-rose-500/50 bg-gradient-to-b from-[#211017] via-[#0e141e] to-[#0b1018] shadow-[0_0_32px_rgba(244,63,94,0.20)]'
-              : 'border-sky-400/45 bg-gradient-to-b from-[#0e1b29] via-[#0d141f] to-[#0b1018]'
+              ? 'modal-panel--crimson'
+              : ''
         }`}
       >
         {/* Top Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 z-10 rounded-lg border border-slate-700/80 bg-slate-900/90 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+          className="modal-close absolute top-3 right-3 z-10"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="p-4 sm:p-6 space-y-4">
+        <div className="stagger-in p-4 sm:p-6 space-y-4">
           {/* Header Badge & Scoreboard */}
-          <div className="flex flex-col items-center text-center space-y-1.5">
+          <div className="flex flex-col items-center text-center space-y-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1.5 px-8 text-sm font-extrabold break-keep ${
                 outcome === 'WIN'
-                  ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+                  ? 'text-amber-300'
                   : outcome === 'LOSS'
-                    ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
-                    : 'border-sky-400/45 bg-sky-500/15 text-sky-300'
+                    ? 'text-rose-300'
+                    : 'text-slate-200'
               }`}
             >
               {outcome === 'WIN' ? (
                 <>
-                  <Trophy className="h-3.5 w-3.5" />
-                  VICTORY · 1대1 대전 승리!
+                  <Trophy className="h-3.5 w-3.5 shrink-0" />
+                  1대1 대전 승리!
                 </>
               ) : outcome === 'LOSS' ? (
                 <>
-                  <Flame className="h-3.5 w-3.5" />
-                  RIVAL TAUNT · 상대 감독의 도발!
+                  상대 감독의 도발!
                 </>
               ) : (
                 <>
-                  <Swords className="h-3.5 w-3.5" />
-                  FULL TIME · 치열한 무승부
+                  치열한 무승부
                 </>
               )}
             </span>
 
             {/* Scoreboard Strip */}
-            <div className="mt-1 flex items-center justify-center gap-3 rounded-xl border border-slate-800/90 bg-slate-950/75 px-4 py-2">
-              <div className="flex items-center gap-1.5">
+            <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 sm:gap-3 sm:px-4">
+              <div className="flex min-w-0 items-center justify-end gap-1.5">
                 <JerseySvg
                   primaryColor={myRow.club_profile.primaryColor}
                   secondaryColor={myRow.club_profile.secondaryColor}
@@ -616,7 +612,7 @@ export function MpPostMatchManagerPopup({
                   label={myRow.club_profile.shortName}
                   size={24}
                 />
-                <span className="max-w-[110px] truncate text-xs font-extrabold text-white">
+                <span className="min-w-0 truncate text-xs font-extrabold text-white">
                   {myRow.club_profile.name}
                 </span>
               </div>
@@ -638,14 +634,14 @@ export function MpPostMatchManagerPopup({
                   {oppGoals}
                 </span>
                 {pen && myPenScore !== null && oppPenScore !== null && (
-                  <div className="text-[10px] font-bold text-amber-300">
+                  <div className="text-[10px] font-bold text-slate-400">
                     (PK {myPenScore}:{oppPenScore})
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <span className="max-w-[110px] truncate text-xs font-extrabold text-white">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate text-xs font-extrabold text-white">
                   {oppRow.club_profile.name}
                 </span>
                 <JerseySvg
@@ -661,8 +657,8 @@ export function MpPostMatchManagerPopup({
 
           {/* Dual Custom Manager Stage: Winner Celebrating vs Loser Defeated Motion! */}
           {outcome === 'DRAW' ? (
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-800/90 bg-[#090e15] p-4">
-              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#101824] p-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-line bg-canvas p-3">
                 <PixelManagerAvatar
                   avatar={myRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={myRow.club_profile.primaryColor}
@@ -671,14 +667,14 @@ export function MpPostMatchManagerPopup({
                   pose="arms_crossed_smug"
                   size={74}
                 />
-                <div className="text-xs font-extrabold text-white">
+                <div className="max-w-full truncate text-xs font-extrabold text-white">
                   {myRow.nickname} 감독
                 </div>
-                <div className="text-[10px] text-slate-400">
+                <div className="max-w-full truncate text-[10px] text-slate-400">
                   {myRow.club_profile.name}
                 </div>
               </div>
-              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-sky-500/35 bg-[#101824] p-3">
+              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-line bg-canvas p-3">
                 <PixelManagerAvatar
                   avatar={oppRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={oppRow.club_profile.primaryColor}
@@ -687,10 +683,10 @@ export function MpPostMatchManagerPopup({
                   pose="arms_crossed_smug"
                   size={74}
                 />
-                <div className="text-xs font-extrabold text-white">
+                <div className="max-w-full truncate text-xs font-extrabold text-white">
                   {oppRow.nickname} 감독
                 </div>
-                <div className="text-[10px] text-slate-400">
+                <div className="max-w-full truncate text-[10px] text-slate-400">
                   {oppRow.club_profile.name}
                 </div>
               </div>
@@ -698,22 +694,22 @@ export function MpPostMatchManagerPopup({
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* Left: Winning Custom Manager Celebrating */}
-              <div className="relative flex flex-col items-center justify-between rounded-2xl border border-amber-400/50 bg-gradient-to-b from-amber-950/25 via-[#0e1622] to-[#090e15] p-3.5 shadow-[0_0_20px_rgba(251,191,36,0.16)]">
-                <div className="flex w-full items-center justify-between text-[10px] font-extrabold">
-                  <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-amber-300">
-                    🏆 WINNER · 승장
+              <div className="relative flex min-w-0 flex-col items-center justify-between rounded-lg border border-amber-400/30 bg-canvas p-3.5">
+                <div className="flex w-full items-center justify-between gap-2 text-[10px] font-bold">
+                  <span className="hud-chip shrink-0 border-amber-400/40 text-amber-300">
+                    승장
                   </span>
-                  <span className="text-amber-200/90">
+                  <span className="min-w-0 truncate text-slate-400">
                     {randomScene.winnerCaption}
                   </span>
                 </div>
 
                 {/* Celebration Stage with Confetti & Custom Posed Winner Avatar */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-amber-400/25 bg-[#0b121c]">
+                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-panel">
                   {/* Pixel Confetti Dots */}
                   <span className="pointer-events-none absolute top-2 left-3 h-1.5 w-1.5 bg-amber-300" />
                   <span className="pointer-events-none absolute top-4 left-9 h-1.5 w-1.5 bg-emerald-400" />
-                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-sky-400" />
+                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-slate-200" />
                   <span className="pointer-events-none absolute top-5 right-10 h-1.5 w-1.5 bg-rose-400" />
                   <span className="pointer-events-none absolute bottom-4 left-5 h-1.5 w-1.5 bg-amber-400" />
                   <span className="pointer-events-none absolute bottom-3 right-6 h-1.5 w-1.5 bg-emerald-300" />
@@ -728,7 +724,7 @@ export function MpPostMatchManagerPopup({
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex max-w-full min-w-0 items-center gap-2">
                   <JerseySvg
                     primaryColor={winnerRow.club_profile.primaryColor}
                     secondaryColor={winnerRow.club_profile.secondaryColor}
@@ -740,7 +736,7 @@ export function MpPostMatchManagerPopup({
                     <div className="truncate text-xs font-black text-white">
                       {winnerRow.nickname} 감독
                     </div>
-                    <div className="truncate text-[10px] font-semibold text-amber-300/85">
+                    <div className="truncate text-[10px] font-semibold text-slate-400">
                       {winnerRow.club_profile.name}
                     </div>
                   </div>
@@ -748,18 +744,18 @@ export function MpPostMatchManagerPopup({
               </div>
 
               {/* Right: Losing Custom Manager in Defeated Motion (엎드려 땅치기 / 오열 / 영혼가출 / OTL) */}
-              <div className="relative flex flex-col items-center justify-between rounded-2xl border border-slate-700/80 bg-gradient-to-b from-slate-900/90 via-[#0b1018] to-[#080c12] p-3.5">
-                <div className="flex w-full items-center justify-between text-[10px] font-extrabold">
-                  <span className="rounded bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 text-rose-300">
-                    💦 LOSER · 패장
+              <div className="relative flex min-w-0 flex-col items-center justify-between rounded-lg border border-line bg-canvas p-3.5">
+                <div className="flex w-full items-center justify-between gap-2 text-[10px] font-bold">
+                  <span className="hud-chip shrink-0 border-rose-500/35 text-rose-300">
+                    패장
                   </span>
-                  <span className="text-slate-300">
+                  <span className="min-w-0 truncate text-slate-400">
                     {randomScene.loserCaption}
                   </span>
                 </div>
 
                 {/* Defeated Custom Pixel Motion Stage */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-[#080c12]">
+                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-panel">
                   <PixelDefeatedManagerMotionSvg
                     avatar={loserRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                     clubPrimaryColor={loserRow.club_profile.primaryColor}
@@ -769,7 +765,7 @@ export function MpPostMatchManagerPopup({
                   />
                 </div>
 
-                <div className="flex items-center gap-2 opacity-90">
+                <div className="flex max-w-full min-w-0 items-center gap-2 opacity-90">
                   <JerseySvg
                     primaryColor={loserRow.club_profile.primaryColor}
                     secondaryColor={loserRow.club_profile.secondaryColor}
@@ -792,41 +788,33 @@ export function MpPostMatchManagerPopup({
 
           {/* Single Random Dialogue Bubble (No manual reroll button) */}
           <div
-            className={`relative rounded-2xl border p-4 ${
+            className={`relative border-l-2 py-1 pl-3.5 ${
               outcome === 'WIN'
-                ? 'border-amber-400/35 bg-amber-950/15'
+                ? 'border-amber-400/70'
                 : outcome === 'LOSS'
-                  ? 'border-rose-400/35 bg-rose-950/15'
-                  : 'border-sky-400/35 bg-sky-950/15'
+                  ? 'border-rose-500/70'
+                  : 'border-line-strong'
             }`}
           >
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
               <span
-                className={
+                className={`min-w-0 truncate ${
                   outcome === 'WIN'
                     ? 'text-amber-300'
                     : outcome === 'LOSS'
                       ? 'text-rose-300'
-                      : 'text-sky-300'
-                }
+                      : 'text-slate-200'
+                }`}
               >
                 {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)
               </span>
-              <span className="text-[10px] text-slate-400 tabular-nums">
+              <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-400 tabular-nums">
                 {seriesSummaryText}
               </span>
             </div>
             <div className="flex items-start gap-2.5">
-              <MessageSquareQuote
-                className={`mt-0.5 h-5 w-5 shrink-0 ${
-                  outcome === 'WIN'
-                    ? 'text-amber-300'
-                    : outcome === 'LOSS'
-                      ? 'text-rose-300'
-                      : 'text-sky-300'
-                }`}
-              />
-              <p className="text-sm font-extrabold leading-relaxed text-white">
+              <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+              <p className="text-sm font-bold leading-relaxed text-white break-keep">
                 “{randomQuote}”
               </p>
             </div>
@@ -837,13 +825,7 @@ export function MpPostMatchManagerPopup({
             id="mp-close-postmatch-popup-btn"
             type="button"
             onClick={onClose}
-            className={`w-full rounded-xl py-3 text-sm font-extrabold transition cursor-pointer ${
-              outcome === 'WIN'
-                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                : outcome === 'LOSS'
-                  ? 'border border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
-                  : 'bg-sky-500 text-slate-950 hover:bg-sky-400'
-            }`}
+            className="btn-primary w-full whitespace-normal break-keep px-3 py-3 text-sm"
           >
             {outcome === 'WIN'
               ? '경기 리포트 & 재대결로 이동'
