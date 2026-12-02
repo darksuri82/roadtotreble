@@ -116,7 +116,7 @@ function friendBadgeLabel(human: MpLeagueHuman): string {
 
 function FriendBadge({ label }: { label: string }) {
   return (
-    <span className="shrink-0 rounded border border-line-strong bg-slate-400/14 px-1 py-0.5 text-[8px] font-black leading-none text-slate-100">
+    <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[8px] font-black leading-none text-sky-200">
       {label}
     </span>
   );
@@ -166,7 +166,7 @@ export function MpBestXiPitchCard({
         <div className="hud-title hud-title--gold text-xs">
           {title}
         </div>
-        <span className="text-[11px] text-slate-400 tabular-nums">
+        <span className="text-[11px] text-emerald-300 tabular-nums">
           {accentLabel ?? 'MY 배지 = 우리 팀 선수'}
         </span>
       </div>
@@ -378,7 +378,7 @@ function FriendHeroCard({
               </span>
             )}
             {uclStatus === 'qualified' && (
-              <span className="hud-chip shrink-0 text-[9px] text-slate-100">
+              <span className="hud-chip shrink-0 text-[9px] border-sky-400/40 bg-sky-500/12 text-sky-200">
                 UCL 진출
               </span>
             )}
@@ -399,7 +399,7 @@ function FriendHeroCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
         {row && (
-          <span className="font-bold text-slate-200">
+          <span className="font-bold text-emerald-300">
             {row.points}점 ({row.won}승 {row.drawn}무 {row.lost}패 · 득실{' '}
             {row.goalDifference >= 0
               ? `+${row.goalDifference}`
@@ -409,7 +409,7 @@ function FriendHeroCard({
         )}
         {h2h && h2h.played > 0 && (
           <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[10px] font-bold text-slate-300">
-            <Swords className="w-3 h-3 text-slate-500" />
+            <Swords className="w-3 h-3 text-amber-300" />
             맞대결 {h2h.won}승 {h2h.drawn}무 {h2h.lost}패
           </span>
         )}
@@ -544,7 +544,7 @@ function LeagueRecordsTab({
                         isMine
                           ? 'bg-emerald-500/10'
                           : isFriend
-                            ? 'bg-slate-400/7'
+                            ? 'bg-sky-500/10'
                             : 'hover:bg-hover/25'
                       }`}
                     >
@@ -572,7 +572,7 @@ function LeagueRecordsTab({
                       <td className="py-2 px-2 text-center text-[11px] text-slate-400">
                         {st.mainPositions[0]}
                       </td>
-                      <td className="py-2 px-2.5 text-right font-display text-sm font-bold text-white whitespace-nowrap">
+                      <td className="py-2 px-2.5 text-right font-display text-sm font-bold text-emerald-300 whitespace-nowrap">
                         {rankTab === 'goals' && `${st.goals}골`}
                         {rankTab === 'assists' && `${st.assists}도움`}
                         {rankTab === 'cleanSheets' && `${st.cleanSheets}CS`}
@@ -833,7 +833,7 @@ export function MpFriendSquadTab({
         <div className="rounded-lg border border-line bg-raised p-4">
           <div className="text-[11px] text-slate-400">정규 리그 순위 · 승점</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold text-white">
+            <span className="font-display text-2xl font-bold text-amber-300">
               {rank ? `${rank}위` : '-'}
             </span>
             <span className="font-display text-lg font-bold text-white">
@@ -875,7 +875,7 @@ export function MpFriendSquadTab({
         <div className="rounded-lg border border-line bg-raised p-4">
           <div className="text-[11px] text-slate-400">팀 내 최다 득점 · 도움</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold text-white">
+            <span className="font-display text-2xl font-bold text-emerald-300">
               {topScorer ? topScorer.goals : 0}
             </span>
             <span className="min-w-0 truncate text-xs text-slate-400">
@@ -916,9 +916,9 @@ export function MpFriendSquadTab({
               <button
                 type="button"
                 onClick={onOpenFormation}
-                className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
+                className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"
               >
-                <LayoutGrid className="w-3 h-3 text-slate-400" />
+                <LayoutGrid className="w-3 h-3" />
                 포메이션 보기
               </button>
             )}
@@ -980,7 +980,7 @@ export function MpFriendSquadTab({
                   </button>
                 </th>
                 <th className="py-2.5 px-3 text-center text-white">
-                  <button type="button" onClick={() => setSortKey('rating')} className="hover:text-white cursor-pointer">
+                  <button type="button" onClick={() => setSortKey('rating')} className="hover:text-emerald-300 cursor-pointer">
                     평균 평점
                   </button>
                 </th>
@@ -1095,7 +1095,7 @@ export function MpFriendSquadTab({
                       <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                         {r.assists}
                       </td>
-                      <td className="py-2.5 px-2 text-center font-bold text-white">
+                      <td className="py-2.5 px-2 text-center font-bold text-emerald-300">
                         {r.goalContributions}
                       </td>
                       <td className="py-2.5 px-2 text-center text-slate-300">
@@ -1109,7 +1109,7 @@ export function MpFriendSquadTab({
                       <td className="py-2.5 px-2 text-center font-bold text-amber-300">
                         {r.momCount}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-white">
+                      <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
                         {r.appearances > 0 ? r.avgRating.toFixed(2) : '-'}
                       </td>
                     </tr>
@@ -1248,7 +1248,7 @@ export function MpLeagueSeasonSummary({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2 py-1 text-xs font-bold text-slate-200">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-xs font-bold text-amber-300">
                   <PixelTrophySvg
                     variant={getLeagueTrophyVariant(leagueId ?? '')}
                     size={14}
@@ -1287,7 +1287,7 @@ export function MpLeagueSeasonSummary({
               {!headingToUcl && (
                 acked ? (
                   <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-[11px] font-bold text-slate-400">
-                    <Hourglass className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                    <Hourglass className="w-3.5 h-3.5 shrink-0 text-sky-300" />
                     <span className="shrink-0">다른 감독 대기 중</span>
                     {waitingNames.length > 0 && (
                       <span className="truncate text-sky-300">
@@ -1350,7 +1350,7 @@ export function MpLeagueSeasonSummary({
 
         {/* Champions League Entry Gate Card — unified dark slate chrome with sky UCL accent */}
         {headingToUcl && canContinue && (
-          <section className="rounded-lg border border-line-strong bg-panel p-4 sm:p-5">
+          <section className="rounded-lg border border-sky-500/30 bg-ucl p-4 sm:p-5">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex items-start gap-3.5">
                 <div className="shrink-0">
@@ -1367,7 +1367,7 @@ export function MpLeagueSeasonSummary({
                     {qualifiedHumans.map((h) => (
                       <span
                         key={h.clubId}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2 py-1 text-[11px] font-bold text-slate-100"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/30 bg-canvas px-2 py-1 text-[11px] font-bold text-slate-100"
                       >
                         <PixelManagerAvatar
                           avatar={h.avatar}
@@ -1376,7 +1376,7 @@ export function MpLeagueSeasonSummary({
                           size={18}
                         />
                         {h.nickname}
-                        <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+                        <span className="font-mono text-[10px] text-sky-300 tabular-nums">
                           #{rankByClub[h.clubId]}
                         </span>
                       </span>
@@ -1388,7 +1388,7 @@ export function MpLeagueSeasonSummary({
               <div className="shrink-0">
                 {acked ? (
                   <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-line px-4 py-2.5 text-xs font-bold text-slate-400">
-                    <Hourglass className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                    <Hourglass className="w-3.5 h-3.5 shrink-0 text-sky-300" />
                     <span>대기 중</span>
                     {waitingNames.length > 0 && (
                       <span className="text-sky-300">{waitingNames.join(', ')}</span>

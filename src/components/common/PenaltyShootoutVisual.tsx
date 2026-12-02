@@ -248,7 +248,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-line bg-[#070e1c] ${
+      className={`overflow-hidden rounded-lg border border-sky-500/30 bg-[#070e1c] ${
         isBroadcast ? 'p-3.5 sm:p-4 space-y-3' : 'mt-2 p-2.5 space-y-2'
       }`}
     >

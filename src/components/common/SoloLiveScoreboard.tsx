@@ -234,7 +234,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
   );
 
   return (
-    <div className="rounded-lg border border-line bg-panel p-2.5 sm:p-3.5 space-y-2.5">
+    <div className="rounded-lg border border-emerald-500/30 bg-panel p-2.5 sm:p-3.5 space-y-2.5">
       {/* Compact control bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -243,7 +243,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
               paused || pauseReasonLabel
                 ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
                 : showIntermissionCard
-                  ? 'border-line-strong bg-slate-400/7 text-sky-200'
+                  ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
                   : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
             }`}
           >
@@ -278,7 +278,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 id="solo-live-edit-tactic-btn"
                 type="button"
                 onClick={onStartTacticEdit}
-                className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px]"
+                className="btn-ghost min-h-[32px] border-sky-400/40 px-2.5 py-1 text-[11px] text-sky-200 hover:bg-sky-500/10"
               >
                 <SlidersHorizontal className="w-3 h-3" />
                 전술 수정
@@ -330,7 +330,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
             <button
               type="button"
               onClick={onTogglePause}
-              className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px]"
+              className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px] hover:border-amber-400/50 hover:text-amber-200"
             >
               {paused ? (
                 <>
@@ -371,7 +371,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
       )}
 
       {!tacticEditActive && noticeLabel && (
-        <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 break-keep">
+        <div className="rounded-md border border-sky-400/35 bg-sky-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 break-keep">
           {noticeLabel}
         </div>
       )}
@@ -397,7 +397,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
               ? 'border-amber-400/40 bg-amber-500/[0.05]'
               : intermission.isImportantMatch
                 ? 'border-amber-400/40 bg-canvas'
-                : 'border-line bg-canvas'
+                : 'border-sky-500/35 bg-canvas'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -428,7 +428,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
                   tacticEditActive || paused
                     ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                    : 'border-line-strong bg-slate-400/7 text-slate-200'
+                    : 'border-sky-400/40 bg-sky-500/12 text-sky-200'
                 }`}
               >
                 {(intermissionRemainingMs / 1000).toFixed(1)}초
@@ -438,7 +438,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   id="solo-live-intermission-start-now-btn"
                   type="button"
                   onClick={intermission.onStartNow}
-                  className="btn-ghost min-h-[28px] px-2 py-0.5 text-[10px]"
+                  className="btn-ghost min-h-[28px] border-emerald-400/45 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/10"
                 >
                   <FastForward className="w-3 h-3" />
                   바로 시작
@@ -502,7 +502,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   <button
                     type="button"
                     onClick={onStartTacticEdit}
-                    className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px] shrink-0"
+                    className="btn-ghost min-h-[32px] border-sky-400/45 px-2.5 py-1 text-[11px] text-sky-100 hover:bg-sky-500/10 shrink-0"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
                     전술 대비
@@ -518,7 +518,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
               className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
                 tacticEditActive || paused
                   ? 'bg-amber-400'
-                  : 'bg-emerald-400'
+                  : 'bg-sky-400'
               }`}
               style={{ width: `${intermissionProgressPct}%` }}
             />

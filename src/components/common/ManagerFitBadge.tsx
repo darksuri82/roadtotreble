@@ -101,12 +101,12 @@ function renderPopoverBody(
                 </span>
               )}
               {eff.baseMidDelta > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                   MID +{eff.baseMidDelta.toFixed(1)}
                 </span>
               )}
               {eff.baseDefDelta > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                   DEF +{eff.baseDefDelta.toFixed(1)}
                 </span>
               )}
@@ -121,7 +121,7 @@ function renderPopoverBody(
                 </>
               )}
               {detail.traitId !== 'set_piece_master' && eff.possessionBonus > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-cyan-300 whitespace-nowrap">
                   점유율 +{eff.possessionBonus.toFixed(1)}%
                 </span>
               )}
@@ -137,7 +137,7 @@ function renderPopoverBody(
               )}
               {detail.traitId === 'total_football' && (
                 <>
-                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-violet-300 whitespace-nowrap">
                     부포 페널티 0
                   </span>
                   <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-teal-300 whitespace-nowrap">
@@ -451,7 +451,7 @@ export function ManagerFitBadge({
             : 'px-2 py-0.5 text-[10px]'
         } ${
           open
-            ? 'border-line-strong bg-raised text-slate-100'
+            ? 'border-amber-400/55 bg-raised text-slate-100'
             : 'border-line bg-panel hover:border-line-strong text-slate-200'
         }`}
       >
@@ -533,7 +533,7 @@ export function ManagerFitBadge({
 
         <ChevronDown
           className={`h-3 w-3 shrink-0 text-slate-500 transition-transform ${
-            open ? 'rotate-180 text-slate-200' : 'group-hover:text-slate-300'
+            open ? 'rotate-180 text-amber-300' : 'group-hover:text-slate-300'
           }`}
         />
       </button>

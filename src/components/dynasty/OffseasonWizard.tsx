@@ -45,11 +45,11 @@ const EXPIRING_REASON_BADGE: Record<
   ExpiringContractReasonType,
   { cls: string }
 > = {
-  classic_special: { cls: 'border-amber-400/40 text-amber-200' },
-  midseason_signing: { cls: 'border-line-strong text-slate-300' },
-  core_ace: { cls: 'border-line-strong text-slate-100' },
-  unhappy_backup: { cls: 'border-rose-500/40 text-rose-300' },
-  veteran_last_deal: { cls: 'border-violet-400/40 text-violet-200' },
+  classic_special: { cls: 'border-amber-400/50 bg-amber-500/18 text-amber-200' },
+  midseason_signing: { cls: 'border-sky-400/50 bg-sky-500/18 text-sky-200' },
+  core_ace: { cls: 'border-orange-400/50 bg-orange-500/18 text-orange-200' },
+  unhappy_backup: { cls: 'border-rose-400/50 bg-rose-500/18 text-rose-200' },
+  veteran_last_deal: { cls: 'border-violet-400/50 bg-violet-500/18 text-violet-200' },
 };
 
 type SlotRef = { area: 'starter' | 'bench'; index: number };
@@ -259,12 +259,12 @@ export function OffseasonWizard() {
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-3 sm:py-5 space-y-4">
       {/* Top Dynasty Offseason HUD + Refined 4-Step Progress Bar */}
-      <section className="relative overflow-hidden rounded-lg border border-line bg-panel">
+      <section className="relative overflow-hidden rounded-lg border border-amber-500/25 bg-panel">
         <div className="p-3.5 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 shrink-0">
-              <div className="rounded-md border border-line-strong bg-canvas p-1">
+              <div className="rounded-md border border-amber-400/35 bg-canvas p-1">
                 <PixelManagerAvatar
                   avatar={state.manager.avatar}
                   clubPrimaryColor={state.userClub.primaryColor}
@@ -282,7 +282,7 @@ export function OffseasonWizard() {
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="hud-chip text-[10.5px]">
+                <span className="hud-chip border-amber-400/45 bg-amber-500/15 text-[10.5px] text-amber-200">
                   왕조 오프시즌 · 시즌 {off.targetSeasonNumber}/3 준비
                 </span>
                 <span className="min-w-0 text-[11px] font-bold text-slate-400 truncate">
@@ -326,14 +326,14 @@ export function OffseasonWizard() {
                 ({ovrDelta > 0 ? `+${ovrDelta.toFixed(1)}` : ovrDelta.toFixed(1)})
               </span>
             </div>
-            <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 font-extrabold text-white whitespace-nowrap">
-              <Coins className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-slate-400" />
+            <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 font-extrabold text-emerald-300 whitespace-nowrap">
+              <Coins className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-emerald-400" />
               €{cashM}M
             </div>
             <div
               className={`rounded-md border px-2.5 py-1.5 font-extrabold whitespace-nowrap ${
                 integrity.valid
-                  ? 'border-line bg-canvas text-slate-200'
+                  ? 'border-sky-500/35 bg-sky-500/10 text-sky-200'
                   : 'border-rose-500/45 bg-rose-500/10 text-rose-200'
               }`}
             >
@@ -404,7 +404,7 @@ export function OffseasonWizard() {
                   {off.agingReport.userRetirements.map((r) => (
                     <div
                       key={r.playerId}
-                      className="flex items-center justify-between gap-2 text-xs text-slate-100 tabular-nums"
+                      className="flex items-center justify-between gap-2 text-xs text-rose-100 tabular-nums"
                     >
                       <span className="min-w-0 truncate font-bold">
                         {r.playerName} ({r.position} · {r.newAge}세)
@@ -439,7 +439,7 @@ export function OffseasonWizard() {
                             {c.position} · {c.newAge}세
                           </span>
                           {c.fromPremonition && (
-                            <span className="shrink-0 rounded border border-violet-400/45 px-1 text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
+                            <span className="shrink-0 rounded border border-violet-400/50 bg-violet-500/25 px-1 text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
                               ⚡꿈틀 보상
                             </span>
                           )}
@@ -481,12 +481,12 @@ export function OffseasonWizard() {
 
             {/* Europe Top 5 Leagues Generation Shift & Transfers */}
             <section className="rounded-lg border border-line bg-panel p-4 space-y-3.5">
-              <h2 className="hud-title text-sm">
+              <h2 className="hud-title hud-title--gold text-sm">
                 유럽 5대 리그 세대교체 · 이적 브리핑
               </h2>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-slate-400 break-keep">
+                <div className="text-[11px] font-bold text-emerald-300 break-keep">
                   🌟 타팀 유망주 폭풍 성장 & 잠재력 폭발
                 </div>
                 {off.agingReport.worldYouthBreakouts.length === 0 ? (
@@ -506,7 +506,7 @@ export function OffseasonWizard() {
                             ({b.clubName} · {b.newAge}세)
                           </span>
                           {b.isAiBreakout && (
-                            <span className="hud-chip ml-1 text-[9px]">
+                            <span className="hud-chip ml-1 border-amber-400/40 bg-amber-500/20 text-[9px] text-amber-300">
                               폭풍 성장
                             </span>
                           )}
@@ -521,7 +521,7 @@ export function OffseasonWizard() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-slate-400 break-keep">
+                <div className="text-[11px] font-bold text-sky-300 break-keep">
                   🔄 유럽 5대 리그 오프시즌 주요 영입
                 </div>
                 <div className="divide-y divide-line">
@@ -643,7 +643,7 @@ export function OffseasonWizard() {
                     +€{off.finance.uclPrizeM}M
                   </strong>
                 </div>
-                <div className="flex justify-between gap-2 text-[11.5px] font-bold text-slate-100 pt-0.5">
+                <div className="flex justify-between gap-2 text-[11.5px] font-bold text-emerald-200/90 pt-0.5">
                   <span>대회 상금 소계</span>
                   <span>+€{off.finance.totalPrizeM}M</span>
                 </div>
@@ -651,8 +651,8 @@ export function OffseasonWizard() {
                 {/* v11.4.0 Matchday / Ticket Revenue Row */}
                 {typeof off.finance.matchdayRevenueM === 'number' &&
                   off.finance.matchdayRevenueM > 0 && (
-                    <div className="rounded-md bg-canvas px-2.5 py-2 space-y-1">
-                      <div className="flex justify-between gap-2 text-slate-200 font-bold">
+                    <div className="rounded-md bg-amber-500/8 px-2.5 py-2 space-y-1">
+                      <div className="flex justify-between gap-2 text-amber-200 font-bold">
                         <span>🎟️ 티켓 · 관중 흥행 수익</span>
                         <strong className="text-emerald-300">
                           +€{off.finance.matchdayRevenueM}M
@@ -699,7 +699,7 @@ export function OffseasonWizard() {
                   <div
                     className={`rounded-md border px-2.5 py-2 space-y-1 ${
                       (off.finance.commercialRevenueM ?? 0) >= 0
-                        ? 'border-transparent bg-canvas'
+                        ? 'border-sky-500/25 bg-sky-500/8'
                         : 'border-rose-500/30 bg-rose-500/[0.06]'
                     }`}
                   >
@@ -763,7 +763,7 @@ export function OffseasonWizard() {
                   </strong>
                 </div>
                 {off.finance.awakeningUpkeepDiscountM > 0 && (
-                  <div className="flex justify-between gap-2 text-slate-300">
+                  <div className="flex justify-between gap-2 text-orange-200">
                     <span>🔥 직접 각성 육성 유지비 50% 감면</span>
                     <strong className="shrink-0 text-emerald-300">
                       +€{off.finance.awakeningUpkeepDiscountM}M 절감
@@ -827,7 +827,7 @@ export function OffseasonWizard() {
                 )}
                 <div className="flex justify-between gap-2 text-xs font-bold text-slate-200 pt-1.5 border-t border-line-strong">
                   <span>현재 가용 여름 이적 자금</span>
-                  <strong className="text-white">€{cashM}M</strong>
+                  <strong className="text-emerald-300">€{cashM}M</strong>
                 </div>
               </div>
             </section>
@@ -835,16 +835,16 @@ export function OffseasonWizard() {
             {/* Expiring Contracts (Renewal vs FA Release) & Big Club Bids */}
             <section className="rounded-lg border border-line bg-panel p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="hud-title text-sm">
+                <h2 className="hud-title hud-title--gold text-sm">
                   계약 만료 협상 (재계약 / FA 이탈) & 빅클럽 오퍼
                 </h2>
                 <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
                   {pendingExpiringCount > 0 && (
-                    <span className="hud-chip border-amber-400/40 text-amber-200">
+                    <span className="hud-chip border-amber-400/50 bg-amber-500/15 text-amber-200">
                       미결정 {pendingExpiringCount}/{expiringList.length}명
                     </span>
                   )}
-                  <span className="hud-chip">
+                  <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-300">
                     잔여 €{cashM}M
                   </span>
                 </div>
@@ -860,7 +860,7 @@ export function OffseasonWizard() {
                     const age = getPlayerAge(item.player);
                     const badgeStyle =
                       EXPIRING_REASON_BADGE[item.reasonType]?.cls ??
-                      'border-line-strong text-slate-300';
+                      'border-amber-400/50 bg-amber-500/18 text-amber-200';
                     const canAfford = cashM >= item.renewalCostM;
                     const cashAfterRenew = cashM - item.renewalCostM;
 
@@ -869,8 +869,8 @@ export function OffseasonWizard() {
                         key={item.player.id}
                         className={`rounded-lg border p-3 space-y-2 text-xs transition-colors duration-150 ${
                           item.decision === 'pending'
-                            ? 'border-line-strong bg-raised'
-                            : 'border-line bg-canvas'
+                            ? 'border-amber-400/35 bg-raised'
+                            : item.decision === 'renewed' ? 'border-emerald-500/35 bg-emerald-500/8' : 'border-rose-500/35 bg-rose-500/8'
                         }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -879,7 +879,7 @@ export function OffseasonWizard() {
                               <button
                                 type="button"
                                 onClick={() => setInspectedPlayer(item.player)}
-                                className="font-black text-white underline-offset-2 hover:underline cursor-pointer"
+                                className="font-black text-white underline-offset-2 hover:text-amber-300 hover:underline cursor-pointer"
                               >
                                 {item.player.name}
                               </button>
@@ -892,12 +892,12 @@ export function OffseasonWizard() {
                                 {item.reasonBadge}
                               </span>
                               {item.loyaltyDiscountPct > 0 && (
-                                <span className="rounded border border-emerald-500/40 px-1.5 py-px text-[10px] font-bold text-emerald-300 whitespace-nowrap tabular-nums">
+                                <span className="rounded border border-emerald-400/50 bg-emerald-500/18 px-1.5 py-px text-[10px] font-bold text-emerald-300 whitespace-nowrap tabular-nums">
                                   충성도 -{item.loyaltyDiscountPct}%
                                 </span>
                               )}
                               {item.surchargePct > 0 && (
-                                <span className="rounded border border-rose-500/40 px-1.5 py-px text-[10px] font-bold text-rose-300 whitespace-nowrap tabular-nums">
+                                <span className="rounded border border-rose-400/50 bg-rose-500/18 px-1.5 py-px text-[10px] font-bold text-rose-300 whitespace-nowrap tabular-nums">
                                   출전 불만 +{item.surchargePct}%
                                 </span>
                               )}
@@ -909,7 +909,7 @@ export function OffseasonWizard() {
 
                           <div className="text-right shrink-0 tabular-nums whitespace-nowrap">
                             <div className="text-[10px] text-slate-500">재계약 요구액</div>
-                            <div className="text-sm font-black text-white">
+                            <div className="text-sm font-black text-amber-300">
                               €{item.renewalCostM}M
                             </div>
                           </div>
@@ -987,7 +987,7 @@ export function OffseasonWizard() {
                   {visibleBigClubBids.map((bid) => (
                     <div
                       key={bid.id}
-                      className="rounded-md bg-canvas p-2.5 space-y-2 text-xs"
+                      className="rounded-md bg-sky-500/8 p-2.5 space-y-2 text-xs"
                     >
                       <p className="text-slate-200 break-keep">{bid.pitch}</p>
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1043,7 +1043,7 @@ export function OffseasonWizard() {
                   <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-white">
                     <span className="break-keep">우리 팀 선수 매물 등록 · 현금 매각</span>
                     {(off.listedSoldPlayerIds?.length ?? 0) > 0 && (
-                      <span className="hud-chip">
+                      <span className="hud-chip border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
                         {off.listedSoldPlayerIds!.length}명 매각
                       </span>
                     )}
@@ -1055,7 +1055,7 @@ export function OffseasonWizard() {
                 <button
                   type="button"
                   onClick={() => setSaleModalOpen(true)}
-                  className="btn-ghost px-3.5 py-2 text-xs whitespace-nowrap shrink-0"
+                  className="btn-ghost border-amber-400/45 px-3.5 py-2 text-xs text-amber-200 hover:bg-amber-500/10 hover:text-amber-100 whitespace-nowrap shrink-0"
                 >
                   <Tag className="w-3.5 h-3.5" />
                   선수 판매
@@ -1111,7 +1111,7 @@ export function OffseasonWizard() {
                           {coach.categoryLabel}
                         </span>
                       </div>
-                      <div className="text-[11px] font-bold text-slate-200 break-keep">
+                      <div className="text-[11px] font-bold text-emerald-300 break-keep">
                         {coach.shortBadge}
                       </div>
                       <p className="text-[10.5px] text-slate-400 break-keep">
@@ -1266,8 +1266,8 @@ export function OffseasonWizard() {
                         }}
                       />
                       {youthPreview?.isActive && selectedYouthCand && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-strong bg-canvas px-3 py-2 text-[11px] tabular-nums">
-                          <span className="font-bold text-slate-200 break-keep">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/35 bg-emerald-950/25 px-3 py-2 text-[11px] tabular-nums">
+                          <span className="font-bold text-emerald-200 break-keep">
                             🌱 {selectedYouthCand.player.name} ({selectedYouthCand.player.position} · OVR {selectedYouthCand.player.ovr}) 투입 프리뷰
                           </span>
                           <div className="ml-auto flex items-center gap-2 font-mono font-extrabold whitespace-nowrap">
@@ -1315,13 +1315,13 @@ export function OffseasonWizard() {
                   const isSigned = off.signedYouthPlayerId === cand.player.id;
                   const tierColor =
                     cand.tier === 'generational'
-                      ? 'border-amber-400/50 bg-canvas'
+                      ? 'border-amber-400/60 bg-amber-500/12'
                       : cand.tier === 'elite'
-                        ? 'border-slate-300/40 bg-canvas'
+                        ? 'border-violet-400/50 bg-violet-500/12'
                         : cand.tier === 'prospect'
-                          ? 'border-line-strong bg-canvas'
+                          ? 'border-emerald-500/40 bg-emerald-500/8'
                           : cand.tier === 'rotation'
-                            ? 'border-line-strong bg-canvas'
+                            ? 'border-sky-500/35 bg-sky-500/8'
                             : 'border-line bg-canvas';
 
                   return (
@@ -1356,7 +1356,7 @@ export function OffseasonWizard() {
                                 e.stopPropagation();
                                 setInspectedPlayer(cand.player);
                               }}
-                              className="-my-1 flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer shrink-0"
+                              className="-my-1 flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-hover hover:text-sky-300 transition-colors duration-150 cursor-pointer shrink-0"
                             >
                               <Info className="w-3.5 h-3.5" />
                             </button>
@@ -1369,7 +1369,7 @@ export function OffseasonWizard() {
                           <div className="font-display text-2xl font-black text-white leading-none">
                             {cand.player.ovr}
                           </div>
-                          <div className="mt-0.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                          <div className="mt-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
                             포텐 ~{cand.player.potentialCap}
                           </div>
                         </div>
@@ -1377,12 +1377,12 @@ export function OffseasonWizard() {
 
                       <div className="flex flex-wrap gap-1">
                         {cand.fitsManager && (
-                          <span className="hud-chip border-emerald-500/40 text-emerald-300">
+                          <span className="hud-chip border-emerald-400/40 bg-emerald-500/20 text-emerald-200">
                             감독 궁합 ✓
                           </span>
                         )}
                         {cand.fillsTeamNeed && (
-                          <span className="hud-chip">
+                          <span className="hud-chip border-sky-400/40 bg-sky-500/20 text-sky-200">
                             취약 포지션 보강
                           </span>
                         )}
@@ -1423,7 +1423,7 @@ export function OffseasonWizard() {
                           className={`w-full rounded-lg border px-2 py-2 text-xs font-extrabold break-keep cursor-pointer transition-colors duration-150 ${
                             isSelected
                               ? 'border-emerald-500 bg-emerald-500/10 text-emerald-200'
-                              : 'border-line-strong bg-transparent text-slate-200 hover:bg-hover hover:text-white'
+                              : 'border-emerald-500/45 bg-transparent text-emerald-200 hover:bg-emerald-500/10'
                           }`}
                         >
                           {isSelected
@@ -1439,9 +1439,9 @@ export function OffseasonWizard() {
 
             {/* Release Selector when Squad is Full (16/16) — synced with direct PitchBoard clicks */}
             {!off.youthDecisionDone && totalCount >= 16 && selectedYouthCand && (
-              <div className="rounded-lg border border-line-strong bg-canvas p-3.5 space-y-2.5">
+              <div className="rounded-lg border border-amber-400/40 bg-amber-500/8 p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 text-xs font-extrabold text-slate-100 break-keep">
+                  <span className="min-w-0 text-xs font-extrabold text-amber-200 break-keep">
                     16명 만석 · 위 피치/벤치 또는 아래 목록에서 방출할 선수 1명을 선택하세요 (유일 GK 방출 불가)
                   </span>
                   <button
@@ -1528,7 +1528,7 @@ export function OffseasonWizard() {
           <TransferMarketModal embedded mode="offseason" />
 
           {/* Kickoff Footer with Strict 16-Man + 1 GK Validation */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-panel p-4">
             <div className="flex min-w-0 items-center gap-2 text-xs break-keep">
               {integrity.valid ? (
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-300">

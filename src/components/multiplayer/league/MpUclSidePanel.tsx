@@ -86,20 +86,20 @@ export const SideUclStandings = memo(function SideUclStandings({
   }, [mode, standings, humanByClub]);
 
   return (
-    <div className="rounded-lg border border-line bg-[#0b1324] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2 text-[11px]">
+    <div className="rounded-lg border border-sky-500/30 bg-ucl overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 px-2.5 py-2 text-[11px]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="hud-title truncate tabular-nums">
+          <span className="hud-title hud-title--sky truncate tabular-nums">
             UCL 리그페이즈 순위 ({round}/8R)
           </span>
         </div>
-        <div className="inline-flex rounded-md border border-line bg-canvas p-0.5 text-[10px] shrink-0">
+        <div className="inline-flex rounded-md border border-sky-500/25 bg-canvas p-0.5 text-[10px] shrink-0">
           <button
             type="button"
             onClick={() => setMode('focus')}
             className={`rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'focus'
-                ? 'bg-hover text-white'
+                ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -110,7 +110,7 @@ export const SideUclStandings = memo(function SideUclStandings({
             onClick={() => setMode('all')}
             className={`rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'all'
-                ? 'bg-hover text-white'
+                ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -170,7 +170,7 @@ export const SideUclStandings = memo(function SideUclStandings({
                 isMine
                   ? 'bg-emerald-500/12'
                   : human
-                    ? 'bg-slate-400/8'
+                    ? 'bg-sky-500/12'
                     : ''
               } ${
                 directCut
@@ -266,15 +266,15 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
         : `${UCL_STAGE_LABELS[activeStage]} · ${ucl.knockoutLeg}차전`;
 
   return (
-    <div className="rounded-lg border border-line bg-[#0b1324] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2 text-[11px]">
-        <span className="hud-title min-w-0 truncate tabular-nums">
+    <div className="rounded-lg border border-sky-500/30 bg-ucl overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 px-2.5 py-2 text-[11px]">
+        <span className="hud-title hud-title--sky min-w-0 truncate tabular-nums">
           {stageTitle}
         </span>
         <button
           type="button"
           onClick={onOpenBracket}
-          className="btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px]"
+          className="btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
         >
           대진표
           <ChevronRight className="w-2.5 h-2.5" />
@@ -302,7 +302,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   involvesMine
                     ? 'border-emerald-500/45 bg-emerald-500/10'
                     : involvesHuman
-                      ? 'border-line-strong bg-slate-400/7'
+                      ? 'border-sky-500/35 bg-sky-500/8'
                       : 'border-line bg-[#080f1d]'
                 }`}
               >
@@ -334,7 +334,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   </span>
                 </div>
                 {pk && (
-                  <div className="mt-0.5 text-center text-[9px] font-bold text-slate-400">
+                  <div className="mt-0.5 text-center text-[9px] font-bold text-amber-300">
                     PK {pk.homePenGoals}:{pk.awayPenGoals}
                   </div>
                 )}
@@ -421,13 +421,13 @@ export function MpCupChampionPopup({
               <div className="text-[10px] text-slate-500 mb-1">결승전 최종 스코어</div>
               <div className="flex items-center justify-center gap-2">
                 <span className="min-w-0 truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
-                <span className="shrink-0 font-mono text-sm font-black text-white whitespace-nowrap">
+                <span className="shrink-0 font-mono text-sm font-black text-amber-300 whitespace-nowrap">
                   {finalRes.homeGoals} : {finalRes.awayGoals}
                 </span>
                 <span className="min-w-0 truncate">{awayClub?.name ?? finalRes.awayTeamId}</span>
               </div>
               {pk && (
-                <div className="mt-1 text-[11px] text-slate-400">
+                <div className="mt-1 text-[11px] text-amber-300">
                   승부차기 {pk.homePenGoals} : {pk.awayPenGoals}
                 </div>
               )}

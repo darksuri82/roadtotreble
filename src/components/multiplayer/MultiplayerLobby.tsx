@@ -171,12 +171,12 @@ export function MultiplayerLobby({
 
         <div className="rounded-lg border border-line bg-panel p-5 space-y-4">
           <div className="space-y-1.5">
-            <h2 className="hud-title hud-title--mono text-base">
+            <h2 className="hud-title hud-title--gold text-base">
               멀티플레이 서버가 아직 연결되지 않았습니다
             </h2>
             <p className="text-xs leading-relaxed text-slate-400 break-keep">
-              배포 환경에 <code className="font-mono text-slate-200 break-all">VITE_SUPABASE_URL</code>과{' '}
-              <code className="font-mono text-slate-200 break-all">VITE_SUPABASE_ANON_KEY</code>가 설정되면 바로 활성화됩니다.
+              배포 환경에 <code className="font-mono text-amber-300 break-all">VITE_SUPABASE_URL</code>과{' '}
+              <code className="font-mono text-amber-300 break-all">VITE_SUPABASE_ANON_KEY</code>가 설정되면 바로 활성화됩니다.
             </p>
           </div>
           <button
@@ -208,7 +208,7 @@ export function MultiplayerLobby({
             타이틀로
           </button>
           <div className="flex items-center gap-2">
-            <span className="hud-title text-sm whitespace-nowrap">
+            <span className="hud-title hud-title--sky text-sm whitespace-nowrap">
               멀티플레이 로비
             </span>
           </div>
@@ -216,11 +216,11 @@ export function MultiplayerLobby({
 
         {/* Saved Reconnect Banner (if player refreshed while in a room) */}
         {savedReconnectCode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-4 py-2.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-bold text-slate-200">
-              <RefreshCw className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.07] px-4 py-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-bold text-emerald-200">
+              <RefreshCw className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
               <span className="whitespace-nowrap">진행 중이던 방이 있습니다</span>
-              <span className="rounded bg-canvas px-2 py-0.5 font-mono tracking-[0.18em] text-white">
+              <span className="rounded bg-canvas px-2 py-0.5 font-mono tracking-[0.18em] text-emerald-300">
                 {savedReconnectCode}
               </span>
             </div>
@@ -228,7 +228,7 @@ export function MultiplayerLobby({
               type="button"
               disabled={busy}
               onClick={() => onJoinRoom(savedReconnectCode)}
-              className="btn-ghost h-8 bg-raised enabled:hover:bg-hover px-3.5 text-xs text-white"
+              className="btn-ghost border-emerald-500/50 h-8 bg-raised enabled:hover:bg-hover px-3.5 text-xs text-white"
             >
               재접속
             </button>
@@ -266,7 +266,7 @@ export function MultiplayerLobby({
               onClick={() => setSelectedMode('multi_league')}
               className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors duration-150 cursor-pointer ${
                 isLeagueMode
-                  ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                  ? 'border-sky-400/55 bg-sky-500/[0.08] text-white'
                   : 'border-line text-slate-400 hover:bg-hover'
               }`}
             >
@@ -325,9 +325,9 @@ export function MultiplayerLobby({
               id="mp-open-customizer-btn"
               type="button"
               onClick={() => setCustomizerOpen(true)}
-              className="btn-ghost w-full sm:w-auto h-9 px-3 text-xs shrink-0"
+              className="btn-ghost border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 w-full sm:w-auto h-9 px-3 text-xs shrink-0"
             >
-              <Palette className="h-3.5 w-3.5 text-slate-400" />
+              <Palette className="h-3.5 w-3.5 text-emerald-400" />
               감독 · 구단 커스텀
             </button>
           </div>
@@ -384,7 +384,7 @@ export function MultiplayerLobby({
                         onClick={() => toggleCreateLeague(lg.id)}
                         className={`min-h-8 rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                           active
-                            ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                            ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-emerald-200'
                             : 'border-line text-slate-500 hover:bg-hover hover:text-slate-300'
                         }`}
                       >
@@ -407,7 +407,7 @@ export function MultiplayerLobby({
                           onClick={() => setCreateLeagueId(lg.id)}
                           className={`min-h-8 rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                             createLeagueId === lg.id
-                              ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                              ? 'border-sky-400/55 bg-sky-500/12 text-sky-200'
                               : 'border-line text-slate-500 hover:bg-hover hover:text-slate-300'
                           }`}
                         >
@@ -423,7 +423,7 @@ export function MultiplayerLobby({
                       onClick={() => setCreateUcl((v) => !v)}
                       className={`min-h-8 min-w-12 shrink-0 rounded-md px-2.5 py-1 text-[10px] font-extrabold tabular-nums transition-colors duration-150 cursor-pointer ${
                         createUcl
-                          ? 'bg-emerald-500/[0.07] text-emerald-300 border border-emerald-500/60'
+                          ? 'bg-sky-500/15 text-sky-300 border border-sky-400/40'
                           : 'text-slate-400 border border-line-strong'
                       }`}
                     >
@@ -486,7 +486,7 @@ export function MultiplayerLobby({
           <div className="rounded-lg border border-line bg-panel p-4 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="hud-title hud-title--mono text-sm">
+                <h3 className="hud-title hud-title--sky text-sm">
                   초대 코드로 참가
                 </h3>
                 <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">
@@ -507,7 +507,7 @@ export function MultiplayerLobby({
                     }
                   }}
                   placeholder="예: A7K9M2"
-                  className="w-full rounded-lg border border-line-strong bg-canvas px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase tabular-nums outline-none placeholder:text-slate-600 focus:border-emerald-500/60"
+                  className="w-full rounded-lg border border-line-strong bg-canvas px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase tabular-nums outline-none placeholder:text-slate-600 focus:border-sky-400/60"
                 />
               </div>
             </div>
@@ -517,7 +517,7 @@ export function MultiplayerLobby({
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => onJoinRoom(joinCode)}
-              className="btn-ghost w-full gap-2 py-3 text-sm"
+              className="btn-ghost border-sky-400/45 text-sky-200 hover:bg-sky-500/10 w-full gap-2 py-3 text-sm"
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -598,8 +598,8 @@ export function MultiplayerLobby({
           <span
             className={`hud-chip ${
               connectionStatus === 'connected'
-                ? 'text-emerald-300'
-                : 'text-amber-300'
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
             }`}
           >
             {connectionStatus === 'connected' ? (
@@ -615,9 +615,9 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
-            className="btn-ghost h-8 px-3 text-xs"
+            className="btn-ghost border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 h-8 px-3 text-xs"
           >
-            <Palette className="w-3.5 h-3.5 text-slate-400" />
+            <Palette className="w-3.5 h-3.5 text-emerald-400" />
             감독 · 구단 커스텀
           </button>
           <button
@@ -671,12 +671,12 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={() => handleCopy('link', inviteUrl)}
-            className="btn-ghost px-3.5 py-2 text-xs"
+            className="btn-ghost border-sky-400/45 text-sky-200 hover:bg-sky-500/10 px-3.5 py-2 text-xs"
           >
             {copiedType === 'link' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
-              <Link2 className="w-3.5 h-3.5 text-slate-400" />
+              <Link2 className="w-3.5 h-3.5 text-sky-300" />
             )}
             {copiedType === 'link' ? '링크 복사됨' : '초대 링크 복사'}
           </button>
@@ -702,16 +702,16 @@ export function MultiplayerLobby({
               key={label}
               className={`min-w-0 rounded-lg border bg-panel p-4 space-y-3 ${
                 isMe
-                  ? 'border-line-strong'
+                  ? 'border-emerald-500/40'
                   : 'border-line'
               }`}
             >
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1.5 font-bold text-slate-400 whitespace-nowrap">
-                  {isHostSeat && <Crown className="w-3.5 h-3.5 text-slate-400" />}
+                  {isHostSeat && <Crown className="w-3.5 h-3.5 text-amber-400" />}
                   {label}
                   {isMe && (
-                    <span className="hud-chip text-[9px] text-white">
+                    <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-[9px] text-emerald-300">
                       나
                     </span>
                   )}
@@ -719,7 +719,7 @@ export function MultiplayerLobby({
                 {player && (
                   <span
                     className={`inline-flex items-center gap-1.5 text-[10px] font-bold whitespace-nowrap ${
-                      isOnline ? 'text-slate-300' : 'text-slate-500'
+                      isOnline ? 'text-emerald-300' : 'text-slate-500'
                     }`}
                   >
                     <span
@@ -761,7 +761,7 @@ export function MultiplayerLobby({
                   </div>
 
                   {isHostSeat ? (
-                    <span className="hud-chip shrink-0 px-2 py-0.5 text-[11px]">
+                    <span className="hud-chip shrink-0 border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">
                       방장
                     </span>
                   ) : (
@@ -810,7 +810,7 @@ export function MultiplayerLobby({
                   onClick={() => handleToggleRoomLeague(lg.id)}
                   className={`min-h-8 rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                     active
-                      ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                      ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-emerald-200'
                       : 'border-line text-slate-500'
                   } ${isHost ? 'cursor-pointer hover:text-white' : 'cursor-default'}`}
                 >
@@ -826,7 +826,7 @@ export function MultiplayerLobby({
             onClick={handleToggleRoomKnockout}
             className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 ${
               room.settings.knockoutRules
-                ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
                 : 'border-line text-slate-400'
             } ${isHost ? 'cursor-pointer hover:text-white' : 'cursor-default'}`}
           >

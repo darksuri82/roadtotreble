@@ -235,7 +235,7 @@ function NameAndScore({
 const STEP_STYLE: Record<1 | 2 | 3, { height: string; border: string; text: string }> = {
   1: { height: 'h-24', border: 'border-t-amber-400', text: 'text-amber-300' },
   2: { height: 'h-16', border: 'border-t-slate-300', text: 'text-slate-300' },
-  3: { height: 'h-10', border: 'border-t-slate-500', text: 'text-slate-400' },
+  3: { height: 'h-10', border: 'border-t-orange-700', text: 'text-orange-400' },
 };
 
 function PodiumColumn({

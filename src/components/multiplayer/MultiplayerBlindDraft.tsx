@@ -595,7 +595,7 @@ export function MultiplayerBlindDraft({
               onClick={handleRandomTrait}
               className="btn-ghost h-8 px-3 text-xs"
             >
-              <Dices className="w-3.5 h-3.5 text-slate-400" />
+              <Dices className="w-3.5 h-3.5 text-amber-400" />
               랜덤 추천
             </button>
           </div>
@@ -626,10 +626,10 @@ export function MultiplayerBlindDraft({
                   </div>
                   <div>
                     <span
-                      className={`inline-block max-w-full truncate rounded border bg-slate-400/7 px-1.5 py-px align-top text-[9px] font-bold tabular-nums whitespace-nowrap ${
+                      className={`inline-block max-w-full truncate rounded border px-1.5 py-px align-top text-[9px] font-bold tabular-nums whitespace-nowrap ${
                         trait.philosophyTarget > 0
-                          ? 'border-line-strong text-slate-200'
-                          : 'border-line text-slate-400'
+                          ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                          : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
                       }`}
                     >
                       {trait.philosophyTarget > 0
@@ -725,13 +725,13 @@ export function MultiplayerBlindDraft({
                       ? '스쿼드 제출 중...'
                       : '내 드래프트 완료! 상대 완료 대기 중'}
                   </h3>
-                  <div className="text-xs font-semibold text-slate-400 tabular-nums">
+                  <div className="text-xs font-semibold text-sky-300 tabular-nums">
                     {opponent?.nickname ?? '상대'} 진행률: {oppProgress}/16
                   </div>
                 </div>
                 <div className="mx-auto max-w-xs h-1.5 rounded-full bg-hover overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-slate-300 transition-all duration-300"
+                    className="h-full rounded-full bg-sky-400 transition-all duration-300"
                     style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
                   />
                 </div>
@@ -784,7 +784,7 @@ export function MultiplayerBlindDraft({
                   <button
                     type="button"
                     onClick={handleAutoComplete}
-                    className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-300 hover:text-white"
+                    className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200"
                   >
                     <FastForward className="w-3 h-3" />
                     자동 완성
@@ -818,7 +818,7 @@ export function MultiplayerBlindDraft({
                   {formation}
                 </span>
                 <span className="text-slate-600">·</span>
-                <span className="font-bold text-slate-200 tabular-nums whitespace-nowrap">
+                <span className="font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                   케미 {displayChemistry.total}
                 </span>
                 <span className="text-slate-600">·</span>
@@ -831,7 +831,7 @@ export function MultiplayerBlindDraft({
                   <button
                     type="button"
                     onClick={() => setSelectedSlot(null)}
-                    className="min-h-8 px-1 text-[11px] font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
+                    className="min-h-8 px-1 text-[11px] font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
                   >
                     스왑 취소
                   </button>
@@ -852,7 +852,7 @@ export function MultiplayerBlindDraft({
                     className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
                       draft.hasSpun || myFilledCount < 2
                         ? 'border-line text-slate-600 cursor-not-allowed'
-                        : 'border-line-strong text-slate-200 hover:bg-hover hover:text-white cursor-pointer'
+                        : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer'
                     }`}
                   >
                     <Wand2 className="w-3 h-3" />

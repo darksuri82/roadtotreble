@@ -80,7 +80,7 @@ export function TeamAnalyticsTab({
                   %
                 </span>
                 {typeof t.leaguePoints === 'number' && (
-                  <span className="text-xs font-bold text-slate-200 whitespace-nowrap">
+                  <span className="text-xs font-bold text-emerald-300 whitespace-nowrap">
                     리그 승점 {t.leaguePoints}점
                   </span>
                 )}
@@ -98,7 +98,7 @@ export function TeamAnalyticsTab({
                 <span className="font-display text-2xl font-bold text-amber-300">
                   {t.rankLabel ?? '-'}
                 </span>
-                <span className="font-display text-sm font-bold text-slate-200 whitespace-nowrap">
+                <span className="font-display text-sm font-bold text-emerald-300 whitespace-nowrap">
                   승률{' '}
                   {(
                     t.winRatePct ??
@@ -160,7 +160,7 @@ export function TeamAnalyticsTab({
             누적 xG vs 실제 득점
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-2xl font-bold text-white">
+            <span className="font-display text-2xl font-bold text-emerald-300">
               {t.totalXg.toFixed(1)}
             </span>
             <span className="text-xs text-slate-400">→ {t.goalsFor}골</span>
@@ -182,7 +182,7 @@ export function TeamAnalyticsTab({
             누적 xGA vs 실제 실점
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-2xl font-bold text-white">
+            <span className="font-display text-2xl font-bold text-sky-300">
               {t.totalXga.toFixed(1)}
             </span>
             <span className="text-xs text-slate-400">→ {t.goalsAgainst}실점</span>
@@ -205,7 +205,7 @@ export function TeamAnalyticsTab({
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
           <div className="hud-title hud-title--mono text-xs">홈 vs 원정 성적</div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2 text-xs whitespace-nowrap">
-            <span className="font-semibold text-slate-300">홈 ({t.homeRecord.played}경기)</span>
+            <span className="font-semibold text-emerald-300">홈 ({t.homeRecord.played}경기)</span>
             <span className="font-bold text-white">
               {t.homeRecord.won}승 {t.homeRecord.drawn}무 {t.homeRecord.lost}패
             </span>
@@ -214,7 +214,7 @@ export function TeamAnalyticsTab({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2 text-xs whitespace-nowrap">
-            <span className="font-semibold text-slate-300">원정 ({t.awayRecord.played}경기)</span>
+            <span className="font-semibold text-sky-300">원정 ({t.awayRecord.played}경기)</span>
             <span className="font-bold text-white">
               {t.awayRecord.won}승 {t.awayRecord.drawn}무 {t.awayRecord.lost}패
             </span>
@@ -243,7 +243,7 @@ export function TeamAnalyticsTab({
             </div>
             <div className="rounded-md bg-canvas px-1 py-2.5">
               <div className="text-[10px] text-slate-500 whitespace-nowrap">유효슈팅</div>
-              <div className="font-display text-lg font-bold text-white">
+              <div className="font-display text-lg font-bold text-sky-300">
                 {t.avgShotsOnTarget.toFixed(1)}
               </div>
             </div>
@@ -257,13 +257,13 @@ export function TeamAnalyticsTab({
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
             <div className="rounded-md bg-canvas p-2">
               <div className="text-[10px] text-slate-500 whitespace-nowrap">최다 연승</div>
-              <div className="font-display text-lg font-bold text-white">
+              <div className="font-display text-lg font-bold text-emerald-300">
                 {t.maxWinStreak}연승
               </div>
             </div>
             <div className="rounded-md bg-canvas p-2">
               <div className="text-[10px] text-slate-500 whitespace-nowrap">최다 무패</div>
-              <div className="font-display text-lg font-bold text-white">
+              <div className="font-display text-lg font-bold text-amber-300">
                 {t.maxUnbeatenStreak}경기
               </div>
             </div>
@@ -347,7 +347,7 @@ export function TeamAnalyticsTab({
                   </button>
                 </th>
                 <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortKey === 'rating' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortKey('rating')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortKey === 'rating' ? 'text-white' : ''}`}>
                     평균 평점
                   </button>
                 </th>
@@ -416,7 +416,7 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                     {row.assists}
                   </td>
-                  <td className="py-2.5 px-2 text-center font-bold text-white">
+                  <td className="py-2.5 px-2 text-center font-bold text-emerald-300">
                     {row.goalContributions}
                   </td>
                   <td className="py-2.5 px-2 text-center text-slate-300">
@@ -430,7 +430,7 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-bold text-amber-300">
                     {row.momCount}
                   </td>
-                  <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-white">
+                  <td className="py-2.5 px-3 text-center font-display text-sm font-bold text-emerald-300">
                     {row.appearances > 0 ? row.avgRating.toFixed(2) : '-'}
                   </td>
                 </tr>

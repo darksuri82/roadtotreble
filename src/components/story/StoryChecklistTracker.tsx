@@ -62,9 +62,9 @@ export function StoryChecklistTracker() {
         <div className="flex flex-wrap items-center gap-1.5 shrink-0 tabular-nums">
           <span
             title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
-            className="hud-chip font-mono"
+            className="hud-chip border-teal-500/35 bg-teal-500/10 font-mono text-teal-200"
           >
-            <Dumbbell className="h-3 w-3 shrink-0 text-slate-400" />
+            <Dumbbell className="h-3 w-3 shrink-0 text-teal-300" />
             {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
           </span>
           {premonitionCount > 0 && (
@@ -78,8 +78,8 @@ export function StoryChecklistTracker() {
               {awakenedCount}
             </span>
           )}
-          <span className="hud-chip font-mono">
-            <Coins className="h-3 w-3 shrink-0 text-slate-400" />
+          <span className="hud-chip border-emerald-500/30 bg-emerald-500/10 font-mono text-emerald-300">
+            <Coins className="h-3 w-3 shrink-0 text-emerald-300" />
             €{cashM}M
           </span>
           <button
@@ -107,10 +107,10 @@ export function StoryChecklistTracker() {
                 key={item.id}
                 className={`flex min-w-0 items-start gap-1.5 py-1.5 text-[11px] leading-snug sm:px-3 sm:pt-2 sm:pb-0.5 sm:first:pl-0 sm:last:pr-0 ${
                   isOk
-                    ? 'text-white'
+                    ? 'text-emerald-100'
                     : isFail
-                      ? 'text-slate-500'
-                      : 'text-slate-300'
+                      ? 'text-rose-200/85'
+                      : 'text-slate-200'
                 }`}
               >
                 {isOk ? (
@@ -118,7 +118,7 @@ export function StoryChecklistTracker() {
                 ) : isFail ? (
                   <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                 ) : (
-                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
+                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/75" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="font-bold truncate">

@@ -186,8 +186,8 @@ export function SquadManagerModal({
       <div className="lg:col-span-5 space-y-3">
         {liveAutoEdit && (
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-canvas px-3 py-2 ${
-              liveAutoEdit.editing ? 'border-amber-400/40' : 'border-line'
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+              liveAutoEdit.editing ? 'border-amber-400/45 bg-amber-500/12' : 'border-sky-400/35 bg-sky-500/10'
             }`}
           >
             <div className="min-w-0 text-[11px] font-bold break-keep">
@@ -222,7 +222,7 @@ export function SquadManagerModal({
                   setSelectedSlot(null);
                   liveAutoEdit.onStartEdit();
                 }}
-                className="btn-ghost whitespace-nowrap min-h-8 gap-1 px-3 py-1.5 text-xs shrink-0"
+                className="btn-ghost whitespace-nowrap min-h-8 gap-1 border-sky-400/40 px-3 py-1.5 text-xs text-sky-200 hover:bg-sky-500/10 shrink-0"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 전술 수정
@@ -256,9 +256,9 @@ export function SquadManagerModal({
                 autoOptimizeLineup();
               }}
               title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
-              className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px]"
+              className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md border-emerald-500/45 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
             >
-              <Wand2 className="w-3 h-3 text-slate-400" />
+              <Wand2 className="w-3 h-3" />
               빠른 선발
             </button>
           </div>
@@ -275,7 +275,7 @@ export function SquadManagerModal({
                 }}
                 className={`min-h-8 rounded-md border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold tabular-nums cursor-pointer disabled:cursor-not-allowed truncate transition-colors duration-150 ${
                   state.formation === f.id
-                    ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
+                    ? 'border-sky-400/55 bg-sky-500/12 text-white'
                     : 'bg-panel text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                 }`}
               >
@@ -313,7 +313,7 @@ export function SquadManagerModal({
                     }`}
                   >
                     {isMgrPreferred && (
-                      <span className="text-slate-300 mr-0.5">★</span>
+                      <span className="text-amber-300 mr-0.5">★</span>
                     )}
                     {t.shortName}
                   </button>
@@ -325,7 +325,7 @@ export function SquadManagerModal({
 
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
           <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-slate-300 break-keep">
-            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
             {editLocked
               ? '[전술 수정]을 눌러 선수를 교체하세요'
               : selectedSlot
@@ -381,13 +381,13 @@ export function SquadManagerModal({
                   rightTab === 'training'
                     ? premonitionCount > 0
                       ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100 shadow-[0_0_12px_-3px_rgba(139,92,246,0.65)]'
-                      : 'border-transparent bg-hover text-white'
+                      : 'border-transparent bg-hover text-teal-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Dumbbell
                   className={`w-3.5 h-3.5 ${
-                    premonitionCount > 0 ? 'text-cyan-300' : ''
+                    premonitionCount > 0 ? 'text-cyan-300' : 'text-teal-300'
                   }`}
                 />
                 훈련장
@@ -395,7 +395,7 @@ export function SquadManagerModal({
                   className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
                     premonitionCount > 0
                       ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
-                      : 'bg-slate-400/14 text-slate-300'
+                      : 'bg-teal-500/20 text-teal-200'
                   }`}
                 >
                   {premonitionCount > 0
@@ -413,7 +413,7 @@ export function SquadManagerModal({
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ListOrdered className="w-3.5 h-3.5" />
+              <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
               목록 / 기록
               <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
                 ({rows.length})
@@ -510,7 +510,7 @@ export function SquadManagerModal({
                   </button>
                 </th>
                 <th className="py-2.5 px-2.5 text-center">
-                  <button type="button" onClick={() => setSortBy('rating')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-white ${sortBy === 'rating' ? 'text-white' : ''}`}>
+                  <button type="button" onClick={() => setSortBy('rating')} className={`min-h-7 cursor-pointer transition-colors duration-150 hover:text-emerald-300 ${sortBy === 'rating' ? 'text-white' : ''}`}>
                     평점
                   </button>
                 </th>
@@ -584,7 +584,7 @@ export function SquadManagerModal({
                           </span>
                         )}
                         {adaptRem > 0 && (
-                          <span className="hud-chip whitespace-nowrap text-[9px]">
+                          <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200 whitespace-nowrap text-[9px]">
                             적응 {adaptRem}G
                           </span>
                         )}
@@ -598,9 +598,9 @@ export function SquadManagerModal({
                             onClick={() => toggleFocusedDevelopmentPlayer(r.player.id)}
                             className={`rounded border px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap transition-colors duration-150 ${
                               isFocused
-                                ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15 cursor-pointer'
+                                ? 'border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
                                 : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
-                                  ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-teal-200 cursor-pointer'
+                                  ? 'border-line-strong text-slate-400 hover:border-teal-400/50 hover:bg-hover hover:text-teal-200 cursor-pointer'
                                   : 'border-line text-slate-600 cursor-not-allowed'
                             }`}
                             title={
@@ -615,7 +615,7 @@ export function SquadManagerModal({
                         {injured && cond?.injury && (
                           <span
                             title={getInjuryTooltip(cond.injury)}
-                            className="inline-flex items-center gap-0.5 rounded border border-rose-400/40 px-1 py-0.5 text-[9px] font-bold text-rose-300"
+                            className="inline-flex items-center gap-0.5 rounded border border-rose-400/40 bg-rose-500/15 px-1 py-0.5 text-[9px] font-bold text-rose-200"
                           >
                             <PixelStatusIcon variant="injury" size={11} />
                             {cond.injury.matchesRemaining}G
@@ -652,13 +652,13 @@ export function SquadManagerModal({
                           className={`font-display text-sm font-bold ${
                             ovrBr.injuryPenalty < 0
                               ? 'text-rose-300'
-                              : 'text-white'
+                              : 'text-emerald-300'
                           }`}
                         >
                           {r.player.ovr}
                         </span>
                         {synBonus > 0 && (
-                          <span className="rounded border border-emerald-400/40 px-1 py-px text-[9px] font-black text-emerald-300">
+                          <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1 py-px text-[9px] font-black text-emerald-300">
                             +{synBonus}
                           </span>
                         )}
@@ -666,8 +666,8 @@ export function SquadManagerModal({
                           <span
                             className={`rounded border px-1 py-px text-[9px] font-black ${
                               ovrBr.moraleBonus > 0
-                                ? 'border-line-strong text-slate-100'
-                                : 'border-line text-slate-400'
+                                ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                                : 'border-sky-400/45 bg-sky-500/15 text-sky-200'
                             }`}
                           >
                             {ovrBr.moraleBonus > 0
@@ -676,7 +676,7 @@ export function SquadManagerModal({
                           </span>
                         )}
                         {ovrBr.injuryPenalty < 0 && (
-                          <span className="rounded border border-rose-400/45 px-1 py-px text-[9px] font-black text-rose-300">
+                          <span className="rounded border border-rose-400/50 bg-rose-500/20 px-1 py-px text-[9px] font-black text-rose-200">
                             {ovrBr.isUnavailableInjured
                               ? '결장'
                               : ovrBr.injuryPenalty}
@@ -721,7 +721,7 @@ export function SquadManagerModal({
                     <td className="py-2 px-2 text-center font-bold text-amber-300">
                       {r.mom}
                     </td>
-                    <td className="py-2 px-2.5 text-center font-display text-sm font-bold text-white">
+                    <td className="py-2 px-2.5 text-center font-display text-sm font-bold text-emerald-300">
                       {r.apps > 0 ? r.avgRating.toFixed(2) : '-'}
                     </td>
                   </tr>

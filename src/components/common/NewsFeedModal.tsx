@@ -38,33 +38,33 @@ type NewsModalTab = 'news' | 'community';
 const CATEGORY_BADGE = {
   transfer_spoiler: {
     label: '이적·빅딜 속보',
-    cls: 'border-line bg-slate-400/7 text-slate-300',
+    cls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
   },
   training: {
     label: '훈련장·각성',
-    cls: 'border-line bg-slate-400/7 text-slate-300',
+    cls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
   },
   tactics: {
     label: '빅매치·전술',
-    cls: 'border-line bg-slate-400/7 text-slate-300',
+    cls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
   },
   media: {
     label: '현지 매체 속보',
-    cls: 'border-line bg-slate-400/7 text-slate-300',
+    cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
   },
   community: {
     label: '팬 여론',
-    cls: 'border-line bg-slate-400/7 text-slate-300',
+    cls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
   },
 } as const;
 
 const BOARD_TAG_STYLE: Record<CommunityBoardTag, string> = {
-  개념글: 'border-line bg-slate-400/7 text-slate-300',
-  갈드컵: 'border-line bg-slate-400/7 text-slate-300',
-  속보: 'border-line bg-slate-400/7 text-slate-300',
-  이적루머: 'border-line bg-slate-400/7 text-slate-300',
-  실시간: 'border-line bg-slate-400/7 text-slate-300',
-  경기후기: 'border-line bg-slate-400/7 text-slate-300',
+  개념글: 'border-amber-400/55 bg-amber-500/15 text-amber-200',
+  갈드컵: 'border-rose-400/55 bg-rose-500/15 text-rose-200',
+  속보: 'border-orange-400/55 bg-orange-500/15 text-orange-200',
+  이적루머: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
+  실시간: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+  경기후기: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
 };
 
 function buildFallbackHeroVisual(
@@ -282,7 +282,7 @@ export function NewsFeedPanel({
           onClick={() => setActiveTab('news')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             activeTab === 'news'
-              ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200'
+              ? 'border-amber-400/60 bg-amber-500/12 text-amber-200'
               : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
           }`}
         >
@@ -298,13 +298,13 @@ export function NewsFeedPanel({
           onClick={() => setActiveTab('community')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             activeTab === 'community'
-              ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200'
+              ? 'border-rose-400/60 bg-rose-500/12 text-rose-200'
               : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
           <span>해축 커뮤</span>
-          <span className="rounded bg-slate-400/10 px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
+          <span className="rounded bg-rose-500/20 px-1.5 py-px text-[10px] font-bold tabular-nums text-rose-200">
             HOT {communityPosts.length}
           </span>
         </button>
@@ -332,7 +332,7 @@ export function NewsFeedPanel({
                 return (
               <article
                 className={`overflow-hidden rounded-lg border bg-raised ${
-                  isRivalShock ? 'border-rose-500/60' : 'border-line-strong'
+                  isRivalShock ? 'border-rose-500/60' : 'border-amber-400/40'
                 }`}
               >
                 {/* Pixel-Art Visual Banner */}
@@ -377,7 +377,7 @@ export function NewsFeedPanel({
 
                     {headlineItem.spoilerTag && (
                       <div>
-                        <span className="hud-chip">{headlineItem.spoilerTag}</span>
+                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-300">{headlineItem.spoilerTag}</span>
                       </div>
                     )}
 
@@ -385,13 +385,13 @@ export function NewsFeedPanel({
                     {headlineItem.comments && headlineItem.comments.length > 0 && (
                       <div className="border-t border-line pt-2.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-extrabold tabular-nums text-slate-300 whitespace-nowrap">
+                          <span className="text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap">
                             이 기사 베스트 댓글 ({headlineItem.comments.length})
                           </span>
                           <button
                             type="button"
                             onClick={() => setActiveTab('community')}
-                            className="py-1 text-[10.5px] font-bold text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
+                            className="py-1 text-[10.5px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
                           >
                             해축 커뮤 더 보기 →
                           </button>
@@ -412,7 +412,7 @@ export function NewsFeedPanel({
                                 </span>
                                 <span className="text-slate-100">{c.text}</span>
                               </div>
-                              <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 tabular-nums shrink-0">
+                              <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/85 font-bold tabular-nums shrink-0">
                                 <ThumbsUp className="w-2.5 h-2.5" />
                                 {c.likes}
                               </span>
@@ -472,7 +472,7 @@ export function NewsFeedPanel({
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                             {item.spoilerTag ? (
-                              <span className="hud-chip">{item.spoilerTag}</span>
+                              <span className="hud-chip border-emerald-500/35 bg-emerald-500/10 text-emerald-300">{item.spoilerTag}</span>
                             ) : (
                               <span />
                             )}
@@ -481,7 +481,7 @@ export function NewsFeedPanel({
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(item.id)}
-                                className="inline-flex min-h-8 items-center gap-1 text-[10.5px] font-bold tabular-nums text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
+                                className="inline-flex min-h-8 items-center gap-1 text-[10.5px] font-bold tabular-nums text-slate-400 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                               >
                                 <MessageCircle className="w-3 h-3" />
                                 댓글 {item.comments!.length}
@@ -534,7 +534,7 @@ export function NewsFeedPanel({
           ) : (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
-                <span className="hud-title hud-title--mono text-xs">
+                <span className="hud-title hud-title--crimson text-xs">
                   🔥 실시간 해외축구 커뮤니티 인기글 (개념글 · 갈드컵 · 여론)
                 </span>
                 <span className="text-[10px] text-slate-500 whitespace-nowrap">
@@ -568,7 +568,7 @@ export function NewsFeedPanel({
                         <Eye className="w-3 h-3 text-slate-500" />
                         {post.views.toLocaleString()}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 font-bold text-slate-300">
+                      <span className="inline-flex items-center gap-0.5 font-bold text-amber-300">
                         <ThumbsUp className="w-2.5 h-2.5" />
                         {post.upvotes}
                       </span>
@@ -590,7 +590,7 @@ export function NewsFeedPanel({
                   {/* Comments Thread */}
                   {post.comments.length > 0 && (
                     <div className="rounded-md bg-canvas p-2.5 space-y-1.5">
-                      <div className="text-[10px] font-extrabold tabular-nums text-slate-400">
+                      <div className="text-[10px] font-extrabold tabular-nums text-rose-300">
                         댓글 {post.comments.length}
                       </div>
                       {post.comments.map((c, idx) => (
@@ -598,7 +598,7 @@ export function NewsFeedPanel({
                           key={`${post.id}-cm-${idx}`}
                           className={`flex items-start justify-between gap-2 text-[11px] ${
                             c.isReply
-                              ? 'pl-3 border-l-2 border-line-strong'
+                              ? 'pl-3 border-l-2 border-rose-500/40'
                               : ''
                           }`}
                         >
@@ -608,7 +608,7 @@ export function NewsFeedPanel({
                             </span>
                             <span className="text-slate-100">{c.text}</span>
                           </div>
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 tabular-nums shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300/80 font-bold tabular-nums shrink-0">
                             <ThumbsUp className="w-2.5 h-2.5" />
                             {c.likes}
                           </span>
@@ -653,7 +653,7 @@ export function NewsFeedModal({
         {/* Fixed Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="modal-title truncate">리그 뉴스 · 해축 커뮤</h2>
+            <h2 className="modal-title modal-title--gold truncate">리그 뉴스 · 해축 커뮤</h2>
             <span className="hud-chip hidden sm:inline-flex">{clubName}</span>
             <InfoHelpButton
               title="리그 뉴스 · 해축 커뮤 활용법"

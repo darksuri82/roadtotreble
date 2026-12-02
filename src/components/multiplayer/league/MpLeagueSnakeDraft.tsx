@@ -67,7 +67,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
   const header = (
     <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="hud-title text-sm whitespace-nowrap">
+        <span className="hud-title hud-title--sky text-sm whitespace-nowrap">
           감독 선택
         </span>
         <span className="font-mono text-xs font-bold text-slate-500 tabular-nums">#{room.code}</span>
@@ -116,7 +116,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
 
       <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="hud-title text-base">
+          <h2 className="hud-title hud-title--gold text-base">
             감독 능력 · 포메이션
           </h2>
           <button
@@ -129,7 +129,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
             }}
             className="btn-ghost px-3 py-1.5 text-xs"
           >
-            <Dices className="w-3.5 h-3.5 text-slate-400" />
+            <Dices className="w-3.5 h-3.5 text-amber-400" />
             랜덤 추천
           </button>
         </div>
@@ -158,8 +158,8 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 </div>
                 <div>
                   <span
-                    className={`inline-block rounded border border-line bg-slate-400/7 px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
-                      trait.philosophyTarget > 0 ? 'text-slate-200' : 'text-slate-400'
+                    className={`inline-block rounded border px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
+                      trait.philosophyTarget > 0 ? 'border-amber-400/30 bg-amber-500/10 text-amber-200' : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
                     }`}
                   >
                     {trait.philosophyTarget > 0
@@ -221,8 +221,8 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
 
         <div className="flex justify-end pt-1">
           {iAmReady ? (
-            <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line-strong px-5 py-2.5 text-sm font-bold text-slate-300">
-              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+            <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-500/10 px-5 py-2.5 text-sm font-bold text-sky-200">
+              <Loader2 className="w-4 h-4 animate-spin" />
               다른 감독 대기 중
             </div>
           ) : (

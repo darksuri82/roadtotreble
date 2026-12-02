@@ -679,7 +679,7 @@ export function PreKickoffRevealModal({
                   key={row.player_id}
                   className={`min-w-0 rounded-lg border bg-canvas p-3 space-y-2.5 ${
                     isMe
-                      ? 'border-line-strong'
+                      ? 'border-emerald-500/40'
                       : 'border-line'
                   }`}
                 >
@@ -687,11 +687,11 @@ export function PreKickoffRevealModal({
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="inline-flex items-center gap-1.5 font-bold text-slate-400 whitespace-nowrap">
                       {isHostCard && (
-                        <Crown className="w-3 h-3 text-slate-400" />
+                        <Crown className="w-3 h-3 text-amber-400" />
                       )}
                       {roleLabel}
                       {isMe && (
-                        <span className="hud-chip text-[9px] text-white">
+                        <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-[9px] text-emerald-300">
                           나
                         </span>
                       )}
@@ -737,10 +737,10 @@ export function PreKickoffRevealModal({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="font-mono text-sm font-extrabold text-white tabular-nums whitespace-nowrap">
+                      <div className="font-mono text-sm font-extrabold text-sky-300 tabular-nums whitespace-nowrap">
                         {shortFormationLabel(sub.formation)}
                       </div>
-                      <div className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                      <div className="text-[11px] font-bold text-amber-300 whitespace-nowrap">
                         {TACTICS[sub.tactic].shortName}
                       </div>
                     </div>
@@ -799,7 +799,7 @@ export function PreKickoffRevealModal({
                     </div>
                     <div className="py-1">
                       <div className="text-[9px] text-slate-500">완성도</div>
-                      <div className="font-display text-xs font-bold text-white">
+                      <div className="font-display text-xs font-bold text-emerald-300">
                         {stats.fit}%
                       </div>
                     </div>
@@ -829,7 +829,7 @@ export function PreKickoffRevealModal({
                       label: '🔒 잠그기',
                       title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
                       activeCls:
-                        'bg-hover text-white border border-line-strong',
+                        'bg-sky-500/15 text-sky-200 border border-sky-400/50',
                     },
                     {
                       id: 'balanced' as LiveTempoMode,
@@ -874,7 +874,7 @@ export function PreKickoffRevealModal({
 
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {activeMarkTarget && activeMarkMarker && (
-                  <span className="hud-chip inline-block max-w-full truncate py-0.5 text-slate-200">
+                  <span className="hud-chip inline-block max-w-full truncate border-amber-400/35 bg-amber-500/10 py-0.5 text-amber-200">
                     {activeMarkMarker.name} → {activeMarkTarget.name}
                   </span>
                 )}
@@ -885,8 +885,8 @@ export function PreKickoffRevealModal({
                   onClick={handleOpenRevealMarkPicker}
                   className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                     activeMarkTarget && activeMarkMarker
-                      ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
-                      : 'border-line-strong text-slate-200 hover:bg-hover hover:text-white'
+                      ? 'border-amber-400/55 bg-amber-500/12 text-amber-200'
+                      : 'border-line-strong text-slate-200 hover:border-amber-400/45 hover:text-amber-200'
                   } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <Target className="w-3 h-3 shrink-0" />
@@ -899,7 +899,7 @@ export function PreKickoffRevealModal({
               <div className="rounded-md bg-panel p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <label className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                    <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
                       상대 타깃
                     </span>
                     <select
@@ -915,7 +915,7 @@ export function PreKickoffRevealModal({
                     </select>
                   </label>
                   {selectedDraftMarkerEntry && selectedDraftTarget && (
-                    <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
                       <span className="text-slate-400">봉쇄</span>
                       <strong className="text-emerald-300">
                         -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
@@ -934,12 +934,12 @@ export function PreKickoffRevealModal({
                       player.id === (selectedDraftMarkerEntry?.player.id ?? '');
                     const tierBadgeCls =
                       suit.tier === 'optimal'
-                        ? 'border-emerald-500/40 text-emerald-300'
+                        ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200'
                         : suit.tier === 'good'
-                          ? 'border-line-strong text-sky-200'
+                          ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
                           : suit.tier === 'fair'
                             ? 'border-line text-slate-400'
-                            : 'border-rose-500/35 text-rose-300';
+                            : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
                     return (
                       <button
                         key={player.id}
@@ -947,7 +947,7 @@ export function PreKickoffRevealModal({
                         onClick={() => setDraftMarkMarkerId(player.id)}
                         className={`flex min-h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-left text-[10.5px] transition-colors duration-150 cursor-pointer ${
                           isSelected
-                            ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                            ? 'border-amber-400/70 bg-amber-500/12 text-white'
                             : 'border-line text-slate-300 hover:bg-hover'
                         }`}
                       >
@@ -991,7 +991,7 @@ export function PreKickoffRevealModal({
                   <button
                     type="button"
                     onClick={handleConfirmRevealMark}
-                    className="btn-ghost min-h-8 bg-raised hover:bg-hover px-3 text-[10.5px] text-white"
+                    className="btn-ghost min-h-8 bg-raised hover:bg-hover border-amber-400/50 px-3 text-[10.5px] text-amber-200"
                   >
                     마크 적용
                   </button>
@@ -1047,7 +1047,7 @@ export function PreKickoffRevealModal({
             <div className="inline-flex items-center gap-2 py-2.5 text-xs font-bold text-slate-400 break-keep">
               {bothReady ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
                   방장의 경기 시작 대기 중...
                 </>
               ) : (

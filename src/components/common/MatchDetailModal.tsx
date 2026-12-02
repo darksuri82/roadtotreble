@@ -141,7 +141,7 @@ export function MatchDetailModal({
         {tie && tie.stage !== 'final' && (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 sm:px-5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="hud-chip">1·2차전 합산</span>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-300">1·2차전 합산</span>
               <span className="font-bold text-white tabular-nums whitespace-nowrap">
                 {tieTeamA?.shortName ?? 'A'} {tie.aggTeamA} - {tie.aggTeamB}{' '}
                 {tieTeamB?.shortName ?? 'B'}
@@ -163,7 +163,7 @@ export function MatchDetailModal({
                     onClick={() => setSelectedLeg(leg)}
                     className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                       selectedLeg === leg
-                        ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
+                        ? 'bg-sky-500/10 text-sky-200 border-sky-400/50'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -451,7 +451,7 @@ export function MatchDetailModal({
                         : ev.type === 'var_offside'
                           ? 'bg-purple-500/15 text-purple-200'
                           : ev.type === 'sub'
-                            ? 'text-slate-200'
+                            ? 'bg-amber-500/10 text-amber-200'
                             : 'text-slate-400'
                     }`}
                   >
