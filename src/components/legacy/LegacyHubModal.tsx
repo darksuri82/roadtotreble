@@ -504,7 +504,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'global_top15'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-sky-400 text-sky-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -522,7 +522,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'dynasty_ranking'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-amber-400 text-amber-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -539,7 +539,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'achievements'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-amber-400 text-amber-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -597,7 +597,7 @@ function LegacyHubModalContent({
                       }}
                       className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         hofFilter === fid
-                          ? 'bg-hover text-white'
+                          ? fid === 'era_xi' ? 'bg-cyan-500/15 text-cyan-200' : 'bg-hover text-white'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -613,7 +613,7 @@ function LegacyHubModalContent({
                       onClick={() => setSortBy('score')}
                       className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'score'
-                          ? 'border-line-strong bg-hover text-white'
+                          ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -624,7 +624,7 @@ function LegacyHubModalContent({
                       onClick={() => setSortBy('date')}
                       className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'date'
-                          ? 'border-line-strong bg-hover text-white'
+                          ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -648,7 +648,7 @@ function LegacyHubModalContent({
                     return (
                       <div
                         key={eraTeam.id}
-                        className="group relative flex flex-col justify-between rounded-lg border border-line bg-panel p-4 transition-colors duration-150 hover:border-line-strong"
+                        className="group relative flex flex-col justify-between rounded-lg border border-cyan-500/30 bg-panel p-4 transition-colors duration-150 hover:border-cyan-400/55"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -660,7 +660,7 @@ function LegacyHubModalContent({
                                 label={eraTeam.userClub.shortName}
                                 size={34}
                               />
-                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-line-strong bg-raised px-1 text-[9px] font-black text-slate-200 tabular-nums">
+                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-cyan-400/50 bg-raised px-1 text-[9px] font-black text-cyan-200 tabular-nums">
                                 {eraTeam.seasonLabel}
                               </span>
                             </div>
@@ -675,7 +675,7 @@ function LegacyHubModalContent({
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 text-[11px] font-semibold text-slate-300 truncate">
+                              <div className="mt-0.5 text-[11px] font-semibold text-cyan-200/90 truncate">
                                 {eraTeam.nickname}
                               </div>
                               <div className="mt-0.5 text-[10px] text-slate-400 truncate">
@@ -706,7 +706,7 @@ function LegacyHubModalContent({
                             <button
                               type="button"
                               onClick={() => openDreamMatch(eraTeam.id)}
-                              className="btn-ghost min-h-[30px] border-amber-400/40 px-2.5 py-1 text-[11px] text-amber-200"
+                              className="btn-ghost min-h-[30px] border-cyan-400/50 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/10"
                             >
                               <Swords className="h-3 w-3" />
                               드림 매치
@@ -738,7 +738,7 @@ function LegacyHubModalContent({
                       return (
                         <div
                           key={h.id}
-                          className="group relative flex flex-col justify-between rounded-lg border border-line bg-panel p-4 transition-colors duration-150 hover:border-amber-400/40"
+                          className="group relative flex flex-col justify-between rounded-lg border border-amber-500/25 bg-panel p-4 transition-colors duration-150 hover:border-amber-400/40"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -985,7 +985,7 @@ function LegacyHubModalContent({
                                           setSelectedHistorical(null);
                                           setSelectedGlobal(null);
                                         }}
-                                        className="btn-ghost min-h-[30px] px-2 py-1 text-[11px]"
+                                        className="btn-ghost border-sky-400/40 text-sky-300 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
                                       >
                                         <Globe className="h-3 w-3" />
                                         <span>오늘 #{globalRank}</span>
@@ -995,7 +995,7 @@ function LegacyHubModalContent({
                                         type="button"
                                         disabled={isSubmitting}
                                         onClick={() => void handleManualGlobalSubmit(entry)}
-                                        className="btn-ghost min-h-[30px] px-2 py-1 text-[11px]"
+                                        className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
                                         title={`오늘(KST) 완료한 기록을 오늘의 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT}에 제출합니다`}
                                       >
                                         <Upload className="h-3 w-3" />

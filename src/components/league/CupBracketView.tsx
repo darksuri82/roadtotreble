@@ -83,7 +83,7 @@ function CupNodeCard({
         </div>
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
-            homeWon ? 'text-white' : 'text-slate-400'
+            homeWon ? 'text-amber-300' : 'text-slate-400'
           }`}
         >
           {node.played && node.result ? node.result.homeGoals : '-'}
@@ -126,7 +126,7 @@ function CupNodeCard({
         </div>
         <span
           className={`w-4 shrink-0 text-right text-xs font-bold tabular-nums ${
-            awayWon ? 'text-white' : 'text-slate-400'
+            awayWon ? 'text-amber-300' : 'text-slate-400'
           }`}
         >
           {node.played && node.result ? node.result.awayGoals : '-'}
@@ -135,9 +135,9 @@ function CupNodeCard({
     </>
   );
 
-  const boxClass = `w-[188px] overflow-hidden rounded-md border bg-raised text-left transition-colors duration-150 ${
-    involvesUser ? 'border-emerald-500/45' : 'border-line'
-  } ${clickable ? 'hover:border-line-strong hover:bg-hover cursor-pointer' : ''}`;
+  const boxClass = `w-[188px] overflow-hidden rounded-md border text-left transition-colors duration-150 ${
+    involvesUser ? 'border-emerald-500/55 bg-emerald-950/30' : 'border-line bg-raised'
+  } ${clickable ? 'hover:border-amber-400/55 hover:bg-hover cursor-pointer' : ''}`;
 
   if (clickable && node.result && onSelectMatch) {
     return (
@@ -245,7 +245,7 @@ export function CupBracketView({
             우리 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
           </span>
         ) : (
-          <span className="whitespace-nowrap rounded-md border border-line bg-slate-400/7 px-2.5 py-1 text-xs font-semibold text-slate-200">
+          <span className="whitespace-nowrap rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
             생존 중 · 현재 {CUP_STAGE_LABELS[cup.currentStage]}
           </span>
         )}
@@ -254,7 +254,7 @@ export function CupBracketView({
       {/* Authentic Orthogonal Left-to-Right Knockout Bracket Tree */}
       <div className="rounded-lg border border-line bg-panel p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="hud-title hud-title--mono text-sm">
+          <h4 className="hud-title hud-title--gold text-sm">
             {cup.meta.koreanName} 토너먼트 대진표 (16강 → 결승)
           </h4>
           <span className="break-keep text-[11px] text-slate-500">
@@ -269,7 +269,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 16강 ({cup.triggerRounds[0]}R)
                 {cup.pendingStage === 'r16' && (
-                  <span className="hud-chip ml-1 text-[9px]">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
                     대기
                   </span>
                 )}
@@ -278,7 +278,7 @@ export function CupBracketView({
               <div className="w-[188px]">
                 8강 ({cup.triggerRounds[1]}R)
                 {cup.pendingStage === 'qf' && (
-                  <span className="hud-chip ml-1 text-[9px]">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
                     대기
                   </span>
                 )}
@@ -287,13 +287,13 @@ export function CupBracketView({
               <div className="w-[188px]">
                 4강 ({cup.triggerRounds[2]}R)
                 {cup.pendingStage === 'sf' && (
-                  <span className="hud-chip ml-1 text-[9px]">
+                  <span className="hud-chip ml-1 border-amber-400/30 bg-amber-500/15 text-[9px] text-amber-300">
                     대기
                   </span>
                 )}
               </div>
               <div className="w-[34px]" />
-              <div className="w-[188px] text-white">
+              <div className="w-[188px] text-amber-300">
                 결승전 ({cup.triggerRounds[3]}R)
               </div>
               <div className="w-[26px]" />
@@ -401,7 +401,7 @@ export function CupBracketView({
                     userWonCup
                       ? 'border-amber-400/50 bg-amber-500/10'
                       : champion
-                        ? 'border-line-strong bg-raised'
+                        ? 'border-emerald-400/40 bg-raised'
                         : 'border-dashed border-line'
                   }`}
                 >

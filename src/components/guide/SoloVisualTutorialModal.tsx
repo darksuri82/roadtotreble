@@ -144,20 +144,20 @@ function Step2Visual() {
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="hud-chip">
+              <span className="hud-chip border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
                 감독 특성 14종
               </span>
               <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
                 ★ 추천 전술
               </span>
             </div>
-            <div className="rounded-md bg-raised px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
+            <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">빌드업·전술형 (8종)</span>
-              <span className="font-mono text-[9.5px] font-bold text-slate-300 whitespace-nowrap">1~11명 강화</span>
+              <span className="font-mono text-[9.5px] font-bold text-sky-300 whitespace-nowrap">1~11명 강화</span>
             </div>
-            <div className="rounded-md bg-raised px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
+            <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">스페셜리스트 (6종)</span>
-              <span className="font-mono text-[9.5px] font-bold text-slate-300 whitespace-nowrap">상황 특화</span>
+              <span className="font-mono text-[9.5px] font-bold text-amber-300 whitespace-nowrap">상황 특화</span>
             </div>
           </div>
         </div>
@@ -201,7 +201,7 @@ function Step3Visual() {
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
       {/* Real-Styled In-Game Draft Budget Slider Preview */}
-      <div className="rounded-md border border-line-strong bg-panel p-3 space-y-2">
+      <div className="rounded-md border border-sky-400/35 bg-panel p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -209,7 +209,7 @@ function Step3Visual() {
             <span className="font-black text-white">
               €{sampleBaseM}M <span className="text-slate-400 font-bold">/ €{DRAFT_BUDGET_CAP_M}M</span>
             </span>
-            <span className="rounded border border-line-strong bg-slate-400/7 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+            <span className="rounded border border-sky-400/45 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
               프리뷰 클래식 +€{LEGEND_FLAT_DRAFT_COST_M}M → €{sampleProjectedM}M
             </span>
           </div>
@@ -225,7 +225,7 @@ function Step3Visual() {
             style={{ width: '61%' }}
           />
           <div
-            className="absolute inset-y-0 bg-emerald-300/55"
+            className="absolute inset-y-0 bg-sky-400"
             style={{ left: '61%', width: '11%' }}
           />
           <div
@@ -239,7 +239,7 @@ function Step3Visual() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+            <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 font-bold text-amber-200 whitespace-nowrap">
               1차 경계(€{DRAFT_BUDGET_CAP_M}M): €{sampleLeftTier1M}M 남음
             </span>
             <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
@@ -265,11 +265,11 @@ function Step3Visual() {
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-md bg-raised py-1.5 px-1">
               <div className="text-[10px] font-extrabold text-white">구단 A</div>
-              <div className="text-[8.5px] text-slate-400">후보 3명</div>
+              <div className="text-[8.5px] text-emerald-300">후보 3명</div>
             </div>
             <div className="rounded-md bg-raised py-1.5 px-1">
               <div className="text-[10px] font-extrabold text-white">구단 B</div>
-              <div className="text-[8.5px] text-slate-400">후보 3명</div>
+              <div className="text-[8.5px] text-emerald-300">후보 3명</div>
             </div>
             <div className="rounded-md border border-amber-400/60 bg-amber-950/30 py-1.5 px-1">
               <div className="text-[10px] font-black text-amber-300">CLASSIC</div>
@@ -279,8 +279,8 @@ function Step3Visual() {
         </div>
         <div className="sm:col-span-7 rounded-md bg-panel p-2.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-bold">
-            <span className="text-slate-200">4색 시너지 연결선</span>
-            <span className="hud-chip font-mono">
+            <span className="text-emerald-300">4색 시너지 연결선</span>
+            <span className="hud-chip font-mono border-emerald-400/40 bg-emerald-500/15 text-emerald-200">
               최대 +3 + 감독 ★+1 = +4
             </span>
           </div>
@@ -323,7 +323,7 @@ function Step4Visual() {
               펩 과르디올라(93) 명장 파훼 높음
             </span>
           </div>
-          <span className="hud-chip font-mono">
+          <span className="hud-chip font-mono border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
             전술 완성도 88%
           </span>
         </div>
@@ -351,7 +351,7 @@ function Step4Visual() {
           <div className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1.5 text-[10px]">
             <span className="font-bold text-sky-300">라이브 자동진행</span>
             <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">MY 2 : 1 · 68&apos;</span>
-            <span className="hud-chip">2D 난입</span>
+            <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">2D 난입</span>
           </div>
         </div>
       </div>
@@ -370,7 +370,7 @@ function Step5Visual() {
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-teal-300">
               2차 이적시장 수석 코치
             </span>
-            <span className="hud-chip">
+            <span className="hud-chip border-teal-400/35 bg-teal-500/15 text-teal-200">
               12종 중 3명 추천
             </span>
           </div>
@@ -395,8 +395,8 @@ function Step5Visual() {
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px] rounded-md bg-raised px-2.5 py-1.5">
-            <span className="font-bold text-slate-200">이월 자금 현금 협상</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px] rounded-md bg-emerald-500/8 px-2.5 py-1.5">
+            <span className="font-bold text-emerald-200">이월 자금 현금 협상</span>
             <span className="font-bold text-emerald-300">
               트레이드·FA 성사율 상승
             </span>
@@ -410,7 +410,7 @@ function Step5Visual() {
               <Flame className="w-3.5 h-3.5 text-orange-400" />
               선수 포텐 폭발 (영구 각성)
             </span>
-            <span className="hud-chip">
+            <span className="hud-chip border-rose-400/40 bg-rose-500/15 text-rose-200">
               클래식 제외
             </span>
           </div>
@@ -466,25 +466,25 @@ function Step6Visual() {
           <span className="hud-title hud-title--gold text-[11px]">
             시즌 1 완료 후 → 3시즌 왕조(Dynasty) 도전!
           </span>
-          <span className="hud-chip font-mono">
+          <span className="hud-chip font-mono border-amber-400/40 bg-amber-500/15 text-amber-200">
             주간 왕조 TOP 30 (단판과 분리)
           </span>
         </div>
         <div className="grid grid-cols-4 gap-1.5 text-center text-[9.5px]">
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-slate-100">1. 에이징</div>
+            <div className="font-black text-emerald-300">1. 에이징</div>
             <div className="text-[8.5px] text-slate-400">성적 연동·꿈틀↑</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-slate-100">2. 재정·코치</div>
+            <div className="font-black text-amber-300">2. 재정·코치</div>
             <div className="text-[8.5px] text-slate-400">유지비·클래식</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-slate-100">3. 유스 콜업</div>
+            <div className="font-black text-cyan-300">3. 유스 콜업</div>
             <div className="text-[8.5px] text-slate-400">OVR 66~82</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
-            <div className="font-black text-slate-100">4. 여름 이적</div>
+            <div className="font-black text-sky-300">4. 여름 이적</div>
             <div className="text-[8.5px] text-slate-400">적응 1G·개막</div>
           </div>
         </div>
@@ -496,11 +496,11 @@ function Step6Visual() {
           <span>궁금할 땐 화면 곳곳의 ? 버튼을 탭하세요</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="hud-chip">
+          <span className="hud-chip border-emerald-400/50 bg-emerald-500/15 text-emerald-200">
             <BookOpen className="w-3 h-3" />
             가이드북
           </span>
-          <span className="hud-chip">
+          <span className="hud-chip border-sky-400/50 bg-sky-500/15 text-sky-200">
             <HelpCircle className="w-3 h-3" />
             ? 도움말
           </span>
@@ -668,7 +668,7 @@ export function SoloVisualTutorialModal({
             <h2 className="modal-title truncate text-[13px] sm:text-[15px]">
               Road To Treble 입문 튜토리얼
             </h2>
-            <span className="hud-chip font-mono shrink-0">
+            <span className="hud-chip font-mono shrink-0 border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
               {stepIndex + 1} / {TUTORIAL_STEPS.length}
             </span>
           </div>
@@ -678,7 +678,7 @@ export function SoloVisualTutorialModal({
               <button
                 type="button"
                 onClick={() => finishAndExit(true)}
-                className="btn-ghost px-2.5 py-1.5 text-[11px]"
+                className="btn-ghost px-2.5 py-1.5 text-[11px] hover:border-emerald-400/50 hover:text-emerald-200"
               >
                 <SkipForward className="w-3 h-3 shrink-0" />
                 바로 시작
@@ -734,7 +734,7 @@ export function SoloVisualTutorialModal({
           <ul className="space-y-1.5 text-xs leading-relaxed text-slate-300">
             {current.bullets.map((line, i) => (
               <li key={i} className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-500 shrink-0" />
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span>{line}</span>
               </li>
             ))}
@@ -768,7 +768,7 @@ export function SoloVisualTutorialModal({
                   finishAndExit(false);
                   openSystemGuide('budget');
                 }}
-                className="btn-ghost hidden sm:inline-flex px-3 py-2 text-xs"
+                className="btn-ghost hidden sm:inline-flex px-3 py-2 text-xs hover:border-sky-400/50 hover:text-sky-200"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 상세 가이드북
