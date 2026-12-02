@@ -155,7 +155,7 @@ export function UnifiedTacticsStrip({
                   setHelpOpen(false);
                   openSystemGuide('tactics');
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-[28px] px-2 py-1 text-[10px] transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
                 가이드북 · 통합 전술·포메이션 →

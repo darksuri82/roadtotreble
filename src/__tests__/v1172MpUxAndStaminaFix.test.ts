@@ -598,10 +598,10 @@ describe('v11.7.2 — MP Lobby Speed, 1v1 2x/Touchline/Quick-Lineup & Monotonic 
   });
 
   it('6. Docs, Patch Notes, and What\'s New 5-tab rolling window are synced to v11.7.2', () => {
-    expect(CURRENT_APP_VERSION).toBe('v11.7.2');
-    expect(PATCH_NOTES[0].version).toBe('v11.7.2');
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
+    expect(PATCH_NOTES.some((e) => e.version === 'v11.7.2')).toBe(true);
     expect(WHATS_NEW_TAB_COUNT).toBe(WHATS_NEW_MAX_UPDATES);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v11.6.2 ~ v11.7.2');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
   });
 });

@@ -116,7 +116,7 @@ export function ManagerTraitBadgeCard({
           <span
             className={`shrink-0 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
               detail.effect.isTacticSynergyActive
-                ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
+                ? 'border-emerald-500/40 bg-emerald-500/[0.07] text-emerald-200'
                 : 'border-line-strong bg-panel text-slate-400'
             }`}
           >
@@ -183,7 +183,7 @@ export function ManagerTraitBadgeCard({
       )}
 
       {!compact && (
-        <p className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[10.5px] leading-relaxed text-slate-300 break-keep">
+        <p className="rounded-md bg-canvas px-2.5 py-1.5 text-[10.5px] leading-relaxed text-slate-300 break-keep">
           {trait.effectSummary}
         </p>
       )}

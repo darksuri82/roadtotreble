@@ -242,33 +242,33 @@ export function OpponentPitchView({
   return (
     <div className="space-y-1.5">
       {/* Pitch Header Strip (includes formation + chemistry + opponent manager trait) */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] min-h-[22px]">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span
             className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/25"
             style={{ backgroundColor: opponent.primaryColor }}
           />
-          <span className="truncate font-bold text-slate-200">
+          <span className="min-w-0 truncate font-bold text-white">
             {opponent.name}
           </span>
-          <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 font-display text-[10px] font-bold text-slate-200 shrink-0">
+          <span className="hud-chip font-display shrink-0">
             {shortFormationLabel(opponent.formation)}
           </span>
-          <span className="rounded border border-line-strong bg-raised/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 shrink-0">
+          <span className="hud-chip shrink-0">
             {TACTICS[opponent.defaultTactic].shortName}
           </span>
-          <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300/90 tabular-nums shrink-0">
+          <span className="hud-chip shrink-0">
             케미 {oppChemistry.total} (
             {oppChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
             {oppChemistry.chemistryOvrBonus.toFixed(1)})
           </span>
         </div>
         <span
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums"
+          className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums whitespace-nowrap"
           title={`${oppManager.name} (OVR ${oppManager.ovr} · ${oppTraitCfg?.name ?? ''} · ${oppMgrEffect.compactSummary})`}
         >
           <span className="hidden sm:inline">{oppManager.name}</span>
-          <span className="text-amber-300/85">{oppManager.ovr}</span>
+          <span className="font-bold text-slate-200">{oppManager.ovr}</span>
           {oppTraitCfg && (
             <span
               className="rounded px-1 py-px text-[9px] font-extrabold text-slate-950"
@@ -640,7 +640,7 @@ export function OpponentPitchView({
       {/* Compact Key Threats Strip */}
       {keyThreats.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-1 text-[10px]">
-          <span className="font-semibold text-slate-400 shrink-0">핵심 경계</span>
+          <span className="font-semibold text-slate-400 shrink-0 whitespace-nowrap">핵심 경계</span>
           {keyThreats.map(
             ({
               player: p,
@@ -657,7 +657,7 @@ export function OpponentPitchView({
                     ? `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`
                     : `기본 OVR ${baseFitOvr}`
                 }
-                className="inline-flex items-center gap-1 rounded-md bg-panel border border-line px-1.5 py-0.5 text-slate-200"
+                className="inline-flex items-center gap-1 rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-slate-200 whitespace-nowrap"
               >
                 <CountryFlagSvg
                   code={p.nationalityCode}
@@ -682,7 +682,7 @@ export function OpponentPitchView({
                 ) : (
                   <span className="font-semibold">{p.name}</span>
                 )}
-                <span className="font-mono text-amber-200/90 font-bold tabular-nums">
+                <span className="font-display font-bold text-white tabular-nums">
                   {baseFitOvr}
                 </span>
                 {totalBonus > 0 && (
@@ -698,8 +698,8 @@ export function OpponentPitchView({
 
       {/* Opponent Real Injury Report */}
       {injuredPlayers.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-950/20 px-2.5 py-1.5 text-[10px]">
-          <span className="inline-flex items-center gap-1 font-bold text-rose-300 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 px-2.5 py-1.5 text-[10px]">
+          <span className="inline-flex items-center gap-1 font-bold text-rose-300 shrink-0 whitespace-nowrap">
             <PixelStatusIcon variant="injury" size={11} />
             상대 부상자:
           </span>
@@ -707,7 +707,7 @@ export function OpponentPitchView({
             <span
               key={`opp-inj-${p.id}`}
               title={getInjuryTooltip(injury)}
-              className="inline-flex items-center gap-1 rounded bg-canvas/70 border border-rose-500/30 px-1.5 py-0.5 text-rose-200"
+              className="inline-flex items-center gap-1 text-slate-200 whitespace-nowrap"
             >
               <CountryFlagSvg
                 code={p.nationalityCode}
@@ -715,7 +715,7 @@ export function OpponentPitchView({
                 size="xs"
               />
               <span className="font-bold">{p.name}</span>
-              <span className="text-rose-300/80">
+              <span className="text-rose-300 tabular-nums">
                 ({injury.matchesRemaining}경기)
               </span>
             </span>

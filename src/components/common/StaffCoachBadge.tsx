@@ -83,8 +83,8 @@ export function StaffCoachBadge({
         aria-label={`${coach.name} 수석 코치 효과 보기`}
         className={`inline-flex items-center gap-2 rounded-lg border text-left transition-colors cursor-pointer touch-manipulation ${
           isTacticActive
-            ? 'border-emerald-500/30 bg-emerald-500/10 hover:border-emerald-400/55'
-            : 'border-white/10 bg-raised hover:border-slate-600'
+            ? 'border-emerald-500/30 bg-emerald-500/[0.07] hover:border-emerald-500/50'
+            : 'border-line bg-raised hover:border-line-strong'
         } ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}
         title={`${coach.name} (${coach.roleTitle}) · ${coach.effectSummary}`}
       >
@@ -142,7 +142,7 @@ export function StaffCoachBadge({
             {coach.effectSummary}
           </p>
           {!isTacticActive && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+            <div className="rounded-md bg-canvas px-2 py-1 text-[10px] text-slate-400">
               현재 선택한 전술에서는 전술 특화 보너스가 비활성 상태입니다.
             </div>
           )}

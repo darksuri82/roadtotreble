@@ -234,17 +234,17 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
   );
 
   return (
-    <div className="rounded-lg sm:rounded-lg border border-emerald-500/35 bg-panel p-2.5 sm:p-3.5 space-y-2.5 shadow-lg">
+    <div className="rounded-lg border border-line bg-panel p-2.5 sm:p-3.5 space-y-2.5">
       {/* Compact control bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
               paused || pauseReasonLabel
-                ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
                 : showIntermissionCard
-                  ? 'border-slate-400/45 bg-slate-400/15 text-slate-200'
-                  : 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                  ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
             }`}
           >
             {showIntermissionCard && !paused && !pauseReasonLabel ? (
@@ -267,7 +267,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
               id="solo-live-confirm-tactic-btn"
               type="button"
               onClick={onConfirmTacticEdit}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer shadow-sm"
+              className="btn-primary min-h-[32px] px-2.5 py-1 text-[11px]"
             >
               <Check className="w-3 h-3" />
               {match ? '수정 확정 · 재개' : '수정 확정 · 바로 시작'}
@@ -278,7 +278,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 id="solo-live-edit-tactic-btn"
                 type="button"
                 onClick={onStartTacticEdit}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-400/40 bg-slate-400/15 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-400/25 cursor-pointer"
+                className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px]"
               >
                 <SlidersHorizontal className="w-3 h-3" />
                 전술 수정
@@ -296,7 +296,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   progressStateRef.current.inPenalties,
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer shadow-sm"
+              className="btn-primary min-h-[32px] px-2.5 py-1 text-[11px]"
             >
               <Tv className="w-3 h-3" />
               2D 경기 중계 입장
@@ -306,7 +306,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 5초 / 7초 / 9초 3-stage speed selector */}
-          <div className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5 text-[10px]">
+          <div className="inline-flex min-h-[32px] items-stretch rounded-lg border border-line bg-canvas p-0.5 text-[10px]">
             {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
               const active = durationMs === ms;
               return (
@@ -314,10 +314,10 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   key={ms}
                   type="button"
                   onClick={() => onChangeDurationMs(ms)}
-                  className={`rounded-md px-2 py-0.5 font-bold tabular-nums transition-colors cursor-pointer ${
+                  className={`rounded-md px-2 py-0.5 font-bold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                     active
-                      ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/45'
-                      : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      ? 'bg-emerald-500/15 text-emerald-200'
+                      : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {ms / 1000}초
@@ -330,7 +330,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
             <button
               type="button"
               onClick={onTogglePause}
-              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer"
+              className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px]"
             >
               {paused ? (
                 <>
@@ -354,7 +354,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 ? '진행 중인 경기를 즉시 확정하고 자동진행을 중단합니다'
                 : '다음 경기 시작 전에 자동진행을 중단합니다'
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1 text-[11px] font-bold text-slate-400 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer whitespace-nowrap"
           >
             <Square className="w-2.5 h-2.5 fill-current" />
             {match ? '확정·중단' : '중단'}
@@ -363,7 +363,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
       </div>
 
       {tacticEditActive && (
-        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+        <div className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 break-keep">
           {match
             ? '전술 수정 중 · 수정 확정 시 자동진행이 재개되며 변경된 전술은 다음 경기부터 적용됩니다'
             : '전술 수정 중 · 하단 전술실 또는 스쿼드 탭에서 수정 후 [수정 확정 · 바로 시작]을 누르면 다음 경기에 즉시 적용됩니다'}
@@ -371,7 +371,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
       )}
 
       {!tacticEditActive && noticeLabel && (
-        <div className="rounded-lg border border-slate-400/35 bg-slate-400/10 px-2.5 py-1 text-[11px] font-bold text-slate-200">
+        <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 break-keep">
           {noticeLabel}
         </div>
       )}
@@ -394,10 +394,10 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
           id="solo-live-intermission-card"
           className={`rounded-lg border px-3 py-2.5 space-y-2 transition-colors ${
             tacticEditActive
-              ? 'border-amber-400/45 bg-amber-950/15'
+              ? 'border-amber-400/40 bg-amber-500/[0.05]'
               : intermission.isImportantMatch
-                ? 'border-amber-400/50 bg-gradient-to-r from-panel via-panel to-panel'
-                : 'border-slate-400/35 bg-panel'
+                ? 'border-amber-400/40 bg-canvas'
+                : 'border-line bg-canvas'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -427,8 +427,8 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 id="solo-live-intermission-timer"
                 className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
                   tacticEditActive || paused
-                    ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
-                    : 'border-slate-400/40 bg-slate-400/15 text-slate-200'
+                    ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+                    : 'border-line-strong bg-white/[0.04] text-slate-200'
                 }`}
               >
                 {(intermissionRemainingMs / 1000).toFixed(1)}초
@@ -438,7 +438,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   id="solo-live-intermission-start-now-btn"
                   type="button"
                   onClick={intermission.onStartNow}
-                  className="inline-flex items-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer"
+                  className="btn-ghost min-h-[28px] px-2 py-0.5 text-[10px]"
                 >
                   <FastForward className="w-3 h-3" />
                   바로 시작
@@ -448,7 +448,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
           </div>
 
           {intermission.nextOpponent && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
               <div className="flex items-center gap-2 min-w-0">
                 <JerseySvg
                   primaryColor={intermission.nextOpponent.primaryColor}
@@ -492,7 +492,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 <button
                   type="button"
                   onClick={onConfirmTacticEdit}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer shrink-0"
+                  className="btn-ghost min-h-[32px] border-emerald-500/50 px-2.5 py-1 text-[11px] text-emerald-200 shrink-0"
                 >
                   <Check className="w-3 h-3" />
                   수정 확정 · 시작
@@ -502,7 +502,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                   <button
                     type="button"
                     onClick={onStartTacticEdit}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-400/45 bg-slate-400/20 px-2.5 py-1 text-[11px] font-extrabold text-slate-100 hover:bg-slate-400/30 cursor-pointer shrink-0"
+                    className="btn-ghost min-h-[32px] px-2.5 py-1 text-[11px] shrink-0"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
                     전술 대비
@@ -513,21 +513,19 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
           )}
 
           {/* Smooth 3-second loading bar */}
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised/90">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
             <div
               className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
                 tacticEditActive || paused
                   ? 'bg-amber-400'
-                  : intermission.isImportantMatch
-                    ? 'bg-gradient-to-r from-amber-400 via-slate-200 to-emerald-400'
-                    : 'bg-gradient-to-r from-slate-200 to-emerald-400'
+                  : 'bg-emerald-400'
               }`}
               style={{ width: `${intermissionProgressPct}%` }}
             />
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-line bg-canvas px-3 py-3 text-center text-xs font-bold text-slate-400">
+        <div className="empty-state py-3 font-semibold">
           {pauseReasonLabel ?? (paused ? '일시정지됨 · 재개를 누르면 이어서 진행됩니다' : '다음 라운드 준비 중...')}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { AwakeningPremonitionAlertItem } from '../../types/game';
 
@@ -21,7 +21,7 @@ export function AwakeningPremonitionModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[73] flex items-center justify-center p-3 sm:p-4">
-      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col border border-violet-400/40 overflow-hidden">
+      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col border-violet-400/40 overflow-hidden">
         {/* Crisp 360x72 Pixel Premonition Banner */}
         <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-line bg-canvas">
           <svg
@@ -62,23 +62,18 @@ export function AwakeningPremonitionModal({
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent"
           />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-400/40 bg-canvas/85 text-cyan-300">
-                <Zap className="w-4.5 h-4.5 fill-cyan-300/25" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded border border-violet-400/45 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 whitespace-nowrap">
+                  잠재력 꿈틀 · 각성 임박
+                </span>
+                <span className="text-[10.5px] font-semibold tabular-nums text-slate-300 whitespace-nowrap">
+                  {COMP_LABELS[alert.competition]} {alert.round}R
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded-md border border-violet-400/45 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 whitespace-nowrap">
-                    잠재력 꿈틀 · 각성 임박
-                  </span>
-                  <span className="text-[10.5px] font-semibold text-slate-300 whitespace-nowrap">
-                    {COMP_LABELS[alert.competition]} {alert.round}R
-                  </span>
-                </div>
-                <h3 className="text-base font-black text-white truncate mt-0.5">
-                  {alert.playerName}
-                </h3>
-              </div>
+              <h3 className="modal-title modal-title--mono mt-1 truncate text-base before:bg-gradient-to-b before:from-violet-400 before:to-cyan-300">
+                {alert.playerName}
+              </h3>
             </div>
             <button
               type="button"
@@ -95,46 +90,39 @@ export function AwakeningPremonitionModal({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Clean Hero Summary Card */}
           <div className="rounded-lg border border-violet-400/25 bg-panel p-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm sm:text-[15px] font-black text-white leading-snug break-keep">
-                  {alert.playerName}의 잠재력이 꿈틀대고 있습니다
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="rounded-md border border-line-strong bg-panel px-2 py-0.5 text-[10px] font-black text-violet-200 whitespace-nowrap">
-                    {alert.mainPosition}
-                  </span>
-                  <span className="tabular-nums font-extrabold text-slate-200 whitespace-nowrap">
-                    현재 OVR {alert.ovr}
-                  </span>
-                  <ArrowRight className="w-3 h-3 text-cyan-300 shrink-0" />
-                  <span className="rounded-md border border-cyan-400/40 bg-cyan-500/12 px-1.5 py-0.5 text-[10.5px] font-black text-cyan-200 tabular-nums whitespace-nowrap">
-                    각성 예상 {alert.expectedGainText}
-                  </span>
-                </div>
+            <div className="min-w-0">
+              <div className="text-sm sm:text-[15px] font-black text-white leading-snug break-keep">
+                {alert.playerName}의 잠재력이 꿈틀대고 있습니다
               </div>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/12 text-cyan-200">
-                <Sparkles className="w-4.5 h-4.5" />
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="hud-chip">{alert.mainPosition}</span>
+                <span className="tabular-nums font-extrabold text-slate-200 whitespace-nowrap">
+                  현재 OVR {alert.ovr}
+                </span>
+                <ArrowRight className="w-3 h-3 text-cyan-300 shrink-0" />
+                <span className="rounded border border-cyan-400/40 bg-cyan-500/12 px-1.5 py-0.5 text-[10.5px] font-black text-cyan-200 tabular-nums whitespace-nowrap">
+                  각성 예상 {alert.expectedGainText}
+                </span>
               </div>
             </div>
           </div>
 
           {/* 3-Stage Awakening Arc Strip */}
           <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-emerald-300 whitespace-nowrap">
+            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
               1. 훈련 축적 ✓
             </div>
-            <div className="rounded-lg border border-violet-400/45 bg-violet-500/15 px-2 py-1.5 text-cyan-200 whitespace-nowrap">
+            <div className="rounded-md border border-violet-400/45 bg-violet-500/15 px-1.5 py-1.5 text-cyan-200 whitespace-nowrap">
               2. 잠재력 꿈틀 ⚡
             </div>
-            <div className="rounded-lg border border-line bg-panel px-2 py-1.5 text-slate-500 whitespace-nowrap">
+            <div className="rounded-md border border-dashed border-line px-1.5 py-1.5 text-slate-500 whitespace-nowrap">
               3. 각성 폭발
             </div>
           </div>
 
           {/* Decisive Trigger Hint */}
-          <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 space-y-1">
-            <div className="text-[10px] font-extrabold tracking-wide text-cyan-300">
+          <div className="rounded-md bg-canvas px-3.5 py-2.5 space-y-1.5">
+            <div className="hud-title hud-title--mono text-[11px] before:bg-cyan-300">
               최종 각성 폭발 조건
             </div>
             <p className="text-xs font-semibold text-slate-200 leading-relaxed break-keep">
@@ -144,11 +132,11 @@ export function AwakeningPremonitionModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 justify-end border-t border-line bg-panel px-4 py-3">
+        <div className="modal-footer shrink-0">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-lg bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
+            className="btn-primary px-5 py-2 text-xs"
           >
             확인
           </button>

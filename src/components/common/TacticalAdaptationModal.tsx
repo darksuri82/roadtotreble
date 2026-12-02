@@ -213,11 +213,11 @@ export function TacticalAdaptationModal({
     alert.detail ??
     `최근 ${alert.consecutiveCount}경기 연속 동일 패턴이 노출되어(노출도 ${alert.exposureScore}/100), 다음 경기부터 상대 명장 감독이 프리뷰와 다른 전반 카운터 전술과 정밀 파훼 대응을 가동할 가능성이 높습니다.`;
   const accentBorder = isDanger
-    ? 'border-rose-500/40 shadow-2xl'
-    : 'border-amber-500/40 shadow-2xl';
+    ? 'modal-panel--crimson'
+    : 'modal-panel--gold';
   const badgeStyle = isDanger
-    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
-    : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+    ? 'bg-rose-500/10 text-rose-200 border-rose-400/40'
+    : 'bg-amber-500/10 text-amber-200 border-amber-400/40';
   const barStyle = isDanger
     ? 'bg-gradient-to-r from-amber-500 to-rose-500'
     : 'bg-gradient-to-r from-amber-500 to-amber-300';
@@ -228,7 +228,7 @@ export function TacticalAdaptationModal({
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col border ${accentBorder} overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col ${accentBorder} overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Scouting Room Banner */}
@@ -251,10 +251,10 @@ export function TacticalAdaptationModal({
         </div>
 
         {/* Header Title */}
-        <div className="shrink-0 border-b border-white/10 bg-raised px-4 py-3">
-          <div className="flex items-center gap-1.5">
+        <div className="shrink-0 border-b border-line px-4 py-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${badgeStyle}`}
+              className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${badgeStyle}`}
             >
               전술 파훼 경계 (위험)
             </span>
@@ -262,7 +262,11 @@ export function TacticalAdaptationModal({
               {roundLabel}
             </span>
           </div>
-          <h3 className="text-sm sm:text-base font-black text-white mt-1 break-keep">
+          <h3
+            className={`modal-title mt-1.5 break-keep ${
+              isDanger ? 'modal-title--crimson' : 'modal-title--gold'
+            }`}
+          >
             {headline}
           </h3>
         </div>
@@ -270,7 +274,7 @@ export function TacticalAdaptationModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Repeated pattern card */}
-          <div className="rounded-lg border border-white/10 bg-raised/90 p-3 space-y-2.5">
+          <div className="rounded-md bg-canvas p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
                 반복 패턴
@@ -293,7 +297,7 @@ export function TacticalAdaptationModal({
                   {alert.exposureScore} / 100
                 </span>
               </div>
-              <div className="h-2.5 w-full rounded-full bg-raised overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-hover overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${barStyle}`}
                   style={{ width: `${Math.min(100, alert.exposureScore)}%` }}
@@ -306,18 +310,18 @@ export function TacticalAdaptationModal({
             {detail}
           </p>
 
-          <div className="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-400 break-keep">
+          <div className="border-t border-line pt-3 text-[11px] leading-relaxed text-slate-400 break-keep">
             포메이션 또는 전술 스타일을 1경기라도 변주하면 노출도가 즉시 해소됩니다.
             (위험 단계 도달 시 1회 표시되며, 전술 변주 후 다시 위험에 진입할 때만 재안내됩니다.)
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-canvas px-4 py-3">
+        <div className="modal-footer shrink-0 flex-wrap">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-lg border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-bold text-slate-300 hover:bg-white/10 transition whitespace-nowrap cursor-pointer"
+            className="btn-ghost px-3.5 py-2 text-xs"
           >
             확인
           </button>
@@ -328,7 +332,7 @@ export function TacticalAdaptationModal({
                 onDismiss();
                 onGoToTactics();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 transition whitespace-nowrap cursor-pointer"
+              className="btn-primary px-3.5 py-2 text-xs"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               전술 수정하러 가기

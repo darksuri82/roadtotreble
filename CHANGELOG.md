@@ -5,6 +5,28 @@
 
 ---
 
+## v11.8.0 — 1차(1-A) 전 화면 비주얼·UI 정체성 완성 (탈-AI 디자인 개편 · 전 팝업 프레임 통일 · 마이크로 모션 · 전 모드 레이아웃 마감)
+
+> 스타일·레이아웃·UI 크롬 전용 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 1줄도 수정하지 않았고, 게임 규칙·밸런스·세이브 구조는 그대로입니다. 도트 일러스트 SVG 내부 디테일은 다음 1-B 패치 범위입니다.
+
+- **1. 디자인 토큰 · 색감 탈-AI화 (`src/index.css`)**:
+  - `@theme`에 시맨틱 토큰 신설: 표면 `canvas #0b0c0e` → `panel #121417` → `raised #181b20` → `hover #20242b`, 헤어라인 `line`(흰색 8%) / `line-strong`(16%), `turf` · `gold`.
+  - Tailwind `slate` 램프를 무채색 옵시디언 그레이로, `emerald`를 차분한 Turf Emerald로, `amber`를 챔피언십 웜 골드(`#d4a843` 계열)로 재정의해 남아 있는 유틸리티까지 일괄 톤 교정.
+  - 전 컴포넌트에서 푸른 슬레이트 hex 배경 1,338건 · `bg-slate-950/900/800/700` 811건 · `border-slate-800/700` 1,399건을 토큰 유틸리티(`bg-canvas/panel/raised/hover`, `border-line/line-strong`)로 치환.
+  - 2색 원칙: 장식용 `sky`/`teal`/`indigo`/`pink` 틴트 1,435건을 무채색으로 통일(피치 4색 시너지선 · 카드 티어 · 꿈틀 바이올렛-시안 · 슈퍼스타 시안 · PK 퍼플 · 각성 엠버는 보존).
+- **2. 곡률 · 알약 정리**: `rounded-2xl/3xl/xl` 1,093건 → `rounded-lg`(모달 외곽만 `.modal-panel` 12px), 텍스트 알약(`rounded-full` + 가로 패딩) → 각진 칩, `backdrop-blur` 13건 제거.
+- **3. 상단 헤더 플랫 중계 툴바 (`HeaderNav.tsx`)**: 테두리 알약 버튼 나열 → 텍스트/미니 아이콘 링크 + 1px 세로 구분선 + 호버 배경, OVR·케미 HUD 무테 표기, 단계 표시줄은 현재 단계만 흰색 + 하단 2px 그린 바(완료/대기 그레이), 레거시에만 골드 포인트. 기존 `id`·핸들러 유지.
+- **4. 타이틀 화면 (`TitleScreen.tsx`)**: 글로우·그라디언트 장식 제거, 플랫 패널 + 단일 솔리드 CTA(`새 시즌 시작`) + 고스트 모드 버튼 3개, 보조 메뉴를 아이콘 박스 카드 4장에서 헤어라인 분할 스트립으로 교체.
+- **5. 타이포 · 섹션 헤더 클리셰 제거 (전 화면)**: 한글 제목 위 에메랄드 대문자 영문 Eyebrow와 제목 앞 장식 아이콘·틴트 아이콘 박스를 걷어내고 `.hud-title`(좌측 3px 포인트 바) · `.hud-eyebrow`(무채색 1줄) · `tabular-nums` 정렬로 통일. 화면·모달마다 메인 CTA 1개만 `.btn-primary`, 나머지 `.btn-ghost`.
+- **6. 전 모달 프레임 일원화 (`.modal-backdrop` / `.modal-panel` 및 전 모달)**:
+  - 공통 딤 `rgba(5,6,8,0.82)`, 매트 차콜 패널, 1px 뉴트럴 외곽선 + 상단 1px 광택, 깊은 다크 섀도우, 통일 닫기 버튼 `.modal-close`(47곳), `.modal-header` / `.modal-title` / `.modal-footer` 리듬. 모달별 `max-w-*`는 기존 그대로.
+  - 축하·서사 모달(컵/UCL/리그 우승, 포텐 각성, 왕조 에필로그, 시즌 전환, 멀티 시상대·결투)은 `.modal-panel--gold` / `--crimson` 상단 2px 헤어라인으로 격상.
+- **7. 마이크로 모션**: 모달 등장 180ms `cubic-bezier(0.16,1,0.3,1)` `opacity + translateY(5px) + scale(0.988)`, 딤 150ms 페이드, 버튼 `scale 0.985` 눌림 + 150ms 색 전환(호버 시 레이아웃 이동 없음), 축하 모달용 `.fade-up` · `.stagger-in` · `.sheen-sweep`, `prefers-reduced-motion`에서 비필수 모션 비활성.
+- **8. 전 모드 모바일 360px · 빈 상태 마감**: 싱글·왕조 오프시즌·UCL·이적시장·스토리·1대1·멀티리그·드림 매치·랭킹·가이드북·튜토리얼에 동일 규격 적용, 좁은 폭 줄바꿈·가로 넘침 정리, 트로피 0개·기록 없음·랭킹 로딩·멀티 대기 상태를 `.empty-state` / `.skeleton-line`으로 정돈.
+- **9. 문서·팝업 동기화**: `patchNotes.ts` `v11.8.0`, `WhatsNewModal` 최근 5개 롤링(`v11.6.3 ~ v11.8.0`, `v1162` 탭 삭제) 및 팝업 자체를 공통 프레임·플랫 탭으로 재구성, `PatchNotesModal` 타임라인형 재구성(`**굵게**`·`` `코드` `` 마커 렌더링), `v1172MpUxAndStaminaFix.test.ts`의 버전 고정 단언을 상대 단언으로 완화.
+
+---
+
 ## v11.7.2 — 멀티플레이 UX 반응속도·2배속·전담 마크·빠른 선발 & 싱글 체력 단조감소 수정
 
 - **1. 멀티리그 & 1대1 로비 설정 0ms 낙관적 반응 속도 개선 (`multiplayerService.ts`, `MultiplayerArena.tsx`, `MultiplayerLobby.tsx`, `MpLeagueLobbyRoom.tsx`)**:

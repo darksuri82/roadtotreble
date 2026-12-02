@@ -356,10 +356,10 @@ export const PitchBoard = memo(function PitchBoard({
               {headerLabel}
             </span>
           )}
-          <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 font-display text-[10px] font-bold text-slate-200 shrink-0">
+          <span className="hud-chip font-display shrink-0">
             {formationShort}
           </span>
-          <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300/90 tabular-nums shrink-0">
+          <span className="hud-chip shrink-0">
             케미 {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
             {chemistry.chemistryOvrBonus.toFixed(1)})
           </span>
@@ -438,9 +438,9 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake */}
       {selectedPlayer && selectedOvrBr && (
-        <div className="sm:hidden flex items-center justify-between gap-2 rounded-lg border border-line-strong bg-panel/90 px-2.5 py-1.5 text-[11px]">
+        <div className="sm:hidden flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0">
+            <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
               선택
             </span>
             <span className="truncate font-bold text-slate-100">
@@ -508,7 +508,7 @@ export const PitchBoard = memo(function PitchBoard({
                   </div>
                 )}
                 <div className="flex justify-between border-t border-line pt-1 font-extrabold">
-                  <span className="text-sky-300">최종 실효 OVR</span>
+                  <span className="text-slate-200">최종 실효 OVR</span>
                   <span className="text-white">{selectedOvrBr.finalEffectiveOvr}</span>
                 </div>
               </div>
@@ -517,7 +517,7 @@ export const PitchBoard = memo(function PitchBoard({
               <button
                 type="button"
                 onClick={() => onInspectPlayer(selectedPlayer, selectedSubPos)}
-                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400/50 cursor-pointer shrink-0 touch-manipulation"
+                className="btn-ghost min-h-[32px] px-2 py-1 text-[10px] shrink-0 touch-manipulation"
               >
                 <Info className="w-3 h-3" />
                 상세

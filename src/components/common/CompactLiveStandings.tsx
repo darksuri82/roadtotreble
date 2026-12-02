@@ -89,7 +89,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
 
   return (
     <div
-      className={`rounded-lg border overflow-hidden shadow-md ${
+      className={`rounded-lg border overflow-hidden ${
         isUcl
           ? 'border-slate-400/30 bg-panel'
           : 'border-line bg-panel'
@@ -128,7 +128,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={onOpenFullModal}
-              className="text-[9px] font-bold text-slate-300 hover:text-slate-200 cursor-pointer"
+              className="text-[9px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
               팝업↗
             </button>

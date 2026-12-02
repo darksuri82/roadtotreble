@@ -5,11 +5,9 @@ import {
   Loader2,
   LogOut,
   Timer,
-  Users,
   Volume2,
   VolumeX,
   Wand2,
-  Zap,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../../data/formations';
@@ -727,11 +725,10 @@ export function MpLeagueDraftBoard({
       <div className="rounded-lg border border-line bg-panel px-3 py-2 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md border border-slate-400/40 bg-slate-400/10 px-2 py-0.5 text-[11px] font-extrabold text-slate-200">
-              <Users className="w-3 h-3" />
+            <span className="hud-title text-sm whitespace-nowrap">
               순환 드래프트
             </span>
-            <span className="font-mono text-[11px] font-bold text-slate-400">#{room.code}</span>
+            <span className="font-mono text-[11px] font-bold text-slate-500 tabular-nums">#{room.code}</span>
             <span className="text-xs font-bold text-white tabular-nums">
               {Math.min(round + 1, 16)}/16R · {Math.min(pickNo, totalPicks)}/{totalPicks}
             </span>
@@ -759,18 +756,18 @@ export function MpLeagueDraftBoard({
                   {MANAGER_TRAITS[managerTraitId].synergyPlaystyles.map((ps) => (
                     <span
                       key={ps}
-                      className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap"
+                      className="hud-chip"
                     >
                       {PLAYSTYLES[ps]?.name ?? ps}
                     </span>
                   ))}
                   {managerTraitId === 'galactico_manager' && (
-                    <span className="rounded border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200 whitespace-nowrap">
+                    <span className="hud-chip">
                       OVR 87+ · 클래식
                     </span>
                   )}
                   {managerTraitId === 'total_football' && (
-                    <span className="rounded border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                    <span className="hud-chip">
                       3포지션+ 멀티
                     </span>
                   )}
@@ -795,10 +792,10 @@ export function MpLeagueDraftBoard({
             {!draftFinished && draft && (
               <div className="flex items-center gap-1.5">
                 <span
-                  className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold ${
+                  className={`max-w-[11rem] truncate rounded-md border px-2 py-0.5 text-[11px] font-extrabold ${
                     isMyTurn
                       ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                      : 'border-line-strong bg-raised text-slate-300'
+                      : 'border-line-strong text-slate-300'
                   }`}
                 >
                   {isMyTurn ? '내 차례' : `${currentPicker?.nickname ?? '상대'} 차례`}
@@ -811,8 +808,8 @@ export function MpLeagueDraftBoard({
               </div>
             )}
             {draftFinished && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line-strong px-2.5 py-0.5 text-xs font-bold text-slate-300">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
                 시즌 준비 중
               </span>
             )}
@@ -822,10 +819,10 @@ export function MpLeagueDraftBoard({
                 onClick={toggleTurnSound}
                 title={turnSoundOn ? '내 차례 알림음 끄기' : '내 차례 알림음 켜기'}
                 aria-label={turnSoundOn ? '내 차례 알림음 끄기' : '내 차례 알림음 켜기'}
-                className={`inline-flex items-center rounded-lg border p-1.5 cursor-pointer ${
+                className={`inline-flex items-center rounded-lg border p-2 transition-colors duration-150 cursor-pointer ${
                   turnSoundOn
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                    : 'border-line bg-raised text-slate-500 hover:text-slate-300'
+                    ? 'border-line-strong text-slate-200 hover:bg-hover'
+                    : 'border-line text-slate-500 hover:text-slate-300'
                 }`}
               >
                 {turnSoundOn ? (
@@ -841,10 +838,10 @@ export function MpLeagueDraftBoard({
                 type="button"
                 disabled={iAgreedAuto}
                 onClick={() => onAck(autoKey)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors duration-150 ${
                   iAgreedAuto
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
-                    : 'border-line-strong bg-raised text-slate-300 hover:border-emerald-400/50 cursor-pointer'
+                    : 'border-line-strong text-slate-200 hover:bg-hover cursor-pointer'
                 }`}
               >
                 <FastForward className="w-3 h-3" />
@@ -856,7 +853,7 @@ export function MpLeagueDraftBoard({
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-raised px-2 py-1 text-[10.5px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
             >
               <LogOut className="w-3 h-3" />
               나가기
@@ -884,12 +881,12 @@ export function MpLeagueDraftBoard({
                         isActive
                           ? 'border border-emerald-400/55 bg-emerald-500/18 text-emerald-200'
                           : doneInRound
-                            ? 'bg-panel/70 text-slate-500 line-through'
-                            : 'bg-raised text-slate-300'
+                            ? 'text-slate-600 line-through'
+                            : 'bg-white/[0.04] text-slate-300'
                       }`}
                     >
                       {isSpinner && (
-                        <span className="rounded bg-amber-500/20 px-1 text-[9px] font-extrabold text-amber-300">
+                        <span className="rounded bg-white/[0.08] px-1 text-[9px] font-bold text-slate-300 whitespace-nowrap">
                           룰렛
                         </span>
                       )}
@@ -925,7 +922,7 @@ export function MpLeagueDraftBoard({
         {/* Right/Top on mobile: Compact Shared Roulette & Candidate Pool (7 cols) */}
         <div className="lg:col-span-7 order-1 lg:order-2">
           <div
-            className={`rounded-lg sm:rounded-lg border bg-panel p-2 sm:p-2.5 space-y-2 transition-shadow duration-300 ${
+            className={`rounded-lg border bg-panel p-2 sm:p-2.5 space-y-2 transition-shadow duration-300 ${
               turnPulse
                 ? 'border-emerald-400/80 ring-2 ring-emerald-400/45 shadow-[0_0_24px_rgba(16,185,129,0.2)]'
                 : isMyTurn
@@ -936,10 +933,10 @@ export function MpLeagueDraftBoard({
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs px-0.5">
               <div className="flex items-center gap-1.5">
                 <span
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold tabular-nums whitespace-nowrap ${
                     isMyTurn
                       ? 'bg-emerald-500/15 text-emerald-300'
-                      : 'bg-raised text-slate-300'
+                      : 'bg-white/[0.06] text-slate-300'
                   }`}
                 >
                   {Math.min(round + 1, 16)}라운드
@@ -950,14 +947,14 @@ export function MpLeagueDraftBoard({
                   </span>
                 )}
                 {allAuto && !draftFinished && (
-                  <span className="text-[10.5px] font-bold text-emerald-300">
+                  <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
                     · 자동 진행 중
                   </span>
                 )}
               </div>
               {!isMyTurn && !draftFinished && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-bold text-amber-200">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-[10.5px] font-bold text-slate-300">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400 animate-pulse" />
                   {waitingLabel}
                 </span>
               )}
@@ -1024,11 +1021,11 @@ export function MpLeagueDraftBoard({
                   className={`flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer min-w-0 touch-manipulation ${
                     isSelected
                       ? pv.isMe
-                        ? 'border-emerald-400/75 bg-emerald-950/30 ring-1 ring-emerald-400/35'
-                        : 'border-slate-400/65 bg-raised/25 ring-1 ring-slate-400/30'
+                        ? 'border-emerald-400/70 bg-emerald-500/10'
+                        : 'border-line-strong bg-raised'
                       : onClock
-                        ? 'border-amber-400/55 bg-[#17140d] hover:border-amber-400/80'
-                        : 'border-line bg-panel hover:border-slate-600'
+                        ? 'border-line-strong bg-panel hover:bg-hover'
+                        : 'border-line bg-panel hover:bg-hover'
                   }`}
                 >
                   <div className="flex items-center gap-1 min-w-0">
@@ -1046,14 +1043,14 @@ export function MpLeagueDraftBoard({
                       {pv.isMe ? '내 팀' : pv.row.nickname}
                     </span>
                     {pv.isMe && (
-                      <span className="shrink-0 rounded bg-emerald-400 px-1 py-px text-[7.5px] font-black leading-none text-slate-950">
+                      <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[7.5px] font-black leading-none text-emerald-300">
                         MY
                       </span>
                     )}
                     {onClock && (
                       <span
                         className={`ml-auto h-1.5 w-1.5 shrink-0 rounded-full animate-pulse ${
-                          pv.isMe ? 'bg-emerald-400' : 'bg-amber-400'
+                          pv.isMe ? 'bg-emerald-400' : 'bg-slate-300'
                         }`}
                       />
                     )}
@@ -1063,7 +1060,7 @@ export function MpLeagueDraftBoard({
                       {pv.pickCount}/16
                       {!online && ' · 오프'}
                     </span>
-                    <span className={pv.isMe ? 'text-emerald-300/90' : 'text-slate-200/85'}>
+                    <span className={pv.isMe ? 'text-slate-200' : 'text-slate-400'}>
                       케미 {pv.chemistry.total}
                     </span>
                   </div>
@@ -1084,12 +1081,12 @@ export function MpLeagueDraftBoard({
                     {MANAGER_TRAITS[activeView.traitId]?.name}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 tabular-nums">
                   {activeView.isMe && selectedSlot && (
                     <button
                       type="button"
                       onClick={() => setSelectedSlot(null)}
-                      className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-200 cursor-pointer whitespace-nowrap"
+                      className="btn-ghost rounded-md px-2 py-1 text-[10px]"
                     >
                       스왑 취소
                     </button>
@@ -1105,18 +1102,17 @@ export function MpLeagueDraftBoard({
                           ? '2명 이상 영입 후 사용할 수 있습니다'
                           : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
                       }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors whitespace-nowrap touch-manipulation ${
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
                         submitting || myPickCount < 2
-                          ? 'border-line-strong bg-panel/60 text-slate-500 cursor-not-allowed'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
+                          ? 'border-line text-slate-600 cursor-not-allowed'
+                          : 'border-line-strong text-slate-200 hover:bg-hover cursor-pointer'
                       }`}
                     >
-                      <Wand2 className="w-3 h-3" />
+                      <Wand2 className="w-3 h-3 text-slate-400" />
                       빠른 선발
                     </button>
                   )}
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-                    <Zap className="w-3 h-3 text-emerald-400" />
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
                     A {activeView.ratings.effectiveAtt} / M {activeView.ratings.effectiveMid} / D{' '}
                     {activeView.ratings.effectiveDef}
                   </span>
@@ -1174,17 +1170,17 @@ export function MpLeagueDraftBoard({
 
       {/* Mobile Sticky Confirm Bar when previewing on my turn */}
       {activePreview && isMyTurn && !draftFinished && (
-        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-lg border border-emerald-400/60 bg-panel px-3 py-2 shadow-2xl">
+        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-lg border border-line-strong bg-raised px-3 py-2 shadow-2xl">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="truncate text-xs font-extrabold text-white">
               {activePreview.name}
             </span>
-            <span className="font-mono text-[11px] font-bold text-amber-300 shrink-0">
+            <span className="font-mono text-[11px] font-bold tabular-nums text-slate-300 shrink-0">
               {activePreview.ovr}
             </span>
             {previewChemDelta !== 0 && (
               <span
-                className={`font-mono text-[10px] font-bold shrink-0 ${
+                className={`font-mono text-[10px] font-bold tabular-nums whitespace-nowrap shrink-0 ${
                   previewChemDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
@@ -1196,7 +1192,7 @@ export function MpLeagueDraftBoard({
             <button
               type="button"
               onClick={() => handleSelectPreview(null)}
-              className="rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[11px] font-bold text-slate-300 cursor-pointer touch-manipulation"
+              className="btn-ghost px-3 py-2 text-[11px] touch-manipulation"
             >
               취소
             </button>
@@ -1204,7 +1200,7 @@ export function MpLeagueDraftBoard({
               type="button"
               disabled={submitting}
               onClick={() => void submitPick(activePreview, false)}
-              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer touch-manipulation"
+              className="btn-primary px-3.5 py-2 text-xs touch-manipulation"
             >
               {previewSlot?.label ?? '영입'} 확정
             </button>

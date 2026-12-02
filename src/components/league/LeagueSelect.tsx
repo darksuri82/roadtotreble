@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowRight, Globe2, Trophy, Zap } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import { getWeakestClub, LEAGUES } from '../../engine/dataLoader';
@@ -48,11 +48,8 @@ export function LeagueSelect() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-[0.18em] text-emerald-400 uppercase">
-            STEP 4 · DRAFT COMPLETE · 16 PLAYERS READY
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-white">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white break-keep">
             도전할 유럽 5대 리그를 선택하세요
           </h1>
           <p className="mt-1 text-sm text-slate-400 break-keep">
@@ -62,7 +59,7 @@ export function LeagueSelect() {
 
         <div className="flex flex-wrap items-center gap-2">
           <ActiveProfileChip />
-          <div className="flex items-center gap-3 rounded-lg border border-line bg-raised px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs tabular-nums whitespace-nowrap">
           <div>
             <span className="text-slate-400">OVR</span>{' '}
             <strong className="font-display text-base text-white">
@@ -87,11 +84,11 @@ export function LeagueSelect() {
               {ratings.def}
             </strong>
           </div>
-          <span className="h-4 w-px bg-hover" />
-          <div className="flex items-center gap-1 text-emerald-300">
+          <span className="h-4 w-px bg-line-strong" />
+          <div className="flex items-center gap-1 text-slate-400">
             <Zap className="w-3.5 h-3.5" />
             <span>케미</span>
-            <strong className="font-display text-base">{chemistry.total}</strong>
+            <strong className="font-display text-base text-white">{chemistry.total}</strong>
           </div>
           </div>
         </div>
@@ -114,30 +111,28 @@ export function LeagueSelect() {
                 key={league.id}
                 type="button"
                 onClick={() => setSelectedLeague(league.id)}
-                className={`group flex flex-col gap-3 rounded-lg border p-4 text-left transition-all cursor-pointer ${
+                className={`group flex flex-col gap-3 rounded-lg border p-3.5 sm:p-4 text-left transition-colors duration-150 cursor-pointer ${
                   isSelected
-                    ? 'border-emerald-400 bg-emerald-950/20 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
-                    : 'border-line bg-raised hover:border-slate-600'
+                    ? 'border-emerald-400 bg-emerald-500/[0.06]'
+                    : 'border-line bg-panel hover:border-line-strong hover:bg-raised'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="flex h-10 w-10 items-center justify-center rounded-lg font-display text-sm font-bold text-slate-950"
+                  <div className="flex min-w-0 items-stretch gap-3">
+                    <span
+                      className="w-[3px] shrink-0 rounded-sm"
                       style={{ backgroundColor: league.accentColor }}
-                    >
-                      <Globe2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-base font-extrabold text-white">
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <h2 className="text-base font-extrabold text-white whitespace-nowrap">
                           {league.koreanName}
                         </h2>
-                        <span className="text-xs font-medium text-slate-400">
+                        <span className="text-xs font-medium text-slate-500">
                           {league.name} · {league.country}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 tabular-nums">
                         <span>
                           {league.clubs.length}팀 · {league.totalRounds}R
                         </span>
@@ -152,18 +147,17 @@ export function LeagueSelect() {
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
-                    <Trophy className="w-3 h-3" />
+                  <span className="hud-chip">
                     TOP 4 UCL 진출
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
-                  <div className="text-slate-400">
+                  <div className="min-w-0 text-slate-400 break-keep">
                     <span className="font-semibold text-slate-300">우승 후보:</span>{' '}
                     {top3.map((c) => c.name).join(', ')}
                   </div>
-                  <div className="flex items-center gap-2 rounded-lg bg-canvas/80 px-2.5 py-1.5 border border-line">
+                  <div className="flex items-center gap-2 rounded-md bg-canvas px-2.5 py-1.5">
                     <JerseySvg
                       primaryColor={weakest.primaryColor}
                       secondaryColor={weakest.secondaryColor}
@@ -185,7 +179,7 @@ export function LeagueSelect() {
               id="confirm-league-btn"
               type="button"
               onClick={() => selectLeague(selectedLeague)}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors cursor-pointer"
+              className="btn-primary w-full sm:w-auto gap-2 px-6 py-3 text-sm"
             >
               <span>
                 {LEAGUES.find((l) => l.id === selectedLeague)?.koreanName} 시즌 시작하기
@@ -197,9 +191,9 @@ export function LeagueSelect() {
 
         {/* Right: Pre-Season Formation / Tactic / Squad Tuning */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="rounded-lg border border-line bg-raised p-3 space-y-2.5">
+          <div className="rounded-lg border border-line bg-panel p-3 space-y-3">
             <div>
-              <div className="mb-1 text-[11px] font-bold text-slate-400">
+              <div className="mb-1.5 text-[11px] font-bold text-slate-400">
                 포메이션 즉시 전환
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
@@ -208,10 +202,10 @@ export function LeagueSelect() {
                     key={f.id}
                     type="button"
                     onClick={() => changeFormation(f.id)}
-                    className={`rounded-lg border py-1 text-[11px] font-bold cursor-pointer truncate transition-colors ${
+                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
                       state.formation === f.id
-                        ? 'border-slate-400/55 bg-slate-400/18 text-white'
-                        : 'bg-panel text-slate-400 border-line hover:border-slate-600 hover:text-slate-200'
+                        ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
+                        : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                     }`}
                   >
                     {f.id === '4-4-2-diamond'
@@ -225,7 +219,7 @@ export function LeagueSelect() {
             </div>
 
             <div>
-              <div className="mb-1 text-[11px] font-bold text-slate-400">
+              <div className="mb-1.5 text-[11px] font-bold text-slate-400">
                 시즌 기본 전술 (5종)
               </div>
               <div className="grid grid-cols-5 gap-1">
@@ -234,10 +228,10 @@ export function LeagueSelect() {
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`rounded-lg border py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       state.defaultTactic === t.id
-                        ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
-                        : 'bg-panel text-slate-400 border-line hover:border-slate-600 hover:text-slate-200'
+                        ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
+                        : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                     }`}
                   >
                     {t.shortName}
@@ -249,14 +243,14 @@ export function LeagueSelect() {
 
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
+              <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
               클릭하여 선발·벤치 자유 교체
             </span>
             {swapSelection && (
               <button
                 type="button"
                 onClick={() => setSwapSelection(null)}
-                className="text-amber-300 hover:underline cursor-pointer"
+                className="font-semibold text-slate-300 underline-offset-2 hover:text-white hover:underline cursor-pointer"
               >
                 선택 취소
               </button>

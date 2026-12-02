@@ -1,15 +1,10 @@
 import {
   Award,
-  BookOpen,
   Crown,
   Flame,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  Star,
-  Trophy,
   UserCheck,
-  Zap,
 } from 'lucide-react';
 import { isAwakeningRecordFromSeason } from '../../engine/awakeningEngine';
 import { useMemo, useState } from 'react';
@@ -283,10 +278,10 @@ export function TeamSeasonArchiveTab({
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                <span className="hud-chip">
                   {milestoneLabel}
                 </span>
-                <span className="rounded bg-raised px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                <span className="hud-chip">
                   {formation} · {tacticName}
                 </span>
               </div>
@@ -328,7 +323,7 @@ export function TeamSeasonArchiveTab({
               <div className="flex flex-wrap items-center gap-2 tabular-nums">
                 <div
                   title={`선발 11인 기본 평균 OVR ${starterBaseAvg.toFixed(1)} · 전체 ${allSquadPlayers.length}인 스쿼드 평균 ${squadBaseAvg.toFixed(1)}`}
-                  className="flex items-center gap-2 rounded-lg border border-line-strong bg-canvas px-3 py-2 text-xs"
+                  className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"
                 >
                   <span className="text-slate-400">총 OVR</span>
                   <strong className="font-display text-sm text-slate-100">
@@ -354,7 +349,6 @@ export function TeamSeasonArchiveTab({
                   )}
                 </div>
                 <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs">
-                  <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span className="text-slate-400">ATT</span>
                   <strong className="font-display text-sm text-white">
                     {ratings.effectiveAtt.toFixed(1)}
@@ -370,7 +364,7 @@ export function TeamSeasonArchiveTab({
                     {ratings.effectiveDef.toFixed(1)}
                   </strong>
                 </div>
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-extrabold text-emerald-200 whitespace-nowrap">
+                <div className="rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-extrabold text-slate-100 whitespace-nowrap">
                   케미 {chemistry.total}
                 </div>
               </div>
@@ -382,7 +376,7 @@ export function TeamSeasonArchiveTab({
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {/* Head Manager */}
           <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-raised">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-raised">
               <PixelManagerAvatar
                 avatar={managerAvatar}
                 clubPrimaryColor={club.primaryColor}
@@ -392,7 +386,7 @@ export function TeamSeasonArchiveTab({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-emerald-400 whitespace-nowrap">
+                <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                   감독
                 </span>
                 {managerEffect && managerEffect.targetCount > 0 && (
@@ -415,7 +409,7 @@ export function TeamSeasonArchiveTab({
           <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
             {staffCoach ? (
               <>
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-raised">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-raised">
                   <PixelManagerAvatar
                     avatar={staffCoach.avatar}
                     clubPrimaryColor={staffCoach.clubPrimaryColor}
@@ -425,7 +419,7 @@ export function TeamSeasonArchiveTab({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                    <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                       수석 코치 · {staffCoach.categoryLabel}
                     </span>
                   </div>
@@ -439,7 +433,7 @@ export function TeamSeasonArchiveTab({
               </>
             ) : (
               <div className="flex items-center gap-2.5 text-slate-500">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-panel/60">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-raised">
                   <UserCheck className="w-4 h-4 text-slate-600" />
                 </div>
                 <div>
@@ -524,29 +518,27 @@ export function TeamSeasonArchiveTab({
       </section>
 
       {/* Lightweight Sub-Tab Bar: Squad & Metrics vs Team Story */}
-      <div className="flex items-center gap-1.5 border-b border-line pb-2">
+      <div className="flex items-center gap-4 border-b border-line">
         <button
           type="button"
           onClick={() => setArchiveSubTab('squad')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             archiveSubTab === 'squad'
-              ? 'bg-emerald-500/18 text-emerald-200 border border-emerald-500/40'
-              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              ? 'border-emerald-400 text-white'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Zap className="h-3.5 w-3.5" />
           스쿼드 · 시즌 지표
         </button>
         <button
           type="button"
           onClick={() => setArchiveSubTab('story')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             archiveSubTab === 'story'
-              ? 'bg-amber-500/18 text-amber-200 border border-amber-400/40'
-              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              ? 'border-emerald-400 text-white'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <BookOpen className="h-3.5 w-3.5" />
           팀 스토리
         </button>
       </div>
@@ -629,8 +621,7 @@ export function TeamSeasonArchiveTab({
           {/* Season Record Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-white">
-                <Trophy className="w-4 h-4 text-amber-400" />
+              <h3 className="hud-title text-sm">
                 시즌 성적 요약
               </h3>
               {seasonScore && (
@@ -713,8 +704,7 @@ export function TeamSeasonArchiveTab({
 
           {/* Team Leaders Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
-            <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-white">
-              <Star className="w-4 h-4 text-emerald-400" />
+            <h3 className="hud-title text-sm">
               팀 내 주요 부문 리더
             </h3>
             <div className="space-y-2 text-xs tabular-nums">
@@ -780,7 +770,7 @@ export function TeamSeasonArchiveTab({
                       <button
                         type="button"
                         onClick={() => onInspectStats?.(item.stat!)}
-                        className="truncate text-left text-xs font-extrabold text-white hover:text-emerald-300 transition cursor-pointer"
+                        className="truncate text-left text-xs font-extrabold text-white hover:text-emerald-300 transition-colors duration-150 cursor-pointer"
                       >
                         {item.stat.playerName}
                       </button>
@@ -804,11 +794,10 @@ export function TeamSeasonArchiveTab({
           {/* Awakened Players Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-white">
-                <Flame className="w-4 h-4 text-rose-400" />
+              <h3 className="hud-title text-sm">
                 이번 시즌 포텐 각성 선수
               </h3>
-              <span className="rounded bg-rose-500/15 border border-rose-500/35 px-1.5 py-0.5 text-[10px] font-black text-rose-200 tabular-nums whitespace-nowrap">
+              <span className="hud-chip">
                 {awakenedList.length}명
               </span>
             </div>
@@ -859,8 +848,7 @@ export function TeamSeasonArchiveTab({
                 })}
               </div>
             ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2.5 text-xs text-slate-400">
-                <Sparkles className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <div className="empty-state py-4">
                 <span>이번 시즌에는 영구 포텐 각성이 발생하지 않았습니다.</span>
               </div>
             )}
@@ -896,8 +884,8 @@ export function TeamSeasonArchiveTab({
           </div>
 
           {allSquadPlayers.some((p) => p.isLegend) && (
-            <div className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-[11px] text-amber-200">
-              <span className="inline-flex items-center gap-1.5 font-bold">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-200">
+              <span className="inline-flex items-center gap-1.5 font-bold whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 text-amber-300" />
                 소속 클래식 선수
               </span>

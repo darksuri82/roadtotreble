@@ -1,4 +1,4 @@
-import { Check, Sparkles, UserCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   getStaffCoachById,
   STAFF_COACH_CATEGORY_LABELS,
@@ -17,12 +17,6 @@ interface StaffCoachHireModalProps {
   onSkip: () => void;
 }
 
-const CATEGORY_BADGE_CLASS = {
-  tactic: 'bg-slate-400/15 text-slate-200 border-slate-400/35',
-  line: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-  system: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
-} as const;
-
 export function StaffCoachHireModal({
   offeredCoachIds,
   activeTactic,
@@ -37,26 +31,19 @@ export function StaffCoachHireModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-4">
-      <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col border overflow-hidden">
+      <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-raised px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
-              <UserCheck className="w-4 h-4" />
+        <div className="modal-header shrink-0 sm:px-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="hud-chip">후반기 수석 코치 선임</span>
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                2차 이적시장 특별 합류
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
-                  후반기 수석 코치 선임
-                </span>
-                <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                  2차 이적시장 특별 합류
-                </span>
-              </div>
-              <h2 className="text-sm sm:text-base font-black text-white mt-0.5 truncate">
-                후반기를 함께할 수석 코치 1명을 선택하세요
-              </h2>
-            </div>
+            <h2 className="modal-title mt-1.5">
+              후반기를 함께할 수석 코치 1명을 선택하세요
+            </h2>
           </div>
           <InfoHelpButton
             title="수석 코치 영입 규칙"
@@ -71,7 +58,7 @@ export function StaffCoachHireModal({
         </div>
 
         {/* Body (Single Scroll Container) */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-3.5 pb-1">
             {coaches.map((coach) => {
               const isTacticMatched =
@@ -84,25 +71,18 @@ export function StaffCoachHireModal({
               return (
                 <div
                   key={coach.id}
-                  className={`flex flex-col justify-between rounded-lg border p-3.5 bg-raised/90 transition ${
-                    isTacticMatched
-                      ? 'border-slate-400/50'
-                      : 'border-white/10 hover:border-white/20'
+                  className={`flex flex-col justify-between rounded-lg border p-3.5 bg-raised ${
+                    isTacticMatched ? 'border-emerald-500/45' : 'border-line'
                   }`}
                 >
                   <div>
                     {/* Category & Match pill */}
                     <div className="flex items-center justify-between gap-1.5 mb-2.5 sm:mb-3">
-                      <span
-                        className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
-                          CATEGORY_BADGE_CLASS[coach.category]
-                        }`}
-                      >
+                      <span className="hud-chip">
                         {STAFF_COACH_CATEGORY_LABELS[coach.category]}
                       </span>
                       {isTacticMatched && (
-                        <span className="inline-flex items-center gap-0.5 rounded-md border border-slate-400/35 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
-                          <Sparkles className="w-2.5 h-2.5" />
+                        <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
                           현재 전술 일치
                         </span>
                       )}
@@ -110,7 +90,7 @@ export function StaffCoachHireModal({
 
                     {/* Portrait + Name */}
                     <div className="flex items-center gap-3 mb-2.5 sm:mb-3">
-                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-canvas overflow-hidden">
+                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-md border border-line bg-canvas overflow-hidden">
                         <PixelManagerAvatar
                           avatar={coach.avatar}
                           clubPrimaryColor={coach.clubPrimaryColor}
@@ -127,7 +107,7 @@ export function StaffCoachHireModal({
                           {coach.roleTitle}
                         </div>
                         {linkedTacticName && (
-                          <div className="text-[10px] font-bold text-slate-200/90 mt-1 whitespace-nowrap">
+                          <div className="text-[10px] font-bold text-slate-300 mt-1 whitespace-nowrap">
                             대상 전술: {linkedTacticName}
                           </div>
                         )}
@@ -135,7 +115,7 @@ export function StaffCoachHireModal({
                     </div>
 
                     {/* Effect Highlight */}
-                    <div className="rounded-lg border border-white/10 bg-canvas px-2.5 py-2 mb-2.5">
+                    <div className="rounded-md bg-canvas px-2.5 py-2 mb-2.5">
                       <div className="text-xs font-extrabold text-emerald-300 break-keep">
                         {coach.shortBadge}
                       </div>
@@ -148,7 +128,9 @@ export function StaffCoachHireModal({
                   <button
                     type="button"
                     onClick={() => onHire(coach.id)}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition whitespace-nowrap cursor-pointer"
+                    className={`mt-2 w-full px-3 py-2 text-xs ${
+                      isTacticMatched ? 'btn-primary' : 'btn-ghost'
+                    }`}
                   >
                     <Check className="w-3.5 h-3.5" />
                     수석 코치 영입
@@ -160,8 +142,8 @@ export function StaffCoachHireModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-canvas px-4 py-3 sm:px-5">
-          <span className="text-[11px] text-slate-400 break-keep">
+        <div className="modal-footer shrink-0 justify-between sm:px-5">
+          <span className="min-w-0 text-[11px] text-slate-400 break-keep">
             현재 기본 전술:{' '}
             <strong className="text-slate-200">
               {TACTICS[activeTactic]?.name ?? activeTactic}
@@ -170,7 +152,7 @@ export function StaffCoachHireModal({
           <button
             type="button"
             onClick={onSkip}
-            className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-400 hover:bg-white/10 hover:text-slate-200 transition whitespace-nowrap cursor-pointer"
+            className="btn-ghost shrink-0 px-3 py-2 text-xs"
           >
             이번 시즌 건너뛰기
           </button>

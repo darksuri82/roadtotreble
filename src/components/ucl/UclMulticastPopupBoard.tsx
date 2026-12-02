@@ -4,7 +4,6 @@ import {
   Play,
   Radio,
   Square,
-  Star,
   Tv,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -178,23 +177,23 @@ function CastSide({
         />
         <div className="min-w-0">
           <div
-            className={`font-display text-xs sm:text-sm font-bold leading-tight tracking-wide ${
-              winner ? 'text-amber-200' : 'text-white'
+            className={`font-display text-xs sm:text-sm leading-tight tracking-wide ${
+              winner ? 'font-black text-white' : 'font-bold text-slate-100'
             }`}
           >
             {club.shortName}
           </div>
-          <div className="truncate text-[10px] font-semibold leading-tight text-slate-400">
+          <div className="truncate text-[10px] font-medium leading-tight text-slate-500">
             {club.name}
           </div>
         </div>
       </div>
       {isMine ? (
-        <span className="inline-flex max-w-full items-center rounded-md border border-emerald-400/45 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-black text-emerald-200">
+        <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 px-1.5 py-px text-[9px] font-bold text-emerald-300">
           나
         </span>
       ) : friendLabel !== null ? (
-        <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+        <span className="inline-flex max-w-full items-center gap-1 rounded border border-line-strong px-1.5 py-px text-[9px] font-bold text-slate-300">
           <span className="shrink-0">친구</span>
           <span className="truncate">{friendLabel}</span>
         </span>
@@ -252,15 +251,15 @@ const CastMatchCard = memo(function CastMatchCard({
     match.aggHomeBefore !== undefined && match.aggAwayBefore !== undefined;
 
   let statusLabel: string | null = null;
-  let statusClass = 'border-line-strong bg-panel/80 text-slate-300';
+  let statusClass = 'border-line bg-canvas text-slate-400';
   if (hasPens && phase === 'penalties') {
     statusLabel = 'PK 진행';
-    statusClass = 'border-slate-400/50 bg-slate-400/18 text-slate-200 animate-pulse';
+    statusClass = 'border-line-strong bg-white/[0.06] text-white animate-pulse';
   } else if (matchOver) {
     statusLabel = match.extraTime ? 'AET' : 'FT';
   } else if (match.extraTime && (phase === 'etBreak' || phase === 'extra')) {
     statusLabel = '연장전';
-    statusClass = 'border-amber-500/40 bg-amber-500/10 text-amber-200';
+    statusClass = 'border-line-strong bg-canvas text-slate-100';
   }
 
   const friendLabel = (clubId: string): string | null =>
@@ -271,12 +270,12 @@ const CastMatchCard = memo(function CastMatchCard({
   return (
     <div
       title={match.label}
-      className="relative overflow-hidden rounded-lg border border-line bg-raised px-3 py-2.5"
+      className="relative overflow-hidden rounded-md border border-line bg-raised px-3 py-2.5"
     >
       {liveHome + liveAway > 0 && (
         <span
           key={`flash-${liveHome}-${liveAway}`}
-          className="pointer-events-none absolute inset-0 rounded-lg border border-amber-400/70 bg-amber-400/10"
+          className="pointer-events-none absolute inset-0 rounded-md border border-white/60 bg-white/[0.06]"
           style={{
             opacity: 0,
             animation: 'mplCastCardFlash 1s ease-out 1',
@@ -284,14 +283,14 @@ const CastMatchCard = memo(function CastMatchCard({
         />
       )}
 
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="relative flex items-center justify-between gap-2 border-b border-line pb-1.5">
+        <span className="truncate text-[10px] font-semibold text-slate-500">
           {match.label}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {phase === 'final' && match.penalties && (
             <span
-              className="rounded-md border border-slate-400/40 bg-slate-400/12 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-slate-200"
+              className="hud-chip"
               style={{ animation: 'mplCastReveal 0.35s ease-out 1' }}
             >
               PK {match.penalties.home}–{match.penalties.away}
@@ -299,7 +298,7 @@ const CastMatchCard = memo(function CastMatchCard({
           )}
           {statusLabel !== null && (
             <span
-              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-black tracking-wider ${statusClass}`}
+              className={`whitespace-nowrap rounded border px-1.5 py-px text-[10px] font-bold ${statusClass}`}
             >
               {statusLabel}
             </span>
@@ -344,7 +343,7 @@ const CastMatchCard = memo(function CastMatchCard({
             </span>
           </div>
           {hasAgg && (
-            <div className="mt-1 whitespace-nowrap text-[10px] font-bold tabular-nums text-slate-400">
+            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold tabular-nums text-slate-500">
               합산 {(match.aggHomeBefore ?? 0) + liveHome} –{' '}
               {(match.aggAwayBefore ?? 0) + liveAway}
             </div>
@@ -778,39 +777,38 @@ function UclMulticastPopupBoardInner({
   const boardContent = (
     <div
       id={boardId}
-      className={`overflow-hidden border ${
+      className={`overflow-hidden ${
         inline
-          ? 'border-slate-400/45'
-          : 'modal-panel flex w-full max-w-3xl flex-col'
+          ? 'rounded-lg border border-line-strong'
+          : 'modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col'
       }`}
     >
       {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line px-3.5 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b border-line px-3.5 py-2.5 sm:px-4 sm:py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Star className="h-4 w-4 shrink-0 fill-current text-slate-200" />
-          <h2 className="truncate font-display text-sm sm:text-base font-bold tracking-wide text-white">
+          <h2 className="hud-title hud-title--gold truncate text-sm sm:text-[15px]">
             {cast.title}
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {soloControls?.statusPill && (
-            <span className="rounded-md border border-slate-400/35 bg-slate-400/12 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-slate-200">
+            <span className="hud-chip">
               {soloControls.statusPill}
             </span>
           )}
           <span
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-black tracking-widest ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${
               paused
-                ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                ? 'border-line-strong bg-white/[0.04] text-slate-300'
                 : running
                   ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
-                  : 'border-line-strong bg-panel/80 text-slate-500'
+                  : 'border-line text-slate-500'
             }`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 paused
-                  ? 'bg-amber-400'
+                  ? 'bg-slate-400'
                   : running
                     ? 'bg-rose-400'
                     : 'bg-slate-600'
@@ -824,12 +822,12 @@ function UclMulticastPopupBoardInner({
             {paused ? 'PAUSED' : 'LIVE'}
           </span>
           <span
-            className={`min-w-[3.25rem] rounded-md border px-2 py-0.5 text-center font-display text-xs sm:text-sm font-bold tabular-nums ${
+            className={`min-w-[3.25rem] whitespace-nowrap rounded border px-2 py-0.5 text-center font-display text-xs sm:text-sm font-bold tabular-nums ${
               phase === 'penalties'
-                ? 'border-slate-400/50 bg-slate-400/18 text-slate-200'
+                ? 'border-line-strong bg-white/[0.06] text-white'
                 : phase === 'etBreak' || phase === 'extra'
-                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                  : 'border-line-strong bg-canvas text-slate-100'
+                  ? 'border-line-strong bg-canvas text-white'
+                  : 'border-line bg-canvas text-slate-100'
             }`}
           >
             {clockLabel}
@@ -848,10 +846,10 @@ function UclMulticastPopupBoardInner({
               id="solo-ucl-cast-pause-btn"
               type="button"
               onClick={soloControls.onTogglePause}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition-colors cursor-pointer touch-manipulation ${
+              className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                 paused
-                  ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'border-amber-400/45 bg-amber-500/12 text-amber-200 hover:bg-amber-500/22'
+                  ? 'border-line-strong bg-hover text-white'
+                  : 'border-line-strong text-slate-200 hover:bg-hover hover:text-white'
               }`}
             >
               {paused ? (
@@ -867,7 +865,7 @@ function UclMulticastPopupBoardInner({
               )}
             </button>
 
-            <div className="inline-flex items-center rounded-lg border border-line bg-panel p-0.5 text-[10px]">
+            <div className="inline-flex items-center rounded-md border border-line p-0.5 text-[10px]">
               {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
                 const active = soloControls.speedMs === ms;
                 return (
@@ -875,10 +873,10 @@ function UclMulticastPopupBoardInner({
                     key={ms}
                     type="button"
                     onClick={() => soloControls.onChangeSpeedMs(ms)}
-                    className={`rounded-md px-2 py-1 font-bold tabular-nums transition-colors cursor-pointer touch-manipulation ${
+                    className={`min-h-7 whitespace-nowrap rounded px-2 py-1 font-bold tabular-nums transition-colors duration-150 cursor-pointer touch-manipulation ${
                       active
-                        ? 'border border-slate-400/50 bg-slate-400/20 text-slate-100'
-                        : 'border border-transparent text-slate-400 hover:text-slate-200'
+                        ? 'bg-hover text-white'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {ms / 1000}초
@@ -895,7 +893,7 @@ function UclMulticastPopupBoardInner({
                 type="button"
                 onClick={() => soloControls.onStopAndDirectPlay?.(currentProgress)}
                 title="현재 진행 중인 경기 스코어 그대로 2D 중계로 이어서 지휘합니다"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="btn-primary min-h-8 px-2.5 py-1.5 text-[11px] touch-manipulation"
               >
                 <Tv className="h-3 w-3" />
                 {soloControls.directPlayLabel ?? '2D 중계 이어하기'}
@@ -907,7 +905,7 @@ function UclMulticastPopupBoardInner({
                 type="button"
                 onClick={soloControls.onQuickSkip}
                 title="진행 중인 경기를 확정한 뒤 남은 라운드를 빠르게 스킵합니다"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-400/40 bg-slate-400/15 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-slate-400/25 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="btn-ghost min-h-8 px-2.5 py-1.5 text-[11px] touch-manipulation"
               >
                 <FastForward className="h-3 w-3" />
                 {soloControls.quickSkipLabel ?? '빠른 스킵'}
@@ -918,7 +916,7 @@ function UclMulticastPopupBoardInner({
               type="button"
               onClick={soloControls.onStopToDashboard}
               title="진행 중인 경기 결과를 확정하고 자동진행을 중단합니다"
-              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:border-rose-500/45 hover:text-rose-200 cursor-pointer touch-manipulation whitespace-nowrap"
+              className="btn-ghost min-h-8 px-2.5 py-1.5 text-[11px] text-slate-300 touch-manipulation"
             >
               <Square className="h-2.5 w-2.5 fill-current" />
               {soloControls.stopLabel ?? '확정 후 중단'}
@@ -932,7 +930,7 @@ function UclMulticastPopupBoardInner({
         className={
           inline
             ? ''
-            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden'
+            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y overflow-x-hidden'
         }
       >
         <div
@@ -957,8 +955,8 @@ function UclMulticastPopupBoardInner({
 
       {/* Ticker */}
       <div className="flex shrink-0 items-center gap-2.5 border-t border-line bg-canvas px-3.5 py-2">
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-          <Radio className="h-3 w-3" />
+        <span className="hud-chip shrink-0">
+          <Radio className="h-3 w-3 text-rose-400" />
           속보
         </span>
         <div className="min-w-0 flex-1 overflow-hidden">
@@ -968,7 +966,7 @@ function UclMulticastPopupBoardInner({
               className="truncate text-xs font-bold text-slate-100"
               style={{ animation: 'mplCastTickerIn 0.3s ease-out 1' }}
             >
-              <span className="tabular-nums text-amber-300">
+              <span className="tabular-nums text-slate-400">
                 {latestGoal.minute}&apos;
               </span>{' '}
               골 — {latestGoal.scorer} (
@@ -977,7 +975,7 @@ function UclMulticastPopupBoardInner({
               )
             </div>
           ) : (
-            <div className="truncate text-xs font-semibold text-slate-400">
+            <div className="truncate text-xs font-medium text-slate-500">
               {cast.title}
             </div>
           )}

@@ -1,4 +1,4 @@
-import { Award, Crown, Sparkles, Trophy, X } from 'lucide-react';
+import { Award, Crown, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { DynastySeasonNumber, TrophyCabinetItem } from '../../types/dynasty';
@@ -162,13 +162,10 @@ export function TrophyCabinetView({
   return (
     <div className="space-y-3 break-keep">
       {/* High-Visibility Top Summary Banner + Season Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-amber-400/35 bg-gradient-to-r from-[#1c150b] via-raised to-panel px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-panel px-3.5 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-amber-400/20 text-amber-300 shadow-sm shadow-amber-500/20">
-            <Trophy className="w-4 h-4" />
-          </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-black text-amber-100 truncate">
+            <div className="hud-title hud-title--gold text-xs sm:text-sm truncate">
               총 획득 트로피{' '}
               <span className="text-amber-300 tabular-nums">
                 {filteredItems.length}개
@@ -178,19 +175,19 @@ export function TrophyCabinetView({
                 <strong className="text-slate-200">{indCount}</strong>)
               </span>
             </div>
-            <div className="text-[10.5px] text-slate-400 truncate">
+            <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
               {clubName} 명예의 전당 · 트로피를 클릭해 수상 기록을 확인하세요
             </div>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-canvas p-1 text-[10.5px]">
+        <div className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5 text-[10.5px]">
           <button
             type="button"
             onClick={() => setSeasonFilter('all')}
-            className={`rounded-lg px-2.5 py-1 font-black transition cursor-pointer whitespace-nowrap ${
+            className={`min-h-[28px] rounded-md px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
               seasonFilter === 'all'
-                ? 'bg-amber-400 text-slate-950 shadow-sm'
+                ? 'bg-hover text-white'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -203,9 +200,9 @@ export function TrophyCabinetView({
                 key={sn}
                 type="button"
                 onClick={() => setSeasonFilter(sn)}
-                className={`rounded-lg px-2 py-1 font-black transition cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`min-h-[28px] rounded-md px-2 py-1 font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums ${
                   seasonFilter === sn
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    ? 'bg-hover text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -253,7 +250,7 @@ export function TrophyCabinetView({
           {/* ─── UPPER SHELF: MAJOR CLUB TROPHIES (League · Cup · UCL) ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-amber-300 uppercase">
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-amber-300">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
                 상단 선반 · 메이저 구단 트로피
               </span>
@@ -385,7 +382,7 @@ export function TrophyCabinetView({
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-slate-200 uppercase">
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-200">
                 <Award className="w-3.5 h-3.5 text-slate-300" />
                 하단 선반 · 개인상 트로피 (우리 팀 배출)
               </span>
@@ -495,7 +492,6 @@ export function TrophyCabinetView({
           {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
             <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/65 bg-gradient-to-r from-[#452f14] via-[#6b491c] to-[#452f14] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
-              <Sparkles className="w-3 h-3 text-amber-300" />
               <span>{clubName} · TROPHY ROOM</span>
             </div>
           </div>
@@ -504,21 +500,21 @@ export function TrophyCabinetView({
 
       {/* Selected Trophy Detail Plaque Card */}
       {selectedItem ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/50 bg-gradient-to-r from-[#1d160c] via-raised to-panel px-3.5 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-panel px-3.5 py-2.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-500/15 shadow-inner">
+            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md bg-canvas">
               <PixelTrophySvg variant={selectedItem.variant} size={34} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 whitespace-nowrap">
+                <span className="hud-chip">
                   시즌 {selectedItem.seasonNumber}
                 </span>
-                <span className="text-xs sm:text-sm font-black text-white truncate">
+                <span className="min-w-0 text-xs sm:text-sm font-extrabold text-white truncate">
                   {selectedItem.title}
                 </span>
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-200">
+              <div className="mt-0.5 text-[11px] text-slate-200 break-keep">
                 수상:{' '}
                 <strong className="text-amber-200">
                   {selectedItem.recipientName}
@@ -529,7 +525,7 @@ export function TrophyCabinetView({
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-center text-[11px] text-slate-400">
+        <div className="empty-state">
           아직 진열된 트로피가 없습니다. 시즌 1·2·3을 진행하며 우승과 개인상으로 보관함을 채워 보세요!
         </div>
       )}
@@ -568,16 +564,15 @@ export function TrophyCabinetModal({
         role="dialog"
         aria-modal="true"
         aria-label="구단 트로피 보관함"
-        className="modal-panel modal-panel--gold flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
+        className="modal-panel modal-panel--gold flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
+        <div className="modal-header shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
-            <h2 className="text-sm sm:text-base font-black text-white truncate">
+            <h2 className="modal-title modal-title--gold truncate">
               구단 트로피 보관함
             </h2>
-            <span className="rounded bg-amber-500/15 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-black text-amber-200 tabular-nums whitespace-nowrap">
+            <span className="hud-chip shrink-0">
               {items.length}개 보유
             </span>
           </div>
@@ -591,7 +586,7 @@ export function TrophyCabinetModal({
           </button>
         </div>
 
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-4">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4">
           <TrophyCabinetView
             clubName={clubName}
             leagueId={leagueId}

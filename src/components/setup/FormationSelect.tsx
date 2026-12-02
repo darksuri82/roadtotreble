@@ -1,11 +1,4 @@
-import {
-  ArrowRight,
-  Check,
-  Compass,
-  Filter,
-  Shield,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { LEAGUES } from '../../engine/dataLoader';
@@ -60,10 +53,8 @@ export function FormationSelect() {
       {/* Header + Compact Active Club/Manager Profile Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold tracking-[0.2em] text-emerald-400 uppercase">
-            STEP 1 · DRAFT POOL, FORMATION &amp; TACTIC
-          </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
+          <p className="hud-eyebrow">STEP 1</p>
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white break-keep">
             드래프트 풀 · 포메이션 · 전술 선택
           </h1>
         </div>
@@ -71,9 +62,8 @@ export function FormationSelect() {
         <div className="flex flex-wrap items-center gap-2">
           <ActiveProfileChip />
           {activeTrait && (
-            <div className="rounded-lg border border-amber-400/40 bg-amber-950/20 px-3 py-1.5 text-xs">
-              <div className="flex items-center gap-1.5 font-extrabold text-amber-300 whitespace-nowrap">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <div className="rounded-lg border border-line bg-panel px-3 py-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-extrabold text-slate-200 whitespace-nowrap">
                 {activeTrait.name}
               </div>
             </div>
@@ -85,11 +75,10 @@ export function FormationSelect() {
         {/* Left: Draft League Pool Filter + Default Tactic */}
         <div className="lg:col-span-4 space-y-4">
           {/* Draft & Transfer League Pool Checkboxes */}
-          <section className="rounded-lg border border-line bg-raised p-4 sm:p-5 shadow-xl space-y-3">
+          <section className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Filter className="w-4 h-4 text-emerald-400 shrink-0" />
-                <h2 className="text-sm font-extrabold text-white truncate">
+                <h2 className="hud-title text-sm truncate">
                   드래프트 선수 풀 리그 선택
                 </h2>
                 <InfoHelpButton
@@ -109,7 +98,7 @@ export function FormationSelect() {
                   onClick={() =>
                     setDraftLeaguePool(LEAGUE_POOL_OPTIONS.map((l) => l.id))
                   }
-                  className="text-[11px] font-bold text-emerald-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[28px] text-[11px] font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   전체 선택
                 </button>
@@ -124,8 +113,8 @@ export function FormationSelect() {
                     key={lg.id}
                     className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors cursor-pointer ${
                       checked
-                        ? 'border-emerald-500/45 bg-emerald-500/10 text-white'
-                        : 'border-line bg-canvas/60 text-slate-400 hover:border-line-strong'
+                        ? 'border-emerald-500/50 bg-emerald-500/[0.07] text-white'
+                        : 'border-line bg-canvas text-slate-400 hover:border-line-strong'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -168,10 +157,10 @@ export function FormationSelect() {
               {canStart && !isFullFiveLeagueDraftPool(selectedLeagues) && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-500/50 bg-rose-500/12 px-3 py-2 text-[11px] font-bold text-rose-400 leading-relaxed break-keep"
+                  className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-[11px] font-semibold text-rose-300 leading-relaxed break-keep"
                 >
                   ⚠️ 5대 리그 드래프트 풀을 모두 체크하지 않으면 공정성을 위해 개인 명예의 전당·왕조 아카이브만 가능하며,{' '}
-                  <span className="text-rose-300 underline underline-offset-2">
+                  <span className="text-rose-200 underline underline-offset-2">
                     글로벌 단일·왕조 랭킹 제출은 불가
                   </span>
                   합니다.
@@ -181,10 +170,9 @@ export function FormationSelect() {
           </section>
 
           {/* 5 Default Tactics */}
-          <section className="rounded-lg border border-line bg-raised p-4 sm:p-5 shadow-xl">
+          <section className="rounded-lg border border-line bg-panel p-4 sm:p-5">
             <div className="mb-3 flex items-center gap-2">
-              <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
-              <h2 className="text-sm font-extrabold text-white">
+              <h2 className="hud-title text-sm">
                 기본 팀 전술 (5종)
               </h2>
             </div>
@@ -198,10 +186,10 @@ export function FormationSelect() {
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`w-full rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                    className={`w-full rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-950/25'
-                        : 'border-line bg-canvas/60 hover:border-slate-600'
+                        ? 'border-emerald-500 bg-emerald-500/[0.07]'
+                        : 'border-line bg-canvas hover:border-line-strong'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -210,12 +198,12 @@ export function FormationSelect() {
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         {isManagerSynergy && (
-                          <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300 border border-amber-400/40 whitespace-nowrap">
+                          <span className="hud-chip">
                             감독 추천
                           </span>
                         )}
                         {isSelected && (
-                          <span className="rounded bg-emerald-400 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950 whitespace-nowrap">
+                          <span className="rounded border border-emerald-500/45 px-1.5 py-px text-[10px] font-extrabold text-emerald-300 whitespace-nowrap">
                             선택됨
                           </span>
                         )}
@@ -233,12 +221,11 @@ export function FormationSelect() {
         </div>
 
         {/* Right: 10 Formations Grid */}
-        <section className="lg:col-span-8 flex flex-col justify-between rounded-lg border border-line bg-raised p-4 sm:p-5 shadow-xl">
+        <section className="lg:col-span-8 flex flex-col justify-between rounded-lg border border-line bg-panel p-4 sm:p-5">
           <div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
-                <h2 className="text-base font-extrabold text-white">
+                <h2 className="hud-title text-base">
                   10종 포메이션 선택 (포백 4종 · 쓰리백 6종)
                 </h2>
               </div>
@@ -255,10 +242,10 @@ export function FormationSelect() {
                     key={fmt.id}
                     type="button"
                     onClick={() => changeFormation(fmt.id)}
-                    className={`flex flex-col rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                    className={`flex flex-col rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-950/25 shadow-[0_0_24px_rgba(16,185,129,0.14)]'
-                        : 'border-line bg-canvas/60 hover:border-slate-600'
+                        ? 'border-emerald-500 bg-emerald-500/[0.07]'
+                        : 'border-line bg-canvas hover:border-line-strong'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -270,7 +257,7 @@ export function FormationSelect() {
                               ? '3-5-2 DM'
                               : fmt.id}
                         </span>
-                        <span className="ml-1.5 text-[10px] font-semibold text-emerald-300">
+                        <span className="ml-1.5 text-[10px] font-semibold text-slate-400">
                           {fmt.shortTag}
                         </span>
                       </div>
@@ -282,7 +269,7 @@ export function FormationSelect() {
                     </div>
 
                     {/* Mini Pitch */}
-                    <div className="pitch-surface relative my-2.5 aspect-[4/3.8] w-full overflow-hidden rounded-lg border border-emerald-500/20">
+                    <div className="pitch-surface relative my-2.5 aspect-[4/3.8] w-full overflow-hidden rounded-md border border-line">
                       <svg
                         viewBox="0 0 100 100"
                         className="h-full w-full"
@@ -349,7 +336,7 @@ export function FormationSelect() {
           </div>
 
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-line pt-4">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-400 break-keep">
               {canStart
                 ? `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`
                 : '드래프트 선수 풀 리그를 최소 1개 이상 체크하세요.'}
@@ -359,9 +346,9 @@ export function FormationSelect() {
               type="button"
               disabled={!canStart}
               onClick={handleNext}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-500 px-7 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="btn-primary w-full sm:w-auto gap-2 px-6 py-3 text-sm transition-colors duration-150"
             >
-              <span>다음 단계: 감독 특성 선택 ({state.formation})</span>
+              <span className="min-w-0 truncate">다음 단계: 감독 특성 선택 ({state.formation})</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>

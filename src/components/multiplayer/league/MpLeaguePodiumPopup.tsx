@@ -225,7 +225,7 @@ function NameAndScore({
       {rankLabel && (
         <div className="text-[10px] font-bold text-slate-500">{rankLabel}</div>
       )}
-      <div className="font-mono text-[11px] font-bold text-slate-300">
+      <div className="font-mono text-[11px] font-bold tabular-nums text-slate-300">
         {row.total.toLocaleString()}
       </div>
     </div>
@@ -235,7 +235,7 @@ function NameAndScore({
 const STEP_STYLE: Record<1 | 2 | 3, { height: string; border: string; text: string }> = {
   1: { height: 'h-24', border: 'border-t-amber-400', text: 'text-amber-300' },
   2: { height: 'h-16', border: 'border-t-slate-300', text: 'text-slate-300' },
-  3: { height: 'h-10', border: 'border-t-orange-700', text: 'text-orange-400' },
+  3: { height: 'h-10', border: 'border-t-slate-500', text: 'text-slate-400' },
 };
 
 function PodiumColumn({
@@ -280,9 +280,9 @@ function PodiumColumn({
         {place === 3 && <TearOverlay avatarSize={size} />}
       </div>
       <div
-        className={`flex w-full items-center justify-center rounded-t-md border border-t-4 border-line bg-raised ${step.height} ${step.border}`}
+        className={`flex w-full items-center justify-center rounded-t-md border border-t-[3px] border-line bg-raised ${step.height} ${step.border}`}
       >
-        <span className={`font-mono text-2xl font-black ${step.text}`}>
+        <span className={`font-mono text-2xl font-black tabular-nums ${step.text}`}>
           {place}
         </span>
       </div>
@@ -368,9 +368,9 @@ export function MpLeaguePodiumPopup({
     >
       <ModalBodyLock />
       <style>{PODIUM_KEYFRAMES}</style>
-      <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden border">
-        <div className="flex shrink-0 items-center justify-between border-b border-line bg-canvas px-4 py-3">
-          <h3 className="text-sm font-extrabold text-white">최종 시상식</h3>
+      <div className="modal-panel modal-panel--gold flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
+        <div className="modal-header sheen-sweep shrink-0">
+          <h3 className="modal-title modal-title--gold">최종 시상식</h3>
           <button
             type="button"
             onClick={onClose}

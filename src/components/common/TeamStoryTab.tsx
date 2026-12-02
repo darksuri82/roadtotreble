@@ -35,7 +35,7 @@ export function TeamIntroBanner({
         compact ? 'px-3 py-2.5 text-[11px]' : 'px-4 py-3 text-xs sm:text-[13px]'
       } text-slate-200 leading-relaxed break-keep ${className}`}
     >
-      <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
+      <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
       <p className="min-w-0 flex-1">{intro}</p>
     </div>
   );
@@ -62,7 +62,7 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
     case 'setback':
       return {
         icon: <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />,
-        badgeCls: 'border-amber-500/40 bg-amber-950/50 text-amber-200',
+        badgeCls: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
         dotCls: 'bg-amber-400',
       };
     case 'turning_point':
@@ -104,9 +104,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
       };
     case 'best_match':
       return {
-        icon: <Sparkles className="h-3.5 w-3.5 text-cyan-300" />,
-        badgeCls: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
-        dotCls: 'bg-cyan-400',
+        icon: <Sparkles className="h-3.5 w-3.5 text-slate-200" />,
+        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+        dotCls: 'bg-slate-200',
       };
     case 'epilogue':
       return {
@@ -118,9 +118,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
     case 'ace':
     default:
       return {
-        icon: <Award className="h-3.5 w-3.5 text-violet-300" />,
-        badgeCls: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
-        dotCls: 'bg-violet-400',
+        icon: <Award className="h-3.5 w-3.5 text-amber-300" />,
+        badgeCls: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
+        dotCls: 'bg-amber-400',
       };
   }
 }
@@ -144,17 +144,17 @@ export function TeamStoryTab({
       {showIntroBanner && <TeamIntroBanner intro={story.intro} />}
 
       {story.highlights.length === 0 ? (
-        <div className="rounded-lg border border-line bg-panel p-5 text-center text-xs text-slate-400">
+        <div className="empty-state">
           {clubName ? `${clubName}의 ` : ''}주요 시즌 기록이 아직 집계되지 않았습니다.
         </div>
       ) : (
-        <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-raised">
+        <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-line-strong">
           {story.highlights.map((item, idx) => {
             const st = getHighlightStyle(item.kind);
             return (
               <div
                 key={`${item.kind}-${idx}`}
-                className="relative rounded-lg border border-line bg-panel px-3.5 py-3 transition-colors hover:border-line-strong"
+                className="relative rounded-lg border border-line bg-panel px-3.5 py-3"
               >
                 <span
                   className={`absolute -left-[14.5px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-line ${st.dotCls}`}
@@ -163,7 +163,7 @@ export function TeamStoryTab({
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {item.period && (
-                      <span className="rounded-md border border-line-strong bg-canvas/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 whitespace-nowrap tabular-nums">
+                      <span className="hud-chip font-mono">
                         {item.period}
                       </span>
                     )}
@@ -175,7 +175,7 @@ export function TeamStoryTab({
                     </span>
                   </div>
                   {item.metric && (
-                    <span className="rounded-md border border-line-strong bg-panel/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap tabular-nums">
+                    <span className="hud-chip font-mono">
                       {item.metric}
                     </span>
                   )}

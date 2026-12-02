@@ -1,4 +1,4 @@
-import { Sparkles, Trophy, X } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { DomesticCupState } from '../../types/cup';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
@@ -60,39 +60,32 @@ export function CupChampionModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="modal-panel modal-panel--gold modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden border bg-gradient-to-b from-hover via-raised to-panel p-6 text-center sm:p-8">
+      <div className="modal-panel modal-panel--gold modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 text-center sm:p-8">
         <button
           type="button"
           onClick={onClose}
-          className="modal-close absolute right-4 top-4"
+          className="modal-close absolute right-3 top-3 z-10"
           aria-label="닫기"
         >
           <X className="h-4 w-4" />
         </button>
 
-        {/* Subtle radial glow */}
-        <div
-          className="pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full opacity-25 blur-3xl"
-          style={{ backgroundColor: '#f59e0b' }}
-        />
-
-        <div className="relative">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            CHAMPIONS · 트로피 획득
+        <div className="stagger-in relative">
+          <div className="text-[11px] font-bold text-amber-300">
+            트로피 획득
           </div>
 
-          <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <h2 className="font-display mt-2 break-keep text-3xl font-bold tracking-tight text-white sm:text-4xl">
             {cup.meta.koreanName} 우승!
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 break-keep text-xs text-slate-400">
             {cup.meta.name} · 구단 역사에 빛나는 자국 컵 정상에 올랐습니다
           </p>
 
           {/* Center Pixel Trophy + Manager Avatar Showcase */}
-          <div className="mt-6 flex items-end justify-center gap-5">
+          <div className="mt-6 flex items-end justify-center gap-3 sm:gap-5">
             <div className="flex flex-col items-center">
-              <div className="rounded-lg border border-line-strong bg-panel/70 p-2.5">
+              <div className="rounded-lg border border-line bg-canvas p-2.5">
                 <PixelManagerAvatar
                   avatar={managerAvatar}
                   clubPrimaryColor={userClub.primaryColor}
@@ -100,19 +93,19 @@ export function CupChampionModal({
                   size={64}
                 />
               </div>
-              <span className="mt-1.5 text-[11px] font-bold text-slate-300">
+              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
                 {managerName} 감독
               </span>
             </div>
 
             <div className="relative flex flex-col items-center">
-              <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-6 py-4 shadow-lg shadow-amber-500/10">
+              <div className="sheen-sweep rounded-lg border border-amber-400/30 bg-amber-500/10 px-5 py-4 sm:px-6">
                 <PixelTrophySvg variant={trophyVariant} size={96} animate />
               </div>
             </div>
 
             <div className="flex flex-col items-center">
-              <div className="flex h-[94px] w-[84px] items-center justify-center rounded-lg border border-line-strong bg-panel/70 p-2.5">
+              <div className="flex h-[94px] w-[84px] items-center justify-center rounded-lg border border-line bg-canvas p-2.5">
                 <JerseySvg
                   primaryColor={userClub.primaryColor}
                   secondaryColor={userClub.secondaryColor}
@@ -121,7 +114,7 @@ export function CupChampionModal({
                   size={56}
                 />
               </div>
-              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-emerald-300">
+              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-white">
                 {userClub.name}
               </span>
             </div>
@@ -129,16 +122,18 @@ export function CupChampionModal({
 
           {/* Final Match Recap */}
           {oppClub && finalScoreText && (
-            <div className="mt-6 rounded-lg border border-line bg-panel/75 px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="mt-6 border-y border-line px-2 py-3">
+              <div className="text-[11px] font-semibold text-slate-500">
                 결승전 최종 스코어
               </div>
-              <div className="mt-1 flex items-center justify-center gap-2 text-sm font-bold text-white">
-                <span className="text-emerald-300">{userClub.shortName}</span>
-                <span className="font-display text-lg text-amber-300">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-sm font-bold text-white">
+                <span className="whitespace-nowrap">{userClub.shortName}</span>
+                <span className="font-display whitespace-nowrap text-lg tabular-nums text-amber-300">
                   {finalScoreText}
                 </span>
-                <span className="text-slate-300">{oppClub.name}</span>
+                <span className="min-w-0 truncate font-semibold text-slate-400">
+                  {oppClub.name}
+                </span>
               </div>
             </div>
           )}
@@ -146,7 +141,7 @@ export function CupChampionModal({
           <button
             type="button"
             onClick={onClose}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition-colors duration-150 hover:bg-amber-300"
           >
             <Trophy className="h-4 w-4" />
             우승 트로피 들어올리기

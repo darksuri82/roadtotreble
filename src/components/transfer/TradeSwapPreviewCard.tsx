@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { Eye, EyeOff, RotateCcw } from 'lucide-react';
 import type { TradeSwapPreviewResult } from '../../engine/chemistryEngine';
 import { formatPlayerRecordName } from '../../types/player';
 
@@ -39,16 +39,13 @@ export function TradeSwapPreviewCard({
   return (
     <div
       data-testid="trade-swap-preview-card"
-      className="rounded-lg border border-emerald-500/40 bg-panel px-3 py-2.5 space-y-2 break-keep"
+      className="rounded-lg border border-line-strong bg-panel px-3 py-2.5 space-y-2 break-keep"
     >
       {/* Top Row: Title + Quick Pitch Toggle & Revert */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
-            <ArrowLeftRight className="h-3 w-3 shrink-0" />
-            가상 교체 프리뷰
-          </span>
-          <span className="text-[10.5px] font-bold text-slate-300 whitespace-nowrap tabular-nums">
+          <span className="hud-title text-[11.5px] whitespace-nowrap">가상 교체 프리뷰</span>
+          <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap tabular-nums">
             연결선 {preview.totalLinesBefore}→{preview.totalLinesAfter}선 (
             <strong className={deltaTone(preview.totalLinesDelta)}>
               {formatSigned(preview.totalLinesDelta)}
@@ -61,10 +58,10 @@ export function TradeSwapPreviewCard({
           <button
             type="button"
             onClick={onToggleShowOnPitch}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition cursor-pointer whitespace-nowrap touch-manipulation ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap touch-manipulation ${
               showOnPitch
-                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                : 'border-line-strong bg-panel text-slate-300 hover:border-slate-500 hover:text-white'
+                ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15'
+                : 'border-line-strong bg-transparent text-slate-300 hover:bg-hover hover:text-white'
             }`}
           >
             {showOnPitch ? (
@@ -82,7 +79,7 @@ export function TradeSwapPreviewCard({
           <button
             type="button"
             onClick={onResetPreview}
-            className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/50 hover:text-rose-200 transition cursor-pointer whitespace-nowrap touch-manipulation"
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line-strong bg-transparent px-2 py-1 text-[10px] font-bold text-slate-300 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap touch-manipulation"
           >
             <RotateCcw className="h-3 w-3 shrink-0" />
             원복
@@ -91,9 +88,9 @@ export function TradeSwapPreviewCard({
       </div>
 
       {/* Key Team Metric Deltas (Before -> After) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 text-[10.5px] tabular-nums">
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">팀 케미</div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-md border border-line bg-line text-[10.5px] tabular-nums">
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">팀 케미</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.beforeChemistry.total}→{preview.afterChemistry.total}{' '}
             <span className={deltaTone(preview.chemDelta)}>
@@ -102,8 +99,8 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">감독 궁합</div>
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">감독 궁합</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.managerFitBefore}→{preview.managerFitAfter}
             {preview.managerFitTarget > 0 ? `/${preview.managerFitTarget}` : ''}{' '}
@@ -113,8 +110,8 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">실효 OVR</div>
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">실효 OVR</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.beforeEffectiveAvgOvr.toFixed(1)}→
             {preview.afterEffectiveAvgOvr.toFixed(1)}{' '}
@@ -124,8 +121,8 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">ATT</div>
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">ATT</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.beforeRatings.effectiveAtt.toFixed(1)}→
             {preview.afterRatings.effectiveAtt.toFixed(1)}{' '}
@@ -135,8 +132,8 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">MID</div>
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">MID</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.beforeRatings.effectiveMid.toFixed(1)}→
             {preview.afterRatings.effectiveMid.toFixed(1)}{' '}
@@ -146,8 +143,8 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel px-2 py-1.5">
-          <div className="text-[9.5px] text-slate-400 whitespace-nowrap">DEF</div>
+        <div className="bg-canvas px-2 py-1.5">
+          <div className="text-[9.5px] text-slate-500 whitespace-nowrap">DEF</div>
           <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
             {preview.beforeRatings.effectiveDef.toFixed(1)}→
             {preview.afterRatings.effectiveDef.toFixed(1)}{' '}
@@ -163,12 +160,12 @@ export function TradeSwapPreviewCard({
         {preview.swapPairs.map((pair) => {
           const fit = pair.inPositionFit;
           const fitCls = !fit
-            ? 'border-line-strong bg-panel text-slate-300'
+            ? 'border-line bg-transparent text-slate-400'
             : fit.penalty === 0
-              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
+              ? 'border-emerald-500/40 bg-transparent text-emerald-300'
               : fit.penalty >= -3
-                ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
-                : 'border-rose-500/45 bg-rose-500/15 text-rose-200';
+                ? 'border-amber-400/40 bg-transparent text-amber-300'
+                : 'border-rose-500/45 bg-transparent text-rose-300';
           const fitLabel = !fit
             ? '벤치'
             : fit.penalty === 0
@@ -182,16 +179,16 @@ export function TradeSwapPreviewCard({
           return (
             <div
               key={pair.slotKey}
-              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-canvas/75 px-2 py-1"
+              className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-md bg-canvas px-2 py-1"
             >
-              <span className="rounded bg-raised px-1 py-px text-[9px] font-bold text-slate-200 whitespace-nowrap">
+              <span className="hud-chip text-[9px]">
                 {pair.slotLabel}
               </span>
-              <span className="font-bold text-rose-300/90 line-through whitespace-nowrap">
+              <span className="font-bold text-slate-500 line-through whitespace-nowrap">
                 {formatPlayerRecordName(pair.outPlayer)}
               </span>
               <span className="text-slate-500">→</span>
-              <span className="font-extrabold text-emerald-200 whitespace-nowrap">
+              <span className="font-extrabold text-white whitespace-nowrap">
                 {formatPlayerRecordName(pair.inPlayer)} ({pair.inPlayer.ovr})
               </span>
               <span
@@ -208,8 +205,8 @@ export function TradeSwapPreviewCard({
               <span
                 className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap ${
                   pair.inManagerMatch
-                    ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                    : 'border-line-strong bg-panel text-slate-400'
+                    ? 'border-line-strong bg-white/[0.04] text-slate-100'
+                    : 'border-line bg-transparent text-slate-500'
                 }`}
               >
                 {pair.inManagerMatch ? '★ 감독 궁합' : '감독 미일치'}
@@ -219,9 +216,9 @@ export function TradeSwapPreviewCard({
         })}
 
         {hasCashChange && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-2 py-1 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 rounded-md bg-canvas px-2 py-1 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
             잔액 €{preview.cashBeforeM}M → €{preview.cashAfterM}M (
-            <span className="text-amber-300">€{preview.cashDeltaM}M</span>)
+            <span className="text-rose-300">€{preview.cashDeltaM}M</span>)
           </span>
         )}
       </div>

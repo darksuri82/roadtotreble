@@ -6,7 +6,6 @@ import {
   Coins,
   Dumbbell,
   Flame,
-  Sparkles,
   Star,
   XCircle,
 } from 'lucide-react';
@@ -32,12 +31,11 @@ export function StoryChecklistTracker() {
   return (
     <section
       id="story-checklist-tracker"
-      className="rounded-lg border border-line-strong bg-panel px-3 py-2 sm:px-4 sm:py-2.5"
+      className="rounded-lg border border-line bg-panel px-3 py-2 sm:px-4 sm:py-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap shrink-0">
-            <Sparkles className="h-2.5 w-2.5" />
+          <span className="hud-eyebrow font-mono text-amber-300/80 whitespace-nowrap shrink-0">
             STORY {state.storyMode.seasonLabel}
           </span>
           <span className="truncate text-xs sm:text-[13px] font-extrabold text-white">
@@ -64,30 +62,30 @@ export function StoryChecklistTracker() {
         <div className="flex flex-wrap items-center gap-1.5 shrink-0 tabular-nums">
           <span
             title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-400/35 bg-slate-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap"
+            className="hud-chip font-mono"
           >
-            <Dumbbell className="h-3 w-3 shrink-0" />
+            <Dumbbell className="h-3 w-3 shrink-0 text-slate-400" />
             {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
           </span>
           {premonitionCount > 0 && (
-            <span className="inline-flex items-center rounded-md border border-violet-400/50 bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 whitespace-nowrap">
+            <span className="inline-flex items-center rounded border border-violet-400/40 bg-violet-500/10 px-1.5 py-px text-[10px] font-bold leading-[1.4] text-cyan-200 whitespace-nowrap">
               ⚡꿈틀 {premonitionCount}
             </span>
           )}
           {awakenedCount > 0 && (
-            <span className="inline-flex items-center gap-0.5 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-rose-200 whitespace-nowrap">
+            <span className="inline-flex items-center gap-0.5 rounded border border-orange-500/35 bg-orange-500/10 px-1.5 py-px font-mono text-[10px] font-bold leading-[1.4] text-orange-200 whitespace-nowrap">
               <Flame className="h-3 w-3 text-orange-400 shrink-0" />
               {awakenedCount}
             </span>
           )}
-          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-            <Coins className="h-3 w-3 shrink-0" />
+          <span className="hud-chip font-mono">
+            <Coins className="h-3 w-3 shrink-0 text-slate-400" />
             €{cashM}M
           </span>
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10.5px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+            className="btn-ghost min-h-8 gap-1 px-2 text-[10.5px] text-slate-300 hover:text-white tabular-nums"
           >
             미션 {storyChecklist.starsEarned}/3
             {expanded ? (
@@ -100,19 +98,19 @@ export function StoryChecklistTracker() {
       </div>
 
       {expanded && (
-        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        <div className="mt-2 grid grid-cols-1 divide-y divide-line border-t border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {storyChecklist.items.map((item) => {
             const isOk = item.status === 'achieved';
             const isFail = item.status === 'failed';
             return (
               <div
                 key={item.id}
-                className={`flex min-w-0 items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
+                className={`flex min-w-0 items-start gap-1.5 py-1.5 text-[11px] leading-snug sm:px-3 sm:pt-2 sm:pb-0.5 sm:first:pl-0 sm:last:pr-0 ${
                   isOk
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+                    ? 'text-white'
                     : isFail
-                      ? 'border-rose-500/35 bg-rose-500/10 text-rose-200/85'
-                      : 'border-line bg-canvas text-slate-200'
+                      ? 'text-slate-500'
+                      : 'text-slate-300'
                 }`}
               >
                 {isOk ? (
@@ -120,7 +118,7 @@ export function StoryChecklistTracker() {
                 ) : isFail ? (
                   <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                 ) : (
-                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/75" />
+                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="font-bold truncate">

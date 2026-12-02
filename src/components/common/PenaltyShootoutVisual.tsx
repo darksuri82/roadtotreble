@@ -248,8 +248,8 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-slate-400/30 bg-canvas ${
-        isBroadcast ? 'p-3.5 sm:p-4 space-y-3 shadow-2xl' : 'mt-2 p-2.5 space-y-2'
+      className={`overflow-hidden rounded-lg border border-line bg-canvas ${
+        isBroadcast ? 'p-3.5 sm:p-4 space-y-3' : 'mt-2 p-2.5 space-y-2'
       }`}
     >
       <style>{PK_ANIM_CSS}</style>
@@ -259,7 +259,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-200" />
           <span
-            className={`font-black tracking-wider uppercase text-slate-200 ${
+            className={`font-extrabold text-slate-200 whitespace-nowrap ${
               isBroadcast ? 'text-xs' : 'text-[10px]'
             }`}
           >

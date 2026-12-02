@@ -24,7 +24,7 @@ export function CashSweetenerControl({
 
   if (maxCash <= 0) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-canvas px-3 py-2 text-[11px] text-slate-400">
+      <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-canvas px-3 py-2 text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
           <Coins className="w-3.5 h-3.5 text-slate-500" />
           보유 이적 자금 €0M
@@ -46,10 +46,10 @@ export function CashSweetenerControl({
   };
 
   return (
-    <div className="rounded-lg border border-emerald-500/25 bg-panel p-2.5 space-y-2">
+    <div className="rounded-md border border-line bg-panel p-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <Coins className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="text-[11px] font-bold text-slate-200 whitespace-nowrap">
             현금 얹기
           </span>
@@ -59,11 +59,11 @@ export function CashSweetenerControl({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-black tabular-nums text-emerald-300 whitespace-nowrap">
+          <span className="text-xs font-black tabular-nums text-white whitespace-nowrap">
             +€{safeVal}M
           </span>
           {safeVal > 0 && (
-            <span className="rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-emerald-200 whitespace-nowrap">
+            <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-emerald-300 whitespace-nowrap">
               {mode === 'trade'
                 ? `+${tpBonus.toFixed(1)} TP`
                 : `성공률 +${legendPctBonus}%p`}
@@ -77,7 +77,7 @@ export function CashSweetenerControl({
           type="button"
           disabled={disabled || safeVal <= 0}
           onClick={() => setClamped(safeVal - 5)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 disabled:opacity-40 transition"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
           aria-label="5M 감소"
         >
           <Minus className="w-3 h-3" />
@@ -91,7 +91,7 @@ export function CashSweetenerControl({
           value={safeVal}
           disabled={disabled}
           onChange={(e) => setClamped(Number(e.target.value))}
-          className="flex-1 h-1.5 accent-emerald-400 cursor-pointer disabled:opacity-40"
+          className="min-w-0 flex-1 h-1.5 accent-emerald-400 cursor-pointer disabled:opacity-40"
           aria-label="현금 추가 제안 금액"
         />
 
@@ -99,7 +99,7 @@ export function CashSweetenerControl({
           type="button"
           disabled={disabled || safeVal >= maxCash}
           onClick={() => setClamped(safeVal + 5)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 disabled:opacity-40 transition"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150"
           aria-label="5M 증가"
         >
           <Plus className="w-3 h-3" />
@@ -110,7 +110,7 @@ export function CashSweetenerControl({
             type="button"
             disabled={disabled}
             onClick={() => setClamped(0)}
-            className="flex h-7 px-2 shrink-0 items-center justify-center gap-1 rounded-md border border-white/10 bg-white/5 text-[10px] font-bold text-slate-300 hover:bg-white/10 disabled:opacity-40 transition whitespace-nowrap"
+            className="flex h-8 px-2 shrink-0 items-center justify-center gap-1 rounded-md border border-line-strong text-[10px] font-bold text-slate-300 hover:bg-hover hover:text-white disabled:opacity-40 transition-colors duration-150 whitespace-nowrap"
             title="현금 초기화"
           >
             <RotateCcw className="w-2.5 h-2.5" />
