@@ -11,11 +11,9 @@ import {
   Lock,
   Send,
   ShieldAlert,
-  SlidersHorizontal,
   Sparkles,
   X,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../../data/formations';

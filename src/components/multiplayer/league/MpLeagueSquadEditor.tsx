@@ -276,7 +276,7 @@ export function MpLeagueSquadEditor({
           <button
             type="button"
             onClick={() => setActiveTab('pitch')}
-            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               activeTab === 'pitch'
                 ? 'border-emerald-400 text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -287,7 +287,7 @@ export function MpLeagueSquadEditor({
           <button
             type="button"
             onClick={() => setActiveTab('training')}
-            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               activeTab === 'training'
                 ? 'border-emerald-400 text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'

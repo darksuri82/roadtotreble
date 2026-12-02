@@ -138,9 +138,7 @@ export function MpLeagueDuelResultPopup({
               className={`modal-title ${
                 iWon ? 'modal-title--gold' : iLost ? 'modal-title--crimson' : 'modal-title--mono'
               }`}
-            >
-              최종 결과
-            </h3>
+            >최종 결과</h3>
             {iWon && (
               <span className="rounded border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-black text-amber-300 whitespace-nowrap">
                 우승

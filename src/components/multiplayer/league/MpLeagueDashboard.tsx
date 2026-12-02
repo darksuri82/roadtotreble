@@ -1954,7 +1954,7 @@ export function MpLeagueDashboard({
               key={sec.id}
               type="button"
               onClick={() => setMobileSection(sec.id)}
-              className={`-mb-px min-w-0 truncate border-b-2 px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+              className={`min-w-0 truncate border-b-2 px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                 active
                   ? 'border-emerald-400 text-white'
                   : 'border-transparent text-slate-400'
@@ -2194,7 +2194,7 @@ export function MpLeagueDashboard({
                 key={t.id}
                 type="button"
                 onClick={() => setTabChoice(t.id)}
-                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 border-b-2 px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === t.id
                     ? 'border-emerald-400 text-white'
                     : 'border-transparent text-slate-400 hover:text-slate-200'

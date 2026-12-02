@@ -510,7 +510,7 @@ function LeagueRecordsTab({
                 key={id}
                 type="button"
                 onClick={() => setRankTab(id)}
-                className={`-mb-px border-b-2 py-2 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                className={`border-b-2 py-2 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
                   rankTab === id
                     ? 'border-emerald-400 text-white'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1416,7 +1416,7 @@ export function MpLeagueSeasonSummary({
               key={id}
               type="button"
               onClick={() => setMainTab(id)}
-              className={`-mb-px inline-flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 sm:px-4 py-2.5 text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 sm:px-4 py-2.5 text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 mainTab === id
                   ? 'border-emerald-400 text-white'
                   : 'border-transparent text-slate-400 hover:text-slate-200'

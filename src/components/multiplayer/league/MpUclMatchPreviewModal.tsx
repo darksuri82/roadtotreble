@@ -1047,7 +1047,7 @@ export function MpUclMatchPreviewModal({
                     id="mp-ucl-preview-tab-tactics"
                     type="button"
                     onClick={() => setSectionTab('tactics')}
-                    className={`-mb-px inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                       sectionTab === 'tactics'
                         ? 'border-emerald-400 text-white'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1062,7 +1062,7 @@ export function MpUclMatchPreviewModal({
                     id="mp-ucl-preview-tab-compare"
                     type="button"
                     onClick={() => setSectionTab('compare')}
-                    className={`-mb-px inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                       sectionTab === 'compare'
                         ? 'border-emerald-400 text-white'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1381,7 +1381,7 @@ export function MpUclMatchPreviewModal({
                         <button
                           type="button"
                           onClick={() => setMobilePitchSide('left')}
-                          className={`-mb-px border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
+                          className={`border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
                             mobilePitchSide === 'left'
                               ? 'border-emerald-400 text-white'
                               : 'border-transparent text-slate-400'
@@ -1392,7 +1392,7 @@ export function MpUclMatchPreviewModal({
                         <button
                           type="button"
                           onClick={() => setMobilePitchSide('right')}
-                          className={`-mb-px border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
+                          className={`border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
                             mobilePitchSide === 'right'
                               ? 'border-emerald-400 text-white'
                               : 'border-transparent text-slate-400'

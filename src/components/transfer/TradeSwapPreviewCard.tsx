@@ -205,7 +205,7 @@ export function TradeSwapPreviewCard({
               <span
                 className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap ${
                   pair.inManagerMatch
-                    ? 'border-line-strong bg-white/[0.04] text-slate-100'
+                    ? 'border-amber-400/40 bg-transparent text-amber-200'
                     : 'border-line bg-transparent text-slate-500'
                 }`}
               >

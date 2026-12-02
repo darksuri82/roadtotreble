@@ -5,22 +5,16 @@ import {
   CheckCircle2,
   Crown,
   Dices,
-  Flame,
-  Handshake,
   Inbox,
   Info,
   LayoutGrid,
   List,
   ShieldAlert,
-  SlidersHorizontal,
   Sparkles,
-  Target,
   TrendingDown,
   TrendingUp,
-  Users,
   X,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
@@ -142,7 +136,7 @@ function renderMyManagerFitBadge(
     return (
       <span
         title={tip}
-        className="text-[8.5px] sm:text-[9px] font-bold text-amber-300 leading-none shrink-0 drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+        className="text-[8.5px] sm:text-[9px] font-bold text-amber-300 leading-none shrink-0"
       >
         ★
       </span>
@@ -151,7 +145,7 @@ function renderMyManagerFitBadge(
   return (
     <span
       title={tip}
-      className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 rounded border border-amber-400/45 bg-amber-950/60 px-1 py-px text-[9px] font-bold text-amber-200 leading-none"
+      className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 rounded border border-amber-400/40 px-1 py-0.5 text-[9px] font-bold text-amber-200 leading-none"
     >
       ★ {variant === 'pill' ? '내 감독 궁합' : '감독 궁합'}
     </span>
@@ -3039,7 +3033,7 @@ function TransferMarketModalInner({
                                 : !legendOutSlot || ffpEmbargoActive)
                             }
                             onClick={() => handleSubmitLegendOffer(legTarget)}
-                            className="btn-primary ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs tabular-nums whitespace-nowrap"
+                            className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs tabular-nums whitespace-nowrap"
                           >
                             {alreadySigned
                               ? '영입 완료'
@@ -3597,7 +3591,7 @@ function TransferMarketModalInner({
                                   type="button"
                                   disabled={!canSubmitTrade}
                                   onClick={handleSubmitTrade}
-                                  className="btn-primary ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
+                                  className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
                                 >
                                   현금 단독 영입 확정 (€{offseasonCashEval.totalCostM}M · {offseasonCashEval.signingChance}%)
                                 </button>
@@ -3705,7 +3699,7 @@ function TransferMarketModalInner({
                                   type="button"
                                   disabled={!canSubmitTrade}
                                   onClick={handleSubmitTrade}
-                                  className="btn-primary ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
+                                  className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 ml-auto max-w-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm tabular-nums shrink-0 whitespace-nowrap"
                                 >
                                   제안 확정 (트레이드 요청 · {tradeEval.acceptanceChance}%)
                                 </button>
@@ -4233,14 +4227,14 @@ function TransferMarketModalInner({
                                               : ''
                                           }`}
                                         >
-                                          <span className="font-mono font-bold text-rose-300/95">
+                                          <span className="font-mono font-bold text-slate-300">
                                             {Math.round(tpVal.effectiveTp)}
                                           </span>
                                           {isTopNeed && (
                                             <span
-                                              className={`font-black text-amber-300 ${
+                                              className={`font-black text-white ${
                                                 highlightNeedsOnly
-                                                  ? 'rounded bg-amber-500/25 border border-amber-400/50 px-1 py-px text-[7px]'
+                                                  ? 'rounded bg-canvas border border-line-strong px-1 py-px text-[7px]'
                                                   : 'text-[8px]'
                                               }`}
                                             >
@@ -4253,7 +4247,7 @@ function TransferMarketModalInner({
                                             <span
                                               className={`font-black text-slate-200 ${
                                                 highlightNeedsOnly
-                                                  ? 'rounded bg-slate-400/20 border border-slate-400/45 px-1 py-px text-[7px]'
+                                                  ? 'rounded bg-canvas border border-line px-1 py-px text-[7px]'
                                                   : 'text-[8px]'
                                               }`}
                                             >
@@ -4306,22 +4300,22 @@ function TransferMarketModalInner({
                       {pickerViewMode === 'list' && (
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
                           {/* Left: Partner List (16-man: Starters 11 + Core Bench 5) */}
-                          <div className="lg:col-span-6 rounded-lg border border-line bg-panel p-2.5 sm:p-3.5 space-y-2.5">
+                          <div className="lg:col-span-6 min-w-0 rounded-lg border border-line bg-canvas p-2.5 sm:p-3.5 space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="text-xs font-black text-white">
+                              <div className="hud-title min-w-0 truncate text-xs">
                                 📥 {activeClubOffer.club.name} (16인)
                               </div>
-                              <div className="flex items-center gap-1">
+                              <div className="inline-flex items-center gap-0.5 rounded-md border border-line-strong p-0.5">
                                 {(['ALL', 'GK', 'DF', 'MF', 'FW'] as const).map(
                                   (pf) => (
                                     <button
                                       key={`pf-${pf}`}
                                       type="button"
                                       onClick={() => setPosFilter(pf)}
-                                      className={`rounded-md border px-2 py-1 text-[10px] font-bold cursor-pointer touch-manipulation transition-colors ${
+                                      className={`min-h-7 rounded px-2 py-1 text-[10px] font-bold cursor-pointer touch-manipulation transition-colors duration-150 whitespace-nowrap ${
                                         posFilter === pf
-                                          ? 'bg-raised text-white border-slate-400/50'
-                                          : 'bg-panel/70 border-line text-slate-400 hover:text-white'
+                                          ? 'bg-hover text-white'
+                                          : 'text-slate-400 hover:text-white'
                                       }`}
                                     >
                                       {pf === 'ALL' ? '전체' : pf}
@@ -4331,7 +4325,7 @@ function TransferMarketModalInner({
                               </div>
                             </div>
 
-                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1">
+                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y divide-y divide-line pr-1">
                               {filteredPartnerSquad.map((target) => {
                                 const origP = target.player;
                                 const mirroredPair = isMirrorSwapPreviewActive
@@ -4391,16 +4385,16 @@ function TransferMarketModalInner({
                                         handleToggleAiPlayer(origP.id);
                                       }
                                     }}
-                                    className={`w-full rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2 text-left transition-colors touch-manipulation flex items-center justify-between gap-2 ${
+                                    className={`w-full border-l-2 px-2 py-2 sm:px-2.5 text-left transition-colors duration-150 touch-manipulation flex items-center justify-between gap-2 ${
                                       mirroredPair
-                                        ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/50 cursor-pointer'
+                                        ? 'border-l-rose-400 bg-rose-500/10 cursor-pointer'
                                         : target.isCoreAceNfs || target.isRetiringLocked
-                                          ? 'border-line bg-canvas/70 opacity-70 cursor-not-allowed'
+                                          ? 'border-l-transparent opacity-55 cursor-not-allowed'
                                           : isPicked
-                                            ? 'border-emerald-400 bg-emerald-950/35 ring-1 ring-emerald-400/40 cursor-pointer'
+                                            ? 'border-l-emerald-500 bg-emerald-500/[0.08] cursor-pointer'
                                             : target.isShockBargain
-                                              ? 'border-rose-400/60 bg-rose-950/25 hover:border-emerald-400 cursor-pointer'
-                                              : 'border-line bg-raised hover:border-slate-600 cursor-pointer'
+                                              ? 'border-l-transparent hover:bg-hover cursor-pointer'
+                                              : 'border-l-transparent hover:bg-hover cursor-pointer'
                                     }`}
                                     title={
                                       target.isRetiringLocked
@@ -4413,12 +4407,12 @@ function TransferMarketModalInner({
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-1">
                                         <span
-                                          className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-black ${
+                                          className={`whitespace-nowrap rounded border px-1 py-px text-[9px] font-bold ${
                                             mirroredPair
-                                              ? 'bg-rose-500/25 text-rose-200'
+                                              ? 'border-rose-500/45 text-rose-200'
                                               : isStarterTarget
-                                                ? 'bg-emerald-500/20 text-emerald-300'
-                                                : 'bg-slate-400/15 text-slate-200'
+                                                ? 'border-line-strong text-slate-100'
+                                                : 'border-line text-slate-400'
                                           }`}
                                         >
                                           {roleBadgeLabel}
@@ -4432,7 +4426,7 @@ function TransferMarketModalInner({
                                           {p.name}
                                         </span>
                                         {mirroredPair && (
-                                          <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/45 px-1 py-px text-[9px] font-black text-rose-200">
+                                          <span className="whitespace-nowrap rounded border border-rose-500/45 px-1 py-px text-[9px] font-black text-rose-200">
                                             ↔ {shortPitchName(origP.name)}
                                           </span>
                                         )}
@@ -4440,12 +4434,12 @@ function TransferMarketModalInner({
                                           <Sparkles className="h-3 w-3 text-cyan-300 shrink-0" />
                                         )}
                                         {!mirroredPair && target.isRetiringLocked && (
-                                          <span className="whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 py-px text-[9px] font-black text-amber-200">
+                                          <span className="whitespace-nowrap rounded border border-rose-500/45 px-1 py-px text-[9px] font-black text-rose-200">
                                             은퇴 예정
                                           </span>
                                         )}
                                         {!mirroredPair && !target.isRetiringLocked && target.isCoreAceNfs && (
-                                          <span className="whitespace-nowrap rounded bg-raised border border-slate-600/80 px-1 py-px text-[9px] font-black text-slate-300">
+                                          <span className="whitespace-nowrap rounded border border-rose-500/45 px-1 py-px text-[9px] font-black text-rose-200">
                                             🔒 판매 불가
                                           </span>
                                         )}
@@ -4453,7 +4447,7 @@ function TransferMarketModalInner({
                                           !target.isRetiringLocked &&
                                           !target.isCoreAceNfs &&
                                           target.nfsUnlockedByPrestige && (
-                                            <span className="whitespace-nowrap rounded bg-amber-500/15 border border-amber-400/40 px-1 py-px text-[9px] font-bold text-amber-200">
+                                            <span className="whitespace-nowrap rounded border border-emerald-500/40 px-1 py-px text-[9px] font-bold text-emerald-300">
                                               협상 개방
                                             </span>
                                           )}
@@ -4464,12 +4458,12 @@ function TransferMarketModalInner({
                                             'pill',
                                           )}
                                         {!mirroredPair && !target.isRetiringLocked && !target.isCoreAceNfs && target.isShockBargain && (
-                                          <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200">
+                                          <span className="whitespace-nowrap rounded border border-emerald-500/40 px-1 py-px text-[9px] font-black text-emerald-300">
                                             🚨-35%
                                           </span>
                                         )}
                                       </div>
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 tabular-nums">
                                         <span className="whitespace-nowrap">
                                           {formatMainPositions(p)}
                                         </span>
@@ -4491,7 +4485,7 @@ function TransferMarketModalInner({
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
                                       <div className="text-right">
-                                        <div className="text-xs font-black text-amber-300">
+                                        <div className="text-xs font-black text-white">
                                           {p.ovr}
                                         </div>
                                         <div className={`whitespace-nowrap text-[10px] font-mono ${mirroredPair ? 'text-rose-300' : 'text-slate-200'}`}>
@@ -4505,17 +4499,17 @@ function TransferMarketModalInner({
                                           e.stopPropagation();
                                           setInspectedPlayer(p);
                                         }}
-                                        className="flex h-6 w-6 items-center justify-center rounded-md border border-line-strong bg-panel text-slate-400 hover:border-slate-400 hover:text-slate-200 cursor-pointer touch-manipulation"
+                                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer touch-manipulation"
                                       >
-                                        <Info className="h-3 w-3" />
+                                        <Info className="h-3.5 w-3.5" />
                                       </button>
                                       <span
-                                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md border text-[11px] font-bold ${
                                           mirroredPair
-                                            ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
+                                            ? 'text-rose-200 border-rose-400/50'
                                             : isPicked
-                                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/45'
-                                              : 'bg-raised/80 text-slate-300 border-line-strong'
+                                              ? 'text-emerald-300 border-emerald-500/50'
+                                              : 'text-slate-400 border-line-strong'
                                         }`}
                                       >
                                         {mirroredPair ? '↔' : isPicked ? '✓' : '+'}
@@ -4528,17 +4522,17 @@ function TransferMarketModalInner({
                           </div>
 
                           {/* Right: User List */}
-                          <div className="lg:col-span-6 rounded-lg border border-line bg-panel p-2.5 sm:p-3.5 space-y-2.5">
+                          <div className="lg:col-span-6 min-w-0 rounded-lg border border-line bg-canvas p-2.5 sm:p-3.5 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                              <div className="text-xs font-black text-emerald-300">
+                              <div className="hud-title min-w-0 truncate text-xs">
                                 📤 {state.userClub.name} ({userRosterEntries.length}인)
                               </div>
-                              <span className="rounded bg-panel px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                              <span className="hud-chip shrink-0">
                                 {selectedUserSlots.length}/3
                               </span>
                             </div>
 
-                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1">
+                            <div className="max-h-[340px] sm:max-h-[380px] overflow-y-auto overscroll-contain touch-pan-y divide-y divide-line pr-1">
                               {userRosterEntries.map((entry) => {
                                 const origP = entry.player;
                                 const mirroredUserPair = isMirrorSwapPreviewActive
@@ -4573,21 +4567,21 @@ function TransferMarketModalInner({
                                     onClick={() =>
                                       handleToggleUserSlot(entry.ref)
                                     }
-                                    className={`w-full rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2 text-left transition-colors cursor-pointer touch-manipulation flex items-center justify-between gap-2 ${
+                                    className={`w-full border-l-2 px-2 py-2 sm:px-2.5 text-left transition-colors duration-150 cursor-pointer touch-manipulation flex items-center justify-between gap-2 ${
                                       mirroredUserPair
-                                        ? 'border-emerald-400 bg-emerald-950/35 ring-1 ring-emerald-400/50'
+                                        ? 'border-l-emerald-500 bg-emerald-500/[0.08]'
                                         : isPicked
-                                          ? 'border-rose-400 bg-rose-950/35 ring-1 ring-rose-400/40'
-                                          : 'border-line bg-raised hover:border-slate-600'
+                                          ? 'border-l-rose-400 bg-rose-500/10'
+                                          : 'border-l-transparent hover:bg-hover'
                                     }`}
                                   >
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-1">
                                         <span
-                                          className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-black ${
+                                          className={`whitespace-nowrap rounded border px-1 py-px text-[9px] font-bold ${
                                             entry.isStarter
-                                              ? 'bg-emerald-500/20 text-emerald-300'
-                                              : 'bg-raised text-slate-400'
+                                              ? 'border-line-strong text-slate-100'
+                                              : 'border-line text-slate-400'
                                           }`}
                                         >
                                           {entry.isStarter
@@ -4603,7 +4597,7 @@ function TransferMarketModalInner({
                                           {p.name}
                                         </span>
                                         {mirroredUserPair && (
-                                          <span className="whitespace-nowrap rounded bg-emerald-500/25 border border-emerald-400/45 px-1 py-px text-[9px] font-black text-emerald-200">
+                                          <span className="whitespace-nowrap rounded border border-emerald-500/45 px-1 py-px text-[9px] font-black text-emerald-300">
                                             ↔ {shortPitchName(origP.name)}
                                           </span>
                                         )}
@@ -4613,23 +4607,23 @@ function TransferMarketModalInner({
                                           'short',
                                         )}
                                       </div>
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 tabular-nums">
                                         <span className="whitespace-nowrap">
                                           {formatMainPositions(p)} · STA{' '}
                                           {p.stamina}
                                         </span>
                                         {!mirroredUserPair && tpVal.needModPct >= 30 && (
-                                          <span className="whitespace-nowrap rounded bg-amber-500/20 px-1 py-px text-[9px] font-black text-amber-200">
+                                          <span className="whitespace-nowrap text-[9px] font-black text-white">
                                             🔥+32%
                                           </span>
                                         )}
                                         {!mirroredUserPair && tpVal.needModPct > 0 && tpVal.needModPct < 30 && (
-                                          <span className="whitespace-nowrap rounded bg-slate-400/15 px-1 py-px text-[9px] font-black text-slate-200">
+                                          <span className="whitespace-nowrap text-[9px] font-black text-slate-300">
                                             ✨+18%
                                           </span>
                                         )}
                                         {!mirroredUserPair && tpVal.needModPct < 0 && (
-                                          <span className="whitespace-nowrap rounded bg-raised px-1 py-px text-[9px] font-bold text-slate-400">
+                                          <span className="whitespace-nowrap text-[9px] font-bold text-slate-500">
                                             ⚠️-25%
                                           </span>
                                         )}
@@ -4640,7 +4634,7 @@ function TransferMarketModalInner({
                                         <div className="text-xs font-black text-white">
                                           {p.ovr}
                                         </div>
-                                        <div className={`whitespace-nowrap text-[10px] font-mono ${mirroredUserPair ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                        <div className={`whitespace-nowrap text-[10px] font-mono ${mirroredUserPair ? 'text-emerald-300' : 'text-slate-300'}`}>
                                           €{mv}M · TP {tpVal.effectiveTp}
                                         </div>
                                       </div>
@@ -4651,17 +4645,17 @@ function TransferMarketModalInner({
                                           e.stopPropagation();
                                           setInspectedPlayer(p);
                                         }}
-                                        className="flex h-6 w-6 items-center justify-center rounded-md border border-line-strong bg-panel text-slate-400 hover:border-slate-400 hover:text-slate-200 cursor-pointer touch-manipulation"
+                                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer touch-manipulation"
                                       >
-                                        <Info className="h-3 w-3" />
+                                        <Info className="h-3.5 w-3.5" />
                                       </button>
                                       <span
-                                        className={`rounded-lg px-2 py-1 text-[10px] font-black ${
+                                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md border text-[11px] font-bold ${
                                           mirroredUserPair
-                                            ? 'bg-emerald-500 text-slate-950'
+                                            ? 'text-emerald-300 border-emerald-500/50'
                                             : isPicked
-                                              ? 'bg-rose-500 text-white'
-                                              : 'bg-raised text-slate-300'
+                                              ? 'text-rose-200 border-rose-400/50'
+                                              : 'text-slate-400 border-line-strong'
                                         }`}
                                       >
                                         {mirroredUserPair ? '↔' : isPicked ? '✓' : '+'}
@@ -4684,17 +4678,17 @@ function TransferMarketModalInner({
         {/* Season Completed Trades Log */}
         {activeTab !== 'tactics' && (tm.tradeHistory?.length ?? 0) > 0 && (
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
-            <div className="text-[11px] font-extrabold text-slate-300">
+            <div className="hud-title hud-title--mono text-[11px] tabular-nums">
               📜 이번 시즌 성사된 트레이드 기록 ({tm.tradeHistory!.length}건)
             </div>
-            <div className="space-y-1.5">
+            <div className="divide-y divide-line">
               {tm.tradeHistory!.map((rec, idx) => (
                 <div
                   key={`th-${rec.round}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel/70 px-3 py-1.5 text-[11px]"
+                  className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5 text-[11px] tabular-nums"
                 >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-slate-400/20 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 break-keep">
+                    <span className="hud-chip">
                       {rec.round}R · {rec.partnerClubName}
                     </span>
                     <span className="font-bold text-emerald-300">
@@ -4711,7 +4705,7 @@ function TransferMarketModalInner({
                         .join(' + ')}
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="ml-auto text-[10px] text-slate-500 whitespace-nowrap">
                     {rec.isIncomingOffer
                       ? '상대 제안 수락'
                       : `성사 확률 ${rec.acceptanceChance}%`}
@@ -4749,14 +4743,14 @@ function TransferMarketModalInner({
                   ),
                 );
           return (
-            <div className="shrink-0 border-t border-amber-500/35 bg-canvas px-3 py-2 sm:px-4 sm:py-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="modal-footer shrink-0 px-3 py-2 sm:px-4 sm:py-2.5">
+              <div className="flex w-full flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] min-w-0 flex-1">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-bold text-amber-200 whitespace-nowrap">
+                  <span className="hud-chip border-amber-400/40 text-amber-200 whitespace-nowrap">
                     IN {shortPitchName(legTarget.player.name)} ({legTarget.player.ovr})
                   </span>
                   {isOffseasonEmptySlotMode ? (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+                    <span className="hud-chip whitespace-nowrap">
                       빈자리 현금 영입 · €{offseasonLegendCashEval?.totalCostM ?? legTarget.marketValueM}M
                     </span>
                   ) : (
@@ -4766,7 +4760,7 @@ function TransferMarketModalInner({
                         <button
                           type="button"
                           onClick={() => setInspectedPlayer(pickedOut)}
-                          className="inline-flex items-center gap-1 rounded-md border border-rose-400/45 bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-200 cursor-pointer whitespace-nowrap"
+                          className="hud-chip min-h-7 text-rose-300 hover:bg-hover transition-colors duration-150 cursor-pointer whitespace-nowrap"
                         >
                           <span>OUT {shortPitchName(pickedOut.name)} ({pickedOut.ovr})</span>
                           <Info className="h-2.5 w-2.5 opacity-80" />
@@ -4780,7 +4774,7 @@ function TransferMarketModalInner({
                     <button
                       type="button"
                       onClick={() => setLegendOutSlot(null)}
-                      className="rounded-lg border border-line-strong bg-panel px-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 cursor-pointer whitespace-nowrap"
+                      className="btn-ghost min-h-8 px-2.5 py-1.5 text-[10px] sm:text-[11px] whitespace-nowrap"
                     >
                       원복
                     </button>
@@ -4796,7 +4790,7 @@ function TransferMarketModalInner({
                         : ffpEmbargoActive)
                     }
                     onClick={() => handleSubmitLegendOffer(legTarget)}
-                    className="rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] sm:text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                    className="btn-primary min-h-8 px-3 py-1.5 text-[11px] sm:text-xs tabular-nums whitespace-nowrap"
                   >
                     {alreadySigned
                       ? '영입 완료'
@@ -4815,15 +4809,15 @@ function TransferMarketModalInner({
         activeClubOffer &&
         !activeClubOffer.isLegendSlot &&
         (selectedAiPlayers.length > 0 || selectedUserPlayers.length > 0) && (
-          <div className="shrink-0 border-t border-line bg-canvas px-3 py-2 sm:px-4 sm:py-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="modal-footer shrink-0 px-3 py-2 sm:px-4 sm:py-2.5">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1 text-[10px] sm:text-[11px]">
                 {selectedAiPlayers.map((p) => (
                   <button
                     key={`bar-in-${p.id}`}
                     type="button"
                     onClick={() => setInspectedPlayer(p)}
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-200 cursor-pointer touch-manipulation"
+                    className="hud-chip min-h-7 text-emerald-300 hover:bg-hover transition-colors duration-150 cursor-pointer touch-manipulation"
                     title="탭하여 선수 상세 카드 보기"
                   >
                     <span>IN {shortPitchName(p.name)}</span>
@@ -4831,7 +4825,7 @@ function TransferMarketModalInner({
                   </button>
                 ))}
                 {isOffseasonEmptySlotMode && offseasonCashEval && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap tabular-nums">
+                  <span className="hud-chip whitespace-nowrap">
                     빈자리 · €{offseasonCashEval.totalCostM}M
                   </span>
                 )}
@@ -4841,7 +4835,7 @@ function TransferMarketModalInner({
                       key={`bar-out-${p.id}`}
                       type="button"
                       onClick={() => setInspectedPlayer(p)}
-                      className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-200 cursor-pointer touch-manipulation"
+                      className="hud-chip min-h-7 text-rose-300 hover:bg-hover transition-colors duration-150 cursor-pointer touch-manipulation"
                       title="탭하여 선수 상세 카드 보기"
                     >
                       <span>OUT {shortPitchName(p.name)}</span>
@@ -4849,7 +4843,7 @@ function TransferMarketModalInner({
                     </button>
                   ))}
                 {tradeSwapPreview.isActive && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-panel/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 tabular-nums whitespace-nowrap">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 pl-1 font-mono text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
                     <span>
                       케미{' '}
                       <strong
@@ -4888,7 +4882,7 @@ function TransferMarketModalInner({
                   <button
                     type="button"
                     onClick={() => handleExitCounterOffer()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/12 px-2 py-1.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200 hover:bg-amber-400 hover:text-slate-950 cursor-pointer touch-manipulation whitespace-nowrap"
+                    className="btn-ghost min-h-8 gap-1 px-2.5 py-1.5 text-[10px] sm:text-[11px] touch-manipulation whitespace-nowrap"
                   >
                     <ArrowLeft className="h-3 w-3" />
                     이전
@@ -4897,7 +4891,7 @@ function TransferMarketModalInner({
                 <button
                   type="button"
                   onClick={resetTradeBuilder}
-                  className="rounded-lg border border-line-strong bg-panel px-2 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 cursor-pointer touch-manipulation whitespace-nowrap"
+                  className="btn-ghost min-h-8 px-2.5 py-1.5 text-[10px] sm:text-[11px] touch-manipulation whitespace-nowrap"
                 >
                   원복
                 </button>
@@ -4905,7 +4899,7 @@ function TransferMarketModalInner({
                   type="button"
                   disabled={!canSubmitTrade}
                   onClick={handleSubmitTrade}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer touch-manipulation whitespace-nowrap transition-colors"
+                  className="btn-primary min-h-8 px-3 py-1.5 text-[11px] sm:text-xs tabular-nums touch-manipulation whitespace-nowrap"
                 >
                   {isOffseasonEmptySlotMode
                     ? offseasonCashEval
@@ -4925,22 +4919,22 @@ function TransferMarketModalInner({
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="modal-panel modal-scroll w-full max-w-sm border p-5 space-y-4">
             <div className="space-y-1.5">
-              <h3 className="text-sm font-black text-white">
+              <h3 className="modal-title text-sm">
                 {isUclSpecial
                   ? '특별 이적시장을 마치고 UCL을 시작할까요?'
                   : '이적시장을 끝내시겠습니까?'}
               </h3>
-              <p className="text-xs leading-relaxed text-slate-400">
+              <p className="text-xs leading-relaxed text-slate-400 break-keep">
                 이적시장을 끝내면 이번 회차의 남은 기회가 모두 종료됩니다.
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
                 {tm.attemptsRemaining > 0 && (
-                  <span className="rounded-md border border-line-strong bg-panel px-2 py-0.5 font-bold text-slate-200 tabular-nums">
+                  <span className="hud-chip text-[11px]">
                     남은 트레이드 기회 {tm.attemptsRemaining}회
                   </span>
                 )}
                 {pendingIncomingCount > 0 && (
-                  <span className="rounded-md border border-amber-400/35 bg-amber-500/12 px-2 py-0.5 font-bold text-amber-200 tabular-nums">
+                  <span className="hud-chip border-amber-400/40 text-[11px] text-amber-200">
                     미확인 받은 제안 {pendingIncomingCount}건
                   </span>
                 )}
@@ -4950,7 +4944,7 @@ function TransferMarketModalInner({
               <button
                 type="button"
                 onClick={() => setConfirmCloseOpen(false)}
-                className="rounded-lg border border-line-strong bg-raised px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-hover hover:text-white cursor-pointer touch-manipulation"
+                className="btn-ghost px-3.5 py-2 text-xs touch-manipulation"
               >
                 계속 진행
               </button>
@@ -4961,7 +4955,7 @@ function TransferMarketModalInner({
                   setConfirmCloseOpen(false);
                   transferCloseWindow();
                 }}
-                className="rounded-lg border border-rose-500/45 bg-rose-600/90 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-500 cursor-pointer touch-manipulation"
+                className="btn-ghost border-rose-500/40 px-3.5 py-2 text-xs text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 touch-manipulation"
               >
                 {isUclSpecial ? 'UCL 시작' : '이적시장 끝내기'}
               </button>
