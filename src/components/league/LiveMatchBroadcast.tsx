@@ -1643,7 +1643,7 @@ export function LiveMatchBroadcast({
                 label: '🔒 잠그기',
                 title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
                 activeCls:
-                  'bg-hover text-white border border-line-strong',
+                  'bg-sky-500/15 text-sky-200 border border-sky-400/50',
               },
               {
                 id: 'balanced' as LiveTempoMode,
@@ -1682,7 +1682,7 @@ export function LiveMatchBroadcast({
 
         <div className="flex items-center gap-1.5 min-w-0">
           {activeMarkTarget && activeMarkMarker && (
-            <span className="hud-chip hidden sm:inline-flex">
+            <span className="hud-chip hidden sm:inline-flex border-amber-400/35 bg-amber-500/10 text-amber-200">
               {activeMarkMarker.name} → {activeMarkTarget.name}
             </span>
           )}
@@ -1692,8 +1692,8 @@ export function LiveMatchBroadcast({
             title="상대 공격수/미드필더 1명 전담 마크 (수비·피지컬·체력이 높은 선수일수록 강력)"
             className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
               activeMarkTarget && activeMarkMarker
-                ? 'border-emerald-500/50 bg-hover text-white'
-                : 'border-line-strong text-slate-300 hover:bg-hover hover:text-white'
+                ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
+                : 'border-line-strong text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
             }`}
           >
             <Target className="w-3 h-3 shrink-0" />
@@ -1719,7 +1719,7 @@ export function LiveMatchBroadcast({
           {/* Row 1: Opponent Target Selector */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <label className="flex items-center gap-2 flex-1 min-w-[200px]">
-              <span className="text-[10px] font-extrabold text-slate-400 whitespace-nowrap">
+              <span className="text-[10px] font-extrabold text-rose-300 whitespace-nowrap">
                 상대 타깃
               </span>
               <select
@@ -1751,7 +1751,7 @@ export function LiveMatchBroadcast({
           {/* Row 2: Ranked Marker Candidates with Suitability Badges (DEF / PHY / STA) */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="font-extrabold text-slate-200">
+              <span className="font-extrabold text-emerald-300">
                 마크 담당 선수 선택 (수비·피지컬·체력 적합도 순)
               </span>
               <span className="text-slate-500">★ 최적 · ✓ 추천</span>
@@ -1761,12 +1761,12 @@ export function LiveMatchBroadcast({
                 const isSelected = player.id === draftMarkMarkerId;
                 const tierBadgeCls =
                   suit.tier === 'optimal'
-                    ? 'border-emerald-400/50 text-emerald-300'
+                    ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
                     : suit.tier === 'good'
-                      ? 'border-line-strong text-sky-200'
+                      ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
                       : suit.tier === 'fair'
                         ? 'border-line text-slate-400'
-                        : 'border-rose-500/35 text-rose-300';
+                        : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
                 return (
                   <button
                     key={player.id}
@@ -1774,7 +1774,7 @@ export function LiveMatchBroadcast({
                     onClick={() => setDraftMarkMarkerId(player.id)}
                     className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
-                        ? 'border-emerald-500/60 bg-hover'
+                        ? 'border-amber-400/70 bg-amber-500/12'
                         : 'border-line bg-panel hover:border-line-strong'
                     }`}
                   >
@@ -1805,7 +1805,7 @@ export function LiveMatchBroadcast({
                           체력 <strong className="text-slate-200">{suit.staminaStat}</strong>
                         </span>
                         {suit.reasons.some((r) => r === '볼위너' || r === '스토퍼') && (
-                          <span className="text-slate-200 font-bold">
+                          <span className="text-emerald-300 font-bold">
                             · {suit.reasons.find((r) => r === '볼위너' || r === '스토퍼')}
                           </span>
                         )}
@@ -1839,7 +1839,7 @@ export function LiveMatchBroadcast({
               <button
                 type="button"
                 onClick={handleConfirmManMark}
-                className="btn-ghost min-h-7 border-emerald-500/50 px-3 text-[10.5px] text-emerald-300"
+                className="btn-ghost min-h-7 border-amber-400/60 px-3 text-[10.5px] text-amber-200 hover:bg-amber-500/10"
               >
                 전담 마크 적용
               </button>
@@ -1955,14 +1955,14 @@ export function LiveMatchBroadcast({
             <span
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-black tracking-wide ${
                 isLockerPhase
-                  ? 'border-line-strong text-slate-200'
+                  ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                   : phase === 'penalties'
-                    ? 'border-purple-400/50 text-purple-200'
+                    ? 'border-purple-400/50 bg-purple-500/15 text-purple-200'
                     : liveSubOpen
-                      ? 'border-line-strong text-slate-200'
+                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
                       : isSecondHalfDone
-                        ? 'border-line-strong text-white'
-                        : 'border-rose-500/50 text-rose-300'
+                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                        : 'border-rose-500/50 bg-rose-500/15 text-rose-300'
               }`}
             >
               {phase === 'halftime' ? (
@@ -1988,7 +1988,7 @@ export function LiveMatchBroadcast({
               )}
             </span>
             {isFinalShowcase && (
-              <span className="whitespace-nowrap rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200">
+              <span className="whitespace-nowrap rounded border border-amber-400/50 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200">
                 {finalTheme === 'ucl_final' ? 'UCL FINAL' : 'CUP FINAL'}
               </span>
             )}
@@ -1996,7 +1996,7 @@ export function LiveMatchBroadcast({
               {competitionTitle} · {minute}&apos;
             </span>
             {highlightActive && (
-              <span className="hud-chip border-line-strong text-white">
+              <span className="hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200">
                 결정적 찬스
               </span>
             )}
@@ -2010,7 +2010,7 @@ export function LiveMatchBroadcast({
               phase === 'extra_time_2') &&
               !isSecondHalfDone &&
               (lockedSpeed !== undefined ? (
-                <span className="hud-chip px-2.5 py-1 text-[11px] text-slate-200">
+                <span className={`hud-chip px-2.5 py-1 text-[11px] ${isFinalShowcase ? 'border-amber-400/50 bg-amber-500/12 text-amber-200' : 'border-sky-500/40 bg-sky-500/12 text-sky-200'}`}>
                   {lockedSpeed}x 동기화
                 </span>
               ) : (
@@ -2036,7 +2036,7 @@ export function LiveMatchBroadcast({
               <button
                 type="button"
                 onClick={handleOpenLiveSub}
-                className="btn-ghost min-h-8 px-2.5 text-xs tabular-nums"
+                className="btn-ghost min-h-8 border-sky-400/60 px-2.5 text-xs text-sky-200 hover:bg-sky-500/15 tabular-nums"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 {subsRemaining > 0
@@ -2053,7 +2053,7 @@ export function LiveMatchBroadcast({
                   setMinute(45);
                   enterHalftimeLocker();
                 }}
-                className="btn-ghost min-h-8 px-2.5 text-xs"
+                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
               >
                 하프타임으로
               </button>
@@ -2067,7 +2067,7 @@ export function LiveMatchBroadcast({
                   setMinute(105);
                   enterEtHalftimeLocker();
                 }}
-                className="btn-ghost min-h-8 px-2.5 text-xs"
+                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
               >
                 연장 하프타임으로
               </button>
@@ -2088,7 +2088,7 @@ export function LiveMatchBroadcast({
                 id="instant-match-result-btn"
                 type="button"
                 onClick={handleInstantFinish}
-                className="btn-ghost min-h-8 px-2.5 text-xs"
+                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-emerald-400/60 hover:text-emerald-300"
               >
                 <FastForward className="w-3.5 h-3.5" />
                 즉시 결과 보기
@@ -2137,7 +2137,7 @@ export function LiveMatchBroadcast({
                 <div className="min-w-0">
                   <div
                     className={`truncate text-[11px] sm:text-sm font-bold ${
-                      home.isUser ? 'text-white' : 'text-slate-200'
+                      home.isUser ? 'text-emerald-300' : 'text-slate-200'
                     }`}
                   >
                     {home.name}
@@ -2161,7 +2161,7 @@ export function LiveMatchBroadcast({
                   {liveAwayGoals}
                 </div>
                 <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center justify-center gap-1">
-                  <span className="font-display whitespace-nowrap text-[11px] sm:text-xs font-bold text-slate-300 tabular-nums">
+                  <span className="font-display whitespace-nowrap text-[11px] sm:text-xs font-bold text-emerald-400 tabular-nums">
                     {phase === 'halftime'
                       ? "45' HT"
                       : phase === 'extra_time_break'
@@ -2179,12 +2179,12 @@ export function LiveMatchBroadcast({
                               : `${minute}'`}
                   </span>
                   {isTwoLegSecond && (
-                    <span className="hud-chip text-slate-200">
+                    <span className="hud-chip border-sky-400/40 bg-sky-500/20 text-sky-200">
                       합산 {liveAggHome}:{liveAggAway}
                     </span>
                   )}
                   {phase === 'penalties' && (
-                    <span className="whitespace-nowrap rounded border border-purple-400/40 px-1.5 py-px text-[10px] font-black text-purple-200 tabular-nums">
+                    <span className="whitespace-nowrap rounded border border-purple-400/40 bg-purple-500/20 px-1.5 py-px text-[10px] font-black text-purple-200 tabular-nums">
                       PK {livePenHomeScore}:{livePenAwayScore}
                     </span>
                   )}
@@ -2202,7 +2202,7 @@ export function LiveMatchBroadcast({
                 <div className="min-w-0">
                   <div
                     className={`truncate text-[11px] sm:text-sm font-bold ${
-                      away.isUser ? 'text-white' : 'text-slate-200'
+                      away.isUser ? 'text-emerald-300' : 'text-slate-200'
                     }`}
                   >
                     {away.name}
@@ -2227,10 +2227,10 @@ export function LiveMatchBroadcast({
                     : '합산 동률';
               const statusCls =
                 diff > 0
-                  ? 'border-emerald-400/45 text-emerald-300'
+                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
                   : diff < 0
-                    ? 'border-rose-400/45 text-rose-300'
-                    : 'border-line-strong text-slate-200';
+                    ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
+                    : 'border-amber-400/45 bg-amber-500/15 text-amber-200';
               return (
                 <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-line pt-2 text-[10px] sm:text-[11px] tabular-nums">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -2239,7 +2239,7 @@ export function LiveMatchBroadcast({
                     </span>
                     <span className="font-extrabold text-sky-200">
                       AGG{' '}
-                      <span className="text-white font-black">
+                      <span className="text-amber-300 font-black">
                         {liveAggHome}:{liveAggAway}
                       </span>
                     </span>
@@ -2274,7 +2274,7 @@ export function LiveMatchBroadcast({
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1.5 px-1 py-0.5 sm:px-2">
                 <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">xG</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white leading-tight">
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-emerald-300 leading-tight">
                   {liveHomeXg.toFixed(1)}:{liveAwayXg.toFixed(1)}
                 </span>
               </div>
@@ -2286,13 +2286,13 @@ export function LiveMatchBroadcast({
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1.5 px-1 py-0.5 sm:px-2">
                 <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">유효</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white leading-tight">
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-sky-300 leading-tight">
                   {liveHomeSot}:{liveAwaySot}
                 </span>
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center sm:gap-1.5 px-1 py-0.5 sm:px-2">
                 <span className="whitespace-nowrap text-[9px] sm:text-[10px] text-slate-500 leading-tight">선방</span>
-                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-white leading-tight">
+                <span className="whitespace-nowrap font-display text-[10.5px] sm:text-xs font-bold text-amber-300 leading-tight">
                   {liveHomeSaves}:{liveAwaySaves}
                 </span>
               </div>
@@ -2337,7 +2337,7 @@ export function LiveMatchBroadcast({
                     </p>
                   </div>
                   {isPenaltiesDone && (
-                    <div className="break-keep rounded-md border border-line-strong bg-raised px-3 py-1.5 text-sm font-black tabular-nums text-white">
+                    <div className="break-keep rounded-md border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-sm font-black tabular-nums text-emerald-300">
                       🏆{' '}
                       {penaltiesData.winnerTeamId === home.id
                         ? home.name
@@ -2358,7 +2358,7 @@ export function LiveMatchBroadcast({
                       key={club.id}
                       className={`rounded-lg border p-3.5 ${
                         club.isUser
-                          ? 'border-line-strong bg-raised'
+                          ? 'border-emerald-500/50 bg-emerald-950/20'
                           : 'border-line bg-panel'
                       }`}
                     >
@@ -2464,7 +2464,7 @@ export function LiveMatchBroadcast({
               <button
                 type="button"
                 onClick={() => commitLiveMatch()}
-                className="btn-ghost min-h-8 px-4 text-xs"
+                className="btn-ghost min-h-8 border-emerald-500/50 px-4 text-xs text-emerald-300 hover:bg-emerald-500/10"
               >
                 {override?.commitButtonLabel ?? '라운드 결과 확정 →'}
               </button>
@@ -2581,11 +2581,11 @@ export function LiveMatchBroadcast({
                             : ev.type === 'var_offside'
                               ? 'bg-purple-500/10 border-purple-400/40 text-purple-100 font-semibold'
                               : ev.type === 'save'
-                                ? 'border-transparent bg-slate-400/7 text-slate-200'
+                                ? 'border-transparent bg-sky-500/10 text-sky-200'
                                 : ev.type === 'yellow'
                                   ? 'border-transparent bg-amber-500/10 text-amber-200'
                                   : ev.type === 'sub'
-                                    ? 'border-transparent bg-slate-400/7 text-sky-200 font-semibold'
+                                    ? 'border-sky-500/30 bg-sky-950/60 text-sky-200 font-semibold'
                                     : 'border-transparent bg-slate-400/4 text-slate-400'
                         }`}
                       >
@@ -2640,7 +2640,7 @@ export function LiveMatchBroadcast({
                             : row.staminaPct < 55
                               ? 'border-orange-500/35 bg-orange-500/5'
                               : isMarker
-                                ? 'border-line-strong bg-raised'
+                                ? 'border-amber-400/40 bg-raised'
                                 : 'border-transparent bg-raised'
                         }`}
                       >
@@ -2657,7 +2657,7 @@ export function LiveMatchBroadcast({
                         <div className="truncate text-[9px] sm:text-[10px] font-bold text-slate-100">
                           {row.player.name}
                           {isMarker && (
-                            <span className="ml-0.5 text-[8px] font-black text-emerald-300">
+                            <span className="ml-0.5 text-[8px] font-black text-amber-300">
                               마크
                             </span>
                           )}
@@ -2683,7 +2683,7 @@ export function LiveMatchBroadcast({
 
           {/* SPECTATOR-ONLY BREAK PANEL (never exposes tactics / formation / substitution controls to spectators) */}
           {isLockerPhase && isSpectator && (
-            <div className="mx-auto max-w-xl rounded-lg border border-line bg-canvas p-4 sm:p-6 text-center space-y-4">
+            <div className="mx-auto max-w-xl rounded-lg border border-sky-500/35 bg-canvas p-4 sm:p-6 text-center space-y-4">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tabular-nums text-sky-200">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
                 {phase === 'halftime'
@@ -2701,7 +2701,7 @@ export function LiveMatchBroadcast({
                     className={`text-[11px] font-bold ${
                       override?.spectatorStatus?.homeLocked
                         ? 'text-emerald-300'
-                        : 'text-slate-400'
+                        : 'text-amber-300'
                     }`}
                   >
                     {override?.spectatorStatus?.homeLocked ? '전술 확정' : '전술 수정 중'}
@@ -2715,7 +2715,7 @@ export function LiveMatchBroadcast({
                     className={`text-[11px] font-bold ${
                       override?.spectatorStatus?.awayLocked
                         ? 'text-emerald-300'
-                        : 'text-slate-400'
+                        : 'text-amber-300'
                     }`}
                   >
                     {override?.spectatorStatus?.awayLocked ? '전술 확정' : '전술 수정 중'}
@@ -2762,13 +2762,13 @@ export function LiveMatchBroadcast({
                     <button
                       type="button"
                       onClick={() => setShowTacticsGuide(true)}
-                      className="btn-ghost min-h-7 px-2 text-[10px]"
+                      className="btn-ghost min-h-7 border-sky-500/35 px-2 text-[10px] text-sky-200 hover:bg-sky-500/10"
                     >
                       <BookOpen className="w-3 h-3" />
                       상성 도감
                     </button>
                     {isWizard && activeTrait && (
-                      <span className="hud-chip">
+                      <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-300">
                         {activeTrait.name} 1.5x
                       </span>
                     )}
@@ -2778,14 +2778,14 @@ export function LiveMatchBroadcast({
                 {touchlineBarNode}
 
                 {/* Assistant Coach Tactical Analysis + Recommended Subs (HT or ET Briefing) */}
-                <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
+                <div className="rounded-lg border border-amber-500/30 bg-amber-950/15 p-3 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="hud-title hud-title--mono text-xs">
+                    <div className="hud-title hud-title--gold text-xs">
                       {isEtBreakPhase && extraTimeBriefing
                         ? extraTimeBriefing.headline
                         : '수석코치 전반 분석 & 추천 교체'}
                     </div>
-                    <span className="hud-chip">
+                    <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-200">
                       상대: {TACTICS[oppTactic].shortName} · {oppFormation}
                     </span>
                   </div>
@@ -2795,7 +2795,7 @@ export function LiveMatchBroadcast({
                       <ul className="space-y-1 text-xs leading-relaxed text-slate-200">
                         {extraTimeBriefing.adviceLines.map((line, i) => (
                           <li key={`et-adv-${i}`} className="flex items-start gap-1.5">
-                            <span className="text-slate-500 shrink-0">•</span>
+                            <span className="text-amber-300 shrink-0">•</span>
                             <span>{line}</span>
                           </li>
                         ))}
@@ -2818,7 +2818,7 @@ export function LiveMatchBroadcast({
                       )}
 
                       {extraTimeBriefing.recommendedPkKickers.length > 0 && (
-                        <div className="rounded-md border border-purple-500/30 px-2.5 py-1.5">
+                        <div className="rounded-md border border-purple-500/30 bg-purple-950/20 px-2.5 py-1.5">
                           <div className="text-[10px] font-bold text-purple-200 mb-1">
                             🎯 승부차기 예상 최우선 키커 TOP 5 (결정력·OVR 기준)
                           </div>
@@ -2846,7 +2846,7 @@ export function LiveMatchBroadcast({
                   )}
 
                   {coachRecommendations.length > 0 ? (
-                    <div className="space-y-2 pt-2 border-t border-line">
+                    <div className="space-y-2 pt-2 border-t border-amber-500/20">
                       {coachRecommendations.map((rec) => {
                         const inStyle = rec.inPlayer.playstyles[0]
                           ? PLAYSTYLES[rec.inPlayer.playstyles[0]]?.shortName
@@ -2858,7 +2858,7 @@ export function LiveMatchBroadcast({
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                <span className="hud-chip">
+                                <span className="hud-chip border-sky-400/30 bg-sky-500/20 text-sky-200">
                                   {rec.badge}
                                 </span>
                                 <span className="font-bold text-rose-300 line-through">
@@ -2869,7 +2869,7 @@ export function LiveMatchBroadcast({
                                   {rec.inPlayer.name} ({rec.inPlayer.ovr})
                                 </span>
                                 {inStyle && (
-                                  <span className="hud-chip text-[9px]">
+                                  <span className="hud-chip border-emerald-500/25 bg-emerald-500/10 text-[9px] text-emerald-200">
                                     {inStyle}
                                   </span>
                                 )}
@@ -2883,7 +2883,7 @@ export function LiveMatchBroadcast({
                                     rec.benchIndex,
                                   )
                                 }
-                                className="btn-ghost min-h-7 px-2.5 text-[10px]"
+                                className="btn-ghost min-h-7 border-emerald-500/50 px-2.5 text-[10px] text-emerald-300 hover:bg-emerald-500/10"
                               >
                                 <UserCheck className="w-3 h-3" />
                                 추천 적용
@@ -2897,7 +2897,7 @@ export function LiveMatchBroadcast({
                       })}
                     </div>
                   ) : (
-                    <div className="break-keep pt-2 border-t border-line text-[11px] text-slate-400">
+                    <div className="break-keep pt-2 border-t border-amber-500/20 text-[11px] text-slate-400">
                       {subsRemaining <= 0
                         ? `교체 카드 ${maxSubsAllowed}장을 모두 사용했습니다. 선발 포지션 스왑과 전술 조정으로 승부를 걸어보세요.`
                         : isEtBreakPhase
@@ -2918,7 +2918,7 @@ export function LiveMatchBroadcast({
                           : '연장 후반 전술'}
                       <span className="ml-1.5 text-[11px] font-medium text-slate-400">
                         (전반 상대: {TACTICS[oppTactic].shortName} · {oppManager.name}{' '}
-                        <span className="font-bold text-slate-200 tabular-nums">
+                        <span className="font-bold text-amber-300 tabular-nums">
                           {oppManager.ovr}
                         </span>
                         )
@@ -2926,12 +2926,12 @@ export function LiveMatchBroadcast({
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-400 tabular-nums">
                       {isWizard && (
-                        <span className="hud-chip">
+                        <span className="hud-chip border-amber-400/40 bg-amber-500/15 text-amber-200">
                           ⚡ 변경 시 후반 1.8배
                         </span>
                       )}
                       {state.manager.traitId === 'super_sub' && (
-                        <span className="hud-chip">
+                        <span className="hud-chip border-pink-400/40 bg-pink-500/15 text-pink-200">
                           ⚡ 조커 OVR +3.0
                         </span>
                       )}
@@ -2982,7 +2982,7 @@ export function LiveMatchBroadcast({
                             {fitPct}%
                           </div>
                           {isRec && !active && (
-                            <span className="absolute -top-1.5 right-0.5 rounded border border-line-strong bg-panel px-1 text-[8px] font-bold text-slate-200">
+                            <span className="absolute -top-1.5 right-0.5 rounded border border-amber-400/45 bg-panel px-1 text-[8px] font-bold text-amber-300">
                               추천
                             </span>
                           )}
@@ -3010,7 +3010,7 @@ export function LiveMatchBroadcast({
                         disabled={Boolean(override?.waitingForOpponentLabel)}
                         onClick={handleHalftimeQuickBestXi}
                         title="현재 그라운드의 선발 11명(교체 아웃 선수 제외)을 선택한 포메이션에 맞춰 최적 포지션으로 자동 재배치합니다"
-                        className="btn-ghost min-h-7 px-2 text-[10px]"
+                        className="btn-ghost min-h-7 border-emerald-500/45 px-2 text-[10px] text-emerald-300 hover:bg-emerald-500/10"
                       >
                         <Wand2 className="w-3 h-3" />
                         빠른 선발
@@ -3032,7 +3032,7 @@ export function LiveMatchBroadcast({
                               htLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
                             } ${
                               state.formation === f.id
-                                ? 'border-emerald-400/60 bg-emerald-500/15 text-white'
+                                ? 'border-sky-400/55 bg-sky-500/15 text-white'
                                 : 'bg-raised text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                             }`}
                           >
@@ -3062,12 +3062,12 @@ export function LiveMatchBroadcast({
                 )}
 
                 <div className="break-keep px-0.5 text-[11px] leading-relaxed text-slate-500">
-                  💡 <strong className="text-slate-300">선발 ↔ 선발</strong> 클릭/드래그는 교체 차감 없이 즉시 위치 변경되며,{' '}
-                  <strong className="text-slate-300">선발 ↔ 벤치</strong> 교체는 실수 방지를 위해 확인창을 거칩니다. 경기 종료 후 원래 선발로 자동 복원됩니다.
+                  💡 <strong className="text-sky-300">선발 ↔ 선발</strong> 클릭/드래그는 교체 차감 없이 즉시 위치 변경되며,{' '}
+                  <strong className="text-emerald-300">선발 ↔ 벤치</strong> 교체는 실수 방지를 위해 확인창을 거칩니다. 경기 종료 후 원래 선발로 자동 복원됩니다.
                 </div>
 
                 {override?.waitingForOpponentLabel ? (
-                  <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-line-strong px-3 py-3 text-sm font-extrabold text-sky-200">
+                  <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-sky-500/40 bg-sky-950/35 px-3 py-3 text-sm font-extrabold text-sky-200">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
                     {override.waitingForOpponentLabel}
                   </div>
@@ -3110,7 +3110,7 @@ export function LiveMatchBroadcast({
                     <button
                       type="button"
                       onClick={() => setSwapPick(null)}
-                      className="shrink-0 whitespace-nowrap px-1 font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline cursor-pointer"
+                      className="shrink-0 whitespace-nowrap px-1 font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
                     >
                       취소
                     </button>
@@ -3194,7 +3194,7 @@ export function LiveMatchBroadcast({
           <div className="modal-panel modal-scroll w-full max-w-md overflow-y-auto p-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="min-w-0">
-                <h4 className="modal-title">
+                <h4 className="modal-title modal-title--gold">
                   선수 교체를 확정할까요?
                 </h4>
                 <p className="mt-2 break-keep text-xs leading-relaxed text-slate-300">
@@ -3233,7 +3233,7 @@ export function LiveMatchBroadcast({
                 <div className="mt-0.5 font-extrabold text-white truncate">
                   {pendingHtSubConfirm.inPlayer.name}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                <div className="mt-1 text-[11px] text-emerald-200/90 tabular-nums">
                   OVR {pendingHtSubConfirm.inPlayer.ovr} · 체력 100%
                 </div>
               </div>
@@ -3267,11 +3267,11 @@ export function LiveMatchBroadcast({
           <div className="modal-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden">
             <div className="modal-header shrink-0">
               <div className="min-w-0">
-                <h3 className="modal-title">
+                <h3 className="modal-title modal-title--sky">
                   선발끼리 클릭·드래그로 위치 변경 (교체 차감 없음) · 벤치와 교체
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <span className="hud-chip text-slate-200">
+                  <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
                     {minute}&apos; 일시정지
                   </span>
                   <span className="text-[11px] font-semibold tabular-nums text-slate-400">
@@ -3306,15 +3306,15 @@ export function LiveMatchBroadcast({
               </div>
 
               {(pendingLiveSubs.length > 0 || hasDraftLineupChanges) && (
-                <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold tabular-nums text-slate-200">
+                <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/20 p-3 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold tabular-nums text-emerald-300">
                     <span>
                       {pendingLiveSubs.length > 0
                         ? `대기 중인 교체 (${pendingLiveSubs.length}명)`
                         : '선발 포지션 위치 변경 대기 중'}
                     </span>
                     {hasDraftLineupChanges && pendingLiveSubs.length === 0 && (
-                      <span className="hud-chip">
+                      <span className="hud-chip border-sky-400/30 bg-sky-500/20 text-sky-200">
                         교체 횟수 차감 없음
                       </span>
                     )}
@@ -3324,7 +3324,7 @@ export function LiveMatchBroadcast({
                       {pendingLiveSubs.map((sub, idx) => (
                         <span
                           key={`${sub.outPlayerId}-${sub.inPlayerId}`}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-panel py-0.5 pl-2.5 pr-1 text-xs"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-panel py-0.5 pl-2.5 pr-1 text-xs"
                         >
                           <span className="text-rose-300 line-through">
                             {sub.outPlayerName}
