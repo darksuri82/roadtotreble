@@ -1966,9 +1966,9 @@ export function MpLeagueTransferModal({
               {pickerViewMode === 'formation' && partnerFormationLayout ? (
                 <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
                   {/* LEFT: Partner Club Formation Pitch + 5 Bench */}
-                  <div className="rounded-lg border border-emerald-500/25 bg-panel p-3 space-y-2">
+                  <div className="min-w-0 rounded-lg border border-line bg-panel p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-extrabold text-emerald-300 truncate">
+                      <span className="hud-title hud-title--mono min-w-0 truncate">
                         {activeClubOffer.club.name} ({partnerFormationId})
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -2237,9 +2237,9 @@ export function MpLeagueTransferModal({
                   </div>
 
                   {/* RIGHT: Unified Original Squad Pitch + Free Bench (100% identical chemistry, +/- OVR, A/M/D) */}
-                  <div className="rounded-lg border border-rose-500/25 bg-panel p-3 space-y-2">
+                  <div className="min-w-0 rounded-lg border border-line bg-panel p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-                      <span className="font-extrabold text-rose-300">
+                      <span className="hud-title hud-title--mono">
                         📤 우리 팀 ({myFormation} · 보내는 선수 {selectedUserSlots.length}/3)
                       </span>
                       <span className="text-[10px] text-slate-400 whitespace-nowrap">
@@ -2377,10 +2377,10 @@ export function MpLeagueTransferModal({
                         key={pf}
                         type="button"
                         onClick={() => setPosFilter(pf)}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                        className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold transition-colors duration-150 cursor-pointer ${
                           posFilter === pf
-                            ? 'bg-raised text-white border-emerald-500/50'
-                            : 'bg-raised text-slate-400 border-line hover:text-white'
+                            ? 'border-emerald-500/50 bg-emerald-500/12 text-white'
+                            : 'border-line text-slate-400 hover:text-white'
                         }`}
                       >
                         {pf === 'ALL' ? '전체' : pf}
@@ -2391,7 +2391,7 @@ export function MpLeagueTransferModal({
                     {/* Partner List */}
                     <div className="rounded-lg border border-line bg-panel p-2.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 px-1">
-                        <span className="text-xs font-extrabold text-emerald-300 truncate">
+                        <span className="hud-title hud-title--mono min-w-0 truncate text-xs">
                           {activeClubOffer.club.name} 스쿼드
                         </span>
                         {isMirrorSwapPreviewActive && (
@@ -2495,7 +2495,7 @@ export function MpLeagueTransferModal({
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-                                <span className="whitespace-nowrap font-mono text-xs font-bold text-emerald-300">
+                                <span className="whitespace-nowrap font-mono text-xs font-bold text-white">
                                   {p.ovr}
                                 </span>
                                 <span className={`whitespace-nowrap font-mono text-[10px] ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-300' : 'text-slate-200'}`}>
@@ -2507,7 +2507,7 @@ export function MpLeagueTransferModal({
                               type="button"
                               onClick={() => setInspectedPlayer(p)}
                               aria-label={`${p.name} 상세`}
-                              className="shrink-0 rounded-md border border-line-strong bg-panel p-1 text-slate-400 hover:text-white cursor-pointer"
+                              className="shrink-0 rounded-md border border-line p-1.5 text-slate-400 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
                             >
                               <Info className="w-3 h-3" />
                             </button>
@@ -2519,7 +2519,7 @@ export function MpLeagueTransferModal({
                     {/* Our List */}
                     <div className="rounded-lg border border-line bg-panel p-2.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 px-1">
-                        <span className="text-xs font-extrabold text-rose-300">
+                        <span className="hud-title hud-title--mono text-xs">
                           우리 팀 스쿼드
                         </span>
                         {isMirrorSwapPreviewActive && (
@@ -2589,21 +2589,21 @@ export function MpLeagueTransferModal({
                                 'short',
                               )}
                               {!mirroredUserPair && tpVal.needModPct >= 30 && (
-                                <span className="whitespace-nowrap rounded bg-amber-500/20 px-1 py-px text-[9px] font-black text-amber-200">
+                                <span className="whitespace-nowrap rounded bg-white/[0.08] px-1 py-px text-[9px] font-black text-slate-100">
                                   🔥+{tpVal.needModPct}%
                                 </span>
                               )}
                               {!mirroredUserPair && tpVal.needModPct > 0 && tpVal.needModPct < 30 && (
-                                <span className="whitespace-nowrap rounded bg-slate-400/15 px-1 py-px text-[9px] font-black text-slate-200">
+                                <span className="whitespace-nowrap rounded bg-white/[0.05] px-1 py-px text-[9px] font-black text-slate-300">
                                   ✨+{tpVal.needModPct}%
                                 </span>
                               )}
                               {!mirroredUserPair && tpVal.needModPct < 0 && (
-                                <span className="whitespace-nowrap rounded bg-raised px-1 py-px text-[9px] font-bold text-slate-400">
+                                <span className="whitespace-nowrap rounded border border-line px-1 py-px text-[9px] font-bold text-slate-500">
                                   ⚠️{tpVal.needModPct}%
                                 </span>
                               )}
-                              <span className="ml-auto whitespace-nowrap font-mono text-xs font-bold text-amber-300 tabular-nums shrink-0">
+                              <span className="ml-auto whitespace-nowrap font-mono text-xs font-bold text-white tabular-nums shrink-0">
                                 {p.ovr}
                               </span>
                               <span className={`whitespace-nowrap font-mono text-[10px] tabular-nums shrink-0 ${mirroredUserPair ? 'text-emerald-300' : 'text-rose-300'}`}>
@@ -2614,7 +2614,7 @@ export function MpLeagueTransferModal({
                               type="button"
                               onClick={() => setInspectedPlayer(p)}
                               aria-label={`${p.name} 상세`}
-                              className="shrink-0 rounded-md border border-line-strong bg-panel p-1 text-slate-400 hover:text-white cursor-pointer"
+                              className="shrink-0 rounded-md border border-line p-1.5 text-slate-400 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
                             >
                               <Info className="w-3 h-3" />
                             </button>
@@ -2631,7 +2631,7 @@ export function MpLeagueTransferModal({
 
         {/* Sticky Bottom Bar for Counter-Offer Submission */}
         {activeTab === 'offers' && activeOffer && (
-          <div className="shrink-0 border-t border-line bg-canvas px-4 py-2.5 space-y-2">
+          <div className="shrink-0 border-t border-line bg-panel px-3 sm:px-4 py-3 space-y-2">
             <CashSweetenerControl
               availableCashM={availableCashM}
               cashOfferM={clampedCashOfferM}
@@ -2643,14 +2643,14 @@ export function MpLeagueTransferModal({
               <button
                 type="button"
                 onClick={handleExitCounterOffer}
-                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel px-3 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                className="btn-ghost gap-1 px-3 py-2 text-xs"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-3.5 w-3.5 text-slate-400" />
                 받은 제안으로
               </button>
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex min-w-0 items-center gap-2 ml-auto">
                 {tradeSwapPreview.isActive && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] font-bold text-slate-200 tabular-nums whitespace-nowrap">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 font-mono text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
                     <span>
                       케미{' '}
                       <strong
@@ -2688,7 +2688,7 @@ export function MpLeagueTransferModal({
                   type="button"
                   disabled={!canSubmitCounter}
                   onClick={handleSubmitCounter}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-200 px-5 py-2 text-xs font-black text-slate-950 hover:bg-slate-200 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                  className="btn-primary max-w-full gap-1.5 px-4 sm:px-5 py-2 text-xs tabular-nums"
                 >
                   <Send className="h-3.5 w-3.5" />
                   제안 확정 (역제안
@@ -2708,10 +2708,10 @@ export function MpLeagueTransferModal({
       {/* Accidental Close Confirmation Guard — identical to original TransferMarketModal */}
       {confirmCloseOpen && (
         <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="modal-panel modal-scroll w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y border p-5 space-y-4">
-            <div className="space-y-1">
-              <h3 className="text-sm font-black text-white">이적시장을 끝내시겠습니까?</h3>
-              <p className="text-xs text-slate-400">
+          <div className="modal-panel modal-scroll w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y p-5 space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="modal-title">이적시장을 끝내시겠습니까?</h3>
+              <p className="text-xs text-slate-400 break-keep tabular-nums">
                 남은 협상 기회 {attemptsLeft}회 · 대기 중인 제안 {pendingCount}건이 있습니다.
               </p>
             </div>
@@ -2719,7 +2719,7 @@ export function MpLeagueTransferModal({
               <button
                 type="button"
                 onClick={() => setConfirmCloseOpen(false)}
-                className="rounded-lg border border-line-strong bg-panel px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                className="btn-ghost px-3.5 py-2 text-xs"
               >
                 계속 협상
               </button>
@@ -2730,7 +2730,7 @@ export function MpLeagueTransferModal({
                   setConfirmCloseOpen(false);
                   onFinish();
                 }}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                className="btn-primary gap-1 px-4 py-2 text-xs"
               >
                 <Check className="h-3.5 w-3.5" />
                 끝내기

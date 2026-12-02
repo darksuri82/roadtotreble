@@ -200,7 +200,7 @@ function TacticsGuideModalInner({
                       </p>
                     </div>
                     <div className="rounded-md bg-panel p-2.5 space-y-1">
-                      <div className="font-bold text-slate-200">
+                      <div className="font-bold text-sky-300">
                         ② 같은 국적 (1선)
                       </div>
                       <p className="text-slate-400">
