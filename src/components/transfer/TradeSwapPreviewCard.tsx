@@ -39,7 +39,7 @@ export function TradeSwapPreviewCard({
   return (
     <div
       data-testid="trade-swap-preview-card"
-      className="rounded-lg border border-line-strong bg-[#0a131f] px-3 py-2.5 space-y-2 break-keep"
+      className="rounded-lg border border-emerald-500/40 bg-[#0a131f] px-3 py-2.5 space-y-2 break-keep"
     >
       {/* Top Row: Title + Quick Pitch Toggle & Revert */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,7 +79,7 @@ export function TradeSwapPreviewCard({
           <button
             type="button"
             onClick={onResetPreview}
-            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line-strong bg-transparent px-2 py-1 text-[10px] font-bold text-slate-300 hover:bg-hover hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap touch-manipulation"
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line-strong bg-transparent px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/50 hover:bg-hover hover:text-rose-200 transition-colors duration-150 cursor-pointer whitespace-nowrap touch-manipulation"
           >
             <RotateCcw className="h-3 w-3 shrink-0" />
             원복
@@ -181,14 +181,14 @@ export function TradeSwapPreviewCard({
               key={pair.slotKey}
               className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-md bg-canvas px-2 py-1"
             >
-              <span className="hud-chip text-[9px]">
+              <span className="hud-chip text-[9px] text-sky-300">
                 {pair.slotLabel}
               </span>
-              <span className="font-bold text-slate-500 line-through whitespace-nowrap">
+              <span className="font-bold text-rose-300/90 line-through whitespace-nowrap">
                 {formatPlayerRecordName(pair.outPlayer)}
               </span>
               <span className="text-slate-500">→</span>
-              <span className="font-extrabold text-white whitespace-nowrap">
+              <span className="font-extrabold text-emerald-200 whitespace-nowrap">
                 {formatPlayerRecordName(pair.inPlayer)} ({pair.inPlayer.ovr})
               </span>
               <span
@@ -216,7 +216,7 @@ export function TradeSwapPreviewCard({
         })}
 
         {hasCashChange && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-canvas px-2 py-1 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-950/35 px-2 py-1 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
             잔액 €{preview.cashBeforeM}M → €{preview.cashAfterM}M (
             <span className="text-rose-300">€{preview.cashDeltaM}M</span>)
           </span>

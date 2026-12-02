@@ -277,7 +277,7 @@ export function InjuryAlertModal({
                   ? '부상 발생 · 포메이션 교체'
                   : `부상 발생 (${alerts.length}명) · 교체`}
               </h2>
-              <span className="hud-chip">완치 자동복귀</span>
+              <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 text-emerald-200">완치 자동복귀</span>
             </div>
             <p className="hidden sm:block mt-0.5 text-[11px] text-slate-400 truncate">
               피치에서 선발 간 스왑 후 벤치 투입까지 자유롭게 조정할 수 있습니다.
@@ -301,7 +301,7 @@ export function InjuryAlertModal({
             <div className="lg:col-span-6 space-y-1.5 sm:space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs">
                 <span className="inline-flex items-center gap-1 font-bold text-slate-200">
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                   {selectedSlot?.area === 'starter' ? (
                     <span>
                       <strong className="text-emerald-300">
@@ -370,7 +370,7 @@ export function InjuryAlertModal({
                                 출전 강행 악화
                               </span>
                             )}
-                            <span className="hud-chip">
+                            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200">
                               <PixelStatusIcon variant="morale_low" size={10} />
                               사기 {moraleDrop}
                             </span>
@@ -405,7 +405,7 @@ export function InjuryAlertModal({
                         </div>
 
                         <div className="shrink-0 text-right tabular-nums whitespace-nowrap">
-                          <div className="text-[10px] text-slate-400">예상 결장</div>
+                          <div className="text-[10px] text-rose-300/80">예상 결장</div>
                           <div className="font-display text-base font-black text-rose-300 leading-tight">
                             {injury.matchesRemaining}경기
                           </div>
@@ -425,7 +425,7 @@ export function InjuryAlertModal({
                           </span>
                         </div>
                         {injury.canPlayThrough ? (
-                          <p className="text-[10.5px] text-slate-300 leading-relaxed break-keep">
+                          <p className="text-[10.5px] text-amber-200/90 leading-relaxed break-keep">
                             벤치 휴식 시 {injury.matchesRemaining}경기 후 완치(자동 복귀). 출전 강행 시{' '}
                             <strong className="text-amber-300">
                               OVR {injury.playThroughPenalty} 하락
@@ -433,11 +433,11 @@ export function InjuryAlertModal({
                             및 악화 위험(+6%)이 있습니다.
                           </p>
                         ) : injury.severity === 'severe' ? (
-                          <p className="text-[10.5px] text-slate-300 leading-relaxed break-keep">
+                          <p className="text-[10.5px] text-rose-200/90 leading-relaxed break-keep">
                             장기 이탈이 불가피한 치명적 중상입니다(팀 사기 -1). 벤치로 이동하면 완치 시 원래 선발 자리에 자동 복귀합니다.
                           </p>
                         ) : (
-                          <p className="text-[10.5px] text-slate-300 leading-relaxed break-keep">
+                          <p className="text-[10.5px] text-orange-200/90 leading-relaxed break-keep">
                             완치까지 출전이 불가합니다. 벤치로 교체해 두면 {injury.matchesRemaining}경기 후 원래 선발 슬롯에 자동 복귀합니다.
                           </p>
                         )}
@@ -563,7 +563,7 @@ export function InjuryAlertModal({
                               <button
                                 type="button"
                                 onClick={() => handleBenchQuickSwap(rec.benchIndex)}
-                                className="btn-ghost shrink-0 min-h-8 px-2.5 py-1.5 text-[11px]"
+                                className="btn-ghost shrink-0 min-h-8 border-emerald-400/50 px-2.5 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-500/10"
                               >
                                 <ArrowLeftRight className="h-3 w-3" />
                                 {targetSubPosition} 투입

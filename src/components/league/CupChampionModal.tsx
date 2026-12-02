@@ -114,7 +114,7 @@ export function CupChampionModal({
                   size={56}
                 />
               </div>
-              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-white">
+              <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-emerald-300">
                 {userClub.name}
               </span>
             </div>
@@ -127,7 +127,7 @@ export function CupChampionModal({
                 결승전 최종 스코어
               </div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-sm font-bold text-white">
-                <span className="whitespace-nowrap">{userClub.shortName}</span>
+                <span className="whitespace-nowrap text-emerald-300">{userClub.shortName}</span>
                 <span className="font-display whitespace-nowrap text-lg tabular-nums text-amber-300">
                   {finalScoreText}
                 </span>

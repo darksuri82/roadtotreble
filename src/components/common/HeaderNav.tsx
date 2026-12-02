@@ -126,7 +126,7 @@ export function HeaderNav() {
                 <button
                   type="button"
                   onClick={() => setShowPatchNotes(true)}
-                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex xl:hidden'} font-mono text-[10px] font-semibold text-slate-500 hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0 tabular-nums`}
+                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex xl:hidden'} font-mono text-[10px] font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer whitespace-nowrap shrink-0 tabular-nums`}
                   title="패치노트 보기"
                 >
                   {CURRENT_APP_VERSION}
@@ -197,7 +197,7 @@ export function HeaderNav() {
               className={NAV_LINK_CLS}
               title="버전별 패치노트 열기"
             >
-              <ScrollText className="w-3.5 h-3.5 shrink-0" />
+              <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span className="hidden lg:inline xl:hidden">패치노트</span>
             </button>
 
@@ -208,7 +208,7 @@ export function HeaderNav() {
               className={NAV_LINK_CLS}
               title="일일·주간 랭킹 (당일 TOP 20 · 주간 월~일 TOP 10 · 지난 날짜 TOP 3) 열기"
             >
-              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span className="hidden lg:inline">일일·주간 랭킹</span>
             </button>
 
@@ -235,7 +235,7 @@ export function HeaderNav() {
                   className={NAV_LINK_CLS}
                   title="전술 & 플레이스타일 상성 도감 · 부상 & 사기 가이드 열기"
                 >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                   <span className="hidden lg:inline">전술 도감</span>
                 </button>
 
@@ -246,7 +246,7 @@ export function HeaderNav() {
                   className={NAV_LINK_CLS}
                   title="게임 시스템 & 부상·사기 가이드 열기"
                 >
-                  <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                  <HelpCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span className="hidden lg:inline">가이드</span>
                 </button>
 

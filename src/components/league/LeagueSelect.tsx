@@ -85,10 +85,10 @@ export function LeagueSelect() {
             </strong>
           </div>
           <span className="h-4 w-px bg-line-strong" />
-          <div className="flex items-center gap-1 text-slate-400">
+          <div className="flex items-center gap-1 text-emerald-300">
             <Zap className="w-3.5 h-3.5" />
             <span>케미</span>
-            <strong className="font-display text-base text-white">{chemistry.total}</strong>
+            <strong className="font-display text-base">{chemistry.total}</strong>
           </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ export function LeagueSelect() {
                     </div>
                   </div>
 
-                  <span className="hud-chip whitespace-nowrap">
+                  <span className="hud-chip border-emerald-500/30 bg-emerald-500/10 text-emerald-300 whitespace-nowrap">
                     TOP 4 UCL 진출
                   </span>
                 </div>
@@ -204,7 +204,7 @@ export function LeagueSelect() {
                     onClick={() => changeFormation(f.id)}
                     className={`min-h-8 rounded-md border px-1 py-1 text-[11px] font-bold cursor-pointer truncate tabular-nums transition-colors duration-150 ${
                       state.formation === f.id
-                        ? 'border-emerald-400/60 bg-emerald-500/10 text-white'
+                        ? 'border-sky-400/55 bg-sky-500/12 text-white'
                         : 'bg-canvas text-slate-400 border-line hover:border-line-strong hover:text-slate-200'
                     }`}
                   >
@@ -243,14 +243,14 @@ export function LeagueSelect() {
 
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
+              <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
               클릭하여 선발·벤치 자유 교체
             </span>
             {swapSelection && (
               <button
                 type="button"
                 onClick={() => setSwapSelection(null)}
-                className="font-semibold text-slate-300 underline-offset-2 hover:text-white hover:underline cursor-pointer"
+                className="font-semibold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer"
               >
                 선택 취소
               </button>

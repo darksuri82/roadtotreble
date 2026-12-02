@@ -91,7 +91,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
     <div
       className={`rounded-lg border overflow-hidden ${
         isUcl
-          ? 'border-sky-500/30 bg-[#0b1324]'
+          ? 'border-sky-500/30 bg-ucl'
           : 'border-line bg-panel'
       }`}
     >
@@ -128,7 +128,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={onOpenFullModal}
-              className="text-[9px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              className="text-[9px] font-bold text-sky-400 hover:text-sky-300 transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
               팝업↗
             </button>

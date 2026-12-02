@@ -477,28 +477,28 @@ export function SeasonBridgeStoryModal({
                   <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
                     컵 · UCL
                   </div>
-                  <div className="mt-0.5 text-xs sm:text-sm font-black text-white leading-tight truncate">
+                  <div className="mt-0.5 text-xs sm:text-sm font-black text-amber-200 leading-tight truncate">
                     컵 {cupResultLabel}
                   </div>
-                  <div className="mt-1 text-[10.5px] font-bold text-slate-300 truncate">
+                  <div className="mt-1 text-[10.5px] font-bold text-sky-300 truncate">
                     UCL {uclResultLabel}
                   </div>
                 </div>
-                <div className="min-w-0 px-2 py-2.5">
-                  <div className="text-[10px] font-bold text-slate-500 whitespace-nowrap">
+                <div className="min-w-0 bg-amber-500/8 px-2 py-2.5">
+                  <div className="text-[10px] font-bold text-amber-300/90 whitespace-nowrap">
                     시즌 평가
                   </div>
                   <div className="mt-0.5 font-display text-lg sm:text-xl font-black text-amber-300 leading-none">
                     {seasonGrade}
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400 whitespace-nowrap">
+                  <div className="mt-1 text-[10px] text-amber-200/80 whitespace-nowrap">
                     {seasonScore.toLocaleString()} PTS
                   </div>
                 </div>
               </div>
 
-              <div className="border-l-2 border-line-strong pl-3 py-0.5 text-xs leading-relaxed text-slate-300">
-                <span className="font-extrabold text-slate-100 mr-1.5 whitespace-nowrap">
+              <div className="border-l-2 border-emerald-500/60 pl-3 py-0.5 text-xs leading-relaxed text-slate-300">
+                <span className="font-extrabold text-emerald-300 mr-1.5 whitespace-nowrap">
                   NEXT →
                 </span>
                 {narrative.nextChapterHook}
@@ -508,7 +508,7 @@ export function SeasonBridgeStoryModal({
             <div className="space-y-3.5">
               {/* Block 1: Trophies Added to Cabinet */}
               <div
-                className={`rounded-lg border border-line bg-canvas p-3.5 space-y-2.5 transition-all duration-300 ${
+                className={`rounded-lg border border-amber-400/35 bg-canvas p-3.5 space-y-2.5 transition-all duration-300 ${
                   revealedCount >= 1
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-2'
@@ -518,7 +518,7 @@ export function SeasonBridgeStoryModal({
                   <div className="hud-title hud-title--gold text-xs">
                     트로피 보관함 신규 입고
                   </div>
-                  <span className="hud-chip text-amber-200">
+                  <span className="hud-chip border-amber-400/40 bg-amber-400/15 text-amber-200">
                     +{seasonTrophies.length}개 진열
                   </span>
                 </div>
@@ -535,7 +535,7 @@ export function SeasonBridgeStoryModal({
                           <div className="text-[11px] font-black text-white truncate">
                             {t.competitionLabel}
                           </div>
-                          <div className="text-[9.5px] text-slate-400 truncate">
+                          <div className="text-[9.5px] text-amber-200/85 truncate">
                             {t.recipientName}
                           </div>
                         </div>
@@ -557,13 +557,13 @@ export function SeasonBridgeStoryModal({
                     : 'opacity-0 translate-y-2'
                 }`}
               >
-                <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
+                <div className="rounded-lg border border-orange-500/30 bg-canvas p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
                     <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <Flame className="w-3.5 h-3.5 shrink-0 text-orange-400" />
                       이번 시즌 포텐 각성
                     </span>
-                    <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                    <span className="text-[10.5px] text-orange-200 tabular-nums whitespace-nowrap">
                       {thisSeasonAwakened.length}명
                     </span>
                   </div>
@@ -593,8 +593,8 @@ export function SeasonBridgeStoryModal({
                   )}
                 </div>
 
-                <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
-                  <div className="hud-title hud-title--mono text-xs">
+                <div className="rounded-lg border border-emerald-500/30 bg-canvas p-3 space-y-2">
+                  <div className="hud-title text-xs">
                     시즌 팀 핵심 에이스
                   </div>
                   {topAceSummary ? (
@@ -606,7 +606,7 @@ export function SeasonBridgeStoryModal({
                             ({topAceSummary.position})
                           </span>
                         </span>
-                        <span className="shrink-0 font-display text-sm font-black text-white tabular-nums whitespace-nowrap">
+                        <span className="shrink-0 font-display text-sm font-black text-emerald-300 tabular-nums whitespace-nowrap">
                           ★ {topAceSummary.avgRating.toFixed(2)}
                         </span>
                       </div>
@@ -636,14 +636,14 @@ export function SeasonBridgeStoryModal({
                       : 'opacity-0 translate-y-2'
                   }`}
                 >
-                  <div className="hud-title hud-title--mono text-xs">
+                  <div className="hud-title hud-title--sky text-xs">
                     시즌 주요 대기록 · 하이라이트
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {highlightBadges.map((b) => (
                       <span
                         key={b}
-                        className="rounded border border-line bg-slate-400/7 px-2 py-1 text-[11px] font-bold text-slate-200 break-keep"
+                        className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-bold text-sky-100 break-keep"
                       >
                         {b}
                       </span>

@@ -65,8 +65,8 @@ export function DraftBudgetBar({
     : isOverCap
       ? 'border-rose-500/45 bg-rose-500/[0.04]'
       : hasPreview
-        ? 'border-line-strong bg-panel'
-        : 'border-line bg-panel';
+        ? 'border-sky-400/45 bg-panel'
+        : 'border-emerald-500/30 bg-panel';
 
   const baseBarClass =
     summary.ffpTier === 2
@@ -78,7 +78,7 @@ export function DraftBudgetBar({
   const previewSegClass =
     projected.ffpTier >= 1
       ? 'bg-rose-400/80'
-      : 'bg-emerald-300/55';
+      : 'bg-sky-400/70';
 
   const tierTone =
     activeTier === 2
@@ -128,7 +128,7 @@ export function DraftBudgetBar({
               className={`inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                 projected.ffpTier >= 1
                   ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
-                  : 'border-line-strong bg-slate-400/7 text-slate-200'
+                  : 'border-sky-400/45 bg-sky-500/12 text-sky-200'
               }`}
             >
               프리뷰 {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
@@ -202,7 +202,7 @@ export function DraftBudgetBar({
             <span
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
                 toTier1M >= 0
-                  ? 'bg-slate-400/7 text-slate-200 border border-line'
+                  ? 'bg-amber-500/12 text-amber-200 border border-amber-400/30'
                   : 'bg-rose-500/15 text-rose-200 border border-rose-400/45'
               }`}
             >

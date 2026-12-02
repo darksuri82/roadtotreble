@@ -331,7 +331,7 @@ export function UclMilestoneModal({
                     <span className="truncate text-sm font-extrabold text-white">
                       {mvpPlayer.playerName}
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-slate-300 tabular-nums shrink-0">
+                    <span className="text-[11px] font-mono font-bold text-emerald-300 tabular-nums shrink-0">
                       {mvpPlayer.goals}골 {mvpPlayer.assists}도움 · ★
                       {mvpPlayer.avgRating.toFixed(2)}
                     </span>
@@ -384,12 +384,12 @@ export function UclMilestoneModal({
     >
       <div
         className={`modal-panel modal-scroll relative w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-5 sm:p-6 text-center ${
-          milestone === 'final' ? 'modal-panel--gold' : ''
+          milestone === 'final' ? 'modal-panel--gold' : 'border-sky-500/30 bg-ucl'
         }`}
       >
         <div
           className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full opacity-15 blur-3xl"
-          style={{ backgroundColor: milestone === 'final' ? '#f59e0b' : '#94a3b8' }}
+          style={{ backgroundColor: milestone === 'final' ? '#f59e0b' : '#38bdf8' }}
         />
 
         <button
@@ -403,7 +403,7 @@ export function UclMilestoneModal({
 
         <div className="stagger-in relative space-y-4">
           <div
-            className={`hud-eyebrow ${milestone === 'final' ? 'text-amber-300/90' : ''}`}
+            className={`hud-eyebrow ${milestone === 'final' ? 'text-amber-300/90' : 'text-sky-300/90'}`}
           >
             UCL · {meta.badge}
           </div>
@@ -424,7 +424,7 @@ export function UclMilestoneModal({
           </div>
 
           {directR16FromLeaguePhase ? (
-            <div className="rounded-lg border border-line bg-canvas px-4 py-2.5 text-xs font-bold text-white tabular-nums break-keep">
+            <div className="rounded-lg border border-line bg-canvas px-4 py-2.5 text-xs font-bold text-emerald-300 tabular-nums break-keep">
               스위스 리그 페이즈 {ucl.userLeaguePhaseRank ?? '-'}위 · 16강 직행 확정
             </div>
           ) : prevRecap ? (
@@ -434,7 +434,7 @@ export function UclMilestoneModal({
               </div>
               <div
                 className={`font-display text-base font-bold tabular-nums ${
-                  milestone === 'final' ? 'text-amber-300' : 'text-white'
+                  milestone === 'final' ? 'text-amber-300' : 'text-sky-200'
                 }`}
               >
                 {prevRecap.scoreText}

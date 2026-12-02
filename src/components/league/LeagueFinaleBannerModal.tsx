@@ -67,7 +67,7 @@ export function LeagueFinaleBannerModal({
   const containerThemeCls = isChampion
     ? 'modal-panel--gold'
     : isUclSpot
-      ? ''
+      ? 'border-sky-500/40'
       : isRelegated
         ? 'modal-panel--crimson'
         : '';
@@ -88,10 +88,10 @@ export function LeagueFinaleBannerModal({
               isChampion
                 ? 'text-amber-300'
                 : isUclSpot
-                  ? 'text-slate-400'
+                  ? 'text-sky-300'
                   : isRelegated
                     ? 'text-rose-300'
-                    : 'text-slate-400'
+                    : 'text-emerald-300'
             }`}
           >
             {isChampion ? (
@@ -130,7 +130,7 @@ export function LeagueFinaleBannerModal({
               </span>
             </div>
           ) : isUclSpot ? (
-            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-line-strong bg-canvas">
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-sky-400/45 bg-sky-500/12">
               <Trophy className="h-10 w-10 text-sky-300" />
             </div>
           ) : isRelegated ? (
@@ -231,7 +231,7 @@ export function LeagueFinaleBannerModal({
 
           <div>
             <div className="whitespace-nowrap text-[10px] font-bold text-slate-400">정규 승점</div>
-            <div className="mt-0.5 font-display text-xl font-black text-white">
+            <div className="mt-0.5 font-display text-xl font-black text-emerald-300">
               {userStanding.points}
             </div>
             <div className="text-[9px] text-slate-500">PTS</div>

@@ -40,8 +40,8 @@ function getRankStyle(rank: number): {
   }
   return {
     badgeClass:
-      'border border-amber-400/45 bg-raised text-amber-200',
-    ringClass: 'border-amber-400/30',
+      'border border-emerald-400/45 bg-emerald-500/12 text-emerald-200',
+    ringClass: 'border-emerald-400/45',
     label: `오늘의 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입`,
   };
 }

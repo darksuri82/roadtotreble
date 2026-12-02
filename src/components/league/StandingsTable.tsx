@@ -34,20 +34,20 @@ export const StandingsTable = memo(function StandingsTable({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border bg-panel ${
-        accent === 'ucl' ? 'border-line-strong' : 'border-line'
+      className={`overflow-hidden rounded-lg border ${
+        accent === 'ucl' ? 'border-sky-500/30 bg-ucl' : 'border-line bg-panel'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-3 sm:px-4 py-2.5">
-        <h2 className={`hud-title text-sm ${accent === 'ucl' ? 'hud-title--mono' : ''}`}>{title}</h2>
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b px-3 sm:px-4 py-2.5 ${accent === 'ucl' ? 'border-sky-500/20' : 'border-line'}`}>
+        <h2 className={`hud-title text-sm ${accent === 'ucl' ? 'hud-title--sky' : ''}`}>{title}</h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
-          <span className="flex items-center gap-1.5 text-slate-200">
-            <span className="h-2.5 w-[3px] rounded-sm bg-slate-100" />
+          <span className="flex items-center gap-1.5 text-emerald-300">
+            <span className="h-2.5 w-[3px] rounded-sm bg-emerald-400" />
             {resolvedTopLabel}
           </span>
           {midZoneSpots && midZoneLabel && (
-            <span className="hidden sm:flex items-center gap-1.5 text-slate-400">
-              <span className="h-2.5 w-[3px] rounded-sm bg-slate-500" />
+            <span className="hidden sm:flex items-center gap-1.5 text-sky-300">
+              <span className="h-2.5 w-[3px] rounded-sm bg-sky-400" />
               {midZoneLabel}
             </span>
           )}
@@ -93,16 +93,16 @@ export const StandingsTable = memo(function StandingsTable({
                     onSelectClub ? 'cursor-pointer' : ''
                   } ${
                     row.isUser
-                      ? 'bg-slate-400/7 hover:bg-slate-400/12'
-                      : 'hover:bg-slate-400/5'
+                      ? 'bg-emerald-500/12 hover:bg-emerald-500/18'
+                      : 'hover:bg-hover/60'
                   }`}
                 >
                   <td className="relative py-1 sm:py-2 pl-2 sm:pl-3 pr-1 sm:pr-2 text-center font-display text-xs sm:text-sm font-bold">
                     {isUcl && (
-                      <span className="absolute inset-y-0 left-0 w-[3px] bg-slate-100" />
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-emerald-400" />
                     )}
                     {isMidZone && (
-                      <span className="absolute inset-y-0 left-0 w-[3px] bg-slate-500" />
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-sky-400" />
                     )}
                     {isRelegation && (
                       <span className="absolute inset-y-0 left-0 w-[3px] bg-rose-500" />
@@ -110,9 +110,9 @@ export const StandingsTable = memo(function StandingsTable({
                     <span
                       className={
                         isUcl
-                          ? 'text-white'
+                          ? 'text-emerald-300'
                           : isMidZone
-                            ? 'text-slate-300'
+                            ? 'text-sky-300'
                             : isRelegation
                               ? 'text-rose-400'
                               : 'text-slate-400'
@@ -135,12 +135,12 @@ export const StandingsTable = memo(function StandingsTable({
                           row.isUser
                             ? 'font-extrabold text-white'
                             : 'font-medium text-slate-200'
-                        } ${onSelectClub ? 'hover:text-white hover:underline' : ''}`}
+                        } ${onSelectClub ? 'hover:text-emerald-300 hover:underline' : ''}`}
                       >
                         {row.teamName}
                       </span>
                       {row.isUser && (
-                        <span className="rounded border border-line-strong px-1 py-px text-[8px] sm:text-[9px] font-bold text-white shrink-0">
+                        <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-px text-[8px] sm:text-[9px] font-bold text-emerald-300 shrink-0">
                           MY
                         </span>
                       )}
