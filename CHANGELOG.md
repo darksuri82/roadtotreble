@@ -5,6 +5,19 @@
 
 ---
 
+## v11.6.3 — 스토리 모드 훈련장·집중 육성 공명 조화 & 이적시장 가이드 정합화
+
+- **1. 스토리 모드 개막 시 훈련장 핵심 육성 선수 자동 배치 (`storyModeEngine.ts`, `GameContext.tsx`)**:
+  - `buildInitialStoryFocusedPlayerIds` 신설: 7종 시나리오 개막(`START_STORY_SEASON`) 시 `missionKeyPlayerIds`·`awakeningFocusPlayerIds` 우선 순위로 적격(`OVR ≤ 89`) 스토리 핵심 선수 최대 2명을 `focusedDevelopmentPlayerIds`에 자동 배치(훈련장에서 언제든 자유 교체 가능).
+- **2. 스토리 공명(`storyFocusPlayerIds`) ↔ 집중 육성(`v10.3.4`) 밸런스 충돌 해소 (`awakeningEngine.ts`, `TrainingGroundTab.tsx`, `SquadManagerModal.tsx`, `UclDashboard.tsx`)**:
+  - `evaluateFocusedDevConditionStatus`와 `evaluatePostMatchAwakening`에 `isStoryFocus` 공명 경로 보강: 스토리 핵심 스타(비르츠 86·그리말도 85·손흥민 87·밀리토 87·스네이더르 88·박지성 81 등)가 `OVR 85~89` 난육성 감쇠·4선 미만 95% 대기·전조 전 `×0.18` 억제에 걸리지 않도록 완화(주포지션 + 시너지 2선+/궁합/평점 7.3+ 시 `⚡꿈틀` 정상 개방 및 점화). 싱글 커리어(`isStoryFocus = false`) 기준은 100% 무변동.
+  - `TrainingGroundTab`에 `isStoryMode`·`storyFocusPlayerIds`·`missionKeyPlayerIds` 연동: `★ 미션` · `📖 공명` 배지, 후보 최상단 우선 정렬, 2선+ 공명 상태 칩, 스토리 모드 내 왕조 오프시즌/클래식 문구 숨김.
+- **3. 스토리 이적시장 도움말 정합화 & 문서·테스트 동기화 (`TransferMarketModal.tsx`, `patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `PROJECT_HANDOFF.md`, `v1163StoryCoreCompatibility.test.ts`)**:
+  - `TransferMarketModal` `?` 도움말에 스토리 모드 전용 규칙(하이재킹·클래식 FA·은퇴 잠금 제외) 분기 추가.
+  - `WhatsNewModal` 최근 5개 롤링 유지(`v11.4 ~ v11.6.3`, `v11.3` 탭 자동 정리) 및 회귀 테스트 4건 추가.
+
+---
+
 ## v11.6.2 — 멀티플레이·스토리 모드 싱글 오혼입 차단 & 핵심 버그 핫픽스
 
 - **1. 멀티플레이 공용 UI 싱글 `GameContext` 완전 격리 (`PitchBoard.tsx`, `ClubSquadModal.tsx`, `TeamSeasonArchiveTab.tsx`, `MatchDayTacticsRoom.tsx`, `LiveMatchBroadcast.tsx`, 멀티플레이 10개 화면)**:

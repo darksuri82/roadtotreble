@@ -2895,6 +2895,9 @@ export function UclDashboard() {
                     currentSeasonNumber={
                       season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1
                     }
+                    isStoryMode={Boolean(state.storyMode)}
+                    storyFocusPlayerIds={season.storyFocusPlayerIds}
+                    missionKeyPlayerIds={state.storyMode?.missionKeyPlayerIds}
                     editLocked={uclEditLocked}
                     onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
                     onInspectPlayer={(playerId) => openPlayerById(playerId)}

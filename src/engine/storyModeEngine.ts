@@ -847,3 +847,46 @@ export function clearActiveStorySave(): void {
     // ignore
   }
 }
+
+/**
+ * Selects up to 2 eligible Story Mode focus/mission protagonists to pre-populate the
+ * Training Ground at Round 1 (mission-key + focus intersection first, then remaining focus/mission stars).
+ * Users can still freely swap or remove them in the Training Ground at any time.
+ */
+export function buildInitialStoryFocusedPlayerIds(params: {
+  starters: readonly (Player | null)[];
+  bench: readonly (Player | null)[];
+  awakeningFocusPlayerIds: readonly string[];
+  missionKeyPlayerIds?: readonly string[];
+}): string[] {
+  const squadById = new Map<string, Player>();
+  for (const p of [...params.starters, ...params.bench]) {
+    if (p) squadById.set(p.id, p);
+  }
+  const missionSet = new Set(params.missionKeyPlayerIds ?? []);
+  const orderedIds: string[] = [];
+  const pushUnique = (id: string) => {
+    if (!orderedIds.includes(id)) orderedIds.push(id);
+  };
+
+  for (const id of params.awakeningFocusPlayerIds) {
+    if (missionSet.has(id)) pushUnique(id);
+  }
+  for (const id of params.awakeningFocusPlayerIds) {
+    pushUnique(id);
+  }
+  for (const id of params.missionKeyPlayerIds ?? []) {
+    pushUnique(id);
+  }
+
+  const result: string[] = [];
+  for (const id of orderedIds) {
+    if (result.length >= 2) break;
+    const player = squadById.get(id);
+    if (!player) continue;
+    if (player.isLegend || player.awakening || player.awakeningSpent) continue;
+    if (player.ovr > 89) continue;
+    result.push(id);
+  }
+  return result;
+}

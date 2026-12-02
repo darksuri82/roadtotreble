@@ -117,6 +117,8 @@ export interface FocusedDevConditionSummary {
   hasCoachBoost: boolean;
   /** True for late-80s (OVR 85..89) stars placed in Focused Development (heavily attenuated pace & odds) */
   isHighOvrHardMode: boolean;
+  /** True when the player is a Story Mode narrative focus star (eased OVR 85-89 & 2-line synergy gate) */
+  isStoryFocusResonance?: boolean;
   /** Number of core conditions met out of 3: natural pos, manager fit, neighbor synergy >= 4 lines (+2) */
   metCoreCount: number;
   /** True if player has enough support conditions to cross from 95% -> Premonition (100%) */
@@ -128,6 +130,9 @@ export interface FocusedDevConditionSummary {
     | '저속 (시너지 4선+ 권장)'
     | '고OVR 난육성 (저속)'
     | '초고난도 (극희박)'
+    | '스토리 공명 (쾌속)'
+    | '스토리 공명 (양호)'
+    | '스토리 공명 (시너지 필요)'
     | '벤치 대기';
   paceTone: 'emerald' | 'sky' | 'amber' | 'slate';
 }
@@ -140,6 +145,7 @@ export function evaluateFocusedDevConditionStatus(params: {
   managerTraitId: ManagerTraitId | null;
   staffCoachId?: StaffCoachId | null;
   seasonAvgRating?: number;
+  isStoryFocus?: boolean;
 }): FocusedDevConditionSummary {
   const {
     player,
@@ -149,6 +155,7 @@ export function evaluateFocusedDevConditionStatus(params: {
     managerTraitId,
     staffCoachId,
     seasonAvgRating = 0,
+    isStoryFocus = false,
   } = params;
 
   const isStarter = slotIndex !== null && slotIndex >= 0;
@@ -173,19 +180,21 @@ export function evaluateFocusedDevConditionStatus(params: {
   const hasAnySynergy = lineCount >= 2;
   const hasStrongSynergy = lineCount >= AWAKENING_FULL_SYNERGY_MIN_LINES;
   const hasCoachBoost = staffCoachId === 'sys_potential_dev';
-  const isHighOvrHardMode = player.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
+  const isHighOvrHardMode =
+    !isStoryFocus && player.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
 
   const metCoreCount =
     (isNaturalPos ? 1 : 0) +
     (hasManagerFit ? 1 : 0) +
-    (hasStrongSynergy ? 1 : 0);
+    (hasStrongSynergy || (isStoryFocus && hasAnySynergy) ? 1 : 0);
 
   const ovrOffset =
     player.ovr <= 77 ? 0.45 : player.ovr <= 80 ? 0.3 : player.ovr <= 83 ? 0.15 : 0;
   const seasonAdjAvg = seasonAvgRating > 0 ? seasonAvgRating + ovrOffset * 0.7 : 0;
 
-  const canReachPremonition =
-    player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+  const canReachPremonition = isStoryFocus
+    ? isNaturalPos && (hasAnySynergy || hasManagerFit || seasonAdjAvg >= 7.3)
+    : player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
       ? isNaturalPos && hasStrongSynergy && hasManagerFit && seasonAdjAvg >= 7.75
       : isHighOvrHardMode
         ? isNaturalPos && hasStrongSynergy && (hasManagerFit || seasonAdjAvg >= 7.6)
@@ -204,10 +213,66 @@ export function evaluateFocusedDevConditionStatus(params: {
       hasAnySynergy: false,
       hasCoachBoost,
       isHighOvrHardMode,
+      isStoryFocusResonance: isStoryFocus,
       metCoreCount: hasManagerFit ? 1 : 0,
       canReachPremonition: false,
       paceLabel: '벤치 대기',
       paceTone: 'slate',
+    };
+  }
+
+  if (isStoryFocus) {
+    if (isNaturalPos && (hasStrongSynergy || (hasManagerFit && hasAnySynergy))) {
+      return {
+        isStarter: true,
+        isNaturalPos,
+        hasManagerFit,
+        neighborBonus,
+        lineCount,
+        hasStrongSynergy,
+        hasAnySynergy,
+        hasCoachBoost,
+        isHighOvrHardMode: false,
+        isStoryFocusResonance: true,
+        metCoreCount,
+        canReachPremonition,
+        paceLabel: '스토리 공명 (쾌속)',
+        paceTone: 'emerald',
+      };
+    }
+    if (isNaturalPos && (hasAnySynergy || hasManagerFit)) {
+      return {
+        isStarter: true,
+        isNaturalPos,
+        hasManagerFit,
+        neighborBonus,
+        lineCount,
+        hasStrongSynergy,
+        hasAnySynergy,
+        hasCoachBoost,
+        isHighOvrHardMode: false,
+        isStoryFocusResonance: true,
+        metCoreCount,
+        canReachPremonition,
+        paceLabel: '스토리 공명 (양호)',
+        paceTone: 'sky',
+      };
+    }
+    return {
+      isStarter: true,
+      isNaturalPos,
+      hasManagerFit,
+      neighborBonus,
+      lineCount,
+      hasStrongSynergy,
+      hasAnySynergy,
+      hasCoachBoost,
+      isHighOvrHardMode: false,
+      isStoryFocusResonance: true,
+      metCoreCount,
+      canReachPremonition,
+      paceLabel: '스토리 공명 (시너지 필요)',
+      paceTone: 'amber',
     };
   }
 
@@ -1073,12 +1138,13 @@ export function evaluatePostMatchAwakening(
       else if (posPen >= -3) delta += 0;
       else delta -= 2.0;
 
+      const isStoryFocusPlayer = Boolean(storyFocusSet?.has(p.id));
       const synLines = getEffectiveSynergyLineCount(syn);
       const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
       if (synLines >= 8) delta += 3.8;
       else if (hasFullSynergy) delta += 2.6;
-      else if (synLines === 3) delta += 0.6;
-      else if (synLines === 2) delta += 0.3;
+      else if (synLines === 3) delta += isStoryFocusPlayer ? 1.8 : 0.6;
+      else if (synLines === 2) delta += isStoryFocusPlayer ? 1.2 : 0.3;
 
       if (mgrFit.isMatch) delta += 2.5;
       if (rating >= 8.0) delta += 4.5;
@@ -1094,8 +1160,14 @@ export function evaluatePostMatchAwakening(
         delta += 2.0;
       }
 
-      // Under 4 synergy lines damping (even low-OVR players need 4+ synergy lines for healthy cultivation)
-      if (synLines < 2) {
+      // Under 4 synergy lines damping (Story focus stars ease down to 2+ lines so era formations stay playable)
+      if (isStoryFocusPlayer) {
+        if (synLines < 2) {
+          delta *= 0.48;
+        } else if (!hasFullSynergy) {
+          delta *= synLines === 3 ? 0.9 : 0.8;
+        }
+      } else if (synLines < 2) {
         delta *= 0.32;
       } else if (synLines === 2) {
         delta *= 0.42;
@@ -1103,7 +1175,9 @@ export function evaluatePostMatchAwakening(
         delta *= 0.52;
       }
 
-      const hasTacticalSupport = hasFullSynergy;
+      const hasTacticalSupport = isStoryFocusPlayer
+        ? synLines >= 2 || mgrFit.isMatch
+        : hasFullSynergy;
       if (!hasTacticalSupport) {
         delta *= synLines >= 3 ? 0.72 : synLines >= 2 ? 0.56 : 0.4;
         delta = Math.min(
@@ -1126,9 +1200,14 @@ export function evaluatePostMatchAwakening(
       if (staffCoachId === 'sys_potential_dev') {
         delta *= 1.2;
       }
-      // OVR-tier cultivation speed scaling: low-OVR gems only get speed boost when 4+ synergy lines are connected
-      const isHighOvrHardMode = p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
-      if (hasFullSynergy && p.ovr <= 78) delta *= 1.18;
+      // OVR-tier cultivation speed scaling (Story focus stars preserve healthy single-season pace even at OVR 85-89)
+      const isHighOvrHardMode =
+        !isStoryFocusPlayer && p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
+      if (isStoryFocusPlayer) {
+        delta *= 1.15;
+        if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.68;
+        else if (p.ovr >= 85) delta *= 0.8;
+      } else if (hasFullSynergy && p.ovr <= 78) delta *= 1.18;
       else if (hasFullSynergy && p.ovr <= 81) delta *= 1.1;
       else if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.16;
       else if (p.ovr === 87) delta *= 0.28;
@@ -1143,8 +1222,9 @@ export function evaluatePostMatchAwakening(
         p.ovr <= 77 ? 0.45 : p.ovr <= 80 ? 0.3 : p.ovr <= 83 ? 0.15 : 0;
       const seasonAdjAvg =
         st && st.appearances > 0 ? st.avgRating + ovrOffset * 0.7 : 0;
-      const meetsPremonitionSupportGate =
-        p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+      const meetsPremonitionSupportGate = isStoryFocusPlayer
+        ? posPen === 0 && (synLines >= 2 || mgrFit.isMatch || seasonAdjAvg >= 7.3)
+        : p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
           ? posPen === 0 && hasFullSynergy && mgrFit.isMatch && seasonAdjAvg >= 7.75
           : isHighOvrHardMode
             ? posPen === 0 && hasFullSynergy && (mgrFit.isMatch || seasonAdjAvg >= 7.6)
@@ -1371,9 +1451,18 @@ export function evaluatePostMatchAwakening(
           ? 0.13
           : hasFullSynergy
             ? 0.09
-            : 0;
-      const synergyScale =
-        synLines >= 8
+            : isStoryFocus && synLines >= 2
+              ? 0.05
+              : 0;
+      const synergyScale = isStoryFocus
+        ? synLines >= 8
+          ? 1.1
+          : hasFullSynergy
+            ? 1.0
+            : synLines >= 2
+              ? 0.78
+              : 0.35
+        : synLines >= 8
           ? 1.1
           : hasFullSynergy
             ? 1.0
@@ -1383,8 +1472,14 @@ export function evaluatePostMatchAwakening(
                 ? 0.24
                 : 0.12;
       // Low-OVR gems have higher ignition odds ONLY when 4+ synergy lines are connected
-      const ovrIgniteScale =
-        player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+      // Story focus stars keep healthy single-season ignition odds even at OVR 85-89
+      const ovrIgniteScale = isStoryFocus
+        ? player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+          ? 0.72
+          : player.ovr >= 85
+            ? 0.82
+            : 1.05
+        : player.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
           ? 0.1
           : player.ovr === 87
             ? 0.26
@@ -1410,8 +1505,11 @@ export function evaluatePostMatchAwakening(
           synergyScale *
           ovrIgniteScale *
           Math.max(0.55, teamCountMult);
-        const minFloor =
-          hasFullSynergy && player.ovr <= FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR
+        const minFloor = isStoryFocus
+          ? synLines >= 2
+            ? 0.16
+            : 0.05
+          : hasFullSynergy && player.ovr <= FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR
             ? 0.16
             : 0.01;
         effectiveProb = clamp(rawProb, minFloor, 0.62);
@@ -1430,8 +1528,8 @@ export function evaluatePostMatchAwakening(
       }
     } else if (focusedModeActive) {
       if (isFocused && !inPremonition && !isHistoricMvpSeason) {
-        // Focused prospect still building up to premonition: suppress premature pop so the 3-stage arc plays out properly
-        effectiveProb *= 0.18;
+        // Focused prospect still building up to premonition: Story focus stars are not harshly suppressed
+        effectiveProb *= isStoryFocus ? 0.55 : 0.18;
       } else if (!isFocused && !isStoryFocus && !isHistoricMvpSeason) {
         // Suppress random unfocused players from stealing awakening slots!
         effectiveProb *= focusedSet.size > 0 ? 0.14 : 0.24;

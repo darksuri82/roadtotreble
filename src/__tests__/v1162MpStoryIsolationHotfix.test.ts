@@ -484,8 +484,8 @@ describe('v11.6.2 Phase 1 — Multiplayer & Story Mode Isolation Hotfix', () => 
     );
   });
 
-  it('7) keeps v11.6.2 release metadata and 5-update rolling cap synchronized across patchNotes and WhatsNewModal', () => {
-    expect(CURRENT_APP_VERSION).toBe('v11.6.2');
+  it('7) keeps v11.6.2 release history preserved and 5-update rolling cap synchronized across patchNotes and WhatsNewModal', () => {
+    expect(PATCH_NOTES.some((p) => p.version === 'v11.6.2')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);

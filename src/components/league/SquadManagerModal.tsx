@@ -454,6 +454,9 @@ export function SquadManagerModal({
             currentSeasonNumber={
               state.season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1
             }
+            isStoryMode={Boolean(state.storyMode)}
+            storyFocusPlayerIds={state.season.storyFocusPlayerIds}
+            missionKeyPlayerIds={state.storyMode?.missionKeyPlayerIds}
             editLocked={editLocked}
             onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
             onInspectPlayer={(playerId) => {

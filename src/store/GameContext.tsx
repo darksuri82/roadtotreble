@@ -253,6 +253,7 @@ import {
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
 import {
+  buildInitialStoryFocusedPlayerIds,
   clearActiveStorySave,
   evaluateStoryChecklist,
   hasActiveStorySave,
@@ -9243,6 +9244,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         awakenedPlayers: {},
         pendingAwakeningAlerts: [],
         storyFocusPlayerIds: hydrated.runtimeState.awakeningFocusPlayerIds,
+        focusedDevelopmentPlayerIds: buildInitialStoryFocusedPlayerIds({
+          starters: filledStarters,
+          bench: filledBench,
+          awakeningFocusPlayerIds: hydrated.runtimeState.awakeningFocusPlayerIds,
+          missionKeyPlayerIds: hydrated.runtimeState.missionKeyPlayerIds,
+        }),
       };
 
       return {

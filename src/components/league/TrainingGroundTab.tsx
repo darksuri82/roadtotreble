@@ -58,6 +58,10 @@ interface TrainingGroundTabProps {
   allPlayerStats: Record<string, PlayerSeasonStats>;
   /** Current Dynasty season number (1..3) to separate this season's awakenings from prior seasons */
   currentSeasonNumber?: number;
+  /** True when rendered inside History Story Mode (hides Dynasty offseason copy & enables Story focus resonance) */
+  isStoryMode?: boolean;
+  storyFocusPlayerIds?: string[];
+  missionKeyPlayerIds?: string[];
   editLocked?: boolean;
   onToggleFocusedPlayer: (playerId: string) => void;
   onInspectPlayer?: (playerId: string) => void;
@@ -358,11 +362,23 @@ export function TrainingGroundTab({
   awakenedPlayers,
   allPlayerStats,
   currentSeasonNumber = 1,
+  isStoryMode = false,
+  storyFocusPlayerIds,
+  missionKeyPlayerIds,
   editLocked = false,
   onToggleFocusedPlayer,
   onInspectPlayer,
 }: TrainingGroundTabProps) {
   const [guideOpen, setGuideOpen] = useState(false);
+
+  const storyFocusSet = useMemo(
+    () => new Set(storyFocusPlayerIds ?? []),
+    [storyFocusPlayerIds],
+  );
+  const missionKeySet = useMemo(
+    () => new Set(missionKeyPlayerIds ?? []),
+    [missionKeyPlayerIds],
+  );
 
   const squadEntries = useMemo(() => {
     const list: Array<{
@@ -385,6 +401,8 @@ export function TrainingGroundTab({
         item.slotIndex !== null
           ? (chemistry.slotSynergies[item.slotIndex] ?? null)
           : null;
+      const isStoryFocus = storyFocusSet.has(item.player.id);
+      const isMissionKey = missionKeySet.has(item.player.id);
       const cond = evaluateFocusedDevConditionStatus({
         player: item.player,
         slotIndex: item.slotIndex,
@@ -393,6 +411,7 @@ export function TrainingGroundTab({
         managerTraitId,
         staffCoachId,
         seasonAvgRating: st?.avgRating ?? 0,
+        isStoryFocus,
       });
       const eligible = isEligibleForFocusedDevelopment(
         item.player,
@@ -428,6 +447,8 @@ export function TrainingGroundTab({
         cond,
         eligible,
         isFocused,
+        isStoryFocus,
+        isMissionKey,
         premonition,
         awakeningRec,
         isAwakenedThisSeason,
@@ -449,6 +470,8 @@ export function TrainingGroundTab({
     awakenedPlayers,
     allPlayerStats,
     currentSeasonNumber,
+    storyFocusSet,
+    missionKeySet,
   ]);
 
   const activeTrainees = useMemo(
@@ -464,6 +487,9 @@ export function TrainingGroundTab({
       squadEntries
         .filter((e) => e.eligible && !e.isFocused)
         .sort((a, b) => {
+          // Story Mode mission/focus protagonists appear first
+          if (a.isMissionKey !== b.isMissionKey) return a.isMissionKey ? -1 : 1;
+          if (a.isStoryFocus !== b.isStoryFocus) return a.isStoryFocus ? -1 : 1;
           // Recommended gems (<= 84) appear ahead of late-80s hard-mode (85~89)
           if (a.cond.isHighOvrHardMode !== b.cond.isHighOvrHardMode) {
             return a.cond.isHighOvrHardMode ? 1 : -1;
@@ -624,10 +650,22 @@ export function TrainingGroundTab({
 
           {/* Concise Rule Notes */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
-            <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
-            <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
-            <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장</span>
-            <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
+            {isStoryMode ? (
+              <>
+                <span>• 시즌 평균 0~3명 각성 (평생 1회 · 슬롯 교체 시 숙련도 보존)</span>
+                <span className="text-amber-200/90">
+                  • 📖 스토리 공명 선수는 주포지션·시너지 2선+만 맞춰도 OVR 85~89 포함 정상 속도로 ⚡꿈틀·각성
+                </span>
+                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
+              </>
+            ) : (
+              <>
+                <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
+                <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
+                <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장</span>
+                <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -655,9 +693,19 @@ export function TrainingGroundTab({
             );
           }
 
-          const { player, cond, premonition, progress, gainText, stats } = trainee;
+          const {
+            player,
+            cond,
+            premonition,
+            progress,
+            gainText,
+            stats,
+            isStoryFocus,
+            isMissionKey,
+          } = trainee;
           const isPrem = Boolean(premonition);
           const waitingSupport = !isPrem && progress >= 95 && !cond.canReachPremonition;
+          const synergyMet = cond.hasStrongSynergy || (isStoryFocus && cond.hasAnySynergy);
 
           return (
             <div
@@ -683,6 +731,16 @@ export function TrainingGroundTab({
                     <span className="text-xs sm:text-[13px] font-black text-white group-hover:text-cyan-200 transition truncate">
                       {formatPlayerRecordName(player)}
                     </span>
+                    {isMissionKey && (
+                      <span className="rounded border border-amber-400/50 bg-amber-500/18 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
+                        ★ 미션
+                      </span>
+                    )}
+                    {isStoryFocus && !isPrem && (
+                      <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap">
+                        📖 공명
+                      </span>
+                    )}
                     {cond.isHighOvrHardMode && !isPrem && (
                       <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
                         난육성
@@ -742,7 +800,9 @@ export function TrainingGroundTab({
                     {isPrem
                       ? '⚡ 전조 활성 · 결정적 활약 대기'
                       : waitingSupport
-                        ? `95% 대기 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+/궁합 필요`
+                        ? isStoryFocus
+                          ? '95% 대기 · 주포지션·시너지 2선+/궁합 필요'
+                          : `95% 대기 · 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+/궁합 필요`
                         : '훈련 숙련도'}
                   </span>
                   <span className="font-mono font-black text-white tabular-nums">
@@ -785,21 +845,27 @@ export function TrainingGroundTab({
                 </span>
                 <span
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
-                    cond.hasStrongSynergy
+                    synergyMet
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                       : cond.hasAnySynergy
                         ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
                         : 'border-slate-700 bg-slate-900/80 text-slate-500'
                   }`}
                   title={
-                    cond.hasStrongSynergy
-                      ? '시너지 4선 이상 충족 (완전 공명)'
-                      : '시너지 4선 미만은 육성·각성 효율이 크게 감쇠됩니다'
+                    synergyMet
+                      ? isStoryFocus && !cond.hasStrongSynergy
+                        ? '스토리 공명 시너지 2선+ 충족'
+                        : '시너지 4선 이상 충족 (완전 공명)'
+                      : isStoryFocus
+                        ? '스토리 공명 선수는 시너지 2선 이상 연결을 권장합니다'
+                        : '시너지 4선 미만은 육성·각성 효율이 크게 감쇠됩니다'
                   }
                 >
-                  {cond.hasStrongSynergy
+                  {synergyMet
                     ? `✓시너지 ${cond.lineCount}선(+${cond.neighborBonus})`
-                    : `시너지 ${cond.lineCount}선(4선 미만)`}
+                    : isStoryFocus
+                      ? `시너지 ${cond.lineCount}선(2선 미만)`
+                      : `시너지 ${cond.lineCount}선(4선 미만)`}
                 </span>
                 <span
                   className={`ml-auto rounded border px-1.5 py-0.5 whitespace-nowrap ${PACE_STYLE[cond.paceTone]}`}
@@ -827,6 +893,7 @@ export function TrainingGroundTab({
             </span>
             <span className="text-[10px] text-slate-500">
               ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR} 난육성
+              {isStoryMode ? ' (📖 공명 예외)' : ''}
             </span>
           </div>
           {isSlotsFull && (
@@ -843,7 +910,17 @@ export function TrainingGroundTab({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {eligibleCandidates.map((entry) => {
-              const { player, cond, progress, gainText, isStarter } = entry;
+              const {
+                player,
+                cond,
+                progress,
+                gainText,
+                isStarter,
+                isStoryFocus,
+                isMissionKey,
+              } = entry;
+              const candSynergyMet =
+                cond.hasStrongSynergy || (isStoryFocus && cond.hasAnySynergy);
               return (
                 <div
                   key={player.id}
@@ -874,6 +951,16 @@ export function TrainingGroundTab({
                       <span className="text-[11.5px] font-extrabold text-white group-hover:text-cyan-200 truncate">
                         {formatPlayerRecordName(player)}
                       </span>
+                      {isMissionKey && (
+                        <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
+                          ★ 미션
+                        </span>
+                      )}
+                      {isStoryFocus && (
+                        <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap">
+                          📖 공명
+                        </span>
+                      )}
                       <span className="text-[10.5px] font-black text-slate-300 tabular-nums whitespace-nowrap">
                         {player.ovr}
                       </span>
@@ -908,16 +995,18 @@ export function TrainingGroundTab({
                       <span className="text-slate-700">|</span>
                       <span
                         className={
-                          cond.hasStrongSynergy
+                          candSynergyMet
                             ? 'text-emerald-300'
                             : cond.hasAnySynergy
                               ? 'text-amber-300'
                               : 'text-slate-500'
                         }
                       >
-                        {cond.hasStrongSynergy
+                        {candSynergyMet
                           ? `✓${cond.lineCount}선`
-                          : `${cond.lineCount}선(4선미만)`}
+                          : isStoryFocus
+                            ? `${cond.lineCount}선(2선미만)`
+                            : `${cond.lineCount}선(4선미만)`}
                       </span>
                       {progress > 0 && (
                         <>

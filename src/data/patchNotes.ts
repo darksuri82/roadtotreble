@@ -12,14 +12,46 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.6.2';
+export const CURRENT_APP_VERSION = 'v11.6.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.6.3',
+    codename: '스토리 모드 훈련장·집중 육성 공명 조화 & 이적시장 가이드 정합화',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '스토리 모드 7종 시나리오의 핵심 육성 선수(박지성·바디·마레즈·비르츠·그리말도·손흥민·밀리토·스네이더르 등)가 개막 즉시 훈련장 2슬롯에 자동 배치되고, OVR 85~89 구간 및 시대 포메이션(시너지 2~3선)에서도 정체 없이 ⚡꿈틀·각성으로 이어지도록 스토리 공명 규칙을 정비했습니다. 싱글 커리어 밸런스는 100% 그대로 유지됩니다.',
+    sections: [
+      {
+        category:
+          '1. 스토리 모드 개막 시 훈련장 핵심 선수 자동 배치 (`storyModeEngine.ts`, `GameContext.tsx`)',
+        items: [
+          '**`buildInitialStoryFocusedPlayerIds` 신설**: 7종 스토리 시나리오 개막(`START_STORY_SEASON`) 시 `★ 미션`·`📖 스토리 공명` 핵심 육성 선수 최대 2명(예: 07-08 박지성, 15-16 바디·마레즈, 23-24 비르츠·그리말도, 09-10 밀리토·스네이더르 등)을 훈련장 슬롯에 자동 배치합니다. 유저는 언제든 훈련장에서 자유롭게 교체·해제할 수 있습니다.',
+        ],
+      },
+      {
+        category:
+          '2. 스토리 공명(`storyFocusPlayerIds`) ↔ 집중 육성(`v10.3.4`) 밸런스 충돌 해소 (`awakeningEngine.ts`, `TrainingGroundTab.tsx`, `SquadManagerModal.tsx`, `UclDashboard.tsx`)',
+        items: [
+          '**OVR 85~89 및 시너지 2~3선 정체 해결**: 기존 `v10.3.4` 난육성 감쇠·4선 미만 95% 대기·전조 전 `×0.18` 억제가 스토리 핵심 스타(비르츠 86·손흥민 87·밀리토 87·스네이더르 88 등)의 단일 시즌 각성을 가로막던 문제를 해소했습니다. 스토리 공명 선수는 주포지션·시너지 2선+만 맞춰도 정상 속도로 `⚡꿈틀`에 도달하고 결정적 활약 시 자연스럽게 각성이 점화됩니다(싱글 커리어 기준은 변동 없음).',
+          '**훈련장 스토리 전용 표시**: 리그·UCL 훈련장 슬롯 및 후보 목록에 `★ 미션` · `📖 공명` 배지와 최상단 우선 정렬을 적용하고, 스토리 모드에서는 왕조 오프시즌/시대별 클래식 전용 안내 문구를 숨겼습니다.',
+        ],
+      },
+      {
+        category:
+          '3. 스토리 이적시장 도움말 정합화 & 회귀 테스트 (`TransferMarketModal.tsx`, `SystemGuideModal.tsx`, `v1163StoryCoreCompatibility.test.ts`)',
+        items: [
+          '**스토리 이적시장 `?` 도움말 분리**: 스토리 모드에서 미적용되는 하이재킹·클래식 FA·은퇴 잠금 문구를 제거하고, 실제 스토리 규칙(그 시절 5대 리그 룰렛 · NFS 판매 불가 예외 · 신규 영입 적응기 · 미션 핵심 선수 주의)만 정확히 안내합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.6.2',
     codename: '멀티플레이·스토리 모드 싱글 오혼입 차단 & 핵심 버그 핫픽스',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '싱글 커리어 고도화 과정에서 멀티플레이(2~4인 공유 리그 · 1대1 아레나)와 스토리 모드(7종 시나리오)로 흘러들던 싱글 세이브 상태·오혼입 버그를 전면 격리하고, 1대1 승부차기 스코어 반전·4인 1차전 자동 맞대결 버프 누락·FFP 2단계 동결 안내 미표시·스토리 시대 로스터 세이브 손실 등 긴급 버그를 일괄 수정했습니다.',
     sections: [
