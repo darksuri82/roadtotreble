@@ -29,7 +29,7 @@
   - ② **헤더·타이틀**: `HeaderNav` 플랫 중계 툴바 + 중계 스텝 인디케이터, `TitleScreen` 플랫 히어로 + 단일 솔리드 CTA + 헤어라인 보조 메뉴 스트립.
   - ③ **전 화면 수작업 마감**: 영문 Eyebrow·장식 아이콘·틴트 아이콘 박스 제거, `.hud-title` 섹션 헤더, 메인 CTA 1개 원칙, 중첩 테두리 완화, 360px 줄바꿈·넘침 정리, 빈/로딩 상태 `.empty-state`·`.skeleton-line`.
   - ④ **전 모달**: 공통 프레임 + `.modal-header/.modal-title/.modal-footer/.modal-close` 리듬, 축하·서사 모달 `--gold`/`--crimson` 상단 헤어라인, 180ms 등장·`stagger-in`·`sheen-sweep`.
-  - ⑤ **동기화**: `WhatsNewModal` 최근 5개 롤링(`v11.6.3 ~ v11.8.0`, 탭 `v1180`/`v1172`/`v1171`/`v1170`/`v1163`, 공통 `UpdateSheet` 레이아웃), `PatchNotesModal` 타임라인 재구성, `SystemGuideModal`·`SoloVisualTutorialModal` 프레임 정비(가이드 본문 규칙·수치 무변경), `v1172MpUxAndStaminaFix.test.ts` 버전 고정 단언 완화.
+  - ⑤ **동기화**: `WhatsNewModal` 최근 5개 롤링(`v11.6.3 ~ v11.8.0`, 탭 `v1180`/`v1172`/`v1171`/`v1170`/`v1163`, 공통 `UpdateSheet` 레이아웃), `PatchNotesModal` 타임라인 재구성, `SystemGuideModal`·`SoloVisualTutorialModal` 프레임 정비(가이드 본문 규칙·수치 무변경), `v1172MpUxAndStaminaFix.test.ts` 버전 고정 단언 완화. `v1171MpStoryUxPolish.test.ts`의 구 hex 존재 단언을 새 토큰 단언으로 교체.
   - ⑥ **다음 단계(1-B)**: 도트 일러스트 SVG 내부 픽셀 밀도·디테일 업그레이드(이번 패치에서 SVG 내부는 미변경).
 - **v11.7.2 멀티플레이 UX 반응속도·2배속·전담 마크·빠른 선발 & 싱글 체력 단조감소 수정 (`multiplayerService.ts`, `types/multiplayer.ts`, `types/league.ts`, `staminaEngine.ts`, `matchEngine.ts`, `GameContext.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`, `MultiplayerArena.tsx`, `MultiplayerLobby.tsx`, `MpLeagueLobbyRoom.tsx`, `PreKickoffRevealModal.tsx`, `MultiplayerBlindDraft.tsx`, `MpLeagueDraftBoard.tsx`, `patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `v1172MpUxAndStaminaFix.test.ts`)**:
   - ① **로비 설정 0ms 낙관적 반응 속도**: `createOptimisticSettingsSync`(0ms 즉시 UI 반영 + 110ms 병합·직렬 저장 + stale 에코 보호 + 실패 시 원복) 및 `subscribeToRoom` 중복 조회 방지·`mp_rooms` 로비 fast-path 적용.

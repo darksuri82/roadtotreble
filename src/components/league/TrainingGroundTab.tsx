@@ -739,7 +739,7 @@ export function TrainingGroundTab({
                       {formatPlayerRecordName(player)}
                     </span>
                     {isMissionKey && (
-                      <span className="hud-chip whitespace-nowrap text-[8.5px] text-white">
+                      <span className="hud-chip whitespace-nowrap text-[8.5px] border-amber-400/40 text-amber-300">
                         ★ 미션
                       </span>
                     )}
@@ -955,7 +955,7 @@ export function TrainingGroundTab({
                         {formatPlayerRecordName(player)}
                       </span>
                       {isMissionKey && (
-                        <span className="hud-chip whitespace-nowrap text-[8.5px] text-white">
+                        <span className="hud-chip whitespace-nowrap text-[8.5px] border-amber-400/40 text-amber-300">
                           ★ 미션
                         </span>
                       )}

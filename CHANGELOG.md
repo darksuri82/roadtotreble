@@ -23,7 +23,7 @@
   - 축하·서사 모달(컵/UCL/리그 우승, 포텐 각성, 왕조 에필로그, 시즌 전환, 멀티 시상대·결투)은 `.modal-panel--gold` / `--crimson` 상단 2px 헤어라인으로 격상.
 - **7. 마이크로 모션**: 모달 등장 180ms `cubic-bezier(0.16,1,0.3,1)` `opacity + translateY(5px) + scale(0.988)`, 딤 150ms 페이드, 버튼 `scale 0.985` 눌림 + 150ms 색 전환(호버 시 레이아웃 이동 없음), 축하 모달용 `.fade-up` · `.stagger-in` · `.sheen-sweep`, `prefers-reduced-motion`에서 비필수 모션 비활성.
 - **8. 전 모드 모바일 360px · 빈 상태 마감**: 싱글·왕조 오프시즌·UCL·이적시장·스토리·1대1·멀티리그·드림 매치·랭킹·가이드북·튜토리얼에 동일 규격 적용, 좁은 폭 줄바꿈·가로 넘침 정리, 트로피 0개·기록 없음·랭킹 로딩·멀티 대기 상태를 `.empty-state` / `.skeleton-line`으로 정돈.
-- **9. 문서·팝업 동기화**: `patchNotes.ts` `v11.8.0`, `WhatsNewModal` 최근 5개 롤링(`v11.6.3 ~ v11.8.0`, `v1162` 탭 삭제) 및 팝업 자체를 공통 프레임·플랫 탭으로 재구성, `PatchNotesModal` 타임라인형 재구성(`**굵게**`·`` `코드` `` 마커 렌더링), `v1172MpUxAndStaminaFix.test.ts`의 버전 고정 단언을 상대 단언으로 완화.
+- **9. 문서·팝업 동기화**: `patchNotes.ts` `v11.8.0`, `WhatsNewModal` 최근 5개 롤링(`v11.6.3 ~ v11.8.0`, `v1162` 탭 삭제) 및 팝업 자체를 공통 프레임·플랫 탭으로 재구성, `PatchNotesModal` 타임라인형 재구성(`**굵게**`·`` `코드` `` 마커 렌더링), `v1172MpUxAndStaminaFix.test.ts`의 버전 고정 단언을 상대 단언으로 완화. `v1171MpStoryUxPolish.test.ts`의 구버전 슬레이트 hex(`#0e141d`/`#0b1018`) 존재 단언은 새 토큰(`border-line` 포함 · 구 hex 미포함) 단언으로 교체.
 
 ---
 

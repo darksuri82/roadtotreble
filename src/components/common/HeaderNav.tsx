@@ -35,7 +35,7 @@ const STEPS: { phase: GamePhase; label: string }[] = [
 
 // Flat broadcast toolbar link: text + mini icon, 1px divider, quiet hover background (no pill borders)
 const NAV_LINK_CLS =
-  'inline-flex items-center gap-1.5 border-l border-line px-2.5 sm:px-3 text-[11px] font-semibold text-slate-300 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap shrink-0';
+  'inline-flex items-center gap-1.5 border-l border-line px-2.5 text-[11px] font-semibold text-slate-300 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap shrink-0';
 
 export function HeaderNav() {
   const {
@@ -81,7 +81,7 @@ export function HeaderNav() {
       <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip border-b border-line bg-canvas">
         <div className="mx-auto flex h-11 sm:h-12 w-full max-w-6xl items-stretch justify-between gap-2 sm:gap-3 px-2 sm:px-4">
           {/* Brand + Club / Manager */}
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             {!isTitle ? (
               <div className="flex items-center gap-1.5 shrink-0">
                 <JerseySvg
@@ -126,7 +126,7 @@ export function HeaderNav() {
                 <button
                   type="button"
                   onClick={() => setShowPatchNotes(true)}
-                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex'} font-mono text-[10px] font-semibold text-slate-500 hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0 tabular-nums`}
+                  className={`${isTitle ? 'inline-flex' : 'hidden sm:inline-flex xl:hidden'} font-mono text-[10px] font-semibold text-slate-500 hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0 tabular-nums`}
                   title="패치노트 보기"
                 >
                   {CURRENT_APP_VERSION}
@@ -144,7 +144,7 @@ export function HeaderNav() {
           {!isTitle && !isStoryMode && (
             <nav
               aria-label="게임 진행 단계"
-              className="hidden xl:flex items-stretch text-[11px] shrink-0"
+              className="hidden xl:flex items-stretch text-[10.5px] shrink-0"
             >
               {STEPS.map((step, idx) => {
                 const active = idx === currentStepIdx;
@@ -153,7 +153,7 @@ export function HeaderNav() {
                   <span
                     key={step.phase}
                     aria-current={active ? 'step' : undefined}
-                    className={`inline-flex items-center border-b-2 px-2 whitespace-nowrap tabular-nums ${
+                    className={`inline-flex items-center border-b-2 px-1.5 whitespace-nowrap tabular-nums ${
                       active
                         ? 'border-emerald-500 font-bold text-white'
                         : passed
@@ -174,7 +174,7 @@ export function HeaderNav() {
               state.phase !== 'manager_roulette' &&
               state.phase !== 'setup' &&
               state.phase !== 'story_setup' && (
-                <div className="hidden sm:flex items-center gap-2.5 border-l border-line px-3 text-[11px] tabular-nums whitespace-nowrap shrink-0">
+                <div className="hidden sm:flex items-center gap-2.5 border-l border-line px-2.5 text-[11px] tabular-nums whitespace-nowrap shrink-0">
                   <span className="inline-flex items-baseline gap-1 text-slate-500">
                     OVR
                     <strong className="font-display text-[13px] text-white">
@@ -198,7 +198,7 @@ export function HeaderNav() {
               title="버전별 패치노트 열기"
             >
               <ScrollText className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">패치노트</span>
+              <span className="hidden lg:inline xl:hidden">패치노트</span>
             </button>
 
             <button
@@ -209,7 +209,7 @@ export function HeaderNav() {
               title="일일·주간 랭킹 (당일 TOP 20 · 주간 월~일 TOP 10 · 지난 날짜 TOP 3) 열기"
             >
               <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">일일·주간 랭킹</span>
+              <span className="hidden lg:inline">일일·주간 랭킹</span>
             </button>
 
             {!isTitle && (
@@ -222,8 +222,8 @@ export function HeaderNav() {
                   title="명예의 전당 및 24종 히든 도전과제 열기"
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="hidden sm:inline">레거시</span>
-                  <span className="hidden sm:inline font-mono text-[10px] text-amber-300/90 tabular-nums">
+                  <span className="hidden lg:inline">레거시</span>
+                  <span className="hidden lg:inline font-mono text-[10px] text-amber-300/90 tabular-nums">
                     {achProgress.unlocked}/{achProgress.total}
                   </span>
                 </button>
@@ -236,7 +236,7 @@ export function HeaderNav() {
                   title="전술 & 플레이스타일 상성 도감 · 부상 & 사기 가이드 열기"
                 >
                   <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">전술 도감</span>
+                  <span className="hidden lg:inline">전술 도감</span>
                 </button>
 
                 <button
@@ -247,7 +247,7 @@ export function HeaderNav() {
                   title="게임 시스템 & 부상·사기 가이드 열기"
                 >
                   <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">가이드</span>
+                  <span className="hidden lg:inline">가이드</span>
                 </button>
 
                 <div className="flex items-stretch shrink-0 border-l border-line">
@@ -259,7 +259,7 @@ export function HeaderNav() {
                       title="처음으로 돌아가기"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden sm:inline">초기화</span>
+                      <span className="hidden lg:inline xl:hidden">초기화</span>
                     </button>
                   ) : (
                     <div className="flex items-center gap-1 px-1.5 text-[11px] whitespace-nowrap">
