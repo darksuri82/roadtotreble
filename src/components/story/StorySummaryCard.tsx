@@ -38,21 +38,21 @@ export function StorySummaryCard() {
   return (
     <section
       id="story-summary-card"
-      className="rounded-2xl border border-slate-700/90 bg-[#0e141d] p-4 sm:p-5 space-y-4"
+      className="rounded-lg border border-line-strong bg-panel p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
               <Sparkles className="h-3 w-3" />
               STORY {meta.seasonLabel} 결산
             </span>
             {isFinalized && storyLastNewBest && storyChecklist.starsEarned > 0 && (
-              <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+              <span className="rounded-md border border-emerald-400/50 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
                 NEW BEST!
               </span>
             )}
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-[#0b1018] px-2 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-canvas px-2 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
               <ShieldCheck className="h-3 w-3 text-slate-400" />
               일일 랭킹 미제출 · 별 도감 전용
             </span>
@@ -70,7 +70,7 @@ export function StorySummaryCard() {
         </div>
 
         {/* Big 3-Star Display */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-[#0b1018] px-3.5 py-2 sm:px-4 sm:py-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-canvas px-3.5 py-2 sm:px-4 sm:py-2.5 shrink-0">
           {[1, 2, 3].map((idx) => {
             const achieved = storyChecklist.items[idx - 1]?.status === 'achieved';
             return (
@@ -95,12 +95,12 @@ export function StorySummaryCard() {
           return (
             <div
               key={item.id}
-              className={`min-w-0 rounded-xl border p-3 space-y-1 ${
+              className={`min-w-0 rounded-lg border p-3 space-y-1 ${
                 isOk
                   ? 'border-emerald-500/40 bg-emerald-500/10'
                   : isFail
                     ? 'border-rose-500/35 bg-rose-500/10'
-                    : 'border-slate-800 bg-[#0b1018]'
+                    : 'border-line bg-canvas'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
@@ -129,7 +129,7 @@ export function StorySummaryCard() {
         <button
           type="button"
           onClick={() => void handleReplay()}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-4 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           이 시나리오 재도전
@@ -137,7 +137,7 @@ export function StorySummaryCard() {
         <button
           type="button"
           onClick={openStoryHub}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-4 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-4 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           스토리 허브로

@@ -21,10 +21,10 @@ export function AwakeningCelebrationModal({
   const isJackpot = alert.ovrGain >= 9;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[74] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
-      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border border-amber-400/40 bg-[#0b1018] shadow-2xl overflow-hidden">
+    <div className="modal-backdrop fixed inset-0 z-[74] flex items-center justify-center p-3 sm:p-4">
+      <div className="modal-panel modal-panel--gold relative flex w-full max-w-md max-h-[90dvh] flex-col border overflow-hidden">
         {/* Crisp 360x72 Pixel Breakthrough Spotlight Banner */}
-        <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-slate-800 bg-[#080c14]">
+        <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-line bg-canvas">
           <svg
             viewBox="0 0 360 72"
             preserveAspectRatio="xMidYMid slice"
@@ -62,16 +62,16 @@ export function AwakeningCelebrationModal({
           </svg>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-[#0b1018]/35 to-transparent"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent"
           />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-slate-950/85 text-amber-300">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-canvas/85 text-amber-300">
                 <Flame className="w-4.5 h-4.5 fill-orange-400/35 text-amber-300" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md border border-amber-400/45 bg-slate-950/85 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
+                  <span className="rounded-md border border-amber-400/45 bg-canvas/85 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
                     포텐 폭발 · 영구 각성
                   </span>
                   {isJackpot && (
@@ -91,7 +91,7 @@ export function AwakeningCelebrationModal({
             <button
               type="button"
               onClick={onDismiss}
-              className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-1.5 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
+              className="modal-close shrink-0"
               aria-label="닫기"
             >
               <X className="w-4 h-4" />
@@ -102,7 +102,7 @@ export function AwakeningCelebrationModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Clean OVR Breakthrough Card */}
-          <div className="relative overflow-hidden rounded-xl border border-amber-400/30 bg-[#101622] p-3.5">
+          <div className="relative overflow-hidden rounded-lg border border-amber-400/30 bg-panel p-3.5">
             <div className="relative space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs sm:text-[13.5px] font-black text-amber-100 leading-snug break-keep">
@@ -175,7 +175,7 @@ export function AwakeningCelebrationModal({
                   return (
                     <div
                       key={d.key}
-                      className="rounded-xl border border-slate-800 bg-[#0e1521] px-3 py-2 space-y-1.5"
+                      className="rounded-lg border border-line bg-panel px-3 py-2 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
@@ -196,7 +196,7 @@ export function AwakeningCelebrationModal({
                           </span>
                         </div>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400"
                           style={{ width: `${pct}%` }}
@@ -210,7 +210,7 @@ export function AwakeningCelebrationModal({
           )}
 
           {/* Narrative Report */}
-          <div className="rounded-xl border border-slate-800 border-l-2 border-l-amber-400 bg-[#0e1521] px-3.5 py-2.5">
+          <div className="rounded-lg border border-line border-l-2 border-l-amber-400 bg-panel px-3.5 py-2.5">
             <p className="text-xs font-medium text-slate-200 leading-relaxed break-keep">
               {alert.reason ??
                 `뛰어난 실전 활약 속에 잠재력이 완전히 만개했습니다! 기본 OVR이 영구적으로 ${alert.originalOvr}에서 ${alert.newOvr}(+${alert.ovrGain})로 성장했습니다.`}
@@ -219,11 +219,11 @@ export function AwakeningCelebrationModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0e1521] px-4 py-3">
+        <div className="flex shrink-0 justify-end border-t border-line bg-panel px-4 py-3">
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
           >
             <Flame className="w-3.5 h-3.5" />
             확인

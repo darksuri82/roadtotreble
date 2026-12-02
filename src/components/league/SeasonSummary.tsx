@@ -155,7 +155,7 @@ function BestXiPitchCard({
         </span>
       </div>
 
-      <div className="pitch-surface relative aspect-[4/4.6] w-full overflow-hidden rounded-2xl border border-slate-800">
+      <div className="pitch-surface relative aspect-[4/4.6] w-full overflow-hidden rounded-lg border border-line">
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -201,10 +201,10 @@ function BestXiPitchCard({
               className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center"
             >
               <div
-                className={`flex flex-col items-center rounded-xl px-2 py-1 min-w-[72px] sm:min-w-[84px] text-center shadow-lg ${
+                className={`flex flex-col items-center rounded-lg px-2 py-1 min-w-[72px] sm:min-w-[84px] text-center shadow-lg ${
                   isMine
                     ? 'bg-emerald-950/95 border-2 border-emerald-400'
-                    : 'bg-[#101822]/95 border border-slate-600/80'
+                    : 'bg-raised/95 border border-slate-600/80'
                 }`}
               >
                 <div className="flex items-center gap-1 leading-none">
@@ -247,7 +247,7 @@ function BestXiPitchCard({
                     : `${entry.stats.goals}G ${entry.stats.assists}A`}
                 </span>
               </div>
-              <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 text-[9px] font-bold text-slate-300">
+              <span className="mt-0.5 rounded bg-canvas/85 px-1.5 text-[9px] font-bold text-slate-300">
                 {entry.slotLabel}
               </span>
             </div>
@@ -853,7 +853,7 @@ export function SeasonSummary() {
         )}
 
       {/* Main Season Result Hero */}
-      <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-5 sm:p-6">
+      <section className="rounded-lg border border-line bg-panel p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -864,13 +864,13 @@ export function SeasonSummary() {
                   : `${league.koreanName} 최종 ${finalRank}위`}
               </span>
               {season.cup && (
-                <span className="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200">
+                <span className="rounded-md bg-raised px-2.5 py-1 text-xs font-semibold text-slate-200">
                   {season.cup.meta.koreanName}{' '}
                   {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
                 </span>
               )}
               {season.ucl && (
-                <span className="rounded-md bg-sky-500/15 px-2.5 py-1 text-xs font-bold text-sky-300">
+                <span className="rounded-md bg-slate-400/15 px-2.5 py-1 text-xs font-bold text-slate-200">
                   UCL {getUserUclResultLabel(season.ucl, USER_CLUB_ID)}
                 </span>
               )}
@@ -882,7 +882,7 @@ export function SeasonSummary() {
               <button
                 type="button"
                 onClick={() => setShowLeagueFinaleBanner(true)}
-                className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300 cursor-pointer"
+                className="rounded-md border border-line-strong bg-panel px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300 cursor-pointer"
               >
                 정규리그 결과 배너 보기
               </button>
@@ -931,9 +931,9 @@ export function SeasonSummary() {
             {storyNoUclReason && (
               <p
                 id="story-no-ucl-reason-note"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/30 bg-slate-400/10 px-2.5 py-1 text-xs font-semibold text-slate-200"
               >
-                <Sparkles className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <Sparkles className="w-3.5 h-3.5 text-slate-200 shrink-0" />
                 {storyNoUclReason}
               </p>
             )}
@@ -945,7 +945,7 @@ export function SeasonSummary() {
                   id="enter-ucl-mode-btn"
                   type="button"
                   onClick={enterUclMode}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
                   {isStoryMode
@@ -958,7 +958,7 @@ export function SeasonSummary() {
                 <button
                   type="button"
                   onClick={skipUclToFinalSummary}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-panel px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
                 >
                   <Crown className="w-3.5 h-3.5" />
                   챔스 자동 시뮬 후 최종 결산
@@ -971,7 +971,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={() => setLegacyModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     명예의 전당 등재 완료 · 보기 →
@@ -982,7 +982,7 @@ export function SeasonSummary() {
                     type="button"
                     onClick={archiveCurrentSeasonNow}
                     title={`자동 등재 기준(${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상 · 역대 강팀급) 미만 시즌도 원하면 직접 명예의 전당에 등록할 수 있습니다`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
                   >
                     <Crown className="w-3.5 h-3.5 text-amber-300" />
                     명예의 전당 수동 등록 (시즌 1 단판)
@@ -999,7 +999,7 @@ export function SeasonSummary() {
                       id="continue-dynasty-offseason-btn"
                       type="button"
                       onClick={() => setBridgeStoryOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
                     >
                       <Crown className="w-4 h-4" />
                       다음 시즌 왕조 이어가기 (시즌 {currentSeasonNumber + 1}/3)
@@ -1029,7 +1029,7 @@ export function SeasonSummary() {
                       setSeenTrophyCount(liveTrophyItems.length);
                       setTrophyCabinetOpen(true);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-black transition cursor-pointer whitespace-nowrap tabular-nums ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-4 py-2.5 text-xs font-black transition cursor-pointer whitespace-nowrap tabular-nums ${
                       hasNewTrophies
                         ? 'border-amber-300 bg-gradient-to-r from-[#3a280d] via-[#4f3612] to-[#3a280d] text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.4)] hover:brightness-115'
                         : 'border-amber-400/75 bg-gradient-to-r from-[#281d0d] via-[#34250f] to-[#281d0d] text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.2)] hover:border-amber-300 hover:brightness-110'
@@ -1037,11 +1037,11 @@ export function SeasonSummary() {
                   >
                     <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                     <span>트로피함</span>
-                    <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight">
+                    <span className="rounded-md border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight">
                       {liveTrophyItems.length}
                     </span>
                     {hasNewTrophies && (
-                      <span className="rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight animate-pulse">
+                      <span className="rounded-md bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight animate-pulse">
                         NEW
                       </span>
                     )}
@@ -1056,7 +1056,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={() => openLegacyModal('dynasty_ranking')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/20 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
                   >
                     <Crown className="w-4 h-4 text-amber-300" />
                     👑 글로벌 왕조 랭킹 보기 →
@@ -1067,7 +1067,7 @@ export function SeasonSummary() {
                 <button
                   type="button"
                   onClick={resetGame}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-[#121923] px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   새 커리어 시작
@@ -1077,11 +1077,11 @@ export function SeasonSummary() {
           </div>
 
           {/* Club + Manager Pixel Avatar + League Champion Pixel Trophy Card */}
-          <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-[#090e15] p-4 shrink-0">
+          <div className="flex items-center gap-3.5 rounded-lg border border-line bg-canvas p-4 shrink-0">
             {finalRank === 1 && (
               <div
                 title={getLeagueTrophyDisplayName(season.leagueId)}
-                className="flex h-16 w-14 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/10"
+                className="flex h-16 w-14 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/10"
               >
                 <PixelTrophySvg
                   variant={getLeagueTrophyVariant(season.leagueId)}
@@ -1097,7 +1097,7 @@ export function SeasonSummary() {
               label={state.userClub.shortName}
               size={54}
             />
-            <div className="flex h-16 w-14 items-center justify-center rounded-xl border border-slate-800 bg-[#111824]">
+            <div className="flex h-16 w-14 items-center justify-center rounded-lg border border-line bg-raised">
               <PixelManagerAvatar
                 avatar={state.manager.avatar}
                 clubPrimaryColor={state.userClub.primaryColor}
@@ -1189,7 +1189,7 @@ export function SeasonSummary() {
                     <button
                       type="button"
                       onClick={() => openLegacyModal('dynasty_ranking')}
-                      className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+                      className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
                     >
                       👑 주간 왕조 랭킹 TOP 30 →
                     </button>
@@ -1220,7 +1220,7 @@ export function SeasonSummary() {
         const comM = season.pendingCommercialRevenueM ?? 0;
         const comLogs = season.commercialDecisionLogs ?? [];
         return (
-          <section className="rounded-2xl border border-slate-800 bg-[#0e141d] px-4 py-3.5 space-y-2.5">
+          <section className="rounded-lg border border-line bg-panel px-4 py-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
                 <span>🎟️ 시즌 흥행 · 구단 경영 결산</span>
@@ -1237,10 +1237,10 @@ export function SeasonSummary() {
                 <span
                   className={`rounded-lg border px-2 py-0.5 font-extrabold whitespace-nowrap ${
                     comM > 0
-                      ? 'border-sky-400/35 bg-sky-500/10 text-sky-200'
+                      ? 'border-slate-400/35 bg-slate-400/10 text-slate-200'
                       : comM < 0
                         ? 'border-rose-400/40 bg-rose-500/12 text-rose-200'
-                        : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                        : 'border-line-strong bg-raised/80 text-slate-300'
                   }`}
                 >
                   경영 손익 {comM >= 0 ? `+€${comM}M` : `-€${Math.abs(comM)}M`}
@@ -1266,10 +1266,10 @@ export function SeasonSummary() {
 
       {/* Season Score Breakdown Card (with Individual Awards Bonus!) */}
       {score && (
-        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5 space-y-3">
+        <section className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-lg font-black text-slate-950">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-400 text-lg font-black text-slate-950">
                 {score.grade}
               </span>
               <div>
@@ -1284,7 +1284,7 @@ export function SeasonSummary() {
             <button
               type="button"
               onClick={() => setLegacyModalOpen(true)}
-              className="rounded-xl border border-slate-800 bg-[#131b26] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+              className="rounded-lg border border-line bg-raised px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
             >
               명예의 전당 · 24종 레거시 도감 →
             </button>
@@ -1313,10 +1313,10 @@ export function SeasonSummary() {
             ].map((item) => (
               <div
                 key={item.label}
-                className={`rounded-xl border p-2.5 ${
+                className={`rounded-lg border p-2.5 ${
                   item.highlight && item.val > 0
                     ? 'border-amber-400/40 bg-amber-500/10'
-                    : 'border-slate-800 bg-[#090e15]'
+                    : 'border-line bg-canvas'
                 }`}
               >
                 <div className="text-[10px] text-slate-400">{item.label}</div>
@@ -1343,7 +1343,7 @@ export function SeasonSummary() {
             const isTier1 = tier === 1;
             return (
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] tabular-nums ${
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] tabular-nums ${
                   isTier1
                     ? 'border-amber-400/35 bg-amber-500/10 text-amber-200'
                     : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
@@ -1360,12 +1360,12 @@ export function SeasonSummary() {
           })()}
 
           {score.honorsBonusDetails && score.honorsBonusDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200">
               <span className="font-bold text-amber-300">대업·대기록 가산점:</span>
               {score.honorsBonusDetails.map((detail) => (
                 <span
                   key={detail}
-                  className="rounded-md bg-[#090e15] px-2 py-0.5 font-semibold text-amber-100"
+                  className="rounded-md bg-canvas px-2 py-0.5 font-semibold text-amber-100"
                 >
                   {detail}
                 </span>
@@ -1374,12 +1374,12 @@ export function SeasonSummary() {
           )}
 
           {score.squadCraftDetails && score.squadCraftDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-emerald-200">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-emerald-200">
               <span className="font-bold text-emerald-300">전력·케미·감독 시너지:</span>
               {score.squadCraftDetails.map((detail) => (
                 <span
                   key={detail}
-                  className="rounded-md bg-[#090e15] px-2 py-0.5 font-semibold text-emerald-100"
+                  className="rounded-md bg-canvas px-2 py-0.5 font-semibold text-emerald-100"
                 >
                   {detail}
                 </span>
@@ -1388,12 +1388,12 @@ export function SeasonSummary() {
           )}
 
           {score.awardsBonusDetails && score.awardsBonusDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[11px] text-sky-200">
-              <span className="font-bold text-sky-300">개인 수상 가산점:</span>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-400/20 bg-slate-400/5 px-3 py-2 text-[11px] text-slate-200">
+              <span className="font-bold text-slate-200">개인 수상 가산점:</span>
               {score.awardsBonusDetails.map((detail) => (
                 <span
                   key={detail}
-                  className="rounded-md bg-[#090e15] px-2 py-0.5 font-semibold text-sky-100"
+                  className="rounded-md bg-canvas px-2 py-0.5 font-semibold text-slate-100"
                 >
                   {detail}
                 </span>
@@ -1404,7 +1404,7 @@ export function SeasonSummary() {
           {(() => {
             const histComp = compareScoreWithHistoricalTeams(score.totalScore);
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 text-emerald-100">
                   <span className="rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
                     🏛️ 역대 강팀 비교
@@ -1431,7 +1431,7 @@ export function SeasonSummary() {
             );
             if (!fullPoolEligible) {
               return (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2 text-rose-300">
                     <span className="rounded bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
                       🚫 일일 랭킹 제외
@@ -1443,7 +1443,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={() => openLegacyModal('global_top15')}
-                    className="shrink-0 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
+                    className="shrink-0 text-[11px] font-bold text-slate-200 hover:underline cursor-pointer whitespace-nowrap"
                   >
                     일일 랭킹 보기 →
                   </button>
@@ -1478,9 +1478,9 @@ export function SeasonSummary() {
             }
 
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#090e15] px-3.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                  <span className="rounded bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 text-[10px] font-black text-sky-300 whitespace-nowrap">
+                  <span className="rounded bg-slate-400/15 border border-slate-400/30 px-2 py-0.5 text-[10px] font-black text-slate-200 whitespace-nowrap">
                     🌍 일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
                   </span>
                   {enteredRank !== null ? (
@@ -1510,7 +1510,7 @@ export function SeasonSummary() {
                 <button
                   type="button"
                   onClick={() => openLegacyModal('global_top15')}
-                  className="shrink-0 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
+                  className="shrink-0 text-[11px] font-bold text-slate-200 hover:underline cursor-pointer whitespace-nowrap"
                 >
                   일일·주간 랭킹 보기 →
                 </button>
@@ -1522,7 +1522,7 @@ export function SeasonSummary() {
 
       {/* 7-Tab Full Competition Records & News Bar (6-Tab in Story Mode without Dynasty News) */}
       <div
-        className={`grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e141d] p-1 sm:grid-cols-3 ${
+        className={`grid grid-cols-2 gap-1.5 rounded-lg border border-line bg-panel p-1 sm:grid-cols-3 ${
           isStoryMode ? 'lg:grid-cols-6' : 'sm:grid-cols-4 lg:grid-cols-7'
         }`}
       >
@@ -1548,7 +1548,7 @@ export function SeasonSummary() {
             onClick={() => setMainTab(id)}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-2 text-xs font-bold transition-colors cursor-pointer ${
               mainTab === id
-                ? 'bg-slate-800 text-white border-emerald-500/50'
+                ? 'bg-raised text-white border-emerald-500/50'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
@@ -1560,7 +1560,7 @@ export function SeasonSummary() {
 
       {/* TAB: SEASON-END NEWS & FAN COMMUNITY (Solo/Dynasty only) */}
       {!isStoryMode && mainTab === 'news' && (
-        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5">
+        <section className="rounded-lg border border-line bg-panel p-4 sm:p-5">
           <NewsFeedPanel
             feed={seasonEndNewsFeed}
             clubName={state.userClub.name}
@@ -1761,14 +1761,14 @@ export function SeasonSummary() {
         <div className="space-y-5">
           {/* Gate banner before UCL completes — Ballon d'Or & World Best XI awarded ONCE at full season end */}
           {!uclCompleted && canStartUcl && (
-            <div className="rounded-2xl border border-sky-500/35 bg-gradient-to-r from-[#0a1628] via-[#0e1d36] to-[#0c1422] p-5 sm:p-6">
+            <div className="rounded-lg border border-slate-400/35 bg-gradient-to-r from-panel via-hover to-panel p-5 sm:p-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-start gap-4">
-                  <div className="shrink-0 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-2.5">
+                  <div className="shrink-0 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2.5">
                     <PixelTrophySvg variant="ballon_dor" size={52} animate />
                   </div>
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-black text-sky-300">
+                    <div className="inline-flex items-center gap-1.5 rounded-md bg-slate-400/20 px-2.5 py-0.5 text-[10px] font-black text-slate-200">
                       <Sparkles className="w-3 h-3" />
                       CHAMPIONS LEAGUE GATE · 최종 어워즈 대기
                     </div>
@@ -1786,7 +1786,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={enterUclMode}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-emerald-400 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {isStoryMode
@@ -1797,7 +1797,7 @@ export function SeasonSummary() {
                     <button
                       type="button"
                       onClick={skipUclToFinalSummary}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
                     >
                       <Crown className="w-3.5 h-3.5" />
                       챔스 자동 시뮬 후 최종 결산·발롱도르 확인
@@ -1809,7 +1809,7 @@ export function SeasonSummary() {
           )}
 
           {uclCompleted && season.ucl?.userParticipated === false && season.ucl.championTeamId && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 px-4 py-2.5 text-xs text-sky-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-400/25 bg-slate-400/8 px-4 py-2.5 text-xs text-slate-100">
               <span>
                 🏆 이번 시즌 36팀 UEFA 챔피언스리그 최종 우승팀:{' '}
                 <strong className="text-amber-300">
@@ -1820,7 +1820,7 @@ export function SeasonSummary() {
               <button
                 type="button"
                 onClick={() => setMainTab('ucl')}
-                className="font-bold text-sky-300 hover:underline cursor-pointer"
+                className="font-bold text-slate-200 hover:underline cursor-pointer"
               >
                 챔스 대진표 보기 →
               </button>
@@ -1832,10 +1832,10 @@ export function SeasonSummary() {
               {/* Ballon d'Or Winner + TOP 5 */}
               <div className="lg:col-span-6 space-y-4">
                 {globalAwards.ballonDorWinner && (
-                  <div className="card-legend-glow relative w-full overflow-hidden rounded-2xl p-5 text-left">
+                  <div className="card-legend-glow relative w-full overflow-hidden rounded-lg p-5 text-left">
                     <div className="flex items-start justify-between gap-4">
                       <div className="space-y-1.5 min-w-0">
-                        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
+                        <div className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
                           <Crown className="w-3 h-3" />
                           BALLON D&apos;OR · 시즌 발롱도르 수상자
                         </div>
@@ -1881,25 +1881,25 @@ export function SeasonSummary() {
                     </div>
 
                     <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs tabular-nums">
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg bg-canvas/75 p-2">
                         <div className="text-[10px] text-slate-400">출전</div>
                         <div className="font-display text-base font-bold text-white">
                           {globalAwards.ballonDorWinner.stats.appearances}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg bg-canvas/75 p-2">
                         <div className="text-[10px] text-slate-400">득점</div>
                         <div className="font-display text-base font-bold text-emerald-300">
                           {globalAwards.ballonDorWinner.stats.goals}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg bg-canvas/75 p-2">
                         <div className="text-[10px] text-slate-400">도움</div>
-                        <div className="font-display text-base font-bold text-sky-300">
+                        <div className="font-display text-base font-bold text-slate-200">
                           {globalAwards.ballonDorWinner.stats.assists}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg bg-canvas/75 p-2">
                         <div className="text-[10px] text-slate-400">MOM</div>
                         <div className="font-display text-base font-bold text-amber-300">
                           {globalAwards.ballonDorWinner.stats.momCount}회
@@ -1913,7 +1913,7 @@ export function SeasonSummary() {
                 )}
 
                 {/* Ballon d'Or TOP 5 Ranking */}
-                <div className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-2.5">
+                <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-white">
                       🏆 발롱도르 최종 후보 TOP 5
@@ -1927,10 +1927,10 @@ export function SeasonSummary() {
                     {globalAwards.ballonDorTop5.map((cand) => (
                       <div
                         key={`${cand.stats.teamId}-${cand.stats.playerId}`}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs ${
                           cand.stats.isUserTeam
                             ? 'border-emerald-500/45 bg-emerald-500/10'
-                            : 'border-slate-800 bg-[#090e15]'
+                            : 'border-line bg-canvas'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1939,8 +1939,8 @@ export function SeasonSummary() {
                               cand.rank === 1
                                 ? 'bg-amber-400 text-slate-950'
                                 : cand.rank <= 3
-                                  ? 'bg-slate-700 text-white'
-                                  : 'bg-slate-800 text-slate-400'
+                                  ? 'bg-hover text-white'
+                                  : 'bg-raised text-slate-400'
                             }`}
                           >
                             {cand.rank}
@@ -2013,7 +2013,7 @@ export function SeasonSummary() {
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               <div className="lg:col-span-6 space-y-4">
                 {awards.poty && (
-                  <div className="w-full rounded-2xl border border-amber-400/35 bg-[#121925] p-5 text-left">
+                  <div className="w-full rounded-lg border border-amber-400/35 bg-raised p-5 text-left">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
@@ -2050,7 +2050,7 @@ export function SeasonSummary() {
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
+                <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-bold text-white">
                       <Award className="w-4 h-4 text-emerald-400" />
@@ -2060,7 +2060,7 @@ export function SeasonSummary() {
                       선수 이름 클릭 시 세부 스탯
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#090e15] p-1 text-[11px]">
+                  <div className="grid grid-cols-4 gap-1 rounded-lg bg-canvas p-1 text-[11px]">
                     {(
                       [
                         ['goals', '득점왕'],
@@ -2075,7 +2075,7 @@ export function SeasonSummary() {
                         onClick={() => setRankTab(id)}
                         className={`rounded-md border py-1.5 font-bold cursor-pointer transition-colors ${
                           rankTab === id
-                            ? 'bg-slate-800 text-white border-emerald-500/50'
+                            ? 'bg-raised text-white border-emerald-500/50'
                             : 'border-transparent text-slate-400 hover:text-white'
                         }`}
                       >
@@ -2083,24 +2083,24 @@ export function SeasonSummary() {
                       </button>
                     ))}
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#090e15]">
+                  <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
                     <table className="w-full min-w-[300px] text-left text-xs tabular-nums">
                       <thead>
-                        <tr className="border-b border-slate-800 text-[10px] text-slate-400">
+                        <tr className="border-b border-line text-[10px] text-slate-400">
                           <th className="py-2 px-2.5 w-8 text-center whitespace-nowrap">#</th>
                           <th className="py-2 px-2 whitespace-nowrap">선수 (소속팀)</th>
                           <th className="py-2 px-2 text-center whitespace-nowrap">포지션</th>
                           <th className="py-2 px-2.5 text-right text-white whitespace-nowrap">기록</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/60">
+                      <tbody className="divide-y divide-line">
                         {activeLeaderboard.map((st, idx) => (
                           <tr
                             key={`${st.teamId}-${st.playerId}`}
                             className={`transition-colors ${
                               st.isUserTeam
                                 ? 'bg-emerald-500/15'
-                                : 'hover:bg-slate-800/25'
+                                : 'hover:bg-hover/25'
                             }`}
                           >
                             <td className="py-2 px-2.5 text-center font-display font-bold text-slate-400">
@@ -2151,14 +2151,14 @@ export function SeasonSummary() {
 
           {/* 5-League Final Standings + Domestic Cup Champions + Personal Leaders */}
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-[#0e141d] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
                 <Globe className="w-4 h-4 text-emerald-400" />
                 {isStoryMode
                   ? `${league.koreanName} 최종 현황 (순위표 · 자국 컵 · 개인 기록)`
                   : '유럽 5대 리그 최종 현황 (순위표 · 자국 컵 우승 · 개인 기록)'}
               </div>
-              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-[#090e15] p-1">
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1">
                 {LEAGUES.filter(
                   (lg) =>
                     lg.id === season.leagueId ||
@@ -2173,7 +2173,7 @@ export function SeasonSummary() {
                       onClick={() => setSummaryLeagueId(lg.id)}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-slate-800 text-white border-emerald-500/50'
+                          ? 'bg-raised text-white border-emerald-500/50'
                           : 'border-transparent text-slate-400 hover:text-white'
                       }`}
                     >
@@ -2183,7 +2183,7 @@ export function SeasonSummary() {
                           className={`rounded px-1 text-[8px] font-black ${
                             active
                               ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-slate-800 text-emerald-300/80'
+                              : 'bg-raised text-emerald-300/80'
                           }`}
                         >
                           MY
@@ -2196,7 +2196,7 @@ export function SeasonSummary() {
             </div>
 
             {!isViewingUserLeague && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-950/15 px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-950/15 px-4 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-bold text-white">
                     🏆 리그 우승:{' '}
@@ -2269,7 +2269,7 @@ export function SeasonSummary() {
                   ].map((col) => (
                     <div
                       key={col.title}
-                      className="rounded-2xl border border-slate-800 bg-[#0e141d] p-3.5 space-y-2"
+                      className="rounded-lg border border-line bg-panel p-3.5 space-y-2"
                     >
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-white">{col.title}</span>
@@ -2279,7 +2279,7 @@ export function SeasonSummary() {
                         {col.list.map((s, idx) => (
                           <div
                             key={`${col.title}-${s.teamId}-${s.playerId}`}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-[#090e15] px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 rounded-lg bg-canvas px-2.5 py-1.5"
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span className="w-4 shrink-0 font-mono text-[11px] text-slate-500">
@@ -2307,7 +2307,7 @@ export function SeasonSummary() {
               )}
 
             {/* 5대 리그 챔피언스리그 진출 20팀 + 리그/컵 우승/득점왕 요약 */}
-            <div className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
+            <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
               <div className="text-xs font-bold text-white">
                 5대 리그 최종 우승 · 자국 컵 · 득점왕 · UCL 진출 20팀 요약
               </div>
@@ -2332,7 +2332,7 @@ export function SeasonSummary() {
                   return (
                     <div
                       key={entry.leagueId}
-                      className="rounded-xl border border-slate-800 bg-[#090e15] p-3 space-y-1.5"
+                      className="rounded-lg border border-line bg-canvas p-3 space-y-1.5"
                     >
                       <div className="flex items-center justify-between text-[11px] font-bold text-emerald-300">
                         <span>{entry.leagueKoreanName}</span>
@@ -2367,7 +2367,7 @@ export function SeasonSummary() {
                         </button>
                       ))}
                       {topScorer && (
-                        <div className="pt-1.5 mt-1 border-t border-slate-800/80 flex items-center justify-between gap-1 text-[10px]">
+                        <div className="pt-1.5 mt-1 border-t border-line flex items-center justify-between gap-1 text-[10px]">
                           <span className="text-slate-500 shrink-0">⚽ 득점왕</span>
                           <PlayerNameButton
                             onClick={() => openPlayerById(topScorer.playerId, topScorer)}
@@ -2401,7 +2401,7 @@ export function SeasonSummary() {
         <div className="space-y-5">
           {season.cup ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-[#0e141d] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel p-5">
                 <div className="flex items-center gap-4">
                   <PixelTrophySvg
                     variant={getDomesticCupTrophyVariant(season.leagueId)}
@@ -2450,7 +2450,7 @@ export function SeasonSummary() {
               )}
             </>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0e141d] p-10 text-center text-sm text-slate-400">
+            <div className="rounded-lg border border-dashed border-line bg-panel p-10 text-center text-sm text-slate-400">
               자국 컵대회 기록이 없습니다.
             </div>
           )}
@@ -2462,11 +2462,11 @@ export function SeasonSummary() {
         <div className="space-y-5">
           {season.ucl ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-[#0e141d] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel p-5">
                 <div className="flex items-center gap-4">
                   <PixelTrophySvg variant="ucl" size={60} animate={wonUcl} />
                   <div>
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-200">
                       UEFA CHAMPIONS LEAGUE · 36 TEAMS ARCHIVE
                     </div>
                     <h2 className="font-display text-2xl font-bold text-white">
@@ -2500,7 +2500,7 @@ export function SeasonSummary() {
               />
 
               {/* UCL 36-Team Final Swiss Standings */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-3">
+              <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold text-white">
                     UCL 36팀 스위스 리그 페이즈 최종 순위표 (구단 클릭 시 스쿼드)
@@ -2513,7 +2513,7 @@ export function SeasonSummary() {
                 </div>
                 <div className="max-h-96 overflow-x-auto overflow-y-auto overscroll-contain touch-pan-y">
                   <table className="w-full min-w-[380px] text-left text-xs tabular-nums">
-                    <thead className="sticky top-0 bg-[#0e141d] border-b border-slate-800 text-[10px] text-slate-400">
+                    <thead className="sticky top-0 bg-panel border-b border-line text-[10px] text-slate-400">
                       <tr>
                         <th className="py-2 px-2 whitespace-nowrap">#</th>
                         <th className="py-2 px-2 whitespace-nowrap">구단</th>
@@ -2525,7 +2525,7 @@ export function SeasonSummary() {
                         <th className="py-2 px-2 text-center whitespace-nowrap">승점</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-line">
                       {season.ucl.standings.map((row, idx) => (
                         <tr
                           key={row.teamId}
@@ -2542,11 +2542,11 @@ export function SeasonSummary() {
                           } ${
                             row.isUser
                               ? 'bg-emerald-500/15 font-bold text-white hover:bg-emerald-500/25'
-                              : 'text-slate-300 hover:bg-slate-800/40'
+                              : 'text-slate-300 hover:bg-hover/40'
                           }`}
                         >
                           <td className="py-1.5 px-2 font-mono">{idx + 1}</td>
-                          <td className="py-1.5 px-2 hover:text-sky-300">{row.teamName}</td>
+                          <td className="py-1.5 px-2 hover:text-slate-200">{row.teamName}</td>
                           <td className="py-1.5 px-1.5 text-center font-mono">{row.played}</td>
                           <td className="py-1.5 px-1.5 text-center font-mono">{row.won}</td>
                           <td className="py-1.5 px-1.5 text-center font-mono">{row.drawn}</td>
@@ -2573,7 +2573,7 @@ export function SeasonSummary() {
                 ].map((col) => (
                   <div
                     key={col.title}
-                    className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 space-y-2"
+                    className="rounded-lg border border-line bg-panel p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-bold text-white">{col.title}</h4>
@@ -2586,7 +2586,7 @@ export function SeasonSummary() {
                           className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left ${
                             s.isUserTeam
                               ? 'bg-emerald-500/15 font-bold text-white'
-                              : 'bg-[#090e15] text-slate-300'
+                              : 'bg-canvas text-slate-300'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -2613,7 +2613,7 @@ export function SeasonSummary() {
                               ({s.teamShortName})
                             </span>
                           </div>
-                          <span className="font-mono font-bold text-sky-300 shrink-0">
+                          <span className="font-mono font-bold text-slate-200 shrink-0">
                             {col.fmt(s)}
                           </span>
                         </div>
@@ -2633,7 +2633,7 @@ export function SeasonSummary() {
               )}
             </>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0e141d] p-10 text-center space-y-3">
+            <div className="rounded-lg border border-dashed border-line bg-panel p-10 text-center space-y-3">
               <div className="flex justify-center">
                 <PixelTrophySvg variant="ucl" size={56} />
               </div>
@@ -2648,7 +2648,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={enterUclMode}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
                     {isStoryMode
@@ -2659,7 +2659,7 @@ export function SeasonSummary() {
                     <button
                       type="button"
                       onClick={skipUclToFinalSummary}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-panel px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
                     >
                       <Crown className="w-3.5 h-3.5" />
                       챔스 자동 시뮬 후 최종 결산
@@ -2674,7 +2674,7 @@ export function SeasonSummary() {
 
       {/* TAB 5: FULL MATCH-BY-MATCH HISTORY LOG */}
       {mainTab === 'history' && (
-        <div className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5 space-y-4">
+        <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white">
@@ -2684,7 +2684,7 @@ export function SeasonSummary() {
                 경기를 클릭하면 득점자·도움·점유율·xG·승부차기·MOM 등 상세 리포트를 확인할 수 있습니다
               </p>
             </div>
-            <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-[#090e15] p-1">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1">
               {(
                 [
                   ['all', `전체 (${fullMatchEntries.length})`],
@@ -2699,7 +2699,7 @@ export function SeasonSummary() {
                   onClick={() => setHistoryFilter(fid)}
                   className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
                     historyFilter === fid
-                      ? 'bg-slate-800 text-white border-emerald-500/50'
+                      ? 'bg-raised text-white border-emerald-500/50'
                       : 'border-transparent text-slate-400 hover:text-white'
                   }`}
                 >
@@ -2725,16 +2725,16 @@ export function SeasonSummary() {
                     setInspectedTie(null);
                     setInspectedMatch(raw);
                   }}
-                  className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-[#090e15] px-3.5 py-2.5 text-left text-xs transition-colors hover:border-emerald-500/45 hover:bg-[#0c131d] cursor-pointer disabled:cursor-default"
+                  className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-left text-xs transition-colors hover:border-emerald-500/45 hover:bg-panel cursor-pointer disabled:cursor-default"
                 >
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span
                       className={`rounded px-2 py-0.5 text-[10px] font-bold ${
                         m.competition === 'ucl'
-                          ? 'bg-sky-500/20 text-sky-300'
+                          ? 'bg-slate-400/20 text-slate-200'
                           : m.competition === 'cup'
                             ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-slate-800 text-slate-300'
+                            : 'bg-raised text-slate-300'
                       }`}
                     >
                       {m.label}

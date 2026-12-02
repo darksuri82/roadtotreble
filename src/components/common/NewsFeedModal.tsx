@@ -48,7 +48,7 @@ const CATEGORY_BADGE = {
   },
   tactics: {
     label: '빅매치·전술',
-    cls: 'border-sky-400/50 bg-sky-500/18 text-sky-200',
+    cls: 'border-slate-400/50 bg-slate-400/18 text-slate-200',
   },
   media: {
     label: '현지 매체 속보',
@@ -66,7 +66,7 @@ const BOARD_TAG_STYLE: Record<CommunityBoardTag, string> = {
   속보: 'border-orange-400/55 bg-orange-500/20 text-orange-200',
   이적루머: 'border-cyan-400/50 bg-cyan-500/18 text-cyan-200',
   실시간: 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200',
-  경기후기: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
+  경기후기: 'border-slate-400/45 bg-slate-400/15 text-slate-200',
 };
 
 function buildFallbackHeroVisual(
@@ -273,24 +273,24 @@ export function NewsFeedPanel({
     <div
       className={
         embedded
-          ? 'rounded-2xl border border-slate-800 bg-[#0d131c] overflow-hidden'
+          ? 'rounded-lg border border-line bg-panel overflow-hidden'
           : 'flex flex-1 min-h-0 flex-col'
       }
     >
       {/* Clean 2-Tab Bar: 주요 뉴스 | 해축 커뮤 */}
-      <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-slate-800 bg-[#090e16] px-3.5 py-2">
+      <div className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-line bg-canvas px-3.5 py-2">
         <button
           type="button"
           onClick={() => setActiveTab('news')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
             activeTab === 'news'
               ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 shadow-sm'
-              : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
           }`}
         >
           <Newspaper className="w-3.5 h-3.5 shrink-0" />
           <span>주요 뉴스</span>
-          <span className="rounded bg-slate-900/90 px-1.5 py-px font-mono text-[10px] font-bold text-slate-300">
+          <span className="rounded bg-panel/90 px-1.5 py-px font-mono text-[10px] font-bold text-slate-300">
             {(headlineItem ? 1 : 0) + otherNewsItems.length}
           </span>
         </button>
@@ -298,10 +298,10 @@ export function NewsFeedPanel({
         <button
           type="button"
           onClick={() => setActiveTab('community')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
             activeTab === 'community'
               ? 'border-rose-400/60 bg-rose-500/15 text-rose-200 shadow-sm'
-              : 'border-slate-800 bg-[#0d1420] text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -322,7 +322,7 @@ export function NewsFeedPanel({
       >
         {activeTab === 'news' ? (
           !headlineItem ? (
-            <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-lg border border-line bg-canvas p-8 text-center text-xs text-slate-400">
               첫 경기를 치르면 최상단 도트 톱 뉴스와 현지 매체 속보 · 이적/훈련장 스포일러가 업데이트됩니다.
             </div>
           ) : (
@@ -333,14 +333,14 @@ export function NewsFeedPanel({
                 const isRivalShock = heroMeta.kind === 'rival_betrayal';
                 return (
               <article
-                className={`overflow-hidden rounded-2xl border bg-gradient-to-b shadow-lg ${
+                className={`overflow-hidden rounded-lg border bg-gradient-to-b shadow-lg ${
                   isRivalShock
-                    ? 'border-rose-500/75 from-[#230e15] to-[#0f0a10] shadow-rose-950/35'
-                    : 'border-amber-400/45 from-[#131b29] to-[#0c121c] shadow-amber-950/15'
+                    ? 'border-rose-500/75 from-[#230e15] to-canvas shadow-rose-950/35'
+                    : 'border-amber-400/45 from-raised to-panel shadow-amber-950/15'
                 }`}
               >
                 {/* Pixel-Art Visual Banner */}
-                <div className="relative border-b border-slate-800">
+                <div className="relative border-b border-line">
                   <NewsHeroVisualSvg
                     meta={heroMeta}
                     managerAvatar={managerAvatar}
@@ -358,7 +358,7 @@ export function NewsFeedPanel({
                       <Flame className="w-3 h-3 text-orange-400 shrink-0" />
                       {isRivalShock ? '⚡ SHOCK RIVAL MOVE' : 'TOP HEADLINE'}
                     </span>
-                    <span className="rounded-md border border-slate-600/70 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                    <span className="rounded-md border border-slate-600/70 bg-canvas/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap">
                       {formatRoundBadge(headlineItem.round, headlineItem.competition)}
                     </span>
                   </div>
@@ -397,8 +397,8 @@ export function NewsFeedPanel({
 
                     {/* Top Headline Article Comments */}
                     {headlineItem.comments && headlineItem.comments.length > 0 && (
-                      <div className="mt-2 rounded-xl border border-slate-800 bg-[#080c13] p-3 space-y-2">
-                        <div className="flex items-center justify-between text-[10.5px] font-extrabold text-slate-400 border-b border-slate-800/80 pb-1.5">
+                      <div className="mt-2 rounded-lg border border-line bg-canvas p-3 space-y-2">
+                        <div className="flex items-center justify-between text-[10.5px] font-extrabold text-slate-400 border-b border-line pb-1.5">
                           <span className="inline-flex items-center gap-1 text-amber-200">
                             <MessageCircle className="w-3.5 h-3.5 text-amber-400" />
                             이 기사 베스트 댓글 ({headlineItem.comments.length})
@@ -417,7 +417,7 @@ export function NewsFeedPanel({
                               key={`${headlineItem.id}-topc-${idx}`}
                               className={`flex items-start justify-between gap-2 text-[11.5px] ${
                                 c.isReply
-                                  ? 'pl-3 border-l-2 border-slate-700/80'
+                                  ? 'pl-3 border-l-2 border-line-strong'
                                   : ''
                               }`}
                             >
@@ -460,7 +460,7 @@ export function NewsFeedPanel({
                       return (
                         <article
                           key={item.id}
-                          className="rounded-xl border border-slate-800/90 bg-[#101722] p-3 space-y-1.5"
+                          className="rounded-lg border border-line bg-raised p-3 space-y-1.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                             <div className="flex items-center gap-1.5">
@@ -513,13 +513,13 @@ export function NewsFeedPanel({
                           </div>
 
                           {hasComments && isExpanded && (
-                            <div className="mt-1.5 space-y-1.5 rounded-lg border border-slate-800 bg-[#080c13] p-2.5">
+                            <div className="mt-1.5 space-y-1.5 rounded-lg border border-line bg-canvas p-2.5">
                               {item.comments!.map((c, idx) => (
                                 <div
                                   key={`${item.id}-c-${idx}`}
                                   className={`flex items-start justify-between gap-2 text-[11px] ${
                                     c.isReply
-                                      ? 'pl-2.5 border-l-2 border-slate-700/80'
+                                      ? 'pl-2.5 border-l-2 border-line-strong'
                                       : ''
                                   }`}
                                 >
@@ -546,12 +546,12 @@ export function NewsFeedPanel({
             )
           ) : /* ═══ COMMUNITY TAB (FMKorea / DC Football Gallery Style) ═══ */
           communityPosts.length === 0 ? (
-            <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+            <div className="rounded-lg border border-line bg-canvas p-8 text-center text-xs text-slate-400">
               첫 경기를 치르면 실시간 해축 커뮤 개념글·갈드컵·경기 후기가 올라옵니다.
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-rose-500/25 bg-rose-950/15 px-3 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-rose-500/25 bg-rose-950/15 px-3 py-2 text-[11px]">
                 <span className="font-extrabold text-rose-200">
                   🔥 실시간 해외축구 커뮤니티 인기글 (개념글 · 갈드컵 · 여론)
                 </span>
@@ -563,7 +563,7 @@ export function NewsFeedPanel({
               {communityPosts.map((post) => (
                 <article
                   key={post.id}
-                  className="rounded-xl border border-slate-800 bg-[#101622] p-3.5 space-y-2.5"
+                  className="rounded-lg border border-line bg-panel p-3.5 space-y-2.5"
                 >
                   {/* Post Meta Header */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
@@ -607,7 +607,7 @@ export function NewsFeedPanel({
 
                   {/* Comments Thread */}
                   {post.comments.length > 0 && (
-                    <div className="rounded-lg border border-slate-800/90 bg-[#080c13] p-2.5 space-y-1.5">
+                    <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
                       <div className="flex items-center gap-1 text-[10px] font-extrabold text-slate-400">
                         <MessageCircle className="w-3 h-3 text-rose-400" />
                         댓글 {post.comments.length}
@@ -659,18 +659,18 @@ export function NewsFeedModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4 backdrop-blur-sm"
+      className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="리그 뉴스 & 해축 커뮤니티"
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0d131c] shadow-2xl"
+        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111822] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
               <Newspaper className="w-4 h-4" />
@@ -678,7 +678,7 @@ export function NewsFeedModal({
             <h2 className="text-sm sm:text-base font-black text-white truncate">
               리그 뉴스 · 해축 커뮤
             </h2>
-            <span className="hidden sm:inline rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+            <span className="hidden sm:inline rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
               {clubName}
             </span>
             <InfoHelpButton
@@ -695,7 +695,7 @@ export function NewsFeedModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+            className="modal-close shrink-0"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />

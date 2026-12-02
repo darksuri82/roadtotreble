@@ -20,10 +20,10 @@ export function AwakeningPremonitionModal({
   useBodyScrollLock(true);
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[73] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
-      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border border-violet-400/40 bg-[#0b1018] shadow-2xl overflow-hidden">
+    <div className="modal-backdrop fixed inset-0 z-[73] flex items-center justify-center p-3 sm:p-4">
+      <div className="modal-panel relative flex w-full max-w-md max-h-[90dvh] flex-col border border-violet-400/40 overflow-hidden">
         {/* Crisp 360x72 Pixel Premonition Banner */}
-        <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-slate-800 bg-[#080d16]">
+        <div className="relative h-[86px] shrink-0 overflow-hidden border-b border-line bg-canvas">
           <svg
             viewBox="0 0 360 72"
             preserveAspectRatio="xMidYMid slice"
@@ -59,16 +59,16 @@ export function AwakeningPremonitionModal({
           </svg>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-[#0b1018]/35 to-transparent"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent"
           />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-slate-950/85 text-cyan-300">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-400/40 bg-canvas/85 text-cyan-300">
                 <Zap className="w-4.5 h-4.5 fill-cyan-300/25" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded-md border border-violet-400/45 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 whitespace-nowrap">
+                  <span className="rounded-md border border-violet-400/45 bg-canvas/85 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 whitespace-nowrap">
                     잠재력 꿈틀 · 각성 임박
                   </span>
                   <span className="text-[10.5px] font-semibold text-slate-300 whitespace-nowrap">
@@ -83,7 +83,7 @@ export function AwakeningPremonitionModal({
             <button
               type="button"
               onClick={onDismiss}
-              className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-1.5 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
+              className="modal-close shrink-0"
               aria-label="닫기"
             >
               <X className="w-4 h-4" />
@@ -94,14 +94,14 @@ export function AwakeningPremonitionModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Clean Hero Summary Card */}
-          <div className="rounded-xl border border-violet-400/25 bg-[#101622] p-3.5">
+          <div className="rounded-lg border border-violet-400/25 bg-panel p-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm sm:text-[15px] font-black text-white leading-snug break-keep">
                   {alert.playerName}의 잠재력이 꿈틀대고 있습니다
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-black text-violet-200 whitespace-nowrap">
+                  <span className="rounded-md border border-line-strong bg-panel px-2 py-0.5 text-[10px] font-black text-violet-200 whitespace-nowrap">
                     {alert.mainPosition}
                   </span>
                   <span className="tabular-nums font-extrabold text-slate-200 whitespace-nowrap">
@@ -113,7 +113,7 @@ export function AwakeningPremonitionModal({
                   </span>
                 </div>
               </div>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/12 text-cyan-200">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/12 text-cyan-200">
                 <Sparkles className="w-4.5 h-4.5" />
               </div>
             </div>
@@ -127,13 +127,13 @@ export function AwakeningPremonitionModal({
             <div className="rounded-lg border border-violet-400/45 bg-violet-500/15 px-2 py-1.5 text-cyan-200 whitespace-nowrap">
               2. 잠재력 꿈틀 ⚡
             </div>
-            <div className="rounded-lg border border-slate-800 bg-[#0e1521] px-2 py-1.5 text-slate-500 whitespace-nowrap">
+            <div className="rounded-lg border border-line bg-panel px-2 py-1.5 text-slate-500 whitespace-nowrap">
               3. 각성 폭발
             </div>
           </div>
 
           {/* Decisive Trigger Hint */}
-          <div className="rounded-xl border border-slate-800 bg-[#0e1521] px-3.5 py-2.5 space-y-1">
+          <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 space-y-1">
             <div className="text-[10px] font-extrabold tracking-wide text-cyan-300">
               최종 각성 폭발 조건
             </div>
@@ -144,11 +144,11 @@ export function AwakeningPremonitionModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0e1521] px-4 py-3">
+        <div className="flex shrink-0 justify-end border-t border-line bg-panel px-4 py-3">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
+            className="rounded-lg bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 transition whitespace-nowrap cursor-pointer"
           >
             확인
           </button>

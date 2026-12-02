@@ -64,13 +64,13 @@ export function ManagerTraitBadgeCard({
 
   return (
     <div
-      className={`rounded-xl border border-slate-800/90 bg-[#0e141d] ${
+      className={`rounded-lg border border-line bg-panel ${
         compact ? 'p-2.5' : 'p-3.5'
       } space-y-2`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-10 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-[#131c28]">
+          <div className="flex h-10 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-raised">
             <PixelManagerAvatar
               avatar={displayAvatar}
               clubPrimaryColor={state.userClub.primaryColor}
@@ -105,7 +105,7 @@ export function ManagerTraitBadgeCard({
                   )}
                 </>
               ) : (
-                <span className="font-semibold text-sky-300/95 truncate">
+                <span className="font-semibold text-slate-200/95 truncate">
                   팀 효과 인원 무관 · {detail.situationalRule?.shortTrigger}
                 </span>
               )}
@@ -117,7 +117,7 @@ export function ManagerTraitBadgeCard({
             className={`shrink-0 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
               detail.effect.isTacticSynergyActive
                 ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
-                : 'border-slate-700 bg-slate-900 text-slate-400'
+                : 'border-line-strong bg-panel text-slate-400'
             }`}
           >
             <Sparkles className="w-2.5 h-2.5" />
@@ -147,7 +147,7 @@ export function ManagerTraitBadgeCard({
                 {detail.matchedCount}/{detail.totalSlots}
               </span>
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-900 border border-slate-800">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel border border-line">
               <div
                 className="h-full rounded-full transition-all"
                 style={{
@@ -183,7 +183,7 @@ export function ManagerTraitBadgeCard({
       )}
 
       {!compact && (
-        <p className="rounded-lg border border-slate-800/80 bg-[#090e15] px-2.5 py-1.5 text-[10.5px] leading-relaxed text-slate-300 break-keep">
+        <p className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[10.5px] leading-relaxed text-slate-300 break-keep">
           {trait.effectSummary}
         </p>
       )}
@@ -197,7 +197,7 @@ export function ManagerTraitBadgeCard({
           {detail.criteriaLabels.map((label) => (
             <span
               key={label}
-              className="rounded-md border border-slate-700/80 bg-[#090e15] px-1.5 py-0.5 font-semibold text-slate-200 whitespace-nowrap"
+              className="rounded-md border border-line-strong bg-canvas px-1.5 py-0.5 font-semibold text-slate-200 whitespace-nowrap"
             >
               {label}
             </span>

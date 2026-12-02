@@ -1039,7 +1039,7 @@ export function NewsHeroVisualSvg({
       : meta.statChip ?? shortLabel(meta.badgeText ?? 'BREAKING', 22);
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#060911] ${className}`}>
+    <div className={`relative w-full overflow-hidden bg-canvas ${className}`}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
@@ -1861,7 +1861,7 @@ export function NewsHeroVisualSvg({
 
       {/* Crisp Editorial Lower-Third Bar (never overlaps pixel art) */}
       <div
-        className="flex items-center justify-between gap-2 border-t border-slate-800/90 px-3 py-1.5 bg-[#090e17]"
+        className="flex items-center justify-between gap-2 border-t border-line px-3 py-1.5 bg-canvas"
       >
         <div className="flex items-center gap-2 min-w-0">
           <span

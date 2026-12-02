@@ -61,19 +61,19 @@ export function DraftBudgetBar({
   const isTier2 = activeTier === 2;
 
   const containerStyle = isTier2
-    ? 'border-rose-500/75 bg-gradient-to-r from-[#240d14] via-[#170d14] to-[#120d16] shadow-[0_0_24px_-6px_rgba(244,63,94,0.55)]'
+    ? 'border-rose-500/75 bg-gradient-to-r from-[#240d14] via-[#170d14] to-canvas shadow-[0_0_24px_-6px_rgba(244,63,94,0.55)]'
     : isOverCap
-      ? 'border-rose-500/55 bg-gradient-to-r from-[#211116] via-[#17131a] to-[#111520] shadow-[0_0_18px_-6px_rgba(244,63,94,0.4)]'
+      ? 'border-rose-500/55 bg-gradient-to-r from-[#211116] via-panel to-panel shadow-[0_0_18px_-6px_rgba(244,63,94,0.4)]'
       : hasPreview
-        ? 'border-sky-400/55 bg-gradient-to-r from-[#0e1b29] via-[#0e1622] to-[#0d1520] shadow-[0_0_18px_-6px_rgba(56,189,248,0.35)]'
-        : 'border-emerald-500/35 bg-gradient-to-r from-[#0c1a1c] via-[#0e1520] to-[#0d131d] shadow-[0_0_16px_-8px_rgba(16,185,129,0.35)]';
+        ? 'border-slate-400/55 bg-gradient-to-r from-raised via-panel to-panel'
+        : 'border-emerald-500/35 bg-gradient-to-r from-raised via-panel to-panel shadow-[0_0_16px_-8px_rgba(16,185,129,0.35)]';
 
   const baseBarClass =
     summary.ffpTier === 2
       ? 'bg-gradient-to-r from-rose-600 via-red-500 to-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.7)]'
       : summary.ffpTier === 1
         ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 shadow-[0_0_10px_rgba(249,115,22,0.55)]'
-        : 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.5)]';
+        : 'bg-gradient-to-r from-emerald-500 via-slate-200 to-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.5)]';
 
   const previewSegClass =
     projected.ffpTier >= 1
@@ -101,7 +101,7 @@ export function DraftBudgetBar({
 
   return (
     <div
-      className={`rounded-xl sm:rounded-2xl border-2 transition-all duration-200 ${containerStyle} ${
+      className={`rounded-lg sm:rounded-lg border-2 transition-all duration-200 ${containerStyle} ${
         compact ? 'px-3 py-2.5 sm:px-4 sm:py-3' : 'px-4 py-3'
       }`}
     >
@@ -128,7 +128,7 @@ export function DraftBudgetBar({
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-black tabular-nums whitespace-nowrap ${
                 projected.ffpTier >= 1
                   ? 'border-rose-400/65 bg-rose-500/25 text-rose-200'
-                  : 'border-sky-400/55 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-400/55 bg-slate-400/20 text-slate-200'
               }`}
             >
               프리뷰 {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
@@ -166,7 +166,7 @@ export function DraftBudgetBar({
 
       {/* High-Visibility Progress Slider with Live Preview Extension & Tier 1 / Tier 2 Threshold Markers */}
       <div className="relative mt-2.5">
-        <div className="relative h-3.5 sm:h-4 w-full rounded-full bg-slate-900/95 border border-slate-700/80 overflow-hidden shadow-inner">
+        <div className="relative h-3.5 sm:h-4 w-full rounded-full bg-panel/95 border border-line-strong overflow-hidden shadow-inner">
           {/* Confirmed Spent Bar */}
           <div
             className={`absolute inset-y-0 left-0 transition-all duration-300 ${baseBarClass}`}
@@ -212,7 +212,7 @@ export function DraftBudgetBar({
             <span
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
                 toTier2M >= 0
-                  ? 'bg-slate-800/90 text-slate-200 border border-slate-600/60'
+                  ? 'bg-raised/90 text-slate-200 border border-slate-600/60'
                   : 'bg-rose-600/25 text-rose-200 border border-rose-400/60'
               }`}
             >

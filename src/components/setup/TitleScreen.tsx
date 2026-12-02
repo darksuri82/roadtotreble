@@ -84,7 +84,7 @@ export function TitleScreen() {
     <>
       <div className="mx-auto flex min-h-[calc(100dvh-48px)] max-w-4xl flex-col justify-center px-3 py-2.5 sm:px-5 sm:py-6">
         {/* Official Road To Treble Hero */}
-        <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-800/90 bg-gradient-to-b from-[#101824] via-[#0d131c] to-[#0a1018] px-3 py-3.5 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.03] sm:px-9 sm:py-7">
+        <section className="relative overflow-hidden rounded-lg sm:rounded-lg border border-line bg-gradient-to-b from-raised via-panel to-canvas px-3 py-3.5 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.03] sm:px-9 sm:py-7">
           {/* Subtle top ambient crown light (restrained, dark-tone native) */}
           <div
             aria-hidden="true"
@@ -107,7 +107,7 @@ export function TitleScreen() {
                   id="hero-version-badge"
                   type="button"
                   onClick={() => setShowWhatsNew(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-emerald-400/50 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-emerald-400/50 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
                   title="주요 업데이트 안내 보기"
                 >
                   <Sparkles className="h-2.5 w-2.5 shrink-0" />
@@ -119,7 +119,7 @@ export function TitleScreen() {
                 id="hero-tutorial-btn"
                 type="button"
                 onClick={() => setTutorialMode('replay')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/85 bg-[#121c2a] px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-emerald-400/55 hover:bg-emerald-500/12 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-2.5 py-1 text-[10.5px] sm:text-[11px] font-bold text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-emerald-400/55 hover:bg-emerald-500/12 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                 입문 튜토리얼
@@ -152,14 +152,14 @@ export function TitleScreen() {
             </div>
 
             {/* High-Density Retro Pixel "Road To Treble" Centerpiece */}
-            <div className="mx-auto mt-2.5 sm:mt-4 max-w-xl overflow-hidden rounded-xl sm:rounded-2xl border border-slate-700/75 bg-[#060b14] shadow-[0_14px_34px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/[0.04]">
+            <div className="mx-auto mt-2.5 sm:mt-4 max-w-xl overflow-hidden rounded-lg sm:rounded-lg border border-line-strong bg-canvas shadow-[0_14px_34px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/[0.04]">
               <RoadToTrebleHeroSvg
                 managerAvatar={state.manager.avatar}
                 clubPrimaryColor={state.userClub.primaryColor}
                 clubSecondaryColor={state.userClub.secondaryColor}
                 clubPattern={state.userClub.pattern}
               />
-              <div className="grid grid-cols-4 border-t border-slate-800/90 bg-[#0a1019] px-1 py-1.5 sm:px-2.5 sm:py-2 text-[9.5px] font-bold sm:text-[11px]">
+              <div className="grid grid-cols-4 border-t border-line bg-canvas px-1 py-1.5 sm:px-2.5 sm:py-2 text-[9.5px] font-bold sm:text-[11px]">
                 {ROAD_STAGES.map((stage, idx) => (
                   <div
                     key={stage.label}
@@ -186,11 +186,11 @@ export function TitleScreen() {
                 id="title-profile-customizer-btn"
                 type="button"
                 onClick={() => setShowProfileCustomizer(true)}
-                className="group flex h-[50px] w-full items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-[#141f30] px-2.5 py-1.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-emerald-400/55 hover:bg-[#19263a] cursor-pointer touch-manipulation sm:px-3"
+                className="group flex h-[50px] w-full items-center justify-between gap-2 rounded-lg border border-line-strong bg-hover px-2.5 py-1.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-emerald-400/55 hover:bg-hover cursor-pointer touch-manipulation sm:px-3"
                 title="감독 외형 · 이름 · 구단명 · 유니폼 커스텀"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <div className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0c1320]">
+                  <div className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-panel">
                     <PixelManagerAvatar
                       avatar={state.manager.avatar}
                       clubPrimaryColor={state.userClub.primaryColor}
@@ -220,7 +220,7 @@ export function TitleScreen() {
                   </div>
                 </div>
 
-                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-[#1c2b40] px-2 py-1.5 sm:px-2.5 text-[10.5px] sm:text-[11px] font-bold text-emerald-100 transition-colors group-hover:border-emerald-400/60 group-hover:bg-emerald-500/18 group-hover:text-white whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-hover px-2 py-1.5 sm:px-2.5 text-[10.5px] sm:text-[11px] font-bold text-emerald-100 transition-colors group-hover:border-emerald-400/60 group-hover:bg-emerald-500/18 group-hover:text-white whitespace-nowrap shrink-0">
                   <SlidersHorizontal className="h-3 w-3 text-emerald-400 shrink-0" />
                   감독 커스텀
                 </span>
@@ -233,7 +233,7 @@ export function TitleScreen() {
                 id="title-start-btn"
                 type="button"
                 onClick={handleStartSoloClick}
-                className="w-full group inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/60 bg-gradient-to-b from-emerald-400 to-emerald-500 px-4 py-3 sm:px-6 sm:py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_3px_0_0_#047857,0_10px_24px_-6px_rgba(16,185,129,0.38)] transition-all hover:from-emerald-300 hover:to-emerald-400 active:translate-y-[1px] active:shadow-[0_1px_0_0_#047857] cursor-pointer touch-manipulation sm:text-base"
+                className="w-full group inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300/60 bg-gradient-to-b from-emerald-400 to-emerald-500 px-4 py-3 sm:px-6 sm:py-3.5 text-sm font-extrabold text-slate-950 shadow-[0_3px_0_0_#047857,0_10px_24px_-6px_rgba(16,185,129,0.38)] transition-all hover:from-emerald-300 hover:to-emerald-400 active:translate-y-[1px] active:shadow-[0_1px_0_0_#047857] cursor-pointer touch-manipulation sm:text-base"
               >
                 <Play className="h-4 w-4 fill-current shrink-0" />
                 <span className="whitespace-nowrap">새 시즌 시작</span>
@@ -245,7 +245,7 @@ export function TitleScreen() {
                   id="title-story-mode-btn"
                   type="button"
                   onClick={openStoryHub}
-                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-rose-400/40 bg-[#1a1019] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-rose-300/70 hover:bg-rose-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-lg border border-rose-400/40 bg-canvas px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-rose-300/70 hover:bg-rose-500/18 cursor-pointer touch-manipulation"
                 >
                   <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-400/80 shrink-0" />
                   <span className="whitespace-nowrap truncate">스토리 모드</span>
@@ -258,11 +258,11 @@ export function TitleScreen() {
                   id="title-multiplayer-btn"
                   type="button"
                   onClick={() => openMultiplayer(null)}
-                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-sky-400/40 bg-[#0d1928] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-sky-300/70 hover:bg-sky-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-lg border border-slate-400/40 bg-raised px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-slate-400/70 hover:bg-slate-400/18 cursor-pointer touch-manipulation"
                 >
-                  <Users className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+                  <Users className="h-3.5 w-3.5 text-slate-200 shrink-0" />
                   <span className="whitespace-nowrap truncate">멀티플레이</span>
-                  <span className="hidden sm:inline rounded bg-sky-400/18 px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
+                  <span className="hidden sm:inline rounded bg-slate-400/18 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
                     1v1 · 리그
                   </span>
                 </button>
@@ -271,7 +271,7 @@ export function TitleScreen() {
                   id="title-dream-match-btn"
                   type="button"
                   onClick={() => openDreamMatch(null)}
-                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-xl border border-amber-400/40 bg-[#1a160c] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-amber-300/70 hover:bg-amber-500/18 cursor-pointer touch-manipulation"
+                  className="group inline-flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden rounded-lg border border-amber-400/40 bg-[#1a160c] px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs font-extrabold text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:border-amber-300/70 hover:bg-amber-500/18 cursor-pointer touch-manipulation"
                 >
                   <Swords className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                   <span className="whitespace-nowrap truncate">드림 매치</span>
@@ -293,7 +293,7 @@ export function TitleScreen() {
             id="title-legacy-card"
             type="button"
             onClick={() => openLegacyModal('hof')}
-            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0d131c] px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-amber-500/45 hover:bg-[#121a26] cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
+            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-lg sm:rounded-lg border border-line bg-panel px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-amber-500/45 hover:bg-raised cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10">
@@ -315,51 +315,51 @@ export function TitleScreen() {
             id="title-global-top15-card"
             type="button"
             onClick={() => openLegacyModal('global_top15')}
-            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0d131c] px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-sky-400/45 hover:bg-[#121a26] cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
+            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-lg sm:rounded-lg border border-line bg-panel px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-slate-400/45 hover:bg-raised cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10">
-                <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-400" />
+              <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-slate-400/20 bg-slate-400/10">
+                <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-300" />
               </span>
               <div className="min-w-0">
                 <div className="text-[11px] font-bold text-white sm:text-[13px] truncate">
                   일일·주간 랭킹
                 </div>
-                <div className="text-[10px] text-sky-300/90 truncate sm:text-[11px]">
+                <div className="text-[10px] text-slate-200/90 truncate sm:text-[11px]">
                   일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
                 </div>
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
           </button>
 
           <button
             id="title-patchnotes-card"
             type="button"
             onClick={() => setShowPatchNotes(true)}
-            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0d131c] px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-sky-500/45 hover:bg-[#121a26] cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
+            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-lg sm:rounded-lg border border-line bg-panel px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-slate-400/45 hover:bg-raised cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10">
-                <ScrollText className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-400" />
+              <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-slate-400/20 bg-slate-400/10">
+                <ScrollText className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-300" />
               </span>
               <div className="min-w-0">
                 <div className="text-[11px] font-bold text-white sm:text-[13px] truncate">
                   패치노트
                 </div>
-                <div className="text-[10px] font-mono text-sky-400 truncate sm:text-[11px]">
+                <div className="text-[10px] font-mono text-slate-300 truncate sm:text-[11px]">
                   {CURRENT_APP_VERSION}
                 </div>
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
           </button>
 
           <button
             id="title-guide-card"
             type="button"
             onClick={() => setShowGuide(true)}
-            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0d131c] px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-emerald-500/45 hover:bg-[#121a26] cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
+            className="group flex items-center justify-between gap-1.5 sm:gap-2 rounded-lg sm:rounded-lg border border-line bg-panel px-2.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-emerald-500/45 hover:bg-raised cursor-pointer touch-manipulation sm:px-3 sm:py-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10">

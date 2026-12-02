@@ -152,7 +152,7 @@ export function DynastyRankingPanel() {
           <button
             type="button"
             onClick={() => setSelectedGlobal(null)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+            className="rounded-lg border border-line-strong bg-panel px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
           >
             ← 주간 왕조 랭킹 목록
           </button>
@@ -163,7 +163,7 @@ export function DynastyRankingPanel() {
               setLegacyModalOpen(false);
               openDreamMatchWithGlobalOpponent(adapted);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
           >
             <Swords className="w-3.5 h-3.5" />
             시즌 3 왕조 팀과 1대1 드림 매치 도전
@@ -222,7 +222,7 @@ export function DynastyRankingPanel() {
               setSelectedLocal(null);
               setSubmitMsg(null);
             }}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+            className="rounded-lg border border-line-strong bg-panel px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
           >
             ← 내 왕조 아카이브 목록
           </button>
@@ -241,7 +241,7 @@ export function DynastyRankingPanel() {
                       : res.error ?? '이번 주 30위 컷에 도달하지 못했습니다.',
                   );
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3 py-1.5 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-400/50 bg-slate-400/15 px-3 py-1.5 text-xs font-extrabold text-slate-200 hover:bg-slate-400/25 cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
                 주간 랭킹 제출
@@ -315,7 +315,7 @@ export function DynastyRankingPanel() {
                   adaptDynastyRankingToDreamOpponent(asGlobal),
                 );
               }}
-              className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
             >
               <Swords className="w-3.5 h-3.5" />
               셀프 드림 매치 도전
@@ -324,7 +324,7 @@ export function DynastyRankingPanel() {
         </div>
 
         {submitMsg && (
-          <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-200">
+          <div className="rounded-lg border border-slate-400/40 bg-slate-400/10 px-3 py-1.5 text-xs font-bold text-slate-200">
             {submitMsg}
           </div>
         )}
@@ -341,13 +341,13 @@ export function DynastyRankingPanel() {
     <div className="space-y-3.5">
       {/* Sub-tabs: Global Weekly TOP 30 vs Local Dynasty Archive */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl border border-slate-800 bg-[#0b1018] p-1 gap-1">
+        <div className="inline-flex rounded-lg border border-line bg-canvas p-1 gap-1">
           <button
             type="button"
             onClick={() => setSubTab('global')}
             className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
               subTab === 'global'
-                ? 'bg-slate-800 text-amber-200 border border-amber-400/50'
+                ? 'bg-raised text-amber-200 border border-amber-400/50'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -359,7 +359,7 @@ export function DynastyRankingPanel() {
             onClick={() => setSubTab('local')}
             className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
               subTab === 'local'
-                ? 'bg-slate-800 text-emerald-200 border border-emerald-400/50'
+                ? 'bg-raised text-emerald-200 border border-emerald-400/50'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -386,7 +386,7 @@ export function DynastyRankingPanel() {
             <button
               type="button"
               onClick={loadRankings}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+              className="rounded-lg border border-line-strong bg-panel p-1.5 text-slate-300 hover:text-white cursor-pointer"
               title="새로고침"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -397,18 +397,18 @@ export function DynastyRankingPanel() {
 
       {subTab === 'global' ? (
         loading ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+          <div className="rounded-lg border border-line bg-canvas p-8 text-center text-xs text-slate-400">
             글로벌 주간 왕조 랭킹을 불러오는 중...
           </div>
         ) : error ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-6 text-center text-xs text-slate-400 space-y-1">
+          <div className="rounded-lg border border-line bg-canvas p-6 text-center text-xs text-slate-400 space-y-1">
             <div>{error}</div>
             <div className="text-[11px] text-slate-500">
               3시즌 왕조를 완주하면 내 왕조 아카이브에 자동 보관됩니다.
             </div>
           </div>
         ) : entries.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+          <div className="rounded-lg border border-line bg-canvas p-8 text-center text-xs text-slate-400">
             이번 주 아직 등록된 3시즌 왕조 기록이 없습니다. 첫 번째 왕조의 주인공이 되어 보세요!
           </div>
         ) : (
@@ -417,14 +417,14 @@ export function DynastyRankingPanel() {
               <div
                 key={entry.id}
                 onClick={() => setSelectedGlobal(entry)}
-                className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-800 bg-[#0b1018] hover:border-amber-400/45 px-3 py-2.5 cursor-pointer transition"
+                className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas hover:border-amber-400/45 px-3 py-2.5 cursor-pointer transition"
               >
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 border border-amber-400/45 text-xs font-black text-amber-200 shrink-0 tabular-nums">
                     {entry.rank}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121927]">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-raised">
                       <PixelManagerAvatar
                         avatar={resolveDisplayAvatar(
                           entry.managerAvatar,
@@ -482,7 +482,7 @@ export function DynastyRankingPanel() {
           </div>
         )
       ) : localArchive.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-8 text-center text-xs text-slate-400">
+        <div className="rounded-lg border border-line bg-canvas p-8 text-center text-xs text-slate-400">
           아직 완주한 3시즌 왕조 기록이 없습니다. 시즌 1 종료 후 [다음 시즌 왕조 이어가기]로 3시즌 왕조에 도전해 보세요!
         </div>
       ) : (
@@ -495,7 +495,7 @@ export function DynastyRankingPanel() {
             return (
               <div
                 key={d.dynastyRunId}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1018] hover:border-emerald-400/45 px-3 py-2.5 transition"
+                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas hover:border-emerald-400/45 px-3 py-2.5 transition"
               >
                 <button
                   type="button"
@@ -504,7 +504,7 @@ export function DynastyRankingPanel() {
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="flex items-center gap-1 shrink-0">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121927]">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-raised">
                         <PixelManagerAvatar
                           avatar={safeAvatar}
                           clubPrimaryColor={d.userClub.primaryColor}
@@ -549,7 +549,7 @@ export function DynastyRankingPanel() {
                 <button
                   type="button"
                   onClick={() => removeDynastyArchiveEntry(d.dynastyRunId)}
-                  className="rounded-lg border border-slate-800 p-1.5 text-slate-500 hover:border-rose-500/45 hover:text-rose-300 cursor-pointer shrink-0"
+                  className="rounded-lg border border-line p-1.5 text-slate-500 hover:border-rose-500/45 hover:text-rose-300 cursor-pointer shrink-0"
                   title="아카이브 삭제"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

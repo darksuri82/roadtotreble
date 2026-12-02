@@ -52,15 +52,15 @@ function TacticsGuideModalInner({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="modal-panel flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0d141f] shadow-2xl break-keep"
+        className="modal-panel flex w-full max-w-4xl flex-col overflow-hidden border break-keep"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-[#090e16] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas px-5 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <BookOpen className="h-4 w-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
@@ -77,21 +77,21 @@ function TacticsGuideModalInner({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
+            className="modal-close shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Top Tab Switcher */}
-        <div className="shrink-0 border-b border-slate-800 bg-[#0a1018] px-4 sm:px-5 py-2.5">
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+        <div className="shrink-0 border-b border-line bg-canvas px-4 sm:px-5 py-2.5">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 rounded-lg border border-line bg-canvas/80 p-1">
             <button
               type="button"
               onClick={() => setActiveTab('tactics')}
               className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'tactics'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
+                  ? 'bg-raised text-white border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -103,7 +103,7 @@ function TacticsGuideModalInner({
               onClick={() => setActiveTab('condition')}
               className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'condition'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
+                  ? 'bg-raised text-white border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -115,7 +115,7 @@ function TacticsGuideModalInner({
               onClick={() => setActiveTab('attributes')}
               className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'attributes'
-                  ? 'bg-slate-800 text-white border-emerald-500/50'
+                  ? 'bg-raised text-white border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -139,7 +139,7 @@ function TacticsGuideModalInner({
                   1. 현실 축구형 통합 전술 수싸움 (2단계 평가)
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3 space-y-1.5">
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
                     <div className="font-extrabold text-white">
                       1단계 · 내부 전술 완성도 (0~100%)
                     </div>
@@ -153,7 +153,7 @@ function TacticsGuideModalInner({
                       억지 전술은 수행력이 하락합니다.
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3 space-y-1.5">
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
                     <div className="font-extrabold text-white">
                       2단계 · 5대 경기 구역 맞대결
                     </div>
@@ -171,7 +171,7 @@ function TacticsGuideModalInner({
 
               {/* Section 2: 9 Formations Overview */}
               <section className="space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-300">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-200">
                   <Shield className="w-4 h-4 shrink-0" />
                   2. {FORMATION_LIST.length}종 포메이션 전술 특성
                 </div>
@@ -179,13 +179,13 @@ function TacticsGuideModalInner({
                   {FORMATION_LIST.map((f) => (
                     <div
                       key={f.id}
-                      className="rounded-xl border border-slate-800 bg-[#0a1019] p-2.5 space-y-1"
+                      className="rounded-lg border border-line bg-canvas p-2.5 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-extrabold text-white">
                           {f.name}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 whitespace-nowrap">
+                        <span className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 whitespace-nowrap">
                           {f.shortTag}
                         </span>
                       </div>
@@ -203,9 +203,9 @@ function TacticsGuideModalInner({
                   <Sparkles className="w-4 h-4 shrink-0" />
                   3. 선수 시너지 4원칙 (2/4/8선 → +1/+2/+3) &amp; 감독 궁합 ★+1
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3.5 space-y-3 text-[11px]">
+                <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3 text-[11px]">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg bg-slate-900/80 p-2.5 space-y-1">
+                    <div className="rounded-lg bg-panel/80 p-2.5 space-y-1">
                       <div className="font-bold text-emerald-300">
                         ① 같은 팀 · 전 소속팀 (1선)
                       </div>
@@ -214,8 +214,8 @@ function TacticsGuideModalInner({
                         인연 시 연결됩니다.
                       </p>
                     </div>
-                    <div className="rounded-lg bg-slate-900/80 p-2.5 space-y-1">
-                      <div className="font-bold text-sky-300">
+                    <div className="rounded-lg bg-panel/80 p-2.5 space-y-1">
+                      <div className="font-bold text-slate-200">
                         ② 같은 국적 (1선)
                       </div>
                       <p className="text-slate-400">
@@ -223,7 +223,7 @@ function TacticsGuideModalInner({
                         연결됩니다.
                       </p>
                     </div>
-                    <div className="rounded-lg bg-slate-900/80 p-2.5 space-y-1">
+                    <div className="rounded-lg bg-panel/80 p-2.5 space-y-1">
                       <div className="font-bold text-amber-300">
                         ③ 스타일 궁합 (1선)
                       </div>
@@ -232,7 +232,7 @@ function TacticsGuideModalInner({
                         스타일 조합 시 연결됩니다.
                       </p>
                     </div>
-                    <div className="rounded-lg bg-slate-900/80 p-2.5 space-y-1">
+                    <div className="rounded-lg bg-panel/80 p-2.5 space-y-1">
                       <div className="font-bold text-purple-300">
                         ④ 엘리트 페어 OVR {ELITE_PAIR_MIN_OVR}+ (1선)
                       </div>
@@ -263,13 +263,13 @@ function TacticsGuideModalInner({
                       {COMPLEMENTARY_STYLE_PAIRS.map(([s1, s2], i) => (
                         <span
                           key={i}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900/90 px-2 py-1 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
+                          className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-panel/90 px-2 py-1 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
                         >
                           <span className="text-emerald-300">
                             {PLAYSTYLES[s1]?.shortName ?? s1}
                           </span>
                           <span className="text-slate-500">+</span>
-                          <span className="text-sky-300">
+                          <span className="text-slate-200">
                             {PLAYSTYLES[s2]?.shortName ?? s2}
                           </span>
                         </span>
@@ -285,7 +285,7 @@ function TacticsGuideModalInner({
                   <Swords className="w-4 h-4 shrink-0" />
                   4. 상대 감독 역량(OVR) &amp; 하프타임 실시간 수싸움
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3 text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
+                <div className="rounded-lg border border-line bg-canvas p-3 text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
                   <p>
                     • 유럽 5대 리그 {clubCount}구단, UCL {uclExtCount}구단, 명예의
                     전당 {historicalCount}팀 전부에 실제 감독의{' '}

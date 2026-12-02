@@ -284,21 +284,21 @@ export function OffseasonPlayerSaleModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/88 p-2.5 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="오프시즌 선수 매물 등록 및 현금 매각"
     >
-      <div className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1018] shadow-2xl">
+      <div className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border">
         {/* Clean Pixel Transfer Desk Header Banner */}
-        <div className="relative h-[86px] sm:h-[96px] shrink-0 overflow-hidden border-b border-slate-800 bg-[#080d16]">
+        <div className="relative h-[86px] sm:h-[96px] shrink-0 overflow-hidden border-b border-line bg-canvas">
           <PixelTransferDeskHeaderSvg
             primary={userClub.primaryColor || '#10b981'}
             secondary={userClub.secondaryColor || '#f8fafc'}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-[#0b1018]/40 to-transparent"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
           />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-4 sm:px-5 pb-3">
             <div className="min-w-0">
@@ -315,7 +315,7 @@ export function OffseasonPlayerSaleModal({
               </h2>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="rounded-lg border border-emerald-500/35 bg-slate-950/85 px-2.5 py-1 text-xs font-black text-emerald-300 tabular-nums whitespace-nowrap">
+              <span className="rounded-lg border border-emerald-500/35 bg-canvas/85 px-2.5 py-1 text-xs font-black text-emerald-300 tabular-nums whitespace-nowrap">
                 <Coins className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
                 €{cashM}M
               </span>
@@ -324,7 +324,7 @@ export function OffseasonPlayerSaleModal({
                 disabled={phase === 'waiting'}
                 onClick={onClose}
                 aria-label="닫기"
-                className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-1.5 text-slate-400 hover:text-white disabled:opacity-40 transition cursor-pointer"
+                className="modal-close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -335,7 +335,7 @@ export function OffseasonPlayerSaleModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-3.5">
           {saleBanner && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-extrabold text-emerald-200">
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-extrabold text-emerald-200">
               <Check className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>{saleBanner}</span>
             </div>
@@ -349,10 +349,10 @@ export function OffseasonPlayerSaleModal({
                 <strong className="text-emerald-300">현금 오퍼</strong>가 도착합니다. 시장 수요에 따라 관심 구단이 없을 수도 있으며, 선수당 오프시즌 1회 등록할 수 있습니다.
               </p>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0e1521]">
+              <div className="overflow-x-auto rounded-lg border border-line bg-panel">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 bg-[#0a1019] text-[10.5px] font-extrabold text-slate-400">
+                    <tr className="border-b border-line bg-canvas text-[10.5px] font-extrabold text-slate-400">
                       <th className="py-2.5 px-3">선수</th>
                       <th className="py-2.5 px-2.5 text-right whitespace-nowrap">몸값(시장가)</th>
                       <th className="py-2.5 px-2.5 text-right whitespace-nowrap">예상 판매가</th>
@@ -360,34 +360,34 @@ export function OffseasonPlayerSaleModal({
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">매물 등록</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/75 tabular-nums">
+                  <tbody className="divide-y divide-line tabular-nums">
                     {squadRows.map(({ player, area, age, valuation, disabledReason }) => {
                       const demandCls =
                         valuation.demandTier === 'high'
                           ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300'
                           : valuation.demandTier === 'medium'
-                            ? 'border-sky-500/35 bg-sky-500/12 text-sky-300'
-                            : 'border-slate-700 bg-slate-800/80 text-slate-400';
+                            ? 'border-slate-400/35 bg-slate-400/12 text-slate-200'
+                            : 'border-line-strong bg-raised/80 text-slate-400';
 
                       return (
                         <tr
                           key={player.id}
                           className={`transition-colors ${
                             disabledReason
-                              ? 'opacity-55 bg-[#0b1018]/60'
-                              : 'hover:bg-slate-800/35'
+                              ? 'opacity-55 bg-canvas/60'
+                              : 'hover:bg-hover/35'
                           }`}
                         >
                           <td className="py-2.5 px-3">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="rounded bg-slate-800 px-1.5 py-px font-mono text-[10px] font-bold text-slate-200 shrink-0">
+                              <span className="rounded bg-raised px-1.5 py-px font-mono text-[10px] font-bold text-slate-200 shrink-0">
                                 {player.mainPositions[0] ?? player.position}
                               </span>
                               <span className="font-bold text-white truncate max-w-[130px] sm:max-w-[170px]">
                                 {player.name}
                               </span>
                               {area === 'bench' && (
-                                <span className="hidden sm:inline rounded bg-slate-800/80 px-1 py-px text-[9.5px] font-semibold text-slate-400 shrink-0">
+                                <span className="hidden sm:inline rounded bg-raised/80 px-1 py-px text-[9.5px] font-semibold text-slate-400 shrink-0">
                                   벤치
                                 </span>
                               )}
@@ -437,7 +437,7 @@ export function OffseasonPlayerSaleModal({
           {/* PHASE 2: 3-Second Market Inquiry Wait */}
           {phase === 'waiting' && activePlayer && activeValuation && (
             <div className="py-6 sm:py-8 px-2 flex flex-col items-center text-center space-y-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
                 <Radio className="w-6 h-6 animate-pulse" />
               </div>
               <div className="space-y-1">
@@ -451,7 +451,7 @@ export function OffseasonPlayerSaleModal({
               </div>
 
               <div className="w-full max-w-sm space-y-1.5">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-raised">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-75"
                     style={{ width: `${waitProgressPct}%` }}
@@ -471,9 +471,9 @@ export function OffseasonPlayerSaleModal({
           {/* PHASE 3: Incoming Cash Offers (or 0 Offers) */}
           {phase === 'offers' && activePlayer && activeValuation && (
             <div className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0e1521] px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
                     {activePlayer.mainPositions[0] ?? activePlayer.position}
                   </span>
                   <span className="font-black text-white truncate">
@@ -490,8 +490,8 @@ export function OffseasonPlayerSaleModal({
               </div>
 
               {offers.length === 0 ? (
-                <div className="rounded-xl border border-slate-800 bg-[#0e1521] px-4 py-8 text-center space-y-2.5">
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400">
+                <div className="rounded-lg border border-line bg-panel px-4 py-8 text-center space-y-2.5">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-panel text-slate-400">
                     <Inbox className="w-5 h-5" />
                   </div>
                   <div className="text-sm font-black text-slate-200">
@@ -517,7 +517,7 @@ export function OffseasonPlayerSaleModal({
                     return (
                       <div
                         key={offer.id}
-                        className="rounded-xl border border-slate-700/80 bg-[#0e1521] p-3.5 space-y-2.5 transition hover:border-emerald-500/45"
+                        className="rounded-lg border border-line-strong bg-panel p-3.5 space-y-2.5 transition hover:border-emerald-500/45"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -533,7 +533,7 @@ export function OffseasonPlayerSaleModal({
                                 <span className="text-sm font-black text-white truncate">
                                   {offer.buyingClub.name}
                                 </span>
-                                <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-px text-[10px] font-bold text-slate-300 shrink-0">
+                                <span className="rounded border border-line-strong bg-panel px-1.5 py-px text-[10px] font-bold text-slate-300 shrink-0">
                                   {offer.leagueLabel}
                                 </span>
                               </div>
@@ -559,7 +559,7 @@ export function OffseasonPlayerSaleModal({
                             <button
                               type="button"
                               onClick={() => handleAcceptOffer(offer)}
-                              className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 transition cursor-pointer whitespace-nowrap"
+                              className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 transition cursor-pointer whitespace-nowrap"
                             >
                               매각 수락
                             </button>
@@ -575,13 +575,13 @@ export function OffseasonPlayerSaleModal({
         </div>
 
         {/* Clean Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-[#0e1521] px-4 sm:px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-panel px-4 sm:px-5 py-3">
           {phase === 'offers' ? (
             <>
               <button
                 type="button"
                 onClick={handleBackToTable}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-panel px-3.5 py-2 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 {offers.length > 0 ? '모두 거절 · 목록으로' : '목록으로 돌아가기'}
@@ -589,7 +589,7 @@ export function OffseasonPlayerSaleModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-700/80 bg-[#0b1018] px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
+                className="rounded-lg border border-line-strong bg-canvas px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
               >
                 창 닫기
               </button>
@@ -607,7 +607,7 @@ export function OffseasonPlayerSaleModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-extrabold text-slate-100 hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
+                className="rounded-lg bg-raised px-4 py-2 text-xs font-extrabold text-slate-100 hover:bg-hover transition cursor-pointer whitespace-nowrap"
               >
                 닫기
               </button>

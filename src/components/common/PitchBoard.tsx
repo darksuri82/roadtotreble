@@ -356,7 +356,7 @@ export const PitchBoard = memo(function PitchBoard({
               {headerLabel}
             </span>
           )}
-          <span className="rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 font-display text-[10px] font-bold text-slate-200 shrink-0">
+          <span className="rounded border border-line-strong bg-panel/90 px-1.5 py-0.5 font-display text-[10px] font-bold text-slate-200 shrink-0">
             {formationShort}
           </span>
           <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300/90 tabular-nums shrink-0">
@@ -371,19 +371,19 @@ export const PitchBoard = memo(function PitchBoard({
           >
             <div className="space-y-2 text-[11px] text-slate-300 tabular-nums">
               <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
-                <div className="rounded bg-slate-900/90 py-1 px-1">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-emerald-400">구단</div>
                   <div className="font-bold text-white">{chemistry.breakdown.club}선</div>
                 </div>
-                <div className="rounded bg-slate-900/90 py-1 px-1">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-sky-400">국적</div>
                   <div className="font-bold text-white">{chemistry.breakdown.nation}선</div>
                 </div>
-                <div className="rounded bg-slate-900/90 py-1 px-1">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-amber-400">스타일</div>
                   <div className="font-bold text-white">{chemistry.breakdown.tacticStyle}선</div>
                 </div>
-                <div className="rounded bg-slate-900/90 py-1 px-1">
+                <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-purple-400">88+</div>
                   <div className="font-bold text-white">{chemistry.breakdown.roleBalance}선</div>
                 </div>
@@ -438,7 +438,7 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake */}
       {selectedPlayer && selectedOvrBr && (
-        <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-[11px]">
+        <div className="sm:hidden flex items-center justify-between gap-2 rounded-lg border border-line-strong bg-panel/90 px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0">
               선택
@@ -507,7 +507,7 @@ export const PitchBoard = memo(function PitchBoard({
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-slate-800 pt-1 font-extrabold">
+                <div className="flex justify-between border-t border-line pt-1 font-extrabold">
                   <span className="text-sky-300">최종 실효 OVR</span>
                   <span className="text-white">{selectedOvrBr.finalEffectiveOvr}</span>
                 </div>
@@ -517,7 +517,7 @@ export const PitchBoard = memo(function PitchBoard({
               <button
                 type="button"
                 onClick={() => onInspectPlayer(selectedPlayer, selectedSubPos)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400/50 cursor-pointer shrink-0 touch-manipulation"
+                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400/50 cursor-pointer shrink-0 touch-manipulation"
               >
                 <Info className="w-3 h-3" />
                 상세
@@ -542,7 +542,7 @@ export const PitchBoard = memo(function PitchBoard({
             }
           }
         }}
-        className={`pitch-surface relative w-full overflow-hidden rounded-2xl border border-slate-800/90 ${
+        className={`pitch-surface relative w-full overflow-hidden rounded-lg border border-line ${
           compact
             ? 'aspect-[4/3.15] sm:aspect-[4/3.3]'
             : 'aspect-[4/3.35] sm:aspect-[4/3.45]'
@@ -817,17 +817,17 @@ export const PitchBoard = memo(function PitchBoard({
                               ? (eraMeta?.cardClass ??
                                 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_12px_rgba(251,191,36,0.38)]')
                               : isSuperstar
-                                ? 'bg-gradient-to-b from-cyan-950/95 via-slate-900/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
+                                ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_12px_rgba(34,211,238,0.32)]'
                                 : isWorldclass
-                                  ? 'bg-gradient-to-b from-sky-950/90 via-[#0e1726]/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
+                                  ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65 shadow-[0_0_8px_rgba(56,189,248,0.22)]'
                                   : staminaPct !== null && staminaPct < 40
                                     ? 'bg-[#221218]/95 border border-rose-500/70'
                                     : staminaPct !== null && staminaPct < 55
                                       ? 'bg-[#1f1710]/95 border border-amber-500/60'
-                                      : 'bg-[#0f1621]/95 border border-slate-700/75 hover:border-slate-500/80'
+                                      : 'bg-panel/95 border border-line-strong hover:border-slate-500/80'
                         : isActive
                           ? 'bg-emerald-500/12 border border-emerald-400/65'
-                          : 'bg-slate-950/70 border border-dashed border-slate-600/55'
+                          : 'bg-canvas/70 border border-dashed border-slate-600/55'
                 } ${
                   isSelected
                     ? selectedTone === 'rose'
@@ -869,7 +869,7 @@ export const PitchBoard = memo(function PitchBoard({
                 ) : player && premonitionIdSet.has(player.id) ? (
                   <span
                     title="잠재력 꿈틀 — 결정적 활약 시 각성 발동"
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7.5px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]"
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7.5px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]"
                   >
                     ⚡꿈틀
                   </span>
@@ -928,7 +928,7 @@ export const PitchBoard = memo(function PitchBoard({
                       e.stopPropagation();
                       onInspectPlayer(player, slot.subPosition);
                     }}
-                    className="hidden sm:flex absolute -top-1.5 -right-1.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-700 bg-slate-900/95 text-slate-400 opacity-30 group-hover:opacity-100 hover:border-slate-400 hover:text-white transition-opacity cursor-pointer z-30"
+                    className="hidden sm:flex absolute -top-1.5 -right-1.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-line-strong bg-panel/95 text-slate-400 opacity-30 group-hover:opacity-100 hover:border-slate-400 hover:text-white transition-opacity cursor-pointer z-30"
                   >
                     <Info className="w-2.5 h-2.5" />
                   </button>
@@ -943,7 +943,7 @@ export const PitchBoard = memo(function PitchBoard({
                       return (
                         <>
                           {(injured || mTier === 'ecstatic' || mTier === 'frozen') && (
-                            <div className="absolute -bottom-2 -right-1.5 z-30 flex items-center gap-0.5 rounded bg-slate-950/95 px-0.5 py-0.5 border border-slate-700/80 shadow">
+                            <div className="absolute -bottom-2 -right-1.5 z-30 flex items-center gap-0.5 rounded bg-canvas/95 px-0.5 py-0.5 border border-line-strong shadow">
                               {injured && cond?.injury && (
                                 <PixelStatusIcon
                                   variant="injury"
@@ -1062,7 +1062,7 @@ export const PitchBoard = memo(function PitchBoard({
                           {slotExtraMeta?.('starter', slot.index, player)}
                           {staminaPct !== null ? (
                             <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
-                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-950/90">
+                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas/90">
                                 <div
                                   className={`h-full rounded-full transition-all ${getStaminaBarBg(staminaPct)}`}
                                   style={{ width: `${staminaPct}%` }}
@@ -1090,7 +1090,7 @@ export const PitchBoard = memo(function PitchBoard({
                   </>
                 )}
               </div>
-              <span className="mt-0.5 rounded bg-slate-950/80 px-1 text-[8px] font-medium text-slate-400">
+              <span className="mt-0.5 rounded bg-canvas/80 px-1 text-[8px] font-medium text-slate-400">
                 {slot.label}
               </span>
             </div>
@@ -1100,7 +1100,7 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* Multi-Line Chemistry Legend + Live Hover 1-Line Synergy Pill */}
       {showChemLegend && (
-        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800/80 bg-[#0e141e] px-2.5 py-1 text-[10px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[10px] text-slate-400">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <span
@@ -1217,7 +1217,7 @@ export const PitchBoard = memo(function PitchBoard({
                                 </span>
                               </div>
                             )}
-                            <div className="flex justify-between border-t border-slate-800 pt-1 font-extrabold">
+                            <div className="flex justify-between border-t border-line pt-1 font-extrabold">
                               <span className="text-sky-300">최종 실효 OVR</span>
                               <span className="text-white">
                                 {selectedOvrBr.finalEffectiveOvr}
@@ -1241,26 +1241,26 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* 4-Color Active Line Count Strip (1 line = 1 pt) */}
       {showChemBreakdown && (
-        <div className="grid grid-cols-5 gap-1 rounded-xl border border-slate-800/80 bg-[#111822] p-1.5 text-center text-[9.5px]">
-          <div className="rounded-lg bg-slate-950/60 py-1 px-1">
+        <div className="grid grid-cols-5 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[9.5px]">
+          <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-emerald-400/90">구단</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.club}선
             </div>
           </div>
-          <div className="rounded-lg bg-slate-950/60 py-1 px-1">
+          <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-sky-400/90">국적</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.nation}선
             </div>
           </div>
-          <div className="rounded-lg bg-slate-950/60 py-1 px-1">
+          <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-amber-400/90">스타일</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.tacticStyle}선
             </div>
           </div>
-          <div className="rounded-lg bg-slate-950/60 py-1 px-1">
+          <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-purple-400/90">88+</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.roleBalance}선
@@ -1282,7 +1282,7 @@ export const PitchBoard = memo(function PitchBoard({
 
       {/* Free Bench Row (position-independent after draft) */}
       {showBench && (
-        <div className="rounded-xl border border-slate-800/80 bg-[#111822] p-2">
+        <div className="rounded-lg border border-line bg-raised p-2">
           <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
             <span className="font-bold text-slate-300">벤치 스쿼드</span>
             <span className="text-slate-500 tabular-nums">
@@ -1365,7 +1365,7 @@ export const PitchBoard = memo(function PitchBoard({
                   }}
                   className={`relative flex flex-col items-center justify-center rounded-lg p-1 text-center select-none touch-manipulation transition-colors ${
                     isDisabledBench
-                      ? 'bg-slate-950/70 border border-slate-800 opacity-45 cursor-not-allowed'
+                      ? 'bg-canvas/70 border border-line opacity-45 cursor-not-allowed'
                       : isPreview && player
                         ? 'bg-emerald-950/90 border-2 border-emerald-300 ring-2 ring-emerald-400/75 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
                         : player
@@ -1377,10 +1377,10 @@ export const PitchBoard = memo(function PitchBoard({
                                 ? (eraMeta?.cardClass ?? 'bg-amber-950/45 border border-amber-400')
                                 : isSuperstar
                                   ? 'bg-cyan-950/45 border border-cyan-300'
-                                  : 'bg-slate-900/90 border border-slate-700/80'
+                                  : 'bg-panel/90 border border-line-strong'
                           : isActive
                             ? 'bg-emerald-500/15 border-2 border-emerald-400'
-                            : 'bg-slate-950/60 border border-dashed border-slate-700/60'
+                            : 'bg-canvas/60 border border-dashed border-line-strong'
                   } ${
                     onSlotClick && !isDisabledBench
                       ? 'cursor-pointer hover:border-emerald-400/70'
@@ -1420,7 +1420,7 @@ export const PitchBoard = memo(function PitchBoard({
                       ★ 미션
                     </span>
                   ) : player && premonitionIdSet.has(player.id) ? (
-                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]">
+                    <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-px text-[7px] font-black text-white shadow-[0_0_10px_rgba(167,139,250,0.75)]">
                       ⚡꿈틀
                     </span>
                   ) : player && focusedIdSet.has(player.id) ? (
@@ -1447,14 +1447,14 @@ export const PitchBoard = memo(function PitchBoard({
                         e.stopPropagation();
                         onInspectPlayer(player);
                       }}
-                      className="hidden sm:flex absolute -top-1.5 -right-1.5 h-4 w-4 items-center justify-center rounded-full border border-slate-600 bg-slate-900/95 text-slate-300 hover:border-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer z-20"
+                      className="hidden sm:flex absolute -top-1.5 -right-1.5 h-4 w-4 items-center justify-center rounded-full border border-slate-600 bg-panel/95 text-slate-300 hover:border-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer z-20"
                     >
                       <Info className="w-2.5 h-2.5" />
                     </button>
                   )}
 
                   {isDisabledBench && (
-                    <span className="absolute -top-1.5 -left-1 rounded bg-slate-700 px-1 text-[8px] font-black text-slate-200">
+                    <span className="absolute -top-1.5 -left-1 rounded bg-hover px-1 text-[8px] font-black text-slate-200">
                       OUT
                     </span>
                   )}
@@ -1557,7 +1557,7 @@ export const PitchBoard = memo(function PitchBoard({
                           {slotExtraMeta?.('bench', benchIdx, player)}
                           {benchStaminaPct !== null && (
                             <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
-                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-950">
+                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas">
                                 <div
                                   className={`h-full rounded-full ${
                                     isDisabledBench

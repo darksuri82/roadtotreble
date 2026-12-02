@@ -34,7 +34,7 @@ export function InjuryReturnToast({
           key={item.id}
           role="status"
           aria-live="polite"
-          className="pointer-events-auto flex items-center justify-between gap-2.5 rounded-xl border border-emerald-400/55 bg-[#0c1a16] px-3.5 py-2.5 shadow-2xl"
+          className="pointer-events-auto flex items-center justify-between gap-2.5 rounded-lg border border-emerald-400/55 bg-[#0c1a16] px-3.5 py-2.5 shadow-2xl"
         >
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
@@ -48,7 +48,7 @@ export function InjuryReturnToast({
             type="button"
             onClick={() => onDismiss(item.id)}
             aria-label="알림 닫기"
-            className="rounded p-1 text-emerald-300/80 hover:bg-emerald-500/20 hover:text-white cursor-pointer shrink-0"
+            className="modal-close shrink-0"
           >
             <X className="h-3.5 w-3.5" />
           </button>

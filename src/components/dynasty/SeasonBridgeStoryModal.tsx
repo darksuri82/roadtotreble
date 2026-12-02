@@ -392,14 +392,14 @@ export function SeasonBridgeStoryModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/88 p-2.5 sm:p-4 backdrop-blur-md"
+      className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`시즌 ${seasonNumber} 종료 · 왕조 브릿지`}
-        className="modal-panel relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-amber-400/35 bg-[#0b111b] shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+        className="modal-panel modal-panel--gold relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header on Step 2; Floating Close Button on Step 1 */}
@@ -407,13 +407,13 @@ export function SeasonBridgeStoryModal({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-2.5 right-2.5 z-10 rounded-lg border border-slate-700/80 bg-slate-950/85 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+            className="modal-close absolute top-2.5 right-2.5 z-10"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />
           </button>
         ) : (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-gradient-to-r from-[#16140f] via-[#101723] to-[#0c121c] px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-[#16140f] via-raised to-panel px-4 py-3">
             <div className="flex items-center gap-2 min-w-0">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-500/15 text-amber-300">
                 <Trophy className="w-4 h-4" />
@@ -430,7 +430,7 @@ export function SeasonBridgeStoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+              className="modal-close shrink-0"
               aria-label="닫기"
             >
               <X className="w-4 h-4" />
@@ -471,7 +471,7 @@ export function SeasonBridgeStoryModal({
 
               {/* Clean 3-Metric Season Ribbon */}
               <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
-                <div className="rounded-xl border border-slate-800 bg-[#101723] px-2.5 py-2.5">
+                <div className="rounded-lg border border-line bg-raised px-2.5 py-2.5">
                   <div className="text-[10px] font-bold text-slate-400">
                     {leagueKoreanName}
                   </div>
@@ -482,18 +482,18 @@ export function SeasonBridgeStoryModal({
                     {leaguePoints}점 · {leagueRecord}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-[#101723] px-2.5 py-2.5">
+                <div className="rounded-lg border border-line bg-raised px-2.5 py-2.5">
                   <div className="text-[10px] font-bold text-slate-400">
                     컵 · UCL
                   </div>
                   <div className="mt-0.5 text-xs sm:text-sm font-black text-amber-200 leading-tight">
                     컵 {cupResultLabel}
                   </div>
-                  <div className="mt-1 text-[10.5px] font-bold text-sky-300 truncate">
+                  <div className="mt-1 text-[10.5px] font-bold text-slate-200 truncate">
                     UCL {uclResultLabel}
                   </div>
                 </div>
-                <div className="rounded-xl border border-amber-400/30 bg-amber-500/8 px-2.5 py-2.5">
+                <div className="rounded-lg border border-amber-400/30 bg-amber-500/8 px-2.5 py-2.5">
                   <div className="text-[10px] font-bold text-amber-300/90">
                     시즌 평가
                   </div>
@@ -506,7 +506,7 @@ export function SeasonBridgeStoryModal({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs text-emerald-100">
+              <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs text-emerald-100">
                 <span className="font-extrabold text-emerald-300 mr-1.5">
                   NEXT →
                 </span>
@@ -517,7 +517,7 @@ export function SeasonBridgeStoryModal({
             <div className="space-y-3.5">
               {/* Block 1: Trophies Added to Cabinet */}
               <div
-                className={`rounded-xl border border-amber-400/35 bg-gradient-to-br from-[#17130d] via-[#101622] to-[#0c111b] p-3.5 space-y-2.5 transition-all duration-300 ${
+                className={`rounded-lg border border-amber-400/35 bg-gradient-to-br from-[#17130d] via-panel to-panel p-3.5 space-y-2.5 transition-all duration-300 ${
                   revealedCount >= 1
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-2'
@@ -538,7 +538,7 @@ export function SeasonBridgeStoryModal({
                     {seasonTrophies.map((t) => (
                       <div
                         key={t.id}
-                        className="flex items-center gap-2 rounded-lg border border-amber-400/25 bg-[#0a0f17]/90 px-2.5 py-2"
+                        className="flex items-center gap-2 rounded-lg border border-amber-400/25 bg-canvas/90 px-2.5 py-2"
                       >
                         <PixelTrophySvg variant={t.variant} size={28} />
                         <div className="min-w-0">
@@ -567,7 +567,7 @@ export function SeasonBridgeStoryModal({
                     : 'opacity-0 translate-y-2'
                 }`}
               >
-                <div className="rounded-xl border border-rose-500/30 bg-[#141019] p-3 space-y-2">
+                <div className="rounded-lg border border-rose-500/30 bg-canvas p-3 space-y-2">
                   <div className="flex items-center justify-between text-xs font-black text-rose-200">
                     <span className="inline-flex items-center gap-1">
                       <Flame className="w-3.5 h-3.5 text-orange-400" />
@@ -582,7 +582,7 @@ export function SeasonBridgeStoryModal({
                       {thisSeasonAwakened.slice(0, 3).map((a) => (
                         <div
                           key={a.playerId}
-                          className="flex items-center justify-between rounded-lg border border-rose-500/25 bg-[#1b121b] px-2.5 py-1.5 text-xs tabular-nums"
+                          className="flex items-center justify-between rounded-lg border border-rose-500/25 bg-panel px-2.5 py-1.5 text-xs tabular-nums"
                         >
                           <span className="font-bold text-white truncate">
                             {a.playerName}{' '}
@@ -603,13 +603,13 @@ export function SeasonBridgeStoryModal({
                   )}
                 </div>
 
-                <div className="rounded-xl border border-emerald-500/30 bg-[#0d171c] p-3 space-y-2">
+                <div className="rounded-lg border border-emerald-500/30 bg-raised p-3 space-y-2">
                   <div className="inline-flex items-center gap-1 text-xs font-black text-emerald-200">
                     <Star className="w-3.5 h-3.5 text-emerald-400" />
                     시즌 팀 핵심 에이스
                   </div>
                   {topAceSummary ? (
-                    <div className="rounded-lg border border-emerald-500/25 bg-[#091217] px-3 py-2 space-y-1">
+                    <div className="rounded-lg border border-emerald-500/25 bg-panel px-3 py-2 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-white truncate">
                           {topAceSummary.name}{' '}
@@ -641,21 +641,21 @@ export function SeasonBridgeStoryModal({
               {/* Block 3: Season Highlight Milestones */}
               {highlightBadges.length > 0 && (
                 <div
-                  className={`rounded-xl border border-slate-800 bg-[#0f1622] p-3 space-y-2 transition-all duration-300 ${
+                  className={`rounded-lg border border-line bg-panel p-3 space-y-2 transition-all duration-300 ${
                     revealedCount >= 3
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-2'
                   }`}
                 >
                   <div className="inline-flex items-center gap-1 text-[11px] font-extrabold text-slate-300">
-                    <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-slate-300" />
                     시즌 주요 대기록 · 하이라이트
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {highlightBadges.map((b) => (
                       <span
                         key={b}
-                        className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-100"
+                        className="rounded-lg border border-slate-400/30 bg-slate-400/10 px-2.5 py-1 text-[11px] font-bold text-slate-100"
                       >
                         {b}
                       </span>
@@ -669,7 +669,7 @@ export function SeasonBridgeStoryModal({
         </div>
 
         {/* Clean Footer Navigation */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-[#0e1521] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-panel px-4 py-3">
           <div className="flex items-center gap-2">
             {/* Step dots */}
             <div className="flex items-center gap-1.5">
@@ -677,7 +677,7 @@ export function SeasonBridgeStoryModal({
                 type="button"
                 onClick={() => setStep(1)}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
-                  step === 1 ? 'w-5 bg-amber-400' : 'w-2 bg-slate-700 hover:bg-slate-500'
+                  step === 1 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
                 }`}
                 aria-label="1단계"
               />
@@ -685,7 +685,7 @@ export function SeasonBridgeStoryModal({
                 type="button"
                 onClick={() => setStep(2)}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
-                  step === 2 ? 'w-5 bg-amber-400' : 'w-2 bg-slate-700 hover:bg-slate-500'
+                  step === 2 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
                 }`}
                 aria-label="2단계"
               />
@@ -703,7 +703,7 @@ export function SeasonBridgeStoryModal({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
             >
               <span>이번 시즌의 수확 보기</span>
               <ChevronRight className="w-4 h-4" />
@@ -713,7 +713,7 @@ export function SeasonBridgeStoryModal({
               id="bridge-start-offseason-btn"
               type="button"
               onClick={onProceedToOffseason}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 cursor-pointer whitespace-nowrap"
             >
               <Crown className="w-4 h-4" />
               <span>시즌 {nextSeasonNum} 오프시즌 준비 시작</span>

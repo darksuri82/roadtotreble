@@ -214,10 +214,10 @@ export function MpLeagueSquadEditor({
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 sm:p-4">
-      <div className="modal-panel flex w-full max-w-3xl max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+    <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4">
+      <div className="modal-panel flex w-full max-w-3xl max-h-[92dvh] flex-col overflow-hidden border">
         {/* Top Header — matches single-player SquadManagerModal with real-time A / M / D on top right */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#0b1018] px-2.5 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-2.5 py-2 sm:px-4 sm:py-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
             <span className="text-sm font-extrabold text-white whitespace-nowrap">
               스쿼드 · 전술
@@ -226,7 +226,7 @@ export function MpLeagueSquadEditor({
               케미 {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
               {chemistry.chemistryOvrBonus.toFixed(1)})
             </span>
-            <span className="rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+            <span className="rounded border border-slate-400/30 bg-slate-400/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
               다음 경기부터 적용
             </span>
             {tacticalExposure &&
@@ -245,7 +245,7 @@ export function MpLeagueSquadEditor({
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <span
               id="mp-squad-line-ovr"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs font-bold text-slate-300 tabular-nums whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs font-bold text-slate-300 tabular-nums whitespace-nowrap"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
@@ -265,7 +265,7 @@ export function MpLeagueSquadEditor({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
+              className="modal-close shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -273,14 +273,14 @@ export function MpLeagueSquadEditor({
         </div>
 
         {/* Sub-tab Switcher: Pitch/Tactics vs Training Ground */}
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-800/80 bg-[#0b1018] px-2.5 py-1.5 sm:px-4 min-w-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-canvas px-2.5 py-1.5 sm:px-4 min-w-0">
           <button
             type="button"
             onClick={() => setActiveTab('pitch')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'pitch'
                 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
-                : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                : 'border-line bg-raised text-slate-400 hover:text-slate-200'
             }`}
           >
             <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
@@ -291,13 +291,13 @@ export function MpLeagueSquadEditor({
             onClick={() => setActiveTab('training')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'training'
-                ? 'border-teal-400/55 bg-teal-500/18 text-teal-200'
-                : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                ? 'border-slate-400/55 bg-slate-400/18 text-slate-200'
+                : 'border-line bg-raised text-slate-400 hover:text-slate-200'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5 shrink-0" />
             훈련장
-            <span className="rounded bg-slate-900/90 px-1 py-px text-[10px] font-black text-teal-300 tabular-nums">
+            <span className="rounded bg-panel/90 px-1 py-px text-[10px] font-black text-slate-200 tabular-nums">
               {effectiveFocusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
             </span>
             {premonitionPlayerIds.length > 0 && (
@@ -353,7 +353,7 @@ export function MpLeagueSquadEditor({
               </div>
 
               {/* Formation & Tactic Controls — identical to single-player SquadManagerModal */}
-              <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 space-y-2.5">
+              <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-slate-400">포메이션</span>
                   <button
@@ -384,8 +384,8 @@ export function MpLeagueSquadEditor({
                       }}
                       className={`rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                         formation === f.id
-                          ? 'border-sky-400/55 bg-sky-500/18 text-white'
-                          : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                          ? 'border-slate-400/55 bg-slate-400/18 text-white'
+                          : 'border-line bg-raised text-slate-400 hover:border-slate-600 hover:text-slate-200'
                       }`}
                     >
                       {f.id === '4-4-2-diamond' ? '4-4-2◇' : f.id === '3-5-2-dm' ? '3-5-2 DM' : f.id}
@@ -409,8 +409,8 @@ export function MpLeagueSquadEditor({
                             tactic === t.id
                               ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
                               : isMgrPreferred
-                                ? 'border-slate-700 bg-[#111822] text-slate-200 hover:border-slate-500 hover:text-white'
-                                : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                ? 'border-line-strong bg-raised text-slate-200 hover:border-slate-500 hover:text-white'
+                                : 'border-line bg-raised text-slate-400 hover:border-slate-600 hover:text-slate-200'
                           }`}
                         >
                           {isMgrPreferred && (

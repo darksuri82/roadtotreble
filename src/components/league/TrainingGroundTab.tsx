@@ -71,9 +71,9 @@ interface TrainingGroundTabProps {
 
 const PACE_STYLE = {
   emerald: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
-  sky: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+  sky: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
   amber: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
-  slate: 'border-slate-700 bg-slate-800/80 text-slate-400',
+  slate: 'border-line-strong bg-raised/80 text-slate-400',
 } as const;
 
 /**
@@ -103,7 +103,7 @@ function PixelTrainingGroundBanner({
   const W = 360;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-700/80 bg-[#080f18] h-[112px] sm:h-[126px]">
+    <div className="relative overflow-hidden rounded-lg border border-line-strong bg-canvas h-[112px] sm:h-[126px]">
       <svg
         viewBox="0 0 360 112"
         preserveAspectRatio="xMidYMid slice"
@@ -310,13 +310,13 @@ function PixelTrainingGroundBanner({
 
       {/* Bottom dark scrim for clean readability */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#080f18]/92 via-[#080f18]/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-canvas/92 via-canvas/45 to-transparent"
         aria-hidden="true"
       />
 
       {/* Manager pixel sprite observing on the right touchline */}
       <div className="pointer-events-none absolute right-2.5 bottom-2 flex items-end gap-1.5">
-        <div className="rounded-lg border border-slate-700/80 bg-slate-950/80 p-0.5 shadow-lg">
+        <div className="rounded-lg border border-line-strong bg-canvas/80 p-0.5 shadow-lg">
           <PixelManagerAvatar
             avatar={managerAvatar}
             clubPrimaryColor={primary}
@@ -329,11 +329,11 @@ function PixelTrainingGroundBanner({
 
       {/* Compact Top-Left Club Training Tag */}
       <div className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-1.5">
-        <span className="rounded-md border border-emerald-400/35 bg-slate-950/80 px-2 py-0.5 text-[10px] font-black text-emerald-200 backdrop-blur-xs whitespace-nowrap">
+        <span className="rounded-md border border-emerald-400/35 bg-canvas/80 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
           {clubName} 훈련장
         </span>
         {trainees.length > 0 && (
-          <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-950/80 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-line-strong bg-canvas/80 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
             {trainees.map((t) => (t.isPremonition ? `⚡${t.shortName}` : t.shortName)).join(' · ')}
           </span>
         )}
@@ -538,13 +538,13 @@ export function TrainingGroundTab({
       />
 
       {/* Sleek Slot Status + Always-Clear 3-Step Micro Summary + Guide Toggle */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2.5 space-y-2">
+      <div className="rounded-lg border border-line bg-canvas px-3 py-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="font-bold text-slate-200 whitespace-nowrap">
               집중 훈련 슬롯
             </span>
-            <span className="rounded border border-teal-400/35 bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-black text-teal-200 tabular-nums whitespace-nowrap">
+            <span className="rounded border border-slate-400/35 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-black text-slate-200 tabular-nums whitespace-nowrap">
               {activeTrainees.length} / {MAX_FOCUSED_DEVELOPMENT_PLAYERS}
             </span>
             {staffCoachId === 'sys_potential_dev' && (
@@ -557,7 +557,7 @@ export function TrainingGroundTab({
           <button
             type="button"
             onClick={() => setGuideOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-900/90 px-2.5 py-1 text-[10.5px] font-bold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel/90 px-2.5 py-1 text-[10.5px] font-bold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition whitespace-nowrap cursor-pointer"
           >
             <Info className="w-3 h-3 text-cyan-300" />
             <span>육성·각성 시스템 안내</span>
@@ -570,8 +570,8 @@ export function TrainingGroundTab({
         </div>
 
         {/* Ultra-clean 1-line 3-step arc always scannable without clutter */}
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-slate-800/80 pt-2 text-[10px] text-slate-400">
-          <span className="font-bold text-teal-300 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-2 text-[10px] text-slate-400">
+          <span className="font-bold text-slate-200 whitespace-nowrap">
             ① 훈련 투입(≤{FOCUSED_DEVELOPMENT_MAX_OVR})
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
@@ -591,11 +591,11 @@ export function TrainingGroundTab({
 
       {/* Expandable Clean System Guide (Zero Clutter, High Scannability) */}
       {guideOpen && (
-        <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+        <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
           {/* 3-Stage Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10.5px]">
-            <div className="rounded-lg border border-teal-500/25 bg-teal-500/6 p-2.5 space-y-1">
-              <div className="font-extrabold text-teal-300">
+            <div className="rounded-lg border border-slate-400/25 bg-slate-400/6 p-2.5 space-y-1">
+              <div className="font-extrabold text-slate-200">
                 1. 훈련 투입 · 숙련도 축적
               </div>
               <p className="text-slate-300 leading-relaxed">
@@ -621,22 +621,22 @@ export function TrainingGroundTab({
           </div>
 
           {/* Synergy 4-Line Callout */}
-          <div className="rounded-lg border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
-            <span className="font-extrabold text-sky-300">시너지 4선(+2) 필수 기준:</span>{' '}
+          <div className="rounded-lg border border-slate-400/25 bg-slate-400/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
+            <span className="font-extrabold text-slate-200">시너지 4선(+2) 필수 기준:</span>{' '}
             저OVR 원석일수록 기본 확률이 높지만, 좌측 포메이션에서 연결 시너지가 <strong className="text-white">4선 이상</strong>이어야 본격적으로 육성·각성이 터집니다.{' '}
             <span className="text-slate-400">4선 미만(0~3선)은 저OVR라도 속도와 발동 확률이 크게 억제됩니다.</span>
           </div>
 
           {/* Compact OVR Tier Reference Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] tabular-nums">
-            <div className="rounded-lg border border-emerald-500/25 bg-[#0f181c] px-2.5 py-2 space-y-0.5">
+            <div className="rounded-lg border border-emerald-500/25 bg-raised px-2.5 py-2 space-y-0.5">
               <div className="font-black text-emerald-300">OVR ~79 원석</div>
               <div className="font-bold text-white">+5~+8 <span className="text-amber-300">(드물게 +10)</span></div>
               <div className="text-slate-400">4선+ 시 가장 높은 확률</div>
             </div>
-            <div className="rounded-lg border border-sky-500/25 bg-[#0f1620] px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-sky-300">OVR 80~84 유망</div>
-              <div className="font-bold text-white">+3~+9 <span className="text-sky-300">(80~81 최대+9)</span></div>
+            <div className="rounded-lg border border-slate-400/25 bg-panel px-2.5 py-2 space-y-0.5">
+              <div className="font-black text-slate-200">OVR 80~84 유망</div>
+              <div className="font-bold text-white">+3~+9 <span className="text-slate-200">(80~81 최대+9)</span></div>
               <div className="text-slate-400">82~83 최대+7 · 표준 추천</div>
             </div>
             <div className="rounded-lg border border-amber-500/25 bg-[#18140f] px-2.5 py-2 space-y-0.5">
@@ -687,9 +687,9 @@ export function TrainingGroundTab({
             return (
               <div
                 key={`empty-slot-${slotIdx}`}
-                className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-[#0b1018]/75 px-3 py-5 text-center"
+                className="flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-canvas/75 px-3 py-5 text-center"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-900/90 text-slate-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-panel/90 text-slate-500">
                   <Plus className="w-3.5 h-3.5" />
                 </div>
                 <div className="mt-1.5 text-[11.5px] font-bold text-slate-300">
@@ -719,12 +719,12 @@ export function TrainingGroundTab({
           return (
             <div
               key={player.id}
-              className={`relative rounded-xl p-3 transition ${
+              className={`relative rounded-lg p-3 transition ${
                 isPrem
                   ? 'card-premonition-aura'
                   : cond.isHighOvrHardMode
-                    ? 'border border-amber-500/35 bg-gradient-to-br from-[#1b1610] via-[#13141c] to-[#111722]'
-                    : 'border border-teal-500/35 bg-gradient-to-br from-[#0e1b22] via-[#0e1520] to-[#111822]'
+                    ? 'border border-amber-500/35 bg-gradient-to-br from-[#1b1610] via-panel to-raised'
+                    : 'border border-slate-400/35 bg-gradient-to-br from-raised via-panel to-raised'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -734,7 +734,7 @@ export function TrainingGroundTab({
                   className="min-w-0 text-left cursor-pointer group"
                 >
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[9.5px] font-black text-slate-200 whitespace-nowrap">
+                    <span className="rounded bg-raised/90 px-1.5 py-0.5 text-[9.5px] font-black text-slate-200 whitespace-nowrap">
                       {player.mainPositions[0] ?? player.position}
                     </span>
                     <span className="text-xs sm:text-[13px] font-black text-white group-hover:text-cyan-200 transition truncate">
@@ -746,7 +746,7 @@ export function TrainingGroundTab({
                       </span>
                     )}
                     {isStoryFocus && !isPrem && (
-                      <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap">
+                      <span className="rounded border border-slate-400/40 bg-slate-400/15 px-1 py-px text-[8.5px] font-black text-slate-200 whitespace-nowrap">
                         📖 공명
                       </span>
                     )}
@@ -756,7 +756,7 @@ export function TrainingGroundTab({
                       </span>
                     )}
                     {isPrem && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(167,139,250,0.65)] whitespace-nowrap">
                         <Zap className="w-2.5 h-2.5" />
                         꿈틀
                       </span>
@@ -786,7 +786,7 @@ export function TrainingGroundTab({
                   <button
                     type="button"
                     onClick={() => onToggleFocusedPlayer(player.id)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-900/90 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/50 hover:text-rose-200 transition whitespace-nowrap cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line-strong bg-panel/90 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/50 hover:text-rose-200 transition whitespace-nowrap cursor-pointer"
                   >
                     <UserMinus className="w-3 h-3" />
                     해제
@@ -818,14 +818,14 @@ export function TrainingGroundTab({
                     {isPrem ? '100%' : `${progress}%`}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/90 border border-white/5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel/90 border border-white/5">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       isPrem
                         ? 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400'
                         : waitingSupport || cond.isHighOvrHardMode
                           ? 'bg-amber-400'
-                          : 'bg-gradient-to-r from-teal-500 to-emerald-400'
+                          : 'bg-gradient-to-r from-slate-200 to-emerald-400'
                     }`}
                     style={{ width: `${isPrem ? 100 : progress}%` }}
                   />
@@ -838,7 +838,7 @@ export function TrainingGroundTab({
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
                     cond.isNaturalPos
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900/80 text-slate-500'
+                      : 'border-line-strong bg-panel/80 text-slate-500'
                   }`}
                 >
                   {cond.isNaturalPos ? '✓주포지션' : cond.isStarter ? '✕비주포' : '·벤치'}
@@ -847,7 +847,7 @@ export function TrainingGroundTab({
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
                     cond.hasManagerFit
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900/80 text-slate-500'
+                      : 'border-line-strong bg-panel/80 text-slate-500'
                   }`}
                 >
                   {cond.hasManagerFit ? '✓감독궁합' : '·궁합X'}
@@ -858,7 +858,7 @@ export function TrainingGroundTab({
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                       : cond.hasAnySynergy
                         ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-500'
+                        : 'border-line-strong bg-panel/80 text-slate-500'
                   }`}
                   title={
                     synergyMet
@@ -884,7 +884,7 @@ export function TrainingGroundTab({
               </div>
 
               {isPrem && (
-                <div className="mt-2 rounded-lg border border-cyan-400/25 bg-[#091220]/80 px-2 py-1 text-[10px] font-semibold text-cyan-100">
+                <div className="mt-2 rounded-lg border border-cyan-400/25 bg-panel/80 px-2 py-1 text-[10px] font-semibold text-cyan-100">
                   {premonition?.hintText ?? buildPremonitionTriggerHint(player.position)}
                 </div>
               )}
@@ -894,7 +894,7 @@ export function TrainingGroundTab({
       </div>
 
       {/* Candidate Roster List (OVR <= 89 Active Players; <= 84 recommended, 85~89 hard mode) */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 space-y-2.5">
+      <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-xs font-black text-slate-200">
@@ -913,7 +913,7 @@ export function TrainingGroundTab({
         </div>
 
         {eligibleCandidates.length === 0 ? (
-          <div className="rounded-lg border border-slate-800/80 bg-[#0d1420] p-4 text-center text-[11px] text-slate-400">
+          <div className="rounded-lg border border-line bg-panel p-4 text-center text-[11px] text-slate-400">
             추가 투입 가능한 OVR {FOCUSED_DEVELOPMENT_MAX_OVR} 이하 현역 선수가 없습니다.
           </div>
         ) : (
@@ -935,8 +935,8 @@ export function TrainingGroundTab({
                   key={player.id}
                   className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition ${
                     cond.isHighOvrHardMode
-                      ? 'border-amber-500/20 bg-[#14141b]/90 hover:border-amber-500/40'
-                      : 'border-slate-800/90 bg-[#111822]/90 hover:border-slate-700'
+                      ? 'border-amber-500/20 bg-panel/90 hover:border-amber-500/40'
+                      : 'border-line bg-raised/90 hover:border-line-strong'
                   }`}
                 >
                   <button
@@ -949,12 +949,12 @@ export function TrainingGroundTab({
                         className={`rounded px-1 py-px text-[9px] font-black whitespace-nowrap ${
                           isStarter
                             ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-slate-800 text-slate-400 border border-slate-700'
+                            : 'bg-raised text-slate-400 border border-line-strong'
                         }`}
                       >
                         {isStarter ? '선발' : '벤치'}
                       </span>
-                      <span className="rounded bg-slate-800 px-1 py-px text-[9px] font-bold text-slate-200 whitespace-nowrap">
+                      <span className="rounded bg-raised px-1 py-px text-[9px] font-bold text-slate-200 whitespace-nowrap">
                         {player.mainPositions[0] ?? player.position}
                       </span>
                       <span className="text-[11.5px] font-extrabold text-white group-hover:text-cyan-200 truncate">
@@ -966,7 +966,7 @@ export function TrainingGroundTab({
                         </span>
                       )}
                       {isStoryFocus && (
-                        <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap">
+                        <span className="rounded border border-slate-400/40 bg-slate-400/15 px-1 py-px text-[8.5px] font-black text-slate-200 whitespace-nowrap">
                           📖 공명
                         </span>
                       )}
@@ -1020,7 +1020,7 @@ export function TrainingGroundTab({
                       {progress > 0 && (
                         <>
                           <span className="text-slate-700">|</span>
-                          <span className="text-teal-300 tabular-nums">
+                          <span className="text-slate-200 tabular-nums">
                             {progress}%
                           </span>
                         </>
@@ -1035,10 +1035,10 @@ export function TrainingGroundTab({
                       onClick={() => onToggleFocusedPlayer(player.id)}
                       className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-extrabold transition whitespace-nowrap ${
                         isSlotsFull
-                          ? 'border-slate-800 bg-slate-900/60 text-slate-600 cursor-not-allowed'
+                          ? 'border-line bg-panel/60 text-slate-600 cursor-not-allowed'
                           : cond.isHighOvrHardMode
                             ? 'border-amber-400/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer'
-                            : 'border-teal-400/45 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
+                            : 'border-slate-400/45 bg-slate-400/15 text-slate-200 hover:bg-slate-400/25 cursor-pointer'
                       }`}
                     >
                       <Sparkles className="w-2.5 h-2.5" />
@@ -1054,7 +1054,7 @@ export function TrainingGroundTab({
 
       {/* Awakened Hall — strictly THIS season's newly awakened players */}
       {awakenedList.length > 0 && (
-        <div className="rounded-xl border border-rose-500/30 bg-[#141016] p-3 space-y-2">
+        <div className="rounded-lg border border-rose-500/30 bg-canvas p-3 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-black text-rose-300">
             <Flame className="w-3.5 h-3.5 text-orange-400" />
             이번 시즌 포텐 각성 완료 ({awakenedList.length}명)
@@ -1107,7 +1107,7 @@ export function TrainingGroundTab({
 
       {/* Prior-Season Awakened Roster (Lifetime 1x cap retained, clearly distinguished from this season) */}
       {priorAwakenedList.length > 0 && (
-        <div className="rounded-xl border border-slate-800 bg-[#0d111a] p-3 space-y-2">
+        <div className="rounded-lg border border-line bg-panel p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-300">
               <Flame className="w-3.5 h-3.5 text-rose-400/80" />
@@ -1128,7 +1128,7 @@ export function TrainingGroundTab({
                   key={player.id}
                   type="button"
                   onClick={() => onInspectPlayer?.(player.id)}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-[#141219] px-2.5 py-1.5 text-left cursor-pointer hover:border-rose-400/40 transition"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-panel px-2.5 py-1.5 text-left cursor-pointer hover:border-rose-400/40 transition"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">

@@ -23,7 +23,7 @@ export function InjuryMoraleGuideContent() {
   return (
     <div className="space-y-4 pb-2 text-xs leading-relaxed text-slate-300 break-keep">
       {/* 1. One-Glance Effective OVR Formula Banner */}
-      <div className="rounded-xl border border-emerald-500/35 bg-gradient-to-r from-emerald-950/30 via-[#0b131e] to-sky-950/25 p-3.5 space-y-2.5">
+      <div className="rounded-lg border border-emerald-500/35 bg-gradient-to-r from-emerald-950/30 via-panel to-raised/25 p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-extrabold text-white">
             <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
@@ -35,7 +35,7 @@ export function InjuryMoraleGuideContent() {
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6 text-center">
-          <div className="rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2">
+          <div className="rounded-lg border border-line bg-canvas/80 px-2.5 py-2">
             <div className="text-[10px] font-bold text-slate-400">기본 OVR</div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-white">
               선수 고유 능력치
@@ -91,14 +91,14 @@ export function InjuryMoraleGuideContent() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-sky-400/40 bg-sky-950/25 px-2.5 py-2">
-            <div className="text-[10px] font-extrabold text-sky-300">
+          <div className="rounded-lg border border-slate-400/40 bg-raised/25 px-2.5 py-2">
+            <div className="text-[10px] font-extrabold text-slate-200">
               → 최종 실효 OVR
             </div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-white whitespace-nowrap">
               50 ~ 99 반영
             </div>
-            <div className="mt-0.5 text-[9.5px] text-sky-200/80">
+            <div className="mt-0.5 text-[9.5px] text-slate-200/80">
               경기 중 체력(-1.5~-6) 별도
             </div>
           </div>
@@ -106,7 +106,7 @@ export function InjuryMoraleGuideContent() {
       </div>
 
       {/* 2. Injury Tiers & OVR Penalties + Auto Return Rule */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+      <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-extrabold text-white">
             <HeartPulse className="h-4 w-4 text-rose-400 shrink-0" />
@@ -118,10 +118,10 @@ export function InjuryMoraleGuideContent() {
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#080d14]">
+        <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
           <table className="w-full min-w-[640px] text-left text-[11px] tabular-nums break-keep">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/70 text-slate-400">
+              <tr className="border-b border-line bg-canvas/70 text-slate-400">
                 <th className="py-2.5 px-3 whitespace-nowrap">부상 등급</th>
                 <th className="py-2.5 px-2.5 text-center whitespace-nowrap">
                   90분당 확률
@@ -137,7 +137,7 @@ export function InjuryMoraleGuideContent() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-line">
               <tr>
                 <td className="py-2.5 px-3 font-extrabold text-amber-300 align-top whitespace-nowrap">
                   🩹 {SEVERITY_LABELS.minor} (Minor)
@@ -263,13 +263,13 @@ export function InjuryMoraleGuideContent() {
       </div>
 
       {/* 3. In-Match Stamina & Substitutions (staminaEngine.ts 100% synced) */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+      <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-extrabold text-white">
             <BatteryCharging className="h-4 w-4 text-emerald-400 shrink-0" />
             3. 경기 중 실시간 체력(STA) · 전술 소모 배율 &amp; 교체 규칙
           </div>
-          <span className="rounded bg-slate-800/90 px-2 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+          <span className="rounded bg-raised/90 px-2 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
             경기당 최대 {MAX_MATCH_SUBS}명 교체 · 교체 아웃 재투입 불가
           </span>
         </div>
@@ -335,7 +335,7 @@ export function InjuryMoraleGuideContent() {
       </div>
 
       {/* 4. Morale 5 Tiers & OVR Modifiers */}
-      <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-3">
+      <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-extrabold text-white">
             <Activity className="h-4 w-4 text-amber-400 shrink-0" />
@@ -378,7 +378,7 @@ export function InjuryMoraleGuideContent() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
+          <div className="rounded-lg border border-line bg-panel/70 p-2.5">
             <div className="flex items-center justify-between gap-1 font-bold text-slate-300">
               <span className="whitespace-nowrap">보통 (-2~+2)</span>
               <span className="font-mono text-xs sm:text-sm text-slate-400 whitespace-nowrap">
@@ -390,8 +390,8 @@ export function InjuryMoraleGuideContent() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-sky-500/30 bg-sky-950/15 p-2.5">
-            <div className="flex items-center justify-between gap-1 font-extrabold text-sky-300">
+          <div className="rounded-lg border border-slate-400/30 bg-raised/15 p-2.5">
+            <div className="flex items-center justify-between gap-1 font-extrabold text-slate-200">
               <span className="whitespace-nowrap">저조 (-3~-4)</span>
               <span className="font-mono text-xs sm:text-sm whitespace-nowrap">
                 -1 OVR
@@ -402,13 +402,13 @@ export function InjuryMoraleGuideContent() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-sky-400/45 bg-sky-950/30 p-2.5">
-            <div className="flex items-center justify-between gap-1 font-extrabold text-sky-200">
+          <div className="rounded-lg border border-slate-400/45 bg-raised/30 p-2.5">
+            <div className="flex items-center justify-between gap-1 font-extrabold text-slate-200">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Snowflake className="h-3.5 w-3.5 text-sky-300 shrink-0" /> 최악
+                <Snowflake className="h-3.5 w-3.5 text-slate-200 shrink-0" /> 최악
                 (-5)
               </span>
-              <span className="font-mono text-xs sm:text-sm text-sky-300 whitespace-nowrap">
+              <span className="font-mono text-xs sm:text-sm text-slate-200 whitespace-nowrap">
                 -2 OVR
               </span>
             </div>
@@ -429,7 +429,7 @@ export function InjuryMoraleGuideContent() {
 
       {/* 5. Morale Triggers & Press Conference / Locker Room Events */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2">
+        <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2">
           <div className="flex items-center gap-1.5 font-extrabold text-emerald-300">
             <Flame className="h-4 w-4 shrink-0" />
             5. 경기 사기 변동 &amp; 자연 냉각 규칙
@@ -453,15 +453,15 @@ export function InjuryMoraleGuideContent() {
               복귀합니다.
             </li>
             <li>
-              • <strong className="text-sky-300">FFP 2단계 &amp; 수석 코치 연동:</strong>{' '}
+              • <strong className="text-slate-200">FFP 2단계 &amp; 수석 코치 연동:</strong>{' '}
               드래프트 예산 15% 초과(FFP 2단계) 시 패배 사기 하락폭이 1단계 증가하며,{' '}
               <strong className="text-amber-300">라커룸·케미 코치</strong>는 패배 사기 하락 1단계 방어,{' '}
-              <strong className="text-pink-300">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
+              <strong className="text-slate-200">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
             </li>
           </ul>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3.5 space-y-2">
+        <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2">
           <div className="flex items-center gap-1.5 font-extrabold text-rose-300">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             6. 기자회견 · 라커룸 연설 ({eventCount}종) 리스크-리턴
@@ -484,7 +484,7 @@ export function InjuryMoraleGuideContent() {
               0%. 소폭 상승(+1) 및 침체·빙결 선수 안정 회복.
             </li>
             <li className="flex items-start gap-1.5 pt-0.5">
-              <MessageSquare className="h-3.5 w-3.5 text-sky-400 shrink-0 mt-0.5" />
+              <MessageSquare className="h-3.5 w-3.5 text-slate-300 shrink-0 mt-0.5" />
               <span>
                 싱글플레이는 최소 2경기 쿨다운(2경기 30% · 3경기 65% · 4경기+ 100%)으로,
                 멀티 리그는 8라운드 쿨다운 · 시즌 최대 4회로 등장합니다.

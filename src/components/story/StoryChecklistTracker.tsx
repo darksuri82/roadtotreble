@@ -32,7 +32,7 @@ export function StoryChecklistTracker() {
   return (
     <section
       id="story-checklist-tracker"
-      className="rounded-xl border border-slate-700/85 bg-[#0e141d] px-3 py-2 sm:px-4 sm:py-2.5"
+      className="rounded-lg border border-line-strong bg-panel px-3 py-2 sm:px-4 sm:py-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -64,7 +64,7 @@ export function StoryChecklistTracker() {
         <div className="flex flex-wrap items-center gap-1.5 shrink-0 tabular-nums">
           <span
             title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
-            className="inline-flex items-center gap-1 rounded-md border border-teal-500/35 bg-teal-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-200 whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-400/35 bg-slate-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap"
           >
             <Dumbbell className="h-3 w-3 shrink-0" />
             {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
@@ -87,7 +87,7 @@ export function StoryChecklistTracker() {
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#111822] px-2 py-0.5 text-[10.5px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10.5px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
           >
             미션 {storyChecklist.starsEarned}/3
             {expanded ? (
@@ -112,7 +112,7 @@ export function StoryChecklistTracker() {
                     ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
                     : isFail
                       ? 'border-rose-500/35 bg-rose-500/10 text-rose-200/85'
-                      : 'border-slate-800 bg-[#0b1018] text-slate-200'
+                      : 'border-line bg-canvas text-slate-200'
                 }`}
               >
                 {isOk ? (

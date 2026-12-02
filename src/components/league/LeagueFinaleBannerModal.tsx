@@ -73,30 +73,30 @@ export function LeagueFinaleBannerModal({
   const trophyName = getLeagueTrophyDisplayName(leagueId);
 
   const containerThemeCls = isChampion
-    ? 'border-amber-400/75 bg-gradient-to-b from-amber-950/90 via-[#111822] to-[#0d131c] shadow-[0_0_55px_rgba(251,191,36,0.28)]'
+    ? 'border-amber-400/75 bg-gradient-to-b from-amber-950/90 via-raised to-panel shadow-[0_0_55px_rgba(251,191,36,0.28)]'
     : isUclSpot
-      ? 'border-sky-400/70 bg-gradient-to-b from-sky-950/85 via-[#111822] to-[#0d131c] shadow-[0_0_50px_rgba(56,189,248,0.24)]'
+      ? 'border-slate-400/70 bg-gradient-to-b from-raised/85 via-raised to-panel'
       : isRelegated
-        ? 'border-rose-500/75 bg-gradient-to-b from-rose-950/90 via-[#141118] to-[#0d131c] shadow-[0_0_50px_rgba(244,63,94,0.25)]'
-        : 'border-emerald-500/50 bg-gradient-to-b from-emerald-950/60 via-[#111822] to-[#0d131c] shadow-2xl';
+        ? 'border-rose-500/75 bg-gradient-to-b from-rose-950/90 via-panel to-panel shadow-[0_0_50px_rgba(244,63,94,0.25)]'
+        : 'border-emerald-500/50 bg-gradient-to-b from-emerald-950/60 via-raised to-panel shadow-2xl';
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/88 p-3 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5"
       onClick={onClose}
     >
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-3xl border-2 p-5 sm:p-6 text-center transition-all ${containerThemeCls}`}
+        className={`modal-panel modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden border p-5 sm:p-6 text-center transition-all ${containerThemeCls}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Tag Pill */}
         <div className="flex items-center justify-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black tracking-wide ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-[11px] font-black tracking-wide ${
               isChampion
                 ? 'border-amber-300/60 bg-amber-400/20 text-amber-200'
                 : isUclSpot
-                  ? 'border-sky-300/50 bg-sky-400/20 text-sky-200'
+                  ? 'border-slate-400/50 bg-slate-400/20 text-slate-200'
                   : isRelegated
                     ? 'border-rose-400/60 bg-rose-500/20 text-rose-200'
                     : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
@@ -109,7 +109,7 @@ export function LeagueFinaleBannerModal({
               </>
             ) : isUclSpot ? (
               <>
-                <Star className="w-3.5 h-3.5 fill-sky-300 text-sky-300" />
+                <Star className="w-3.5 h-3.5 fill-slate-200 text-slate-200" />
                 {leagueName} {totalRounds}R 종료 · TOP {uclSpots}
               </>
             ) : isRelegated ? (
@@ -130,7 +130,7 @@ export function LeagueFinaleBannerModal({
         <div className="my-4 flex flex-col items-center justify-center">
           {isChampion ? (
             <div className="relative flex flex-col items-center">
-              <div className="flex items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3.5 shadow-inner">
+              <div className="flex items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/10 p-3.5 shadow-inner">
                 <PixelTrophySvg
                   variant={getLeagueTrophyVariant(leagueId)}
                   size={84}
@@ -143,15 +143,15 @@ export function LeagueFinaleBannerModal({
               </span>
             </div>
           ) : isUclSpot ? (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-sky-400/45 bg-sky-500/15 shadow-inner">
-              <Trophy className="h-10 w-10 text-sky-300" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-slate-400/45 bg-slate-400/15 shadow-inner">
+              <Trophy className="h-10 w-10 text-slate-200" />
             </div>
           ) : isRelegated ? (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-rose-500/45 bg-rose-500/15 shadow-inner">
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-rose-500/45 bg-rose-500/15 shadow-inner">
               <AlertTriangle className="h-10 w-10 text-rose-400" />
             </div>
           ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80">
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-line-strong bg-panel/80">
               <JerseySvg
                 primaryColor={userClub.primaryColor}
                 secondaryColor={userClub.secondaryColor}
@@ -178,7 +178,7 @@ export function LeagueFinaleBannerModal({
               isChampion
                 ? 'text-amber-300'
                 : isUclSpot
-                  ? 'text-sky-300'
+                  ? 'text-slate-200'
                   : isRelegated
                     ? 'text-rose-300'
                     : 'text-white'
@@ -213,7 +213,7 @@ export function LeagueFinaleBannerModal({
         </div>
 
         {/* 4-Column Pure Regular League Summary Strip (Rank / Record / Points / GD) */}
-        <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl border border-slate-800/90 bg-[#090e15]/90 p-3 text-center tabular-nums">
+        <div className="mt-5 grid grid-cols-4 gap-2 rounded-lg border border-line bg-canvas/90 p-3 text-center tabular-nums">
           <div>
             <div className="text-[10px] font-bold text-slate-400">최종 순위</div>
             <div
@@ -221,7 +221,7 @@ export function LeagueFinaleBannerModal({
                 isChampion
                   ? 'text-amber-300'
                   : isUclSpot
-                    ? 'text-sky-300'
+                    ? 'text-slate-200'
                     : isRelegated
                       ? 'text-rose-300'
                       : 'text-white'
@@ -255,7 +255,7 @@ export function LeagueFinaleBannerModal({
             <div
               className={`mt-0.5 font-display text-xl font-black ${
                 gd > 0
-                  ? 'text-sky-300'
+                  ? 'text-slate-200'
                   : gd < 0
                     ? 'text-rose-300'
                     : 'text-slate-200'
@@ -278,7 +278,7 @@ export function LeagueFinaleBannerModal({
                 onClose();
                 onEnterUcl();
               }}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-sky-400 px-5 py-3 text-xs font-extrabold text-slate-950 hover:bg-sky-300 transition-colors cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-slate-200 px-5 py-3 text-xs font-extrabold text-slate-950 hover:bg-slate-200 transition-colors cursor-pointer"
             >
               <Trophy className="w-4 h-4" />
               챔피언스리그(UCL) 바로 진입 →
@@ -288,11 +288,11 @@ export function LeagueFinaleBannerModal({
             id="close-league-finale-banner-btn"
             type="button"
             onClick={onClose}
-            className={`inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-xs font-extrabold transition-colors cursor-pointer ${
+            className={`inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg px-5 py-3 text-xs font-extrabold transition-colors cursor-pointer ${
               isChampion
                 ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
                 : canEnterUcl
-                  ? 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500 hover:text-white'
+                  ? 'border border-line-strong bg-panel text-slate-200 hover:border-slate-500 hover:text-white'
                   : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
             }`}
           >

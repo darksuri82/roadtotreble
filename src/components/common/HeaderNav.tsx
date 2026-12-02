@@ -76,7 +76,7 @@ export function HeaderNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip border-b border-slate-800/80 bg-[#090d13]">
+      <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip border-b border-line bg-canvas">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2">
           {/* Brand + Club / Manager */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
@@ -89,7 +89,7 @@ export function HeaderNav() {
                   label={state.userClub.shortName}
                   size={24}
                 />
-                <div className="hidden sm:flex h-7 w-6 items-center justify-center rounded-md border border-slate-800 bg-[#111822]">
+                <div className="hidden sm:flex h-7 w-6 items-center justify-center rounded-md border border-line bg-raised">
                   <PixelManagerAvatar
                     avatar={state.manager.avatar}
                     clubPrimaryColor={state.userClub.primaryColor}
@@ -171,14 +171,14 @@ export function HeaderNav() {
               state.phase !== 'manager_roulette' &&
               state.phase !== 'setup' &&
               state.phase !== 'story_setup' && (
-                <div className="hidden sm:flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0e141d] px-2 py-1 text-[11px] tabular-nums whitespace-nowrap shrink-0">
+                <div className="hidden sm:flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2 py-1 text-[11px] tabular-nums whitespace-nowrap shrink-0">
                   <span className="inline-flex items-center gap-1 text-slate-300">
                     <Trophy className="w-3 h-3 text-amber-400 shrink-0" />
                     <strong className="font-display text-white">
                       {ratings.ovr || '-'}
                     </strong>
                   </span>
-                  <span className="h-3 w-px bg-slate-800" />
+                  <span className="h-3 w-px bg-raised" />
                   <span className="inline-flex items-center gap-0.5 text-emerald-300">
                     <Zap className="w-3 h-3 shrink-0" />
                     <strong className="font-display">{chemistry.total}</strong>
@@ -190,10 +190,10 @@ export function HeaderNav() {
               id="open-patchnotes-btn"
               type="button"
               onClick={() => setShowPatchNotes(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-300 hover:border-slate-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-300 hover:border-slate-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="버전별 패치노트 열기"
             >
-              <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <ScrollText className="w-3.5 h-3.5 text-slate-300 shrink-0" />
               <span className="hidden md:inline">패치노트</span>
             </button>
 
@@ -201,10 +201,10 @@ export function HeaderNav() {
               id="open-global-top15-btn"
               type="button"
               onClick={() => openLegacyModal('global_top15')}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-sky-300 hover:border-sky-400/50 hover:text-sky-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-200 hover:border-slate-400/50 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="일일·주간 랭킹 (당일 TOP 20 · 주간 월~일 TOP 10 · 지난 날짜 TOP 3) 열기"
             >
-              <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-slate-300 shrink-0" />
               <span className="hidden sm:inline">일일·주간 랭킹</span>
             </button>
 
@@ -214,7 +214,7 @@ export function HeaderNav() {
                   id="open-legacy-btn"
                   type="button"
                   onClick={() => openLegacyModal('hof')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-500/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-500/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="명예의 전당 및 24종 히든 도전과제 열기"
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -228,10 +228,10 @@ export function HeaderNav() {
                   id="open-tactics-guide-btn"
                   type="button"
                   onClick={() => setShowTacticsGuide(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-sky-300 hover:border-sky-500/50 hover:text-sky-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-200 hover:border-slate-400/50 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="전술 & 플레이스타일 상성 도감 · 부상 & 사기 가이드 열기"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 text-slate-300 shrink-0" />
                   <span className="hidden sm:inline">전술 도감</span>
                 </button>
 
@@ -239,7 +239,7 @@ export function HeaderNav() {
                   id="open-guide-btn"
                   type="button"
                   onClick={() => setGuideModalTab('budget')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-300 hover:border-slate-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-300 hover:border-slate-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="게임 시스템 & 부상·사기 가이드 열기"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -251,7 +251,7 @@ export function HeaderNav() {
                     <button
                       type="button"
                       onClick={() => setConfirmReset(true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-400 hover:border-slate-600 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel p-1.5 sm:px-2 sm:py-1 text-[11px] font-semibold text-slate-400 hover:border-slate-600 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
                       title="처음으로 돌아가기"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -272,7 +272,7 @@ export function HeaderNav() {
                       <button
                         type="button"
                         onClick={() => setConfirmReset(false)}
-                        className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200 hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                        className="rounded bg-raised px-1.5 py-0.5 text-slate-200 hover:bg-hover cursor-pointer whitespace-nowrap"
                       >
                         취소
                       </button>

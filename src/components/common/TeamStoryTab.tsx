@@ -31,7 +31,7 @@ export function TeamIntroBanner({
   if (!intro.trim()) return null;
   return (
     <div
-      className={`flex items-start gap-2.5 rounded-xl border border-slate-800/90 bg-[#0b111b] ${
+      className={`flex items-start gap-2.5 rounded-lg border border-line bg-panel ${
         compact ? 'px-3 py-2.5 text-[11px]' : 'px-4 py-3 text-xs sm:text-[13px]'
       } text-slate-200 leading-relaxed break-keep ${className}`}
     >
@@ -49,9 +49,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
   switch (kind) {
     case 'opening':
       return {
-        icon: <Flag className="h-3.5 w-3.5 text-teal-300" />,
-        badgeCls: 'border-teal-400/40 bg-teal-500/15 text-teal-200',
-        dotCls: 'bg-teal-400',
+        icon: <Flag className="h-3.5 w-3.5 text-slate-200" />,
+        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+        dotCls: 'bg-slate-200',
       };
     case 'slump':
       return {
@@ -67,15 +67,15 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
       };
     case 'turning_point':
       return {
-        icon: <Compass className="h-3.5 w-3.5 text-indigo-300" />,
-        badgeCls: 'border-indigo-400/40 bg-indigo-500/15 text-indigo-200',
-        dotCls: 'bg-indigo-400',
+        icon: <Compass className="h-3.5 w-3.5 text-slate-200" />,
+        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+        dotCls: 'bg-slate-200',
       };
     case 'ucl_final':
       return {
-        icon: <Trophy className="h-3.5 w-3.5 text-sky-300" />,
-        badgeCls: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
-        dotCls: 'bg-sky-400',
+        icon: <Trophy className="h-3.5 w-3.5 text-slate-200" />,
+        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+        dotCls: 'bg-slate-200',
       };
     case 'title_match':
       return {
@@ -144,26 +144,26 @@ export function TeamStoryTab({
       {showIntroBanner && <TeamIntroBanner intro={story.intro} />}
 
       {story.highlights.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-[#0d1420] p-5 text-center text-xs text-slate-400">
+        <div className="rounded-lg border border-line bg-panel p-5 text-center text-xs text-slate-400">
           {clubName ? `${clubName}의 ` : ''}주요 시즌 기록이 아직 집계되지 않았습니다.
         </div>
       ) : (
-        <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-slate-800">
+        <div className="relative space-y-2.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-raised">
           {story.highlights.map((item, idx) => {
             const st = getHighlightStyle(item.kind);
             return (
               <div
                 key={`${item.kind}-${idx}`}
-                className="relative rounded-xl border border-slate-800/90 bg-[#0e1522] px-3.5 py-3 transition-colors hover:border-slate-700"
+                className="relative rounded-lg border border-line bg-panel px-3.5 py-3 transition-colors hover:border-line-strong"
               >
                 <span
-                  className={`absolute -left-[14.5px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-[#090d13] ${st.dotCls}`}
+                  className={`absolute -left-[14.5px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-line ${st.dotCls}`}
                   aria-hidden="true"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {item.period && (
-                      <span className="rounded-md border border-slate-700/80 bg-slate-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 whitespace-nowrap tabular-nums">
+                      <span className="rounded-md border border-line-strong bg-canvas/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 whitespace-nowrap tabular-nums">
                         {item.period}
                       </span>
                     )}
@@ -175,7 +175,7 @@ export function TeamStoryTab({
                     </span>
                   </div>
                   {item.metric && (
-                    <span className="rounded-md border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap tabular-nums">
+                    <span className="rounded-md border border-line-strong bg-panel/90 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap tabular-nums">
                       {item.metric}
                     </span>
                   )}

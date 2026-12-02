@@ -63,7 +63,7 @@ export function StorySetupScreen() {
     <>
       <div className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-5 space-y-4">
         {/* Top Banner */}
-        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-3.5 sm:p-5">
+        <section className="rounded-lg border border-line bg-panel p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="shrink-0">
@@ -80,7 +80,7 @@ export function StorySetupScreen() {
                   <button
                     type="button"
                     onClick={openStoryHub}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#111822] px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
                   >
                     <ArrowLeft className="h-3 w-3" />
                     시나리오 목록
@@ -100,7 +100,7 @@ export function StorySetupScreen() {
               <button
                 type="button"
                 onClick={() => setShowIntroReplay(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 스토리 다시보기
@@ -109,7 +109,7 @@ export function StorySetupScreen() {
                 id="story-start-season-btn"
                 type="button"
                 onClick={startStorySeason}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-4 w-4 fill-current" />
                 시즌 개막
@@ -118,7 +118,7 @@ export function StorySetupScreen() {
           </div>
 
           {/* Era Cash & Transfer Rule Summary */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2 text-[11.5px]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-[11.5px]">
             <div className="flex items-center gap-2 text-slate-300">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span style={{ wordBreak: 'keep-all' }}>
@@ -181,7 +181,7 @@ export function StorySetupScreen() {
 
           <div className="lg:col-span-5 space-y-3.5">
             {/* 1. Manager Philosophy 3-Choice */}
-            <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-3.5 space-y-2.5">
+            <section className="rounded-lg border border-line bg-panel p-3.5 space-y-2.5">
               <div className="flex items-center gap-2">
                 <PixelManagerAvatar
                   avatar={meta.managerAvatar}
@@ -208,10 +208,10 @@ export function StorySetupScreen() {
                       key={opt.traitId}
                       type="button"
                       onClick={() => setStoryManagerTrait(opt.traitId)}
-                      className={`w-full min-w-0 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                      className={`w-full min-w-0 rounded-lg border p-2.5 text-left transition-colors cursor-pointer ${
                         active
                           ? 'border-emerald-400/65 bg-emerald-500/12'
-                          : 'border-slate-800 bg-[#0b1018] hover:border-slate-600'
+                          : 'border-line bg-canvas hover:border-slate-600'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -222,7 +222,7 @@ export function StorySetupScreen() {
                           className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
                             active
                               ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-slate-800 text-slate-400'
+                              : 'bg-raised text-slate-400'
                           }`}
                         >
                           {opt.tag}
@@ -241,7 +241,7 @@ export function StorySetupScreen() {
             </section>
 
             {/* 2. Formation & Default Tactic */}
-            <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-3.5 space-y-3">
+            <section className="rounded-lg border border-line bg-panel p-3.5 space-y-3">
               <div>
                 <h2 className="text-xs font-extrabold text-slate-200 mb-1.5">
                   포메이션 선택 (10종)
@@ -257,7 +257,7 @@ export function StorySetupScreen() {
                         className={`min-w-0 rounded-lg border px-1.5 py-1.5 font-mono text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate ${
                           active
                             ? 'border-emerald-400/65 bg-emerald-500/20 text-emerald-200'
-                            : 'border-slate-800 bg-[#0b1018] text-slate-400 hover:border-slate-600 hover:text-white'
+                            : 'border-line bg-canvas text-slate-400 hover:border-slate-600 hover:text-white'
                         }`}
                       >
                         {f.name}
@@ -281,8 +281,8 @@ export function StorySetupScreen() {
                         onClick={() => setDefaultTactic(t.id)}
                         className={`min-w-0 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate ${
                           active
-                            ? 'border-sky-400/65 bg-sky-500/20 text-sky-200'
-                            : 'border-slate-800 bg-[#0b1018] text-slate-400 hover:border-slate-600 hover:text-white'
+                            ? 'border-slate-400/65 bg-slate-400/20 text-slate-200'
+                            : 'border-line bg-canvas text-slate-400 hover:border-slate-600 hover:text-white'
                         }`}
                       >
                         {t.name}
@@ -294,7 +294,7 @@ export function StorySetupScreen() {
             </section>
 
             {/* 3. 3-Star Checklist Preview */}
-            <section className="rounded-2xl border border-amber-500/30 bg-[#0e141d] p-3.5 space-y-2">
+            <section className="rounded-lg border border-amber-500/30 bg-panel p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>시나리오 별 3개(★★★) 목표</span>
@@ -303,7 +303,7 @@ export function StorySetupScreen() {
                 {meta.checklist.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-start gap-2 rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-2 text-[11.5px] text-slate-200"
+                    className="flex items-start gap-2 rounded-lg border border-line bg-canvas px-2.5 py-2 text-[11.5px] text-slate-200"
                   >
                     <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                     <div className="min-w-0" style={{ wordBreak: 'keep-all' }}>

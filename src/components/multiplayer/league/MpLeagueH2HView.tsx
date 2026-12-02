@@ -280,7 +280,7 @@ function MpLeagueH2HInner({
   };
 
   const spectatorBadge = !isParticipant && (
-    <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-full border border-sky-400/45 bg-slate-950/95 px-3.5 py-1 text-[11px] font-bold text-sky-300 shadow-lg flex items-center gap-1.5">
+    <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-slate-400/45 bg-canvas/95 px-3.5 py-1 text-[11px] font-bold text-slate-200 shadow-lg flex items-center gap-1.5">
       <Eye className="w-3.5 h-3.5" />
       관전 중
     </div>
@@ -305,8 +305,8 @@ function MpLeagueH2HInner({
       return (
         <div className="mx-auto max-w-xl px-3 py-10 sm:py-14 space-y-4">
           {spectatorBadge}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-5 space-y-4">
-            <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-sky-300">
+          <div className="rounded-lg border border-line bg-panel p-5 space-y-4">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-slate-200">
               <Swords className="w-3.5 h-3.5" />
               {spec.label}
             </div>
@@ -432,7 +432,7 @@ function MpLeagueH2HInner({
                   ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                   : oppLocked
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                    : 'border-slate-800 bg-[#0b1018] text-slate-400'
+                    : 'border-line bg-canvas text-slate-400'
               }`}
             >
               {oppPreSkip ? (
@@ -452,12 +452,12 @@ function MpLeagueH2HInner({
                 type="button"
                 disabled={myPreSkip}
                 onClick={() => onAck(preSkipKey)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-extrabold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-xs font-extrabold transition-colors ${
                   myPreSkip
-                    ? 'border-slate-700 bg-slate-900 text-slate-400'
+                    ? 'border-line-strong bg-panel text-slate-400'
                     : oppPreSkip
                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 cursor-pointer'
-                      : 'border-slate-700 bg-[#111822] text-slate-200 hover:border-sky-400/60 hover:text-sky-200 cursor-pointer'
+                      : 'border-line-strong bg-raised text-slate-200 hover:border-slate-400/60 hover:text-slate-200 cursor-pointer'
                 }`}
               >
                 <FastForward className="w-3.5 h-3.5" />
@@ -477,12 +477,12 @@ function MpLeagueH2HInner({
                         setSubmittingKey(null);
                         void onClearBarrier();
                       }}
-                      className="rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer"
+                      className="rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer"
                     >
                       전술 수정
                     </button>
                   )}
-                  <div className="inline-flex items-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/15 px-5 py-2.5 text-sm font-extrabold text-sky-200">
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-slate-400/45 bg-slate-400/15 px-5 py-2.5 text-sm font-extrabold text-slate-200">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     킥오프 대기
                   </div>
@@ -492,7 +492,7 @@ function MpLeagueH2HInner({
                   id="mpl-lock-h2h-btn"
                   type="button"
                   onClick={() => void submitBarrier('pre_match', preKey, current.tactic)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   전술 확정
@@ -551,12 +551,12 @@ function MpLeagueH2HInner({
         : null;
 
     return (
-      <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/90 p-3 sm:p-5">
+      <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5">
         <ModalBodyLock />
-        <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
-          <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-[#0b1018] px-4 sm:px-5 py-3.5">
+        <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden border">
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-canvas px-4 sm:px-5 py-3.5">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="shrink-0 whitespace-nowrap rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] font-extrabold text-sky-200">
+              <span className="shrink-0 whitespace-nowrap rounded bg-slate-400/20 border border-slate-400/40 px-2 py-0.5 text-[10px] font-extrabold text-slate-200">
                 맞대결 결과
               </span>
               <span className="truncate text-xs sm:text-sm font-extrabold text-white">
@@ -564,7 +564,7 @@ function MpLeagueH2HInner({
               </span>
             </div>
             {!isParticipant && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-400/35 bg-slate-400/10 px-2 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
                 <Eye className="w-3 h-3" />
                 관전
               </span>
@@ -580,7 +580,7 @@ function MpLeagueH2HInner({
             ) : (
               <>
                 {/* Scoreboard */}
-                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 sm:p-4">
+                <div className="rounded-lg border border-line bg-canvas p-3 sm:p-4">
                   <div className="flex items-center justify-around gap-2 sm:gap-3">
                     <ManagerFace human={homeHuman} sub={homeHuman.profile.shortName} />
                     <div className="shrink-0 text-center">
@@ -596,7 +596,7 @@ function MpLeagueH2HInner({
                         </div>
                       )}
                       {!res.extraTime?.penalties && res.extraTime && (
-                        <div className="mt-1 text-[10px] font-bold text-sky-300 whitespace-nowrap">
+                        <div className="mt-1 text-[10px] font-bold text-slate-200 whitespace-nowrap">
                           연장 종료 (AET)
                         </div>
                       )}
@@ -611,7 +611,7 @@ function MpLeagueH2HInner({
                 </div>
 
                 {/* Goal & Assist list */}
-                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 space-y-1.5">
+                <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
                   <div className="text-[11px] font-bold text-slate-400">득점 기록</div>
                   {goalEvents.length === 0 ? (
                     <div className="text-xs text-slate-500">득점 없이 종료되었습니다.</div>
@@ -634,7 +634,7 @@ function MpLeagueH2HInner({
                               className={`rounded px-1.5 py-px text-[10px] font-extrabold shrink-0 ${
                                 isHomeGoal
                                   ? 'bg-emerald-500/15 text-emerald-300'
-                                  : 'bg-sky-500/15 text-sky-300'
+                                  : 'bg-slate-400/15 text-slate-200'
                               }`}
                             >
                               {scorerClub}
@@ -656,27 +656,27 @@ function MpLeagueH2HInner({
 
                 {/* Match Stats */}
                 <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center tabular-nums">
-                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                  <div className="min-w-0 rounded-lg bg-canvas p-2">
                     <div className="text-[10px] text-slate-500 truncate">점유율</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-white">
                       {Math.round(res.homePossession)}:{100 - Math.round(res.homePossession)}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                  <div className="min-w-0 rounded-lg bg-canvas p-2">
                     <div className="text-[10px] text-slate-500 truncate">xG</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-emerald-300">
                       {res.homeXg.toFixed(1)}:{res.awayXg.toFixed(1)}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                  <div className="min-w-0 rounded-lg bg-canvas p-2">
                     <div className="text-[10px] text-slate-500 truncate">슈팅</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-white">
                       {res.homeShots}:{res.awayShots}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                  <div className="min-w-0 rounded-lg bg-canvas p-2">
                     <div className="text-[10px] text-slate-500 truncate">유효슈팅</div>
-                    <div className="font-mono text-xs sm:text-sm font-bold text-sky-300">
+                    <div className="font-mono text-xs sm:text-sm font-bold text-slate-200">
                       {res.homeShotsOnTarget}:{res.awayShotsOnTarget}
                     </div>
                   </div>
@@ -684,7 +684,7 @@ function MpLeagueH2HInner({
 
                 {/* MOM */}
                 {res.momPlayerName && (
-                  <div className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-950/20 px-3 py-2 text-xs font-bold text-amber-200">
+                  <div className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-950/20 px-3 py-2 text-xs font-bold text-amber-200">
                     <Star className="w-3.5 h-3.5 text-amber-300 fill-current" />
                     MOM: {res.momPlayerName} ({res.momRating.toFixed(1)})
                   </div>
@@ -693,7 +693,7 @@ function MpLeagueH2HInner({
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#0a0f17] px-5 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-5 py-3">
             <div className="text-[11px] font-bold text-slate-400">
               {pendingConfirmNames.length > 0
                 ? `확인 대기: ${pendingConfirmNames.join(', ')}`
@@ -704,13 +704,13 @@ function MpLeagueH2HInner({
                 id="mpl-h2h-result-confirm-btn"
                 type="button"
                 onClick={() => onAck(doneKey)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-5 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 확인
               </button>
             ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300">
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-panel px-4 py-2 text-xs font-bold text-slate-300">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
                 {pendingConfirmNames.length > 0 ? '다른 감독 확인 대기 중' : '다음 단계 이동 중'}
               </div>
@@ -870,12 +870,12 @@ function MpLeagueH2HInner({
           type="button"
           disabled={mySkip}
           onClick={() => onAck(skipKey)}
-          className={`fixed bottom-3 right-3 z-[70] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-extrabold shadow-lg ${
+          className={`fixed bottom-3 right-3 z-[70] inline-flex items-center gap-1.5 rounded-md border px-3.5 py-1.5 text-[11px] font-extrabold shadow-lg ${
             mySkip
-              ? 'border-slate-700 bg-slate-950/95 text-slate-400'
+              ? 'border-line-strong bg-canvas/95 text-slate-400'
               : oppSkip
-                ? 'border-amber-400/60 bg-slate-950/95 text-amber-200 hover:bg-amber-500/15 cursor-pointer'
-                : 'border-slate-700 bg-slate-950/95 text-slate-200 hover:border-slate-500 cursor-pointer'
+                ? 'border-amber-400/60 bg-canvas/95 text-amber-200 hover:bg-amber-500/15 cursor-pointer'
+                : 'border-line-strong bg-canvas/95 text-slate-200 hover:border-slate-500 cursor-pointer'
           }`}
         >
           <FastForward className="w-3.5 h-3.5" />

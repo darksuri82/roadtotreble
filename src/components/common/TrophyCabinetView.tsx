@@ -162,9 +162,9 @@ export function TrophyCabinetView({
   return (
     <div className="space-y-3 break-keep">
       {/* High-Visibility Top Summary Banner + Season Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-400/35 bg-gradient-to-r from-[#1c150b] via-[#131823] to-[#0d121b] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-amber-400/35 bg-gradient-to-r from-[#1c150b] via-raised to-panel px-3.5 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-400/20 text-amber-300 shadow-sm shadow-amber-500/20">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-amber-400/20 text-amber-300 shadow-sm shadow-amber-500/20">
             <Trophy className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -175,7 +175,7 @@ export function TrophyCabinetView({
               </span>{' '}
               <span className="text-[11px] font-bold text-slate-300">
                 (메이저 <strong className="text-amber-200">{clubCount}</strong> · 개인상{' '}
-                <strong className="text-sky-300">{indCount}</strong>)
+                <strong className="text-slate-200">{indCount}</strong>)
               </span>
             </div>
             <div className="text-[10.5px] text-slate-400 truncate">
@@ -184,7 +184,7 @@ export function TrophyCabinetView({
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-xl border border-amber-500/30 bg-[#090d14] p-1 text-[10.5px]">
+        <div className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-canvas p-1 text-[10.5px]">
           <button
             type="button"
             onClick={() => setSeasonFilter('all')}
@@ -217,7 +217,7 @@ export function TrophyCabinetView({
       </div>
 
       {/* ═══ HIGH-CONTRAST GOLDEN-FRAMED PIXEL-ART CLUB DISPLAY CABINET ═══ */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400/55 ring-1 ring-amber-200/20 bg-gradient-to-b from-[#1a130c] via-[#0f131c] to-[#080b12] shadow-[inset_0_1px_0_rgba(253,224,71,0.35),0_16px_40px_rgba(0,0,0,0.68)]">
+      <div className="relative overflow-hidden rounded-lg border-2 border-amber-400/55 ring-1 ring-amber-200/20 bg-gradient-to-b from-[#1a130c] via-panel to-canvas shadow-[inset_0_1px_0_rgba(253,224,71,0.35),0_16px_40px_rgba(0,0,0,0.68)]">
         {/* Top Dark Mahogany & Brass Molding + Bright Ceiling Pixel Spotlights SVG */}
         <div className="relative h-8 w-full border-b-2 border-amber-500/45 bg-gradient-to-b from-[#332215] via-[#24180f] to-[#170f0a]">
           <svg
@@ -262,7 +262,7 @@ export function TrophyCabinetView({
               </span>
             </div>
 
-            <div className="relative rounded-xl border border-amber-500/30 bg-gradient-to-b from-[#141824] via-[#0c111b] to-[#1a140d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
+            <div className="relative rounded-lg border border-amber-500/30 bg-gradient-to-b from-raised via-panel to-[#1a140d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
               {/* Intense Volumetric Golden & UCL Spotlight Cones */}
               <div
                 className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.25),transparent_62%)]"
@@ -311,7 +311,7 @@ export function TrophyCabinetView({
                                   key={item.id}
                                   type="button"
                                   onClick={() => setSelectedItemId(item.id)}
-                                  className={`group relative flex flex-col items-center rounded-xl p-1 transition cursor-pointer ${
+                                  className={`group relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
                                     active
                                       ? 'bg-amber-400/20 ring-2 ring-amber-300/85 shadow-lg shadow-amber-500/20'
                                       : 'hover:bg-amber-400/10'
@@ -333,7 +333,7 @@ export function TrophyCabinetView({
                             })}
                           </div>
                           {earned.length > 1 && (
-                            <span className="mt-0.5 rounded-full bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 tabular-nums shadow">
+                            <span className="mt-0.5 rounded-md bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 tabular-nums shadow">
                               ×{earned.length}
                             </span>
                           )}
@@ -354,7 +354,7 @@ export function TrophyCabinetView({
                             ? 'border-amber-300 bg-gradient-to-b from-amber-500/30 to-amber-950/60 shadow-sm shadow-amber-500/25'
                             : hasEarned
                               ? 'border-amber-500/55 bg-gradient-to-b from-[#2f2213] to-[#19120a]'
-                              : 'border-slate-800/70 bg-[#080b11]'
+                              : 'border-line bg-canvas'
                         }`}
                       >
                         <div
@@ -385,16 +385,16 @@ export function TrophyCabinetView({
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-sky-300 uppercase">
-                <Award className="w-3.5 h-3.5 text-sky-400" />
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-black tracking-wider text-slate-200 uppercase">
+                <Award className="w-3.5 h-3.5 text-slate-300" />
                 하단 선반 · 개인상 트로피 (우리 팀 배출)
               </span>
-              <span className="text-[10px] font-bold text-sky-200/75 tabular-nums">
+              <span className="text-[10px] font-bold text-slate-200/75 tabular-nums">
                 개인상 {indCount}개 진열
               </span>
             </div>
 
-            <div className="relative rounded-xl border border-amber-500/25 bg-gradient-to-b from-[#111622] via-[#0b1019] to-[#17120c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
+            <div className="relative rounded-lg border border-amber-500/25 bg-gradient-to-b from-panel via-canvas to-[#17120c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
               <div
                 className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_25%_0%,rgba(253,224,71,0.14),transparent_65%),radial-gradient(ellipse_at_75%_0%,rgba(56,189,248,0.15),transparent_65%)]"
                 aria-hidden="true"
@@ -430,7 +430,7 @@ export function TrophyCabinetView({
                             }
                             setSelectedItemId(primary.id);
                           }}
-                          className={`relative flex flex-col items-center rounded-xl p-1 transition cursor-pointer ${
+                          className={`relative flex flex-col items-center rounded-lg p-1 transition cursor-pointer ${
                             isSelected
                               ? 'bg-amber-400/20 ring-2 ring-amber-300/80'
                               : 'hover:bg-amber-400/10'
@@ -444,7 +444,7 @@ export function TrophyCabinetView({
                             />
                           </div>
                           {earned.length > 1 && (
-                            <span className="absolute -top-0.5 -right-0.5 rounded-full bg-amber-400 px-1 text-[8.5px] font-black text-slate-950 tabular-nums shadow">
+                            <span className="absolute -top-0.5 -right-0.5 rounded-md bg-amber-400 px-1 text-[8.5px] font-black text-slate-950 tabular-nums shadow">
                               ×{earned.length}
                             </span>
                           )}
@@ -464,7 +464,7 @@ export function TrophyCabinetView({
                             ? 'border-amber-300 bg-amber-500/25'
                             : hasEarned
                               ? 'border-amber-500/45 bg-gradient-to-b from-[#2b2013] to-[#17110a]'
-                              : 'border-slate-800/70 bg-[#080b11]'
+                              : 'border-line bg-canvas'
                         }`}
                       >
                         <div
@@ -476,7 +476,7 @@ export function TrophyCabinetView({
                         </div>
                         <div
                           className={`text-[8.5px] font-bold truncate ${
-                            hasEarned ? 'text-sky-200/90' : 'text-slate-600'
+                            hasEarned ? 'text-slate-200/90' : 'text-slate-600'
                           }`}
                         >
                           {primary ? primary.recipientName : '미획득'}
@@ -504,9 +504,9 @@ export function TrophyCabinetView({
 
       {/* Selected Trophy Detail Plaque Card */}
       {selectedItem ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-gradient-to-r from-[#1d160c] via-[#131924] to-[#0d131d] px-3.5 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/50 bg-gradient-to-r from-[#1d160c] via-raised to-panel px-3.5 py-2.5 shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 shadow-inner">
+            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-500/15 shadow-inner">
               <PixelTrophySvg variant={selectedItem.variant} size={34} />
             </div>
             <div className="min-w-0">
@@ -529,7 +529,7 @@ export function TrophyCabinetView({
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3.5 py-2.5 text-center text-[11px] text-slate-400">
+        <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-center text-[11px] text-slate-400">
           아직 진열된 트로피가 없습니다. 시즌 1·2·3을 진행하며 우승과 개인상으로 보관함을 채워 보세요!
         </div>
       )}
@@ -561,17 +561,17 @@ export function TrophyCabinetModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[86] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4 backdrop-blur-sm"
+      className="modal-backdrop fixed inset-0 z-[86] flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="구단 트로피 보관함"
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-amber-500/35 bg-[#0d131c] shadow-2xl"
+        className="modal-panel modal-panel--gold flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#111822] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
             <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
             <h2 className="text-sm sm:text-base font-black text-white truncate">
@@ -584,7 +584,7 @@ export function TrophyCabinetModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
+            className="modal-close shrink-0"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />

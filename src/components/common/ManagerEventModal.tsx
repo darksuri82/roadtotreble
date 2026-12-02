@@ -43,7 +43,7 @@ function MatchContextStatCard({
       ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
       : ctx.outcome === 'L'
         ? 'border-rose-400/45 bg-rose-500/15 text-rose-300'
-        : 'border-slate-500/45 bg-slate-700/40 text-slate-200';
+        : 'border-slate-500/45 bg-hover/40 text-slate-200';
 
   const ps = ctx.playerStats;
   const ratingColor = ps
@@ -53,15 +53,15 @@ function MatchContextStatCard({
         ? 'text-emerald-300 bg-emerald-500/15 border-emerald-400/40'
         : ps.rating <= 6.0
           ? 'text-rose-300 bg-rose-500/15 border-rose-400/45'
-          : 'text-slate-200 bg-slate-800 border-slate-700'
+          : 'text-slate-200 bg-raised border-line-strong'
     : '';
 
   return (
-    <div className="rounded-xl border border-slate-700/80 bg-gradient-to-r from-[#0b121e] via-[#0e1726] to-[#0b121e] px-3.5 py-2.5 space-y-2">
+    <div className="rounded-lg border border-line-strong bg-gradient-to-r from-panel via-raised to-panel px-3.5 py-2.5 space-y-2">
       {/* Row 1: Last Match Scoreline & Team Metrics */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-300">
+          <span className="inline-flex items-center gap-1 rounded bg-raised/90 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-200">
             <Activity className="h-3 w-3" />
             {ctx.competitionLabel}
           </span>
@@ -100,9 +100,9 @@ function MatchContextStatCard({
 
       {/* Row 2: Highlighted Individual Player Match Stat Line (when available) */}
       {ps ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/90 pt-2 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
+            <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
               {ps.subPosition}
             </span>
             <span className="font-extrabold text-white">{ps.playerName}</span>
@@ -125,7 +125,7 @@ function MatchContextStatCard({
               </span>
             )}
             {ps.savesCount > 0 && (
-              <span className="text-sky-300 font-semibold text-[10px]">
+              <span className="text-slate-200 font-semibold text-[10px]">
                 · 선방 {ps.savesCount}회
               </span>
             )}
@@ -150,7 +150,7 @@ function MatchContextStatCard({
           )}
         </div>
       ) : ctx.momPlayerName ? (
-        <div className="flex items-center gap-1.5 border-t border-slate-800/90 pt-1.5 text-[11px] text-slate-400">
+        <div className="flex items-center gap-1.5 border-t border-line pt-1.5 text-[11px] text-slate-400">
           <Award className="h-3.5 w-3.5 text-amber-400 shrink-0" />
           <span>
             직전 경기 MOM:{' '}
@@ -197,12 +197,12 @@ export function ManagerEventModal({
         ? 'border border-rose-400/45 shadow-2xl'
         : 'border border-amber-400/45 shadow-2xl'
       : isPress
-        ? 'border border-sky-500/35 shadow-2xl'
-        : 'border border-slate-700/80 shadow-2xl';
+        ? 'border border-slate-400/35 shadow-2xl'
+        : 'border border-line-strong shadow-2xl';
     return (
-      <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
+      <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center p-3 sm:p-4">
         <div
-          className={`modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[#0b1018] ${resolutionBorderCls}`}
+          className={`modal-panel flex w-full max-w-lg flex-col overflow-hidden ${resolutionBorderCls}`}
         >
           <div className="shrink-0">
             <PixelEventSceneBanner
@@ -215,7 +215,7 @@ export function ManagerEventModal({
           </div>
 
           <div
-            className={`flex shrink-0 items-center gap-2.5 border-b border-slate-800 px-5 py-3.5 bg-[#0e1521]`}
+            className={`flex shrink-0 items-center gap-2.5 border-b border-line px-5 py-3.5 bg-panel`}
           >
             {isCommercial ? (
               <Coins className={`h-5 w-5 shrink-0 ${deferredCash < 0 ? 'text-rose-400' : 'text-amber-300'}`} />
@@ -246,9 +246,9 @@ export function ManagerEventModal({
 
           <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
             {/* Chosen Quote */}
-            <div className="rounded-xl border border-slate-800 bg-[#090e16] p-3.5 space-y-1.5">
+            <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                <span className="rounded bg-raised px-2 py-0.5 text-[10px] font-bold text-slate-200">
                   선택: {lastResolution.chosenLabel}
                 </span>
                 {lastResolution.wasRisky && (
@@ -275,7 +275,7 @@ export function ManagerEventModal({
             </div>
 
             {/* Reaction Commentary */}
-            <div className="rounded-xl border border-slate-700/70 bg-[#121b29] px-4 py-3 text-sm font-medium text-slate-100 leading-relaxed break-keep">
+            <div className="rounded-lg border border-line-strong bg-raised px-4 py-3 text-sm font-medium text-slate-100 leading-relaxed break-keep">
               {lastResolution.reactionText}
             </div>
 
@@ -292,7 +292,7 @@ export function ManagerEventModal({
                         ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
                         : deferredCash < 0
                           ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
-                          : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                          : 'border-line-strong bg-raised/80 text-slate-300'
                     }`}
                   >
                     <Coins className="h-3.5 w-3.5 shrink-0" />
@@ -337,7 +337,7 @@ export function ManagerEventModal({
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold ${
                           positive
                             ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                            : 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                            : 'border-slate-400/45 bg-slate-400/15 text-slate-200'
                         }`}
                       >
                         <PixelStatusIcon
@@ -359,7 +359,7 @@ export function ManagerEventModal({
             )}
           </div>
 
-          <div className="flex shrink-0 justify-end border-t border-slate-800 bg-[#0b1018] px-5 py-3.5">
+          <div className="flex shrink-0 justify-end border-t border-line bg-canvas px-5 py-3.5">
             <button
               type="button"
               onClick={onDismissResolution}
@@ -389,13 +389,13 @@ export function ManagerEventModal({
   const promptBorderCls = isCommercial
     ? 'border border-amber-400/45 shadow-2xl'
     : isPress
-      ? 'border border-sky-500/35 shadow-2xl'
-      : 'border border-slate-700/80 shadow-2xl';
+      ? 'border border-slate-400/35 shadow-2xl'
+      : 'border border-line-strong shadow-2xl';
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
+    <div className="modal-backdrop fixed inset-0 z-[71] flex items-center justify-center p-3 sm:p-4">
       <div
-        className={`modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#0b1018] ${promptBorderCls}`}
+        className={`modal-panel flex w-full max-w-2xl flex-col overflow-hidden ${promptBorderCls}`}
       >
         {/* Situational Pixel-Art Backdrop Scene + Custom Manager Sprite + Target Player Card */}
         <div className="shrink-0">
@@ -424,14 +424,14 @@ export function ManagerEventModal({
         </div>
 
         {/* Clean Title Strip */}
-        <div className="flex items-center gap-3 border-b border-slate-800 bg-[#0e1521] px-5 py-3 shrink-0">
+        <div className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3 shrink-0">
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
               isCommercial
                 ? 'border-amber-400/55 bg-amber-500/18 text-amber-300'
                 : isPress
-                  ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
-                  : 'border-indigo-400/40 bg-indigo-500/15 text-indigo-300'
+                  ? 'border-slate-400/40 bg-slate-400/15 text-slate-200'
+                  : 'border-slate-400/40 bg-slate-400/15 text-slate-200'
             }`}
           >
             {isCommercial ? (
@@ -449,8 +449,8 @@ export function ManagerEventModal({
                   isCommercial
                     ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                     : isPress
-                      ? 'bg-sky-500/20 text-sky-200 border border-sky-400/35'
-                      : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/35'
+                      ? 'bg-slate-400/20 text-slate-200 border border-slate-400/35'
+                      : 'bg-slate-400/20 text-slate-200 border border-slate-400/35'
                 }`}
               >
                 {activeEvent.contextBadge}
@@ -479,7 +479,7 @@ export function ManagerEventModal({
           )}
 
           {/* Prompt Box */}
-          <div className="rounded-xl border border-slate-800 bg-[#090e16] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-100 leading-relaxed break-keep">
+          <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 text-xs sm:text-sm text-slate-100 leading-relaxed break-keep">
             {activeEvent.prompt}
           </div>
 
@@ -507,17 +507,17 @@ export function ManagerEventModal({
                   key={choice.id}
                   type="button"
                   onClick={() => onSelectChoice(choice.id)}
-                  className={`group w-full rounded-xl border p-3 sm:p-3.5 text-left transition-colors cursor-pointer ${
+                  className={`group w-full rounded-lg border p-3 sm:p-3.5 text-left transition-colors cursor-pointer ${
                     isHigh
-                      ? 'border-rose-500/35 bg-[#121520] hover:border-rose-400/75 hover:bg-rose-950/20'
+                      ? 'border-rose-500/35 bg-panel hover:border-rose-400/75 hover:bg-rose-950/20'
                       : isMedium
-                        ? 'border-amber-500/35 bg-[#121620] hover:border-amber-400/75 hover:bg-amber-950/20'
-                        : 'border-slate-800 bg-[#101722] hover:border-emerald-400/65 hover:bg-emerald-950/15'
+                        ? 'border-amber-500/35 bg-panel hover:border-amber-400/75 hover:bg-amber-950/20'
+                        : 'border-line bg-raised hover:border-emerald-400/65 hover:bg-emerald-950/15'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-black text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-black text-slate-200 group-hover:bg-emerald-500 group-hover:text-slate-950">
                         {idx + 1}
                       </span>
                       <span className="text-xs sm:text-sm font-extrabold text-white break-keep">
@@ -530,7 +530,7 @@ export function ManagerEventModal({
                           {choice.previewCashTag}
                         </span>
                       )}
-                      <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                      <span className="rounded bg-raised/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 whitespace-nowrap">
                         {choice.toneTag}
                       </span>
                       {isHigh ? (
@@ -564,7 +564,7 @@ export function ManagerEventModal({
                               ? '안정 선택: 적자 리스크 없는 안정적 구단 운영'
                               : '안정 답변: 역풍 위험 없이 안정적 사기 관리'
                           }
-                          className="inline-flex items-center gap-0.5 rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap"
+                          className="inline-flex items-center gap-0.5 rounded border border-line-strong bg-raised/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap"
                         >
                           안정
                         </span>

@@ -63,8 +63,8 @@ function LeaderRows({
               isMine
                 ? 'border-emerald-500/35 bg-emerald-500/12'
                 : friendLabel
-                  ? 'border-sky-500/25 bg-sky-500/8'
-                  : 'border-transparent bg-[#0b1018]'
+                  ? 'border-slate-400/25 bg-slate-400/8'
+                  : 'border-transparent bg-canvas'
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -101,14 +101,14 @@ function LeaderRows({
                 size="xs"
               />
               {friendLabel && (
-                <span className="shrink-0 rounded bg-sky-400/90 px-1 py-px text-[8px] font-black leading-none text-slate-950">
+                <span className="shrink-0 rounded bg-slate-400/90 px-1 py-px text-[8px] font-black leading-none text-slate-950">
                   {friendLabel}
                 </span>
               )}
             </div>
             <span
               className={`shrink-0 font-display text-xs font-bold ${
-                mode === 'goals' ? 'text-emerald-300' : 'text-sky-300'
+                mode === 'goals' ? 'text-emerald-300' : 'text-slate-200'
               }`}
             >
               {mode === 'goals' ? `${entry.goals}골` : `${entry.assists}도움`}
@@ -144,8 +144,8 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
 
   const cardSurface =
     accent === 'ucl'
-      ? 'border-sky-500/30 bg-[#0b1324]'
-      : 'border-slate-800/90 bg-[#0d131c]';
+      ? 'border-slate-400/30 bg-panel'
+      : 'border-line bg-panel';
   const prefix = competitionPrefix ? `${competitionPrefix} ` : '';
 
   return (
@@ -156,7 +156,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           desktopLayout === 'two-col' ? 'grid-cols-2' : 'grid-cols-1'
         }`}
       >
-        <div className={`rounded-xl border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
           <div className="flex items-center justify-between px-0.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
               <Crown className="w-3.5 h-3.5 text-amber-400" />
@@ -174,10 +174,10 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
           />
         </div>
 
-        <div className={`rounded-xl border p-2.5 space-y-1.5 ${cardSurface}`}>
+        <div className={`rounded-lg border p-2.5 space-y-1.5 ${cardSurface}`}>
           <div className="flex items-center justify-between px-0.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
-              <Award className="w-3.5 h-3.5 text-sky-400" />
+              <Award className="w-3.5 h-3.5 text-slate-300" />
               {prefix}도움 순위
             </span>
             <span className="text-[10px] font-semibold text-slate-500">TOP {maxRows}</span>
@@ -194,23 +194,23 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
       </div>
 
       {/* Mobile (<lg): Compact single card with instant [득점 | 도움] toggle */}
-      <div className={`lg:hidden rounded-xl border p-2.5 space-y-2 ${cardSurface}`}>
+      <div className={`lg:hidden rounded-lg border p-2.5 space-y-2 ${cardSurface}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
             {mobileTab === 'goals' ? (
               <Crown className="w-3.5 h-3.5 text-amber-400" />
             ) : (
-              <Award className="w-3.5 h-3.5 text-sky-400" />
+              <Award className="w-3.5 h-3.5 text-slate-300" />
             )}
             {prefix}개인 기록 TOP {maxRows}
           </span>
-          <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b1018] p-0.5 text-[10px]">
+          <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setMobileTab('goals')}
               className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation ${
                 mobileTab === 'goals'
-                  ? 'bg-slate-800 text-emerald-300 border border-emerald-500/45'
+                  ? 'bg-raised text-emerald-300 border border-emerald-500/45'
                   : 'border border-transparent text-slate-400'
               }`}
             >
@@ -221,7 +221,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
               onClick={() => setMobileTab('assists')}
               className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation ${
                 mobileTab === 'assists'
-                  ? 'bg-slate-800 text-sky-300 border border-sky-400/45'
+                  ? 'bg-raised text-slate-200 border border-slate-400/45'
                   : 'border border-transparent text-slate-400'
               }`}
             >

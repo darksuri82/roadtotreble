@@ -59,8 +59,8 @@ const SEVERITY_BADGE_CLS: Record<InjuryAlertItem['injury']['severity'], string> 
 const FIT_BADGE_CLS: Record<'main' | 'secondary' | 'out_of_pos' | 'severe', string> = {
   main: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
   secondary: 'border-amber-400/45 bg-amber-500/15 text-amber-200',
-  out_of_pos: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
-  severe: 'border-slate-700 bg-slate-800/80 text-slate-400',
+  out_of_pos: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+  severe: 'border-line-strong bg-raised/80 text-slate-400',
 };
 
 export function InjuryAlertModal({
@@ -261,20 +261,20 @@ export function InjuryAlertModal({
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/85 p-2 sm:p-4">
-      <div className="modal-panel flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-rose-500/45 bg-[#0e141f] shadow-2xl">
+    <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-2 sm:p-4">
+      <div className="modal-panel modal-panel--crimson flex w-full max-w-5xl flex-col overflow-hidden border">
         {/* Header */}
         <div
           className={`flex items-center justify-between gap-2.5 border-b px-3 py-2.5 sm:px-5 sm:py-3.5 shrink-0 ${
             hasSevere
-              ? 'border-rose-500/45 bg-gradient-to-r from-rose-950/80 via-[#1b1219] to-[#0e141f]'
+              ? 'border-rose-500/45 bg-gradient-to-r from-rose-950/80 via-panel to-panel'
               : hasModerate
-                ? 'border-orange-500/35 bg-gradient-to-r from-orange-950/60 via-[#191518] to-[#0e141f]'
-                : 'border-amber-500/35 bg-gradient-to-r from-amber-950/50 via-[#18161a] to-[#0e141f]'
+                ? 'border-orange-500/35 bg-gradient-to-r from-orange-950/60 via-panel to-panel'
+                : 'border-amber-500/35 bg-gradient-to-r from-amber-950/50 via-panel to-panel'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-rose-400/40 bg-rose-500/15">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/15">
               <PixelStatusIcon variant="injury" size={18} />
             </div>
             <div className="min-w-0">
@@ -299,7 +299,7 @@ export function InjuryAlertModal({
             type="button"
             onClick={handleConfirm}
             aria-label="닫기"
-            className="rounded-lg border border-slate-700 bg-slate-900/90 p-1.5 text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer shrink-0 touch-manipulation"
+            className="modal-close shrink-0 touch-manipulation"
           >
             <X className="h-4 w-4" />
           </button>
@@ -364,10 +364,10 @@ export function InjuryAlertModal({
                   return (
                     <div
                       key={`${alert.playerId}-${injury.id}`}
-                      className={`rounded-xl border p-2.5 sm:p-3.5 space-y-1.5 sm:space-y-2 ${
+                      className={`rounded-lg border p-2.5 sm:p-3.5 space-y-1.5 sm:space-y-2 ${
                         onBenchNow
                           ? 'border-emerald-500/40 bg-emerald-950/15'
-                          : 'border-rose-500/40 bg-[#0b1019]'
+                          : 'border-rose-500/40 bg-canvas'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -384,7 +384,7 @@ export function InjuryAlertModal({
                                 출전 강행 악화
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                            <span className="inline-flex items-center gap-1 rounded border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                               <PixelStatusIcon variant="morale_low" size={10} />
                               사기 {moraleDrop}
                             </span>
@@ -409,7 +409,7 @@ export function InjuryAlertModal({
                             <span className="text-sm sm:text-base font-extrabold text-white truncate">
                               {alert.playerName}
                             </span>
-                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                            <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
                               {alert.mainPosition}
                             </span>
                             <span className="font-display text-xs font-bold text-amber-300 tabular-nums">
@@ -426,7 +426,7 @@ export function InjuryAlertModal({
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-slate-800/90 bg-[#0d1420] px-2.5 py-1.5 text-[11px] space-y-0.5">
+                      <div className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-slate-200">
                             진단명:{' '}
@@ -462,7 +462,7 @@ export function InjuryAlertModal({
               </div>
 
               {/* 2. Candidate Bench Panel (Dynamic Position Fit for Active Target Slot) */}
-              <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-3.5 space-y-2.5">
+              <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
                     <ShieldAlert className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
@@ -474,7 +474,7 @@ export function InjuryAlertModal({
                       {starters[activeTargetSlotIndex]?.name ?? '빈 슬롯'})
                     </span>
                   ) : (
-                    <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-slate-400">
+                    <span className="rounded border border-line-strong bg-panel px-2 py-0.5 text-[10px] font-bold text-slate-400">
                       피치 선발 슬롯 선택 시 적합도 표시
                     </span>
                   )}
@@ -500,7 +500,7 @@ export function InjuryAlertModal({
                                 ? 'border-rose-500/35 bg-rose-950/20'
                                 : isTopRecommend
                                   ? 'border-emerald-500/45 bg-emerald-950/20'
-                                  : 'border-slate-800 bg-[#0e1522]'
+                                  : 'border-line bg-panel'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -609,7 +609,7 @@ export function InjuryAlertModal({
                             className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
                               highlightedPlayerIds.has(bp.id)
                                 ? 'border-rose-500/35 bg-rose-950/20'
-                                : 'border-slate-800 bg-[#0e1522]'
+                                : 'border-line bg-panel'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -623,7 +623,7 @@ export function InjuryAlertModal({
                                   <span className="text-xs font-extrabold text-white truncate">
                                     {bp.name}
                                   </span>
-                                  <span className="rounded bg-slate-800 px-1.5 py-px text-[9px] font-bold text-slate-300">
+                                  <span className="rounded bg-raised px-1.5 py-px text-[9px] font-bold text-slate-300">
                                     {formatMainPositions(bp) || bp.position}
                                   </span>
                                   {injured && cond?.injury && (
@@ -655,7 +655,7 @@ export function InjuryAlertModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-800 bg-[#0a0f18] px-4 py-3 sm:px-5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line bg-canvas px-4 py-3 sm:px-5 shrink-0">
           <div className="text-[11px] min-w-0">
             {remainingUnavailableStarters.length > 0 ? (
               <span className="inline-flex items-center gap-1.5 font-bold text-rose-300">

@@ -18,7 +18,7 @@ interface StaffCoachHireModalProps {
 }
 
 const CATEGORY_BADGE_CLASS = {
-  tactic: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+  tactic: 'bg-slate-400/15 text-slate-200 border-slate-400/35',
   line: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   system: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
 } as const;
@@ -36,12 +36,12 @@ export function StaffCoachHireModal({
     .filter((c): c is NonNullable<typeof c> => c !== null);
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
-      <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col rounded-2xl border border-white/15 bg-[#0d131c] shadow-2xl overflow-hidden">
+    <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-4">
+      <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col border overflow-hidden">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111822] px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-raised px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
               <UserCheck className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -84,9 +84,9 @@ export function StaffCoachHireModal({
               return (
                 <div
                   key={coach.id}
-                  className={`flex flex-col justify-between rounded-xl border p-3.5 bg-[#111822]/90 transition ${
+                  className={`flex flex-col justify-between rounded-lg border p-3.5 bg-raised/90 transition ${
                     isTacticMatched
-                      ? 'border-sky-400/50 shadow-[0_0_20px_-8px_rgba(56,189,248,0.45)]'
+                      ? 'border-slate-400/50'
                       : 'border-white/10 hover:border-white/20'
                   }`}
                 >
@@ -101,7 +101,7 @@ export function StaffCoachHireModal({
                         {STAFF_COACH_CATEGORY_LABELS[coach.category]}
                       </span>
                       {isTacticMatched && (
-                        <span className="inline-flex items-center gap-0.5 rounded-md border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-0.5 rounded-md border border-slate-400/35 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
                           <Sparkles className="w-2.5 h-2.5" />
                           현재 전술 일치
                         </span>
@@ -110,7 +110,7 @@ export function StaffCoachHireModal({
 
                     {/* Portrait + Name */}
                     <div className="flex items-center gap-3 mb-2.5 sm:mb-3">
-                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#090d13] overflow-hidden">
+                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-canvas overflow-hidden">
                         <PixelManagerAvatar
                           avatar={coach.avatar}
                           clubPrimaryColor={coach.clubPrimaryColor}
@@ -127,7 +127,7 @@ export function StaffCoachHireModal({
                           {coach.roleTitle}
                         </div>
                         {linkedTacticName && (
-                          <div className="text-[10px] font-bold text-sky-300/90 mt-1 whitespace-nowrap">
+                          <div className="text-[10px] font-bold text-slate-200/90 mt-1 whitespace-nowrap">
                             대상 전술: {linkedTacticName}
                           </div>
                         )}
@@ -135,7 +135,7 @@ export function StaffCoachHireModal({
                     </div>
 
                     {/* Effect Highlight */}
-                    <div className="rounded-lg border border-white/10 bg-[#0b1018] px-2.5 py-2 mb-2.5">
+                    <div className="rounded-lg border border-white/10 bg-canvas px-2.5 py-2 mb-2.5">
                       <div className="text-xs font-extrabold text-emerald-300 break-keep">
                         {coach.shortBadge}
                       </div>
@@ -160,7 +160,7 @@ export function StaffCoachHireModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-[#0b1018] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-canvas px-4 py-3 sm:px-5">
           <span className="text-[11px] text-slate-400 break-keep">
             현재 기본 전술:{' '}
             <strong className="text-slate-200">

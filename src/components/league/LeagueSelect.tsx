@@ -62,7 +62,7 @@ export function LeagueSelect() {
 
         <div className="flex flex-wrap items-center gap-2">
           <ActiveProfileChip />
-          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#101822] px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-raised px-4 py-2.5 text-xs">
           <div>
             <span className="text-slate-400">OVR</span>{' '}
             <strong className="font-display text-base text-white">
@@ -87,7 +87,7 @@ export function LeagueSelect() {
               {ratings.def}
             </strong>
           </div>
-          <span className="h-4 w-px bg-slate-700" />
+          <span className="h-4 w-px bg-hover" />
           <div className="flex items-center gap-1 text-emerald-300">
             <Zap className="w-3.5 h-3.5" />
             <span>케미</span>
@@ -114,16 +114,16 @@ export function LeagueSelect() {
                 key={league.id}
                 type="button"
                 onClick={() => setSelectedLeague(league.id)}
-                className={`group flex flex-col gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                className={`group flex flex-col gap-3 rounded-lg border p-4 text-left transition-all cursor-pointer ${
                   isSelected
                     ? 'border-emerald-400 bg-emerald-950/20 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
-                    : 'border-slate-800 bg-[#101822] hover:border-slate-600'
+                    : 'border-line bg-raised hover:border-slate-600'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <div
-                      className="flex h-10 w-10 items-center justify-center rounded-xl font-display text-sm font-bold text-slate-950"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg font-display text-sm font-bold text-slate-950"
                       style={{ backgroundColor: league.accentColor }}
                     >
                       <Globe2 className="w-5 h-5" />
@@ -152,18 +152,18 @@ export function LeagueSelect() {
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
                     <Trophy className="w-3 h-3" />
                     TOP 4 UCL 진출
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
                   <div className="text-slate-400">
                     <span className="font-semibold text-slate-300">우승 후보:</span>{' '}
                     {top3.map((c) => c.name).join(', ')}
                   </div>
-                  <div className="flex items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1.5 border border-slate-800">
+                  <div className="flex items-center gap-2 rounded-lg bg-canvas/80 px-2.5 py-1.5 border border-line">
                     <JerseySvg
                       primaryColor={weakest.primaryColor}
                       secondaryColor={weakest.secondaryColor}
@@ -185,7 +185,7 @@ export function LeagueSelect() {
               id="confirm-league-btn"
               type="button"
               onClick={() => selectLeague(selectedLeague)}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors cursor-pointer"
             >
               <span>
                 {LEAGUES.find((l) => l.id === selectedLeague)?.koreanName} 시즌 시작하기
@@ -197,7 +197,7 @@ export function LeagueSelect() {
 
         {/* Right: Pre-Season Formation / Tactic / Squad Tuning */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="rounded-xl border border-slate-800 bg-[#101822] p-3 space-y-2.5">
+          <div className="rounded-lg border border-line bg-raised p-3 space-y-2.5">
             <div>
               <div className="mb-1 text-[11px] font-bold text-slate-400">
                 포메이션 즉시 전환
@@ -210,8 +210,8 @@ export function LeagueSelect() {
                     onClick={() => changeFormation(f.id)}
                     className={`rounded-lg border py-1 text-[11px] font-bold cursor-pointer truncate transition-colors ${
                       state.formation === f.id
-                        ? 'border-sky-400/55 bg-sky-500/18 text-white'
-                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600 hover:text-slate-200'
+                        ? 'border-slate-400/55 bg-slate-400/18 text-white'
+                        : 'bg-panel text-slate-400 border-line hover:border-slate-600 hover:text-slate-200'
                     }`}
                   >
                     {f.id === '4-4-2-diamond'
@@ -237,7 +237,7 @@ export function LeagueSelect() {
                     className={`rounded-lg border py-1 text-[11px] font-bold cursor-pointer transition-colors ${
                       state.defaultTactic === t.id
                         ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
-                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600 hover:text-slate-200'
+                        : 'bg-panel text-slate-400 border-line hover:border-slate-600 hover:text-slate-200'
                     }`}
                   >
                     {t.shortName}

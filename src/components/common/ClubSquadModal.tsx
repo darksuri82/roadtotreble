@@ -340,15 +340,15 @@ export function ClubSquadModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[56] flex items-center justify-center bg-slate-950/82 p-2.5 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[56] flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="modal-panel flex w-full max-w-lg sm:max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0e1520] shadow-2xl"
+        className="modal-panel flex w-full max-w-lg sm:max-w-xl flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-800 bg-[#0a1019] px-3.5 py-3 sm:px-4">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-line bg-canvas px-3.5 py-3 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {resolvedManager?.avatar ? (
               <div className="relative shrink-0">
@@ -374,7 +374,7 @@ export function ClubSquadModal({
                   {club.name}
                 </h3>
                 {resolvedManager && (
-                  <span className="whitespace-nowrap rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 tabular-nums">
+                  <span className="whitespace-nowrap rounded bg-raised/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 tabular-nums">
                     {resolvedManager.name}
                     {typeof resolvedManager.ovr === 'number'
                       ? ` ${resolvedManager.ovr}`
@@ -384,7 +384,7 @@ export function ClubSquadModal({
                 {traitDef && (
                   <span
                     title={`${traitDef.name} · ${traitDef.effectSummary}`}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-700/80 bg-[#111926] px-1.5 py-0.5 text-[10px] font-bold text-slate-200"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line-strong bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-200"
                   >
                     <span
                       className="h-1.5 w-1.5 rounded-full shrink-0"
@@ -420,7 +420,7 @@ export function ClubSquadModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5 gap-0.5">
+            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 gap-0.5">
               <button
                 type="button"
                 onClick={() =>
@@ -428,7 +428,7 @@ export function ClubSquadModal({
                 }
                 className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
                   viewMode === 'formation'
-                    ? 'bg-slate-800 text-white border border-slate-600/80'
+                    ? 'bg-raised text-white border border-slate-600/80'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
@@ -440,11 +440,11 @@ export function ClubSquadModal({
                 onClick={() => setViewModeState({ clubKey, mode: 'list' })}
                 className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-slate-800 text-white border border-slate-600/80'
+                    ? 'bg-raised text-white border border-slate-600/80'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
-                <List className="h-3 w-3 text-sky-300" />
+                <List className="h-3 w-3 text-slate-200" />
                 리스트
               </button>
             </div>
@@ -452,7 +452,7 @@ export function ClubSquadModal({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              className="modal-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -505,7 +505,7 @@ export function ClubSquadModal({
                 <span>선수 클릭 시 세부 스탯 확인</span>
               </div>
 
-              <div className="divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-[#090e16] overflow-hidden">
+              <div className="divide-y divide-line rounded-lg border border-line bg-canvas overflow-hidden">
                 {sortedRoster.map((p) => {
                   const st = getPlayerStatById(statsMap, p.id);
                   const cond = conditionMap?.[p.id];
@@ -521,7 +521,7 @@ export function ClubSquadModal({
                   return (
                     <div
                       key={p.id}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-800/35 transition"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-hover/35 transition"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
@@ -529,7 +529,7 @@ export function ClubSquadModal({
                             p.position === 'GK'
                               ? 'bg-amber-500/20 text-amber-300'
                               : p.position === 'DF'
-                                ? 'bg-sky-500/20 text-sky-300'
+                                ? 'bg-slate-400/20 text-slate-200'
                                 : p.position === 'MF'
                                   ? 'bg-emerald-500/20 text-emerald-300'
                                   : 'bg-rose-500/20 text-rose-300'
@@ -632,7 +632,7 @@ export function ClubSquadModal({
                               ? `기본 ${p.ovr} → 실효 ${displayOvr} (${syn.reasons.join(' · ')})`
                               : undefined
                           }
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 font-display text-sm font-black text-amber-300"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-panel font-display text-sm font-black text-amber-300"
                         >
                           {displayOvr}
                         </span>

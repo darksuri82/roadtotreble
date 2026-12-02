@@ -40,7 +40,7 @@ function getRankStyle(rank: number): {
   }
   return {
     badgeClass:
-      'bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20',
+      'bg-gradient-to-br from-emerald-400 to-slate-200 text-slate-950 shadow-lg shadow-emerald-500/20',
     ringClass: 'border-emerald-400/45',
     label: `오늘의 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입`,
   };
@@ -56,15 +56,15 @@ export function GlobalTop15CelebrationModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/85 p-3 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="global-top15-celebration-title"
     >
       <div
-        className={`modal-panel relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border ${rankStyle.ringClass} bg-[#0e141d] shadow-2xl`}
+        className={`modal-panel relative flex w-full max-w-md flex-col overflow-hidden border ${rankStyle.ringClass}`}
       >
-        <div className="flex items-center justify-between border-b border-slate-800/90 bg-[#0a0f17] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line bg-canvas px-4 py-3">
           <div className="flex items-center gap-2">
             <Globe className="h-4 w-4 text-emerald-400 shrink-0" />
             <span className="text-xs font-extrabold tracking-wide text-emerald-300 uppercase">
@@ -74,7 +74,7 @@ export function GlobalTop15CelebrationModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+            className="modal-close"
             aria-label="닫기"
           >
             <X className="h-4 w-4" />
@@ -85,11 +85,11 @@ export function GlobalTop15CelebrationModal({
           {/* Rank Medallion */}
           <div className="flex flex-col items-center gap-2.5">
             <div
-              className={`inline-flex h-20 w-20 items-center justify-center rounded-2xl font-display text-3xl font-black tabular-nums ${rankStyle.badgeClass}`}
+              className={`inline-flex h-20 w-20 items-center justify-center rounded-lg font-display text-3xl font-black tabular-nums ${rankStyle.badgeClass}`}
             >
               #{payload.rank}
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/12 px-3 py-1 text-[11px] font-black text-amber-300">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/12 px-3 py-1 text-[11px] font-black text-amber-300">
               <Sparkles className="h-3.5 w-3.5" />
               <span>{rankStyle.label}</span>
             </div>
@@ -108,7 +108,7 @@ export function GlobalTop15CelebrationModal({
           </div>
 
           {/* Score Pill */}
-          <div className="mx-auto flex items-center justify-center gap-3 rounded-xl border border-slate-800 bg-[#090e15] px-4 py-3">
+          <div className="mx-auto flex items-center justify-center gap-3 rounded-lg border border-line bg-canvas px-4 py-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400 font-display text-base font-black text-slate-950">
               {payload.grade}
             </span>
@@ -150,7 +150,7 @@ export function GlobalTop15CelebrationModal({
               id="global-top15-celebration-view-btn"
               type="button"
               onClick={onViewRankings}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 hover:bg-emerald-400 cursor-pointer touch-manipulation"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2.5 text-xs sm:text-sm font-black text-slate-950 hover:bg-emerald-400 cursor-pointer touch-manipulation"
             >
               <Globe className="h-4 w-4" />
               <span>일일·주간 랭킹 보기</span>
@@ -158,7 +158,7 @@ export function GlobalTop15CelebrationModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer touch-manipulation"
+              className="inline-flex w-full sm:w-auto items-center justify-center rounded-lg border border-line-strong bg-panel px-4 py-2.5 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer touch-manipulation"
             >
               닫기
             </button>

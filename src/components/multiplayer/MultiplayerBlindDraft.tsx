@@ -536,7 +536,7 @@ export function MultiplayerBlindDraft({
   return (
     <div className="mx-auto max-w-6xl px-2.5 py-3 sm:px-4 sm:py-5 space-y-3">
       {/* Compact Private Blind Draft Status Bar */}
-      <div className="rounded-xl border border-slate-800/90 bg-[#0d131c] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-extrabold text-emerald-300">
             <EyeOff className="w-3 h-3" />
@@ -552,7 +552,7 @@ export function MultiplayerBlindDraft({
 
         <div className="flex items-center gap-3">
           {/* Opponent Progress Only (Zero Secret Leakage) */}
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a0f17] px-2.5 py-1 text-[11px]">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1 text-[11px]">
             {opponentOnline ? (
               <Wifi className="w-3 h-3 text-emerald-400" />
             ) : (
@@ -566,7 +566,7 @@ export function MultiplayerBlindDraft({
                 완료 ✓
               </span>
             ) : (
-              <span className="font-mono font-bold text-sky-300 tabular-nums">
+              <span className="font-mono font-bold text-slate-200 tabular-nums">
                 {oppProgress}/16
               </span>
             )}
@@ -575,7 +575,7 @@ export function MultiplayerBlindDraft({
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#111822] px-2.5 py-1 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
           >
             <LogOut className="w-3 h-3" />
             나가기
@@ -587,7 +587,7 @@ export function MultiplayerBlindDraft({
       {/* SUB-STEP A: Private Manager Trait + Initial Formation Selection   */}
       {/* ================================================================= */}
       {step === 'manager' && !isCompleted && (
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 sm:p-5 space-y-4">
+        <div className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-white flex items-center gap-2">
@@ -598,7 +598,7 @@ export function MultiplayerBlindDraft({
             <button
               type="button"
               onClick={handleRandomTrait}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
             >
               <Dices className="w-3.5 h-3.5 text-amber-400" />
               랜덤 추천
@@ -614,10 +614,10 @@ export function MultiplayerBlindDraft({
                   key={trait.id}
                   type="button"
                   onClick={() => setManagerTraitId(trait.id)}
-                  className={`rounded-xl border p-3 text-left transition-colors cursor-pointer space-y-1 ${
+                  className={`rounded-lg border p-3 text-left transition-colors cursor-pointer space-y-1 ${
                     active
                       ? 'border-emerald-400/60 bg-emerald-500/12 text-white'
-                      : 'border-slate-800 bg-[#111822] text-slate-300 hover:border-slate-700'
+                      : 'border-line bg-raised text-slate-300 hover:border-line-strong'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -634,7 +634,7 @@ export function MultiplayerBlindDraft({
                       className={`inline-block rounded border px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
                         trait.philosophyTarget > 0
                           ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                          : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
+                          : 'border-slate-400/30 bg-slate-400/10 text-slate-200'
                       }`}
                     >
                       {trait.philosophyTarget > 0
@@ -648,7 +648,7 @@ export function MultiplayerBlindDraft({
           </div>
 
           {/* Initial Formation & Tactic */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-800/80">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-line">
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold text-slate-400">초기 포메이션</div>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
@@ -659,8 +659,8 @@ export function MultiplayerBlindDraft({
                     onClick={() => handleChangeFormation(f.id)}
                     className={`rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer truncate ${
                       formation === f.id
-                        ? 'border-sky-400/55 bg-sky-500/18 text-white'
-                        : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                        ? 'border-slate-400/55 bg-slate-400/18 text-white'
+                        : 'border-line bg-raised text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {f.id === '4-4-2-diamond'
@@ -684,7 +684,7 @@ export function MultiplayerBlindDraft({
                     className={`rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer truncate ${
                       defaultTactic === t.id
                         ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
-                        : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
+                        : 'border-line bg-raised text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {t.shortName}
@@ -699,7 +699,7 @@ export function MultiplayerBlindDraft({
               id="mp-confirm-manager-btn"
               type="button"
               onClick={() => setStep('draft')}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
             >
               선수 드래프트 시작
               <ArrowRight className="w-4 h-4" />
@@ -716,8 +716,8 @@ export function MultiplayerBlindDraft({
           {/* Candidates (7 cols) */}
           <div className="lg:col-span-7 space-y-2 order-1 lg:order-2">
             {isCompleted ? (
-              <div className="rounded-2xl border border-emerald-500/35 bg-[#0e1722] p-6 text-center space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
+              <div className="rounded-lg border border-emerald-500/35 bg-raised p-6 text-center space-y-4">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
                   {submitting ? (
                     <Loader2 className="w-6 h-6 animate-spin" />
                   ) : (
@@ -730,18 +730,18 @@ export function MultiplayerBlindDraft({
                       ? '스쿼드 제출 중...'
                       : '내 드래프트 완료! 상대 완료 대기 중'}
                   </h3>
-                  <div className="text-xs font-bold text-sky-300 tabular-nums">
+                  <div className="text-xs font-bold text-slate-200 tabular-nums">
                     {opponent?.nickname ?? '상대'} 진행률: {oppProgress}/16
                   </div>
                 </div>
-                <div className="mx-auto max-w-xs h-2 rounded-full bg-slate-900 overflow-hidden">
+                <div className="mx-auto max-w-xs h-2 rounded-full bg-panel overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                    className="h-full rounded-full bg-slate-200 transition-all duration-300"
                     style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
                   />
                 </div>
                 {submitError && (
-                  <div className="mx-auto max-w-sm rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+                  <div className="mx-auto max-w-sm rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
                     {submitError}
                   </div>
                 )}
@@ -750,7 +750,7 @@ export function MultiplayerBlindDraft({
                     <button
                       type="button"
                       onClick={() => void finalizeAndUploadLineup(starters, bench)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
                     >
                       스쿼드 다시 제출하기
                     </button>
@@ -765,7 +765,7 @@ export function MultiplayerBlindDraft({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0d131c] p-2 sm:p-2.5 space-y-2">
+              <div className="rounded-lg sm:rounded-lg border border-line bg-panel p-2 sm:p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-extrabold text-emerald-300">
@@ -790,7 +790,7 @@ export function MultiplayerBlindDraft({
                   <button
                     type="button"
                     onClick={handleAutoComplete}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#111822] px-2 py-1 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200 cursor-pointer"
                   >
                     <FastForward className="w-3 h-3" />
                     자동 완성
@@ -818,7 +818,7 @@ export function MultiplayerBlindDraft({
 
           {/* Pitch (5 cols) */}
           <div className="lg:col-span-5 space-y-1.5 order-2 lg:order-1">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800/80 bg-[#0d131c] px-2.5 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono font-bold text-white whitespace-nowrap">
                   {formation}
@@ -857,7 +857,7 @@ export function MultiplayerBlindDraft({
                     }
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition-colors whitespace-nowrap touch-manipulation ${
                       draft.hasSpun || myFilledCount < 2
-                        ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
+                        ? 'border-line-strong bg-panel/60 text-slate-500 cursor-not-allowed'
                         : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
                     }`}
                   >

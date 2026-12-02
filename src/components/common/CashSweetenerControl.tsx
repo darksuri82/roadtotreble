@@ -24,7 +24,7 @@ export function CashSweetenerControl({
 
   if (maxCash <= 0) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0b1018] px-3 py-2 text-[11px] text-slate-400">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-canvas px-3 py-2 text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
           <Coins className="w-3.5 h-3.5 text-slate-500" />
           보유 이적 자금 €0M
@@ -46,7 +46,7 @@ export function CashSweetenerControl({
   };
 
   return (
-    <div className="rounded-xl border border-emerald-500/25 bg-[#0b121b] p-2.5 space-y-2">
+    <div className="rounded-lg border border-emerald-500/25 bg-panel p-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />

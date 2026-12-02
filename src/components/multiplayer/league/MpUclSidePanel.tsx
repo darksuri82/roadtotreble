@@ -86,21 +86,21 @@ export const SideUclStandings = memo(function SideUclStandings({
   }, [mode, standings, humanByClub]);
 
   return (
-    <div className="rounded-xl border border-sky-500/30 bg-[#0b1324] overflow-hidden shadow-lg">
-      <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 bg-[#08101f] px-2.5 py-2 text-[10px]">
+    <div className="rounded-lg border border-slate-400/30 bg-panel overflow-hidden shadow-lg">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-400/20 bg-canvas px-2.5 py-2 text-[10px]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="inline-block h-2 w-2 rounded-full bg-sky-400" />
-          <span className="font-extrabold text-sky-100 truncate">
+          <span className="inline-block h-2 w-2 rounded-full bg-slate-200" />
+          <span className="font-extrabold text-slate-100 truncate">
             UCL 리그페이즈 순위 ({round}/8R)
           </span>
         </div>
-        <div className="inline-flex rounded-md border border-sky-500/25 bg-[#0c162b] p-0.5 text-[9px] shrink-0">
+        <div className="inline-flex rounded-md border border-slate-400/25 bg-panel p-0.5 text-[9px] shrink-0">
           <button
             type="button"
             onClick={() => setMode('focus')}
             className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
               mode === 'focus'
-                ? 'bg-sky-500/25 text-sky-200'
+                ? 'bg-slate-400/25 text-slate-200'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -111,7 +111,7 @@ export const SideUclStandings = memo(function SideUclStandings({
             onClick={() => setMode('all')}
             className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
               mode === 'all'
-                ? 'bg-sky-500/25 text-sky-200'
+                ? 'bg-slate-400/25 text-slate-200'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -121,7 +121,7 @@ export const SideUclStandings = memo(function SideUclStandings({
       </div>
 
       {/* Cutline legend */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#091120] px-2.5 py-1 text-[9px] text-slate-400">
+      <div className="flex items-center justify-between border-b border-line bg-panel px-2.5 py-1 text-[9px] text-slate-400">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -138,7 +138,7 @@ export const SideUclStandings = memo(function SideUclStandings({
         </div>
       </div>
 
-      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-slate-800/80 px-2 py-1 text-[9px] font-bold text-slate-500">
+      <div className="grid grid-cols-[18px_minmax(0,1fr)_20px_18px_18px_18px_24px_24px] items-center gap-0.5 sm:gap-1 border-b border-line px-2 py-1 text-[9px] font-bold text-slate-500">
         <span>#</span>
         <span>구단</span>
         <span className="text-center">경</span>
@@ -162,7 +162,7 @@ export const SideUclStandings = memo(function SideUclStandings({
         return (
           <div key={r.teamId}>
             {showGap && (
-              <div className="border-b border-slate-800/45 bg-[#080f1d] py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600">
+              <div className="border-b border-line bg-canvas py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600">
                 ···
               </div>
             )}
@@ -171,14 +171,14 @@ export const SideUclStandings = memo(function SideUclStandings({
                 isMine
                   ? 'bg-emerald-500/16'
                   : human
-                    ? 'bg-sky-500/12'
+                    ? 'bg-slate-400/12'
                     : ''
               } ${
                 directCut
                   ? 'border-b border-emerald-400/45'
                   : poCut
                     ? 'border-b border-amber-400/45'
-                    : 'border-b border-slate-800/35 last:border-b-0'
+                    : 'border-b border-line last:border-b-0'
               }`}
             >
               <span className={`font-mono font-bold ${zone.rankCls}`}>{idx + 1}</span>
@@ -267,16 +267,16 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
         : `${UCL_STAGE_LABELS[activeStage]} · ${ucl.knockoutLeg}차전`;
 
   return (
-    <div className="rounded-xl border border-sky-500/30 bg-[#0b1324] overflow-hidden shadow-lg">
-      <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 bg-[#08101f] px-2.5 py-2 text-[10px]">
-        <span className="inline-flex items-center gap-1.5 font-extrabold text-sky-100">
-          <Trophy className="w-3.5 h-3.5 text-sky-300" />
+    <div className="rounded-lg border border-slate-400/30 bg-panel overflow-hidden shadow-lg">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-400/20 bg-canvas px-2.5 py-2 text-[10px]">
+        <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-100">
+          <Trophy className="w-3.5 h-3.5 text-slate-200" />
           {stageTitle}
         </span>
         <button
           type="button"
           onClick={onOpenBracket}
-          className="inline-flex items-center gap-0.5 rounded-md border border-sky-500/30 bg-sky-500/12 px-1.5 py-0.5 text-[9px] font-bold text-sky-200 hover:bg-sky-500/22 cursor-pointer"
+          className="inline-flex items-center gap-0.5 rounded-md border border-slate-400/30 bg-slate-400/12 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:bg-slate-400/22 cursor-pointer"
         >
           대진표
           <ChevronRight className="w-2.5 h-2.5" />
@@ -304,8 +304,8 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   involvesMine
                     ? 'border-emerald-500/45 bg-emerald-500/10'
                     : involvesHuman
-                      ? 'border-sky-500/35 bg-sky-500/8'
-                      : 'border-slate-800/80 bg-[#080f1d]'
+                      ? 'border-slate-400/35 bg-slate-400/8'
+                      : 'border-line bg-canvas'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -320,7 +320,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   >
                     {clubA?.shortName ?? tie.teamAId}
                   </span>
-                  <span className="rounded bg-[#0d172c] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
                     {hasPlayed ? `${tie.aggTeamA} : ${tie.aggTeamB}` : 'vs'}
                   </span>
                   <span
@@ -377,13 +377,13 @@ export function MpCupChampionPopup({
   const pk = finalRes?.extraTime?.penalties;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/90 p-4">
+    <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4">
       <ModalBodyLock />
-      <div className="modal-panel relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-amber-400/50 bg-[#101724] text-center shadow-2xl">
+      <div className="modal-panel modal-panel--gold relative flex w-full max-w-md flex-col overflow-hidden border text-center">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 z-10 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+          className="modal-close absolute right-3.5 top-3.5 z-10"
           aria-label="닫기"
         >
           <X className="w-4 h-4" />
@@ -391,7 +391,7 @@ export function MpCupChampionPopup({
 
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           <div className="flex flex-col items-center gap-2 pt-1">
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
               <Sparkles className="w-3 h-3" />
               {cup.meta.koreanName} 우승 확정
             </span>
@@ -420,7 +420,7 @@ export function MpCupChampionPopup({
           </div>
 
           {finalRes && (
-            <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
+            <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-xs font-bold text-slate-200 tabular-nums">
               <div className="text-[10px] text-slate-500 mb-1">결승전 최종 스코어</div>
               <div className="flex items-center justify-center gap-2">
                 <span className="truncate">{homeClub?.name ?? finalRes.homeTeamId}</span>
@@ -438,12 +438,12 @@ export function MpCupChampionPopup({
           )}
         </div>
 
-        <div className="shrink-0 border-t border-slate-800/80 bg-[#0d1420] px-5 py-3">
+        <div className="shrink-0 border-t border-line bg-panel px-5 py-3">
           <button
             id="mp-cup-champion-close-btn"
             type="button"
             onClick={onClose}
-            className="w-full rounded-xl bg-amber-400 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+            className="w-full rounded-lg bg-amber-400 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
           >
             확인
           </button>

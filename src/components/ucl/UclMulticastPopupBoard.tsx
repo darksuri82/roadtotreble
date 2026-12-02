@@ -252,10 +252,10 @@ const CastMatchCard = memo(function CastMatchCard({
     match.aggHomeBefore !== undefined && match.aggAwayBefore !== undefined;
 
   let statusLabel: string | null = null;
-  let statusClass = 'border-slate-700 bg-slate-900/80 text-slate-300';
+  let statusClass = 'border-line-strong bg-panel/80 text-slate-300';
   if (hasPens && phase === 'penalties') {
     statusLabel = 'PK 진행';
-    statusClass = 'border-sky-400/50 bg-sky-500/18 text-sky-200 animate-pulse';
+    statusClass = 'border-slate-400/50 bg-slate-400/18 text-slate-200 animate-pulse';
   } else if (matchOver) {
     statusLabel = match.extraTime ? 'AET' : 'FT';
   } else if (match.extraTime && (phase === 'etBreak' || phase === 'extra')) {
@@ -271,12 +271,12 @@ const CastMatchCard = memo(function CastMatchCard({
   return (
     <div
       title={match.label}
-      className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#111822] px-3 py-2.5"
+      className="relative overflow-hidden rounded-lg border border-line bg-raised px-3 py-2.5"
     >
       {liveHome + liveAway > 0 && (
         <span
           key={`flash-${liveHome}-${liveAway}`}
-          className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/70 bg-amber-400/10"
+          className="pointer-events-none absolute inset-0 rounded-lg border border-amber-400/70 bg-amber-400/10"
           style={{
             opacity: 0,
             animation: 'mplCastCardFlash 1s ease-out 1',
@@ -291,7 +291,7 @@ const CastMatchCard = memo(function CastMatchCard({
         <div className="flex shrink-0 items-center gap-1">
           {phase === 'final' && match.penalties && (
             <span
-              className="rounded-md border border-sky-400/40 bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-sky-200"
+              className="rounded-md border border-slate-400/40 bg-slate-400/12 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-slate-200"
               style={{ animation: 'mplCastReveal 0.35s ease-out 1' }}
             >
               PK {match.penalties.home}–{match.penalties.away}
@@ -778,23 +778,23 @@ function UclMulticastPopupBoardInner({
   const boardContent = (
     <div
       id={boardId}
-      className={`overflow-hidden rounded-2xl border shadow-2xl ${
+      className={`overflow-hidden border ${
         inline
-          ? 'border-sky-400/45 bg-[#0b1426]'
-          : 'modal-panel flex w-full max-w-3xl flex-col border-sky-500/35 bg-[#0b1322]'
+          ? 'border-slate-400/45'
+          : 'modal-panel flex w-full max-w-3xl flex-col'
       }`}
     >
       {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line px-3.5 py-2.5 sm:px-4 sm:py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Star className="h-4 w-4 shrink-0 fill-current text-sky-300" />
+          <Star className="h-4 w-4 shrink-0 fill-current text-slate-200" />
           <h2 className="truncate font-display text-sm sm:text-base font-bold tracking-wide text-white">
             {cast.title}
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {soloControls?.statusPill && (
-            <span className="rounded-md border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-sky-200">
+            <span className="rounded-md border border-slate-400/35 bg-slate-400/12 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-slate-200">
               {soloControls.statusPill}
             </span>
           )}
@@ -804,7 +804,7 @@ function UclMulticastPopupBoardInner({
                 ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
                 : running
                   ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
-                  : 'border-slate-700 bg-slate-900/80 text-slate-500'
+                  : 'border-line-strong bg-panel/80 text-slate-500'
             }`}
           >
             <span
@@ -826,10 +826,10 @@ function UclMulticastPopupBoardInner({
           <span
             className={`min-w-[3.25rem] rounded-md border px-2 py-0.5 text-center font-display text-xs sm:text-sm font-bold tabular-nums ${
               phase === 'penalties'
-                ? 'border-sky-400/50 bg-sky-500/18 text-sky-200'
+                ? 'border-slate-400/50 bg-slate-400/18 text-slate-200'
                 : phase === 'etBreak' || phase === 'extra'
                   ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                  : 'border-slate-700 bg-[#0b1018] text-slate-100'
+                  : 'border-line-strong bg-canvas text-slate-100'
             }`}
           >
             {clockLabel}
@@ -841,7 +841,7 @@ function UclMulticastPopupBoardInner({
       {soloControls && !soloControls.hidePlaybackControls && (
         <div
           id="solo-ucl-cast-controls"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#080f1c] px-3.5 py-2 sm:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3.5 py-2 sm:px-4"
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -867,7 +867,7 @@ function UclMulticastPopupBoardInner({
               )}
             </button>
 
-            <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#0b1220] p-0.5 text-[10px]">
+            <div className="inline-flex items-center rounded-lg border border-line bg-panel p-0.5 text-[10px]">
               {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
                 const active = soloControls.speedMs === ms;
                 return (
@@ -877,7 +877,7 @@ function UclMulticastPopupBoardInner({
                     onClick={() => soloControls.onChangeSpeedMs(ms)}
                     className={`rounded-md px-2 py-1 font-bold tabular-nums transition-colors cursor-pointer touch-manipulation ${
                       active
-                        ? 'border border-sky-400/50 bg-sky-500/20 text-sky-100'
+                        ? 'border border-slate-400/50 bg-slate-400/20 text-slate-100'
                         : 'border border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
@@ -907,7 +907,7 @@ function UclMulticastPopupBoardInner({
                 type="button"
                 onClick={soloControls.onQuickSkip}
                 title="진행 중인 경기를 확정한 뒤 남은 라운드를 빠르게 스킵합니다"
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/25 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-400/40 bg-slate-400/15 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-slate-400/25 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <FastForward className="h-3 w-3" />
                 {soloControls.quickSkipLabel ?? '빠른 스킵'}
@@ -918,7 +918,7 @@ function UclMulticastPopupBoardInner({
               type="button"
               onClick={soloControls.onStopToDashboard}
               title="진행 중인 경기 결과를 확정하고 자동진행을 중단합니다"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#101826] px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:border-rose-500/45 hover:text-rose-200 cursor-pointer touch-manipulation whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:border-rose-500/45 hover:text-rose-200 cursor-pointer touch-manipulation whitespace-nowrap"
             >
               <Square className="h-2.5 w-2.5 fill-current" />
               {soloControls.stopLabel ?? '확정 후 중단'}
@@ -956,7 +956,7 @@ function UclMulticastPopupBoardInner({
       </div>
 
       {/* Ticker */}
-      <div className="flex shrink-0 items-center gap-2.5 border-t border-slate-800 bg-[#0b1018] px-3.5 py-2">
+      <div className="flex shrink-0 items-center gap-2.5 border-t border-line bg-canvas px-3.5 py-2">
         <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
           <Radio className="h-3 w-3" />
           속보
@@ -993,7 +993,7 @@ function UclMulticastPopupBoardInner({
 
   return (
     <div
-      className={`modal-backdrop fixed inset-0 ${backdropZClass} flex items-center justify-center bg-slate-950/88 p-3 sm:p-4`}
+      className={`modal-backdrop fixed inset-0 ${backdropZClass} flex items-center justify-center p-3 sm:p-4`}
     >
       <ModalBodyLock />
       {boardContent}

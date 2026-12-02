@@ -26,9 +26,9 @@ export function AchievementToast() {
         return (
           <div
             key={id}
-            className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-amber-400/50 bg-slate-950/95 p-3.5 shadow-2xl shadow-amber-900/30 backdrop-blur"
+            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-400/50 bg-canvas/95 p-3.5 shadow-2xl shadow-amber-900/30"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 shadow-inner">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 shadow-inner">
               <Trophy className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -56,7 +56,7 @@ export function AchievementToast() {
             <button
               type="button"
               onClick={() => dismissUnlockToast(id)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="modal-close"
               aria-label="닫기"
             >
               <X className="h-4 w-4" />

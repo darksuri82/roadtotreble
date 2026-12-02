@@ -26,7 +26,7 @@ export function ManagerCareerBanner({
 
   return (
     <div
-      className={`rounded-xl border border-slate-800 bg-[#0b1018] ${
+      className={`rounded-lg border border-line bg-canvas ${
         compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
       }`}
     >
@@ -66,7 +66,7 @@ export function ManagerCareerBanner({
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
                 cnt > 0
                   ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
-                  : 'border-slate-800 bg-[#111822] text-slate-500'
+                  : 'border-line bg-raised text-slate-500'
               }`}
             >
               <Trophy className="w-3 h-3" />
@@ -77,8 +77,8 @@ export function ManagerCareerBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalUclTitles > 0
-              ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
-              : 'border-slate-800 bg-[#111822] text-slate-500'
+              ? 'border-slate-400/45 bg-slate-400/15 text-slate-200'
+              : 'border-line bg-raised text-slate-500'
           }`}
         >
           ⭐ UCL {profile.totalUclTitles}
@@ -87,7 +87,7 @@ export function ManagerCareerBanner({
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalCupTitles > 0
               ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
-              : 'border-slate-800 bg-[#111822] text-slate-500'
+              : 'border-line bg-raised text-slate-500'
           }`}
         >
           🏆 컵 {profile.totalCupTitles}

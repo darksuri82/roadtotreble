@@ -545,7 +545,7 @@ export function StoryPixelSceneSvg({
   accentColor = '#10b981',
 }: StoryPixelSceneSvgProps) {
   return (
-    <div className="w-full overflow-hidden bg-[#060911]">
+    <div className="w-full overflow-hidden bg-canvas">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="pixel-crisp w-full h-auto block select-none"
@@ -564,11 +564,11 @@ export function StoryPixelSceneSvg({
 
       {/* Crisp HTML Nameplates Bar (replaces blurry SVG text inside crispEdges!) */}
       {characters.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-slate-800/90 bg-[#0b1018] px-2.5 py-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-line bg-canvas px-2.5 py-1.5">
           {characters.map((char, idx) => (
             <span
               key={`${char.name}-${idx}`}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#111822] px-2 py-0.5 text-[10.5px] font-bold text-slate-100 whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10.5px] font-bold text-slate-100 whitespace-nowrap"
             >
               <span
                 className="h-2 w-2 rounded-xs shrink-0"

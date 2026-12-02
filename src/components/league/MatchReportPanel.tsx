@@ -59,7 +59,7 @@ export function MatchReportPanel({
     .slice(0, 6);
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-[#111822] p-4 space-y-3.5">
+    <div className="rounded-lg border border-line bg-raised p-4 space-y-3.5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -78,7 +78,7 @@ export function MatchReportPanel({
             <button
               type="button"
               onClick={() => onOpenDetail(match)}
-              className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-sky-300 hover:border-sky-400/50 hover:text-sky-200 cursor-pointer"
+              className="rounded-md border border-line-strong bg-panel px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:border-slate-400/50 hover:text-slate-200 cursor-pointer"
             >
               상세 보기
             </button>
@@ -88,7 +88,7 @@ export function MatchReportPanel({
               outcome === 'WIN'
                 ? 'bg-emerald-500/15 text-emerald-300'
                 : outcome === 'DRAW'
-                  ? 'bg-slate-800 text-slate-300'
+                  ? 'bg-raised text-slate-300'
                   : 'bg-rose-500/15 text-rose-300'
             }`}
           >
@@ -98,7 +98,7 @@ export function MatchReportPanel({
       </div>
 
       {/* Scoreboard */}
-      <div className="grid grid-cols-3 items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-3">
+      <div className="grid grid-cols-3 items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-3">
         <div className="flex flex-col items-center text-center">
           <JerseySvg
             primaryColor={home.primaryColor}
@@ -163,27 +163,27 @@ export function MatchReportPanel({
 
       {/* Metrics Bar */}
       <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] tabular-nums">
-        <div className="rounded-lg bg-[#0b1018] p-2">
+        <div className="rounded-lg bg-canvas p-2">
           <div className="text-[10px] text-slate-500">점유율</div>
           <div className="font-display text-sm font-bold text-white">
             {match.homePossession}% : {100 - match.homePossession}%
           </div>
         </div>
-        <div className="rounded-lg bg-[#0b1018] p-2">
+        <div className="rounded-lg bg-canvas p-2">
           <div className="text-[10px] text-slate-500">xG</div>
           <div className="font-display text-sm font-bold text-emerald-300">
             {match.homeXg.toFixed(2)} : {match.awayXg.toFixed(2)}
           </div>
         </div>
-        <div className="rounded-lg bg-[#0b1018] p-2">
+        <div className="rounded-lg bg-canvas p-2">
           <div className="text-[10px] text-slate-500">슈팅</div>
           <div className="font-display text-sm font-bold text-white">
             {match.homeShots} : {match.awayShots}
           </div>
         </div>
-        <div className="rounded-lg bg-[#0b1018] p-2">
+        <div className="rounded-lg bg-canvas p-2">
           <div className="text-[10px] text-slate-500">유효슈팅</div>
-          <div className="font-display text-sm font-bold text-sky-300">
+          <div className="font-display text-sm font-bold text-slate-200">
             {match.homeShotsOnTarget} : {match.awayShotsOnTarget}
           </div>
         </div>
@@ -191,7 +191,7 @@ export function MatchReportPanel({
 
       {/* Scorers Summary */}
       {(homeGoalEvents.length > 0 || awayGoalEvents.length > 0) && (
-        <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#0b1018] p-2.5 text-[11px]">
+        <div className="grid grid-cols-2 gap-3 rounded-lg bg-canvas p-2.5 text-[11px]">
           <div className="space-y-1">
             {homeGoalEvents.map((ev, i) => (
               <div key={i} className="text-slate-200 flex items-center gap-1 flex-wrap">
@@ -266,7 +266,7 @@ export function MatchReportPanel({
       )}
 
       {/* Sub-tabs */}
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0b1018] p-1 text-xs">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1 text-xs">
         <button
           type="button"
           onClick={() => setSubTab('timeline')}
@@ -294,7 +294,7 @@ export function MatchReportPanel({
       </div>
 
       {subTab === 'timeline' ? (
-        <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl bg-[#0b1018] p-2.5 text-xs">
+        <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg bg-canvas p-2.5 text-xs">
           {match.events.map((ev, idx) => {
             const evClub = clubsById[ev.teamId];
             return (
@@ -349,7 +349,7 @@ export function MatchReportPanel({
                   className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1.5 border text-left ${
                     r.playerId === match.momPlayerId && r.teamId === USER_CLUB_ID
                       ? 'border-amber-400/50 bg-amber-500/10'
-                      : 'border-slate-800/80 bg-[#0b1018]'
+                      : 'border-line bg-canvas'
                   }`}
                 >
                   <div className="flex items-center gap-1 min-w-0">
@@ -400,7 +400,7 @@ export function MatchReportPanel({
               {oppRatings.map((r) => (
                 <div
                   key={`${r.teamId}-${r.playerId}`}
-                  className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-800/70 bg-[#0b1018] px-2 py-1.5 text-left"
+                  className="flex w-full items-center justify-between gap-1 rounded-lg border border-line bg-canvas px-2 py-1.5 text-left"
                 >
                   <div className="flex items-center gap-1 min-w-0">
                     {onSelectPlayer ? (

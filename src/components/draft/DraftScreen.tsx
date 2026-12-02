@@ -282,9 +282,9 @@ export function DraftScreen() {
   return (
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-2.5 sm:space-y-3.5">
       {/* Compact Manager Strip + ? Help Popovers */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0e141d] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 rounded-lg sm:rounded-lg border border-line bg-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2.5">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-          <div className="flex h-6 w-5 sm:h-7 sm:w-6 shrink-0 items-center justify-center rounded-md border border-slate-800 bg-[#090d14]">
+          <div className="flex h-6 w-5 sm:h-7 sm:w-6 shrink-0 items-center justify-center rounded-md border border-line bg-canvas">
             <PixelManagerAvatar
               avatar={state.manager.avatar}
               clubPrimaryColor={state.userClub.primaryColor}
@@ -335,12 +335,12 @@ export function DraftScreen() {
                   </span>
                 )}
                 {activeTrait.id === 'total_football' && (
-                  <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                  <span className="rounded border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                     3포지션+ 멀티
                   </span>
                 )}
                 {activeTrait.id === 'super_sub' && (
-                  <span className="rounded border border-pink-400/40 bg-pink-500/15 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
+                  <span className="rounded border border-slate-400/40 bg-slate-400/15 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                     STA 86+
                   </span>
                 )}
@@ -379,7 +379,7 @@ export function DraftScreen() {
       </div>
 
       {/* Compact Draft Progress Bar */}
-      <div className="rounded-xl sm:rounded-2xl border border-slate-800/90 bg-[#0e141d] px-3 py-2 sm:p-4">
+      <div className="rounded-lg sm:rounded-lg border border-line bg-panel px-3 py-2 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] sm:text-xs font-bold text-emerald-300 tabular-nums">
@@ -409,7 +409,7 @@ export function DraftScreen() {
               setPreviewCandidate(null);
               autoCompleteDraft();
             }}
-            className="inline-flex items-center gap-1 rounded-lg sm:rounded-xl border border-slate-700/80 bg-[#0a0f17] px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors cursor-pointer shrink-0 touch-manipulation"
+            className="inline-flex items-center gap-1 rounded-lg sm:rounded-lg border border-line-strong bg-canvas px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors cursor-pointer shrink-0 touch-manipulation"
           >
             <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             자동 완성
@@ -421,7 +421,7 @@ export function DraftScreen() {
             <span className="text-slate-400">{completedCount} / 16</span>
             <span className="font-semibold text-emerald-400">{progressPct}%</span>
           </div>
-          <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
+          <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-panel">
             <div
               className="h-full rounded-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${progressPct}%` }}
@@ -440,7 +440,7 @@ export function DraftScreen() {
       <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 lg:grid-cols-12 items-start">
         {/* Right/Top: Roulette & Candidates (7 cols) */}
         <div className="lg:col-span-7 flex flex-col gap-2 order-1 lg:order-2">
-          <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-[#111822] p-2 sm:p-2.5">
+          <div className="rounded-lg sm:rounded-lg border border-line bg-raised p-2 sm:p-2.5">
             <RouletteReelsView
               key={`${draft.currentSlotType}-${draft.currentSlotIndex}`}
               hasSpun={draft.hasSpun}
@@ -478,7 +478,7 @@ export function DraftScreen() {
 
           {/* Live Team Ratings Strip (reflects previewCandidate in real time) */}
           <div className="grid grid-cols-4 gap-1.5 tabular-nums">
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-raised p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">ATT</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.att || '-'}
@@ -498,7 +498,7 @@ export function DraftScreen() {
                   )}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-raised p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">MID</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.mid || '-'}
@@ -518,7 +518,7 @@ export function DraftScreen() {
                   )}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#111822] p-1.5 sm:py-2 text-center">
+            <div className="rounded-lg border border-line bg-raised p-1.5 sm:py-2 text-center">
               <div className="text-[10px] text-slate-400">DEF</div>
               <div className="font-display text-sm sm:text-base font-bold text-white">
                 {displayedRatings.def || '-'}
@@ -539,10 +539,10 @@ export function DraftScreen() {
               </div>
             </div>
             <div
-              className={`rounded-xl border p-1.5 sm:py-2 text-center ${
+              className={`rounded-lg border p-1.5 sm:py-2 text-center ${
                 previewCandidate
                   ? 'border-emerald-400/50 bg-emerald-950/20'
-                  : 'border-emerald-500/25 bg-[#111822]'
+                  : 'border-emerald-500/25 bg-raised'
               }`}
             >
               <div className="flex items-center justify-center gap-0.5 text-[10px] text-emerald-300">
@@ -586,7 +586,7 @@ export function DraftScreen() {
                     setPreviewSwaps([]);
                     setSelectedSlot(null);
                   }}
-                  className="rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+                  className="rounded-md border border-slate-400/40 bg-slate-400/15 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-400/25 cursor-pointer"
                 >
                   배치 원복
                 </button>
@@ -618,7 +618,7 @@ export function DraftScreen() {
                   }
                   className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
                     draft.hasSpun
-                      ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
+                      ? 'border-line-strong bg-panel/60 text-slate-500 cursor-not-allowed'
                       : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
                   }`}
                 >
@@ -658,7 +658,7 @@ export function DraftScreen() {
 
       {/* Mobile Sticky Confirm Bar when previewing a candidate */}
       {previewCandidate && (
-        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/60 bg-[#0b1518] px-3 py-2 shadow-2xl">
+        <div className="lg:hidden sticky bottom-2 z-30 flex items-center justify-between gap-2 rounded-lg border border-emerald-400/60 bg-panel px-3 py-2 shadow-2xl">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-xs font-extrabold text-white">
@@ -682,7 +682,7 @@ export function DraftScreen() {
             <button
               type="button"
               onClick={() => handleSelectPreviewCandidate(null)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-slate-300 cursor-pointer touch-manipulation"
+              className="rounded-lg border border-line-strong bg-panel px-2.5 py-1.5 text-[11px] font-bold text-slate-300 cursor-pointer touch-manipulation"
             >
               취소
             </button>

@@ -556,22 +556,22 @@ export function MpPostMatchManagerPopup({
   const speakerRow = outcome === 'LOSS' ? oppRow : myRow;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-3 sm:p-4">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <ModalBodyLock />
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-2xl border shadow-2xl ${
+        className={`modal-panel modal-panel--gold modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden border ${
           outcome === 'WIN'
-            ? 'border-amber-400/55 bg-gradient-to-b from-[#17160d] via-[#0e1520] to-[#0b1018] shadow-[0_0_32px_rgba(251,191,36,0.22)]'
+            ? 'border-amber-400/55 bg-gradient-to-b from-[#17160d] via-panel to-canvas shadow-[0_0_32px_rgba(251,191,36,0.22)]'
             : outcome === 'LOSS'
-              ? 'border-rose-500/50 bg-gradient-to-b from-[#211017] via-[#0e141e] to-[#0b1018] shadow-[0_0_32px_rgba(244,63,94,0.20)]'
-              : 'border-sky-400/45 bg-gradient-to-b from-[#0e1b29] via-[#0d141f] to-[#0b1018]'
+              ? 'border-rose-500/50 bg-gradient-to-b from-[#211017] via-panel to-canvas shadow-[0_0_32px_rgba(244,63,94,0.20)]'
+              : 'border-slate-400/45 bg-gradient-to-b from-raised via-panel to-canvas'
         }`}
       >
         {/* Top Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 z-10 rounded-lg border border-slate-700/80 bg-slate-900/90 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+          className="modal-close absolute top-3 right-3 z-10"
         >
           <X className="h-4 w-4" />
         </button>
@@ -580,12 +580,12 @@ export function MpPostMatchManagerPopup({
           {/* Header Badge & Scoreboard */}
           <div className="flex flex-col items-center text-center space-y-1.5">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-extrabold ${
                 outcome === 'WIN'
                   ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
                   : outcome === 'LOSS'
                     ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
-                    : 'border-sky-400/45 bg-sky-500/15 text-sky-300'
+                    : 'border-slate-400/45 bg-slate-400/15 text-slate-200'
               }`}
             >
               {outcome === 'WIN' ? (
@@ -607,7 +607,7 @@ export function MpPostMatchManagerPopup({
             </span>
 
             {/* Scoreboard Strip */}
-            <div className="mt-1 flex items-center justify-center gap-3 rounded-xl border border-slate-800/90 bg-slate-950/75 px-4 py-2">
+            <div className="mt-1 flex items-center justify-center gap-3 rounded-lg border border-line bg-canvas/75 px-4 py-2">
               <div className="flex items-center gap-1.5">
                 <JerseySvg
                   primaryColor={myRow.club_profile.primaryColor}
@@ -661,8 +661,8 @@ export function MpPostMatchManagerPopup({
 
           {/* Dual Custom Manager Stage: Winner Celebrating vs Loser Defeated Motion! */}
           {outcome === 'DRAW' ? (
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-800/90 bg-[#090e15] p-4">
-              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#101824] p-3">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-canvas p-4">
+              <div className="flex flex-col items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-raised p-3">
                 <PixelManagerAvatar
                   avatar={myRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={myRow.club_profile.primaryColor}
@@ -678,7 +678,7 @@ export function MpPostMatchManagerPopup({
                   {myRow.club_profile.name}
                 </div>
               </div>
-              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-sky-500/35 bg-[#101824] p-3">
+              <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-400/35 bg-raised p-3">
                 <PixelManagerAvatar
                   avatar={oppRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={oppRow.club_profile.primaryColor}
@@ -698,7 +698,7 @@ export function MpPostMatchManagerPopup({
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* Left: Winning Custom Manager Celebrating */}
-              <div className="relative flex flex-col items-center justify-between rounded-2xl border border-amber-400/50 bg-gradient-to-b from-amber-950/25 via-[#0e1622] to-[#090e15] p-3.5 shadow-[0_0_20px_rgba(251,191,36,0.16)]">
+              <div className="relative flex flex-col items-center justify-between rounded-lg border border-amber-400/50 bg-gradient-to-b from-amber-950/25 via-panel to-canvas p-3.5 shadow-[0_0_20px_rgba(251,191,36,0.16)]">
                 <div className="flex w-full items-center justify-between text-[10px] font-extrabold">
                   <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-amber-300">
                     🏆 WINNER · 승장
@@ -709,11 +709,11 @@ export function MpPostMatchManagerPopup({
                 </div>
 
                 {/* Celebration Stage with Confetti & Custom Posed Winner Avatar */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-amber-400/25 bg-[#0b121c]">
+                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-lg border border-amber-400/25 bg-panel">
                   {/* Pixel Confetti Dots */}
                   <span className="pointer-events-none absolute top-2 left-3 h-1.5 w-1.5 bg-amber-300" />
                   <span className="pointer-events-none absolute top-4 left-9 h-1.5 w-1.5 bg-emerald-400" />
-                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-sky-400" />
+                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-slate-200" />
                   <span className="pointer-events-none absolute top-5 right-10 h-1.5 w-1.5 bg-rose-400" />
                   <span className="pointer-events-none absolute bottom-4 left-5 h-1.5 w-1.5 bg-amber-400" />
                   <span className="pointer-events-none absolute bottom-3 right-6 h-1.5 w-1.5 bg-emerald-300" />
@@ -748,7 +748,7 @@ export function MpPostMatchManagerPopup({
               </div>
 
               {/* Right: Losing Custom Manager in Defeated Motion (엎드려 땅치기 / 오열 / 영혼가출 / OTL) */}
-              <div className="relative flex flex-col items-center justify-between rounded-2xl border border-slate-700/80 bg-gradient-to-b from-slate-900/90 via-[#0b1018] to-[#080c12] p-3.5">
+              <div className="relative flex flex-col items-center justify-between rounded-lg border border-line-strong bg-gradient-to-b from-panel/90 via-canvas to-canvas p-3.5">
                 <div className="flex w-full items-center justify-between text-[10px] font-extrabold">
                   <span className="rounded bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 text-rose-300">
                     💦 LOSER · 패장
@@ -759,7 +759,7 @@ export function MpPostMatchManagerPopup({
                 </div>
 
                 {/* Defeated Custom Pixel Motion Stage */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-[#080c12]">
+                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-canvas">
                   <PixelDefeatedManagerMotionSvg
                     avatar={loserRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                     clubPrimaryColor={loserRow.club_profile.primaryColor}
@@ -792,12 +792,12 @@ export function MpPostMatchManagerPopup({
 
           {/* Single Random Dialogue Bubble (No manual reroll button) */}
           <div
-            className={`relative rounded-2xl border p-4 ${
+            className={`relative rounded-lg border p-4 ${
               outcome === 'WIN'
                 ? 'border-amber-400/35 bg-amber-950/15'
                 : outcome === 'LOSS'
                   ? 'border-rose-400/35 bg-rose-950/15'
-                  : 'border-sky-400/35 bg-sky-950/15'
+                  : 'border-slate-400/35 bg-raised/15'
             }`}
           >
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
@@ -807,7 +807,7 @@ export function MpPostMatchManagerPopup({
                     ? 'text-amber-300'
                     : outcome === 'LOSS'
                       ? 'text-rose-300'
-                      : 'text-sky-300'
+                      : 'text-slate-200'
                 }
               >
                 {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)
@@ -823,7 +823,7 @@ export function MpPostMatchManagerPopup({
                     ? 'text-amber-300'
                     : outcome === 'LOSS'
                       ? 'text-rose-300'
-                      : 'text-sky-300'
+                      : 'text-slate-200'
                 }`}
               />
               <p className="text-sm font-extrabold leading-relaxed text-white">
@@ -837,12 +837,12 @@ export function MpPostMatchManagerPopup({
             id="mp-close-postmatch-popup-btn"
             type="button"
             onClick={onClose}
-            className={`w-full rounded-xl py-3 text-sm font-extrabold transition cursor-pointer ${
+            className={`w-full rounded-lg py-3 text-sm font-extrabold transition cursor-pointer ${
               outcome === 'WIN'
                 ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                 : outcome === 'LOSS'
                   ? 'border border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
-                  : 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                  : 'bg-slate-200 text-slate-950 hover:bg-slate-200'
             }`}
           >
             {outcome === 'WIN'

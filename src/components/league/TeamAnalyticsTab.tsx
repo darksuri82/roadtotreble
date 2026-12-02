@@ -65,7 +65,7 @@ export function TeamAnalyticsTab({
     <div className="space-y-5">
       {/* Top KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4">
+        <div className="rounded-lg border border-line bg-raised p-4">
           {t.competitionScope === 'combined' ? (
             <>
               <div className="text-[11px] text-slate-400">
@@ -136,7 +136,7 @@ export function TeamAnalyticsTab({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4">
+        <div className="rounded-lg border border-line bg-raised p-4">
           <div className="text-[11px] text-slate-400">득점 · 실점 · 득실</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-display text-2xl font-bold text-white">
@@ -151,11 +151,11 @@ export function TeamAnalyticsTab({
             </span>
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
-            클린시트 <strong className="text-sky-300">{t.cleanSheets}회</strong>
+            클린시트 <strong className="text-slate-200">{t.cleanSheets}회</strong>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4">
+        <div className="rounded-lg border border-line bg-raised p-4">
           <div className="flex items-center gap-1 text-[11px] text-slate-400">
             <Target className="w-3.5 h-3.5 text-emerald-400" />
             누적 xG vs 실제 득점
@@ -178,13 +178,13 @@ export function TeamAnalyticsTab({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4">
+        <div className="rounded-lg border border-line bg-raised p-4">
           <div className="flex items-center gap-1 text-[11px] text-slate-400">
-            <Shield className="w-3.5 h-3.5 text-sky-400" />
+            <Shield className="w-3.5 h-3.5 text-slate-300" />
             누적 xGA vs 실제 실점
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold text-sky-300">
+            <span className="font-display text-2xl font-bold text-slate-200">
               {t.totalXga.toFixed(1)}
             </span>
             <span className="text-xs text-slate-400">→ {t.goalsAgainst}실점</span>
@@ -204,9 +204,9 @@ export function TeamAnalyticsTab({
 
       {/* Home/Away Splits + Averages + Streaks & Biggest Win */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 tabular-nums">
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4 space-y-2.5">
+        <div className="rounded-lg border border-line bg-raised p-4 space-y-2.5">
           <div className="text-xs font-bold text-slate-300">홈 vs 원정 성적</div>
-          <div className="flex items-center justify-between rounded-lg bg-[#0b1018] px-3 py-2 text-xs">
+          <div className="flex items-center justify-between rounded-lg bg-canvas px-3 py-2 text-xs">
             <span className="font-semibold text-emerald-300">홈 ({t.homeRecord.played}경기)</span>
             <span className="font-bold text-white">
               {t.homeRecord.won}승 {t.homeRecord.drawn}무 {t.homeRecord.lost}패
@@ -215,8 +215,8 @@ export function TeamAnalyticsTab({
               {t.homeRecord.gf}:{t.homeRecord.ga}
             </span>
           </div>
-          <div className="flex items-center justify-between rounded-lg bg-[#0b1018] px-3 py-2 text-xs">
-            <span className="font-semibold text-sky-300">원정 ({t.awayRecord.played}경기)</span>
+          <div className="flex items-center justify-between rounded-lg bg-canvas px-3 py-2 text-xs">
+            <span className="font-semibold text-slate-200">원정 ({t.awayRecord.played}경기)</span>
             <span className="font-bold text-white">
               {t.awayRecord.won}승 {t.awayRecord.drawn}무 {t.awayRecord.lost}패
             </span>
@@ -226,53 +226,53 @@ export function TeamAnalyticsTab({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4 space-y-2.5">
+        <div className="rounded-lg border border-line bg-raised p-4 space-y-2.5">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
             경기당 평균 지표
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-[#0b1018] p-2.5">
+            <div className="rounded-lg bg-canvas p-2.5">
               <div className="text-[10px] text-slate-500">평균 점유율</div>
               <div className="font-display text-lg font-bold text-white">
                 {t.avgPossession.toFixed(1)}%
               </div>
             </div>
-            <div className="rounded-lg bg-[#0b1018] p-2.5">
+            <div className="rounded-lg bg-canvas p-2.5">
               <div className="text-[10px] text-slate-500">경기당 슈팅</div>
               <div className="font-display text-lg font-bold text-white">
                 {t.avgShots.toFixed(1)}
               </div>
             </div>
-            <div className="rounded-lg bg-[#0b1018] p-2.5">
+            <div className="rounded-lg bg-canvas p-2.5">
               <div className="text-[10px] text-slate-500">유효슈팅</div>
-              <div className="font-display text-lg font-bold text-sky-300">
+              <div className="font-display text-lg font-bold text-slate-200">
                 {t.avgShotsOnTarget.toFixed(1)}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111822] p-4 space-y-2.5">
+        <div className="rounded-lg border border-line bg-raised p-4 space-y-2.5">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300">
             <Flame className="w-3.5 h-3.5 text-amber-400" />
             연속 기록 &amp; 최다 점수차 승리
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
-            <div className="rounded-lg bg-[#0b1018] p-2">
+            <div className="rounded-lg bg-canvas p-2">
               <div className="text-[10px] text-slate-500">최다 연승</div>
               <div className="font-display text-lg font-bold text-emerald-300">
                 {t.maxWinStreak}연승
               </div>
             </div>
-            <div className="rounded-lg bg-[#0b1018] p-2">
+            <div className="rounded-lg bg-canvas p-2">
               <div className="text-[10px] text-slate-500">최다 무패</div>
               <div className="font-display text-lg font-bold text-amber-300">
                 {t.maxUnbeatenStreak}경기
               </div>
             </div>
           </div>
-          <div className="rounded-lg bg-[#0b1018] px-3 py-1.5 text-[11px] text-slate-300 flex items-center justify-between">
+          <div className="rounded-lg bg-canvas px-3 py-1.5 text-[11px] text-slate-300 flex items-center justify-between">
             <span className="text-slate-500">최다 승차</span>
             {t.biggestWin ? (
               <span className="font-bold text-white">
@@ -288,7 +288,7 @@ export function TeamAnalyticsTab({
       </div>
 
       {/* Sortable 16-Player Detailed Squad Analytics Table */}
-      <div className="rounded-2xl border border-slate-800 bg-[#111822] p-4 space-y-3">
+      <div className="rounded-lg border border-line bg-raised p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-extrabold text-white">
@@ -304,10 +304,10 @@ export function TeamAnalyticsTab({
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1018]">
+        <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
           <table className="w-full text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <tr className="border-b border-line text-[11px] text-slate-400">
                 <th className="py-2.5 px-3">선수</th>
                 <th className="py-2.5 px-2 text-center">주 출전 포지션</th>
                 <th className="py-2.5 px-2 text-center">
@@ -357,11 +357,11 @@ export function TeamAnalyticsTab({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-line">
               {sortedSquad.map((row) => (
                 <tr
                   key={row.playerId}
-                  className="hover:bg-slate-800/30"
+                  className="hover:bg-hover/30"
                 >
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-1.5">
@@ -401,7 +401,7 @@ export function TeamAnalyticsTab({
                     </div>
                   </td>
                   <td className="py-2.5 px-2 text-center">
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                    <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                       {row.primaryDeployedPosition}
                     </span>
                   </td>
@@ -417,7 +417,7 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-bold text-white">
                     {row.goals}
                   </td>
-                  <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
+                  <td className="py-2.5 px-2 text-center font-semibold text-slate-200">
                     {row.assists}
                   </td>
                   <td className="py-2.5 px-2 text-center font-bold text-emerald-300">

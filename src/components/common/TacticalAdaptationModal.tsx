@@ -36,7 +36,7 @@ function PixelTacticalScoutBanner({
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
   return (
-    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-slate-800 bg-[#080d16]">
+    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-line bg-canvas">
       {/* High-density 360x136 Crisp Pixel-Art Video Analysis / Tactical War Room SVG */}
       <svg
         viewBox="0 0 360 136"
@@ -133,7 +133,7 @@ function PixelTacticalScoutBanner({
       </svg>
 
       {/* Bottom dark gradient for crisp readability */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1018] via-transparent to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-transparent to-black/35" />
 
       {/* Pixel Manager Avatar standing in the tactical analysis room */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex flex-col items-center">
@@ -152,10 +152,10 @@ function PixelTacticalScoutBanner({
       {/* Top-Left Scene Chip */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black backdrop-blur-sm ${
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
             isDanger
-              ? 'border-rose-400/45 bg-slate-950/85 text-rose-200'
-              : 'border-amber-400/45 bg-slate-950/85 text-amber-200'
+              ? 'border-rose-400/45 bg-canvas/85 text-rose-200'
+              : 'border-amber-400/45 bg-canvas/85 text-amber-200'
           }`}
         >
           {isDanger ? (
@@ -169,11 +169,11 @@ function PixelTacticalScoutBanner({
 
       {/* Bottom-Right Formation & Manager Tag */}
       <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
-        <span className="rounded border border-slate-700/80 bg-slate-950/85 px-1.5 py-0.5 font-mono text-slate-200">
+        <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 font-mono text-slate-200">
           {formation}
         </span>
         {managerName && (
-          <span className="rounded border border-slate-700/80 bg-slate-950/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
+          <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
             {managerName}
           </span>
         )}
@@ -224,11 +224,11 @@ export function TacticalAdaptationModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/88 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4"
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl border ${accentBorder} bg-[#0b1018] overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col border ${accentBorder} overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Scouting Room Banner */}
@@ -243,7 +243,7 @@ export function TacticalAdaptationModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="absolute top-2 right-2 rounded-lg bg-slate-950/75 border border-white/15 p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition cursor-pointer"
+            className="modal-close absolute top-2 right-2"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />
@@ -251,7 +251,7 @@ export function TacticalAdaptationModal({
         </div>
 
         {/* Header Title */}
-        <div className="shrink-0 border-b border-white/10 bg-[#111822] px-4 py-3">
+        <div className="shrink-0 border-b border-white/10 bg-raised px-4 py-3">
           <div className="flex items-center gap-1.5">
             <span
               className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${badgeStyle}`}
@@ -270,7 +270,7 @@ export function TacticalAdaptationModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Repeated pattern card */}
-          <div className="rounded-xl border border-white/10 bg-[#111822]/90 p-3 space-y-2.5">
+          <div className="rounded-lg border border-white/10 bg-raised/90 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
                 반복 패턴
@@ -293,7 +293,7 @@ export function TacticalAdaptationModal({
                   {alert.exposureScore} / 100
                 </span>
               </div>
-              <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div className="h-2.5 w-full rounded-full bg-raised overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${barStyle}`}
                   style={{ width: `${Math.min(100, alert.exposureScore)}%` }}
@@ -313,7 +313,7 @@ export function TacticalAdaptationModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-[#0b1018] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/10 bg-canvas px-4 py-3">
           <button
             type="button"
             onClick={onDismiss}

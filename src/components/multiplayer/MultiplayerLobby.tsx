@@ -165,18 +165,18 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={onCloseMultiplayer}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             타이틀로
           </button>
-          <span className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-400">
+          <span className="rounded-md border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-bold text-slate-400">
             MULTIPLAYER
           </span>
         </div>
 
-        <div className="rounded-2xl border border-amber-500/35 bg-[#0e1520] p-6 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-300">
+        <div className="rounded-lg border border-amber-500/35 bg-panel p-6 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300">
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="space-y-1">
@@ -191,7 +191,7 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={onCloseMultiplayer}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
           >
             싱글 플레이로 돌아가기
           </button>
@@ -211,13 +211,13 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={onCloseMultiplayer}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             타이틀로
           </button>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-extrabold text-sky-300">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/35 bg-slate-400/10 px-2.5 py-1 text-[11px] font-extrabold text-slate-200">
               <Users className="w-3.5 h-3.5" />
               멀티플레이 로비
             </span>
@@ -226,11 +226,11 @@ export function MultiplayerLobby({
 
         {/* Saved Reconnect Banner (if player refreshed while in a room) */}
         {savedReconnectCode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-950/20 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/20 px-4 py-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
               <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
               <span>진행 중이던 방이 있습니다</span>
-              <span className="rounded bg-slate-950/80 px-2 py-0.5 font-mono text-emerald-300">
+              <span className="rounded bg-canvas/80 px-2 py-0.5 font-mono text-emerald-300">
                 {savedReconnectCode}
               </span>
             </div>
@@ -246,16 +246,16 @@ export function MultiplayerLobby({
         )}
 
         {/* Mode Selector + Profile Bar */}
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 space-y-4">
+        <div className="rounded-lg border border-line bg-panel p-4 space-y-4">
           {/* Extensible Mode Switcher */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setSelectedMode('1v1_blind_draft')}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
                 selectedMode === '1v1_blind_draft'
                   ? 'border-emerald-500/50 bg-emerald-500/10 text-white'
-                  : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-700'
+                  : 'border-line bg-raised text-slate-400 hover:border-line-strong'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -278,14 +278,14 @@ export function MultiplayerLobby({
               id="mp-mode-league-btn"
               type="button"
               onClick={() => setSelectedMode('multi_league')}
-              className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
                 isLeagueMode
-                  ? 'border-sky-400/50 bg-sky-500/10 text-white'
-                  : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-700'
+                  ? 'border-slate-400/50 bg-slate-400/10 text-white'
+                  : 'border-line bg-raised text-slate-400 hover:border-line-strong'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Users className="w-4 h-4 text-sky-300 shrink-0" />
+                <Users className="w-4 h-4 text-slate-200 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-extrabold truncate">
                     멀티 리그
@@ -295,16 +295,16 @@ export function MultiplayerLobby({
                   </div>
                 </div>
               </div>
-              <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 shrink-0 whitespace-nowrap">
+              <span className="rounded bg-slate-400/20 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 shrink-0 whitespace-nowrap">
                 NEW
               </span>
             </button>
           </div>
 
           {/* Manager Profile Strip */}
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 rounded-xl border border-slate-800/80 bg-[#0b1018] px-3 sm:px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 rounded-lg border border-line bg-canvas px-3 sm:px-3.5 py-2.5">
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex h-10 w-9 items-center justify-center rounded-lg border border-slate-800 bg-[#111822]">
+              <div className="flex h-10 w-9 items-center justify-center rounded-lg border border-line bg-raised">
                 <PixelManagerAvatar
                   avatar={avatar}
                   clubPrimaryColor={clubProfile.primaryColor}
@@ -335,7 +335,7 @@ export function MultiplayerLobby({
                 value={nickname}
                 onChange={(e) => onChangeNickname(e.target.value)}
                 placeholder="감독 이름 입력"
-                className="w-full rounded-lg border border-slate-700 bg-[#111822] px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-500/60"
+                className="w-full rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-500/60"
               />
             </div>
 
@@ -343,7 +343,7 @@ export function MultiplayerLobby({
               id="mp-open-customizer-btn"
               type="button"
               onClick={() => setCustomizerOpen(true)}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Palette className="h-3.5 w-3.5" />
               감독 · 구단 커스텀
@@ -365,7 +365,7 @@ export function MultiplayerLobby({
         )}
 
         {errorMsg && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
+          <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
             {errorMsg}
           </div>
         )}
@@ -373,7 +373,7 @@ export function MultiplayerLobby({
         {/* Two Action Cards: Create vs Join */}
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
           {/* Create Room */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 flex flex-col justify-between gap-4">
+          <div className="rounded-lg border border-line bg-panel p-4 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
@@ -404,7 +404,7 @@ export function MultiplayerLobby({
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                           active
                             ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-                            : 'border-slate-800 bg-[#111822] text-slate-500 hover:text-slate-300'
+                            : 'border-line bg-raised text-slate-500 hover:text-slate-300'
                         }`}
                       >
                         {lg.shortLabel}
@@ -426,8 +426,8 @@ export function MultiplayerLobby({
                           onClick={() => setCreateLeagueId(lg.id)}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                             createLeagueId === lg.id
-                              ? 'border-sky-400/55 bg-sky-500/15 text-sky-200'
-                              : 'border-slate-800 bg-[#111822] text-slate-500 hover:text-slate-300'
+                              ? 'border-slate-400/55 bg-slate-400/15 text-slate-200'
+                              : 'border-line bg-raised text-slate-500 hover:text-slate-300'
                           }`}
                         >
                           {lg.shortLabel}
@@ -435,15 +435,15 @@ export function MultiplayerLobby({
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#0b1018] px-3 py-2">
+                  <div className="flex items-center justify-between rounded-lg border border-line bg-canvas px-3 py-2">
                     <span className="text-[11px] font-bold text-slate-300">챔피언스리그</span>
                     <button
                       type="button"
                       onClick={() => setCreateUcl((v) => !v)}
                       className={`rounded-md px-2.5 py-1 text-[10px] font-extrabold transition-colors cursor-pointer ${
                         createUcl
-                          ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
-                          : 'bg-slate-800 text-slate-400 border border-slate-700'
+                          ? 'bg-slate-400/20 text-slate-200 border border-slate-400/40'
+                          : 'bg-raised text-slate-400 border border-line-strong'
                       }`}
                     >
                       {createUcl ? 'ON' : 'OFF'}
@@ -451,7 +451,7 @@ export function MultiplayerLobby({
                   </div>
                 </>
               ) : (
-                <div className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#0b1018] px-3 py-2">
+                <div className="flex items-center justify-between rounded-lg border border-line bg-canvas px-3 py-2">
                   <span className="text-[11px] font-bold text-slate-300">
                     90분 동점 시 연장 · 승부차기
                   </span>
@@ -461,7 +461,7 @@ export function MultiplayerLobby({
                     className={`rounded-md px-2.5 py-1 text-[10px] font-extrabold transition-colors cursor-pointer ${
                       createKnockout
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-slate-800 text-slate-400 border border-slate-700'
+                        : 'bg-raised text-slate-400 border border-line-strong'
                     }`}
                   >
                     {createKnockout ? 'ON' : 'OFF'}
@@ -490,7 +490,7 @@ export function MultiplayerLobby({
                     : {}),
                 })
               }
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -502,11 +502,11 @@ export function MultiplayerLobby({
           </div>
 
           {/* Join by Code */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 flex flex-col justify-between gap-4">
+          <div className="rounded-lg border border-line bg-panel p-4 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-sky-400" />
+                  <Shield className="w-4 h-4 text-slate-300" />
                   초대 코드로 참가
                 </h3>
                 <span className="text-[10px] font-bold text-slate-400">
@@ -527,7 +527,7 @@ export function MultiplayerLobby({
                     }
                   }}
                   placeholder="예: A7K9M2"
-                  className="w-full rounded-xl border border-slate-700 bg-[#0b1018] px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase outline-none focus:border-sky-400/60"
+                  className="w-full rounded-lg border border-line-strong bg-canvas px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase outline-none focus:border-slate-400/60"
                 />
               </div>
             </div>
@@ -537,7 +537,7 @@ export function MultiplayerLobby({
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => onJoinRoom(joinCode)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/15 py-3 text-sm font-extrabold text-sky-200 hover:bg-sky-500/25 disabled:opacity-45 cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-400/45 bg-slate-400/15 py-3 text-sm font-extrabold text-slate-200 hover:bg-slate-400/25 disabled:opacity-45 cursor-pointer"
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -644,7 +644,7 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             방 나가기
@@ -666,7 +666,7 @@ export function MultiplayerLobby({
       )}
 
       {/* Invite Code & 1-Click Share Bar */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-lg border border-line bg-panel p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             초대 코드
@@ -680,7 +680,7 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={() => handleCopy('code', room.code)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer"
           >
             {copiedType === 'code' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -692,7 +692,7 @@ export function MultiplayerLobby({
           <button
             type="button"
             onClick={() => handleCopy('link', inviteUrl)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/45 bg-slate-400/15 px-3.5 py-2 text-xs font-extrabold text-slate-200 hover:bg-slate-400/25 cursor-pointer"
           >
             {copiedType === 'link' ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -705,7 +705,7 @@ export function MultiplayerLobby({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2.5 text-xs font-bold text-rose-200">
           {errorMsg}
         </div>
       )}
@@ -721,10 +721,10 @@ export function MultiplayerLobby({
           return (
             <div
               key={label}
-              className={`rounded-2xl border p-4 space-y-3 ${
+              className={`rounded-lg border p-4 space-y-3 ${
                 isMe
-                  ? 'border-emerald-500/40 bg-[#0e1722]'
-                  : 'border-slate-800/90 bg-[#0d131c]'
+                  ? 'border-emerald-500/40 bg-raised'
+                  : 'border-line bg-panel'
               }`}
             >
               <div className="flex items-center justify-between text-[11px]">
@@ -756,7 +756,7 @@ export function MultiplayerLobby({
               {player ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-11 w-10 items-center justify-center rounded-xl border border-slate-800 bg-[#111822] shrink-0">
+                    <div className="flex h-11 w-10 items-center justify-center rounded-lg border border-line bg-raised shrink-0">
                       <PixelManagerAvatar
                         avatar={player.avatar_json}
                         clubPrimaryColor={player.club_profile.primaryColor}
@@ -790,7 +790,7 @@ export function MultiplayerLobby({
                       className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold shrink-0 ${
                         player.is_ready
                           ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
-                          : 'border-slate-700 bg-slate-900 text-slate-400'
+                          : 'border-line-strong bg-panel text-slate-400'
                       }`}
                     >
                       {player.is_ready ? '준비 완료' : '대기 중'}
@@ -798,7 +798,7 @@ export function MultiplayerLobby({
                   )}
                 </div>
               ) : (
-                <div className="flex h-12 items-center justify-center rounded-xl border border-dashed border-slate-800 bg-[#090e15] text-xs font-bold text-slate-500">
+                <div className="flex h-12 items-center justify-center rounded-lg border border-dashed border-line bg-canvas text-xs font-bold text-slate-500">
                   초대 코드로 친구 참가 대기 중...
                 </div>
               )}
@@ -808,7 +808,7 @@ export function MultiplayerLobby({
       </div>
 
       {/* Room Settings (Host editable, Guest read-only) */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 space-y-3">
+      <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-extrabold text-white">경기 설정</span>
           <span className="text-[10px] font-bold text-slate-400">
@@ -831,7 +831,7 @@ export function MultiplayerLobby({
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                     active
                       ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-800 bg-[#111822] text-slate-500'
+                      : 'border-line bg-raised text-slate-500'
                   } ${isHost ? 'cursor-pointer hover:border-emerald-400/60' : 'cursor-default'}`}
                 >
                   {lg.shortLabel}
@@ -847,7 +847,7 @@ export function MultiplayerLobby({
             className={`rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
               room.settings.knockoutRules
                 ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
-                : 'border-slate-800 bg-[#111822] text-slate-400'
+                : 'border-line bg-raised text-slate-400'
             } ${isHost ? 'cursor-pointer' : 'cursor-default'}`}
           >
             동점 시 연장·PK: {room.settings.knockoutRules ? 'ON' : 'OFF'}
@@ -863,7 +863,7 @@ export function MultiplayerLobby({
             type="button"
             disabled={busy || !canStartDraft}
             onClick={onStartDraft}
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-45 cursor-pointer"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-45 cursor-pointer"
           >
             {busy ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -882,9 +882,9 @@ export function MultiplayerLobby({
             type="button"
             disabled={busy || !myPlayer}
             onClick={() => onToggleReady(!myPlayer?.is_ready)}
-            className={`inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-extrabold transition-colors cursor-pointer ${
+            className={`inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg px-6 py-3 text-sm font-extrabold transition-colors cursor-pointer ${
               myPlayer?.is_ready
-                ? 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                ? 'border border-line-strong bg-raised text-slate-200 hover:bg-hover'
                 : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
             }`}
           >

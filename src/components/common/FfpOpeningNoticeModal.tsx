@@ -57,7 +57,7 @@ function PixelFfpAuditBanner({
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
   return (
-    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-white/10 bg-[#080c14]">
+    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-white/10 bg-canvas">
       {/* Crisp Pixel-Art FFP Audit & Disciplinary Committee Room SVG */}
       <svg
         viewBox="0 0 160 68"
@@ -129,7 +129,7 @@ function PixelFfpAuditBanner({
       </svg>
 
       {/* Bottom dark fade */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d131c] via-transparent to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/35" />
 
       {/* User's own Manager Avatar looking flustered/shocked at the audit hearing */}
       <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex flex-col items-center">
@@ -148,7 +148,7 @@ function PixelFfpAuditBanner({
       {/* Top-Left Scene Chip */}
       <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black backdrop-blur-sm whitespace-nowrap ${
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${
             isTier2
               ? 'border-rose-400/55 bg-rose-950/85 text-rose-200'
               : 'border-amber-400/55 bg-amber-950/85 text-amber-200'
@@ -175,7 +175,7 @@ function PixelFfpAuditBanner({
           +{excessPct}% 초과
         </span>
         {managerName && (
-          <span className="rounded border border-white/15 bg-slate-950/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
+          <span className="rounded border border-white/15 bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
             {managerName}
           </span>
         )}
@@ -261,11 +261,11 @@ export function FfpOpeningNoticeModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
+      className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-3 sm:p-4"
       onClick={onDismiss}
     >
       <div
-        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col rounded-2xl ${accentBorder} bg-[#0d131c] overflow-hidden`}
+        className={`modal-panel flex w-full max-w-md max-h-[90dvh] flex-col ${accentBorder} overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pixel-Art Audit Committee Banner */}
@@ -280,7 +280,7 @@ export function FfpOpeningNoticeModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="absolute top-2 right-2 rounded-lg bg-slate-950/75 border border-white/15 p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition cursor-pointer"
+            className="modal-close absolute top-2 right-2"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />
@@ -288,7 +288,7 @@ export function FfpOpeningNoticeModal({
         </div>
 
         {/* Title Header */}
-        <div className="shrink-0 border-b border-white/10 bg-[#111822] px-4 py-3">
+        <div className="shrink-0 border-b border-white/10 bg-raised px-4 py-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${badgeStyle}`}
@@ -312,7 +312,7 @@ export function FfpOpeningNoticeModal({
         {/* Scrollable Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
           {/* Spend Summary Box */}
-          <div className="rounded-xl border border-white/10 bg-[#111822]/90 p-3 space-y-2 tabular-nums">
+          <div className="rounded-lg border border-white/10 bg-raised/90 p-3 space-y-2 tabular-nums">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400 font-semibold whitespace-nowrap">
                 스쿼드 총 지출 / 한도
@@ -350,7 +350,7 @@ export function FfpOpeningNoticeModal({
                   className={`rounded-lg border px-3 py-2 ${
                     item.severe
                       ? 'border-rose-500/35 bg-rose-950/25'
-                      : 'border-slate-800 bg-[#0b1018]'
+                      : 'border-line bg-canvas'
                   }`}
                 >
                   <div
@@ -374,7 +374,7 @@ export function FfpOpeningNoticeModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-[#0b1018] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-canvas px-4 py-3">
           <span className="text-[10.5px] text-slate-500 break-keep">
             상세 내용은 대시보드 상단 FFP 배지에서 언제든 확인할 수 있습니다.
           </span>

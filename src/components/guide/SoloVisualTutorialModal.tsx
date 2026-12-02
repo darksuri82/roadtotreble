@@ -68,7 +68,7 @@ interface TutorialStepSpec {
 
 function Step1Visual() {
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4">
       <svg
         viewBox="0 0 560 156"
         className="w-full h-auto"
@@ -134,11 +134,11 @@ function Step1Visual() {
 
 function Step2Visual() {
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4">
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
         {/* Real Pixel Manager Portrait + Traits */}
-        <div className="sm:col-span-6 rounded-xl border border-emerald-500/40 bg-[#0e1726] p-3 flex items-center gap-3">
-          <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-[#111824]">
+        <div className="sm:col-span-6 rounded-lg border border-emerald-500/40 bg-raised p-3 flex items-center gap-3">
+          <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-raised">
             <PixelManagerAvatar
               clubPrimaryColor="#10b981"
               clubSecondaryColor="#ecfdf5"
@@ -154,9 +154,9 @@ function Step2Visual() {
                 ★ 추천 전술
               </span>
             </div>
-            <div className="rounded-lg border border-sky-400/35 bg-sky-950/25 px-2 py-1 text-[10.5px] flex items-center justify-between">
+            <div className="rounded-lg border border-slate-400/35 bg-raised/25 px-2 py-1 text-[10.5px] flex items-center justify-between">
               <span className="font-bold text-white">빌드업·전술형 (8종)</span>
-              <span className="font-mono text-[9.5px] font-bold text-sky-300">1~11명 강화</span>
+              <span className="font-mono text-[9.5px] font-bold text-slate-200">1~11명 강화</span>
             </div>
             <div className="rounded-lg border border-amber-400/35 bg-amber-950/20 px-2 py-1 text-[10.5px] flex items-center justify-between">
               <span className="font-bold text-white">스페셜리스트 (6종)</span>
@@ -166,14 +166,14 @@ function Step2Visual() {
         </div>
 
         {/* Synergy Result Card */}
-        <div className="sm:col-span-6 rounded-xl border border-amber-400/40 bg-[#121926] p-3 space-y-2">
+        <div className="sm:col-span-6 rounded-lg border border-amber-400/40 bg-raised p-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] font-bold text-slate-300">감독 궁합 일치 선수</span>
             <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-300">
               +1 <span className="text-amber-300">★</span>
             </span>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#090f19] p-2 space-y-1 text-[10.5px]">
+          <div className="rounded-lg border border-line bg-canvas p-2 space-y-1 text-[10.5px]">
             <div className="flex items-center justify-between">
               <span className="text-slate-300">개인 감독 궁합</span>
               <span className="font-mono font-bold text-amber-300">전원 ★ +1 OVR</span>
@@ -184,7 +184,7 @@ function Step2Visual() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-300">2D 경기 스타일</span>
-              <span className="font-semibold text-sky-300">빌드업·압박 반영</span>
+              <span className="font-semibold text-slate-200">빌드업·압박 반영</span>
             </div>
           </div>
         </div>
@@ -202,9 +202,9 @@ function Step3Visual() {
   const sampleLeftTier1M = Math.max(0, DRAFT_BUDGET_CAP_M - sampleProjectedM);
   const sampleLeftTier2M = Math.max(0, tier2CapM - sampleProjectedM);
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4 space-y-3">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-3">
       {/* Real-Styled In-Game Draft Budget Slider Preview */}
-      <div className="rounded-xl border-2 border-sky-400/45 bg-gradient-to-r from-[#0e1b29] via-[#0e1622] to-[#0d1520] p-3 space-y-2">
+      <div className="rounded-lg border-2 border-slate-400/45 bg-gradient-to-r from-raised via-panel to-panel p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -212,7 +212,7 @@ function Step3Visual() {
             <span className="font-black text-white">
               €{sampleBaseM}M <span className="text-slate-400 font-bold">/ €{DRAFT_BUDGET_CAP_M}M</span>
             </span>
-            <span className="rounded border border-sky-400/55 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200 whitespace-nowrap">
+            <span className="rounded border border-slate-400/55 bg-slate-400/20 px-1.5 py-0.5 text-[10px] font-black text-slate-200 whitespace-nowrap">
               프리뷰 클래식 +€{LEGEND_FLAT_DRAFT_COST_M}M → €{sampleProjectedM}M
             </span>
           </div>
@@ -222,9 +222,9 @@ function Step3Visual() {
           </span>
         </div>
         {/* Track with base + sky preview segment + 100% amber & 115% rose markers */}
-        <div className="relative h-3 w-full rounded-full bg-slate-900 border border-slate-700/80 overflow-hidden">
+        <div className="relative h-3 w-full rounded-full bg-panel border border-line-strong overflow-hidden">
           <div
-            className="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-300"
+            className="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald-500 via-slate-200 to-emerald-300"
             style={{ width: '61%' }}
           />
           <div
@@ -245,7 +245,7 @@ function Step3Visual() {
             <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 font-bold text-amber-200 whitespace-nowrap">
               1차 경계(€{DRAFT_BUDGET_CAP_M}M): €{sampleLeftTier1M}M 남음
             </span>
-            <span className="rounded border border-slate-600/60 bg-slate-800/90 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+            <span className="rounded border border-slate-600/60 bg-raised/90 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
               2차 경계(€{tier2CapM}M): €{sampleLeftTier2M}M 남음
             </span>
           </div>
@@ -258,7 +258,7 @@ function Step3Visual() {
 
       {/* Bottom Compact Row: 3-Club Roulette + 4-Color Synergy Legend */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-        <div className="sm:col-span-5 rounded-xl border border-slate-800 bg-[#0d1420] p-2.5">
+        <div className="sm:col-span-5 rounded-lg border border-line bg-panel p-2.5">
           <div className="flex items-center justify-between text-[10px] font-bold text-slate-300 mb-1.5">
             <span className="inline-flex items-center gap-1">
               <Dices className="w-3.5 h-3.5 text-emerald-400" />
@@ -267,11 +267,11 @@ function Step3Visual() {
             <span className="text-amber-300">👑 2.5%</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 text-center">
-            <div className="rounded-lg border border-emerald-500/35 bg-[#121c2c] py-1.5 px-1">
+            <div className="rounded-lg border border-emerald-500/35 bg-raised py-1.5 px-1">
               <div className="text-[10px] font-extrabold text-white">구단 A</div>
               <div className="text-[8.5px] text-emerald-300">후보 3명</div>
             </div>
-            <div className="rounded-lg border border-emerald-500/35 bg-[#121c2c] py-1.5 px-1">
+            <div className="rounded-lg border border-emerald-500/35 bg-raised py-1.5 px-1">
               <div className="text-[10px] font-extrabold text-white">구단 B</div>
               <div className="text-[8.5px] text-emerald-300">후보 3명</div>
             </div>
@@ -281,7 +281,7 @@ function Step3Visual() {
             </div>
           </div>
         </div>
-        <div className="sm:col-span-7 rounded-xl border border-slate-800 bg-[#0b1815] p-2.5 flex flex-col justify-between">
+        <div className="sm:col-span-7 rounded-lg border border-line bg-raised p-2.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] font-bold">
             <span className="text-emerald-300">4색 시너지 연결선</span>
             <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 font-mono text-emerald-200">
@@ -294,7 +294,7 @@ function Step3Visual() {
               구단·전소속
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span className="h-1.5 w-3 rounded-full bg-sky-400" />
+              <span className="h-1.5 w-3 rounded-full bg-slate-200" />
               국적
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -314,9 +314,9 @@ function Step3Visual() {
 
 function Step4Visual() {
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4 space-y-2.5">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-2.5">
       {/* Real In-Game Tactical Room Exposure Strip Preview */}
-      <div className="rounded-xl border border-slate-800 bg-[#0c131d] p-3 space-y-2">
+      <div className="rounded-lg border border-line bg-panel p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded border border-rose-500/45 bg-rose-500/15 px-2 py-0.5 font-black text-rose-200 tabular-nums whitespace-nowrap">
@@ -345,17 +345,17 @@ function Step4Visual() {
 
         {/* 5-Zone & Live Progress Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#090e15] px-2.5 py-1.5 text-[9.5px] font-bold">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[9.5px] font-bold">
             <span className="text-slate-400 mr-1">5구역:</span>
             <span className="rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-300">중원 ▲</span>
             <span className="rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-300">측면 ▲</span>
-            <span className="rounded border border-slate-700 bg-slate-800/70 px-1.5 py-0.5 text-slate-300">전환 ▬</span>
+            <span className="rounded border border-line-strong bg-raised/70 px-1.5 py-0.5 text-slate-300">전환 ▬</span>
             <span className="rounded border border-rose-500/35 bg-rose-500/12 px-1.5 py-0.5 text-rose-300">압박 ▼</span>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#090e15] px-2.5 py-1.5 text-[10px]">
-            <span className="font-bold text-sky-300">라이브 자동진행</span>
+          <div className="flex items-center justify-between rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[10px]">
+            <span className="font-bold text-slate-200">라이브 자동진행</span>
             <span className="font-mono font-black text-white">MY 2 : 1 · 68&apos;</span>
-            <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">2D 난입</span>
+            <span className="rounded bg-slate-400/20 px-1.5 py-0.5 text-[9px] font-bold text-slate-200">2D 난입</span>
           </div>
         </div>
       </div>
@@ -366,21 +366,21 @@ function Step4Visual() {
 function Step5Visual() {
   const sampleCoach = STAFF_COACHES.sys_tactical_mastery;
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4">
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
         {/* Real Staff Coach Pixel Portrait Card */}
-        <div className="sm:col-span-6 rounded-xl border border-teal-500/40 bg-[#0d1620] p-3 flex flex-col justify-between gap-2">
+        <div className="sm:col-span-6 rounded-lg border border-slate-400/40 bg-panel p-3 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-teal-300">
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-slate-200">
               <UserCheck className="w-3.5 h-3.5" />
               2차 이적시장 수석 코치
             </span>
-            <span className="rounded bg-teal-500/15 border border-teal-400/35 px-1.5 py-0.5 text-[9.5px] font-black text-teal-200">
+            <span className="rounded bg-slate-400/15 border border-slate-400/35 px-1.5 py-0.5 text-[9.5px] font-black text-slate-200">
               12종 중 3명 추천
             </span>
           </div>
-          <div className="flex items-center gap-2.5 rounded-lg border border-slate-800 bg-[#090f17] p-2">
-            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#111824]">
+          <div className="flex items-center gap-2.5 rounded-lg border border-line bg-canvas p-2">
+            <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-raised">
               <PixelManagerAvatar
                 avatar={sampleCoach.avatar}
                 clubPrimaryColor={sampleCoach.clubPrimaryColor}
@@ -392,7 +392,7 @@ function Step5Visual() {
               <div className="text-xs font-black text-white truncate">
                 {sampleCoach.name}
               </div>
-              <div className="text-[10px] font-bold text-teal-300 truncate">
+              <div className="text-[10px] font-bold text-slate-200 truncate">
                 {sampleCoach.roleTitle}
               </div>
               <div className="text-[9.5px] text-slate-300 mt-0.5">
@@ -409,7 +409,7 @@ function Step5Visual() {
         </div>
 
         {/* Real Crimson Ember Awakened Player Card Preview */}
-        <div className="sm:col-span-6 rounded-xl border border-rose-500/35 bg-[#120d12] p-3 flex flex-col justify-between gap-2">
+        <div className="sm:col-span-6 rounded-lg border border-rose-500/35 bg-canvas p-3 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-200">
               <Flame className="w-3.5 h-3.5 text-orange-400" />
@@ -420,10 +420,10 @@ function Step5Visual() {
             </span>
           </div>
 
-          <div className="card-awakened-ember rounded-xl bg-[#10131d] px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="card-awakened-ember rounded-lg bg-panel px-3 py-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-black text-sky-300">
+                <span className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-black text-slate-200">
                   CM
                 </span>
                 <span className="text-xs font-black text-white truncate">
@@ -464,9 +464,9 @@ function Step5Visual() {
 
 function Step6Visual() {
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080d16] p-3.5 sm:p-4 space-y-2.5">
+    <div className="rounded-lg border border-line bg-canvas p-3.5 sm:p-4 space-y-2.5">
       {/* 3-Season Dynasty Progression Strip */}
-      <div className="rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-950/30 via-[#0d1420] to-emerald-950/20 p-3 space-y-2">
+      <div className="rounded-lg border border-amber-400/35 bg-gradient-to-r from-amber-950/30 via-panel to-emerald-950/20 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-200">
             <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -477,27 +477,27 @@ function Step6Visual() {
           </span>
         </div>
         <div className="grid grid-cols-4 gap-1.5 text-center text-[9.5px]">
-          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+          <div className="rounded-lg border border-line bg-canvas px-1.5 py-1.5">
             <div className="font-black text-emerald-300">1. 에이징</div>
             <div className="text-[8.5px] text-slate-400">성적 연동·꿈틀↑</div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+          <div className="rounded-lg border border-line bg-canvas px-1.5 py-1.5">
             <div className="font-black text-amber-300">2. 재정·코치</div>
             <div className="text-[8.5px] text-slate-400">유지비·클래식</div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
+          <div className="rounded-lg border border-line bg-canvas px-1.5 py-1.5">
             <div className="font-black text-cyan-300">3. 유스 콜업</div>
             <div className="text-[8.5px] text-slate-400">OVR 66~82</div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1.5">
-            <div className="font-black text-sky-300">4. 여름 이적</div>
+          <div className="rounded-lg border border-line bg-canvas px-1.5 py-1.5">
+            <div className="font-black text-slate-200">4. 여름 이적</div>
             <div className="text-[8.5px] text-slate-400">적응 1G·개막</div>
           </div>
         </div>
       </div>
 
       {/* Header Guide & ? Button Reminder */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0d1420] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
         <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-200">
           <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>궁금할 땐 화면 곳곳의 ? 버튼을 탭하세요</span>
@@ -507,7 +507,7 @@ function Step6Visual() {
             <BookOpen className="w-3 h-3" />
             가이드북
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/60 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+          <span className="inline-flex items-center gap-1 rounded-md border border-slate-400/60 bg-slate-400/15 px-2 py-0.5 text-[10px] font-bold text-slate-200">
             <HelpCircle className="w-3 h-3" />
             ? 도움말
           </span>
@@ -657,7 +657,7 @@ export function SoloVisualTutorialModal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center bg-slate-950/85 p-3 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center p-3 sm:p-5"
       onClick={() => finishAndExit(mode === 'onboarding')}
     >
       <div
@@ -667,10 +667,10 @@ export function SoloVisualTutorialModal({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0e1522] shadow-2xl break-keep"
+        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border break-keep"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#090e16] px-4 sm:px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-4 sm:px-5 py-3">
           <div className="flex items-center gap-2 min-w-0">
             <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300 whitespace-nowrap">
               {stepIndex + 1} / {TUTORIAL_STEPS.length}
@@ -685,7 +685,7 @@ export function SoloVisualTutorialModal({
               <button
                 type="button"
                 onClick={() => finishAndExit(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <SkipForward className="w-3 h-3 shrink-0" />
                 바로 시작
@@ -695,7 +695,7 @@ export function SoloVisualTutorialModal({
               type="button"
               onClick={() => finishAndExit(mode === 'onboarding')}
               aria-label="튜토리얼 닫기"
-              className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              className="modal-close"
             >
               <X className="w-4 h-4" />
             </button>
@@ -703,7 +703,7 @@ export function SoloVisualTutorialModal({
         </div>
 
         {/* Clickable 6-Step Indicator Bar */}
-        <div className="shrink-0 border-b border-slate-800/80 bg-[#0a1019] px-3 sm:px-5 py-2">
+        <div className="shrink-0 border-b border-line bg-canvas px-3 sm:px-5 py-2">
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
             {TUTORIAL_STEPS.map((st, idx) => {
               const active = idx === stepIndex;
@@ -717,8 +717,8 @@ export function SoloVisualTutorialModal({
                     active
                       ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
                       : passed
-                        ? 'border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white'
-                        : 'border-transparent bg-slate-950/60 text-slate-500 hover:text-slate-300'
+                        ? 'border-line bg-panel/70 text-slate-300 hover:text-white'
+                        : 'border-transparent bg-canvas/60 text-slate-500 hover:text-slate-300'
                   }`}
                 >
                   {st.shortLabel}
@@ -738,7 +738,7 @@ export function SoloVisualTutorialModal({
 
           {current.visual}
 
-          <ul className="space-y-1.5 rounded-xl border border-slate-800/80 bg-[#0a1018] p-3.5 text-xs leading-relaxed text-slate-300">
+          <ul className="space-y-1.5 rounded-lg border border-line bg-canvas p-3.5 text-xs leading-relaxed text-slate-300">
             {current.bullets.map((line, i) => (
               <li key={i} className="flex items-start gap-2">
                 <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
@@ -749,7 +749,7 @@ export function SoloVisualTutorialModal({
         </div>
 
         {/* Footer Controls */}
-        <div className="shrink-0 border-t border-slate-800 bg-[#090e16] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="shrink-0 border-t border-line bg-canvas px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer select-none">
             <button
               type="button"
@@ -759,7 +759,7 @@ export function SoloVisualTutorialModal({
               className={`flex h-4 w-4 items-center justify-center rounded border transition-colors cursor-pointer ${
                 dontShowAgain
                   ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                  : 'border-slate-600 bg-slate-900 text-transparent'
+                  : 'border-slate-600 bg-panel text-transparent'
               }`}
             >
               <Check className="w-3 h-3 stroke-[3]" />
@@ -775,7 +775,7 @@ export function SoloVisualTutorialModal({
                   finishAndExit(false);
                   openSystemGuide('budget');
                 }}
-                className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:border-sky-400/50 hover:text-sky-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel px-3 py-2 text-xs font-bold text-slate-300 hover:border-slate-400/50 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 상세 가이드북
@@ -786,7 +786,7 @@ export function SoloVisualTutorialModal({
               type="button"
               disabled={isFirst}
               onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-panel px-3 py-2 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               이전
@@ -797,7 +797,7 @@ export function SoloVisualTutorialModal({
                 id="tutorial-start-career-btn"
                 type="button"
                 onClick={() => finishAndExit(mode === 'onboarding')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap shadow-md shadow-emerald-500/20"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap shadow-md shadow-emerald-500/20"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 {mode === 'onboarding' ? '시즌 시작하기' : '닫기'}
@@ -808,7 +808,7 @@ export function SoloVisualTutorialModal({
                 onClick={() =>
                   setStepIndex((i) => Math.min(TUTORIAL_STEPS.length - 1, i + 1))
                 }
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 transition-colors cursor-pointer whitespace-nowrap"
               >
                 다음
                 <ArrowRight className="w-3.5 h-3.5" />
