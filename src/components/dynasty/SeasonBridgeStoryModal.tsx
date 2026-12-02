@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type {
   DynastySeasonNumber,
   TrophyCabinetItem,
@@ -382,6 +383,8 @@ export function SeasonBridgeStoryModal({
     };
   }, [open, step]);
 
+  useModalEscape(onClose, open);
+
   if (!open) return null;
 
   const nextSeasonNum = (seasonNumber + 1) as DynastySeasonNumber;
@@ -395,7 +398,7 @@ export function SeasonBridgeStoryModal({
         role="dialog"
         aria-modal="true"
         aria-label={`시즌 ${seasonNumber} 종료 · 왕조 브릿지`}
-        className="modal-panel modal-panel--gold relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
+        className="modal-panel modal-panel--ceremony modal-panel--gold relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header on Step 2; Floating Close Button on Step 1 */}

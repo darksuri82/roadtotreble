@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { Club } from '../../types/league';
 import type { UclTeamEntry, UclTournamentState } from '../../types/ucl';
 import { JerseySvg } from '../common/JerseySvg';
@@ -25,6 +26,7 @@ export function UclLeaguePhaseStandingsModal({
   onClose,
 }: UclLeaguePhaseStandingsModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   const userRank =
     ucl.userLeaguePhaseRank ?? getUserRank(ucl.standings, USER_CLUB_ID);
   const userRow = ucl.standings.find((r) => r.teamId === USER_CLUB_ID);
@@ -54,8 +56,14 @@ export function UclLeaguePhaseStandingsModal({
           };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4">
-      <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="modal-header shrink-0 border-b-sky-500/30 bg-ucl sm:px-5">
           <div className="min-w-0">

@@ -10,7 +10,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import {
@@ -32,6 +32,7 @@ import { extractClubStintAsSeasonStats } from '../../engine/standingsEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
@@ -86,6 +87,20 @@ export function SquadManagerModal({
     player: Player;
     slotSubPosition?: SubPosition;
   } | null>(null);
+  const rightPanelRef = useRef<HTMLDivElement | null>(null);
+  const squadRightTabs: readonly RightPanelTab[] = state.season
+    ? ['training', 'stats']
+    : ['stats'];
+
+  const rightSwipeHandlers = useTabSwipeAndKeys({
+    tabs: squadRightTabs,
+    activeTab: rightTab,
+    onChangeTab: setRightTab,
+    enabled: Boolean(state.season) && !inspected,
+    isModal: !embedded,
+    containerRef: rightPanelRef,
+    onEscape: !embedded ? onClose : undefined,
+  });
 
   const editLocked = Boolean(liveAutoEdit && !liveAutoEdit.editing);
   const allStats = state.season?.allPlayerStats ?? {};
@@ -370,7 +385,11 @@ export function SquadManagerModal({
       </div>
 
       {/* Right: Switchable Squad Stats Table & Training Ground beside Live Formation */}
-      <div className="lg:col-span-7 space-y-2.5">
+      <div
+        ref={rightPanelRef}
+        {...rightSwipeHandlers}
+        className="lg:col-span-7 space-y-2.5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5">
             {state.season && (

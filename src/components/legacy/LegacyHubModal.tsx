@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Award,
@@ -38,6 +38,7 @@ import {
   resolveHofTeamStory,
 } from '../../engine/teamStoryEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   fetchWeeklyDailyRankings,
@@ -428,10 +429,54 @@ function LegacyHubModalContent({
   }, [selectedGlobal]);
 
   const isViewingDetail = Boolean(selectedEntry || selectedHistorical);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const legacyTabs = useMemo<readonly LegacyModalTab[]>(
+    () => ['hof', 'global_top15', 'dynasty_ranking', 'achievements'],
+    [],
+  );
+
+  const handleLegacyTabChange = useCallback((nextTab: LegacyModalTab) => {
+    setTab(nextTab);
+    setSelectedEntry(null);
+    setSelectedHistorical(null);
+    setSelectedGlobal(null);
+    setChallengeNotice(null);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, []);
+
+  const handleLegacyEscape = useCallback(() => {
+    if (selectedEntry || selectedHistorical || selectedGlobal) {
+      setSelectedEntry(null);
+      setSelectedHistorical(null);
+      setSelectedGlobal(null);
+      return;
+    }
+    setLegacyModalOpen(false);
+  }, [selectedEntry, selectedHistorical, selectedGlobal, setLegacyModalOpen]);
+
+  const swipeHandlers = useTabSwipeAndKeys({
+    tabs: legacyTabs,
+    activeTab: tab,
+    onChangeTab: handleLegacyTabChange,
+    enabled: !inspectedPlayer,
+    isModal: true,
+    containerRef: panelRef,
+    scrollContainerRef: scrollRef,
+    onEscape: handleLegacyEscape,
+  });
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="modal-panel flex w-full max-w-5xl max-h-[90dvh] flex-col overflow-hidden">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+      onClick={() => setLegacyModalOpen(false)}
+    >
+      <div
+        ref={panelRef}
+        {...swipeHandlers}
+        onClick={(e) => e.stopPropagation()}
+        className="modal-panel flex w-full max-w-5xl max-h-[90dvh] flex-col overflow-hidden"
+      >
         {/* Header */}
         <div className="flex shrink-0 flex-col gap-1 border-b border-line px-4 pt-3 md:flex-row md:items-end md:justify-between md:gap-4">
           <div className="flex items-center justify-between gap-2 min-w-0 md:pb-2.5">
@@ -559,7 +604,10 @@ function LegacyHubModalContent({
         </div>
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5">
+        <div
+          ref={scrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5"
+        >
           {tab === 'dynasty_ranking' && <DynastyRankingPanel />}
 
           {tab === 'hof' && !isViewingDetail && (

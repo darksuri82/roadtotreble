@@ -368,7 +368,7 @@ export function MpLeaguePodiumPopup({
     >
       <ModalBodyLock />
       <style>{PODIUM_KEYFRAMES}</style>
-      <div className="modal-panel modal-panel--gold flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
+      <div className="modal-panel modal-panel--ceremony modal-panel--gold flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
         <div className="modal-header sheen-sweep shrink-0">
           <h3 className="modal-title modal-title--gold">최종 시상식</h3>
           <button

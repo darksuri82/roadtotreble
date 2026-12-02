@@ -60,20 +60,27 @@ body {
   max-width: 100%;
 }
 
-/* ── Unified modal frame (every popup shares one dim / panel / shadow / entrance) ── */
+/* ── Unified modal frame: crisp 90ms opacity fade for everyday modals; restrained entrance for ceremony modals only ── */
 .modal-backdrop {
   overflow: hidden;
   overscroll-behavior: none;
   background-color: var(--modal-dim);
-  animation: rttDimIn 150ms ease-out;
+  animation: rttDimIn 90ms ease-out;
 }
 
 .modal-panel {
   max-height: 90dvh;
   touch-action: auto;
   border-radius: 0.75rem;
-  /* No fill-mode: transform is released after 180ms so nested fixed overlays keep the viewport as containing block */
-  animation: rttModalIn 180ms var(--ease-out-quint);
+  animation: rttModalFade 90ms ease-out;
+}
+
+/* Ceremony tier entrance (awakening, trophy celebration, finale, epilogue, season bridge):
+   No fill-mode so nested fixed overlays keep the viewport as containing block. */
+.modal-panel--ceremony,
+.modal-awakening-crimson,
+.modal-awakening-prism {
+  animation: rttCeremonyIn 220ms var(--ease-out-quint);
 }
 
 @media (min-width: 640px) {
@@ -95,10 +102,16 @@ body {
   }
 }
 
-@keyframes rttModalIn {
+@keyframes rttModalFade {
   from {
     opacity: 0;
-    transform: translateY(5px) scale(0.988);
+  }
+}
+
+@keyframes rttCeremonyIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.988);
   }
 }
 
@@ -945,6 +958,9 @@ textarea {
   .skeleton-line,
   .modal-backdrop,
   .modal-panel,
+  .modal-panel--ceremony,
+  .modal-awakening-crimson,
+  .modal-awakening-prism,
   .fade-up,
   .stagger-in > *,
   .scoreboard-score-pop,

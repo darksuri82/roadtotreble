@@ -5,6 +5,29 @@
 
 ---
 
+## v11.8.5 — 모바일·PC 전역 UX/레이아웃 편의성 고도화 (슬라이드 페이지네이션 · 탭 스와이프 · PC 화살표 키 · 팝업 애니메이션 다이어트 · UCL 특별 이적시장 수동 진입)
+
+> UX·레이아웃·모션 및 UCL 진입 이적시장 흐름 정비 패치입니다. `src/engine/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 1줄도 수정하지 않았으며, `GameContext.tsx`는 UCL 특별 이적시장 수동 진입/스킵 제어(`OPEN_UCL_SPECIAL_TRANSFER`, `SKIP_UCL_SPECIAL_TRANSFER`)만 최소 수정했습니다. 롤백 태그 `stable-before-ux-slide-anim-ucl` 생성 및 원격 푸시 완료.
+
+- **1. 공용 스와이프 & PC 키보드 화살표 내비게이션 훅 신설 (`src/hooks/useTabSwipeAndKeys.ts`, `PitchBoard.tsx`, `CupBracketView.tsx`, `UclBracketTree.tsx`)**:
+  - `evaluateHorizontalSwipe`: 세로 스크롤 중 오작동을 원천 차단하는 `|dx| >= 48px` AND `|dx| > |dy| * 1.6` 판정.
+  - `[data-no-swipe]`(`PitchBoard`, `CupBracketView`, `UclBracketTree`), 가로 스크롤 가능 컨테이너(`overflow-x-auto` 넘침 시), 입력창 포커스, 상위 `.modal-backdrop` 덮임 상태 자동 무시 + 최상위 모달 인식 `useModalEscape` 제공.
+- **2. 포메이션 & 감독 특성 선택 모바일 슬라이드 페이지 개편 (`FormationSelect.tsx`, `ManagerRouletteScreen.tsx`)**:
+  - `FormationSelect`: 모바일 2×2 컴팩트 그리드 3페이지(4/4/2) 슬라이드 + `< 1 / 3 >` 도트 인디케이터 + 터치 스와이프 + 하단 전용 1~2줄 강점/약점 요약 바, PC 2~3열 그리드 유지 + `←/→` 화살표 탐색.
+  - `ManagerRouletteScreen`: 모바일 2×3 6개씩 슬라이드(전체 3p · 빌드업 2p · 스페셜리스트 1p, 필터 변경 시 1p 리셋 · 랜덤 선택 시 해당 페이지 이동) + 하단 고정 궁합/CTA 바, PC 2~3열 그리드 + `←/→` 화살표 탐색.
+- **3. 팝업·핵심 멀티탭 스와이프 & PC 화살표 키 전수 적용**:
+  - `NewsFeedModal`(`주요 뉴스 ↔ 해축 커뮤` + 탭 전환 시 최상단 스크롤), `SystemGuideModal`(6탭), `TacticsGuideModal`(3탭 + 모바일 1줄 컴팩트 탭 바), `LegacyHubModal`(명전·일일/주간·왕조·업적), `WhatsNewModal`(5탭), `SeasonSummary`(결산 6~7탭), `SquadManagerModal` & `UclDashboard` 우측 패널(`훈련장 ↔ 목록/기록`, 피치 드래그 제외), `MatchDayTacticsRoom`(피치 뷰 3모드), `DynastyEpilogueModal` & `StoryIntroModal`(챕터 스와이프 + `←/→`) 전수 통일.
+- **4. 모바일·PC 전역 실용 레이아웃 보강 (`FormationSelect.tsx`, `ManagerRouletteScreen.tsx`, `LeagueSelect.tsx`, `TacticsGuideModal.tsx`, 주요 모달 13곳)**:
+  - 설정/리그 선택 모바일 하단 진행 CTA `sticky bottom-0` 고정, `LeagueSelect` PC `←/→` 리그 탐색, `TacticsGuideModal` 모바일 1줄 3열 탭 바, 누락 모달 13곳에 최상위 모달 인식 `ESC` 닫기 일괄 보강.
+- **5. 팝업 애니메이션 다이어트 (`src/index.css` & 전 모달)**:
+  - 일반·실무 팝업(`.modal-panel`)의 `scale`/`translateY` 튕김 및 `WhatsNewModal`/`OffseasonPlayerSaleModal`/`TransferMarketModal`/`SeasonDashboard`의 불필요한 `fade-up`/`stagger-in` 제거 → 즉각적인 **90ms 순수 opacity 페이드**(`rttModalFade`) 적용.
+  - 클라이맥스·축하 모달(`AwakeningCelebrationModal`, `AwakeningPremonitionModal`, `CupChampionModal`, `UclMilestoneModal`, `LeagueFinaleBannerModal`, `DynastyEpilogueModal`, `SeasonBridgeStoryModal`, `GlobalTop15CelebrationModal`, `MpLeaguePodiumPopup`)에만 `.modal-panel--ceremony` 절제된 등장(`rttCeremonyIn`)과 빛 스윕 선별 유지.
+- **6. 리그 종료 → UCL 진입 시 이적시장 자동 팝업 수정 (`GameContext.tsx`, `UclDashboard.tsx`, `v1185UxSlideAnimUclTransfer.test.ts`)**:
+  - `ENTER_UCL_MODE` 시 36팀 정규 UCL과 스토리 모드 16강 직행 모두 `ucl.stage = 'special_transfer'`에서 `transferMarket.isOpen`을 `false`로 유지해 자동 팝업 차단.
+  - `UclDashboard` 상단 배너 + 경기 탭 대기 카드에 `[특별 이적시장 열기]`(`OPEN_UCL_SPECIAL_TRANSFER`) 및 `[이적시장 건너뛰고 UCL 시작]`(`SKIP_UCL_SPECIAL_TRANSFER`) 버튼 배치. 회귀 테스트 `v1185UxSlideAnimUclTransfer.test.ts` 추가 및 기존 3개 테스트(`v1001`, `v1010`, `v32`) 정합 갱신.
+
+---
+
 ## v11.8.4 — 1-B-2 도트 일러스트 씬 대폭 확충(+23종) · 전 도트(14종) 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비
 
 > 도트 일러스트·상황별 씬 매핑·타이틀 타이포그래피 전용 패치입니다. 경기 엔진, 확률·성장·경제 수식, 세이브 포맷, 스토어 액션, Supabase 서비스는 1줄도 수정하지 않았으며, 구버전 세이브 및 공용 헬퍼(`getManagerAvatarRects`, `getPixelTrophyRects`)와 100% 하위 호환됩니다. 롤백 태그 `stable-before-pixel-1b2` 생성 및 원격 푸시 완료.

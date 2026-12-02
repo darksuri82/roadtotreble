@@ -2094,7 +2094,7 @@ export function SeasonDashboard() {
           >
             <ModalBodyLock />
             <div className="modal-panel modal-panel--gold modal-scroll w-full max-w-md p-5 space-y-4">
-              <div className="stagger-in flex items-center gap-3.5">
+              <div className="flex items-center gap-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center">
                   <PixelTrophySvg
                     variant={getDomesticCupTrophyVariant(season.leagueId)}

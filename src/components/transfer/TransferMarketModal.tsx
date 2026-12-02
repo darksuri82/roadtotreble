@@ -1555,7 +1555,7 @@ function TransferMarketModalInner({
       >
         {/* Big-Club Transfer Hijacking / Bosman Bidding War Banner */}
         {tm.pendingHijack && (
-          <div className="fade-up rounded-lg border border-rose-500/50 bg-rose-500/[0.06] px-3.5 sm:px-4 py-3.5 space-y-2.5">
+          <div className="rounded-lg border border-rose-500/50 bg-rose-500/[0.06] px-3.5 sm:px-4 py-3.5 space-y-2.5">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="hud-chip border-rose-500/50 bg-transparent font-black text-rose-200 whitespace-nowrap">
@@ -1618,7 +1618,7 @@ function TransferMarketModalInner({
         {/* Last Negotiation Result Banner */}
         {tm.lastOfferResult && activeTab !== 'tactics' && (
           <div
-            className={`fade-up rounded-lg border px-3.5 sm:px-4 py-3 space-y-1 ${
+            className={`rounded-lg border px-3.5 sm:px-4 py-3 space-y-1 ${
               tm.lastOfferResult.success
                 ? 'border-emerald-500/40 bg-emerald-500/[0.06] text-emerald-100'
                 : 'border-rose-500/40 bg-rose-500/[0.06] text-rose-100'

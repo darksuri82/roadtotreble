@@ -9,8 +9,9 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import type {
   CommunityBoardPost,
   CommunityBoardTag,
@@ -278,6 +279,8 @@ function buildFallbackHeroVisual(
   };
 }
 
+const NEWS_MODAL_TABS: readonly NewsModalTab[] = ['news', 'community'];
+
 export function NewsFeedPanel({
   feed,
   clubName,
@@ -285,6 +288,7 @@ export function NewsFeedPanel({
   clubPrimaryColor,
   clubSecondaryColor,
   onMarkRead,
+  onEscape,
   embedded = false,
 }: {
   feed: SeasonNewsFeedState | undefined;
@@ -293,16 +297,37 @@ export function NewsFeedPanel({
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
   onMarkRead?: () => void;
+  onEscape?: () => void;
   embedded?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<NewsModalTab>('news');
   const [expandedNewsIds, setExpandedNewsIds] = useState<Record<string, boolean>>({});
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (onMarkRead && (feed?.unreadCount ?? 0) > 0) {
       onMarkRead();
     }
   }, [feed?.unreadCount, onMarkRead]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
+
+  const swipeHandlers = useTabSwipeAndKeys({
+    tabs: NEWS_MODAL_TABS,
+    activeTab,
+    onChangeTab: setActiveTab,
+    isModal: !embedded,
+    keysEnabled: !embedded,
+    swipeEnabled: !embedded,
+    containerRef: panelRef,
+    scrollContainerRef: scrollRef,
+    onEscape: !embedded ? onEscape : undefined,
+  });
 
   const { headlineItem, otherNewsItems, communityPosts } = useMemo(() => {
     const rawItems = feed?.items ?? [];
@@ -361,6 +386,8 @@ export function NewsFeedPanel({
 
   return (
     <div
+      ref={panelRef}
+      {...swipeHandlers}
       className={
         embedded
           ? 'rounded-lg border border-line bg-panel overflow-hidden'
@@ -404,6 +431,7 @@ export function NewsFeedPanel({
 
       {/* Body */}
       <div
+        ref={scrollRef}
         className={
           embedded
             ? 'p-4 space-y-4 break-keep'
@@ -775,6 +803,7 @@ export function NewsFeedModal({
           clubPrimaryColor={clubPrimaryColor}
           clubSecondaryColor={clubSecondaryColor}
           onMarkRead={onMarkRead}
+          onEscape={onClose}
         />
       </div>
     </div>

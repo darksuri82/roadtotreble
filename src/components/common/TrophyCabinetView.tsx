@@ -1,6 +1,7 @@
 import { Award, Crown, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { DynastySeasonNumber, TrophyCabinetItem } from '../../types/dynasty';
 import type { LeagueId } from '../../types/league';
 import {
@@ -629,6 +630,7 @@ export function TrophyCabinetModal({
   currentSeasonNumber,
 }: TrophyCabinetModalProps) {
   useBodyScrollLock(open);
+  useModalEscape(onClose, open);
   if (!open) return null;
 
   return (

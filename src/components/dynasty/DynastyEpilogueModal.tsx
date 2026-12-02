@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DynastyEpilogueChapter,
   DynastyEpilogueChipTone,
 } from '../../engine/dynastyEpilogueEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
 import type { ManagerAvatarConfig } from '../../types/game';
 import { PixelDynastyEpilogueSvg } from './PixelDynastyEpilogueSvg';
 
@@ -63,20 +64,31 @@ export function DynastyEpilogueModal({
 }: DynastyEpilogueModalProps) {
   useBodyScrollLock(true);
   const [index, setIndex] = useState(0);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const total = chapters.length;
   const safeIndex = Math.min(index, Math.max(0, total - 1));
   const chapter = chapters[safeIndex];
   const isLast = safeIndex >= total - 1;
 
+  const goPrev = useCallback(() => {
+    setIndex((i) => Math.max(0, i - 1));
+  }, []);
+  const goNext = useCallback(() => {
+    setIndex((i) => Math.min(Math.max(0, total - 1), i + 1));
+  }, [total]);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight') setIndex((i) => Math.min(total - 1, i + 1));
-      else if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, total]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [safeIndex]);
+
+  const swipeHandlers = useSwipeAndArrowKeys({
+    isModal: true,
+    containerRef: panelRef,
+    onPrev: goPrev,
+    onNext: goNext,
+    onEscape: onClose,
+  });
 
   if (!chapter) return null;
 
@@ -86,10 +98,12 @@ export function DynastyEpilogueModal({
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        {...swipeHandlers}
         role="dialog"
         aria-modal="true"
         aria-label={`${clubName} 왕조 에필로그`}
-        className="modal-panel modal-panel--gold relative flex w-full max-w-xl max-h-[90dvh] flex-col overflow-hidden border"
+        className="modal-panel modal-panel--ceremony modal-panel--gold relative flex w-full max-w-xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header: epilogue label + chapter indicator */}
@@ -133,7 +147,10 @@ export function DynastyEpilogueModal({
         </div>
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y break-keep">
+        <div
+          ref={scrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y break-keep"
+        >
           <div className="mx-4 mt-4 overflow-hidden rounded-md border border-line-strong bg-canvas">
             <PixelDynastyEpilogueSvg
               key={chapter.id}

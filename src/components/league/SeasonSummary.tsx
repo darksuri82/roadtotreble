@@ -1,5 +1,6 @@
 import { CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { FORMATIONS } from '../../data/formations';
 import { compareScoreWithHistoricalTeams } from '../../data/historicalTeams';
 import { getStoryNoUclReason } from '../../data/story/storyRegistry';
@@ -267,6 +268,14 @@ export function SeasonSummary() {
     resetGame,
   } = useGame();
   const [mainTab, setMainTab] = useState<SummaryMainTab>('overview');
+  const summaryRef = useRef<HTMLDivElement | null>(null);
+  const summaryTabs = useMemo<readonly SummaryMainTab[]>(
+    () =>
+      state.storyMode
+        ? ['overview', 'my_team', 'league', 'cup', 'ucl', 'history']
+        : ['overview', 'my_team', 'league', 'cup', 'ucl', 'news', 'history'],
+    [state.storyMode],
+  );
   const [rankTab, setRankTab] = useState<AwardRankTab>('goals');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [summaryLeagueId, setSummaryLeagueId] = useState<LeagueId | null>(null);
@@ -291,6 +300,21 @@ export function SeasonSummary() {
   );
   const [bridgeStoryOpen, setBridgeStoryOpen] = useState(false);
   const season = state.season;
+
+  const summarySwipeHandlers = useTabSwipeAndKeys({
+    tabs: summaryTabs,
+    activeTab: mainTab,
+    onChangeTab: setMainTab,
+    enabled:
+      activeBlockingModal === null &&
+      !inspectedPlayer &&
+      !inspectedMatch &&
+      !inspectedTie &&
+      !inspectedClub &&
+      !trophyCabinetOpen &&
+      !bridgeStoryOpen,
+    containerRef: summaryRef,
+  });
   const currentSeasonNumber =
     season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1;
 
@@ -771,7 +795,11 @@ export function SeasonSummary() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
+    <div
+      ref={summaryRef}
+      {...summarySwipeHandlers}
+      className="mx-auto max-w-6xl px-4 py-6 space-y-5"
+    >
       {isStoryMode && <StorySummaryCard />}
       {/* Domestic Cup Victory Pixel Trophy Celebration (gated by single active blocking modal queue) */}
       {activeBlockingModal === 'cup_champion' && season.cup && (

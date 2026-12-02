@@ -15,6 +15,7 @@ import {
   generateOffseasonListingCashOffers,
 } from '../../engine/offseasonEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { OffseasonListingOffer } from '../../types/dynasty';
 import type { OtherLeagueSeasonState, UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
@@ -66,6 +67,7 @@ export function OffseasonPlayerSaleModal({
   useBodyScrollLock(open);
 
   const [phase, setPhase] = useState<ModalPhase>('table');
+  useModalEscape(onClose, open && phase !== 'waiting');
   const [activePlayer, setActivePlayer] = useState<Player | null>(null);
   const [waitProgressPct, setWaitProgressPct] = useState(0);
   const [offers, setOffers] = useState<OffseasonListingOffer[]>([]);
@@ -256,7 +258,7 @@ export function OffseasonPlayerSaleModal({
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-3.5">
           {saleBanner && (
-            <div className="fade-up flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] px-3 py-2 text-xs font-extrabold text-emerald-200 tabular-nums">
+            <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] px-3 py-2 text-xs font-extrabold text-emerald-200 tabular-nums">
               <Check className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="min-w-0 break-keep">{saleBanner}</span>
             </div>
@@ -420,7 +422,7 @@ export function OffseasonPlayerSaleModal({
                   </p>
                 </div>
               ) : (
-                <div className="stagger-in">
+                <div className="space-y-2.5">
                   <div className="hud-title text-xs tabular-nums">
                     공식 현금 오퍼 {offers.length}건 도착 (1곳 선택 시 즉시 매각)
                   </div>

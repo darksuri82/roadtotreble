@@ -12,14 +12,53 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.8.4';
+export const CURRENT_APP_VERSION = 'v11.8.5';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.8.5',
+    codename: '모바일·PC 전역 UX 편의성 고도화 — 슬라이드 페이지네이션 · 탭 스와이프 · 화살표 키 · 애니메이션 다이어트 · UCL 특별 이적시장 수동 진입',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '모바일에서 세로로 길게 늘어지던 포메이션·감독 특성 선택을 컴팩트 슬라이드 페이지로 개편하고, 전 화면·주요 멀티탭 팝업에 오작동 없는 좌/우 터치 스와이프와 PC 화살표(←/→)·ESC 키 내비게이션을 통일 적용했습니다. 일상·실무 팝업의 불필요한 튕김 애니메이션은 걷어내고, 리그 종료 후 UCL 진입 시 이적시장이 자동 팝업되던 흐름을 수동 진입으로 정비했습니다. 경기·경제·각성·세이브 코어 로직은 변경 없습니다.',
+    sections: [
+      {
+        category: '1. 모바일 포메이션·감독 특성 슬라이드 개편 & 공용 스와이프/키보드 훅 (`useTabSwipeAndKeys.ts`, `FormationSelect.tsx`, `ManagerRouletteScreen.tsx`)',
+        items: [
+          '**공용 스와이프·화살표 훅 신설 (`useTabSwipeAndKeys.ts`)**: 세로 스크롤 중 오작동을 차단하는 `|dx| >= 48px` AND `|dx| > |dy| * 1.6` 판정, 가로 스크롤 영역·`PitchBoard` 드래그(`[data-no-swipe]`) 제외, 입력창 포커스·상위 모달 덮임 충돌 방지 가드를 일괄 제공합니다.',
+          '**포메이션 선택 모바일 2×2 슬라이드 (`FormationSelect.tsx`)**: 10종을 한 화면에 4개씩(3페이지: 4/4/2) 배치하고 상·하단 `< 1 / 3 >` 도트 인디케이터 + 터치 스와이프 + 하단 전용 강점/약점 요약 바로 높이를 균등 정리했습니다. PC에서는 `←/→` 화살표 키로 포메이션을 빠르게 탐색할 수 있습니다.',
+          '**감독 특성 선택 모바일 2×3 슬라이드 (`ManagerRouletteScreen.tsx`)**: 14종을 6개씩 3페이지(전체 3p · 빌드업 2p · 스페셜리스트 1p)로 묶고 필터 변경 시 1페이지 자동 리셋, 랜덤 선택 시 해당 페이지 동기화, 하단 궁합/CTA 고정 바를 적용했습니다.',
+        ],
+      },
+      {
+        category: '2. 핵심 멀티탭 팝업·화면 스와이프 & PC 화살표 키 전환 + 전역 실용 UX 보강',
+        items: [
+          '**전수 적용 대상**: `NewsFeedModal`(주요 뉴스 ↔ 해축 커뮤 + 탭 전환 시 최상단 스크롤), `SystemGuideModal`(6탭), `TacticsGuideModal`(3탭 + 모바일 1줄 컴팩트 탭 바), `LegacyHubModal`(명전·일일/주간·왕조·업적), `WhatsNewModal`(업데이트 탭), `SeasonSummary`(결산 전체 탭), `SquadManagerModal`·`UclDashboard` 우측 패널(`훈련장 ↔ 목록/기록`, 피치 드래그 보호), `MatchDayTacticsRoom`(피치 뷰 3모드), `DynastyEpilogueModal`·`StoryIntroModal`(챕터 넘김) 전체를 단일 훅으로 통일했습니다.',
+          '**전역 실용 편의성 보강**: `FormationSelect`·`ManagerRouletteScreen`·`LeagueSelect` 모바일 하단 주요 진행 버튼 `sticky` 고정, `LeagueSelect` PC `←/→` 리그 탐색, 누락되어 있던 주요 팝업 13곳에 최상위 모달 인식 `ESC` 닫기를 일괄 보강했습니다.',
+        ],
+      },
+      {
+        category: '3. 팝업 애니메이션 다이어트 (`src/index.css` & 전 모달)',
+        items: [
+          '**일상·실무 팝업 즉각 반응화**: 선수 상세, 경기 상세, 구단 스쿼드, 이적시장, 뉴스·커뮤, 가이드북, 패치노트, 현금 매각 등 자주 여닫는 모달의 `scale`/`translateY` 튕김과 `fade-up`/`stagger-in`을 제거하고 체감 지연 없는 **90ms 순수 opacity 페이드**(`.modal-panel`)로 절제했습니다.',
+          '**클라이맥스 연출 선별 유지**: 포텐 각성(`AwakeningCelebrationModal`), 잠재력 꿈틀(`AwakeningPremonitionModal`), 우승·피날레(`CupChampionModal`, `UclMilestoneModal`, `LeagueFinaleBannerModal`, `GlobalTop15CelebrationModal`), 왕조 에필로그(`DynastyEpilogueModal`), 시즌 브릿지(`SeasonBridgeStoryModal`)에만 전용 `.modal-panel--ceremony` 무게감 있는 등장과 빛 스윕을 유지했습니다.',
+        ],
+      },
+      {
+        category: '4. 리그 종료 → UCL 진입 시 이적시장 자동 팝업 수정 (`GameContext.tsx`, `UclDashboard.tsx`)',
+        items: [
+          '**리그 결산 및 UCL 조 편성 선열람 보장**: 정규 리그 종료 후 결산(`SeasonSummary`)은 물론, `[챔피언스리그 진출]` 클릭(`ENTER_UCL_MODE`) 직후에도 `TransferMarketModal`이 강제로 덮어 열리지 않도록 `transferMarket.isOpen` 기본값을 `false`로 변경했습니다.',
+          '**수동 진입 & 즉시 건너뛰기 (`OPEN_UCL_SPECIAL_TRANSFER` / `SKIP_UCL_SPECIAL_TRANSFER`)**: `UclDashboard` 상단에 `[특별 이적시장 열기]`와 `[이적시장 건너뛰고 UCL 시작]` 버튼을 배치해 36팀 리그 페이즈와 스토리 모드 UCL 16강 직행 모두에서 소프트락 없이 원하는 시점에 진입·스킵할 수 있습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.8.4',
     codename: '1-B-2 도트 일러스트 씬 대폭 확충(+23종) · 전 도트(14종) 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '반복적으로 마주치던 뉴스·기자회견·라커룸·왕조 에필로그 도트 씬에 23종의 고유 신작 장면을 대폭 추가하고, 프로젝트 내 14개 도트 컴포넌트 전체를 1px 네이티브 crispEdges 정수 격자·Bayer 디더링·대비 윤곽선 가드로 통일했습니다. 타이틀 ROAD TO TREBLE 로고도 한 줄로 간결하고 포인트 있게 재정비했습니다. 게임 엔진·밸런스·세이브 구조는 변경 없습니다.',
     sections: [

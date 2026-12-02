@@ -1,9 +1,11 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { LEAGUES } from '../../engine/dataLoader';
 import { isFullFiveLeagueDraftPool } from '../../engine/legacyEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
+import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
@@ -16,6 +18,17 @@ const LEAGUE_POOL_OPTIONS: { id: LeagueId; label: string; clubsCount: number }[]
     clubsCount: l.clubs.length,
   }));
 
+const FORMATIONS_PER_MOBILE_PAGE = 4;
+const FORMATION_MOBILE_PAGE_COUNT = Math.ceil(
+  FORMATION_LIST.length / FORMATIONS_PER_MOBILE_PAGE,
+);
+
+function formatFormationTitle(id: string, compact = false): string {
+  if (id === '4-4-2-diamond') return compact ? '4-4-2 다이아' : '4-4-2 다이아몬드';
+  if (id === '3-5-2-dm') return '3-5-2 DM';
+  return id;
+}
+
 export function FormationSelect() {
   const {
     state,
@@ -25,15 +38,59 @@ export function FormationSelect() {
     proceedToManagerRoulette,
   } = useGame();
 
+  const formationSectionRef = useRef<HTMLElement | null>(null);
+  const [mobilePage, setMobilePage] = useState<number>(() => {
+    const idx = FORMATION_LIST.findIndex((f) => f.id === state.formation);
+    return idx >= 0 ? Math.floor(idx / FORMATIONS_PER_MOBILE_PAGE) : 0;
+  });
+
   const activeTrait = state.manager.traitId
     ? MANAGER_TRAITS[state.manager.traitId]
     : null;
 
+  const selectedFormation = FORMATIONS[state.formation] ?? FORMATION_LIST[0];
   const selectedLeagues = state.draftLeaguePool;
   const totalSelectedClubs = LEAGUE_POOL_OPTIONS.filter((l) =>
     selectedLeagues.includes(l.id),
   ).reduce((sum, l) => sum + l.clubsCount, 0);
   const canStart = selectedLeagues.length >= 1;
+
+  const visibleMobileFormations = FORMATION_LIST.slice(
+    mobilePage * FORMATIONS_PER_MOBILE_PAGE,
+    mobilePage * FORMATIONS_PER_MOBILE_PAGE + FORMATIONS_PER_MOBILE_PAGE,
+  );
+
+  const stepPrev = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setMobilePage((p) => Math.max(0, p - 1));
+      return;
+    }
+    const idx = FORMATION_LIST.findIndex((f) => f.id === state.formation);
+    if (idx > 0) {
+      const next = FORMATION_LIST[idx - 1];
+      changeFormation(next.id);
+      setMobilePage(Math.floor((idx - 1) / FORMATIONS_PER_MOBILE_PAGE));
+    }
+  }, [state.formation, changeFormation]);
+
+  const stepNext = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setMobilePage((p) => Math.min(FORMATION_MOBILE_PAGE_COUNT - 1, p + 1));
+      return;
+    }
+    const idx = FORMATION_LIST.findIndex((f) => f.id === state.formation);
+    if (idx >= 0 && idx < FORMATION_LIST.length - 1) {
+      const next = FORMATION_LIST[idx + 1];
+      changeFormation(next.id);
+      setMobilePage(Math.floor((idx + 1) / FORMATIONS_PER_MOBILE_PAGE));
+    }
+  }, [state.formation, changeFormation]);
+
+  const swipeHandlers = useSwipeAndArrowKeys({
+    containerRef: formationSectionRef,
+    onPrev: stepPrev,
+    onNext: stepNext,
+  });
 
   const handleToggleLeague = (id: LeagueId) => {
     if (selectedLeagues.includes(id)) {
@@ -186,7 +243,7 @@ export function FormationSelect() {
                     key={t.id}
                     type="button"
                     onClick={() => setDefaultTactic(t.id)}
-                    className={`w-full rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
+                    className={`w-full rounded-lg border p-2.5 sm:p-3 text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
                         ? 'border-emerald-500 bg-emerald-500/[0.07]'
                         : 'border-line bg-canvas hover:border-line-strong'
@@ -220,42 +277,231 @@ export function FormationSelect() {
           </section>
         </div>
 
-        {/* Right: 10 Formations Grid */}
-        <section className="lg:col-span-8 flex flex-col justify-between rounded-lg border border-line bg-panel p-4 sm:p-5">
+        {/* Right: 10 Formations Grid (Mobile 2x2 3-page slide / PC multi-column grid) */}
+        <section
+          ref={formationSectionRef}
+          {...swipeHandlers}
+          className="lg:col-span-8 flex flex-col justify-between rounded-lg border border-line bg-panel p-4 sm:p-5"
+        >
           <div>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="hud-title text-base">
-                  10종 포메이션 선택 (포백 4종 · 쓰리백 6종)
+            <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="hud-title text-sm sm:text-base truncate">
+                  10종 포메이션 선택 (포백 4 · 쓰리백 6)
                 </h2>
               </div>
-              <span className="text-xs text-slate-400 whitespace-nowrap">
-                선발 11명 + 벤치 5명 드래프트
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
+                  ←/→ 키 탐색 · 선발 11 + 벤치 5
+                </span>
+                {/* Mobile Top Compact Pager */}
+                <div className="flex sm:hidden items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={mobilePage === 0}
+                    onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
+                    aria-label="이전 포메이션 페이지"
+                    className="btn-ghost h-7 w-7 p-0"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="min-w-[34px] text-center font-mono text-[11px] font-bold text-slate-300 tabular-nums">
+                    {mobilePage + 1} / {FORMATION_MOBILE_PAGE_COUNT}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={mobilePage >= FORMATION_MOBILE_PAGE_COUNT - 1}
+                    onClick={() =>
+                      setMobilePage((p) =>
+                        Math.min(FORMATION_MOBILE_PAGE_COUNT - 1, p + 1),
+                      )
+                    }
+                    aria-label="다음 포메이션 페이지"
+                    className="btn-ghost h-7 w-7 p-0"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {/* Mobile: 2x2 Compact Paginated Grid (4 / 4 / 2) */}
+            <div className="sm:hidden space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                {visibleMobileFormations.map((fmt) => {
+                  const isSelected = state.formation === fmt.id;
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => changeFormation(fmt.id)}
+                      className={`flex flex-col rounded-lg border p-2 text-left transition-colors duration-150 cursor-pointer min-w-0 ${
+                        isSelected
+                          ? 'border-emerald-500 bg-emerald-500/[0.08]'
+                          : 'border-line bg-canvas hover:border-line-strong'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display text-sm font-bold text-white truncate">
+                          {formatFormationTitle(fmt.id, true)}
+                        </span>
+                        {isSelected && (
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-slate-950 shrink-0">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[9.5px] font-semibold text-emerald-300/90 truncate">
+                        {fmt.shortTag}
+                      </span>
+
+                      <div className="pitch-surface relative mt-1.5 aspect-[4/3.15] w-full overflow-hidden rounded-md border border-emerald-500/20">
+                        <svg
+                          viewBox="0 0 100 100"
+                          className="h-full w-full"
+                          aria-hidden="true"
+                        >
+                          <line
+                            x1="6"
+                            y1="50"
+                            x2="94"
+                            y2="50"
+                            stroke="rgba(255,255,255,0.15)"
+                            strokeWidth="1"
+                          />
+                          {FORMATIONS[fmt.id].links.map(([a, b]) => (
+                            <line
+                              key={`${a}-${b}`}
+                              x1={fmt.slots[a].x}
+                              y1={fmt.slots[a].y}
+                              x2={fmt.slots[b].x}
+                              y2={fmt.slots[b].y}
+                              stroke="rgba(52,211,153,0.28)"
+                              strokeWidth="0.9"
+                            />
+                          ))}
+                          {fmt.slots.map((s) => (
+                            <g key={s.index}>
+                              <circle
+                                cx={s.x}
+                                cy={s.y}
+                                r="4.2"
+                                fill={
+                                  s.position === 'GK'
+                                    ? '#f59e0b'
+                                    : isSelected
+                                      ? '#10b981'
+                                      : '#cbd5e1'
+                                }
+                              />
+                              <text
+                                x={s.x}
+                                y={s.y + 8.8}
+                                textAnchor="middle"
+                                fill="rgba(226,232,240,0.85)"
+                                fontSize="5.2"
+                                fontWeight="700"
+                              >
+                                {s.label}
+                              </text>
+                            </g>
+                          ))}
+                        </svg>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Mobile Bottom Slide Indicator */}
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <button
+                  type="button"
+                  disabled={mobilePage === 0}
+                  onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
+                  className="btn-ghost h-7 px-2 text-[11px]"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  이전
+                </button>
+                <div className="flex items-center gap-1.5" aria-label="포메이션 페이지">
+                  {Array.from({ length: FORMATION_MOBILE_PAGE_COUNT }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setMobilePage(i)}
+                      aria-label={`${i + 1}페이지`}
+                      aria-current={i === mobilePage ? 'page' : undefined}
+                      className={`h-1.5 rounded-full transition-all duration-150 cursor-pointer ${
+                        i === mobilePage
+                          ? 'w-5 bg-emerald-400'
+                          : 'w-2 bg-hover hover:bg-slate-500'
+                      }`}
+                    />
+                  ))}
+                  <span className="ml-1 font-mono text-[10px] text-slate-500 tabular-nums">
+                    스와이프
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={mobilePage >= FORMATION_MOBILE_PAGE_COUNT - 1}
+                  onClick={() =>
+                    setMobilePage((p) =>
+                      Math.min(FORMATION_MOBILE_PAGE_COUNT - 1, p + 1),
+                    )
+                  }
+                  className="btn-ghost h-7 px-2 text-[11px]"
+                >
+                  다음
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Dedicated Compact Selected Formation Summary Bar */}
+              <div className="rounded-md border border-emerald-500/35 bg-canvas px-3 py-2 space-y-0.5 break-keep">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-white">
+                    {formatFormationTitle(selectedFormation.id)}
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                    {selectedFormation.shortTag}
+                  </span>
+                </div>
+                <p className="text-[10.5px] leading-snug text-emerald-200/90">
+                  + {selectedFormation.strengthSummary}
+                </p>
+                <p className="text-[10.5px] leading-snug text-rose-300/85">
+                  - {selectedFormation.weaknessSummary}
+                </p>
+              </div>
+            </div>
+
+            {/* PC: All 10 Formations At-A-Glance Grid */}
+            <div className="hidden sm:grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {FORMATION_LIST.map((fmt) => {
                 const isSelected = state.formation === fmt.id;
                 return (
                   <button
                     key={fmt.id}
                     type="button"
-                    onClick={() => changeFormation(fmt.id)}
+                    onClick={() => {
+                      changeFormation(fmt.id);
+                      const idx = FORMATION_LIST.findIndex((f) => f.id === fmt.id);
+                      if (idx >= 0) {
+                        setMobilePage(Math.floor(idx / FORMATIONS_PER_MOBILE_PAGE));
+                      }
+                    }}
                     className={`flex flex-col rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                       isSelected
                         ? 'border-emerald-500 bg-emerald-500/[0.07]'
                         : 'border-line bg-canvas hover:border-line-strong'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="font-display text-lg font-bold text-white">
-                          {fmt.id === '4-4-2-diamond'
-                            ? '4-4-2 다이아몬드'
-                            : fmt.id === '3-5-2-dm'
-                              ? '3-5-2 DM'
-                              : fmt.id}
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="min-w-0 truncate">
+                        <span className="font-display text-base font-bold text-white">
+                          {formatFormationTitle(fmt.id)}
                         </span>
                         <span className="ml-1.5 text-[10px] font-semibold text-emerald-300">
                           {fmt.shortTag}
@@ -269,7 +515,7 @@ export function FormationSelect() {
                     </div>
 
                     {/* Mini Pitch */}
-                    <div className="pitch-surface relative my-2.5 aspect-[4/3.8] w-full overflow-hidden rounded-md border border-emerald-500/20">
+                    <div className="pitch-surface relative my-2 aspect-[4/3.35] w-full overflow-hidden rounded-md border border-emerald-500/20">
                       <svg
                         viewBox="0 0 100 100"
                         className="h-full w-full"
@@ -323,19 +569,21 @@ export function FormationSelect() {
                       </svg>
                     </div>
 
-                    <p className="text-[10px] leading-snug text-emerald-200/90 break-keep">
-                      + {fmt.strengthSummary}
-                    </p>
-                    <p className="mt-0.5 text-[10px] leading-snug text-rose-300/80 break-keep">
-                      - {fmt.weaknessSummary}
-                    </p>
+                    <div className="mt-auto space-y-0.5">
+                      <p className="text-[10px] leading-snug text-emerald-200/90 break-keep">
+                        + {fmt.strengthSummary}
+                      </p>
+                      <p className="text-[10px] leading-snug text-rose-300/80 break-keep">
+                        - {fmt.weaknessSummary}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-line pt-4">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-col gap-2 border-t border-line bg-panel px-4 py-3 sm:static sm:mx-0 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4">
             <span className="text-xs text-slate-400 break-keep">
               {canStart
                 ? `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`
@@ -357,3 +605,4 @@ export function FormationSelect() {
     </div>
   );
 }
+

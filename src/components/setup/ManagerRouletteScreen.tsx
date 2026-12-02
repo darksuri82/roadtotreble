@@ -1,5 +1,12 @@
-import { ArrowLeft, ArrowRight, Check, Dices } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Dices,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
@@ -7,9 +14,12 @@ import {
 } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { TACTICS } from '../../engine/tacticEngine';
+import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
 import { InfoHelpButton } from '../common/InfoHelpButton';
+
+const TRAITS_PER_MOBILE_PAGE = 6;
 
 export function ManagerRouletteScreen() {
   const {
@@ -21,9 +31,12 @@ export function ManagerRouletteScreen() {
     setDefaultTactic,
   } = useGame();
 
+  const workspaceRef = useRef<HTMLElement | null>(null);
   const [traitFilter, setTraitFilter] = useState<'all' | ManagerTraitCategory>(
     'all',
   );
+  const [mobilePage, setMobilePage] = useState<number>(0);
+
   const { traitId } = state.manager;
   const activeTrait = traitId ? MANAGER_TRAITS[traitId] : null;
   const builderCount = MANAGER_TRAIT_LIST.filter(
@@ -32,10 +45,78 @@ export function ManagerRouletteScreen() {
   const specialistCount = MANAGER_TRAIT_LIST.filter(
     (t) => t.category === 'specialist',
   ).length;
-  const filteredTraits =
-    traitFilter === 'all'
-      ? MANAGER_TRAIT_LIST
-      : MANAGER_TRAIT_LIST.filter((t) => t.category === traitFilter);
+  const filteredTraits = useMemo(
+    () =>
+      traitFilter === 'all'
+        ? MANAGER_TRAIT_LIST
+        : MANAGER_TRAIT_LIST.filter((t) => t.category === traitFilter),
+    [traitFilter],
+  );
+
+  const mobilePageCount = Math.max(
+    1,
+    Math.ceil(filteredTraits.length / TRAITS_PER_MOBILE_PAGE),
+  );
+  const safeMobilePage = Math.min(mobilePage, mobilePageCount - 1);
+  const visibleMobileTraits = filteredTraits.slice(
+    safeMobilePage * TRAITS_PER_MOBILE_PAGE,
+    safeMobilePage * TRAITS_PER_MOBILE_PAGE + TRAITS_PER_MOBILE_PAGE,
+  );
+
+  // Sync mobile slide page when random spin picks a trait outside the current page
+  const prevTraitIdRef = useRef(traitId);
+  useEffect(() => {
+    if (prevTraitIdRef.current !== traitId) {
+      prevTraitIdRef.current = traitId;
+      if (traitId) {
+        const idx = filteredTraits.findIndex((t) => t.id === traitId);
+        if (idx >= 0) {
+          setMobilePage(Math.floor(idx / TRAITS_PER_MOBILE_PAGE));
+        }
+      }
+    }
+  }, [traitId, filteredTraits]);
+
+  const handleFilterChange = (next: 'all' | ManagerTraitCategory) => {
+    setTraitFilter(next);
+    setMobilePage(0);
+  };
+
+  const stepPrev = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setMobilePage((p) => Math.max(0, p - 1));
+      return;
+    }
+    if (filteredTraits.length === 0) return;
+    const idx = filteredTraits.findIndex((t) => t.id === traitId);
+    if (idx <= 0) {
+      selectManagerTrait(filteredTraits[0].id);
+      return;
+    }
+    selectManagerTrait(filteredTraits[idx - 1].id);
+  }, [filteredTraits, traitId, selectManagerTrait]);
+
+  const stepNext = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setMobilePage((p) => Math.min(mobilePageCount - 1, p + 1));
+      return;
+    }
+    if (filteredTraits.length === 0) return;
+    const idx = filteredTraits.findIndex((t) => t.id === traitId);
+    if (idx < 0) {
+      selectManagerTrait(filteredTraits[0].id);
+      return;
+    }
+    if (idx < filteredTraits.length - 1) {
+      selectManagerTrait(filteredTraits[idx + 1].id);
+    }
+  }, [filteredTraits, traitId, mobilePageCount, selectManagerTrait]);
+
+  const swipeHandlers = useSwipeAndArrowKeys({
+    containerRef: workspaceRef,
+    onPrev: stepPrev,
+    onNext: stepNext,
+  });
 
   const synergyTacticDef = activeTrait?.synergyTactic
     ? TACTICS[activeTrait.synergyTactic]
@@ -82,7 +163,7 @@ export function ManagerRouletteScreen() {
             <button
               key={key}
               type="button"
-              onClick={() => setTraitFilter(key)}
+              onClick={() => handleFilterChange(key)}
               className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 traitFilter === key
                   ? 'border-emerald-500/50 bg-emerald-500/[0.07] text-white'
@@ -95,7 +176,10 @@ export function ManagerRouletteScreen() {
           <button
             id="spin-manager-btn"
             type="button"
-            onClick={spinManagerTrait}
+            onClick={() => {
+              setTraitFilter('all');
+              spinManagerTrait();
+            }}
             className="btn-ghost text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/10 min-h-[32px] px-3 py-1 text-[11px] transition-colors duration-150"
           >
             <Dices className="h-3.5 w-3.5 shrink-0" />
@@ -105,11 +189,15 @@ export function ManagerRouletteScreen() {
       </div>
 
       {/* Full-Width Direct Selection Workspace for All 14 Manager Traits */}
-      <section className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
+      <section
+        ref={workspaceRef}
+        {...swipeHandlers}
+        className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4"
+      >
         <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="hud-title text-sm">
-              감독 능력(강점) 직접 선택 ({MANAGER_TRAIT_LIST.length}종)
+            <h2 className="hud-title text-sm truncate">
+              감독 능력(강점) 직접 선택 ({filteredTraits.length}종)
             </h2>
             <InfoHelpButton
               title="감독 특성 · 궁합 규칙"
@@ -122,15 +210,156 @@ export function ManagerRouletteScreen() {
               ]}
             />
           </div>
-          {activeTrait && (
-            <span className="text-[11px] font-bold text-emerald-300 whitespace-nowrap">
-              선택됨: {activeTrait.name}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
+              ←/→ 키 탐색
             </span>
+            {activeTrait && (
+              <span className="hidden sm:inline text-[11px] font-bold text-emerald-300 whitespace-nowrap">
+                선택됨: {activeTrait.name}
+              </span>
+            )}
+            {/* Mobile Top Compact Pager */}
+            {mobilePageCount > 1 && (
+              <div className="flex sm:hidden items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safeMobilePage === 0}
+                  onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
+                  aria-label="이전 감독 특성 페이지"
+                  className="btn-ghost h-7 w-7 p-0"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[34px] text-center font-mono text-[11px] font-bold text-slate-300 tabular-nums">
+                  {safeMobilePage + 1} / {mobilePageCount}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeMobilePage >= mobilePageCount - 1}
+                  onClick={() =>
+                    setMobilePage((p) => Math.min(mobilePageCount - 1, p + 1))
+                  }
+                  aria-label="다음 감독 특성 페이지"
+                  className="btn-ghost h-7 w-7 p-0"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile: 2x3 Compact Paginated Slide Grid (6 per page -> 3 / 2 / 1 pages) */}
+        <div className="sm:hidden space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            {visibleMobileTraits.map((t) => {
+              const selected = traitId === t.id;
+              const synTactic = t.synergyTactic ? TACTICS[t.synergyTactic] : null;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectManagerTrait(t.id)}
+                  className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition-colors duration-150 cursor-pointer min-w-0 break-keep ${
+                    selected
+                      ? 'border-emerald-500 bg-emerald-500/[0.08]'
+                      : 'border-line bg-canvas hover:border-line-strong'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className="h-5 w-[3px] shrink-0 rounded-sm"
+                          style={{ backgroundColor: t.badgeColor }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-[11.5px] font-extrabold text-white leading-tight truncate">
+                          {t.name}
+                        </span>
+                      </div>
+                      {selected && (
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-slate-950 shrink-0">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] leading-snug text-slate-400 line-clamp-2">
+                      {t.tagline}
+                    </p>
+                  </div>
+                  <div className="mt-2">
+                    {synTactic ? (
+                      <span className="hud-chip max-w-full truncate text-[9.5px] text-sky-300">
+                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명
+                      </span>
+                    ) : (
+                      <span
+                        className={`hud-chip max-w-full truncate text-[9.5px] ${
+                          t.philosophyTarget > 0
+                            ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                            : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
+                        }`}
+                      >
+                        {t.philosophyTarget > 0
+                          ? `1~${t.philosophyTarget}명 비례`
+                          : '인원 무관'}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {mobilePageCount > 1 && (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <button
+                type="button"
+                disabled={safeMobilePage === 0}
+                onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
+                className="btn-ghost h-7 px-2 text-[11px]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                이전
+              </button>
+              <div className="flex items-center gap-1.5" aria-label="감독 특성 페이지">
+                {Array.from({ length: mobilePageCount }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setMobilePage(i)}
+                    aria-label={`${i + 1}페이지`}
+                    aria-current={i === safeMobilePage ? 'page' : undefined}
+                    className={`h-1.5 rounded-full transition-all duration-150 cursor-pointer ${
+                      i === safeMobilePage
+                        ? 'w-5 bg-emerald-400'
+                        : 'w-2 bg-hover hover:bg-slate-500'
+                    }`}
+                  />
+                ))}
+                <span className="ml-1 font-mono text-[10px] text-slate-500 tabular-nums">
+                  {safeMobilePage + 1}/{mobilePageCount}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={safeMobilePage >= mobilePageCount - 1}
+                onClick={() =>
+                  setMobilePage((p) => Math.min(mobilePageCount - 1, p + 1))
+                }
+                className="btn-ghost h-7 px-2 text-[11px]"
+              >
+                다음
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
         </div>
 
-        {/* 14-Trait Direct Selection Card Grid (no nested scroll container!) */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* PC: 2~3 Column Full Card Grid */}
+        <div className="hidden sm:grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTraits.map((t) => {
             const selected = traitId === t.id;
             const synTactic = t.synergyTactic ? TACTICS[t.synergyTactic] : null;
@@ -193,13 +422,21 @@ export function ManagerRouletteScreen() {
           })}
         </div>
 
-        {/* Selected Trait Footer + Compatible Playstyles + CTA */}
-        <div className="border-t border-line pt-4 space-y-3">
+        {/* Selected Trait Footer + Compatible Playstyles + CTA (sticky bottom on mobile) */}
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-panel px-4 py-3 space-y-2.5 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:space-y-3">
           {activeTrait ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="hud-chip" style={{ color: activeTrait.badgeColor, borderColor: activeTrait.badgeColor }}>선택한 능력</span>
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span
+                    className="hud-chip"
+                    style={{
+                      color: activeTrait.badgeColor,
+                      borderColor: activeTrait.badgeColor,
+                    }}
+                  >
+                    선택한 능력
+                  </span>
                   <span className="text-sm font-extrabold text-white">
                     {activeTrait.name}
                   </span>
@@ -211,13 +448,13 @@ export function ManagerRouletteScreen() {
                         onClick={() =>
                           setDefaultTactic(activeTrait.synergyTactic!)
                         }
-                        className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 min-h-[28px] px-2 py-0.5 text-[10px] transition-colors duration-150"
+                        className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 min-h-[26px] px-2 py-0.5 text-[10px] transition-colors duration-150"
                       >
                         추천 전술({synergyTacticDef.shortName}) 즉시 적용
                       </button>
                     )}
                 </div>
-                <p className="text-xs text-slate-400 break-keep">
+                <p className="text-[11.5px] sm:text-xs text-slate-300/90 leading-snug break-keep">
                   {activeTrait.effectSummary}
                 </p>
                 <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -227,7 +464,7 @@ export function ManagerRouletteScreen() {
                   {activeTrait.synergyPlaystyles.map((ps) => (
                     <span
                       key={ps}
-                      className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
+                      className="rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap"
                     >
                       {PLAYSTYLES[ps]?.shortName ?? ps}
                     </span>
@@ -254,7 +491,7 @@ export function ManagerRouletteScreen() {
                 id="confirm-manager-btn"
                 type="button"
                 onClick={confirmManagerTrait}
-                className="btn-primary shrink-0 gap-2 px-6 py-3 text-sm transition-colors duration-150"
+                className="btn-primary w-full sm:w-auto shrink-0 gap-2 px-6 py-3 text-sm transition-colors duration-150"
               >
                 <span>16인 드래프트 시작</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -280,3 +517,4 @@ export function ManagerRouletteScreen() {
     </div>
   );
 }
+

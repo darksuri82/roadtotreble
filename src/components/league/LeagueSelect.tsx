@@ -1,8 +1,9 @@
 import { ArrowLeftRight, ArrowRight, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import { getWeakestClub, LEAGUES } from '../../engine/dataLoader';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { LeagueId } from '../../types/league';
 import { ActiveProfileChip } from '../common/ActiveProfileChip';
@@ -21,6 +22,18 @@ export function LeagueSelect() {
   } = useGame();
 
   const [selectedLeague, setSelectedLeague] = useState<LeagueId>('epl');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const leagueIds = useMemo<readonly LeagueId[]>(
+    () => LEAGUES.map((l) => l.id),
+    [],
+  );
+  useTabSwipeAndKeys({
+    tabs: leagueIds,
+    activeTab: selectedLeague,
+    onChangeTab: setSelectedLeague,
+    swipeEnabled: false,
+    containerRef,
+  });
   const [swapSelection, setSwapSelection] = useState<{
     area: 'starter' | 'bench';
     index: number;
@@ -46,7 +59,7 @@ export function LeagueSelect() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div ref={containerRef} className="mx-auto max-w-7xl px-4 py-6">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white break-keep">
@@ -174,7 +187,7 @@ export function LeagueSelect() {
             );
           })}
 
-          <div className="mt-2 flex justify-end">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex justify-end border-t border-line bg-canvas px-4 py-3 sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0">
             <button
               id="confirm-league-btn"
               type="button"

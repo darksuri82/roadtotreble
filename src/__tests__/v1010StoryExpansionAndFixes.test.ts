@@ -340,11 +340,16 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
         );
         expect(uclState.phase).toBe('ucl');
         expect(uclState.season!.ucl?.stage).toBe('special_transfer');
-        expect(uclState.season!.transferMarket.isOpen).toBe(true);
-        expect(uclState.season!.transferMarket.maxAttempts).toBe(3);
+        expect(uclState.season!.transferMarket.isOpen).toBe(false);
+
+        const openedUclTransfer = gameReducer(uclState, {
+          type: 'OPEN_UCL_SPECIAL_TRANSFER',
+        });
+        expect(openedUclTransfer.season!.transferMarket.isOpen).toBe(true);
+        expect(openedUclTransfer.season!.transferMarket.maxAttempts).toBe(3);
 
         // Spin roulette inside Story Mode -> must return 3 unique era clubs, 0 Legend slots, 0 modern/generated players
-        const spun = gameReducer(uclState, { type: 'TRANSFER_SPIN_CLUBS' });
+        const spun = gameReducer(openedUclTransfer, { type: 'TRANSFER_SPIN_CLUBS' });
         expect(spun.season!.transferMarket.hasSpunClubs).toBe(true);
         expect(spun.season!.transferMarket.rolledClubs).toHaveLength(3);
         const validPoolIds = new Set(

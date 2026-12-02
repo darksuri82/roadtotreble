@@ -6,7 +6,8 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATION_LIST } from '../../data/formations';
 import {
@@ -180,6 +181,20 @@ export function MatchDayTacticsRoom({
   );
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const pitchSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const pitchTabOrder = useMemo<readonly PitchTabMode[]>(
+    () => ['split', 'opponent', 'our_squad'],
+    [],
+  );
+
+  const pitchSwipeHandlers = useTabSwipeAndKeys({
+    tabs: pitchTabOrder,
+    activeTab: pitchTab,
+    onChangeTab: setPitchTab,
+    enabled: !guideOpen,
+    containerRef: pitchSectionRef,
+  });
 
   const filledStarters = useMemo(
     () => starters.filter((p): p is Player => p !== null),
@@ -982,7 +997,11 @@ export function MatchDayTacticsRoom({
       </div>
 
       {/* 4) Formation Pitch Visualizer (Opponent Pitch vs Our Lineup Editor) */}
-      <div className="rounded-lg bg-canvas p-2.5 sm:p-3 space-y-2.5">
+      <div
+        ref={pitchSectionRef}
+        {...pitchSwipeHandlers}
+        className="rounded-lg bg-canvas p-2.5 sm:p-3 space-y-2.5"
+      >
         {/* Segmented Pitch View Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="grid grid-cols-3 gap-0.5 rounded-md border border-line bg-panel p-0.5 text-[11px] w-full sm:w-auto">

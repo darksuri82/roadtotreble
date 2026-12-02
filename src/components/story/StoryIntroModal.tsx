@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, FastForward, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useSwipeAndArrowKeys } from '../../hooks/useTabSwipeAndKeys';
 import type { StoryScenarioMeta } from '../../types/storyMode';
 import { JerseySvg } from '../common/JerseySvg';
 import { StoryPixelSceneSvg } from './StoryPixelSceneSvg';
@@ -21,18 +22,30 @@ export function StoryIntroModal({
   useBodyScrollLock(true);
   const slides = meta.introSlides;
   const [slideIdx, setSlideIdx] = useState(0);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const current = slides[slideIdx] ?? slides[0];
   const isFirst = slideIdx === 0;
   const isLast = slideIdx >= slides.length - 1;
 
+  const goPrev = useCallback(() => {
+    setSlideIdx((i) => Math.max(0, i - 1));
+  }, []);
+  const goNext = useCallback(() => {
+    setSlideIdx((i) => Math.min(Math.max(0, slides.length - 1), i + 1));
+  }, [slides.length]);
+
   useEffect(() => {
-    if (!onClose) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [slideIdx]);
+
+  const swipeHandlers = useSwipeAndArrowKeys({
+    isModal: true,
+    containerRef: panelRef,
+    onPrev: goPrev,
+    onNext: goNext,
+    onEscape: onClose,
+  });
 
   if (!current) return null;
 
@@ -46,7 +59,11 @@ export function StoryIntroModal({
         if (onClose && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel modal-panel--gold flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden">
+      <div
+        ref={panelRef}
+        {...swipeHandlers}
+        className="modal-panel modal-panel--gold flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden"
+      >
         {/* Top Bar */}
         <div className="modal-header shrink-0 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -114,7 +131,10 @@ export function StoryIntroModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
+        <div
+          ref={scrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4"
+        >
           {/* Pixel Art Scene Frame */}
           <div className="overflow-hidden rounded-md border border-line-strong bg-canvas p-1">
             <StoryPixelSceneSvg

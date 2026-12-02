@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../../data/patchNotes';
 import type { PatchNoteEntry } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 
 interface PatchNotesModalProps {
   onClose: () => void;
@@ -45,9 +46,16 @@ function renderInline(text: string): ReactNode[] {
 
 export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden">
+    <div
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="modal-header sm:px-5">
           <div className="min-w-0">

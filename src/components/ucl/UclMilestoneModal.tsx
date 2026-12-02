@@ -2,6 +2,7 @@ import { Award, Crown, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
 import type { UclKnockoutTie, UclTournamentState } from '../../types/ucl';
@@ -155,6 +156,7 @@ export function UclMilestoneModal({
   onGoToSummary,
 }: UclMilestoneModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   const mvpPlayer = useMemo(() => {
     const mine = Object.values(uclPlayerStats).filter(
       (s) => s.isUserTeam && s.appearances > 0,
@@ -181,7 +183,7 @@ export function UclMilestoneModal({
         className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
       >
         <div
-          className="modal-panel modal-panel--gold modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-8 text-center"
+          className="modal-panel modal-panel--ceremony modal-panel--gold modal-scroll relative w-full max-w-xl overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-8 text-center"
         >
           {/* Floating Starlight / Confetti Particles */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -383,7 +385,7 @@ export function UclMilestoneModal({
       className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-5 sm:p-6 text-center ${
+        className={`modal-panel modal-panel--ceremony modal-scroll relative w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-5 sm:p-6 text-center ${
           milestone === 'final' ? 'modal-panel--gold' : 'border-sky-500/30 bg-ucl'
         }`}
       >

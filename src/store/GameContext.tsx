@@ -2220,6 +2220,8 @@ type GameAction =
   | { type: 'DISMISS_UCL_LP_STANDINGS_NOTICE' }
   | { type: 'DISMISS_UCL_MILESTONE'; payload?: { keepChampion?: boolean } }
   | { type: 'ENTER_UCL_MODE' }
+  | { type: 'OPEN_UCL_SPECIAL_TRANSFER' }
+  | { type: 'SKIP_UCL_SPECIAL_TRANSFER' }
   | { type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }
   | { type: 'SIMULATE_UCL_PLAYOFF_BYE' }
   | { type: 'SIMULATE_UCL_TO_END' }
@@ -7814,19 +7816,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ownedIds,
           startWithSpecialTransfer: openPreUclWindow,
         });
-        const storyPreUclTransfer = openTransferWindowWithIncomingOffers({
-          season: state.season,
-          starters: state.starters,
-          bench: state.bench,
-          windowIndex: 4,
-          triggerRound: state.season.totalRounds,
-          userRank,
-          storyMode: state.storyMode,
-          options: {
-            isUclSpecial: true,
-            championBonusActive: userRank === 1,
-          },
-        });
+        const closedTransfer = createClosedTransferState(
+          state.season.transferMarket.completedWindows,
+          state.season.transferMarket.history,
+          state.season.transferMarket.tradeHistory ?? [],
+        );
         return {
           ...state,
           phase: 'ucl',
@@ -7839,7 +7833,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ucl,
             uclPlayerStats,
             userUclMatchHistory: [],
-            transferMarket: storyPreUclTransfer,
+            transferMarket: closedTransfer,
             liveHalftime: null,
           },
         };
@@ -7861,19 +7855,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ),
       });
 
-      const specialTransfer = openTransferWindowWithIncomingOffers({
-        season: state.season,
-        starters: state.starters,
-        bench: state.bench,
-        windowIndex: 4,
-        triggerRound: state.season.totalRounds,
-        userRank,
-        allowedLeagueIds: state.draftLeaguePool,
-        options: {
-          isUclSpecial: true,
-          championBonusActive: userRank === 1,
-        },
-      });
+      const closedTransfer = createClosedTransferState(
+        state.season.transferMarket.completedWindows,
+        state.season.transferMarket.history,
+        state.season.transferMarket.tradeHistory ?? [],
+      );
 
       return {
         ...state,
@@ -7883,8 +7869,82 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ucl,
           uclPlayerStats,
           userUclMatchHistory: [],
-          transferMarket: specialTransfer,
+          transferMarket: closedTransfer,
           liveHalftime: null,
+        },
+      };
+    }
+
+    case 'OPEN_UCL_SPECIAL_TRANSFER': {
+      if (
+        state.phase !== 'ucl' ||
+        !state.season ||
+        !state.season.ucl ||
+        state.season.ucl.stage !== 'special_transfer' ||
+        state.season.transferMarket.isOpen
+      ) {
+        return state;
+      }
+      const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
+      const specialTransfer = openTransferWindowWithIncomingOffers({
+        season: state.season,
+        starters: state.starters,
+        bench: state.bench,
+        windowIndex: 4,
+        triggerRound: state.season.totalRounds,
+        userRank,
+        ...(state.storyMode
+          ? { storyMode: state.storyMode }
+          : { allowedLeagueIds: state.draftLeaguePool }),
+        options: {
+          isUclSpecial: true,
+          championBonusActive: userRank === 1,
+        },
+      });
+      return {
+        ...state,
+        ...(state.storyMode
+          ? {
+              storyMode: {
+                ...state.storyMode,
+                signingsThisWindow: 0,
+              },
+            }
+          : {}),
+        season: {
+          ...state.season,
+          transferMarket: specialTransfer,
+        },
+      };
+    }
+
+    case 'SKIP_UCL_SPECIAL_TRANSFER': {
+      if (
+        state.phase !== 'ucl' ||
+        !state.season ||
+        !state.season.ucl ||
+        state.season.ucl.stage !== 'special_transfer' ||
+        state.season.transferMarket.isOpen
+      ) {
+        return state;
+      }
+      const tm = state.season.transferMarket;
+      const nextCompleted = Array.from(new Set([...tm.completedWindows, 4]));
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          ucl: {
+            ...state.season.ucl,
+            stage: state.season.ucl.isDirectR16
+              ? ('r16' as const)
+              : ('league_phase' as const),
+          },
+          transferMarket: createClosedTransferState(
+            nextCompleted,
+            tm.history,
+            tm.tradeHistory ?? [],
+          ),
         },
       };
     }
@@ -11205,6 +11265,8 @@ interface GameContextValue {
   dismissUclLpStandingsNotice: () => void;
   dismissUclMilestone: (keepChampion?: boolean) => void;
   enterUclMode: () => void;
+  openUclSpecialTransfer: () => void;
+  skipUclSpecialTransfer: () => void;
   simulateUclLeaguePhaseToEnd: () => void;
   simulateUclPlayoffBye: () => void;
   simulateUclToEnd: () => void;
@@ -12257,6 +12319,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         resetBlockingModalFlags();
         dispatch({ type: 'ENTER_UCL_MODE' });
       },
+      openUclSpecialTransfer: () =>
+        dispatch({ type: 'OPEN_UCL_SPECIAL_TRANSFER' }),
+      skipUclSpecialTransfer: () =>
+        dispatch({ type: 'SKIP_UCL_SPECIAL_TRANSFER' }),
       simulateUclLeaguePhaseToEnd: () =>
         dispatch({ type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }),
       simulateUclPlayoffBye: () =>

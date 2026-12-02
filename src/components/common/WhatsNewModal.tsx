@@ -1,8 +1,9 @@
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -11,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.0 ~ v11.8.4';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.1 ~ v11.8.5';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -46,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1184' | 'v1183' | 'v1182' | 'v1181' | 'v1180';
+type WhatsNewTabId = 'v1185' | 'v1184' | 'v1183' | 'v1182' | 'v1181';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1185', label: '슬라이드 · 스와이프 · UCL 이적', badge: '11.8.5' },
   { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
   { id: 'v1183', label: '각성 · 훈련장 마감', badge: '11.8.3' },
   { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
   { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
-  { id: 'v1180', label: '전 화면 UI 새 단장', badge: '11.8.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -72,7 +73,7 @@ interface UpdateSheetProps {
 /** One update = headline + hairline-divided numbered notes (no card-in-card boxes). */
 function UpdateSheet({ version, isLatest, headline, sections }: UpdateSheetProps) {
   return (
-    <div className="fade-up">
+    <div>
       <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums">
         <span className="text-slate-400">{version}</span>
         {isLatest && <span className="text-emerald-400">최신</span>}
@@ -112,15 +113,32 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1184');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1185');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const tabIds = useMemo(() => TABS.map((t) => t.id), []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (dontShowAgain) {
       dismissWhatsNewForVersion(CURRENT_APP_VERSION);
     }
     onClose();
-  };
+  }, [dontShowAgain, onClose]);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [activeTab]);
+
+  const swipeHandlers = useTabSwipeAndKeys({
+    tabs: tabIds,
+    activeTab,
+    onChangeTab: setActiveTab,
+    isModal: true,
+    containerRef: panelRef,
+    scrollContainerRef: scrollRef,
+    onEscape: handleClose,
+  });
 
   return (
     <div
@@ -132,7 +150,11 @@ export function WhatsNewModal({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden">
+      <div
+        ref={panelRef}
+        {...swipeHandlers}
+        className="modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden"
+      >
         {/* Header */}
         <div className="modal-header sm:px-5">
           <div className="min-w-0">
@@ -185,11 +207,75 @@ export function WhatsNewModal({
         </div>
 
         {/* Single Scrollable Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep">
+        <div
+          ref={scrollRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
+        >
+          {activeTab === 'v1185' && (
+            <UpdateSheet
+              version="v11.8.5"
+              isLatest
+              headline="모바일 슬라이드 · 탭 스와이프 · 화살표 키 · 애니메이션 다이어트 · UCL 특별 이적시장 수동 진입"
+              sections={[
+                {
+                  title: '포메이션 · 감독 특성 모바일 슬라이드',
+                  body: (
+                    <>
+                      <p>
+                        • 모바일 포메이션 선택을 <strong className="text-slate-100">2×2 3페이지 슬라이드</strong> + 하단 강점/약점 요약 바로, 감독 특성을 <strong className="text-slate-100">2×3 슬라이드</strong>(필터 시 1p 리셋)로 개편했습니다.
+                      </p>
+                      <p>
+                        • 설정·리그 선택 모바일 하단 진행 버튼을 <strong className="text-slate-100">고정 바</strong>로 정돈했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전 화면 스와이프 · PC ←/→ · ESC 보강',
+                  body: (
+                    <>
+                      <p>
+                        • 뉴스·커뮤, 가이드북, 전술 도감, 명예의 전당, 업데이트 안내, 결산, 스쿼드/훈련장, 전술실, 에필로그·스토리 인트로에 <strong className="text-slate-100">좌/우 스와이프 + PC ←/→ 키</strong>를 통일 적용했습니다.
+                      </p>
+                      <p>
+                        • 세로 스크롤·피치 드래그·가로 대진표 충돌을 차단하고 주요 팝업 <strong className="text-slate-100">ESC 닫기</strong>를 보강했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '일상 팝업 애니메이션 다이어트',
+                  body: (
+                    <>
+                      <p>
+                        • 선수·경기 상세, 구단 스쿼드, 이적시장, 뉴스, 가이드, 매각 등 자주 여는 팝업의 튕김 모션을 없애고 <strong className="text-slate-100">90ms 순수 페이드</strong>로 즉각 반응하게 정리했습니다.
+                      </p>
+                      <p>
+                        • 각성·꿈틀·우승·에필로그·시즌 브릿지 등 <strong className="text-slate-100">클라이맥스 연출만 선별 유지</strong>했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'UCL 특별 이적시장 수동 진입 전환',
+                  body: (
+                    <>
+                      <p>
+                        • 리그 종료 결산과 UCL 진입 직후 이적시장이 자동으로 덮어 뜨지 않도록 차단했습니다.
+                      </p>
+                      <p>
+                        • UCL 대시보드 상단에서 대진표를 먼저 확인한 뒤 <strong className="text-slate-100">[특별 이적시장 열기]</strong> 또는 <strong className="text-slate-100">[건너뛰고 UCL 시작]</strong>을 직접 선택할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1184' && (
             <UpdateSheet
               version="v11.8.4"
-              isLatest
               headline="도트 일러스트 +23종 대폭 확충 · 전 14종 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비"
               sections={[
                 {
@@ -372,67 +458,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 과한 네온 글로우나 알약 배지는 되살리지 않았습니다. <strong className="text-slate-100">게임 규칙·밸런스는 변경 없음.</strong>
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1180' && (
-            <UpdateSheet
-              version="v11.8.0"
-              headline="전 화면 UI 새 단장 — 플랫 중계 HUD 구조 · 통일된 팝업 프레임 · 절제된 모션"
-              sections={[
-                {
-                  title: '상단 바 · 제목 · 버튼 위계',
-                  body: (
-                    <>
-                      <p>
-                        • 상단 메뉴를 <strong className="text-slate-100">플랫 중계 툴바</strong>로 바꾸고, 진행 단계는 현재 단계만 밝게 표시합니다.
-                      </p>
-                      <p>
-                        • 장식용 영문 라벨과 아이콘을 걷어내고, 화면마다 <strong className="text-slate-100">꼭 눌러야 할 버튼 하나</strong>만 채워진 색으로 강조했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '곡률 · 배지 정리',
-                  body: (
-                    <>
-                      <p>
-                        • 둥근 카드 속 둥근 카드를 덜어내고 절제된 각진 곡률과 얇은 구분선으로 정리했습니다.
-                      </p>
-                      <p>
-                        • 텍스트 알약 배지를 각진 칩으로 바꿨습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '팝업 프레임 · 모션 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 모든 팝업이 같은 테두리·그림자·닫기 버튼·헤더/하단 버튼 배치를 씁니다(팝업별 크기는 그대로).
-                      </p>
-                      <p>
-                        • 우승·각성·에필로그 팝업은 상단 <strong className="text-slate-100">골드/크림슨 라인</strong>으로 구분하고, 등장 모션은 짧고 부드럽게 맞췄습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '모바일 360px · 빈 화면 마감',
-                  body: (
-                    <>
-                      <p>
-                        • 전 모드 화면의 좁은 폭 줄바꿈과 가로 넘침을 정리했습니다.
-                      </p>
-                      <p>
-                        • 트로피·기록·랭킹이 비어 있거나 불러오는 중일 때도 정돈된 안내 상태로 보입니다.
                       </p>
                     </>
                   ),

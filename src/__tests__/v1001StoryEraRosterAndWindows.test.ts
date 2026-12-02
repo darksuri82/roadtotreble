@@ -310,9 +310,12 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
     expect(inUcl.phase).toBe('ucl');
     expect(inUcl.season!.ucl?.isDirectR16).toBe(true);
     expect(inUcl.season!.ucl?.stage).toBe('special_transfer');
-    expect(inUcl.season!.transferMarket.isOpen).toBe(true);
-    expect(inUcl.season!.transferMarket.isUclSpecial).toBe(true);
-    for (const off of inUcl.season!.transferMarket.incomingOffers ?? []) {
+    expect(inUcl.season!.transferMarket.isOpen).toBe(false);
+
+    const openedSpecial = gameReducer(inUcl, { type: 'OPEN_UCL_SPECIAL_TRANSFER' });
+    expect(openedSpecial.season!.transferMarket.isOpen).toBe(true);
+    expect(openedSpecial.season!.transferMarket.isUclSpecial).toBe(true);
+    for (const off of openedSpecial.season!.transferMarket.incomingOffers ?? []) {
       expect(isStoryEraClubId(off.club.id)).toBe(true);
       for (const p of off.aiOffersPlayers) {
         expect(isStoryEraPlayerId(p.id)).toBe(true);
@@ -320,7 +323,7 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
       }
     }
 
-    const afterClose = gameReducer(inUcl, { type: 'TRANSFER_CLOSE_WINDOW' });
+    const afterClose = gameReducer(openedSpecial, { type: 'TRANSFER_CLOSE_WINDOW' });
     expect(afterClose.season!.transferMarket.isOpen).toBe(false);
     expect(afterClose.season!.ucl?.stage).toBe('r16');
   });

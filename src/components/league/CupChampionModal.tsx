@@ -1,5 +1,6 @@
 import { Trophy, X } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { DomesticCupState } from '../../types/cup';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import type { Club, LeagueId } from '../../types/league';
@@ -31,6 +32,7 @@ export function CupChampionModal({
   onClose,
 }: CupChampionModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   const finalNode = cup.rounds.final[0];
   const finalResult = finalNode?.result;
   const oppId =
@@ -60,7 +62,7 @@ export function CupChampionModal({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="modal-panel modal-panel--gold modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 text-center sm:p-8">
+      <div className="modal-panel modal-panel--ceremony modal-panel--gold modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 text-center sm:p-8">
         <button
           type="button"
           onClick={onClose}

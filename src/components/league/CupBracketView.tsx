@@ -262,7 +262,7 @@ export function CupBracketView({
           </span>
         </div>
 
-        <div className="overflow-x-auto pb-2">
+        <div className="overflow-x-auto pb-2" data-no-swipe="true">
           <div className="inline-flex min-w-[1040px] flex-col">
             {/* Column Headers */}
             <div className="mb-3 flex items-center border-b border-line pb-2 text-center text-[11px] font-bold tabular-nums text-slate-400">

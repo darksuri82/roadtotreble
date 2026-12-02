@@ -1,5 +1,5 @@
 import { Compass, HeartPulse, Radar, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import { HISTORICAL_BENCHMARK_TEAMS } from '../../data/historicalTeams';
 import { PLAYSTYLES } from '../../data/playstyles';
@@ -10,10 +10,16 @@ import {
 import { ALL_CLUBS_WITH_LEAGUE } from '../../engine/dataLoader';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { AttributeRoutesGuideContent } from '../guide/AttributeRoutesGuideContent';
 import { InjuryMoraleGuideContent } from '../guide/InjuryMoraleGuideContent';
 
 type TacticsGuideTab = 'tactics' | 'condition' | 'attributes';
+const TACTICS_GUIDE_TABS: readonly TacticsGuideTab[] = [
+  'tactics',
+  'condition',
+  'attributes',
+];
 
 interface TacticsGuideModalProps {
   open: boolean;
@@ -29,17 +35,25 @@ function TacticsGuideModalInner({
   initialTab: TacticsGuideTab;
 }) {
   const [activeTab, setActiveTab] = useState<TacticsGuideTab>(initialTab);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const clubCount = ALL_CLUBS_WITH_LEAGUE.length;
   const uclExtCount = UCL_EXTERNAL_TEAMS.length;
   const historicalCount = HISTORICAL_BENCHMARK_TEAMS.length;
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [activeTab]);
+
+  const swipeHandlers = useTabSwipeAndKeys({
+    tabs: TACTICS_GUIDE_TABS,
+    activeTab,
+    onChangeTab: setActiveTab,
+    isModal: true,
+    containerRef: panelRef,
+    scrollContainerRef: scrollRef,
+    onEscape: onClose,
+  });
 
   return (
     <div
@@ -47,6 +61,8 @@ function TacticsGuideModalInner({
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        {...swipeHandlers}
         className="modal-panel flex w-full max-w-4xl max-h-[90dvh] flex-col overflow-hidden break-keep"
         onClick={(e) => e.stopPropagation()}
       >
@@ -72,48 +88,60 @@ function TacticsGuideModalInner({
         </div>
 
         {/* Top Tab Switcher */}
-        <div className="shrink-0 border-b border-line px-4 sm:px-5 py-2">
-          <div className="grid grid-cols-1 gap-1 sm:grid-cols-3 rounded-lg bg-canvas p-1">
+        <div className="shrink-0 border-b border-line px-3 sm:px-5 py-2">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-canvas p-1">
             <button
               type="button"
               onClick={() => setActiveTab('tactics')}
-              className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'tactics'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Compass className="h-3.5 w-3.5 shrink-0" />
-              통합 전술 &amp; 시너지
+              <Compass className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">전술·시너지</span>
+                <span className="hidden sm:inline">통합 전술 &amp; 시너지</span>
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('condition')}
-              className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'condition'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <HeartPulse className="h-3.5 w-3.5 shrink-0" />
-              부상 · 체력 · 사기
+              <HeartPulse className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">부상·사기</span>
+                <span className="hidden sm:inline">부상 · 체력 · 사기</span>
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('attributes')}
-              className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`flex min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 activeTab === 'attributes'
                   ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Radar className="h-3.5 w-3.5 shrink-0" />
-              세부 능력치 &amp; 득점 루트
+              <Radar className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">능력치·루트</span>
+                <span className="hidden sm:inline">세부 능력치 &amp; 득점 루트</span>
+              </span>
             </button>
           </div>
         </div>
 
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 pb-8 sm:pb-9 space-y-5">
+        <div
+          ref={scrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 pb-8 sm:pb-9 space-y-5"
+        >
           {activeTab === 'condition' ? (
             <InjuryMoraleGuideContent />
           ) : activeTab === 'attributes' ? (

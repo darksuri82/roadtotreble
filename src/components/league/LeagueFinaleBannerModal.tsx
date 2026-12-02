@@ -1,5 +1,6 @@
 import { AlertTriangle, Trophy } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, StandingRow } from '../../types/league';
 import { JerseySvg } from '../common/JerseySvg';
@@ -55,6 +56,7 @@ export function LeagueFinaleBannerModal({
   onClose,
 }: LeagueFinaleBannerModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   const isChampion = finalRank === 1;
   const isUclSpot = finalRank >= 2 && finalRank <= uclSpots;
   const relegationStartRank = totalTeams - relegationSpots + 1;
@@ -78,7 +80,7 @@ export function LeagueFinaleBannerModal({
       onClick={onClose}
     >
       <div
-        className={`modal-panel modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 sm:p-6 text-center ${containerThemeCls}`}
+        className={`modal-panel modal-panel--ceremony modal-scroll relative w-full max-w-lg overflow-y-auto overflow-x-hidden p-5 sm:p-6 text-center ${containerThemeCls}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top status line */}

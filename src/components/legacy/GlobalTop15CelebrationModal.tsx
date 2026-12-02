@@ -1,5 +1,6 @@
 import { Crown, Trophy, X } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { GLOBAL_DAILY_TOP_LIMIT } from '../../services/globalRankingService';
 import type { GlobalTop15CelebrationPayload } from '../../types/legacy';
 
@@ -52,6 +53,7 @@ export function GlobalTop15CelebrationModal({
   onClose,
 }: GlobalTop15CelebrationModalProps) {
   useBodyScrollLock(true);
+  useModalEscape(onClose);
   const rankStyle = getRankStyle(payload.rank);
 
   return (
@@ -62,7 +64,7 @@ export function GlobalTop15CelebrationModal({
       aria-labelledby="global-top15-celebration-title"
     >
       <div
-        className={`modal-panel modal-panel--gold relative flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden ${rankStyle.ringClass}`}
+        className={`modal-panel modal-panel--ceremony modal-panel--gold relative flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden ${rankStyle.ringClass}`}
       >
         <div className="modal-header shrink-0">
           <span className="hud-eyebrow uppercase tabular-nums">

@@ -1,5 +1,6 @@
 import { GraduationCap, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import type { RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import {
   ERA_BEST_XI_DREAM_TEAMS,
@@ -106,6 +107,10 @@ import {
 } from '../../engine/transferEngine';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
+import {
+  useModalEscape,
+  useTabSwipeAndKeys,
+} from '../../hooks/useTabSwipeAndKeys';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { AttributeRoutesGuideContent } from './AttributeRoutesGuideContent';
 import {
@@ -172,10 +177,29 @@ function jumpToGuideSection(sectionId: string): void {
 
 export function SystemGuideContent({
   initialTab = 'budget',
+  scrollContainerRef,
 }: {
   initialTab?: GuideTabId;
+  scrollContainerRef?: RefObject<HTMLElement | null>;
 }) {
   const [tab, setTab] = useState<GuideTabId>(initialTab);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const tabIds = useMemo(() => TABS.map((t) => t.id), []);
+
+  useEffect(() => {
+    if (scrollContainerRef?.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [tab, scrollContainerRef]);
+
+  const swipeHandlers = useTabSwipeAndKeys({
+    tabs: tabIds,
+    activeTab: tab,
+    onChangeTab: setTab,
+    isModal: Boolean(scrollContainerRef),
+    containerRef: contentRef,
+    scrollContainerRef,
+  });
 
   const builderTraits = MANAGER_TRAIT_LIST.filter(
     (t) => t.category === 'builder',
@@ -198,7 +222,11 @@ export function SystemGuideContent({
   const jumpSections = TAB_SECTIONS[tab];
 
   return (
-    <div className="space-y-3.5 break-keep">
+    <div
+      ref={contentRef}
+      {...swipeHandlers}
+      className="space-y-3.5 break-keep"
+    >
       {/* Primary Play-Flow Tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         {TABS.map((t) => (
@@ -1461,14 +1489,10 @@ export function SystemGuideModal({
   initialTab = 'budget',
   onOpenTutorial,
 }: SystemGuideModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  const modalPanelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useModalEscape(onClose, open, modalPanelRef);
 
   if (!open) return null;
 
@@ -1479,6 +1503,7 @@ export function SystemGuideModal({
     >
       <ModalBodyLock active={open} />
       <div
+        ref={modalPanelRef}
         role="dialog"
         aria-modal="true"
         aria-label="게임 시스템 가이드북"
@@ -1523,8 +1548,15 @@ export function SystemGuideModal({
         </div>
 
         {/* Single Scrollable Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5">
-          <SystemGuideContent key={initialTab} initialTab={initialTab} />
+        <div
+          ref={scrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5"
+        >
+          <SystemGuideContent
+            key={initialTab}
+            initialTab={initialTab}
+            scrollContainerRef={scrollRef}
+          />
         </div>
       </div>
     </div>

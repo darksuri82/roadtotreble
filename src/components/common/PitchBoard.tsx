@@ -347,7 +347,7 @@ export const PitchBoard = memo(function PitchBoard({
         : formation;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-no-swipe="true">
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
         <div className="flex items-center gap-1.5 min-w-0">

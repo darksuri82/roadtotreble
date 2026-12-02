@@ -261,10 +261,10 @@ describe('v11.8.4 (1-B-2) pixel scene expansion, 14-component standards & single
     expect(titleScreenSrc).toContain('title-treble-word');
     expect(titleScreenSrc).toContain('whitespace-nowrap');
 
-    expect(CURRENT_APP_VERSION).toBe('v11.8.4');
-    expect(PATCH_NOTES[0].version).toBe('v11.8.4');
+    expect(CURRENT_APP_VERSION).toBe(PATCH_NOTES[0].version);
+    expect(PATCH_NOTES.some((p) => p.version === 'v11.8.4')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain('v11.8.4');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
   });
 });
