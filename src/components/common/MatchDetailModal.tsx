@@ -37,7 +37,7 @@ function MetricBar({
       <div className="flex items-center justify-between text-[11px] tabular-nums">
         <span className="font-bold text-emerald-300">{homeText}</span>
         <span className="text-slate-400 font-semibold whitespace-nowrap">{label}</span>
-        <span className="font-bold text-slate-200">{awayText}</span>
+        <span className="font-bold text-sky-300">{awayText}</span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
@@ -45,7 +45,7 @@ function MetricBar({
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-slate-200 transition-all"
+          className="bg-sky-400 transition-all"
           style={{ width: `${100 - homePct}%` }}
         />
       </div>
@@ -141,7 +141,7 @@ export function MatchDetailModal({
         {tie && tie.stage !== 'final' && (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 sm:px-5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="hud-chip">1·2차전 합산</span>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-300">1·2차전 합산</span>
               <span className="font-bold text-white tabular-nums whitespace-nowrap">
                 {tieTeamA?.shortName ?? 'A'} {tie.aggTeamA} - {tie.aggTeamB}{' '}
                 {tieTeamB?.shortName ?? 'B'}
@@ -163,7 +163,7 @@ export function MatchDetailModal({
                     onClick={() => setSelectedLeg(leg)}
                     className={`min-h-8 rounded-md border px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                       selectedLeg === leg
-                        ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/50'
+                        ? 'bg-sky-500/10 text-sky-200 border-sky-400/50'
                         : 'border-transparent text-slate-400 hover:text-white'
                     }`}
                   >
@@ -339,7 +339,7 @@ export function MatchDetailModal({
                       <span className="font-bold">{ev.scorerName}</span>
                     )}
                     <span>⚽</span>
-                    <span className="tabular-nums text-[11px] font-bold text-slate-300">
+                    <span className="tabular-nums text-[11px] font-bold text-sky-400">
                       {ev.minute}&apos;
                     </span>
                   </div>
@@ -451,7 +451,7 @@ export function MatchDetailModal({
                         : ev.type === 'var_offside'
                           ? 'bg-purple-500/15 text-purple-200'
                           : ev.type === 'sub'
-                            ? 'text-slate-200'
+                            ? 'bg-amber-500/10 text-amber-200'
                             : 'text-slate-400'
                     }`}
                   >

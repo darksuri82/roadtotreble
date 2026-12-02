@@ -186,7 +186,7 @@ function TieCard({
       <div
         className={`flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] transition-opacity ${
           won
-            ? 'bg-white/[0.04] font-extrabold text-white'
+            ? 'bg-slate-400/7 font-extrabold text-white'
             : lost
               ? 'opacity-45 text-slate-500'
               : 'text-slate-300'
@@ -208,7 +208,7 @@ function TieCard({
               isMe
                 ? 'font-extrabold text-emerald-300'
                 : participant
-                  ? 'font-bold text-slate-100'
+                  ? 'font-bold text-sky-200'
                   : won
                     ? 'font-extrabold text-white'
                     : lost
@@ -219,11 +219,11 @@ function TieCard({
             {club?.name ?? teamId}
           </span>
           {isMe ? (
-            <span className="shrink-0 rounded border border-emerald-500/45 px-1 py-px text-[8px] font-bold leading-none text-emerald-300">
+            <span className="shrink-0 rounded border border-emerald-500/45 bg-emerald-500/15 px-1 py-px text-[8px] font-bold leading-none text-emerald-300">
               MY
             </span>
           ) : participant ? (
-            <span className="shrink-0 rounded border border-line-strong px-1 py-px text-[8px] font-bold leading-none text-slate-300">
+            <span className="shrink-0 rounded border border-sky-400/35 bg-sky-500/15 px-1 py-px text-[8px] font-bold leading-none text-sky-200">
               {Array.from(participant.nickname.trim()).slice(0, 3).join('')}
             </span>
           ) : null}
@@ -241,7 +241,7 @@ function TieCard({
                 : won
                   ? tie.stage === 'final'
                     ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
-                    : 'border-line-strong bg-white/[0.08] text-white'
+                    : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
                   : 'border-line bg-canvas text-slate-300'
             }`}
           >
@@ -261,7 +261,7 @@ function TieCard({
             LIVE {overlay?.clockLabel}
           </span>
           {isFriendH2H && (
-            <span className="inline-flex items-center gap-0.5 text-slate-200">
+            <span className="inline-flex items-center gap-0.5 text-amber-300">
               <Swords className="h-2.5 w-2.5" />
               H2H
             </span>
@@ -269,7 +269,7 @@ function TieCard({
         </div>
       )}
       {!isLive && isFriendH2H && (
-        <div className="flex items-center justify-end border-b border-line px-2 py-px text-[9px] font-bold text-slate-300">
+        <div className="flex items-center justify-end border-b border-amber-500/20 bg-amber-500/8 px-2 py-px text-[9px] font-bold text-amber-300">
           <span className="inline-flex items-center gap-0.5">
             <Swords className="h-2.5 w-2.5" />
             친구 맞대결
@@ -279,9 +279,9 @@ function TieCard({
 
       {renderRow(clubA, tie.teamAId, 'A', aIsMe, pA, aWon, displayAggA)}
 
-      <div className="relative h-px bg-white/[0.08]">
+      <div className="relative h-px bg-slate-400/14">
         {badge && (
-          <span className="absolute right-2 -top-2 rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-slate-300 ring-1 ring-line-strong">
+          <span className="absolute right-2 -top-2 rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-sky-300 ring-1 ring-line-strong">
             {badge}
           </span>
         )}
@@ -297,9 +297,9 @@ function TieCard({
       : involvesMe
         ? 'border-emerald-500/45 bg-raised'
         : involvesAnyHuman
-          ? 'border-line-strong bg-raised'
+          ? 'border-sky-400/45 bg-[#0e1a2d]'
           : 'border-line bg-raised'
-  } ${clickable ? 'hover:border-slate-400/70 hover:bg-hover cursor-pointer' : ''}`;
+  } ${clickable ? 'hover:border-sky-400/70 hover:bg-hover cursor-pointer' : ''}`;
 
   if (clickable && onSelectTie) {
     return (
@@ -354,7 +354,7 @@ function BracketConnectorSvg({
           key={idx}
           d={d}
           fill="none"
-          stroke={active ? 'rgba(255, 255, 255, 0.5)' : 'rgba(148, 163, 184, 0.3)'}
+          stroke={active ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.3)'}
           strokeWidth={active ? 1.8 : 1.5}
           strokeLinecap="square"
           strokeLinejoin="miter"
@@ -428,14 +428,14 @@ export function UclBracketTree({
                 ? 'text-amber-200 font-black'
                 : 'text-amber-300/80'
               : isCurrent
-                ? 'text-white font-black'
+                ? 'text-sky-200 font-black'
                 : 'text-slate-500'
           }
         >
           {title}
         </span>
         {isCurrent && (
-          <span className="hud-chip text-[9px]">
+          <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-[9px] text-sky-200">
             {anyLive && <Radio className="h-2.5 w-2.5 text-rose-400 animate-pulse" />}
             {stageId === 'final' ? '진행 중' : `${ucl.knockoutLeg}차전`}
           </span>
@@ -483,15 +483,15 @@ export function UclBracketTree({
                   }}
                   className={`relative -mb-px min-h-8 whitespace-nowrap border-b-2 px-1 py-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                     active
-                      ? 'border-emerald-500 text-white'
+                      ? 'border-sky-400 text-sky-100'
                       : isCurrent
-                        ? 'border-transparent text-slate-200'
+                        ? 'border-transparent text-sky-300'
                         : 'border-transparent text-slate-500'
                   }`}
                 >
                   {st.label}
                   {isCurrent && (
-                    <span className="absolute right-1 top-1 h-1 w-1 rounded-full bg-slate-300" />
+                    <span className="absolute right-1 top-1 h-1 w-1 rounded-full bg-sky-400" />
                   )}
                 </button>
               );
@@ -506,7 +506,7 @@ export function UclBracketTree({
             }
             className={`shrink-0 min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
               mobileViewMode === 'tree'
-                ? 'border-line-strong bg-hover text-white'
+                ? 'border-amber-400/50 bg-amber-500/12 text-amber-200'
                 : 'border-line-strong text-slate-300'
             }`}
           >
@@ -515,18 +515,18 @@ export function UclBracketTree({
         </div>
 
         {mobileViewMode === 'round' && (
-          <div className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+          <div className="rounded-lg border border-sky-500/25 bg-ucl p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   className={`hud-title whitespace-nowrap text-xs ${
-                    activeMobileStage === 'final' ? 'hud-title--gold' : 'hud-title--mono'
+                    activeMobileStage === 'final' ? 'hud-title--gold' : 'hud-title--sky'
                   }`}
                 >
                   {KO_STAGES.find((s) => s.id === activeMobileStage)?.label} 대진
                 </span>
                 {ucl.stage === activeMobileStage && (
-                  <span className="hud-chip">
+                  <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
                     {activeMobileStage === 'final'
                       ? '결승 진행'
                       : `${ucl.knockoutLeg}차전`}
@@ -585,17 +585,17 @@ export function UclBracketTree({
           <div
             className={`rounded-lg border p-3.5 ${
               ucl.stage === 'playoff'
-                ? 'border-line-strong bg-panel'
+                ? 'border-sky-400/45 bg-[#0c162b]'
                 : 'border-line bg-panel'
             }`}
           >
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h4 className="hud-title hud-title--mono text-xs">
+                <h4 className="hud-title hud-title--sky text-xs">
                   16강 플레이오프 (9~24위)
                 </h4>
                 {ucl.stage === 'playoff' && (
-                  <span className="hud-chip">
+                  <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
                     {anyLive && <Radio className="h-2.5 w-2.5 text-rose-400 animate-pulse" />}
                     진행 중 · {ucl.knockoutLeg}차전
                   </span>
@@ -627,7 +627,7 @@ export function UclBracketTree({
         )}
 
         {/* Main Authentic Orthogonal Knockout Tree: R16 -> QF -> SF -> FINAL -> CHAMPION */}
-        <div className="rounded-lg border border-line bg-panel p-3.5">
+        <div className="rounded-lg border border-sky-500/25 bg-ucl p-3.5">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h4 className="hud-title hud-title--gold text-xs">

@@ -54,7 +54,7 @@ function renderPopoverBody(
               className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${
                 isProgressive
                   ? 'border-amber-400/35 bg-amber-500/12 text-amber-200'
-                  : 'border-slate-400/35 bg-slate-400/12 text-slate-200'
+                  : 'border-sky-400/35 bg-sky-500/12 text-sky-200'
               }`}
             >
               {isProgressive
@@ -101,12 +101,12 @@ function renderPopoverBody(
                 </span>
               )}
               {eff.baseMidDelta > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                   MID +{eff.baseMidDelta.toFixed(1)}
                 </span>
               )}
               {eff.baseDefDelta > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                   DEF +{eff.baseDefDelta.toFixed(1)}
                 </span>
               )}
@@ -115,13 +115,13 @@ function renderPopoverBody(
                   <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
                     세트피스 xG +{eff.xgBonus.toFixed(2)}
                   </span>
-                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                     상대 xG -{eff.oppXgPenalty.toFixed(2)}
                   </span>
                 </>
               )}
               {detail.traitId !== 'set_piece_master' && eff.possessionBonus > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-cyan-300 whitespace-nowrap">
                   점유율 +{eff.possessionBonus.toFixed(1)}%
                 </span>
               )}
@@ -131,16 +131,16 @@ function renderPopoverBody(
                 </span>
               )}
               {detail.traitId !== 'set_piece_master' && eff.oppXgPenalty > 0 && (
-                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                   상대 xG -{eff.oppXgPenalty.toFixed(2)}
                 </span>
               )}
               {detail.traitId === 'total_football' && (
                 <>
-                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-violet-300 whitespace-nowrap">
                     부포 페널티 0
                   </span>
-                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+                  <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] font-bold text-teal-300 whitespace-nowrap">
                     노출 -38% · 파훼 피해 -40%
                   </span>
                 </>
@@ -229,9 +229,9 @@ function renderPopoverBody(
         </div>
       ) : (
         detail.situationalRule && (
-          <div className="rounded-lg border border-slate-400/30 bg-raised/20 px-2.5 py-2 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-slate-200">
-              <Info className="w-3.5 h-3.5 shrink-0 text-slate-200" />
+          <div className="rounded-lg border border-sky-500/30 bg-sky-950/20 px-2.5 py-2 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-sky-200">
+              <Info className="w-3.5 h-3.5 shrink-0 text-sky-300" />
               <span>팀 특수 효과는 궁합 인원 수와 무관합니다</span>
             </div>
             <div className="space-y-1 text-[10.5px]">
@@ -451,7 +451,7 @@ export function ManagerFitBadge({
             : 'px-2 py-0.5 text-[10px]'
         } ${
           open
-            ? 'border-line-strong bg-raised text-slate-100'
+            ? 'border-amber-400/55 bg-raised text-slate-100'
             : 'border-line bg-panel hover:border-line-strong text-slate-200'
         }`}
       >
@@ -479,7 +479,7 @@ export function ManagerFitBadge({
                   ? detail.matchedCount > 0
                     ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
                     : 'border-line-strong bg-panel/90 text-slate-400'
-                  : 'border-slate-400/35 bg-slate-400/10 text-slate-200'
+                  : 'border-sky-400/35 bg-sky-500/10 text-sky-200'
             }`}
           >
             {isProgressive ? '궁합' : '개인 +1'} {countText}
@@ -494,7 +494,7 @@ export function ManagerFitBadge({
                 </span>
               )}
               {secondaryChip && (
-                <span className="hidden sm:inline text-[10px] font-semibold text-slate-200 tabular-nums whitespace-nowrap">
+                <span className="hidden sm:inline text-[10px] font-semibold text-sky-300 tabular-nums whitespace-nowrap">
                   · {secondaryChip}
                 </span>
               )}
@@ -523,7 +523,7 @@ export function ManagerFitBadge({
                 팀 효과 인원 무관
               </span>
               {secondaryChip && (
-                <span className="hidden sm:inline text-[10px] font-semibold text-slate-200/90 whitespace-nowrap">
+                <span className="hidden sm:inline text-[10px] font-semibold text-sky-300/90 whitespace-nowrap">
                   {secondaryChip}
                 </span>
               )}
@@ -533,7 +533,7 @@ export function ManagerFitBadge({
 
         <ChevronDown
           className={`h-3 w-3 shrink-0 text-slate-500 transition-transform ${
-            open ? 'rotate-180 text-slate-200' : 'group-hover:text-slate-300'
+            open ? 'rotate-180 text-amber-300' : 'group-hover:text-slate-300'
           }`}
         />
       </button>

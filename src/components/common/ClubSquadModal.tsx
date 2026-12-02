@@ -498,7 +498,7 @@ export function ClubSquadModal({
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400">
-                <span className="hud-title hud-title--mono text-xs tabular-nums">
+                <span className="hud-title text-xs tabular-nums">
                   등록 스쿼드 ({sortedRoster.length}명)
                 </span>
                 <span className="whitespace-nowrap">선수 클릭 시 세부 스탯 확인</span>
@@ -528,7 +528,7 @@ export function ClubSquadModal({
                             p.position === 'GK'
                               ? 'bg-amber-500/20 text-amber-300'
                               : p.position === 'DF'
-                                ? 'bg-slate-400/20 text-slate-200'
+                                ? 'bg-sky-500/20 text-sky-300'
                                 : p.position === 'MF'
                                   ? 'bg-emerald-500/20 text-emerald-300'
                                   : 'bg-rose-500/20 text-rose-300'
@@ -606,7 +606,7 @@ export function ClubSquadModal({
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
                         {st && st.appearances > 0 && (
                           <div className="text-right text-[11px] mr-1 whitespace-nowrap">
-                            <div className="font-bold text-slate-200">
+                            <div className="font-bold text-emerald-300">
                               {p.position === 'GK' || p.position === 'DF'
                                 ? `${st.cleanSheets}CS · ${st.goals}G`
                                 : `${st.goals}G ${st.assists}A`}

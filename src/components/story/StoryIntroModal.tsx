@@ -102,7 +102,7 @@ export function StoryIntroModal({
                 onClick={() => setSlideIdx(idx)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                   active
-                    ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
+                    ? 'border-amber-400/60 bg-amber-500/12 text-amber-200'
                     : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
                 }`}
               >
@@ -151,7 +151,7 @@ export function StoryIntroModal({
 
             {current.quote && (
               <blockquote
-                className="border-l-2 border-amber-400/50 py-0.5 pl-3 text-[11.5px] sm:text-xs italic leading-relaxed text-slate-300"
+                className="border-l-2 border-amber-400/50 py-0.5 pl-3 text-[11.5px] sm:text-xs italic leading-relaxed text-amber-100/90"
                 style={{ wordBreak: 'keep-all' }}
               >
                 {current.quote}
@@ -178,7 +178,7 @@ export function StoryIntroModal({
                 key={s.id}
                 className={`h-1.5 rounded-full transition-colors duration-150 ${
                   idx === slideIdx
-                    ? 'w-5 bg-slate-200'
+                    ? 'w-5 bg-amber-400'
                     : 'w-1.5 bg-hover'
                 }`}
               />
@@ -189,7 +189,7 @@ export function StoryIntroModal({
             <button
               type="button"
               onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-              className="btn-ghost bg-raised hover:bg-hover px-4 py-2 text-xs text-white"
+              className="btn-ghost border-amber-400/50 bg-raised hover:bg-hover px-4 py-2 text-xs text-amber-200"
             >
               다음 장면
               <ArrowRight className="h-3.5 w-3.5" />

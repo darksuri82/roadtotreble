@@ -76,7 +76,7 @@ export function ManagerCareerBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalUclTitles > 0
-              ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+              ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
               : 'border-line bg-transparent text-slate-500'
           }`}
         >
@@ -85,7 +85,7 @@ export function ManagerCareerBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalCupTitles > 0
-              ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+              ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
               : 'border-line bg-transparent text-slate-500'
           }`}
         >

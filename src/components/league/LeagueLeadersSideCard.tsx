@@ -59,7 +59,7 @@ function LeaderRows({
           <div
             key={`${mode}-${entry.teamId}-${entry.playerId}`}
             className={`flex items-center justify-between gap-1.5 px-1.5 py-1.5 text-[11px] tabular-nums ${
-              isMine ? 'bg-white/[0.04]' : ''
+              isMine ? 'bg-emerald-500/12' : friendLabel ? 'bg-sky-500/8' : ''
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -96,13 +96,15 @@ function LeaderRows({
                 size="xs"
               />
               {friendLabel && (
-                <span className="shrink-0 rounded border border-line-strong px-1 py-0.5 text-[8px] font-bold leading-none text-slate-200">
+                <span className="shrink-0 rounded border border-sky-400/45 bg-sky-500/15 px-1 py-0.5 text-[8px] font-bold leading-none text-sky-200">
                   {friendLabel}
                 </span>
               )}
             </div>
             <span
-              className="shrink-0 whitespace-nowrap font-display text-xs font-bold text-white"
+              className={`shrink-0 whitespace-nowrap font-display text-xs font-bold ${
+                mode === 'goals' ? 'text-emerald-300' : 'text-sky-300'
+              }`}
             >
               {mode === 'goals' ? `${entry.goals}골` : `${entry.assists}도움`}
             </span>
@@ -137,9 +139,9 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
 
   const cardSurface =
     accent === 'ucl'
-      ? 'border-line-strong bg-panel'
+      ? 'border-sky-500/30 bg-ucl'
       : 'border-line bg-panel';
-  const titleTone = accent === 'ucl' ? 'hud-title--mono' : '';
+  const titleTone = accent === 'ucl' ? 'hud-title--sky' : '';
   const prefix = competitionPrefix ? `${competitionPrefix} ` : '';
 
   return (
@@ -197,7 +199,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
               onClick={() => setMobileTab('goals')}
               className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'goals'
-                  ? 'bg-hover text-white'
+                  ? 'bg-hover text-emerald-300'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -208,7 +210,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
               onClick={() => setMobileTab('assists')}
               className={`min-h-8 rounded px-3 py-1 font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer touch-manipulation ${
                 mobileTab === 'assists'
-                  ? 'bg-hover text-white'
+                  ? 'bg-hover text-sky-300'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >

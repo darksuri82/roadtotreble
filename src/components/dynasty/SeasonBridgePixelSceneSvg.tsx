@@ -307,7 +307,7 @@ export function SeasonBridgePixelSceneSvg({
 
       {/* Custom PixelManagerAvatar positioned cleanly on the stage */}
       <div className="pointer-events-none absolute bottom-3 left-4 flex items-end gap-2.5">
-        <div className="rounded-md border border-line-strong bg-canvas/85 p-1">
+        <div className="rounded-md border border-amber-400/40 bg-canvas/85 p-1">
           <PixelManagerAvatar
             avatar={managerAvatar}
             clubPrimaryColor={primary}

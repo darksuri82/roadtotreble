@@ -222,11 +222,11 @@ export function MpLeagueSquadEditor({
             <span className="modal-title whitespace-nowrap">
               스쿼드 · 전술
             </span>
-            <span className="hud-chip text-[11px] text-slate-200">
+            <span className="hud-chip text-[11px] border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
               케미 {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
               {chemistry.chemistryOvrBonus.toFixed(1)})
             </span>
-            <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+            <span className="text-[10px] font-semibold text-sky-300/80 whitespace-nowrap">
               다음 경기부터 적용
             </span>
             {tacticalExposure &&
@@ -289,12 +289,12 @@ export function MpLeagueSquadEditor({
             onClick={() => setActiveTab('training')}
             className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               activeTab === 'training'
-                ? 'border-emerald-400 text-white'
+                ? 'border-teal-400 text-teal-200'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
             훈련장
-            <span className="rounded bg-white/[0.06] px-1 py-px text-[10px] font-bold text-slate-300 tabular-nums">
+            <span className="rounded bg-slate-400/10 px-1 py-px text-[10px] font-bold text-teal-300 tabular-nums">
               {effectiveFocusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
             </span>
             {premonitionPlayerIds.length > 0 && (
@@ -361,9 +361,9 @@ export function MpLeagueSquadEditor({
                       setStarters(opt.starters);
                       setBench(opt.bench);
                     }}
-                    className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
+                    className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
                   >
-                    <Wand2 className="w-3 h-3 text-slate-400" />
+                    <Wand2 className="w-3 h-3" />
                     빠른 선발
                   </button>
                 </div>
@@ -411,7 +411,7 @@ export function MpLeagueSquadEditor({
                           }`}
                         >
                           {isMgrPreferred && (
-                            <span className="text-slate-400 mr-0.5">★</span>
+                            <span className="text-amber-300 mr-0.5">★</span>
                           )}
                           {t.shortName}
                         </button>
@@ -425,7 +425,7 @@ export function MpLeagueSquadEditor({
               <div className="mx-auto w-full max-w-[520px] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     {selected ? '교체할 선수를 클릭하세요' : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">

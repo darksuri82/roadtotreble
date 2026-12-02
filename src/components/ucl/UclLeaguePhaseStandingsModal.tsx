@@ -36,33 +36,33 @@ export function UclLeaguePhaseStandingsModal({
       ? {
           badge: '1~8위 · 16강 직행 확정!',
           desc: '플레이오프 면제 · 16강 토너먼트 시드 배정',
-          borderCls: 'border-line border-l-2 border-l-white/80 bg-raised',
-          badgeCls: 'border-line-strong bg-white/[0.06] text-white',
+          borderCls: 'border-emerald-500/40 border-l-2 border-l-emerald-400 bg-emerald-950/25',
+          badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300',
         }
       : userRank <= 24
         ? {
             badge: '9~24위 · 16강 플레이오프 진출',
             desc: '홈·원정 2차전 플레이오프 승리 시 16강 합류',
-            borderCls: 'border-line border-l-2 border-l-slate-500 bg-raised',
-            badgeCls: 'border-line bg-white/[0.04] text-slate-300',
+            borderCls: 'border-amber-500/40 border-l-2 border-l-amber-400 bg-amber-950/20',
+            badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-300',
           }
         : {
             badge: '25~36위 · 리그 페이즈 탈락',
             desc: '아쉽게 토너먼트 진출에 실패했습니다',
-            borderCls: 'border-line border-l-2 border-l-rose-500/70 bg-raised',
-            badgeCls: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+            borderCls: 'border-rose-500/40 border-l-2 border-l-rose-500 bg-rose-950/20',
+            badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-300',
           };
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4">
       <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
         {/* Header */}
-        <div className="modal-header shrink-0 sm:px-5">
+        <div className="modal-header shrink-0 border-b-sky-500/30 bg-ucl sm:px-5">
           <div className="min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">
+            <h2 className="modal-title modal-title--sky truncate">
               챔피언스리그 36팀 리그 페이즈 순위표
             </h2>
-            <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
+            <p className="mt-0.5 pl-2.5 text-[11px] text-sky-300/80 tabular-nums whitespace-nowrap">
               {ucl.leaguePhaseRound} / 8R {isCompleted ? '최종 순위' : '진행 현황'}
             </p>
           </div>
@@ -105,7 +105,7 @@ export function UclLeaguePhaseStandingsModal({
                   </div>
                   <div className="mt-0.5 text-xs text-slate-300 tabular-nums break-keep">
                     {isCompleted ? '최종' : '현재'}{' '}
-                    <strong className="text-slate-200">{userRank}위 / 36팀</strong> ·{' '}
+                    <strong className="text-sky-300">{userRank}위 / 36팀</strong> ·{' '}
                     {userRow.played}전 {userRow.won}승 {userRow.drawn}무{' '}
                     {userRow.lost}패 · 승점{' '}
                     <strong className="text-white">{userRow.points}점</strong> (득실{' '}
@@ -118,8 +118,8 @@ export function UclLeaguePhaseStandingsModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
-                <span className="whitespace-nowrap text-slate-100">● 1~8위 16강 직행</span>
-                <span className="whitespace-nowrap text-slate-500">● 9~24위 플레이오프</span>
+                <span className="whitespace-nowrap text-emerald-400">● 1~8위 16강 직행</span>
+                <span className="whitespace-nowrap text-amber-400">● 9~24위 플레이오프</span>
                 <span className="whitespace-nowrap text-rose-400">● 25~36위 탈락</span>
               </div>
             </div>
@@ -128,7 +128,7 @@ export function UclLeaguePhaseStandingsModal({
 
         {/* Scrollable 36-Team Table */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 py-3 sm:px-5">
-          <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
+          <div className="overflow-x-auto rounded-lg border border-sky-500/25 bg-ucl">
             <table className="w-full text-left text-[11px] sm:text-xs">
               <thead className="sticky top-0 z-10 border-b border-line-strong bg-panel text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                 <tr>
@@ -149,9 +149,9 @@ export function UclLeaguePhaseStandingsModal({
                   const entry = teamEntryById[row.teamId];
                   const zoneBorder =
                     rank <= 8
-                      ? 'border-l-2 border-l-white/80'
+                      ? 'border-l-2 border-l-emerald-400'
                       : rank <= 24
-                        ? 'border-l-2 border-l-slate-600'
+                        ? 'border-l-2 border-l-amber-400'
                         : 'border-l-2 border-l-rose-500/70';
 
                   return (
@@ -165,7 +165,7 @@ export function UclLeaguePhaseStandingsModal({
                           onInspectClub ? 'cursor-pointer' : ''
                         } ${
                           row.isUser
-                            ? 'bg-white/[0.07] font-bold text-white hover:bg-white/[0.1]'
+                            ? 'bg-emerald-500/15 font-bold text-white hover:bg-emerald-500/22'
                             : 'hover:bg-hover/50 text-slate-300'
                         }`}
                       >
@@ -173,9 +173,9 @@ export function UclLeaguePhaseStandingsModal({
                           <span
                             className={
                               rank <= 8
-                                ? 'text-white'
+                                ? 'text-emerald-400'
                                 : rank <= 24
-                                  ? 'text-slate-400'
+                                  ? 'text-amber-300'
                                   : 'text-rose-400'
                             }
                           >
@@ -224,20 +224,20 @@ export function UclLeaguePhaseStandingsModal({
                       </tr>
 
                       {rank === 8 && (
-                        <tr className="bg-panel">
+                        <tr className="bg-emerald-950/35">
                           <td
                             colSpan={9}
-                            className="py-1 px-3 text-center text-[10px] font-semibold text-slate-400 break-keep"
+                            className="py-1 px-3 text-center text-[10px] font-semibold text-emerald-300 break-keep"
                           >
                             ▲ 1~8위 16강 토너먼트 직행 커트라인 ▲
                           </td>
                         </tr>
                       )}
                       {rank === 24 && (
-                        <tr className="bg-panel">
+                        <tr className="bg-amber-950/30">
                           <td
                             colSpan={9}
-                            className="py-1 px-3 text-center text-[10px] font-semibold text-slate-400 break-keep"
+                            className="py-1 px-3 text-center text-[10px] font-semibold text-amber-300 break-keep"
                           >
                             ▲ 9~24위 16강 플레이오프 진출 커트라인 · ▼ 25~36위 탈락
                           </td>
@@ -264,7 +264,7 @@ export function UclLeaguePhaseStandingsModal({
                   onClose();
                   onGoToBracket();
                 }}
-                className="btn-ghost px-3.5 py-2 text-xs"
+                className="btn-ghost border-sky-400/40 px-3.5 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
               >
                 토너먼트 대진표 보기
               </button>

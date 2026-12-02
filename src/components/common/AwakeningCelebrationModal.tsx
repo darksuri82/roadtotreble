@@ -99,7 +99,7 @@ export function AwakeningCelebrationModal({
           {/* Clean OVR Breakthrough Card */}
           <div className="relative overflow-hidden rounded-lg border border-orange-400/30 bg-panel p-3.5">
             <div className="relative space-y-3">
-              <div className="text-[13px] sm:text-sm font-black text-white leading-snug break-keep">
+              <div className="text-[13px] sm:text-sm font-black text-orange-100 leading-snug break-keep">
                 {isJackpot
                   ? `${alert.playerName}, 기적의 한계 돌파!`
                   : `${alert.playerName}, 잠재력 완전 개방!`}
@@ -138,10 +138,10 @@ export function AwakeningCelebrationModal({
 
           {/* 3-Stage Awakening Arc Strip (Stage 3 Climax Completed!) */}
           <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
-            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
+            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-1.5 text-emerald-300 whitespace-nowrap">
               1. 훈련 축적 ✓
             </div>
-            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
+            <div className="rounded-md border border-violet-400/35 bg-violet-500/10 px-1.5 py-1.5 text-violet-200 whitespace-nowrap">
               2. 잠재력 꿈틀 ✓
             </div>
             <div className="rounded-md border border-orange-400/60 bg-gradient-to-r from-red-600/30 via-rose-500/25 to-orange-500/25 px-1.5 py-1.5 text-orange-100 whitespace-nowrap">
@@ -156,7 +156,7 @@ export function AwakeningCelebrationModal({
                 <span className="hud-title hud-title--crimson text-xs">
                   핵심 세부 능력치 영구 상승
                 </span>
-                <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                <span className="text-[10px] font-semibold text-orange-300/80 whitespace-nowrap">
                   포지션 특화 성장
                 </span>
               </div>
@@ -171,7 +171,7 @@ export function AwakeningCelebrationModal({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                          <div className="text-[10px] font-bold text-orange-300/85 whitespace-nowrap">
                             {d.key}
                           </div>
                           <div className="text-xs font-bold text-slate-100 truncate">

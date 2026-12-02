@@ -73,7 +73,7 @@ function lineSeed(row: MpFriendRankRow): number {
 
 function MeChip() {
   return (
-    <span className="hud-chip shrink-0">
+    <span className="hud-chip shrink-0 border-sky-400/45 bg-sky-500/12 text-sky-200">
       나
     </span>
   );
@@ -193,7 +193,7 @@ export function MpLeagueDuelResultPopup({
                 </span>
                 {iWon && <MeChip />}
               </div>
-              <div className="max-w-full truncate text-[10px] font-bold text-slate-400">
+              <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
                 {winner?.profile.name ?? '-'}
               </div>
               <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
@@ -247,7 +247,7 @@ export function MpLeagueDuelResultPopup({
               {cheerLine}
             </div>
             <div className="min-w-0 rounded-md border border-line bg-canvas px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
-              <div className="truncate text-[9px] font-bold text-slate-500">
+              <div className="truncate text-[9px] font-bold text-amber-300/80">
                 {winnerNick} →
               </div>
               {teaseLine}

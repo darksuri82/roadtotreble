@@ -10,6 +10,12 @@ import type { TacticId } from '../../types/league';
 import { InfoHelpButton } from './InfoHelpButton';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 
+const CATEGORY_BADGE_CLASS = {
+  tactic: 'border-sky-500/35 bg-sky-500/12 text-sky-300',
+  line: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300',
+  system: 'border-amber-500/35 bg-amber-500/12 text-amber-300',
+} as const;
+
 interface StaffCoachHireModalProps {
   offeredCoachIds: StaffCoachId[];
   activeTactic: TacticId;
@@ -36,7 +42,7 @@ export function StaffCoachHireModal({
         <div className="modal-header shrink-0 sm:px-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="hud-chip">후반기 수석 코치 선임</span>
+              <span className="hud-chip border-emerald-500/30 bg-emerald-500/12 text-emerald-300">후반기 수석 코치 선임</span>
               <span className="text-[11px] text-slate-400 whitespace-nowrap">
                 2차 이적시장 특별 합류
               </span>
@@ -72,17 +78,17 @@ export function StaffCoachHireModal({
                 <div
                   key={coach.id}
                   className={`flex flex-col justify-between rounded-lg border p-3.5 bg-raised ${
-                    isTacticMatched ? 'border-emerald-500/45' : 'border-line'
+                    isTacticMatched ? 'border-sky-400/50' : 'border-line'
                   }`}
                 >
                   <div>
                     {/* Category & Match pill */}
                     <div className="flex items-center justify-between gap-1.5 mb-2.5 sm:mb-3">
-                      <span className="hud-chip">
+                      <span className={`hud-chip ${CATEGORY_BADGE_CLASS[coach.category]}`}>
                         {STAFF_COACH_CATEGORY_LABELS[coach.category]}
                       </span>
                       {isTacticMatched && (
-                        <span className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                        <span className="text-[10px] font-bold text-sky-200 whitespace-nowrap">
                           현재 전술 일치
                         </span>
                       )}
@@ -107,7 +113,7 @@ export function StaffCoachHireModal({
                           {coach.roleTitle}
                         </div>
                         {linkedTacticName && (
-                          <div className="text-[10px] font-bold text-slate-300 mt-1 whitespace-nowrap">
+                          <div className="text-[10px] font-bold text-sky-300/90 mt-1 whitespace-nowrap">
                             대상 전술: {linkedTacticName}
                           </div>
                         )}

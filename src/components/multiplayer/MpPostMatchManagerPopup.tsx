@@ -583,7 +583,7 @@ export function MpPostMatchManagerPopup({
                   ? 'text-amber-300'
                   : outcome === 'LOSS'
                     ? 'text-rose-300'
-                    : 'text-slate-200'
+                    : 'text-sky-300'
               }`}
             >
               {outcome === 'WIN' ? (
@@ -634,7 +634,7 @@ export function MpPostMatchManagerPopup({
                   {oppGoals}
                 </span>
                 {pen && myPenScore !== null && oppPenScore !== null && (
-                  <div className="text-[10px] font-bold text-slate-400">
+                  <div className="text-[10px] font-bold text-amber-300">
                     (PK {myPenScore}:{oppPenScore})
                   </div>
                 )}
@@ -658,7 +658,7 @@ export function MpPostMatchManagerPopup({
           {/* Dual Custom Manager Stage: Winner Celebrating vs Loser Defeated Motion! */}
           {outcome === 'DRAW' ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-line bg-canvas p-3">
+              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-canvas p-3">
                 <PixelManagerAvatar
                   avatar={myRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={myRow.club_profile.primaryColor}
@@ -674,7 +674,7 @@ export function MpPostMatchManagerPopup({
                   {myRow.club_profile.name}
                 </div>
               </div>
-              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-line bg-canvas p-3">
+              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-sky-500/35 bg-canvas p-3">
                 <PixelManagerAvatar
                   avatar={oppRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                   clubPrimaryColor={oppRow.club_profile.primaryColor}
@@ -699,7 +699,7 @@ export function MpPostMatchManagerPopup({
                   <span className="hud-chip shrink-0 border-amber-400/40 text-amber-300">
                     승장
                   </span>
-                  <span className="min-w-0 truncate text-slate-400">
+                  <span className="min-w-0 truncate text-amber-200/90">
                     {randomScene.winnerCaption}
                   </span>
                 </div>
@@ -709,7 +709,7 @@ export function MpPostMatchManagerPopup({
                   {/* Pixel Confetti Dots */}
                   <span className="pointer-events-none absolute top-2 left-3 h-1.5 w-1.5 bg-amber-300" />
                   <span className="pointer-events-none absolute top-4 left-9 h-1.5 w-1.5 bg-emerald-400" />
-                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-slate-200" />
+                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-sky-400" />
                   <span className="pointer-events-none absolute top-5 right-10 h-1.5 w-1.5 bg-rose-400" />
                   <span className="pointer-events-none absolute bottom-4 left-5 h-1.5 w-1.5 bg-amber-400" />
                   <span className="pointer-events-none absolute bottom-3 right-6 h-1.5 w-1.5 bg-emerald-300" />
@@ -736,7 +736,7 @@ export function MpPostMatchManagerPopup({
                     <div className="truncate text-xs font-black text-white">
                       {winnerRow.nickname} 감독
                     </div>
-                    <div className="truncate text-[10px] font-semibold text-slate-400">
+                    <div className="truncate text-[10px] font-semibold text-amber-300/85">
                       {winnerRow.club_profile.name}
                     </div>
                   </div>
@@ -793,7 +793,7 @@ export function MpPostMatchManagerPopup({
                 ? 'border-amber-400/70'
                 : outcome === 'LOSS'
                   ? 'border-rose-500/70'
-                  : 'border-line-strong'
+                  : 'border-sky-400/70'
             }`}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
@@ -803,7 +803,7 @@ export function MpPostMatchManagerPopup({
                     ? 'text-amber-300'
                     : outcome === 'LOSS'
                       ? 'text-rose-300'
-                      : 'text-slate-200'
+                      : 'text-sky-300'
                 }`}
               >
                 {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)

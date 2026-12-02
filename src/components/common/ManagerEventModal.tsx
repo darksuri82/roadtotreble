@@ -32,7 +32,7 @@ function MatchContextStatCard({
       ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300'
       : ctx.outcome === 'L'
         ? 'border-rose-400/40 bg-rose-500/10 text-rose-300'
-        : 'border-line-strong bg-white/[0.04] text-slate-200';
+        : 'border-line-strong bg-slate-400/7 text-slate-200';
 
   const ps = ctx.playerStats;
   const ratingColor = ps
@@ -42,7 +42,7 @@ function MatchContextStatCard({
         ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40'
         : ps.rating <= 6.0
           ? 'text-rose-300 bg-rose-500/10 border-rose-400/40'
-          : 'text-slate-200 bg-white/[0.04] border-line-strong'
+          : 'text-slate-200 bg-slate-400/7 border-line-strong'
     : '';
 
   return (
@@ -50,11 +50,11 @@ function MatchContextStatCard({
       {/* Row 1: Last Match Scoreline & Team Metrics */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span className="hud-chip">{ctx.competitionLabel}</span>
+          <span className="hud-chip text-sky-300">{ctx.competitionLabel}</span>
           <span className="min-w-0 font-extrabold text-white truncate">
             {ctx.userTeamName}
           </span>
-          <span className="font-black tabular-nums text-white whitespace-nowrap">
+          <span className="font-black tabular-nums text-amber-300 whitespace-nowrap">
             {ctx.userGoals} - {ctx.oppGoals}
           </span>
           <span className="min-w-0 font-bold text-slate-300 truncate">
@@ -106,12 +106,12 @@ function MatchContextStatCard({
               </span>
             )}
             {ps.dribbleBeats > 0 && (
-              <span className="text-slate-300 font-semibold text-[10px] tabular-nums whitespace-nowrap">
+              <span className="text-emerald-300 font-semibold text-[10px] tabular-nums whitespace-nowrap">
                 · 드리블 돌파 {ps.dribbleBeats}회
               </span>
             )}
             {ps.savesCount > 0 && (
-              <span className="text-slate-300 font-semibold text-[10px] tabular-nums whitespace-nowrap">
+              <span className="text-sky-300 font-semibold text-[10px] tabular-nums whitespace-nowrap">
                 · 선방 {ps.savesCount}회
               </span>
             )}
@@ -197,7 +197,17 @@ export function ManagerEventModal({
 
           <div className="modal-header shrink-0 sm:px-5">
             <div className="min-w-0">
-              <div className="mb-1 text-[11px] font-semibold text-slate-400 break-keep">
+              <div
+                className={`mb-1 text-[11px] font-semibold break-keep ${
+                  isCommercial
+                    ? deferredCash < 0
+                      ? 'text-rose-300'
+                      : 'text-amber-300'
+                    : isPress
+                      ? 'text-sky-300'
+                      : 'text-slate-400'
+                }`}
+              >
                 {isCommercial
                   ? '💰 구단 재정 · 경영 결정 리포트'
                   : isPress
@@ -206,7 +216,13 @@ export function ManagerEventModal({
               </div>
               <h3
                 className={`modal-title ${
-                  isCommercial && deferredCash < 0 ? 'modal-title--crimson' : ''
+                  isCommercial
+                    ? deferredCash < 0
+                      ? 'modal-title--crimson'
+                      : 'modal-title--gold'
+                    : isPress
+                      ? 'modal-title--sky'
+                      : ''
                 }`}
               >
                 {lastResolution.eventTitle}
@@ -262,7 +278,7 @@ export function ManagerEventModal({
                         ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
                         : deferredCash < 0
                           ? 'border-rose-400/40 bg-rose-500/10 text-rose-200'
-                          : 'border-line bg-white/[0.04] text-slate-300'
+                          : 'border-line bg-slate-400/7 text-slate-300'
                     }`}
                   >
                     <Coins className="h-3.5 w-3.5 shrink-0" />
@@ -304,7 +320,11 @@ export function ManagerEventModal({
                     return (
                       <div
                         key={`${o.label}-${idx}`}
-                        className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-line bg-white/[0.04] px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-slate-200"
+                        className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border px-2.5 py-1.5 text-xs font-extrabold tabular-nums ${
+                          positive
+                            ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+                            : 'border-sky-400/40 bg-sky-500/10 text-sky-200'
+                        }`}
                       >
                         <PixelStatusIcon
                           variant={positive ? 'morale_high' : 'morale_low'}
@@ -385,15 +405,31 @@ export function ManagerEventModal({
         <div className="modal-header shrink-0 sm:px-5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="hud-chip">{activeEvent.contextBadge}</span>
+              <span
+                className={`hud-chip ${
+                  isCommercial
+                    ? 'border-amber-400/50 bg-amber-500/12 text-amber-200'
+                    : isPress
+                      ? 'border-sky-400/35 bg-sky-500/12 text-sky-200'
+                      : 'border-indigo-400/35 bg-indigo-500/12 text-indigo-200'
+                }`}
+              >
+                {activeEvent.contextBadge}
+              </span>
               <span className="min-w-0 text-[11px] font-semibold text-slate-400 truncate">
                 {activeEvent.speakerLabel}
               </span>
               {isCommercial && (
-                <span className="hud-chip">오프시즌 재정 정산</span>
+                <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200">오프시즌 재정 정산</span>
               )}
             </div>
-            <h3 className="modal-title mt-1.5">{activeEvent.title}</h3>
+            <h3
+              className={`modal-title mt-1.5 ${
+                isCommercial ? 'modal-title--gold' : isPress ? 'modal-title--sky' : ''
+              }`}
+            >
+              {activeEvent.title}
+            </h3>
           </div>
         </div>
 
@@ -433,11 +469,17 @@ export function ManagerEventModal({
                   key={choice.id}
                   type="button"
                   onClick={() => onSelectChoice(choice.id)}
-                  className="group w-full rounded-lg border border-line-strong p-3 sm:p-3.5 text-left transition-colors duration-150 cursor-pointer hover:border-white/30 hover:bg-hover"
+                  className={`group w-full rounded-lg border p-3 sm:p-3.5 text-left transition-colors duration-150 cursor-pointer hover:bg-hover ${
+                    isHigh
+                      ? 'border-rose-500/35 hover:border-rose-400/70'
+                      : isMedium
+                        ? 'border-amber-500/35 hover:border-amber-400/70'
+                        : 'border-line-strong hover:border-emerald-400/60'
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-white/[0.06] text-[10px] font-black tabular-nums text-slate-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-400/10 text-[10px] font-black tabular-nums text-slate-300 group-hover:bg-emerald-500/20 group-hover:text-emerald-200">
                         {idx + 1}
                       </span>
                       <span className="text-xs sm:text-sm font-extrabold text-white break-keep">
@@ -446,7 +488,7 @@ export function ManagerEventModal({
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {choice.previewCashTag && (
-                        <span className="hud-chip">
+                        <span className="hud-chip border-emerald-500/35 bg-emerald-500/12 text-emerald-200">
                           {choice.previewCashTag}
                         </span>
                       )}

@@ -243,7 +243,7 @@ function FriendRankCard({
                   MY
                 </span>
               )}
-              <span className="shrink-0 rounded border border-line-strong bg-white/[0.04] px-1.5 py-px font-mono text-[10px] font-black text-slate-100">
+              <span className="shrink-0 rounded border border-amber-400/40 bg-amber-400/15 px-1.5 py-px font-mono text-[10px] font-black text-amber-300">
                 {s.grade}
               </span>
               {isTreble && (
@@ -292,9 +292,9 @@ function FriendRankCard({
             시즌 <strong className="font-mono text-white">{s.totalScore.toLocaleString()}</strong>
           </span>
           <span className="text-slate-500">+</span>
-          <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-line bg-canvas px-2 py-0.5 text-slate-300">
+          <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-sky-200">
             맞대결 <strong className="font-mono text-white">+{row.h2hPoints.toLocaleString()}</strong>
-            <span className="text-[10px] text-slate-500">
+            <span className="text-[10px] text-sky-300/80">
               ({row.h2h.won}승 {row.h2h.drawn}무 {row.h2h.lost}패)
             </span>
           </span>
@@ -311,14 +311,14 @@ function FriendRankCard({
             {parts.map((p) => (
               <div
                 key={p.label}
-                className={`min-w-0 rounded-md border bg-canvas p-2 ${
-                  p.highlight && p.value > 0 ? 'border-line-strong' : 'border-line'
+                className={`min-w-0 rounded-md border p-2 ${
+                  p.highlight && p.value > 0 ? 'border-amber-400/40 bg-amber-500/10' : 'border-line bg-canvas'
                 }`}
               >
                 <div className="text-[9px] text-slate-400 truncate">{p.label}</div>
                 <div
                   className={`mt-0.5 font-mono text-xs font-black ${
-                    p.value > 0 ? 'text-emerald-300' : 'text-slate-500'
+                    p.highlight && p.value > 0 ? 'text-amber-300' : p.value > 0 ? 'text-emerald-300' : 'text-slate-500'
                   }`}
                 >
                   +{p.value.toLocaleString()}
@@ -361,9 +361,9 @@ function FriendRankCard({
 
           {s.squadCraftDetails && s.squadCraftDetails.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-              <span className="font-bold text-slate-400 whitespace-nowrap">전력·시너지:</span>
+              <span className="font-bold text-emerald-300 whitespace-nowrap">전력·시너지:</span>
               {s.squadCraftDetails.map((d) => (
-                <span key={d} className="rounded border border-line px-1.5 py-0.5 font-semibold text-slate-200 break-keep">
+                <span key={d} className="rounded border border-emerald-500/25 px-1.5 py-0.5 font-semibold text-emerald-100 break-keep">
                   {d}
                 </span>
               ))}
@@ -372,9 +372,9 @@ function FriendRankCard({
 
           {s.awardsBonusDetails && s.awardsBonusDetails.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-              <span className="font-bold text-slate-400 whitespace-nowrap">개인 수상:</span>
+              <span className="font-bold text-sky-300 whitespace-nowrap">개인 수상:</span>
               {s.awardsBonusDetails.map((d) => (
-                <span key={d} className="rounded border border-line px-1.5 py-0.5 font-semibold text-slate-200 break-keep">
+                <span key={d} className="rounded border border-sky-500/25 px-1.5 py-0.5 font-semibold text-sky-100 break-keep">
                   {d}
                 </span>
               ))}
@@ -527,7 +527,7 @@ export function MpLeagueFinalBoard({
                 </span>
               )}
               {uclChampName && (
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-xs font-semibold text-slate-200">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-1 text-xs font-semibold text-sky-300">
                   <PixelTrophySvg variant="ucl" size={14} />
                   UCL {uclChampName}
                 </span>
@@ -693,7 +693,7 @@ export function MpLeagueFinalBoard({
                             size="sm"
                           />
                           {friendLabelByClub[globalAwards.ballonDorWinner.stats.teamId] && (
-                            <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                            <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[8px] font-black text-sky-200">
                               {friendLabelByClub[globalAwards.ballonDorWinner.stats.teamId]}
                             </span>
                           )}
@@ -728,13 +728,13 @@ export function MpLeagueFinalBoard({
                       </div>
                       <div className="rounded-lg border border-line bg-canvas p-2">
                         <div className="text-[10px] text-slate-400">득점</div>
-                        <div className="font-display text-base font-bold text-white">
+                        <div className="font-display text-base font-bold text-emerald-300">
                           {globalAwards.ballonDorWinner.stats.goals}
                         </div>
                       </div>
                       <div className="rounded-lg border border-line bg-canvas p-2">
                         <div className="text-[10px] text-slate-400">도움</div>
-                        <div className="font-display text-base font-bold text-white">
+                        <div className="font-display text-base font-bold text-sky-300">
                           {globalAwards.ballonDorWinner.stats.assists}
                         </div>
                       </div>
@@ -767,7 +767,7 @@ export function MpLeagueFinalBoard({
                             isMine
                               ? 'border-emerald-500/45 bg-emerald-500/10'
                               : friendLbl
-                                ? 'border-line-strong bg-white/[0.04]'
+                                ? 'border-sky-500/35 bg-sky-500/10'
                                 : 'border-line bg-canvas'
                           }`}
                         >
@@ -797,7 +797,7 @@ export function MpLeagueFinalBoard({
                                   isUserTeam={isMine}
                                 />
                                 {friendLbl && (
-                                  <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                                  <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[8px] font-black text-sky-200">
                                     {friendLbl}
                                   </span>
                                 )}
@@ -884,10 +884,10 @@ export function MpLeagueFinalBoard({
                     className={`flex items-center gap-2.5 rounded-md border px-2.5 py-1.5 ${
                       isMe
                         ? 'border-emerald-500/40 bg-emerald-500/10'
-                        : 'border-line-strong bg-raised'
+                        : 'border-sky-500/30 bg-sky-500/10'
                     }`}
                   >
-                    <span className="w-6 shrink-0 text-center font-mono text-xs font-black tabular-nums text-white">
+                    <span className="w-6 shrink-0 text-center font-mono text-xs font-black tabular-nums text-emerald-300">
                       {item.rank}
                     </span>
                     <div className="shrink-0">
@@ -909,11 +909,11 @@ export function MpLeagueFinalBoard({
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] font-bold text-slate-400 tabular-nums">
+                      <div className="text-[10px] font-bold text-emerald-300/80 tabular-nums">
                         역대 {item.row.historicalRank}위 / {item.row.historicalTotal}팀
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-sm font-black text-white tabular-nums">
+                    <span className="shrink-0 font-mono text-sm font-black text-emerald-200 tabular-nums">
                       {item.score.toLocaleString()}
                     </span>
                   </div>
@@ -1025,7 +1025,7 @@ export function MpLeagueFinalBoard({
                                 isMine
                                   ? 'bg-emerald-500/10'
                                   : friendLbl
-                                    ? 'bg-white/[0.04]'
+                                    ? 'bg-sky-500/10'
                                     : ''
                               }
                             >
@@ -1053,7 +1053,7 @@ export function MpLeagueFinalBoard({
                                     isUserTeam={isMine}
                                   />
                                   {friendLbl && (
-                                    <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                                    <span className="shrink-0 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 text-[8px] font-black text-sky-200">
                                       {friendLbl}
                                     </span>
                                   )}
@@ -1062,7 +1062,7 @@ export function MpLeagueFinalBoard({
                               <td className="py-2 px-2 text-center text-[11px] text-slate-400">
                                 {st.mainPositions[0]}
                               </td>
-                              <td className="py-2 px-2.5 text-right font-display text-sm font-bold text-white whitespace-nowrap">
+                              <td className="py-2 px-2.5 text-right font-display text-sm font-bold text-emerald-300 whitespace-nowrap">
                                 {rankTab === 'goals' && `${st.goals}골`}
                                 {rankTab === 'assists' && `${st.assists}도움`}
                                 {rankTab === 'cleanSheets' && `${st.cleanSheets}CS`}
@@ -1107,7 +1107,7 @@ export function MpLeagueFinalBoard({
         <div className="space-y-5">
           {uclView && (
             <div className="rounded-lg border border-line bg-panel p-4 space-y-3 overflow-x-auto">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-200">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-sky-300">
                 <PixelTrophySvg variant="ucl" size={18} />
                 UEFA 챔피언스리그 토너먼트 대진표
               </div>
@@ -1116,7 +1116,7 @@ export function MpLeagueFinalBoard({
           )}
           {cup && (
             <div className="rounded-lg border border-line bg-panel p-4 space-y-3 overflow-x-auto">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-200">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-amber-300">
                 <PixelTrophySvg
                   variant={getDomesticCupTrophyVariant(leagueId ?? '')}
                   size={18}

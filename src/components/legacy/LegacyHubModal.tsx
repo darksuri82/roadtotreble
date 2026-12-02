@@ -504,7 +504,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'global_top15'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-sky-400 text-sky-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -522,7 +522,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'dynasty_ranking'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-amber-400 text-amber-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -539,7 +539,7 @@ function LegacyHubModalContent({
                 }}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'achievements'
-                    ? 'border-emerald-400 text-white'
+                    ? 'border-amber-400 text-amber-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -597,7 +597,7 @@ function LegacyHubModalContent({
                       }}
                       className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         hofFilter === fid
-                          ? 'bg-hover text-white'
+                          ? fid === 'era_xi' ? 'bg-cyan-500/15 text-cyan-200' : 'bg-hover text-white'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -613,7 +613,7 @@ function LegacyHubModalContent({
                       onClick={() => setSortBy('score')}
                       className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'score'
-                          ? 'border-line-strong bg-hover text-white'
+                          ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -624,7 +624,7 @@ function LegacyHubModalContent({
                       onClick={() => setSortBy('date')}
                       className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'date'
-                          ? 'border-line-strong bg-hover text-white'
+                          ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -648,7 +648,7 @@ function LegacyHubModalContent({
                     return (
                       <div
                         key={eraTeam.id}
-                        className="group relative flex flex-col justify-between rounded-lg border border-line bg-panel p-4 transition-colors duration-150 hover:border-line-strong"
+                        className="group relative flex flex-col justify-between rounded-lg border border-cyan-500/30 bg-panel p-4 transition-colors duration-150 hover:border-cyan-400/55"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -660,7 +660,7 @@ function LegacyHubModalContent({
                                 label={eraTeam.userClub.shortName}
                                 size={34}
                               />
-                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-line-strong bg-raised px-1 text-[9px] font-black text-slate-200 tabular-nums">
+                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-cyan-400/50 bg-raised px-1 text-[9px] font-black text-cyan-200 tabular-nums">
                                 {eraTeam.seasonLabel}
                               </span>
                             </div>
@@ -675,7 +675,7 @@ function LegacyHubModalContent({
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 text-[11px] font-semibold text-slate-300 truncate">
+                              <div className="mt-0.5 text-[11px] font-semibold text-cyan-200/90 truncate">
                                 {eraTeam.nickname}
                               </div>
                               <div className="mt-0.5 text-[10px] text-slate-400 truncate">
@@ -706,7 +706,7 @@ function LegacyHubModalContent({
                             <button
                               type="button"
                               onClick={() => openDreamMatch(eraTeam.id)}
-                              className="btn-ghost min-h-[30px] border-amber-400/40 px-2.5 py-1 text-[11px] text-amber-200"
+                              className="btn-ghost min-h-[30px] border-cyan-400/50 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/10"
                             >
                               <Swords className="h-3 w-3" />
                               드림 매치
@@ -738,7 +738,7 @@ function LegacyHubModalContent({
                       return (
                         <div
                           key={h.id}
-                          className="group relative flex flex-col justify-between rounded-lg border border-line bg-panel p-4 transition-colors duration-150 hover:border-amber-400/40"
+                          className="group relative flex flex-col justify-between rounded-lg border border-amber-500/25 bg-panel p-4 transition-colors duration-150 hover:border-amber-400/40"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -901,7 +901,7 @@ function LegacyHubModalContent({
                                 <span
                                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums border ${
                                     isHofEntryFromTodayKst(entry)
-                                      ? 'border-slate-400/40 bg-slate-400/15 text-slate-200'
+                                      ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
                                       : 'border-line-strong bg-panel text-slate-300'
                                   }`}
                                   title="기록 완료 날짜 (KST)"
@@ -909,7 +909,7 @@ function LegacyHubModalContent({
                                   <Calendar className="h-2.5 w-2.5 shrink-0" />
                                   <span>{formatShortDate(entry.completedAt)}</span>
                                   {isHofEntryFromTodayKst(entry) && (
-                                    <span className="text-[9px] font-black text-slate-200">오늘</span>
+                                    <span className="text-[9px] font-black text-sky-300">오늘</span>
                                   )}
                                 </span>
                                 {!isHofEntryFullFiveLeagueEligible(entry) && (
@@ -985,7 +985,7 @@ function LegacyHubModalContent({
                                           setSelectedHistorical(null);
                                           setSelectedGlobal(null);
                                         }}
-                                        className="btn-ghost min-h-[30px] px-2 py-1 text-[11px]"
+                                        className="btn-ghost border-sky-400/40 text-sky-300 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
                                       >
                                         <Globe className="h-3 w-3" />
                                         <span>오늘 #{globalRank}</span>
@@ -995,7 +995,7 @@ function LegacyHubModalContent({
                                         type="button"
                                         disabled={isSubmitting}
                                         onClick={() => void handleManualGlobalSubmit(entry)}
-                                        className="btn-ghost min-h-[30px] px-2 py-1 text-[11px]"
+                                        className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
                                         title={`오늘(KST) 완료한 기록을 오늘의 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT}에 제출합니다`}
                                       >
                                         <Upload className="h-3 w-3" />
@@ -1026,7 +1026,7 @@ function LegacyHubModalContent({
                                       setHistoryFilter('all');
                                       setSelectedEntry(entry);
                                     }}
-                                    className="btn-ghost min-h-[30px] px-2.5 py-1 text-xs"
+                                    className="btn-ghost border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 min-h-[30px] px-2.5 py-1 text-xs"
                                   >
                                     상세 보기
                                   </button>
@@ -1111,7 +1111,7 @@ function LegacyHubModalContent({
                         {selectedHistorical.seasonScore.totalScore.toLocaleString()}점)
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-slate-200 break-keep">
+                    <p className="mt-1 text-xs font-semibold text-amber-200 break-keep">
                       {selectedHistorical.managerName} 감독 (명장 지휘력 {selectedHistorical.managerRating} ·{' '}
                       {MANAGER_TRAITS[selectedHistorical.managerTraitId].name}) ·{' '}
                       {selectedHistorical.nickname}
@@ -1126,7 +1126,7 @@ function LegacyHubModalContent({
                       {selectedHistorical.cupName} {selectedHistorical.cupResultLabel} · UCL{' '}
                       {selectedHistorical.uclResultLabel}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-300 font-semibold tabular-nums">
+                    <p className="mt-1 text-[11px] text-emerald-300 font-semibold tabular-nums">
                       팀 평균 OVR {selectedHistorical.teamAvgOvr} · 실전 케미{' '}
                       {selectedHistorical.chemistry} · 감독 시너지{' '}
                       {selectedHistorical.managerSynergyCount}명 (+
@@ -1199,7 +1199,7 @@ function LegacyHubModalContent({
               <div className="space-y-1.5">
                 {selectedHistorical.seasonScore.honorsBonusDetails &&
                   selectedHistorical.seasonScore.honorsBonusDetails.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-3.5 py-2 text-[11px] text-amber-200">
                       <span className="font-bold text-amber-300">역사적 대업 가산점:</span>
                       {selectedHistorical.seasonScore.honorsBonusDetails.map((d) => (
                         <span
@@ -1214,8 +1214,8 @@ function LegacyHubModalContent({
 
                 {selectedHistorical.seasonScore.squadCraftDetails &&
                   selectedHistorical.seasonScore.squadCraftDetails.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                      <span className="font-bold text-slate-200 whitespace-nowrap">전력·케미·명장 시너지:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-emerald-500/10 px-3.5 py-2 text-[11px] text-emerald-200">
+                      <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·명장 시너지:</span>
                       {selectedHistorical.seasonScore.squadCraftDetails.map((d) => (
                         <span
                           key={d}
@@ -1229,8 +1229,8 @@ function LegacyHubModalContent({
 
                 {selectedHistorical.seasonScore.awardsBonusDetails &&
                   selectedHistorical.seasonScore.awardsBonusDetails.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                      <span className="font-bold text-slate-200">당시 개인 수상 가산점:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/10 px-3.5 py-2 text-[11px] text-sky-200">
+                      <span className="font-bold text-sky-300">당시 개인 수상 가산점:</span>
                       {selectedHistorical.seasonScore.awardsBonusDetails.map((d) => (
                         <span
                           key={d}
@@ -1252,7 +1252,7 @@ function LegacyHubModalContent({
                       {TACTICS[selectedHistorical.defaultTactic].name}
                     </h4>
                     {historicalPitchData && (
-                      <span className="hud-chip font-mono text-[11px] text-white">
+                      <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
                         실효 OVR {historicalPitchData.effectiveStarterOvr.toFixed(1)}
                       </span>
                     )}
@@ -1292,7 +1292,7 @@ function LegacyHubModalContent({
                   {/* Right: Manager Profile + Bench Squad */}
                   <div className="lg:col-span-5 space-y-3">
                     {/* Manager Card */}
-                    <div className="rounded-lg border border-line bg-panel p-3">
+                    <div className="rounded-lg border border-amber-400/30 bg-panel p-3">
                       <div className="flex items-center gap-3">
                         <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md bg-raised">
                           <PixelManagerAvatar
@@ -1316,11 +1316,11 @@ function LegacyHubModalContent({
                             </span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-slate-200">
+                            <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-emerald-300">
                               {MANAGER_TRAITS[selectedHistorical.managerTraitId]
                                 ?.name}
                             </span>
-                            <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-slate-200 tabular-nums">
+                            <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-sky-300 tabular-nums">
                               궁합 {selectedHistorical.managerSynergyCount}/11
                             </span>
                             <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-slate-300 tabular-nums">
@@ -1343,7 +1343,7 @@ function LegacyHubModalContent({
                               key={p.id}
                               type="button"
                               onClick={() => setInspectedPlayer(p)}
-                              className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:border-line-strong hover:bg-hover cursor-pointer touch-manipulation"
+                              className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:border-amber-400/50 hover:bg-hover cursor-pointer touch-manipulation"
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="w-8 shrink-0 rounded bg-raised py-0.5 text-center font-mono text-[10px] font-bold text-slate-400">
@@ -1410,7 +1410,7 @@ function LegacyHubModalContent({
                               setSelectedHistorical(null);
                               setSelectedGlobal(null);
                             }}
-                            className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
                           >
                             <Globe className="h-3.5 w-3.5" />
                             <span>오늘의 랭킹 · #{globalRank}위</span>
@@ -1420,7 +1420,7 @@ function LegacyHubModalContent({
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => void handleManualGlobalSubmit(selectedEntry)}
-                            className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
                           >
                             <Upload className="h-3.5 w-3.5" />
                             <span>
@@ -1476,7 +1476,7 @@ function LegacyHubModalContent({
                         {selectedEntry.userClub.name}
                       </h3>
                       {selectedEntry.managerName && (
-                        <span className="hud-chip text-xs">
+                        <span className="hud-chip text-xs text-emerald-300">
                           {selectedEntry.managerName} 감독
                         </span>
                       )}
@@ -1594,7 +1594,7 @@ function LegacyHubModalContent({
 
               {selectedEntry.seasonScore.honorsBonusDetails &&
                 selectedEntry.seasonScore.honorsBonusDetails.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-3.5 py-2 text-[11px] text-amber-200">
                     <span className="font-bold text-amber-300">대업·대기록 내역:</span>
                     {selectedEntry.seasonScore.honorsBonusDetails.map((d) => (
                       <span
@@ -1609,8 +1609,8 @@ function LegacyHubModalContent({
 
               {selectedEntry.seasonScore.squadCraftDetails &&
                 selectedEntry.seasonScore.squadCraftDetails.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                    <span className="font-bold text-slate-200 whitespace-nowrap">전력·케미·감독 시너지:</span>
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-emerald-500/10 px-3.5 py-2 text-[11px] text-emerald-200">
+                    <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·감독 시너지:</span>
                     {selectedEntry.seasonScore.squadCraftDetails.map((d) => (
                       <span
                         key={d}
@@ -1624,8 +1624,8 @@ function LegacyHubModalContent({
 
               {selectedEntry.seasonScore.awardsBonusDetails &&
                 selectedEntry.seasonScore.awardsBonusDetails.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                    <span className="font-bold text-slate-200">개인 수상 내역:</span>
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/10 px-3.5 py-2 text-[11px] text-sky-200">
+                    <span className="font-bold text-sky-300">개인 수상 내역:</span>
                     {selectedEntry.seasonScore.awardsBonusDetails.map((d) => (
                       <span
                         key={d}
@@ -1661,7 +1661,7 @@ function LegacyHubModalContent({
                   onClick={() => setDetailSubTab('story')}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     detailSubTab === 'story'
-                      ? 'border-emerald-400 text-white'
+                      ? 'border-amber-400 text-amber-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -1695,7 +1695,7 @@ function LegacyHubModalContent({
                           {selectedEntry.formation} ·{' '}
                           {TACTICS[selectedEntry.defaultTactic].name}
                         </h4>
-                        <span className="hud-chip font-mono text-[11px] text-white">
+                        <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
                           실효 OVR{' '}
                           {userEntryPitchData.effectiveStarterOvr.toFixed(1)}
                         </span>
@@ -1732,7 +1732,7 @@ function LegacyHubModalContent({
 
                       {/* Right: Manager Profile + Bench Squad */}
                       <div className="lg:col-span-5 space-y-3">
-                        <div className="rounded-lg border border-line bg-panel p-3">
+                        <div className="rounded-lg border border-emerald-400/25 bg-panel p-3">
                           <div className="flex items-center gap-3">
                             {selectedEntry.managerAvatar && (
                               <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md bg-raised">
@@ -1762,7 +1762,7 @@ function LegacyHubModalContent({
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
                                 {selectedEntry.managerTraitId && (
-                                  <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-slate-200">
+                                  <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-emerald-300">
                                     {
                                       MANAGER_TRAITS[
                                         selectedEntry.managerTraitId
@@ -1793,7 +1793,7 @@ function LegacyHubModalContent({
                                     key={p.id}
                                     type="button"
                                     onClick={() => setInspectedPlayer(p)}
-                                    className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:border-line-strong hover:bg-hover cursor-pointer touch-manipulation"
+                                    className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:border-emerald-400/50 hover:bg-hover cursor-pointer touch-manipulation"
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span className="w-8 shrink-0 rounded bg-raised py-0.5 text-center font-mono text-[10px] font-bold text-slate-400">
@@ -1853,7 +1853,7 @@ function LegacyHubModalContent({
                           onClick={() => setHistoryFilter(fid)}
                           className={`min-h-[28px] rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                             historyFilter === fid
-                              ? 'border-line-strong bg-hover text-white'
+                              ? 'border-sky-400/50 bg-hover text-white'
                               : 'border-line text-slate-400 hover:text-slate-200'
                           }`}
                         >
@@ -1884,7 +1884,7 @@ function LegacyHubModalContent({
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                   m.competition === 'ucl'
-                                    ? 'bg-slate-400/20 text-slate-200'
+                                    ? 'bg-sky-500/20 text-sky-300'
                                     : m.competition === 'cup'
                                       ? 'bg-amber-500/20 text-amber-300'
                                       : 'bg-raised text-slate-300'
@@ -1936,7 +1936,7 @@ function LegacyHubModalContent({
               {/* Weekly + Daily KST Ranking Policy Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-400 break-keep">
                 <span>
-                  <strong className="text-slate-200">KST 일일·주간 랭킹</strong> · 당일{' '}
+                  <strong className="text-sky-300">KST 일일·주간 랭킹</strong> · 당일{' '}
                   <strong className="text-slate-200">
                     TOP {GLOBAL_DAILY_TOP_LIMIT}
                   </strong>{' '}
@@ -1970,8 +1970,8 @@ function LegacyHubModalContent({
                   onClick={() => setSelectedDateKey('weekly')}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     isWeeklyView
-                      ? 'border-emerald-400 text-white'
-                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                      ? 'border-amber-400 text-amber-200'
+                      : 'border-transparent text-amber-300/75 hover:text-amber-200'
                   }`}
                 >
                   <Trophy className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -1979,8 +1979,8 @@ function LegacyHubModalContent({
                   <span
                     className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
                       isWeeklyView
-                        ? 'bg-hover text-white'
-                        : 'bg-raised text-slate-500'
+                        ? 'bg-amber-400/25 text-amber-100'
+                        : 'bg-raised text-amber-300/75'
                     }`}
                   >
                     {weeklyBoard.weeklyEntries.length}/{GLOBAL_WEEKLY_TOP_LIMIT}
@@ -2007,7 +2007,7 @@ function LegacyHubModalContent({
                       onClick={() => setSelectedDateKey(bucket.dateKey)}
                       className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         isActive
-                          ? 'border-emerald-400 text-white'
+                          ? bucket.isToday ? 'border-sky-400 text-sky-200' : 'border-emerald-400 text-emerald-200'
                           : 'border-transparent text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -2015,7 +2015,7 @@ function LegacyHubModalContent({
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
                           isActive
-                            ? 'bg-hover text-white'
+                            ? bucket.isToday ? 'bg-sky-400/20 text-sky-200' : 'bg-emerald-400/20 text-emerald-200'
                             : 'bg-raised text-slate-500'
                         }`}
                       >
@@ -2035,7 +2035,7 @@ function LegacyHubModalContent({
                     className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
                       isWeeklyView
                         ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                        : 'border-line-strong bg-white/[0.04] text-slate-200'
+                        : activeDailyBucket?.isToday ? 'border-sky-400/35 bg-sky-500/15 text-sky-300' : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
                     }`}
                   >
                     {isWeeklyView ? (
@@ -2067,7 +2067,7 @@ function LegacyHubModalContent({
                     type="button"
                     disabled={globalLoading}
                     onClick={() => void loadGlobalRankings()}
-                    className="btn-ghost min-h-[30px] px-2.5 py-1 text-[11px]"
+                    className="btn-ghost hover:border-sky-400/50 min-h-[30px] px-2.5 py-1 text-[11px]"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${globalLoading ? 'animate-spin' : ''}`}
@@ -2158,7 +2158,7 @@ function LegacyHubModalContent({
                       <button
                         type="button"
                         onClick={() => void loadGlobalRankings()}
-                        className="btn-ghost min-h-[28px] px-2 py-0.5 text-[11px]"
+                        className="btn-ghost border-rose-400/40 text-rose-100 hover:bg-rose-500/15 min-h-[28px] px-2 py-0.5 text-[11px]"
                       >
                         다시 시도
                       </button>
@@ -2252,7 +2252,7 @@ function LegacyHubModalContent({
                                   {entry.managerName}
                                 </span>
                                 {isWeeklyView && entry.rankingDate && (
-                                  <span className="rounded bg-slate-400/15 border border-slate-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
+                                  <span className="rounded bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
                                     {formatKstDateTabLabel(
                                       entry.rankingDate,
                                       weeklyBoard.todayKey,
@@ -2399,7 +2399,7 @@ function LegacyHubModalContent({
               )}
 
               {/* Hero Card */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-sky-400/35 bg-panel p-4 sm:p-5">
                 <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <div
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg font-display text-lg font-black tabular-nums ${getMedalBadgeClass(selectedGlobal.rank)}`}
@@ -2428,7 +2428,7 @@ function LegacyHubModalContent({
                       <h3 className="text-lg sm:text-xl font-black text-white truncate">
                         {selectedGlobal.clubProfile.name}
                       </h3>
-                      <span className="hud-chip text-xs">
+                      <span className="hud-chip text-xs text-sky-300">
                         {selectedGlobal.managerName} 감독
                       </span>
                       <span className="rounded-lg bg-amber-400/20 px-2 py-0.5 text-xs font-black text-amber-300 tabular-nums">
@@ -2530,7 +2530,7 @@ function LegacyHubModalContent({
                     <div className="text-[10px] text-slate-400">
                       {item.label}
                     </div>
-                    <div className="mt-1 font-mono text-sm font-black text-slate-200 tabular-nums">
+                    <div className="mt-1 font-mono text-sm font-black text-sky-300 tabular-nums">
                       +{item.val.toLocaleString()}
                     </div>
                     {item.sub && (
@@ -2583,7 +2583,7 @@ function LegacyHubModalContent({
                   onClick={() => setGlobalDetailSubTab('squad')}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     globalDetailSubTab === 'squad'
-                      ? 'border-emerald-400 text-white'
+                      ? 'border-sky-400 text-sky-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -2594,7 +2594,7 @@ function LegacyHubModalContent({
                   onClick={() => setGlobalDetailSubTab('story')}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     globalDetailSubTab === 'story'
-                      ? 'border-emerald-400 text-white'
+                      ? 'border-amber-400 text-amber-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -2619,7 +2619,7 @@ function LegacyHubModalContent({
                         {selectedGlobal.formation} ·{' '}
                         {TACTICS[selectedGlobal.defaultTactic].name}
                       </h4>
-                      <span className="hud-chip font-mono text-[11px] text-white">
+                      <span className="hud-chip border-emerald-400/35 bg-emerald-500/12 font-mono text-[11px] text-emerald-300">
                         실효 OVR{' '}
                         {globalPitchData.effectiveStarterOvr.toFixed(1)}
                       </span>
@@ -2654,7 +2654,7 @@ function LegacyHubModalContent({
                     </div>
 
                     <div className="lg:col-span-5 space-y-3">
-                      <div className="rounded-lg border border-slate-400/25 bg-panel p-3">
+                      <div className="rounded-lg border border-sky-400/25 bg-panel p-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md bg-raised">
                             <PixelManagerAvatar
@@ -2679,7 +2679,7 @@ function LegacyHubModalContent({
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
                               {selectedGlobal.managerTraitId && (
-                                <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-slate-200">
+                                <span className="rounded bg-raised px-1.5 py-0.5 font-bold text-emerald-300">
                                   {
                                     MANAGER_TRAITS[
                                       selectedGlobal.managerTraitId
@@ -2708,7 +2708,7 @@ function LegacyHubModalContent({
                                   key={p.id}
                                   type="button"
                                   onClick={() => setInspectedPlayer(p)}
-                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition hover:border-slate-400/50 hover:bg-hover/75 cursor-pointer touch-manipulation"
+                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition hover:border-sky-400/50 hover:bg-hover/75 cursor-pointer touch-manipulation"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <span className="w-8 shrink-0 rounded bg-raised py-0.5 text-center font-mono text-[10px] font-bold text-slate-400">
@@ -2786,7 +2786,7 @@ function LegacyHubModalContent({
                       onClick={() => setAchFilter(val)}
                       className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         achFilter === val
-                          ? 'border-line-strong bg-hover text-white'
+                          ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -2835,7 +2835,7 @@ function LegacyHubModalContent({
                             <Award className="h-4 w-4 shrink-0 text-amber-400" />
                             {def.title}
                           </div>
-                          <p className="text-[11px] font-semibold text-slate-200 break-keep">
+                          <p className="text-[11px] font-semibold text-emerald-300 break-keep">
                             {def.conditionText}
                           </p>
                           <p className="text-[11px] leading-relaxed text-slate-400">

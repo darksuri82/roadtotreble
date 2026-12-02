@@ -33,9 +33,9 @@ import { RoadToTrebleHeroSvg } from './RoadToTrebleHeroSvg';
 let whatsNewClosedThisSession = false;
 
 const ROAD_STAGES = [
-  { label: '드래프트', accent: 'text-slate-300' },
-  { label: '5대 리그', accent: 'text-slate-300' },
-  { label: '자국 컵', accent: 'text-slate-300' },
+  { label: '드래프트', accent: 'text-emerald-300' },
+  { label: '5대 리그', accent: 'text-sky-300' },
+  { label: '자국 컵', accent: 'text-rose-300' },
   { label: '챔피언스리그', accent: 'text-amber-300' },
 ] as const;
 
@@ -92,7 +92,7 @@ export function TitleScreen() {
                   id="hero-version-badge"
                   type="button"
                   onClick={() => setShowWhatsNew(true)}
-                  className="font-mono font-bold text-slate-300 underline-offset-4 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
+                  className="font-mono font-bold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline cursor-pointer whitespace-nowrap"
                   title="주요 업데이트 안내 보기"
                 >
                   {CURRENT_APP_VERSION}
@@ -105,7 +105,7 @@ export function TitleScreen() {
                 onClick={() => setTutorialMode('replay')}
                 className="inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-slate-300 underline-offset-4 hover:text-white hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
-                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                <GraduationCap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                 입문 튜토리얼
               </button>
             </div>
@@ -123,7 +123,7 @@ export function TitleScreen() {
             </div>
 
             {/* High-density retro pixel "Road To Treble" centerpiece */}
-            <div className="mx-auto mt-3 sm:mt-4 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-canvas">
+            <div className="mx-auto mt-3 sm:mt-4 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-[#060b14]">
               <RoadToTrebleHeroSvg
                 managerAvatar={state.manager.avatar}
                 clubPrimaryColor={state.userClub.primaryColor}
@@ -177,7 +177,7 @@ export function TitleScreen() {
                       <span className="truncate text-xs sm:text-[13px] font-extrabold text-white">
                         {state.userClub.name}
                       </span>
-                      <span className="font-mono text-[9.5px] font-bold text-slate-500 shrink-0">
+                      <span className="font-mono text-[9.5px] font-bold text-emerald-300 shrink-0">
                         {state.userClub.shortName}
                       </span>
                     </div>
@@ -188,7 +188,7 @@ export function TitleScreen() {
                 </div>
 
                 <span className="inline-flex items-center gap-1 text-[10.5px] sm:text-[11px] font-bold text-slate-300 group-hover:text-white whitespace-nowrap shrink-0">
-                  <SlidersHorizontal className="h-3 w-3 shrink-0" />
+                  <SlidersHorizontal className="h-3 w-3 text-emerald-400 shrink-0" />
                   감독 커스텀
                 </span>
               </button>
@@ -212,7 +212,7 @@ export function TitleScreen() {
                   id="title-story-mode-btn"
                   type="button"
                   onClick={openStoryHub}
-                  className="btn-ghost min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
+                  className="btn-ghost border-rose-400/40 text-rose-100 hover:bg-rose-500/12 min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
                 >
                   <span className="whitespace-nowrap truncate">스토리 모드</span>
                   <span className="hidden sm:inline font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap tabular-nums">
@@ -224,10 +224,10 @@ export function TitleScreen() {
                   id="title-multiplayer-btn"
                   type="button"
                   onClick={() => openMultiplayer(null)}
-                  className="btn-ghost min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
+                  className="btn-ghost border-sky-400/40 text-sky-100 hover:bg-sky-500/12 min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
                 >
                   <span className="whitespace-nowrap truncate">멀티플레이</span>
-                  <span className="hidden sm:inline text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                  <span className="hidden sm:inline text-[10px] font-semibold text-sky-300 whitespace-nowrap">
                     1v1 · 리그
                   </span>
                 </button>
@@ -236,10 +236,10 @@ export function TitleScreen() {
                   id="title-dream-match-btn"
                   type="button"
                   onClick={() => openDreamMatch(null)}
-                  className="btn-ghost min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
+                  className="btn-ghost border-amber-400/40 text-amber-100 hover:bg-amber-500/12 min-w-0 gap-1 sm:gap-1.5 overflow-hidden px-1.5 py-2.5 sm:px-3 sm:py-3 text-[10.5px] sm:text-xs touch-manipulation"
                 >
                   <span className="whitespace-nowrap truncate">드림 매치</span>
-                  <span className="hidden sm:inline text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                  <span className="hidden sm:inline text-[10px] font-semibold text-amber-300 whitespace-nowrap">
                     역대 XI
                   </span>
                 </button>
@@ -285,7 +285,7 @@ export function TitleScreen() {
                 일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
           </button>
 
           <button
@@ -302,7 +302,7 @@ export function TitleScreen() {
                 {CURRENT_APP_VERSION}
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
           </button>
 
           <button

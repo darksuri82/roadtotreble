@@ -239,7 +239,7 @@ export function DynastyRankingPanel() {
                       : res.error ?? '이번 주 30위 컷에 도달하지 못했습니다.',
                   );
                 }}
-                className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
               >
                 <Upload className="w-3.5 h-3.5" />
                 주간 랭킹 제출
@@ -322,7 +322,7 @@ export function DynastyRankingPanel() {
         </div>
 
         {submitMsg && (
-          <div className="rounded-md border border-line bg-canvas px-3 py-2 text-xs font-semibold text-slate-200 break-keep">
+          <div className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 break-keep">
             {submitMsg}
           </div>
         )}
@@ -345,7 +345,7 @@ export function DynastyRankingPanel() {
             onClick={() => setSubTab('global')}
             className={`inline-flex min-h-[36px] shrink-0 items-center border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'global'
-                ? 'border-emerald-400 text-white'
+                ? 'border-amber-400 text-amber-200'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -415,7 +415,7 @@ export function DynastyRankingPanel() {
               <div
                 key={entry.id}
                 onClick={() => setSelectedGlobal(entry)}
-                className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas hover:border-line-strong hover:bg-raised px-3 py-2.5 cursor-pointer transition-colors duration-150"
+                className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas hover:border-amber-400/45 hover:bg-raised px-3 py-2.5 cursor-pointer transition-colors duration-150"
               >
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md border border-amber-400/40 bg-amber-500/10 font-display text-xs font-black text-amber-200 shrink-0 tabular-nums">
@@ -450,12 +450,12 @@ export function DynastyRankingPanel() {
                         {entry.grade}
                       </span>
                       {entry.hasLeagueThreepeat && (
-                        <span className="rounded border border-amber-400/30 px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                        <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
                           리그 3연패
                         </span>
                       )}
                       {entry.hasUclThreepeat && (
-                        <span className="rounded border border-amber-400/30 px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                        <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
                           UCL 3연패
                         </span>
                       )}
@@ -493,7 +493,7 @@ export function DynastyRankingPanel() {
             return (
               <div
                 key={d.dynastyRunId}
-                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas hover:border-line-strong hover:bg-raised px-3 py-2.5 transition-colors duration-150"
+                className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas hover:border-emerald-400/45 hover:bg-raised px-3 py-2.5 transition-colors duration-150"
               >
                 <button
                   type="button"

@@ -623,7 +623,7 @@ export function MpLeagueRoot({
   if (!live) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+        <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
         <div className="text-sm font-bold text-slate-300">멀티 리그 동기화 중</div>
         <div className="w-44 space-y-1.5" aria-hidden="true">
           <div className="skeleton-line" />

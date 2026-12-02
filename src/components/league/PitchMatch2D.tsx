@@ -1398,7 +1398,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     <div
       className={`rounded-lg overflow-hidden border ${
         isUclFinal
-          ? 'border-amber-400/55 bg-panel ring-1 ring-amber-400/20 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
+          ? 'border-amber-400/55 bg-[#081122] ring-1 ring-amber-400/20 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
           : isCupFinal
             ? 'border-amber-400/45 bg-canvas ring-1 ring-amber-400/15 shadow-[0_0_20px_rgba(245,158,11,0.10)]'
             : 'border-line bg-canvas'
@@ -1407,7 +1407,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       <div
         className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] ${
           isUclFinal
-            ? 'border-amber-400/25 bg-gradient-to-r from-raised via-hover to-raised'
+            ? 'border-amber-400/25 bg-gradient-to-r from-[#0b1730] via-[#0e1d3b] to-[#0b1730]'
             : isCupFinal
               ? 'border-amber-400/20 bg-gradient-to-r from-panel via-[#191815] to-panel'
               : 'border-line'
@@ -1415,7 +1415,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       >
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
             style={{ backgroundColor: homeClub.primaryColor }}
           />
           <span className="font-bold text-slate-200">{homeClub.shortName}</span>
@@ -1444,7 +1444,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           <span className="text-slate-600">←</span>
           <span className="font-bold text-slate-200">{awayClub.shortName}</span>
           <span
-            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
             style={{ backgroundColor: awayClub.primaryColor }}
           />
         </div>

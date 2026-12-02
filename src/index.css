@@ -4,68 +4,32 @@
   --font-display: "Oswald", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* v11.8 De-AI design tokens — matte charcoal / obsidian surfaces (no blue Tailwind slate) */
-  --color-canvas: #0b0c0e;
-  --color-panel: #121417;
-  --color-raised: #181b20;
-  --color-hover: #20242b;
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(255, 255, 255, 0.16);
-  --color-turf: #22a565;
-  --color-gold: #d4a843;
-
-  /* Neutral ramp: every remaining `slate-*` utility resolves to obsidian grey, never blue */
-  --color-slate-50: #f4f5f6;
-  --color-slate-100: #e9ebed;
-  --color-slate-200: #d8dbdf;
-  --color-slate-300: #bcc0c6;
-  --color-slate-400: #9499a1;
-  --color-slate-500: #70757e;
-  --color-slate-600: #474b53;
-  --color-slate-700: #30343a;
-  --color-slate-800: #20242b;
-  --color-slate-900: #15171b;
-  --color-slate-950: #0b0c0e;
-
-  /* Accent 1 — Turf Emerald (main action / active state only) */
-  --color-emerald-50: #ecf9f1;
-  --color-emerald-100: #d0f1dd;
-  --color-emerald-200: #a4e3bf;
-  --color-emerald-300: #6fd09b;
-  --color-emerald-400: #3fbd7c;
-  --color-emerald-500: #22a565;
-  --color-emerald-600: #178550;
-  --color-emerald-700: #136a41;
-  --color-emerald-800: #115436;
-  --color-emerald-900: #0e452d;
-  --color-emerald-950: #062719;
-
-  /* Accent 2 — Championship Warm Gold (trophy / legacy / ranking only) */
-  --color-amber-50: #fbf6e6;
-  --color-amber-100: #f6ebc8;
-  --color-amber-200: #eeda9c;
-  --color-amber-300: #e4c670;
-  --color-amber-400: #d9b352;
-  --color-amber-500: #d4a843;
-  --color-amber-600: #b58a2f;
-  --color-amber-700: #8f6a25;
-  --color-amber-800: #6f5220;
-  --color-amber-900: #54401d;
-  --color-amber-950: #2e2210;
+  /* v11.8.1 colour tokens — deep navy sports-dashboard surfaces (1-A structure kept, pre-1-A palette restored).
+     `slate` / `emerald` / `amber` are Tailwind's own ramps again (cool slate text, vivid turf green, clear gold). */
+  --color-canvas: #090d13;
+  --color-panel: #0e141d;
+  --color-raised: #111822;
+  --color-hover: #18243a;
+  --color-line: rgba(148, 163, 184, 0.14);
+  --color-line-strong: rgba(148, 163, 184, 0.26);
+  --color-turf: #10b981;
+  --color-gold: #f59e0b;
+  /* Champions League deep navy surface (UCL tables / headers) */
+  --color-ucl: #0b1324;
 }
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0b0c0e;
-  --bg-surface: #121417;
-  --bg-elevated: #181b20;
-  --bg-hover: #20242b;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --accent-pitch: #22a565;
-  --accent-gold: #d4a843;
-  --accent-crimson: #c8414b;
-  --modal-dim: rgba(5, 6, 8, 0.82);
+  --bg-canvas: #090d13;
+  --bg-surface: #0e141d;
+  --bg-elevated: #111822;
+  --bg-hover: #18243a;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --accent-pitch: #10b981;
+  --accent-gold: #f59e0b;
+  --accent-crimson: #e11d48;
+  --modal-dim: rgba(4, 7, 12, 0.78);
   --ease-out-quint: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -80,7 +44,8 @@ html {
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
-  color: #e9ebed;
+  background-image: linear-gradient(180deg, #0b1119 0%, #090d13 100%);
+  color: #e2e8f0;
   min-height: 100dvh;
   width: 100%;
   max-width: 100%;
@@ -178,7 +143,7 @@ body {
   }
 
   :focus-visible {
-    outline: 2px solid rgba(63, 189, 124, 0.7);
+    outline: 2px solid rgba(52, 211, 153, 0.7);
     outline-offset: 2px;
   }
 }
@@ -188,24 +153,24 @@ body {
     background-color: var(--color-panel);
     border: 1px solid var(--color-line);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 rgba(148, 163, 184, 0.1),
       0 28px 72px -16px rgba(0, 0, 0, 0.78),
       0 10px 28px rgba(0, 0, 0, 0.5);
   }
 
   /* Ceremony tier: same frame, 2px gold / crimson hairline on the top edge */
   .modal-panel--gold {
-    border-color: rgba(212, 168, 67, 0.3);
+    border-color: rgba(251, 191, 36, 0.34);
     box-shadow:
-      inset 0 2px 0 rgba(212, 168, 67, 0.9),
+      inset 0 2px 0 rgba(251, 191, 36, 0.9),
       0 28px 72px -16px rgba(0, 0, 0, 0.8),
       0 10px 28px rgba(0, 0, 0, 0.5);
   }
 
   .modal-panel--crimson {
-    border-color: rgba(200, 65, 75, 0.32);
+    border-color: rgba(244, 63, 94, 0.36);
     box-shadow:
-      inset 0 2px 0 rgba(200, 65, 75, 0.9),
+      inset 0 2px 0 rgba(244, 63, 94, 0.9),
       0 28px 72px -16px rgba(0, 0, 0, 0.8),
       0 10px 28px rgba(0, 0, 0, 0.5);
   }
@@ -300,6 +265,11 @@ body {
     background: var(--color-gold);
   }
 
+  .hud-title--sky::before,
+  .modal-title--sky::before {
+    background: #38bdf8;
+  }
+
   .hud-title--crimson::before,
   .modal-title--crimson::before {
     background: var(--accent-crimson);
@@ -307,7 +277,7 @@ body {
 
   .hud-title--mono::before,
   .modal-title--mono::before {
-    background: rgba(255, 255, 255, 0.32);
+    background: rgba(148, 163, 184, 0.6);
   }
 
   /* The only allowed eyebrow: one quiet monochrome line */
@@ -329,7 +299,7 @@ body {
     border-radius: 0.5rem;
     border: 1px solid transparent;
     background-color: var(--color-emerald-500);
-    color: #04140c;
+    color: #020617;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
@@ -371,7 +341,7 @@ body {
     gap: 0.25rem;
     border-radius: 0.25rem;
     border: 1px solid var(--color-line);
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: rgba(148, 163, 184, 0.08);
     padding: 0.0625rem 0.375rem;
     font-size: 0.625rem;
     line-height: 1.4;
@@ -433,7 +403,7 @@ body {
     left: 0;
     width: 28%;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.1), transparent);
     animation: rttSheenSweep 900ms 120ms ease-out both;
   }
 }
@@ -464,16 +434,16 @@ textarea {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0e0f12;
+  background: #0c121b;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2e35;
+  background: #253347;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4049;
+  background: #364a66;
 }
 
 /* Legend card ONLY: Grand Gold Hologram Glow */
@@ -573,8 +543,8 @@ textarea {
 
   /* Clean, distinct tier borders for regular tiers */
   .card-common {
-    background: #15171b;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #121821;
+    border: 1px solid rgba(148, 163, 184, 0.16);
   }
 
   .card-key {
@@ -837,8 +807,8 @@ textarea {
 
   .title-emblem-wordmark {
     filter:
-      drop-shadow(0 2px 0 rgba(5, 6, 8, 0.92))
-      drop-shadow(0 6px 18px rgba(34, 165, 101, 0.14));
+      drop-shadow(0 2px 0 rgba(4, 10, 18, 0.92))
+      drop-shadow(0 6px 18px rgba(16, 185, 129, 0.16));
   }
 }
 

@@ -173,7 +173,7 @@ export function InfoHelpButton({
             <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-300">
               {items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400/80" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -188,7 +188,7 @@ export function InfoHelpButton({
                   setOpen(false);
                   openSystemGuide(guideTab);
                 }}
-                className="btn-ghost min-h-[28px] px-2 py-1 text-[10px] transition-colors duration-150"
+                className="btn-ghost min-h-[28px] border-emerald-500/35 px-2 py-1 text-[10px] text-emerald-300 hover:bg-emerald-500/10 transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
                 {guideLinkLabel ?? `가이드북 · ${GUIDE_TAB_LABELS[guideTab]} →`}

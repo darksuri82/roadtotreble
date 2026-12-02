@@ -88,7 +88,7 @@ export function StaffCoachBadge({
         } ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}
         title={`${coach.name} (${coach.roleTitle}) · ${coach.effectSummary}`}
       >
-        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-white/10">
+        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-slate-400/18">
           <PixelManagerAvatar
             avatar={coach.avatar}
             clubPrimaryColor={coach.clubPrimaryColor}
@@ -142,7 +142,7 @@ export function StaffCoachBadge({
             {coach.effectSummary}
           </p>
           {!isTacticActive && (
-            <div className="rounded-md bg-canvas px-2 py-1 text-[10px] text-slate-400">
+            <div className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
               현재 선택한 전술에서는 전술 특화 보너스가 비활성 상태입니다.
             </div>
           )}

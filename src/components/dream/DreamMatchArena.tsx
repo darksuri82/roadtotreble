@@ -1739,7 +1739,7 @@ export function DreamMatchArena() {
   return (
     <div className="mx-auto w-full max-w-6xl px-3 sm:px-4 py-5 space-y-5">
       {/* Top Dream Match Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-panel px-4 py-3.5">
         <div className="flex items-center gap-3 min-w-0">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -1748,7 +1748,7 @@ export function DreamMatchArena() {
                   ? `${activeOpponent.rankingBoardLabel} · 1대1 도전 매치`
                   : '드림 매치 · 명예의 전당 챌린지'}
               </h1>
-              <span className="hud-chip">
+              <span className="hud-chip border-amber-400/35 bg-amber-400/15 text-amber-300">
                 {activeOpponent.isGlobalRanking
                   ? `🌍 ${activeOpponent.rankingBoardLabel} #${activeOpponent.rank}위 도전`
                   : `역대 ${HISTORICAL_BENCHMARK_TEAMS.length}팀 · 년도별 베스트 11 (${ERA_BEST_XI_DREAM_TEAMS.length}팀)`}
@@ -1768,9 +1768,9 @@ export function DreamMatchArena() {
                 closeDreamMatch();
                 openLegacyModal('global_top15');
               }}
-              className="btn-ghost min-h-8 px-3 py-1.5 text-xs"
+              className="btn-ghost min-h-8 border-sky-400/40 px-3 py-1.5 text-xs text-sky-200 hover:bg-sky-500/10"
             >
-              <Globe className="h-3.5 w-3.5 text-slate-400" />
+              <Globe className="h-3.5 w-3.5 text-sky-300" />
               <span>{activeOpponent.rankingBoardLabel} 목록</span>
             </button>
           ) : (
@@ -1815,7 +1815,7 @@ export function DreamMatchArena() {
               }}
               className={`group flex items-start justify-between gap-2.5 rounded-lg border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
                 opponentCategory === 'historical'
-                  ? 'border-amber-400/70 bg-raised'
+                  ? 'border-amber-400/70 bg-amber-500/10'
                   : 'border-line bg-panel hover:bg-raised'
               }`}
             >
@@ -1833,7 +1833,7 @@ export function DreamMatchArena() {
                   역사 속 단일 시즌 최강 클럽 24팀
                 </p>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/35 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+              <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
                 24
               </span>
             </button>
@@ -1846,7 +1846,7 @@ export function DreamMatchArena() {
               }}
               className={`group flex items-start justify-between gap-2.5 rounded-lg border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
                 opponentCategory === 'era_xi'
-                  ? 'border-cyan-400/70 bg-raised'
+                  ? 'border-cyan-400/70 bg-cyan-500/10'
                   : 'border-line bg-panel hover:bg-raised'
               }`}
             >
@@ -1864,7 +1864,7 @@ export function DreamMatchArena() {
                   60s~10s 전설 총출동 올스타 6팀
                 </p>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded border border-cyan-400/35 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
+              <span className="shrink-0 whitespace-nowrap rounded border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
                 60s~10s
               </span>
             </button>
@@ -1875,7 +1875,7 @@ export function DreamMatchArena() {
               onClick={() => setOpponentCategory('my_hof')}
               className={`group flex items-start justify-between gap-2.5 rounded-lg border p-3.5 text-left transition-colors duration-150 cursor-pointer ${
                 opponentCategory === 'my_hof'
-                  ? 'border-slate-300/70 bg-raised'
+                  ? 'border-emerald-400/70 bg-emerald-500/10'
                   : 'border-line bg-panel hover:bg-raised'
               }`}
             >
@@ -1893,7 +1893,7 @@ export function DreamMatchArena() {
                   셀프 드림매치 · 내 과거 단판·왕조 팀과 대결
                 </p>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded border border-line-strong px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
+              <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/35 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
                 SELF
               </span>
             </button>
@@ -1940,7 +1940,7 @@ export function DreamMatchArena() {
                 {selfHofOpponents.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex flex-col justify-between rounded-lg border border-line bg-panel hover:bg-raised p-4 transition-colors duration-150 space-y-3"
+                    className="flex flex-col justify-between rounded-lg border border-emerald-500/30 bg-panel hover:border-emerald-400/70 hover:bg-raised p-4 transition-colors duration-150 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
@@ -1953,7 +1953,7 @@ export function DreamMatchArena() {
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/40 px-1.5 py-px text-[10px] font-bold text-amber-200">
+                            <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200">
                               {entry.grade}
                             </span>
                             <span className="text-sm font-black text-white truncate">
@@ -1965,7 +1965,7 @@ export function DreamMatchArena() {
                           </div>
                         </div>
                       </div>
-                      <div className="font-display text-lg font-black text-white tabular-nums shrink-0">
+                      <div className="font-display text-lg font-black text-emerald-300 tabular-nums shrink-0">
                         {entry.seasonScore.toLocaleString()}
                       </div>
                     </div>
@@ -1974,7 +1974,7 @@ export function DreamMatchArena() {
                       {entry.trophies.slice(0, 3).map((t) => (
                         <span
                           key={t}
-                          className="whitespace-nowrap rounded border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
+                          className="whitespace-nowrap rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
                         >
                           🏆 {t}
                         </span>
@@ -1988,9 +1988,9 @@ export function DreamMatchArena() {
                         setUseGlobalOpponent(false);
                         setStage('select_challenger');
                       }}
-                      className="btn-ghost w-full px-4 py-2 text-xs"
+                      className="btn-ghost w-full border-emerald-500/45 px-4 py-2 text-xs text-emerald-200 hover:bg-emerald-500/10"
                     >
-                      <Swords className="w-3.5 h-3.5 text-slate-400" />
+                      <Swords className="w-3.5 h-3.5 text-emerald-300" />
                       이 과거 내 팀을 상대로 선택 →
                     </button>
                   </div>
@@ -2050,28 +2050,28 @@ export function DreamMatchArena() {
                             {team.displayName}
                           </h3>
                           {isEraXi && (
-                            <span className="whitespace-nowrap rounded border border-cyan-400/35 px-1.5 py-px text-[9px] font-bold text-cyan-200">
+                            <span className="whitespace-nowrap rounded border border-cyan-400/35 bg-cyan-400/15 px-1.5 py-px text-[9px] font-bold text-cyan-200">
                               {team.seasonLabel}
                             </span>
                           )}
                           {team.isTreble && !isEraXi && (
-                            <span className="whitespace-nowrap rounded border border-amber-400/35 px-1.5 py-px text-[9px] font-bold text-amber-300">
+                            <span className="whitespace-nowrap rounded border border-amber-400/35 bg-amber-400/15 px-1.5 py-px text-[9px] font-bold text-amber-300">
                               👑 트레블
                             </span>
                           )}
                           {rec && rec.wins > 0 && (
-                            <span className="whitespace-nowrap rounded border border-emerald-500/35 px-1.5 py-px text-[9px] font-bold tabular-nums text-emerald-300">
+                            <span className="whitespace-nowrap rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9px] font-bold tabular-nums text-emerald-300">
                               ⚔️ 격파 {rec.wins}승 {rec.losses}패
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] text-slate-300 truncate">
+                        <p className="mt-0.5 text-[11px] text-amber-200/90 truncate">
                           {team.managerName} (명장 {team.managerRating} · {trait.name})
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-500 truncate tabular-nums">
                           {team.formation} · {TACTICS[team.defaultTactic].name} · 평균 OVR{' '}
                           <strong className="text-white">{team.teamAvgOvr}</strong> · 케미{' '}
-                          <strong className="text-white">{team.chemistry}</strong> · {squadCount}인 풀스쿼드
+                          <strong className="text-emerald-300">{team.chemistry}</strong> · {squadCount}인 풀스쿼드
                         </p>
                       </div>
                     </div>
@@ -2097,7 +2097,7 @@ export function DreamMatchArena() {
                             key={star.id}
                             type="button"
                             onClick={() => setInspected({ player: star })}
-                            className="rounded border border-line px-1.5 py-1 text-[10px] font-semibold text-slate-300 tabular-nums transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
+                            className="rounded border border-line px-1.5 py-1 text-[10px] font-semibold text-slate-300 tabular-nums transition-colors duration-150 hover:border-amber-400/50 hover:bg-hover hover:text-amber-200 cursor-pointer"
                           >
                             {star.name} <span className="text-amber-300">{star.ovr}</span>
                           </button>
@@ -2135,7 +2135,7 @@ export function DreamMatchArena() {
       {stage === 'select_challenger' && (
         <div className="space-y-4">
           {/* Selected Opponent Summary Banner */}
-          <div className="rounded-lg border border-line bg-panel p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-lg border border-amber-500/40 bg-panel p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
               <JerseySvg
                 primaryColor={activeOpponent.userClub.primaryColor}
@@ -2154,7 +2154,7 @@ export function DreamMatchArena() {
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="hud-chip">
+                  <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-300">
                     {activeOpponent.isGlobalRanking
                       ? `🌍 ${activeOpponent.rankingBoardLabel} · #${activeOpponent.rank}위`
                       : '상대 역대 강팀'}
@@ -2163,7 +2163,7 @@ export function DreamMatchArena() {
                     {activeOpponent.displayName}
                   </h2>
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5 break-keep">
+                <p className="text-xs text-amber-200 mt-0.5 break-keep">
                   {activeOpponent.managerName} 감독 (지휘력 {activeOpponent.managerRating} ·{' '}
                   {MANAGER_TRAITS[activeOpponent.managerTraitId].name}) ·{' '}
                   {activeOpponent.formation} · {TACTICS[activeOpponent.defaultTactic].name}
@@ -2195,13 +2195,13 @@ export function DreamMatchArena() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Option A: Load My Squad (Ongoing Season + Hall of Fame Teams) */}
             <div
-              className={`rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4 ${
+              className={`rounded-lg border border-emerald-500/35 bg-panel p-4 sm:p-5 space-y-4 ${
                 activeOpponent.isGlobalRanking ? 'lg:col-span-2' : ''
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="hud-chip">
+                  <span className="hud-chip border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
                     {activeOpponent.isGlobalRanking
                       ? '내 출전 스쿼드 선택'
                       : '방식 A · 내 스쿼드 불러오기'}
@@ -2214,7 +2214,7 @@ export function DreamMatchArena() {
 
               {/* Current Ongoing Season Squad */}
               {hasCurrentSeasonSquad && currentSeasonSummary && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-line-strong bg-canvas p-3">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-sky-400/45 bg-sky-950/25 p-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <JerseySvg
                       primaryColor={state.userClub.primaryColor}
@@ -2231,7 +2231,7 @@ export function DreamMatchArena() {
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="hud-chip text-[9px]">
+                        <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-[9px] text-sky-300">
                           현재 진행 중
                         </span>
                         <span className="truncate text-xs font-black text-white">
@@ -2298,7 +2298,7 @@ export function DreamMatchArena() {
                                 <span className="truncate text-xs font-extrabold text-white">
                                   {entry.userClub.name}
                                 </span>
-                                <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/35 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-amber-300">
+                                <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-amber-300">
                                   {entry.seasonScore.grade} {entry.seasonScore.totalScore.toLocaleString()}
                                 </span>
                               </div>
@@ -2311,7 +2311,7 @@ export function DreamMatchArena() {
                           <button
                             type="button"
                             onClick={() => handleSelectHofTeam(entry)}
-                            className="btn-ghost min-h-8 shrink-0 px-3.5 py-1.5 text-xs"
+                            className="btn-ghost min-h-8 shrink-0 border-emerald-500/45 px-3.5 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
                           >
                             출전
                           </button>
@@ -2325,14 +2325,14 @@ export function DreamMatchArena() {
 
             {/* Option B: Instant Dream Draft (Historical Teams Challenge) */}
             {!activeOpponent.isGlobalRanking && (
-              <div className="flex flex-col justify-between rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col justify-between rounded-lg border border-sky-500/35 bg-panel p-4 sm:p-5 space-y-4">
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="hud-chip">
+                      <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
                         방식 B · 즉석 드림 드래프트
                       </span>
-                      <h3 className="hud-title hud-title--mono mt-2 text-base">
+                      <h3 className="hud-title hud-title--sky mt-2 text-base">
                         지금 바로 16인 드래프트로 도전 팀 구성
                       </h3>
                       <p className="mt-1 text-xs text-slate-400 break-keep">
@@ -2343,15 +2343,15 @@ export function DreamMatchArena() {
 
                   <div className="rounded-lg bg-canvas p-3.5 space-y-2 text-xs text-slate-300 break-keep">
                     <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-400" />
                       <span>드림 매치 전용 시대별 클래식 카드 출현 확률 상향 (4.0%)</span>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
                       <span>임시 배치 시너지 프리뷰 · 포지션 자유 스왑 · 원클릭 자동완성 지원</span>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-sky-400" />
                       <span>현재 커스터마이징된 내 감독({manager.name}) 아바타 그대로 출전</span>
                     </div>
                   </div>
@@ -2360,9 +2360,9 @@ export function DreamMatchArena() {
                 <button
                   type="button"
                   onClick={() => setStage('draft_setup')}
-                  className="btn-ghost w-full gap-2 px-4 py-3 text-sm"
+                  className="btn-ghost w-full gap-2 border-sky-400/45 px-4 py-3 text-sm text-sky-100 hover:bg-sky-500/10"
                 >
-                  <Dices className="h-4 w-4 text-slate-400" />
+                  <Dices className="h-4 w-4 text-sky-300" />
                   <span>즉석 드림 드래프트 설정하기</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -2383,7 +2383,7 @@ export function DreamMatchArena() {
                 즉석 드림 드래프트 빠른 설정
               </h2>
               <p className="mt-1 pl-2.5 text-xs text-slate-400 break-keep">
-                상대: <strong className="text-white">{activeOpponent.displayName}</strong> ({activeOpponent.formation} · {TACTICS[activeOpponent.defaultTactic].name})
+                상대: <strong className="text-amber-300">{activeOpponent.displayName}</strong> ({activeOpponent.formation} · {TACTICS[activeOpponent.defaultTactic].name})
               </p>
             </div>
             <button
@@ -2485,7 +2485,7 @@ export function DreamMatchArena() {
                       onClick={() => setDefaultTactic(t.id)}
                       className={`min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-bold transition-colors duration-150 cursor-pointer ${
                         defaultTactic === t.id
-                          ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
+                          ? 'border-sky-400/60 bg-sky-500/15 text-sky-200'
                           : 'border-line text-slate-300 hover:bg-hover hover:text-white'
                       }`}
                     >
@@ -2517,7 +2517,7 @@ export function DreamMatchArena() {
                     }
                     className={`min-w-0 rounded-md border p-2.5 text-left transition-colors duration-150 cursor-pointer ${
                       selected
-                        ? 'border-emerald-500/60 bg-emerald-500/10'
+                        ? 'border-amber-400/70 bg-amber-500/12'
                         : 'border-line hover:bg-hover'
                     }`}
                   >
@@ -2554,7 +2554,7 @@ export function DreamMatchArena() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="hud-title whitespace-nowrap text-sm tabular-nums">
+              <span className="hud-title hud-title--sky whitespace-nowrap text-sm tabular-nums">
                 드림 드래프트 {draftCompletedCount} / 16
               </span>
               <span className="text-xs text-slate-400">
@@ -2569,9 +2569,9 @@ export function DreamMatchArena() {
               <button
                 type="button"
                 onClick={handleAutoCompleteDreamDraft}
-                className="btn-ghost min-h-8 px-3 py-1.5 text-xs"
+                className="btn-ghost min-h-8 border-amber-400/45 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-500/10"
               >
-                <FastForward className="h-3.5 w-3.5 text-slate-400" />
+                <FastForward className="h-3.5 w-3.5 text-amber-300" />
                 <span>나머지 자동 완성</span>
               </button>
             </div>
@@ -2656,7 +2656,7 @@ export function DreamMatchArena() {
       {stage === 'tactics_room' && (
         <div className="space-y-4">
           {legacyFallbackNotice && (
-            <div className="rounded-lg border border-line bg-raised px-4 py-2.5 text-xs text-slate-300 break-keep">
+            <div className="rounded-lg border border-amber-500/35 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200 break-keep">
               ℹ️ 구버전에서 저장된 명예의 전당 기록을 감지해 당시 선수 명단·OVR·포지션에 맞춰 세부 능력치와 풀스쿼드를 자동 복원했습니다.
             </div>
           )}
@@ -2664,12 +2664,12 @@ export function DreamMatchArena() {
           {/* Opponent Manager & Match Rules Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="hud-chip shrink-0">
+              <span className="hud-chip shrink-0 border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
                 {challengerSourceLabel}
               </span>
               <span className="text-xs text-slate-400 truncate">
                 상대 감독:{' '}
-                <strong className="text-white">
+                <strong className="text-amber-300">
                   {activeOpponent.managerName} ({activeOpponent.managerRating} ·{' '}
                   {MANAGER_TRAITS[activeOpponent.managerTraitId].name})
                 </strong>
@@ -2682,7 +2682,7 @@ export function DreamMatchArena() {
                 onClick={() => setKnockoutRules((v) => !v)}
                 className={`min-h-8 rounded-lg border px-2.5 py-1 text-left text-[11px] font-bold break-keep transition-colors duration-150 cursor-pointer ${
                   knockoutRules
-                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200'
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                     : 'border-line-strong text-slate-400 hover:bg-hover'
                 }`}
               >
@@ -2757,9 +2757,9 @@ export function DreamMatchArena() {
               <button
                 type="button"
                 onClick={handleSimulateInstantDreamMatch}
-                className="btn-ghost px-4 py-2.5 text-xs sm:text-sm"
+                className="btn-ghost border-amber-400/50 px-4 py-2.5 text-xs sm:text-sm text-amber-200 hover:bg-amber-500/10"
               >
-                <Zap className="h-4 w-4 text-slate-400" />
+                <Zap className="h-4 w-4 text-amber-300" />
                 <span>빠른 시뮬레이션</span>
               </button>
             </div>
@@ -2768,7 +2768,7 @@ export function DreamMatchArena() {
           {/* Opponent Full Bench Preview Strip */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <h4 className="hud-title hud-title--mono text-xs">
+              <h4 className="hud-title hud-title--gold text-xs">
                 {activeOpponent.displayName} 벤치 ({oppMatchBundle.bench.length}명)
               </h4>
               <span className="whitespace-nowrap text-[11px] text-slate-500 tabular-nums">
@@ -2788,13 +2788,13 @@ export function DreamMatchArena() {
                       managerRating: activeOpponent.managerRating,
                     })
                   }
-                  className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-slate-200 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
+                  className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-slate-200 transition-colors duration-150 hover:border-amber-400/50 hover:bg-hover hover:text-amber-200 cursor-pointer"
                 >
-                  <span className="rounded bg-white/[0.06] px-1 py-px font-mono text-[10px] font-bold text-slate-400">
+                  <span className="rounded bg-slate-400/10 px-1 py-px font-mono text-[10px] font-bold text-slate-400">
                     {bp.mainPositions[0]}
                   </span>
                   <span className="font-bold">{bp.name}</span>
-                  <span className="font-mono font-black tabular-nums text-white">
+                  <span className="font-mono font-black tabular-nums text-amber-300">
                     {bp.ovr}
                   </span>
                 </button>
@@ -2818,12 +2818,12 @@ export function DreamMatchArena() {
             const draw = !matchResult.extraTime?.penalties && ug === og;
             return (
               <div
-                className={`rounded-lg border bg-panel p-5 text-center space-y-2 ${
+                className={`rounded-lg border p-5 text-center space-y-2 ${
                   won
-                    ? 'border-emerald-500/40'
+                    ? 'border-emerald-400/50 bg-emerald-950/40'
                     : draw
-                      ? 'border-line-strong'
-                      : 'border-rose-500/40'
+                      ? 'border-amber-400/40 bg-amber-950/30'
+                      : 'border-rose-500/40 bg-rose-950/35'
                 }`}
               >
                 <h2 className="text-xl sm:text-2xl font-black text-white break-keep">
@@ -2861,9 +2861,9 @@ export function DreamMatchArena() {
                         closeDreamMatch();
                         openLegacyModal('global_top15');
                       }}
-                      className="btn-ghost px-4 py-2 text-xs"
+                      className="btn-ghost border-sky-400/45 px-4 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
                     >
-                      <Globe className="h-3.5 w-3.5 text-slate-400" />
+                      <Globe className="h-3.5 w-3.5 text-sky-300" />
                       <span>{activeOpponent.rankingBoardLabel} 목록으로</span>
                     </button>
                   ) : (
@@ -2874,9 +2874,9 @@ export function DreamMatchArena() {
                           setMatchResult(null);
                           setStage('select_opponent');
                         }}
-                        className="btn-ghost px-4 py-2 text-xs"
+                        className="btn-ghost border-amber-400/45 px-4 py-2 text-xs text-amber-200 hover:bg-amber-500/10"
                       >
-                        <Swords className="h-3.5 w-3.5 text-slate-400" />
+                        <Swords className="h-3.5 w-3.5 text-amber-300" />
                         <span>다른 역대 강팀 도전</span>
                       </button>
                       <button
@@ -2885,9 +2885,9 @@ export function DreamMatchArena() {
                           setMatchResult(null);
                           setStage('draft_setup');
                         }}
-                        className="btn-ghost px-4 py-2 text-xs"
+                        className="btn-ghost border-sky-400/45 px-4 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
                       >
-                        <Wand2 className="h-3.5 w-3.5 text-slate-400" />
+                        <Wand2 className="h-3.5 w-3.5 text-sky-300" />
                         <span>새 드래프트로 도전</span>
                       </button>
                     </>

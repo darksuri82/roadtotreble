@@ -99,9 +99,9 @@ export function StorySetupScreen() {
               <button
                 type="button"
                 onClick={() => setShowIntroReplay(true)}
-                className="btn-ghost px-3 py-2.5 text-xs"
+                className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 px-3 py-2.5 text-xs"
               >
-                <BookOpen className="h-3.5 w-3.5 text-slate-400" />
+                <BookOpen className="h-3.5 w-3.5 text-amber-300" />
                 스토리 다시보기
               </button>
               <button
@@ -119,13 +119,13 @@ export function StorySetupScreen() {
           {/* Era Cash & Transfer Rule Summary */}
           <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11.5px]">
             <div className="flex min-w-0 items-center gap-2 text-slate-300">
-              <ShieldAlert className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span style={{ wordBreak: 'keep-all' }}>
                 <strong className="text-white">{meta.transferRuleLabel}</strong> · 빠른 선발 및 수동 배치 지원
               </span>
             </div>
-            <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slate-200 tabular-nums whitespace-nowrap">
-              <Coins className="h-3.5 w-3.5 text-slate-400" />
+            <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+              <Coins className="h-3.5 w-3.5 text-emerald-300" />
               보유 현금 €{meta.cashBudgetM}M
             </span>
           </div>
@@ -165,7 +165,7 @@ export function StorySetupScreen() {
                       autoOptimizeLineup();
                     }}
                     title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
-                    className="btn-ghost h-8 gap-1 px-2.5 text-[11px]"
+                    className="btn-ghost border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10 h-8 gap-1 px-2.5 text-[11px]"
                   >
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
@@ -221,7 +221,7 @@ export function StorySetupScreen() {
                           className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
                             active
                               ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-white/[0.04] text-slate-400'
+                              : 'bg-slate-400/7 text-slate-400'
                           }`}
                         >
                           {opt.tag}
@@ -293,7 +293,7 @@ export function StorySetupScreen() {
             </section>
 
             {/* 3. 3-Star Checklist Preview */}
-            <section className="rounded-lg border border-line bg-panel p-3.5 space-y-1.5">
+            <section className="rounded-lg border border-amber-500/30 bg-panel p-3.5 space-y-1.5">
               <div className="hud-title hud-title--gold text-xs">
                 <span>시나리오 별 3개(★★★) 목표</span>
               </div>

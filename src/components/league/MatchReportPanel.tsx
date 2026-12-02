@@ -67,7 +67,7 @@ export function MatchReportPanel({
             직전 경기 · ROUND {match.round}
           </span>
           {match.halftimeAdjusted && (
-            <span className="hud-chip">
+            <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-300">
               HT 수정
             </span>
           )}
@@ -77,7 +77,7 @@ export function MatchReportPanel({
             <button
               type="button"
               onClick={() => onOpenDetail(match)}
-              className="btn-ghost min-h-8 px-2.5 text-[11px]"
+              className="btn-ghost min-h-8 border-sky-400/40 px-2.5 text-[11px] text-sky-200 hover:bg-sky-500/10"
             >
               상세 보기
             </button>
@@ -87,7 +87,7 @@ export function MatchReportPanel({
               outcome === 'WIN'
                 ? 'bg-emerald-500/15 text-emerald-300'
                 : outcome === 'DRAW'
-                  ? 'bg-white/[0.06] text-slate-300'
+                  ? 'bg-slate-400/10 text-slate-300'
                   : 'bg-rose-500/15 text-rose-300'
             }`}
           >
@@ -108,7 +108,7 @@ export function MatchReportPanel({
           />
           <span
             className={`mt-1 break-keep text-xs font-bold leading-tight ${
-              home.isUser ? 'text-white' : 'text-slate-300'
+              home.isUser ? 'text-emerald-300' : 'text-slate-300'
             }`}
           >
             {home.name}
@@ -149,7 +149,7 @@ export function MatchReportPanel({
           />
           <span
             className={`mt-1 break-keep text-xs font-bold leading-tight ${
-              away.isUser ? 'text-white' : 'text-slate-300'
+              away.isUser ? 'text-emerald-300' : 'text-slate-300'
             }`}
           >
             {away.name}
@@ -170,7 +170,7 @@ export function MatchReportPanel({
         </div>
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">xG</div>
-          <div className="font-display text-sm font-bold text-white">
+          <div className="font-display text-sm font-bold text-emerald-300">
             {match.homeXg.toFixed(2)} : {match.awayXg.toFixed(2)}
           </div>
         </div>
@@ -182,7 +182,7 @@ export function MatchReportPanel({
         </div>
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">유효슈팅</div>
-          <div className="font-display text-sm font-bold text-white">
+          <div className="font-display text-sm font-bold text-sky-300">
             {match.homeShotsOnTarget} : {match.awayShotsOnTarget}
           </div>
         </div>
@@ -194,7 +194,7 @@ export function MatchReportPanel({
           <div className="space-y-1">
             {homeGoalEvents.map((ev, i) => (
               <div key={i} className="text-slate-200 flex items-center gap-1 flex-wrap">
-                <span className="font-display tabular-nums text-slate-400">
+                <span className="font-display tabular-nums text-emerald-400">
                   {ev.minute}&apos;
                 </span>
                 {ev.scorerId && onSelectPlayer ? (
@@ -255,7 +255,7 @@ export function MatchReportPanel({
                     )
                   </span>
                 )}
-                <span className="font-display tabular-nums text-slate-400">
+                <span className="font-display tabular-nums text-amber-400">
                   {ev.minute}&apos;
                 </span>
               </div>
@@ -305,7 +305,7 @@ export function MatchReportPanel({
                     : ev.type === 'var_offside'
                       ? 'bg-purple-500/15 text-purple-200 font-semibold'
                       : ev.type === 'sub'
-                        ? 'bg-white/[0.04] text-slate-200 font-semibold'
+                        ? 'bg-amber-500/12 text-amber-200 font-semibold'
                         : 'text-slate-400'
                 }`}
               >
@@ -329,7 +329,7 @@ export function MatchReportPanel({
       ) : (
         <div className="space-y-2.5">
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
               {userClub && (
                 <ClubTag
                   shortName={userClub.shortName}

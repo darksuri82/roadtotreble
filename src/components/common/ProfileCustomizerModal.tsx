@@ -304,7 +304,7 @@ export function ProfileCustomizerModal({
               <button
                 type="button"
                 onClick={handleSaveAsPreset}
-                className="btn-ghost min-h-8 px-2.5 py-1 text-[11px]"
+                className="btn-ghost min-h-8 border-emerald-500/40 px-2.5 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
               >
                 <Save className="h-3 w-3 shrink-0" />
                 현재 설정 프리셋 저장
@@ -406,7 +406,7 @@ export function ProfileCustomizerModal({
                   onClick={handleRandomizeAvatar}
                   className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                 >
-                  <Shuffle className="h-3 w-3 shrink-0" />
+                  <Shuffle className="h-3 w-3 text-emerald-400 shrink-0" />
                   랜덤 외형
                 </button>
               </div>
@@ -494,10 +494,10 @@ export function ProfileCustomizerModal({
                     헤어스타일 ({genderHairOptions.length}종)
                   </span>
                   {isBald && (
-                    <span className="font-bold text-slate-200">✨ 명장 광택</span>
+                    <span className="font-bold text-amber-300">✨ 명장 광택</span>
                   )}
                   {avatar.hairStyle === 'cap' && (
-                    <span className="font-bold text-slate-200">팀 컬러 연동</span>
+                    <span className="font-bold text-sky-300">팀 컬러 연동</span>
                   )}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -541,7 +541,7 @@ export function ProfileCustomizerModal({
                         }`}
                       >
                         <span
-                          className="h-2.5 w-2.5 rounded-full border border-white/20"
+                          className="h-2.5 w-2.5 rounded-full border border-slate-400/32"
                           style={{ backgroundColor: opt.base }}
                         />
                         {opt.label}
@@ -575,7 +575,7 @@ export function ProfileCustomizerModal({
                         }`}
                       >
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
+                          className="h-2.5 w-2.5 shrink-0 rounded-sm border border-slate-400/32"
                           style={{ backgroundColor: swatch }}
                         />
                         <span className="truncate">{opt.label}</span>
@@ -589,14 +589,14 @@ export function ProfileCustomizerModal({
             {/* Right: Club Name & Jersey Customizer */}
             <div className="rounded-lg border border-line bg-canvas p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="hud-title text-xs">구단명 &amp; 유니폼 디자인</div>
+                <div className="hud-title hud-title--sky text-xs">구단명 &amp; 유니폼 디자인</div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleSwapJerseyColors}
                     className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                   >
-                    <ArrowLeftRight className="h-3 w-3 shrink-0" />
+                    <ArrowLeftRight className="h-3 w-3 text-sky-400 shrink-0" />
                     색상 반전
                   </button>
                   <button
@@ -604,7 +604,7 @@ export function ProfileCustomizerModal({
                     onClick={handleRandomizeJersey}
                     className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                   >
-                    <Shuffle className="h-3 w-3 shrink-0" />
+                    <Shuffle className="h-3 w-3 text-sky-400 shrink-0" />
                     랜덤 유니폼
                   </button>
                 </div>
@@ -640,7 +640,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FC 유나이티드 드림"
-                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
+                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-sky-400"
                     />
                   </div>
                   <div>
@@ -662,7 +662,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FUD"
-                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus:border-emerald-400"
+                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus:border-sky-400"
                     />
                   </div>
                 </div>
@@ -683,7 +683,7 @@ export function ProfileCustomizerModal({
                       }
                       className={`min-h-8 rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer truncate ${
                         clubProfile.pattern === pat.id
-                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                          ? 'border-sky-400/70 bg-sky-500/12 text-white'
                           : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
@@ -699,7 +699,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     메인 컬러
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:bg-hover">
+                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
                       aria-label="메인 컬러 직접 선택"
@@ -746,7 +746,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     보조 컬러
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:bg-hover">
+                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:border-sky-400 hover:bg-hover">
                     <input
                       type="color"
                       aria-label="보조 컬러 직접 선택"

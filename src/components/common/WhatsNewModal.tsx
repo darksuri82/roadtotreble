@@ -11,7 +11,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.3 ~ v11.8.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.0 ~ v11.8.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -46,18 +46,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1180' | 'v1172' | 'v1171' | 'v1170' | 'v1163';
+type WhatsNewTabId = 'v1181' | 'v1180' | 'v1172' | 'v1171' | 'v1170';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
   { id: 'v1180', label: '전 화면 UI 새 단장', badge: '11.8.0' },
   { id: 'v1172', label: '멀티 2배속 · 전담 마크 · 체력 수정', badge: '11.7.2' },
   { id: 'v1171', label: '멀티 · 스토리 UX 마감', badge: '11.7.1' },
   { id: 'v1170', label: '멀티리그 훈련장 · 적응기', badge: '11.7.0' },
-  { id: 'v1163', label: '스토리 훈련장 공명', badge: '11.6.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -112,7 +112,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1180');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1181');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -186,26 +186,60 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep">
-          {activeTab === 'v1180' && (
+          {activeTab === 'v1181' && (
             <UpdateSheet
-              version="v11.8.0"
+              version="v11.8.1"
               isLatest
-              headline="전 화면 UI 새 단장 — 매트 차콜 중계 HUD · 통일된 팝업 프레임 · 절제된 모션"
+              headline="색감 복원 — 다크 네이비 톤과 또렷한 포인트 컬러, 새 구조는 그대로"
               sections={[
                 {
-                  title: '색감 · 테두리 · 곡률 정리',
+                  title: '다크 네이비 배경 복원',
                   body: (
                     <>
                       <p>
-                        • 푸른빛 배경을 <strong className="text-slate-100">매트 차콜 톤</strong>으로 바꿔 잔디·도트·유니폼 색이 더 또렷하게 보입니다.
+                        • 무채색 차콜이던 배경·패널·테두리를 이전의 <strong className="text-slate-100">깊은 다크 네이비 톤</strong>으로 되돌렸습니다.
                       </p>
                       <p>
-                        • 포인트 색은 <strong className="text-emerald-300">피치 그린</strong>(주요 버튼·활성 탭)과{' '}
-                        <strong className="text-amber-300">챔피언십 골드</strong>(트로피·랭킹) 두 가지로 줄이고, 나머지 보조 버튼·배지는 무채색으로 통일했습니다.
+                        • 텍스트와 보조 요소도 네이비와 어울리는 쿨 슬레이트 톤으로 맞췄습니다.
                       </p>
                     </>
                   ),
                 },
+                {
+                  title: '포인트 컬러 되살리기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">에메랄드 그린</strong> · <strong className="text-sky-300">스카이 블루</strong> · <strong className="text-amber-300">골드</strong> 포인트를 다시 또렷하게 살렸습니다.
+                      </p>
+                      <p>
+                        • 순위표 존 색, 상태·분류 배지, 챔피언스리그 딥 네이비, 뉴스·커뮤 탭, 트로피함 버튼 색을 복원했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '새 구조는 그대로',
+                  body: (
+                    <>
+                      <p>
+                        • 플랫 상단 바, 정돈된 제목, 화면당 <strong className="text-slate-100">메인 버튼 하나</strong>, 통일된 팝업 프레임과 모션, 모바일 레이아웃은 변경 없이 유지합니다.
+                      </p>
+                      <p>
+                        • 과한 네온 글로우나 알약 배지는 되살리지 않았습니다. <strong className="text-slate-100">게임 규칙·밸런스는 변경 없음.</strong>
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
+          {activeTab === 'v1180' && (
+            <UpdateSheet
+              version="v11.8.0"
+              headline="전 화면 UI 새 단장 — 플랫 중계 HUD 구조 · 통일된 팝업 프레임 · 절제된 모션"
+              sections={[
                 {
                   title: '상단 바 · 제목 · 버튼 위계',
                   body: (
@@ -220,6 +254,19 @@ export function WhatsNewModal({
                   ),
                 },
                 {
+                  title: '곡률 · 배지 정리',
+                  body: (
+                    <>
+                      <p>
+                        • 둥근 카드 속 둥근 카드를 덜어내고 절제된 각진 곡률과 얇은 구분선으로 정리했습니다.
+                      </p>
+                      <p>
+                        • 텍스트 알약 배지를 각진 칩으로 바꿨습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
                   title: '팝업 프레임 · 모션 통일',
                   body: (
                     <>
@@ -227,7 +274,7 @@ export function WhatsNewModal({
                         • 모든 팝업이 같은 테두리·그림자·닫기 버튼·헤더/하단 버튼 배치를 씁니다(팝업별 크기는 그대로).
                       </p>
                       <p>
-                        • 우승·각성·에필로그 팝업은 상단 <strong className="text-slate-100">골드/크림슨 라인</strong>으로 구분하고, 등장 모션은 짧고 부드럽게 맞췄습니다. 기기의 &lsquo;동작 줄이기&rsquo; 설정도 따릅니다.
+                        • 우승·각성·에필로그 팝업은 상단 <strong className="text-slate-100">골드/크림슨 라인</strong>으로 구분하고, 등장 모션은 짧고 부드럽게 맞췄습니다.
                       </p>
                     </>
                   ),
@@ -237,10 +284,10 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 싱글·왕조·UCL·스토리·멀티·드림 매치·랭킹·가이드 전 화면의 좁은 폭 줄바꿈과 가로 넘침을 정리했습니다.
+                        • 전 모드 화면의 좁은 폭 줄바꿈과 가로 넘침을 정리했습니다.
                       </p>
                       <p>
-                        • 트로피·기록·랭킹이 비어 있거나 불러오는 중일 때도 정돈된 안내 상태로 보입니다. <strong className="text-slate-100">게임 규칙·밸런스는 변경 없음.</strong>
+                        • 트로피·기록·랭킹이 비어 있거나 불러오는 중일 때도 정돈된 안내 상태로 보입니다.
                       </p>
                     </>
                   ),
@@ -346,41 +393,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 이적시장 상대 에이스에 <strong className="text-rose-200">🔒 판매불가(NFS)</strong> 잠금 UI를 표시하고, 이적 시 이전 구단 기록을 <strong className="text-slate-100">clubStints</strong>로 엄격 분리했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1163' && (
-            <UpdateSheet
-              version="v11.6.3"
-              headline="스토리 7종 핵심 스타 개막 즉시 훈련장 자동 투입 · OVR 85~89·시너지 2선+ 공명 각성 정상화"
-              sections={[
-                {
-                  title: '개막 훈련장 핵심 선수 자동 배치',
-                  body: (
-                    <>
-                      <p>
-                        • 7종 시나리오 시작 시 <strong className="text-slate-100">박지성 · 바디 · 마레즈 · 비르츠 · 손흥민 · 밀리토</strong> 등 핵심 육성 선수(최대 2명)가 훈련장에 자동 투입됩니다.
-                      </p>
-                      <p>
-                        • 리그·UCL 훈련장에 <strong className="text-amber-200">★ 미션</strong>·<strong className="text-slate-100">📖 공명</strong> 배지와 우선 정렬을 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '스토리 공명(OVR 85~89 · 2선+) & 이적 도움말',
-                  body: (
-                    <>
-                      <p>
-                        • 스토리 공명 선수가 <strong className="text-slate-100">OVR 85~89 난육성·4선 미만 95% 정체</strong>에 막히지 않도록 완화해 주포지션·2선+만으로 정상 속도로 ⚡꿈틀·각성됩니다(싱글 커리어 무변동).
-                      </p>
-                      <p>
-                        • 스토리 이적시장 `?` 도움말에서 미적용 항목(하이재킹·클래식 FA)을 정리했습니다.
                       </p>
                     </>
                   ),

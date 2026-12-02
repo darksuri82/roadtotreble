@@ -100,7 +100,7 @@ function honorToneClass(tone: TeamArchiveHonorBadge['tone']): string {
     case 'emerald':
       return 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200';
     case 'sky':
-      return 'border-slate-400/40 bg-slate-400/12 text-slate-200';
+      return 'border-sky-400/40 bg-sky-500/12 text-sky-200';
     case 'rose':
       return 'border-rose-500/40 bg-rose-500/12 text-rose-200';
     default:
@@ -278,7 +278,7 @@ export function TeamSeasonArchiveTab({
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="hud-chip">
+                <span className="hud-chip border-emerald-500/30 bg-emerald-500/12 text-emerald-300">
                   {milestoneLabel}
                 </span>
                 <span className="hud-chip">
@@ -364,7 +364,7 @@ export function TeamSeasonArchiveTab({
                     {ratings.effectiveDef.toFixed(1)}
                   </strong>
                 </div>
-                <div className="rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-extrabold text-slate-100 whitespace-nowrap">
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-extrabold text-emerald-200 whitespace-nowrap">
                   케미 {chemistry.total}
                 </div>
               </div>
@@ -386,7 +386,7 @@ export function TeamSeasonArchiveTab({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                <span className="text-[10px] font-bold text-emerald-400 whitespace-nowrap">
                   감독
                 </span>
                 {managerEffect && managerEffect.targetCount > 0 && (
@@ -419,7 +419,7 @@ export function TeamSeasonArchiveTab({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                    <span className="text-[10px] font-bold text-sky-300 whitespace-nowrap">
                       수석 코치 · {staffCoach.categoryLabel}
                     </span>
                   </div>
@@ -524,7 +524,7 @@ export function TeamSeasonArchiveTab({
           onClick={() => setArchiveSubTab('squad')}
           className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             archiveSubTab === 'squad'
-              ? 'border-emerald-400 text-white'
+              ? 'border-emerald-400 text-emerald-200'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -535,7 +535,7 @@ export function TeamSeasonArchiveTab({
           onClick={() => setArchiveSubTab('story')}
           className={`-mb-px inline-flex min-h-[36px] items-center border-b-2 px-1 text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
             archiveSubTab === 'story'
-              ? 'border-emerald-400 text-white'
+              ? 'border-amber-400 text-amber-200'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -621,7 +621,7 @@ export function TeamSeasonArchiveTab({
           {/* Season Record Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="hud-title text-sm">
+              <h3 className="hud-title hud-title--gold text-sm">
                 시즌 성적 요약
               </h3>
               {seasonScore && (
@@ -675,7 +675,7 @@ export function TeamSeasonArchiveTab({
               {uclResultLabel && (
                 <div className="rounded-lg border border-line bg-canvas p-2.5">
                   <div className="text-[10px] text-slate-400">챔피언스리그</div>
-                  <div className="mt-0.5 text-xs font-extrabold text-slate-200 truncate">
+                  <div className="mt-0.5 text-xs font-extrabold text-sky-200 truncate">
                     {uclResultLabel}
                   </div>
                 </div>
@@ -738,7 +738,7 @@ export function TeamSeasonArchiveTab({
                     sub: topAssister
                       ? `${topAssister.appearances}경기 · ${topAssister.goals}골${extra}`
                       : '',
-                    accent: 'text-slate-200',
+                    accent: 'text-sky-300',
                   };
                 })(),
                 (() => {
@@ -794,10 +794,10 @@ export function TeamSeasonArchiveTab({
           {/* Awakened Players Card */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="hud-title text-sm">
+              <h3 className="hud-title hud-title--crimson text-sm">
                 이번 시즌 포텐 각성 선수
               </h3>
-              <span className="hud-chip">
+              <span className="hud-chip border-rose-500/35 bg-rose-500/12 text-rose-200">
                 {awakenedList.length}명
               </span>
             </div>

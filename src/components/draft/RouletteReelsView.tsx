@@ -257,11 +257,11 @@ export function RouletteReelsView({
                   reelData
                     ? reelData.isLegendSlot
                       ? (reelEraMeta?.cardClass ?? 'card-legend-glow')
-                      : 'border-line-strong bg-raised'
+                      : 'border-emerald-500/35 bg-raised'
                     : animating
                       ? showGoldFlash
                         ? 'border-amber-400 bg-amber-950/35'
-                        : 'border-line-strong bg-raised'
+                        : 'border-sky-400/40 bg-raised'
                       : 'border-dashed border-line-strong bg-canvas'
                 }`}
               >
@@ -502,7 +502,7 @@ export function RouletteReelsView({
                 {selectedCandidate.playstyles.map((ps) => (
                   <span
                     key={ps}
-                    className="rounded bg-canvas px-1 py-px font-semibold text-slate-300 whitespace-nowrap"
+                    className="rounded bg-canvas px-1 py-px font-semibold text-amber-300 whitespace-nowrap"
                   >
                     {PLAYSTYLES[ps]?.shortName ?? PLAYSTYLES[ps]?.name ?? ps}
                   </span>
@@ -513,7 +513,7 @@ export function RouletteReelsView({
             <div className="min-h-[34px] flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] text-slate-400 break-keep">
               {canPick ? (
                 <span>
-                  <strong className="text-white">1클릭</strong> 프리뷰 ·{' '}
+                  <strong className="text-emerald-300">1클릭</strong> 프리뷰 ·{' '}
                   <strong className="text-white">확정</strong>(재클릭) 지명
                 </span>
               ) : (

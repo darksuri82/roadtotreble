@@ -245,7 +245,7 @@ export function OpponentPitchView({
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span
-            className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/25"
+            className="h-2.5 w-2.5 rounded-full shrink-0 border border-slate-400/38"
             style={{ backgroundColor: opponent.primaryColor }}
           />
           <span className="min-w-0 truncate font-bold text-white">
@@ -257,7 +257,7 @@ export function OpponentPitchView({
           <span className="hud-chip whitespace-nowrap shrink-0">
             {TACTICS[opponent.defaultTactic].shortName}
           </span>
-          <span className="hud-chip whitespace-nowrap shrink-0">
+          <span className="hud-chip border-emerald-500/25 bg-emerald-500/10 text-emerald-300 whitespace-nowrap shrink-0">
             케미 {oppChemistry.total} (
             {oppChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
             {oppChemistry.chemistryOvrBonus.toFixed(1)})
@@ -268,7 +268,7 @@ export function OpponentPitchView({
           title={`${oppManager.name} (OVR ${oppManager.ovr} · ${oppTraitCfg?.name ?? ''} · ${oppMgrEffect.compactSummary})`}
         >
           <span className="hidden sm:inline">{oppManager.name}</span>
-          <span className="font-bold text-slate-200">{oppManager.ovr}</span>
+          <span className="font-bold text-amber-300">{oppManager.ovr}</span>
           {oppTraitCfg && (
             <span
               className="rounded px-1 py-px text-[9px] font-extrabold text-slate-950"
@@ -499,7 +499,7 @@ export function OpponentPitchView({
                     : isSuper
                       ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_10px_rgba(34,211,238,0.28)]'
                       : isWorld
-                        ? 'bg-gradient-to-b from-raised/90 via-raised/95 to-raised/90 border border-slate-400/65'
+                        ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65'
                         : 'border border-line-strong bg-panel/95 hover:border-slate-500/80'
                 }`}
               >
@@ -539,7 +539,7 @@ export function OpponentPitchView({
                           : isSuper
                             ? 'text-cyan-200'
                             : isWorld
-                              ? 'text-slate-200'
+                              ? 'text-sky-200'
                               : 'text-slate-100'
                     }`}
                   >
@@ -657,7 +657,7 @@ export function OpponentPitchView({
                     ? `기본 ${baseFitOvr} + 시너지 ${totalBonus} = 실효 ${effectiveOvr}`
                     : `기본 OVR ${baseFitOvr}`
                 }
-                className="inline-flex items-center gap-1 rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-slate-200 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded border border-line bg-slate-400/7 px-1.5 py-0.5 text-slate-200 whitespace-nowrap"
               >
                 <CountryFlagSvg
                   code={p.nationalityCode}
@@ -682,7 +682,7 @@ export function OpponentPitchView({
                 ) : (
                   <span className="font-semibold">{p.name}</span>
                 )}
-                <span className="font-display font-bold text-white tabular-nums">
+                <span className="font-display font-bold text-amber-200 tabular-nums">
                   {baseFitOvr}
                 </span>
                 {totalBonus > 0 && (
@@ -698,7 +698,7 @@ export function OpponentPitchView({
 
       {/* Opponent Real Injury Report */}
       {injuredPlayers.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 px-2.5 py-1.5 text-[10px]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rose-500/25 bg-rose-950/20 px-2.5 py-1.5 text-[10px]">
           <span className="inline-flex items-center gap-1 font-bold text-rose-300 shrink-0 whitespace-nowrap">
             <PixelStatusIcon variant="injury" size={11} />
             상대 부상자:
@@ -707,7 +707,7 @@ export function OpponentPitchView({
             <span
               key={`opp-inj-${p.id}`}
               title={getInjuryTooltip(injury)}
-              className="inline-flex items-center gap-1 text-slate-200 whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-rose-200 whitespace-nowrap"
             >
               <CountryFlagSvg
                 code={p.nationalityCode}
