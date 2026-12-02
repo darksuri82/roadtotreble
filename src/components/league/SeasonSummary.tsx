@@ -2426,7 +2426,7 @@ export function SeasonSummary() {
         <div className="space-y-5">
           {season.ucl ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-sky-500/30 bg-ucl p-4 sm:p-5">
                 <div className="flex min-w-0 items-center gap-4">
                   <PixelTrophySvg variant="ucl" size={60} animate={wonUcl} />
                   <div className="min-w-0">

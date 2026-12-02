@@ -225,7 +225,7 @@ export function TeamAnalyticsTab({
         </div>
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
-          <div className="hud-title hud-title--mono text-xs">
+          <div className="hud-title text-xs">
             경기당 평균 지표
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -251,7 +251,7 @@ export function TeamAnalyticsTab({
         </div>
 
         <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
-          <div className="hud-title hud-title--mono text-xs">
+          <div className="hud-title hud-title--gold text-xs">
             연속 기록 &amp; 최다 점수차 승리
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">

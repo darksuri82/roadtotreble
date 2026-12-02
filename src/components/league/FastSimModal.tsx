@@ -609,7 +609,7 @@ function FastSimModalInner({
 
             {/* Live Top Standings */}
             <div className="md:col-span-5 rounded-lg border border-line bg-canvas p-3.5 space-y-2">
-              <div className="hud-title text-[13px]">
+              <div className="hud-title hud-title--gold text-[13px]">
                 실시간 상위권 순위표
               </div>
 
