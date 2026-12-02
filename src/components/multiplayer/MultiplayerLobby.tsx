@@ -169,7 +169,7 @@ export function MultiplayerLobby({
           </button>
         </div>
 
-        <div className="rounded-lg border border-line bg-panel p-5 space-y-4">
+        <div className="rounded-lg border border-amber-500/35 bg-panel p-5 space-y-4">
           <div className="space-y-1.5">
             <h2 className="hud-title hud-title--gold text-base">
               멀티플레이 서버가 아직 연결되지 않았습니다
@@ -812,7 +812,7 @@ export function MultiplayerLobby({
                     active
                       ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-emerald-200'
                       : 'border-line text-slate-500'
-                  } ${isHost ? 'cursor-pointer hover:text-white' : 'cursor-default'}`}
+                  } ${isHost ? 'cursor-pointer hover:border-emerald-400/60 hover:text-white' : 'cursor-default'}`}
                 >
                   {lg.shortLabel}
                 </button>

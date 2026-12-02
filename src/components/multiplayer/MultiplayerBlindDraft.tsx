@@ -711,7 +711,7 @@ export function MultiplayerBlindDraft({
           {/* Candidates (7 cols) */}
           <div className="lg:col-span-7 space-y-2 order-1 lg:order-2">
             {isCompleted ? (
-              <div className="rounded-lg border border-line bg-panel p-6 text-center space-y-4">
+              <div className="rounded-lg border border-emerald-500/35 bg-panel p-6 text-center space-y-4">
                 <div className="mx-auto flex h-8 w-8 items-center justify-center text-emerald-400">
                   {submitting ? (
                     <Loader2 className="w-6 h-6 animate-spin" />
