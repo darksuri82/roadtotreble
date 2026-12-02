@@ -5,9 +5,7 @@ import {
   FastForward,
   Flame,
   Loader2,
-  Shield,
   Swords,
-  Users,
   Wand2,
   Zap,
 } from 'lucide-react';
