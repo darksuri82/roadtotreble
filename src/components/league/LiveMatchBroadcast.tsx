@@ -1839,7 +1839,7 @@ export function LiveMatchBroadcast({
               <button
                 type="button"
                 onClick={handleConfirmManMark}
-                className="btn-primary min-h-7 px-3 text-[10.5px]"
+                className="btn-ghost min-h-7 border-emerald-500/50 px-3 text-[10.5px] text-emerald-300"
               >
                 전담 마크 적용
               </button>

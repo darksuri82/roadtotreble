@@ -1327,7 +1327,7 @@ export function SeasonSummary() {
                 <span className={`font-bold ${isTier1 ? 'text-amber-300' : 'text-rose-300'}`}>
                   {formatFfpScorePenaltyLabel(score.ffpPenaltyPct, score.ffpTier)}
                 </span>
-                <span className={`font-mono font-black ${isTier1 ? 'text-amber-300' : 'text-rose-300'}`}>
+                <span className={`whitespace-nowrap font-black ${isTier1 ? 'text-amber-300' : 'text-rose-300'}`}>
                   -{score.ffpPenaltyPoints.toLocaleString()}점
                 </span>
               </div>
@@ -2378,7 +2378,7 @@ export function SeasonSummary() {
                     </div>
                     <h2 className="font-display break-keep text-xl sm:text-2xl font-bold text-white">
                       {season.cup.meta.koreanName} 최종 결과 ·{' '}
-                      <span className="text-amber-300">
+                      <span className="whitespace-nowrap text-slate-300">
                         {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
                       </span>
                     </h2>
@@ -2432,7 +2432,7 @@ export function SeasonSummary() {
                   <div className="min-w-0">
                     <h2 className="font-display break-keep text-xl sm:text-2xl font-bold text-white">
                       우리 팀 최종 성적:{' '}
-                      <span className="text-amber-300">
+                      <span className="whitespace-nowrap text-slate-300">
                         {getUserUclResultLabel(season.ucl, USER_CLUB_ID)}
                       </span>
                     </h2>

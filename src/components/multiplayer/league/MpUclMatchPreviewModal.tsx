@@ -361,12 +361,12 @@ function CompareBarRow({
     <div className="grid grid-cols-[36px_1fr_34px_1fr_36px] items-center gap-2 text-xs tabular-nums">
       <span
         className={`text-right font-display font-black ${
-          leftWins ? 'text-emerald-300' : 'text-slate-200'
+          leftWins ? 'text-emerald-300' : 'text-slate-400'
         }`}
       >
         {leftVal}
       </span>
-      <div className="flex justify-end h-1.5 rounded-full bg-panel overflow-hidden">
+      <div className="flex justify-end h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${
             leftWins ? 'bg-emerald-400' : 'bg-slate-400/75'
@@ -374,20 +374,20 @@ function CompareBarRow({
           style={{ width: `${toPct(leftVal)}%` }}
         />
       </div>
-      <span className="text-center text-[10px] font-black tracking-wider text-slate-400">
+      <span className="text-center text-[10px] font-bold text-slate-500">
         {label}
       </span>
-      <div className="flex justify-start h-1.5 rounded-full bg-panel overflow-hidden">
+      <div className="flex justify-start h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${
-            rightWins ? 'bg-amber-400' : 'bg-slate-500/80'
+            rightWins ? 'bg-slate-100' : 'bg-slate-500/80'
           }`}
           style={{ width: `${toPct(rightVal)}%` }}
         />
       </div>
       <span
         className={`text-left font-display font-black ${
-          rightWins ? 'text-amber-300' : 'text-slate-200'
+          rightWins ? 'text-white' : 'text-slate-400'
         }`}
       >
         {rightVal}
@@ -824,15 +824,15 @@ export function MpUclMatchPreviewModal({
               }`}
             >
               {side.isMe ? (
-                <span className="shrink-0 rounded bg-emerald-400 px-1.5 py-px text-[9px] font-black text-slate-950 whitespace-nowrap">
+                <span className="shrink-0 rounded border border-emerald-400/50 px-1.5 py-px text-[9px] font-black text-emerald-300 whitespace-nowrap">
                   MY
                 </span>
               ) : side.human ? (
-                <span className="max-w-[92px] sm:max-w-none truncate rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                <span className="max-w-[92px] sm:max-w-none truncate rounded border border-line-strong bg-white/[0.06] px-1.5 py-px text-[9px] font-black text-slate-100 whitespace-nowrap">
                   친구 · {side.human.nickname}
                 </span>
               ) : null}
-              <span className="shrink-0 rounded border border-line-strong bg-panel/90 px-1 py-px text-[9px] font-bold text-slate-400 whitespace-nowrap">
+              <span className="shrink-0 rounded border border-line px-1 py-px text-[9px] font-bold text-slate-500 whitespace-nowrap">
                 {side.isHomeThisLeg ? 'HOME' : 'AWAY'}
               </span>
             </div>
@@ -844,11 +844,11 @@ export function MpUclMatchPreviewModal({
                 {shortFormationLabel(side.formation)}
               </span>
               <span>·</span>
-              <span className="font-bold text-amber-300 whitespace-nowrap">
+              <span className="font-bold text-slate-200 whitespace-nowrap">
                 {TACTICS[side.tactic].shortName}
               </span>
               <span>·</span>
-              <span className="font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+              <span className="font-bold text-slate-300 tabular-nums whitespace-nowrap">
                 케미 {side.chemistry.total}
               </span>
             </div>
@@ -856,7 +856,7 @@ export function MpUclMatchPreviewModal({
         </div>
 
         <div
-          className={`inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas px-2 py-1 text-[10px] ${
+          className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-md border border-line bg-canvas px-2 py-1 text-[10px] ${
             align === 'right' ? 'justify-end' : ''
           }`}
         >
@@ -893,15 +893,15 @@ export function MpUclMatchPreviewModal({
       className="modal-backdrop fixed inset-0 z-[68] flex items-center justify-center p-2 sm:p-4"
     >
       <ModalBodyLock />
-      <div className="modal-panel flex w-full max-w-4xl max-h-[92dvh] flex-col overflow-hidden border">
+      <div className="modal-panel flex w-full max-w-4xl max-h-[92dvh] flex-col overflow-hidden">
         {/* Top Header — unified with MatchDayTacticsRoom dark slate & sky UCL accent */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3.5 py-2.5 sm:px-5 sm:py-3">
+        <div className="modal-header shrink-0 flex-wrap gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <PixelTrophySvg variant="ucl" size={20} />
-            <span className="rounded border border-slate-400/40 bg-slate-400/15 px-2 py-0.5 text-[10px] font-black tracking-wide text-slate-200 whitespace-nowrap">
+            <span className="hud-chip">
               {stageTitle}
             </span>
-            <h2 className="truncate font-display text-sm sm:text-base font-bold text-white">
+            <h2 className="modal-title modal-title--mono min-w-0 truncate">
               {myActiveTie
                 ? '매치데이 전술실 · 프리뷰'
                 : isPlayoffBye
@@ -909,8 +909,8 @@ export function MpUclMatchPreviewModal({
                   : '토너먼트 관전 프리뷰'}
             </h2>
             {previewPair?.isFriendH2H && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap">
-                <Swords className="h-3 w-3" />
+              <span className="hud-chip text-slate-100">
+                <Swords className="h-3 w-3 text-slate-400" />
                 친구 맞대결
               </span>
             )}
@@ -920,19 +920,19 @@ export function MpUclMatchPreviewModal({
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10.5px] font-bold text-slate-300 hover:border-slate-400/50 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
             >
-              <BookOpen className="w-3 h-3" />
+              <BookOpen className="w-3 h-3 text-slate-400" />
               전술 도감
             </button>
             {allEliminated ? (
-              <span className="rounded-md border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 text-[10px] font-extrabold text-rose-200 whitespace-nowrap">
+              <span className="rounded border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 text-[10px] font-extrabold text-rose-200 whitespace-nowrap">
                 생존자 0명
               </span>
             ) : (
               <span
                 id="mp-ucl-preview-ready-count"
-                className="rounded-md border border-slate-400/35 bg-slate-400/15 px-2.5 py-0.5 text-[10px] font-black tabular-nums text-slate-200 whitespace-nowrap"
+                className="hud-chip text-slate-100"
               >
                 생존자 준비 {readyCount}/{survivorHumans.length}
               </span>
@@ -956,12 +956,12 @@ export function MpUclMatchPreviewModal({
                     key={t.id}
                     type="button"
                     onClick={() => setSelectedTieId(t.id)}
-                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                    className={`rounded-md border px-2.5 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                       active
-                        ? 'border-slate-400/60 bg-slate-400/20 text-slate-100'
+                        ? 'border-emerald-400/55 bg-emerald-500/12 text-white'
                         : hasFriend
-                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400/60'
-                          : 'border-line bg-raised text-slate-400 hover:text-slate-200'
+                          ? 'border-line-strong text-slate-200 hover:bg-hover'
+                          : 'border-line text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {cA?.shortName ?? t.teamAId} vs {cB?.shortName ?? t.teamBId}
@@ -976,7 +976,7 @@ export function MpUclMatchPreviewModal({
               {/* 1. Matchup Header + Live Tactical Power & 5-Zone Strip (unified with MatchDayTacticsRoom) */}
               <div className="rounded-lg border border-line bg-raised p-3 sm:p-4 space-y-3">
                 {!isFinal && leg === 2 && previewPair.leg1LeftGoals !== null && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-400/35 bg-slate-400/10 px-3 py-1.5 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs tabular-nums">
                     <span className="font-bold text-slate-300">
                       1차전{' '}
                       <strong className="font-mono text-white">
@@ -986,11 +986,11 @@ export function MpUclMatchPreviewModal({
                         {previewPair.right.club.shortName}
                       </strong>
                     </span>
-                    <span className="font-mono font-black text-amber-300 whitespace-nowrap">
+                    <span className="font-mono font-black text-white whitespace-nowrap">
                       합산 AGG {previewPair.leftAggBefore} :{' '}
                       {previewPair.rightAggBefore}
                       {previewPair.left.isMe && (
-                        <span className="ml-1.5 text-[10px] font-extrabold text-slate-200">
+                        <span className="ml-1.5 text-[10px] font-bold text-slate-400">
                           {previewPair.leftAggBefore > previewPair.rightAggBefore
                             ? `(+${previewPair.leftAggBefore - previewPair.rightAggBefore} 리드)`
                             : previewPair.leftAggBefore < previewPair.rightAggBefore
@@ -1006,7 +1006,7 @@ export function MpUclMatchPreviewModal({
                   {renderSideHeader(previewPair.left, 'left')}
 
                   <div className="flex flex-col items-center gap-1 px-1 text-center">
-                    <span className="font-display text-lg sm:text-2xl font-black tracking-widest text-slate-500">
+                    <span className="font-display text-lg sm:text-2xl font-black text-slate-600">
                       VS
                     </span>
                     <span className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] font-extrabold tabular-nums text-slate-300 whitespace-nowrap">
@@ -1044,18 +1044,17 @@ export function MpUclMatchPreviewModal({
 
               {/* 2. Mode Switcher (when active survivor can edit tactics) */}
               {canEditMyTactics && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-line bg-canvas p-1 text-[11px] sm:text-xs">
+                <div className="grid grid-cols-2 border-b border-line text-[11px] sm:text-xs">
                   <button
                     id="mp-ucl-preview-tab-tactics"
                     type="button"
                     onClick={() => setSectionTab('tactics')}
-                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border py-2 px-1.5 sm:px-2 font-extrabold transition-colors cursor-pointer touch-manipulation ${
+                    className={`-mb-px inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                       sectionTab === 'tactics'
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                        ? 'border-emerald-400 text-white'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <Shield className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">내 전술 · 라인업 정비</span>
                     {isDirty && (
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
@@ -1065,13 +1064,12 @@ export function MpUclMatchPreviewModal({
                     id="mp-ucl-preview-tab-compare"
                     type="button"
                     onClick={() => setSectionTab('compare')}
-                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border py-2 px-1.5 sm:px-2 font-extrabold transition-colors cursor-pointer touch-manipulation ${
+                    className={`-mb-px inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 py-2.5 px-1.5 sm:px-2 font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                       sectionTab === 'compare'
-                        ? 'border-slate-400/50 bg-slate-400/18 text-slate-100'
+                        ? 'border-emerald-400 text-white'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <Users className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">양 팀 전력 · 상대 분석</span>
                   </button>
                 </div>
@@ -1106,7 +1104,7 @@ export function MpUclMatchPreviewModal({
                           </span>
                         )}
                       {savedToast && !isDirty && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-200 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-200 whitespace-nowrap">
                           <Check className="w-3 h-3" />
                           전술 반영 완료
                         </span>
@@ -1118,7 +1116,7 @@ export function MpUclMatchPreviewModal({
                         <button
                           type="button"
                           onClick={() => setSelectedSlot(null)}
-                          className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-[10.5px] font-bold text-amber-200 cursor-pointer whitespace-nowrap"
+                          className="btn-ghost px-2.5 py-1.5 text-[11px]"
                         >
                           교환 취소
                         </button>
@@ -1128,9 +1126,9 @@ export function MpUclMatchPreviewModal({
                         type="button"
                         disabled={iAcked}
                         onClick={handleAutoOptimize}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-45 transition-colors cursor-pointer whitespace-nowrap touch-manipulation"
+                        className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] touch-manipulation"
                       >
-                        <Wand2 className="w-3 h-3" />
+                        <Wand2 className="w-3 h-3 text-slate-400" />
                         빠른 선발
                       </button>
                     </div>
@@ -1154,8 +1152,8 @@ export function MpUclMatchPreviewModal({
                             onClick={() => handleChangeFormation(f.id)}
                             className={`rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:opacity-45 touch-manipulation ${
                               draftFormation === f.id
-                                ? 'border-slate-400/60 bg-slate-400/20 text-white'
-                                : 'border-line bg-raised text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
+                                : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                             }`}
                           >
                             {shortFormationLabel(f.id)}
@@ -1185,15 +1183,15 @@ export function MpUclMatchPreviewModal({
                               }}
                               className={`flex flex-col items-center rounded-lg border py-1.5 px-1 text-[10.5px] font-bold transition-colors cursor-pointer disabled:opacity-45 touch-manipulation ${
                                 draftTactic === t.id
-                                  ? 'border-emerald-400/60 bg-emerald-500/18 text-white'
+                                  ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                                   : isPreferred
-                                    ? 'border-line-strong bg-raised text-slate-200 hover:border-slate-500'
-                                    : 'border-line bg-raised text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                    ? 'border-line-strong bg-raised text-slate-200 hover:text-white'
+                                    : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                               }`}
                             >
                               <span className="truncate max-w-full">
                                 {isPreferred && (
-                                  <span className="text-amber-300 mr-0.5">★</span>
+                                  <span className="text-slate-400 mr-0.5">★</span>
                                 )}
                                 {t.shortName}
                               </span>
@@ -1211,7 +1209,7 @@ export function MpUclMatchPreviewModal({
                   <div className="mx-auto w-full max-w-[520px] space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] px-0.5">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
-                        <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         {iAcked
                           ? '준비 완료됨 · 대기 중'
                           : selectedSlot
@@ -1219,7 +1217,7 @@ export function MpUclMatchPreviewModal({
                             : '클릭·드래그 선수 교체 / 우클릭·ⓘ 상세'}
                       </span>
                       <span className="inline-flex items-center gap-1 font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                        <Zap className="w-3 h-3 text-emerald-400" />
+                        <Zap className="w-3 h-3 text-slate-500" />
                         케미 {myChemistry.total} ({myChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
                         {myChemistry.chemistryOvrBonus.toFixed(1)})
                       </span>
@@ -1253,18 +1251,17 @@ export function MpUclMatchPreviewModal({
               {(!canEditMyTactics || sectionTab === 'compare') && (
                 <div className="rounded-lg border border-line bg-raised p-3 sm:p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-200">
-                      <Users className="h-3.5 w-3.5 text-slate-200" />
+                    <span className="hud-title text-xs">
                       양 팀 핵심 전력 · 선발 포메이션
                     </span>
-                    <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-[10px]">
+                    <div className="inline-flex rounded-md border border-line bg-canvas p-0.5 text-[10.5px]">
                       <button
                         type="button"
                         onClick={() => setCompareSubTab('pitch')}
-                        className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                        className={`rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                           compareSubTab === 'pitch'
-                            ? 'border border-slate-400/50 bg-slate-400/20 text-slate-100'
-                            : 'border border-transparent text-slate-400 hover:text-slate-200'
+                            ? 'bg-hover text-white'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
                         선발 포메이션
@@ -1272,10 +1269,10 @@ export function MpUclMatchPreviewModal({
                       <button
                         type="button"
                         onClick={() => setCompareSubTab('key')}
-                        className={`rounded-md px-2.5 py-1 font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                        className={`rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                           compareSubTab === 'key'
-                            ? 'border border-slate-400/50 bg-slate-400/20 text-slate-100'
-                            : 'border border-transparent text-slate-400 hover:text-slate-200'
+                            ? 'bg-hover text-white'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
                         핵심 TOP 3
@@ -1288,13 +1285,13 @@ export function MpUclMatchPreviewModal({
                     {[previewPair.left, previewPair.right].map((side, idx) => (
                       <div
                         key={`${side.clubId}-meta-${idx}`}
-                        className="rounded-lg border border-line bg-canvas px-2.5 py-2 space-y-1"
+                        className="min-w-0 rounded-md border border-line bg-canvas px-2.5 py-2 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-extrabold text-white">
                             {side.club.shortName}
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
+                          <span className="font-mono text-[10px] font-bold text-slate-300 shrink-0 whitespace-nowrap">
                             케미 {side.chemistry.total} (
                             {side.chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
                             {side.chemistry.chemistryOvrBonus.toFixed(1)}) · 완성도{' '}
@@ -1334,14 +1331,14 @@ export function MpUclMatchPreviewModal({
                                 key={player.id}
                                 type="button"
                                 onClick={() => onInspectPlayer?.(player)}
-                                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer touch-manipulation ${
+                                className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation ${
                                   player.awakening
                                     ? 'border-rose-500/45 bg-rose-950/20 hover:border-rose-400/70'
-                                    : 'border-line bg-panel hover:border-slate-400/45'
+                                    : 'border-line bg-panel hover:bg-hover'
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="w-7 shrink-0 rounded bg-panel px-1 py-0.5 text-center font-mono text-[9px] font-bold text-slate-300">
+                                  <span className="w-7 shrink-0 rounded bg-white/[0.06] px-1 py-0.5 text-center font-mono text-[9px] font-bold text-slate-300">
                                     {player.mainPositions[0] ?? player.position}
                                   </span>
                                   <CountryFlagSvg
@@ -1364,7 +1361,7 @@ export function MpUclMatchPreviewModal({
                                   )}
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1 font-mono tabular-nums">
-                                  <span className="text-xs font-black text-amber-200">
+                                  <span className="text-xs font-black text-white">
                                     {displayOvr}
                                   </span>
                                   {bonus > 0 && (
@@ -1382,14 +1379,14 @@ export function MpUclMatchPreviewModal({
                   ) : (
                     <div className="space-y-2">
                       {/* Mobile side switcher */}
-                      <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-0.5 text-[11px] md:hidden">
+                      <div className="grid grid-cols-2 border-b border-line text-[11px] md:hidden">
                         <button
                           type="button"
                           onClick={() => setMobilePitchSide('left')}
-                          className={`rounded-md py-1.5 font-bold cursor-pointer touch-manipulation truncate px-2 ${
+                          className={`-mb-px border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
                             mobilePitchSide === 'left'
-                              ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
-                              : 'text-slate-400'
+                              ? 'border-emerald-400 text-white'
+                              : 'border-transparent text-slate-400'
                           }`}
                         >
                           {previewPair.left.club.name}
@@ -1397,10 +1394,10 @@ export function MpUclMatchPreviewModal({
                         <button
                           type="button"
                           onClick={() => setMobilePitchSide('right')}
-                          className={`rounded-md py-1.5 font-bold cursor-pointer touch-manipulation truncate px-2 ${
+                          className={`-mb-px border-b-2 py-2 font-bold cursor-pointer touch-manipulation truncate px-2 transition-colors duration-150 ${
                             mobilePitchSide === 'right'
-                              ? 'bg-slate-400/20 text-slate-200 border border-slate-400/45'
-                              : 'text-slate-400'
+                              ? 'border-emerald-400 text-white'
+                              : 'border-transparent text-slate-400'
                           }`}
                         >
                           {previewPair.right.club.name}
@@ -1445,15 +1442,15 @@ export function MpUclMatchPreviewModal({
               )}
             </>
           ) : (
-            <div className="rounded-lg border border-line bg-raised px-4 py-8 text-center text-xs font-bold text-slate-400">
+            <div className="empty-state py-8 font-bold">
               {flowLabel} 대진 확인 중...
             </div>
           )}
 
           {/* Other Round Matchups Strip (compact) */}
           {activeTies.length > 1 && (
-            <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
-              <div className="text-[10px] font-bold text-slate-500">
+            <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-2">
+              <div className="hud-title hud-title--mono text-[11px] text-slate-300 tabular-nums">
                 이번 라운드 전체 대진 ({activeTies.length}경기)
               </div>
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -1468,18 +1465,18 @@ export function MpUclMatchPreviewModal({
                   return (
                     <div
                       key={t.id}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1 text-[10.5px] tabular-nums ${
+                      className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1 text-[10.5px] tabular-nums ${
                         involvesMe
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-white'
                           : involvesFriend
-                            ? 'border-slate-400/30 bg-slate-400/8 text-slate-200'
-                            : 'border-line bg-raised text-slate-400'
+                            ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                            : 'border-line text-slate-400'
                       }`}
                     >
                       <span className="flex-1 truncate text-right font-bold">
                         {cA?.shortName ?? t.teamAId}
                       </span>
-                      <span className="shrink-0 font-mono font-black text-amber-300">
+                      <span className="shrink-0 font-mono font-black text-white">
                         {t.leg1 ? `${t.aggTeamA}:${t.aggTeamB}` : 'vs'}
                       </span>
                       <span className="flex-1 truncate font-bold">
@@ -1494,7 +1491,7 @@ export function MpUclMatchPreviewModal({
         </div>
 
         {/* Fixed Footer: Survivor Ready Roster + Save Tactics + Primary Ready / Host Advance Action */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-line bg-canvas px-3.5 py-3 sm:px-5">
+        <div className="modal-footer shrink-0 flex-wrap justify-between gap-2.5 px-3.5 sm:px-5">
           <div className="flex flex-wrap items-center gap-1.5">
             {allEliminated ? (
               <span className="text-xs font-bold text-slate-400 break-keep">
@@ -1508,8 +1505,8 @@ export function MpUclMatchPreviewModal({
                     key={h.clubId}
                     className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold whitespace-nowrap ${
                       ok
-                        ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                        : 'border-line-strong bg-raised text-slate-400'
+                        ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200'
+                        : 'border-line text-slate-400'
                     }`}
                   >
                     {ok ? (
@@ -1531,9 +1528,8 @@ export function MpUclMatchPreviewModal({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveOnly()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/50 bg-slate-400/15 px-3.5 py-2.5 text-xs font-extrabold text-slate-200 hover:bg-slate-400/25 disabled:opacity-50 cursor-pointer whitespace-nowrap touch-manipulation"
+                className="btn-ghost gap-1.5 px-3.5 py-2.5 text-xs touch-manipulation"
               >
-                <Shield className="h-3.5 w-3.5" />
                 {saving ? '저장 중...' : '전술 저장'}
               </button>
             )}
@@ -1545,25 +1541,25 @@ export function MpUclMatchPreviewModal({
                   type="button"
                   disabled={iAcked}
                   onClick={() => onAck(flowKey)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-60 cursor-pointer whitespace-nowrap touch-manipulation"
+                  className="btn-primary gap-1.5 px-5 py-2.5 text-xs touch-manipulation"
                 >
                   <FastForward className="h-3.5 w-3.5" />
                   {iAcked ? '진행 중...' : '다음 경기 진행'}
                 </button>
               ) : (
-                <span className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs font-bold text-slate-400 whitespace-nowrap">
+                <span className="rounded-lg border border-line px-3 py-2 text-xs font-bold text-slate-400 whitespace-nowrap">
                   방장 진행 대기 중
                 </span>
               )
             ) : !iAmRequired ? (
-              <span className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs font-bold text-slate-300">
+              <span className="rounded-lg border border-line px-3 py-2 text-xs font-bold text-slate-400 break-keep">
                 관전 중 ·{' '}
                 {waitingSurvivors.length > 0
                   ? `${waitingSurvivors.join(', ')} 준비 대기`
                   : '곧 시작'}
               </span>
             ) : iAcked ? (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-extrabold text-emerald-200">
+              <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-200">
                 <Check className="h-3.5 w-3.5" />
                 준비 완료됨
                 {waitingSurvivors.length > 0 && (
@@ -1578,7 +1574,7 @@ export function MpUclMatchPreviewModal({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleConfirmReady()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2.5 text-xs font-black text-slate-950 hover:bg-emerald-400 disabled:opacity-60 cursor-pointer whitespace-nowrap touch-manipulation shadow-lg"
+                className="btn-primary gap-1.5 px-5 py-2.5 text-xs touch-manipulation"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
