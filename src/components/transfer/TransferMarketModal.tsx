@@ -145,7 +145,7 @@ function renderMyManagerFitBadge(
   return (
     <span
       title={tip}
-      className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 rounded border border-amber-400/40 px-1 py-0.5 text-[9px] font-bold text-amber-200 leading-none"
+      className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 rounded border border-amber-400/45 bg-amber-950/60 px-1 py-0.5 text-[9px] font-bold text-amber-200 leading-none"
     >
       ★ {variant === 'pill' ? '내 감독 궁합' : '감독 궁합'}
     </span>
