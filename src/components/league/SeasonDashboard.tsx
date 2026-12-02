@@ -1,10 +1,8 @@
 import {
   ArrowLeftRight,
   Award,
-  Calendar,
   Check,
   FastForward,
-  Globe,
   Newspaper,
   Play,
   Radio,
@@ -757,30 +755,29 @@ export function SeasonDashboard() {
     <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-2.5 sm:py-5 space-y-3 sm:space-y-5">
       {state.storyMode && <StoryChecklistTracker />}
       {/* Compact Season Status + Unified Full-Width Navigation (with prominent News & Golden Trophy Cabinet) */}
-      <section className="rounded-lg sm:rounded-lg border border-line bg-raised p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+      <section className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5 sm:space-y-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
-            <span
-              className="rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-slate-950"
-              style={{ backgroundColor: league.accentColor }}
-            >
+            <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-white whitespace-nowrap">
+              <span
+                className="h-3.5 w-[3px] shrink-0 rounded-sm"
+                style={{ backgroundColor: league.accentColor }}
+              />
               {league.koreanName}
             </span>
-            <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums">
+            <span className="font-display text-[11px] sm:text-xs font-bold text-slate-400 tabular-nums whitespace-nowrap">
               {displayRound}/{season.totalRounds}R
             </span>
             <span
-              className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${
-                inUclZone
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-raised text-slate-300'
+              className={`hud-chip whitespace-nowrap sm:text-[11px] ${
+                inUclZone ? 'text-white' : ''
               }`}
             >
               {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
               {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
             </span>
             {season.cup && (
-              <span className="rounded bg-amber-500/15 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-300">
+              <span className="rounded border border-amber-400/30 px-1.5 py-px text-[10px] sm:text-[11px] font-bold text-amber-300 whitespace-nowrap">
                 🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
               </span>
             )}
@@ -802,13 +799,13 @@ export function SeasonDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums lg:justify-end">
-            <span>
+            <span className="whitespace-nowrap">
               A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
               <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
               <strong className="text-slate-200">{ratings.effectiveDef}</strong>
             </span>
-            <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold">
-              <Zap className="w-3 h-3" />
+            <span className="inline-flex items-center gap-0.5 font-semibold text-slate-200 whitespace-nowrap">
+              <Zap className="w-3 h-3 text-slate-500" />
               {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
               {chemistry.chemistryOvrBonus.toFixed(1)})
             </span>
@@ -824,11 +821,11 @@ export function SeasonDashboard() {
                 <>
                   <span
                     title="팀 사기 · 기자회견/라커룸 연설과 경기 결과에 연동"
-                    className={`inline-flex items-center gap-1 font-semibold ${
+                    className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap ${
                       mTier === 'ecstatic' || mTier === 'high'
-                        ? 'text-amber-300'
+                        ? 'text-emerald-300'
                         : mTier === 'low' || mTier === 'frozen'
-                          ? 'text-slate-200'
+                          ? 'text-rose-300'
                           : 'text-slate-300'
                     }`}
                   >
@@ -843,7 +840,7 @@ export function SeasonDashboard() {
                   {injuredCount > 0 && (
                     <span
                       title="현재 우리 팀 부상자 수"
-                      className="inline-flex items-center gap-1 rounded bg-rose-500/15 border border-rose-400/35 px-1.5 py-px text-[10px] font-bold text-rose-200"
+                      className="inline-flex items-center gap-1 rounded border border-rose-400/40 px-1.5 py-px text-[10px] font-bold text-rose-300 whitespace-nowrap"
                     >
                       <PixelStatusIcon variant="injury" size={10} />
                       부상 {injuredCount}
@@ -853,8 +850,7 @@ export function SeasonDashboard() {
               );
             })()}
             {nextTransferRound !== null && (
-              <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
-                <Calendar className="w-3 h-3" />
+              <span className="text-slate-300 whitespace-nowrap">
                 이적 {nextTransferRound}R
               </span>
             )}
@@ -868,10 +864,10 @@ export function SeasonDashboard() {
                   }
                   className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
                     season.budgetState.ffpTier === 2
-                      ? 'border-rose-500/45 bg-rose-500/18 text-rose-200'
+                      ? 'border-rose-500/45 text-rose-300'
                       : season.budgetState.ffpTier === 1
-                        ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                        ? 'border-amber-400/45 text-amber-300'
+                        : 'border-line bg-white/[0.04] text-slate-200'
                   }`}
                 >
                   {season.budgetState.ffpTier >= 1
@@ -902,10 +898,10 @@ export function SeasonDashboard() {
                     <span
                       className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
                         pendingM > 0
-                          ? 'border-slate-400/35 bg-slate-400/12 text-slate-200'
+                          ? 'border-line bg-white/[0.04] text-emerald-300'
                           : pendingM < 0
-                            ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-                            : 'border-line-strong bg-raised/80 text-slate-300'
+                            ? 'border-rose-500/40 text-rose-300'
+                            : 'border-line bg-white/[0.04] text-slate-300'
                       }`}
                     >
                       정산예정{' '}
@@ -942,7 +938,7 @@ export function SeasonDashboard() {
           const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
           return (
             <div className="space-y-1.5">
-              <nav className="grid grid-cols-5 gap-1 rounded-lg border border-line bg-canvas p-1">
+              <nav className="grid grid-cols-5 border-b border-line">
                 {navTabs.map((t) => {
                   const active = activeTab === t.id;
                   return (
@@ -950,19 +946,19 @@ export function SeasonDashboard() {
                       key={t.id}
                       type="button"
                       onClick={() => setActiveTab(t.id)}
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      className={`-mb-px inline-flex min-h-10 items-center justify-center gap-1 border-b-2 px-1 sm:px-2 py-2 text-xs sm:text-[13px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                         active
-                          ? 'bg-raised text-white border border-emerald-500/45 shadow-sm'
-                          : 'text-slate-400 border border-transparent hover:bg-hover/60 hover:text-slate-200'
+                          ? 'border-emerald-400 text-white'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <span className={`hidden sm:inline-flex shrink-0 ${active ? 'text-emerald-300' : ''}`}>
+                      <span className="hidden md:inline-flex shrink-0 opacity-70">
                         {t.icon}
                       </span>
                       <span className="sm:hidden truncate">{t.mobileLabel}</span>
                       <span className="hidden sm:inline truncate">{t.label}</span>
                       {t.badge && (
-                        <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1 py-px text-[8.5px] font-extrabold text-amber-200 shrink-0">
+                        <span className="rounded border border-line-strong px-1 py-px text-[8.5px] font-extrabold leading-tight text-slate-200 shrink-0">
                           {t.badge}
                         </span>
                       )}
@@ -982,16 +978,16 @@ export function SeasonDashboard() {
                     type="button"
                     onClick={() => setNewsModalOpen(true)}
                     title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                    className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-hover hover:text-white ${
                       unreadNewsCount > 0
-                        ? 'border-slate-400/75 bg-gradient-to-r from-slate-400/22 via-slate-400/18 to-slate-400/22 text-slate-100 hover:brightness-115'
-                        : 'border-line-strong bg-raised text-slate-200 hover:border-slate-400/50 hover:text-white'
+                        ? 'border-line-strong text-white'
+                        : 'border-line text-slate-300'
                     }`}
                   >
-                    <Newspaper className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+                    <Newspaper className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span className="truncate">뉴스 · 커뮤</span>
                     {unreadNewsCount > 0 && (
-                      <span className="inline-flex items-center rounded-md bg-rose-500 px-1.5 py-px font-mono text-[9.5px] font-black text-white leading-tight shrink-0">
+                      <span className="inline-flex items-center rounded bg-rose-500 px-1 py-px font-display text-[9.5px] font-black text-white leading-tight tabular-nums shrink-0">
                         N{unreadNewsCount}
                       </span>
                     )}
@@ -1003,19 +999,19 @@ export function SeasonDashboard() {
                   type="button"
                   onClick={handleOpenTrophyCabinet}
                   title="구단 픽셀 트로피 보관함 열기"
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-black transition-all cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums ${
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-amber-400/[0.08] ${
                     hasNewTrophies
-                      ? 'border-amber-300 bg-gradient-to-r from-[#3a280d] via-[#4d3512] to-[#3a280d] text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.38)] hover:brightness-115'
-                      : 'border-amber-400/70 bg-gradient-to-r from-[#261c0c] via-[#31230f] to-[#261c0c] text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.18)] hover:border-amber-300 hover:brightness-110'
+                      ? 'border-amber-300/70 bg-amber-400/[0.06] text-amber-100'
+                      : 'border-amber-400/35 text-amber-200'
                   }`}
                 >
                   <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="truncate">트로피함</span>
-                  <span className="rounded-md border border-amber-300/60 bg-amber-400/20 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 leading-tight shrink-0">
+                  <span className="rounded border border-amber-300/40 px-1 py-px font-display text-[10px] font-black text-amber-200 leading-tight shrink-0">
                     {liveTrophyItems.length}
                   </span>
                   {hasNewTrophies && (
-                    <span className="rounded-md bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0 animate-pulse">
+                    <span className="rounded bg-amber-400 px-1 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0">
                       NEW
                     </span>
                   )}
@@ -1026,7 +1022,7 @@ export function SeasonDashboard() {
         })()}
 
         {/* Minimal Season Progress Bar */}
-        <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-panel">
+        <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-white/[0.08]">
           <div
             className="h-full rounded-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -1047,8 +1043,8 @@ export function SeasonDashboard() {
                   key={`${windowIndex}-${winRound}`}
                   style={{ left: `${leftPct}%` }}
                   title={label}
-                  className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full border border-slate-950 ${
-                    done ? 'bg-emerald-400' : 'bg-amber-400'
+                  className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full border-2 border-panel ${
+                    done ? 'bg-emerald-400' : 'bg-slate-300'
                   }`}
                 />
               );
@@ -1129,9 +1125,9 @@ export function SeasonDashboard() {
       {activeTab === 'match' && (
         <div className="relative">
           {isAutoSimBottomLocked && (
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line-strong bg-panel/95 px-3 py-2 text-[11px] font-bold text-slate-300">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-[11px] font-bold text-slate-300">
+              <span className="inline-flex min-w-0 items-center gap-1.5 break-keep sm:whitespace-nowrap">
+                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-400 animate-pulse" />
                 자동진행 중 · 하단 매치 프리뷰 및 스쿼드 조작이 잠금되었습니다
               </span>
               <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
@@ -1142,15 +1138,15 @@ export function SeasonDashboard() {
           {!isAutoSimBottomLocked && isLiveAutoIntermission && (
             <div
               id="solo-live-intermission-tactics-banner"
-              className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] font-bold ${
+              className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-panel px-3 py-2 text-[11px] font-bold ${
                 tacticEditMode
-                  ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
-                  : 'border-slate-400/40 bg-slate-400/10 text-slate-200'
+                  ? 'border-amber-400/40 text-amber-200'
+                  : 'border-line-strong text-slate-200'
               }`}
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex min-w-0 flex-1 basis-56 items-start gap-1.5 break-keep leading-snug">
                 <span
-                  className={`inline-block h-2 w-2 rounded-full ${
+                  className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-full ${
                     tacticEditMode
                       ? 'bg-amber-400'
                       : 'bg-emerald-400 animate-pulse'
@@ -1164,7 +1160,7 @@ export function SeasonDashboard() {
                 <button
                   type="button"
                   onClick={handleConfirmLiveTacticEdit}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer shrink-0"
+                  className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md border-emerald-400/50 px-2.5 py-1 text-[11px] text-emerald-200 shrink-0"
                 >
                   <Check className="w-3 h-3" />
                   수정 확정 · 바로 시작
@@ -1173,7 +1169,7 @@ export function SeasonDashboard() {
                 <button
                   type="button"
                   onClick={handleStartLiveTacticEdit}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-400/45 bg-slate-400/20 px-2.5 py-1 text-[11px] font-extrabold text-slate-100 hover:bg-slate-400/30 cursor-pointer shrink-0"
+                  className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px] shrink-0"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
                   타이머 멈추고 전술 수정
@@ -1267,7 +1263,7 @@ export function SeasonDashboard() {
                         }
                       }}
                       disabled={controlsBlocked && !isLiveAutoIntermission}
-                      className="sm:col-span-8 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition-colors cursor-pointer"
+                      className="btn-primary whitespace-nowrap sm:col-span-8 w-full gap-2 px-4 py-3 text-sm"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       경기 진행 (2D 중계 · 하프타임)
@@ -1278,7 +1274,7 @@ export function SeasonDashboard() {
                       type="button"
                       onClick={handleSingleMatchSkip}
                       disabled={controlsBlocked}
-                      className="sm:col-span-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-3 py-3 text-xs sm:text-sm font-extrabold text-emerald-200 hover:bg-emerald-500/22 disabled:opacity-50 transition-colors cursor-pointer"
+                      className="btn-ghost whitespace-nowrap sm:col-span-4 w-full px-3 py-2.5 sm:py-3 text-xs sm:text-sm"
                     >
                       <FastForward className="w-4 h-4" />
                       1경기 스킵
@@ -1291,10 +1287,10 @@ export function SeasonDashboard() {
                       type="button"
                       onClick={liveAutoActive ? stopLiveAuto : handleStartLiveAuto}
                       disabled={!liveAutoActive && controlsBlocked}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 ${
+                      className={`btn-ghost whitespace-nowrap min-h-9 px-2 sm:px-3 py-2 text-xs ${
                         liveAutoActive
-                          ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                          : 'border-slate-400/40 bg-slate-400/10 text-slate-200 hover:bg-slate-400/20'
+                          ? 'border-emerald-400/60 text-emerald-200'
+                          : ''
                       }`}
                     >
                       <Radio className={`w-3.5 h-3.5 ${liveAutoActive ? 'animate-pulse' : ''}`} />
@@ -1306,7 +1302,7 @@ export function SeasonDashboard() {
                       type="button"
                       onClick={handleStartUnifiedSkip}
                       disabled={controlsBlocked}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-45 cursor-pointer"
+                      className="btn-ghost whitespace-nowrap min-h-9 px-2 sm:px-3 py-2 text-xs"
                     >
                       <SkipForward className="w-3.5 h-3.5" />
                       경기 스킵
@@ -1318,10 +1314,10 @@ export function SeasonDashboard() {
 
             {/* Recent Match History Strip */}
             {season.userMatchHistory.length > 0 && (
-              <div className="rounded-lg border border-line bg-raised p-4 space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-400">
-                  <span>최근 경기 결과</span>
-                  <span className="text-[10px] font-medium text-slate-500">
+              <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="hud-title hud-title--mono">최근 경기 결과</span>
+                  <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
                     클릭하여 경기 상세 확인
                   </span>
                 </div>
@@ -1339,23 +1335,23 @@ export function SeasonDashboard() {
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : ug < og
                             ? 'bg-rose-500/15 text-rose-300'
-                            : 'bg-raised text-slate-300';
+                            : 'bg-white/[0.06] text-slate-300';
                       return (
                         <button
                           key={m.fixtureId}
                           type="button"
                           onClick={() => setInspectedMatch(m)}
-                          className="flex items-center justify-between rounded-lg border border-transparent bg-canvas px-3 py-2 text-left text-xs tabular-nums transition-colors hover:border-emerald-500/40 cursor-pointer"
+                          className="flex min-h-9 items-center justify-between gap-2 rounded-md border border-transparent bg-canvas px-3 py-2 text-left text-xs tabular-nums transition-colors duration-150 hover:border-line-strong cursor-pointer"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[10px] text-slate-500">
+                            <span className="shrink-0 text-[10px] text-slate-500">
                               {m.round}R
                             </span>
                             <span className="truncate font-semibold text-slate-200">
                               {isHome ? 'vs' : '@'} {opp?.name ?? '상대'}
                             </span>
                           </div>
-                          <span className={`rounded px-2 py-0.5 font-display font-bold ${badge}`}>
+                          <span className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-display font-bold ${badge}`}>
                             {ug} - {og}
                           </span>
                         </button>
@@ -1376,8 +1372,8 @@ export function SeasonDashboard() {
                 onOpenDetail={(m) => setInspectedMatch(m)}
               />
             ) : (
-              <div className="rounded-lg border border-dashed border-line bg-raised/70 p-6 text-center text-xs text-slate-400">
-                <strong className="block text-sm text-white mb-1">
+              <div className="empty-state">
+                <strong className="block text-sm text-white">
                   {league.koreanName} 2026-27 개막 준비 완료
                 </strong>
                 <span>
@@ -1455,12 +1451,11 @@ export function SeasonDashboard() {
       {activeTab === 'standings' && (
         <div className="space-y-4">
           {/* 5대 리그 전환 탭 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-raised p-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-              <Globe className="w-4 h-4 text-emerald-400" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="hud-title text-sm">
               유럽 5대 리그 실시간 순위표
             </div>
-            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas p-1">
+            <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5">
               {LEAGUES.map((lg) => {
                 const active = viewedLeagueId === lg.id;
                 const isMine = lg.id === season.leagueId;
@@ -1469,19 +1464,19 @@ export function SeasonDashboard() {
                     key={lg.id}
                     type="button"
                     onClick={() => setStandingsLeagueId(lg.id)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                       active
-                        ? 'bg-raised text-white border-emerald-500/50'
-                        : 'border-transparent text-slate-400 hover:text-white hover:bg-panel/60'
+                        ? 'bg-hover text-white'
+                        : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <span>{lg.koreanName}</span>
                     {isMine && (
                       <span
-                        className={`rounded px-1 text-[8px] font-black ${
+                        className={`rounded border px-1 text-[8px] font-black ${
                           active
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-raised text-emerald-300/80'
+                            ? 'border-line-strong text-white'
+                            : 'border-line text-slate-400'
                         }`}
                       >
                         MY
@@ -1511,22 +1506,23 @@ export function SeasonDashboard() {
 
             <div className="lg:col-span-5 space-y-4">
               {!isViewingUserLeague && (
-                <div className="rounded-lg border border-line bg-raised p-4 space-y-2.5">
+                <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="rounded px-2 py-0.5 text-[11px] font-extrabold text-slate-950"
-                        style={{ backgroundColor: viewedLeagueMeta.accentColor }}
-                      >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-white whitespace-nowrap">
+                        <span
+                          className="h-3.5 w-[3px] shrink-0 rounded-sm"
+                          style={{ backgroundColor: viewedLeagueMeta.accentColor }}
+                        />
                         {viewedLeagueMeta.koreanName}
                       </span>
-                      <span className="text-xs font-bold text-slate-300 tabular-nums">
+                      <span className="text-xs font-bold text-slate-400 tabular-nums whitespace-nowrap">
                         {viewedBgLeague?.currentRound ?? 0} /{' '}
                         {viewedLeagueMeta.totalRounds}R 진행 중
                       </span>
                     </div>
                     {viewedBgLeague?.cup && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                         <Trophy className="w-3 h-3" />
                         {viewedBgLeague.cup.completed && viewedBgLeague.cup.championTeamId
                           ? `${viewedBgLeague.cup.meta.koreanName} 우승: ${
@@ -1537,24 +1533,23 @@ export function SeasonDashboard() {
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] leading-relaxed text-slate-400">
+                  <p className="text-[11px] leading-relaxed text-slate-400 break-keep">
                     실제 2026-27 구단 스쿼드로 리그·자국 컵이 실시간 시뮬레이션되며, 개인 기록은 발롱도르·월드베스트 XI에 동일 기준으로 반영됩니다.
                   </p>
                 </div>
               )}
 
-              <div className="rounded-lg border border-line bg-raised p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                    <Award className="w-4 h-4 text-amber-400" />
+              <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <div className="hud-title text-xs tabular-nums">
                     {viewedLeagueMeta.koreanName} 개인 기록 TOP 10
                   </div>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-slate-500 whitespace-nowrap">
                     선수 이름 클릭 시 세부 스탯
                   </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1 rounded-lg bg-canvas p-1 text-[11px]">
+                <div className="grid grid-cols-4 gap-0.5 rounded-md border border-line bg-canvas p-0.5 text-[11px]">
                   {(
                     [
                       ['goals', '득점'],
@@ -1567,10 +1562,10 @@ export function SeasonDashboard() {
                       key={id}
                       type="button"
                       onClick={() => setRecordTab(id)}
-                      className={`rounded-md border py-1.5 font-bold cursor-pointer transition-colors ${
+                      className={`min-h-8 rounded py-1.5 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
                         recordTab === id
-                          ? 'bg-raised text-white border-emerald-500/50'
-                          : 'border-transparent text-slate-400 hover:text-white'
+                          ? 'bg-hover text-white'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {label}
@@ -1579,18 +1574,16 @@ export function SeasonDashboard() {
                 </div>
 
                 {activeLeaderboard.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-500">
+                  <p className="empty-state">
                     아직 집계된 기록이 없습니다.
                   </p>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-line">
                     {activeLeaderboard.map((entry, idx) => (
                       <div
                         key={`${entry.teamId}-${entry.playerId}`}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs tabular-nums ${
-                          entry.isUserTeam
-                            ? 'bg-emerald-500/15 border border-emerald-500/35'
-                            : 'bg-canvas border border-transparent'
+                        className={`flex w-full items-center justify-between gap-2 px-2 py-2 text-left text-xs tabular-nums ${
+                          entry.isUserTeam ? 'bg-white/[0.04]' : ''
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -1624,7 +1617,7 @@ export function SeasonDashboard() {
                             isUserTeam={entry.isUserTeam}
                           />
                         </div>
-                        <span className="font-display text-sm font-bold text-emerald-300 shrink-0">
+                        <span className="font-display text-sm font-bold text-white shrink-0 whitespace-nowrap">
                           {recordTab === 'goals' && `${entry.goals}골`}
                           {recordTab === 'assists' && `${entry.assists}도움`}
                           {recordTab === 'cleanSheets' && `${entry.cleanSheets}CS`}
@@ -1644,22 +1637,22 @@ export function SeasonDashboard() {
       {activeTab === 'cup' && season.cup && (
         <div className="space-y-4">
           {isNextCupMatch && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-amber-950/20 p-4">
-              <div>
-                <div className="text-xs font-black text-amber-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-panel p-3 sm:p-4">
+              <div className="min-w-0">
+                <div className="text-xs font-black text-amber-300 break-keep">
                   🏆 {season.cup.meta.koreanName}{' '}
                   {pendingCupStage ? CUP_STAGE_LABELS[pendingCupStage] : ''} 경기 대기 중
                 </div>
-                <p className="mt-0.5 text-xs text-slate-300">
+                <p className="mt-0.5 text-xs text-slate-400 break-keep">
                   상대: <strong className="text-white">{nextOpponent?.name}</strong> · 단판 토너먼트 (90분 동점 시 연장전·승부차기)
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveTab('match')}
                   disabled={controlsBlocked}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   컵 프리뷰 · 2D 지휘
@@ -1668,7 +1661,7 @@ export function SeasonDashboard() {
                   type="button"
                   onClick={handleSingleMatchSkip}
                   disabled={controlsBlocked}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                  className="btn-ghost whitespace-nowrap min-h-9 px-3 py-2 text-xs"
                 >
                   <FastForward className="w-3.5 h-3.5" />
                   1경기 스킵
@@ -1691,38 +1684,37 @@ export function SeasonDashboard() {
           {season.transferMarket.isOpen ? (
             <TransferMarketModal embedded />
           ) : (
-            <div className="rounded-lg border border-line bg-raised p-6 text-center space-y-2">
-              <ArrowLeftRight className="mx-auto w-7 h-7 text-slate-500" />
-              <h3 className="text-base font-bold text-white">
+            <div className="rounded-lg border border-line bg-panel px-4 py-6 text-center space-y-2">
+              <h3 className="text-sm sm:text-base font-bold text-white break-keep">
                 {nextTransferRound !== null
                   ? `다음 이적시장: ${nextTransferRound}라운드 종료 후 개장`
                   : '이번 시즌 이적시장이 모두 마감되었습니다'}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="mx-auto max-w-xl text-xs leading-relaxed text-slate-400 break-keep">
                 이적시장 개장 시 3구단 룰렛으로 추첨된 구단의 2026-27 스쿼드를 탐색하고 최대 3회 영입 협상을 시도할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)
               </p>
             </div>
           )}
 
           {/* Transfer History */}
-          <div className="rounded-lg border border-line bg-raised p-4 space-y-3">
-            <div className="text-xs font-bold text-slate-300">
+          <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-3">
+            <div className="hud-title hud-title--mono text-xs tabular-nums">
               시즌 이적 내역 ({season.transferMarket.history.length}건)
             </div>
             {season.transferMarket.history.length === 0 ? (
-              <p className="text-xs text-slate-500">아직 완료된 이적이 없습니다.</p>
+              <p className="empty-state">아직 완료된 이적이 없습니다.</p>
             ) : (
               <div className="space-y-2">
                 {season.transferMarket.history.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3 py-2.5 text-xs tabular-nums"
                   >
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                       제 {item.windowIndex}차 ({item.round}R)
                       {item.marketValueM ? ` · €${item.marketValueM}M` : ''}
                     </span>
-                    <div className="flex items-center gap-2 truncate">
+                    <div className="flex min-w-0 items-center gap-2 truncate">
                       <span className="text-rose-300 line-through">
                         {item.outPlayer.name} ({item.outPlayer.ovr})
                       </span>
@@ -1782,23 +1774,23 @@ export function SeasonDashboard() {
                 : '무승부';
         const outcomeCls =
           userWonPk || ug > og
-            ? 'bg-emerald-500 text-slate-950'
+            ? 'border-emerald-500/50 text-emerald-300'
             : userLostPk || ug < og
-              ? 'bg-rose-500 text-white'
-              : 'bg-slate-600 text-white';
+              ? 'border-rose-500/50 text-rose-300'
+              : 'border-line-strong text-slate-200';
         const goalEvents = m.events.filter((e) => e.type === 'goal');
 
         return (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
             <ModalBodyLock />
-            <div className="modal-panel flex w-full max-w-lg flex-col overflow-hidden border">
-              <div className="flex shrink-0 items-center justify-between border-b border-line bg-canvas px-5 py-3.5">
-                <div className="flex items-center gap-2">
-                  <span className={`rounded px-2 py-0.5 text-[11px] font-black ${outcomeCls}`}>
-                    {outcome}
-                  </span>
-                  <span className="font-display text-sm font-bold text-white">
+            <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
+              <div className="modal-header shrink-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="modal-title">
                     {m.competitionLabel ?? `ROUND ${m.round}`} 경기 결과 요약
+                  </h3>
+                  <span className={`rounded border px-1.5 py-px text-[11px] font-black whitespace-nowrap ${outcomeCls}`}>
+                    {outcome}
                   </span>
                 </div>
                 <button
@@ -1810,9 +1802,9 @@ export function SeasonDashboard() {
                 </button>
               </div>
 
-              <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+              <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3">
                 {/* Scoreboard */}
-                <div className="grid grid-cols-3 items-center text-center gap-2 rounded-lg border border-line bg-canvas p-4">
+                <div className="grid grid-cols-3 items-center text-center gap-2 rounded-lg bg-canvas px-2 py-4">
                   <div className="flex flex-col items-center">
                     <JerseySvg
                       primaryColor={home.primaryColor}
@@ -1822,8 +1814,8 @@ export function SeasonDashboard() {
                       size={42}
                     />
                     <span
-                      className={`mt-1.5 text-xs font-bold ${
-                        home.isUser ? 'text-emerald-300' : 'text-white'
+                      className={`mt-1.5 text-xs break-keep ${
+                        home.isUser ? 'font-extrabold text-white' : 'font-semibold text-slate-300'
                       }`}
                     >
                       {home.name}
@@ -1833,7 +1825,7 @@ export function SeasonDashboard() {
                     </span>
                   </div>
 
-                  <div className="font-display text-4xl font-bold text-white tabular-nums">
+                  <div className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums whitespace-nowrap">
                     {m.homeGoals} <span className="text-slate-600">:</span>{' '}
                     {m.awayGoals}
                   </div>
@@ -1847,8 +1839,8 @@ export function SeasonDashboard() {
                       size={42}
                     />
                     <span
-                      className={`mt-1.5 text-xs font-bold ${
-                        away.isUser ? 'text-emerald-300' : 'text-white'
+                      className={`mt-1.5 text-xs break-keep ${
+                        away.isUser ? 'font-extrabold text-white' : 'font-semibold text-slate-300'
                       }`}
                     >
                       {away.name}
@@ -1860,7 +1852,7 @@ export function SeasonDashboard() {
                 </div>
 
                 {/* Goal & Assist List */}
-                <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                <div className="rounded-lg bg-canvas p-3 space-y-1.5">
                   <div className="text-[11px] font-bold text-slate-400">
                     득점 · 도움 기록
                   </div>
@@ -1875,9 +1867,9 @@ export function SeasonDashboard() {
                         return (
                           <div
                             key={`${ev.minute}-${idx}`}
-                            className="flex items-center gap-2 text-xs"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
                           >
-                            <span className="w-7 font-display font-bold text-slate-500 tabular-nums">
+                            <span className="w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
                               {ev.minute}&apos;
                             </span>
                             {evClub && (
@@ -1903,49 +1895,52 @@ export function SeasonDashboard() {
                 </div>
 
                 {/* Stats Strip */}
-                <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
-                  <div className="rounded-lg bg-canvas p-2">
+                <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
+                  <div className="rounded-md bg-canvas px-1 py-2">
                     <div className="text-[10px] text-slate-500">점유율</div>
                     <div className="font-display text-sm font-bold text-white">
                       {m.homePossession}%:{100 - m.homePossession}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-canvas p-2">
+                  <div className="rounded-md bg-canvas px-1 py-2">
                     <div className="text-[10px] text-slate-500">xG</div>
-                    <div className="font-display text-sm font-bold text-emerald-300">
+                    <div className="font-display text-sm font-bold text-white">
                       {m.homeXg.toFixed(2)}:{m.awayXg.toFixed(2)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-canvas p-2">
+                  <div className="rounded-md bg-canvas px-1 py-2">
                     <div className="text-[10px] text-slate-500">슈팅</div>
                     <div className="font-display text-sm font-bold text-white">
                       {m.homeShots}:{m.awayShots}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-canvas p-2">
+                  <div className="rounded-md bg-canvas px-1 py-2">
                     <div className="text-[10px] text-slate-500">유효슈팅</div>
-                    <div className="font-display text-sm font-bold text-slate-200">
+                    <div className="font-display text-sm font-bold text-white">
                       {m.homeShotsOnTarget}:{m.awayShotsOnTarget}
                     </div>
                   </div>
                 </div>
 
-                {/* MOM + Confirm CTA */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-950/20 px-3.5 py-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">
-                    <Star className="w-3.5 h-3.5 text-amber-300 fill-current" />
+              </div>
+
+              {/* MOM + Confirm CTA */}
+              <div className="modal-footer shrink-0 flex-wrap justify-between text-xs">
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-200 tabular-nums">
+                  <Star className="w-3.5 h-3.5 shrink-0 text-amber-300 fill-current" />
+                  <span className="truncate">
                     MOM: {m.momPlayerName} ({m.momRating.toFixed(1)})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuickSkipModalOpen(false)}
-                    className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
-                  >
-                    {season.transferMarket.isOpen
-                      ? '이적시장 입장 →'
-                      : '다음 라운드로 →'}
-                  </button>
-                </div>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuickSkipModalOpen(false)}
+                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
+                >
+                  {season.transferMarket.isOpen
+                    ? '이적시장 입장 →'
+                    : '다음 라운드로 →'}
+                </button>
               </div>
             </div>
           </div>
@@ -1996,16 +1991,13 @@ export function SeasonDashboard() {
         (season.currentRound < season.totalRounds || Boolean(pendingCupNode)) && (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
             <ModalBodyLock />
-            <div className="modal-panel modal-scroll w-full max-w-sm border p-5 space-y-4">
+            <div className="modal-panel modal-scroll w-full max-w-sm p-5 space-y-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300">
-                  <SkipForward className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white">
+                <div className="min-w-0">
+                  <h3 className="hud-title text-sm sm:text-base">
                     이적시장 종료
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400 break-keep tabular-nums">
                     {nextTransferRound !== null
                       ? `다음 이적시장(${nextTransferRound}R)까지 계속 스킵할까요?`
                       : `시즌 종료(${season.totalRounds}R)까지 계속 스킵할까요?`}
@@ -2018,7 +2010,7 @@ export function SeasonDashboard() {
                   id="skip-transfer-pause-btn"
                   type="button"
                   onClick={() => setSkipFlowState('idle')}
-                  className="rounded-lg border border-line-strong bg-panel px-4 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                  className="btn-ghost whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   일시중지
                 </button>
@@ -2026,7 +2018,7 @@ export function SeasonDashboard() {
                   id="skip-transfer-resume-btn"
                   type="button"
                   onClick={() => setSkipFlowState('running')}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   계속 스킵
                 </button>
@@ -2046,21 +2038,21 @@ export function SeasonDashboard() {
         return (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
             <ModalBodyLock />
-            <div className="modal-panel modal-panel--gold modal-scroll w-full max-w-md border p-5 space-y-4">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-500/10">
+            <div className="modal-panel modal-panel--gold modal-scroll w-full max-w-md p-5 space-y-4">
+              <div className="stagger-in flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center">
                   <PixelTrophySvg
                     variant={getDomesticCupTrophyVariant(season.leagueId)}
                     size={34}
                   />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-amber-300">
+                  <div className="text-[11px] font-bold text-amber-300 break-keep">
                     🏆 자국 컵대회 도달 · 자동진행 일시정지
                   </div>
-                  <h3 className="mt-0.5 text-sm font-extrabold text-white">
+                  <h3 className="mt-0.5 text-sm sm:text-base font-extrabold text-white break-keep">
                     {season.cup.meta.koreanName} {CUP_STAGE_LABELS[pendingCupStage]} vs{' '}
-                    <span className="text-emerald-300">{cupOpp?.name ?? '상대팀'}</span>
+                    <span>{cupOpp?.name ?? '상대팀'}</span>
                   </h3>
                 </div>
               </div>
@@ -2069,7 +2061,7 @@ export function SeasonDashboard() {
                 <button
                   type="button"
                   onClick={stopLiveAuto}
-                  className="rounded-lg border border-line-strong bg-panel px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                  className="btn-ghost whitespace-nowrap min-h-9 px-3 py-2 text-xs"
                 >
                   자동진행 중단
                 </button>
@@ -2079,7 +2071,7 @@ export function SeasonDashboard() {
                     setLiveAutoCupPromptOpen(false);
                     launchNextLiveAutoMatch(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/45 bg-slate-400/15 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-400/25 cursor-pointer"
+                  className="btn-ghost whitespace-nowrap min-h-9 px-3 py-2 text-xs"
                 >
                   <Radio className="w-3.5 h-3.5" />
                   스코어보드 진행
@@ -2091,7 +2083,7 @@ export function SeasonDashboard() {
                     setLiveAutoUserPaused(true);
                     setActiveTab('match');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   프리뷰 후 2D 지휘
@@ -2118,16 +2110,13 @@ export function SeasonDashboard() {
         !hasPendingEvent && (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
             <ModalBodyLock />
-            <div className="modal-panel modal-scroll w-full max-w-sm border p-5 space-y-4">
+            <div className="modal-panel modal-scroll w-full max-w-sm p-5 space-y-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
-                  <Radio className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white">
+                <div className="min-w-0">
+                  <h3 className="hud-title text-sm sm:text-base">
                     {LIVE_AUTO_RESUME_COPY[liveAutoResumePrompt].title}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400 break-keep">
                     {LIVE_AUTO_RESUME_COPY[liveAutoResumePrompt].subtitle}
                   </p>
                 </div>
@@ -2141,7 +2130,7 @@ export function SeasonDashboard() {
                     setLiveAutoResumePrompt(null);
                     setLiveAutoUserPaused(true);
                   }}
-                  className="rounded-lg border border-line-strong bg-panel px-4 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                  className="btn-ghost whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   일시정지
                 </button>
@@ -2152,7 +2141,7 @@ export function SeasonDashboard() {
                     setLiveAutoResumePrompt(null);
                     setLiveAutoUserPaused(false);
                   }}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  className="btn-primary whitespace-nowrap min-h-9 px-4 py-2 text-xs"
                 >
                   이어서 자동진행
                 </button>

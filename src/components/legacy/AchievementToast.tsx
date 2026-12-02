@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Sparkles, Trophy, X } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import { HIDDEN_ACHIEVEMENTS_BY_ID } from '../../data/achievements';
 import { useGame } from '../../store/GameContext';
 
@@ -26,20 +26,17 @@ export function AchievementToast() {
         return (
           <div
             key={id}
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-400/50 bg-canvas/95 p-3.5 shadow-2xl shadow-amber-900/30"
+            className="fade-up pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-400/40 bg-panel p-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 shadow-inner">
-              <Trophy className="h-5 w-5" />
-            </div>
+            <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-300">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="text-[11px] font-extrabold text-amber-300">
                 히든 레거시 해금!
               </div>
-              <div className="mt-0.5 text-sm font-black text-white">
+              <div className="mt-0.5 text-sm font-extrabold text-white break-keep">
                 {def.title}
               </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-300 break-keep">
                 {def.conditionText}
               </p>
               <button
@@ -48,7 +45,7 @@ export function AchievementToast() {
                   dismissUnlockToast(id);
                   setLegacyModalOpen(true);
                 }}
-                className="mt-1.5 text-[11px] font-bold text-amber-300 underline-offset-2 hover:underline"
+                className="mt-1 min-h-[28px] text-[11px] font-bold text-amber-300 underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
               >
                 레거시 도감에서 보기 →
               </button>

@@ -1,12 +1,7 @@
 import {
-  Award,
-  BarChart3,
   ChevronDown,
   Crown,
-  Globe,
   LogOut,
-  Sparkles,
-  Swords,
   Trophy,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -316,16 +311,14 @@ function FriendRankCard({
             {parts.map((p) => (
               <div
                 key={p.label}
-                className={`rounded-lg border p-2 ${
-                  p.highlight && p.value > 0
-                    ? 'border-amber-400/40 bg-amber-500/10'
-                    : 'border-line bg-canvas'
+                className={`min-w-0 rounded-md border bg-canvas p-2 ${
+                  p.highlight && p.value > 0 ? 'border-line-strong' : 'border-line'
                 }`}
               >
                 <div className="text-[9px] text-slate-400 truncate">{p.label}</div>
                 <div
                   className={`mt-0.5 font-mono text-xs font-black ${
-                    p.highlight && p.value > 0 ? 'text-amber-300' : 'text-emerald-300'
+                    p.value > 0 ? 'text-emerald-300' : 'text-slate-500'
                   }`}
                 >
                   +{p.value.toLocaleString()}
@@ -356,10 +349,10 @@ function FriendRankCard({
           })()}
 
           {s.honorsBonusDetails && s.honorsBonusDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-1.5 text-[10px] text-amber-200">
-              <span className="font-bold text-amber-300">대업·대기록:</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="font-bold text-amber-300 whitespace-nowrap">대업·대기록:</span>
               {s.honorsBonusDetails.map((d) => (
-                <span key={d} className="rounded bg-canvas px-1.5 py-0.5 font-semibold text-amber-100">
+                <span key={d} className="rounded border border-amber-400/30 px-1.5 py-0.5 font-semibold text-amber-100 break-keep">
                   {d}
                 </span>
               ))}
@@ -367,10 +360,10 @@ function FriendRankCard({
           )}
 
           {s.squadCraftDetails && s.squadCraftDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5 text-[10px] text-emerald-200">
-              <span className="font-bold text-emerald-300">전력·시너지:</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="font-bold text-slate-400 whitespace-nowrap">전력·시너지:</span>
               {s.squadCraftDetails.map((d) => (
-                <span key={d} className="rounded bg-canvas px-1.5 py-0.5 font-semibold text-emerald-100">
+                <span key={d} className="rounded border border-line px-1.5 py-0.5 font-semibold text-slate-200 break-keep">
                   {d}
                 </span>
               ))}
@@ -378,10 +371,10 @@ function FriendRankCard({
           )}
 
           {s.awardsBonusDetails && s.awardsBonusDetails.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-400/20 bg-slate-400/5 px-3 py-1.5 text-[10px] text-slate-200">
-              <span className="font-bold text-slate-200">개인 수상:</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="font-bold text-slate-400 whitespace-nowrap">개인 수상:</span>
               {s.awardsBonusDetails.map((d) => (
-                <span key={d} className="rounded bg-canvas px-1.5 py-0.5 font-semibold text-slate-100">
+                <span key={d} className="rounded border border-line px-1.5 py-0.5 font-semibold text-slate-200 break-keep">
                   {d}
                 </span>
               ))}
@@ -757,7 +750,7 @@ export function MpLeagueFinalBoard({
 
                 {/* Ballon d'Or TOP 5 */}
                 <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
-                  <div className="text-xs font-bold text-white">
+                  <div className="hud-title hud-title--gold text-xs">
                     🏆 발롱도르 최종 후보 TOP 5
                   </div>
                   <div className="space-y-1.5">

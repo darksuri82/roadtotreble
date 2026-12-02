@@ -397,7 +397,7 @@ export function TeamAnalyticsTab({
                     </div>
                   </td>
                   <td className="py-2.5 px-2 text-center">
-                    <span className="hud-chip">
+                    <span className="hud-chip whitespace-nowrap">
                       {row.primaryDeployedPosition}
                     </span>
                   </td>

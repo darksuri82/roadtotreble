@@ -7,8 +7,6 @@ import {
   MessageSquareQuote,
   Play,
   RotateCcw,
-  Swords,
-  Trophy,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -2040,16 +2038,15 @@ export function MultiplayerArena() {
         {/* Top Connection & Reveal Header */}
         <div className="rounded-lg border border-line bg-panel px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-400/40 bg-slate-400/10 px-2 py-0.5 text-[11px] font-extrabold text-slate-200">
-              <Swords className="w-3.5 h-3.5" />
+            <span className="hud-title text-xs tabular-nums whitespace-nowrap">
               라인업 공개 · 매치 #{matchNumber}
             </span>
-            <span className="font-mono text-xs text-slate-400">#{room.code}</span>
+            <span className="font-mono text-[11px] font-bold text-slate-500 tabular-nums">#{room.code}</span>
             <span
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold ${
+              className={`hud-chip ${
                 opponentOnline
-                  ? 'bg-emerald-500/10 text-emerald-300'
-                  : 'bg-amber-500/15 text-amber-300'
+                  ? 'text-emerald-300'
+                  : 'text-amber-300'
               }`}
             >
               {opponentOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
@@ -2060,7 +2057,7 @@ export function MultiplayerArena() {
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+            className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
           >
             <LogOut className="w-3 h-3" />
             나가기
@@ -2068,7 +2065,7 @@ export function MultiplayerArena() {
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
+          <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-bold text-rose-200 break-keep">
             {errorMsg}
           </div>
         )}
@@ -2110,30 +2107,30 @@ export function MultiplayerArena() {
           >
             <div className="space-y-2 pt-1">
               {/* Blind Pre-Match Tempo Only (Man-marking unlocks after reveal so opponent lineup stays private) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5">
                 <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
                   경기 시작 템포
                 </span>
-                <div className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5">
+                <div className="inline-flex items-center rounded-lg border border-line p-0.5">
                   {(
                     [
                       {
                         id: 'park' as LiveTempoMode,
                         label: '🔒 잠그기',
                         activeCls:
-                          'bg-slate-400/20 text-slate-200 border border-slate-400/50',
+                          'bg-hover text-white border border-line-strong',
                       },
                       {
                         id: 'balanced' as LiveTempoMode,
                         label: '⚖️ 균형',
                         activeCls:
-                          'bg-hover/70 text-white border border-slate-500/60',
+                          'bg-hover text-white border border-line-strong',
                       },
                       {
                         id: 'all_out' as LiveTempoMode,
                         label: '🔥 총공세',
                         activeCls:
-                          'bg-rose-500/20 text-rose-200 border border-rose-400/50',
+                          'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
                       },
                     ] as const
                   ).map((opt) => {
@@ -2149,7 +2146,7 @@ export function MultiplayerArena() {
                             manMark: null,
                           })
                         }
-                        className={`rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors ${
+                        className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                           active
                             ? opt.activeCls
                             : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -2163,18 +2160,18 @@ export function MultiplayerArena() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex min-w-0 items-center gap-2 text-xs">
                   <span
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold ${
+                    className={`inline-flex min-w-0 items-center gap-1.5 rounded-md border px-2.5 py-1 font-bold break-keep ${
                       oppLocked
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                        : 'border-line bg-canvas text-slate-400'
+                        ? 'border-emerald-500/40 bg-emerald-500/[0.07] text-emerald-300'
+                        : 'border-line text-slate-400'
                     }`}
                   >
                     {oppLocked ? (
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-3.5 h-3.5 shrink-0" />
                     ) : (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+                      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-slate-500" />
                     )}
                     {oppRow.nickname}:{' '}
                     {oppLocked ? '전술 확정 (공개 대기)' : '전술·포메이션 수정 중...'}
@@ -2187,13 +2184,13 @@ export function MultiplayerArena() {
                       <button
                         type="button"
                         onClick={() => void handleCancelPreMatchBarrier()}
-                        className="rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer"
+                        className="btn-ghost px-3.5 py-2.5 text-xs"
                       >
                         전술 수정
                       </button>
                     )}
-                    <div className="inline-flex items-center gap-2 rounded-lg border border-slate-400/45 bg-slate-400/15 px-5 py-2.5 text-sm font-extrabold text-slate-200">
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                    <div className="inline-flex items-center gap-2 px-1 py-2.5 text-xs font-bold text-slate-300 whitespace-nowrap">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
                       {bothLocked ? '최종 전술 공개 중...' : '상대 전술 확정 대기 중...'}
                     </div>
                   </div>
@@ -2207,7 +2204,7 @@ export function MultiplayerArena() {
                         manMark: null,
                       })
                     }
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                    className="btn-primary gap-2 px-6 py-2.5 text-sm"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     전술 확정
@@ -2265,8 +2262,8 @@ export function MultiplayerArena() {
     return (
       <div className="relative">
         {!opponentOnline && oppRow && (
-          <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas/95 px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5">
-            <WifiOff className="w-3.5 h-3.5" />
+          <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
             {oppRow.nickname} 연결 끊김 · 재접속 대기 중
           </div>
         )}
@@ -2315,35 +2312,32 @@ export function MultiplayerArena() {
 
         {/* Result Banner + Series Scoreboard */}
         <div
-          className={`rounded-lg border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${
+          className={`rounded-lg border bg-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${
             outcome === 'WIN'
-              ? 'border-emerald-500/40 bg-raised'
+              ? 'border-emerald-500/40'
               : outcome === 'LOSS'
-                ? 'border-rose-500/35 bg-panel'
-                : 'border-amber-500/35 bg-[#161513]'
+                ? 'border-rose-500/35'
+                : 'border-line-strong'
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
-                outcome === 'WIN'
-                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
-                  : outcome === 'LOSS'
-                    ? 'border-rose-400/45 bg-rose-500/15 text-rose-300'
-                    : 'border-amber-400/45 bg-amber-500/15 text-amber-300'
-              }`}
-            >
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-base sm:text-lg font-extrabold text-white">
+            <div className="min-w-0 space-y-1">
+              <div
+                className={`hud-title text-base sm:text-lg ${
+                  outcome === 'WIN'
+                    ? ''
+                    : outcome === 'LOSS'
+                      ? 'hud-title--crimson'
+                      : 'hud-title--mono'
+                }`}
+              >
                 {outcome === 'WIN'
                   ? '1대1 대전 승리!'
                   : outcome === 'LOSS'
                     ? '1대1 대전 패배'
                     : '무승부'}
               </div>
-              <div className="text-xs font-bold text-slate-400 tabular-nums break-keep">
+              <div className="pl-2.5 text-xs font-semibold text-slate-400 tabular-nums break-keep">
                 {seriesSummaryText}
               </div>
             </div>
@@ -2354,9 +2348,9 @@ export function MultiplayerArena() {
             <button
               type="button"
               onClick={() => setDismissedPostMatchPopupId(null)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3 py-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer whitespace-nowrap"
+              className="btn-ghost px-3 py-2.5 text-xs"
             >
-              <MessageSquareQuote className="w-3.5 h-3.5 text-amber-300" />
+              <MessageSquareQuote className="w-3.5 h-3.5 text-slate-400" />
               {outcome === 'WIN'
                 ? '승장 연출 보기'
                 : outcome === 'LOSS'
@@ -2370,7 +2364,7 @@ export function MultiplayerArena() {
                   type="button"
                   disabled={busy}
                   onClick={handleSameTeamRematch}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="btn-primary px-4 py-2.5 text-xs whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   같은 팀으로 재대결
@@ -2380,22 +2374,22 @@ export function MultiplayerArena() {
                   type="button"
                   disabled={busy}
                   onClick={handleNewDraftRematch}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="btn-ghost px-4 py-2.5 text-xs whitespace-nowrap"
                 >
-                  <Dices className="w-3.5 h-3.5" />
+                  <Dices className="w-3.5 h-3.5 text-slate-400" />
                   새 드래프트로 1대1
                 </button>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 py-2 text-xs font-bold text-slate-300 whitespace-nowrap">
-                <Crown className="w-3.5 h-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold text-slate-400 whitespace-nowrap">
+                <Crown className="w-3.5 h-3.5 text-slate-400" />
                 방장의 재대결 선택 대기 중
               </span>
             )}
             <button
               type="button"
               onClick={handleLeaveRoom}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer whitespace-nowrap"
+              className="btn-ghost px-3.5 py-2.5 text-xs text-slate-300 hover:border-rose-500/40 hover:text-rose-200 whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               방 나가기
@@ -2442,12 +2436,12 @@ export function MultiplayerArena() {
   // Fallback transitional loading state
   return (
     <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-      <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
+      <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
       <div className="text-sm font-bold text-slate-300">방 상태 동기화 중...</div>
       <button
         type="button"
         onClick={handleLeaveRoom}
-        className="rounded-lg border border-line-strong bg-raised px-4 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+        className="btn-ghost px-4 py-2 text-xs text-slate-300 hover:text-white"
       >
         로비로 돌아가기
       </button>

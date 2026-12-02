@@ -1,4 +1,4 @@
-import { ArrowRight, Crown, Diamond, Flame, Shield, Sparkles, Star, TrendingUp, Trophy, X } from 'lucide-react';
+import { ArrowRight, Crown, Diamond, Flame, Star, Trophy, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
@@ -220,27 +220,27 @@ export function PlayerDetailModal({
       onClick={onClose}
     >
       <div
-        className={`modal-panel modal-panel--gold flex w-full max-w-lg flex-col overflow-hidden border ${
+        className={`modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden ${
           player.awakening
-            ? 'border-rose-500/70 shadow-[0_0_28px_rgba(225,29,72,0.28)]'
+            ? 'modal-panel--crimson border-rose-500/60'
             : isLegend
-              ? 'border-amber-400/70 shadow-[0_0_28px_rgba(251,191,36,0.22)]'
+              ? 'modal-panel--gold border-amber-400/60'
               : isSuperstar
-                ? 'border-cyan-400/70 shadow-[0_0_24px_rgba(34,211,238,0.2)]'
-                : 'border-line-strong'
+                ? 'border-cyan-400/60'
+                : ''
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
-          className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 ${
+          className={`flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3.5 sm:px-5 ${
             player.awakening
               ? 'border-rose-500/35 bg-gradient-to-r from-[#241014] via-panel to-panel'
               : isLegend
                 ? 'border-amber-500/30 bg-gradient-to-r from-amber-950/60 via-raised to-panel'
                 : isSuperstar
                   ? 'border-cyan-500/30 bg-gradient-to-r from-cyan-950/55 via-raised to-panel'
-                  : 'border-line bg-canvas'
+                  : 'border-line'
           }`}
         >
           <div className="min-w-0 space-y-1">
@@ -252,7 +252,7 @@ export function PlayerDetailModal({
                   ? `S${player.awakening.awakenedSeasonNumber} `
                   : '';
                 return (
-                  <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-black text-rose-200 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200 whitespace-nowrap">
                     <Flame className="w-3 h-3 text-orange-400" />
                     {seasonTag}포텐 각성 {player.awakening.originalOvr}→{awakenedAfterOvr} (+{player.awakening.ovrGain})
                   </span>
@@ -260,7 +260,7 @@ export function PlayerDetailModal({
               })()}
               {isLegend && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
                     eraMeta?.badgeClass ?? 'bg-amber-400 text-slate-950'
                   }`}
                 >
@@ -270,21 +270,19 @@ export function PlayerDetailModal({
                 </span>
               )}
               {isSuperstar && (
-                <span className="inline-flex items-center gap-1 rounded bg-cyan-300 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                <span className="inline-flex items-center gap-1 rounded bg-cyan-300 px-1.5 py-0.5 text-[10px] font-black text-slate-950 whitespace-nowrap">
                   <Diamond className="w-3 h-3" />
                   SUPERSTAR
                 </span>
               )}
-              <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
-                {POSITION_LABELS[player.position]}
-              </span>
-              <span className="text-xs text-slate-400">
+              <span className="hud-chip">{POSITION_LABELS[player.position]}</span>
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
                 {LEAGUE_LABELS[player.leagueId]}
               </span>
               {mgrSynergy.isMatch && (
                 <span
                   title={mgrSynergy.reason}
-                  className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200"
+                  className="inline-flex items-center gap-0.5 rounded bg-amber-400/10 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap"
                 >
                   <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
                   감독 궁합 +{mgrSynergy.bonus}
@@ -292,7 +290,17 @@ export function PlayerDetailModal({
               )}
             </div>
 
-            <h3 className="truncate text-lg font-extrabold text-white">
+            <h3
+              className={`modal-title truncate text-lg ${
+                player.awakening
+                  ? 'modal-title--crimson'
+                  : isLegend
+                    ? 'modal-title--gold'
+                    : isSuperstar
+                      ? 'before:bg-cyan-300'
+                      : ''
+              }`}
+            >
               {player.name}
             </h3>
 
@@ -306,16 +314,16 @@ export function PlayerDetailModal({
                 {player.nationality}
               </span>
               <span className="text-slate-600">·</span>
-              <span className="font-semibold text-slate-200">{displayClub}</span>
+              <span className="min-w-0 font-semibold text-slate-200 break-keep">{displayClub}</span>
             </div>
 
             {player.formerClubs && player.formerClubs.length > 0 && (
               <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                <span className="text-[10px] font-bold text-slate-500">전 소속</span>
+                <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">전 소속</span>
                 {player.formerClubs.map((fc) => (
                   <span
                     key={fc}
-                    className="rounded bg-raised/80 border border-line-strong px-1.5 py-0.5 text-[10px] font-semibold text-slate-300"
+                    className="hud-chip"
                   >
                     {fc}
                   </span>
@@ -329,10 +337,10 @@ export function PlayerDetailModal({
                 {clubHonors.map((honor) => (
                   <span
                     key={honor}
-                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${
                       honor.includes('우승')
-                        ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
-                        : 'bg-raised/90 text-slate-300'
+                        ? 'bg-amber-500/10 text-amber-200 border-amber-400/35'
+                        : 'bg-white/[0.04] text-slate-300 border-line'
                     }`}
                   >
                     {honor.includes('우승') && (
@@ -352,29 +360,17 @@ export function PlayerDetailModal({
                   return (
                     <span
                       key={`${tr.fromClubId}-${tr.toClubId}-${tr.round}-${idx}`}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                        isTrade
-                          ? 'border-slate-400/45 bg-slate-400/15 text-slate-200'
-                          : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                      }`}
+                      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-300"
                     >
                       {isTrade && (
-                        <span className="rounded bg-slate-400/20 px-1 py-px text-[9px] font-black text-slate-200">
+                        <span className="text-[10px] font-black text-slate-200 whitespace-nowrap">
                           🔄 트레이드
                         </span>
                       )}
                       <span>{tr.fromClubName}</span>
-                      <ArrowRight
-                        className={`w-2.5 h-2.5 ${
-                          isTrade ? 'text-slate-300' : 'text-emerald-400'
-                        }`}
-                      />
+                      <ArrowRight className="w-2.5 h-2.5 shrink-0 text-slate-500" />
                       <span>{tr.toClubName}</span>
-                      <span
-                        className={
-                          isTrade ? 'text-slate-200/80' : 'text-emerald-400/80'
-                        }
-                      >
+                      <span className="text-slate-400 whitespace-nowrap">
                         (
                         {tr.windowLabel ??
                           (tr.competition === 'ucl'
@@ -390,8 +386,8 @@ export function PlayerDetailModal({
           </div>
 
           <div className="flex items-start gap-2.5 shrink-0">
-            <div className="rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-center tabular-nums">
-              <div className="text-[9px] font-bold text-slate-400">
+            <div className="rounded-md border border-line-strong bg-raised px-3 py-1.5 text-center tabular-nums">
+              <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                 {hasAnyOvrMod ? '최종 실효 OVR' : 'OVR'}
               </div>
               <div className="flex flex-wrap items-baseline justify-center gap-1">
@@ -413,16 +409,14 @@ export function PlayerDetailModal({
                   {displayOvr}
                 </span>
                 {synBonus > 0 && (
-                  <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[10px] font-black text-emerald-300">
+                  <span className="text-[10px] font-black text-emerald-300">
                     +{synBonus}
                   </span>
                 )}
                 {ovrBr.moraleBonus !== 0 && (
                   <span
-                    className={`rounded px-1 py-0.5 text-[10px] font-black ${
-                      ovrBr.moraleBonus > 0
-                        ? 'bg-amber-500/20 text-amber-300'
-                        : 'bg-slate-400/20 text-slate-200'
+                    className={`text-[10px] font-black ${
+                      ovrBr.moraleBonus > 0 ? 'text-amber-300' : 'text-slate-300'
                     }`}
                   >
                     {ovrBr.moraleBonus > 0
@@ -431,13 +425,13 @@ export function PlayerDetailModal({
                   </span>
                 )}
                 {ovrBr.injuryPenalty < 0 && (
-                  <span className="rounded bg-rose-500/25 px-1 py-0.5 text-[10px] font-black text-rose-300">
+                  <span className="text-[10px] font-black text-rose-300 whitespace-nowrap">
                     {ovrBr.isUnavailableInjured ? '결장' : ovrBr.injuryPenalty}
                   </span>
                 )}
               </div>
               {hasAnyOvrMod && (
-                <div className="mt-0.5 text-[9px] font-bold text-slate-400">
+                <div className="mt-0.5 text-[10px] font-bold text-slate-500 whitespace-nowrap">
                   기본 {player.ovr}
                 </div>
               )}
@@ -455,30 +449,30 @@ export function PlayerDetailModal({
         </div>
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto space-y-4 p-5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-4 p-4 sm:p-5">
           {/* Unified OVR Calculation Breakdown Strip (기본 OVR / 시너지 / 사기 / 부상 -> 최종 실효 OVR) */}
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2 tabular-nums">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-200">
-              <span>📐 실효 OVR 상세 계산 내역</span>
-              <span className="font-mono text-emerald-300">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] font-extrabold text-slate-200">
+              <span className="hud-title hud-title--mono text-xs">📐 실효 OVR 상세 계산 내역</span>
+              <span className="text-emerald-300 whitespace-nowrap">
                 최종 실효 OVR {ovrBr.finalEffectiveOvr}
               </span>
             </div>
             <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
-              <div className="rounded-lg border border-line bg-raised py-1.5 px-1">
+              <div className="rounded bg-raised py-1.5 px-1">
                 <div className="text-slate-400">기본 OVR</div>
                 <div className="mt-0.5 font-display text-sm font-black text-white">
                   {ovrBr.baseOvr}
                 </div>
               </div>
-              <div className="rounded-lg border border-line bg-raised py-1.5 px-1">
-                <div className="text-emerald-300/90">시너지</div>
+              <div className="rounded bg-raised py-1.5 px-1">
+                <div className="text-slate-400">시너지</div>
                 <div className="mt-0.5 font-display text-sm font-black text-emerald-300">
                   +{ovrBr.synergyBonus}
                 </div>
               </div>
-              <div className="rounded-lg border border-line bg-raised py-1.5 px-1">
-                <div className="text-amber-300/90">사기</div>
+              <div className="rounded bg-raised py-1.5 px-1">
+                <div className="text-slate-400">사기</div>
                 <div
                   className={`mt-0.5 font-display text-sm font-black ${
                     ovrBr.moraleBonus > 0
@@ -493,8 +487,8 @@ export function PlayerDetailModal({
                     : ovrBr.moraleBonus}
                 </div>
               </div>
-              <div className="rounded-lg border border-line bg-raised py-1.5 px-1">
-                <div className="text-rose-300/90">부상</div>
+              <div className="rounded bg-raised py-1.5 px-1">
+                <div className="text-slate-400">부상</div>
                 <div
                   className={`mt-0.5 font-display text-sm font-black ${
                     ovrBr.injuryPenalty < 0
@@ -507,7 +501,7 @@ export function PlayerDetailModal({
                     : ovrBr.injuryPenalty}
                 </div>
               </div>
-              <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/25 py-1.5 px-1">
+              <div className="rounded border border-emerald-500/40 bg-emerald-500/10 py-1.5 px-1">
                 <div className="font-bold text-emerald-300">최종 실효</div>
                 <div className="mt-0.5 font-display text-sm font-black text-emerald-200">
                   {ovrBr.finalEffectiveOvr}
@@ -515,7 +509,7 @@ export function PlayerDetailModal({
               </div>
             </div>
             {ovrBr.positionPenalty < 0 && (
-              <div className="text-[10px] text-amber-300/90 text-right">
+              <div className="text-[10px] text-amber-300/90 text-right break-keep">
                 * 현재 배치 슬롯 포지션 적합도 보정 ({ovrBr.positionPenalty} OVR) 포함
               </div>
             )}
@@ -523,7 +517,7 @@ export function PlayerDetailModal({
 
           {/* v10.3.0: Compact Adaptation Period Notice */}
           {adaptationRem > 0 && (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-400/30 bg-raised/20 px-3 py-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-white/[0.04] px-3 py-2 text-[11px] tabular-nums">
               <span className="font-bold text-slate-200 whitespace-nowrap">
                 팀 적응기 · 남은 {adaptationRem}경기
               </span>
@@ -535,11 +529,10 @@ export function PlayerDetailModal({
 
           {/* Compact Awakening Readiness Strip (eligible unawakened active players < 88) */}
           {awakeningReadiness && (
-            <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/15 px-3 py-2 text-[11px] space-y-2">
+            <div className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-[11px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span className="font-bold text-emerald-200 whitespace-nowrap">
+                  <span className="hud-title text-xs tabular-nums whitespace-nowrap before:bg-orange-400">
                     포텐 각성 {awakeningReadiness.expectedGainText}
                   </span>
                   <span className="text-[10px] text-slate-400 whitespace-nowrap">
@@ -555,12 +548,12 @@ export function PlayerDetailModal({
                       type="button"
                       disabled={!canToggleFocusedDev}
                       onClick={() => handleToggleFocused(player.id)}
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors ${
+                      className={`min-h-8 rounded-md border px-2.5 py-1 text-[10px] font-bold tabular-nums whitespace-nowrap transition-colors duration-150 ${
                         isFocusedDev
-                          ? 'border-slate-400/60 bg-slate-400/20 text-slate-200 hover:bg-slate-400/30 cursor-pointer'
+                          ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15 cursor-pointer'
                           : canToggleFocusedDev
-                            ? 'border-line-strong bg-panel/90 text-slate-200 hover:border-slate-400/60 hover:text-slate-200 cursor-pointer'
-                            : 'border-line bg-panel/50 text-slate-500 cursor-not-allowed'
+                            ? 'border-line-strong text-slate-200 hover:bg-hover hover:text-white cursor-pointer'
+                            : 'border-line text-slate-500 cursor-not-allowed'
                       }`}
                       title={
                         isFocusedDev
@@ -577,7 +570,7 @@ export function PlayerDetailModal({
                   )}
               </div>
               {premonitionRec && (
-                <div className="rounded-lg border border-violet-400/50 bg-gradient-to-r from-violet-950/70 via-panel/90 to-cyan-950/60 px-2.5 py-1.5 text-[10.5px] shadow-[0_0_12px_-4px_rgba(139,92,246,0.55)]">
+                <div className="rounded-md border border-violet-400/50 bg-gradient-to-r from-violet-950/70 via-panel/90 to-cyan-950/60 px-2.5 py-1.5 text-[10.5px] shadow-[0_0_12px_-4px_rgba(139,92,246,0.55)]">
                   <span className="font-black text-cyan-200 whitespace-nowrap">
                     ⚡ 잠재력 꿈틀
                   </span>
@@ -590,10 +583,10 @@ export function PlayerDetailModal({
                 {awakeningReadiness.checks.map((chk) => (
                   <span
                     key={chk.label}
-                    className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
+                    className={`rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${
                       chk.ok
-                        ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
-                        : 'bg-panel/80 text-slate-500 border border-line'
+                        ? 'bg-emerald-500/10 text-emerald-200 border-emerald-400/35'
+                        : 'text-slate-500 border-line'
                     }`}
                   >
                     {chk.ok ? '✓' : '·'} {chk.label}
@@ -605,8 +598,8 @@ export function PlayerDetailModal({
 
           {/* Condition: Morale & Injury */}
           {condition && (
-            <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
-              <div className="rounded-lg border border-line bg-panel px-3 py-2 text-xs">
+            <div className="space-y-2">
+              <div className="rounded-lg border border-line bg-canvas px-3 py-2 text-xs">
                 <div className="flex items-center justify-between text-[10px] text-slate-400">
                   <span>선수 사기</span>
                   <span className="inline-flex items-center gap-1 font-bold text-slate-200">
@@ -640,9 +633,9 @@ export function PlayerDetailModal({
 
               {(isPlayerActivelyInjured(condition) || isPlayerRecoveringRust(condition)) &&
                 condition.injury && (
-                  <div className="flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/30 px-3 py-2 text-[11px] text-rose-200">
+                  <div className="flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-200">
                     <PixelStatusIcon variant="injury" size={15} className="mt-0.5" />
-                    <div className="leading-snug">
+                    <div className="min-w-0 leading-snug break-keep">
                       <div className="font-bold">
                         {getInjuryTooltip(condition.injury)}
                       </div>
@@ -660,19 +653,16 @@ export function PlayerDetailModal({
 
           {/* Individual Synergy OVR Breakdown Banner */}
           {((slotSynergy && slotSynergy.reasons.length > 0) || mgrSynergy.isMatch) && (
-            <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/20 px-3.5 py-2.5 space-y-1">
-              <div className="flex items-center justify-between text-xs font-extrabold text-emerald-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  개인 시너지 OVR 상승 내역
-                </span>
+            <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="hud-title text-xs">개인 시너지 OVR 상승 내역</span>
                 {synBonus > 0 && (
-                  <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[11px] font-black text-emerald-200">
+                  <span className="text-[11px] font-black tabular-nums text-emerald-300 whitespace-nowrap">
                     총 +{synBonus} OVR
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-slate-200 space-y-0.5">
+              <div className="text-[11px] text-slate-200 space-y-0.5 break-keep">
                 {slotSynergy && slotSynergy.reasons.length > 0 ? (
                   slotSynergy.reasons.map((r) => <div key={r}>• {r}</div>)
                 ) : (
@@ -684,16 +674,16 @@ export function PlayerDetailModal({
 
           {/* Positions & Current Slot Fit */}
           <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">주포지션 (페널티 없음)</span>
-              <span className="font-bold text-emerald-300">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 whitespace-nowrap">주포지션 (페널티 없음)</span>
+              <span className="font-bold text-emerald-300 text-right">
                 {formatMainPositions(player)}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">부포지션 (-3 OVR)</span>
-              <span className="font-semibold text-amber-300">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 whitespace-nowrap">부포지션 (-3 OVR)</span>
+              <span className="font-semibold text-amber-300 text-right">
                 {player.secondaryPositions.length > 0
                   ? player.secondaryPositions.join(' · ')
                   : '없음'}
@@ -701,12 +691,12 @@ export function PlayerDetailModal({
             </div>
 
             {fit && slotSubPosition && (
-              <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
-                <span className="text-slate-400">
+              <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+                <span className="text-slate-400 whitespace-nowrap">
                   현재 슬롯 ({slotSubPosition}) 적합도
                 </span>
                 <span
-                  className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                  className={`rounded px-2 py-0.5 text-[11px] font-bold tabular-nums whitespace-nowrap ${
                     fit.fit === 'main'
                       ? 'bg-emerald-500/15 text-emerald-300'
                       : fit.fit === 'secondary'
@@ -742,7 +732,7 @@ export function PlayerDetailModal({
               </div>
             </div>
             <div className="rounded-lg border border-line bg-canvas py-2.5">
-              <div className="text-[10px] font-bold text-slate-400">체력(STA)</div>
+              <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">체력(STA)</div>
               <div
                 className={`font-display text-xl font-bold ${
                   (player.stamina ?? 82) >= 92
@@ -767,9 +757,8 @@ export function PlayerDetailModal({
                 competitionStats.clubStints.length >= 1)) &&
             competitionStats.total && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-bold text-slate-200">
-                    <TrendingUp className="w-3.5 h-3.5 text-slate-300" />
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                  <span className="hud-title hud-title--mono text-xs">
                     구단별 시즌 기록 (이적 분리)
                   </span>
                   <span className="text-[10px] text-slate-500 whitespace-nowrap">
@@ -796,7 +785,7 @@ export function PlayerDetailModal({
                           key={stint.teamId}
                           className={
                             stint.isUserTeam
-                              ? 'bg-slate-400/8 text-slate-100'
+                              ? 'bg-white/[0.03] text-slate-100'
                               : 'text-slate-300'
                           }
                         >
@@ -810,7 +799,7 @@ export function PlayerDetailModal({
                                 {stint.teamName || stint.teamShortName}
                               </span>
                               {stint.isUserTeam && (
-                                <span className="rounded bg-emerald-500/18 border border-emerald-500/35 px-1 py-px text-[9px] font-black text-emerald-300 whitespace-nowrap shrink-0">
+                                <span className="rounded bg-emerald-500/10 border border-emerald-500/35 px-1 py-px text-[10px] font-black text-emerald-300 whitespace-nowrap shrink-0">
                                   우리 팀
                                 </span>
                               )}
@@ -837,7 +826,7 @@ export function PlayerDetailModal({
                           </td>
                         </tr>
                       ))}
-                      <tr className="bg-emerald-500/10 font-bold text-white">
+                      <tr className="bg-white/[0.05] font-bold text-white">
                         <td className="py-2 pl-3 pr-2 font-extrabold whitespace-nowrap">
                           시즌 합산
                         </td>
@@ -870,12 +859,11 @@ export function PlayerDetailModal({
           {/* Competition-Split Detailed Season Stats Table (v2.5) */}
           {hasBreakdown ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 font-bold text-slate-200">
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                <span className="hud-title hud-title--mono text-xs">
                   대회별 시즌 세부 스탯
                 </span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-500 whitespace-nowrap">
                   리그 · 자국 컵 · UCL 통합
                 </span>
               </div>
@@ -900,11 +888,11 @@ export function PlayerDetailModal({
                         key={row.label}
                         className={
                           row.isTotal
-                            ? 'bg-emerald-500/10 font-bold text-white'
+                            ? 'bg-white/[0.05] font-bold text-white'
                             : 'text-slate-300'
                         }
                       >
-                        <td className="py-2 pl-3 pr-2 font-bold">
+                        <td className="py-2 pl-3 pr-2 font-bold whitespace-nowrap">
                           {row.label}
                         </td>
                         <td className="py-2 px-1.5 text-center">
@@ -939,13 +927,10 @@ export function PlayerDetailModal({
             </div>
           ) : seasonStats ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                이번 시즌 기록
-              </div>
-              <div className="grid grid-cols-5 gap-1.5 rounded-lg border border-line bg-canvas p-2.5 text-center tabular-nums">
+              <div className="hud-title hud-title--mono text-xs">이번 시즌 기록</div>
+              <div className="grid grid-cols-5 gap-1.5 rounded-lg border border-line bg-canvas px-1.5 py-2.5 text-center tabular-nums">
                 <div>
-                  <div className="text-[10px] text-slate-500">출전</div>
+                  <div className="text-[10px] text-slate-500 whitespace-nowrap">출전</div>
                   <div className="font-display text-sm font-bold text-white">
                     {seasonStats.appearances}
                     {seasonStats.subAppearances > 0 && (
@@ -956,19 +941,19 @@ export function PlayerDetailModal({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-500">출전시간</div>
+                  <div className="text-[10px] text-slate-500 whitespace-nowrap">출전시간</div>
                   <div className="font-display text-sm font-bold text-slate-200">
                     {seasonStats.minutesPlayed ?? 0}&apos;
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-500">골 / 도움</div>
+                  <div className="text-[10px] text-slate-500 whitespace-nowrap">골 / 도움</div>
                   <div className="font-display text-sm font-bold text-emerald-300">
                     {seasonStats.goals} / {seasonStats.assists}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[10px] text-slate-500 whitespace-nowrap">
                     {isDefenderOrGk ? '클린시트' : 'xG'}
                   </div>
                   <div className="font-display text-sm font-bold text-slate-200">
@@ -978,7 +963,7 @@ export function PlayerDetailModal({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-500">평균 평점</div>
+                  <div className="text-[10px] text-slate-500 whitespace-nowrap">평균 평점</div>
                   <div className="font-display text-sm font-bold text-amber-300">
                     {seasonStats.appearances > 0
                       ? seasonStats.avgRating.toFixed(2)
@@ -991,8 +976,7 @@ export function PlayerDetailModal({
 
           {/* Playstyles */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <div className="hud-title hud-title--mono text-xs">
               플레이스타일 &amp; 전술 궁합
             </div>
             <div className="space-y-1.5">
@@ -1012,14 +996,14 @@ export function PlayerDetailModal({
                         {meta.bestTactics.map((tid) => (
                           <span
                             key={tid}
-                            className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-semibold text-slate-300"
+                            className="hud-chip"
                           >
                             {TACTICS[tid].shortName}
                           </span>
                         ))}
                       </div>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-slate-400">
+                    <p className="text-[11px] leading-relaxed text-slate-400 break-keep">
                       {meta.description}
                     </p>
                   </div>
@@ -1030,8 +1014,7 @@ export function PlayerDetailModal({
 
           {/* Scout Note */}
           {player.scoutNote && (
-            <div className="flex items-start gap-2 rounded-lg border border-line bg-panel/50 px-3 py-2.5 text-[11px] text-slate-300">
-              <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="rounded-md bg-canvas px-3 py-2.5 text-[11px] leading-relaxed text-slate-300 break-keep">
               <span>{player.scoutNote}</span>
             </div>
           )}

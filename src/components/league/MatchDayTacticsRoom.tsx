@@ -437,7 +437,7 @@ export function MatchDayTacticsRoom({
           >
             {headerBadge}
           </span>
-          <span className={`hud-chip ${isHome ? 'text-white' : ''}`}>
+          <span className={`hud-chip whitespace-nowrap ${isHome ? 'text-white' : ''}`}>
             {isHome ? 'HOME' : 'AWAY'}
           </span>
         </div>
@@ -454,7 +454,7 @@ export function MatchDayTacticsRoom({
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="btn-ghost min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px] shrink-0"
+            className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px] shrink-0"
           >
             <BookOpen className="w-3.5 h-3.5" />
             전술·상성 도감
@@ -490,7 +490,7 @@ export function MatchDayTacticsRoom({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="hud-chip">
+                <span className="hud-chip whitespace-nowrap">
                   1차전 합산 현황
                 </span>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 font-display text-base sm:text-lg font-black tabular-nums">
@@ -529,7 +529,7 @@ export function MatchDayTacticsRoom({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* Our Team Summary */}
           <div className="flex items-center gap-2 min-w-0">
-            <span className="hud-chip text-white">
+            <span className="hud-chip whitespace-nowrap text-white">
               MY TEAM
             </span>
             <span className="font-display text-xs font-bold text-white whitespace-nowrap">
@@ -831,7 +831,7 @@ export function MatchDayTacticsRoom({
                               {row.name}
                             </span>
                             {idx === 0 && (
-                              <span className="hud-chip text-[9px]">
+                              <span className="hud-chip whitespace-nowrap text-[9px]">
                                 유력
                               </span>
                             )}
@@ -849,7 +849,7 @@ export function MatchDayTacticsRoom({
                               <button
                                 type="button"
                                 onClick={() => onSelectTactic(row.id)}
-                                className="btn-ghost rounded px-2 py-1 text-[9.5px]"
+                                className="btn-ghost whitespace-nowrap rounded px-2 py-1 text-[9.5px]"
                               >
                                 적용
                               </button>
@@ -866,7 +866,7 @@ export function MatchDayTacticsRoom({
                 </InfoHelpButton>
               )}
               {locked && (
-                <span className="hud-chip text-[9px]">
+                <span className="hud-chip whitespace-nowrap text-[9px]">
                   확정됨
                 </span>
               )}
@@ -940,7 +940,7 @@ export function MatchDayTacticsRoom({
                   setSelectedSlot(null);
                   onAutoOptimize();
                 }}
-                className="btn-ghost min-h-7 gap-1 rounded-md px-2 py-1 text-[10px]"
+                className="btn-ghost whitespace-nowrap min-h-7 gap-1 rounded-md px-2 py-1 text-[10px]"
               >
                 <Wand2 className="w-3 h-3 text-slate-400" />
                 빠른 최적 선발

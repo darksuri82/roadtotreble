@@ -251,13 +251,13 @@ export function OpponentPitchView({
           <span className="min-w-0 truncate font-bold text-white">
             {opponent.name}
           </span>
-          <span className="hud-chip font-display shrink-0">
+          <span className="hud-chip whitespace-nowrap font-display shrink-0">
             {shortFormationLabel(opponent.formation)}
           </span>
-          <span className="hud-chip shrink-0">
+          <span className="hud-chip whitespace-nowrap shrink-0">
             {TACTICS[opponent.defaultTactic].shortName}
           </span>
-          <span className="hud-chip shrink-0">
+          <span className="hud-chip whitespace-nowrap shrink-0">
             케미 {oppChemistry.total} (
             {oppChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
             {oppChemistry.chemistryOvrBonus.toFixed(1)})

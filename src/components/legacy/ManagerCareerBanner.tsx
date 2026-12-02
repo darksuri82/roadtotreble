@@ -1,4 +1,4 @@
-import { Award, Crown, Flame, Trophy } from 'lucide-react';
+import { Crown, Flame, Trophy } from 'lucide-react';
 import type { ManagerCareerProfile } from '../../types/dynasty';
 import type { LeagueId } from '../../types/league';
 
@@ -31,8 +31,7 @@ export function ManagerCareerBanner({
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
-          <Award className="w-3.5 h-3.5 text-amber-400" />
+        <div className="hud-title hud-title--gold text-xs">
           감독 통산 커리어 이력서
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-slate-300">
@@ -46,7 +45,7 @@ export function ManagerCareerBanner({
             </span>
           </span>
           <span>
-            <Flame className="inline w-3 h-3 text-rose-400 -mt-0.5" /> 각성{' '}
+            <Flame className="inline w-3 h-3 text-orange-400 -mt-0.5" /> 각성{' '}
             <strong className="text-white">{profile.totalAwakenedPlayers}</strong>명
           </span>
           <span>
@@ -65,8 +64,8 @@ export function ManagerCareerBanner({
               key={lid}
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
                 cnt > 0
-                  ? 'border-amber-400/40 bg-amber-500/12 text-amber-200'
-                  : 'border-line bg-raised text-slate-500'
+                  ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+                  : 'border-line bg-transparent text-slate-500'
               }`}
             >
               <Trophy className="w-3 h-3" />
@@ -77,8 +76,8 @@ export function ManagerCareerBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalUclTitles > 0
-              ? 'border-slate-400/45 bg-slate-400/15 text-slate-200'
-              : 'border-line bg-raised text-slate-500'
+              ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+              : 'border-line bg-transparent text-slate-500'
           }`}
         >
           ⭐ UCL {profile.totalUclTitles}
@@ -86,8 +85,8 @@ export function ManagerCareerBanner({
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
             profile.totalCupTitles > 0
-              ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
-              : 'border-line bg-raised text-slate-500'
+              ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+              : 'border-line bg-transparent text-slate-500'
           }`}
         >
           🏆 컵 {profile.totalCupTitles}

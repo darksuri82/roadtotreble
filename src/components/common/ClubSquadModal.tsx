@@ -1,4 +1,4 @@
-import { Diamond, LayoutGrid, List, Users, X } from 'lucide-react';
+import { Diamond, LayoutGrid, List, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATIONS } from '../../data/formations';
@@ -344,11 +344,11 @@ export function ClubSquadModal({
       onClick={onClose}
     >
       <div
-        className="modal-panel flex w-full max-w-lg sm:max-w-xl flex-col overflow-hidden border"
+        className="modal-panel flex w-full max-w-lg sm:max-w-xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-line bg-canvas px-3.5 py-3 sm:px-4">
+        <div className="modal-header shrink-0 gap-2.5 px-3.5 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {resolvedManager?.avatar ? (
               <div className="relative shrink-0">
@@ -370,11 +370,11 @@ export function ClubSquadModal({
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="truncate text-sm sm:text-base font-extrabold text-white">
+                <h3 className="modal-title min-w-0 truncate">
                   {club.name}
                 </h3>
                 {resolvedManager && (
-                  <span className="whitespace-nowrap rounded bg-raised/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 tabular-nums">
+                  <span className="hud-chip">
                     {resolvedManager.name}
                     {typeof resolvedManager.ovr === 'number'
                       ? ` ${resolvedManager.ovr}`
@@ -384,7 +384,7 @@ export function ClubSquadModal({
                 {traitDef && (
                   <span
                     title={`${traitDef.name} · ${traitDef.effectSummary}`}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line-strong bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-200"
+                    className="hud-chip"
                   >
                     <span
                       className="h-1.5 w-1.5 rounded-full shrink-0"
@@ -394,7 +394,7 @@ export function ClubSquadModal({
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
+              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
                 <span className="whitespace-nowrap font-bold text-slate-300">
                   {resolvedLineup.formation}
                 </span>
@@ -403,7 +403,7 @@ export function ClubSquadModal({
                   {TACTICS[resolvedLineup.tactic]?.name ?? resolvedLineup.tactic}
                 </span>
                 <span>·</span>
-                <span className="whitespace-nowrap font-mono text-slate-300">
+                <span className="whitespace-nowrap text-slate-300">
                   A {ratings.effectiveAtt} / M {ratings.effectiveMid} / D{' '}
                   {ratings.effectiveDef}
                 </span>
@@ -420,31 +420,31 @@ export function ClubSquadModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 gap-0.5">
+            <div className="inline-flex rounded-md bg-canvas p-0.5 gap-0.5">
               <button
                 type="button"
                 onClick={() =>
                   setViewModeState({ clubKey, mode: 'formation' })
                 }
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer ${
                   viewMode === 'formation'
-                    ? 'bg-raised text-white border border-slate-600/80'
+                    ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/50'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
-                <LayoutGrid className="h-3 w-3 text-emerald-300" />
+                <LayoutGrid className="h-3 w-3" />
                 포메이션
               </button>
               <button
                 type="button"
                 onClick={() => setViewModeState({ clubKey, mode: 'list' })}
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-[10px] font-bold transition-colors duration-150 cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-raised text-white border border-slate-600/80'
+                    ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/50'
                     : 'text-slate-400 border border-transparent hover:text-slate-200'
                 }`}
               >
-                <List className="h-3 w-3 text-slate-200" />
+                <List className="h-3 w-3" />
                 리스트
               </button>
             </div>
@@ -460,7 +460,7 @@ export function ClubSquadModal({
         </div>
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-2.5">
           {viewMode === 'formation' ? (
             <PitchBoard
               formation={resolvedLineup.formation}
@@ -486,7 +486,7 @@ export function ClubSquadModal({
               showChemBreakdown={false}
               showChemLegend
               headerRight={
-                <span className="whitespace-nowrap font-mono text-[10px] font-bold text-slate-300 tabular-nums">
+                <span className="whitespace-nowrap text-[10px] font-bold text-slate-300 tabular-nums">
                   A <strong className="text-white">{ratings.effectiveAtt}</strong>{' '}
                   · M{' '}
                   <strong className="text-white">{ratings.effectiveMid}</strong>{' '}
@@ -497,12 +497,11 @@ export function ClubSquadModal({
             />
           ) : (
             <>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-300">
-                  <Users className="h-3.5 w-3.5 text-emerald-400" />
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400">
+                <span className="hud-title hud-title--mono text-xs tabular-nums">
                   등록 스쿼드 ({sortedRoster.length}명)
                 </span>
-                <span>선수 클릭 시 세부 스탯 확인</span>
+                <span className="whitespace-nowrap">선수 클릭 시 세부 스탯 확인</span>
               </div>
 
               <div className="divide-y divide-line rounded-lg border border-line bg-canvas overflow-hidden">
@@ -521,7 +520,7 @@ export function ClubSquadModal({
                   return (
                     <div
                       key={p.id}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-hover/35 transition"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-hover/35 transition-colors duration-150"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
@@ -538,7 +537,7 @@ export function ClubSquadModal({
                           {p.mainPositions[0]}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <CountryFlagSvg
                               code={p.nationalityCode}
                               nationality={p.nationality}
@@ -575,7 +574,7 @@ export function ClubSquadModal({
                             {injured && cond?.injury && (
                               <span
                                 title={getInjuryTooltip(cond.injury)}
-                                className="inline-flex items-center gap-0.5 rounded bg-rose-500/20 border border-rose-400/40 px-1 py-0.5 text-[9px] font-bold text-rose-200"
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded bg-rose-500/10 border border-rose-400/40 px-1 py-px text-[10px] font-bold tabular-nums text-rose-200 whitespace-nowrap"
                               >
                                 <PixelStatusIcon variant="injury" size={11} />
                                 {cond.injury.matchesRemaining}G
@@ -596,7 +595,7 @@ export function ClubSquadModal({
                               />
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                          <div className="text-[10px] text-slate-500 flex items-center gap-1.5 tabular-nums">
                             <span>
                               {formatMainPositions(p)} · STA {p.stamina ?? 82}
                             </span>
@@ -606,8 +605,8 @@ export function ClubSquadModal({
 
                       <div className="flex items-center gap-2 shrink-0 tabular-nums">
                         {st && st.appearances > 0 && (
-                          <div className="text-right text-[11px] mr-1">
-                            <div className="font-bold text-emerald-300">
+                          <div className="text-right text-[11px] mr-1 whitespace-nowrap">
+                            <div className="font-bold text-slate-200">
                               {p.position === 'GK' || p.position === 'DF'
                                 ? `${st.cleanSheets}CS · ${st.goals}G`
                                 : `${st.goals}G ${st.assists}A`}
@@ -621,7 +620,7 @@ export function ClubSquadModal({
                         {synBonus > 0 && (
                           <span
                             title={syn?.reasons.join(' · ')}
-                            className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300"
+                            className="text-[10px] font-black text-emerald-300 whitespace-nowrap"
                           >
                             +{synBonus}
                           </span>
@@ -632,7 +631,7 @@ export function ClubSquadModal({
                               ? `기본 ${p.ovr} → 실효 ${displayOvr} (${syn.reasons.join(' · ')})`
                               : undefined
                           }
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-panel font-display text-sm font-black text-amber-300"
+                          className="flex h-8 w-8 items-center justify-center rounded-md bg-panel font-display text-sm font-black text-amber-300"
                         >
                           {displayOvr}
                         </span>

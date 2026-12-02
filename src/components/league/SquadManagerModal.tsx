@@ -209,7 +209,7 @@ export function SquadManagerModal({
                   setSelectedSlot(null);
                   liveAutoEdit.onConfirmEdit();
                 }}
-                className="btn-primary min-h-8 gap-1 px-3 py-1.5 text-xs shrink-0"
+                className="btn-primary whitespace-nowrap min-h-8 gap-1 px-3 py-1.5 text-xs shrink-0"
               >
                 <Check className="w-3.5 h-3.5" />
                 수정 확정
@@ -222,7 +222,7 @@ export function SquadManagerModal({
                   setSelectedSlot(null);
                   liveAutoEdit.onStartEdit();
                 }}
-                className="btn-ghost min-h-8 gap-1 px-3 py-1.5 text-xs shrink-0"
+                className="btn-ghost whitespace-nowrap min-h-8 gap-1 px-3 py-1.5 text-xs shrink-0"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 전술 수정
@@ -256,7 +256,7 @@ export function SquadManagerModal({
                 autoOptimizeLineup();
               }}
               title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
-              className="btn-ghost min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px]"
+              className="btn-ghost whitespace-nowrap min-h-8 gap-1 rounded-md px-2.5 py-1 text-[11px]"
             >
               <Wand2 className="w-3 h-3 text-slate-400" />
               빠른 선발
@@ -584,7 +584,7 @@ export function SquadManagerModal({
                           </span>
                         )}
                         {adaptRem > 0 && (
-                          <span className="hud-chip text-[9px]">
+                          <span className="hud-chip whitespace-nowrap text-[9px]">
                             적응 {adaptRem}G
                           </span>
                         )}

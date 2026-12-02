@@ -434,17 +434,14 @@ function LegacyHubModalContent({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="modal-panel flex w-full max-w-5xl flex-col overflow-hidden border">
+      <div className="modal-panel flex w-full max-w-5xl max-h-[90dvh] flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-canvas px-3.5 py-2.5 sm:px-5 sm:py-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex shrink-0 flex-col gap-1 border-b border-line px-4 pt-3 md:flex-row md:items-end md:justify-between md:gap-4">
+          <div className="flex items-center justify-between gap-2 min-w-0 md:pb-2.5">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-300">
-                <Crown className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-              </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <h2 className="text-sm sm:text-lg font-black text-white truncate">
+                  <h2 className="modal-title modal-title--gold truncate">
                     Road To Treble 명예의 전당
                   </h2>
                   <InfoHelpButton
@@ -459,7 +456,7 @@ function LegacyHubModalContent({
                     ]}
                   />
                 </div>
-                <p className="text-[10.5px] sm:text-[11px] text-slate-400 tabular-nums truncate">
+                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums truncate">
                   내 기록 {legacyState.hallOfFame.length} · 역대 강팀{' '}
                   {HISTORICAL_BENCHMARK_TEAMS.length} · 업적{' '}
                   <span className="font-bold text-amber-300">
@@ -479,8 +476,8 @@ function LegacyHubModalContent({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <div className="flex flex-1 md:flex-initial items-center overflow-x-auto rounded-lg border border-line bg-canvas/80 p-1 gap-1">
+          <div className="flex items-end gap-2 min-w-0">
+            <div className="-mb-px flex flex-1 md:flex-initial items-center gap-3.5 sm:gap-4 overflow-x-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -490,10 +487,10 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'hof'
-                    ? 'bg-raised text-white border border-emerald-500/45 shadow-sm'
-                    : 'text-slate-400 border border-transparent hover:text-white'
+                    ? 'border-emerald-400 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 🏛️ 명예의 전당
@@ -508,10 +505,10 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'global_top15'
-                    ? 'bg-raised text-white border border-slate-400/50 shadow-sm'
-                    : 'text-slate-400 border border-transparent hover:text-white'
+                    ? 'border-emerald-400 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 🌍 일일·주간 랭킹
@@ -526,10 +523,10 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'dynasty_ranking'
-                    ? 'bg-raised text-white border border-amber-400/55 shadow-sm'
-                    : 'text-slate-400 border border-transparent hover:text-white'
+                    ? 'border-emerald-400 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 👑 왕조 랭킹
@@ -543,10 +540,10 @@ function LegacyHubModalContent({
                   setSelectedGlobal(null);
                   setChallengeNotice(null);
                 }}
-                className={`flex-1 md:flex-initial rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'achievements'
-                    ? 'bg-raised text-white border border-amber-400/45 shadow-sm'
-                    : 'text-slate-400 border border-transparent hover:text-white'
+                    ? 'border-emerald-400 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 🔒 업적 ({progress.unlocked}/{progress.total})
@@ -556,7 +553,7 @@ function LegacyHubModalContent({
             <button
               type="button"
               onClick={() => setLegacyModalOpen(false)}
-              className="modal-close hidden md:inline-flex shrink-0"
+              className="modal-close hidden md:inline-flex shrink-0 mb-1.5"
               aria-label="닫기"
             >
               <X className="h-4 w-4" />
@@ -565,18 +562,18 @@ function LegacyHubModalContent({
         </div>
 
         {/* Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5">
           {tab === 'dynasty_ranking' && <DynastyRankingPanel />}
 
           {tab === 'hof' && !isViewingDetail && (
             <div className="space-y-4">
               <ManagerCareerBanner profile={legacyState.careerProfile} />
-              <div className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-[11px] text-slate-400 break-keep">
+              <div className="rounded-md bg-canvas px-3 py-1.5 text-[11px] text-slate-400 break-keep">
                 {HOF_RESET_NOTICE_TEXT}
               </div>
               {/* Filter Tabs: All (User + Historical) | User Only | Historical Benchmark */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-canvas/70 p-1">
+                <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5">
                   {(
                     [
                       [
@@ -601,12 +598,10 @@ function LegacyHubModalContent({
                         setHofFilter(fid);
                         if (fid !== 'user') setSortBy('score');
                       }}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         hofFilter === fid
-                          ? fid === 'era_xi'
-                            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-sm'
-                            : 'bg-raised text-white border border-slate-600/80 shadow-sm'
-                          : 'text-slate-400 border border-transparent hover:text-slate-200'
+                          ? 'bg-hover text-white'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {label}
@@ -619,10 +614,10 @@ function LegacyHubModalContent({
                     <button
                       type="button"
                       onClick={() => setSortBy('score')}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                      className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'score'
-                          ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
-                          : 'border-line-strong bg-raised/60 text-slate-300'
+                          ? 'border-line-strong bg-hover text-white'
+                          : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       최고 스코어순
@@ -630,10 +625,10 @@ function LegacyHubModalContent({
                     <button
                       type="button"
                       onClick={() => setSortBy('date')}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                      className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'date'
-                          ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300'
-                          : 'border-line-strong bg-raised/60 text-slate-300'
+                          ? 'border-line-strong bg-hover text-white'
+                          : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       최신 플레이순
@@ -642,7 +637,7 @@ function LegacyHubModalContent({
                 )}
               </div>
 
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 break-keep">
                 {hofFilter === 'era_xi'
                   ? `1960s ~ 2010s 시대를 대표하는 올스타 베스트 11 (${ERA_BEST_XI_DREAM_TEAMS.length}팀)입니다. 각 시대 스쿼드를 피치에서 확인하고 2D 드림 매치로 바로 도전할 수 있습니다.`
                   : `모든 유저 팀과 실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀은 5대 리그·시대별 리그 난이도가 반영된 동일한 공정 시즌 스코어 공식으로 순위를 겨룹니다.`}
@@ -726,8 +721,8 @@ function LegacyHubModalContent({
                   })}
                 </div>
               ) : unifiedLeaderboard.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-line-strong bg-canvas/50 p-10 text-center">
-                  <Trophy className="mx-auto mb-3 h-10 w-10 text-slate-600" />
+                <div className="empty-state py-10">
+                  <Trophy className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
                     아직 명예의 전당에 등재된 유저 시즌이 없습니다.
                   </p>

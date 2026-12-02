@@ -1,12 +1,4 @@
-import {
-  ArrowRight,
-  BookOpen,
-  Crown,
-  Flame,
-  Sparkles,
-  Trophy,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, Flame } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { calculateChemistry } from '../../engine/chemistryEngine';
 import { buildDynastyEpilogueChapters } from '../../engine/dynastyEpilogueEngine';
@@ -117,7 +109,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
 
   if (!hasAny) {
     return (
-      <div className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-xs text-slate-400">
+      <div className="empty-state py-4">
         시즌 {diff.fromSeason} → 시즌 {diff.toSeason} 사이 주요 선수단 변동 기록이 없습니다.
       </div>
     );
@@ -126,8 +118,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
   return (
     <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-black text-white">
-          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+        <div className="hud-title inline-flex items-center gap-1.5 text-xs">
           시즌 {diff.fromSeason} <ArrowRight className="w-3 h-3 text-slate-500" /> 시즌{' '}
           {diff.toSeason} 선수단 변화 리포트
         </div>
@@ -141,7 +132,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
         {diff.joined.length > 0 && (
-          <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-emerald-300">
               ➕ 신규 영입 ({diff.joined.length})
             </div>
@@ -149,7 +140,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
               {diff.joined.map((p) => (
                 <span
                   key={`j-${p.playerId}`}
-                  className="rounded border border-emerald-500/30 bg-panel px-1.5 py-0.5 font-bold text-emerald-100 tabular-nums"
+                  className="rounded border border-emerald-500/30 bg-canvas px-1.5 py-0.5 font-bold text-emerald-100 tabular-nums"
                 >
                   {p.playerName} ({p.position} {p.newOvr})
                 </span>
@@ -159,7 +150,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
         )}
 
         {diff.youthPromoted.length > 0 && (
-          <div className="rounded-lg border border-slate-400/30 bg-slate-400/8 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-slate-200">
               🌱 성골 유스 콜업 ({diff.youthPromoted.length})
             </div>
@@ -167,7 +158,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
               {diff.youthPromoted.map((p) => (
                 <span
                   key={`y-${p.playerId}`}
-                  className="rounded border border-slate-400/35 bg-raised px-1.5 py-0.5 font-bold text-slate-100 tabular-nums"
+                  className="rounded border border-line bg-canvas px-1.5 py-0.5 font-bold text-slate-100 tabular-nums"
                 >
                   {p.playerName} ({p.position} {p.newOvr})
                 </span>
@@ -177,7 +168,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
         )}
 
         {diff.retired.length > 0 && (
-          <div className="rounded-lg border border-line-strong bg-panel/80 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-slate-300">
               👋 현역 은퇴 ({diff.retired.length})
             </div>
@@ -185,7 +176,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
               {diff.retired.map((p) => (
                 <span
                   key={`r-${p.playerId}`}
-                  className="rounded border border-line-strong bg-canvas px-1.5 py-0.5 font-bold text-slate-300 tabular-nums"
+                  className="rounded border border-line bg-canvas px-1.5 py-0.5 font-bold text-slate-300 tabular-nums"
                 >
                   {p.playerName} ({p.position} {p.oldOvr})
                 </span>
@@ -195,7 +186,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
         )}
 
         {diff.departed.length > 0 && (
-          <div className="rounded-lg border border-rose-500/25 bg-rose-500/8 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-rose-300">
               ➖ 이적 / 방출 ({diff.departed.length})
             </div>
@@ -203,7 +194,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
               {diff.departed.map((p) => (
                 <span
                   key={`d-${p.playerId}`}
-                  className="rounded border border-rose-500/30 bg-[#180e14] px-1.5 py-0.5 font-bold text-rose-100 tabular-nums"
+                  className="rounded border border-rose-500/30 bg-canvas px-1.5 py-0.5 font-bold text-rose-100 tabular-nums"
                 >
                   {p.playerName} ({p.position} {p.oldOvr})
                 </span>
@@ -213,7 +204,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
         )}
 
         {diff.improved.length > 0 && (
-          <div className="rounded-lg border border-slate-400/25 bg-slate-400/8 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-slate-200">
               ⬆️ 성장 / 🔥 각성 ({diff.improved.length})
             </div>
@@ -236,7 +227,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
         )}
 
         {diff.declined.length > 0 && (
-          <div className="rounded-lg border border-amber-500/25 bg-amber-500/8 p-2.5 space-y-1">
+          <div className="rounded-md bg-panel p-2.5 space-y-1">
             <div className="text-[10.5px] font-extrabold text-amber-300">
               ⬇️ 에이징 커브 하락 ({diff.declined.length})
             </div>
@@ -244,7 +235,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
               {diff.declined.map((p) => (
                 <span
                   key={`dn-${p.playerId}`}
-                  className="rounded border border-amber-500/30 bg-[#19140c] px-1.5 py-0.5 font-bold text-amber-100 tabular-nums"
+                  className="rounded border border-amber-500/30 bg-canvas px-1.5 py-0.5 font-bold text-amber-100 tabular-nums"
                 >
                   {p.playerName} {p.oldOvr}→{p.newOvr} ({p.ovrDelta})
                 </span>
@@ -415,11 +406,11 @@ export function DynastyArchiveDetailView({
     <>
     <div className="space-y-4 break-keep">
       {/* ═══ PRESTIGE DYNASTY HEADER (Avatar + Jersey + Score) ═══ */}
-      <div className="rounded-lg border border-amber-400/40 bg-gradient-to-br from-amber-950/20 via-panel to-canvas p-4 space-y-3.5">
+      <div className="rounded-lg border border-amber-400/30 bg-panel p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-amber-400/35 bg-raised">
+              <div className="flex h-12 w-12 items-center justify-center rounded-md bg-raised">
                 <PixelManagerAvatar
                   avatar={safeAvatar}
                   clubPrimaryColor={data.clubProfile.primaryColor}
@@ -438,7 +429,7 @@ export function DynastyArchiveDetailView({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-gradient-to-r from-amber-300 to-yellow-400 px-1.5 py-px text-[10px] font-black text-slate-950 whitespace-nowrap">
+                <span className="rounded bg-amber-400 px-1.5 py-px text-[10px] font-black text-slate-950 tabular-nums whitespace-nowrap">
                   {data.rank ? `#${data.rank} · ` : ''}
                   {data.grade}
                 </span>
@@ -446,12 +437,12 @@ export function DynastyArchiveDetailView({
                   {data.clubProfile.name}
                 </span>
                 {data.hasLeagueThreepeat && (
-                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
+                  <span className="rounded border border-amber-400/30 px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
                     리그 쓰리핏
                   </span>
                 )}
                 {data.hasUclThreepeat && (
-                  <span className="rounded bg-violet-500/20 border border-violet-400/40 px-1.5 py-px text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
+                  <span className="rounded border border-amber-400/30 px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
                     UCL 쓰리핏
                   </span>
                 )}
@@ -466,7 +457,7 @@ export function DynastyArchiveDetailView({
 
           <div className="flex flex-wrap items-center gap-2.5 ml-auto">
             <div className="text-right tabular-nums">
-              <div className="text-[10px] font-bold text-amber-300/80">
+              <div className="text-[10px] font-bold text-slate-400">
                 3시즌 왕조 점수
               </div>
               <div className="font-display text-2xl font-black text-amber-300 leading-none">
@@ -477,7 +468,7 @@ export function DynastyArchiveDetailView({
               <button
                 type="button"
                 onClick={() => setEpilogueOpen(true)}
-                className="rounded-lg border border-line-strong bg-panel px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
               >
                 🎬 왕조 에필로그 다시 보기
               </button>
@@ -487,41 +478,38 @@ export function DynastyArchiveDetailView({
         </div>
 
         {/* Sub-tab Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line bg-canvas p-1">
+        <div className="-mx-4 -mb-4 flex items-center gap-4 overflow-x-auto border-t border-line px-4">
           <button
             type="button"
             onClick={() => setSubTab('story')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] items-center border-b-2 px-1 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'story'
-                ? 'bg-raised text-amber-200 border border-amber-400/45 shadow-xs'
-                : 'text-slate-400 hover:text-white'
+                ? 'border-emerald-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>왕조 스토리</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab('trophies')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] items-center border-b-2 px-1 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'trophies'
-                ? 'bg-raised text-amber-200 border border-amber-400/45 shadow-xs'
-                : 'text-slate-400 hover:text-white'
+                ? 'border-emerald-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5 shrink-0" />
             <span>보관함 ({trophyItems.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSubTab('seasons')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] items-center border-b-2 px-1 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               subTab === 'seasons'
-                ? 'bg-raised text-emerald-200 border border-emerald-400/45 shadow-xs'
-                : 'text-slate-400 hover:text-white'
+                ? 'border-emerald-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Users className="w-3.5 h-3.5 shrink-0" />
             <span>시즌별 스쿼드</span>
           </button>
         </div>
@@ -542,7 +530,7 @@ export function DynastyArchiveDetailView({
                   setSelectedSeasonNum(sn.seasonNumber);
                   setSubTab('seasons');
                 }}
-                className="rounded-lg border border-line bg-canvas hover:border-emerald-400/45 p-3 text-left text-xs space-y-1 transition cursor-pointer"
+                className="rounded-lg border border-line bg-canvas hover:border-line-strong hover:bg-raised p-3 text-left text-xs space-y-1 transition-colors duration-150 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-amber-300">
@@ -559,7 +547,7 @@ export function DynastyArchiveDetailView({
                   <span>
                     OVR {sn.teamAvgOvr.toFixed(1)} · 각성 {sn.awakenedCountThisSeason}명
                   </span>
-                  <span className="text-emerald-300 font-bold">스쿼드 보기 →</span>
+                  <span className="text-slate-300 font-bold whitespace-nowrap">스쿼드 보기 →</span>
                 </div>
               </button>
             ))}
@@ -571,7 +559,7 @@ export function DynastyArchiveDetailView({
               {data.scoreBreakdown.bonusDetails.map((b) => (
                 <span
                   key={b}
-                  className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200"
+                  className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2 py-0.5 text-[11px] font-bold text-amber-200"
                 >
                   {b}
                 </span>
@@ -581,15 +569,14 @@ export function DynastyArchiveDetailView({
 
           {/* 3-Year Chronological Dynasty Story Timeline */}
           <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
-              <Crown className="w-4 h-4 text-amber-400" />
+            <div className="hud-title hud-title--gold text-xs">
               3년 왕조 결산 연대기
             </div>
             <div className="space-y-2.5">
               {story.chapters.map((ch, idx) => (
                 <div
                   key={`dch-${idx}-${ch.period}`}
-                  className="rounded-lg border border-line bg-raised p-3 space-y-1"
+                  className="rounded-md bg-canvas p-3 space-y-1"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5">
@@ -622,7 +609,7 @@ export function DynastyArchiveDetailView({
           {/* 3-Season Cumulative Best XI */}
           {data.dynastyBestXi.length > 0 && (
             <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
-              <div className="text-xs font-extrabold text-white">
+              <div className="hud-title hud-title--gold text-xs">
                 ⭐ 3시즌 통산 베스트 11 (우리 팀 소속 누적 기록)
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
@@ -670,7 +657,7 @@ export function DynastyArchiveDetailView({
         <div className="space-y-3.5">
           {/* Season 1 | 2 | 3 Selector Pills */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-lg border border-line bg-canvas p-1 gap-1">
+            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 gap-0.5">
               {([1, 2, 3] as DynastySeasonNumber[]).map((sn) => {
                 const snap = data.seasonSnapshots.find((s) => s.seasonNumber === sn);
                 const active = selectedSeasonNum === sn;
@@ -679,9 +666,9 @@ export function DynastyArchiveDetailView({
                     key={sn}
                     type="button"
                     onClick={() => setSelectedSeasonNum(sn)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[30px] rounded-md px-3 py-1 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50'
+                        ? 'bg-hover text-white'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
@@ -713,12 +700,12 @@ export function DynastyArchiveDetailView({
                   <span className="font-black text-white">
                     시즌 {activeSnap.seasonNumber} 종료 시점 스쿼드
                   </span>
-                  <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="hud-chip">
                     {seasonSquadBundle.formation} ·{' '}
                     {TACTICS[seasonSquadBundle.tactic]?.name ?? seasonSquadBundle.tactic}
                   </span>
                   {seasonSquadBundle.staffCoachId && (
-                    <span className="rounded bg-slate-400/15 border border-slate-400/35 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                    <span className="hud-chip">
                       수석 코치: {getStaffCoachById(seasonSquadBundle.staffCoachId)?.name}
                     </span>
                   )}
@@ -728,7 +715,7 @@ export function DynastyArchiveDetailView({
                   <span>·</span>
                   <span>케미 {activeSnap.chemistry}</span>
                   {activeSnap.awakenedCountThisSeason > 0 && (
-                    <span className="inline-flex items-center gap-0.5 text-rose-300 font-bold">
+                    <span className="inline-flex items-center gap-0.5 text-orange-300 font-bold whitespace-nowrap">
                       <Flame className="w-3 h-3" /> 각성 {activeSnap.awakenedCountThisSeason}명
                     </span>
                   )}
@@ -753,7 +740,7 @@ export function DynastyArchiveDetailView({
               />
             </div>
           ) : (
-            <div className="rounded-lg border border-line bg-canvas p-6 text-center text-xs text-slate-400 space-y-1">
+            <div className="empty-state">
               <div className="font-bold text-slate-200">
                 이전 버전(v11.0)에서 저장된 왕조 기록입니다
               </div>

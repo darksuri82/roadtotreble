@@ -147,7 +147,7 @@ export function LeagueSelect() {
                     </div>
                   </div>
 
-                  <span className="hud-chip">
+                  <span className="hud-chip whitespace-nowrap">
                     TOP 4 UCL 진출
                   </span>
                 </div>
@@ -179,7 +179,7 @@ export function LeagueSelect() {
               id="confirm-league-btn"
               type="button"
               onClick={() => selectLeague(selectedLeague)}
-              className="btn-primary w-full sm:w-auto gap-2 px-6 py-3 text-sm"
+              className="btn-primary whitespace-nowrap w-full sm:w-auto gap-2 px-6 py-3 text-sm"
             >
               <span>
                 {LEAGUES.find((l) => l.id === selectedLeague)?.koreanName} 시즌 시작하기

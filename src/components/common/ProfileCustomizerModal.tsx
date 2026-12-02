@@ -1,12 +1,9 @@
 import {
   ArrowLeftRight,
-  Bookmark,
   Check,
-  Palette,
   Save,
   Shuffle,
   Trash2,
-  User,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -281,16 +278,11 @@ export function ProfileCustomizerModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="modal-panel flex w-full max-w-4xl flex-col overflow-hidden border break-keep"
+        className="modal-panel flex w-full max-w-4xl max-h-[90dvh] flex-col overflow-hidden break-keep"
       >
         {/* Top Bar */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <Palette className="h-4 w-4 text-emerald-400 shrink-0" />
-            <h2 className="text-sm font-extrabold text-white truncate">
-              {title}
-            </h2>
-          </div>
+        <div className="modal-header shrink-0 sm:px-5">
+          <h2 className="modal-title min-w-0 truncate">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -302,18 +294,17 @@ export function ProfileCustomizerModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-4">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
           {/* Saved Presets Strip */}
           <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-white whitespace-nowrap">
-                <Bookmark className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <div className="hud-title text-xs tabular-nums whitespace-nowrap">
                 저장된 프리셋 ({presets.length}/{MAX_CLUB_PRESETS})
               </div>
               <button
                 type="button"
                 onClick={handleSaveAsPreset}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer whitespace-nowrap"
+                className="btn-ghost min-h-8 px-2.5 py-1 text-[11px]"
               >
                 <Save className="h-3 w-3 shrink-0" />
                 현재 설정 프리셋 저장
@@ -321,7 +312,7 @@ export function ProfileCustomizerModal({
             </div>
 
             {savedNotice && (
-              <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/25 px-3 py-1.5 text-[11px] font-bold text-emerald-300">
+              <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-bold text-emerald-300">
                 {savedNotice}
               </div>
             )}
@@ -349,14 +340,14 @@ export function ProfileCustomizerModal({
                           handleApplyPreset(preset);
                         }
                       }}
-                      className={`group relative flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition cursor-pointer ${
+                      className={`group relative flex items-center gap-2.5 rounded-md border p-2.5 text-left transition-colors duration-150 cursor-pointer ${
                         isCurrent
-                          ? 'border-emerald-400 bg-emerald-500/12'
-                          : 'border-line bg-raised hover:border-slate-600'
+                          ? 'border-emerald-500/60 bg-emerald-500/10'
+                          : 'border-line bg-raised hover:border-line-strong hover:bg-hover'
                       }`}
                     >
                       {preset.managerAvatar ? (
-                        <div className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas">
+                        <div className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md bg-canvas">
                           <PixelManagerAvatar
                             avatar={preset.managerAvatar}
                             clubPrimaryColor={preset.primaryColor}
@@ -388,7 +379,7 @@ export function ProfileCustomizerModal({
                           e.stopPropagation();
                           handleDeletePreset(preset.id);
                         }}
-                        className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer shrink-0"
+                        className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer shrink-0"
                         title="프리셋 삭제"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -398,7 +389,7 @@ export function ProfileCustomizerModal({
                 })}
               </div>
             ) : (
-              <div className="text-[11px] text-slate-500">
+              <div className="empty-state py-4">
                 저장된 프리셋이 없습니다. 커스텀 후 프리셋으로 보관할 수 있습니다.
               </div>
             )}
@@ -409,22 +400,19 @@ export function ProfileCustomizerModal({
             {/* Left: Manager Avatar & Name */}
             <div className="rounded-lg border border-line bg-canvas p-4 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
-                  <User className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  감독 외형 &amp; 이름
-                </div>
+                <div className="hud-title text-xs">감독 외형 &amp; 이름</div>
                 <button
                   type="button"
                   onClick={handleRandomizeAvatar}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-emerald-400/60 hover:text-white cursor-pointer whitespace-nowrap"
+                  className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                 >
-                  <Shuffle className="h-3 w-3 text-emerald-400 shrink-0" />
+                  <Shuffle className="h-3 w-3 shrink-0" />
                   랜덤 외형
                 </button>
               </div>
 
-              <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
-                <div className="flex h-20 w-18 shrink-0 items-center justify-center rounded-lg border border-line bg-raised">
+              <div className="flex items-center gap-3">
+                <div className="flex h-20 w-18 shrink-0 items-center justify-center rounded-md border border-line bg-raised">
                   <PixelManagerAvatar
                     avatar={avatar}
                     clubPrimaryColor={clubProfile.primaryColor}
@@ -446,7 +434,7 @@ export function ProfileCustomizerModal({
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="감독 이름 입력"
-                    className="w-full rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
+                    className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
                   />
                 </div>
               </div>
@@ -460,10 +448,10 @@ export function ProfileCustomizerModal({
                       key={opt.id}
                       type="button"
                       onClick={() => handleGenderChange(opt.id)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      className={`min-h-8 rounded-md border px-2.5 py-1.5 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         activeGender === opt.id
-                          ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                          : 'border-line bg-raised text-slate-400 hover:border-slate-600'
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                          : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
                       {opt.id === 'male' ? '남성 감독' : '여성 감독'}
@@ -483,10 +471,10 @@ export function ProfileCustomizerModal({
                       onClick={() =>
                         setAvatar((prev) => ({ ...prev, skinTone: opt.id }))
                       }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         avatar.skinTone === opt.id
-                          ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                          : 'border-line bg-raised text-slate-400'
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                          : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
                       <span
@@ -502,11 +490,11 @@ export function ProfileCustomizerModal({
               {/* Hair Style */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[10px]">
-                  <span className="font-bold text-slate-400">
+                  <span className="font-bold tabular-nums text-slate-400">
                     헤어스타일 ({genderHairOptions.length}종)
                   </span>
                   {isBald && (
-                    <span className="font-bold text-amber-300">✨ 명장 광택</span>
+                    <span className="font-bold text-slate-200">✨ 명장 광택</span>
                   )}
                   {avatar.hairStyle === 'cap' && (
                     <span className="font-bold text-slate-200">팀 컬러 연동</span>
@@ -520,10 +508,10 @@ export function ProfileCustomizerModal({
                       onClick={() =>
                         setAvatar((prev) => ({ ...prev, hairStyle: opt.id }))
                       }
-                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer truncate ${
+                      className={`min-h-8 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-150 cursor-pointer truncate ${
                         avatar.hairStyle === opt.id
-                          ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                          : 'border-line bg-raised text-slate-400 hover:border-slate-600'
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                          : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
                       {opt.label}
@@ -546,10 +534,10 @@ export function ProfileCustomizerModal({
                         onClick={() =>
                           setAvatar((prev) => ({ ...prev, hairColor: opt.id }))
                         }
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                        className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                           avatar.hairColor === opt.id
-                            ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                            : 'border-line bg-raised text-slate-400 hover:border-slate-600'
+                            ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                            : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                         }`}
                       >
                         <span
@@ -580,10 +568,10 @@ export function ProfileCustomizerModal({
                         onClick={() =>
                           setAvatar((prev) => ({ ...prev, outfit: opt.id }))
                         }
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer truncate ${
+                        className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-150 cursor-pointer truncate ${
                           avatar.outfit === opt.id
-                            ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                            : 'border-line bg-raised text-slate-400 hover:border-slate-600'
+                            ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                            : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                         }`}
                       >
                         <span
@@ -601,32 +589,29 @@ export function ProfileCustomizerModal({
             {/* Right: Club Name & Jersey Customizer */}
             <div className="rounded-lg border border-line bg-canvas p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
-                  <Palette className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-                  구단명 &amp; 유니폼 디자인
-                </div>
+                <div className="hud-title text-xs">구단명 &amp; 유니폼 디자인</div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleSwapJerseyColors}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-slate-400/60 hover:text-white cursor-pointer whitespace-nowrap"
+                    className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                   >
-                    <ArrowLeftRight className="h-3 w-3 text-slate-300 shrink-0" />
+                    <ArrowLeftRight className="h-3 w-3 shrink-0" />
                     색상 반전
                   </button>
                   <button
                     type="button"
                     onClick={handleRandomizeJersey}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-raised px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-slate-400/60 hover:text-white cursor-pointer whitespace-nowrap"
+                    className="btn-ghost min-h-8 px-2 py-1 text-[10px]"
                   >
-                    <Shuffle className="h-3 w-3 text-slate-300 shrink-0" />
+                    <Shuffle className="h-3 w-3 shrink-0" />
                     랜덤 유니폼
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
-                <div className="flex h-20 w-18 shrink-0 items-center justify-center rounded-lg border border-line bg-raised">
+              <div className="flex items-center gap-3">
+                <div className="flex h-20 w-18 shrink-0 items-center justify-center rounded-md border border-line bg-raised">
                   <JerseySvg
                     primaryColor={clubProfile.primaryColor}
                     secondaryColor={clubProfile.secondaryColor}
@@ -655,7 +640,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FC 유나이티드 드림"
-                      className="w-full rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-slate-400"
+                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
                     />
                   </div>
                   <div>
@@ -677,7 +662,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FUD"
-                      className="w-24 rounded-lg border border-line-strong bg-raised px-2.5 py-1 text-xs font-mono font-bold text-white uppercase outline-none focus:border-slate-400"
+                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus:border-emerald-400"
                     />
                   </div>
                 </div>
@@ -696,10 +681,10 @@ export function ProfileCustomizerModal({
                       onClick={() =>
                         setClubProfile((prev) => ({ ...prev, pattern: pat.id }))
                       }
-                      className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition cursor-pointer truncate ${
+                      className={`min-h-8 rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer truncate ${
                         clubProfile.pattern === pat.id
-                          ? 'border-slate-400 bg-slate-400/15 text-white'
-                          : 'border-line bg-raised text-slate-400 hover:border-slate-600'
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                          : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
                       }`}
                     >
                       {pat.label}
@@ -714,7 +699,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     메인 컬러
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10px] font-mono font-bold text-slate-300 cursor-pointer hover:border-slate-400">
+                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:bg-hover">
                     <input
                       type="color"
                       aria-label="메인 컬러 직접 선택"
@@ -746,7 +731,7 @@ export function ProfileCustomizerModal({
                       className={`h-7 w-7 sm:h-6 sm:w-6 rounded-md border-2 transition cursor-pointer ${
                         clubProfile.primaryColor.toLowerCase() ===
                         hex.toLowerCase()
-                          ? 'border-white shadow'
+                          ? 'border-white'
                           : 'border-line-strong opacity-85 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -761,7 +746,7 @@ export function ProfileCustomizerModal({
                   <span className="text-[10px] font-bold text-slate-400">
                     보조 컬러
                   </span>
-                  <label className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10px] font-mono font-bold text-slate-300 cursor-pointer hover:border-slate-400">
+                  <label className="inline-flex items-center gap-1.5 rounded border border-line-strong px-2 py-1 text-[10px] font-bold tabular-nums text-slate-300 cursor-pointer hover:bg-hover">
                     <input
                       type="color"
                       aria-label="보조 컬러 직접 선택"
@@ -796,7 +781,7 @@ export function ProfileCustomizerModal({
                       className={`h-7 w-7 sm:h-6 sm:w-6 rounded-md border-2 transition cursor-pointer ${
                         clubProfile.secondaryColor.toLowerCase() ===
                         hex.toLowerCase()
-                          ? 'border-white shadow'
+                          ? 'border-white'
                           : 'border-line-strong opacity-85 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -814,11 +799,11 @@ export function ProfileCustomizerModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-canvas px-4 py-3">
+        <div className="modal-footer shrink-0 sm:px-5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-line-strong bg-raised px-4 py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
+            className="btn-ghost px-4 py-2 text-xs"
           >
             취소
           </button>
@@ -826,7 +811,7 @@ export function ProfileCustomizerModal({
             id="mp-apply-custom-profile-btn"
             type="button"
             onClick={handleConfirm}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
+            className="btn-primary min-w-0 px-5 py-2 text-xs"
           >
             <Check className="h-4 w-4 shrink-0" />
             {confirmLabel}
