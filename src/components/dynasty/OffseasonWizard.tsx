@@ -358,7 +358,7 @@ export function OffseasonWizard() {
                     ? 'border-emerald-500 text-white'
                     : isDone
                       ? 'border-transparent text-slate-400'
-                      : 'border-transparent text-slate-600'
+                      : 'border-transparent text-slate-500'
                 }`}
               >
                 {isDone && <Check className="w-3 h-3 text-slate-500 shrink-0" />}

@@ -41,7 +41,7 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
     expect(mpLeagueDashboardSrc).toContain('⚡꿈틀');
     expect(mpLeagueDashboardSrc).toContain('MAX_FOCUSED_DEVELOPMENT_PLAYERS');
 
-    // Dark slate chrome unification across Multiplayer League modals
+    // Unified chrome tokens across Multiplayer League modals
     for (const src of [
       mpLeagueDashboardSrc,
       mpLeagueSquadEditorSrc,
@@ -52,8 +52,9 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
       mpLeagueTransferModalSrc,
       mpLeagueH2HViewSrc,
     ]) {
-      expect(src).toContain('#0e141d');
-      expect(src).toContain('#0b1018');
+      // v11.8.0: blue-slate hex chrome replaced by the shared matte-charcoal design tokens
+      expect(src).toContain('border-line');
+      expect(src).not.toMatch(/#0e141d|#0b1018|bg-slate-9(00|50)/);
     }
 
     // Consistent PixelTrophySvg usage across summary, final board, podium, duel, UCL preview
@@ -139,7 +140,7 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
       expect(storyPixelSceneSvgSrc).toContain(stadiumBackdrop);
     }
 
-    // Dark slate unification across Story Mode screens & modals
+    // Unified chrome tokens across Story Mode screens & modals
     for (const src of [
       storyModeHubSrc,
       storyIntroModalSrc,
@@ -147,8 +148,9 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
       storyChecklistTrackerSrc,
       storySummaryCardSrc,
     ]) {
-      expect(src).toContain('#0e141d');
-      expect(src).toContain('#0b1018');
+      // v11.8.0: blue-slate hex chrome replaced by the shared matte-charcoal design tokens
+      expect(src).toContain('border-line');
+      expect(src).not.toMatch(/#0e141d|#0b1018|bg-slate-9(00|50)/);
     }
 
     // Intro modal single scroll container

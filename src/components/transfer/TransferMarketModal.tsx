@@ -1504,7 +1504,7 @@ function TransferMarketModalInner({
             <span
               className={`hud-chip ${
                 pendingIncomingCount > 0
-                  ? 'border-amber-400/45 text-amber-200'
+                  ? 'border-line-strong text-white'
                   : 'text-slate-500'
               }`}
             >

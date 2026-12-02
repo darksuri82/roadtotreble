@@ -297,7 +297,7 @@ export function SeasonBridgePixelSceneSvg({
 
       {/* Top Season Transition Pill */}
       <div className="pointer-events-none absolute top-3 left-3.5 right-12 flex items-center justify-between gap-2">
-        <span className="hud-eyebrow rounded-sm bg-canvas/85 px-2 py-1 text-amber-200/85 tabular-nums">
+        <span className="hud-eyebrow shrink-0 rounded-sm bg-canvas/85 px-2 py-1 tracking-wide text-amber-200/85 tabular-nums">
           SEASON {seasonNumber} COMPLETE → SEASON {seasonNumber + 1}
         </span>
         <span className="min-w-0 truncate rounded-sm bg-canvas/85 px-2 py-1 text-[10px] font-bold text-slate-300">
