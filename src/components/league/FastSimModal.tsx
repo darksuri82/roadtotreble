@@ -22,7 +22,6 @@ import {
   getDomesticCupTrophyVariant,
   PixelTrophySvg,
 } from '../common/PixelTrophySvg';
-import { CupChampionModal } from './CupChampionModal';
 
 export type FastSimMode = 'unified' | 'to_transfer' | 'to_season_end';
 
@@ -76,15 +75,16 @@ function FastSimModalInner({
   onPausedForTransfer?: () => void;
   onOpenCupPreview?: () => void;
 }) {
-  useBodyScrollLock(true);
   const {
     state,
+    activeBlockingModal,
     simulateSingleMatchInstant,
     simulateOneFastRound,
     simulateToNextTransfer,
     skipToSeasonEnd,
-    markCupCelebrated,
   } = useGame();
+  const suppressedByModal = activeBlockingModal !== null;
+  useBodyScrollLock(!suppressedByModal);
 
   const season = state.season;
 
@@ -163,6 +163,7 @@ function FastSimModalInner({
   const hasLiveHalftime = Boolean(season?.liveHalftime);
 
   const blockedByPopup =
+    suppressedByModal ||
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
     hasPendingAwakening ||
@@ -222,7 +223,7 @@ function FastSimModalInner({
     simulateOneFastRound,
   ]);
 
-  if (!season) return null;
+  if (!season || suppressedByModal) return null;
 
   const { startRound, startRank, targetRound, hasUpcomingTransfer } = sessionSnap;
   const rankDelta = startRank - currentRank; // positive => climbed up
@@ -306,18 +307,6 @@ function FastSimModalInner({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      {uncelebratedCupWin && season.cup && (
-        <CupChampionModal
-          cup={season.cup}
-          leagueId={season.leagueId}
-          userClub={state.userClub}
-          managerName={state.manager.name}
-          managerAvatar={state.manager.avatar}
-          clubsById={clubsById}
-          onClose={markCupCelebrated}
-        />
-      )}
-
       <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden">
         {/* Header */}
         <div className="modal-header shrink-0 flex-wrap">

@@ -261,15 +261,15 @@ export function SeasonSummary() {
     archiveCurrentSeasonNow,
     enterDynastyOffseason,
     markCupCelebrated,
+    dismissLeagueFinaleBanner,
+    activeBlockingModal,
+    setBlockingModalFlags,
     resetGame,
   } = useGame();
   const [mainTab, setMainTab] = useState<SummaryMainTab>('overview');
   const [rankTab, setRankTab] = useState<AwardRankTab>('goals');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [summaryLeagueId, setSummaryLeagueId] = useState<LeagueId | null>(null);
-  const [showLeagueFinaleBanner, setShowLeagueFinaleBanner] = useState(
-    () => !state.season?.ucl,
-  );
   const [globalCutoffInfo, setGlobalCutoffInfo] = useState<{
     cutoffScore: number | null;
     totalCount: number;
@@ -773,62 +773,48 @@ export function SeasonSummary() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
       {isStoryMode && <StorySummaryCard />}
-      {/* Domestic Cup Victory Pixel Trophy Celebration (fires sequentially after any pending Awakening/Premonition alert) */}
-      {(season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
-        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
-        season.cup?.completed &&
-        wonCup &&
-        !season.cupChampionCelebrated && (
-          <CupChampionModal
-            cup={season.cup}
-            leagueId={season.leagueId}
-            userClub={state.userClub}
-            managerName={state.manager.name}
-            managerAvatar={state.manager.avatar}
-            clubsById={clubsById}
-            onClose={markCupCelebrated}
-          />
-        )}
+      {/* Domestic Cup Victory Pixel Trophy Celebration (gated by single active blocking modal queue) */}
+      {activeBlockingModal === 'cup_champion' && season.cup && (
+        <CupChampionModal
+          key={`summary-cup-champion-${season.seasonNumber ?? 1}-${season.leagueId}`}
+          cup={season.cup}
+          leagueId={season.leagueId}
+          userClub={state.userClub}
+          managerName={state.manager.name}
+          managerAvatar={state.manager.avatar}
+          clubsById={clubsById}
+          onClose={markCupCelebrated}
+        />
+      )}
 
-      {/* Regular League Final Round Result Popup Banner (shows when awakening/premonition & cup celebration are not blocking) */}
-      {(season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
-        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
-        showLeagueFinaleBanner &&
-        !(
-          season.cup?.completed &&
-          wonCup &&
-          !season.cupChampionCelebrated
-        ) &&
-        userRow && (
-          <LeagueFinaleBannerModal
-            leagueId={season.leagueId}
-            leagueName={league.koreanName}
-            totalRounds={season.totalRounds}
-            totalTeams={season.standings.length}
-            uclSpots={league.uclSpots}
-            relegationSpots={league.relegationSpots}
-            userClub={state.userClub}
-            userStanding={userRow}
-            finalRank={finalRank}
-            canEnterUcl={canStartUcl}
-            storyNoUclReason={storyNoUclReason}
-            onEnterUcl={enterUclMode}
-            onClose={() => setShowLeagueFinaleBanner(false)}
-          />
-        )}
+      {/* Regular League Final Round Result Popup Banner */}
+      {activeBlockingModal === 'league_finale' && userRow && (
+        <LeagueFinaleBannerModal
+          key={`league-finale-${season.seasonNumber ?? 1}-${season.leagueId}`}
+          leagueId={season.leagueId}
+          leagueName={league.koreanName}
+          totalRounds={season.totalRounds}
+          totalTeams={season.standings.length}
+          uclSpots={league.uclSpots}
+          relegationSpots={league.relegationSpots}
+          userClub={state.userClub}
+          userStanding={userRow}
+          finalRank={finalRank}
+          canEnterUcl={canStartUcl}
+          storyNoUclReason={storyNoUclReason}
+          onEnterUcl={enterUclMode}
+          onClose={() => {
+            dismissLeagueFinaleBanner();
+            setBlockingModalFlags({ leagueFinaleBannerManualOpen: false });
+          }}
+        />
+      )}
 
-      {/* Global Daily/Weekly Ranking Induction Celebration Modal (sequential after awakening/premonition/cup/league finale modals) */}
-      {!isStoryMode &&
-        (season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
-        (season.pendingPremonitionAlerts?.length ?? 0) === 0 &&
-        globalTop15Celebration &&
-        !(
-          season.cup?.completed &&
-          wonCup &&
-          !season.cupChampionCelebrated
-        ) &&
-        !showLeagueFinaleBanner && (
+      {/* Global Daily/Weekly Ranking Induction Celebration Modal */}
+      {activeBlockingModal === 'global_top15_celebration' &&
+        globalTop15Celebration && (
           <GlobalTop15CelebrationModal
+            key={`global-top15-${globalTop15Celebration.rank}`}
             payload={globalTop15Celebration}
             onViewRankings={() => {
               dismissGlobalTop15Celebration();
@@ -866,7 +852,9 @@ export function SeasonSummary() {
               )}
               <button
                 type="button"
-                onClick={() => setShowLeagueFinaleBanner(true)}
+                onClick={() =>
+                  setBlockingModalFlags({ leagueFinaleBannerManualOpen: true })
+                }
                 className="btn-ghost min-h-7 px-2 text-[11px] hover:border-emerald-400/50 hover:text-emerald-300"
               >
                 정규리그 결과 배너 보기
@@ -1151,11 +1139,7 @@ export function SeasonSummary() {
                   epilogueBetrayals: dynEntry.epilogueBetrayals,
                 }}
                 fallbackAvatar={state.manager.avatar}
-                autoOpenEpilogue={
-                  !globalTop15Celebration &&
-                  (season.pendingAwakeningAlerts?.length ?? 0) === 0 &&
-                  !(season.cup?.completed && wonCup && !season.cupChampionCelebrated)
-                }
+                autoOpenEpilogue={activeBlockingModal === null}
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1.5">
                     {submitRes?.ok && submitRes.entered && submitRes.rank && (

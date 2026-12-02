@@ -12,14 +12,39 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.8.1';
+export const CURRENT_APP_VERSION = 'v11.8.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.8.2',
+    codename: '전역 단일 모달 게이트 — 동시 팝업 겹침 · 이중 딤 · 1프레임 깜빡임 근본 수정',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '1경기 스킵 또는 경기 종료 직후 경기 결과·컵 우승·포텐 각성·부상 교체·감독 인터뷰·이적시장 등 2개 이상의 팝업 조건이 동시에 충족될 때 등장 애니메이션과 어두운 배경 딤이 겹쳐 깜빡이던 버그를 근본적으로 수정했습니다. 이제 싱글 리그·UCL·시즌 결산·멀티리그 전 구간에서 자동 이벤트 팝업이 절대 겹치지 않고 정해진 우선순위대로 1개씩 깔끔하게 순차 등장합니다.',
+    sections: [
+      {
+        category: '1. 전역 단일 모달 게이트 (`blockingModalGate.ts`, `GameContext.tsx`, `App.tsx`)',
+        items: [
+          '**단일 순수 판정 함수 (`resolveActiveBlockingModal`)**: `App.tsx`의 전역 모달과 `SeasonDashboard` · `UclDashboard` · `SeasonSummary`의 로컬 결과·축하 모달을 하나의 동기 게이트로 통합해, 1경기 스킵 커밋 직후 첫 렌더 프레임부터 최상위 모달 단 1개만 마운트되도록 정비했습니다.',
+          '**동기 전환 플래그**: 정규리그 피날레 배너(`pendingLeagueFinaleBanner`), UCL 36팀 순위표 자동 팝업(`lpStandingsNoticePending`), UCL 마일스톤(`pendingMilestoneStage`)을 리듀서에서 동기 마킹해 `useEffect` 1프레임 지연으로 하위 모달이 먼저 깜빡이던 레이스 컨디션을 제거했습니다.',
+        ],
+      },
+      {
+        category: '2. 단일 순차 우선순위 통일 & 이중 딤 제거',
+        items: [
+          '**공통 노출 순서**: 라이브 스코어보드/멀티캐스트 재생 중 대기 → ① 경기 직후 결과 요약(1경기 스킵·컵 우승·정규리그 피날레·UCL 36팀 순위표/마일스톤) → ② FFP 개막 공지 → ③ 포텐 각성 → 잠재력 꿈틀 → ④ 부상 교체 → ⑤ 감독 인터뷰·구단 경영 → ⑥ 전술 파훼 경고 → ⑦ 수석 코치 선임 → ⑧ 이적시장 → ⑨ 자동진행·스킵 재개 선택 순으로 1개씩 순차 진행됩니다.',
+          '**이중 백드롭·잔상 제거**: 하위 모달과 일시정지 중인 고속 스킵(`FastSimModal`·`UclLeaguePhaseFastSimModal`) 백드롭을 조건부 미마운트 처리하고 모달별 고유 `key`를 부여해 180ms 등장 애니메이션과 스크롤 잠금(`useBodyScrollLock`)이 매 전환마다 깔끔하게 동작합니다.',
+          '**자식 모달 보존 & 멀티리그 정합화**: 선수 상세(`PlayerDetailModal`)·경기 상세(`MatchDetailModal`) 등 팝업 내부 클릭으로 여는 자식 모달은 부모 위에서 정상 유지되며, 멀티리그 `MpLeagueDashboard` 오버레이 큐(`resolveMpActiveOverlayModal`)도 동일 우선순위와 고유 `key`로 통일했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.8.1',
     codename: '색감 복원 — 다크 네이비 스포츠 대시보드 톤 & 포인트 컬러 (1-A 구조 유지)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       'v11.8.0에서 정리한 플랫 헤더·제목 위계·각진 곡률·통일된 팝업 프레임·모션·모바일 레이아웃은 그대로 두고, 색감만 이전의 깊은 다크 네이비 톤으로 되돌렸습니다. 무채색으로 가라앉았던 에메랄드 그린·스카이 블루·골드 포인트와 챔피언스리그 딥 네이비, 순위표 존 색, 뉴스·커뮤 탭, 트로피함 버튼 색을 다시 또렷하게 살렸습니다. 게임 규칙·밸런스·저장 데이터는 변경 없습니다.',
     sections: [

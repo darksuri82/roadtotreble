@@ -35,6 +35,7 @@ function GameRouter() {
     dreamMatchOpen,
     multiplayerOpen,
     soloTickerPlaying,
+    activeBlockingModal,
     swapSquadPositions,
     resolveManagerEvent,
     dismissManagerEventResolution,
@@ -59,85 +60,48 @@ function GameRouter() {
     !soloTickerPlaying &&
     !state.season?.liveHalftime &&
     (state.phase === 'season' || state.phase === 'ucl');
-  const canShowAwakeningPhase =
-    !dreamMatchOpen &&
-    !multiplayerOpen &&
-    !soloTickerPlaying &&
-    !state.season?.liveHalftime &&
-    (state.phase === 'season' ||
-      state.phase === 'ucl' ||
-      state.phase === 'season_end');
-  const isTransferOpen = Boolean(state.season?.transferMarket.isOpen);
+
+  const injuryReturnToasts =
+    isPlayableSeason ? (state.season?.injuryReturnToasts ?? []) : [];
+
+  // Single Active Blocking Modal Gate (resolved synchronously via resolveActiveBlockingModal in GameContext)
+  // Priority: 1) Match/Trophy/Finale/UCL -> 2) FFP -> 3) Awakening -> Premonition -> 4) Injury -> 5) Manager Event -> 6) Adaptation -> 7) Staff Coach -> 8) Transfer -> 9) Resume
   const hasPendingFfpNotice = Boolean(
-    isPlayableSeason &&
-      !isTransferOpen &&
-      state.season?.pendingFfpOpeningNotice &&
+    activeBlockingModal === 'ffp_opening_notice' &&
       state.season?.budgetState &&
       state.season.budgetState.ffpTier >= 1,
   );
-  // Awakening pops IMMEDIATELY after the match in which it occurred (even before transfer/coach/injury modals or on season_end)
   const pendingAwakeningAlert =
-    canShowAwakeningPhase && !hasPendingFfpNotice
+    activeBlockingModal === 'awakening_celebration'
       ? (state.season?.pendingAwakeningAlerts?.[0] ?? null)
       : null;
-  // v10.3.0: Premonition pops right after awakening (1-time concise notification, never overlapping)
   const pendingPremonitionAlert =
-    canShowAwakeningPhase && !hasPendingFfpNotice && !pendingAwakeningAlert
+    activeBlockingModal === 'awakening_premonition' && !pendingAwakeningAlert
       ? (state.season?.pendingPremonitionAlerts?.[0] ?? null)
       : null;
-  // Mid-season Staff Coach fires alongside Window 2 (19R / 17R) — MUST NOT be blocked by isTransferOpen,
-  // because SeasonDashboard & UclDashboard intentionally hold TransferMarketModal until StaffCoach is resolved!
+  const pendingInjuryAlerts =
+    activeBlockingModal === 'injury_alert' && !pendingAwakeningAlert
+      ? (state.season?.pendingInjuryAlerts ?? [])
+      : [];
+  const activeManagerEvent =
+    activeBlockingModal === 'manager_event'
+      ? (state.season?.managerEvents?.activeEvent ?? null)
+      : null;
+  const lastManagerResolution =
+    activeBlockingModal === 'manager_event'
+      ? (state.season?.managerEvents?.lastResolution ?? null)
+      : null;
+  const pendingAdaptationAlert =
+    activeBlockingModal === 'tactical_adaptation'
+      ? (state.season?.tacticalAdaptation?.pendingAlert ?? null)
+      : null;
   const hasPendingStaffCoach = Boolean(
-    isPlayableSeason &&
-      !hasPendingFfpNotice &&
+    activeBlockingModal === 'staff_coach_hire' &&
       !pendingAwakeningAlert &&
       !pendingPremonitionAlert &&
       state.season?.staffCoach?.pendingSelection &&
       state.season.staffCoach.offeredCoachIds.length > 0,
   );
-  const pendingInjuryAlerts =
-    isPlayableSeason &&
-    !hasPendingFfpNotice &&
-    !pendingAwakeningAlert &&
-    !pendingPremonitionAlert &&
-    !hasPendingStaffCoach &&
-    !isTransferOpen
-      ? (state.season?.pendingInjuryAlerts ?? [])
-      : [];
-  const injuryReturnToasts =
-    isPlayableSeason ? (state.season?.injuryReturnToasts ?? []) : [];
-  const pendingAdaptationAlert =
-    isPlayableSeason &&
-    !hasPendingFfpNotice &&
-    !pendingAwakeningAlert &&
-    !pendingPremonitionAlert &&
-    !hasPendingStaffCoach &&
-    !isTransferOpen &&
-    pendingInjuryAlerts.length === 0
-      ? (state.season?.tacticalAdaptation?.pendingAlert ?? null)
-      : null;
-  const activeManagerEvent =
-    isPlayableSeason &&
-    !hasPendingFfpNotice &&
-    !pendingAwakeningAlert &&
-    !pendingPremonitionAlert &&
-    !hasPendingStaffCoach &&
-    !isTransferOpen &&
-    pendingInjuryAlerts.length === 0 &&
-    !pendingAdaptationAlert
-      ? (state.season?.managerEvents?.activeEvent ?? null)
-      : null;
-  const lastManagerResolution =
-    isPlayableSeason &&
-    !hasPendingFfpNotice &&
-    !pendingAwakeningAlert &&
-    !pendingPremonitionAlert &&
-    !hasPendingStaffCoach &&
-    !isTransferOpen &&
-    pendingInjuryAlerts.length === 0 &&
-    !pendingAdaptationAlert
-      ? (state.season?.managerEvents?.lastResolution ?? null)
-      : null;
 
   return (
     <div className="min-h-dvh w-full max-w-full overflow-x-clip flex flex-col">
@@ -171,6 +135,7 @@ function GameRouter() {
       />
       {hasPendingFfpNotice && state.season?.budgetState && (
         <FfpOpeningNoticeModal
+          key={`ffp-${state.season.seasonNumber ?? 1}-${state.season.leagueId}`}
           budgetState={state.season.budgetState}
           managerAvatar={state.manager.avatar}
           managerName={state.manager.name}
@@ -178,40 +143,50 @@ function GameRouter() {
           onDismiss={dismissFfpOpeningNotice}
         />
       )}
-      {hasPendingStaffCoach && state.season?.staffCoach && (
-        <StaffCoachHireModal
-          offeredCoachIds={state.season.staffCoach.offeredCoachIds}
-          activeTactic={activeTactic}
-          onHire={hireStaffCoach}
-          onSkip={skipStaffCoach}
-        />
-      )}
-      <InjuryAlertModal
-        alerts={pendingInjuryAlerts}
-        formation={state.formation}
-        starters={state.starters}
-        bench={state.bench}
-        chemistry={chemistry}
-        ratings={ratings}
-        managerTraitId={state.manager.traitId}
-        conditionMap={state.season?.playerConditions}
-        onSwapSlots={swapSquadPositions}
-        onConfirmClose={dismissInjuryAlerts}
-      />
       {pendingAwakeningAlert && (
         <AwakeningCelebrationModal
+          key={`awakening-${pendingAwakeningAlert.playerId}-${pendingAwakeningAlert.round}`}
           alert={pendingAwakeningAlert}
           onDismiss={dismissAwakeningAlert}
         />
       )}
       {pendingPremonitionAlert && (
         <AwakeningPremonitionModal
+          key={`premonition-${pendingPremonitionAlert.playerId}-${pendingPremonitionAlert.round}`}
           alert={pendingPremonitionAlert}
           onDismiss={dismissPremonitionAlert}
         />
       )}
+      {pendingInjuryAlerts.length > 0 && (
+        <InjuryAlertModal
+          key={`injury-${pendingInjuryAlerts.map((a) => a.playerId).join(',')}`}
+          alerts={pendingInjuryAlerts}
+          formation={state.formation}
+          starters={state.starters}
+          bench={state.bench}
+          chemistry={chemistry}
+          ratings={ratings}
+          managerTraitId={state.manager.traitId}
+          conditionMap={state.season?.playerConditions}
+          onSwapSlots={swapSquadPositions}
+          onConfirmClose={dismissInjuryAlerts}
+        />
+      )}
+      {(activeManagerEvent || lastManagerResolution) && (
+        <ManagerEventModal
+          key={`event-${activeManagerEvent ? activeManagerEvent.templateId : `res:${lastManagerResolution?.eventTitle ?? 'done'}`}`}
+          activeEvent={activeManagerEvent}
+          lastResolution={lastManagerResolution}
+          managerAvatar={state.manager.avatar}
+          managerName={state.manager.name}
+          userClub={state.userClub}
+          onSelectChoice={resolveManagerEvent}
+          onDismissResolution={dismissManagerEventResolution}
+        />
+      )}
       {pendingAdaptationAlert && (
         <TacticalAdaptationModal
+          key={`adaptation-${pendingAdaptationAlert.id}`}
           alert={pendingAdaptationAlert}
           managerAvatar={state.manager.avatar}
           managerName={state.manager.name}
@@ -224,15 +199,15 @@ function GameRouter() {
           }}
         />
       )}
-      <ManagerEventModal
-        activeEvent={activeManagerEvent}
-        lastResolution={lastManagerResolution}
-        managerAvatar={state.manager.avatar}
-        managerName={state.manager.name}
-        userClub={state.userClub}
-        onSelectChoice={resolveManagerEvent}
-        onDismissResolution={dismissManagerEventResolution}
-      />
+      {hasPendingStaffCoach && state.season?.staffCoach && (
+        <StaffCoachHireModal
+          key={`staff-coach-${state.season.staffCoach.offeredCoachIds.join(',')}`}
+          offeredCoachIds={state.season.staffCoach.offeredCoachIds}
+          activeTactic={activeTactic}
+          onHire={hireStaffCoach}
+          onSkip={skipStaffCoach}
+        />
+      )}
     </div>
   );
 }

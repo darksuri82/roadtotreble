@@ -78,6 +78,11 @@ import {
   enforceGlobalPlayerUniqueness,
 } from '../engine/globalPlayerUniqueness';
 import {
+  resolveActiveBlockingModal,
+  type ActiveBlockingModalKey,
+  type BlockingModalLocalFlags,
+} from '../engine/blockingModalGate';
+import {
   ACTIVE_PLAYERS,
   buildAiClubRoster,
   buildAiClubSquad16,
@@ -2211,6 +2216,9 @@ type GameAction =
   | { type: 'DISMISS_PREMONITION_ALERT' }
   | { type: 'TOGGLE_FOCUSED_DEVELOPMENT_PLAYER'; payload: { playerId: string } }
   | { type: 'MARK_CUP_CELEBRATED' }
+  | { type: 'DISMISS_LEAGUE_FINALE_BANNER' }
+  | { type: 'DISMISS_UCL_LP_STANDINGS_NOTICE' }
+  | { type: 'DISMISS_UCL_MILESTONE'; payload?: { keepChampion?: boolean } }
   | { type: 'ENTER_UCL_MODE' }
   | { type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }
   | { type: 'SIMULATE_UCL_PLAYOFF_BYE' }
@@ -7892,6 +7900,49 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'DISMISS_LEAGUE_FINALE_BANNER': {
+      if (!state.season?.pendingLeagueFinaleBanner) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          pendingLeagueFinaleBanner: false,
+        },
+      };
+    }
+
+    case 'DISMISS_UCL_LP_STANDINGS_NOTICE': {
+      if (!state.season?.ucl?.lpStandingsNoticePending) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          ucl: {
+            ...state.season.ucl,
+            lpStandingsNoticePending: false,
+          },
+        },
+      };
+    }
+
+    case 'DISMISS_UCL_MILESTONE': {
+      const currentMs = state.season?.ucl?.pendingMilestoneStage ?? null;
+      if (!state.season?.ucl || !currentMs) return state;
+      if (action.payload?.keepChampion && currentMs === 'champion') {
+        return state;
+      }
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          ucl: {
+            ...state.season.ucl,
+            pendingMilestoneStage: null,
+          },
+        },
+      };
+    }
+
     case 'SIMULATE_UCL_LEAGUE_PHASE_TO_END': {
       if (state.phase !== 'ucl' || !state.season || !state.season.ucl) {
         return state;
@@ -9517,6 +9568,78 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
   }
 }
 
+function attachPostMatchModalNotices(
+  prev: GameState,
+  next: GameState,
+): GameState {
+  if (!next.season) return next;
+  let season = next.season;
+  let seasonChanged = false;
+
+  if (
+    prev.phase === 'season' &&
+    next.phase === 'season_end' &&
+    !season.pendingLeagueFinaleBanner
+  ) {
+    season = { ...season, pendingLeagueFinaleBanner: true };
+    seasonChanged = true;
+  } else if (
+    season.pendingLeagueFinaleBanner &&
+    (next.phase !== 'season_end' ||
+      (!prev.season?.ucl && Boolean(season.ucl)))
+  ) {
+    season = { ...season, pendingLeagueFinaleBanner: false };
+    seasonChanged = true;
+  }
+
+  const prevUcl = prev.season?.ucl;
+  const nextUcl = season.ucl;
+  if (prevUcl && nextUcl) {
+    let updatedUcl = nextUcl;
+    let uclChanged = false;
+
+    if (
+      prevUcl.leaguePhaseRound < 8 &&
+      nextUcl.leaguePhaseRound >= 8 &&
+      !nextUcl.isDirectR16 &&
+      !nextUcl.completed &&
+      !updatedUcl.lpStandingsNoticePending
+    ) {
+      updatedUcl = { ...updatedUcl, lpStandingsNoticePending: true };
+      uclChanged = true;
+    }
+
+    if (prevUcl.stage !== nextUcl.stage && !nextUcl.userEliminatedAt) {
+      let nextMs: NonNullable<typeof updatedUcl.pendingMilestoneStage> | null =
+        null;
+      if (
+        nextUcl.stage === 'r16' ||
+        nextUcl.stage === 'qf' ||
+        nextUcl.stage === 'sf' ||
+        nextUcl.stage === 'final'
+      ) {
+        nextMs = nextUcl.stage;
+      } else if (
+        nextUcl.stage === 'completed' &&
+        nextUcl.championTeamId === USER_CLUB_ID
+      ) {
+        nextMs = 'champion';
+      }
+      if (nextMs && updatedUcl.pendingMilestoneStage !== nextMs) {
+        updatedUcl = { ...updatedUcl, pendingMilestoneStage: nextMs };
+        uclChanged = true;
+      }
+    }
+
+    if (uclChanged) {
+      season = { ...season, ucl: updatedUcl };
+      seasonChanged = true;
+    }
+  }
+
+  return seasonChanged ? { ...next, season } : next;
+}
+
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
   // v11.5.0: world-wide "one player id = one club" invariant after any roster-changing action
@@ -9540,6 +9663,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
   }
+  next = attachPostMatchModalNotices(state, next);
   if (
     !next.season ||
     next.season.liveHalftime ||
@@ -10951,6 +11075,9 @@ interface GameContextValue {
   multiplayerOpen: boolean;
   soloTickerPlaying: boolean;
   setSoloTickerPlaying: (playing: boolean) => void;
+  activeBlockingModal: ActiveBlockingModalKey | null;
+  blockingModalFlags: BlockingModalLocalFlags;
+  setBlockingModalFlags: (patch: Partial<BlockingModalLocalFlags>) => void;
   multiplayerInitialRoomCode: string | null;
   openMultiplayer: (roomCode?: string | null) => void;
   closeMultiplayer: () => void;
@@ -11074,6 +11201,9 @@ interface GameContextValue {
   dismissPremonitionAlert: () => void;
   toggleFocusedDevelopmentPlayer: (playerId: string) => void;
   markCupCelebrated: () => void;
+  dismissLeagueFinaleBanner: () => void;
+  dismissUclLpStandingsNotice: () => void;
+  dismissUclMilestone: (keepChampion?: boolean) => void;
   enterUclMode: () => void;
   simulateUclLeaguePhaseToEnd: () => void;
   simulateUclPlayoffBye: () => void;
@@ -11191,6 +11321,60 @@ export function GameProvider({ children }: { children: ReactNode }) {
     Boolean(extractRoomCodeFromUrl()),
   );
   const [soloTickerPlaying, setSoloTickerPlaying] = useState(false);
+  const modalScopeKey = `${state.phase}:${state.dynasty?.dynastyRunId ?? 'solo'}:${state.season?.seasonNumber ?? 0}:${state.season?.leagueId ?? 'none'}`;
+  const [scopedModalFlags, setScopedModalFlags] = useState<{
+    scopeKey: string;
+    flags: BlockingModalLocalFlags;
+  }>(() => ({ scopeKey: modalScopeKey, flags: {} }));
+
+  const setBlockingModalFlags = useCallback(
+    (patch: Partial<BlockingModalLocalFlags>) => {
+      setScopedModalFlags((prev) => {
+        const base = prev.scopeKey === modalScopeKey ? prev.flags : {};
+        let changed = prev.scopeKey !== modalScopeKey;
+        for (const k of Object.keys(patch) as (keyof BlockingModalLocalFlags)[]) {
+          if (base[k] !== patch[k]) {
+            changed = true;
+            break;
+          }
+        }
+        return changed
+          ? { scopeKey: modalScopeKey, flags: { ...base, ...patch } }
+          : prev;
+      });
+    },
+    [modalScopeKey],
+  );
+
+  const resetBlockingModalFlags = useCallback(() => {
+    setScopedModalFlags({ scopeKey: '', flags: {} });
+  }, []);
+
+  const blockingModalFlags = useMemo<BlockingModalLocalFlags>(
+    () =>
+      scopedModalFlags.scopeKey === modalScopeKey ? scopedModalFlags.flags : {},
+    [scopedModalFlags, modalScopeKey],
+  );
+
+  const activeBlockingModal = useMemo<ActiveBlockingModalKey | null>(
+    () =>
+      resolveActiveBlockingModal(state, {
+        ...blockingModalFlags,
+        dreamMatchOpen,
+        multiplayerOpen,
+        soloTickerPlaying,
+        globalTop15CelebrationOpen: Boolean(globalTop15Celebration),
+      }),
+    [
+      state,
+      blockingModalFlags,
+      dreamMatchOpen,
+      multiplayerOpen,
+      soloTickerPlaying,
+      globalTop15Celebration,
+    ],
+  );
+
   const [recentUnlocks, setRecentUnlocks] = useState<string[]>([]);
 
   const latestStateRef = useRef<GameState>(state);
@@ -11934,6 +12118,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       multiplayerOpen,
       soloTickerPlaying,
       setSoloTickerPlaying,
+      activeBlockingModal,
+      blockingModalFlags,
+      setBlockingModalFlags,
       multiplayerInitialRoomCode,
       openMultiplayer,
       closeMultiplayer,
@@ -11942,7 +12129,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       dismissUnlockToast,
       removeHallOfFameEntry,
       archiveCurrentSeasonNow,
-      startNewCareer: () => dispatch({ type: 'START_NEW_CAREER' }),
+      startNewCareer: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'START_NEW_CAREER' });
+      },
       proceedToManagerRoulette: () =>
         dispatch({ type: 'PROCEED_TO_MANAGER_ROULETTE' }),
       backToClubSetup: () => dispatch({ type: 'BACK_TO_CLUB_SETUP' }),
@@ -11973,8 +12163,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       autoCompleteDraft: () => dispatch({ type: 'AUTO_COMPLETE_DRAFT' }),
       swapSquadPositions: (from, to) =>
         dispatch({ type: 'SWAP_SQUAD_POSITIONS', payload: { from, to } }),
-      selectLeague: (leagueId) =>
-        dispatch({ type: 'SELECT_LEAGUE', payload: { leagueId } }),
+      selectLeague: (leagueId) => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'SELECT_LEAGUE', payload: { leagueId } });
+      },
       setNextMatchTactic: (tactic) =>
         dispatch({ type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
@@ -12052,15 +12244,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
           payload: { playerId },
         }),
       markCupCelebrated: () => dispatch({ type: 'MARK_CUP_CELEBRATED' }),
-      enterUclMode: () => dispatch({ type: 'ENTER_UCL_MODE' }),
+      dismissLeagueFinaleBanner: () =>
+        dispatch({ type: 'DISMISS_LEAGUE_FINALE_BANNER' }),
+      dismissUclLpStandingsNotice: () =>
+        dispatch({ type: 'DISMISS_UCL_LP_STANDINGS_NOTICE' }),
+      dismissUclMilestone: (keepChampion) =>
+        dispatch({
+          type: 'DISMISS_UCL_MILESTONE',
+          ...(keepChampion ? { payload: { keepChampion } } : {}),
+        }),
+      enterUclMode: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'ENTER_UCL_MODE' });
+      },
       simulateUclLeaguePhaseToEnd: () =>
         dispatch({ type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }),
       simulateUclPlayoffBye: () =>
         dispatch({ type: 'SIMULATE_UCL_PLAYOFF_BYE' }),
       simulateUclToEnd: () => dispatch({ type: 'SIMULATE_UCL_TO_END' }),
-      skipUclToFinalSummary: () =>
-        dispatch({ type: 'SKIP_UCL_TO_FINAL_SUMMARY' }),
-      finishUclToSummary: () => dispatch({ type: 'FINISH_UCL_TO_SUMMARY' }),
+      skipUclToFinalSummary: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'SKIP_UCL_TO_FINAL_SUMMARY' });
+      },
+      finishUclToSummary: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'FINISH_UCL_TO_SUMMARY' });
+      },
       resolveManagerEvent: (choiceId) =>
         dispatch({ type: 'RESOLVE_MANAGER_EVENT', payload: { choiceId } }),
       dismissManagerEventResolution: () =>
@@ -12081,6 +12290,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           payload: id ? { id } : undefined,
         }),
       resetGame: () => {
+        resetBlockingModalFlags();
         setGlobalTop15Celebration(null);
         setLastGlobalSubmitResult(null);
         dispatch({ type: 'RESET_GAME' });
@@ -12096,7 +12306,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       resumeStorySave,
       exitStoryToTitle,
       abandonStorySave,
-      enterDynastyOffseason: () => dispatch({ type: 'ENTER_DYNASTY_OFFSEASON' }),
+      enterDynastyOffseason: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'ENTER_DYNASTY_OFFSEASON' });
+      },
       offseasonSetStep: (step) =>
         dispatch({ type: 'OFFSEASON_SET_STEP', payload: { step } }),
       offseasonDecideClassic: (playerId, decision) =>
@@ -12160,8 +12373,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'OFFSEASON_RESOLVE_HIJACK', payload: { matchBid } }),
       offseasonEmergencyFill: () =>
         dispatch({ type: 'OFFSEASON_EMERGENCY_FILL' }),
-      startNextDynastySeason: () =>
-        dispatch({ type: 'START_NEXT_DYNASTY_SEASON' }),
+      startNextDynastySeason: () => {
+        resetBlockingModalFlags();
+        dispatch({ type: 'START_NEXT_DYNASTY_SEASON' });
+      },
       transferResolveHijack: (matchBid) =>
         dispatch({ type: 'TRANSFER_RESOLVE_HIJACK', payload: { matchBid } }),
       markNewsRead: () => dispatch({ type: 'MARK_NEWS_READ' }),
@@ -12194,6 +12409,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       removeDynastyArchiveEntry,
       multiplayerOpen,
       soloTickerPlaying,
+      activeBlockingModal,
+      blockingModalFlags,
+      setBlockingModalFlags,
+      resetBlockingModalFlags,
       multiplayerInitialRoomCode,
       openMultiplayer,
       closeMultiplayer,

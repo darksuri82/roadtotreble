@@ -667,6 +667,8 @@ export interface SeasonState {
   seasonTurnoverCount?: number;
   /** v11.4.0: Core/original players who departed this season (for severe fan-exodus ticket penalty & news) */
   departedCorePlayers?: import('./dynasty').DepartedCorePlayerRecord[];
+  /** v11.8.2: Synchronously flagged when regular season completes to season_end (prevents 1-frame modal overlap) */
+  pendingLeagueFinaleBanner?: boolean;
 }
 
 export interface SeasonStoryInjuryLogEntry {

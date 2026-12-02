@@ -5,6 +5,23 @@
 
 ---
 
+## v11.8.2 — 전역 단일 모달 게이트 (동시 팝업 겹침 · 이중 딤 · 1프레임 깜빡임 근본 수정)
+
+- **1. 전역 '단일 모달 게이트(Single Active Modal Gate)' 구축 (`src/engine/blockingModalGate.ts`, `GameContext.tsx`, `App.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `SeasonSummary.tsx`)**:
+  - 단일 순수 판정 함수 `resolveActiveBlockingModal(state, flags)`를 신설하고 `GameContext`에 위상 스코프 동기 상태(`blockingModalFlags` · `activeBlockingModal`)를 통합해, 1경기 스킵·경기 종료 커밋과 같은 렌더 프레임에서부터 최상위 블로킹 모달 단 1개만 마운트되도록 개편.
+  - 기존 `useEffect(..., setTimeout 0)`로 1프레임 늦게 열리던 정규리그 피날레 배너(`pendingLeagueFinaleBanner`), UCL 36팀 순위표 자동 팝업(`lpStandingsNoticePending`), UCL 마일스톤(`pendingMilestoneStage`)을 `gameReducer`의 `attachPostMatchModalNotices`에서 동기 마킹해 하위 모달의 1프레임 선등장 깜빡임을 원천 차단.
+- **2. 단일 순차 우선순위 통일 & 멀티리그 정합화 (`MpLeagueDashboard.tsx`, `FastSimModal.tsx`, `UclLeaguePhaseFastSimModal.tsx`)**:
+  - 라이브 스코어보드/멀티캐스트 재생 중(`soloTickerPlaying`)·2D 중계(`liveHalftime`) 대기 → ① 경기 직후 결과 요약(리그/UCL 1경기 스킵 결과 · 컵 우승 · 정규리그 피날레 · UCL 36팀 순위표/마일스톤) → ② FFP 개막 감사 공지 → ③ 포텐 각성 → 잠재력 꿈틀 → ④ 부상 교체 → ⑤ 감독 인터뷰·구단 경영 → ⑥ 전술 파훼 경고 → ⑦ 수석 코치 선임 → ⑧ 이적시장 → ⑨ 자동진행·스킵 재개 선택 순으로 1개씩 순차 노출.
+  - `FastSimModal` 내부의 중복 `<CupChampionModal />`을 제거하고, 고속 스킵 진행 중 인터럽트 이벤트 발생 시 `FastSimModal` / `UclLeaguePhaseFastSimModal` 백드롭을 조건부 미마운트(`return null`) + `useBodyScrollLock(!suppressedByModal)`로 전환해 이중 딤(Double Backdrop)을 원천 제거.
+  - 멀티리그 `MpLeagueDashboard`도 공용 `resolveMpActiveOverlayModal` 단일 큐와 1프레임 래치 홀드(`cupPending`/`lpPending`/`milestonePending`), 고유 `key`로 정비.
+- **3. 조건부 미마운트 · 고유 `key` · 자식 모달 보존 & 회귀 테스트 (`v1182SingleModalGate.test.ts`)**:
+  - `App.tsx`의 `InjuryAlertModal`·`ManagerEventModal`을 조건부 마운트로 전환하고 전 블로킹 모달에 고유 `key`를 부여해 180ms 등장 모션이 매 전환마다 깔끔하게 재생되도록 마감.
+  - UCL 1경기 스킵 모달의 `[상세 기록 보기]`가 부모 모달을 유지한 채 `MatchDetailModal`을 자식 모달로 열도록 정비해 대기 중 이벤트 모달이 상세 창 위로 덮이지 않도록 보호.
+  - 동시 다발(1경기 스킵 + 컵 우승 + FFP + 각성 2인 + 꿈틀 + 부상 + 인터뷰 + 전술 파훼 + 수석 코치 + 이적시장 + 재개 팝업), UCL/결산/FastSim/이적 탭 비데드락, 멀티리그 큐를 검증하는 회귀 단위 테스트 `src/__tests__/v1182SingleModalGate.test.ts` (6 cases) 추가.
+- **4. 문서·팝업 동기화**: `patchNotes.ts` `v11.8.2`, `WhatsNewModal` 최근 5개 롤링(`v11.7.1 ~ v11.8.2`, `v1170` 탭 자동 정리), `PROJECT_HANDOFF.md` 갱신. 직전 기준 커밋 해시 `7eff78d` (`v11.8.1`).
+
+---
+
 ## v11.8.1 — 색감 복원: 다크 네이비 스포츠 대시보드 톤 & 포인트 컬러 (1-A 구조 100% 유지)
 
 > 색상 전용 패치입니다. v11.8.0(1-A)의 플랫 헤더·타이포 위계·각진 곡률·모달 프레임 규격·마이크로 모션·모바일 레이아웃은 그대로이며, `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 수정하지 않았습니다.

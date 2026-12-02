@@ -21,6 +21,7 @@ import {
   MANAGER_TRAITS,
 } from '../../../data/managerTraits';
 import { MAX_FOCUSED_DEVELOPMENT_PLAYERS } from '../../../engine/awakeningEngine';
+import { resolveMpActiveOverlayModal } from '../../../engine/blockingModalGate';
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
@@ -981,12 +982,6 @@ export function MpLeagueDashboard({
       : null;
   const canTriggerCupChampion = Boolean(
     popupsAllowed &&
-      !visibleFfpNotice &&
-      !visibleAwakeningEntry &&
-      !visiblePremonitionEntry &&
-      !showTransfer &&
-      !visibleEvent &&
-      !showResolution &&
       cupChampKey &&
       live.cup?.completed &&
       (live.cup.championTeamId === myClubId || !summaryActive),
@@ -996,24 +991,8 @@ export function MpLeagueDashboard({
   );
   const showCupChampion = Boolean(openCupPopupKey && live.cup?.completed);
 
-  // League season summary popup: ALSO strictly gated behind !tickerPlaying & !showCupChampion!
-  const showSummary =
-    ((summaryActive &&
-      popupsAllowed &&
-      !visibleFfpNotice &&
-      !visibleAwakeningEntry &&
-      !visiblePremonitionEntry &&
-      !showCupChampion &&
-      !cupPending) ||
-      summaryReviewOpen) &&
-    live.summary !== null;
-
   const canTriggerLpTable = Boolean(
     popupsAllowed &&
-      !visibleFfpNotice &&
-      !visibleAwakeningEntry &&
-      !visiblePremonitionEntry &&
-      !showSummary &&
       !showCupChampion &&
       !cupPending &&
       lpKey &&
@@ -1024,10 +1003,6 @@ export function MpLeagueDashboard({
 
   const canTriggerMilestone = Boolean(
     popupsAllowed &&
-      !visibleFfpNotice &&
-      !visibleAwakeningEntry &&
-      !visiblePremonitionEntry &&
-      !showSummary &&
       !showCupChampion &&
       !cupPending &&
       !showLpTable &&
@@ -1039,6 +1014,11 @@ export function MpLeagueDashboard({
     canTriggerMilestone && milestoneKey && !hasMpPopupBeenSeen(milestoneKey),
   );
   const showMilestone = Boolean(openMilestoneKey && uclView && milestone && myHuman);
+
+  // League season summary popup: strictly gated behind activeOverlayModal priority
+  const showSummary =
+    ((summaryActive && popupsAllowed) || summaryReviewOpen) &&
+    live.summary !== null;
 
   const isUclKnockoutConsent = Boolean(
     isUclStage && isUclKnockout && live.ucl && flow.kind === 'consent',
@@ -1059,50 +1039,29 @@ export function MpLeagueDashboard({
   );
 
   // Single sequential overlay queue: guarantees at most ONE overlay modal is visible at any time
-  type ActiveOverlayModal =
-    | 'cast'
-    | 'lp_ticker'
-    | 'ffp_notice'
-    | 'awakening'
-    | 'premonition'
-    | 'cup_champ'
-    | 'summary'
-    | 'lp_table'
-    | 'milestone'
-    | 'event'
-    | 'injury'
-    | 'staff_coach'
-    | 'transfer'
-    | 'adaptation'
-    | 'editor'
-    | 'league_start_consent'
-    | 'ucl_preview'
-    | null;
-
-  const activeOverlayModal: ActiveOverlayModal = (() => {
-    if (live.cast) return 'cast';
-    if (hasPendingUclLpTickerModal) return 'lp_ticker';
-    if (!popupsAllowed) return null;
-    if (visibleFfpNotice) return 'ffp_notice';
-    if (visibleAwakeningEntry) return 'awakening';
-    if (visiblePremonitionEntry) return 'premonition';
-    if (showCupChampion) return 'cup_champ';
-    if (cupPending) return null;
-    if (showSummary) return 'summary';
-    if (showLpTable) return 'lp_table';
-    if (lpPending) return null;
-    if (showMilestone) return 'milestone';
-    if (milestonePending) return null;
-    if (hasPendingEvent) return 'event';
-    if (hasPendingMineInjury) return 'injury';
-    if (hasPendingStaffCoach) return 'staff_coach';
-    if (showTransfer && mine && mySquad && flow.kind === 'transfer') return 'transfer';
-    if (visibleAdaptationEntry) return 'adaptation';
-    if (editorOpen && mySquad && !isUclKnockoutConsent) return 'editor';
-    if (hasPendingLeagueStartConsent) return 'league_start_consent';
-    if (isUclKnockoutConsent && live.ucl) return 'ucl_preview';
-    return null;
-  })();
+  const activeOverlayModal = resolveMpActiveOverlayModal({
+    hasCast: Boolean(live.cast),
+    hasPendingUclLpTickerModal,
+    popupsAllowed,
+    showCupChampion,
+    cupPending,
+    showLpTable,
+    lpPending,
+    showMilestone,
+    milestonePending,
+    hasVisibleFfpNotice: Boolean(visibleFfpNotice),
+    hasVisibleAwakening: Boolean(visibleAwakeningEntry),
+    hasVisiblePremonition: Boolean(visiblePremonitionEntry),
+    hasPendingInjury: hasPendingMineInjury,
+    hasPendingEvent,
+    hasVisibleAdaptation: Boolean(visibleAdaptationEntry),
+    hasPendingStaffCoach,
+    showTransfer: Boolean(showTransfer && mine && mySquad && flow.kind === 'transfer'),
+    showSummary,
+    showEditor: Boolean(editorOpen && mySquad && !isUclKnockoutConsent),
+    hasPendingLeagueStartConsent,
+    showUclPreview: Boolean(isUclKnockoutConsent && live.ucl),
+  });
 
   // Latch domestic cup champion popup strictly once (persisted in localStorage + memory)
   useEffect(() => {
@@ -2433,6 +2392,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'cup_champ' && live.cup && (
         <MpCupChampionPopup
+          key={openCupPopupKey ?? `mp-cup-${live.seasonKey}`}
           cup={live.cup}
           leagueId={live.leagueId}
           clubsById={clubsById}
@@ -2444,6 +2404,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'summary' && live.summary && (
         <MpLeagueSeasonSummary
+          key={`mp-summary-${live.seasonKey}`}
           leagueLabel={LEAGUE_LABEL[live.leagueId]}
           leagueId={live.leagueId}
           summary={live.summary}
@@ -2469,6 +2430,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'event' && mine && myHuman && (
         <ManagerEventModal
+          key={`mp-event-${visibleEvent ? visibleEvent.templateId : (resolutionKey ?? 'res')}`}
           activeEvent={visibleEvent}
           lastResolution={showResolution ? mine.resolution : null}
           managerAvatar={myHuman.avatar}
@@ -2483,6 +2445,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'injury' && mine && mySquad && chemistry && ratings && (
         <InjuryAlertModal
+          key={`mp-injury-${mine.alerts.map((a) => a.playerId).join(',')}`}
           alerts={mine.alerts}
           formation={mySquad.formation}
           starters={mySquad.starters}
@@ -2500,6 +2463,7 @@ export function MpLeagueDashboard({
         mine?.staffCoach &&
         mySquad && (
           <StaffCoachHireModal
+            key={`mp-coach-${mine.staffCoach.offeredCoachIds.join(',')}`}
             offeredCoachIds={mine.staffCoach.offeredCoachIds}
             activeTactic={mySquad.tactic}
             onHire={(coachId) => onHireStaffCoach?.(coachId)}
@@ -2512,6 +2476,7 @@ export function MpLeagueDashboard({
         mySquad &&
         flow.kind === 'transfer' && (
           <MpLeagueTransferModal
+            key={`mp-transfer-${flow.key}`}
             windowIndex={live.transferWindowIndex ?? 1}
             offers={mine.offers}
             offerClubs={mine.offerClubs}
@@ -2545,6 +2510,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'ffp_notice' && mine?.budget && (
         <FfpOpeningNoticeModal
+          key={ffpNoticeKey ?? `mp-ffp-${live.seasonKey}`}
           budgetState={mine.budget}
           managerAvatar={myHuman?.avatar}
           managerName={myHuman?.nickname}
@@ -2555,6 +2521,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'awakening' && visibleAwakeningEntry && (
         <AwakeningCelebrationModal
+          key={visibleAwakeningEntry.seenKey}
           alert={visibleAwakeningEntry.alert}
           onDismiss={handleDismissAwakening}
         />
@@ -2562,6 +2529,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'premonition' && visiblePremonitionEntry && (
         <AwakeningPremonitionModal
+          key={visiblePremonitionEntry.seenKey}
           alert={visiblePremonitionEntry.alert}
           onDismiss={handleDismissPremonition}
         />
@@ -2569,6 +2537,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'adaptation' && visibleAdaptationEntry && (
         <TacticalAdaptationModal
+          key={visibleAdaptationEntry.key}
           alert={visibleAdaptationEntry.alert}
           managerAvatar={myHuman?.avatar}
           managerName={myHuman?.nickname}
@@ -2583,6 +2552,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'lp_table' && uclView && (
         <UclLeaguePhaseStandingsModal
+          key={openLpPopupKey ?? `mp-lp-table-${live.seasonKey}`}
           ucl={uclView.ucl}
           clubsById={uclView.clubsById}
           teamEntryById={uclView.teamEntryById}
@@ -2592,6 +2562,7 @@ export function MpLeagueDashboard({
 
       {activeOverlayModal === 'milestone' && uclView && milestone && myHuman && (
         <UclMilestoneModal
+          key={openMilestoneKey ?? `mp-milestone-${milestone}`}
           milestone={milestone}
           ucl={uclView.ucl}
           leagueId={live.leagueId}

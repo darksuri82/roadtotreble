@@ -57,9 +57,14 @@ function UclLeaguePhaseFastSimModalInner({
   onFinishAndOpenStandings: () => void;
   onClose: () => void;
 }) {
-  useBodyScrollLock(true);
-  const { state, simulateSingleMatchInstant, simulateUclLeaguePhaseToEnd } =
-    useGame();
+  const {
+    state,
+    activeBlockingModal,
+    simulateSingleMatchInstant,
+    simulateUclLeaguePhaseToEnd,
+  } = useGame();
+  const suppressedByModal = activeBlockingModal !== null;
+  useBodyScrollLock(!suppressedByModal);
 
   const season = state.season;
   const ucl = season?.ucl ?? null;
@@ -113,6 +118,7 @@ function UclLeaguePhaseFastSimModalInner({
   const isTransferOpen = Boolean(season?.transferMarket.isOpen);
   const hasLiveHalftime = Boolean(season?.liveHalftime);
   const blockedByPopup =
+    suppressedByModal ||
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
     hasPendingAwakening ||
@@ -147,7 +153,7 @@ function UclLeaguePhaseFastSimModalInner({
     simulateSingleMatchInstant,
   ]);
 
-  if (!season || !ucl) return null;
+  if (!season || !ucl || suppressedByModal) return null;
 
   const { startRound, startRank, startHistoryLen } = sessionSnap;
   const rankDelta = startRank - currentRank;

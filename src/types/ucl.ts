@@ -58,4 +58,8 @@ export interface UclTournamentState {
   isDirectR16?: boolean;
   /** Optional historical UCL season label (e.g. '07-08 UCL') */
   seasonLabel?: string;
+  /** v11.8.2: Synchronously flagged when 8R League Phase finishes (prevents 1-frame modal overlap) */
+  lpStandingsNoticePending?: boolean;
+  /** v11.8.2: Synchronously flagged when user advances to R16/QF/SF/Final or wins UCL */
+  pendingMilestoneStage?: 'r16' | 'qf' | 'sf' | 'final' | 'champion' | null;
 }

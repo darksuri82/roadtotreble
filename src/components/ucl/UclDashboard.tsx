@@ -50,7 +50,6 @@ import type {
   UclKnockoutStage,
   UclKnockoutTie,
   UclPhaseStage,
-  UclTournamentState,
 } from '../../types/ucl';
 import {
   buildPlayerCompetitionBreakdown,
@@ -95,10 +94,7 @@ import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
 import { UclLeaguePhaseFastSimModal } from './UclLeaguePhaseFastSimModal';
 import { UclLeaguePhaseStandingsModal } from './UclLeaguePhaseStandingsModal';
-import {
-  UclMilestoneModal,
-  type UclMilestoneStage,
-} from './UclMilestoneModal';
+import { UclMilestoneModal } from './UclMilestoneModal';
 import {
   UclMulticastPopupBoard,
   type SoloUclCastProgress,
@@ -174,6 +170,11 @@ export function UclDashboard() {
     chemistry,
     ratings,
     setSoloTickerPlaying,
+    activeBlockingModal,
+    blockingModalFlags,
+    setBlockingModalFlags,
+    dismissUclLpStandingsNotice,
+    dismissUclMilestone,
     changeFormation,
     autoOptimizeLineup,
     setDefaultTactic,
@@ -207,12 +208,31 @@ export function UclDashboard() {
     setTrophyCabinetOpen(true);
   };
   const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('training');
-  const [showLpSummary, setShowLpSummary] = useState(false);
-  const [lpFastSimOpen, setLpFastSimOpen] = useState(false);
-  const [lpStandingsModalOpen, setLpStandingsModalOpen] = useState(false);
-  const [skipResultModalOpen, setSkipResultModalOpen] = useState(false);
-  const [pendingMilestone, setPendingMilestone] =
-    useState<UclMilestoneStage | null>(null);
+  const [lpSummaryDismissed, setLpSummaryDismissed] = useState(false);
+  const lpFastSimOpen = Boolean(blockingModalFlags.uclLpFastSimOpen);
+  const setLpFastSimOpen = useCallback(
+    (open: boolean) => {
+      setBlockingModalFlags({ uclLpFastSimOpen: open });
+    },
+    [setBlockingModalFlags],
+  );
+  const setLpStandingsModalOpen = useCallback(
+    (open: boolean) => {
+      if (open) {
+        setBlockingModalFlags({ uclLpStandingsManualOpen: true });
+      } else {
+        dismissUclLpStandingsNotice();
+        setBlockingModalFlags({ uclLpStandingsManualOpen: false });
+      }
+    },
+    [dismissUclLpStandingsNotice, setBlockingModalFlags],
+  );
+  const setSkipResultModalOpen = useCallback(
+    (open: boolean) => {
+      setBlockingModalFlags({ uclSkipResultOpen: open });
+    },
+    [setBlockingModalFlags],
+  );
   const [swapPick, setSwapPick] = useState<SlotRef | null>(null);
   const [inspected, setInspected] = useState<{
     player: Player;
@@ -225,7 +245,16 @@ export function UclDashboard() {
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
   // Unified Solo UCL Popup Auto-Advance (League Phase + Knockout 1-leg boundary + Spectate)
-  const [autoPopupMode, setAutoPopupMode] = useState<SoloUclAutoMode | null>(null);
+  const [autoPopupMode, setAutoPopupModeRaw] = useState<SoloUclAutoMode | null>(
+    null,
+  );
+  const setAutoPopupMode = useCallback(
+    (mode: SoloUclAutoMode | null) => {
+      setAutoPopupModeRaw(mode);
+      setBlockingModalFlags({ uclMulticastActive: mode !== null });
+    },
+    [setBlockingModalFlags],
+  );
   const [liveAutoUserPaused, setLiveAutoUserPaused] = useState(false);
   const [liveAutoDurationMs, setLiveAutoDurationMs] =
     useState<SoloLiveDurationMs>(5000);
@@ -244,6 +273,10 @@ export function UclDashboard() {
 
   const season = state.season;
   const ucl = season?.ucl ?? null;
+  const showLpSummary =
+    !lpSummaryDismissed &&
+    Boolean(ucl && ucl.leaguePhaseRound >= 8 && !ucl.isDirectR16);
+  const pendingMilestone = ucl?.pendingMilestoneStage ?? null;
 
   const streamHalftime = season?.liveHalftime?.streamAutoMode
     ? season.liveHalftime
@@ -390,7 +423,7 @@ export function UclDashboard() {
       setSpectateSettled(false);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [ucl]);
+  }, [ucl, setAutoPopupMode]);
 
   const activePopupCast: MpCastLive | null = useMemo(() => {
     if (!autoPopupMode) return null;
@@ -401,6 +434,7 @@ export function UclDashboard() {
   }, [autoPopupMode, spectateCast, streamCast, settledCastHold]);
 
   const isPopupBlockedByOtherModal =
+    activeBlockingModal !== null ||
     hasPendingStaffCoach ||
     isTransferOpen ||
     hasPendingInjury ||
@@ -448,7 +482,12 @@ export function UclDashboard() {
     setLiveOverlays({});
     cancelSoloStreamMatch();
     setSoloTickerPlaying(false);
-  }, [activePopupCast, cancelSoloStreamMatch, setSoloTickerPlaying]);
+  }, [
+    activePopupCast,
+    cancelSoloStreamMatch,
+    setSoloTickerPlaying,
+    setAutoPopupMode,
+  ]);
 
   const startLpAutoSim = useCallback(() => {
     if (!canPlayNextUserLpMatch) return;
@@ -460,7 +499,7 @@ export function UclDashboard() {
     setSpectateSettled(false);
     setAutoPopupMode('lp');
     startSoloStreamMatch();
-  }, [canPlayNextUserLpMatch, startSoloStreamMatch]);
+  }, [canPlayNextUserLpMatch, startSoloStreamMatch, setAutoPopupMode]);
 
   const startKoAutoSimSingleLeg = useCallback(() => {
     if (!ucl || ucl.completed || !isUclKoStage(ucl.stage)) return;
@@ -487,7 +526,7 @@ export function UclDashboard() {
     setSpectateSettled(false);
     setAutoPopupMode('ko_spectate');
     simulateSingleMatchInstant();
-  }, [ucl, startSoloStreamMatch, simulateSingleMatchInstant]);
+  }, [ucl, startSoloStreamMatch, simulateSingleMatchInstant, setAutoPopupMode]);
 
   const handleCastSettled = useCallback(
     (castKey: string) => {
@@ -584,7 +623,7 @@ export function UclDashboard() {
       setSpectateCast(null);
       setSpectateSettled(false);
       setLiveOverlays({});
-      setPendingMilestone((prev) => (prev === 'champion' ? prev : null));
+      dismissUclMilestone(true);
       setSoloTickerPlaying(false);
 
       if (!alreadyCommitted) {
@@ -606,14 +645,16 @@ export function UclDashboard() {
       abortStreamAndStartLive2D,
       startLiveMatch,
       setSoloTickerPlaying,
+      setAutoPopupMode,
+      dismissUclMilestone,
     ],
   );
 
   const handleQuickSkipFromLpPopup = useCallback(() => {
     stopUclLiveAuto();
-    setShowLpSummary(true);
+    setLpSummaryDismissed(false);
     setLpFastSimOpen(true);
-  }, [stopUclLiveAuto]);
+  }, [stopUclLiveAuto, setLpFastSimOpen]);
 
   const handleCastLiveOverlays = useCallback(
     (overlays: Record<string, LiveTieOverlay>) => {
@@ -621,57 +662,6 @@ export function UclDashboard() {
     },
     [],
   );
-
-  const prevLpRoundRef = useRef<number>(ucl?.leaguePhaseRound ?? 0);
-  useEffect(() => {
-    if (!ucl) return;
-    const prevRound = prevLpRoundRef.current;
-    const currRound = ucl.leaguePhaseRound;
-    if (prevRound < 8 && currRound >= 8) {
-      const t = window.setTimeout(() => {
-        prevLpRoundRef.current = currRound;
-        setShowLpSummary(true);
-        setLpStandingsModalOpen(true);
-      }, 0);
-      return () => window.clearTimeout(t);
-    }
-    if (prevRound !== currRound) {
-      prevLpRoundRef.current = currRound;
-    }
-  }, [ucl]);
-
-  const prevStageRef = useRef<UclTournamentState['stage'] | null>(
-    ucl?.stage ?? null,
-  );
-  useEffect(() => {
-    if (!ucl) return;
-    const prev = prevStageRef.current;
-    const curr = ucl.stage;
-    if (prev !== curr) {
-      if (!ucl.userEliminatedAt) {
-        let nextMs: UclMilestoneStage | null = null;
-        if (
-          curr === 'r16' ||
-          curr === 'qf' ||
-          curr === 'sf' ||
-          curr === 'final'
-        ) {
-          nextMs = curr;
-        } else if (curr === 'completed' && ucl.championTeamId === USER_CLUB_ID) {
-          nextMs = 'champion';
-        }
-        if (nextMs) {
-          const target = nextMs;
-          const t = window.setTimeout(() => {
-            prevStageRef.current = curr;
-            setPendingMilestone(target);
-          }, 0);
-          return () => window.clearTimeout(t);
-        }
-      }
-      prevStageRef.current = curr;
-    }
-  }, [ucl]);
 
   const openPlayerById = (
     playerId: string,
@@ -765,24 +755,14 @@ export function UclDashboard() {
       )
     : null;
 
-  const hasAppBlockingPopup =
-    hasPendingStaffCoach ||
-    hasPendingAwakening ||
-    hasPendingPremonition ||
-    hasPendingInjury ||
-    hasPendingAdaptation ||
-    hasPendingEvent;
-
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-5 space-y-5">
-      {/* UCL Special Transfer Window Modal */}
-      {season.transferMarket.isOpen &&
-        !hasPendingStaffCoach &&
-        !hasPendingAwakening &&
-        !hasPendingPremonition &&
-        !skipResultModalOpen &&
-        !lpFastSimOpen &&
-        !liveTickerPlaying && <TransferMarketModal />}
+      {/* UCL Special Transfer Window Modal (gated by single active blocking modal queue) */}
+      {activeBlockingModal === 'transfer_market' && (
+        <TransferMarketModal
+          key={`ucl-transfer-${season.transferMarket.completedWindows.length}`}
+        />
+      )}
 
       {/* Live Match Broadcast Modal (reuses full 2D pitch + Slow-Mo + Stamina + ET/PK!) */}
       {shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
@@ -805,50 +785,37 @@ export function UclDashboard() {
       />
 
       {/* UCL 36-Team League Phase Standings Popup Modal */}
-      {lpStandingsModalOpen &&
-        !lpFastSimOpen &&
-        !skipResultModalOpen &&
-        !uclAutoPopupVisible &&
-        !liveTickerPlaying &&
-        !season.liveHalftime &&
-        !season.transferMarket.isOpen &&
-        !hasAppBlockingPopup && (
-          <UclLeaguePhaseStandingsModal
-            ucl={ucl}
-            clubsById={clubsById}
-            teamEntryById={teamEntryById}
-            onInspectClub={(c) => setInspectedClub(c)}
-            onGoToBracket={() => setTab('bracket')}
-            onClose={() => setLpStandingsModalOpen(false)}
-          />
-        )}
+      {activeBlockingModal === 'ucl_lp_standings' && (
+        <UclLeaguePhaseStandingsModal
+          key={`ucl-lp-standings-${ucl.leaguePhaseRound}`}
+          ucl={ucl}
+          clubsById={clubsById}
+          teamEntryById={teamEntryById}
+          onInspectClub={(c) => setInspectedClub(c)}
+          onGoToBracket={() => setTab('bracket')}
+          onClose={() => setLpStandingsModalOpen(false)}
+        />
+      )}
 
       {/* UCL Knockout Round Advancement & Grand Champion Celebration Modal */}
-      {pendingMilestone &&
-        !lpFastSimOpen &&
-        !lpStandingsModalOpen &&
-        !skipResultModalOpen &&
-        !uclAutoPopupVisible &&
-        !liveTickerPlaying &&
-        !season.liveHalftime &&
-        !season.transferMarket.isOpen &&
-        !hasAppBlockingPopup && (
-          <UclMilestoneModal
-            milestone={pendingMilestone}
-            ucl={ucl}
-            leagueId={season.leagueId}
-            userClub={state.userClub}
-            managerName={state.manager.name}
-            managerAvatar={state.manager.avatar}
-            clubsById={clubsById}
-            uclPlayerStats={season.uclPlayerStats}
-            isTreble={isUserTreble}
-            onClose={() => setPendingMilestone(null)}
-            onGoToSummary={
-              pendingMilestone === 'champion' ? finishUclToSummary : undefined
-            }
-          />
-        )}
+      {activeBlockingModal === 'ucl_milestone' && pendingMilestone && (
+        <UclMilestoneModal
+          key={`ucl-milestone-${pendingMilestone}`}
+          milestone={pendingMilestone}
+          ucl={ucl}
+          leagueId={season.leagueId}
+          userClub={state.userClub}
+          managerName={state.manager.name}
+          managerAvatar={state.manager.avatar}
+          clubsById={clubsById}
+          uclPlayerStats={season.uclPlayerStats}
+          isTreble={isUserTreble}
+          onClose={() => dismissUclMilestone(false)}
+          onGoToSummary={
+            pendingMilestone === 'champion' ? finishUclToSummary : undefined
+          }
+        />
+      )}
 
       {/* Club Squad Modal */}
       <ClubSquadModal
@@ -1567,9 +1534,7 @@ export function UclDashboard() {
                           id="solo-ucl-ko-direct-2d-btn"
                           type="button"
                           onClick={() => {
-                            setPendingMilestone((prev) =>
-                              prev === 'champion' ? prev : null,
-                            );
+                            dismissUclMilestone(true);
                             stopUclLiveAuto();
                             startLiveMatch();
                           }}
@@ -1614,9 +1579,7 @@ export function UclDashboard() {
                         id="solo-ucl-ko-continue-btn"
                         type="button"
                         onClick={() => {
-                          setPendingMilestone((prev) =>
-                            prev === 'champion' ? prev : null,
-                          );
+                          dismissUclMilestone(true);
                           startKoAutoSimSingleLeg();
                         }}
                         className="btn-primary px-4 py-2 text-xs touch-manipulation"
@@ -1687,7 +1650,7 @@ export function UclDashboard() {
         })()}
 
       {/* UCL Match & Knockout Aggregate Result Popup Modal (1-Match Skip) */}
-      {skipResultModalOpen &&
+      {activeBlockingModal === 'ucl_skip_result' &&
         season.userUclMatchHistory.length > 0 &&
         (() => {
           const lastMatch =
@@ -1797,6 +1760,7 @@ export function UclDashboard() {
 
           return (
             <div
+              key={`ucl-skip-${lastMatch.fixtureId}`}
               id="ucl-skip-result-modal"
               className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
             >
@@ -2014,7 +1978,6 @@ export function UclDashboard() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSkipResultModalOpen(false);
                       setInspectedTie(matchedTie);
                       setInspectedMatch(lastMatch);
                     }}
@@ -2103,7 +2066,7 @@ export function UclDashboard() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowLpSummary(false)}
+                      onClick={() => setLpSummaryDismissed(true)}
                       className="min-h-8 whitespace-nowrap px-1.5 text-xs text-slate-500 hover:text-slate-300 cursor-pointer"
                     >
                       닫기
@@ -2167,7 +2130,10 @@ export function UclDashboard() {
                       }
                     : null;
                 const isUclAutoSimLocked =
-                  autoPopupMode !== null || lpFastSimOpen || liveTickerPlaying;
+                  activeBlockingModal !== null ||
+                  autoPopupMode !== null ||
+                  lpFastSimOpen ||
+                  liveTickerPlaying;
                 return (
                   <div
                     aria-disabled={isUclAutoSimLocked}
@@ -2258,7 +2224,7 @@ export function UclDashboard() {
                             type="button"
                             onClick={() => {
                               stopUclLiveAuto();
-                              setShowLpSummary(true);
+                              setLpSummaryDismissed(false);
                               setLpFastSimOpen(true);
                             }}
                             disabled={isUclAutoSimLocked}
@@ -2288,6 +2254,7 @@ export function UclDashboard() {
                         id="ucl-skip-single-match-btn"
                         type="button"
                         onClick={() => {
+                          if (activeBlockingModal !== null) return;
                           stopUclLiveAuto();
                           setSkipResultModalOpen(true);
                           simulateSingleMatchInstant();

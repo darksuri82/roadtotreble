@@ -11,7 +11,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.0 ~ v11.8.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.1 ~ v11.8.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -46,18 +46,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1181' | 'v1180' | 'v1172' | 'v1171' | 'v1170';
+type WhatsNewTabId = 'v1182' | 'v1181' | 'v1180' | 'v1172' | 'v1171';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
   { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
   { id: 'v1180', label: '전 화면 UI 새 단장', badge: '11.8.0' },
   { id: 'v1172', label: '멀티 2배속 · 전담 마크 · 체력 수정', badge: '11.7.2' },
   { id: 'v1171', label: '멀티 · 스토리 UX 마감', badge: '11.7.1' },
-  { id: 'v1170', label: '멀티리그 훈련장 · 적응기', badge: '11.7.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -112,7 +112,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1181');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1182');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -186,10 +186,45 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep">
+          {activeTab === 'v1182' && (
+            <UpdateSheet
+              version="v11.8.2"
+              isLatest
+              headline="팝업 겹침 · 이중 배경 딤 · 1프레임 깜빡임 근본 수정"
+              sections={[
+                {
+                  title: '단일 모달 게이트 통합',
+                  body: (
+                    <>
+                      <p>
+                        • 1경기 스킵·경기 종료 직후 결과 요약, 컵 우승, 포텐 각성, 부상 교체, 감독 인터뷰, 이적시장이 동시에 충족돼도 <strong className="text-slate-100">항상 단 1개씩만 순차 등장</strong>합니다.
+                      </p>
+                      <p>
+                        • 정규리그 피날레, UCL 36팀 순위표·마일스톤도 경기 커밋과 동시에 판정되어 1프레임 깜빡임을 원천 차단했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이중 딤 제거 · 자식 팝업 보호',
+                  body: (
+                    <>
+                      <p>
+                        • 대기 중인 하위 팝업과 고속 스킵 백드롭을 완전히 분리해 <strong className="text-slate-100">어두운 배경이 2중으로 겹치는 현상</strong>을 없애고 180ms 등장 모션을 매끄럽게 유지했습니다.
+                      </p>
+                      <p>
+                        • 팝업 안에서 선수 상세·경기 상세 기록·도움말을 여는 자식 모달은 기존처럼 부모 위에서 정상 동작하며, 멀티리그 오버레이 큐도 같은 순서로 통일했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1181' && (
             <UpdateSheet
               version="v11.8.1"
-              isLatest
               headline="색감 복원 — 다크 네이비 톤과 또렷한 포인트 컬러, 새 구조는 그대로"
               sections={[
                 {
@@ -358,41 +393,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 스토리 7종 허브·인트로·엔딩 카드 통일, <strong className="text-slate-100">7개 상징 구장 도트 디테일</strong> 보강, 미션 트래커 <strong className="text-slate-100">훈련장·전조·각성</strong> 배지를 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1170' && (
-            <UpdateSheet
-              version="v11.7.0"
-              headline="2~4인 공유 멀티리그에도 훈련장 2슬롯 · ⚡꿈틀 · 적응기 · 구단별 스탯 분리 · 🔒 NFS UI 완전 적용"
-              sections={[
-                {
-                  title: '멀티리그 훈련장 2슬롯 & ⚡꿈틀 전조',
-                  body: (
-                    <>
-                      <p>
-                        • 스쿼드·전술 모달에 <strong className="text-slate-100">[피치·전술 ↔ 훈련장]</strong> 탭을 추가해 OVR 89 이하 현역 최대 2명을 집중 육성할 수 있습니다.
-                      </p>
-                      <p>
-                        • 숙련도 100% 도달 시 <strong className="text-cyan-200">⚡꿈틀 전조 팝업</strong>이 열리고, 결정적 활약 시 영구 각성이 호스트·게스트 전원에게 동기화됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '신규 영입 적응기 · 🔒 NFS UI · 구단별 스탯 분리',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 중 영입 선수는 <strong className="text-slate-100">리그 3경기 / UCL 2경기</strong> 적응기가 적용되어 리그·컵·UCL·친구 맞대결 케미에 반영됩니다.
-                      </p>
-                      <p>
-                        • 이적시장 상대 에이스에 <strong className="text-rose-200">🔒 판매불가(NFS)</strong> 잠금 UI를 표시하고, 이적 시 이전 구단 기록을 <strong className="text-slate-100">clubStints</strong>로 엄격 분리했습니다.
                       </p>
                     </>
                   ),

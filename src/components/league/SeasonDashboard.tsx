@@ -129,6 +129,9 @@ export function SeasonDashboard() {
     chemistry,
     ratings,
     setSoloTickerPlaying,
+    activeBlockingModal,
+    blockingModalFlags,
+    setBlockingModalFlags,
     changeFormation,
     autoOptimizeLineup,
     swapSquadPositions,
@@ -143,7 +146,14 @@ export function SeasonDashboard() {
     markNewsRead,
   } = useGame();
 
-  const [activeTab, setActiveTab] = useState<SeasonTab>('match');
+  const [activeTab, setActiveTabRaw] = useState<SeasonTab>('match');
+  const setActiveTab = useCallback(
+    (next: SeasonTab) => {
+      setActiveTabRaw(next);
+      setBlockingModalFlags({ leagueTransferTabActive: next === 'transfer' });
+    },
+    [setBlockingModalFlags],
+  );
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
@@ -158,8 +168,24 @@ export function SeasonDashboard() {
     setTrophyCabinetOpen(true);
   };
   const [recordTab, setRecordTab] = useState<RecordSubTab>('goals');
-  const [skipFlowState, setSkipFlowState] = useState<SkipFlowState>('idle');
-  const [quickSkipModalOpen, setQuickSkipModalOpen] = useState(false);
+  const [skipFlowState, setSkipFlowStateRaw] = useState<SkipFlowState>('idle');
+  const setSkipFlowState = useCallback(
+    (next: SkipFlowState) => {
+      setSkipFlowStateRaw(next);
+      setBlockingModalFlags({
+        leagueFastSimRunning: next === 'running',
+        leagueSkipResumePromptOpen: next === 'prompt_resume',
+      });
+    },
+    [setBlockingModalFlags],
+  );
+  const quickSkipModalOpen = Boolean(blockingModalFlags.leagueQuickSkipOpen);
+  const setQuickSkipModalOpen = useCallback(
+    (open: boolean) => {
+      setBlockingModalFlags({ leagueQuickSkipOpen: open });
+    },
+    [setBlockingModalFlags],
+  );
   const [standingsLeagueId, setStandingsLeagueId] = useState<LeagueId | null>(
     null,
   );
@@ -179,9 +205,24 @@ export function SeasonDashboard() {
   const [liveAutoUserPaused, setLiveAutoUserPaused] = useState(false);
   const [liveAutoDurationMs, setLiveAutoDurationMs] =
     useState<SoloLiveDurationMs>(5000);
-  const [liveAutoCupPromptOpen, setLiveAutoCupPromptOpen] = useState(false);
-  const [liveAutoResumePrompt, setLiveAutoResumePrompt] =
+  const liveAutoCupPromptOpen = Boolean(
+    blockingModalFlags.liveAutoCupPromptOpen,
+  );
+  const setLiveAutoCupPromptOpen = useCallback(
+    (open: boolean) => {
+      setBlockingModalFlags({ liveAutoCupPromptOpen: open });
+    },
+    [setBlockingModalFlags],
+  );
+  const [liveAutoResumePrompt, setLiveAutoResumePromptRaw] =
     useState<LiveAutoResumeReason | null>(null);
+  const setLiveAutoResumePrompt = useCallback(
+    (reason: LiveAutoResumeReason | null) => {
+      setLiveAutoResumePromptRaw(reason);
+      setBlockingModalFlags({ liveAutoResumePromptOpen: reason !== null });
+    },
+    [setBlockingModalFlags],
+  );
   const [liveAutoIntermissionMs, setLiveAutoIntermissionMs] = useState<
     number | null
   >(null);
@@ -238,7 +279,7 @@ export function SeasonDashboard() {
       return () => window.clearTimeout(t);
     }
     prevTransferOpenRef.current = isTransferOpen;
-  }, [isTransferOpen, skipFlowState]);
+  }, [isTransferOpen, skipFlowState, setSkipFlowState]);
 
   const pendingCupStage = season?.cup?.pendingStage ?? null;
   const pendingCupNode =
@@ -304,7 +345,13 @@ export function SeasonDashboard() {
       }
       startSoloStreamMatch();
     },
-    [season, state.phase, pendingCupNode, startSoloStreamMatch],
+    [
+      season,
+      state.phase,
+      pendingCupNode,
+      startSoloStreamMatch,
+      setLiveAutoCupPromptOpen,
+    ],
   );
 
   const handleLiveAutoMatchDone = useCallback(() => {
@@ -348,7 +395,7 @@ export function SeasonDashboard() {
       // Between-match 3s intermission: show MatchDayTacticsRoom with the upcoming opponent & 5-zone matchup
       setActiveTab('match');
     }
-  }, [startTacticEdit, liveTickerPlaying, activeTab]);
+  }, [startTacticEdit, liveTickerPlaying, activeTab, setActiveTab]);
 
   const handleConfirmLiveTacticEdit = useCallback(() => {
     confirmTacticEdit();
@@ -387,7 +434,7 @@ export function SeasonDashboard() {
       window.removeEventListener('rtt:go-to-tactics', handleGoToTactics);
       if (scrollTimer !== null) window.clearTimeout(scrollTimer);
     };
-  }, [liveAutoActive, startTacticEdit]);
+  }, [liveAutoActive, startTacticEdit, setActiveTab]);
 
   const stopLiveAuto = useCallback(() => {
     liveAutoNeedsPromptRef.current = null;
@@ -399,10 +446,17 @@ export function SeasonDashboard() {
     setLiveAutoIntermissionMs(null);
     cancelSoloStreamMatch();
     setSoloTickerPlaying(false);
-  }, [cancelSoloStreamMatch, setSoloTickerPlaying, resetTacticEdit]);
+  }, [
+    cancelSoloStreamMatch,
+    setSoloTickerPlaying,
+    resetTacticEdit,
+    setLiveAutoCupPromptOpen,
+    setLiveAutoResumePrompt,
+  ]);
 
   // Schedule next live auto-advance match (or ask resume confirmation after cup/2D/transfer/injury)
   const liveAutoBlockedByEvent =
+    activeBlockingModal !== null ||
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
     isTransferOpen ||
@@ -495,6 +549,8 @@ export function SeasonDashboard() {
     liveAutoIntermissionMs,
     pendingCupNode,
     launchNextLiveAutoMatch,
+    setLiveAutoResumePrompt,
+    setLiveAutoCupPromptOpen,
   ]);
 
   if (!season) return null;
@@ -604,7 +660,7 @@ export function SeasonDashboard() {
     setLiveAutoActive(true);
     setLiveAutoUserPaused(false);
     setActiveTab('match');
-    if (pendingCupNode) {
+    if (pendingCupNode && !liveAutoBlockedByEvent) {
       setLiveAutoCupPromptOpen(true);
     } else if (!liveAutoBlockedByEvent) {
       launchNextLiveAutoMatch(false);
@@ -612,9 +668,10 @@ export function SeasonDashboard() {
   };
 
   const handleSingleMatchSkip = () => {
+    if (activeBlockingModal !== null) return;
     stopLiveAuto();
-    simulateSingleMatchInstant();
     setQuickSkipModalOpen(true);
+    simulateSingleMatchInstant();
   };
 
   const progressPct = Math.round(
@@ -626,29 +683,31 @@ export function SeasonDashboard() {
       ? null
       : hasActive2DBroadcast
         ? '2D 경기 진행 중'
-        : liveAutoResumePrompt !== null
-          ? '진행 선택 대기'
-          : liveAutoCupPromptOpen
-            ? '컵대회 일시정지'
+        : quickSkipModalOpen
+          ? '경기 결과 확인 중'
+          : uncelebratedCupWin
+            ? '컵 우승 축하'
             : hasPendingFfpNotice
               ? 'FFP 재정 통지'
-              : hasPendingStaffCoach
-                ? '수석 코치 선임'
-                : isTransferOpen
-                  ? '이적시장 일시정지'
-                  : hasPendingAwakening
-                    ? '선수 포텐 각성'
-                    : hasPendingPremonition
-                      ? '잠재력 꿈틀 전조'
+              : hasPendingAwakening
+                ? '선수 포텐 각성'
+                : hasPendingPremonition
+                  ? '잠재력 꿈틀 전조'
+                  : hasPendingInjury
+                    ? '부상 알림 일시정지'
+                    : hasPendingEvent
+                      ? '인터뷰 일시정지'
                       : hasPendingAdaptation
                         ? '전술 적응 경고'
-                        : hasPendingEvent
-                          ? '인터뷰 일시정지'
-                          : hasPendingInjury
-                            ? '부상 알림 일시정지'
-                            : uncelebratedCupWin
-                              ? '컵 우승 축하'
-                              : null;
+                        : hasPendingStaffCoach
+                          ? '수석 코치 선임'
+                          : isTransferOpen
+                            ? '이적시장 일시정지'
+                            : liveAutoCupPromptOpen
+                              ? '컵대회 일시정지'
+                              : liveAutoResumePrompt !== null
+                                ? '진행 선택 대기'
+                                : null;
 
   const isLiveAutoIntermission = Boolean(
     liveAutoActive &&
@@ -693,6 +752,7 @@ export function SeasonDashboard() {
     (liveAutoActive && !isLiveAutoIntermission);
 
   const controlsBlocked =
+    activeBlockingModal !== null ||
     hasPendingFfpNotice ||
     hasPendingStaffCoach ||
     hasPendingAwakening ||
@@ -1749,7 +1809,7 @@ export function SeasonDashboard() {
       />
 
       {/* 1-Match Instant Skip Summary Modal */}
-      {quickSkipModalOpen && season.lastUserMatch && (() => {
+      {activeBlockingModal === 'quick_skip_result' && season.lastUserMatch && (() => {
         const m = season.lastUserMatch;
         const home = clubsById[m.homeTeamId];
         const away = clubsById[m.awayTeamId];
@@ -1781,7 +1841,10 @@ export function SeasonDashboard() {
         const goalEvents = m.events.filter((e) => e.type === 'goal');
 
         return (
-          <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            key={`quick-skip-${m.fixtureId}`}
+            className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <ModalBodyLock />
             <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden">
               <div className="modal-header shrink-0">
@@ -1948,48 +2011,34 @@ export function SeasonDashboard() {
       })()}
 
       {/* Domestic Cup Victory Pixel Trophy Celebration Modal (live match, 1-match skip, or fast-sim) */}
-      {season.cup?.completed &&
-        didUserWinCup(season.cup, USER_CLUB_ID) &&
-        !season.cupChampionCelebrated &&
-        !season.liveHalftime &&
-        !liveTickerPlaying &&
-        skipFlowState !== 'running' &&
-        !quickSkipModalOpen && (
-          <CupChampionModal
-            cup={season.cup}
-            leagueId={season.leagueId}
-            userClub={state.userClub}
-            managerName={state.manager.name}
-            managerAvatar={state.manager.avatar}
-            clubsById={clubsById}
-            onClose={markCupCelebrated}
-          />
-        )}
+      {activeBlockingModal === 'cup_champion' && season.cup && (
+        <CupChampionModal
+          key={`season-cup-champion-${season.seasonNumber ?? 1}-${season.leagueId}`}
+          cup={season.cup}
+          leagueId={season.leagueId}
+          userClub={state.userClub}
+          managerName={state.manager.name}
+          managerAvatar={state.manager.avatar}
+          clubsById={clubsById}
+          onClose={markCupCelebrated}
+        />
+      )}
 
-      {/* Mid-Season Transfer Market Modal (auto-pops when opened outside transfer tab & not in fast-sim/quick-skip/live-ticker) */}
-      {activeTab !== 'transfer' &&
-        skipFlowState !== 'running' &&
-        !liveTickerPlaying &&
-        !quickSkipModalOpen &&
-        !hasPendingFfpNotice &&
-        !hasPendingAwakening &&
-        !hasPendingPremonition &&
-        !hasPendingStaffCoach && <TransferMarketModal />}
+      {/* Mid-Season Transfer Market Modal (gated by single active blocking modal queue) */}
+      {activeBlockingModal === 'transfer_market' && (
+        <TransferMarketModal
+          key={`season-transfer-${season.currentRound}-${season.transferMarket.completedWindows.length}`}
+        />
+      )}
 
       {/* Post-Transfer Skip Resume Prompt ([계속 스킵] vs [일시중지]) */}
-      {skipFlowState === 'prompt_resume' &&
-        !season.transferMarket.isOpen &&
-        !hasPendingFfpNotice &&
-        !hasPendingStaffCoach &&
-        !hasPendingInjury &&
-        !hasPendingAwakening &&
-        !hasPendingPremonition &&
-        !hasPendingAdaptation &&
-        !hasPendingEvent &&
-        !uncelebratedCupWin &&
+      {activeBlockingModal === 'skip_resume_prompt' &&
         state.phase === 'season' &&
         (season.currentRound < season.totalRounds || Boolean(pendingCupNode)) && (
-          <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            key={`skip-resume-prompt-${season.currentRound}`}
+            className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <ModalBodyLock />
             <div className="modal-panel modal-scroll w-full max-w-sm p-5 space-y-4">
               <div className="flex items-start gap-3">
@@ -2028,7 +2077,10 @@ export function SeasonDashboard() {
         )}
 
       {/* Live Auto-Advance Domestic Cup Alert Popup */}
-      {liveAutoCupPromptOpen && pendingCupNode && pendingCupStage && season.cup && (() => {
+      {activeBlockingModal === 'live_auto_cup_prompt' &&
+        pendingCupNode &&
+        pendingCupStage &&
+        season.cup && (() => {
         const cupOpp =
           clubsById[
             pendingCupNode.homeTeamId === USER_CLUB_ID
@@ -2036,7 +2088,10 @@ export function SeasonDashboard() {
               : pendingCupNode.homeTeamId
           ];
         return (
-          <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            key={`live-auto-cup-${pendingCupStage}`}
+            className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <ModalBodyLock />
             <div className="modal-panel modal-panel--gold modal-scroll w-full max-w-md p-5 space-y-4">
               <div className="stagger-in flex items-center gap-3.5">
@@ -2095,20 +2150,13 @@ export function SeasonDashboard() {
       })()}
 
       {/* Live Auto-Advance Resume Confirmation Modal (after Cup/2D play, Transfer Market, or Injury) */}
-      {liveAutoActive &&
-        liveAutoResumePrompt !== null &&
-        !liveTickerPlaying &&
-        !hasActive2DBroadcast &&
-        !hasPendingFfpNotice &&
-        !uncelebratedCupWin &&
-        !hasPendingStaffCoach &&
-        !isTransferOpen &&
-        !hasPendingInjury &&
-        !hasPendingAwakening &&
-        !hasPendingPremonition &&
-        !hasPendingAdaptation &&
-        !hasPendingEvent && (
-          <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+      {activeBlockingModal === 'live_auto_resume_prompt' &&
+        liveAutoActive &&
+        liveAutoResumePrompt !== null && (
+          <div
+            key={`live-auto-resume-${liveAutoResumePrompt}`}
+            className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
             <ModalBodyLock />
             <div className="modal-panel modal-scroll w-full max-w-sm p-5 space-y-4">
               <div className="flex items-start gap-3">
