@@ -1,7 +1,4 @@
-import {
-  GraduationCap,
-  X,
-} from 'lucide-react';
+import { GraduationCap, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import {
@@ -1489,7 +1486,7 @@ export function SystemGuideModal({
         className="modal-panel flex w-full max-w-4xl max-h-[90dvh] flex-col overflow-hidden"
       >
         {/* Fixed Header */}
-        <div className="modal-header">
+        <div className="modal-header shrink-0">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h2 className="modal-title truncate">
               시스템 가이드북

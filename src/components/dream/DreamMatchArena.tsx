@@ -1,17 +1,12 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Crown,
   Dices,
   FastForward,
   Globe,
   Play,
   RotateCcw,
-  Shield,
-  Sparkles,
   Swords,
-  Trophy,
-  Users,
   Wand2,
   Zap,
 } from 'lucide-react';

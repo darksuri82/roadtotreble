@@ -777,38 +777,33 @@ export function MpLeagueTransferModal({
       id="mp-league-transfer-modal"
       className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4"
     >
-      <div className="modal-panel flex flex-col w-full max-w-6xl max-h-[92dvh] overflow-hidden border">
+      <div className="modal-panel flex flex-col w-full max-w-6xl max-h-[92dvh] overflow-hidden">
         {/* Top Header — matches original TransferMarketModal.tsx */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line bg-canvas px-3 sm:px-4 py-2.5 sm:py-3">
+        <div className="modal-header shrink-0 flex-wrap gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-400/35 bg-slate-400/12 text-slate-200">
-              <ArrowLeftRight className="h-4 w-4" />
-            </div>
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <h2 className="text-sm sm:text-base font-black text-white">
+              <h2 className="modal-title mr-1">
                 제 {windowIndex}차 트레이드 ·{' '}
                 {activeOffer ? `역제안 (${activeOffer.club.shortName})` : '받은 제안'}
               </h2>
               <span
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold tabular-nums whitespace-nowrap ${
-                  noAttempts
-                    ? 'border-line-strong bg-panel/80 text-slate-500'
-                    : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
+                className={`hud-chip text-[10.5px] whitespace-nowrap ${
+                  noAttempts ? 'text-slate-500' : 'text-slate-300'
                 }`}
               >
                 {attemptsLeft}회 남음
               </span>
-              <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-200 tabular-nums whitespace-nowrap">
+              <span className="hud-chip text-[10.5px] text-white whitespace-nowrap">
                 보유 €{availableCashM}M
               </span>
               {ffpTier >= 1 && (
                 <span
-                  className={`rounded-md border px-2 py-0.5 text-[10.5px] whitespace-nowrap ${
+                  className={`hud-chip text-[10.5px] whitespace-nowrap ${
                     ffpTier === 2
                       ? ffpEmbargoActive
-                        ? 'border-rose-500/45 bg-rose-500/18 font-black text-rose-200'
-                        : 'border-rose-500/40 bg-rose-500/15 font-bold text-rose-200'
-                      : 'border-amber-500/40 bg-amber-500/15 font-bold text-amber-200'
+                        ? 'border-rose-500/60 bg-rose-500/10 font-black text-rose-200'
+                        : 'border-rose-500/45 bg-transparent font-bold text-rose-300'
+                      : 'border-amber-400/40 bg-transparent font-bold text-amber-200'
                   }`}
                 >
                   {formatFfpBadgeSummary(ffpTier, {
@@ -826,15 +821,15 @@ export function MpLeagueTransferModal({
                 id="mp-counter-offer-back-btn"
                 type="button"
                 onClick={handleExitCounterOffer}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/12 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-amber-200 hover:bg-amber-500/22 hover:text-amber-100 transition cursor-pointer touch-manipulation whitespace-nowrap"
+                className="btn-ghost min-h-8 gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs touch-manipulation whitespace-nowrap"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 받은 제안으로
               </button>
             )}
             {done ? (
-              <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 py-1.5 text-xs font-bold text-slate-300">
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-200" />
+              <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-slate-400">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-500" />
                 <span className="shrink-0">다른 감독 대기 중</span>
                 {waitingNames.length > 0 && (
                   <span className="min-w-0 truncate text-slate-500">
@@ -854,9 +849,9 @@ export function MpLeagueTransferModal({
                     onFinish();
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-emerald-200 hover:bg-emerald-500/25 hover:text-white transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="btn-ghost min-h-8 gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs touch-manipulation whitespace-nowrap"
               >
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-3.5 w-3.5 text-slate-400" />
                 이적시장 끝내기
               </button>
             )}
@@ -864,23 +859,20 @@ export function MpLeagueTransferModal({
         </div>
 
         {/* Mode Switcher Tabs (Offers + Squad & Tactics) */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2">
+        <div className="flex shrink-0 items-stretch overflow-x-auto overscroll-contain border-b border-line px-1.5 sm:px-3">
           <button
             type="button"
             onClick={() => switchTab('offers')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
               activeTab === 'offers'
-                ? 'bg-raised text-white border border-slate-400/45 shadow-sm'
-                : 'bg-panel/70 text-slate-400 border border-line hover:bg-hover/80 hover:text-slate-200'
+                ? 'border-emerald-500 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <ArrowLeftRight className="h-3.5 w-3.5 text-slate-200" />
             받은 트레이드 제안
             <span
-              className={`rounded-md px-1.5 py-0.2 text-[10px] font-extrabold tabular-nums ${
-                pendingCount > 0
-                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                  : 'bg-raised text-slate-400'
+              className={`hud-chip ${
+                pendingCount > 0 ? 'border-line-strong text-white' : 'text-slate-500'
               }`}
             >
               {pendingCount}
@@ -891,17 +883,16 @@ export function MpLeagueTransferModal({
               id="mp-transfer-tactics-tab"
               type="button"
               onClick={() => switchTab('tactics')}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 activeTab === 'tactics'
-                  ? 'bg-raised text-white border border-emerald-400/45 shadow-sm'
-                  : 'bg-panel/70 text-slate-400 border border-line hover:bg-hover/80 hover:text-slate-200'
+                  ? 'border-emerald-500 text-white'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-300" />
               스쿼드 · 전술
             </button>
           )}
-          <span className="ml-auto hidden sm:inline text-[11px] text-slate-400">
+          <span className="ml-auto hidden shrink-0 self-center pl-3 sm:inline text-[11px] text-slate-500 whitespace-nowrap">
             트레이드·전술 정비 완료 후 <strong className="text-slate-200">이적시장 끝내기</strong> (전원 완료 시 진행)
           </span>
         </div>
@@ -914,10 +905,10 @@ export function MpLeagueTransferModal({
           {/* Last Negotiation Result Banner */}
           {tradeNote && activeTab === 'offers' && (
             <div
-              className={`rounded-lg border px-4 py-2.5 flex items-start gap-2.5 ${
+              className={`rounded-lg border px-3.5 py-2.5 flex items-start gap-2.5 ${
                 tradeNote.success
-                  ? 'border-emerald-500/45 bg-emerald-950/30 text-emerald-100'
-                  : 'border-rose-500/45 bg-rose-950/30 text-rose-100'
+                  ? 'border-emerald-500/40 bg-emerald-500/[0.07] text-emerald-100'
+                  : 'border-rose-500/40 bg-rose-500/[0.07] text-rose-100'
               }`}
             >
               {tradeNote.success ? (
@@ -925,7 +916,7 @@ export function MpLeagueTransferModal({
               ) : (
                 <XCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
               )}
-              <div className="min-w-0 text-xs sm:text-sm font-bold">
+              <div className="min-w-0 text-xs sm:text-sm font-bold break-keep">
                 {tradeNote.message}
               </div>
             </div>
