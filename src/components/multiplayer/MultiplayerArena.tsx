@@ -1749,6 +1749,7 @@ export function MultiplayerArena() {
             bench={myBench}
             chemistry={myChemistry}
             managerTraitId={myManagerTraitId}
+            isolateFromGameContext
             locked={myLocked}
             blindOpponentStatus={bothLocked ? null : oppLocked ? 'locked' : 'editing'}
             onSelectTactic={setMyTactic}
@@ -1844,6 +1845,8 @@ export function MultiplayerArena() {
           <PlayerDetailModal
             player={inspected.player}
             slotSubPosition={inspected.slotSubPosition}
+            managerTraitId={myManagerTraitId}
+            ignoreSeasonCondition
             onClose={() => setInspected(null)}
           />
         )}
@@ -1893,6 +1896,7 @@ export function MultiplayerArena() {
           <MpPostMatchManagerPopup
             matchId={currentMatchId}
             outcome={outcome}
+            isHost={isHost}
             myRow={myRow}
             oppRow={oppRow}
             myGoals={myGoals}
@@ -2021,6 +2025,7 @@ export function MultiplayerArena() {
           <PlayerDetailModal
             player={inspected.player}
             slotSubPosition={inspected.slotSubPosition}
+            ignoreSeasonCondition
             onClose={() => setInspected(null)}
           />
         )}

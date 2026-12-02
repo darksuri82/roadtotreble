@@ -98,6 +98,10 @@ interface MatchDayTacticsRoomProps {
   tacticalHistory?: readonly TacticalHistoryEntry[];
   staffCoachId?: StaffCoachId | null;
   missionHighlightPlayerIds?: Set<string>;
+  /** Optional explicit player conditions (used in MP H2H when isolated from solo GameContext) */
+  conditionByPlayerId?: import('../../types/condition').PlayerConditionMap;
+  /** When true (e.g. multiplayer), isolate inner PitchBoard from single-player GameContext */
+  isolateFromGameContext?: boolean;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -168,6 +172,8 @@ export function MatchDayTacticsRoom({
   tacticalHistory,
   staffCoachId = null,
   missionHighlightPlayerIds,
+  conditionByPlayerId,
+  isolateFromGameContext = false,
   children,
 }: MatchDayTacticsRoomProps) {
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -1079,6 +1085,8 @@ export function MatchDayTacticsRoom({
               staffCoachId={staffCoachId}
               showStaffCoachBadge={false}
               tactic={activeTactic}
+              conditionByPlayerId={conditionByPlayerId}
+              isolateFromGameContext={isolateFromGameContext}
               selectedSlot={locked ? null : selectedSlot}
               missionHighlightPlayerIds={missionHighlightPlayerIds}
               onSlotClick={locked ? undefined : handleSlotClick}
@@ -1110,6 +1118,8 @@ export function MatchDayTacticsRoom({
                 staffCoachId={staffCoachId}
                 showStaffCoachBadge={false}
                 tactic={activeTactic}
+                conditionByPlayerId={conditionByPlayerId}
+                isolateFromGameContext={isolateFromGameContext}
                 selectedSlot={locked ? null : selectedSlot}
                 missionHighlightPlayerIds={missionHighlightPlayerIds}
                 onSlotClick={locked ? undefined : handleSlotClick}

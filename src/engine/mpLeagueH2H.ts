@@ -140,6 +140,7 @@ function buildCtx(params: {
   halftimeSubsMade?: number;
   halftimeSubIds?: string[];
   firstHalfStarters?: Player[];
+  allowAutoSubs?: boolean;
 }): UserMatchContext {
   const chem = calculateChemistry(
     params.formation,
@@ -178,7 +179,7 @@ function buildCtx(params: {
     halftimeSubIds: params.halftimeSubIds ?? [],
     firstHalfStarters: params.firstHalfStarters,
     liveSubs: [],
-    allowAutoSubs: false,
+    allowAutoSubs: params.allowAutoSubs ?? false,
     opponentRank: 1,
     competition: params.competition,
   };
@@ -335,6 +336,7 @@ export function secondHalfMpH2H(params: {
   home: MpH2HSideInput;
   away: MpH2HSideInput;
   conditions: PlayerConditionMap;
+  allowAutoSubs?: boolean;
   rng?: () => number;
 }): MpMatchState {
   const { spec, match, home, away, conditions } = params;
@@ -368,6 +370,7 @@ export function secondHalfMpH2H(params: {
       halftimeSubsMade: homeSubs.length,
       halftimeSubIds: homeSubs.map((s) => s.inPlayerId),
       firstHalfStarters: match.hostFirstHalfStarters,
+      allowAutoSubs: params.allowAutoSubs ?? false,
     }),
     opponentUserContext: buildCtx({
       clubId: away.human.clubId,
@@ -387,6 +390,7 @@ export function secondHalfMpH2H(params: {
       halftimeSubsMade: awaySubs.length,
       halftimeSubIds: awaySubs.map((s) => s.inPlayerId),
       firstHalfStarters: match.guestFirstHalfStarters,
+      allowAutoSubs: params.allowAutoSubs ?? false,
     }),
     opponentHalftimeSubs: awaySubs.map((s) => ({
       outPlayerName: s.outPlayerName,
@@ -629,11 +633,19 @@ export function extraTimeSecondHalfMpH2H(params: {
 export function buildMpH2HClubs(
   humans: MpLeagueHuman[],
   match: MpMatchState,
+  byClub?: Record<
+    string,
+    {
+      staffCoach?: { hiredCoachId?: StaffCoachId | null } | null;
+      budget?: { chemPenalty?: number } | null;
+    }
+  >,
 ): Record<string, Club> {
   const map: Record<string, Club> = {};
   const home = humans.find((x) => x.clubId === match.hostTeamId);
   const away = humans.find((x) => x.clubId === match.guestTeamId);
   if (home) {
+    const hClub = byClub?.[home.clubId];
     map[home.clubId] = buildClub(
       home.clubId,
       home.profile,
@@ -641,9 +653,14 @@ export function buildMpH2HClubs(
       match.hostTactic,
       match.hostStarters,
       match.hostManagerTraitId,
+      {
+        staffCoachId: hClub?.staffCoach?.hiredCoachId ?? null,
+        ffpChemPenalty: hClub?.budget?.chemPenalty ?? 0,
+      },
     );
   }
   if (away) {
+    const aClub = byClub?.[away.clubId];
     map[away.clubId] = buildClub(
       away.clubId,
       away.profile,
@@ -651,6 +668,10 @@ export function buildMpH2HClubs(
       match.guestTactic,
       match.guestStarters,
       match.guestManagerTraitId,
+      {
+        staffCoachId: aClub?.staffCoach?.hiredCoachId ?? null,
+        ffpChemPenalty: aClub?.budget?.chemPenalty ?? 0,
+      },
     );
   }
   return map;
@@ -682,7 +703,7 @@ export function resolveMpH2HFullInstant(params: {
     });
   const base = { spec, home, away, conditions, rng };
   if (m.phase === 'first_half' || m.phase === 'halftime') {
-    m = secondHalfMpH2H({ ...base, match: m });
+    m = secondHalfMpH2H({ ...base, match: m, allowAutoSubs: true });
   }
   if (
     (m.phase === 'second_half' || m.phase === 'extra_time_break') &&

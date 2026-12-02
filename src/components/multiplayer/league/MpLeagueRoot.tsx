@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyAwakeningToPlayer } from '../../../engine/awakeningEngine';
+import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
 import { hydrateMpSquadWithAwakenings } from '../../../engine/mpLeagueEngine';
 import {
   clearMyTacticBarrier,
@@ -435,8 +436,14 @@ export function MpLeagueRoot({
     }
   }, [tickerKey, tickerDoneKey, tickerHasPlayable]);
 
+  const mineFfpEmbargoed = isFfpEmbargoWindow(
+    mine?.budget,
+    live?.transferWindowIndex ?? 1,
+  );
   const transferActiveNow = Boolean(
-    live?.flow.kind === 'transfer' && mine && mine.offers.length > 0,
+    live?.flow.kind === 'transfer' &&
+      mine &&
+      (mine.offers.length > 0 || mineFfpEmbargoed),
   );
   const summaryActiveNow = Boolean(
     live?.flow.kind === 'summary' && live?.summary !== null,
@@ -489,13 +496,14 @@ export function MpLeagueRoot({
     isUclKnockoutConsent,
   ]);
 
-  // Defensive fallback: if a player ever received 0 transfer offers, auto-ack so they never look stranded
-  // (wait if mid-season staff coach selection is still pending!)
+  // Defensive fallback: if a non-embargoed player ever received 0 transfer offers, auto-ack so they never look stranded
+  // (wait if mid-season staff coach selection is pending OR if FFP Tier-2 embargo screen should be shown!)
   const emptyTransferKey =
     !tickerPlaying &&
     live?.flow.kind === 'transfer' &&
     mine &&
     mine.offers.length === 0 &&
+    !mineFfpEmbargoed &&
     !mine.staffCoach?.pendingSelection
       ? live.flow.key
       : null;

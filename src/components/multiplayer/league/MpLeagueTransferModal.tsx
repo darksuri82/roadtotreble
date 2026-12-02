@@ -1063,8 +1063,10 @@ export function MpLeagueTransferModal({
                   bench={myBench}
                   chemistry={myChemistry}
                   managerTraitId={managerTraitId}
+                  staffCoachId={staffCoachId}
                   tactic={myTactic}
                   conditionByPlayerId={conditionMap}
+                  isolateFromGameContext
                   selectedSlot={tacticsSelectedSlot}
                   onSlotClick={handleTacticsSlotClick}
                   onSlotSwap={handleTacticsSwap}
@@ -2244,8 +2246,10 @@ export function MpLeagueTransferModal({
                           }
                           baselineStarters={usePreview ? myStarters : null}
                           managerTraitId={managerTraitId}
+                          staffCoachId={staffCoachId}
                           tactic={myTactic}
                           conditionByPlayerId={conditionMap}
+                          isolateFromGameContext
                           highlightedPlayerIds={highlightedNeedUserIds}
                           selectedSlotKeys={selectedUserSlotKeys}
                           previewSlotKeys={
@@ -2688,6 +2692,8 @@ export function MpLeagueTransferModal({
         <PlayerDetailModal
           player={inspectedPlayer}
           managerTraitId={managerTraitId}
+          condition={conditionMap?.[inspectedPlayer.id] ?? null}
+          ignoreSeasonCondition
           onClose={() => setInspectedPlayer(null)}
         />
       )}

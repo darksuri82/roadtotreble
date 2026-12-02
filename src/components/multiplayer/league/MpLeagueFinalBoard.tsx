@@ -1277,6 +1277,7 @@ export function MpLeagueFinalBoard({
             }
             defaultViewMode="formation"
             statsMap={statsMap}
+            isolateFromGameContext
             onSelectPlayer={(player) => {
               setInspected({
                 player,
@@ -1300,6 +1301,7 @@ export function MpLeagueFinalBoard({
                 ? hydratedSquads[myClubId]?.managerTraitId
                 : undefined
           }
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

@@ -80,6 +80,8 @@ interface PitchBoardProps {
   focusedPlayerIds?: string[];
   premonitionPlayerIds?: string[];
   adaptationMatches?: Record<string, number>;
+  /** When true (e.g. multiplayer / opponent view), never fall back to single-player GameContext season state */
+  isolateFromGameContext?: boolean;
   disabledBenchIds?: Set<string>;
   onSlotClick?: (area: 'starter' | 'bench', index: number) => void;
   onSlotSwap?: (from: SlotRef, to: SlotRef) => void;
@@ -165,6 +167,7 @@ export const PitchBoard = memo(function PitchBoard({
   focusedPlayerIds: focusedProp,
   premonitionPlayerIds: premonitionProp,
   adaptationMatches: adaptationProp,
+  isolateFromGameContext = false,
   disabledBenchIds,
   onSlotClick,
   onSlotSwap,
@@ -178,25 +181,39 @@ export const PitchBoard = memo(function PitchBoard({
   headerRight,
 }: PitchBoardProps) {
   const { state: gameState } = useGame();
-  const conditionByPlayerId =
-    conditionProp ?? gameState.season?.playerConditions;
+  const conditionByPlayerId = isolateFromGameContext
+    ? conditionProp
+    : (conditionProp ?? gameState.season?.playerConditions);
   const effectiveStaffCoachId =
     staffCoachProp !== undefined
       ? staffCoachProp
-      : (gameState.season?.staffCoach?.hiredCoachId ?? null);
+      : isolateFromGameContext
+        ? null
+        : (gameState.season?.staffCoach?.hiredCoachId ?? null);
   const effectiveTactic: TacticId =
     tactic ??
-    gameState.season?.nextMatchTactic ??
-    gameState.season?.defaultTactic ??
-    gameState.defaultTactic;
+    (isolateFromGameContext
+      ? 'balanced'
+      : (gameState.season?.nextMatchTactic ??
+        gameState.season?.defaultTactic ??
+        gameState.defaultTactic));
   const focusedIdSet = new Set(
-    focusedProp ?? gameState.season?.focusedDevelopmentPlayerIds ?? [],
+    focusedProp ??
+      (isolateFromGameContext
+        ? []
+        : (gameState.season?.focusedDevelopmentPlayerIds ?? [])),
   );
   const premonitionIdSet = new Set(
-    premonitionProp ?? Object.keys(gameState.season?.awakeningPremonitions ?? {}),
+    premonitionProp ??
+      (isolateFromGameContext
+        ? []
+        : Object.keys(gameState.season?.awakeningPremonitions ?? {})),
   );
   const adaptationMap =
-    adaptationProp ?? gameState.season?.playerAdaptationMatches ?? {};
+    adaptationProp ??
+    (isolateFromGameContext
+      ? {}
+      : (gameState.season?.playerAdaptationMatches ?? {}));
   const config = FORMATIONS[formation];
   const [draggingFrom, setDraggingFrom] = useState<SlotRef | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotRef | null>(null);

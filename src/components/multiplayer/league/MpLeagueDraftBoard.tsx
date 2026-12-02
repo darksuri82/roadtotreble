@@ -1130,6 +1130,7 @@ export function MpLeagueDraftBoard({
                   activeView.isMe && activePreview ? board.starters : null
                 }
                 conditionByPlayerId={{}}
+                isolateFromGameContext
                 activeSlot={
                   activeView.isMe && previewSlot
                     ? { area: previewSlot.area, index: previewSlot.index }
@@ -1219,6 +1220,7 @@ export function MpLeagueDraftBoard({
               : null
           }
           managerTraitId={activeView?.traitId ?? managerTraitId}
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

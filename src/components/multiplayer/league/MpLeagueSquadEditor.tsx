@@ -301,6 +301,7 @@ export function MpLeagueSquadEditor({
               staffCoachId={staffCoachId}
               tactic={tactic}
               conditionByPlayerId={conditions}
+              isolateFromGameContext
               selectedSlot={selected}
               onSlotClick={handleSlotClick}
               onSlotSwap={swap}
@@ -325,6 +326,8 @@ export function MpLeagueSquadEditor({
             ) ?? null
           }
           managerTraitId={managerTraitId}
+          condition={conditions[inspected.player.id] ?? null}
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

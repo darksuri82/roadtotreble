@@ -542,7 +542,7 @@ export function SeasonSummary() {
   }, [season?.awakenedPlayers, currentSeasonNumber, state.starters, state.bench]);
 
   const seasonEndNewsFeed = useMemo(() => {
-    if (!season) return undefined;
+    if (!season || state.storyMode) return undefined;
     const lg = getLeagueById(season.leagueId);
     const rank = getUserRank(season.standings, USER_CLUB_ID);
     const row = season.standings[rank - 1];
@@ -1520,8 +1520,12 @@ export function SeasonSummary() {
         </section>
       )}
 
-      {/* 7-Tab Full Competition Records & News Bar */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e141d] p-1 sm:grid-cols-4 lg:grid-cols-7">
+      {/* 7-Tab Full Competition Records & News Bar (6-Tab in Story Mode without Dynasty News) */}
+      <div
+        className={`grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0e141d] p-1 sm:grid-cols-3 ${
+          isStoryMode ? 'lg:grid-cols-6' : 'sm:grid-cols-4 lg:grid-cols-7'
+        }`}
+      >
         {(
           [
             ['overview', '통합 요약 · 어워즈', <Award key="a" className="w-3.5 h-3.5" />],
@@ -1529,7 +1533,11 @@ export function SeasonSummary() {
             ['league', '리그 기록', <Globe key="l" className="w-3.5 h-3.5" />],
             ['cup', season.cup?.meta.koreanName ?? '자국 컵', <Trophy key="c" className="w-3.5 h-3.5" />],
             ['ucl', '챔피언스리그', <Sparkles key="u" className="w-3.5 h-3.5" />],
-            ['news', '뉴스 · 여론', <Newspaper key="n" className="w-3.5 h-3.5" />],
+            ...(!isStoryMode
+              ? ([
+                  ['news', '뉴스 · 여론', <Newspaper key="n" className="w-3.5 h-3.5" />],
+                ] as [SummaryMainTab, string, React.ReactNode][])
+              : []),
             ['history', `전체 경기 (${fullMatchEntries.length})`, <History key="h" className="w-3.5 h-3.5" />],
           ] as [SummaryMainTab, string, React.ReactNode][]
         ).map(([id, label, icon]) => (
@@ -1550,8 +1558,8 @@ export function SeasonSummary() {
         ))}
       </div>
 
-      {/* TAB: SEASON-END NEWS & FAN COMMUNITY */}
-      {mainTab === 'news' && (
+      {/* TAB: SEASON-END NEWS & FAN COMMUNITY (Solo/Dynasty only) */}
+      {!isStoryMode && mainTab === 'news' && (
         <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5">
           <NewsFeedPanel
             feed={seasonEndNewsFeed}

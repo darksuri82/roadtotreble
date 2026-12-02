@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
 import {
   buildAutoPick,
   collectTakenIds,
@@ -984,7 +985,11 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           }
           const latestHs = nextSt.perHuman[h.clubId];
           const noPending = !latestHs || latestHs.offers.every((o) => o.status !== 'pending');
-          if (noPending && latestHs && latestHs.offers.length === 0) return true;
+          const ffpEmbargoed = isFfpEmbargoWindow(
+            latestHs?.budget,
+            nextSt.transferWindowIndex ?? 1,
+          );
+          if (noPending && latestHs && latestHs.offers.length === 0 && !ffpEmbargoed) return true;
           return ackedOrGone(h.clubId, flow.key, TRANSFER_OFFLINE_MS);
         });
         if (!allDone) {

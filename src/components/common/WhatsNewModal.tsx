@@ -9,6 +9,7 @@ import {
   Palette,
   ScrollText,
   Shield,
+  ShieldCheck,
   Sparkles,
   Ticket,
   X,
@@ -26,7 +27,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.2 ~ v11.6.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.3 ~ v11.6.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -61,7 +62,7 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1161' | 'v1160' | 'v1140' | 'v1130' | 'v1120';
+type WhatsNewTabId = 'v1162' | 'v1161' | 'v1160' | 'v1140' | 'v1130';
 
 const TABS: Array<{
   id: WhatsNewTabId;
@@ -69,11 +70,11 @@ const TABS: Array<{
   badge: string;
   icon: typeof Shield;
 }> = [
+  { id: 'v1162', label: '🛡️ 멀티·스토리 격리 & 핵심 핫픽스', badge: '11.6.2', icon: ShieldCheck },
   { id: 'v1161', label: '📊 점유율·xG 상한 제거 · 실축 곡선', badge: '11.6.1', icon: Activity },
   { id: 'v1160', label: '🎯 밀착 마크 · 선수 판매 · 도트/팝업', badge: '11.6.0', icon: Shield },
   { id: 'v1140', label: '💼 구단 재정 · 1인 1구단 · 윙백', badge: '11.5.0', icon: Briefcase },
   { id: 'v1130', label: '🎨 고밀도 도트 · 라이벌 필터 · 에필로그', badge: '11.3.3', icon: Clapperboard },
-  { id: 'v1120', label: '✍️ 재계약 · FA · 이적 뉴스', badge: '11.2', icon: ArrowLeftRight },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -88,7 +89,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1161');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1162');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const activeProfile = useMemo(() => loadActiveUserProfile(), []);
 
@@ -187,6 +188,49 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1162' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <ShieldCheck className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.6.2 멀티플레이·스토리 모드 격리 &amp; 핵심 핫픽스
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.6.2
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  멀티플레이·스토리 모드에 흘러들던 싱글 세이브 오혼입 전면 차단 &amp; 긴급 버그 일괄 수정!
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-emerald-200">1. 멀티플레이 공용 UI 싱글 격리</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 드래프트·전술실·이적시장·중계·결산에서 <strong className="text-white">싱글 컨디션·집중 육성·⚡꿈틀·적응기·수석 코치</strong>가 역류하던 현상 전면 차단<br />
+                      • 멀티 리그 중계·전술실에 해당 멀티 시즌 고유 컨디션·수석 코치·FFP 페널티 정확 반영
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-sky-200">2. 멀티 핵심 버그 4건 수정</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • <strong className="text-white">1대1 아레나</strong> 게스트 승부차기(PK) 스코어 반전 표기 수정<br />
+                      • <strong className="text-white">4인 1차전 자동 맞대결</strong> 각성·코치·FFP·전술 노출·양면 자동 교체 정상화<br />
+                      • UCL 전원 탈락 시 전 인간 16인 중복 차단 &amp; <strong className="text-white">FFP 2단계 동결</strong> 안내 모달 정상 진입
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1 sm:col-span-2">
+                    <div className="font-black text-amber-200">3. 스토리 모드 7종 격리 &amp; 시대 로스터 원형 보존</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 스토리 결산에서 2026 싱글 <strong className="text-white">뉴스·여론 탭</strong> 숨김 · 2026 친정팀 메타 역참조 제거(레버쿠젠 구단명 중복 해소)<br />
+                      • 스토리 세이브 저장/복원 시 AI/UCL 구단 선수의 <strong className="text-white">시대 전용 세부 능력치·스카우트 노트</strong> 원형 그대로 보존
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1161' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
@@ -195,8 +239,8 @@ export function WhatsNewModal({
                     <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
                     v11.6.1 경기 지표 인위적 상·하한 제거 · 실축형 자연 곡선화
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.6.1
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.6.1
                   </span>
                 </div>
                 <p className="text-[11.5px] text-slate-300 leading-relaxed">
@@ -540,58 +584,6 @@ export function WhatsNewModal({
                     <p className="text-slate-300 leading-relaxed">
                       • 시즌 2·3에 1시즌 각성 선수가 훈련장·결산·이번 시즌의 수확·팀 스토리에 다시 나오던 문제 수정<br />
                       • 상승한 능력치와 불꽃 카드 테두리는 그대로 유지
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1120' && (
-            <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border border-rose-400/45 bg-gradient-to-b from-rose-950/35 via-[#0c121e] to-[#0a0f18] shadow-lg shadow-rose-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-black text-rose-200">
-                    <ArrowLeftRight className="h-3 w-3 text-rose-300 shrink-0" />
-                    v11.2.0 재계약 · FA · 이적 뉴스 · 보관함 개편
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.2.0
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
-                  우승팀도 매 여름 뼈아픈 선택을! 재계약·FA 이탈 · 보스만/바이아웃 · 라이벌행 헤드라인
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-amber-200">1. 계약 만료 · FA 이탈 &amp; 상금 상향</div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 리그·컵·UCL 성적 상금 대폭 상향(트레블 시 약 <strong className="text-white">€100M+</strong>)<br />
-                      • 오프시즌 Step 2에 이적생·에이스·출전 불만·베테랑 등 <strong className="text-white">3~5명 계약 만료</strong> (직접 각성시킨 선수 충성도 -30%, 출전 불만 +20%)<br />
-                      • 떠나보낸 선수는 실제 경쟁 빅클럽에 입단해 다음 시즌 적으로 등장
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-emerald-200">2. 여름 이적시장 3대 신규 영입</div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • <strong className="text-white">자유계약 FA</strong> 탭: 이적료 €0, 계약금만으로 베테랑·원석·보스만 대어(빅클럽 입찰 전쟁) 영입<br />
-                      • <strong className="text-white">🎯 포지션 스카우팅 (€8M)</strong>: GK/DF/MF/FW 집중 룰렛<br />
-                      • <strong className="text-white">🔥 강등·추락 구단 바이아웃</strong>: 정가 지불 시 협상 100% 통과, 대신 하이재킹 경쟁 치열
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-sky-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-sky-200">3. 타 구단 대형 이적 &amp; 라이벌행 헤드라인</div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터에 반영되고 뉴스로 보도<br />
-                      • 우리 팀 출신 선수가 라이벌로 향하면 <strong className="text-white">⚡ SHOCK RIVAL MOVE</strong> 메인 헤드라인으로 승격
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-violet-500/30 bg-[#0a1019]/90 p-3 space-y-1">
-                    <div className="font-black text-violet-200">4. 뉴스 도트 일러스트 13종 · 트로피함 시인성 강화</div>
-                    <p className="text-slate-300 leading-relaxed">
-                      • 메인 뉴스 도트 씬 13종 고급화 + 막판 역전·유스 데뷔·전술 등 기사·커뮤니티 반응 대폭 확충<br />
-                      • 대시보드에 황금 <strong className="text-white">트로피함</strong> 버튼(개수·NEW 배지), 고대비 진열장과 시즌 필터<br />
-                      • 시즌 사이 화면 전환 시 스크롤이 잠기던 문제 수정
                     </p>
                   </div>
                 </div>

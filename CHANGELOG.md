@@ -5,6 +5,25 @@
 
 ---
 
+## v11.6.2 — 멀티플레이·스토리 모드 싱글 오혼입 차단 & 핵심 버그 핫픽스
+
+- **1. 멀티플레이 공용 UI 싱글 `GameContext` 완전 격리 (`PitchBoard.tsx`, `ClubSquadModal.tsx`, `TeamSeasonArchiveTab.tsx`, `MatchDayTacticsRoom.tsx`, `LiveMatchBroadcast.tsx`, 멀티플레이 10개 화면)**:
+  - `PitchBoard`에 `isolateFromGameContext` 옵션을 도입해 `ClubSquadModal`·`TeamSeasonArchiveTab`·`MatchDayTacticsRoom`·`LiveMatchBroadcast`(override 시) 및 모든 멀티플레이 호출부에서 싱글 세이브의 컨디션·집중 육성·`⚡꿈틀`·적응기·수석 코치 역류를 원천 차단.
+  - 모든 멀티플레이 `PlayerDetailModal` 호출부에 `ignoreSeasonCondition`을 적용하고, 멀티 리그 라이브 중계(`MpLeagueH2HView`)에서는 멀티 고유 컨디션·수석 코치·FFP 케미 페널티를 직접 주입.
+- **2. 멀티플레이 핵심 버그 4건 수정 (`MpPostMatchManagerPopup.tsx`, `MultiplayerArena.tsx`, `mpLeagueEngine.ts`, `mpLeagueH2H.ts`, `matchEngine.ts`, `MpLeagueDashboard.tsx`, `MpLeagueRoot.tsx`, `useMpLeagueHost.ts`)**:
+  - **1대1 아레나 게스트 PK 스코어 반전 수정**: `resolveMpPostMatchPenScores`와 `isHost` 전달로 방장(`seat: 0`)·게스트(`seat: 1`) 승부차기 스코어 혼동 해결.
+  - **4인 리그 1차전 자동 맞대결 버프 & 대칭 자동 교체**: `hydrateMpSquadWithAwakenings`·`resolveAvailableLineup`·`staffCoachId`·`ffpChemPenalty`·`tacticalHistory` 적용, `buildMpH2HClubs`에 `byClub` 연동, `simulateSecondHalf` 상대 유저 측 `allowAutoSubs` 대칭 지원(`resolveMpH2HFullInstant` 적용).
+  - **UCL 전원 탈락 시 인간 16인 스쿼드 중복 차단**: `grantMpLeagueConsent(allEliminated)`가 모든 인간 구단의 선발·벤치 16인을 `ownedInUcl`에 포함해 AI UCL 로스터 복제 방지.
+  - **FFP 2단계 영입 동결 UI 도달 불가 수정**: `isFfpEmbargoWindow` 적용으로 동결 창에서 오퍼가 0건이어도 자동 스킵하지 않고 동결 안내 배너 및 전술 정비 탭 진입 보장.
+- **3. 스토리 모드 7종 싱글 오혼입 차단 & 세이브 보존 (`SeasonSummary.tsx`, `storyModeEngine.ts`, `GameContext.tsx`)**:
+  - 스토리 모드 결산에서 2026 싱글 `뉴스·여론` 생성 및 탭 숨김 처리.
+  - `buildStoryPlayerFromSeed`에서 2026 현역 `getPlayerFormerClubs` 역참조 제거(미래 구단 누출 및 레버쿠젠 구단명 중복 표기 해소).
+  - `compactGameStateForStorage`에서 스토리 모드 AI/UCL 로스터의 명시적 `attrs`·`scoutNote`·`formerClubs` 보존 및 `story_`/`story-` 상업 이벤트 차단 접두사 가드 보강.
+- **4. 문서·팝업·가이드 동기화 & 회귀 테스트 (`patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `PROJECT_HANDOFF.md`, `v1162MpStoryIsolationHotfix.test.ts`)**:
+  - `WhatsNewModal` 5개 업데이트 롤링 유지(`v11.3 ~ v11.6.2`, `v11.2` 탭 자동 정리) 및 회귀 테스트 7건 추가.
+
+---
+
 ## v11.6.1 — 경기 지표 인위적 상·하한 제거 · 실축형 점유율·xG·슈팅·득점 자연 곡선화
 
 - **1. 점유율 하드 캡(31~69% · 2D 20~80%) 전면 제거 & 실축형 로지스틱 곡선 (`matchEngine.ts`, `pitchSimEngine.ts`, `pitchSimTypes.ts`, `unifiedTacticsEngine.ts`, `attackChainEngine.ts`)**:

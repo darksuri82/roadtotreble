@@ -24,6 +24,7 @@ import {
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
+  isFfpEmbargoWindow,
 } from '../../../engine/budgetEngine';
 import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
 import { getMoraleLabel } from '../../../engine/conditionEngine';
@@ -785,13 +786,17 @@ export function MpLeagueDashboard({
         return !hasPlayerAck(h, key);
       })
       .map((h) => h.nickname);
+  const transferWindowIndex = live.transferWindowIndex ?? 1;
   const transferWaiting =
     !tickerPlaying && flow.kind === 'transfer'
       ? live.humans
           .filter((h) => {
             const hl = live.byClub[h.clubId];
-            if (!hl || hl.offers.length === 0) return false;
-            return !hasPlayerAck(h, flow.key);
+            if (!hl) return false;
+            const hasEmbargo = isFfpEmbargoWindow(hl.budget, transferWindowIndex);
+            const hasPendingCoach = Boolean(hl.staffCoach?.pendingSelection);
+            if (hl.offers.length === 0 && !hasEmbargo && !hasPendingCoach) return false;
+            return !hasPlayerAck(h, flow.key) || hasPendingCoach;
           })
           .map((h) => h.nickname)
       : [];
@@ -819,10 +824,11 @@ export function MpLeagueDashboard({
       ? mine.event
       : null;
   const transferDone = flow.kind === 'transfer' && ackKeys.includes(flow.key);
+  const mineFfpEmbargoed = isFfpEmbargoWindow(mine?.budget, transferWindowIndex);
   const showTransfer =
     flow.kind === 'transfer' &&
     mine !== null &&
-    mine.offers.length > 0 &&
+    (mine.offers.length > 0 || mineFfpEmbargoed) &&
     mySquad !== null &&
     !tickerPlaying;
 
@@ -2568,6 +2574,7 @@ export function MpLeagueDashboard({
             conditionMap={
               inspectedHumanClubId === myClubId ? mine?.conditions : undefined
             }
+            isolateFromGameContext
             onSelectPlayer={(player) => {
               setInspected({ player, stats: null });
             }}
@@ -2581,6 +2588,8 @@ export function MpLeagueDashboard({
           player={inspected.player}
           seasonStats={inspected.stats ?? null}
           managerTraitId={mySquad?.managerTraitId}
+          condition={mine?.conditions?.[inspected.player.id] ?? null}
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

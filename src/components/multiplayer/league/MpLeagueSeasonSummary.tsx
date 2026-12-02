@@ -781,6 +781,7 @@ export function MpFriendSquadTab({
           honors={honors}
           teamStats={stats}
           h2hSummary={h2hSummary}
+          isolateFromGameContext
           onInspectPlayer={(p) => onSelectPlayerId?.(p.id)}
           onInspectStats={(st) => onSelectPlayerId?.(st.playerId)}
         />
@@ -1498,6 +1499,7 @@ export function MpLeagueSeasonSummary({
             }
             defaultViewMode="formation"
             statsMap={statsMap}
+            isolateFromGameContext
             onSelectPlayer={(player) => {
               setInspected({
                 player,
@@ -1521,6 +1523,7 @@ export function MpLeagueSeasonSummary({
                 ? hydratedSquads[myClubId]?.managerTraitId
                 : undefined
           }
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

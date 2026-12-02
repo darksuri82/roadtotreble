@@ -480,6 +480,7 @@ function PixelDefeatedManagerMotionSvg({
 interface MpPostMatchManagerPopupProps {
   matchId: string;
   outcome: MpMatchOutcome;
+  isHost?: boolean;
   myRow: MpRoomPlayerRow;
   oppRow: MpRoomPlayerRow;
   myGoals: number;
@@ -489,9 +490,28 @@ interface MpPostMatchManagerPopupProps {
   onClose: () => void;
 }
 
+export function resolveMpPostMatchPenScores(params: {
+  finalResult: MatchResult;
+  isHost?: boolean;
+  mySeat: number;
+  oppSeat: number;
+}): { myPenScore: number | null; oppPenScore: number | null } {
+  const pen = params.finalResult.extraTime?.penalties;
+  if (!pen) return { myPenScore: null, oppPenScore: null };
+  const viewerIsHost =
+    params.isHost !== undefined ? params.isHost : params.mySeat < params.oppSeat;
+  const myTeamId = viewerIsHost ? 'mp-host' : 'mp-guest';
+  const myIsHome = params.finalResult.homeTeamId === myTeamId;
+  return {
+    myPenScore: myIsHome ? pen.homePenGoals : pen.awayPenGoals,
+    oppPenScore: myIsHome ? pen.awayPenGoals : pen.homePenGoals,
+  };
+}
+
 export function MpPostMatchManagerPopup({
   matchId,
   outcome,
+  isHost,
   myRow,
   oppRow,
   myGoals,
@@ -501,18 +521,12 @@ export function MpPostMatchManagerPopup({
   onClose,
 }: MpPostMatchManagerPopupProps) {
   const pen = finalResult.extraTime?.penalties;
-  const myPenScore = pen
-    ? finalResult.homeTeamId === 'mp-host'
-      ? myRow.seat === 0 || myRow.seat === 1
-        ? pen.homePenGoals
-        : pen.awayPenGoals
-      : pen.homePenGoals
-    : null;
-  const oppPenScore = pen
-    ? myPenScore === pen.homePenGoals
-      ? pen.awayPenGoals
-      : pen.homePenGoals
-    : null;
+  const { myPenScore, oppPenScore } = resolveMpPostMatchPenScores({
+    finalResult,
+    isHost,
+    mySeat: myRow.seat,
+    oppSeat: oppRow.seat,
+  });
 
   const pool = buildPostMatchDialoguePool({
     outcome,

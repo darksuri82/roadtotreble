@@ -993,9 +993,19 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
         watchedLive = true;
         usedKeys.push(fixture.id);
       } else {
-        // 4-player 1st meeting: simulate accurately with both managers' tactics & show live on MpLiveTicker
-        const homeSquad = env.squads[homeHuman.clubId];
-        const awaySquad = env.squads[awayHuman.clubId];
+        // 4-player 1st meeting: simulate accurately with both managers' full buffs & show live on MpLiveTicker
+        const homeHs = state.perHuman[homeHuman.clubId];
+        const awayHs = state.perHuman[awayHuman.clubId];
+        const homeSquad = hydrateMpSquadWithAwakenings(
+          env.squads[homeHuman.clubId],
+          homeHs?.awakenedPlayers,
+        );
+        const awaySquad = hydrateMpSquadWithAwakenings(
+          env.squads[awayHuman.clubId],
+          awayHs?.awakenedPlayers,
+        );
+        const homeLineup = resolveAvailableLineup(homeSquad, conditions);
+        const awayLineup = resolveAvailableLineup(awaySquad, conditions);
         const instant = resolveMpH2HFullInstant({
           spec: {
             key: fixture.id,
@@ -1012,17 +1022,23 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
             human: homeHuman,
             formation: homeSquad.formation,
             tactic: homeSquad.tactic,
-            starters: homeSquad.starters,
-            bench: homeSquad.bench,
-            teamMorale: state.perHuman[homeHuman.clubId]?.events.teamMorale ?? 0,
+            starters: homeLineup.starters,
+            bench: homeLineup.bench,
+            teamMorale: homeHs?.events.teamMorale ?? 0,
+            staffCoachId: homeHs?.staffCoach?.hiredCoachId ?? null,
+            ffpChemPenalty: homeHs?.budget?.chemPenalty ?? 0,
+            tacticalHistory: homeHs?.tacticalAdaptation?.history,
           },
           away: {
             human: awayHuman,
             formation: awaySquad.formation,
             tactic: awaySquad.tactic,
-            starters: awaySquad.starters,
-            bench: awaySquad.bench,
-            teamMorale: state.perHuman[awayHuman.clubId]?.events.teamMorale ?? 0,
+            starters: awayLineup.starters,
+            bench: awayLineup.bench,
+            teamMorale: awayHs?.events.teamMorale ?? 0,
+            staffCoachId: awayHs?.staffCoach?.hiredCoachId ?? null,
+            ffpChemPenalty: awayHs?.budget?.chemPenalty ?? 0,
+            tacticalHistory: awayHs?.tacticalAdaptation?.history,
           },
           conditions,
           rng,
@@ -3103,6 +3119,10 @@ export function grantMpLeagueConsent(state: MpLeagueHostState): MpLeagueHostStat
   }
   if (state.flow.allEliminated) {
     const ownedInUcl = new Set<string>();
+    for (const sq of Object.values(state.squads)) {
+      for (const p of sq.starters) ownedInUcl.add(p.id);
+      for (const p of sq.bench) ownedInUcl.add(p.id);
+    }
     for (const cid of state.uclHumanClubIds) {
       for (const p of state.ucl.aiRosters[cid] ?? []) ownedInUcl.add(p.id);
     }

@@ -53,11 +53,13 @@ import {
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import { InfoHelpButton } from '../common/InfoHelpButton';
+import type { PlayerConditionMap } from '../../types/condition';
 import type {
   ChemistryResult,
   FormationId,
   ManagerRouletteState,
   ManagerTraitId,
+  StaffCoachId,
   UserClubProfile,
 } from '../../types/game';
 import type {
@@ -93,6 +95,8 @@ export interface LiveMatchBroadcastOverride {
     season: {
       liveHalftime: LiveHalftimeState | null;
       allPlayerStats?: Record<string, PlayerSeasonStats>;
+      playerConditions?: PlayerConditionMap;
+      staffCoach?: { hiredCoachId?: StaffCoachId | null } | null;
     };
   };
   myTeamId?: string;
@@ -3122,6 +3126,10 @@ export function LiveMatchBroadcast({
                   bench={state.bench}
                   chemistry={chemistry}
                   managerTraitId={state.manager.traitId}
+                  tactic={override ? state.defaultTactic : undefined}
+                  staffCoachId={override ? (state.season?.staffCoach?.hiredCoachId ?? null) : undefined}
+                  conditionByPlayerId={override ? state.season?.playerConditions : undefined}
+                  isolateFromGameContext={Boolean(override)}
                   selectedSlot={override?.waitingForOpponentLabel ? null : swapPick}
                   missionHighlightPlayerIds={
                     'storyMode' in state && state.storyMode?.missionKeyPlayerIds?.length
@@ -3351,6 +3359,10 @@ export function LiveMatchBroadcast({
                 bench={draftBench}
                 chemistry={draftChemistry}
                 managerTraitId={state.manager.traitId}
+                tactic={override ? state.defaultTactic : undefined}
+                staffCoachId={override ? (state.season?.staffCoach?.hiredCoachId ?? null) : undefined}
+                conditionByPlayerId={override ? state.season?.playerConditions : undefined}
+                isolateFromGameContext={Boolean(override)}
                 selectedSlot={liveSubPick}
                 missionHighlightPlayerIds={
                   'storyMode' in state && state.storyMode?.missionKeyPlayerIds?.length
@@ -3419,6 +3431,12 @@ export function LiveMatchBroadcast({
               null
             : null
         }
+        condition={
+          override && inspected
+            ? (state.season?.playerConditions?.[inspected.player.id] ?? null)
+            : null
+        }
+        ignoreSeasonCondition={Boolean(override)}
         onClose={() => setInspected(null)}
       />
 

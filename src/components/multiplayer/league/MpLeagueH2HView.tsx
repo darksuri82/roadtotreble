@@ -211,8 +211,8 @@ function MpLeagueH2HInner({
   );
 
   const clubsById = useMemo<Record<string, Club>>(
-    () => (match ? buildMpH2HClubs(humans, match) : {}),
-    [humans, match],
+    () => (match ? buildMpH2HClubs(humans, match, byClub) : {}),
+    [humans, match, byClub],
   );
 
   if (!homeHuman || !awayHuman || !viewHuman || !oppHuman || !current) {
@@ -387,6 +387,8 @@ function MpLeagueH2HInner({
           managerTraitId={traitId}
           staffCoachId={viewStaffCoachId}
           tacticalHistory={viewLive?.tacticalAdaptation?.history}
+          conditionByPlayerId={viewLive?.conditions}
+          isolateFromGameContext
           locked={myLocked}
           blindOpponentStatus={myLocked && oppLocked ? null : oppLocked ? 'locked' : 'editing'}
           firstLegBanner={
@@ -498,6 +500,9 @@ function MpLeagueH2HInner({
           <PlayerDetailModal
             player={inspected.player}
             slotSubPosition={inspected.slotSubPosition}
+            managerTraitId={traitId}
+            condition={viewLive?.conditions?.[inspected.player.id] ?? null}
+            ignoreSeasonCondition
             onClose={() => setInspected(null)}
           />
         )}
@@ -766,7 +771,12 @@ function MpLeagueH2HInner({
       bench: current.bench,
       manager: managerState,
       userClub: viewHuman.profile,
-      season: { liveHalftime: adaptedHalftime, allPlayerStats: {} },
+      season: {
+        liveHalftime: adaptedHalftime,
+        allPlayerStats: {},
+        playerConditions: viewLive?.conditions,
+        staffCoach: { hiredCoachId: viewStaffCoachId },
+      },
     },
     myTeamId: viewHuman.clubId,
     simSeed: match.matchId,

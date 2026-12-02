@@ -12,14 +12,51 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.6.1';
+export const CURRENT_APP_VERSION = 'v11.6.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.6.2',
+    codename: '멀티플레이·스토리 모드 싱글 오혼입 차단 & 핵심 버그 핫픽스',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '싱글 커리어 고도화 과정에서 멀티플레이(2~4인 공유 리그 · 1대1 아레나)와 스토리 모드(7종 시나리오)로 흘러들던 싱글 세이브 상태·오혼입 버그를 전면 격리하고, 1대1 승부차기 스코어 반전·4인 1차전 자동 맞대결 버프 누락·FFP 2단계 동결 안내 미표시·스토리 시대 로스터 세이브 손실 등 긴급 버그를 일괄 수정했습니다.',
+    sections: [
+      {
+        category:
+          '1. 멀티플레이 공용 UI 싱글 세이브 완전 격리 (`PitchBoard.tsx`, `ClubSquadModal.tsx`, `TeamSeasonArchiveTab.tsx`, `MatchDayTacticsRoom.tsx`, `LiveMatchBroadcast.tsx`, 멀티플레이 전 화면)',
+        items: [
+          '**`GameContext` 역류 원천 차단**: 멀티플레이 드래프트·전술실·이적시장·라이브 중계·결산에서 선수 상세 팝업(`PlayerDetailModal`)이나 피치(`PitchBoard`)를 열 때 싱글 커리어의 컨디션·집중 육성·⚡꿈틀·적응기·수석 코치가 덮어씌워지던 문제를 `ignoreSeasonCondition`·`isolateFromGameContext` 전수 적용으로 차단했습니다.',
+          '**멀티 고유 상태 유지**: 멀티 리그 라이브 중계 및 전술실에서는 싱글 상태 대신 해당 멀티 시즌의 실제 컨디션·수석 코치·FFP 페널티가 정확히 반영됩니다.',
+        ],
+      },
+      {
+        category:
+          '2. 멀티플레이 핵심 버그 4건 수정 (`MpPostMatchManagerPopup.tsx`, `MultiplayerArena.tsx`, `mpLeagueEngine.ts`, `mpLeagueH2H.ts`, `matchEngine.ts`, `MpLeagueDashboard.tsx`, `MpLeagueRoot.tsx`, `useMpLeagueHost.ts`)',
+        items: [
+          '**1대1 아레나 게스트 PK 스코어 반전 수정**: 승부차기 종료 팝업에서 방장(`seat: 0`)·게스트(`seat: 1`) 모두 홈 점수로 표기되던 버그를 `isHost` 기반 판별(`resolveMpPostMatchPenScores`)로 수정했습니다.',
+          '**4인 리그 1차전 자동 맞대결 버프 & 양면 자동 교체 정상화**: 4인 리그 1차전 자동 진행 시 포텐 각성·부상 대체·수석 코치·FFP 케미 페널티·전술 노출 이력이 모두 반영되도록 보강하고, 즉시/스킵 맞대결에서 양 팀 모두 자동 교체(`allowAutoSubs`)가 대칭 적용되도록 수정했습니다.',
+          '**UCL 전원 탈락 시 인간 16인 스쿼드 중복 차단**: `grantMpLeagueConsent(allEliminated)`가 UCL 미진출 인간 구단 및 벤치 선수를 포함한 전 인간 스쿼드를 제외 목록에 반영해 AI UCL 구단에 선수가 복제되지 않도록 수정했습니다.',
+          '**FFP 2단계 영입 동결 UI 도달 불가 수정**: FFP 2단계 동결 창에서 오퍼가 0건일 때 자동 스킵되던 문제를 수정해 동결 안내 배너와 전술 정비 탭에 정상 진입할 수 있게 했습니다.',
+        ],
+      },
+      {
+        category:
+          '3. 스토리 모드 7종 싱글 오혼입 차단 & 세이브 원형 보존 (`SeasonSummary.tsx`, `storyModeEngine.ts`, `GameContext.tsx`)',
+        items: [
+          '**결산 `뉴스·여론` 탭 격리**: 스토리 모드 시즌 결산에서 2026 싱글 전용 뉴스·여론 생성 및 탭 노출을 차단했습니다.',
+          '**시대 이탈 2026 친정팀 메타 제거**: 스토리 선수 생성 시 2026 현역 카탈로그의 친정팀(`formerClubs`)을 역참조하지 않도록 수정해 미래 구단 누출과 레버쿠젠 구단명 중복 표기를 해소했습니다.',
+          '**스토리 세이브 능력치 원형 보존 & 경영 이벤트 접두사 가드**: 스토리 모드 세이브 저장/복원 시 AI 구단 선수의 스토리 JSON 세부 능력치(`attrs`)·스카우트 노트(`scoutNote`)가 유지되도록 개선하고, `story_`/`story-` 접두사 모두 상업 이벤트 차단에 반영했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.6.1',
     codename: '경기 지표 인위적 상·하한 제거 · 실축형 점유율·xG·슈팅·득점 자연 곡선화',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'BALANCE',
     summary:
       '점유율이 69%(2D 중계 80%)에서 끊기던 인위적 상·하한을 전면 제거하고, 기대득점(xG 4.10/3.85)·연동 슈팅/유효슈팅·포아송 득점 샘플링(14골)의 하드 캡도 함께 해제했습니다. 상한은 없애되 로지스틱·로그형 완만 곡선을 적용해 선수 능력치·팀 구성·전술 상성에 따라 실축처럼 자연스럽게(예: 강팀 압도 시 72~85%, 극단적 90:10 남발 방지) 펼쳐집니다.',
     sections: [

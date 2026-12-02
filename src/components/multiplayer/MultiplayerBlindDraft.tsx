@@ -804,6 +804,7 @@ export function MultiplayerBlindDraft({
               chemistry={displayChemistry}
               managerTraitId={managerTraitId}
               tactic={defaultTactic}
+              isolateFromGameContext
               baselineStarters={previewCandidate ? starters : null}
               activeSlot={
                 !isCompleted
@@ -832,6 +833,8 @@ export function MultiplayerBlindDraft({
         <PlayerDetailModal
           player={inspected.player}
           slotSubPosition={inspected.slotSubPosition}
+          managerTraitId={managerTraitId}
+          ignoreSeasonCondition
           onClose={() => setInspected(null)}
         />
       )}

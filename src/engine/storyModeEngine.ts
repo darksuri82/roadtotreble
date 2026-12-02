@@ -1,4 +1,3 @@
-import { getPlayerFormerClubs } from '../data/formerClubs';
 import { getStoryScenarioMeta } from '../data/story/storyRegistry';
 import type { SeasonState } from '../types/game';
 import type {
@@ -119,17 +118,13 @@ export function buildStoryPlayerFromSeed(
     );
   }
 
-  const playerWithRatings: Player = {
+  return {
     ...baseStub,
     att,
     mid,
     def,
     attrs,
   };
-  const formerClubs = getPlayerFormerClubs(playerWithRatings);
-  return formerClubs.length > 0
-    ? { ...playerWithRatings, formerClubs }
-    : playerWithRatings;
 }
 
 const VALID_STORY_TACTICS = new Set<string>([

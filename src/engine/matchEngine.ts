@@ -2949,6 +2949,31 @@ export function simulateSecondHalf(params: {
     }
   }
 
+  let oppAutoSubs: LiveSubRecord[] = [];
+  let effectiveOppEndingRoster = [...effectiveOppRoster2nd];
+  if (
+    opponentUserContext?.allowAutoSubs &&
+    opponentUserContext.bench &&
+    opponentUserContext.bench.length > 0 &&
+    (opponentUserContext.halftimeSubsMade ?? 0) < 3
+  ) {
+    const plannedOpp = planAutoSubstitutions({
+      starters: opponentUserContext.starters,
+      bench: opponentUserContext.bench,
+      formation: opponentUserContext.formation,
+      tactic: opponentUserContext.tactic,
+      managerTraitId: opponentUserContext.managerTraitId,
+      existingSubsCount: opponentUserContext.halftimeSubsMade ?? 0,
+      rng,
+    });
+    oppAutoSubs = plannedOpp.subs;
+    effectiveOppEndingRoster = plannedOpp.endingStarters;
+    for (const rec of oppAutoSubs) {
+      opponentEnteredAtMinute[rec.inPlayerId] = rec.minute;
+      opponentFreshSubEntryMap.set(rec.inPlayerId, rec.minute);
+    }
+  }
+
   const allSubs = [...existingLiveSubs, ...autoSubs];
   const totalSubsMade = Math.max(halftime.halftimeSubsMade, allSubs.length);
 
@@ -2957,17 +2982,19 @@ export function simulateSecondHalf(params: {
     userContext.formation !== halftime.userFormationAtKickoff ||
     totalSubsMade > 0;
 
+  const oppTotalSubsMade =
+    (opponentUserContext?.halftimeSubsMade ?? 0) + oppAutoSubs.length;
   const oppHalftimeAdjusted = opponentUserContext
     ? Boolean(
         opponentUserContext.halftimeAdjusted ||
           opponentUserContext.tactic !== (isHomeUser ? halftime.awayTactic : halftime.homeTactic) ||
           opponentUserContext.formation !== (isHomeUser ? halftime.awayFormation : halftime.homeFormation) ||
-          (opponentUserContext.halftimeSubsMade ?? 0) > 0,
+          oppTotalSubsMade > 0,
       )
     : false;
 
-  const homeRoster2nd = isHomeUser ? effectiveUserEndingRoster : effectiveOppRoster2nd;
-  const awayRoster2nd = isAwayUser ? effectiveUserEndingRoster : effectiveOppRoster2nd;
+  const homeRoster2nd = isHomeUser ? effectiveUserEndingRoster : effectiveOppEndingRoster;
+  const awayRoster2nd = isAwayUser ? effectiveUserEndingRoster : effectiveOppEndingRoster;
 
   const resolved = resolveMatchStrengths({
     homeClub,
@@ -2986,6 +3013,7 @@ export function simulateSecondHalf(params: {
       ? {
           ...opponentUserContext,
           halftimeAdjusted: oppHalftimeAdjusted,
+          halftimeSubsMade: oppTotalSubsMade,
         }
       : undefined,
     isSecondHalf: true,
@@ -3121,6 +3149,21 @@ export function simulateSecondHalf(params: {
     });
   }
 
+  for (const rec of oppAutoSubs) {
+    secondHalfEvents.push({
+      minute: rec.minute,
+      half: 2,
+      type: 'sub',
+      teamId: oppClub.id,
+      teamShortName: oppClub.shortName,
+      teamColor: oppClub.primaryColor,
+      isUserTeam: false,
+      subOutName: rec.outPlayerName,
+      subInName: rec.inPlayerName,
+      description: `🔄 ${oppClub.shortName} 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+    });
+  }
+
   const benchById = new Map((userContext.bench ?? []).map((p) => [p.id, p]));
   const userRosterAtMin = (minute: number): Player[] => {
     const cur = [...userContext.starters];
@@ -3132,6 +3175,21 @@ export function simulateSecondHalf(params: {
     }
     return applyUserSynergyToRoster(cur, userContext);
   };
+
+  const oppBenchById = new Map((opponentUserContext?.bench ?? []).map((p) => [p.id, p]));
+  const oppRosterAtMin =
+    opponentUserContext && oppAutoSubs.length > 0
+      ? (minute: number): Player[] => {
+          const cur = [...opponentUserContext.starters];
+          for (const rec of oppAutoSubs) {
+            if (minute >= rec.minute) {
+              const bp = oppBenchById.get(rec.inPlayerId);
+              if (bp) cur[rec.slotIndex] = bp;
+            }
+          }
+          return applyUserSynergyToRoster(cur, opponentUserContext);
+        }
+      : undefined;
 
   const homeEventRoster2nd = isHomeUser
     ? applyUserSynergyToRoster(homeRoster2nd, userContext)
@@ -3161,7 +3219,7 @@ export function simulateSecondHalf(params: {
         : opponentUserContext
           ? opponentFreshSubEntryMap
           : undefined,
-      rosterAtMinute: isHomeUser ? userRosterAtMin : undefined,
+      rosterAtMinute: isHomeUser ? userRosterAtMin : oppRosterAtMin,
       markedTargetId: resolved.homeMarkedTargetId,
       markedTargetMult: resolved.homeMarkedTargetMult,
       rng,
@@ -3182,7 +3240,7 @@ export function simulateSecondHalf(params: {
         : opponentUserContext
           ? opponentFreshSubEntryMap
           : undefined,
-      rosterAtMinute: isAwayUser ? userRosterAtMin : undefined,
+      rosterAtMinute: isAwayUser ? userRosterAtMin : oppRosterAtMin,
       markedTargetId: resolved.awayMarkedTargetId,
       markedTargetMult: resolved.awayMarkedTargetMult,
       rng,

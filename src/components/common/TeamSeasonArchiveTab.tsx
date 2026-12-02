@@ -92,6 +92,8 @@ export interface TeamSeasonArchiveTabProps {
   currentSeasonNumber?: number;
   /** Optional list of player IDs awakened specifically in this season */
   thisSeasonAwakenedIds?: string[];
+  /** When true (e.g. multiplayer), isolate PitchBoard from single-player GameContext */
+  isolateFromGameContext?: boolean;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
   onInspectStats?: (stats: PlayerSeasonStats) => void;
 }
@@ -135,6 +137,7 @@ export function TeamSeasonArchiveTab({
   h2hSummary = null,
   currentSeasonNumber = 1,
   thisSeasonAwakenedIds,
+  isolateFromGameContext = false,
   onInspectPlayer,
   onInspectStats,
 }: TeamSeasonArchiveTabProps) {
@@ -612,6 +615,7 @@ export function TeamSeasonArchiveTab({
             showStaffCoachBadge={false}
             showManagerFitStrip
             tactic={tactic}
+            isolateFromGameContext={isolateFromGameContext}
             showBench
             showChemLegend
             compact

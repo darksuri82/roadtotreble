@@ -1234,6 +1234,7 @@ export function MpUclMatchPreviewModal({
                       staffCoachId={myStaffCoachId}
                       tactic={draftTactic}
                       conditionByPlayerId={myConditions}
+                      isolateFromGameContext
                       selectedSlot={iAcked ? null : selectedSlot}
                       onSlotClick={iAcked ? undefined : handleSlotClick}
                       onSlotSwap={iAcked ? undefined : handleSwap}
@@ -1428,6 +1429,7 @@ export function MpUclMatchPreviewModal({
                               staffCoachId={side.staffCoachId}
                               tactic={side.tactic}
                               conditionByPlayerId={side.isMe ? myConditions : {}}
+                              isolateFromGameContext
                               onInspectPlayer={onInspectPlayer}
                               headerLabel={`${side.club.shortName} (${shortFormationLabel(side.formation)} · ${TACTICS[side.tactic].shortName})`}
                               showBench={false}

@@ -63,6 +63,8 @@ export interface ClubSquadModalProps {
   defaultViewMode?: 'formation' | 'list';
   statsMap?: Record<string, PlayerSeasonStats>;
   conditionMap?: PlayerConditionMap;
+  /** When true (e.g. multiplayer), never read single-player GameContext season overlays on the pitch */
+  isolateFromGameContext?: boolean;
   onSelectPlayer: (player: Player) => void;
   onClose: () => void;
 }
@@ -229,6 +231,7 @@ export function ClubSquadModal({
   defaultViewMode = 'formation',
   statsMap,
   conditionMap,
+  isolateFromGameContext = false,
   onSelectPlayer,
   onClose,
 }: ClubSquadModalProps) {
@@ -469,6 +472,7 @@ export function ClubSquadModal({
               showStaffCoachBadge={Boolean(staffCoachId)}
               tactic={resolvedLineup.tactic}
               conditionByPlayerId={conditionMap}
+              isolateFromGameContext={isolateFromGameContext || !club.isUser}
               onInspectPlayer={onSelectPlayer}
               onSlotClick={(area, index) => {
                 const p =

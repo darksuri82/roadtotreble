@@ -1435,7 +1435,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">그 시절 5대 리그 룰렛 이적시장 (시즌 3회 + UCL 직전 1회):</strong> 싱글플레이와 동일하게 시즌 중 3회(10·19·28R / 분데스리가 9·17·25R) + UCL 진출 시 16강 직전 1회(총 4회 · 창당 3회 협상) 3구단 룰렛으로 진행되며, 룰렛 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다.
               </div>
               <div>
-                • <strong className="text-white">UCL 16강 직행 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 스토리 모드 세이브·별 도감은 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 24종 · 일일 글로벌 랭킹과 완전히 분리</strong>됩니다.
+                • <strong className="text-white">UCL 16강 직행 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 스토리 모드 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px] tabular-nums">
@@ -1479,8 +1479,8 @@ export function SystemGuideContent({
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
                 <div className="font-bold text-white">공유 시즌 · 방장 권위형</div>
                 <div className="mt-0.5 text-slate-400">
-                  균등 순환 룰렛 드래프트 · 전 경기 맞대결 2배속 고정(4인 리그는 2차전 2D 집중) ·
-                  예산/FFP·수석 코치·각성 동일 적용
+                  균등 순환 룰렛 드래프트 · 전 경기 맞대결 2배속 고정(4인 리그는 2차전 2D 집중, 1차전 자동 경기 포함 각성·코치·FFP·자동교체 동일 적용) ·
+                  싱글 세이브와 완전 격리
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
