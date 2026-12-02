@@ -243,7 +243,7 @@ export function ManagerRouletteScreen() {
                     </span>
                   )}
                   {activeTrait.id === 'super_sub' && (
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 whitespace-nowrap">
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] font-semibold text-pink-200 whitespace-nowrap">
                       STA 86+
                     </span>
                   )}

@@ -81,7 +81,7 @@ export function InjuryMoraleGuideContent() {
           </div>
 
           <div className="rounded-md bg-canvas px-2.5 py-2">
-            <div className="text-[10px] font-extrabold text-slate-200">
+            <div className="text-[10px] font-extrabold text-sky-300">
               → 최종 실효 OVR
             </div>
             <div className="mt-0.5 font-mono text-xs sm:text-sm font-black text-white whitespace-nowrap">
@@ -376,7 +376,7 @@ export function InjuryMoraleGuideContent() {
           </div>
 
           <div className="rounded-md bg-canvas p-2.5">
-            <div className="flex items-center justify-between gap-1 font-extrabold text-slate-200">
+            <div className="flex items-center justify-between gap-1 font-extrabold text-sky-300">
               <span className="whitespace-nowrap">저조 (-3~-4)</span>
               <span className="font-mono text-xs sm:text-sm whitespace-nowrap">
                 -1 OVR
@@ -388,12 +388,12 @@ export function InjuryMoraleGuideContent() {
           </div>
 
           <div className="rounded-md bg-canvas p-2.5">
-            <div className="flex items-center justify-between gap-1 font-extrabold text-slate-200">
+            <div className="flex items-center justify-between gap-1 font-extrabold text-sky-200">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Snowflake className="h-3.5 w-3.5 text-slate-200 shrink-0" /> 최악
+                <Snowflake className="h-3.5 w-3.5 text-sky-300 shrink-0" /> 최악
                 (-5)
               </span>
-              <span className="font-mono text-xs sm:text-sm text-slate-200 whitespace-nowrap">
+              <span className="font-mono text-xs sm:text-sm text-sky-300 whitespace-nowrap">
                 -2 OVR
               </span>
             </div>
@@ -440,7 +440,7 @@ export function InjuryMoraleGuideContent() {
               • <strong className="text-slate-100">FFP 2단계 &amp; 수석 코치 연동:</strong>{' '}
               드래프트 예산 15% 초과(FFP 2단계) 시 패배 사기 하락폭이 1단계 증가하며,{' '}
               <strong className="text-slate-200">라커룸·케미 코치</strong>는 패배 사기 하락 1단계 방어,{' '}
-              <strong className="text-slate-200">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
+              <strong className="text-pink-300">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
             </li>
           </ul>
         </div>

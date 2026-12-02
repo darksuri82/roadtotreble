@@ -91,7 +91,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
     <div
       className={`rounded-lg border overflow-hidden ${
         isUcl
-          ? 'border-slate-400/30 bg-panel'
+          ? 'border-sky-500/30 bg-[#0b1324]'
           : 'border-line bg-panel'
       }`}
     >
@@ -99,19 +99,19 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
       <div
         className={`flex items-center justify-between gap-2 border-b px-2.5 py-1.5 text-[10px] ${
           isUcl
-            ? 'border-slate-400/20 bg-canvas'
+            ? 'border-sky-500/20 bg-[#08101f]'
             : 'border-line bg-canvas'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-              isUcl ? 'bg-slate-200' : 'bg-emerald-400'
+              isUcl ? 'bg-sky-400' : 'bg-emerald-400'
             }`}
           />
           <span
             className={`font-extrabold truncate ${
-              isUcl ? 'text-slate-100' : 'text-slate-100'
+              isUcl ? 'text-sky-100' : 'text-slate-100'
             }`}
           >
             {title}
@@ -136,7 +136,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
           <div
             className={`inline-flex rounded-md border p-0.5 text-[9px] ${
               isUcl
-                ? 'border-slate-400/25 bg-panel'
+                ? 'border-sky-500/25 bg-[#0c162b]'
                 : 'border-line bg-canvas'
             }`}
           >
@@ -146,7 +146,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
                 mode === 'focus'
                   ? isUcl
-                    ? 'bg-slate-400/25 text-slate-200'
+                    ? 'bg-sky-500/25 text-sky-200'
                     : 'bg-emerald-500/20 text-emerald-200'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -159,7 +159,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
                 mode === 'all'
                   ? isUcl
-                    ? 'bg-slate-400/25 text-slate-200'
+                    ? 'bg-sky-500/25 text-sky-200'
                     : 'bg-emerald-500/20 text-emerald-200'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -174,7 +174,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
       <div
         className={`flex items-center justify-between border-b px-2.5 py-1 text-[9px] text-slate-400 ${
           isUcl
-            ? 'border-line bg-panel'
+            ? 'border-line bg-[#091120]'
             : 'border-line bg-canvas'
         }`}
       >
@@ -196,7 +196,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
         ) : (
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-slate-200" />
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
               UCL (1~{uclSpots})
             </span>
             {relegationSpots > 0 && (
@@ -231,7 +231,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
           const rankCls = isUcl
             ? uclZoneOf(idx + 1).rankCls
             : idx < uclSpots
-              ? 'text-slate-200'
+              ? 'text-sky-300'
               : relegationSpots > 0 && idx >= relegationStart
                 ? 'text-rose-300/85'
                 : 'text-slate-500';
@@ -242,7 +242,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                 ? 'border-b border-amber-400/45'
                 : 'border-b border-line last:border-b-0'
             : idx === uclSpots - 1
-              ? 'border-b border-slate-400/35'
+              ? 'border-b border-sky-400/35'
               : relegationSpots > 0 && idx === relegationStart - 1
                 ? 'border-b border-rose-400/35'
                 : 'border-b border-line last:border-b-0';
@@ -286,7 +286,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
               {showGap && (
                 <div
                   className={`border-b border-line py-0.5 text-center text-[9px] font-bold tracking-widest text-slate-600 ${
-                    isUcl ? 'bg-canvas' : 'bg-canvas'
+                    isUcl ? 'bg-[#080f1d]' : 'bg-canvas'
                   }`}
                 >
                   ···

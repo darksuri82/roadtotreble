@@ -882,11 +882,11 @@ export function MpLeagueDraftBoard({
                           ? 'border border-emerald-400/55 bg-emerald-500/18 text-emerald-200'
                           : doneInRound
                             ? 'text-slate-600 line-through'
-                            : 'bg-white/[0.04] text-slate-300'
+                            : 'bg-slate-400/7 text-slate-300'
                       }`}
                     >
                       {isSpinner && (
-                        <span className="rounded bg-white/[0.08] px-1 text-[9px] font-bold text-slate-300 whitespace-nowrap">
+                        <span className="rounded bg-slate-400/14 px-1 text-[9px] font-bold text-slate-300 whitespace-nowrap">
                           룰렛
                         </span>
                       )}
@@ -936,7 +936,7 @@ export function MpLeagueDraftBoard({
                   className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold tabular-nums whitespace-nowrap ${
                     isMyTurn
                       ? 'bg-emerald-500/15 text-emerald-300'
-                      : 'bg-white/[0.06] text-slate-300'
+                      : 'bg-slate-400/10 text-slate-300'
                   }`}
                 >
                   {Math.min(round + 1, 16)}라운드

@@ -180,9 +180,9 @@ function UclLeaguePhaseFastSimModalInner({
 
   const zoneLabel =
     currentRank <= 8
-      ? { text: '16강 직행권', cls: 'text-white bg-white/[0.06] border-line-strong' }
+      ? { text: '16강 직행권', cls: 'text-white bg-slate-400/10 border-line-strong' }
       : currentRank <= 24
-        ? { text: '플레이오프권', cls: 'text-slate-300 bg-white/[0.04] border-line' }
+        ? { text: '플레이오프권', cls: 'text-slate-300 bg-slate-400/7 border-line' }
         : { text: '탈락권', cls: 'text-rose-300 bg-rose-500/10 border-rose-500/40' };
 
   const handleInstantComplete = () => {
@@ -307,7 +307,7 @@ function UclLeaguePhaseFastSimModalInner({
                   {zoneLabel.text}
                 </span>
               </div>
-              <span className="font-display text-sm font-bold text-slate-300">
+              <span className="font-display text-sm font-bold text-sky-400">
                 {progressPct}%
               </span>
             </div>
@@ -333,7 +333,7 @@ function UclLeaguePhaseFastSimModalInner({
                       ? 'bg-emerald-500/15 text-emerald-300'
                       : rankDelta < 0
                         ? 'bg-rose-500/15 text-rose-300'
-                        : 'bg-white/[0.04] text-slate-400'
+                        : 'bg-slate-400/7 text-slate-400'
                   }`}
                 >
                   {rankDelta > 0 ? (
@@ -424,7 +424,7 @@ function UclLeaguePhaseFastSimModalInner({
                             : 'pointer-events-none'
                         } ${
                           idx === 0
-                            ? 'bg-white/[0.05]'
+                            ? 'bg-slate-400/8'
                             : ''
                         }`}
                       >
@@ -473,7 +473,7 @@ function UclLeaguePhaseFastSimModalInner({
                     key={row.teamId}
                     className={`flex items-center justify-between gap-2 border-l-2 border-l-white/80 px-2.5 py-1.5 ${
                       row.isUser
-                        ? 'bg-white/[0.07] font-bold text-white'
+                        ? 'bg-slate-400/12 font-bold text-white'
                         : 'text-slate-300'
                     }`}
                   >
@@ -505,7 +505,7 @@ function UclLeaguePhaseFastSimModalInner({
                       ···
                     </div>
                     <div
-                      className={`flex items-center justify-between gap-2 border-l-2 bg-white/[0.07] px-2.5 py-2 font-bold text-white ${
+                      className={`flex items-center justify-between gap-2 border-l-2 bg-slate-400/12 px-2.5 py-2 font-bold text-white ${
                         currentRank <= 24 ? 'border-l-slate-600' : 'border-l-rose-500/70'
                       }`}
                     >

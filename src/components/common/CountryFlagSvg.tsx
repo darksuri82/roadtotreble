@@ -877,7 +877,7 @@ export function CountryFlagSvg({
       viewBox="0 0 24 16"
       role="img"
       aria-label={label ? `${label} 국기` : '국기'}
-      className={`inline-block shrink-0 rounded-[2px] ring-1 ring-white/15 align-middle ${className}`}
+      className={`inline-block shrink-0 rounded-[2px] ring-1 ring-slate-400/26 align-middle ${className}`}
     >
       {label ? <title>{label}</title> : null}
       {renderFlagArtwork(key)}

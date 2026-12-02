@@ -138,10 +138,10 @@ export function AwakeningCelebrationModal({
 
           {/* 3-Stage Awakening Arc Strip (Stage 3 Climax Completed!) */}
           <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
-            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
+            <div className="rounded-md border border-line bg-slate-400/7 px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
               1. 훈련 축적 ✓
             </div>
-            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
+            <div className="rounded-md border border-line bg-slate-400/7 px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
               2. 잠재력 꿈틀 ✓
             </div>
             <div className="rounded-md border border-orange-400/60 bg-gradient-to-r from-red-600/30 via-rose-500/25 to-orange-500/25 px-1.5 py-1.5 text-orange-100 whitespace-nowrap">

@@ -93,8 +93,8 @@ export const StandingsTable = memo(function StandingsTable({
                     onSelectClub ? 'cursor-pointer' : ''
                   } ${
                     row.isUser
-                      ? 'bg-white/[0.04] hover:bg-white/[0.07]'
-                      : 'hover:bg-white/[0.03]'
+                      ? 'bg-slate-400/7 hover:bg-slate-400/12'
+                      : 'hover:bg-slate-400/5'
                   }`}
                 >
                   <td className="relative py-1 sm:py-2 pl-2 sm:pl-3 pr-1 sm:pr-2 text-center font-display text-xs sm:text-sm font-bold">

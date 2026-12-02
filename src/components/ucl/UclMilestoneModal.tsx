@@ -301,7 +301,7 @@ export function UclMilestoneModal({
                       size={58}
                     />
                   </div>
-                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-200">
+                  <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-sky-200">
                     {userClub.name}
                   </span>
                 </div>

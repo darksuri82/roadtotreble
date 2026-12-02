@@ -69,7 +69,7 @@ interface TrainingGroundTabProps {
 
 const PACE_STYLE = {
   emerald: 'border-emerald-400/40 text-emerald-300',
-  sky: 'border-line-strong text-slate-200',
+  sky: 'border-line-strong text-sky-200',
   amber: 'border-amber-400/40 text-amber-300',
   slate: 'border-line text-slate-400',
 } as const;
@@ -101,7 +101,7 @@ function PixelTrainingGroundBanner({
   const W = 360;
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line bg-canvas h-[112px] sm:h-[126px]">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-[#080f18] h-[112px] sm:h-[126px]">
       <svg
         viewBox="0 0 360 112"
         preserveAspectRatio="xMidYMid slice"
@@ -308,7 +308,7 @@ function PixelTrainingGroundBanner({
 
       {/* Bottom dark scrim for clean readability */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-canvas/92 via-canvas/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#080f18]/92 via-[#080f18]/45 to-transparent"
         aria-hidden="true"
       />
 
@@ -569,7 +569,7 @@ export function TrainingGroundTab({
 
         {/* Ultra-clean 1-line 3-step arc always scannable without clutter */}
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-2 text-[10px] text-slate-400">
-          <span className="font-bold text-slate-200 whitespace-nowrap">
+          <span className="font-bold text-teal-300 whitespace-nowrap">
             ① 훈련 투입(≤{FOCUSED_DEVELOPMENT_MAX_OVR})
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
@@ -816,7 +816,7 @@ export function TrainingGroundTab({
                     {isPrem ? '100%' : `${progress}%`}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/14">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       isPrem
@@ -882,7 +882,7 @@ export function TrainingGroundTab({
               </div>
 
               {isPrem && (
-                <div className="mt-2 rounded-md border border-cyan-400/25 bg-panel/80 px-2 py-1 text-[10px] font-semibold text-cyan-100">
+                <div className="mt-2 rounded-md border border-cyan-400/25 bg-[#091220]/80 px-2 py-1 text-[10px] font-semibold text-cyan-100">
                   {premonition?.hintText ?? buildPremonitionTriggerHint(player.position)}
                 </div>
               )}
@@ -1014,7 +1014,7 @@ export function TrainingGroundTab({
                       {progress > 0 && (
                         <>
                           <span className="text-slate-700">|</span>
-                          <span className="text-slate-200 tabular-nums">
+                          <span className="text-teal-300 tabular-nums">
                             {progress}%
                           </span>
                         </>

@@ -1741,7 +1741,7 @@ export function LiveMatchBroadcast({
                   타깃 -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
                 </strong>
                 <span className="text-slate-600">·</span>
-                <strong className="text-slate-200">
+                <strong className="text-sky-300">
                   상대 xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
                 </strong>
               </div>
@@ -1763,7 +1763,7 @@ export function LiveMatchBroadcast({
                   suit.tier === 'optimal'
                     ? 'border-emerald-400/50 text-emerald-300'
                     : suit.tier === 'good'
-                      ? 'border-line-strong text-slate-200'
+                      ? 'border-line-strong text-sky-200'
                       : suit.tier === 'fair'
                         ? 'border-line text-slate-400'
                         : 'border-rose-500/35 text-rose-300';
@@ -1783,7 +1783,7 @@ export function LiveMatchBroadcast({
                         <span className="text-[11px] font-bold text-white truncate">
                           {player.name}
                         </span>
-                        <span className="rounded bg-white/[0.06] px-1 py-px text-[9.5px] font-bold text-slate-300 shrink-0">
+                        <span className="rounded bg-slate-400/10 px-1 py-px text-[9.5px] font-bold text-slate-300 shrink-0">
                           {player.mainPositions[0] ?? player.position}
                         </span>
                         {(suit.tier === 'optimal' || suit.tier === 'good') && (
@@ -2237,7 +2237,7 @@ export function LiveMatchBroadcast({
                     <span className="hud-chip">
                       1차전 {halftime.aggHomeBeforeMatch}:{halftime.aggAwayBeforeMatch}
                     </span>
-                    <span className="font-extrabold text-slate-200">
+                    <span className="font-extrabold text-sky-200">
                       AGG{' '}
                       <span className="text-white font-black">
                         {liveAggHome}:{liveAggAway}
@@ -2581,12 +2581,12 @@ export function LiveMatchBroadcast({
                             : ev.type === 'var_offside'
                               ? 'bg-purple-500/10 border-purple-400/40 text-purple-100 font-semibold'
                               : ev.type === 'save'
-                                ? 'border-transparent bg-white/[0.04] text-slate-200'
+                                ? 'border-transparent bg-slate-400/7 text-slate-200'
                                 : ev.type === 'yellow'
                                   ? 'border-transparent bg-amber-500/10 text-amber-200'
                                   : ev.type === 'sub'
-                                    ? 'border-transparent bg-white/[0.04] text-slate-200 font-semibold'
-                                    : 'border-transparent bg-white/[0.02] text-slate-400'
+                                    ? 'border-transparent bg-slate-400/7 text-sky-200 font-semibold'
+                                    : 'border-transparent bg-slate-400/4 text-slate-400'
                         }`}
                       >
                         <span className="w-6 sm:w-7 shrink-0 font-display text-[10px] sm:text-[11px] font-bold text-slate-400 tabular-nums">
@@ -2662,7 +2662,7 @@ export function LiveMatchBroadcast({
                             </span>
                           )}
                           {row.isFreshSub && (
-                            <span className="ml-0.5 text-[8px] font-black text-slate-200">
+                            <span className="ml-0.5 text-[8px] font-black text-sky-300">
                               IN
                             </span>
                           )}
@@ -2684,8 +2684,8 @@ export function LiveMatchBroadcast({
           {/* SPECTATOR-ONLY BREAK PANEL (never exposes tactics / formation / substitution controls to spectators) */}
           {isLockerPhase && isSpectator && (
             <div className="mx-auto max-w-xl rounded-lg border border-line bg-canvas p-4 sm:p-6 text-center space-y-4">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tabular-nums text-slate-200">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-slate-200 animate-pulse" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tabular-nums text-sky-200">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
                 {phase === 'halftime'
                   ? '하프타임 · 양 팀 전술 조정 중'
                   : phase === 'extra_time_break'
@@ -2826,7 +2826,7 @@ export function LiveMatchBroadcast({
                             {extraTimeBriefing.recommendedPkKickers.map((k, idx) => (
                               <span
                                 key={`pk-rec-${k.name}-${idx}`}
-                                className="whitespace-nowrap rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-slate-200 tabular-nums"
+                                className="whitespace-nowrap rounded bg-slate-400/8 px-1.5 py-0.5 text-[10px] text-slate-200 tabular-nums"
                               >
                                 <span className="text-purple-300 font-bold mr-1">
                                   {idx + 1}.
@@ -3067,8 +3067,8 @@ export function LiveMatchBroadcast({
                 </div>
 
                 {override?.waitingForOpponentLabel ? (
-                  <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-line-strong px-3 py-3 text-sm font-extrabold text-slate-200">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-slate-200 animate-pulse" />
+                  <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-line-strong px-3 py-3 text-sm font-extrabold text-sky-200">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
                     {override.waitingForOpponentLabel}
                   </div>
                 ) : (
@@ -3166,7 +3166,7 @@ export function LiveMatchBroadcast({
                   return (
                     <div
                       key={`${ev.minute}-${ev.type}-${idx}`}
-                      className="flex items-start gap-2 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-slate-300"
+                      className="flex items-start gap-2 rounded-md bg-slate-400/5 px-2.5 py-1.5 text-[11px] text-slate-300"
                     >
                       <span className="w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
                         {ev.minute}&apos;

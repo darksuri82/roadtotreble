@@ -181,7 +181,7 @@ function Step2Visual() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-300">2D 경기 스타일</span>
-              <span className="font-semibold text-slate-200">빌드업·압박 반영</span>
+              <span className="font-semibold text-sky-300">빌드업·압박 반영</span>
             </div>
           </div>
         </div>
@@ -209,7 +209,7 @@ function Step3Visual() {
             <span className="font-black text-white">
               €{sampleBaseM}M <span className="text-slate-400 font-bold">/ €{DRAFT_BUDGET_CAP_M}M</span>
             </span>
-            <span className="rounded border border-line-strong bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+            <span className="rounded border border-line-strong bg-slate-400/7 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
               프리뷰 클래식 +€{LEGEND_FLAT_DRAFT_COST_M}M → €{sampleProjectedM}M
             </span>
           </div>
@@ -239,10 +239,10 @@ function Step3Visual() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded border border-line bg-white/[0.04] px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+            <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
               1차 경계(€{DRAFT_BUDGET_CAP_M}M): €{sampleLeftTier1M}M 남음
             </span>
-            <span className="rounded border border-line bg-white/[0.04] px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+            <span className="rounded border border-line bg-slate-400/7 px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
               2차 경계(€{tier2CapM}M): €{sampleLeftTier2M}M 남음
             </span>
           </div>
@@ -349,7 +349,7 @@ function Step4Visual() {
             <span className="text-rose-300 whitespace-nowrap">압박 ▼</span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-md bg-raised px-2.5 py-1.5 text-[10px]">
-            <span className="font-bold text-slate-200">라이브 자동진행</span>
+            <span className="font-bold text-sky-300">라이브 자동진행</span>
             <span className="font-mono font-black text-white tabular-nums whitespace-nowrap">MY 2 : 1 · 68&apos;</span>
             <span className="hud-chip">2D 난입</span>
           </div>
@@ -367,7 +367,7 @@ function Step5Visual() {
         {/* Real Staff Coach Pixel Portrait Card */}
         <div className="sm:col-span-6 rounded-md bg-panel p-3 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-slate-200">
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-teal-300">
               2차 이적시장 수석 코치
             </span>
             <span className="hud-chip">
@@ -387,7 +387,7 @@ function Step5Visual() {
               <div className="text-xs font-black text-white truncate">
                 {sampleCoach.name}
               </div>
-              <div className="text-[10px] font-bold text-slate-200 truncate">
+              <div className="text-[10px] font-bold text-teal-300 truncate">
                 {sampleCoach.roleTitle}
               </div>
               <div className="text-[9.5px] text-slate-300 mt-0.5">
@@ -418,7 +418,7 @@ function Step5Visual() {
           <div className="card-awakened-ember rounded-lg bg-panel px-3 py-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-black text-slate-200">
+                <span className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-black text-sky-300">
                   CM
                 </span>
                 <span className="text-xs font-black text-white truncate">

@@ -901,7 +901,7 @@ function LegacyHubModalContent({
                                 <span
                                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums border ${
                                     isHofEntryFromTodayKst(entry)
-                                      ? 'border-slate-400/40 bg-slate-400/15 text-slate-200'
+                                      ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
                                       : 'border-line-strong bg-panel text-slate-300'
                                   }`}
                                   title="기록 완료 날짜 (KST)"
@@ -909,7 +909,7 @@ function LegacyHubModalContent({
                                   <Calendar className="h-2.5 w-2.5 shrink-0" />
                                   <span>{formatShortDate(entry.completedAt)}</span>
                                   {isHofEntryFromTodayKst(entry) && (
-                                    <span className="text-[9px] font-black text-slate-200">오늘</span>
+                                    <span className="text-[9px] font-black text-sky-300">오늘</span>
                                   )}
                                 </span>
                                 {!isHofEntryFullFiveLeagueEligible(entry) && (
@@ -1230,7 +1230,7 @@ function LegacyHubModalContent({
                 {selectedHistorical.seasonScore.awardsBonusDetails &&
                   selectedHistorical.seasonScore.awardsBonusDetails.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                      <span className="font-bold text-slate-200">당시 개인 수상 가산점:</span>
+                      <span className="font-bold text-sky-300">당시 개인 수상 가산점:</span>
                       {selectedHistorical.seasonScore.awardsBonusDetails.map((d) => (
                         <span
                           key={d}
@@ -1320,7 +1320,7 @@ function LegacyHubModalContent({
                               {MANAGER_TRAITS[selectedHistorical.managerTraitId]
                                 ?.name}
                             </span>
-                            <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-slate-200 tabular-nums">
+                            <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-sky-300 tabular-nums">
                               궁합 {selectedHistorical.managerSynergyCount}/11
                             </span>
                             <span className="rounded bg-raised px-1.5 py-0.5 font-mono font-bold text-slate-300 tabular-nums">
@@ -1625,7 +1625,7 @@ function LegacyHubModalContent({
               {selectedEntry.seasonScore.awardsBonusDetails &&
                 selectedEntry.seasonScore.awardsBonusDetails.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-300">
-                    <span className="font-bold text-slate-200">개인 수상 내역:</span>
+                    <span className="font-bold text-sky-300">개인 수상 내역:</span>
                     {selectedEntry.seasonScore.awardsBonusDetails.map((d) => (
                       <span
                         key={d}
@@ -1884,7 +1884,7 @@ function LegacyHubModalContent({
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                   m.competition === 'ucl'
-                                    ? 'bg-slate-400/20 text-slate-200'
+                                    ? 'bg-sky-500/20 text-sky-300'
                                     : m.competition === 'cup'
                                       ? 'bg-amber-500/20 text-amber-300'
                                       : 'bg-raised text-slate-300'
@@ -1936,7 +1936,7 @@ function LegacyHubModalContent({
               {/* Weekly + Daily KST Ranking Policy Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-400 break-keep">
                 <span>
-                  <strong className="text-slate-200">KST 일일·주간 랭킹</strong> · 당일{' '}
+                  <strong className="text-sky-300">KST 일일·주간 랭킹</strong> · 당일{' '}
                   <strong className="text-slate-200">
                     TOP {GLOBAL_DAILY_TOP_LIMIT}
                   </strong>{' '}
@@ -2035,7 +2035,7 @@ function LegacyHubModalContent({
                     className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
                       isWeeklyView
                         ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                        : 'border-line-strong bg-white/[0.04] text-slate-200'
+                        : 'border-line-strong bg-slate-400/7 text-slate-200'
                     }`}
                   >
                     {isWeeklyView ? (
@@ -2252,7 +2252,7 @@ function LegacyHubModalContent({
                                   {entry.managerName}
                                 </span>
                                 {isWeeklyView && entry.rankingDate && (
-                                  <span className="rounded bg-slate-400/15 border border-slate-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
+                                  <span className="rounded bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
                                     {formatKstDateTabLabel(
                                       entry.rankingDate,
                                       weeklyBoard.todayKey,
@@ -2530,7 +2530,7 @@ function LegacyHubModalContent({
                     <div className="text-[10px] text-slate-400">
                       {item.label}
                     </div>
-                    <div className="mt-1 font-mono text-sm font-black text-slate-200 tabular-nums">
+                    <div className="mt-1 font-mono text-sm font-black text-sky-300 tabular-nums">
                       +{item.val.toLocaleString()}
                     </div>
                     {item.sub && (
@@ -2654,7 +2654,7 @@ function LegacyHubModalContent({
                     </div>
 
                     <div className="lg:col-span-5 space-y-3">
-                      <div className="rounded-lg border border-slate-400/25 bg-panel p-3">
+                      <div className="rounded-lg border border-sky-400/25 bg-panel p-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-12 w-11 shrink-0 items-center justify-center rounded-md bg-raised">
                             <PixelManagerAvatar
@@ -2708,7 +2708,7 @@ function LegacyHubModalContent({
                                   key={p.id}
                                   type="button"
                                   onClick={() => setInspectedPlayer(p)}
-                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition hover:border-slate-400/50 hover:bg-hover/75 cursor-pointer touch-manipulation"
+                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition hover:border-sky-400/50 hover:bg-hover/75 cursor-pointer touch-manipulation"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <span className="w-8 shrink-0 rounded bg-raised py-0.5 text-center font-mono text-[10px] font-bold text-slate-400">

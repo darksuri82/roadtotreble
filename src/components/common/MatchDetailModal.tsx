@@ -37,7 +37,7 @@ function MetricBar({
       <div className="flex items-center justify-between text-[11px] tabular-nums">
         <span className="font-bold text-emerald-300">{homeText}</span>
         <span className="text-slate-400 font-semibold whitespace-nowrap">{label}</span>
-        <span className="font-bold text-slate-200">{awayText}</span>
+        <span className="font-bold text-sky-300">{awayText}</span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
@@ -45,7 +45,7 @@ function MetricBar({
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-slate-200 transition-all"
+          className="bg-sky-400 transition-all"
           style={{ width: `${100 - homePct}%` }}
         />
       </div>
@@ -339,7 +339,7 @@ export function MatchDetailModal({
                       <span className="font-bold">{ev.scorerName}</span>
                     )}
                     <span>⚽</span>
-                    <span className="tabular-nums text-[11px] font-bold text-slate-300">
+                    <span className="tabular-nums text-[11px] font-bold text-sky-400">
                       {ev.minute}&apos;
                     </span>
                   </div>

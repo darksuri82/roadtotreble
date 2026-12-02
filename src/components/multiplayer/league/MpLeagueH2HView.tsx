@@ -284,7 +284,7 @@ function MpLeagueH2HInner({
   };
 
   const spectatorBadge = !isParticipant && (
-    <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-line-strong bg-canvas/95 px-3.5 py-1 text-[11px] font-bold text-slate-200 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+    <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-line-strong bg-canvas/95 px-3.5 py-1 text-[11px] font-bold text-sky-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
       <Eye className="w-3.5 h-3.5 text-slate-400" />
       관전 중
     </div>
@@ -310,7 +310,7 @@ function MpLeagueH2HInner({
         <div className="mx-auto max-w-xl px-3 py-10 sm:py-14 space-y-4">
           {spectatorBadge}
           <div className="rounded-lg border border-line bg-panel p-5 space-y-4">
-            <div className="text-center text-xs font-extrabold text-slate-200 break-keep">
+            <div className="text-center text-xs font-extrabold text-sky-300 break-keep">
               {spec.label}
             </div>
             <div className="flex items-center justify-around gap-3">
@@ -432,7 +432,7 @@ function MpLeagueH2HInner({
             <span
               className={`inline-flex min-w-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-bold ${
                 oppPreSkip
-                  ? 'border-line-strong bg-white/[0.06] text-white'
+                  ? 'border-line-strong bg-slate-400/10 text-white'
                   : oppLocked
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                     : 'border-line text-slate-400'
@@ -636,8 +636,8 @@ function MpLeagueH2HInner({
                             <span
                               className={`rounded px-1.5 py-px text-[10px] font-extrabold shrink-0 ${
                                 isHomeGoal
-                                  ? 'bg-white/[0.1] text-white'
-                                  : 'bg-white/[0.04] text-slate-300'
+                                  ? 'bg-slate-400/16 text-white'
+                                  : 'bg-slate-400/7 text-slate-300'
                               }`}
                             >
                               {scorerClub}

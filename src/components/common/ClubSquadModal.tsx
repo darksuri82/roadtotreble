@@ -528,7 +528,7 @@ export function ClubSquadModal({
                             p.position === 'GK'
                               ? 'bg-amber-500/20 text-amber-300'
                               : p.position === 'DF'
-                                ? 'bg-slate-400/20 text-slate-200'
+                                ? 'bg-sky-500/20 text-sky-300'
                                 : p.position === 'MF'
                                   ? 'bg-emerald-500/20 text-emerald-300'
                                   : 'bg-rose-500/20 text-rose-300'

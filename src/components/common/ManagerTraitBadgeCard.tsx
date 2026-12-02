@@ -105,7 +105,7 @@ export function ManagerTraitBadgeCard({
                   )}
                 </>
               ) : (
-                <span className="font-semibold text-slate-200/95 truncate">
+                <span className="font-semibold text-sky-300/95 truncate">
                   팀 효과 인원 무관 · {detail.situationalRule?.shortTrigger}
                 </span>
               )}

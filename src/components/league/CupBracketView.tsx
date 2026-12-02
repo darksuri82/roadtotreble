@@ -59,12 +59,12 @@ function CupNodeCard({
       {/* Home Row */}
       <div
         className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] ${
-          homeWon ? 'bg-white/[0.05] font-bold text-white' : 'text-slate-300'
+          homeWon ? 'bg-slate-400/8 font-bold text-white' : 'text-slate-300'
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="h-2 w-2 shrink-0 rounded-full border border-white/15"
+            className="h-2 w-2 shrink-0 rounded-full border border-slate-400/26"
             style={{ backgroundColor: home?.primaryColor ?? '#64748b' }}
           />
           <span
@@ -102,12 +102,12 @@ function CupNodeCard({
       {/* Away Row */}
       <div
         className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] ${
-          awayWon ? 'bg-white/[0.05] font-bold text-white' : 'text-slate-300'
+          awayWon ? 'bg-slate-400/8 font-bold text-white' : 'text-slate-300'
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span
-            className="h-2 w-2 shrink-0 rounded-full border border-white/15"
+            className="h-2 w-2 shrink-0 rounded-full border border-slate-400/26"
             style={{ backgroundColor: away?.primaryColor ?? '#64748b' }}
           />
           <span
@@ -245,7 +245,7 @@ export function CupBracketView({
             우리 팀 {CUP_STAGE_LABELS[cup.userEliminatedAt]} 탈락
           </span>
         ) : (
-          <span className="whitespace-nowrap rounded-md border border-line bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-slate-200">
+          <span className="whitespace-nowrap rounded-md border border-line bg-slate-400/7 px-2.5 py-1 text-xs font-semibold text-slate-200">
             생존 중 · 현재 {CUP_STAGE_LABELS[cup.currentStage]}
           </span>
         )}

@@ -2790,7 +2790,7 @@ export function DreamMatchArena() {
                   }
                   className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-slate-200 transition-colors duration-150 hover:bg-hover hover:text-white cursor-pointer"
                 >
-                  <span className="rounded bg-white/[0.06] px-1 py-px font-mono text-[10px] font-bold text-slate-400">
+                  <span className="rounded bg-slate-400/10 px-1 py-px font-mono text-[10px] font-bold text-slate-400">
                     {bp.mainPositions[0]}
                   </span>
                   <span className="font-bold">{bp.name}</span>

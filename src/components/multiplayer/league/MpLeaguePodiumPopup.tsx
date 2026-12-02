@@ -130,8 +130,8 @@ function pickPodiumLine(
 const BUBBLE_TONE: Record<PodiumRank, string> = {
   1: 'border-amber-400/40 text-amber-100',
   2: 'border-slate-600 text-slate-200',
-  3: 'border-slate-400/35 text-slate-100',
-  4: 'border-slate-400/35 text-slate-100',
+  3: 'border-sky-400/35 text-sky-100',
+  4: 'border-sky-400/35 text-sky-100',
 };
 
 function SpeechBubble({ text, rank }: { text: string; rank: PodiumRank }) {
@@ -188,7 +188,7 @@ function TearOverlay({
       {tears.map((t, idx) => (
         <span
           key={idx}
-          className="absolute bg-slate-200"
+          className="absolute bg-sky-300"
           style={
             {
               left: `${t.left}%`,
@@ -339,7 +339,7 @@ function FloorCharacter({
       </div>
       {/* Puddle */}
       <div
-        className="mt-0.5 rounded-[50%] bg-slate-400/35"
+        className="mt-0.5 rounded-[50%] bg-sky-400/35"
         style={{ width: size + 14, height: 7 }}
         aria-hidden="true"
       />

@@ -254,7 +254,7 @@ const CastMatchCard = memo(function CastMatchCard({
   let statusClass = 'border-line bg-canvas text-slate-400';
   if (hasPens && phase === 'penalties') {
     statusLabel = 'PK 진행';
-    statusClass = 'border-line-strong bg-white/[0.06] text-white animate-pulse';
+    statusClass = 'border-line-strong bg-slate-400/10 text-white animate-pulse';
   } else if (matchOver) {
     statusLabel = match.extraTime ? 'AET' : 'FT';
   } else if (match.extraTime && (phase === 'etBreak' || phase === 'extra')) {
@@ -275,7 +275,7 @@ const CastMatchCard = memo(function CastMatchCard({
       {liveHome + liveAway > 0 && (
         <span
           key={`flash-${liveHome}-${liveAway}`}
-          className="pointer-events-none absolute inset-0 rounded-md border border-white/60 bg-white/[0.06]"
+          className="pointer-events-none absolute inset-0 rounded-md border border-slate-400/70 bg-slate-400/10"
           style={{
             opacity: 0,
             animation: 'mplCastCardFlash 1s ease-out 1',
@@ -799,7 +799,7 @@ function UclMulticastPopupBoardInner({
           <span
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${
               paused
-                ? 'border-line-strong bg-white/[0.04] text-slate-300'
+                ? 'border-line-strong bg-slate-400/7 text-slate-300'
                 : running
                   ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
                   : 'border-line text-slate-500'
@@ -824,7 +824,7 @@ function UclMulticastPopupBoardInner({
           <span
             className={`min-w-[3.25rem] whitespace-nowrap rounded border px-2 py-0.5 text-center font-display text-xs sm:text-sm font-bold tabular-nums ${
               phase === 'penalties'
-                ? 'border-line-strong bg-white/[0.06] text-white'
+                ? 'border-line-strong bg-slate-400/10 text-white'
                 : phase === 'etBreak' || phase === 'extra'
                   ? 'border-line-strong bg-canvas text-white'
                   : 'border-line bg-canvas text-slate-100'
@@ -839,7 +839,7 @@ function UclMulticastPopupBoardInner({
       {soloControls && !soloControls.hidePlaybackControls && (
         <div
           id="solo-ucl-cast-controls"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3.5 py-2 sm:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-[#080f1c] px-3.5 py-2 sm:px-4"
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <button

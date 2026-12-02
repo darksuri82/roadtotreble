@@ -580,7 +580,7 @@ export function MatchDayTacticsRoom({
                   </span>
                 ) : (
                   <>
-                    <span className="font-display font-bold text-slate-200 whitespace-nowrap">
+                    <span className="font-display font-bold text-sky-300 whitespace-nowrap">
                       {shortFormationLabel(opponent.formation)}
                     </span>
                     <span className="text-slate-600">·</span>
@@ -596,11 +596,11 @@ export function MatchDayTacticsRoom({
                 >
                   {oppManager.name}
                   <span
-                    className={`rounded border border-line bg-white/[0.04] px-1 py-px text-[9px] font-black tabular-nums ${
+                    className={`rounded border border-line bg-slate-400/7 px-1 py-px text-[9px] font-black tabular-nums ${
                       oppManager.ovr >= 90
                         ? 'text-white'
                         : oppManager.ovr >= 84
-                          ? 'text-slate-200'
+                          ? 'text-sky-300'
                           : 'text-slate-400'
                     }`}
                   >
@@ -721,7 +721,7 @@ export function MatchDayTacticsRoom({
                     ? 'border-rose-500/40 text-rose-300'
                     : isWarn
                       ? 'border-amber-400/40 text-amber-300'
-                      : 'border-line bg-white/[0.04] text-slate-300';
+                      : 'border-line bg-slate-400/7 text-slate-300';
                   const statusLabel = isDanger
                     ? '파훼 경계'
                     : isWarn

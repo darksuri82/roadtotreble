@@ -254,7 +254,7 @@ function TacticsGuideModalInner({
                             {PLAYSTYLES[s1]?.shortName ?? s1}
                           </span>
                           <span className="text-slate-500">+</span>
-                          <span className="text-slate-200">
+                          <span className="text-sky-300">
                             {PLAYSTYLES[s2]?.shortName ?? s2}
                           </span>
                         </span>

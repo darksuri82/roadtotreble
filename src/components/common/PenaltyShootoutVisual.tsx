@@ -248,7 +248,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-line bg-canvas ${
+      className={`overflow-hidden rounded-lg border border-line bg-[#070e1c] ${
         isBroadcast ? 'p-3.5 sm:p-4 space-y-3' : 'mt-2 p-2.5 space-y-2'
       }`}
     >
@@ -257,9 +257,9 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
       {/* Top Broadcast Strip */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-200" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
           <span
-            className={`font-extrabold text-slate-200 whitespace-nowrap ${
+            className={`font-extrabold text-sky-200 whitespace-nowrap ${
               isBroadcast ? 'text-xs' : 'text-[10px]'
             }`}
           >
@@ -273,10 +273,10 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
         </div>
         <div
           className={`flex items-center gap-1.5 font-mono font-black tabular-nums ${
-            isBroadcast ? 'text-base text-white' : 'text-xs text-slate-100'
+            isBroadcast ? 'text-base text-white' : 'text-xs text-sky-100'
           }`}
         >
-          <span className="text-[10px] font-bold tracking-widest text-slate-300/80">PK</span>
+          <span className="text-[10px] font-bold tracking-widest text-sky-400/80">PK</span>
           <span>{liveHomePen}</span>
           <span className="text-slate-600">:</span>
           <span>{liveAwayPen}</span>
@@ -285,7 +285,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
       {/* Sleek Dark-Stadium Goalpost & Penalty Spot SVG */}
       <div
-        className={`relative overflow-hidden rounded-lg border border-line bg-canvas ${
+        className={`relative overflow-hidden rounded-lg border border-line bg-[#050b16] ${
           isBroadcast ? 'mx-auto max-w-xl' : ''
         }`}
       >
@@ -526,7 +526,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                 : 'SAVED'}
           </div>
         ) : nextKick ? (
-          <div className="absolute right-2 top-2 rounded-md border border-slate-400/40 bg-canvas/80 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+          <div className="absolute right-2 top-2 rounded-md border border-sky-400/40 bg-canvas/80 px-2 py-0.5 text-[10px] font-bold text-sky-200">
             READY · {nextKick.teamShortName}
           </div>
         ) : null}
@@ -555,7 +555,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           <div
             key={row.teamId}
             className={`flex items-center justify-between gap-2 ${
-              isBroadcast ? 'rounded-lg border border-line bg-panel px-3 py-2' : 'text-[10px]'
+              isBroadcast ? 'rounded-lg border border-line bg-[#0b1322] px-3 py-2' : 'text-[10px]'
             }`}
           >
             <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-32 sm:w-40' : 'w-12'} shrink-0`}>
@@ -599,7 +599,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                     key={idx}
                     className={`inline-flex ${dotSize} items-center justify-center rounded-full border ${
                       isSteppingUp
-                        ? 'border-slate-400 bg-slate-400/20 text-slate-200 animate-pulse'
+                        ? 'border-sky-400 bg-sky-400/20 text-sky-200 animate-pulse'
                         : 'border-line-strong bg-panel/70 text-slate-600'
                     }`}
                   >
@@ -622,7 +622,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
           }`}
         >
           <span className="truncate text-slate-200">
-            <span className="mr-1.5 font-mono text-slate-300/80">R{latestKick.round}</span>
+            <span className="mr-1.5 font-mono text-sky-400/80">R{latestKick.round}</span>
             <span className="mr-1 text-slate-400">{latestKick.teamShortName}</span>
             {latestKick.kickerName}
           </span>

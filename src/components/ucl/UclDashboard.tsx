@@ -991,10 +991,10 @@ export function UclDashboard() {
                         <span
                           className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
                             pendingM > 0
-                              ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                              ? 'border-line-strong bg-slate-400/7 text-sky-200'
                               : pendingM < 0
                                 ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
-                                : 'border-line bg-white/[0.04] text-slate-300'
+                                : 'border-line bg-slate-400/7 text-slate-300'
                           }`}
                         >
                           정산예정{' '}
@@ -1129,7 +1129,7 @@ export function UclDashboard() {
                     title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
                     className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                       unreadNewsCount > 0
-                        ? 'border-line-strong bg-white/[0.05] text-white hover:bg-hover'
+                        ? 'border-line-strong bg-slate-400/8 text-white hover:bg-hover'
                         : 'border-line-strong text-slate-200 hover:bg-hover hover:text-white'
                     }`}
                   >
@@ -1204,9 +1204,9 @@ export function UclDashboard() {
             const rank = ucl.userLeaguePhaseRank ?? userUclRank;
             const zoneCls =
               rank <= 8
-                ? 'border-line-strong bg-white/[0.06] text-white'
+                ? 'border-line-strong bg-slate-400/10 text-white'
                 : rank <= 24
-                  ? 'border-line bg-white/[0.04] text-slate-300'
+                  ? 'border-line bg-slate-400/7 text-slate-300'
                   : 'border-rose-500/40 bg-rose-500/10 text-rose-300';
             const zoneText =
               rank <= 8 ? '16강 직행권' : rank <= 24 ? '플레이오프권' : '탈락권';
@@ -1242,7 +1242,7 @@ export function UclDashboard() {
                 : 0;
 
             popupFooter = (
-              <div className="border-t border-line bg-canvas px-3.5 py-2.5 sm:px-4 space-y-2.5">
+              <div className="border-t border-line bg-[#080f1d] px-3.5 py-2.5 sm:px-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-slate-500 whitespace-nowrap">
@@ -1269,7 +1269,7 @@ export function UclDashboard() {
                     className={`rounded-lg border px-3 py-2.5 space-y-2 ${
                       nextLpOppOvr >= 84
                         ? 'border-line-strong bg-panel'
-                        : 'border-line bg-panel'
+                        : 'border-line bg-[#0b1323]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1310,7 +1310,7 @@ export function UclDashboard() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#080f1c] px-2.5 py-1.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <JerseySvg
                           primaryColor={nextLpOpp.primaryColor}
@@ -1489,14 +1489,14 @@ export function UclDashboard() {
               playedStage === 'final' ? '종료' : `${playedLeg}차전 종료`
             }`;
             let boundaryBadgeCls =
-              'border-line-strong bg-white/[0.04] text-slate-200';
+              'border-line-strong bg-slate-400/7 text-sky-200';
             if (ucl.completed) {
               boundaryBadgeText = userWonUcl
                 ? '🏆 UCL 우승 확정!'
                 : `우승: ${championClub?.name ?? '확정'}`;
               boundaryBadgeCls = userWonUcl
                 ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
-                : 'border-line-strong bg-white/[0.04] text-slate-200';
+                : 'border-line-strong bg-slate-400/7 text-slate-200';
             } else if (userInTie && matchedTie) {
               if (matchedTie.winnerId === USER_CLUB_ID) {
                 boundaryBadgeText = `다음 라운드 진출 · 합산 ${userAgg}:${oppAgg}`;
@@ -1520,7 +1520,7 @@ export function UclDashboard() {
             popupFooter = (
               <div
                 id="solo-ucl-ko-boundary-bar"
-                className="border-t border-line bg-canvas px-3.5 py-3 sm:px-4 space-y-2.5"
+                className="border-t border-line bg-[#081020] px-3.5 py-3 sm:px-4 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
@@ -1743,7 +1743,7 @@ export function UclDashboard() {
                   }
                 : {
                     label: '무승부',
-                    badgeCls: 'border border-line-strong bg-white/[0.06] text-slate-200',
+                    badgeCls: 'border border-line-strong bg-slate-400/10 text-slate-200',
                     ringCls: '',
                   };
 
@@ -1784,10 +1784,10 @@ export function UclDashboard() {
                     : '2차전 대기 · 합산 동률',
               cls:
                 diff > 0
-                  ? 'border-line-strong bg-white/[0.06] text-white'
+                  ? 'border-line-strong bg-slate-400/10 text-white'
                   : diff < 0
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                    : 'border-line bg-white/[0.04] text-slate-300',
+                    : 'border-line bg-slate-400/7 text-slate-300',
             };
           })();
 
@@ -1930,7 +1930,7 @@ export function UclDashboard() {
                         {matchedTie.stage !== 'final' && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs tabular-nums">
                             {leg1 && (
-                              <div className="rounded-md bg-white/[0.03] px-3 py-2 flex items-center justify-between gap-2">
+                              <div className="rounded-md bg-slate-400/5 px-3 py-2 flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                                   1차전 ({clubB?.shortName} 홈)
                                 </span>
@@ -1940,7 +1940,7 @@ export function UclDashboard() {
                                 </span>
                               </div>
                             )}
-                            <div className="rounded-md bg-white/[0.07] px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="rounded-md bg-slate-400/12 px-3 py-2 flex items-center justify-between gap-2">
                               <span className="text-[11px] font-semibold text-slate-300 whitespace-nowrap">
                                 합산 (AGG)
                               </span>
@@ -1979,7 +1979,7 @@ export function UclDashboard() {
                   )}
 
                   {/* Quick Match Stats */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-line bg-white/[0.08] text-center tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-line bg-slate-400/14 text-center tabular-nums">
                     <div className="min-w-0 bg-canvas px-2 py-2">
                       <div className="text-[10px] text-slate-500">점유율</div>
                       <div className="text-xs font-extrabold text-white mt-0.5">
@@ -2066,9 +2066,9 @@ export function UclDashboard() {
               const uRow = ucl.standings.find((r) => r.teamId === USER_CLUB_ID);
               const badge =
                 finalRank <= 8
-                  ? { label: '16강 직행 확정!', cls: 'bg-white/[0.06] text-white border-line-strong' }
+                  ? { label: '16강 직행 확정!', cls: 'bg-slate-400/10 text-white border-line-strong' }
                   : finalRank <= 24
-                    ? { label: '16강 플레이오프 진출', cls: 'bg-white/[0.04] text-slate-300 border-line' }
+                    ? { label: '16강 플레이오프 진출', cls: 'bg-slate-400/7 text-slate-300 border-line' }
                     : { label: '리그 페이즈 탈락', cls: 'bg-rose-500/10 text-rose-300 border-rose-500/40' };
               return (
                 <div className="rounded-lg border border-line bg-panel p-4 flex flex-wrap items-center justify-between gap-3">
@@ -2413,7 +2413,7 @@ export function UclDashboard() {
                 className="w-full rounded-lg border border-line bg-panel p-4 text-left space-y-2 transition-colors duration-150 hover:border-line-strong cursor-pointer"
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                  <span className="font-bold text-slate-200">
+                  <span className="font-bold text-sky-300">
                     직전 UCL 경기 · {ucl.lastUserMatch.competitionLabel}
                   </span>
                   <span>
@@ -2526,7 +2526,7 @@ export function UclDashboard() {
                       }}
                       className={`${zoneBorder} cursor-pointer transition-colors duration-150 ${
                         row.isUser
-                          ? 'bg-white/[0.07] font-bold text-white hover:bg-white/[0.1]'
+                          ? 'bg-slate-400/12 font-bold text-white hover:bg-slate-400/16'
                           : 'hover:bg-hover/50 text-slate-300'
                       }`}
                     >
@@ -2621,7 +2621,7 @@ export function UclDashboard() {
                       key={`${col.title}-${st.teamId}-${st.playerId}`}
                       className={`flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left ${
                         st.isUserTeam
-                          ? 'bg-white/[0.06] font-bold text-white'
+                          ? 'bg-slate-400/10 font-bold text-white'
                           : 'text-slate-300'
                       }`}
                     >
@@ -2828,7 +2828,7 @@ export function UclDashboard() {
                         className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
                           premonitionCount > 0
                             ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
-                            : 'bg-white/[0.08] text-slate-300'
+                            : 'bg-slate-400/14 text-slate-300'
                         }`}
                       >
                         {premonitionCount > 0
@@ -2924,14 +2924,14 @@ export function UclDashboard() {
                         return (
                           <div
                             key={`ucl-sq-${p.id}-${idx}`}
-                            className="flex items-center justify-between gap-2 rounded-md bg-white/[0.03] px-2.5 py-2 text-xs tabular-nums"
+                            className="flex items-center justify-between gap-2 rounded-md bg-slate-400/5 px-2.5 py-2 text-xs tabular-nums"
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
                                   isStarter
-                                    ? 'bg-white/[0.1] text-slate-100'
-                                    : 'bg-white/[0.04] text-slate-500'
+                                    ? 'bg-slate-400/16 text-slate-100'
+                                    : 'bg-slate-400/7 text-slate-500'
                                 }`}
                               >
                                 {isStarter ? '선발' : '벤치'}
@@ -2971,7 +2971,7 @@ export function UclDashboard() {
                                         isFocused
                                           ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15 cursor-pointer'
                                           : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
-                                            ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-slate-200 cursor-pointer'
+                                            ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-teal-200 cursor-pointer'
                                             : 'border-line text-slate-600 cursor-not-allowed'
                                       }`}
                                       title={
@@ -3031,7 +3031,7 @@ export function UclDashboard() {
                                       className={`font-bold ${
                                         ovrBreakdown.moraleBonus > 0
                                           ? 'text-amber-300'
-                                          : 'text-slate-200'
+                                          : 'text-sky-300'
                                       }`}
                                     >
                                       {ovrBreakdown.moraleBonus > 0

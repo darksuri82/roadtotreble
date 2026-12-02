@@ -86,7 +86,7 @@ export const SideUclStandings = memo(function SideUclStandings({
   }, [mode, standings, humanByClub]);
 
   return (
-    <div className="rounded-lg border border-line bg-panel overflow-hidden">
+    <div className="rounded-lg border border-line bg-[#0b1324] overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2 text-[11px]">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="hud-title truncate tabular-nums">
@@ -161,7 +161,7 @@ export const SideUclStandings = memo(function SideUclStandings({
         return (
           <div key={r.teamId}>
             {showGap && (
-              <div className="border-b border-line bg-canvas py-0.5 text-center text-[9px] font-bold text-slate-600">
+              <div className="border-b border-line bg-[#080f1d] py-0.5 text-center text-[9px] font-bold text-slate-600">
                 ···
               </div>
             )}
@@ -170,7 +170,7 @@ export const SideUclStandings = memo(function SideUclStandings({
                 isMine
                   ? 'bg-emerald-500/12'
                   : human
-                    ? 'bg-white/[0.05]'
+                    ? 'bg-slate-400/8'
                     : ''
               } ${
                 directCut
@@ -266,7 +266,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
         : `${UCL_STAGE_LABELS[activeStage]} · ${ucl.knockoutLeg}차전`;
 
   return (
-    <div className="rounded-lg border border-line bg-panel overflow-hidden">
+    <div className="rounded-lg border border-line bg-[#0b1324] overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2 text-[11px]">
         <span className="hud-title min-w-0 truncate tabular-nums">
           {stageTitle}
@@ -302,8 +302,8 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   involvesMine
                     ? 'border-emerald-500/45 bg-emerald-500/10'
                     : involvesHuman
-                      ? 'border-line-strong bg-white/[0.04]'
-                      : 'border-line bg-canvas'
+                      ? 'border-line-strong bg-slate-400/7'
+                      : 'border-line bg-[#080f1d]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -318,7 +318,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
                   >
                     {clubA?.shortName ?? tie.teamAId}
                   </span>
-                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                  <span className="rounded bg-[#0d172c] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
                     {hasPlayed ? `${tie.aggTeamA} : ${tie.aggTeamB}` : 'vs'}
                   </span>
                   <span

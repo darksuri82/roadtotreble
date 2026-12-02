@@ -30,7 +30,7 @@ export function UnifiedTacticsStrip({
     p.tacticalFit >= 84
       ? 'bg-emerald-500/20 text-emerald-300'
       : p.tacticalFit >= 72
-        ? 'bg-slate-400/15 text-slate-200'
+        ? 'bg-sky-500/15 text-sky-300'
         : 'bg-rose-500/20 text-rose-300';
 
   return (
@@ -74,7 +74,7 @@ export function UnifiedTacticsStrip({
             title="완성도 · 5대 구역 지표 안내"
             className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation ${
               helpOpen
-                ? 'border-slate-400/60 bg-slate-400/20 text-slate-200'
+                ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
                 : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'
             }`}
           >

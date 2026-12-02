@@ -497,7 +497,7 @@ export function ProfileCustomizerModal({
                     <span className="font-bold text-slate-200">✨ 명장 광택</span>
                   )}
                   {avatar.hairStyle === 'cap' && (
-                    <span className="font-bold text-slate-200">팀 컬러 연동</span>
+                    <span className="font-bold text-sky-300">팀 컬러 연동</span>
                   )}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -541,7 +541,7 @@ export function ProfileCustomizerModal({
                         }`}
                       >
                         <span
-                          className="h-2.5 w-2.5 rounded-full border border-white/20"
+                          className="h-2.5 w-2.5 rounded-full border border-slate-400/32"
                           style={{ backgroundColor: opt.base }}
                         />
                         {opt.label}
@@ -575,7 +575,7 @@ export function ProfileCustomizerModal({
                         }`}
                       >
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
+                          className="h-2.5 w-2.5 shrink-0 rounded-sm border border-slate-400/32"
                           style={{ backgroundColor: swatch }}
                         />
                         <span className="truncate">{opt.label}</span>

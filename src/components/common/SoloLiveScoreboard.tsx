@@ -243,7 +243,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
               paused || pauseReasonLabel
                 ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
                 : showIntermissionCard
-                  ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                  ? 'border-line-strong bg-slate-400/7 text-sky-200'
                   : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
             }`}
           >
@@ -371,7 +371,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
       )}
 
       {!tacticEditActive && noticeLabel && (
-        <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 break-keep">
+        <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 break-keep">
           {noticeLabel}
         </div>
       )}
@@ -406,12 +406,12 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 className={`w-3.5 h-3.5 shrink-0 ${
                   tacticEditActive || paused
                     ? 'text-amber-300'
-                    : 'text-slate-200 animate-spin'
+                    : 'text-sky-300 animate-spin'
                 }`}
               />
               <span
                 className={
-                  tacticEditActive || paused ? 'text-amber-200' : 'text-slate-200'
+                  tacticEditActive || paused ? 'text-amber-200' : 'text-sky-200'
                 }
               >
                 {tacticEditActive
@@ -428,7 +428,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                 className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${
                   tacticEditActive || paused
                     ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                    : 'border-line-strong bg-white/[0.04] text-slate-200'
+                    : 'border-line-strong bg-slate-400/7 text-slate-200'
                 }`}
               >
                 {(intermissionRemainingMs / 1000).toFixed(1)}초

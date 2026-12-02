@@ -100,7 +100,7 @@ function honorToneClass(tone: TeamArchiveHonorBadge['tone']): string {
     case 'emerald':
       return 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200';
     case 'sky':
-      return 'border-slate-400/40 bg-slate-400/12 text-slate-200';
+      return 'border-sky-400/40 bg-sky-500/12 text-sky-200';
     case 'rose':
       return 'border-rose-500/40 bg-rose-500/12 text-rose-200';
     default:
@@ -675,7 +675,7 @@ export function TeamSeasonArchiveTab({
               {uclResultLabel && (
                 <div className="rounded-lg border border-line bg-canvas p-2.5">
                   <div className="text-[10px] text-slate-400">챔피언스리그</div>
-                  <div className="mt-0.5 text-xs font-extrabold text-slate-200 truncate">
+                  <div className="mt-0.5 text-xs font-extrabold text-sky-200 truncate">
                     {uclResultLabel}
                   </div>
                 </div>
@@ -738,7 +738,7 @@ export function TeamSeasonArchiveTab({
                     sub: topAssister
                       ? `${topAssister.appearances}경기 · ${topAssister.goals}골${extra}`
                       : '',
-                    accent: 'text-slate-200',
+                    accent: 'text-sky-300',
                   };
                 })(),
                 (() => {

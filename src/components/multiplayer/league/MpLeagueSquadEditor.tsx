@@ -294,7 +294,7 @@ export function MpLeagueSquadEditor({
             }`}
           >
             훈련장
-            <span className="rounded bg-white/[0.06] px-1 py-px text-[10px] font-bold text-slate-300 tabular-nums">
+            <span className="rounded bg-slate-400/10 px-1 py-px text-[10px] font-bold text-slate-300 tabular-nums">
               {effectiveFocusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
             </span>
             {premonitionPlayerIds.length > 0 && (

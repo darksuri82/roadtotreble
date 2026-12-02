@@ -151,14 +151,14 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
 
         {diff.youthPromoted.length > 0 && (
           <div className="rounded-md bg-panel p-2.5 space-y-1">
-            <div className="text-[10.5px] font-extrabold text-slate-200">
+            <div className="text-[10.5px] font-extrabold text-teal-300">
               🌱 성골 유스 콜업 ({diff.youthPromoted.length})
             </div>
             <div className="flex flex-wrap gap-1">
               {diff.youthPromoted.map((p) => (
                 <span
                   key={`y-${p.playerId}`}
-                  className="rounded border border-line bg-canvas px-1.5 py-0.5 font-bold text-slate-100 tabular-nums"
+                  className="rounded border border-line bg-canvas px-1.5 py-0.5 font-bold text-teal-100 tabular-nums"
                 >
                   {p.playerName} ({p.position} {p.newOvr})
                 </span>
@@ -205,7 +205,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
 
         {diff.improved.length > 0 && (
           <div className="rounded-md bg-panel p-2.5 space-y-1">
-            <div className="text-[10.5px] font-extrabold text-slate-200">
+            <div className="text-[10.5px] font-extrabold text-sky-300">
               ⬆️ 성장 / 🔥 각성 ({diff.improved.length})
             </div>
             <div className="flex flex-wrap gap-1">
@@ -215,7 +215,7 @@ function SquadDiffPanel({ diff }: { diff: DynastySquadDiffReport }) {
                   className={`rounded border px-1.5 py-0.5 font-bold tabular-nums ${
                     p.awakened
                       ? 'border-rose-400/50 bg-rose-500/18 text-rose-100'
-                      : 'border-slate-400/30 bg-panel text-slate-100'
+                      : 'border-sky-500/30 bg-panel text-sky-100'
                   }`}
                 >
                   {p.awakened ? '🔥 ' : ''}

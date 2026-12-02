@@ -158,7 +158,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 </div>
                 <div>
                   <span
-                    className={`inline-block rounded border border-line bg-white/[0.04] px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
+                    className={`inline-block rounded border border-line bg-slate-400/7 px-1.5 py-px text-[9px] font-bold whitespace-nowrap ${
                       trait.philosophyTarget > 0 ? 'text-slate-200' : 'text-slate-400'
                     }`}
                   >

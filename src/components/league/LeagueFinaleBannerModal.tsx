@@ -131,7 +131,7 @@ export function LeagueFinaleBannerModal({
             </div>
           ) : isUclSpot ? (
             <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-line-strong bg-canvas">
-              <Trophy className="h-10 w-10 text-slate-200" />
+              <Trophy className="h-10 w-10 text-sky-300" />
             </div>
           ) : isRelegated ? (
             <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/10">
@@ -165,7 +165,7 @@ export function LeagueFinaleBannerModal({
               isChampion
                 ? 'text-amber-300'
                 : isUclSpot
-                  ? 'text-slate-200'
+                  ? 'text-sky-300'
                   : isRelegated
                     ? 'text-rose-300'
                     : 'text-white'
@@ -208,7 +208,7 @@ export function LeagueFinaleBannerModal({
                 isChampion
                   ? 'text-amber-300'
                   : isUclSpot
-                    ? 'text-slate-200'
+                    ? 'text-sky-300'
                     : isRelegated
                       ? 'text-rose-300'
                       : 'text-white'
@@ -242,7 +242,7 @@ export function LeagueFinaleBannerModal({
             <div
               className={`mt-0.5 font-display text-xl font-black ${
                 gd > 0
-                  ? 'text-slate-200'
+                  ? 'text-sky-300'
                   : gd < 0
                     ? 'text-rose-300'
                     : 'text-slate-200'

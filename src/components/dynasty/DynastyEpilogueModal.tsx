@@ -37,7 +37,7 @@ const CHIP_TONE: Record<DynastyEpilogueChipTone, { value: string }> = {
   gold: { value: 'text-amber-300' },
   emerald: { value: 'text-emerald-300' },
   ember: { value: 'text-orange-300' },
-  sky: { value: 'text-slate-200' },
+  sky: { value: 'text-sky-300' },
   slate: { value: 'text-slate-100' },
 };
 

@@ -243,7 +243,7 @@ function FriendRankCard({
                   MY
                 </span>
               )}
-              <span className="shrink-0 rounded border border-line-strong bg-white/[0.04] px-1.5 py-px font-mono text-[10px] font-black text-slate-100">
+              <span className="shrink-0 rounded border border-line-strong bg-slate-400/7 px-1.5 py-px font-mono text-[10px] font-black text-slate-100">
                 {s.grade}
               </span>
               {isTreble && (
@@ -527,7 +527,7 @@ export function MpLeagueFinalBoard({
                 </span>
               )}
               {uclChampName && (
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-xs font-semibold text-slate-200">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-xs font-semibold text-sky-300">
                   <PixelTrophySvg variant="ucl" size={14} />
                   UCL {uclChampName}
                 </span>
@@ -693,7 +693,7 @@ export function MpLeagueFinalBoard({
                             size="sm"
                           />
                           {friendLabelByClub[globalAwards.ballonDorWinner.stats.teamId] && (
-                            <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                            <span className="shrink-0 rounded border border-line-strong bg-slate-400/14 px-1 py-0.5 text-[8px] font-black text-slate-100">
                               {friendLabelByClub[globalAwards.ballonDorWinner.stats.teamId]}
                             </span>
                           )}
@@ -767,7 +767,7 @@ export function MpLeagueFinalBoard({
                             isMine
                               ? 'border-emerald-500/45 bg-emerald-500/10'
                               : friendLbl
-                                ? 'border-line-strong bg-white/[0.04]'
+                                ? 'border-line-strong bg-slate-400/7'
                                 : 'border-line bg-canvas'
                           }`}
                         >
@@ -797,7 +797,7 @@ export function MpLeagueFinalBoard({
                                   isUserTeam={isMine}
                                 />
                                 {friendLbl && (
-                                  <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                                  <span className="shrink-0 rounded border border-line-strong bg-slate-400/14 px-1 py-0.5 text-[8px] font-black text-slate-100">
                                     {friendLbl}
                                   </span>
                                 )}
@@ -1025,7 +1025,7 @@ export function MpLeagueFinalBoard({
                                 isMine
                                   ? 'bg-emerald-500/10'
                                   : friendLbl
-                                    ? 'bg-white/[0.04]'
+                                    ? 'bg-slate-400/7'
                                     : ''
                               }
                             >
@@ -1053,7 +1053,7 @@ export function MpLeagueFinalBoard({
                                     isUserTeam={isMine}
                                   />
                                   {friendLbl && (
-                                    <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black text-slate-100">
+                                    <span className="shrink-0 rounded border border-line-strong bg-slate-400/14 px-1 py-0.5 text-[8px] font-black text-slate-100">
                                       {friendLbl}
                                     </span>
                                   )}
@@ -1107,7 +1107,7 @@ export function MpLeagueFinalBoard({
         <div className="space-y-5">
           {uclView && (
             <div className="rounded-lg border border-line bg-panel p-4 space-y-3 overflow-x-auto">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-200">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-sky-300">
                 <PixelTrophySvg variant="ucl" size={18} />
                 UEFA 챔피언스리그 토너먼트 대진표
               </div>

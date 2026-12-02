@@ -87,7 +87,7 @@ export function MatchReportPanel({
               outcome === 'WIN'
                 ? 'bg-emerald-500/15 text-emerald-300'
                 : outcome === 'DRAW'
-                  ? 'bg-white/[0.06] text-slate-300'
+                  ? 'bg-slate-400/10 text-slate-300'
                   : 'bg-rose-500/15 text-rose-300'
             }`}
           >
@@ -305,7 +305,7 @@ export function MatchReportPanel({
                     : ev.type === 'var_offside'
                       ? 'bg-purple-500/15 text-purple-200 font-semibold'
                       : ev.type === 'sub'
-                        ? 'bg-white/[0.04] text-slate-200 font-semibold'
+                        ? 'bg-slate-400/7 text-slate-200 font-semibold'
                         : 'text-slate-400'
                 }`}
               >

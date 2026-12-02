@@ -364,10 +364,10 @@ function CompareBarRow({
       >
         {leftVal}
       </span>
-      <div className="flex justify-end h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+      <div className="flex justify-end h-1.5 rounded-full bg-slate-400/12 overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${
-            leftWins ? 'bg-emerald-400' : 'bg-slate-400/75'
+            leftWins ? 'bg-emerald-400' : 'bg-sky-400/75'
           }`}
           style={{ width: `${toPct(leftVal)}%` }}
         />
@@ -375,7 +375,7 @@ function CompareBarRow({
       <span className="text-center text-[10px] font-bold text-slate-500">
         {label}
       </span>
-      <div className="flex justify-start h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+      <div className="flex justify-start h-1.5 rounded-full bg-slate-400/12 overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${
             rightWins ? 'bg-slate-100' : 'bg-slate-500/80'
@@ -826,7 +826,7 @@ export function MpUclMatchPreviewModal({
                   MY
                 </span>
               ) : side.human ? (
-                <span className="max-w-[92px] sm:max-w-none truncate rounded border border-line-strong bg-white/[0.06] px-1.5 py-px text-[9px] font-black text-slate-100 whitespace-nowrap">
+                <span className="max-w-[92px] sm:max-w-none truncate rounded border border-line-strong bg-slate-400/10 px-1.5 py-px text-[9px] font-black text-slate-100 whitespace-nowrap">
                   친구 · {side.human.nickname}
                 </span>
               ) : null}
@@ -838,7 +838,7 @@ export function MpUclMatchPreviewModal({
               {side.club.name}
             </div>
             <div className="flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
-              <span className="font-mono font-bold text-slate-200 whitespace-nowrap">
+              <span className="font-mono font-bold text-sky-300 whitespace-nowrap">
                 {shortFormationLabel(side.formation)}
               </span>
               <span>·</span>
@@ -1137,7 +1137,7 @@ export function MpUclMatchPreviewModal({
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-semibold text-slate-400">포메이션</span>
-                        <span className="font-mono text-[10px] font-bold text-slate-200">
+                        <span className="font-mono text-[10px] font-bold text-sky-300">
                           {FORMATIONS[draftFormation]?.name ?? draftFormation}
                         </span>
                       </div>
@@ -1336,7 +1336,7 @@ export function MpUclMatchPreviewModal({
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="w-7 shrink-0 rounded bg-white/[0.06] px-1 py-0.5 text-center font-mono text-[9px] font-bold text-slate-300">
+                                  <span className="w-7 shrink-0 rounded bg-slate-400/10 px-1 py-0.5 text-center font-mono text-[9px] font-bold text-slate-300">
                                     {player.mainPositions[0] ?? player.position}
                                   </span>
                                   <CountryFlagSvg
@@ -1467,7 +1467,7 @@ export function MpUclMatchPreviewModal({
                         involvesMe
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-white'
                           : involvesFriend
-                            ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                            ? 'border-line-strong bg-slate-400/7 text-slate-200'
                             : 'border-line text-slate-400'
                       }`}
                     >

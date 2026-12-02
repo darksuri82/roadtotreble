@@ -59,7 +59,7 @@ function LeaderRows({
           <div
             key={`${mode}-${entry.teamId}-${entry.playerId}`}
             className={`flex items-center justify-between gap-1.5 px-1.5 py-1.5 text-[11px] tabular-nums ${
-              isMine ? 'bg-white/[0.04]' : ''
+              isMine ? 'bg-slate-400/7' : ''
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -137,7 +137,7 @@ export const LeagueLeadersSideCard = memo(function LeagueLeadersSideCard({
 
   const cardSurface =
     accent === 'ucl'
-      ? 'border-line-strong bg-panel'
+      ? 'border-line-strong bg-[#0b1324]'
       : 'border-line bg-panel';
   const titleTone = accent === 'ucl' ? 'hud-title--mono' : '';
   const prefix = competitionPrefix ? `${competitionPrefix} ` : '';

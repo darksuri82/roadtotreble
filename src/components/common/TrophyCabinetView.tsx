@@ -172,7 +172,7 @@ export function TrophyCabinetView({
               </span>{' '}
               <span className="text-[11px] font-bold text-slate-300">
                 (메이저 <strong className="text-amber-200">{clubCount}</strong> · 개인상{' '}
-                <strong className="text-slate-200">{indCount}</strong>)
+                <strong className="text-sky-300">{indCount}</strong>)
               </span>
             </div>
             <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
@@ -382,11 +382,11 @@ export function TrophyCabinetView({
           {/* ─── LOWER SHELF: INDIVIDUAL AWARD TROPHIES ─── */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-200">
-                <Award className="w-3.5 h-3.5 text-slate-300" />
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-sky-300">
+                <Award className="w-3.5 h-3.5 text-sky-400" />
                 하단 선반 · 개인상 트로피 (우리 팀 배출)
               </span>
-              <span className="text-[10px] font-bold text-slate-200/75 tabular-nums">
+              <span className="text-[10px] font-bold text-sky-200/75 tabular-nums">
                 개인상 {indCount}개 진열
               </span>
             </div>
@@ -473,7 +473,7 @@ export function TrophyCabinetView({
                         </div>
                         <div
                           className={`text-[8.5px] font-bold truncate ${
-                            hasEarned ? 'text-slate-200/90' : 'text-slate-600'
+                            hasEarned ? 'text-sky-200/90' : 'text-slate-600'
                           }`}
                         >
                           {primary ? primary.recipientName : '미획득'}

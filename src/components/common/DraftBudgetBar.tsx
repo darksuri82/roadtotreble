@@ -128,7 +128,7 @@ export function DraftBudgetBar({
               className={`inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                 projected.ffpTier >= 1
                   ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
-                  : 'border-line-strong bg-white/[0.04] text-slate-200'
+                  : 'border-line-strong bg-slate-400/7 text-slate-200'
               }`}
             >
               프리뷰 {previewPlayer.name} +€{previewCost}M → €{projected.spentM}M
@@ -202,7 +202,7 @@ export function DraftBudgetBar({
             <span
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
                 toTier1M >= 0
-                  ? 'bg-white/[0.04] text-slate-200 border border-line'
+                  ? 'bg-slate-400/7 text-slate-200 border border-line'
                   : 'bg-rose-500/15 text-rose-200 border border-rose-400/45'
               }`}
             >
@@ -212,7 +212,7 @@ export function DraftBudgetBar({
             <span
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
                 toTier2M >= 0
-                  ? 'bg-white/[0.04] text-slate-200 border border-line'
+                  ? 'bg-slate-400/7 text-slate-200 border border-line'
                   : 'bg-rose-500/15 text-rose-200 border border-rose-400/45'
               }`}
             >

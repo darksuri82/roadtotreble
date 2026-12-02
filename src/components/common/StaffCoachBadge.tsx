@@ -88,7 +88,7 @@ export function StaffCoachBadge({
         } ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}
         title={`${coach.name} (${coach.roleTitle}) · ${coach.effectSummary}`}
       >
-        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-white/10">
+        <div className="flex h-6 w-5 shrink-0 items-center justify-center rounded bg-canvas overflow-hidden border border-slate-400/18">
           <PixelManagerAvatar
             avatar={coach.avatar}
             clubPrimaryColor={coach.clubPrimaryColor}

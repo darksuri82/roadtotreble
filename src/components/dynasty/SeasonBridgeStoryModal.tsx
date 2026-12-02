@@ -643,7 +643,7 @@ export function SeasonBridgeStoryModal({
                     {highlightBadges.map((b) => (
                       <span
                         key={b}
-                        className="rounded border border-line bg-white/[0.04] px-2 py-1 text-[11px] font-bold text-slate-200 break-keep"
+                        className="rounded border border-line bg-slate-400/7 px-2 py-1 text-[11px] font-bold text-slate-200 break-keep"
                       >
                         {b}
                       </span>

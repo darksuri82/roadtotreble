@@ -38,33 +38,33 @@ type NewsModalTab = 'news' | 'community';
 const CATEGORY_BADGE = {
   transfer_spoiler: {
     label: '이적·빅딜 속보',
-    cls: 'border-line bg-white/[0.04] text-slate-300',
+    cls: 'border-line bg-slate-400/7 text-slate-300',
   },
   training: {
     label: '훈련장·각성',
-    cls: 'border-line bg-white/[0.04] text-slate-300',
+    cls: 'border-line bg-slate-400/7 text-slate-300',
   },
   tactics: {
     label: '빅매치·전술',
-    cls: 'border-line bg-white/[0.04] text-slate-300',
+    cls: 'border-line bg-slate-400/7 text-slate-300',
   },
   media: {
     label: '현지 매체 속보',
-    cls: 'border-line bg-white/[0.04] text-slate-300',
+    cls: 'border-line bg-slate-400/7 text-slate-300',
   },
   community: {
     label: '팬 여론',
-    cls: 'border-line bg-white/[0.04] text-slate-300',
+    cls: 'border-line bg-slate-400/7 text-slate-300',
   },
 } as const;
 
 const BOARD_TAG_STYLE: Record<CommunityBoardTag, string> = {
-  개념글: 'border-line bg-white/[0.04] text-slate-300',
-  갈드컵: 'border-line bg-white/[0.04] text-slate-300',
-  속보: 'border-line bg-white/[0.04] text-slate-300',
-  이적루머: 'border-line bg-white/[0.04] text-slate-300',
-  실시간: 'border-line bg-white/[0.04] text-slate-300',
-  경기후기: 'border-line bg-white/[0.04] text-slate-300',
+  개념글: 'border-line bg-slate-400/7 text-slate-300',
+  갈드컵: 'border-line bg-slate-400/7 text-slate-300',
+  속보: 'border-line bg-slate-400/7 text-slate-300',
+  이적루머: 'border-line bg-slate-400/7 text-slate-300',
+  실시간: 'border-line bg-slate-400/7 text-slate-300',
+  경기후기: 'border-line bg-slate-400/7 text-slate-300',
 };
 
 function buildFallbackHeroVisual(
@@ -288,7 +288,7 @@ export function NewsFeedPanel({
         >
           <Newspaper className="w-3.5 h-3.5 shrink-0" />
           <span>주요 뉴스</span>
-          <span className="rounded bg-white/[0.06] px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
+          <span className="rounded bg-slate-400/10 px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
             {(headlineItem ? 1 : 0) + otherNewsItems.length}
           </span>
         </button>
@@ -304,7 +304,7 @@ export function NewsFeedPanel({
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
           <span>해축 커뮤</span>
-          <span className="rounded bg-white/[0.06] px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
+          <span className="rounded bg-slate-400/10 px-1.5 py-px text-[10px] font-bold tabular-nums text-slate-300">
             HOT {communityPosts.length}
           </span>
         </button>

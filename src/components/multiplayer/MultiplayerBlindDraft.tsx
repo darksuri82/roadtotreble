@@ -562,7 +562,7 @@ export function MultiplayerBlindDraft({
                 완료 ✓
               </span>
             ) : (
-              <span className="font-mono font-bold text-slate-200 tabular-nums">
+              <span className="font-mono font-bold text-sky-300 tabular-nums">
                 {oppProgress}/16
               </span>
             )}
@@ -626,7 +626,7 @@ export function MultiplayerBlindDraft({
                   </div>
                   <div>
                     <span
-                      className={`inline-block max-w-full truncate rounded border bg-white/[0.04] px-1.5 py-px align-top text-[9px] font-bold tabular-nums whitespace-nowrap ${
+                      className={`inline-block max-w-full truncate rounded border bg-slate-400/7 px-1.5 py-px align-top text-[9px] font-bold tabular-nums whitespace-nowrap ${
                         trait.philosophyTarget > 0
                           ? 'border-line-strong text-slate-200'
                           : 'border-line text-slate-400'

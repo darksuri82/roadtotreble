@@ -1753,7 +1753,7 @@ function TransferMarketModalInner({
                       isMarquee
                         ? 'border-amber-400/45 text-amber-200'
                         : item.archetype === 'veteran_star'
-                          ? 'border-line-strong text-slate-200'
+                          ? 'border-line-strong text-sky-200'
                           : 'border-line-strong text-slate-300';
 
                     return (
@@ -3412,7 +3412,7 @@ function TransferMarketModalInner({
                                         </span>
                                         <PlayerNameButton
                                           onClick={() => setInspectedPlayer(fp)}
-                                          className="truncate font-bold text-slate-100"
+                                          className="truncate font-bold text-sky-100"
                                         >
                                           {fp.name}
                                         </PlayerNameButton>
@@ -3457,7 +3457,7 @@ function TransferMarketModalInner({
                               </div>
                               <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
                                 은퇴·결원으로 빈자리가 {16 - userSquadPlayers.length}석 남아 있어{' '}
-                                <strong className="text-slate-200">현금 단독 영입</strong>으로 바로 합류합니다. 16명이 채워지면 즉시 일반 트레이드 모드로 전환됩니다.
+                                <strong className="text-sky-200">현금 단독 영입</strong>으로 바로 합류합니다. 16명이 채워지면 즉시 일반 트레이드 모드로 전환됩니다.
                               </p>
                             </div>
                           ) : (
@@ -3674,7 +3674,7 @@ function TransferMarketModalInner({
                                         </div>
                                         <div className="flex justify-between">
                                           <span className="text-slate-400">가치 비율</span>
-                                          <span className="font-bold text-slate-200">
+                                          <span className="font-bold text-sky-300">
                                             {Math.round(tradeEval.ratio * 100)}%
                                           </span>
                                         </div>
@@ -3776,11 +3776,11 @@ function TransferMarketModalInner({
                               {/* Partner Pitch */}
                               <div className="relative aspect-[4/3.85] sm:aspect-[4/4.5] w-full overflow-hidden rounded-lg border border-line-strong bg-gradient-to-b from-[#0e261c] via-[#102c20] to-[#0c2218]">
                                 {/* Pitch Markings */}
-                                <div className="pointer-events-none absolute inset-3 rounded border border-white/15">
+                                <div className="pointer-events-none absolute inset-3 rounded border border-slate-400/26">
                                   <div className="absolute left-0 right-0 top-1/2 h-px bg-white/15" />
-                                  <div className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/15" />
-                                  <div className="absolute left-1/2 top-0 h-10 w-28 -translate-x-1/2 border-b border-x border-white/15" />
-                                  <div className="absolute left-1/2 bottom-0 h-10 w-28 -translate-x-1/2 border-t border-x border-white/15" />
+                                  <div className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-400/26" />
+                                  <div className="absolute left-1/2 top-0 h-10 w-28 -translate-x-1/2 border-b border-x border-slate-400/26" />
+                                  <div className="absolute left-1/2 bottom-0 h-10 w-28 -translate-x-1/2 border-t border-x border-slate-400/26" />
                                 </div>
 
                                 {partnerFormationLayout.slots.map(
@@ -3920,7 +3920,7 @@ function TransferMarketModalInner({
                                             </span>
                                           </div>
                                           <div className="mt-0.5 flex items-center justify-center gap-1 text-[7.5px] sm:text-[8.5px] tabular-nums leading-none">
-                                            <span className={`font-mono ${mirroredPair ? 'text-rose-200' : 'text-slate-200/90'}`}>
+                                            <span className={`font-mono ${mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
                                               {Math.round(tpVal.effectiveTp)}
                                             </span>
                                             {inj && cond?.injury && (
@@ -4245,7 +4245,7 @@ function TransferMarketModalInner({
                                           )}
                                           {isSecondNeed && (
                                             <span
-                                              className={`font-black text-slate-200 ${
+                                              className={`font-black text-sky-300 ${
                                                 highlightNeedsOnly
                                                   ? 'rounded bg-canvas border border-line px-1 py-px text-[7px]'
                                                   : 'text-[8px]'
@@ -4488,7 +4488,7 @@ function TransferMarketModalInner({
                                         <div className="text-xs font-black text-white">
                                           {p.ovr}
                                         </div>
-                                        <div className={`whitespace-nowrap text-[10px] font-mono ${mirroredPair ? 'text-rose-300' : 'text-slate-200'}`}>
+                                        <div className={`whitespace-nowrap text-[10px] font-mono ${mirroredPair ? 'text-rose-300' : 'text-sky-300'}`}>
                                           €{mv}M · TP {tpVal.effectiveTp}
                                         </div>
                                       </div>

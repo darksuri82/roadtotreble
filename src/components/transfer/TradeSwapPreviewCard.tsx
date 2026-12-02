@@ -39,7 +39,7 @@ export function TradeSwapPreviewCard({
   return (
     <div
       data-testid="trade-swap-preview-card"
-      className="rounded-lg border border-line-strong bg-panel px-3 py-2.5 space-y-2 break-keep"
+      className="rounded-lg border border-line-strong bg-[#0a131f] px-3 py-2.5 space-y-2 break-keep"
     >
       {/* Top Row: Title + Quick Pitch Toggle & Revert */}
       <div className="flex flex-wrap items-center justify-between gap-2">

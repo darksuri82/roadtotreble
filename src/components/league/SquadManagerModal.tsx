@@ -196,7 +196,7 @@ export function SquadManagerModal({
                   전술 수정 중 (일시정지) · 다음 경기부터 적용
                 </span>
               ) : (
-                <span className="text-slate-200">
+                <span className="text-sky-200">
                   자동진행 중 · 버튼 클릭 시 일시정지 후 수정
                 </span>
               )}
@@ -395,7 +395,7 @@ export function SquadManagerModal({
                   className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
                     premonitionCount > 0
                       ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
-                      : 'bg-white/[0.08] text-slate-300'
+                      : 'bg-slate-400/14 text-slate-300'
                   }`}
                 >
                   {premonitionCount > 0
@@ -552,7 +552,7 @@ export function SquadManagerModal({
                 return (
                   <tr
                     key={r.player.id}
-                    className="transition-colors duration-150 hover:bg-white/[0.03]"
+                    className="transition-colors duration-150 hover:bg-slate-400/5"
                   >
                     <td className="py-2 px-3">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -600,7 +600,7 @@ export function SquadManagerModal({
                               isFocused
                                 ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15 cursor-pointer'
                                 : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
-                                  ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-slate-200 cursor-pointer'
+                                  ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-teal-200 cursor-pointer'
                                   : 'border-line text-slate-600 cursor-not-allowed'
                             }`}
                             title={
@@ -707,7 +707,7 @@ export function SquadManagerModal({
                     <td className="py-2 px-2 text-center font-bold text-white">
                       {r.goals}
                     </td>
-                    <td className="py-2 px-2 text-center font-semibold text-slate-200">
+                    <td className="py-2 px-2 text-center font-semibold text-sky-300">
                       {r.assists}
                     </td>
                     <td className="py-2 px-2 text-center text-slate-400">

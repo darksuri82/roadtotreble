@@ -538,7 +538,7 @@ export function OffseasonWizard() {
                           ({t.fromClubName} → {t.toClubName})
                         </span>
                       </div>
-                      <span className="font-bold text-slate-200 tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="font-bold text-sky-300 tabular-nums shrink-0 whitespace-nowrap">
                         OVR {t.ovr} · €{t.feeM}M
                       </span>
                     </div>
@@ -981,7 +981,7 @@ export function OffseasonWizard() {
 
               {visibleBigClubBids.length > 0 ? (
                 <div className="space-y-2 pt-2 border-t border-line">
-                  <div className="text-[11px] font-bold text-slate-200">
+                  <div className="text-[11px] font-bold text-sky-300">
                     빅클럽 에이스 현금 매각 오퍼 (수락 시 해당 구단으로 이적)
                   </div>
                   {visibleBigClubBids.map((bid) => (

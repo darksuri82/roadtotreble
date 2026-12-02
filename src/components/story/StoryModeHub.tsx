@@ -251,7 +251,7 @@ export function StoryModeHub() {
                         ))}
                       </div>
                       <span
-                        className={`rounded border bg-white/[0.04] px-1.5 py-px text-[10px] font-bold leading-[1.4] whitespace-nowrap ${
+                        className={`rounded border bg-slate-400/7 px-1.5 py-px text-[10px] font-bold leading-[1.4] whitespace-nowrap ${
                           meta.difficulty === '극한'
                             ? 'border-rose-500/35 text-rose-300'
                             : meta.difficulty === '어려움'

@@ -221,7 +221,7 @@ export function StorySetupScreen() {
                           className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
                             active
                               ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-white/[0.04] text-slate-400'
+                              : 'bg-slate-400/7 text-slate-400'
                           }`}
                         >
                           {opt.tag}

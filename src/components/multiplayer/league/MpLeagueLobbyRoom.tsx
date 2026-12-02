@@ -290,7 +290,7 @@ export function MpLeagueLobbyRoom({
                   <span
                     className={`rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
                       isHostSeat
-                        ? 'border-line-strong bg-white/[0.04] text-slate-200'
+                        ? 'border-line-strong bg-slate-400/7 text-slate-200'
                         : player.is_ready
                           ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300'
                           : 'border-line text-slate-500'

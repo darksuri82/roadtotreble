@@ -361,7 +361,7 @@ export function OffseasonPlayerSaleModal({
                         valuation.demandTier === 'high'
                           ? 'border-emerald-500/40 text-emerald-300'
                           : valuation.demandTier === 'medium'
-                            ? 'border-line-strong text-slate-200'
+                            ? 'border-line-strong text-sky-300'
                             : 'border-line text-slate-500';
 
                       return (

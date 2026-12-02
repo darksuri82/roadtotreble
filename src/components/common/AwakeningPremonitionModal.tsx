@@ -109,7 +109,7 @@ export function AwakeningPremonitionModal({
 
           {/* 3-Stage Awakening Arc Strip */}
           <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
-            <div className="rounded-md border border-line bg-white/[0.04] px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
+            <div className="rounded-md border border-line bg-slate-400/7 px-1.5 py-1.5 text-slate-300 whitespace-nowrap">
               1. 훈련 축적 ✓
             </div>
             <div className="rounded-md border border-violet-400/45 bg-violet-500/15 px-1.5 py-1.5 text-cyan-200 whitespace-nowrap">

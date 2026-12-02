@@ -186,7 +186,7 @@ function TieCard({
       <div
         className={`flex items-center justify-between gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] transition-opacity ${
           won
-            ? 'bg-white/[0.04] font-extrabold text-white'
+            ? 'bg-slate-400/7 font-extrabold text-white'
             : lost
               ? 'opacity-45 text-slate-500'
               : 'text-slate-300'
@@ -241,7 +241,7 @@ function TieCard({
                 : won
                   ? tie.stage === 'final'
                     ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
-                    : 'border-line-strong bg-white/[0.08] text-white'
+                    : 'border-line-strong bg-slate-400/14 text-white'
                   : 'border-line bg-canvas text-slate-300'
             }`}
           >
@@ -279,7 +279,7 @@ function TieCard({
 
       {renderRow(clubA, tie.teamAId, 'A', aIsMe, pA, aWon, displayAggA)}
 
-      <div className="relative h-px bg-white/[0.08]">
+      <div className="relative h-px bg-slate-400/14">
         {badge && (
           <span className="absolute right-2 -top-2 rounded bg-canvas px-1.5 py-px text-[9px] font-bold tabular-nums text-slate-300 ring-1 ring-line-strong">
             {badge}
@@ -297,7 +297,7 @@ function TieCard({
       : involvesMe
         ? 'border-emerald-500/45 bg-raised'
         : involvesAnyHuman
-          ? 'border-line-strong bg-raised'
+          ? 'border-line-strong bg-[#0e1a2d]'
           : 'border-line bg-raised'
   } ${clickable ? 'hover:border-slate-400/70 hover:bg-hover cursor-pointer' : ''}`;
 
@@ -515,7 +515,7 @@ export function UclBracketTree({
         </div>
 
         {mobileViewMode === 'round' && (
-          <div className="rounded-lg border border-line bg-panel p-3 space-y-2.5">
+          <div className="rounded-lg border border-line bg-[#0b1324] p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
@@ -585,7 +585,7 @@ export function UclBracketTree({
           <div
             className={`rounded-lg border p-3.5 ${
               ucl.stage === 'playoff'
-                ? 'border-line-strong bg-panel'
+                ? 'border-line-strong bg-[#0c162b]'
                 : 'border-line bg-panel'
             }`}
           >
@@ -627,7 +627,7 @@ export function UclBracketTree({
         )}
 
         {/* Main Authentic Orthogonal Knockout Tree: R16 -> QF -> SF -> FINAL -> CHAMPION */}
-        <div className="rounded-lg border border-line bg-panel p-3.5">
+        <div className="rounded-lg border border-line bg-[#0b1324] p-3.5">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h4 className="hud-title hud-title--gold text-xs">

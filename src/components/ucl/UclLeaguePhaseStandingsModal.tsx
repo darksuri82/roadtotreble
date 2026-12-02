@@ -37,14 +37,14 @@ export function UclLeaguePhaseStandingsModal({
           badge: '1~8위 · 16강 직행 확정!',
           desc: '플레이오프 면제 · 16강 토너먼트 시드 배정',
           borderCls: 'border-line border-l-2 border-l-white/80 bg-raised',
-          badgeCls: 'border-line-strong bg-white/[0.06] text-white',
+          badgeCls: 'border-line-strong bg-slate-400/10 text-white',
         }
       : userRank <= 24
         ? {
             badge: '9~24위 · 16강 플레이오프 진출',
             desc: '홈·원정 2차전 플레이오프 승리 시 16강 합류',
             borderCls: 'border-line border-l-2 border-l-slate-500 bg-raised',
-            badgeCls: 'border-line bg-white/[0.04] text-slate-300',
+            badgeCls: 'border-line bg-slate-400/7 text-slate-300',
           }
         : {
             badge: '25~36위 · 리그 페이즈 탈락',
@@ -105,7 +105,7 @@ export function UclLeaguePhaseStandingsModal({
                   </div>
                   <div className="mt-0.5 text-xs text-slate-300 tabular-nums break-keep">
                     {isCompleted ? '최종' : '현재'}{' '}
-                    <strong className="text-slate-200">{userRank}위 / 36팀</strong> ·{' '}
+                    <strong className="text-sky-300">{userRank}위 / 36팀</strong> ·{' '}
                     {userRow.played}전 {userRow.won}승 {userRow.drawn}무{' '}
                     {userRow.lost}패 · 승점{' '}
                     <strong className="text-white">{userRow.points}점</strong> (득실{' '}
@@ -165,7 +165,7 @@ export function UclLeaguePhaseStandingsModal({
                           onInspectClub ? 'cursor-pointer' : ''
                         } ${
                           row.isUser
-                            ? 'bg-white/[0.07] font-bold text-white hover:bg-white/[0.1]'
+                            ? 'bg-slate-400/12 font-bold text-white hover:bg-slate-400/16'
                             : 'hover:bg-hover/50 text-slate-300'
                         }`}
                       >

@@ -426,7 +426,7 @@ export function SystemGuideContent({
             </div>
             <div className="text-[10.5px] text-slate-400">
               • FFP 1·2단계 모두 이월 이적 자금은 <strong className="text-slate-200">€0M</strong>이며,
-              <strong className="text-slate-200">UCL 특별 이적시장({FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)</strong> 및
+              <strong className="text-sky-300">UCL 특별 이적시장({FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)</strong> 및
               2차 이적시장 <strong className="text-slate-200">수석 코치 1명 선임</strong>은 FFP와 무관하게 정상 허용됩니다.
             </div>
           </div>
@@ -513,7 +513,7 @@ export function SystemGuideContent({
                       <td className="px-2.5 py-2 text-rose-300 whitespace-nowrap">
                         {t.weakAgainst}
                       </td>
-                      <td className="px-2.5 py-2 font-mono text-slate-200 whitespace-nowrap">
+                      <td className="px-2.5 py-2 font-mono text-sky-300 whitespace-nowrap">
                         {t.possessionMod >= 0
                           ? `+${t.possessionMod}%`
                           : `${t.possessionMod}%`}
@@ -789,7 +789,7 @@ export function SystemGuideContent({
               </div>
               <div className="rounded-md bg-canvas px-3 py-2">
                 <span className="font-bold text-slate-200">팀 케미 보정: </span>
-                <span className="text-slate-200 font-mono font-bold">
+                <span className="text-sky-300 font-mono font-bold">
                   {TEAM_CHEMISTRY_NEUTRAL_SCORE}점 기준 ({TEAM_CHEMISTRY_MIN_BONUS}~+
                   {TEAM_CHEMISTRY_MAX_RAW_BONUS})
                 </span>
@@ -868,7 +868,7 @@ export function SystemGuideContent({
             </div>
             <div className="rounded-md bg-canvas px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
-                <strong className="text-slate-200">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
+                <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
                 리그 <strong className="text-white">[스쿼드/전술]</strong> 및 UCL <strong className="text-white">[스쿼드]</strong> 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 탭을 전환해
                 좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보낼 수 있습니다.
                 <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지 4선+</strong>을 맞춰 출전시키면 숙련도(0→100%)가 축적되어{' '}
@@ -919,7 +919,7 @@ export function SystemGuideContent({
                     <td className="px-2.5 py-1.5 font-bold text-white whitespace-nowrap">
                       상위 주전 (OVR 85~{AWAKENING_SUPERSTAR_OVR_THRESHOLD - 1})
                     </td>
-                    <td className="px-2.5 py-1.5 text-slate-200 font-mono whitespace-nowrap">
+                    <td className="px-2.5 py-1.5 text-sky-300 font-mono whitespace-nowrap">
                       ×0.78
                     </td>
                     <td className="px-2.5 py-1.5 font-mono text-rose-200 whitespace-nowrap">
@@ -1015,7 +1015,7 @@ export function SystemGuideContent({
                 <div className="font-bold text-white">다인 통합세 &amp; 슈퍼스타 가드</div>
                 <div className="text-slate-300">
                   • 다인 패키지 2·3번째 선수 가치{' '}
-                  <strong className="text-slate-200">100% / 78% / 60%</strong> (상대 니즈 시 +15% 완화)
+                  <strong className="text-sky-300">100% / 78% / 60%</strong> (상대 니즈 시 +15% 완화)
                 </div>
                 <div className="text-slate-300">
                   • OVR 87+ 영입 시 대상 OVR-7 핵심 자산 필요 (현금 €
@@ -1029,7 +1029,7 @@ export function SystemGuideContent({
                 각 상대 구단 최상위 1~2옵션(OVR 87+)은 기본 협상 불가이며, ① 상대 구단 중하위권 추락, ② 급매물 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 동급 핵심 주전 패키지로 협상이 개방됩니다.
               </div>
               <div className="rounded-md bg-canvas px-3 py-2 text-slate-300">
-                <strong className="text-slate-200">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
+                <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
                 시즌 중 영입 선수는 <strong className="text-white">3경기(UCL창 2경기)</strong> 동안 인접 시너지 절반·실효 OVR -1 적응기를 거치며, 이전 구단과 우리 팀의 스탯·트로피 귀속은 엄격히 분리됩니다.
               </div>
             </div>
@@ -1049,7 +1049,7 @@ export function SystemGuideContent({
                 • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; 은퇴 예정 잠금:</strong> OVR 84+ 핵심 자원·급매 타깃 협상 시 라이벌 빅클럽이 기습 개입할 수 있으며, 추가 현금(+€15~35M) 맞불로 지켜내거나 철수 시 해당 선수가 실제 라이벌 구단 로스터로 합류합니다(몸값 나이 할인 미적용 · 올 시즌 은퇴 예정 노장은 영입 불가 잠금).
               </div>
               <div>
-                • <strong className="text-slate-200">오프시즌 여름 이적시장:</strong> 16명 미만 빈자리가 있을 때는 선수 방출 없이 <strong className="text-white">현금 단독 영입</strong>이 가능하며, 프리시즌 영입생의 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 충원 가능).
+                • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 16명 미만 빈자리가 있을 때는 선수 방출 없이 <strong className="text-white">현금 단독 영입</strong>이 가능하며, 프리시즌 영입생의 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 충원 가능).
               </div>
               <div>
                 • 리그 순위가 높을수록 타 구단의 영입 제안 수신 확률·건수가 증가합니다 (1위 최소 2건·2~4위 최소 1건 보장 / 이적시장 룰렛 클래식 출현율 {transferLegendPct}% 고정 · 클래식 FA 기본 성사율 15~30%, 우승 시 최대 34% + 현금 최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p).
@@ -1243,7 +1243,7 @@ export function SystemGuideContent({
                     <strong className="text-slate-100">② 티켓·관중 흥행 수익</strong>(€10~40M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동, 단 한 시즌 5명+ 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 감액) +{' '}
                     <strong className="text-slate-100">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 유지비(18%, <strong className="text-emerald-300">각성 상승분 50% 감면</strong>)를 정산합니다(적자 시 최종 자금 €0M 하한 보호).
                     클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-white">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). 또한 <strong className="text-white">[선수 판매]</strong>로 원하는 선수를 매물 등록하면(몸값·예상 판매가 표 확인) <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-slate-200">수석 코치 3택1 재선임</strong>도 진행합니다.
+                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). 또한 <strong className="text-white">[선수 판매]</strong>로 원하는 선수를 매물 등록하면(몸값·예상 판매가 표 확인) <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -1255,14 +1255,14 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 4 · 여름 이적시장 (FA · 스카우팅 · 바이아웃)</div>
                   <div className="text-slate-300">
-                    정규 시즌과 동일한 양방향 피치·시너지 프리뷰 이적시장으로 15명 이하 <strong className="text-slate-200">빈자리 현금 단독 영입</strong> → 16명 충족 시 즉시 트레이드 전환(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>).
+                    정규 시즌과 동일한 양방향 피치·시너지 프리뷰 이적시장으로 15명 이하 <strong className="text-sky-300">빈자리 현금 단독 영입</strong> → 16명 충족 시 즉시 트레이드 전환(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>).
                     <strong className="text-slate-100">자유계약 FA</strong>(이적료 €0 · 보스만 대어는 빅클럽 입찰 전쟁), <strong className="text-slate-100">🎯 포지션 스카우팅 €8M</strong>(GK/DF/MF/FW 집중 룰렛), <strong className="text-slate-100">🔥 강등·추락 구단 바이아웃</strong>(협상 100% 통과 · 하이재킹 55~70%)이 추가됩니다.
                   </div>
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
                 • <strong className="text-slate-200">시즌 중 구단 경영 · 스폰서 · 투자 팝업(15종 · 고밀도 도트 8씬)</strong>: 싱글/3시즌 왕조 전용으로 기존 기자회견·라커룸 이벤트 비율 일부(약 23%, 시즌당 2~4회)를 대체해 등장하며, 발생한 손익은 <strong className="text-slate-200">시즌 중 이적 예산에 섞이지 않고 시즌 종료 후 오프시즌 Step 2 정산에 일괄 반영</strong>됩니다.<br />
-                • <strong className="text-slate-200">홈 구장 흥행 · 팬심 여론 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈·빈자리 논란 기사가 뉴스·커뮤에 실시간 보도됩니다.<br />
+                • <strong className="text-sky-300">홈 구장 흥행 · 팬심 여론 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈·빈자리 논란 기사가 뉴스·커뮤에 실시간 보도됩니다.<br />
                 • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-slate-200">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
                 • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
                 • 시즌 전환 시 <strong className="text-slate-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.<br />
@@ -1355,7 +1355,7 @@ export function SystemGuideContent({
             <p className="text-[11px] text-slate-300">{HOF_RESET_NOTICE_TEXT}</p>
             <div className="text-[10.5px] text-slate-400 space-y-1">
               <div>
-                • <strong className="text-slate-200">단일 시즌 랭킹 (시즌 1 전용):</strong> 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
+                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
               </div>
               <div>
                 • <strong className="text-amber-200">글로벌 주간 왕조 랭킹 (TOP 30 · 3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">매주 월요일 00:00(KST) 초기화 · 주간 TOP 30</strong>으로 경쟁합니다.
@@ -1387,7 +1387,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">그 시절 5대 리그 룰렛 이적시장 (시즌 3회 + UCL 직전 1회):</strong> 싱글플레이와 동일하게 시즌 중 3회(10·19·28R / 분데스리가 9·17·25R) + UCL 진출 시 16강 직전 1회(총 4회 · 창당 3회 협상) 3구단 룰렛으로 진행되며, 룰렛 풀은 <strong className="text-slate-100">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다.
               </div>
               <div>
-                • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-slate-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-slate-100">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
+                • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-slate-100">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 text-[10.5px] tabular-nums">

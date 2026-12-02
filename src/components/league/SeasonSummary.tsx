@@ -849,13 +849,13 @@ export function SeasonSummary() {
                   : `${league.koreanName} 최종 ${finalRank}위`}
               </span>
               {season.cup && (
-                <span className="rounded-md border border-line bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-slate-200">
+                <span className="rounded-md border border-line bg-slate-400/7 px-2.5 py-1 text-xs font-semibold text-slate-200">
                   {season.cup.meta.koreanName}{' '}
                   {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
                 </span>
               )}
               {season.ucl && (
-                <span className="rounded-md border border-line bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-slate-200">
+                <span className="rounded-md border border-line bg-slate-400/7 px-2.5 py-1 text-xs font-semibold text-sky-300">
                   UCL {getUserUclResultLabel(season.ucl, USER_CLUB_ID)}
                 </span>
               )}
@@ -1418,7 +1418,7 @@ export function SeasonSummary() {
                   <button
                     type="button"
                     onClick={() => openLegacyModal('global_top15')}
-                    className="shrink-0 text-[11px] font-bold text-slate-200 hover:underline cursor-pointer whitespace-nowrap"
+                    className="shrink-0 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
                   >
                     일일 랭킹 보기 →
                   </button>
@@ -1485,7 +1485,7 @@ export function SeasonSummary() {
                 <button
                   type="button"
                   onClick={() => openLegacyModal('global_top15')}
-                  className="shrink-0 text-[11px] font-bold text-slate-200 hover:underline cursor-pointer whitespace-nowrap"
+                  className="shrink-0 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
                 >
                   일일·주간 랭킹 보기 →
                 </button>
@@ -1789,7 +1789,7 @@ export function SeasonSummary() {
               <button
                 type="button"
                 onClick={() => setMainTab('ucl')}
-                className="whitespace-nowrap font-bold text-slate-200 hover:text-white hover:underline cursor-pointer"
+                className="whitespace-nowrap font-bold text-sky-300 hover:text-white hover:underline cursor-pointer"
               >
                 챔스 대진표 보기 →
               </button>
@@ -2146,8 +2146,8 @@ export function SeasonSummary() {
                         <span
                           className={`rounded px-1 text-[8px] font-black ${
                             active
-                              ? 'bg-white/[0.12] text-slate-100'
-                              : 'bg-white/[0.06] text-slate-400'
+                              ? 'bg-slate-400/20 text-slate-100'
+                              : 'bg-slate-400/10 text-slate-400'
                           }`}
                         >
                           MY

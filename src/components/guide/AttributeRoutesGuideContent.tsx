@@ -100,7 +100,7 @@ export function AttributeRoutesGuideContent() {
                 <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">PAS → PHY · SHO</td>
                 <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비 라인 · GK</td>
                 <td className="py-2.5 px-3 text-slate-300">
-                  삼각형 원투패스 및 하프스페이스 킬패스 1대1 침투·칩슛 (<strong className="text-slate-200">점유율</strong> 강화)
+                  삼각형 원투패스 및 하프스페이스 킬패스 1대1 침투·칩슛 (<strong className="text-sky-300">점유율</strong> 강화)
                 </td>
               </tr>
               <tr>
@@ -124,7 +124,7 @@ export function AttributeRoutesGuideContent() {
                 <td className="py-2.5 px-2.5 font-mono text-slate-200 whitespace-nowrap">CRO · AER · SHO</td>
                 <td className="py-2.5 px-2.5 font-mono text-slate-400 whitespace-nowrap">수비 AER · GK</td>
                 <td className="py-2.5 px-3 text-slate-300">
-                  제공권 센터백·9번의 코너킥 헤더, 키커의 직접 프리킥, 크랙 드리블러의 PK 유도 (<strong className="text-slate-200">세트피스 장인</strong> 시 2.8배)
+                  제공권 센터백·9번의 코너킥 헤더, 키커의 직접 프리킥, 크랙 드리블러의 PK 유도 (<strong className="text-teal-300">세트피스 장인</strong> 시 2.8배)
                 </td>
               </tr>
             </tbody>

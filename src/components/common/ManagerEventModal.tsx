@@ -32,7 +32,7 @@ function MatchContextStatCard({
       ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300'
       : ctx.outcome === 'L'
         ? 'border-rose-400/40 bg-rose-500/10 text-rose-300'
-        : 'border-line-strong bg-white/[0.04] text-slate-200';
+        : 'border-line-strong bg-slate-400/7 text-slate-200';
 
   const ps = ctx.playerStats;
   const ratingColor = ps
@@ -42,7 +42,7 @@ function MatchContextStatCard({
         ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40'
         : ps.rating <= 6.0
           ? 'text-rose-300 bg-rose-500/10 border-rose-400/40'
-          : 'text-slate-200 bg-white/[0.04] border-line-strong'
+          : 'text-slate-200 bg-slate-400/7 border-line-strong'
     : '';
 
   return (
@@ -262,7 +262,7 @@ export function ManagerEventModal({
                         ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
                         : deferredCash < 0
                           ? 'border-rose-400/40 bg-rose-500/10 text-rose-200'
-                          : 'border-line bg-white/[0.04] text-slate-300'
+                          : 'border-line bg-slate-400/7 text-slate-300'
                     }`}
                   >
                     <Coins className="h-3.5 w-3.5 shrink-0" />
@@ -304,7 +304,7 @@ export function ManagerEventModal({
                     return (
                       <div
                         key={`${o.label}-${idx}`}
-                        className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-line bg-white/[0.04] px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-slate-200"
+                        className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-line bg-slate-400/7 px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-slate-200"
                       >
                         <PixelStatusIcon
                           variant={positive ? 'morale_high' : 'morale_low'}
@@ -433,11 +433,11 @@ export function ManagerEventModal({
                   key={choice.id}
                   type="button"
                   onClick={() => onSelectChoice(choice.id)}
-                  className="group w-full rounded-lg border border-line-strong p-3 sm:p-3.5 text-left transition-colors duration-150 cursor-pointer hover:border-white/30 hover:bg-hover"
+                  className="group w-full rounded-lg border border-line-strong p-3 sm:p-3.5 text-left transition-colors duration-150 cursor-pointer hover:border-slate-400/45 hover:bg-hover"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-white/[0.06] text-[10px] font-black tabular-nums text-slate-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-400/10 text-[10px] font-black tabular-nums text-slate-300">
                         {idx + 1}
                       </span>
                       <span className="text-xs sm:text-sm font-extrabold text-white break-keep">

@@ -49,9 +49,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
   switch (kind) {
     case 'opening':
       return {
-        icon: <Flag className="h-3.5 w-3.5 text-slate-200" />,
-        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
-        dotCls: 'bg-slate-200',
+        icon: <Flag className="h-3.5 w-3.5 text-teal-300" />,
+        badgeCls: 'border-teal-400/40 bg-teal-500/15 text-teal-200',
+        dotCls: 'bg-teal-400',
       };
     case 'slump':
       return {
@@ -67,15 +67,15 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
       };
     case 'turning_point':
       return {
-        icon: <Compass className="h-3.5 w-3.5 text-slate-200" />,
-        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
-        dotCls: 'bg-slate-200',
+        icon: <Compass className="h-3.5 w-3.5 text-indigo-300" />,
+        badgeCls: 'border-indigo-400/40 bg-indigo-500/15 text-indigo-200',
+        dotCls: 'bg-indigo-400',
       };
     case 'ucl_final':
       return {
-        icon: <Trophy className="h-3.5 w-3.5 text-slate-200" />,
-        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
-        dotCls: 'bg-slate-200',
+        icon: <Trophy className="h-3.5 w-3.5 text-sky-300" />,
+        badgeCls: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+        dotCls: 'bg-sky-400',
       };
     case 'title_match':
       return {

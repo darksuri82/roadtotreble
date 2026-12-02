@@ -316,7 +316,7 @@ function RevealFormationPitch({
                   : isSuperstar
                     ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_10px_rgba(34,211,238,0.28)]'
                     : isWorldclass
-                      ? 'bg-gradient-to-b from-raised/90 via-raised/95 to-raised/90 border border-slate-400/65'
+                      ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65'
                       : 'bg-panel/95 border border-line-strong hover:border-slate-500/80'
               }`}
             >
@@ -346,7 +346,7 @@ function RevealFormationPitch({
                         : isSuperstar
                           ? 'text-cyan-200'
                           : isWorldclass
-                            ? 'text-slate-200'
+                            ? 'text-sky-200'
                             : 'text-slate-100'
                   }`}
                 >
@@ -748,7 +748,7 @@ export function PreKickoffRevealModal({
 
                   {/* Concise Manager Ability Row */}
                   <div
-                    className="flex items-center justify-between gap-2 rounded-md bg-white/[0.04] px-2.5 py-1 text-[10.5px]"
+                    className="flex items-center justify-between gap-2 rounded-md bg-slate-400/7 px-2.5 py-1 text-[10.5px]"
                     title={MANAGER_TRAITS[traitId]?.effectSummary}
                   >
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-300 shrink-0 whitespace-nowrap">
@@ -793,7 +793,7 @@ export function PreKickoffRevealModal({
                     </div>
                     <div className="py-1">
                       <div className="text-[9px] text-slate-500">케미</div>
-                      <div className="font-display text-xs font-bold text-slate-200">
+                      <div className="font-display text-xs font-bold text-sky-300">
                         {stats.chem.total}
                       </div>
                     </div>
@@ -921,7 +921,7 @@ export function PreKickoffRevealModal({
                         -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
                       </strong>
                       <span className="text-slate-600">·</span>
-                      <strong className="text-slate-200">
+                      <strong className="text-sky-300">
                         xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
                       </strong>
                     </div>
@@ -936,7 +936,7 @@ export function PreKickoffRevealModal({
                       suit.tier === 'optimal'
                         ? 'border-emerald-500/40 text-emerald-300'
                         : suit.tier === 'good'
-                          ? 'border-line-strong text-slate-200'
+                          ? 'border-line-strong text-sky-200'
                           : suit.tier === 'fair'
                             ? 'border-line text-slate-400'
                             : 'border-rose-500/35 text-rose-300';

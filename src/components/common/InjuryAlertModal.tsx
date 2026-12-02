@@ -56,7 +56,7 @@ const SEVERITY_BADGE_CLS: Record<InjuryAlertItem['injury']['severity'], string> 
 const FIT_BADGE_CLS: Record<'main' | 'secondary' | 'out_of_pos' | 'severe', string> = {
   main: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
   secondary: 'border-amber-400/45 bg-amber-500/15 text-amber-200',
-  out_of_pos: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+  out_of_pos: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
   severe: 'border-line-strong bg-raised/80 text-slate-400',
 };
 

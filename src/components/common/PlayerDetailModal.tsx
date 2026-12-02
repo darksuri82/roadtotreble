@@ -340,7 +340,7 @@ export function PlayerDetailModal({
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${
                       honor.includes('우승')
                         ? 'bg-amber-500/10 text-amber-200 border-amber-400/35'
-                        : 'bg-white/[0.04] text-slate-300 border-line'
+                        : 'bg-slate-400/7 text-slate-300 border-line'
                     }`}
                   >
                     {honor.includes('우승') && (
@@ -360,10 +360,10 @@ export function PlayerDetailModal({
                   return (
                     <span
                       key={`${tr.fromClubId}-${tr.toClubId}-${tr.round}-${idx}`}
-                      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-line bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-300"
+                      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-line bg-slate-400/7 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-300"
                     >
                       {isTrade && (
-                        <span className="text-[10px] font-black text-slate-200 whitespace-nowrap">
+                        <span className="text-[10px] font-black text-sky-300 whitespace-nowrap">
                           🔄 트레이드
                         </span>
                       )}
@@ -478,7 +478,7 @@ export function PlayerDetailModal({
                     ovrBr.moraleBonus > 0
                       ? 'text-amber-300'
                       : ovrBr.moraleBonus < 0
-                        ? 'text-slate-200'
+                        ? 'text-sky-300'
                         : 'text-slate-300'
                   }`}
                 >
@@ -517,8 +517,8 @@ export function PlayerDetailModal({
 
           {/* v10.3.0: Compact Adaptation Period Notice */}
           {adaptationRem > 0 && (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-white/[0.04] px-3 py-2 text-[11px] tabular-nums">
-              <span className="font-bold text-slate-200 whitespace-nowrap">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-slate-400/7 px-3 py-2 text-[11px] tabular-nums">
+              <span className="font-bold text-sky-200 whitespace-nowrap">
                 팀 적응기 · 남은 {adaptationRem}경기
               </span>
               <span className="text-[10px] text-slate-400 break-keep text-right">
@@ -621,7 +621,7 @@ export function PlayerDetailModal({
                       getMoraleOvrBonus(condition.morale) > 0
                         ? 'text-emerald-300'
                         : getMoraleOvrBonus(condition.morale) < 0
-                          ? 'text-slate-200'
+                          ? 'text-sky-300'
                           : 'text-slate-400'
                     }`}
                   >
@@ -739,7 +739,7 @@ export function PlayerDetailModal({
                     ? 'text-emerald-300'
                     : (player.stamina ?? 82) <= 75
                       ? 'text-amber-300'
-                      : 'text-slate-200'
+                      : 'text-sky-300'
                 }`}
               >
                 {player.stamina ?? 82}
@@ -785,7 +785,7 @@ export function PlayerDetailModal({
                           key={stint.teamId}
                           className={
                             stint.isUserTeam
-                              ? 'bg-white/[0.03] text-slate-100'
+                              ? 'bg-slate-400/5 text-slate-100'
                               : 'text-slate-300'
                           }
                         >
@@ -811,7 +811,7 @@ export function PlayerDetailModal({
                           <td className="py-2 px-1.5 text-center font-bold text-emerald-300">
                             {stint.goals}
                           </td>
-                          <td className="py-2 px-1.5 text-center font-semibold text-slate-200">
+                          <td className="py-2 px-1.5 text-center font-semibold text-sky-300">
                             {stint.assists}
                           </td>
                           <td className="py-2 px-1.5 text-center text-slate-300">
@@ -826,7 +826,7 @@ export function PlayerDetailModal({
                           </td>
                         </tr>
                       ))}
-                      <tr className="bg-white/[0.05] font-bold text-white">
+                      <tr className="bg-slate-400/8 font-bold text-white">
                         <td className="py-2 pl-3 pr-2 font-extrabold whitespace-nowrap">
                           시즌 합산
                         </td>
@@ -836,7 +836,7 @@ export function PlayerDetailModal({
                         <td className="py-2 px-1.5 text-center font-bold text-emerald-300">
                           {competitionStats.total.goals}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-semibold text-slate-200">
+                        <td className="py-2 px-1.5 text-center font-semibold text-sky-300">
                           {competitionStats.total.assists}
                         </td>
                         <td className="py-2 px-1.5 text-center text-slate-200">
@@ -888,7 +888,7 @@ export function PlayerDetailModal({
                         key={row.label}
                         className={
                           row.isTotal
-                            ? 'bg-white/[0.05] font-bold text-white'
+                            ? 'bg-slate-400/8 font-bold text-white'
                             : 'text-slate-300'
                         }
                       >
@@ -901,7 +901,7 @@ export function PlayerDetailModal({
                         <td className="py-2 px-1.5 text-center font-bold text-emerald-300">
                           {row.st ? row.st.goals : '-'}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-semibold text-slate-200">
+                        <td className="py-2 px-1.5 text-center font-semibold text-sky-300">
                           {row.st ? row.st.assists : '-'}
                         </td>
                         <td className="py-2 px-1.5 text-center text-slate-300">
@@ -956,7 +956,7 @@ export function PlayerDetailModal({
                   <div className="text-[10px] text-slate-500 whitespace-nowrap">
                     {isDefenderOrGk ? '클린시트' : 'xG'}
                   </div>
-                  <div className="font-display text-sm font-bold text-slate-200">
+                  <div className="font-display text-sm font-bold text-sky-300">
                     {isDefenderOrGk
                       ? seasonStats.cleanSheets
                       : seasonStats.xgSum.toFixed(1)}

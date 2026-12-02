@@ -123,7 +123,7 @@ export function TitleScreen() {
             </div>
 
             {/* High-density retro pixel "Road To Treble" centerpiece */}
-            <div className="mx-auto mt-3 sm:mt-4 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-canvas">
+            <div className="mx-auto mt-3 sm:mt-4 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-[#060b14]">
               <RoadToTrebleHeroSvg
                 managerAvatar={state.manager.avatar}
                 clubPrimaryColor={state.userClub.primaryColor}
@@ -285,7 +285,7 @@ export function TitleScreen() {
                 일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
           </button>
 
           <button
@@ -302,7 +302,7 @@ export function TitleScreen() {
                 {CURRENT_APP_VERSION}
               </div>
             </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-slate-200 sm:block" />
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />
           </button>
 
           <button

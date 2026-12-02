@@ -116,7 +116,7 @@ function friendBadgeLabel(human: MpLeagueHuman): string {
 
 function FriendBadge({ label }: { label: string }) {
   return (
-    <span className="shrink-0 rounded border border-line-strong bg-white/[0.08] px-1 py-0.5 text-[8px] font-black leading-none text-slate-100">
+    <span className="shrink-0 rounded border border-line-strong bg-slate-400/14 px-1 py-0.5 text-[8px] font-black leading-none text-slate-100">
       {label}
     </span>
   );
@@ -225,7 +225,7 @@ export function MpBestXiPitchCard({
                   isMine
                     ? 'bg-emerald-950/95 border-2 border-emerald-400'
                     : friendLabel
-                      ? 'bg-raised/95 border-2 border-slate-400'
+                      ? 'bg-sky-950/95 border-2 border-sky-400'
                       : 'bg-raised/95 border border-slate-600/80'
                 }`}
               >
@@ -235,7 +235,7 @@ export function MpBestXiPitchCard({
                       isMine
                         ? 'text-emerald-300'
                         : friendLabel
-                          ? 'text-slate-200'
+                          ? 'text-sky-300'
                           : 'text-amber-300'
                     }`}
                   >
@@ -254,7 +254,7 @@ export function MpBestXiPitchCard({
                     </span>
                   )}
                   {friendLabel && (
-                    <span className="rounded bg-slate-200 px-1 text-[7px] font-black text-slate-950">
+                    <span className="rounded bg-sky-400 px-1 text-[7px] font-black text-slate-950">
                       {friendLabel}
                     </span>
                   )}
@@ -544,7 +544,7 @@ function LeagueRecordsTab({
                         isMine
                           ? 'bg-emerald-500/10'
                           : isFriend
-                            ? 'bg-white/[0.04]'
+                            ? 'bg-slate-400/7'
                             : 'hover:bg-hover/25'
                       }`}
                     >
@@ -884,7 +884,7 @@ export function MpFriendSquadTab({
           </div>
           <div className="mt-1 truncate text-[11px] text-slate-400">
             도움{' '}
-            <strong className="text-slate-200">
+            <strong className="text-sky-300">
               {topAssister ? topAssister.assists : 0}
             </strong>
             {topAssister && topAssister.assists > 0
@@ -1055,7 +1055,7 @@ export function MpFriendSquadTab({
                           {r.isTransferredIn && (
                             <span
                               title={r.allStintsSummary}
-                              className="inline-flex items-center rounded border border-slate-400/40 bg-slate-400/15 px-1 py-px text-[9px] font-black leading-none text-slate-200 shrink-0 whitespace-nowrap"
+                              className="inline-flex items-center rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[9px] font-black leading-none text-sky-200 shrink-0 whitespace-nowrap"
                             >
                               이적생
                             </span>
@@ -1069,7 +1069,7 @@ export function MpFriendSquadTab({
                           {r.stamina !== null ? ` · STA ${r.stamina}` : ''} ·{' '}
                           {formatMainPositions({ mainPositions: r.mainPositions })}
                           {r.prevClubLabels && r.prevClubLabels.length > 0 && (
-                            <span className="text-slate-200/85">
+                            <span className="text-sky-300/85">
                               {' '}· 전 {r.prevClubLabels.join(', ')}
                             </span>
                           )}
@@ -1092,7 +1092,7 @@ export function MpFriendSquadTab({
                       <td className="py-2.5 px-2 text-center font-bold text-white">
                         {r.goals}
                       </td>
-                      <td className="py-2.5 px-2 text-center font-semibold text-slate-200">
+                      <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                         {r.assists}
                       </td>
                       <td className="py-2.5 px-2 text-center font-bold text-white">
@@ -1290,7 +1290,7 @@ export function MpLeagueSeasonSummary({
                     <Hourglass className="w-3.5 h-3.5 shrink-0 text-slate-500" />
                     <span className="shrink-0">다른 감독 대기 중</span>
                     {waitingNames.length > 0 && (
-                      <span className="truncate text-slate-200">
+                      <span className="truncate text-sky-300">
                         {waitingNames.join(', ')}
                       </span>
                     )}
@@ -1391,7 +1391,7 @@ export function MpLeagueSeasonSummary({
                     <Hourglass className="w-3.5 h-3.5 shrink-0 text-slate-500" />
                     <span>대기 중</span>
                     {waitingNames.length > 0 && (
-                      <span className="text-slate-200">{waitingNames.join(', ')}</span>
+                      <span className="text-sky-300">{waitingNames.join(', ')}</span>
                     )}
                   </span>
                 ) : (

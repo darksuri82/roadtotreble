@@ -1344,13 +1344,13 @@ export function MpLeagueTransferModal({
                                         'short',
                                       )}
                                       {val.needModPct >= 30 && (
-                                        <span className="whitespace-nowrap rounded bg-white/[0.08] px-1 py-px text-[9px] font-black text-slate-100">
+                                        <span className="whitespace-nowrap rounded bg-slate-400/14 px-1 py-px text-[9px] font-black text-slate-100">
                                           🔥+{val.needModPct}%
                                         </span>
                                       )}
                                       {val.needModPct > 0 &&
                                         val.needModPct < 30 && (
-                                          <span className="whitespace-nowrap rounded bg-white/[0.05] px-1 py-px text-[9px] font-black text-slate-300">
+                                          <span className="whitespace-nowrap rounded bg-slate-400/8 px-1 py-px text-[9px] font-black text-slate-300">
                                             ✨+{val.needModPct}%
                                           </span>
                                         )}
@@ -1510,8 +1510,8 @@ export function MpLeagueTransferModal({
                             key={`need-${p}`}
                             className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
                               nIdx === 0
-                                ? 'border border-line-strong bg-white/[0.08] text-slate-100'
-                                : 'border border-line bg-white/[0.04] text-slate-300'
+                                ? 'border border-line-strong bg-slate-400/14 text-slate-100'
+                                : 'border border-line bg-slate-400/7 text-slate-300'
                             }`}
                           >
                             {nIdx === 0 ? '🔥 최우선' : '✨ 필요'} {POS_BADGE_KO[p]}
@@ -1676,7 +1676,7 @@ export function MpLeagueTransferModal({
                               </span>
                               <PlayerNameButton
                                 onClick={() => setInspectedPlayer(fp)}
-                                className="truncate font-bold text-slate-100"
+                                className="truncate font-bold text-sky-100"
                               >
                                 {fp.name}
                               </PlayerNameButton>
@@ -1876,7 +1876,7 @@ export function MpLeagueTransferModal({
                                     </div>
                                     <div className="flex justify-between">
                                       <span className="text-slate-400">가치 비율</span>
-                                      <span className="font-bold text-slate-200">
+                                      <span className="font-bold text-sky-300">
                                         {ratioPct}%
                                       </span>
                                     </div>
@@ -1917,13 +1917,13 @@ export function MpLeagueTransferModal({
                                   {tpDiff >= 0 ? `+${tpDiff}` : tpDiff} TP
                                 </strong>{' '}
                                 · 비율{' '}
-                                <strong className="text-slate-200">
+                                <strong className="text-sky-300">
                                   {ratioPct}%
                                 </strong>
                               </span>
                             </div>
 
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/12">
                               <div
                                 className={`h-full rounded-full transition-all ${
                                   tradeEval.acceptanceChance >= 70
@@ -2125,7 +2125,7 @@ export function MpLeagueTransferModal({
                             <span className="mt-0.5 max-w-[58px] sm:max-w-[68px] truncate text-[8px] sm:text-[8.5px] font-semibold text-white leading-tight">
                               {shortPitchName(p.name)}
                             </span>
-                            <span className={`font-mono text-[7px] sm:text-[7.5px] tabular-nums leading-none ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-slate-200/90'}`}>
+                            <span className={`font-mono text-[7px] sm:text-[7.5px] tabular-nums leading-none ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
                               {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
                             </span>
                           </button>
@@ -2225,7 +2225,7 @@ export function MpLeagueTransferModal({
                             <div className="truncate text-[8.5px] sm:text-[9px] text-slate-200">
                               {shortPitchName(p.name)}
                             </div>
-                            <div className={`font-mono text-[7.5px] sm:text-[8px] tabular-nums ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-slate-200/90'}`}>
+                            <div className={`font-mono text-[7.5px] sm:text-[8px] tabular-nums ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
                               {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
                             </div>
                           </button>
@@ -2333,7 +2333,7 @@ export function MpLeagueTransferModal({
                                 )}
                                 {tpVal.needModPct > 0 &&
                                   tpVal.needModPct < 30 && (
-                                    <span className="text-[8px] font-black text-slate-200">
+                                    <span className="text-[8px] font-black text-sky-300">
                                       ✨
                                     </span>
                                   )}
@@ -2496,7 +2496,7 @@ export function MpLeagueTransferModal({
                                 <span className="whitespace-nowrap font-mono text-xs font-bold text-white">
                                   {p.ovr}
                                 </span>
-                                <span className={`whitespace-nowrap font-mono text-[10px] ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-300' : 'text-slate-200'}`}>
+                                <span className={`whitespace-nowrap font-mono text-[10px] ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-300' : 'text-sky-300'}`}>
                                   {isNfs ? 'NFS' : `€${mv}M · TP ${tpVal.effectiveTp}`}
                                 </span>
                               </div>
@@ -2587,12 +2587,12 @@ export function MpLeagueTransferModal({
                                 'short',
                               )}
                               {!mirroredUserPair && tpVal.needModPct >= 30 && (
-                                <span className="whitespace-nowrap rounded bg-white/[0.08] px-1 py-px text-[9px] font-black text-slate-100">
+                                <span className="whitespace-nowrap rounded bg-slate-400/14 px-1 py-px text-[9px] font-black text-slate-100">
                                   🔥+{tpVal.needModPct}%
                                 </span>
                               )}
                               {!mirroredUserPair && tpVal.needModPct > 0 && tpVal.needModPct < 30 && (
-                                <span className="whitespace-nowrap rounded bg-white/[0.05] px-1 py-px text-[9px] font-black text-slate-300">
+                                <span className="whitespace-nowrap rounded bg-slate-400/8 px-1 py-px text-[9px] font-black text-slate-300">
                                   ✨+{tpVal.needModPct}%
                                 </span>
                               )}

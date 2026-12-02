@@ -867,7 +867,7 @@ export function SeasonDashboard() {
                       ? 'border-rose-500/45 text-rose-300'
                       : season.budgetState.ffpTier === 1
                         ? 'border-amber-400/45 text-amber-300'
-                        : 'border-line bg-white/[0.04] text-slate-200'
+                        : 'border-line bg-slate-400/7 text-slate-200'
                   }`}
                 >
                   {season.budgetState.ffpTier >= 1
@@ -898,10 +898,10 @@ export function SeasonDashboard() {
                     <span
                       className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
                         pendingM > 0
-                          ? 'border-line bg-white/[0.04] text-emerald-300'
+                          ? 'border-line bg-slate-400/7 text-emerald-300'
                           : pendingM < 0
                             ? 'border-rose-500/40 text-rose-300'
-                            : 'border-line bg-white/[0.04] text-slate-300'
+                            : 'border-line bg-slate-400/7 text-slate-300'
                       }`}
                     >
                       정산예정{' '}
@@ -1022,7 +1022,7 @@ export function SeasonDashboard() {
         })()}
 
         {/* Minimal Season Progress Bar */}
-        <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-white/[0.08]">
+        <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/14">
           <div
             className="h-full rounded-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -1335,7 +1335,7 @@ export function SeasonDashboard() {
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : ug < og
                             ? 'bg-rose-500/15 text-rose-300'
-                            : 'bg-white/[0.06] text-slate-300';
+                            : 'bg-slate-400/10 text-slate-300';
                       return (
                         <button
                           key={m.fixtureId}
@@ -1583,7 +1583,7 @@ export function SeasonDashboard() {
                       <div
                         key={`${entry.teamId}-${entry.playerId}`}
                         className={`flex w-full items-center justify-between gap-2 px-2 py-2 text-left text-xs tabular-nums ${
-                          entry.isUserTeam ? 'bg-white/[0.04]' : ''
+                          entry.isUserTeam ? 'bg-slate-400/7' : ''
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">

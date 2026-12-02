@@ -151,7 +151,7 @@ export function TeamAnalyticsTab({
             </span>
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
-            클린시트 <strong className="text-slate-200">{t.cleanSheets}회</strong>
+            클린시트 <strong className="text-sky-300">{t.cleanSheets}회</strong>
           </div>
         </div>
 
@@ -357,7 +357,7 @@ export function TeamAnalyticsTab({
               {sortedSquad.map((row) => (
                 <tr
                   key={row.playerId}
-                  className="transition-colors duration-150 hover:bg-white/[0.03]"
+                  className="transition-colors duration-150 hover:bg-slate-400/5"
                 >
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-1.5">
@@ -413,7 +413,7 @@ export function TeamAnalyticsTab({
                   <td className="py-2.5 px-2 text-center font-bold text-white">
                     {row.goals}
                   </td>
-                  <td className="py-2.5 px-2 text-center font-semibold text-slate-200">
+                  <td className="py-2.5 px-2 text-center font-semibold text-sky-300">
                     {row.assists}
                   </td>
                   <td className="py-2.5 px-2 text-center font-bold text-white">
