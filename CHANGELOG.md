@@ -5,6 +5,24 @@
 
 ---
 
+## v11.7.2 — 멀티플레이 UX 반응속도·2배속·전담 마크·빠른 선발 & 싱글 체력 단조감소 수정
+
+- **1. 멀티리그 & 1대1 로비 설정 0ms 낙관적 반응 속도 개선 (`multiplayerService.ts`, `MultiplayerArena.tsx`, `MultiplayerLobby.tsx`, `MpLeagueLobbyRoom.tsx`)**:
+  - `createOptimisticSettingsSync` 컨트롤러 도입: 리그·드래프트 풀·챔스·연장전 설정 클릭 즉시 0ms 낙관적 반영, 연속 클릭 시 110ms 병합 및 직렬 저장(최대 1개 요청 진행)으로 레이스 컨디션 차단, 진행 중 stale Realtime/폴링 에코로부터 최신 로컬 설정 보호, 실패 시에만 직전 확정 값 원복 및 오류 표시.
+  - `subscribeToRoom`에 in-flight 중복 조회 방지 및 로비 `mp_rooms` 변경 fast-path 패치 적용, 변경 없는 no-op 클릭 차단.
+- **2. 1대1 블라인드 대전 2배속 동기화 (`MultiplayerArena.tsx`, `PreKickoffRevealModal.tsx`, `SystemGuideModal.tsx`)**:
+  - 1대1 블라인드 대전 `liveOverride.lockSpeed`를 `1` → `2`로 변경해 멀티리그와 동일한 `2x 동기화` 템포로 통일.
+- **3. 1대1 블라인드 대전 템포(`잠그기/균형/총공세`) & `1:1 밀착 마크` 대칭 지원 (`types/multiplayer.ts`, `multiplayerService.ts`, `MultiplayerArena.tsx`, `PreKickoffRevealModal.tsx`, `LiveMatchBroadcast.tsx`, `staminaEngine.ts`)**:
+  - 실시간 재생 중 클릭은 `touchlineLockerOnly: true`로 비활성 유지(디싱크 원천 차단), 블라인드 전술실에서는 템포만 선택(정보 누출 0%), 상대 라인업이 공개된 `PreKickoffRevealModal`과 하프타임(45')·연장(90'/105') 라커룸에서만 `1:1 에이스 마크` 허용.
+  - `updatePlayerReadyWithSubmission` 단일 원자 UPDATE로 준비 완료와 `tactic_submission` 동시 저장, `sanitizeTouchlineDirectives`로 교체 아웃 시 마크 자동 해제, 방장 엔진(`0'`/`45'`/`90'`/`105'`) 및 2D `PitchMatch2D` 양측 100% 대칭 반영(DB 스키마 변경 없음).
+- **4. 1대1 & 멀티리그 드래프트 중 `[빠른 선발]` 완비 (`MultiplayerBlindDraft.tsx`, `MpLeagueDraftBoard.tsx`)**:
+  - 1대1 블라인드 드래프트 피치 헤더에 `optimizeBestLineup` 기반 `[빠른 선발]` 버튼 추가(`hasSpun === true` 리롤 악용 방지 비활성 가드 + `LocalBlindDraftCache` 즉시 동기 저장).
+  - 멀티리그 드래프트 `[빠른 선발]` 버튼을 내 팀 헤더에 상시 노출(2명 미만 시 비활성 안내 툴팁)해 PC/모바일 가시성 보강.
+- **5. 싱글플레이 하프타임·연장전 전술 변경 시 선수 체력 회복 버그 근본 수정 (`types/league.ts`, `staminaEngine.ts`, `matchEngine.ts`, `GameContext.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`)**:
+  - `LiveTouchlineSegment.tactic` 구간별 전술 기록 + `captureLineupStaminaSnapshot`으로 45'/90'/105' 시점 잔여 체력을 불변 스냅샷으로 고정, `computePlayerStaminaPct`·`computeLineupStaminaImpact`·`LiveMatchBroadcast`가 완료 구간 체력을 재계산하지 않고 이후 구간에만 새 전술 배율을 누적 반영하도록 수정. 회귀 테스트 `v1172MpUxAndStaminaFix.test.ts` 추가.
+
+---
+
 ## v11.7.1 — 멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감
 
 - **1. 멀티리그 대시보드 훈련장 즉시 진입 · 다크 슬레이트 모달 & 결산 정합화 (`MpLeagueDashboard.tsx`, `MpLeagueSquadEditor.tsx`, `MpLeagueSeasonSummary.tsx`, `MpLeagueFinalBoard.tsx`, `MpLeaguePodiumPopup.tsx`, `MpLeagueDuelResultPopup.tsx`, `MpUclMatchPreviewModal.tsx`, `MpLeagueRoot.tsx`)**:

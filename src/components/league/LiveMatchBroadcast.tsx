@@ -120,6 +120,10 @@ export interface LiveMatchBroadcastOverride {
   };
   disableInstantFinish?: boolean;
   disableLiveSub?: boolean;
+  /** When true (synced PvP), touchline orders are editable ONLY in locker rooms (halftime/ET) and disabled during live playback */
+  touchlineLockerOnly?: boolean;
+  homeTouchlineDirectivesOverride?: LiveTouchlineDirectives;
+  awayTouchlineDirectivesOverride?: LiveTouchlineDirectives;
   lockSpeed?: 1 | 2 | 4;
   waitingForOpponentLabel?: string | null;
   commitButtonLabel?: string;
@@ -933,14 +937,19 @@ export function LiveMatchBroadcast({
     phase === 'extra_time_break' || phase === 'extra_time_ht';
   const isLockerPhase = phase === 'halftime' || isEtBreakPhase;
 
+  const playedSegmentTactic: TacticId =
+    phase === 'first_half' || phase === 'halftime'
+      ? halftime.userTacticAtKickoff
+      : halftime.isUserHome
+        ? fullResult?.homeTactic ?? halftime.userTacticAtKickoff
+        : fullResult?.awayTactic ?? halftime.userTacticAtKickoff;
+
   const userActiveTactic: TacticId =
     phase === 'first_half'
       ? halftime.userTacticAtKickoff
       : isLockerPhase
         ? selectedTactic
-        : halftime.isUserHome
-          ? fullResult?.homeTactic ?? selectedTactic
-          : fullResult?.awayTactic ?? selectedTactic;
+        : playedSegmentTactic;
 
   const formationSlots = (FORMATIONS[state.formation] ?? FORMATIONS['4-3-3']).slots;
 
@@ -980,6 +989,8 @@ export function LiveMatchBroadcast({
       manMark: null,
     };
   const activeTouchlineTimeline = halftime.touchlineTimeline;
+  const activeStaminaSnapshot = halftime.staminaSnapshotByPlayerId;
+  const activeStaminaSnapshotMinute = halftime.staminaSnapshotMinute;
   const activeStaffCoachId =
     state.season && 'staffCoach' in state.season
       ? (state.season.staffCoach?.hiredCoachId ?? null)
@@ -1003,7 +1014,7 @@ export function LiveMatchBroadcast({
     const staminaPct = computePlayerStaminaPct({
       staminaStat: getPlayerStaminaStat(player),
       subPosition: slot?.subPosition ?? 'CM',
-      tactic: userActiveTactic,
+      tactic: playedSegmentTactic,
       minutesPlayed: minsOnPitch,
       entryMinute: enterMin,
       currentMinute: minute,
@@ -1013,6 +1024,8 @@ export function LiveMatchBroadcast({
       isManMarking: currentTouchline.manMark?.markerPlayerId === player.id,
       playerId: player.id,
       touchlineTimeline: activeTouchlineTimeline,
+      frozenStaminaPct: activeStaminaSnapshot?.[player.id],
+      frozenAtMinute: activeStaminaSnapshotMinute,
     });
     return {
       index: idx,
@@ -1045,7 +1058,7 @@ export function LiveMatchBroadcast({
       staminaByPlayerId[bp.id] = computePlayerStaminaPct({
         staminaStat: getPlayerStaminaStat(bp),
         subPosition: formationSlots[rec?.slotIndex ?? 5]?.subPosition ?? 'CM',
-        tactic: userActiveTactic,
+        tactic: playedSegmentTactic,
         minutesPlayed: minsPlayed,
         entryMinute: enterMin,
         currentMinute: exitMin,
@@ -1053,6 +1066,8 @@ export function LiveMatchBroadcast({
         staffCoachId: activeStaffCoachId,
         playerId: bp.id,
         touchlineTimeline: activeTouchlineTimeline,
+        frozenStaminaPct: activeStaminaSnapshot?.[bp.id],
+        frozenAtMinute: activeStaminaSnapshotMinute,
       });
     } else {
       staminaByPlayerId[bp.id] = 100;
@@ -2516,10 +2531,12 @@ export function LiveMatchBroadcast({
                       : 0
                   }
                   homeTouchlineDirectives={
-                    halftime.isUserHome ? currentTouchline : undefined
+                    override?.homeTouchlineDirectivesOverride ??
+                    (halftime.isUserHome ? currentTouchline : undefined)
                   }
                   awayTouchlineDirectives={
-                    !halftime.isUserHome ? currentTouchline : undefined
+                    override?.awayTouchlineDirectivesOverride ??
+                    (!halftime.isUserHome ? currentTouchline : undefined)
                   }
                   startMinute={phaseClockBounds.startMinute}
                   endMinute={phaseClockBounds.endMinute}
@@ -2551,7 +2568,7 @@ export function LiveMatchBroadcast({
                   onLiveMetricsChange={handleSimLiveMetricsChange}
                   onHalfComplete={handleSimHalfComplete}
                 />
-                {touchlineBarNode}
+                {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>
 
               {/* 2) Live Commentary: directly below 2D pitch on mobile, right column on desktop */}

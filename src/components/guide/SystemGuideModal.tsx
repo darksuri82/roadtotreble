@@ -1483,10 +1483,10 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-[#0f1622] p-2.5">
-                <div className="font-bold text-white">결산 2종 &amp; 1대1 블라인드</div>
+                <div className="font-bold text-white">결산 2종 &amp; 1대1 블라인드 (2배속)</div>
                 <div className="mt-0.5 text-slate-400">
                   친구 순위(시즌 점수 + 맞대결 최대 {MP_H2H_MAX_POINTS.toLocaleString()}) ·
-                  역대 강팀 비교(시즌 점수 단독) · 1대1 블라인드 드래프트 별도 지원
+                  역대 강팀 비교(시즌 점수 단독) · 1대1 블라인드 드래프트([빠른 선발] · 2배속 동기화 · 경기 전/공개·하프타임·연장 템포 &amp; 1:1 밀착 마크) 별도 지원
                 </div>
               </div>
             </div>

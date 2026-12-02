@@ -5,6 +5,7 @@ import {
   Loader2,
   Play,
   Swords,
+  Target,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
@@ -17,6 +18,7 @@ import {
   calculateChemistry,
   calculateTeamRatings,
 } from '../../engine/chemistryEngine';
+import { evaluateManMarkSuitability } from '../../engine/matchEngine';
 import { evaluatePositionFit } from '../../engine/positionEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import {
@@ -30,6 +32,10 @@ import type {
   ManagerTraitId,
 } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
+import type {
+  LiveTempoMode,
+  LiveTouchlineDirectives,
+} from '../../types/league';
 import type {
   MpRoomPlayerRow,
   MpTacticSubmission,
@@ -404,6 +410,8 @@ interface PreKickoffRevealModalProps {
   guestSub: MpTacticSubmission;
   hostTraitId: ManagerTraitId;
   guestTraitId: ManagerTraitId;
+  myTouchlineDirectives: LiveTouchlineDirectives;
+  onChangeMyTouchlineDirectives: (next: LiveTouchlineDirectives) => void;
   busy: boolean;
   errorMsg: string | null;
   onToggleReady: (nextReady: boolean) => void;
@@ -421,6 +429,8 @@ export function PreKickoffRevealModal({
   guestSub,
   hostTraitId,
   guestTraitId,
+  myTouchlineDirectives,
+  onChangeMyTouchlineDirectives,
   busy,
   errorMsg,
   onToggleReady,
@@ -526,6 +536,93 @@ export function PreKickoffRevealModal({
 
   const myRow = isHost ? hostRow : guestRow;
   const bothReady = Boolean(hostRow.is_ready && guestRow.is_ready);
+  const mySub = isHost ? hostSub : guestSub;
+  const oppSub = isHost ? guestSub : hostSub;
+  const touchlineLocked = Boolean(myRow.is_ready || busy);
+
+  const [manMarkPickerOpen, setManMarkPickerOpen] = useState(false);
+  const [draftMarkTargetId, setDraftMarkTargetId] = useState<string>('');
+  const [draftMarkMarkerId, setDraftMarkMarkerId] = useState<string>('');
+
+  const markableOppCandidates = useMemo(
+    () =>
+      [...oppSub.starters]
+        .filter((p) => p.position === 'FW' || p.position === 'MF')
+        .sort((a, b) => b.ovr - a.ovr),
+    [oppSub.starters],
+  );
+  const selectedDraftTarget =
+    markableOppCandidates.find((p) => p.id === draftMarkTargetId) ??
+    markableOppCandidates[0] ??
+    null;
+  const rankedMarkerCandidates = useMemo(
+    () =>
+      [...mySub.starters]
+        .filter((p) => p.position !== 'GK')
+        .map((player) => ({
+          player,
+          suit: evaluateManMarkSuitability(player, selectedDraftTarget),
+        }))
+        .sort((a, b) => b.suit.score - a.suit.score || b.player.ovr - a.player.ovr),
+    [mySub.starters, selectedDraftTarget],
+  );
+  const selectedDraftMarkerEntry =
+    rankedMarkerCandidates.find((x) => x.player.id === draftMarkMarkerId) ??
+    rankedMarkerCandidates[0] ??
+    null;
+
+  const activeManMark = myTouchlineDirectives.manMark ?? null;
+  const activeMarkTarget = activeManMark
+    ? oppSub.starters.find((p) => p.id === activeManMark.targetPlayerId) ?? null
+    : null;
+  const activeMarkMarker = activeManMark
+    ? mySub.starters.find((p) => p.id === activeManMark.markerPlayerId) ?? null
+    : null;
+
+  const handleOpenRevealMarkPicker = () => {
+    if (touchlineLocked) return;
+    if (manMarkPickerOpen) {
+      setManMarkPickerOpen(false);
+      return;
+    }
+    const initTarget = activeMarkTarget ?? markableOppCandidates[0] ?? null;
+    setDraftMarkTargetId(initTarget?.id ?? '');
+    const bestMarker =
+      activeMarkMarker ??
+      [...mySub.starters]
+        .filter((p) => p.position !== 'GK')
+        .sort(
+          (a, b) =>
+            evaluateManMarkSuitability(b, initTarget).score -
+            evaluateManMarkSuitability(a, initTarget).score,
+        )[0] ??
+      null;
+    setDraftMarkMarkerId(bestMarker?.id ?? '');
+    setManMarkPickerOpen(true);
+  };
+
+  const handleConfirmRevealMark = () => {
+    if (touchlineLocked || !selectedDraftTarget || !selectedDraftMarkerEntry) return;
+    onChangeMyTouchlineDirectives({
+      tempo: myTouchlineDirectives.tempo,
+      manMark: {
+        markerPlayerId: selectedDraftMarkerEntry.player.id,
+        markerPlayerName: selectedDraftMarkerEntry.player.name,
+        targetPlayerId: selectedDraftTarget.id,
+        targetPlayerName: selectedDraftTarget.name,
+      },
+    });
+    setManMarkPickerOpen(false);
+  };
+
+  const handleClearRevealMark = () => {
+    if (touchlineLocked) return;
+    onChangeMyTouchlineDirectives({
+      tempo: myTouchlineDirectives.tempo,
+      manMark: null,
+    });
+    setManMarkPickerOpen(false);
+  };
 
   const cards = [
     {
@@ -564,12 +661,12 @@ export function PreKickoffRevealModal({
             <span className="font-mono text-xs text-slate-400">#{roomCode}</span>
           </div>
           <span className="text-[11px] font-bold text-slate-400">
-            선수 클릭 시 상세 능력치 확인 · 1x 동기화 중계
+            선수 클릭 시 상세 능력치 확인 · 2x 동기화 중계
           </span>
         </div>
 
         {/* Scrollable Comparison Body */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-3">
           {errorMsg && (
             <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
               {errorMsg}
@@ -720,6 +817,188 @@ export function PreKickoffRevealModal({
                   />
                 </div>
               ),
+            )}
+          </div>
+
+          {/* Pre-Kickoff Touchline Directives (Tempo + Revealed 1:1 Man-Marking) */}
+          <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-2.5 sm:p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#090d13] p-0.5">
+                {(
+                  [
+                    {
+                      id: 'park' as LiveTempoMode,
+                      label: '🔒 잠그기',
+                      title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
+                      activeCls:
+                        'bg-sky-500/20 text-sky-200 border border-sky-400/50',
+                    },
+                    {
+                      id: 'balanced' as LiveTempoMode,
+                      label: '⚖️ 균형',
+                      title: '기본 전술 템포 유지',
+                      activeCls:
+                        'bg-slate-700/70 text-white border border-slate-500/60',
+                    },
+                    {
+                      id: 'all_out' as LiveTempoMode,
+                      label: '🔥 총공세',
+                      title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
+                      activeCls:
+                        'bg-rose-500/20 text-rose-200 border border-rose-400/50',
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = myTouchlineDirectives.tempo === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={touchlineLocked}
+                      title={opt.title}
+                      onClick={() =>
+                        onChangeMyTouchlineDirectives({
+                          tempo: opt.id,
+                          manMark: myTouchlineDirectives.manMark ?? null,
+                        })
+                      }
+                      className={`rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors ${
+                        isActive
+                          ? opt.activeCls
+                          : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                {activeMarkTarget && activeMarkMarker && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+                    {activeMarkMarker.name} → {activeMarkTarget.name}
+                  </span>
+                )}
+                <button
+                  id="mp-reveal-manmark-btn"
+                  type="button"
+                  disabled={touchlineLocked || markableOppCandidates.length === 0}
+                  onClick={handleOpenRevealMarkPicker}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors ${
+                    activeMarkTarget && activeMarkMarker
+                      ? 'border-amber-400/55 bg-amber-500/18 text-amber-200 hover:bg-amber-500/25'
+                      : 'border-slate-700 bg-[#111822] text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
+                  } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <Target className="w-3 h-3 shrink-0" />
+                  {activeMarkTarget && activeMarkMarker ? '마크 변경' : '1:1 에이스 마크'}
+                </button>
+              </div>
+            </div>
+
+            {manMarkPickerOpen && !touchlineLocked && (
+              <div className="rounded-xl border border-slate-700/80 bg-[#0d1420] p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <label className="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <span className="text-[10px] font-extrabold text-rose-300 whitespace-nowrap">
+                      상대 타깃
+                    </span>
+                    <select
+                      value={selectedDraftTarget?.id ?? ''}
+                      onChange={(e) => setDraftMarkTargetId(e.target.value)}
+                      className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-[#090d13] px-2.5 py-1 text-[11px] font-semibold text-slate-100"
+                    >
+                      {markableOppCandidates.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedDraftMarkerEntry && selectedDraftTarget && (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
+                      <span className="text-slate-400">봉쇄</span>
+                      <strong className="text-emerald-300">
+                        -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
+                      </strong>
+                      <span className="text-slate-600">·</span>
+                      <strong className="text-sky-300">
+                        xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  {rankedMarkerCandidates.map(({ player, suit }) => {
+                    const isSelected =
+                      player.id === (selectedDraftMarkerEntry?.player.id ?? '');
+                    const tierBadgeCls =
+                      suit.tier === 'optimal'
+                        ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
+                        : suit.tier === 'good'
+                          ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                          : suit.tier === 'fair'
+                            ? 'border-slate-600 bg-slate-800/80 text-slate-300'
+                            : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
+                    return (
+                      <button
+                        key={player.id}
+                        type="button"
+                        onClick={() => setDraftMarkMarkerId(player.id)}
+                        className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1 text-left text-[10.5px] transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-amber-400/70 bg-amber-500/15 text-white'
+                            : 'border-slate-800 bg-[#0b1018] text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        <span className="truncate font-bold">
+                          {player.name}{' '}
+                          <span className="text-slate-400 font-normal">
+                            ({player.mainPositions[0] ?? player.position})
+                          </span>
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold shrink-0 whitespace-nowrap ${tierBadgeCls}`}
+                        >
+                          {suit.tier === 'optimal'
+                            ? '★ 최적'
+                            : suit.tier === 'good'
+                              ? '✓ 추천'
+                              : suit.tierLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-800/80">
+                  {activeManMark && (
+                    <button
+                      type="button"
+                      onClick={handleClearRevealMark}
+                      className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10.5px] font-bold text-slate-300 hover:text-rose-200 cursor-pointer whitespace-nowrap"
+                    >
+                      마크 해제
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setManMarkPickerOpen(false)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10.5px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    닫기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmRevealMark}
+                    className="rounded-lg bg-amber-400 px-3 py-1 text-[10.5px] font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap"
+                  >
+                    마크 적용
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 

@@ -12,14 +12,53 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.7.1';
+export const CURRENT_APP_VERSION = 'v11.7.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.7.2',
+    codename: '멀티플레이 UX 반응속도·2배속·전담 마크·빠른 선발 & 싱글 체력 단조감소 수정',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '멀티리그·1대1 블라인드 로비 설정에 0ms 낙관적 UI 반영 및 연속 클릭 직렬화 동기화를 적용해 체감 지연을 제거했고, 1대1 블라인드 대전의 2D 중계를 2배속 동기화로 전환했습니다. 또한 1대1 대전 경기 전·라인업 공개·하프타임·연장 라커룸에서 템포(잠그기·균형·총공세)와 1:1 전담 마크를 디싱크 없이 양측 대칭 지원하며, 드래프트 중 [빠른 선발] 완비 및 싱글 하프타임·연장전 전술 변경 시 선수 체력이 회복되던 버그를 근본 수정했습니다.',
+    sections: [
+      {
+        category:
+          '1. 멀티리그 & 1대1 로비 설정 0ms 낙관적 반응 속도 개선 (`multiplayerService.ts`, `MultiplayerArena.tsx`, `MultiplayerLobby.tsx`, `MpLeagueLobbyRoom.tsx`)',
+        items: [
+          '**0ms 낙관적 상태 반영 & 직렬화 코얼레싱**: 리그/드래프트 풀/연장전/챔스 설정 클릭 즉시 화면이 전환되고, 연속 토글 시 요청을 직렬·병합 처리해 이전 응답이나 폴링이 최신 선택을 덮어쓰는 레이스 컨디션을 원천 차단했습니다(저장 실패 시에만 직전 확정 값으로 원복).',
+        ],
+      },
+      {
+        category:
+          '2. 1대1 블라인드 대전 2배속 동기화 · 템포 & 1:1 전담 마크 지원 (`MultiplayerArena.tsx`, `PreKickoffRevealModal.tsx`, `LiveMatchBroadcast.tsx`, `types/multiplayer.ts`)',
+        items: [
+          '**기본 2배속 동기화 중계**: 1대1 블라인드 대전 2D 중계를 멀티리그와 동일한 `2x 동기화`로 전환해 경기 템포를 경쾌하게 맞췄습니다.',
+          '**디싱크 없는 템포 & 1:1 전담 마크**: 중계 재생 중 클릭은 비활성 유지하고, 블라인드 전술실에서는 템포(`🔒 잠그기 / ⚖️ 균형 / 🔥 총공세`)만, 상대 라인업이 공개되는 `최종 전술 공개` 모달과 하프타임·연장 라커룸에서는 템포 + `🎯 1:1 에이스 마크`를 양측 대칭 제출·계산하며 교체 아웃 시 마크가 자동 해제됩니다.',
+        ],
+      },
+      {
+        category:
+          '3. 1대1 & 멀티리그 드래프트 중 `[빠른 선발]` 완비 (`MultiplayerBlindDraft.tsx`, `MpLeagueDraftBoard.tsx`)',
+        items: [
+          '**1대1 블라인드 `[빠른 선발]` 신설**: 싱글과 동일한 최적 선발/벤치 원클릭 재배치 버튼을 추가하고, 룰렛 회전 중(`hasSpun`) 비활성 리롤 방지 가드와 로컬 캐시 즉시 저장을 연동했습니다. 멀티리그 `[빠른 선발]` 버튼의 모바일/PC 가시성 및 2명 미만 비활성 안내도 보강했습니다.',
+        ],
+      },
+      {
+        category:
+          '4. 싱글플레이 하프타임·연장전 전술 수정 시 체력 회복 버그 근본 수정 (`staminaEngine.ts`, `matchEngine.ts`, `GameContext.tsx`, `LiveMatchBroadcast.tsx`, `DreamMatchArena.tsx`)',
+        items: [
+          '**체크포인트 불변 스냅샷 & 구간별 전술 소모 분리**: 45\'/90\'/105\' 시점의 잔여 체력을 불변 스냅샷으로 고정하고, `LiveTouchlineSegment`에 구간별 팀 전술을 기록해 하프타임·연장 라커룸에서 게겐프레싱↔역습·균형으로 바꿔도 이미 소모된 체력이 1%도 회복되지 않고 다음 구간 소모에만 새 전술 배율이 반영되도록 수정했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.7.1',
     codename: '멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '멀티리그 대시보드 훈련장 즉시 진입 배지(`N/2` · `⚡꿈틀`)와 다크 슬레이트 모달·도트 트로피 톤 통일, 결산 이적생(`clubStints`) 스탯 표시 마감, 멀티리그·1대1 아레나 360px 모바일 레이아웃 및 단일 스크롤 정비를 완료했습니다. 스토리 모드 7종 시나리오 역시 다크 슬레이트 UI 통일, 7개 상징 구장 도트 지붕 디테일 보강, 미션 트래커 훈련장/각성 현황 배지로 완성도를 높였습니다.',
     sections: [

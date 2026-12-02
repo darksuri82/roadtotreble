@@ -88,15 +88,24 @@ export function MpLeagueLobbyRoom({
 
   const patchLeague = (changes: Partial<MpLeagueSettings>) => {
     if (!isHost) return;
-    onUpdateSettings({ ...room.settings, league: { ...league, ...changes } });
+    const nextLeague = { ...league, ...changes };
+    if (
+      nextLeague.leagueId === league.leagueId &&
+      nextLeague.uclEnabled === league.uclEnabled &&
+      nextLeague.turnSec === league.turnSec &&
+      nextLeague.maxPlayers === league.maxPlayers &&
+      nextLeague.autoMs === league.autoMs
+    ) {
+      return;
+    }
+    onUpdateSettings({ ...room.settings, league: nextLeague });
   };
 
   const togglePool = (id: LeagueId) => {
     if (!isHost) return;
+    if (pool.includes(id) && pool.length <= 1) return;
     const next = pool.includes(id)
-      ? pool.length > 1
-        ? pool.filter((x) => x !== id)
-        : pool
+      ? pool.filter((x) => x !== id)
       : [...pool, id];
     onUpdateSettings({ ...room.settings, draftLeaguePool: next, league });
   };

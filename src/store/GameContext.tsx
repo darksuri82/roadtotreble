@@ -149,7 +149,9 @@ import {
   rollMidSeasonStaffCoachOffers,
 } from '../engine/staffCoachEngine';
 import {
+  appendTacticSegment,
   appendTouchlineSegment,
+  captureLineupStaminaSnapshot,
   MAX_MATCH_SUBS,
 } from '../engine/staminaEngine';
 import {
@@ -4592,6 +4594,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             preMatchStarters: [...state.starters],
             preMatchBench: [...state.bench],
             preMatchFormation: state.formation,
+            touchlineTimeline: [
+              {
+                fromMinute: 0,
+                tempo: 'balanced',
+                markerPlayerId: null,
+                tactic: activeTactic,
+              },
+            ],
           },
         },
       };
@@ -4601,6 +4611,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const season = state.season;
       const halftime = season?.liveHalftime ?? null;
       if (!season || !halftime) return state;
+      const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
+      const frozen45 =
+        halftime.staminaSnapshotMinute === 45 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters: state.starters,
+              formation: state.formation,
+              tactic: halftime.userTacticAtKickoff,
+              minute: 45,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
       return {
         ...state,
         season: {
@@ -4608,6 +4634,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveHalftime: {
             ...halftime,
             phase: 'halftime',
+            staminaSnapshotByPlayerId: frozen45,
+            staminaSnapshotMinute: 45,
           },
         },
       };
@@ -4682,8 +4710,39 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         includeBench: true,
       });
 
+      const frozen45 =
+        halftime.staminaSnapshotMinute === 45 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters:
+                firstHalfStarters && firstHalfStarters.length > 0
+                  ? firstHalfStarters
+                  : state.starters,
+              formation: halftime.userFormationAtKickoff,
+              tactic: halftime.userTacticAtKickoff,
+              minute: 45,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
+      const nextTimeline = appendTacticSegment(
+        halftime.touchlineTimeline,
+        45,
+        secondHalfTactic,
+        halftime.userTacticAtKickoff,
+        halftime.touchlineDirectives,
+      );
+
       const userMatchResult = simulateSecondHalf({
-        halftime,
+        halftime: {
+          ...halftime,
+          touchlineTimeline: nextTimeline,
+          staminaSnapshotByPlayerId: frozen45,
+          staminaSnapshotMinute: 45,
+        },
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
         homeRoster: halftime.isUserHome ? filledStarters : oppFullRoster,
@@ -4709,7 +4768,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters,
           liveSubs: halftime.liveSubs ?? [],
           touchlineDirectives: halftime.touchlineDirectives,
-          touchlineTimeline: halftime.touchlineTimeline,
+          touchlineTimeline: nextTimeline,
+          staminaSnapshotByPlayerId: frozen45,
+          staminaSnapshotMinute: 45,
         },
       });
 
@@ -4725,6 +4786,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             homeFormation: userMatchResult.homeFormation,
             awayFormation: userMatchResult.awayFormation,
             aiHalftimeAdjustment: userMatchResult.aiHalftimeAdjustment,
+            touchlineTimeline: nextTimeline,
+            staminaSnapshotByPlayerId: frozen45,
+            staminaSnapshotMinute: 45,
             fullMatchResult: userMatchResult,
           },
         },
@@ -4917,6 +4981,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
           touchlineTimeline: halftime.touchlineTimeline,
+          staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
+          staminaSnapshotMinute: halftime.staminaSnapshotMinute,
         },
       });
 
@@ -4958,10 +5024,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             : halftime.phase === 'extra_time_ht'
               ? 105
               : minute;
+      const currentSegmentTactic =
+        halftime.fullMatchResult
+          ? halftime.isUserHome
+            ? halftime.fullMatchResult.homeTactic
+            : halftime.fullMatchResult.awayTactic
+          : halftime.userTacticAtKickoff;
       const nextTimeline = appendTouchlineSegment(
         halftime.touchlineTimeline,
         effectiveChangeMinute,
         directives,
+        currentSegmentTactic,
+        halftime.userTacticAtKickoff,
       );
 
       // In locker rooms (halftime / ET breaks), just persist the directive & timeline for kickoff
@@ -5001,12 +5075,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ? season.ucl.standings
           : season.standings;
 
-      const userTactic =
-        halftime.fullMatchResult
-          ? halftime.isUserHome
-            ? halftime.fullMatchResult.homeTactic
-            : halftime.fullMatchResult.awayTactic
-          : halftime.userTacticAtKickoff;
+      const userTactic = currentSegmentTactic;
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
         formation: state.formation,
@@ -5075,6 +5144,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         liveSubs: allSubsSoFar,
         touchlineDirectives: directives,
         touchlineTimeline: nextTimeline,
+        staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
+        staminaSnapshotMinute: halftime.staminaSnapshotMinute,
       };
 
       const homeClub = clubsById[halftime.homeTeamId];
@@ -5190,6 +5261,32 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const season = state.season;
       const halftime = season?.liveHalftime ?? null;
       if (!season || !halftime || !halftime.fullMatchResult) return state;
+      const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
+      const played2ndTactic = halftime.isUserHome
+        ? halftime.fullMatchResult.homeTactic
+        : halftime.fullMatchResult.awayTactic;
+      const enteredAt90: Record<string, number> = {};
+      for (const rec of halftime.liveSubs ?? []) {
+        enteredAt90[rec.inPlayerId] = rec.minute;
+      }
+      const frozen90 =
+        halftime.staminaSnapshotMinute === 90 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters: state.starters,
+              formation: state.formation,
+              tactic: played2ndTactic,
+              minute: 90,
+              enteredAtMinute: enteredAt90,
+              prevSnapshot: halftime.staminaSnapshotByPlayerId,
+              prevSnapshotMinute: halftime.staminaSnapshotMinute,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
       return {
         ...state,
         season: {
@@ -5197,6 +5294,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveHalftime: {
             ...halftime,
             phase: 'extra_time_break',
+            staminaSnapshotByPlayerId: frozen90,
+            staminaSnapshotMinute: 90,
           },
         },
       };
@@ -5289,6 +5388,38 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ownedIds: et1OwnedIds,
         excludeIds: et1ExcludeIds,
       });
+      const enteredAt90: Record<string, number> = {};
+      for (const rec of allSubsSoFar) {
+        enteredAt90[rec.inPlayerId] = rec.minute;
+      }
+      const played2ndTactic = halftime.isUserHome
+        ? baseResult.homeTactic
+        : baseResult.awayTactic;
+      const frozen90 =
+        halftime.staminaSnapshotMinute === 90 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters: state.starters,
+              formation: state.formation,
+              tactic: played2ndTactic,
+              minute: 90,
+              enteredAtMinute: enteredAt90,
+              prevSnapshot: halftime.staminaSnapshotByPlayerId,
+              prevSnapshotMinute: halftime.staminaSnapshotMinute,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
+      const nextTimeline = appendTacticSegment(
+        halftime.touchlineTimeline,
+        90,
+        userTactic,
+        halftime.userTacticAtKickoff,
+        halftime.touchlineDirectives,
+      );
       const et1Result = simulateExtraTimeFirstHalf({
         baseResult,
         homeClub: clubsById[halftime.homeTeamId],
@@ -5311,7 +5442,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
-          touchlineTimeline: halftime.touchlineTimeline,
+          touchlineTimeline: nextTimeline,
+          staminaSnapshotByPlayerId: frozen90,
+          staminaSnapshotMinute: 90,
         },
         extraTimeSubIds: extraSubIds,
       });
@@ -5327,6 +5460,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             halftimeSubsMade: halftime.halftimeSubsMade + extraSubRecords.length,
             liveSubs: allSubsSoFar,
             phase: 'extra_time',
+            touchlineTimeline: nextTimeline,
+            staminaSnapshotByPlayerId: frozen90,
+            staminaSnapshotMinute: 90,
             etFirstHalfResult: et1Result,
             fullMatchResult: et1Result,
           },
@@ -5338,6 +5474,32 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const season = state.season;
       const halftime = season?.liveHalftime ?? null;
       if (!season || !halftime || !halftime.fullMatchResult) return state;
+      const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
+      const playedEt1Tactic = halftime.isUserHome
+        ? halftime.fullMatchResult.homeTactic
+        : halftime.fullMatchResult.awayTactic;
+      const enteredAt105: Record<string, number> = {};
+      for (const rec of halftime.liveSubs ?? []) {
+        enteredAt105[rec.inPlayerId] = rec.minute;
+      }
+      const frozen105 =
+        halftime.staminaSnapshotMinute === 105 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters: state.starters,
+              formation: state.formation,
+              tactic: playedEt1Tactic,
+              minute: 105,
+              enteredAtMinute: enteredAt105,
+              prevSnapshot: halftime.staminaSnapshotByPlayerId,
+              prevSnapshotMinute: halftime.staminaSnapshotMinute,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
       return {
         ...state,
         season: {
@@ -5345,6 +5507,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveHalftime: {
             ...halftime,
             phase: 'extra_time_ht',
+            staminaSnapshotByPlayerId: frozen105,
+            staminaSnapshotMinute: 105,
           },
         },
       };
@@ -5415,6 +5579,39 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         excludeIds: et2ExcludeIds,
       });
 
+      const enteredAt105: Record<string, number> = {};
+      for (const rec of allSubsSoFar) {
+        enteredAt105[rec.inPlayerId] = rec.minute;
+      }
+      const playedEt1Tactic = halftime.isUserHome
+        ? et1Result.homeTactic
+        : et1Result.awayTactic;
+      const frozen105 =
+        halftime.staminaSnapshotMinute === 105 && halftime.staminaSnapshotByPlayerId
+          ? halftime.staminaSnapshotByPlayerId
+          : captureLineupStaminaSnapshot({
+              starters: state.starters,
+              formation: state.formation,
+              tactic: playedEt1Tactic,
+              minute: 105,
+              enteredAtMinute: enteredAt105,
+              prevSnapshot: halftime.staminaSnapshotByPlayerId,
+              prevSnapshotMinute: halftime.staminaSnapshotMinute,
+              managerTraitId: state.manager.traitId,
+              staffCoachId,
+              tempoMode: halftime.touchlineDirectives?.tempo ?? 'balanced',
+              manMarkMarkerId:
+                halftime.touchlineDirectives?.manMark?.markerPlayerId ?? null,
+              touchlineTimeline: halftime.touchlineTimeline,
+            });
+      const nextTimeline = appendTacticSegment(
+        halftime.touchlineTimeline,
+        105,
+        userTactic,
+        halftime.userTacticAtKickoff,
+        halftime.touchlineDirectives,
+      );
+
       const et2FullResult = simulateExtraTimeSecondHalfAndPenalties({
         et1Result,
         homeClub: clubsById[halftime.homeTeamId],
@@ -5437,7 +5634,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           firstHalfStarters: action.payload?.firstHalfStarters,
           liveSubs: allSubsSoFar,
           touchlineDirectives: halftime.touchlineDirectives,
-          touchlineTimeline: halftime.touchlineTimeline,
+          touchlineTimeline: nextTimeline,
+          staminaSnapshotByPlayerId: frozen105,
+          staminaSnapshotMinute: 105,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -5451,6 +5650,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveHalftime: {
             ...halftime,
             phase: 'extra_time_2',
+            touchlineTimeline: nextTimeline,
+            staminaSnapshotByPlayerId: frozen105,
+            staminaSnapshotMinute: 105,
             fullMatchResult: et2FullResult,
           },
         },

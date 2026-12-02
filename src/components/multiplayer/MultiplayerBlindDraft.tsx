@@ -8,6 +8,7 @@ import {
   LogOut,
   Shield,
   Sparkles,
+  Wand2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -22,7 +23,10 @@ import {
   DEFAULT_ROULETTE_LEGEND_RATE,
   spinClubRoulette,
 } from '../../engine/draftEngine';
-import { remapStartersForFormation } from '../../engine/lineupOptimizer';
+import {
+  optimizeBestLineup,
+  remapStartersForFormation,
+} from '../../engine/lineupOptimizer';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import {
   DEFAULT_MP_LEAGUE_POOL,
@@ -481,6 +485,46 @@ export function MultiplayerBlindDraft({
     setSelectedSlot(null);
   };
 
+  // v11.7.2: 1-Click [빠른 선발] with anti-reroll guard (`hasSpun === true` disabled) + immediate cache sync
+  const handleQuickLineup = () => {
+    if (isCompleted || draft.hasSpun || myFilledCount < 2) return;
+    const opt = optimizeBestLineup(
+      starters,
+      bench,
+      formation,
+      defaultTactic,
+      managerTraitId,
+    );
+    const nextSlot = findNextOpenSlot(opt.starters, opt.bench);
+    const nextDraft: DraftState = nextSlot
+      ? {
+          ...draft,
+          currentSlotType: nextSlot.currentSlotType,
+          currentSlotIndex: nextSlot.currentSlotIndex,
+        }
+      : draft;
+    setPreviewCandidate(null);
+    setSelectedSlot(null);
+    setStarters(opt.starters);
+    setBench(opt.bench);
+    setDraft(nextDraft);
+    saveLocalMpDraft({
+      roomCode: room.code,
+      playerId,
+      draftGeneration,
+      stage: step,
+      managerTraitId,
+      rerollsRemaining: 0,
+      hasSpunManager: true,
+      formation,
+      defaultTactic,
+      starters: opt.starters,
+      bench: opt.bench,
+      draft: nextDraft,
+      completed: isCompleted,
+    });
+  };
+
   const currentSlot =
     draft.currentSlotType === 'starter'
       ? FORMATIONS[formation].slots[draft.currentSlotIndex]
@@ -775,26 +819,53 @@ export function MultiplayerBlindDraft({
           {/* Pitch (5 cols) */}
           <div className="lg:col-span-5 space-y-1.5 order-2 lg:order-1">
             <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800/80 bg-[#0d131c] px-2.5 py-1.5 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-white">{formation}</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono font-bold text-white whitespace-nowrap">
+                  {formation}
+                </span>
                 <span className="text-slate-600">·</span>
-                <span className="font-bold text-emerald-300 tabular-nums">
+                <span className="font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                   케미 {displayChemistry.total}
                 </span>
                 <span className="text-slate-600">·</span>
-                <span className="font-bold text-slate-200 tabular-nums">
+                <span className="font-bold text-slate-200 tabular-nums whitespace-nowrap">
                   OVR {Math.round(ratings.ovr || 0)}
                 </span>
               </div>
-              {!isCompleted && selectedSlot && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedSlot(null)}
-                  className="text-[11px] font-bold text-amber-300 hover:underline cursor-pointer"
-                >
-                  스왑 취소
-                </button>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!isCompleted && selectedSlot && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSlot(null)}
+                    className="text-[11px] font-bold text-amber-300 hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    스왑 취소
+                  </button>
+                )}
+                {!isCompleted && (
+                  <button
+                    id="mp-blind-quick-lineup-btn"
+                    type="button"
+                    disabled={draft.hasSpun || myFilledCount < 2}
+                    onClick={handleQuickLineup}
+                    title={
+                      draft.hasSpun
+                        ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
+                        : myFilledCount < 2
+                          ? '2명 이상 영입 후 사용할 수 있습니다'
+                          : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
+                    }
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition-colors whitespace-nowrap touch-manipulation ${
+                      draft.hasSpun || myFilledCount < 2
+                        ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
+                        : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
+                    }`}
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    빠른 선발
+                  </button>
+                )}
+              </div>
             </div>
 
             <PitchBoard

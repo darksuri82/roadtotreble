@@ -168,16 +168,14 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
     expect(storySummaryCardSrc).not.toContain('뉴스·여론');
   });
 
-  it("3. Release docs & What's New strict 5-update rolling cap synced to v11.7.1", () => {
-    expect(CURRENT_APP_VERSION).toBe('v11.7.1');
-    expect(PATCH_NOTES[0].version).toBe('v11.7.1');
+  it("3. Release docs & What's New strict 5-update rolling cap synced", () => {
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v11.7.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES.some((e) => e.version === 'v11.7.1')).toBe(true);
 
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(WHATS_NEW_MAX_UPDATES);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v11.6.1 ~ v11.7.1');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
 
     expect(whatsNewSrc).not.toContain("activeTab === 'v1160'");
     expect(whatsNewSrc).toContain("activeTab === 'v1171'");

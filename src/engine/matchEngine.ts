@@ -102,8 +102,12 @@ export interface UserMatchContext {
   allowAutoSubs?: boolean;
   /** v10.3.0 Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
-  /** Piecewise timeline of touchline directives for monotonic stamina calculation */
+  /** Piecewise timeline of touchline directives & team tactics for monotonic stamina calculation */
   touchlineTimeline?: LiveTouchlineSegment[];
+  /** Frozen remaining stamina % captured at the last completed checkpoint (45', 90', 105') */
+  staminaSnapshotByPlayerId?: Record<string, number>;
+  /** Match minute at which `staminaSnapshotByPlayerId` was frozen */
+  staminaSnapshotMinute?: number;
 }
 
 export interface ManMarkSuitabilityResult {
@@ -1096,6 +1100,8 @@ function resolveMatchStrengths(params: {
       tempoMode: ctx.touchlineDirectives?.tempo ?? 'balanced',
       manMarkMarkerId: ctx.touchlineDirectives?.manMark?.markerPlayerId ?? null,
       touchlineTimeline: ctx.touchlineTimeline,
+      staminaSnapshotByPlayerId: ctx.staminaSnapshotByPlayerId,
+      staminaSnapshotMinute: ctx.staminaSnapshotMinute,
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;

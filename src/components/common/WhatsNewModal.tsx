@@ -20,7 +20,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.1 ~ v11.7.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.2 ~ v11.7.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -55,7 +55,7 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1171' | 'v1170' | 'v1163' | 'v1162' | 'v1161';
+type WhatsNewTabId = 'v1172' | 'v1171' | 'v1170' | 'v1163' | 'v1162';
 
 const TABS: Array<{
   id: WhatsNewTabId;
@@ -63,11 +63,11 @@ const TABS: Array<{
   badge: string;
   icon: typeof Palette;
 }> = [
+  { id: 'v1172', label: '⚡ 멀티 2배속·전담 마크·빠른선발 · 체력수정', badge: '11.7.2', icon: Activity },
   { id: 'v1171', label: '🎨 멀티·스토리 UX · 도트 · 모달 마감', badge: '11.7.1', icon: Palette },
   { id: 'v1170', label: '🏋️ 멀티리그 훈련장 · 적응기 · NFS', badge: '11.7.0', icon: Dumbbell },
   { id: 'v1163', label: '📖 스토리 훈련장 공명 · 이적 가이드', badge: '11.6.3', icon: BookOpen },
   { id: 'v1162', label: '🛡️ 멀티·스토리 격리 & 핵심 핫픽스', badge: '11.6.2', icon: ShieldCheck },
-  { id: 'v1161', label: '📊 점유율·xG 상한 제거 · 실축 곡선', badge: '11.6.1', icon: Activity },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -82,7 +82,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1171');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1172');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -180,6 +180,41 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1172' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Activity className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.7.2 멀티 UX·1대1 전담 마크·2배속 · 싱글 체력 누적 수정
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.7.2
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  로비 0ms 즉시 반응 · 1대1 기본 2배속 &amp; 동기화 템포·1:1 밀착 마크 · 드래프트 빠른 선발 · 체력 소모 버그 수정!
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-cyan-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-cyan-200">1. 로비 즉시 반응 · 1대1 2배속 &amp; 전담 마크</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 멀티리그·1대1 로비 설정에 <strong className="text-white">0ms 낙관적 반영</strong>과 직렬 저장 큐를 적용해 연속 클릭에도 즉시 전환됩니다.<br />
+                      • 1대1 블라인드 중계 기본 배속을 <strong className="text-cyan-200">2x 동기화</strong>로 상향하고, 킥오프 공개·하프타임·연장 라커룸에서 <strong className="text-white">잠그기/균형/총공세</strong>와 <strong className="text-amber-200">1:1 밀착 마크</strong>를 디싱크 없이 지원합니다.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-emerald-200">2. 드래프트 빠른 선발 · 하프타임 체력 누적 수정</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 1대1 블라인드 드래프트와 멀티리그 스네이크 드래프트 내 팀 헤더에 원클릭 <strong className="text-white">[빠른 선발]</strong>을 탑재했습니다.<br />
+                      • 싱글·스토리·드림 매치에서 하프타임(<strong className="text-white">45&apos;</strong>)·연장(<strong className="text-white">90&apos;/105&apos;</strong>) 전술 변경 시 이미 소모된 체력이 되살아나던 버그를 수정해 이후 구간만 정확히 반영됩니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1171' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
@@ -188,8 +223,8 @@ export function WhatsNewModal({
                     <Palette className="h-3 w-3 text-emerald-300 shrink-0" />
                     v11.7.1 멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.7.1
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.7.1
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
@@ -323,47 +358,6 @@ export function WhatsNewModal({
                       • 스토리 세이브 저장/복원 시 AI/UCL 구단 선수의 <strong className="text-white">시대 전용 세부 능력치·스카우트 노트</strong> 원형 그대로 보존
                     </p>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1161' && (
-            <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.6.1 경기 지표 인위적 상·하한 제거 · 실축형 자연 곡선화
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.6.1
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-slate-300 leading-relaxed">
-                  점유율이 <strong className="text-white">69%</strong>에서 멈추던 하드 캡과 2D 중계 <strong className="text-white">20~80%</strong> 제한, 기대득점(xG <strong className="text-white">4.10/3.85</strong>)·슈팅·포아송 득점(<strong className="text-white">14골</strong>)의 인위적 상·하한을 모두 제거했습니다. 강제 제한은 없애되 실축처럼 완만하게 수렴하는 자연 곡선을 적용했습니다.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
-                    <Activity className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <span>1. 점유율 69% 천장 제거 &amp; 실축 로지스틱 곡선</span>
-                  </div>
-                  <p>
-                    매치 엔진(<strong className="text-white">31~69%</strong>)과 2D 피치 중계(<strong className="text-white">20~80%</strong>), 전술·패스 점유 보정의 상·하한을 전면 해제했습니다. 양 팀 중원·패스·전술 상성에 따라 압도 경기에서는 <strong className="text-emerald-300">72~85%</strong>까지 자연스럽게 올라가되, 비현실적 90:10은 남발되지 않습니다.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
-                    <Sparkles className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                    <span>2. xG · 슈팅 · 유효슈팅 · 득점 상한 해제</span>
-                  </div>
-                  <p>
-                    기대득점(xG) <strong className="text-white">4.10 / 3.85</strong> 상한과 <strong className="text-white">0.18 / 0.16</strong> 하한, 포아송 <strong className="text-white">14골</strong> 샘플링 캡을 제거했습니다. 일반 경기 밸런스는 유지하면서 압도적 전력차나 수비 봉쇄 경기의 xG·슈팅·득점이 실축처럼 자연스럽게 반영됩니다.
-                  </p>
                 </div>
               </div>
             </div>

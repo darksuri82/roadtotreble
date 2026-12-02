@@ -1094,15 +1094,19 @@ export function MpLeagueDraftBoard({
                       스왑 취소
                     </button>
                   )}
-                  {activeView.isMe && myPickCount >= 2 && !draftFinished && (
+                  {activeView.isMe && !draftFinished && (
                     <button
                       id="mpl-quick-lineup-btn"
                       type="button"
-                      disabled={submitting}
+                      disabled={submitting || myPickCount < 2}
                       onClick={handleQuickLineup}
-                      title="현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다"
+                      title={
+                        myPickCount < 2
+                          ? '2명 이상 영입 후 사용할 수 있습니다'
+                          : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
+                      }
                       className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors whitespace-nowrap touch-manipulation ${
-                        submitting
+                        submitting || myPickCount < 2
                           ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
                           : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer'
                       }`}

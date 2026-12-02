@@ -485,6 +485,126 @@ export async function joinRoomByCode(params: {
   }
 }
 
+export interface OptimisticSettingsSyncController {
+  /** Applies next settings optimistically right away and coalesces DB writes in sequence. */
+  enqueue: (nextSettings: MpRoomSettings, baseConfirmedSettings: MpRoomSettings) => void;
+  /** Returns pending local settings while a write is queued/in-flight so stale snapshots never roll UI back. */
+  getPendingSettings: () => MpRoomSettings | null;
+  /** Cancels any pending debounce timer and clears pending state (e.g. room leave or start draft). */
+  reset: () => void;
+  /** Flushes any debounced write immediately (used right before starting draft). */
+  flushNow: () => Promise<void>;
+}
+
+/**
+ * Pure, testable optimistic settings sync controller:
+ * - Immediate 0ms optimistic UI update on every click
+ * - Coalesces rapid multi-clicks (e.g. toggling 3~5 draft league checkboxes) with a short debounce
+ * - Strictly serializes DB writes (max 1 in flight) so an older response can never overwrite a newer click
+ * - Preserves local pending settings against stale Realtime/poll echoes until the latest sequence confirms
+ * - Rolls back cleanly to the last DB-confirmed settings only if the latest write fails
+ */
+export function createOptimisticSettingsSync(params: {
+  persist: (settings: MpRoomSettings) => Promise<MpServiceResult<boolean>>;
+  onOptimisticApply: (settings: MpRoomSettings) => void;
+  onRollback: (confirmedSettings: MpRoomSettings, errorMessage: string) => void;
+  debounceMs?: number;
+}): OptimisticSettingsSyncController {
+  const { persist, onOptimisticApply, onRollback, debounceMs = 110 } = params;
+  let seq = 0;
+  let inFlight = false;
+  let pendingSettings: MpRoomSettings | null = null;
+  let lastConfirmedSettings: MpRoomSettings | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let activeFlushPromise: Promise<void> | null = null;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const runFlush = async (): Promise<void> => {
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      while (pendingSettings !== null) {
+        const targetSettings = pendingSettings;
+        const targetSeq = seq;
+        const res = await persist(targetSettings);
+        if (seq !== targetSeq) {
+          // A newer click arrived while this request was in flight: ignore stale result & loop to flush latest
+          continue;
+        }
+        if (res.error) {
+          const rollbackTarget = lastConfirmedSettings;
+          pendingSettings = null;
+          if (rollbackTarget) {
+            onRollback(rollbackTarget, res.error);
+          }
+          break;
+        }
+        // Confirmed latest sequence
+        lastConfirmedSettings = targetSettings;
+        pendingSettings = null;
+        break;
+      }
+    } finally {
+      inFlight = false;
+      activeFlushPromise = null;
+    }
+  };
+
+  const triggerFlush = (): Promise<void> => {
+    clearTimer();
+    if (!activeFlushPromise) {
+      activeFlushPromise = runFlush();
+    }
+    return activeFlushPromise;
+  };
+
+  return {
+    enqueue(nextSettings: MpRoomSettings, baseConfirmedSettings: MpRoomSettings) {
+      if (pendingSettings === null && !inFlight) {
+        lastConfirmedSettings = baseConfirmedSettings;
+      }
+      seq += 1;
+      pendingSettings = nextSettings;
+      onOptimisticApply(nextSettings);
+
+      if (inFlight) {
+        // Active loop will automatically pick up the new `pendingSettings` when current write returns
+        return;
+      }
+      clearTimer();
+      if (debounceMs <= 0) {
+        void triggerFlush();
+      } else {
+        timer = setTimeout(() => {
+          timer = null;
+          void triggerFlush();
+        }, debounceMs);
+      }
+    },
+    getPendingSettings() {
+      return pendingSettings;
+    },
+    reset() {
+      clearTimer();
+      seq += 1;
+      pendingSettings = null;
+      lastConfirmedSettings = null;
+    },
+    async flushNow() {
+      clearTimer();
+      if (pendingSettings !== null || activeFlushPromise) {
+        await triggerFlush();
+      }
+    },
+  };
+}
+
 export async function updateRoomSettings(
   roomId: string,
   settings: MpRoomSettings,
@@ -512,6 +632,31 @@ export async function updatePlayerReady(
     .eq('room_id', roomId)
     .eq('player_id', playerId);
   if (error) return { data: null, error: normalizeError(error, '준비 상태 변경 실패') };
+  return { data: true, error: null };
+}
+
+/**
+ * Atomically updates both `is_ready` and `tactic_submission` in a single Postgres row UPDATE.
+ * Guarantees Host never observes `is_ready = true` before seeing the player's latest reveal touchline orders.
+ */
+export async function updatePlayerReadyWithSubmission(
+  roomId: string,
+  playerId: string,
+  isReady: boolean,
+  submission?: MpTacticSubmission | null,
+): Promise<MpServiceResult<boolean>> {
+  const client = getSupabaseClient();
+  if (!client) return { data: null, error: 'Supabase 미연결' };
+  const patch: Record<string, unknown> = { is_ready: isReady };
+  if (submission !== undefined) {
+    patch.tactic_submission = submission;
+  }
+  const { error } = await client
+    .from('mp_room_players')
+    .update(patch)
+    .eq('room_id', roomId)
+    .eq('player_id', playerId);
+  if (error) return { data: null, error: normalizeError(error, '준비 상태 저장 실패') };
   return { data: true, error: null };
 }
 
@@ -817,27 +962,54 @@ export function subscribeToRoom(params: {
   playerId: string;
   nickname: string;
   onSnapshot: (snapshot: MpRoomSnapshot) => void;
+  onRoomRowPatch?: (nextRoom: MpRoomRow) => void;
   onPresenceChange: (onlinePlayerIds: string[]) => void;
   onConnectionStatus?: (status: 'connecting' | 'connected' | 'reconnecting') => void;
 }): () => void {
   const client = getSupabaseClient();
   if (!client) return () => {};
 
-  const { roomId, playerId, nickname, onSnapshot, onPresenceChange, onConnectionStatus } =
-    params;
+  const {
+    roomId,
+    playerId,
+    nickname,
+    onSnapshot,
+    onRoomRowPatch,
+    onPresenceChange,
+    onConnectionStatus,
+  } = params;
 
   let disposed = false;
   let refreshTimer: number | null = null;
+  let refreshInFlight = false;
+  let refreshQueued = false;
+
+  const runRefresh = async () => {
+    if (disposed) return;
+    if (refreshInFlight) {
+      refreshQueued = true;
+      return;
+    }
+    refreshInFlight = true;
+    try {
+      do {
+        refreshQueued = false;
+        const res = await fetchRoomSnapshot(roomId);
+        if (!disposed && res.data) {
+          onSnapshot(res.data);
+        }
+      } while (!disposed && refreshQueued);
+    } finally {
+      refreshInFlight = false;
+    }
+  };
 
   const scheduleRefresh = () => {
     if (disposed) return;
     if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-    refreshTimer = window.setTimeout(async () => {
-      if (disposed) return;
-      const res = await fetchRoomSnapshot(roomId);
-      if (!disposed && res.data) {
-        onSnapshot(res.data);
-      }
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = null;
+      void runRefresh();
     }, 60);
   };
 
@@ -857,7 +1029,23 @@ export function subscribeToRoom(params: {
         table: 'mp_rooms',
         filter: `id=eq.${roomId}`,
       },
-      () => {
+      (payload) => {
+        const nextRow = payload.new as Partial<MpRoomRow> | null;
+        if (
+          onRoomRowPatch &&
+          nextRow &&
+          typeof nextRow.id === 'string' &&
+          nextRow.id === roomId &&
+          typeof nextRow.status === 'string' &&
+          nextRow.settings &&
+          typeof nextRow.settings === 'object'
+        ) {
+          onRoomRowPatch(nextRow as MpRoomRow);
+          // For lobby settings-only changes, avoid triggering redundant 2-table full room re-fetches
+          if (nextRow.status === 'lobby') {
+            return;
+          }
+        }
         scheduleRefresh();
       },
     )

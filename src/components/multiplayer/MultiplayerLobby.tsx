@@ -592,10 +592,9 @@ export function MultiplayerLobby({
   const handleToggleRoomLeague = (id: LeagueId) => {
     if (!isHost) return;
     const prev = room.settings.draftLeaguePool ?? DEFAULT_MP_LEAGUE_POOL;
+    if (prev.includes(id) && prev.length <= 1) return;
     const next = prev.includes(id)
-      ? prev.length > 1
-        ? prev.filter((x) => x !== id)
-        : prev
+      ? prev.filter((x) => x !== id)
       : [...prev, id];
     onUpdateSettings({ ...room.settings, draftLeaguePool: next });
   };

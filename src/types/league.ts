@@ -282,6 +282,8 @@ export interface LiveTouchlineSegment {
   fromMinute: number;
   tempo: LiveTempoMode;
   markerPlayerId: string | null;
+  /** Team tactic active starting at `fromMinute` so past stamina drain never retroactively shifts */
+  tactic?: TacticId;
 }
 
 export interface LiveHalftimeState {
@@ -323,8 +325,12 @@ export interface LiveHalftimeState {
   aiHalftimeAdjustment?: AiHalftimeAdjustment;
   /** Live touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
-  /** Piecewise timeline of touchline orders for monotonic stamina calculation */
+  /** Piecewise timeline of touchline orders & team tactics for monotonic stamina calculation */
   touchlineTimeline?: LiveTouchlineSegment[];
+  /** Immutable remaining stamina % snapshot frozen at the last completed checkpoint (45', 90', 105') */
+  staminaSnapshotByPlayerId?: Record<string, number>;
+  /** Match minute at which `staminaSnapshotByPlayerId` was frozen (45 | 90 | 105) */
+  staminaSnapshotMinute?: number;
   phase:
     | 'first_half'
     | 'halftime'
