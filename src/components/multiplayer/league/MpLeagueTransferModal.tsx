@@ -1492,7 +1492,7 @@ export function MpLeagueTransferModal({
                         <span className="truncate text-sm font-black text-white">
                           {activeClubOffer.club.name}
                         </span>
-                        <span className="rounded bg-raised px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                        <span className="hud-chip">
                           {selectedUserPlayers.length} : {selectedAiPlayers.length}
                           {autoFillerPlayers.length > 0
                             ? ` (+백업 ${autoFillerPlayers.length})`
@@ -1512,8 +1512,8 @@ export function MpLeagueTransferModal({
                             key={`need-${p}`}
                             className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
                               nIdx === 0
-                                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                                : 'bg-slate-400/15 text-slate-200 border border-slate-400/35'
+                                ? 'border border-line-strong bg-white/[0.08] text-slate-100'
+                                : 'border border-line bg-white/[0.04] text-slate-300'
                             }`}
                           >
                             {nIdx === 0 ? '🔥 최우선' : '✨ 필요'} {POS_BADGE_KO[p]}
@@ -1522,7 +1522,7 @@ export function MpLeagueTransferModal({
                         {activeClubOffer.clubNeeds?.saturatedPositions.map((p) => (
                           <span
                             key={`sat-${p}`}
-                            className="rounded bg-raised px-1.5 py-0.5 text-[9px] font-bold text-slate-400"
+                            className="whitespace-nowrap rounded border border-line px-1.5 py-0.5 text-[9px] font-bold text-slate-500"
                           >
                             포화 {POS_BADGE_KO[p]}
                           </span>
@@ -1535,38 +1535,38 @@ export function MpLeagueTransferModal({
                     <button
                       type="button"
                       onClick={() => setHighlightNeeds((v) => !v)}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
+                      className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
                         highlightNeeds
-                          ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                          : 'border-line bg-canvas text-slate-400 hover:text-slate-200'
+                          ? 'border-emerald-400/55 bg-emerald-500/12 text-white'
+                          : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <Sparkles className="h-3 w-3 text-amber-300" />
+                      <Sparkles className="h-3 w-3 text-slate-400" />
                       니즈 강조
                     </button>
-                    <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 gap-0.5">
+                    <div className="inline-flex rounded-md border border-line bg-canvas p-0.5 gap-0.5">
                       <button
                         type="button"
                         onClick={() => setPickerViewMode('formation')}
-                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
                           pickerViewMode === 'formation'
-                            ? 'bg-raised text-white border border-slate-600/80'
-                            : 'text-slate-400 border border-transparent hover:text-slate-200'
+                            ? 'bg-hover text-white'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
-                        <LayoutGrid className="h-3 w-3 text-emerald-300" />
+                        <LayoutGrid className="h-3 w-3 text-slate-400" />
                         포메이션 보기
                       </button>
                       <button
                         type="button"
                         onClick={() => setPickerViewMode('list')}
-                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
                           pickerViewMode === 'list'
-                            ? 'bg-raised text-white border border-slate-600/80'
-                            : 'text-slate-400 border border-transparent hover:text-slate-200'
+                            ? 'bg-hover text-white'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
-                        <List className="h-3 w-3 text-slate-200" />
+                        <List className="h-3 w-3 text-slate-400" />
                         리스트 보기
                       </button>
                     </div>
@@ -1578,7 +1578,7 @@ export function MpLeagueTransferModal({
                           setSelectedUserSlots([]);
                           setCustomFillerIds(null);
                         }}
-                        className="whitespace-nowrap rounded-lg border border-line-strong bg-panel px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer"
+                        className="btn-ghost min-h-8 px-2.5 py-1 text-[10.5px]"
                       >
                         초기화
                       </button>
@@ -1589,9 +1589,9 @@ export function MpLeagueTransferModal({
                 {/* Side-by-side Package Chips */}
                 <div className="grid grid-cols-1 md:grid-cols-11 gap-2.5 items-stretch">
                   {/* AI Sending */}
-                  <div className="md:col-span-5 rounded-lg border border-emerald-500/30 bg-emerald-950/15 p-2.5 space-y-1.5">
+                  <div className="md:col-span-5 min-w-0 rounded-md border border-line bg-canvas p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-extrabold text-emerald-300">
+                      <span className="font-extrabold text-slate-100">
                         📥 받는 선수 ({selectedAiPlayers.length}/3
                         {autoFillerPlayers.length > 0
                           ? ` + 백업 ${autoFillerPlayers.length}`
@@ -1599,13 +1599,13 @@ export function MpLeagueTransferModal({
                         )
                       </span>
                       {tradeEval && (
-                        <span className="whitespace-nowrap font-mono font-bold text-emerald-200 tabular-nums">
+                        <span className="whitespace-nowrap font-mono font-bold text-slate-300 tabular-nums">
                           요구 {tradeEval.aiEffectiveTp} TP
                         </span>
                       )}
                     </div>
                     {selectedAiPlayers.length === 0 ? (
-                      <div className="py-2 text-center text-[11px] text-slate-500">
+                      <div className="rounded-md border border-dashed border-line-strong py-2.5 text-center text-[11px] text-slate-500 break-keep">
                         좌측 상대 구단에서 영입할 선수를 선택하세요
                       </div>
                     ) : (
@@ -1620,7 +1620,7 @@ export function MpLeagueTransferModal({
                           return (
                             <div
                               key={`rec-${p.id}`}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-canvas/75 px-2.5 py-1.5 text-xs"
+                              className="flex items-center justify-between gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs"
                             >
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 <CountryFlagSvg
@@ -1670,10 +1670,10 @@ export function MpLeagueTransferModal({
                         {autoFillerPlayers.map((fp, fIdx) => (
                           <div
                             key={`filler-${fp.id}`}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-slate-400/40 bg-raised/25 px-2.5 py-1.5 text-[11px]"
+                            className="flex items-center justify-between gap-2 rounded-md border border-dashed border-line-strong px-2.5 py-1.5 text-[11px]"
                           >
                             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                              <span className="whitespace-nowrap rounded bg-slate-400/20 px-1 py-px text-[9px] font-black text-slate-200 shrink-0">
+                              <span className="hud-chip shrink-0 text-[9px]">
                                 16인 백업
                               </span>
                               <PlayerNameButton
@@ -1695,7 +1695,7 @@ export function MpLeagueTransferModal({
                               <button
                                 type="button"
                                 onClick={() => handleCycleFiller(fIdx)}
-                                className="rounded border border-slate-400/40 bg-panel px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-400/20 cursor-pointer shrink-0"
+                                className="btn-ghost rounded-md px-2 py-1 text-[10px] shrink-0"
                               >
                                 변경
                               </button>
@@ -1707,23 +1707,23 @@ export function MpLeagueTransferModal({
                   </div>
 
                   <div className="md:col-span-1 flex items-center justify-center">
-                    <ArrowLeftRight className="h-5 w-5 text-slate-300" />
+                    <ArrowLeftRight className="h-4 w-4 text-slate-500" />
                   </div>
 
                   {/* User Sending */}
-                  <div className="md:col-span-5 rounded-lg border border-rose-500/30 bg-rose-950/15 p-2.5 space-y-1.5">
+                  <div className="md:col-span-5 min-w-0 rounded-md border border-line bg-canvas p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-extrabold text-rose-300">
+                      <span className="font-extrabold text-slate-100">
                         📤 보내는 선수 ({selectedUserPlayers.length}/3)
                       </span>
                       {tradeEval && (
-                        <span className="whitespace-nowrap font-mono font-bold text-rose-200 tabular-nums">
+                        <span className="whitespace-nowrap font-mono font-bold text-slate-300 tabular-nums">
                           제시 {tradeEval.userEffectiveTp} TP
                         </span>
                       )}
                     </div>
                     {selectedUserPlayers.length === 0 ? (
-                      <div className="py-2 text-center text-[11px] text-slate-500">
+                      <div className="rounded-md border border-dashed border-line-strong py-2.5 text-center text-[11px] text-slate-500 break-keep">
                         우측 우리 팀에서 보낼 선수를 선택하세요
                       </div>
                     ) : (
@@ -1737,7 +1737,7 @@ export function MpLeagueTransferModal({
                           return (
                             <div
                               key={`send-${p.id}`}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-canvas/75 px-2.5 py-1.5 text-xs"
+                              className="flex items-center justify-between gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs"
                             >
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 <CountryFlagSvg
@@ -1823,16 +1823,16 @@ export function MpLeagueTransferModal({
                           ratioPct >= 105
                             ? {
                                 label: '상대 우세 (성사 유력)',
-                                cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
+                                cls: 'border-emerald-500/40 text-emerald-300',
                               }
                             : ratioPct >= 92
                               ? {
                                   label: '균형 협상',
-                                  cls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
+                                  cls: 'border-line-strong text-slate-300',
                                 }
                               : {
                                   label: '가치 부족',
-                                  cls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
+                                  cls: 'border-rose-500/40 text-rose-300',
                                 };
                         return (
                           <>
@@ -1872,7 +1872,7 @@ export function MpLeagueTransferModal({
                                     </div>
                                     <div className="flex justify-between">
                                       <span className="text-slate-400">상대 요구 TP</span>
-                                      <span className="font-bold text-emerald-300">
+                                      <span className="font-bold text-white">
                                         {tradeEval.aiEffectiveTp} TP
                                       </span>
                                     </div>
@@ -1897,13 +1897,13 @@ export function MpLeagueTransferModal({
                                   {tradeEval.userEffectiveTp} TP
                                 </strong>
                                 {tradeEval.userRawTp > tradeEval.userEffectiveTp && (
-                                  <span className="text-amber-300">
+                                  <span className="text-slate-500">
                                     {' '}
                                     (원가 {tradeEval.userRawTp} · 다인세 적용)
                                   </span>
                                 )}{' '}
                                 vs 요구{' '}
-                                <strong className="text-emerald-300">
+                                <strong className="text-white">
                                   {tradeEval.aiEffectiveTp} TP
                                 </strong>
                               </span>
@@ -1925,7 +1925,7 @@ export function MpLeagueTransferModal({
                               </span>
                             </div>
 
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                               <div
                                 className={`h-full rounded-full transition-all ${
                                   tradeEval.acceptanceChance >= 70
