@@ -37,7 +37,7 @@ import {
   type Player,
   type PlayerAwakeningRecord,
 } from '../../types/player';
-import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { getManagerAvatarRects } from '../common/PixelManagerAvatar';
 
 interface TrainingGroundTabProps {
   starters: (Player | null)[];
@@ -74,9 +74,62 @@ const PACE_STYLE = {
   slate: 'border-line text-slate-400',
 } as const;
 
+/** Compute perceived luminance (0..255) of a hex color for 1px contrast-outline guards */
+function getHexLuminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  const r = Number.parseInt(full.slice(0, 2), 16) || 0;
+  const g = Number.parseInt(full.slice(2, 4), 16) || 0;
+  const b = Number.parseInt(full.slice(4, 6), 16) || 0;
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+/** 4x4 Bayer ordered dither seam between two horizontal sky bands (native 1px grid) */
+function BayerSkySeam({
+  y,
+  topFill,
+  bottomFill,
+  width,
+  keyPrefix,
+}: {
+  y: number;
+  topFill: string;
+  bottomFill: string;
+  width: number;
+  keyPrefix: string;
+}) {
+  const cols = Math.floor(width / 4);
+  return (
+    <g>
+      {Array.from({ length: cols }, (_, i) => {
+        const x = i * 4;
+        return (
+          <g key={`${keyPrefix}-${i}`}>
+            <rect x={x} y={y - 2} width={1} height={1} fill={bottomFill} />
+            <rect x={x + 2} y={y - 1} width={1} height={1} fill={bottomFill} />
+            <rect x={x} y={y - 1} width={2} height={1} fill={bottomFill} />
+            <rect x={x + 2} y={y} width={2} height={1} fill={topFill} />
+            <rect x={x + 1} y={y + 1} width={1} height={1} fill={topFill} />
+            <rect x={x + 3} y={y + 1} width={1} height={1} fill={topFill} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 /**
- * Refined crisp-pixel Training Ground scene banner showing the club's training pitch,
- * floodlights, clubhouse, mini-goal, cones, manager on the touchline, and 0..2 active trainees.
+ * High-density 1px native-grid (360x132, crispEdges) Pixel Training Ground Diorama:
+ * Bayer-dithered sky, distant cypress/pine treeline, club-colored pavilion & waving pennant,
+ * lattice floodlights, perspective mowed pitch, 3D mini-goal, agility ladder, cones,
+ * free-kick mannequins, ball basket, tactics board, live touchline Pixel Manager
+ * (`getManagerAvatarRects`), and 0..2 dynamic trainees with premonition prism aura.
  */
 function PixelTrainingGroundBanner({
   clubName,
@@ -95,253 +148,559 @@ function PixelTrainingGroundBanner({
     isPremonition: boolean;
   }>;
 }) {
-  const skinTones = ['#f3c9a4', '#d8a378'];
-  const skinShades = ['#d59f76', '#b57b52'];
-  const hairTones = ['#172030', '#4a2511'];
   const W = 360;
+  const isQuietPitch = trainees.length === 0;
+  const hasPremonition = trainees.some((t) => t.isPremonition);
+
+  // 1px contrast-guard colors so very dark or very bright club kits never blend into sky/turf
+  const primaryLum = getHexLuminance(primary);
+  const secondaryLum = getHexLuminance(secondary);
+  const kitOutline = '#070c14';
+  const kitTrimHighlight =
+    primaryLum < 55 && secondaryLum < 55
+      ? '#cbd5e1'
+      : secondaryLum < 45
+        ? '#e2e8f0'
+        : secondary;
+  const flagTrim = primaryLum < 45 ? '#cbd5e1' : primary;
+
+  const managerSprite = useMemo(
+    () =>
+      getManagerAvatarRects({
+        avatar: managerAvatar,
+        clubPrimaryColor: primary,
+        clubSecondaryColor: secondary,
+      }),
+    [managerAvatar, primary, secondary],
+  );
+
+  // Sky palette shifts between serene quiet twilight (0 trainees) and crisp floodlit evening (active)
+  const sky = isQuietPitch
+    ? {
+        band0: '#070e1c',
+        band1: '#0c192e',
+        band2: '#132743',
+        band3: '#1d3756',
+        horizon: '#284562',
+        beamOpacity: 0.032,
+        lampCore: '#fde68a',
+      }
+    : {
+        band0: '#050c19',
+        band1: '#09172c',
+        band2: '#0f2542',
+        band3: '#143658',
+        horizon: '#1a4768',
+        beamOpacity: 0.068,
+        lampCore: '#ffffff',
+      };
+
+  const skinTones = ['#f3c9a4', '#d8a378'];
+  const skinShades = ['#d29a70', '#b3784f'];
+  const hairTones = ['#151d2e', '#4c2612'];
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line bg-[#080f18] h-[112px] sm:h-[126px]">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-[#060c16] h-[132px] sm:h-[154px]">
       <svg
-        viewBox="0 0 360 112"
+        viewBox="0 0 360 132"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp h-full w-full"
+        className="pixel-crisp block h-full w-full select-none"
         aria-hidden="true"
       >
-        {/* Layered twilight sky with fine 1px dither bands */}
-        <rect x="0" y="0" width={W} height="16" fill="#071222" />
-        <rect x="0" y="16" width={W} height="16" fill="#0c2038" />
-        <rect x="0" y="32" width={W} height="14" fill="#12314a" />
-        <rect x="0" y="46" width={W} height="8" fill="#17445c" />
-        {Array.from({ length: 90 }, (_, i) => (
-          <g key={`tg-d-${i}`}>
-            <rect x={i * 4} y={15} width={2} height={1} fill="#0c2038" />
-            <rect x={i * 4 + 2} y={16} width={2} height={1} fill="#071222" />
-            <rect x={i * 4} y={31} width={2} height={1} fill="#12314a" />
-            <rect x={i * 4 + 2} y={32} width={2} height={1} fill="#0c2038" />
-            <rect x={i * 4} y={45} width={2} height={1} fill="#17445c" />
-            <rect x={i * 4 + 2} y={46} width={2} height={1} fill="#12314a" />
-          </g>
-        ))}
+        {/* ── 1. BAYER-DITHERED SKY & ATMOSPHERE ── */}
+        <rect x="0" y="0" width={W} height="16" fill={sky.band0} />
+        <rect x="0" y="16" width={W} height="16" fill={sky.band1} />
+        <rect x="0" y="32" width={W} height="15" fill={sky.band2} />
+        <rect x="0" y="47" width={W} height="10" fill={sky.band3} />
+        <rect x="0" y="57" width={W} height="6" fill={sky.horizon} />
+        <BayerSkySeam y={16} topFill={sky.band0} bottomFill={sky.band1} width={W} keyPrefix="s1" />
+        <BayerSkySeam y={32} topFill={sky.band1} bottomFill={sky.band2} width={W} keyPrefix="s2" />
+        <BayerSkySeam y={47} topFill={sky.band2} bottomFill={sky.band3} width={W} keyPrefix="s3" />
+        <BayerSkySeam y={57} topFill={sky.band3} bottomFill={sky.horizon} width={W} keyPrefix="s4" />
 
-        {/* Fine 1px dusk stars & layered pixel clouds */}
-        {[28, 72, 118, 166, 214, 268, 318].map((sx, idx) => (
+        {/* Subtle warm dusk horizon glow when training ground is quiet (0 trainees) */}
+        {isQuietPitch && (
+          <g opacity="0.22">
+            <rect x="0" y="58" width={W} height="2" fill="#fbbf24" />
+            <rect x="0" y="60" width={W} height="2" fill="#f59e0b" opacity="0.65" />
+          </g>
+        )}
+
+        {/* Crescent Moon (upper right) & crisp 1px starfield */}
+        <g opacity={isQuietPitch ? 0.85 : 0.7}>
+          <rect x="334" y="8" width="3" height="1" fill="#fef3c7" />
+          <rect x="333" y="9" width="2" height="1" fill="#fef9c3" />
+          <rect x="332" y="10" width="2" height="3" fill="#fef3c7" />
+          <rect x="333" y="13" width="2" height="1" fill="#fde68a" />
+          <rect x="334" y="14" width="3" height="1" fill="#fcd34d" />
+        </g>
+        {[24, 58, 114, 152, 198, 238, 294, 316].map((sx, idx) => (
           <rect
             key={`tgs-${sx}`}
             x={sx}
-            y={5 + (idx % 3) * 4}
+            y={5 + (idx % 4) * 3}
             width="1"
             height="1"
             fill={idx % 2 === 0 ? '#fef9c3' : '#bae6fd'}
-            opacity="0.7"
+            opacity={idx % 3 === 0 ? 0.8 : 0.55}
           />
         ))}
-        <rect x="34" y="12" width="32" height="3" fill="#bae6fd" opacity="0.12" />
-        <rect x="42" y="10" width="16" height="2" fill="#e0f2fe" opacity="0.1" />
-        <rect x="208" y="14" width="38" height="3" fill="#bae6fd" opacity="0.12" />
-        <rect x="218" y="12" width="18" height="2" fill="#e0f2fe" opacity="0.1" />
+        {/* Layered wispy dusk pixel clouds */}
+        <g opacity="0.14">
+          <rect x="122" y="14" width="36" height="3" fill="#bae6fd" />
+          <rect x="130" y="12" width="18" height="2" fill="#e0f2fe" />
+          <rect x="206" y="18" width="42" height="3" fill="#bae6fd" />
+          <rect x="216" y="16" width="20" height="2" fill="#e0f2fe" />
+        </g>
 
-        {/* Twin Lattice Floodlight Towers */}
-        {[82, 276].map((fx) => (
+        {/* ── 2. DISTANT CYPRESS RIDGE & TWIN LATTICE FLOODLIGHT TOWERS ── */}
+        {[90, 108, 126, 144, 162, 180, 198, 216, 234, 252, 270, 292, 312, 332, 348].map((rx, idx) => {
+          const h = 15 + (idx % 3) * 3;
+          return (
+            <g key={`far-tree-${rx}`}>
+              <rect x={rx} y={62 - h} width="16" height={h} fill="#06282a" />
+              <rect x={rx + 3} y={60 - h} width="10" height="2" fill="#083333" />
+            </g>
+          );
+        })}
+
+        {/* Twin Cross-Braced Floodlight Towers */}
+        {[98, 274].map((fx) => (
           <g key={`tg-fl-${fx}`}>
-            <rect x={fx} y="10" width="2" height="44" fill="#334155" />
-            <rect x={fx + 2} y="14" width="1" height="40" fill="#1e293b" />
-            <rect x={fx - 6} y="6" width="15" height="5" fill="#1e293b" />
-            <rect x={fx - 5} y="7" width="13" height="3" fill="#fef9c3" />
-            <rect x={fx - 4} y="8" width="11" height="1" fill="#ffffff" />
+            {/* Lattice mast */}
+            <rect x={fx - 1} y="14" width="1" height="48" fill="#334155" />
+            <rect x={fx + 2} y="14" width="1" height="48" fill="#1e293b" />
+            {[18, 25, 32, 39, 46, 53].map((ry) => (
+              <g key={`fl-r-${fx}-${ry}`}>
+                <rect x={fx} y={ry} width="2" height="1" fill="#475569" />
+                <rect x={fx} y={ry + 3} width="1" height="1" fill="#334155" />
+                <rect x={fx + 1} y={ry + 4} width="1" height="1" fill="#334155" />
+              </g>
+            ))}
+            {/* Angled LED floodlight head */}
+            <rect x={fx - 8} y="7" width="18" height="7" fill="#0f172a" />
+            <rect x={fx - 7} y="8" width="16" height="5" fill="#1e293b" />
+            <rect x={fx - 6} y="9" width="14" height="1" fill={sky.lampCore} />
+            <rect x={fx - 6} y="11" width="14" height="1" fill="#fef08a" opacity={isQuietPitch ? 0.6 : 0.95} />
+            {/* Volumetric light beam */}
             <g shapeRendering="auto">
               <polygon
-                points={`${fx - 6},11 ${fx + 9},11 ${fx + 46},74 ${fx - 44},74`}
-                fill="#fef08a"
-                opacity="0.06"
+                points={`${fx - 7},14 ${fx + 9},14 ${fx + 54},92 ${fx - 52},92`}
+                fill="#fef9c3"
+                opacity={sky.beamOpacity}
               />
             </g>
           </g>
         ))}
 
-        {/* Modern 2-Story Club Training Pavilion (left) */}
-        <rect x="10" y="24" width="60" height="30" fill="#141e2e" />
-        <rect x="10" y="24" width="60" height="2" fill="#25344d" />
-        <rect x="10" y="26" width="60" height="2" fill={primary} />
-        <rect x="10" y="28" width="60" height="1" fill={secondary} opacity="0.8" />
-        {/* Upper glass facade with reflections */}
-        {[15, 28, 41, 54].map((wx) => (
-          <g key={`pav-u-${wx}`}>
-            <rect x={wx} y="31" width="10" height="7" fill="#0d2238" />
-            <rect x={wx + 1} y="32" width="8" height="5" fill="#38bdf8" opacity="0.42" />
-            <rect x={wx + 1} y="32" width="3" height="1" fill="#e0f2fe" opacity="0.65" />
-          </g>
-        ))}
-        {/* Lower lobby & club doors */}
-        <rect x="15" y="42" width="22" height="12" fill="#0c1829" />
-        <rect x="16" y="43" width="20" height="10" fill="#fbbf24" opacity="0.22" />
-        <rect x="42" y="42" width="22" height="12" fill="#0c1829" />
-        <rect x="43" y="43" width="20" height="10" fill="#38bdf8" opacity="0.22" />
-        <rect x="10" y="53" width="60" height="1" fill="#09101a" />
-
-        {/* Layered Pine Treeline Silhouette */}
-        {[94, 112, 130, 148, 166, 184, 202, 220, 238, 256, 294, 312, 330, 346].map((tx, idx) => {
-          const h = 13 + (idx % 3) * 3;
+        {/* ── 3. MIDGROUND TREELINE & MODERN CLUB TRAINING PAVILION + FLAG ── */}
+        {/* Layered Pine Treeline (midground) */}
+        {[106, 122, 138, 154, 170, 186, 202, 218, 234, 250, 290, 308, 326, 344].map((tx, idx) => {
+          const h = 11 + (idx % 3) * 3;
           return (
             <g key={`pine-${tx}`}>
-              <rect x={tx} y={54 - h} width="16" height={h} fill={idx % 2 === 0 ? '#073b2c' : '#094935'} />
-              <rect x={tx + 2} y={52 - h} width="12" height="3" fill={idx % 2 === 0 ? '#0a4f3b' : '#0d5e45'} />
-              <rect x={tx + 5} y={50 - h} width="6" height="2" fill="#0f6c4f" />
+              <rect x={tx} y={62 - h} width="14" height={h} fill={idx % 2 === 0 ? '#073c2c' : '#094935'} />
+              <rect x={tx + 2} y={60 - h} width="10" height="3" fill={idx % 2 === 0 ? '#0a523c' : '#0d6046'} />
+              <rect x={tx + 5} y={58 - h} width="4" height="2" fill="#117153" />
             </g>
           );
         })}
 
-        {/* Perimeter Advertising / Club Training Fence */}
-        <rect x="0" y="52" width={W} height="2" fill="#1e293b" />
-        {[80, 128, 176, 224, 272].map((bx) => (
-          <rect key={`bd-${bx}`} x={bx} y="52" width="24" height="2" fill={primary} opacity="0.7" />
+        {/* 2-Story Club Training Pavilion (Left, x=8..76, y=28..62) */}
+        <rect x="7" y="27" width="70" height="35" fill={kitOutline} />
+        <rect x="8" y="28" width="68" height="34" fill="#131d2f" />
+        {/* Rooftop cornice & HVAC detail */}
+        <rect x="8" y="28" width="68" height="2" fill="#293954" />
+        <rect x="14" y="24" width="12" height="4" fill="#1e293b" />
+        <rect x="15" y="25" width="10" height="1" fill="#334155" />
+        {/* Club Primary/Secondary Fascia Band with 1px dark contrast border */}
+        <rect x="8" y="30" width="68" height="1" fill={kitOutline} />
+        <rect x="8" y="31" width="68" height="3" fill={primary} />
+        <rect x="8" y="34" width="68" height="1" fill={kitTrimHighlight} opacity="0.92" />
+        <rect x="8" y="35" width="68" height="1" fill={kitOutline} />
+        {/* Upper panoramic glass offices */}
+        {[12, 27, 42, 57].map((wx, idx) => (
+          <g key={`pav-u-${wx}`}>
+            <rect x={wx} y="38" width="12" height="8" fill="#091829" />
+            <rect
+              x={wx + 1}
+              y="39"
+              width="10"
+              height="6"
+              fill={idx === 1 && !isQuietPitch ? '#fbbf24' : '#38bdf8'}
+              opacity={idx === 1 && !isQuietPitch ? 0.34 : 0.38}
+            />
+            <rect x={wx + 1} y="39" width="4" height="1" fill="#e0f2fe" opacity="0.65" />
+            <rect x={wx + 2} y="40" width="2" height="1" fill="#e0f2fe" opacity="0.35" />
+          </g>
         ))}
+        {/* Lower lobby & gym entrance */}
+        <rect x="12" y="49" width="26" height="12" fill="#0a1322" />
+        <rect x="13" y="50" width="24" height="10" fill="#fbbf24" opacity={isQuietPitch ? 0.14 : 0.28} />
+        <rect x="24" y="50" width="1" height="10" fill="#1e293b" />
+        <rect x="43" y="49" width="26" height="12" fill="#0a1322" />
+        <rect x="44" y="50" width="24" height="10" fill="#38bdf8" opacity={isQuietPitch ? 0.15 : 0.26} />
+        <rect x="55" y="50" width="1" height="10" fill="#1e293b" />
+        {/* Club Entrance Canopy */}
+        <rect x="10" y="48" width="30" height="1" fill={flagTrim} />
+        <rect x="8" y="61" width="68" height="1" fill={kitOutline} />
 
-        {/* Striped Mowed Training Pitch */}
-        <rect x="0" y="54" width={W} height="58" fill="#0f552e" />
-        {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((sx) => (
-          <rect key={`grs-${sx}`} x={sx} y="54" width="18" height="58" fill="#13693a" opacity="0.65" />
-        ))}
-        {/* Crisp chalk lines */}
-        <rect x="0" y="59" width={W} height="1" fill="#f8fafc" opacity="0.52" />
-        <rect x="0" y="96" width={W} height="1" fill="#f8fafc" opacity="0.32" />
-        <rect x="180" y="59" width="1" height="37" fill="#f8fafc" opacity="0.28" />
-        <rect x="176" y="75" width="9" height="5" fill="none" stroke="#f8fafc" strokeWidth="1" opacity="0.25" />
+        {/* Club Flagpole & Waving Club Pennant (x=80, y=13..62) */}
+        <rect x="80" y="13" width="1" height="49" fill="#94a3b8" />
+        <rect x="79" y="12" width="3" height="2" fill="#e2e8f0" />
+        {/* Waving pennant with crisp 1px contrast outline */}
+        <rect x="81" y="14" width="17" height="10" fill={kitOutline} />
+        <rect x="81" y="15" width="9" height="8" fill={primary} />
+        <rect x="90" y="16" width="7" height="7" fill={primary} />
+        <rect x="81" y="18" width="9" height="2" fill={kitTrimHighlight} />
+        <rect x="90" y="19" width="7" height="2" fill={kitTrimHighlight} />
+        <rect x="82" y="15" width="2" height="1" fill="#ffffff" opacity="0.3" />
 
-        {/* Detailed Training Mini-Goal (left) */}
-        <rect x="18" y="62" width="32" height="18" fill="#ffffff" opacity="0.06" />
-        <rect x="18" y="80" width="32" height="2" fill="#062e19" opacity="0.45" />
-        <rect x="18" y="62" width="32" height="2" fill="#f8fafc" />
-        <rect x="18" y="62" width="2" height="18" fill="#f8fafc" />
-        <rect x="48" y="62" width="2" height="18" fill="#f8fafc" />
-        {[24, 30, 36, 42].map((gx) => (
-          <rect key={`nx-${gx}`} x={gx} y="64" width="1" height="16" fill="#e2e8f0" opacity="0.24" />
-        ))}
-        {[68, 74].map((gy) => (
-          <rect key={`ny-${gy}`} x="20" y={gy} width="28" height="1" fill="#e2e8f0" opacity="0.24" />
-        ))}
-
-        {/* Agility Ladder & Training Cones */}
-        <rect x="70" y="82" width="26" height="1" fill="#facc15" opacity="0.7" />
-        <rect x="70" y="87" width="26" height="1" fill="#facc15" opacity="0.7" />
-        {[70, 75, 80, 85, 90, 95].map((lx) => (
-          <rect key={`ld-${lx}`} x={lx} y="82" width="1" height="6" fill="#facc15" opacity="0.7" />
-        ))}
-        {[114, 168, 228, 260].map((cx, idx) => (
-          <g key={`cn-${idx}`}>
-            <rect x={cx} y={82 + (idx % 2) * 4} width="5" height="1" fill="#c2410c" />
-            <rect x={cx + 1} y={79 + (idx % 2) * 4} width="3" height="3" fill="#f97316" />
-            <rect x={cx + 2} y={78 + (idx % 2) * 4} width="1" height="1" fill="#fdba74" />
+        {/* ── 4. PERIMETER FENCE & CLUB TRAINING BOARDS ── */}
+        <rect x="0" y="60" width={W} height="4" fill="#0c1421" />
+        <rect x="0" y="60" width={W} height="1" fill="#334155" />
+        {[86, 134, 182, 230, 278, 326].map((bx) => (
+          <g key={`bd-${bx}`}>
+            <rect x={bx} y="61" width="28" height="3" fill={kitOutline} />
+            <rect x={bx + 1} y="61" width="26" height="2" fill={primary} opacity="0.88" />
+            <rect x={bx + 1} y="63" width="26" height="1" fill={kitTrimHighlight} opacity="0.7" />
           </g>
         ))}
 
-        {/* Portable Tactics Board near manager (right) */}
-        <rect x="288" y="60" width="22" height="16" fill="#334155" />
-        <rect x="289" y="61" width="20" height="14" fill="#14532d" />
-        <rect x="290" y="62" width="18" height="12" fill="none" stroke="#86efac" strokeWidth="1" opacity="0.35" />
-        <rect x="293" y="65" width="2" height="2" fill="#fde047" />
-        <rect x="299" y="69" width="2" height="2" fill="#38bdf8" />
-        <rect x="303" y="65" width="2" height="2" fill="#f87171" />
-        <rect x="293" y="76" width="2" height="8" fill="#64748b" />
-        <rect x="303" y="76" width="2" height="8" fill="#64748b" />
+        {/* ── 5. MOWED PERSPECTIVE TRAINING PITCH ── */}
+        <rect x="0" y="64" width={W} height="68" fill="#0d4e2a" />
+        {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((sx) => (
+          <rect key={`grs-${sx}`} x={sx} y="64" width="18" height="68" fill="#126336" opacity="0.72" />
+        ))}
+        {/* Subtle depth turf shadow near bottom touchline */}
+        <rect x="0" y="114" width={W} height="18" fill="#072c18" opacity="0.4" />
+        {/* Crisp chalk touchlines & center circle */}
+        <rect x="0" y="69" width={W} height="1" fill="#f8fafc" opacity="0.55" />
+        <rect x="0" y="113" width={W} height="1" fill="#f8fafc" opacity="0.34" />
+        <rect x="180" y="69" width="1" height="44" fill="#f8fafc" opacity="0.3" />
+        {/* Pixelated center circle arc */}
+        <rect x="173" y="86" width="15" height="1" fill="#f8fafc" opacity="0.28" />
+        <rect x="173" y="96" width="15" height="1" fill="#f8fafc" opacity="0.28" />
+        <rect x="171" y="87" width="2" height="9" fill="#f8fafc" opacity="0.26" />
+        <rect x="188" y="87" width="2" height="9" fill="#f8fafc" opacity="0.26" />
+        {/* Subtle 1px turf texture flecks */}
+        {[28, 66, 118, 152, 206, 258, 304].map((gx, i) => (
+          <rect
+            key={`tf-${gx}`}
+            x={gx}
+            y={74 + (i % 4) * 9}
+            width="2"
+            height="1"
+            fill="#1a7d47"
+            opacity="0.45"
+          />
+        ))}
 
-        {/* Crisp 1px-Outlined Active Pixel Trainees (0, 1, or 2 sprites) */}
+        {/* ── 6. RICH 1PX TRAINING PROPS ── */}
+        {/* 3D Perspective Mini Training Goal (left, x=14..54, y=71..94) */}
+        <g>
+          {/* Turf shadow */}
+          <rect x="14" y="93" width="40" height="3" fill="#052915" opacity="0.62" />
+          {/* Rear depth frame & net cavity */}
+          <rect x="14" y="75" width="34" height="17" fill="#071e14" opacity="0.28" />
+          <rect x="14" y="75" width="1" height="17" fill="#cbd5e1" opacity="0.55" />
+          <rect x="14" y="75" width="34" height="1" fill="#cbd5e1" opacity="0.45" />
+          {/* Fine 1px net mesh */}
+          {[20, 25, 30, 35, 40, 45].map((nx) => (
+            <rect key={`gnx-${nx}`} x={nx} y="73" width="1" height="19" fill="#e2e8f0" opacity="0.24" />
+          ))}
+          {[77, 81, 85, 89].map((ny) => (
+            <rect key={`gny-${ny}`} x="15" y={ny} width="35" height="1" fill="#e2e8f0" opacity="0.22" />
+          ))}
+          {/* Front bright white posts & crossbar */}
+          <rect x="18" y="71" width="34" height="2" fill="#f8fafc" />
+          <rect x="18" y="73" width="34" height="1" fill="#cbd5e1" />
+          <rect x="18" y="71" width="2" height="22" fill="#f8fafc" />
+          <rect x="50" y="71" width="2" height="22" fill="#f8fafc" />
+          {/* Top-left depth connector */}
+          <rect x="15" y="73" width="3" height="1" fill="#cbd5e1" opacity="0.7" />
+          <rect x="14" y="74" width="2" height="1" fill="#cbd5e1" opacity="0.7" />
+        </g>
+
+        {/* Agility Speed Ladder (foreground-left, x=62..100, y=97..105) */}
+        <g>
+          <rect x="62" y="105" width="38" height="1" fill="#052915" opacity="0.5" />
+          <rect x="62" y="97" width="38" height="1" fill="#facc15" opacity="0.82" />
+          <rect x="62" y="103" width="38" height="1" fill="#facc15" opacity="0.82" />
+          {[62, 68, 74, 80, 86, 92, 99].map((lx) => (
+            <rect key={`ld-${lx}`} x={lx} y="97" width="1" height="7" fill="#eab308" opacity="0.88" />
+          ))}
+        </g>
+
+        {/* Slalom Drill Cones */}
+        {[
+          { x: 112, y: 97 },
+          { x: 164, y: 103 },
+          { x: 214, y: 101 },
+          { x: 254, y: 96 },
+        ].map((c, idx) => (
+          <g key={`cn-${idx}`}>
+            <rect x={c.x} y={c.y + 4} width="6" height="1" fill="#052915" opacity="0.55" />
+            <rect x={c.x} y={c.y + 3} width="5" height="1" fill="#9a3412" />
+            <rect x={c.x + 1} y={c.y + 1} width="3" height="2" fill="#f97316" />
+            <rect x={c.x + 2} y={c.y} width="1" height="1" fill="#fed7aa" />
+          </g>
+        ))}
+
+        {/* Free-Kick Wall Mannequins (mid-right, x=228 & x=242, y=68..89) */}
+        {[228, 242].map((mx, idx) => {
+          const bodyColor = idx === 0 ? '#facc15' : '#38bdf8';
+          const bodyShade = idx === 0 ? '#ca8a04' : '#0284c7';
+          return (
+            <g key={`man-${mx}`}>
+              <rect x={mx + 1} y="88" width="8" height="2" fill="#052915" opacity="0.62" />
+              {/* Spring steel prongs */}
+              <rect x={mx + 3} y="84" width="1" height="4" fill="#94a3b8" />
+              <rect x={mx + 6} y="84" width="1" height="4" fill="#94a3b8" />
+              {/* Outlined mannequin silhouette */}
+              <rect x={mx + 2} y="68" width="6" height="5" fill={kitOutline} />
+              <rect x={mx + 3} y="69" width="4" height="3" fill={bodyColor} />
+              <rect x={mx + 1} y="73" width="8" height="11" fill={kitOutline} />
+              <rect x={mx + 2} y="74" width="6" height="9" fill={bodyColor} />
+              <rect x={mx + 2} y="80" width="6" height="3" fill={bodyShade} />
+              <rect x={mx + 3} y="75" width="2" height="1" fill="#ffffff" opacity="0.45" />
+            </g>
+          );
+        })}
+
+        {/* Soccer Ball Basket / Wire Cage (x=264..279, y=85..97) */}
+        <g>
+          <rect x="264" y="96" width="15" height="2" fill="#052915" opacity="0.6" />
+          {/* Balls stacked inside */}
+          <rect x="266" y="85" width="4" height="4" fill="#f8fafc" />
+          <rect x="267" y="86" width="2" height="2" fill="#0f172a" />
+          <rect x="272" y="85" width="4" height="4" fill="#f8fafc" />
+          <rect x="273" y="86" width="2" height="2" fill="#0f172a" />
+          <rect x="269" y="82" width="4" height="4" fill="#f8fafc" />
+          <rect x="270" y="83" width="2" height="2" fill="#0f172a" />
+          {/* Wire mesh rim & bars */}
+          <rect x="264" y="88" width="15" height="8" fill="#1e293b" opacity="0.72" />
+          <rect x="264" y="88" width="15" height="1" fill="#94a3b8" />
+          <rect x="264" y="95" width="15" height="1" fill="#64748b" />
+          {[264, 268, 272, 275, 278].map((wx) => (
+            <rect key={`bw-${wx}`} x={wx} y="88" width="1" height="8" fill="#94a3b8" opacity="0.85" />
+          ))}
+        </g>
+
+        {/* Tactical Whiteboard Easel (right touchline, x=285..309, y=73..99) */}
+        <g>
+          <rect x="287" y="98" width="20" height="2" fill="#052915" opacity="0.58" />
+          {/* Easel tripod legs */}
+          <rect x="290" y="90" width="2" height="8" fill="#64748b" />
+          <rect x="302" y="90" width="2" height="8" fill="#64748b" />
+          <rect x="296" y="90" width="2" height="7" fill="#475569" />
+          {/* Board frame & pitch graphic */}
+          <rect x="285" y="73" width="24" height="17" fill="#0f172a" />
+          <rect x="286" y="74" width="22" height="15" fill="#14532d" />
+          <rect x="287" y="75" width="20" height="13" fill="none" stroke="#86efac" strokeWidth="1" opacity="0.4" />
+          <rect x="297" y="75" width="1" height="13" fill="#86efac" opacity="0.32" />
+          {/* Formation magnets & tactical arrow */}
+          <rect x="289" y="78" width="2" height="2" fill="#fde047" />
+          <rect x="294" y="83" width="2" height="2" fill="#38bdf8" />
+          <rect x="300" y="78" width="2" height="2" fill="#fb7185" />
+          <rect x="303" y="83" width="2" height="2" fill="#fb7185" />
+          <rect x="291" y="79" width="7" height="1" fill="#ffffff" opacity="0.7" />
+        </g>
+
+        {/* ── 7. DYNAMIC PIXEL TRAINEES (0, 1, or 2) ── */}
         {trainees.map((t, idx) => {
-          const baseX = trainees.length === 1 ? 168 : idx === 0 ? 136 : 206;
-          const baseY = idx === 0 ? 63 : 66;
+          const isShootingPose = idx === 0;
+          const baseX = trainees.length === 1 ? 156 : idx === 0 ? 124 : 188;
+          const baseY = idx === 0 ? 73 : 76;
           const skin = skinTones[idx % skinTones.length];
           const skinSh = skinShades[idx % skinShades.length];
           const hair = hairTones[idx % hairTones.length];
+
           return (
             <g key={t.id}>
-              {/* Refined Premonition Electric Ring */}
+              {/* ⚡ Premonition Violet-Cyan Pixel Energy Aura & Sparks */}
               {t.isPremonition && (
-                <>
-                  <rect x={baseX - 3} y={baseY + 20} width="18" height="3" fill="#38bdf8" opacity="0.28" />
-                  <rect x={baseX - 2} y={baseY - 4} width="16" height="1" fill="#a855f7" opacity="0.6" />
-                  <rect x={baseX - 4} y={baseY + 4} width="1" height="3" fill="#22d3ee" opacity="0.85" />
-                  <rect x={baseX + 15} y={baseY + 7} width="1" height="3" fill="#c084fc" opacity="0.85" />
-                  <rect x={baseX + 5} y={baseY - 7} width="2" height="2" fill="#67e8f9" />
-                </>
+                <g>
+                  {/* Concentric pixel ground aura ring under boots */}
+                  <rect x={baseX - 4} y={baseY + 21} width="22" height="4" fill="#7c3aed" opacity="0.36" />
+                  <rect x={baseX - 2} y={baseY + 22} width="18" height="2" fill="#22d3ee" opacity="0.58" />
+                  <rect x={baseX + 1} y={baseY + 22} width="12" height="1" fill="#a5f3fc" opacity="0.85" />
+                  {/* Vertical pixel energy pillars & crackling lightning arcs */}
+                  <rect x={baseX - 5} y={baseY + 4} width="1" height="5" fill="#22d3ee" opacity="0.9" />
+                  <rect x={baseX - 4} y={baseY + 8} width="1" height="4" fill="#c084fc" opacity="0.85" />
+                  <rect x={baseX + 17} y={baseY + 3} width="1" height="5" fill="#c084fc" opacity="0.9" />
+                  <rect x={baseX + 16} y={baseY + 7} width="1" height="4" fill="#67e8f9" opacity="0.85" />
+                  {/* Overhead prism spark crown */}
+                  <rect x={baseX + 5} y={baseY - 6} width="2" height="2" fill="#67e8f9" />
+                  <rect x={baseX + 6} y={baseY - 8} width="1" height="2" fill="#ffffff" />
+                  <rect x={baseX - 1} y={baseY - 3} width="2" height="1" fill="#c084fc" opacity="0.85" />
+                  <rect x={baseX + 12} y={baseY - 4} width="2" height="1" fill="#67e8f9" opacity="0.85" />
+                </g>
               )}
+
               {/* Ground Shadow */}
-              <rect x={baseX + 1} y={baseY + 21} width="10" height="2" fill="#052e16" opacity="0.7" />
-              {/* Outlined Head & Hair */}
-              <rect x={baseX + 3} y={baseY} width="6" height="1" fill="#0b1018" />
-              <rect x={baseX + 2} y={baseY + 1} width="8" height="2" fill={hair} />
-              <rect x={baseX + 3} y={baseY + 3} width="6" height="4" fill={skin} />
-              <rect x={baseX + 3} y={baseY + 6} width="6" height="1" fill={skinSh} />
-              <rect x={baseX + 4} y={baseY + 4} width="1" height="1" fill="#0b1018" />
-              <rect x={baseX + 7} y={baseY + 4} width="1" height="1" fill="#0b1018" />
-              {/* Club Training Jersey with Outline & Trim */}
-              <rect x={baseX + 1} y={baseY + 7} width="10" height="8" fill="#0b1018" />
-              <rect x={baseX + 2} y={baseY + 8} width="8" height="6" fill={primary} />
-              <rect x={baseX + 2} y={baseY + 9} width="8" height="2" fill={secondary} opacity="0.9" />
-              <rect x={baseX} y={baseY + 9} width="2" height="4" fill={skin} />
-              <rect x={baseX + 10} y={baseY + 9} width="2" height="4" fill={skin} />
-              {/* Shorts & Legs & Socks & Boots */}
-              <rect x={baseX + 2} y={baseY + 14} width="8" height="3" fill={secondary} />
-              <rect x={baseX + 3} y={baseY + 17} width="2" height="2" fill={skin} />
-              <rect x={baseX + 7} y={baseY + 17} width="2" height="2" fill={skin} />
-              <rect x={baseX + 3} y={baseY + 19} width="2" height="2" fill={primary} />
-              <rect x={baseX + 7} y={baseY + 19} width="2" height="2" fill={primary} />
-              <rect x={baseX + 2} y={baseY + 20} width="3" height="2" fill="#0f172a" />
-              <rect x={baseX + 7} y={baseY + 20} width="3" height="2" fill="#0f172a" />
-              {/* Match Ball */}
-              <rect x={baseX + 13} y={baseY + 18} width="4" height="4" fill="#f8fafc" />
-              <rect x={baseX + 14} y={baseY + 19} width="2" height="2" fill="#0f172a" />
+              <rect x={baseX} y={baseY + 22} width="14" height="2" fill="#042412" opacity="0.72" />
+
+              {isShootingPose ? (
+                /* POSE A: Dynamic Ball Control / Curling Strike toward Mini-Goal */
+                <g>
+                  {/* Head & Hair with 1px dark contrast outline */}
+                  <rect x={baseX + 3} y={baseY} width="7" height="8" fill={kitOutline} />
+                  <rect x={baseX + 3} y={baseY + 1} width="7" height="2" fill={hair} />
+                  <rect x={baseX + 4} y={baseY + 3} width="5" height="4" fill={skin} />
+                  <rect x={baseX + 4} y={baseY + 6} width="5" height="1" fill={skinSh} />
+                  <rect x={baseX + 4} y={baseY + 4} width="1" height="1" fill={kitOutline} />
+                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={kitOutline} />
+
+                  {/* Torso leaning forward in strike motion */}
+                  <rect x={baseX + 1} y={baseY + 7} width="10" height="9" fill={kitOutline} />
+                  <rect x={baseX + 2} y={baseY + 8} width="8" height="7" fill={primary} />
+                  {/* Contrast collar & chest stripe */}
+                  <rect x={baseX + 4} y={baseY + 8} width="4" height="1" fill={kitTrimHighlight} />
+                  <rect x={baseX + 2} y={baseY + 10} width="8" height="2" fill={kitTrimHighlight} opacity="0.92" />
+                  {/* Raised balance arms */}
+                  <rect x={baseX - 1} y={baseY + 8} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX} y={baseY + 9} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 10} y={baseY + 9} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 10} y={baseY + 10} width="2" height="2" fill={skin} />
+
+                  {/* Shorts + Planted Leg + Striking Leg */}
+                  <rect x={baseX + 1} y={baseY + 15} width="10" height="4" fill={kitOutline} />
+                  <rect x={baseX + 2} y={baseY + 15} width="8" height="3" fill={kitTrimHighlight} />
+                  {/* Striking left leg forward toward ball */}
+                  <rect x={baseX} y={baseY + 18} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 1} y={baseY + 18} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 1} y={baseY + 20} width="2" height="1" fill={primary} />
+                  <rect x={baseX - 1} y={baseY + 21} width="3" height="2" fill="#0f172a" />
+                  {/* Planted trailing leg */}
+                  <rect x={baseX + 7} y={baseY + 18} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 8} y={baseY + 18} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 8} y={baseY + 20} width="2" height="1" fill={primary} />
+                  <rect x={baseX + 8} y={baseY + 21} width="3" height="2" fill="#0f172a" />
+
+                  {/* Struck Football + Crisp 1px Motion Arc toward Mini-Goal */}
+                  <rect x={baseX - 8} y={baseY + 17} width="5" height="5" fill={kitOutline} />
+                  <rect x={baseX - 7} y={baseY + 18} width="3" height="3" fill="#f8fafc" />
+                  <rect x={baseX - 6} y={baseY + 19} width="1" height="1" fill="#0f172a" />
+                  <rect x={baseX - 12} y={baseY + 16} width="3" height="1" fill="#f8fafc" opacity="0.6" />
+                  <rect x={baseX - 15} y={baseY + 15} width="2" height="1" fill="#cbd5e1" opacity="0.38" />
+                </g>
+              ) : (
+                /* POSE B: High-Speed Sprint & Agility Dribble Drill */
+                <g>
+                  {/* Head & Hair */}
+                  <rect x={baseX + 4} y={baseY} width="7" height="8" fill={kitOutline} />
+                  <rect x={baseX + 4} y={baseY + 1} width="7" height="2" fill={hair} />
+                  <rect x={baseX + 5} y={baseY + 3} width="5" height="4" fill={skin} />
+                  <rect x={baseX + 5} y={baseY + 6} width="5" height="1" fill={skinSh} />
+                  <rect x={baseX + 6} y={baseY + 4} width="1" height="1" fill={kitOutline} />
+                  <rect x={baseX + 8} y={baseY + 4} width="1" height="1" fill={kitOutline} />
+
+                  {/* Forward Sprint Torso */}
+                  <rect x={baseX + 2} y={baseY + 7} width="10" height="9" fill={kitOutline} />
+                  <rect x={baseX + 3} y={baseY + 8} width="8" height="7" fill={primary} />
+                  <rect x={baseX + 5} y={baseY + 8} width="4" height="1" fill={kitTrimHighlight} />
+                  <rect x={baseX + 3} y={baseY + 10} width="8" height="2" fill={kitTrimHighlight} opacity="0.92" />
+                  {/* Pumping sprint arms */}
+                  <rect x={baseX} y={baseY + 9} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 1} y={baseY + 10} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 11} y={baseY + 8} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 11} y={baseY + 9} width="2" height="2" fill={skin} />
+
+                  {/* Shorts & Wide Striding Sprint Legs */}
+                  <rect x={baseX + 2} y={baseY + 15} width="10" height="4" fill={kitOutline} />
+                  <rect x={baseX + 3} y={baseY + 15} width="8" height="3" fill={kitTrimHighlight} />
+                  {/* Trailing push-off leg */}
+                  <rect x={baseX + 1} y={baseY + 18} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 2} y={baseY + 18} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 1} y={baseY + 20} width="2" height="1" fill={primary} />
+                  <rect x={baseX} y={baseY + 21} width="3" height="2" fill="#0f172a" />
+                  {/* Leading stride leg */}
+                  <rect x={baseX + 9} y={baseY + 18} width="3" height="4" fill={kitOutline} />
+                  <rect x={baseX + 9} y={baseY + 18} width="2" height="2" fill={skin} />
+                  <rect x={baseX + 10} y={baseY + 20} width="2" height="1" fill={primary} />
+                  <rect x={baseX + 10} y={baseY + 21} width="3" height="2" fill="#0f172a" />
+
+                  {/* Turf sprint kick-up dust flecks + ball ahead */}
+                  <rect x={baseX - 3} y={baseY + 20} width="2" height="1" fill="#86efac" opacity="0.55" />
+                  <rect x={baseX - 6} y={baseY + 21} width="2" height="1" fill="#cbd5e1" opacity="0.4" />
+                  <rect x={baseX + 15} y={baseY + 18} width="5" height="5" fill={kitOutline} />
+                  <rect x={baseX + 16} y={baseY + 19} width="3" height="3" fill="#f8fafc" />
+                  <rect x={baseX + 17} y={baseY + 20} width="1" height="1" fill="#0f172a" />
+                </g>
+              )}
             </g>
           );
         })}
 
-        {/* Clean football in center circle when no trainees assigned */}
-        {trainees.length === 0 && (
+        {/* Quiet Empty Pitch Match Balls when 0 trainees assigned */}
+        {isQuietPitch && (
           <g>
-            <rect x="177" y="76" width="6" height="2" fill="#052e16" opacity="0.6" />
-            <rect x="178" y="73" width="5" height="5" fill="#f8fafc" />
-            <rect x="179" y="74" width="2" height="2" fill="#0f172a" />
-            <rect x="181" y="76" width="1" height="1" fill="#0f172a" />
+            <rect x="171" y="93" width="6" height="2" fill="#042412" opacity="0.6" />
+            <rect x="171" y="88" width="6" height="6" fill={kitOutline} />
+            <rect x="172" y="89" width="4" height="4" fill="#f8fafc" />
+            <rect x="173" y="90" width="2" height="2" fill="#0f172a" />
+
+            <rect x="186" y="96" width="5" height="2" fill="#042412" opacity="0.55" />
+            <rect x="186" y="92" width="5" height="5" fill={kitOutline} />
+            <rect x="187" y="93" width="3" height="3" fill="#f8fafc" />
+            <rect x="188" y="94" width="1" height="1" fill="#0f172a" />
           </g>
         )}
+
+        {/* ── 8. LIVE TOUCHLINE PIXEL MANAGER (`getManagerAvatarRects`) ── */}
+        <g>
+          {/* Touchline turf shadow */}
+          <rect x="323" y="108" width="18" height="3" fill="#042412" opacity="0.72" />
+          <g transform="translate(318 76)">
+            {managerSprite.rects.map((r, idx) => (
+              <rect
+                key={`tg-mgr-${idx}`}
+                x={r.x}
+                y={r.y}
+                width={r.w}
+                height={1}
+                fill={r.fill}
+              />
+            ))}
+          </g>
+        </g>
       </svg>
 
-      {/* Bottom dark scrim for clean readability */}
+      {/* Bottom dark scrim for clean caption legibility */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#080f18]/92 via-[#080f18]/45 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#060c16]/92 via-[#060c16]/45 to-transparent"
         aria-hidden="true"
       />
 
-      {/* Manager pixel sprite observing on the right touchline */}
-      <div className="pointer-events-none absolute right-2.5 bottom-2 flex items-end gap-1.5">
-        <div className="rounded-md border border-line-strong bg-canvas/80 p-0.5">
-          <PixelManagerAvatar
-            avatar={managerAvatar}
-            clubPrimaryColor={primary}
-            clubSecondaryColor={secondary}
-            size={40}
-            pose="default"
-          />
-        </div>
-      </div>
-
       {/* Compact Top-Left Club Training Tag */}
-      <div className="pointer-events-none absolute left-3 top-2.5 flex items-center gap-1.5">
-        <span className="rounded border border-emerald-400/35 bg-canvas/85 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
+      <div className="pointer-events-none absolute left-2.5 sm:left-3 top-2 flex items-center gap-1.5">
+        <span className="rounded border border-emerald-400/40 bg-canvas/88 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
           {clubName} 훈련장
         </span>
         {trainees.length > 0 && (
-          <span className="hidden sm:inline-flex items-center gap-1 rounded border border-line bg-canvas/85 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-200 whitespace-nowrap">
-            {trainees.map((t) => (t.isPremonition ? `⚡${t.shortName}` : t.shortName)).join(' · ')}
+          <span
+            className={`hidden sm:inline-flex items-center gap-1 rounded border bg-canvas/88 px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap ${
+              hasPremonition
+                ? 'border-cyan-400/45 text-cyan-200'
+                : 'border-line text-slate-200'
+            }`}
+          >
+            {trainees
+              .map((t) => (t.isPremonition ? `⚡${t.shortName}` : t.shortName))
+              .join(' · ')}
           </span>
         )}
       </div>
 
       {/* Bottom-left minimal status caption */}
-      <div className="pointer-events-none absolute left-3 right-16 bottom-2 text-[10px] font-semibold leading-snug text-slate-300">
+      <div className="pointer-events-none absolute left-2.5 sm:left-3 right-16 bottom-1.5 text-[10px] font-semibold leading-snug text-slate-200/90">
         {trainees.length === 0
-          ? '좌측 포메이션 시너지를 보며 원석을 훈련장에 투입하세요'
-          : '좌측 포메이션에서 포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}
+          ? '고요한 훈련장 · 좌측 포메이션 시너지를 보며 원석을 투입하세요'
+          : hasPremonition
+            ? '⚡ 잠재력 꿈틀 발동 중 · 실전 활약으로 최종 각성을 점화하세요'
+            : '좌측 포메이션에서 포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}
       </div>
     </div>
   );

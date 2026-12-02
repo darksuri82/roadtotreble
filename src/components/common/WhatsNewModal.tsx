@@ -11,7 +11,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.1 ~ v11.8.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.2 ~ v11.8.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -46,18 +46,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1182' | 'v1181' | 'v1180' | 'v1172' | 'v1171';
+type WhatsNewTabId = 'v1183' | 'v1182' | 'v1181' | 'v1180' | 'v1172';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1183', label: '로고 · 각성 · 훈련장 마감', badge: '11.8.3' },
   { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
   { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
   { id: 'v1180', label: '전 화면 UI 새 단장', badge: '11.8.0' },
   { id: 'v1172', label: '멀티 2배속 · 전담 마크 · 체력 수정', badge: '11.7.2' },
-  { id: 'v1171', label: '멀티 · 스토리 UX 마감', badge: '11.7.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -112,7 +112,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1182');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1183');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -186,10 +186,65 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep">
+          {activeTab === 'v1183' && (
+            <UpdateSheet
+              version="v11.8.3"
+              isLatest
+              headline="타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈"
+              sections={[
+                {
+                  title: '타이틀 ROAD TO TREBLE 로고 고도화',
+                  body: (
+                    <>
+                      <p>
+                        • 상단 <strong className="text-slate-100">실버 메탈릭 ROAD TO</strong>와 하단 <strong className="text-amber-200">샴페인 골드 TREBLE</strong> 2단 엠블럼 락업, 정교한 입체 음영과 3트레블 픽셀 다이아몬드 디바이더를 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '꿈틀 · 각성 모달 대격상 & 3단계 연결 트랙',
+                  body: (
+                    <>
+                      <p>
+                        • 포텐 각성은 <strong className="text-rose-300">깊은 크림슨-로즈 화염</strong> 톤(버튼·게이지 포함)으로, 잠재력 꿈틀은 <strong className="text-cyan-200">딥 인디고-바이올렛 × 시안 프리즘</strong> 톤으로 전면 통일했습니다.
+                      </p>
+                      <p>
+                        • 3개 사각 박스를 폐지하고 <strong className="text-slate-100">훈련 축적 — 잠재력 꿈틀 — 각성 폭발</strong> 단일 수평 에너지 연결 트랙으로 개편했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '도트 훈련장 1px 디오라마 강화',
+                  body: (
+                    <>
+                      <p>
+                        • Bayer 디더링 하늘·구단 클럽하우스와 깃발·3D 미니 골대·프리킥 마네킹·공 바구니·전술보드 위에 <strong className="text-slate-100">커스텀 도트 감독</strong>과 역동적 훈련 선수를 직접 배치했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-cyan-200">⚡꿈틀</strong> 시 바이올렛-시안 오라·스파크, 0명 시 고요한 저녁 훈련장 분위기와 1px 대비 윤곽선 가드를 지원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실무·거래 팝업 헤더 정돈',
+                  body: (
+                    <>
+                      <p>
+                        • 오프시즌 <strong className="text-slate-100">현금 매각(도착한 현금 러브콜)</strong> 팝업 헤더의 겹치던 배경 도트를 제거하고 깔끔한 다크 네이비 브로드캐스트 헤더로 정돈했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1182' && (
             <UpdateSheet
               version="v11.8.2"
-              isLatest
               headline="팝업 겹침 · 이중 배경 딤 · 1프레임 깜빡임 근본 수정"
               sections={[
                 {
@@ -358,41 +413,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 싱글·스토리·드림 매치에서 하프타임(<strong className="text-slate-100">45&apos;</strong>)·연장(<strong className="text-slate-100">90&apos;/105&apos;</strong>) 전술 변경 시 이미 소모된 체력이 되살아나던 버그를 수정해 이후 구간만 정확히 반영됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1171' && (
-            <UpdateSheet
-              version="v11.7.1"
-              headline="멀티리그 훈련장 즉시 진입 · 모달 & 360px 모바일 마감 · 스토리 7종 도트/트래커 완성"
-              sections={[
-                {
-                  title: '멀티리그 훈련장 즉시 진입 & 모달/결산 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 대시보드 <strong className="text-slate-100">[스쿼드·전술]</strong> 옆에 집중 육성(<strong className="text-slate-100">N/2</strong>) · <strong className="text-cyan-200">⚡꿈틀</strong> 즉시 진입 버튼을 추가해 훈련장 탭으로 바로 이동합니다.
-                      </p>
-                      <p>
-                        • 결산·시상대·맞대결·UCL 프리뷰를 같은 프레임 + <strong className="text-amber-200">도트 트로피</strong>로 통일하고 결산에 <strong className="text-slate-100">이적생(clubStints)</strong> 구분을 표기했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '360px 모바일 마감 & 스토리 7종 도트·트래커',
-                  body: (
-                    <>
-                      <p>
-                        • 멀티리그·1대1 아레나 전 화면의 360px 좁은 폭 줄바꿈·배지 겹침과 단일 스크롤 컨테이너를 전수 정비했습니다.
-                      </p>
-                      <p>
-                        • 스토리 7종 허브·인트로·엔딩 카드 통일, <strong className="text-slate-100">7개 상징 구장 도트 디테일</strong> 보강, 미션 트래커 <strong className="text-slate-100">훈련장·전조·각성</strong> 배지를 추가했습니다.
                       </p>
                     </>
                   ),

@@ -253,7 +253,7 @@ export function PlayerDetailModal({
                   : '';
                 return (
                   <span className="inline-flex items-center gap-1 rounded border border-rose-400/50 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200 whitespace-nowrap">
-                    <Flame className="w-3 h-3 text-orange-400" />
+                    <Flame className="w-3 h-3 text-rose-400" />
                     {seasonTag}포텐 각성 {player.awakening.originalOvr}→{awakenedAfterOvr} (+{player.awakening.ovrGain})
                   </span>
                 );
@@ -541,10 +541,10 @@ export function PlayerDetailModal({
 
           {/* Compact Awakening Readiness Strip (eligible unawakened active players < 88) */}
           {awakeningReadiness && (
-            <div className="rounded-lg border border-orange-400/30 bg-canvas px-3 py-2.5 text-[11px] space-y-2">
+            <div className="rounded-lg border border-rose-500/30 bg-canvas px-3 py-2.5 text-[11px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="hud-title text-xs tabular-nums whitespace-nowrap before:bg-orange-400">
+                  <span className="hud-title hud-title--crimson text-xs tabular-nums whitespace-nowrap">
                     포텐 각성 {awakeningReadiness.expectedGainText}
                   </span>
                   <span className="text-[10px] text-slate-400 whitespace-nowrap">

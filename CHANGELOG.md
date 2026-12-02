@@ -5,6 +5,26 @@
 
 ---
 
+## v11.8.3 — 1-B-1 비주얼 마감 패치 (타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈)
+
+> UI·도트 SVG·직속 CSS 전용 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 1줄도 수정하지 않았으며, 게임 규칙·밸런스·세이브 구조·컴포넌트 props 시그니처는 100% 동일합니다. 롤백 태그 `stable-before-pixel-1b1` 생성 완료.
+
+- **1. 타이틀 `ROAD TO TREBLE` 로고 타이포그래피 고도화 (`TitleScreen.tsx`, `src/index.css`)**:
+  - 단일 평면 백색 텍스트를 **유럽 축구 챔피언십 엠블럼 2단 락업**으로 개편: 상단 쿨 실버 메탈릭 `ROAD TO`(.title-emblem-kicker) + 좌우 얇은 헤어라인·미니 픽셀 다이아몬드, 하단 샴페인 골드·플래티넘 메탈릭 `TREBLE`(.title-emblem-wordmark) + 1~2px 입체 음영(`drop-shadow`) + 하단 3트레블(리그·컵·UCL) 픽셀 다이아몬드 디바이더.
+  - 360px 모바일과 데스크톱 모두 한 화면 비율을 해치지 않고 선명하게 읽히도록 마감.
+- **2. 잠재력 꿈틀 · 포텐 각성 모달 웅장함 대격상 & 3단계 연결 트랙 전면 리디자인 (`AwakeningCelebrationModal.tsx`, `AwakeningPremonitionModal.tsx`, `PlayerDetailModal.tsx`, `src/index.css`)**:
+  - **포텐 각성 크림슨-로즈 팔레트 통일**: 기존 주황/앰버/노란색 톤과 `.btn-primary`를 걷어내고 실제 각성 선수 상세 카드(`.card-awakened-ember`)와 동일한 짙은 크림슨·로즈 레드(`#2a0a14` → `#120911` → `#0d131c`, `#e11d48`/`#f43f5e`)로 전면 통일. 스포트라이트 빔·미세 상승 불티(`.ember-spark-rise`), 크림슨 OVR 도약 강조, 크림슨 세부 능력치 게이지·`+N` 배지, 전용 `.btn-awakening-crimson` `[확인]` 버튼 적용.
+  - **잠재력 꿈틀 프리즘 오라 강화**: 딥 인디고-바이올렛 × 일렉트릭 시안 방사형 프레임(`.modal-awakening-prism`), 수렴하는 빛줄기와 미세 에너지 스파크, OVR 예상 상승폭 프리즘 하이라이트, 전용 `.btn-awakening-prism` `[확인]` 버튼으로 무드 100% 통일.
+  - **3단계 연결 프로그레스 트랙(Connected Evolution Track)**: 뚝뚝 떨어지던 3개 사각 박스를 폐지하고 `훈련 축적 — 잠재력 꿈틀 — 각성 폭발` 3개 노드를 단일 수평 에너지 레일로 직결(꿈틀: 1단계 에메랄드 완료 → 발광 레일 → 2단계 펄스 바이올렛-시안 번개 코어 → 점선 봉인 → 3단계 봉인 불꽃 실루엣 / 각성: 1→2→3단계 크림슨 화염 레일 완전 점화, 360px 한 줄 유지).
+- **3. 도트 훈련장 1px 디오라마 집중 강화 (`TrainingGroundTab.tsx` `PixelTrainingGroundBanner`)**:
+  - `viewBox="0 0 360 132"` 네이티브 1px 격자(`shapeRendering="crispEdges"`)로 확장: 4×4 Bayer 디더링 하늘·초승달, 원경 측백 능선·소나무 숲, 유저 구단 컬러 반영 2층 클럽하우스·창문·구단 깃발, 격자 조명탑, 잔디 깎임 스트라이프, 3D 미니 골대·민첩성 사다리·드릴 콘·프리킥 마네킹·축구공 바구니·전술 화이트보드 배치.
+  - 유저 커스텀 도트 감독(`getManagerAvatarRects`)을 우측 터치라인에 직접 통합하고, 배치된 육성 선수 1~2명의 역동적 슈팅·스프린트 포즈(`⚡꿈틀` 시 발밑·주변 바이올렛-시안 픽셀 오라 + 스파크, 0명 시 고요한 저녁 빈 훈련장) 및 밝은/어두운 구단 컬러 대비 1px 윤곽선 가드 적용.
+- **4. 거래·실무 팝업 헤더의 불필요한 배경 도트 제거 (`OffseasonPlayerSaleModal.tsx`)**:
+  - 오프시즌 **`현금 매각(우리 팀 선수 매물 등록 · 도착한 현금 러브콜)`** 모달 상단의 `PixelTransferDeskHeaderSvg`(빌딩·차트 도트 배경)를 제거하고, 좌측 얇은 포인트 바 + 선명한 제목 + 깔끔한 `€XM` 배지·닫기 버튼의 다크 네이비 브로드캐스트 헤더(`.modal-header`)로 정돈. 타 이적·오프시즌·스쿼드 실무 모달 전수 점검 완료.
+- **5. 문서·팝업 동기화**: `patchNotes.ts` `v11.8.3`, `WhatsNewModal` 최근 5개 롤링(`v11.7.2 ~ v11.8.3`, `v1171` 정리), `PROJECT_HANDOFF.md` 갱신.
+
+---
+
 ## v11.8.2 — 전역 단일 모달 게이트 (동시 팝업 겹침 · 이중 딤 · 1프레임 깜빡임 근본 수정)
 
 - **1. 전역 '단일 모달 게이트(Single Active Modal Gate)' 구축 (`src/engine/blockingModalGate.ts`, `GameContext.tsx`, `App.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `SeasonSummary.tsx`)**:

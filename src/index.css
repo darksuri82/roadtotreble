@@ -560,18 +560,88 @@ textarea {
 
   .card-awakened-ember {
     animation: awakenedEmberGlow 3.2s ease-in-out infinite;
-    background: linear-gradient(155deg, #251013 0%, #141016 52%, #22110e 100%);
-    border: 1.5px solid rgba(239, 68, 68, 0.82);
+    background: linear-gradient(155deg, #270c15 0%, #130b12 52%, #220b12 100%);
+    border: 1.5px solid rgba(244, 63, 94, 0.82);
   }
 
-  /* v10.3.4 Awakening Celebration Hero Stage: Molten Crimson-Ember Climax */
+  /* Awakening Celebration Hero Stage: Deep Crimson-Rose Climax */
   .card-awakened-hero {
-    animation: awakenedHeroPulse 2.3s ease-in-out infinite;
+    animation: awakenedHeroPulse 2.5s ease-in-out infinite;
     background:
-      radial-gradient(circle at 82% 24%, rgba(251, 146, 60, 0.24) 0%, transparent 52%),
-      radial-gradient(circle at 18% 82%, rgba(225, 29, 72, 0.26) 0%, transparent 56%),
-      linear-gradient(145deg, #2d0d16 0%, #140a10 48%, #2a120a 100%);
-    border: 1.5px solid rgba(251, 113, 133, 0.92);
+      radial-gradient(circle at 82% 24%, rgba(244, 63, 94, 0.22) 0%, transparent 52%),
+      radial-gradient(circle at 18% 82%, rgba(190, 18, 60, 0.26) 0%, transparent 56%),
+      linear-gradient(145deg, #2a0a14 0%, #120911 50%, #1d0912 100%);
+    border: 1.5px solid rgba(244, 63, 94, 0.88);
+  }
+
+  /* Deep Crimson Awakening Modal Frame */
+  .modal-awakening-crimson {
+    background:
+      radial-gradient(ellipse 92% 40% at 50% 0%, rgba(159, 18, 57, 0.28) 0%, rgba(18, 9, 17, 0.96) 54%, #0d131c 100%);
+    border: 1.5px solid rgba(244, 63, 94, 0.62);
+    box-shadow:
+      inset 0 1.5px 0 rgba(253, 164, 175, 0.52),
+      0 0 38px -12px rgba(225, 29, 72, 0.36),
+      0 28px 72px -16px rgba(0, 0, 0, 0.86),
+      0 10px 28px rgba(0, 0, 0, 0.58);
+  }
+
+  /* Deep Indigo-Violet x Electric Cyan Premonition Modal Frame */
+  .modal-awakening-prism {
+    background:
+      radial-gradient(ellipse 92% 40% at 50% 0%, rgba(76, 29, 149, 0.32) 0%, rgba(14, 17, 36, 0.96) 54%, #0d131c 100%);
+    border: 1.5px solid rgba(139, 92, 246, 0.58);
+    box-shadow:
+      inset 0 1.5px 0 rgba(165, 243, 252, 0.4),
+      0 0 36px -12px rgba(109, 40, 217, 0.38),
+      0 28px 72px -16px rgba(0, 0, 0, 0.86),
+      0 10px 28px rgba(0, 0, 0, 0.58);
+  }
+
+  .btn-awakening-crimson {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(251, 113, 133, 0.58);
+    background: linear-gradient(180deg, #e11d48 0%, #be123c 55%, #9f1239 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(254, 205, 211, 0.34),
+      0 4px 16px -4px rgba(225, 29, 72, 0.48);
+    color: #fff1f2;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .btn-awakening-crimson:hover:not(:disabled) {
+    border-color: rgba(253, 164, 175, 0.78);
+    background: linear-gradient(180deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
+    color: #ffffff;
+  }
+
+  .btn-awakening-prism {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(103, 232, 249, 0.48);
+    background: linear-gradient(135deg, #6d28d9 0%, #4338ca 52%, #0e7490 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(207, 250, 254, 0.3),
+      0 4px 16px -4px rgba(109, 40, 217, 0.48);
+    color: #ecfeff;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .btn-awakening-prism:hover:not(:disabled) {
+    border-color: rgba(165, 243, 252, 0.72);
+    background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 52%, #0891b2 100%);
+    color: #ffffff;
   }
 
   /* v10.3.1 Potential Stirring (Premonition): Electric Violet-Cyan Prism Aura */
@@ -582,40 +652,72 @@ textarea {
   }
 }
 
-/* v9.0 Permanent Potential Awakening: refined Crimson Ember border (no noisy particles) */
+/* v9.0 Permanent Potential Awakening: refined Crimson-Rose Ember border */
 @keyframes awakenedEmberGlow {
   0%, 100% {
     box-shadow:
-      0 0 0 1px rgba(239, 68, 68, 0.52),
-      0 0 14px -3px rgba(220, 38, 38, 0.36),
-      inset 0 0 10px -5px rgba(248, 113, 113, 0.22);
+      0 0 0 1px rgba(225, 29, 72, 0.52),
+      0 0 14px -3px rgba(225, 29, 72, 0.36),
+      inset 0 0 10px -5px rgba(251, 113, 133, 0.22);
   }
   50% {
     box-shadow:
-      0 0 0 1.25px rgba(249, 115, 22, 0.72),
-      0 0 18px -2px rgba(220, 38, 38, 0.52),
-      inset 0 0 12px -4px rgba(251, 146, 60, 0.28);
+      0 0 0 1.25px rgba(244, 63, 94, 0.74),
+      0 0 18px -2px rgba(225, 29, 72, 0.54),
+      inset 0 0 12px -4px rgba(253, 164, 175, 0.28);
   }
 }
 
-/* v10.3.4 Awakening Celebration Modal Hero: rich molten crimson <-> amber-orange furnace pulse */
+/* Awakening Celebration Hero: refined crimson-rose flame pulse */
 @keyframes awakenedHeroPulse {
   0%, 100% {
-    border-color: rgba(251, 113, 133, 0.92);
+    border-color: rgba(244, 63, 94, 0.85);
     box-shadow:
-      0 0 0 1px rgba(244, 63, 94, 0.72),
-      0 0 24px -2px rgba(225, 29, 72, 0.65),
-      0 0 38px -6px rgba(249, 115, 22, 0.44),
-      inset 0 0 22px -6px rgba(251, 113, 133, 0.34);
+      0 0 0 1px rgba(225, 29, 72, 0.65),
+      0 0 22px -4px rgba(225, 29, 72, 0.52),
+      inset 0 0 20px -6px rgba(251, 113, 133, 0.28);
   }
   50% {
-    border-color: rgba(251, 146, 60, 0.98);
+    border-color: rgba(253, 164, 175, 0.92);
     box-shadow:
-      0 0 0 1.5px rgba(251, 146, 60, 0.85),
-      0 0 32px -1px rgba(239, 68, 68, 0.78),
-      0 0 46px -4px rgba(251, 191, 36, 0.48),
-      inset 0 0 28px -5px rgba(251, 146, 60, 0.42);
+      0 0 0 1.5px rgba(244, 63, 94, 0.82),
+      0 0 28px -3px rgba(244, 63, 94, 0.68),
+      inset 0 0 24px -5px rgba(253, 164, 175, 0.34);
   }
+}
+
+@keyframes awakeningNodeHaloPrism {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px rgba(139, 92, 246, 0.24),
+      0 0 14px rgba(34, 211, 238, 0.42);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(34, 211, 238, 0.26),
+      0 0 20px rgba(167, 139, 250, 0.62);
+  }
+}
+
+@keyframes awakeningNodeHaloCrimson {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px rgba(225, 29, 72, 0.28),
+      0 0 16px rgba(244, 63, 94, 0.48);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(251, 113, 133, 0.3),
+      0 0 24px rgba(225, 29, 72, 0.72);
+  }
+}
+
+.awakening-node-pulse-prism {
+  animation: awakeningNodeHaloPrism 2.3s ease-in-out infinite;
+}
+
+.awakening-node-pulse-crimson {
+  animation: awakeningNodeHaloCrimson 2.2s ease-in-out infinite;
 }
 
 @keyframes emberSparkRise {
@@ -805,10 +907,30 @@ textarea {
     animation: heroSpotlightBreath 5.6s ease-in-out infinite;
   }
 
+  .title-emblem-kicker {
+    background: linear-gradient(180deg, #f8fafc 0%, #dbe4f0 56%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(4, 8, 16, 0.94));
+  }
+
   .title-emblem-wordmark {
+    background: linear-gradient(
+      180deg,
+      #fffef8 0%,
+      #f8ecc8 30%,
+      #e2be71 62%,
+      #c6963a 88%,
+      #f3dfb1 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
     filter:
-      drop-shadow(0 2px 0 rgba(4, 10, 18, 0.92))
-      drop-shadow(0 6px 18px rgba(16, 185, 129, 0.16));
+      drop-shadow(0 2px 0 rgba(4, 8, 16, 0.96))
+      drop-shadow(0 4px 0 rgba(4, 8, 16, 0.48))
+      drop-shadow(0 10px 22px rgba(212, 168, 67, 0.16));
   }
 }
 
@@ -818,6 +940,8 @@ textarea {
   .hero-pixel-twinkle-slow,
   .hero-spotlight-breath,
   .ember-spark-rise,
+  .awakening-node-pulse-prism,
+  .awakening-node-pulse-crimson,
   .pixel-float,
   .pixel-float-delayed,
   .pixel-float-slow,

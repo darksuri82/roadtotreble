@@ -47,72 +47,6 @@ interface OffseasonPlayerSaleModalProps {
 
 type ModalPhase = 'table' | 'waiting' | 'offers';
 
-/** Clean, crisp 1px pixel art Transfer Desk banner matching SeasonBridgeStoryModal quality */
-function PixelTransferDeskHeaderSvg({
-  primary,
-  secondary,
-}: {
-  primary: string;
-  secondary: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 360 72"
-      preserveAspectRatio="xMidYMid slice"
-      shapeRendering="crispEdges"
-      className="pixel-crisp h-full w-full"
-      aria-hidden="true"
-    >
-      {/* Layered architectural dark slate office backdrop */}
-      <rect x={0} y={0} width={360} height={24} fill="#080e1a" />
-      <rect x={0} y={24} width={360} height={26} fill="#0d1729" />
-      <rect x={0} y={50} width={360} height={22} fill="#09101c" />
-      {/* Subtle 1px ordered dither transition */}
-      {Array.from({ length: 90 }, (_, i) => (
-        <g key={`dt-${i}`}>
-          <rect x={i * 4} y={23} width={2} height={1} fill="#0d1729" />
-          <rect x={i * 4 + 2} y={24} width={2} height={1} fill="#080e1a" />
-        </g>
-      ))}
-      {/* Panoramic evening glass windows showing distant stadium lights */}
-      {[18, 92, 166, 240, 314].map((wx, idx) => (
-        <g key={`win-${wx}`}>
-          <rect x={wx} y={10} width={54} height={34} fill="#0b1526" />
-          <rect x={wx} y={10} width={54} height={1} fill="#1e293b" />
-          <rect x={wx} y={43} width={54} height={1} fill="#1e293b" />
-          <rect x={wx} y={10} width={1} height={34} fill="#1e293b" />
-          <rect x={wx + 53} y={10} width={1} height={34} fill="#1e293b" />
-          {/* Distant skyline silhouette */}
-          <rect x={wx + 4} y={28 + (idx % 2) * 3} width={12} height={15 - (idx % 2) * 3} fill="#111f36" />
-          <rect x={wx + 20} y={24 + ((idx + 1) % 2) * 4} width={16} height={19 - ((idx + 1) % 2) * 4} fill="#14243e" />
-          <rect x={wx + 40} y={30} width={10} height={13} fill="#0f1c30" />
-          {/* Warm window glow dots */}
-          <rect x={wx + 8} y={33} width={2} height={2} fill="#fde047" opacity={0.45} />
-          <rect x={wx + 25} y={30} width={2} height={2} fill="#38bdf8" opacity={0.45} />
-          <rect x={wx + 31} y={34} width={2} height={2} fill="#fef08a" opacity={0.35} />
-        </g>
-      ))}
-      {/* Club accent fascia trim */}
-      <rect x={0} y={48} width={360} height={2} fill={primary} opacity={0.75} />
-      <rect x={0} y={50} width={360} height={1} fill={secondary} opacity={0.45} />
-      {/* Transfer Ticker Board (right side) */}
-      <rect x={246} y={14} width={96} height={26} fill="#070d17" />
-      <rect x={246} y={14} width={96} height={1} fill="#10b981" opacity={0.8} />
-      <rect x={246} y={39} width={96} height={1} fill="#1e293b" />
-      <rect x={252} y={20} width={26} height={2} fill="#34d399" opacity={0.85} />
-      <rect x={284} y={20} width={18} height={2} fill="#fbbf24" opacity={0.8} />
-      <rect x={252} y={26} width={38} height={2} fill="#38bdf8" opacity={0.65} />
-      <rect x={296} y={26} width={22} height={2} fill="#94a3b8" opacity={0.5} />
-      <rect x={252} y={32} width={20} height={2} fill="#34d399" opacity={0.65} />
-      <rect x={278} y={32} width={32} height={2} fill="#e2e8f0" opacity={0.45} />
-      {/* Subtle overhead ambient beam */}
-      <g shapeRendering="auto">
-        <polygon points="110,0 250,0 296,72 64,72" fill="#10b981" opacity={0.045} />
-      </g>
-    </svg>
-  );
-}
-
 export function OffseasonPlayerSaleModal({
   open,
   onClose,
@@ -287,43 +221,35 @@ export function OffseasonPlayerSaleModal({
       aria-modal="true"
       aria-label="오프시즌 선수 매물 등록 및 현금 매각"
     >
-      <div className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border">
-        {/* Clean Pixel Transfer Desk Header Banner */}
-        <div className="relative h-[86px] sm:h-[96px] shrink-0 overflow-hidden border-b border-line bg-canvas">
-          <PixelTransferDeskHeaderSvg
-            primary={userClub.primaryColor || '#10b981'}
-            secondary={userClub.secondaryColor || '#f8fafc'}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
-          />
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-4 sm:px-5 pb-3">
-            <div className="min-w-0">
-              <div className="hud-eyebrow mb-0.5 pl-2.5 text-slate-300">현금 매각</div>
-              <h2 className="modal-title truncate">
-                {phase === 'table'
-                  ? '우리 팀 선수 매물 등록'
-                  : phase === 'waiting'
-                    ? `${activePlayer?.name ?? ''} 매물 시장 반응 확인 중`
-                    : `${activePlayer?.name ?? ''} 도착한 현금 러브콜`}
-              </h2>
+      <div className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden">
+        {/* Clean Dark Navy Broadcast Header */}
+        <div className="modal-header shrink-0 bg-panel sm:px-5">
+          <div className="min-w-0">
+            <div className="hud-eyebrow mb-0.5 pl-2.5 text-slate-400 truncate">
+              {userClub.name} · 현금 매각
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-canvas/85 px-2 py-1 text-xs font-black text-emerald-300 tabular-nums whitespace-nowrap">
-                <Coins className="w-3.5 h-3.5 text-emerald-400" />
-                €{cashM}M
-              </span>
-              <button
-                type="button"
-                disabled={phase === 'waiting'}
-                onClick={onClose}
-                aria-label="닫기"
-                className="modal-close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <h2 className="modal-title truncate">
+              {phase === 'table'
+                ? '우리 팀 선수 매물 등록'
+                : phase === 'waiting'
+                  ? `${activePlayer?.name ?? ''} 매물 시장 반응 확인 중`
+                  : `${activePlayer?.name ?? ''} 도착한 현금 러브콜`}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-black text-emerald-300 tabular-nums whitespace-nowrap">
+              <Coins className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              €{cashM}M
+            </span>
+            <button
+              type="button"
+              disabled={phase === 'waiting'}
+              onClick={onClose}
+              aria-label="닫기"
+              className="modal-close"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 

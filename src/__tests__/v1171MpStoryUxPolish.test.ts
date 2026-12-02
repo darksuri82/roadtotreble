@@ -179,7 +179,8 @@ describe('v11.7.1 Phase 4 — Multiplayer League & Story Mode UX / Pixel / Modal
     expect(WHATS_NEW_TAB_COUNT).toBe(WHATS_NEW_MAX_UPDATES);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
 
+    const latestTabId = `v${CURRENT_APP_VERSION.replace(/^v/, '').replace(/\./g, '')}`;
     expect(whatsNewSrc).not.toContain("activeTab === 'v1160'");
-    expect(whatsNewSrc).toContain("activeTab === 'v1171'");
+    expect(whatsNewSrc).toContain(`activeTab === '${latestTabId}'`);
   });
 });
