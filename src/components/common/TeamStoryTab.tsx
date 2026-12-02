@@ -35,7 +35,7 @@ export function TeamIntroBanner({
         compact ? 'px-3 py-2.5 text-[11px]' : 'px-4 py-3 text-xs sm:text-[13px]'
       } text-slate-200 leading-relaxed break-keep ${className}`}
     >
-      <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+      <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
       <p className="min-w-0 flex-1">{intro}</p>
     </div>
   );
@@ -104,9 +104,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
       };
     case 'best_match':
       return {
-        icon: <Sparkles className="h-3.5 w-3.5 text-slate-200" />,
-        badgeCls: 'border-slate-400/40 bg-slate-400/15 text-slate-200',
-        dotCls: 'bg-slate-200',
+        icon: <Sparkles className="h-3.5 w-3.5 text-cyan-300" />,
+        badgeCls: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
+        dotCls: 'bg-cyan-400',
       };
     case 'epilogue':
       return {
@@ -118,9 +118,9 @@ function getHighlightStyle(kind: TeamStoryHighlightKind): {
     case 'ace':
     default:
       return {
-        icon: <Award className="h-3.5 w-3.5 text-amber-300" />,
-        badgeCls: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
-        dotCls: 'bg-amber-400',
+        icon: <Award className="h-3.5 w-3.5 text-violet-300" />,
+        badgeCls: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
+        dotCls: 'bg-violet-400',
       };
   }
 }

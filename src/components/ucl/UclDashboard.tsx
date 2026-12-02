@@ -2479,14 +2479,14 @@ export function UclDashboard() {
 
       {/* TAB 2: FULL 36-TEAM SWISS TABLE */}
       {tab === 'standings' && (
-        <div className="rounded-lg border border-line bg-panel p-3.5 sm:p-4 space-y-3">
+        <div className="rounded-lg border border-sky-500/30 bg-ucl p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="hud-title hud-title--gold text-sm tabular-nums">
+            <h2 className="hud-title hud-title--sky text-sm tabular-nums">
               UCL 리그페이즈 순위 ({ucl.leaguePhaseRound} / 8R)
             </h2>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-              <span className="whitespace-nowrap border-l-2 border-l-white/80 pl-1.5 font-semibold text-slate-100">1~8위: 16강 직행</span>
-              <span className="whitespace-nowrap border-l-2 border-l-slate-600 pl-1.5 font-semibold text-slate-400">9~24위: 16강 PO</span>
+              <span className="whitespace-nowrap border-l-2 border-l-emerald-400 pl-1.5 font-semibold text-emerald-400">1~8위: 16강 직행</span>
+              <span className="whitespace-nowrap border-l-2 border-l-amber-400 pl-1.5 font-semibold text-amber-400">9~24위: 16강 PO</span>
               <span className="whitespace-nowrap border-l-2 border-l-rose-500/70 pl-1.5 font-semibold text-rose-400">25~36위: 탈락</span>
             </div>
           </div>
@@ -2512,9 +2512,9 @@ export function UclDashboard() {
                   const entry = teamEntryById[row.teamId];
                   const zoneBorder =
                     rank <= 8
-                      ? 'border-l-2 border-l-white/80'
+                      ? 'border-l-2 border-l-emerald-400'
                       : rank <= 24
-                        ? 'border-l-2 border-l-slate-600'
+                        ? 'border-l-2 border-l-amber-400'
                         : 'border-l-2 border-l-rose-500/70';
 
                   return (
@@ -2526,13 +2526,13 @@ export function UclDashboard() {
                       }}
                       className={`${zoneBorder} cursor-pointer transition-colors duration-150 ${
                         row.isUser
-                          ? 'bg-slate-400/12 font-bold text-white hover:bg-slate-400/16'
+                          ? 'bg-emerald-500/15 font-bold text-white hover:bg-emerald-500/22'
                           : 'hover:bg-hover/50 text-slate-300'
                       }`}
                     >
                       <td
                         className={`py-1 sm:py-2 px-1.5 sm:px-2 font-mono font-bold ${
-                          rank <= 8 ? 'text-white' : rank <= 24 ? 'text-slate-400' : 'text-rose-400'
+                          rank <= 8 ? 'text-emerald-400' : rank <= 24 ? 'text-amber-300' : 'text-rose-400'
                         }`}
                       >
                         {rank}
@@ -2543,7 +2543,7 @@ export function UclDashboard() {
                             className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: row.primaryColor }}
                           />
-                          <span className="truncate max-w-[125px] sm:max-w-none">
+                          <span className="truncate max-w-[125px] sm:max-w-none hover:text-sky-300">
                             {row.teamName}
                           </span>
                         </div>
@@ -2621,7 +2621,7 @@ export function UclDashboard() {
                       key={`${col.title}-${st.teamId}-${st.playerId}`}
                       className={`flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left ${
                         st.isUserTeam
-                          ? 'bg-slate-400/10 font-bold text-white'
+                          ? 'bg-emerald-500/15 font-bold text-emerald-200'
                           : 'text-slate-300'
                       }`}
                     >
@@ -2649,7 +2649,7 @@ export function UclDashboard() {
                           {st.teamShortName}
                         </span>
                       </div>
-                      <span className="font-mono font-black text-white shrink-0 whitespace-nowrap">
+                      <span className="font-mono font-black text-amber-300 shrink-0 whitespace-nowrap">
                         {col.metric(st)}
                       </span>
                     </div>
@@ -2690,7 +2690,7 @@ export function UclDashboard() {
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="hud-title hud-title--mono text-[11px]">
+                    <span className="hud-title hud-title--sky text-[11px]">
                       포메이션 &amp; 기본 전술
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -2706,7 +2706,7 @@ export function UclDashboard() {
                         type="button"
                         disabled={uclEditLocked}
                         onClick={autoOptimizeLineup}
-                        className="btn-ghost min-h-7 rounded-md px-2 py-0.5 text-[10.5px]"
+                        className="btn-ghost min-h-7 rounded-md border-emerald-500/45 px-2 py-0.5 text-[10.5px] text-emerald-300 hover:bg-emerald-500/10"
                       >
                         자동 최적 배치
                       </button>
@@ -2722,7 +2722,7 @@ export function UclDashboard() {
                         onClick={() => changeFormation(f.id)}
                         className={`min-h-8 rounded-md border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold tabular-nums cursor-pointer disabled:cursor-not-allowed truncate transition-colors duration-150 ${
                           state.formation === f.id
-                            ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
+                            ? 'border-sky-400/55 bg-sky-500/15 text-white'
                             : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
                         }`}
                       >
@@ -2814,13 +2814,13 @@ export function UclDashboard() {
                         squadRightTab === 'training'
                           ? premonitionCount > 0
                             ? 'border-violet-400 text-cyan-100'
-                            : 'border-emerald-500 text-white'
+                            : 'border-teal-400 text-teal-100'
                           : 'border-transparent text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       <Dumbbell
                         className={`w-3.5 h-3.5 ${
-                          premonitionCount > 0 ? 'text-cyan-300' : 'text-slate-400'
+                          premonitionCount > 0 ? 'text-cyan-300' : 'text-teal-300'
                         }`}
                       />
                       훈련장
@@ -2828,7 +2828,7 @@ export function UclDashboard() {
                         className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
                           premonitionCount > 0
                             ? 'bg-gradient-to-r from-violet-500 to-cyan-400 text-white'
-                            : 'bg-slate-400/14 text-slate-300'
+                            : 'bg-teal-500/20 text-teal-200'
                         }`}
                       >
                         {premonitionCount > 0
@@ -2841,11 +2841,11 @@ export function UclDashboard() {
                       onClick={() => setSquadRightTab('stats')}
                       className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                         squadRightTab === 'stats'
-                          ? 'border-emerald-500 text-white'
+                          ? 'border-sky-400 text-white'
                           : 'border-transparent text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <ListOrdered className="w-3.5 h-3.5 text-slate-400" />
+                      <ListOrdered className="w-3.5 h-3.5 text-sky-400" />
                       목록 / 기록
                       <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
                         ({squadPlayers.length})
@@ -2930,7 +2930,7 @@ export function UclDashboard() {
                               <span
                                 className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
                                   isStarter
-                                    ? 'bg-slate-400/16 text-slate-100'
+                                    ? 'bg-sky-500/20 text-sky-300'
                                     : 'bg-slate-400/7 text-slate-500'
                                 }`}
                               >
@@ -2955,7 +2955,7 @@ export function UclDashboard() {
                                     </span>
                                   )}
                                   {adaptRem > 0 && (
-                                    <span className="hud-chip px-1 text-[9px]">
+                                    <span className="hud-chip border-sky-400/35 bg-sky-500/15 px-1 text-[9px] text-sky-200">
                                       적응 {adaptRem}G
                                     </span>
                                   )}
@@ -2969,9 +2969,9 @@ export function UclDashboard() {
                                       onClick={() => toggleFocusedDevelopmentPlayer(p.id)}
                                       className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 ${
                                         isFocused
-                                          ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15 cursor-pointer'
+                                          ? 'border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 cursor-pointer'
                                           : focusedIds.length < MAX_FOCUSED_DEVELOPMENT_PLAYERS
-                                            ? 'border-line-strong text-slate-400 hover:bg-hover hover:text-teal-200 cursor-pointer'
+                                            ? 'border-line-strong text-slate-400 hover:border-teal-400/50 hover:bg-hover hover:text-teal-200 cursor-pointer'
                                             : 'border-line text-slate-600 cursor-not-allowed'
                                       }`}
                                       title={
@@ -3056,7 +3056,7 @@ export function UclDashboard() {
                             <div className="text-right text-[11px] text-slate-300 shrink-0">
                               <div>
                                 {st?.appearances ?? 0}경기 ·{' '}
-                                <strong className="text-white">
+                                <strong className="text-amber-300">
                                   {st?.goals ?? 0}G {st?.assists ?? 0}A
                                 </strong>
                               </div>

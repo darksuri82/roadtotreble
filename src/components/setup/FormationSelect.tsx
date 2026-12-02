@@ -62,8 +62,8 @@ export function FormationSelect() {
         <div className="flex flex-wrap items-center gap-2">
           <ActiveProfileChip />
           {activeTrait && (
-            <div className="rounded-lg border border-line bg-panel px-3 py-1.5 text-xs">
-              <div className="flex items-center gap-1.5 font-extrabold text-slate-200 whitespace-nowrap">
+            <div className="rounded-lg border border-amber-400/40 bg-amber-500/[0.07] px-3 py-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-extrabold text-amber-300 whitespace-nowrap">
                 {activeTrait.name}
               </div>
             </div>
@@ -98,7 +98,7 @@ export function FormationSelect() {
                   onClick={() =>
                     setDraftLeaguePool(LEAGUE_POOL_OPTIONS.map((l) => l.id))
                   }
-                  className="min-h-[28px] text-[11px] font-bold text-slate-300 underline-offset-2 hover:text-white hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[28px] text-[11px] font-bold text-emerald-400 underline-offset-2 hover:text-emerald-300 hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   전체 선택
                 </button>
@@ -198,7 +198,7 @@ export function FormationSelect() {
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         {isManagerSynergy && (
-                          <span className="hud-chip">
+                          <span className="hud-chip border-amber-400/40 bg-amber-400/15 text-amber-300">
                             감독 추천
                           </span>
                         )}
@@ -257,7 +257,7 @@ export function FormationSelect() {
                               ? '3-5-2 DM'
                               : fmt.id}
                         </span>
-                        <span className="ml-1.5 text-[10px] font-semibold text-slate-400">
+                        <span className="ml-1.5 text-[10px] font-semibold text-emerald-300">
                           {fmt.shortTag}
                         </span>
                       </div>
@@ -269,7 +269,7 @@ export function FormationSelect() {
                     </div>
 
                     {/* Mini Pitch */}
-                    <div className="pitch-surface relative my-2.5 aspect-[4/3.8] w-full overflow-hidden rounded-md border border-line">
+                    <div className="pitch-surface relative my-2.5 aspect-[4/3.8] w-full overflow-hidden rounded-md border border-emerald-500/20">
                       <svg
                         viewBox="0 0 100 100"
                         className="h-full w-full"
