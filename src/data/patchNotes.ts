@@ -12,14 +12,48 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.7.0';
+export const CURRENT_APP_VERSION = 'v11.7.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.7.1',
+    codename: '멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '멀티리그 대시보드 훈련장 즉시 진입 배지(`N/2` · `⚡꿈틀`)와 다크 슬레이트 모달·도트 트로피 톤 통일, 결산 이적생(`clubStints`) 스탯 표시 마감, 멀티리그·1대1 아레나 360px 모바일 레이아웃 및 단일 스크롤 정비를 완료했습니다. 스토리 모드 7종 시나리오 역시 다크 슬레이트 UI 통일, 7개 상징 구장 도트 지붕 디테일 보강, 미션 트래커 훈련장/각성 현황 배지로 완성도를 높였습니다.',
+    sections: [
+      {
+        category:
+          '1. 멀티리그 대시보드 훈련장 즉시 진입 · 다크 슬레이트 모달 & 결산 정합화 (`MpLeagueDashboard.tsx`, `MpLeagueSquadEditor.tsx`, `MpLeagueSeasonSummary.tsx`, `MpLeagueFinalBoard.tsx`, `MpLeaguePodiumPopup.tsx`, `MpLeagueDuelResultPopup.tsx`, `MpUclMatchPreviewModal.tsx`)',
+        items: [
+          '**대시보드 훈련장/전조 즉시 진입 버튼**: `[스쿼드·전술]` 버튼 옆에 집중 육성 현황(`N/2`)과 `⚡꿈틀` 보유 배지를 표시하고, 클릭 시 스쿼드 모달이 훈련장 탭(`initialTab="training"`)으로 즉시 열리도록 연결했습니다.',
+          '**다크 슬레이트 모달·도트 트로피 통일 & 결산 `이적생` 표시**: 멀티 결산·최종 보드·시상대·맞대결 결과·UCL 프리뷰·개막 동의 팝업의 과도한 네온 그라디언트를 다크 슬레이트(`#0b1018` / `#0e141d`) 프레임으로 통일하고, 리그별 `PixelTrophySvg` 및 POTY 도트 트로피를 일관 적용했습니다. 결산 스쿼드 테이블에 `이적생`·이전 구단 구분을 표기하고 선수 상세 모달에 실제 `clubStints` 통계를 연동했습니다.',
+        ],
+      },
+      {
+        category:
+          '2. 멀티리그 · 1대1 아레나 360px 모바일 레이아웃 & 단일 스크롤 마감 (`MpLeagueSquadEditor.tsx`, `MpLeagueTransferModal.tsx`, `MpLeagueSnakeDraft.tsx`, `MpLeagueH2HView.tsx`, `MultiplayerLobby.tsx`, `MultiplayerArena.tsx`)',
+        items: [
+          '**360px 가로 넘침·겹침 방지**: 전술실 헤더·`[피치·전술 ↔ 훈련장]` 서브탭·이적시장 상대 피치 `🔒 판매불가` 배지·리스트 행·대시보드 모바일 섹션 탭·드래프트·1대1 로비/아레나의 줄바꿈(`flex-wrap`/`min-w-0`/`truncate`)을 전수 보강했습니다.',
+          '**단일 `.modal-scroll` 컨테이너 일관 적용**: 멀티리그 주요 팝업 전체가 단일 스크롤 본문(`flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y`)을 유지해 모바일 터치 중첩 스크롤을 차단했습니다.',
+        ],
+      },
+      {
+        category:
+          '3. 스토리 모드 7종 도트 씬 · 미션 트래커 · 다크 슬레이트 마감 (`StoryModeHub.tsx`, `StoryIntroModal.tsx`, `StorySetupScreen.tsx`, `StoryChecklistTracker.tsx`, `StorySummaryCard.tsx`, `StoryPixelSceneSvg.tsx`)',
+        items: [
+          '**7종 시나리오 UI 통일 & 7개 구장 도트 크롬 강화**: 스토리 허브·인트로 모달·개막 설정·엔딩 요약 카드를 다크 슬레이트 톤과 360px 안전 레이아웃으로 정비하고, `StoryPixelSceneSvg`에 7개 상징 구장 고유 픽셀 지붕/파사드 디테일(`pixel-crisp` + `crispEdges`)을 반영했습니다.',
+          '**미션 트래커 훈련장/각성 연동 배지**: `StoryChecklistTracker` 헤더에 집중 육성 수(`N/2`), `⚡꿈틀` 전조 수, 각성 완료 수를 간결한 아이콘·수치 배지로 표시해 진행도를 한눈에 파악할 수 있습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.7.0',
     codename: '멀티리그 핵심 코어 시스템 포팅 (훈련장 2슬롯 · ⚡꿈틀 · 적응기 · clubStints · NFS UI)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '싱글 커리어의 핵심 코어 시스템 4종을 2~4인 공유 멀티리그에 완전 포팅했습니다. 이제 멀티리그에서도 스쿼드 모달 내 전용 훈련장(2슬롯 집중 육성 · ⚡꿈틀 전조 · 결정적 활약 영구 각성)을 활용할 수 있으며, 신규 영입 적응기(리그 3경기 / UCL 2경기), 구단별 clubStints 스탯 분리, 이적시장 핵심 에이스 🔒 판매 불가(NFS) UI 잠금이 방장·게스트 전원에게 실시간 동기화됩니다.',
     sections: [

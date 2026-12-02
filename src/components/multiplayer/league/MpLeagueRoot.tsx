@@ -720,6 +720,7 @@ export function MpLeagueRoot({
           <MpLeaguePodiumPopup
             rows={live.final.rows}
             humans={live.humans}
+            leagueId={live.leagueId}
             onClose={() => setPodiumOpen(false)}
           />
         )}
@@ -728,6 +729,7 @@ export function MpLeagueRoot({
             rows={live.final.rows}
             humans={live.humans}
             myClubId={myClubId}
+            leagueId={live.leagueId}
             onClose={() => setPodiumOpen(false)}
           />
         )}

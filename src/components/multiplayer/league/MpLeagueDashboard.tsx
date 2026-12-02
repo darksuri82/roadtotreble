@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Dumbbell,
   FastForward,
   Loader2,
   LogOut,
@@ -21,6 +22,7 @@ import {
   evaluateManagerFitDetail,
   MANAGER_TRAITS,
 } from '../../../data/managerTraits';
+import { MAX_FOCUSED_DEVELOPMENT_PLAYERS } from '../../../engine/awakeningEngine';
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
@@ -425,6 +427,7 @@ export function MpLeagueDashboard({
 }: MpLeagueDashboardProps) {
   const [tabChoice, setTabChoice] = useState<DashTab | null>(null);
   const [mobileSection, setMobileSection] = useState<MobileSection>('main');
+  const [editorInitialTab, setEditorInitialTab] = useState<'pitch' | 'training'>('pitch');
   const [openCupPopupKey, setOpenCupPopupKey] = useState<string | null>(null);
   const [openLpPopupKey, setOpenLpPopupKey] = useState<string | null>(null);
   const [openMilestoneKey, setOpenMilestoneKey] = useState<string | null>(null);
@@ -446,6 +449,14 @@ export function MpLeagueDashboard({
   const [inspectedHumanClubId, setInspectedHumanClubId] = useState<
     string | null
   >(null);
+
+  const openSquadEditor = useCallback(
+    (initialTab: 'pitch' | 'training' = 'pitch') => {
+      setEditorInitialTab(initialTab);
+      onOpenEditor();
+    },
+    [onOpenEditor],
+  );
 
   const isUclStage = live.stage === 'ucl' && Boolean(live.ucl);
   const tab: DashTab = useMemo(() => {
@@ -1190,25 +1201,30 @@ export function MpLeagueDashboard({
       ? UCL_KO_STEPS.findIndex((s) => s.id === effectiveUclStage)
       : -1;
 
+  const focusedCount = mine?.focusedDevelopmentPlayerIds?.length ?? 0;
+  const premonitionCount = mine?.awakeningPremonitions
+    ? Object.keys(mine.awakeningPremonitions).length
+    : 0;
+
   return (
-    <div className="mx-auto max-w-6xl px-2.5 py-2.5 sm:px-4 sm:py-4 space-y-3">
-      {/* Top Status Card — automatically switches to UEFA Champions League navy theme in Phase 2 */}
+    <div className="mx-auto max-w-6xl px-2.5 py-2.5 sm:px-4 sm:py-4 space-y-3 overflow-x-clip">
+      {/* Top Status Card — unified dark slate chrome with subtle UCL sky accent */}
       <section
         className={`rounded-xl sm:rounded-2xl border p-2.5 sm:p-4 space-y-2.5 ${
           isUclStage
-            ? 'border-sky-500/35 bg-gradient-to-r from-[#091224] via-[#0d182e] to-[#0b1526] shadow-lg'
-            : 'border-slate-800 bg-[#111822]'
+            ? 'border-sky-500/30 bg-[#0c1422] shadow-lg'
+            : 'border-slate-800 bg-[#0e141d]'
         }`}
       >
         <div className="flex flex-col gap-2 sm:gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             {isUclStage && live.ucl && effectiveUclStage ? (
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="inline-flex items-center gap-1 rounded border border-sky-400/40 bg-sky-500/20 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-black tracking-wide text-sky-200">
+                <span className="inline-flex items-center gap-1 rounded border border-sky-400/40 bg-sky-500/18 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-black tracking-wide text-sky-200 whitespace-nowrap">
                   <Trophy className="w-3 h-3 text-sky-300" />
                   UEFA CHAMPIONS LEAGUE
                 </span>
-                <span className="font-display text-[11px] sm:text-xs font-bold text-white tabular-nums">
+                <span className="font-display text-[11px] sm:text-xs font-bold text-white tabular-nums whitespace-nowrap">
                   {effectiveUclStage === 'league_phase'
                     ? `리그 페이즈 ${displayUclLpRound}/8R`
                     : effectiveUclStage === 'final'
@@ -1220,7 +1236,7 @@ export function MpLeagueDashboard({
                 {myClubId && myUclQualified ? (
                   live.ucl.stage === 'league_phase' && myUclRank !== null && myUclRow ? (
                     <span
-                      className={`rounded border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums ${
+                      className={`rounded border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums whitespace-nowrap ${
                         uclZoneOf(myUclRank).badgeCls
                       }`}
                     >
@@ -1231,7 +1247,7 @@ export function MpLeagueDashboard({
                       const st = getClubUclKnockoutStatus(myClubId);
                       return (
                         <span
-                          className={`rounded border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold ${st.tone}`}
+                          className={`rounded border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${st.tone}`}
                         >
                           {st.label}
                         </span>
@@ -1239,11 +1255,11 @@ export function MpLeagueDashboard({
                     })()
                   )
                 ) : (
-                  <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-300">
+                  <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap">
                     관전 중
                   </span>
                 )}
-                <span className="font-mono text-[10px] text-slate-500">#{roomCode}</span>
+                <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                     connectionStatus === 'connected'
@@ -1272,17 +1288,17 @@ export function MpLeagueDashboard({
             ) : (
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span
-                  className="rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-slate-950"
+                  className="rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-slate-950 whitespace-nowrap"
                   style={{ backgroundColor: leagueMeta.accentColor }}
                 >
                   {leagueMeta.koreanName}
                 </span>
-                <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums">
+                <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums whitespace-nowrap">
                   {displayRound}/{live.totalRounds}R
                 </span>
                 {myStandingRow && (
                   <span
-                    className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums ${
+                    className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums whitespace-nowrap ${
                       myRank <= (leagueMeta.uclSpots ?? 4)
                         ? 'bg-emerald-500/15 text-emerald-300'
                         : 'bg-slate-800 text-slate-300'
@@ -1292,7 +1308,7 @@ export function MpLeagueDashboard({
                     {myStandingRow.drawn}무 {myStandingRow.lost}패)
                   </span>
                 )}
-                <span className="font-mono text-[10px] text-slate-500">#{roomCode}</span>
+                <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                     connectionStatus === 'connected'
@@ -1322,21 +1338,21 @@ export function MpLeagueDashboard({
 
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums">
               {ratings && (
-                <span>
+                <span className="whitespace-nowrap">
                   A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
                   <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
                   <strong className="text-slate-200">{ratings.effectiveDef}</strong>
                 </span>
               )}
               {chemistry && (
-                <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold">
+                <span className="inline-flex items-center gap-0.5 text-emerald-300 font-semibold whitespace-nowrap">
                   <Zap className="w-3 h-3" />
                   {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
                   {chemistry.chemistryOvrBonus.toFixed(1)})
                 </span>
               )}
               {mine && (
-                <span className="font-semibold text-slate-300">
+                <span className="font-semibold text-slate-300 whitespace-nowrap">
                   사기 {getMoraleLabel(mine.morale)}
                 </span>
               )}
@@ -1400,7 +1416,7 @@ export function MpLeagueDashboard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {isHost && (
               <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-1.5 py-1">
                 <FastForward className="w-3 h-3 text-slate-500" />
@@ -1409,7 +1425,7 @@ export function MpLeagueDashboard({
                     key={ms}
                     type="button"
                     onClick={() => onSetAutoMs(ms)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums cursor-pointer ${
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap ${
                       live.autoMs === ms
                         ? isUclStage
                           ? 'bg-sky-500/25 text-sky-200'
@@ -1426,32 +1442,56 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => setSummaryReviewOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0b1018] px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0b1018] px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer whitespace-nowrap"
               >
                 <ClipboardList className="w-3 h-3" />
                 시즌 정산
               </button>
             )}
             {!isUclKnockoutConsent && (
-              <button
-                id="mpl-open-squad-btn"
-                type="button"
-                disabled={!mySquad}
-                onClick={onOpenEditor}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer ${
-                  isUclStage
-                    ? 'border-sky-400/45 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                    : 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                }`}
-              >
-                <Shield className="w-3 h-3" />
-                스쿼드 · 전술
-              </button>
+              <>
+                <button
+                  id="mpl-open-squad-btn"
+                  type="button"
+                  disabled={!mySquad}
+                  onClick={() => openSquadEditor('pitch')}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap ${
+                    isUclStage
+                      ? 'border-sky-400/45 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                      : 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                  }`}
+                >
+                  <Shield className="w-3 h-3" />
+                  스쿼드 · 전술
+                </button>
+                <button
+                  id="mpl-open-training-btn"
+                  type="button"
+                  disabled={!mySquad}
+                  title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
+                  onClick={() => openSquadEditor('training')}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap tabular-nums ${
+                    premonitionCount > 0
+                      ? 'border-violet-400/55 bg-violet-500/18 text-cyan-200 hover:bg-violet-500/25'
+                      : 'border-teal-500/40 bg-teal-500/12 text-teal-200 hover:bg-teal-500/20'
+                  }`}
+                >
+                  <Dumbbell className="w-3 h-3 shrink-0" />
+                  <span>
+                    {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
+                  </span>
+                  {premonitionCount > 0 && (
+                    <span className="rounded bg-violet-500/30 border border-violet-400/55 px-1 py-px text-[9px] font-black text-cyan-200">
+                      ⚡꿈틀
+                    </span>
+                  )}
+                </button>
+              </>
             )}
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1.5 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1.5 text-[11px] font-bold text-slate-400 hover:text-rose-300 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3 h-3" />
               나가기
@@ -1564,7 +1604,7 @@ export function MpLeagueDashboard({
         const waitingSurvivors = pendingAckNames(flow.key, requiredClubIds);
 
         return (
-          <div className="rounded-xl border border-sky-400/45 bg-gradient-to-r from-[#0a1628] via-[#0e1b30] to-[#0c1422] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="rounded-xl border border-sky-500/30 bg-[#0d1523] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <PixelTrophySvg variant="ucl" size={20} />
               <span className="text-xs font-extrabold text-sky-200">
@@ -1610,7 +1650,7 @@ export function MpLeagueDashboard({
                   type="button"
                   disabled={iAcked}
                   onClick={() => onAck(flow.key)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
                   <FastForward className="w-3.5 h-3.5" />
                   {iAcked ? '진행 중...' : '남은 토너먼트 진행'}
@@ -1639,8 +1679,8 @@ export function MpLeagueDashboard({
                 <button
                   type="button"
                   disabled={!mySquad}
-                  onClick={onOpenEditor}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40 cursor-pointer"
+                  onClick={() => openSquadEditor('pitch')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/15 px-3 py-2 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40 cursor-pointer whitespace-nowrap"
                 >
                   <Shield className="w-3.5 h-3.5" />
                   전술 수정
@@ -1649,7 +1689,7 @@ export function MpLeagueDashboard({
                   id="mpl-consent-btn"
                   type="button"
                   onClick={() => onAck(flow.key)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   준비 완료
@@ -1677,8 +1717,8 @@ export function MpLeagueDashboard({
             className="modal-backdrop fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4"
           >
             <ModalBodyLock />
-            <div className="modal-panel modal-scroll w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-emerald-500/35 bg-[#0d1420] shadow-2xl">
-              <div className="border-b border-slate-800 bg-[#090e17] px-4 py-3.5 flex items-center justify-between gap-2">
+            <div className="modal-panel flex w-full max-w-md max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+              <div className="shrink-0 border-b border-slate-800 bg-[#0b1018] px-4 py-3.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Trophy className="h-4 w-4 shrink-0 text-emerald-400" />
                   <h2 className="truncate text-sm font-black text-white">
@@ -1690,7 +1730,7 @@ export function MpLeagueDashboard({
                 </span>
               </div>
 
-              <div className="p-4 space-y-3.5">
+              <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
                 <div className="text-xs font-semibold text-slate-300 break-keep">
                   첫 경기 개막 전 전술·라인업을 정비하세요. 전원 준비 완료 시 1R이 시작됩니다.
                 </div>
@@ -1705,7 +1745,7 @@ export function MpLeagueDashboard({
                         className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                           ok
                             ? 'border-emerald-500/35 bg-emerald-500/10'
-                            : 'border-slate-800 bg-[#0a1019]'
+                            : 'border-slate-800 bg-[#0b1018]'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -1767,7 +1807,7 @@ export function MpLeagueDashboard({
                     <button
                       type="button"
                       disabled={!mySquad}
-                      onClick={onOpenEditor}
+                      onClick={() => openSquadEditor('pitch')}
                       className="w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 bg-[#0b1018] px-3 py-2 text-xs font-bold text-slate-200 hover:border-sky-400/50 hover:text-sky-200 disabled:opacity-40 cursor-pointer"
                     >
                       <Shield className="w-3.5 h-3.5" />
@@ -1780,7 +1820,7 @@ export function MpLeagueDashboard({
                       id="mpl-start-tactics-btn"
                       type="button"
                       disabled={!mySquad}
-                      onClick={onOpenEditor}
+                      onClick={() => openSquadEditor('pitch')}
                       className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/45 bg-sky-500/15 px-3 py-2.5 text-xs font-extrabold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40 cursor-pointer"
                     >
                       <Shield className="w-3.5 h-3.5" />
@@ -1828,20 +1868,20 @@ export function MpLeagueDashboard({
               className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/86 p-3 sm:p-4"
             >
               <ModalBodyLock />
-              <div className="modal-panel modal-scroll w-full max-w-3xl max-h-[90dvh] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y rounded-2xl border border-sky-500/35 bg-[#0b1322] shadow-2xl">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+              <div className="modal-panel flex w-full max-w-3xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0b1018] px-4 py-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <Star className="h-4 w-4 shrink-0 fill-current text-sky-300" />
                     <h2 className="truncate font-display text-sm sm:text-base font-bold tracking-wide text-white">
                       {live.ticker.title}
                     </h2>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black tracking-widest text-rose-300">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black tracking-widest text-rose-300 whitespace-nowrap">
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
                     LIVE
                   </span>
                 </div>
-                <div className="p-3 sm:p-4">
+                <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-3 sm:p-4">
                   <MpLiveTicker
                     ticker={live.ticker}
                     clubsById={clubsById}
@@ -1899,7 +1939,7 @@ export function MpLeagueDashboard({
       <div
         className={`lg:hidden grid grid-cols-3 gap-1 rounded-xl border p-1 ${
           isUclStage
-            ? 'border-sky-500/30 bg-[#08101f]'
+            ? 'border-sky-500/30 bg-[#0b1018]'
             : 'border-slate-800 bg-[#0b1018]'
         }`}
       >
@@ -1929,7 +1969,7 @@ export function MpLeagueDashboard({
               key={sec.id}
               type="button"
               onClick={() => setMobileSection(sec.id)}
-              className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer touch-manipulation ${
+              className={`min-w-0 truncate rounded-lg border px-1.5 sm:px-2 py-1.5 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation ${
                 active
                   ? isUclStage
                     ? 'border-sky-400/50 bg-sky-500/20 text-sky-100'
@@ -2146,9 +2186,9 @@ export function MpLeagueDashboard({
 
           {/* Navigation Tabs — tailored per phase */}
           <div
-            className={`inline-flex flex-wrap items-center gap-1 rounded-xl border p-1 ${
+            className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 ${
               isUclStage
-                ? 'border-sky-500/25 bg-[#08101f]'
+                ? 'border-sky-500/25 bg-[#0b1018]'
                 : 'border-slate-800 bg-[#0b1018]'
             }`}
           >
@@ -2175,7 +2215,7 @@ export function MpLeagueDashboard({
                 key={t.id}
                 type="button"
                 onClick={() => setTabChoice(t.id)}
-                className={`rounded-lg border px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                className={`rounded-lg border px-2.5 sm:px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   tab === t.id
                     ? isUclStage
                       ? 'bg-sky-500/20 text-sky-100 border-sky-400/50 shadow-sm'
@@ -2372,6 +2412,7 @@ export function MpLeagueDashboard({
           awakeningPremonitions={mine?.awakeningPremonitions}
           awakenedPlayers={mine?.awakenedPlayers}
           playerAdaptationMatches={mine?.playerAdaptationMatches}
+          initialTab={editorInitialTab}
           onToggleFocusedPlayer={onToggleFocusedPlayer}
           onSave={onSaveSquad}
           onClose={onCloseEditor}
@@ -2559,7 +2600,7 @@ export function MpLeagueDashboard({
           onDismiss={handleDismissAdaptation}
           onGoToTactics={() => {
             handleDismissAdaptation();
-            onOpenEditor();
+            openSquadEditor('pitch');
           }}
         />
       )}

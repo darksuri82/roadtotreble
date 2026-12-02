@@ -552,8 +552,8 @@ describe('v11.7.0 Multiplayer League core system port (Phase 3)', () => {
     expect(playerDetailModalSrc).toContain('adaptationMatchesRemaining');
 
     // Release docs & What's New 5-update rolling cap
-    expect(CURRENT_APP_VERSION).toBe('v11.7.0');
-    expect(PATCH_NOTES[0].version).toBe('v11.7.0');
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
+    expect(PATCH_NOTES.some((e) => e.version === 'v11.7.0')).toBe(true);
     expect(WHATS_NEW_TAB_COUNT).toBe(WHATS_NEW_MAX_UPDATES);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);

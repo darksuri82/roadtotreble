@@ -97,14 +97,14 @@ export function StoryModeHub() {
     <>
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
         {/* Header Bar */}
-        <section className="rounded-2xl border border-slate-800/90 bg-gradient-to-b from-[#111927] to-[#0c121c] p-4 sm:p-5">
+        <section className="rounded-2xl border border-slate-800 bg-[#0e141d] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={exitStoryToTitle}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#121a27] px-2.5 py-1 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#111822] px-2.5 py-1 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer whitespace-nowrap"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   타이틀
@@ -114,7 +114,7 @@ export function StoryModeHub() {
                   HISTORY STORY MODE
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight break-keep">
                 스토리 모드 — 역사 속 그 시즌으로
               </h1>
               <p
@@ -125,9 +125,9 @@ export function StoryModeHub() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               {globalStats && globalStats.totalStarted > 0 && (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-[#0a1019] px-3 py-2.5 shrink-0">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2 shrink-0">
                   <Users className="h-4 w-4 text-sky-400 shrink-0" />
                   <div className="leading-tight">
                     <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
@@ -145,13 +145,13 @@ export function StoryModeHub() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 shrink-0">
+              <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-[#0b1018] px-3.5 py-2 shrink-0">
                 <Star className="h-5 w-5 fill-amber-400 text-amber-300 shrink-0" />
                 <div className="leading-tight">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 whitespace-nowrap">
                     수집한 별
                   </div>
-                  <div className="font-display text-lg font-extrabold text-white tabular-nums">
+                  <div className="font-display text-lg font-extrabold text-white tabular-nums whitespace-nowrap">
                     {totalStars} <span className="text-xs text-slate-400">/ {maxStars}</span>
                   </div>
                 </div>
@@ -196,7 +196,7 @@ export function StoryModeHub() {
           )}
         </section>
 
-        {/* 5 Scenario Cards */}
+        {/* 7 Scenario Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
           {STORY_SCENARIOS.map((meta) => {
             const rec = storyCodex.records[meta.id];
@@ -207,23 +207,25 @@ export function StoryModeHub() {
             return (
               <article
                 key={meta.id}
-                className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
+                className={`flex min-w-0 flex-col justify-between rounded-2xl border p-3.5 sm:p-4 transition-colors ${
                   meta.isPlayable
-                    ? 'border-slate-800/95 bg-[#0e1522] hover:border-slate-600/90'
-                    : 'border-slate-800/60 bg-[#0b1019]/85 opacity-80'
+                    ? 'border-slate-800 bg-[#0e141d] hover:border-slate-600/90'
+                    : 'border-slate-800/60 bg-[#0b1018]/85 opacity-80'
                 }`}
               >
                 <div className="space-y-3">
                   {/* Top Row: Club + Stars */}
-                  <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <JerseySvg
-                        primaryColor={meta.clubProfile.primaryColor}
-                        secondaryColor={meta.clubProfile.secondaryColor}
-                        pattern={meta.clubProfile.pattern}
-                        label={meta.clubShortName}
-                        size={42}
-                      />
+                      <div className="shrink-0">
+                        <JerseySvg
+                          primaryColor={meta.clubProfile.primaryColor}
+                          secondaryColor={meta.clubProfile.secondaryColor}
+                          pattern={meta.clubProfile.pattern}
+                          label={meta.clubShortName}
+                          size={40}
+                        />
+                      </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-300 whitespace-nowrap">
@@ -271,7 +273,7 @@ export function StoryModeHub() {
                   </div>
 
                   {/* Manager & Transfer Rule / Era Cash */}
-                  <div className="rounded-xl border border-slate-800/90 bg-[#090e17] px-3 py-2 space-y-1.5">
+                  <div className="rounded-xl border border-slate-800 bg-[#0b1018] px-3 py-2 space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <PixelManagerAvatar
@@ -309,7 +311,7 @@ export function StoryModeHub() {
                           className={`flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${
                             done
                               ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                              : 'border-slate-800/80 bg-[#0b101a] text-slate-300'
+                              : 'border-slate-800/85 bg-[#0b1018] text-slate-300'
                           }`}
                         >
                           {done ? (
@@ -317,7 +319,7 @@ export function StoryModeHub() {
                           ) : (
                             <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" />
                           )}
-                          <span style={{ wordBreak: 'keep-all' }}>
+                          <span className="min-w-0" style={{ wordBreak: 'keep-all' }}>
                             <strong className="text-white">★{item.starIndex}</strong>{' '}
                             {item.detail}
                           </span>
@@ -328,8 +330,8 @@ export function StoryModeHub() {
                 </div>
 
                 {/* Card Footer CTA */}
-                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
-                  <div className="min-w-0 space-y-0.5 text-[10.5px] text-slate-400">
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+                  <div className="min-w-0 flex-1 space-y-0.5 text-[10.5px] text-slate-400">
                     <div className="truncate">
                       {rec?.bestSummaryText ? (
                         <span className="inline-flex items-center gap-1 text-amber-200/90">

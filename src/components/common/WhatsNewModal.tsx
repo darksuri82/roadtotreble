@@ -1,13 +1,10 @@
 import {
   Activity,
-  ArrowLeftRight,
   BookOpen,
   Check,
-  Coins,
   Dumbbell,
   Palette,
   ScrollText,
-  Shield,
   ShieldCheck,
   Sparkles,
   X,
@@ -23,7 +20,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.0 ~ v11.7.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.6.1 ~ v11.7.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -58,19 +55,19 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1170' | 'v1163' | 'v1162' | 'v1161' | 'v1160';
+type WhatsNewTabId = 'v1171' | 'v1170' | 'v1163' | 'v1162' | 'v1161';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
-  icon: typeof Shield;
+  icon: typeof Palette;
 }> = [
+  { id: 'v1171', label: '🎨 멀티·스토리 UX · 도트 · 모달 마감', badge: '11.7.1', icon: Palette },
   { id: 'v1170', label: '🏋️ 멀티리그 훈련장 · 적응기 · NFS', badge: '11.7.0', icon: Dumbbell },
   { id: 'v1163', label: '📖 스토리 훈련장 공명 · 이적 가이드', badge: '11.6.3', icon: BookOpen },
   { id: 'v1162', label: '🛡️ 멀티·스토리 격리 & 핵심 핫픽스', badge: '11.6.2', icon: ShieldCheck },
   { id: 'v1161', label: '📊 점유율·xG 상한 제거 · 실축 곡선', badge: '11.6.1', icon: Activity },
-  { id: 'v1160', label: '🎯 밀착 마크 · 선수 판매 · 도트/팝업', badge: '11.6.0', icon: Shield },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -85,7 +82,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1170');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1171');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -183,6 +180,41 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4 break-keep">
+          {activeTab === 'v1171' && (
+            <div className="space-y-3.5">
+              <div className="overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#0d1421] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                    <Palette className="h-3 w-3 text-emerald-300 shrink-0" />
+                    v11.7.1 멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감
+                  </span>
+                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                    NEW v11.7.1
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  멀티리그 훈련장 즉시 진입 · 다크 슬레이트 모달 &amp; 360px 모바일 마감 · 스토리 7종 도트/트래커 완성!
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <div className="rounded-xl border border-teal-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-teal-200">1. 멀티리그 훈련장 즉시 진입 &amp; 모달/결산 통일</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 대시보드 <strong className="text-white">[스쿼드·전술]</strong> 옆에 집중 육성(<strong className="text-teal-200">N/2</strong>) · <strong className="text-cyan-200">⚡꿈틀</strong> 즉시 진입 버튼을 추가해 훈련장 탭으로 바로 이동합니다.<br />
+                      • 결산·시상대·맞대결·UCL 프리뷰를 다크 슬레이트 프레임 + <strong className="text-amber-200">도트 트로피</strong>로 통일하고 결산에 <strong className="text-white">이적생(clubStints)</strong> 구분을 표기했습니다.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-amber-500/30 bg-[#0a1019]/90 p-3 space-y-1">
+                    <div className="font-black text-amber-200">2. 360px 모바일 마감 &amp; 스토리 7종 도트·트래커</div>
+                    <p className="text-slate-300 leading-relaxed">
+                      • 멀티리그·1대1 아레나 전 화면의 360px 좁은 폭 줄바꿈·배지 겹침과 단일 스크롤 컨테이너를 전수 정비했습니다.<br />
+                      • 스토리 7종 허브·인트로·엔딩 카드의 다크 슬레이트 통일, <strong className="text-white">7개 상징 구장 도트 디테일</strong> 보강, 미션 트래커 <strong className="text-teal-200">훈련장·전조·각성</strong> 배지를 추가했습니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'v1170' && (
             <div className="space-y-3.5">
               <div className="overflow-hidden rounded-2xl border border-teal-400/35 bg-[#0d1421] p-4 space-y-3">
@@ -191,8 +223,8 @@ export function WhatsNewModal({
                     <Dumbbell className="h-3 w-3 text-teal-300 shrink-0" />
                     v11.7.0 멀티리그 핵심 코어 시스템 포팅
                   </span>
-                  <span className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
-                    NEW v11.7.0
+                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
+                    v11.7.0
                   </span>
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
@@ -331,67 +363,6 @@ export function WhatsNewModal({
                   </div>
                   <p>
                     기대득점(xG) <strong className="text-white">4.10 / 3.85</strong> 상한과 <strong className="text-white">0.18 / 0.16</strong> 하한, 포아송 <strong className="text-white">14골</strong> 샘플링 캡을 제거했습니다. 일반 경기 밸런스는 유지하면서 압도적 전력차나 수비 봉쇄 경기의 xG·슈팅·득점이 실축처럼 자연스럽게 반영됩니다.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'v1160' && (
-            <div className="space-y-3.5">
-              <div className="overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0d1421] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-black text-emerald-200">
-                    <Sparkles className="h-3 w-3 text-emerald-300 shrink-0" />
-                    v11.6.0 1:1 밀착 마크 적합도 · 오프시즌 선수 판매 · 밸런스 · 도트/팝업 고급화
-                  </span>
-                  <span className="rounded-md border border-slate-600/60 bg-slate-800/60 px-2 py-0.5 font-mono text-[10px] font-black text-slate-300">
-                    v11.6.0
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-slate-300 leading-relaxed">
-                  라이브 중계 <strong className="text-white">1:1 밀착 마크</strong>에 마커의 수비·피지컬·체력 적합도를 반영하고, 오프시즌 재계약 단계에서 직접 선수를 매물로 올려 <strong className="text-amber-200">3초 대기 후 현금 러브콜</strong>을 받을 수 있습니다. 챔스 난이도·타 구단 이적 빈도·구역별 지표와 도트/팝업 완성도도 함께 정비했습니다.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] text-slate-300 leading-relaxed">
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-emerald-200">
-                    <Shield className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <span>1. 1:1 밀착 마크 수비·피지컬 적합도</span>
-                  </div>
-                  <p>
-                    마커의 <strong className="text-white">DEF · PHY · 체력(STA) · 포지션 상성 · 볼위너/스토퍼 특성</strong>으로 적합도 점수를 산출합니다. 선택창 상단에 <strong className="text-emerald-300">★ 최적</strong> / <strong className="text-sky-300">✓ 추천</strong> 배지와 예상 억제력이 표시되며, 최적 마커 투입 시 상대 에이스 관여를 최대 <strong className="text-white">-74%</strong>까지 억제합니다.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-amber-200">
-                    <Coins className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                    <span>2. 오프시즌 Step 2 [선수 판매] 매물 등록</span>
-                  </div>
-                  <p>
-                    시즌 사이 재계약 화면에서 원하는 선수를 직접 매물로 올릴 수 있습니다. 몸값·예상 판매가·관심도 표 확인 후 등록하면 <strong className="text-amber-200">3초 대기</strong> 뒤 타 구단 현금 러브콜(<strong className="text-white">0~3건</strong>, 입찰 없음 가능)이 도착합니다.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-sky-200">
-                    <ArrowLeftRight className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                    <span>3. 챔스(+0.4) · 타 구단 이적 축소 · 구역 지표 보정</span>
-                  </div>
-                  <p>
-                    UCL 상대 보정을 리그보다 살짝 어려운 <strong className="text-white">+0.4</strong>로 완화하고 타 클럽 간 이적 건수를 약 절반으로 줄였습니다. 구역별 지표의 천장 포화(99 고정)와 경기 전 프리뷰 시너지 누락도 수정해 우세/열세가 정확히 드러납니다.
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-[#0d1421] p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-violet-200">
-                    <Palette className="h-3.5 w-3.5 text-violet-400 shrink-0" />
-                    <span>4. 고밀도 도트 업그레이드 &amp; 깔끔한 팝업 정돈</span>
-                  </div>
-                  <p>
-                    훈련장 360px 고밀도 도트 배너와 뉴스·경영 씬 디테일을 보강하고, 전술 파훼·감독 이벤트·각성 팝업을 깔끔한 다크 슬레이트 프레임으로 통일했습니다. 업데이트 안내 팝업은 최신 <strong className="text-white">5개 패치</strong>만 유지해 한눈에 보기 쉽도록 정리했습니다.
                   </p>
                 </div>
               </div>

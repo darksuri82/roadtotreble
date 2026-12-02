@@ -5,6 +5,22 @@
 
 ---
 
+## v11.7.1 — 멀티리그 · 스토리 모드 UX · 도트 · 모달 최종 마감
+
+- **1. 멀티리그 대시보드 훈련장 즉시 진입 · 다크 슬레이트 모달 & 결산 정합화 (`MpLeagueDashboard.tsx`, `MpLeagueSquadEditor.tsx`, `MpLeagueSeasonSummary.tsx`, `MpLeagueFinalBoard.tsx`, `MpLeaguePodiumPopup.tsx`, `MpLeagueDuelResultPopup.tsx`, `MpUclMatchPreviewModal.tsx`, `MpLeagueRoot.tsx`)**:
+  - `MpLeagueDashboard` `[스쿼드·전술]` 버튼 옆에 훈련장 즉시 진입 버튼(`#mpl-open-training-btn`: 집중 육성 `N/2` + `⚡꿈틀` 보유 배지)을 추가해 클릭 시 `MpLeagueSquadEditor`가 `initialTab="training"`으로 바로 열리도록 연결.
+  - 멀티리그 주요 모달(결산·최종 보드·시상대·맞대결 결과·UCL 프리뷰·개막 동의·UCL LP 안내)의 프레임을 최신 다크 슬레이트(`#0b1018` / `#0e141d` / `border-slate-700~800`)로 통일하고, 시상대·맞대결·결산 POTY 카드에 `PixelTrophySvg`를 일관 적용.
+  - `MpLeagueSeasonSummary`·`MpLeagueFinalBoard` 스쿼드 테이블에 `이적생`·이전 구단(`clubStints`) 구분을 표시하고 `PlayerDetailModal` 호출 시 실제 `PlayerSeasonStats` 연동 및 `ignoreSeasonCondition` 전수 유지 확인.
+- **2. 멀티리그 · 1대1 아레나 360px 모바일 레이아웃 & 단일 `.modal-scroll` 정비 (`MpLeagueSquadEditor.tsx`, `MpLeagueTransferModal.tsx`, `MpLeagueSnakeDraft.tsx`, `MpLeagueH2HView.tsx`, `MultiplayerLobby.tsx`, `MultiplayerArena.tsx`)**:
+  - 전술실 헤더·서브탭 바, 이적시장 상대 피치 `🔒 판매불가` 배지·목록 행, 대시보드 모바일 3분할 탭, 스네이크 드래프트, H2H 결과, 1대1 로비·아레나에 `flex-wrap`/`min-w-0`/`truncate` 360px 오버플로 가드를 적용하고 모든 모달 스크롤을 단일 `.modal-scroll`(`overscroll-contain touch-pan-y`)로 통일.
+- **3. 스토리 모드 7종 도트 씬 · 미션 트래커 · 다크 슬레이트 마감 (`StoryModeHub.tsx`, `StoryIntroModal.tsx`, `StorySetupScreen.tsx`, `StoryChecklistTracker.tsx`, `StorySummaryCard.tsx`, `StoryPixelSceneSvg.tsx`)**:
+  - 스토리 허브·인트로 모달·개막 설정·미션 트래커·엔딩 요약 카드를 다크 슬레이트 크롬과 360px 안전 레이아웃으로 통일하고, `StoryChecklistTracker` 헤더에 집중 육성(`N/2`)·`⚡꿈틀`·각성 완료 수 배지를 추가.
+  - `StoryPixelSceneSvg`에 `STORY_PIXEL_BACKDROP_IDS`(11종 · 7개 시나리오 전수 매핑) export 및 7개 상징 구장 고유 픽셀 지붕 디테일(`pixel-crisp` + `shapeRendering="crispEdges"`) 보강.
+- **4. 문서·팝업·가이드 동기화 & 회귀 테스트 (`patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `PROJECT_HANDOFF.md`, `v1171MpStoryUxPolish.test.ts`)**:
+  - `WhatsNewModal` 최근 5개 롤링 유지(`v11.6.1 ~ v11.7.1`, `v1160` 탭 및 미사용 아이콘 정리), `SystemGuideModal` 갱신 및 회귀 테스트 `v1171MpStoryUxPolish.test.ts` 추가.
+
+---
+
 ## v11.7.0 — 멀티리그 핵심 코어 시스템 포팅 (훈련장 2슬롯 · ⚡꿈틀 · 적응기 · clubStints · NFS UI)
 
 - **1. 멀티리그 전용 훈련장 2슬롯 집중 육성 & ⚡꿈틀 전조 포팅 (`types/mpLeague.ts`, `mpLeagueEngine.ts`, `useMpLeagueHost.ts`, `MpLeagueRoot.tsx`, `MpLeagueSquadEditor.tsx`, `MpLeagueDashboard.tsx`, `TrainingGroundTab.tsx`, `PlayerDetailModal.tsx`)**:

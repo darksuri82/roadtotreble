@@ -1,14 +1,19 @@
 import { X } from 'lucide-react';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
+import type { LeagueId } from '../../../types/league';
 import type { MpFriendRankRow, MpLeagueHuman } from '../../../types/mpLeague';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
-import { PixelTrophySvg } from '../../common/PixelTrophySvg';
+import {
+  getLeagueTrophyVariant,
+  PixelTrophySvg,
+} from '../../common/PixelTrophySvg';
 
 interface MpLeagueDuelResultPopupProps {
   /** Sorted: rank 1 then rank 2 */
   rows: MpFriendRankRow[];
   humans: MpLeagueHuman[];
   myClubId: string | null;
+  leagueId?: LeagueId;
   onClose: () => void;
 }
 
@@ -86,6 +91,7 @@ export function MpLeagueDuelResultPopup({
   rows,
   humans,
   myClubId,
+  leagueId,
   onClose,
 }: MpLeagueDuelResultPopupProps) {
   if (rows.length !== 2) return null;
@@ -109,10 +115,10 @@ export function MpLeagueDuelResultPopup({
   const iWon = myClubId !== null && myClubId === winRow.clubId;
   const iLost = myClubId !== null && myClubId === loseRow.clubId;
   const cardBorder = iWon
-    ? 'border-emerald-500/45'
+    ? 'border-emerald-500/35'
     : iLost
-      ? 'border-rose-500/45'
-      : 'border-slate-800';
+      ? 'border-rose-500/35'
+      : 'border-slate-700/85';
 
   return (
     <div
@@ -124,18 +130,18 @@ export function MpLeagueDuelResultPopup({
       <ModalBodyLock />
       <style>{DUEL_KEYFRAMES}</style>
       <div
-        className={`modal-panel modal-scroll w-full max-w-lg overflow-y-auto rounded-2xl border bg-[#0d131c] p-4 shadow-2xl ${cardBorder}`}
+        className={`modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border bg-[#0e141d] shadow-2xl ${cardBorder}`}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0b1018] px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="text-sm font-extrabold text-white">최종 결과</h3>
             {iWon && (
-              <span className="rounded-md border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+              <span className="rounded-md border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
                 우승
               </span>
             )}
             {iLost && (
-              <span className="rounded-md border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-black text-rose-300">
+              <span className="rounded-md border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
                 패배
               </span>
             )}
@@ -144,99 +150,104 @@ export function MpLeagueDuelResultPopup({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="cursor-pointer rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white"
+            className="cursor-pointer rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-          {/* Winner */}
-          <div className="flex min-w-0 flex-col items-center text-center">
-            <div
-              className="mb-1"
-              style={{ animation: 'pixelFloat 2.4s ease-in-out infinite' }}
-            >
-              <PixelTrophySvg variant="league" size={26} />
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-1.5 sm:gap-2">
+            {/* Winner */}
+            <div className="flex min-w-0 flex-col items-center text-center">
+              <div
+                className="mb-1"
+                style={{ animation: 'pixelFloat 2.4s ease-in-out infinite' }}
+              >
+                <PixelTrophySvg
+                  variant={getLeagueTrophyVariant(leagueId ?? '')}
+                  size={26}
+                />
+              </div>
+              <div
+                className="leading-none"
+                style={{ animation: 'pixelFloat 2.4s ease-in-out infinite' }}
+              >
+                <PixelManagerAvatar
+                  avatar={winner?.avatar}
+                  clubPrimaryColor={winner?.profile.primaryColor}
+                  clubSecondaryColor={winner?.profile.secondaryColor}
+                  size={84}
+                  className="block"
+                  expression="cheer_grin"
+                  pose="arms_up_cheer"
+                />
+              </div>
+              <div className="mt-2 flex max-w-full items-center justify-center gap-1">
+                <span className="min-w-0 truncate text-xs font-extrabold text-white">
+                  {winnerNick}
+                </span>
+                {iWon && <MeChip />}
+              </div>
+              <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
+                {winner?.profile.name ?? '-'}
+              </div>
+              <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
+                {winRow.total.toLocaleString()}
+              </div>
+              <RecordLine row={winRow} />
             </div>
-            <div
-              className="leading-none"
-              style={{ animation: 'pixelFloat 2.4s ease-in-out infinite' }}
-            >
-              <PixelManagerAvatar
-                avatar={winner?.avatar}
-                clubPrimaryColor={winner?.profile.primaryColor}
-                clubSecondaryColor={winner?.profile.secondaryColor}
-                size={84}
-                className="block"
-                expression="cheer_grin"
-                pose="arms_up_cheer"
-              />
-            </div>
-            <div className="mt-2 flex max-w-full items-center justify-center gap-1">
-              <span className="min-w-0 truncate text-xs font-extrabold text-white">
-                {winnerNick}
+
+            {/* Gap */}
+            <div className="flex min-w-0 flex-col items-center self-center px-1">
+              <span className="text-[9px] font-bold text-slate-500 whitespace-nowrap">점수 차</span>
+              <span className="font-mono text-base sm:text-lg font-black tabular-nums text-emerald-300 whitespace-nowrap">
+                +{diff.toLocaleString()}
               </span>
-              {iWon && <MeChip />}
             </div>
-            <div className="max-w-full truncate text-[10px] font-bold text-amber-300/85">
-              {winner?.profile.name ?? '-'}
+
+            {/* Loser */}
+            <div className="flex min-w-0 flex-col items-center text-center">
+              <div
+                className="leading-none"
+                style={{ animation: 'mplDuelSob 0.5s ease-in-out infinite' }}
+              >
+                <PixelManagerAvatar
+                  avatar={loser?.avatar}
+                  clubPrimaryColor={loser?.profile.primaryColor}
+                  clubSecondaryColor={loser?.profile.secondaryColor}
+                  size={72}
+                  className="block"
+                  expression="crying_wail"
+                  pose="hands_on_head_despair"
+                />
+              </div>
+              <div className="mt-2 flex max-w-full items-center justify-center gap-1">
+                <span className="min-w-0 truncate text-xs font-extrabold text-slate-200">
+                  {loserNick}
+                </span>
+                {iLost && <MeChip />}
+              </div>
+              <div className="max-w-full truncate text-[10px] font-bold text-slate-500">
+                {loser?.profile.name ?? '-'}
+              </div>
+              <div className="mt-0.5 font-mono text-base font-black tabular-nums text-slate-300">
+                {loseRow.total.toLocaleString()}
+              </div>
+              <RecordLine row={loseRow} />
             </div>
-            <div className="mt-0.5 font-mono text-base font-black tabular-nums text-amber-300">
-              {winRow.total.toLocaleString()}
-            </div>
-            <RecordLine row={winRow} />
           </div>
 
-          {/* Gap */}
-          <div className="flex flex-col items-center self-center px-1">
-            <span className="text-[9px] font-bold text-slate-500">점수 차</span>
-            <span className="font-mono text-lg font-black tabular-nums text-emerald-300">
-              +{diff.toLocaleString()}
-            </span>
-          </div>
-
-          {/* Loser */}
-          <div className="flex min-w-0 flex-col items-center text-center">
-            <div
-              className="leading-none"
-              style={{ animation: 'mplDuelSob 0.5s ease-in-out infinite' }}
-            >
-              <PixelManagerAvatar
-                avatar={loser?.avatar}
-                clubPrimaryColor={loser?.profile.primaryColor}
-                clubSecondaryColor={loser?.profile.secondaryColor}
-                size={72}
-                className="block"
-                expression="crying_wail"
-                pose="hands_on_head_despair"
-              />
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="min-w-0 rounded-lg border border-amber-400/35 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-amber-100">
+              {cheerLine}
             </div>
-            <div className="mt-2 flex max-w-full items-center justify-center gap-1">
-              <span className="min-w-0 truncate text-xs font-extrabold text-slate-200">
-                {loserNick}
-              </span>
-              {iLost && <MeChip />}
+            <div className="min-w-0 rounded-lg border border-slate-700 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
+              <div className="truncate text-[9px] font-black text-amber-300/80">
+                {winnerNick} →
+              </div>
+              {teaseLine}
             </div>
-            <div className="max-w-full truncate text-[10px] font-bold text-slate-500">
-              {loser?.profile.name ?? '-'}
-            </div>
-            <div className="mt-0.5 font-mono text-base font-black tabular-nums text-slate-300">
-              {loseRow.total.toLocaleString()}
-            </div>
-            <RecordLine row={loseRow} />
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="min-w-0 rounded-lg border border-amber-400/35 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-amber-100">
-            {cheerLine}
-          </div>
-          <div className="min-w-0 rounded-lg border border-slate-700 bg-[#111822] px-2 py-1.5 text-center text-[11px] font-bold leading-snug break-keep text-slate-200">
-            <div className="truncate text-[9px] font-black text-amber-300/80">
-              {winnerNick} →
-            </div>
-            {teaseLine}
           </div>
         </div>
       </div>

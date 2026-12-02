@@ -23,6 +23,7 @@ import { computeSquadPlayerAnalytics } from '../../../engine/analyticsEngine';
 import { buildAiClubRoster, getLeagueById } from '../../../engine/dataLoader';
 import { hydrateMpSquadWithAwakenings } from '../../../engine/mpLeagueEngine';
 import { formatMainPositions } from '../../../engine/positionEngine';
+import { getPlayerAllStintsTotal } from '../../../engine/standingsEngine';
 import type { DomesticCupState } from '../../../types/cup';
 import type {
   BestXiEntry,
@@ -105,6 +106,9 @@ type MpSquadRow = Omit<SquadPlayerAnalyticsRow, 'stamina'> & {
   lineupIndex: number;
   isStarter: boolean;
   awakeningGain?: number;
+  isTransferredIn?: boolean;
+  prevClubLabels?: string[];
+  allStintsSummary?: string;
 };
 
 interface Ownership {
@@ -479,13 +483,16 @@ function LeagueRecordsTab({
                   <span>{poty.teamName}</span>
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                <div className="text-[10px] text-amber-300">평균 평점</div>
-                <div className="font-display text-3xl font-bold text-amber-300">
-                  {poty.avgRating.toFixed(2)}
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  {poty.goals}G {poty.assists}A · MOM {poty.momCount}회
+              <div className="flex items-center gap-3 shrink-0">
+                <PixelTrophySvg variant="league_mvp" size={38} />
+                <div className="text-right">
+                  <div className="text-[10px] text-amber-300">평균 평점</div>
+                  <div className="font-display text-3xl font-bold text-amber-300">
+                    {poty.avgRating.toFixed(2)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {poty.goals}G {poty.assists}A · MOM {poty.momCount}회
+                  </div>
                 </div>
               </div>
             </div>
@@ -604,6 +611,38 @@ function LeagueRecordsTab({
   );
 }
 
+function extractTransferStintMeta(st: PlayerSeasonStats | undefined): {
+  isTransferredIn: boolean;
+  prevClubLabels: string[];
+  allStintsSummary?: string;
+} {
+  if (!st) return { isTransferredIn: false, prevClubLabels: [] };
+  const stintValues = st.clubStints ? Object.values(st.clubStints) : [];
+  const otherStints = stintValues.filter((s) => s.teamId !== st.teamId);
+  const transferPrevClubs = (st.transferHistory ?? [])
+    .map((tr) => tr.fromClubName || tr.fromClubId)
+    .filter((label) => Boolean(label) && label !== st.teamName && label !== st.teamShortName);
+  const prevClubLabels = Array.from(
+    new Set([
+      ...otherStints.map((s) => s.teamShortName || s.teamName),
+      ...transferPrevClubs,
+    ]),
+  );
+  const isTransferredIn =
+    prevClubLabels.length > 0 || (st.transferHistory?.length ?? 0) > 0;
+  if (!isTransferredIn) {
+    return { isTransferredIn: false, prevClubLabels: [] };
+  }
+  const tot = getPlayerAllStintsTotal(st);
+  const hasPriorStats = tot && tot.appearances > st.appearances;
+  const allStintsSummary = hasPriorStats
+    ? `이전 구단: ${prevClubLabels.join(', ')} · 시즌 전체 ${tot.appearances}경기 ${tot.goals}골 ${tot.assists}도움`
+    : prevClubLabels.length > 0
+      ? `이전 구단: ${prevClubLabels.join(', ')}`
+      : '시즌 중 영입 (구단 기록 분리)';
+  return { isTransferredIn: true, prevClubLabels, allStintsSummary };
+}
+
 function buildSquadRows(
   stats: PlayerSeasonStats[],
   squad: MpSquadInput | undefined,
@@ -630,6 +669,7 @@ function buildSquadRows(
       if (seen.has(row.playerId)) return;
       seen.add(row.playerId);
       const pl = squadPlayerById[row.playerId];
+      const stintMeta = extractTransferStintMeta(statsById[row.playerId]);
       rows.push({
         ...row,
         ovr: pl?.ovr ?? row.ovr,
@@ -637,6 +677,7 @@ function buildSquadRows(
         classicEra: (pl ? getClassicEra(pl) : null) ?? undefined,
         lineupIndex: i,
         isStarter: i < squad.starters.length,
+        ...stintMeta,
       });
     });
   }
@@ -652,6 +693,7 @@ function buildSquadRows(
       }
     }
     const resolved = resolvePlayerById({ playerId: st.playerId, fallbackStats: st });
+    const stintMeta = extractTransferStintMeta(st);
     rows.push({
       playerId: st.playerId,
       playerName: st.playerName,
@@ -676,6 +718,7 @@ function buildSquadRows(
       classicEra: (resolved ? getClassicEra(resolved) : null) ?? undefined,
       lineupIndex: rows.length,
       isStarter: !squad && rows.length < 11,
+      ...stintMeta,
     });
   }
   return rows;
@@ -1019,6 +1062,14 @@ export function MpFriendSquadTab({
                               +{r.awakeningGain}
                             </span>
                           )}
+                          {r.isTransferredIn && (
+                            <span
+                              title={r.allStintsSummary}
+                              className="inline-flex items-center rounded border border-sky-400/40 bg-sky-500/15 px-1 py-px text-[9px] font-black leading-none text-sky-200 shrink-0 whitespace-nowrap"
+                            >
+                              이적생
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-slate-500">
                           OVR {r.ovr}
@@ -1027,6 +1078,11 @@ export function MpFriendSquadTab({
                           ) : null}
                           {r.stamina !== null ? ` · STA ${r.stamina}` : ''} ·{' '}
                           {formatMainPositions({ mainPositions: r.mainPositions })}
+                          {r.prevClubLabels && r.prevClubLabels.length > 0 && (
+                            <span className="text-sky-300/85">
+                              {' '}· 전 {r.prevClubLabels.join(', ')}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-center">
@@ -1164,11 +1220,19 @@ export function MpLeagueSeasonSummary({
       resolvePlayerById({ playerId: st.playerId, fallbackStats: st });
     if (found) setInspected({ player: found, stats: st });
   };
-  const openPlayerById = (pid: string) => {
+  const openPlayerById = (pid: string, clubId?: string) => {
     const found =
       allSquadPlayers.find((p) => p.id === pid) ??
       resolvePlayerById({ playerId: pid });
-    if (found) setInspected({ player: found });
+    if (!found) return;
+    const clubList = clubId ? (summary.squadStats[clubId] ?? []) : [];
+    const matchedStats =
+      clubList.find((st) => st.playerId === pid) ??
+      Object.values(summary.squadStats)
+        .flat()
+        .find((st) => st.playerId === pid) ??
+      null;
+    setInspected({ player: found, stats: matchedStats });
   };
 
   const tabs: [string, string, ReactNode][] = [
@@ -1207,7 +1271,10 @@ export function MpLeagueSeasonSummary({
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300">
-                  <Trophy className="w-3.5 h-3.5" />
+                  <PixelTrophySvg
+                    variant={getLeagueTrophyVariant(leagueId ?? '')}
+                    size={14}
+                  />
                   리그 시즌 정산
                 </span>
                 <span className="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200">
@@ -1303,9 +1370,9 @@ export function MpLeagueSeasonSummary({
           </div>
         </section>
 
-        {/* Champions League Entry Gate Card — matches solo SeasonSummary.tsx CHAMPIONS LEAGUE GATE */}
+        {/* Champions League Entry Gate Card — unified dark slate chrome with sky UCL accent */}
         {headingToUcl && canContinue && (
-          <section className="rounded-2xl border border-sky-500/35 bg-gradient-to-r from-[#0a1628] via-[#0e1d36] to-[#0c1422] p-4 sm:p-5">
+          <section className="rounded-2xl border border-slate-700/90 bg-[#0e141d] p-4 sm:p-5">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex items-start gap-3.5">
                 <div className="shrink-0 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-2.5">
@@ -1452,7 +1519,7 @@ export function MpLeagueSeasonSummary({
                   ? { wins: h2hRec.won, draws: h2hRec.drawn, losses: h2hRec.lost }
                   : null
               }
-              onSelectPlayerId={openPlayerById}
+              onSelectPlayerId={(pid) => openPlayerById(pid, squadHuman.clubId)}
               onOpenFormation={() => setInspectedClubId(squadHuman.clubId)}
             />
           );

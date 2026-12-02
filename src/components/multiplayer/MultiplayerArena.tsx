@@ -1911,15 +1911,15 @@ export function MultiplayerArena() {
         <div
           className={`rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${
             outcome === 'WIN'
-              ? 'border-emerald-500/45 bg-emerald-950/20'
+              ? 'border-emerald-500/40 bg-[#0e1819]'
               : outcome === 'LOSS'
-                ? 'border-rose-500/40 bg-rose-950/15'
-                : 'border-amber-500/40 bg-amber-950/15'
+                ? 'border-rose-500/35 bg-[#171118]'
+                : 'border-amber-500/35 bg-[#161513]'
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div
-              className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                 outcome === 'WIN'
                   ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
                   : outcome === 'LOSS'
@@ -1929,7 +1929,7 @@ export function MultiplayerArena() {
             >
               <Trophy className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-base sm:text-lg font-extrabold text-white">
                 {outcome === 'WIN'
                   ? '1대1 대전 승리!'
@@ -1937,7 +1937,7 @@ export function MultiplayerArena() {
                     ? '1대1 대전 패배'
                     : '무승부'}
               </div>
-              <div className="text-xs font-bold text-slate-400 tabular-nums">
+              <div className="text-xs font-bold text-slate-400 tabular-nums break-keep">
                 {seriesSummaryText}
               </div>
             </div>
@@ -1948,7 +1948,7 @@ export function MultiplayerArena() {
             <button
               type="button"
               onClick={() => setDismissedPostMatchPopupId(null)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3 py-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3 py-2.5 text-xs font-bold text-slate-200 hover:border-slate-500 cursor-pointer whitespace-nowrap"
             >
               <MessageSquareQuote className="w-3.5 h-3.5 text-amber-300" />
               {outcome === 'WIN'
@@ -1964,7 +1964,7 @@ export function MultiplayerArena() {
                   type="button"
                   disabled={busy}
                   onClick={handleSameTeamRematch}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   같은 팀으로 재대결
@@ -1974,14 +1974,14 @@ export function MultiplayerArena() {
                   type="button"
                   disabled={busy}
                   onClick={handleNewDraftRematch}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <Dices className="w-3.5 h-3.5" />
                   새 드래프트로 1대1
                 </button>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2 text-xs font-bold text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2 text-xs font-bold text-slate-300 whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
                 방장의 재대결 선택 대기 중
               </span>
@@ -1989,7 +1989,7 @@ export function MultiplayerArena() {
             <button
               type="button"
               onClick={handleLeaveRoom}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111822] px-3.5 py-2.5 text-xs font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               방 나가기

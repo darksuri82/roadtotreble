@@ -248,11 +248,11 @@ export function MultiplayerLobby({
         {/* Mode Selector + Profile Bar */}
         <div className="rounded-2xl border border-slate-800/90 bg-[#0d131c] p-4 space-y-4">
           {/* Extensible Mode Switcher */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setSelectedMode('1v1_blind_draft')}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
                 selectedMode === '1v1_blind_draft'
                   ? 'border-emerald-500/50 bg-emerald-500/10 text-white'
                   : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-700'
@@ -269,7 +269,7 @@ export function MultiplayerLobby({
                   </div>
                 </div>
               </div>
-              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 shrink-0">
+              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
                 LIVE
               </span>
             </button>
@@ -278,7 +278,7 @@ export function MultiplayerLobby({
               id="mp-mode-league-btn"
               type="button"
               onClick={() => setSelectedMode('multi_league')}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 sm:px-3.5 py-2.5 sm:py-3 text-left transition-colors cursor-pointer ${
                 isLeagueMode
                   ? 'border-sky-400/50 bg-sky-500/10 text-white'
                   : 'border-slate-800 bg-[#111822] text-slate-400 hover:border-slate-700'
@@ -295,14 +295,14 @@ export function MultiplayerLobby({
                   </div>
                 </div>
               </div>
-              <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 shrink-0">
+              <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 shrink-0 whitespace-nowrap">
                 NEW
               </span>
             </button>
           </div>
 
           {/* Manager Profile Strip */}
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800/80 bg-[#0b1018] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 rounded-xl border border-slate-800/80 bg-[#0b1018] px-3 sm:px-3.5 py-2.5">
             <div className="flex items-center gap-2 shrink-0">
               <div className="flex h-10 w-9 items-center justify-center rounded-lg border border-slate-800 bg-[#111822]">
                 <PixelManagerAvatar
@@ -321,10 +321,10 @@ export function MultiplayerLobby({
               />
             </div>
 
-            <div className="flex-1 min-w-[160px]">
+            <div className="flex-1 min-w-[140px]">
               <label
                 htmlFor="mp-nickname-input"
-                className="block text-[10px] font-bold text-slate-400 mb-1"
+                className="block text-[10px] font-bold text-slate-400 mb-1 truncate"
               >
                 감독 닉네임 · {clubProfile.name} ({clubProfile.shortName})
               </label>
@@ -343,7 +343,7 @@ export function MultiplayerLobby({
               id="mp-open-customizer-btn"
               type="button"
               onClick={() => setCustomizerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer shrink-0"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Palette className="h-3.5 w-3.5" />
               감독 · 구단 커스텀

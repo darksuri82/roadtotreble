@@ -10,6 +10,20 @@ interface StoryPixelSceneSvgProps {
   accentColor?: string;
 }
 
+export const STORY_PIXEL_BACKDROP_IDS: readonly StoryPixelBackdropId[] = [
+  'king_power_night',
+  'counter_sprint',
+  'underdog_crown',
+  'old_trafford_night',
+  'three_lungs_engine',
+  'moscow_rain_final',
+  'white_hart_lane',
+  'highbury_unbeaten',
+  'calderon_fortress',
+  'bayarena_unbeaten',
+  'san_siro_treble',
+];
+
 const W = 360;
 const H = 144;
 const O = '#0e1018';
@@ -292,8 +306,36 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
           ),
         )}
 
-      {/* Architectural Stadium Silhouette */}
-      <rect x={4} y={44} width={W - 8} height={3} fill={isSanSiro ? '#991b1b' : '#243248'} />
+      {/* Architectural Stadium Silhouette — tailored fascia for all 7 story stadiums */}
+      <rect
+        x={4}
+        y={44}
+        width={W - 8}
+        height={3}
+        fill={
+          isSanSiro
+            ? '#991b1b'
+            : backdrop === 'old_trafford_night' || backdrop === 'bayarena_unbeaten'
+              ? '#b91c1c'
+              : backdrop === 'king_power_night'
+                ? '#1d4ed8'
+                : backdrop === 'white_hart_lane'
+                  ? '#cbd5e1'
+                  : backdrop === 'calderon_fortress'
+                    ? '#dc2626'
+                    : '#243248'
+        }
+      />
+      {backdrop === 'calderon_fortress' && (
+        <g>
+          {[24, 72, 120, 168, 216, 264, 312].map((cx) => (
+            <rect key={cx} x={cx} y={44} width={20} height={3} fill="#e2e8f0" />
+          ))}
+        </g>
+      )}
+      {backdrop === 'white_hart_lane' && (
+        <rect x={12} y={46} width={W - 24} height={1} fill="#1e3a8a" />
+      )}
       <rect x={8} y={47} width={W - 16} height={2} fill="#0e1626" />
       {isHighbury && (
         <g opacity={0.7}>
@@ -522,11 +564,11 @@ export function StoryPixelSceneSvg({
 
       {/* Crisp HTML Nameplates Bar (replaces blurry SVG text inside crispEdges!) */}
       {characters.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-slate-800/90 bg-[#080d16] px-2.5 py-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-slate-800/90 bg-[#0b1018] px-2.5 py-1.5">
           {characters.map((char, idx) => (
             <span
               key={`${char.name}-${idx}`}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0f1726] px-2 py-0.5 text-[10.5px] font-bold text-slate-100"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#111822] px-2 py-0.5 text-[10.5px] font-bold text-slate-100 whitespace-nowrap"
             >
               <span
                 className="h-2 w-2 rounded-xs shrink-0"

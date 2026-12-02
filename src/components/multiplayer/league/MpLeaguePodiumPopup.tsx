@@ -1,13 +1,18 @@
 import { X } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
+import type { LeagueId } from '../../../types/league';
 import type { MpFriendRankRow, MpLeagueHuman } from '../../../types/mpLeague';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
-import { PixelTrophySvg } from '../../common/PixelTrophySvg';
+import {
+  getLeagueTrophyVariant,
+  PixelTrophySvg,
+} from '../../common/PixelTrophySvg';
 
 interface MpLeaguePodiumPopupProps {
   rows: MpFriendRankRow[];
   humans: MpLeagueHuman[];
+  leagueId?: LeagueId;
   onClose: () => void;
 }
 
@@ -238,23 +243,28 @@ function PodiumColumn({
   row,
   human,
   line,
+  leagueId,
 }: {
   place: 1 | 2 | 3;
   row: MpFriendRankRow;
   human: MpLeagueHuman | undefined;
   line: string;
+  leagueId?: LeagueId;
 }) {
   const size = place === 1 ? 64 : 56;
   const step = STEP_STYLE[place];
   return (
-    <div className="flex w-24 min-w-0 flex-col items-center sm:w-28">
+    <div className="flex w-[88px] min-w-0 flex-col items-center sm:w-28">
       <SpeechBubble text={line} rank={place} />
       {place === 1 && (
         <div
           className="mb-1"
           style={{ animation: 'pixelFloat 2.4s ease-in-out infinite' }}
         >
-          <PixelTrophySvg variant="league" size={26} />
+          <PixelTrophySvg
+            variant={getLeagueTrophyVariant(leagueId ?? '')}
+            size={26}
+          />
         </div>
       )}
       <div className="relative leading-none">
@@ -341,6 +351,7 @@ function FloorCharacter({
 export function MpLeaguePodiumPopup({
   rows,
   humans,
+  leagueId,
   onClose,
 }: MpLeaguePodiumPopupProps) {
   if (rows.length < 3) return null;
@@ -357,8 +368,8 @@ export function MpLeaguePodiumPopup({
     >
       <ModalBodyLock />
       <style>{PODIUM_KEYFRAMES}</style>
-      <div className="modal-panel modal-scroll w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-[#0d131c] p-4 shadow-2xl">
-        <div className="flex items-center justify-between">
+      <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-[#0b1018] px-4 py-3">
           <h3 className="text-sm font-extrabold text-white">최종 시상식</h3>
           <button
             type="button"
@@ -370,34 +381,39 @@ export function MpLeaguePodiumPopup({
           </button>
         </div>
 
-        <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:items-end sm:justify-center sm:gap-4">
-          <div className="flex items-end justify-center">
-            <PodiumColumn
-              place={2}
-              row={second}
-              human={findHuman(humans, second)}
-              line={pickPodiumLine(rows, humans, 1)}
-            />
-            <PodiumColumn
-              place={1}
-              row={first}
-              human={findHuman(humans, first)}
-              line={pickPodiumLine(rows, humans, 0)}
-            />
-            <PodiumColumn
-              place={3}
-              row={third}
-              human={findHuman(humans, third)}
-              line={pickPodiumLine(rows, humans, 2)}
-            />
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-end sm:justify-center sm:gap-4">
+            <div className="flex items-end justify-center">
+              <PodiumColumn
+                place={2}
+                row={second}
+                human={findHuman(humans, second)}
+                line={pickPodiumLine(rows, humans, 1)}
+                leagueId={leagueId}
+              />
+              <PodiumColumn
+                place={1}
+                row={first}
+                human={findHuman(humans, first)}
+                line={pickPodiumLine(rows, humans, 0)}
+                leagueId={leagueId}
+              />
+              <PodiumColumn
+                place={3}
+                row={third}
+                human={findHuman(humans, third)}
+                line={pickPodiumLine(rows, humans, 2)}
+                leagueId={leagueId}
+              />
+            </div>
+            {fourth && (
+              <FloorCharacter
+                row={fourth}
+                human={findHuman(humans, fourth)}
+                line={pickPodiumLine(rows, humans, 3)}
+              />
+            )}
           </div>
-          {fourth && (
-            <FloorCharacter
-              row={fourth}
-              human={findHuman(humans, fourth)}
-              line={pickPodiumLine(rows, humans, 3)}
-            />
-          )}
         </div>
       </div>
     </div>

@@ -828,7 +828,7 @@ export function MpUclMatchPreviewModal({
                   MY
                 </span>
               ) : side.human ? (
-                <span className="shrink-0 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                <span className="max-w-[92px] sm:max-w-none truncate rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
                   친구 · {side.human.nickname}
                 </span>
               ) : null}
@@ -1044,35 +1044,35 @@ export function MpUclMatchPreviewModal({
 
               {/* 2. Mode Switcher (when active survivor can edit tactics) */}
               {canEditMyTactics && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0b1018] p-1 text-xs">
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-[#0b1018] p-1 text-[11px] sm:text-xs">
                   <button
                     id="mp-ucl-preview-tab-tactics"
                     type="button"
                     onClick={() => setSectionTab('tactics')}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 px-2 font-extrabold transition-colors cursor-pointer whitespace-nowrap touch-manipulation ${
+                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border py-2 px-1.5 sm:px-2 font-extrabold transition-colors cursor-pointer touch-manipulation ${
                       sectionTab === 'tactics'
                         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <Shield className="w-3.5 h-3.5" />
-                    내 전술 · 라인업 정비
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">내 전술 · 라인업 정비</span>
                     {isDirty && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                     )}
                   </button>
                   <button
                     id="mp-ucl-preview-tab-compare"
                     type="button"
                     onClick={() => setSectionTab('compare')}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 px-2 font-extrabold transition-colors cursor-pointer whitespace-nowrap touch-manipulation ${
+                    className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg border py-2 px-1.5 sm:px-2 font-extrabold transition-colors cursor-pointer touch-manipulation ${
                       sectionTab === 'compare'
                         ? 'border-sky-400/50 bg-sky-500/18 text-sky-100'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <Users className="w-3.5 h-3.5" />
-                    양 팀 전력 · 상대 분석
+                    <Users className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">양 팀 전력 · 상대 분석</span>
                   </button>
                 </div>
               )}

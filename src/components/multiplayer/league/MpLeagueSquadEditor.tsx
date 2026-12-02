@@ -215,10 +215,10 @@ export function MpLeagueSquadEditor({
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 sm:p-4">
-      <div className="modal-panel flex w-full max-w-3xl max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0e141d] shadow-2xl">
+      <div className="modal-panel flex w-full max-w-3xl max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
         {/* Top Header — matches single-player SquadManagerModal with real-time A / M / D on top right */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-3 py-2.5 sm:px-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#0b1018] px-2.5 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
             <span className="text-sm font-extrabold text-white whitespace-nowrap">
               스쿼드 · 전술
             </span>
@@ -242,12 +242,12 @@ export function MpLeagueSquadEditor({
                 </span>
               )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <span
               id="mp-squad-line-ovr"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b1018] px-2.5 py-1 text-xs font-bold text-slate-300 tabular-nums whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0e141d] px-2 py-1 sm:px-2.5 text-[11px] sm:text-xs font-bold text-slate-300 tabular-nums whitespace-nowrap"
             >
-              <Zap className="w-3.5 h-3.5 text-emerald-400" />
+              <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
               <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
               <strong className="text-white">{ratings.effectiveDef}</strong>
@@ -256,7 +256,7 @@ export function MpLeagueSquadEditor({
               id="mpl-save-squad-btn"
               type="button"
               onClick={handleSave}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 sm:px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" />
               저장
@@ -265,7 +265,7 @@ export function MpLeagueSquadEditor({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              className="rounded-lg border border-slate-800 bg-[#111822] p-1.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -273,29 +273,29 @@ export function MpLeagueSquadEditor({
         </div>
 
         {/* Sub-tab Switcher: Pitch/Tactics vs Training Ground */}
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-800/80 bg-[#0b1018] px-3 py-1.5 sm:px-4">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-800/80 bg-[#0b1018] px-2.5 py-1.5 sm:px-4 min-w-0">
           <button
             type="button"
             onClick={() => setActiveTab('pitch')}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'pitch'
                 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
                 : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
             }`}
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
             피치 · 전술
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('training')}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'training'
                 ? 'border-teal-400/55 bg-teal-500/18 text-teal-200'
                 : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Dumbbell className="w-3.5 h-3.5" />
+            <Dumbbell className="w-3.5 h-3.5 shrink-0" />
             훈련장
             <span className="rounded bg-slate-900/90 px-1 py-px text-[10px] font-black text-teal-300 tabular-nums">
               {effectiveFocusedIds.length}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
@@ -405,7 +405,7 @@ export function MpLeagueSquadEditor({
                           type="button"
                           title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
                           onClick={() => setTactic(t.id)}
-                          className={`rounded-lg border py-1.5 text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                          className={`min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                             tactic === t.id
                               ? 'border-emerald-400/55 bg-emerald-500/18 text-white'
                               : isMgrPreferred
@@ -426,9 +426,9 @@ export function MpLeagueSquadEditor({
 
               {/* Pitch Controls Strip — identical to SquadManagerModal */}
               <div className="mx-auto w-full max-w-[520px] space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     {selected ? '교체할 선수를 클릭하세요' : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">

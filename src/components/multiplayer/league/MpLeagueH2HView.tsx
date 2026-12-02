@@ -553,10 +553,10 @@ function MpLeagueH2HInner({
     return (
       <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/90 p-3 sm:p-5">
         <ModalBodyLock />
-        <div className="modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0d131c] shadow-2xl">
-          <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-[#0a0f17] px-5 py-3.5">
+        <div className="modal-panel flex w-full max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-700/85 bg-[#0e141d] shadow-2xl">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-[#0b1018] px-4 sm:px-5 py-3.5">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] font-extrabold text-sky-200">
+              <span className="shrink-0 whitespace-nowrap rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[10px] font-extrabold text-sky-200">
                 맞대결 결과
               </span>
               <span className="truncate text-xs sm:text-sm font-extrabold text-white">
@@ -564,14 +564,14 @@ function MpLeagueH2HInner({
               </span>
             </div>
             {!isParticipant && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                 <Eye className="w-3 h-3" />
                 관전
               </span>
             )}
           </div>
 
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-4">
             {!res ? (
               <div className="flex flex-col items-center gap-2.5 py-8 text-xs font-bold text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
@@ -580,28 +580,28 @@ function MpLeagueH2HInner({
             ) : (
               <>
                 {/* Scoreboard */}
-                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-4">
-                  <div className="flex items-center justify-around gap-3">
+                <div className="rounded-xl border border-slate-800 bg-[#0b1018] p-3 sm:p-4">
+                  <div className="flex items-center justify-around gap-2 sm:gap-3">
                     <ManagerFace human={homeHuman} sub={homeHuman.profile.shortName} />
-                    <div className="text-center">
-                      <div className="font-mono text-3xl sm:text-4xl font-black text-white tabular-nums">
+                    <div className="shrink-0 text-center">
+                      <div className="font-mono text-2xl sm:text-4xl font-black text-white tabular-nums whitespace-nowrap">
                         {res.homeGoals}
-                        <span className="mx-1.5 text-slate-600">:</span>
+                        <span className="mx-1 sm:mx-1.5 text-slate-600">:</span>
                         {res.awayGoals}
                       </div>
                       {res.extraTime?.penalties && (
-                        <div className="mt-1 text-[11px] font-extrabold text-amber-300 tabular-nums">
+                        <div className="mt-1 text-[11px] font-extrabold text-amber-300 tabular-nums whitespace-nowrap">
                           PK {res.extraTime.penalties.homePenGoals}–
                           {res.extraTime.penalties.awayPenGoals}
                         </div>
                       )}
                       {!res.extraTime?.penalties && res.extraTime && (
-                        <div className="mt-1 text-[10px] font-bold text-sky-300">
+                        <div className="mt-1 text-[10px] font-bold text-sky-300 whitespace-nowrap">
                           연장 종료 (AET)
                         </div>
                       )}
                       {aggHome !== null && aggAway !== null && (
-                        <div className="mt-1 text-[10px] font-bold text-slate-400 tabular-nums">
+                        <div className="mt-1 text-[10px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                           합산 {aggHome} : {aggAway}
                         </div>
                       )}
@@ -625,13 +625,13 @@ function MpLeagueH2HInner({
                         return (
                           <div
                             key={`${ev.minute}-${idx}`}
-                            className="flex items-center gap-2 text-xs"
+                            className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs"
                           >
-                            <span className="w-7 font-mono font-bold text-slate-500 tabular-nums">
+                            <span className="w-7 font-mono font-bold text-slate-500 tabular-nums shrink-0">
                               {ev.minute}&apos;
                             </span>
                             <span
-                              className={`rounded px-1.5 py-px text-[10px] font-extrabold ${
+                              className={`rounded px-1.5 py-px text-[10px] font-extrabold shrink-0 ${
                                 isHomeGoal
                                   ? 'bg-emerald-500/15 text-emerald-300'
                                   : 'bg-sky-500/15 text-sky-300'
@@ -655,27 +655,27 @@ function MpLeagueH2HInner({
                 </div>
 
                 {/* Match Stats */}
-                <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
-                  <div className="rounded-lg bg-[#0b1018] p-2">
-                    <div className="text-[10px] text-slate-500">점유율</div>
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center tabular-nums">
+                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                    <div className="text-[10px] text-slate-500 truncate">점유율</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-white">
                       {Math.round(res.homePossession)}:{100 - Math.round(res.homePossession)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#0b1018] p-2">
-                    <div className="text-[10px] text-slate-500">xG</div>
+                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                    <div className="text-[10px] text-slate-500 truncate">xG</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-emerald-300">
                       {res.homeXg.toFixed(1)}:{res.awayXg.toFixed(1)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#0b1018] p-2">
-                    <div className="text-[10px] text-slate-500">슈팅</div>
+                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                    <div className="text-[10px] text-slate-500 truncate">슈팅</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-white">
                       {res.homeShots}:{res.awayShots}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#0b1018] p-2">
-                    <div className="text-[10px] text-slate-500">유효슈팅</div>
+                  <div className="min-w-0 rounded-lg bg-[#0b1018] p-2">
+                    <div className="text-[10px] text-slate-500 truncate">유효슈팅</div>
                     <div className="font-mono text-xs sm:text-sm font-bold text-sky-300">
                       {res.homeShotsOnTarget}:{res.awayShotsOnTarget}
                     </div>

@@ -129,7 +129,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 MANAGER_TRAIT_LIST[Math.floor(Math.random() * MANAGER_TRAIT_LIST.length)];
               if (picked) setTraitId(picked.id);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111822] px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 cursor-pointer whitespace-nowrap"
           >
             <Dices className="w-3.5 h-3.5 text-amber-400" />
             랜덤 추천
@@ -145,7 +145,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 type="button"
                 disabled={iAmReady}
                 onClick={() => setTraitId(trait.id)}
-                className={`rounded-xl border p-3 text-left transition-colors cursor-pointer space-y-1 disabled:cursor-default ${
+                className={`min-w-0 rounded-xl border p-2.5 sm:p-3 text-left transition-colors cursor-pointer space-y-1 disabled:cursor-default ${
                   active
                     ? 'border-emerald-400/60 bg-emerald-500/12 text-white'
                     : 'border-slate-800 bg-[#111822] text-slate-300 hover:border-slate-700'
@@ -177,7 +177,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-800/80">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="text-[11px] font-bold text-slate-400">포메이션</div>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
               {FORMATION_LIST.map((f) => (
@@ -186,7 +186,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setFormationDraft(f.id)}
-                  className={`rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-w-0 rounded-lg border py-1.5 px-1 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     formationDraft === f.id
                       ? 'border-sky-400/55 bg-sky-500/18 text-white'
                       : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'
@@ -201,16 +201,16 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
               ))}
             </div>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="text-[11px] font-bold text-slate-400">기본 전술</div>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-1">
               {TACTIC_LIST.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setTacticDraft(t.id)}
-                  className={`rounded-lg border py-1.5 px-1 text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     tacticDraft === t.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                       : 'border-slate-800 bg-[#111822] text-slate-400 hover:text-slate-200'

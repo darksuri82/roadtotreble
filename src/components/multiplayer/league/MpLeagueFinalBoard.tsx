@@ -198,7 +198,7 @@ function FriendRankCard({
     <div
       className={`rounded-2xl border transition-colors ${
         first
-          ? 'border-amber-400/45 bg-amber-500/[0.06]'
+          ? 'border-amber-400/35 bg-[#121925]'
           : isMe
             ? 'border-emerald-500/40 bg-[#101925]'
             : 'border-slate-800 bg-[#111822]'
@@ -476,11 +476,20 @@ export function MpLeagueFinalBoard({
       resolvePlayerById({ playerId: st.playerId, fallbackStats: st });
     if (found) setInspected({ player: found, stats: st });
   };
-  const openPlayerById = (pid: string) => {
+  const openPlayerById = (pid: string, clubId?: string) => {
     const found =
       allSquadPlayers.find((p) => p.id === pid) ??
       resolvePlayerById({ playerId: pid });
-    if (found) setInspected({ player: found });
+    if (!found) return;
+    const preferredClub = clubId ?? selectedSquadClubId;
+    const clubList = preferredClub ? (final.squadStats?.[preferredClub] ?? []) : [];
+    const matchedStats =
+      clubList.find((st) => st.playerId === pid) ??
+      Object.values(final.squadStats ?? {})
+        .flat()
+        .find((st) => st.playerId === pid) ??
+      null;
+    setInspected({ player: found, stats: matchedStats });
   };
 
   const globalAwards = final.globalAwards;
@@ -722,25 +731,25 @@ export function MpLeagueFinalBoard({
                     </div>
 
                     <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs tabular-nums">
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg border border-slate-800/80 bg-[#0b1018] p-2">
                         <div className="text-[10px] text-slate-400">출전</div>
                         <div className="font-display text-base font-bold text-white">
                           {globalAwards.ballonDorWinner.stats.appearances}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg border border-slate-800/80 bg-[#0b1018] p-2">
                         <div className="text-[10px] text-slate-400">득점</div>
                         <div className="font-display text-base font-bold text-emerald-300">
                           {globalAwards.ballonDorWinner.stats.goals}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg border border-slate-800/80 bg-[#0b1018] p-2">
                         <div className="text-[10px] text-slate-400">도움</div>
                         <div className="font-display text-base font-bold text-sky-300">
                           {globalAwards.ballonDorWinner.stats.assists}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-slate-950/75 p-2">
+                      <div className="rounded-lg border border-slate-800/80 bg-[#0b1018] p-2">
                         <div className="text-[10px] text-slate-400">MOM</div>
                         <div className="font-display text-base font-bold text-amber-300">
                           {globalAwards.ballonDorWinner.stats.momCount}회
@@ -959,13 +968,16 @@ export function MpLeagueFinalBoard({
                           <span>{awards.poty.teamName}</span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-[10px] text-amber-300">평균 평점</div>
-                        <div className="font-display text-3xl font-bold text-amber-300">
-                          {awards.poty.avgRating.toFixed(2)}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {awards.poty.goals}G {awards.poty.assists}A · MOM {awards.poty.momCount}회
+                      <div className="flex items-center gap-3 shrink-0">
+                        <PixelTrophySvg variant="league_mvp" size={38} />
+                        <div className="text-right">
+                          <div className="text-[10px] text-amber-300">평균 평점</div>
+                          <div className="font-display text-3xl font-bold text-amber-300">
+                            {awards.poty.avgRating.toFixed(2)}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {awards.poty.goals}G {awards.poty.assists}A · MOM {awards.poty.momCount}회
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1225,7 +1237,9 @@ export function MpLeagueFinalBoard({
                       }
                     : null
                 }
-                onSelectPlayerId={openPlayerById}
+                onSelectPlayerId={(pid) =>
+                  openPlayerById(pid, selectedSquadHuman.clubId)
+                }
                 onOpenFormation={() =>
                   setInspectedClubId(selectedSquadHuman.clubId)
                 }
