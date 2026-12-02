@@ -385,17 +385,17 @@ describe('v10.3.4 Awakening Rebalance, +10 Low-OVR Jackpot, Late-80s Hard Dev & 
     ).toBe(false);
   });
 
-  it('4) provides 100 unique manager events across 14 pixel-art scenes and diverse team descriptions & story chapters', () => {
+  it('4) provides 100 unique manager events across 22 press/locker pixel-art scenes (30 total) and diverse team descriptions & story chapters', () => {
     expect(PRESS_CONFERENCE_EVENTS.length).toBe(50);
     expect(LOCKER_ROOM_EVENTS.length).toBe(50);
     expect(ALL_MANAGER_EVENTS.length).toBe(100);
-    expect(Object.keys(SCENE_META).length).toBe(22);
+    expect(Object.keys(SCENE_META).length).toBe(30);
 
     const mappedScenes = new Set<ManagerEventSceneId>();
     for (const ev of ALL_MANAGER_EVENTS) {
       mappedScenes.add(resolveManagerEventSceneId({ template: ev }));
     }
-    expect(mappedScenes.size).toBe(14);
+    expect(mappedScenes.size).toBe(22);
 
     // Team description diversity across new archetypes
     const introRebound = generateCompactTeamIntro({

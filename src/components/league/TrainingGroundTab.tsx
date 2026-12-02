@@ -200,12 +200,12 @@ function PixelTrainingGroundBanner({
   const hairTones = ['#151d2e', '#4c2612'];
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line bg-[#060c16] h-[132px] sm:h-[154px]">
+    <div className="overflow-hidden rounded-lg border border-line bg-[#060c16]">
       <svg
         viewBox="0 0 360 132"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
-        className="pixel-crisp block h-full w-full select-none"
+        className="pixel-crisp block h-[120px] sm:h-[144px] w-full select-none"
         aria-hidden="true"
       >
         {/* ── 1. BAYER-DITHERED SKY & ATMOSPHERE ── */}
@@ -668,20 +668,25 @@ function PixelTrainingGroundBanner({
         </g>
       </svg>
 
-      {/* Bottom dark scrim for clean caption legibility */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#060c16]/92 via-[#060c16]/45 to-transparent"
-        aria-hidden="true"
-      />
-
-      {/* Compact Top-Left Club Training Tag */}
-      <div className="pointer-events-none absolute left-2.5 sm:left-3 top-2 flex items-center gap-1.5">
-        <span className="rounded border border-emerald-400/40 bg-canvas/88 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">
-          {clubName} 훈련장
-        </span>
+      {/* Clean HTML Footer Caption Bar (never overlaps pixel diorama) */}
+      <div className="flex items-center justify-between gap-2 border-t border-line bg-canvas px-2.5 sm:px-3 py-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="h-2.5 w-1 rounded-xs bg-emerald-400 shrink-0" aria-hidden="true" />
+          <span className="text-[10px] sm:text-[10.5px] font-extrabold text-emerald-200 whitespace-nowrap shrink-0">
+            {clubName} 훈련장
+          </span>
+          <span className="hidden sm:inline text-slate-600">·</span>
+          <span className="hidden sm:inline truncate text-[10px] font-semibold text-slate-400">
+            {trainees.length === 0
+              ? '고요한 훈련장 · 좌측 시너지를 보며 원석을 투입하세요'
+              : hasPremonition
+                ? '⚡ 잠재력 꿈틀 발동 중 · 실전 활약으로 최종 각성 점화'
+                : '포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}
+          </span>
+        </div>
         {trainees.length > 0 && (
           <span
-            className={`hidden sm:inline-flex items-center gap-1 rounded border bg-canvas/88 px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 rounded border bg-raised px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
               hasPremonition
                 ? 'border-cyan-400/45 text-cyan-200'
                 : 'border-line text-slate-200'
@@ -692,15 +697,6 @@ function PixelTrainingGroundBanner({
               .join(' · ')}
           </span>
         )}
-      </div>
-
-      {/* Bottom-left minimal status caption */}
-      <div className="pointer-events-none absolute left-2.5 sm:left-3 right-16 bottom-1.5 text-[10px] font-semibold leading-snug text-slate-200/90">
-        {trainees.length === 0
-          ? '고요한 훈련장 · 좌측 포메이션 시너지를 보며 원석을 투입하세요'
-          : hasPremonition
-            ? '⚡ 잠재력 꿈틀 발동 중 · 실전 활약으로 최종 각성을 점화하세요'
-            : '좌측 포메이션에서 포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}
       </div>
     </div>
   );

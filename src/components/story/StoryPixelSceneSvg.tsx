@@ -3,6 +3,7 @@ import type {
   StoryPixelBackdropId,
   StoryPixelCharacterSpec,
 } from '../../types/storyMode';
+import { guardClubKitContrast } from '../common/PixelManagerAvatar';
 
 interface StoryPixelSceneSvgProps {
   backdrop: StoryPixelBackdropId;
@@ -228,6 +229,11 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
   const isLungs = backdrop === 'three_lungs_engine';
   const isSanSiro = backdrop === 'san_siro_treble';
   const isHighbury = backdrop === 'highbury_unbeaten';
+  const isOldTrafford = backdrop === 'old_trafford_night' || backdrop === 'three_lungs_engine';
+  const isKingPower = backdrop === 'king_power_night' || backdrop === 'counter_sprint' || backdrop === 'underdog_crown';
+  const isWhiteHartLane = backdrop === 'white_hart_lane';
+  const isCalderon = backdrop === 'calderon_fortress';
+  const isBayArena = backdrop === 'bayarena_unbeaten';
   const isCrown =
     backdrop === 'underdog_crown' ||
     backdrop === 'highbury_unbeaten' ||
@@ -306,7 +312,95 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
           ),
         )}
 
-      {/* Architectural Stadium Silhouette — tailored fascia for all 7 story stadiums */}
+      {/* ─── Iconic Stadium Roofline & Landmark Silhouettes (All 7 Venues) ─── */}
+
+      {/* San Siro: Twin concrete corner spiral towers + iconic crimson box girder */}
+      {isSanSiro && (
+        <g>
+          {[32, 314].map((tx) => (
+            <g key={`ss-${tx}`}>
+              <rect x={tx} y={14} width={14} height={68} fill="#1e293b" />
+              <rect x={tx + 1} y={15} width={12} height={66} fill="#334155" />
+              {[20, 28, 36, 44, 52, 60, 68].map((ry) => (
+                <rect key={`sr-${ry}`} x={tx + 1} y={ry} width={12} height={2} fill="#0f172a" />
+              ))}
+            </g>
+          ))}
+          <rect x={28} y={38} width={304} height={5} fill="#991b1b" />
+          <rect x={28} y={38} width={304} height={1} fill="#ef4444" />
+        </g>
+      )}
+
+      {/* BayArena: Circular silver canopy ring + crimson support struts */}
+      {isBayArena && (
+        <g>
+          <rect x={28} y={37} width={304} height={2} fill="#cbd5e1" />
+          <rect x={16} y={39} width={328} height={2} fill="#94a3b8" />
+          <rect x={8} y={41} width={344} height={3} fill="#475569" />
+          {[56, 118, 180, 242, 304].map((bx) => (
+            <rect key={`ba-${bx}`} x={bx} y={39} width={2} height={8} fill="#dc2626" />
+          ))}
+        </g>
+      )}
+
+      {/* Highbury: Art Deco East Stand stepped pediment & iconic Clock End clock */}
+      {isHighbury && (
+        <g>
+          <rect x={144} y={32} width={72} height={12} fill="#7f1d1d" />
+          <rect x={146} y={34} width={68} height={8} fill="#e2e8f0" opacity={0.22} />
+          <rect x={172} y={33} width={16} height={10} fill="#0f172a" />
+          <rect x={174} y={34} width={12} height={8} fill="#fef3c7" />
+          <rect x={179} y={35} width={1} height={4} fill="#0f172a" />
+          <rect x={179} y={38} width={4} height={1} fill="#0f172a" />
+        </g>
+      )}
+
+      {/* White Hart Lane: Crisp white/navy gable roof trusses */}
+      {isWhiteHartLane && (
+        <g>
+          {[48, 114, 180, 246, 312].map((wx) => (
+            <g key={`whl-${wx}`}>
+              <rect x={wx - 12} y={40} width={24} height={2} fill="#e2e8f0" />
+              <rect x={wx - 6} y={38} width={12} height={2} fill="#f8fafc" />
+              <rect x={wx - 1} y={35} width={2} height={3} fill="#fbbf24" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {/* Old Trafford: Stretford End red cantilever + glass upper facade */}
+      {isOldTrafford && (
+        <g>
+          <rect x={18} y={36} width={324} height={4} fill="#991b1b" />
+          <rect x={18} y={36} width={324} height={1} fill="#ef4444" />
+          <rect x={30} y={40} width={300} height={4} fill="#1e293b" />
+          {[60, 120, 180, 240, 300].map((ox) => (
+            <rect key={`ot-${ox}`} x={ox} y={37} width={2} height={7} fill="#f8fafc" opacity={0.45} />
+          ))}
+        </g>
+      )}
+
+      {/* King Power: Curved royal-blue cantilever bowl with gold trim */}
+      {isKingPower && (
+        <g>
+          <rect x={24} y={38} width={312} height={3} fill="#1d4ed8" />
+          <rect x={12} y={41} width={336} height={3} fill="#1e40af" />
+          <rect x={24} y={38} width={312} height={1} fill="#fbbf24" opacity={0.85} />
+        </g>
+      )}
+
+      {/* Luzhniki Moscow: Monumental classical gold-trimmed arches */}
+      {isMoscowRain && (
+        <g>
+          <rect x={12} y={36} width={336} height={4} fill="#1e293b" />
+          <rect x={12} y={36} width={336} height={1} fill="#eab308" opacity={0.75} />
+          {[36, 84, 132, 180, 228, 276, 324].map((mx) => (
+            <rect key={`mz-${mx}`} x={mx - 8} y={40} width={16} height={4} fill="#334155" />
+          ))}
+        </g>
+      )}
+
+      {/* Main Stadium Fascia Beam */}
       <rect
         x={4}
         y={44}
@@ -315,32 +409,35 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
         fill={
           isSanSiro
             ? '#991b1b'
-            : backdrop === 'old_trafford_night' || backdrop === 'bayarena_unbeaten'
+            : isOldTrafford || isBayArena
               ? '#b91c1c'
-              : backdrop === 'king_power_night'
+              : isKingPower
                 ? '#1d4ed8'
-                : backdrop === 'white_hart_lane'
+                : isWhiteHartLane
                   ? '#cbd5e1'
-                  : backdrop === 'calderon_fortress'
+                  : isCalderon
                     ? '#dc2626'
                     : '#243248'
         }
       />
-      {backdrop === 'calderon_fortress' && (
+      {isCalderon && (
         <g>
           {[24, 72, 120, 168, 216, 264, 312].map((cx) => (
-            <rect key={cx} x={cx} y={44} width={20} height={3} fill="#e2e8f0" />
+            <rect key={cx} x={cx} y={44} width={20} height={3} fill="#f1f5f9" />
           ))}
         </g>
       )}
-      {backdrop === 'white_hart_lane' && (
+      {isWhiteHartLane && (
         <rect x={12} y={46} width={W - 24} height={1} fill="#1e3a8a" />
       )}
       <rect x={8} y={47} width={W - 16} height={2} fill="#0e1626" />
       {isHighbury && (
-        <g opacity={0.7}>
+        <g opacity={0.78}>
           {[40, 100, 160, 200, 260, 320].map((hx) => (
-            <rect key={hx} x={hx} y={44} width={4} height={38} fill="#7f1d1d" />
+            <g key={hx}>
+              <rect x={hx} y={44} width={4} height={38} fill="#7f1d1d" />
+              <rect x={hx + 1} y={44} width={1} height={38} fill="#e2e8f0" opacity={0.35} />
+            </g>
           ))}
         </g>
       )}
@@ -351,14 +448,14 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {/* Dense 1px Crowd */}
       {crowdDots.map((d, i) => (
-        <rect key={i} x={d.x} y={d.y} width={1} height={1} fill={d.c} opacity={0.75} />
+        <rect key={i} x={d.x} y={d.y} width={1} height={1} fill={d.c} opacity={0.78} />
       ))}
 
       {/* Floodlight towers & soft volumetric shafts */}
       {[16, 330].map((fx) => (
         <g key={fx}>
           <rect x={fx + 6} y={16} width={2} height={30} fill="#334155" />
-          <rect x={fx} y={11} width={14} height={5} fill="#1e293b" />
+          <rect x={fx} y={11} width={14} height={5} fill="#090d13" />
           <rect x={fx + 1} y={12} width={2} height={3} fill="#fef9c3" />
           <rect x={fx + 4} y={12} width={2} height={3} fill="#ffffff" />
           <rect x={fx + 7} y={12} width={2} height={3} fill="#fef9c3" />
@@ -372,7 +469,7 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {/* LED Advertising Hoarding */}
       <rect x={0} y={82} width={W} height={5} fill="#070c14" />
-      <rect x={0} y={83} width={W} height={2} fill={accentColor} opacity={0.6} />
+      <rect x={0} y={83} width={W} height={2} fill={accentColor} opacity={0.65} />
       <rect x={0} y={86} width={W} height={1} fill="#1e293b" />
 
       {/* Mowed Pixel Turf + Dithered Edges */}
@@ -392,7 +489,7 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {/* Backdrop-specific iconic pixel motif */}
       {isCounter && (
-        <g opacity={0.7}>
+        <g opacity={0.76}>
           <rect x={28} y={108} width={38} height={2} fill="#fbbf24" />
           <rect x={72} y={105} width={26} height={2} fill="#fde68a" />
           <rect x={264} y={105} width={30} height={2} fill="#fbbf24" />
@@ -401,7 +498,7 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
       )}
 
       {isLungs && (
-        <g opacity={0.42}>
+        <g opacity={0.48}>
           <rect x={128} y={56} width={104} height={1} fill="#ef4444" />
           <rect x={146} y={52} width={68} height={1} fill="#fbbf24" />
           <rect x={162} y={48} width={36} height={1} fill="#ef4444" />
@@ -410,7 +507,8 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {(isCrown || isMoscowRain) && (
         <g>
-          {/* Crisp distant Golden Trophy / Big Ears silhouette */}
+          {/* 1px dark-outlined Golden Trophy / Big Ears silhouette */}
+          <rect x={172} y={14} width={16} height={2} fill="#090d13" />
           <rect x={173} y={15} width={14} height={2} fill="#fde68a" />
           <rect x={172} y={17} width={16} height={9} fill="#f59e0b" />
           <rect x={174} y={18} width={3} height={6} fill="#fef9c3" />
@@ -423,10 +521,10 @@ function renderBackdrop(backdrop: StoryPixelBackdropId, accentColor: string) {
 
       {/* Moscow 2008 fine 1px diagonal pixel rain */}
       {isMoscowRain && (
-        <g opacity={0.48}>
-          {Array.from({ length: 24 }, (_, idx) => {
-            const rx = 12 + ((idx * 15) % (W - 20));
-            const ry = 10 + ((idx * 27) % 102);
+        <g opacity={0.52}>
+          {Array.from({ length: 28 }, (_, idx) => {
+            const rx = 10 + ((idx * 13) % (W - 18));
+            const ry = 8 + ((idx * 25) % 106);
             return (
               <g key={idx}>
                 <rect x={rx} y={ry} width={1} height={4} fill="#93c5fd" />
@@ -452,26 +550,25 @@ function PixelStoryCharacter({
   const rects = useMemo(() => {
     const skin = SKIN_HEX[char.skinTone];
     const hair = HAIR_HEX[char.hairColor];
-    const kit = char.primaryColor;
-    const sec = char.secondaryColor;
+    const guarded = guardClubKitContrast(char.primaryColor, char.secondaryColor);
     const isBald = char.hairStyle === 'bald';
     const pal: Record<string, string> = {
-      O,
+      O: guarded.outline || O,
       H: isBald ? skin.main : hair.main,
       h: isBald ? tintHex(skin.main, 0.2) : hair.hi,
       S: skin.main,
       s: skin.shade,
       E: '#0f172a',
-      K: kit,
-      k: shadeHex(kit, 0.72),
-      L: tintHex(kit, 0.24),
-      A: sec,
-      a: shadeHex(sec, 0.78),
-      W: isManager ? '#f8fafc' : sec,
-      w: shadeHex(sec, 0.72),
-      C: isManager ? '#1e293b' : kit,
+      K: guarded.primary,
+      k: guarded.shade,
+      L: guarded.highlight,
+      A: guarded.secondary,
+      a: shadeHex(guarded.secondary, 0.78),
+      W: isManager ? '#f8fafc' : guarded.secondary,
+      w: shadeHex(guarded.secondary, 0.72),
+      C: isManager ? '#1e293b' : guarded.primary,
       c: '#0f172a',
-      T: kit,
+      T: guarded.primary,
       P: '#0f172a',
       B: '#1e293b',
       b: '#e2e8f0',

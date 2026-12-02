@@ -144,6 +144,98 @@ function buildFallbackHeroVisual(
       badgeText: item.spoilerTag ?? 'HERE WE GO',
     };
   }
+  if (/부상|이탈|메디컬|병동|진단/.test(h)) {
+    return {
+      kind: 'medical_injury_blow',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'MEDICAL REPORT',
+    };
+  }
+  if (/해트트릭|폭주|화력쇼|멀티골/.test(h)) {
+    return {
+      kind: 'hattrick_blitz',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'GOAL BLITZ',
+    };
+  }
+  if (/선방|클린시트|무실점|수문장|거미손/.test(h)) {
+    return {
+      kind: 'gk_heroics',
+      leftLabel: clubName,
+      playerSeed: seed,
+      playerPosition: 'GK',
+      badgeText: item.spoilerTag ?? 'CLEAN SHEET',
+    };
+  }
+  if (/자이언트|이변|업셋|돌풍/.test(h)) {
+    return {
+      kind: 'cup_giant_killing',
+      leftLabel: clubName,
+      rightLabel: 'GIANT',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'GIANT KILLING',
+    };
+  }
+  if (/매직넘버|선두 탈환|승점 차|독주/.test(h)) {
+    return {
+      kind: 'title_race_magic',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'TITLE RACE',
+    };
+  }
+  if (/유스|아카데미|초신성|데뷔|성골/.test(h)) {
+    return {
+      kind: 'youth_debut_tunnel',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'ACADEMY DEBUT',
+    };
+  }
+  if (/UCL|챔피언스리그|별들의 전쟁|토너먼트/.test(h)) {
+    return {
+      kind: 'ucl_knockout_night',
+      leftLabel: clubName,
+      rightLabel: 'EUROPE',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'UCL NIGHT',
+    };
+  }
+  if (/더비|강호 격돌|승점 6점|빅매치|결승/.test(h)) {
+    return {
+      kind: 'derby_clash',
+      leftLabel: clubName,
+      rightLabel: 'RIVAL',
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'BIG CLASH',
+    };
+  }
+  if (/스폰서|매출|상업|비즈니스|계약 성사/.test(h)) {
+    return {
+      kind: 'commercial_deal',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'COMMERCIAL DEAL',
+    };
+  }
+  if (/매진|암표|직관|관중석 열광/.test(h)) {
+    return {
+      kind: 'stadium_sellout',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'SOLD OUT',
+    };
+  }
+  if (/패턴|노출|전술 논란|카운터/.test(h)) {
+    return {
+      kind: 'tactical_pressure',
+      leftLabel: clubName,
+      playerSeed: seed,
+      badgeText: item.spoilerTag ?? 'TACTICAL PRESSURE',
+    };
+  }
   if (/충격패|덜미|패배|침묵|위기/.test(h)) {
     return {
       kind: 'crisis_press',
@@ -169,7 +261,7 @@ function buildFallbackHeroVisual(
       badgeText: item.spoilerTag ?? 'AWARDS GALA',
     };
   }
-  if (item.category === 'tactics' || /대파|완승|제압|승리|전술|패턴|노출/.test(h)) {
+  if (item.category === 'tactics' || /대파|완승|제압|승리|전술/.test(h)) {
     return {
       kind: 'tactical_bigmatch',
       leftLabel: clubName,

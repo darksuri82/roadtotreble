@@ -167,8 +167,8 @@ function expectUnique(chapters: readonly DynastyEpilogueChapter[]) {
 }
 
 describe('v11.3 dynasty epilogue builder', () => {
-  it('exposes 12 distinct scene ids', () => {
-    expect(new Set(DYNASTY_EPILOGUE_SCENE_IDS).size).toBe(12);
+  it('exposes 18 distinct scene ids', () => {
+    expect(new Set(DYNASTY_EPILOGUE_SCENE_IDS).size).toBe(18);
   });
 
   it('rich data → 4~5 unique scenes, genesis first, 2~3 chips each', () => {

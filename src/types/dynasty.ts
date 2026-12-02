@@ -587,6 +587,16 @@ export type NewsHeroVisualKind =
   // v11.4.2 dedicated club economy & packed-stadium scenes
   | 'commercial_deal'
   | 'stadium_sellout'
+  // v11.8.4 (1-B-2) 9 new high-density football situation scenes (24 canonical total)
+  | 'derby_clash'
+  | 'hattrick_blitz'
+  | 'gk_heroics'
+  | 'cup_giant_killing'
+  | 'title_race_magic'
+  | 'youth_debut_tunnel'
+  | 'medical_injury_blow'
+  | 'tactical_pressure'
+  | 'ucl_knockout_night'
   // Backward-compatible v11.0/v11.1 scene kinds
   | 'transfer_deal'
   | 'big_match'

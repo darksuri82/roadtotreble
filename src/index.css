@@ -907,30 +907,25 @@ textarea {
     animation: heroSpotlightBreath 5.6s ease-in-out infinite;
   }
 
-  .title-emblem-kicker {
-    background: linear-gradient(180deg, #f8fafc 0%, #dbe4f0 56%, #94a3b8 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 1px 0 rgba(4, 8, 16, 0.94));
+  .title-road-word {
+    color: #e8eef6;
+    filter: drop-shadow(0 2px 0 rgba(4, 8, 16, 0.9));
   }
 
-  .title-emblem-wordmark {
+  .title-treble-word {
     background: linear-gradient(
       180deg,
-      #fffef8 0%,
-      #f8ecc8 30%,
-      #e2be71 62%,
-      #c6963a 88%,
-      #f3dfb1 100%
+      #fffef7 0%,
+      #fae8b8 38%,
+      #e5b95c 74%,
+      #ca922c 100%
     );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
     filter:
-      drop-shadow(0 2px 0 rgba(4, 8, 16, 0.96))
-      drop-shadow(0 4px 0 rgba(4, 8, 16, 0.48))
-      drop-shadow(0 10px 22px rgba(212, 168, 67, 0.16));
+      drop-shadow(0 2px 0 rgba(4, 8, 16, 0.94))
+      drop-shadow(0 6px 14px rgba(217, 169, 64, 0.14));
   }
 }
 

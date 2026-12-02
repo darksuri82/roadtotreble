@@ -110,80 +110,21 @@ export function TitleScreen() {
               </button>
             </div>
 
-            {/* Official game title — European championship metallic emblem lockup */}
+            {/* Official game title — crisp single-line championship wordmark */}
             <div className="mt-2 sm:mt-3 flex flex-col items-center select-none">
               <h1
                 aria-label="ROAD TO TREBLE"
-                className="flex flex-col items-center"
+                className="font-display inline-flex items-baseline justify-center gap-2 sm:gap-2.5 text-[1.8rem] min-[400px]:text-[2.15rem] sm:text-[2.95rem] font-bold leading-none tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap"
               >
-                <span className="flex items-center gap-2 sm:gap-2.5">
+                <span className="title-road-word">ROAD TO</span>
+                <span className="relative inline-block pb-1 sm:pb-1.5">
+                  <span className="title-treble-word">TREBLE</span>
                   <span
                     aria-hidden="true"
-                    className="h-px w-8 sm:w-14 bg-gradient-to-r from-transparent via-slate-400/45 to-amber-200/65"
+                    className="absolute inset-x-0 bottom-0 h-[2px] sm:h-[2.5px] bg-gradient-to-r from-amber-300/20 via-amber-200 to-amber-400/25"
                   />
-                  <svg
-                    width="5"
-                    height="5"
-                    viewBox="0 0 5 5"
-                    shapeRendering="crispEdges"
-                    className="pixel-crisp shrink-0"
-                    aria-hidden="true"
-                  >
-                    <rect x="2" y="0" width="1" height="5" fill="#e2be71" />
-                    <rect x="0" y="2" width="5" height="1" fill="#e2be71" />
-                    <rect x="2" y="2" width="1" height="1" fill="#fffef8" />
-                  </svg>
-                  <span className="font-display title-emblem-kicker text-[11px] sm:text-[13px] font-semibold leading-none tracking-[0.36em] sm:tracking-[0.44em] pl-[0.36em] sm:pl-[0.44em] whitespace-nowrap">
-                    ROAD TO
-                  </span>
-                  <svg
-                    width="5"
-                    height="5"
-                    viewBox="0 0 5 5"
-                    shapeRendering="crispEdges"
-                    className="pixel-crisp shrink-0"
-                    aria-hidden="true"
-                  >
-                    <rect x="2" y="0" width="1" height="5" fill="#e2be71" />
-                    <rect x="0" y="2" width="5" height="1" fill="#e2be71" />
-                    <rect x="2" y="2" width="1" height="1" fill="#fffef8" />
-                  </svg>
-                  <span
-                    aria-hidden="true"
-                    className="h-px w-8 sm:w-14 bg-gradient-to-l from-transparent via-slate-400/45 to-amber-200/65"
-                  />
-                </span>
-                <span className="font-display title-emblem-wordmark mt-1 sm:mt-1.5 text-[2.6rem] sm:text-[4.05rem] font-bold leading-[0.88] tracking-[0.11em] sm:tracking-[0.13em] pl-[0.11em] sm:pl-[0.13em] whitespace-nowrap">
-                  TREBLE
                 </span>
               </h1>
-              <div
-                aria-hidden="true"
-                className="mt-1.5 sm:mt-2 flex items-center gap-2 sm:gap-2.5"
-              >
-                <span className="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent via-amber-200/35 to-amber-200/60" />
-                <svg
-                  width="23"
-                  height="7"
-                  viewBox="0 0 23 7"
-                  shapeRendering="crispEdges"
-                  className="pixel-crisp shrink-0"
-                >
-                  {/* Left silver pip (League) */}
-                  <rect x="2" y="2" width="1" height="3" fill="#cbd5e1" opacity="0.85" />
-                  <rect x="1" y="3" width="3" height="1" fill="#cbd5e1" opacity="0.85" />
-                  {/* Center gold emblem diamond (UCL Summit) */}
-                  <rect x="11" y="0" width="1" height="7" fill="#e2be71" />
-                  <rect x="10" y="1" width="3" height="5" fill="#e2be71" />
-                  <rect x="9" y="2" width="5" height="3" fill="#f6e6bc" />
-                  <rect x="8" y="3" width="7" height="1" fill="#e2be71" />
-                  <rect x="11" y="2" width="1" height="2" fill="#fffef8" />
-                  {/* Right silver pip (Cup) */}
-                  <rect x="20" y="2" width="1" height="3" fill="#cbd5e1" opacity="0.85" />
-                  <rect x="19" y="3" width="3" height="1" fill="#cbd5e1" opacity="0.85" />
-                </svg>
-                <span className="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent via-amber-200/35 to-amber-200/60" />
-              </div>
             </div>
 
             {/* High-density retro pixel "Road To Treble" centerpiece */}

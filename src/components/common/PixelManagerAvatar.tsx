@@ -235,6 +235,71 @@ export type ManagerPoseId =
   | 'arms_crossed_smug'
   | 'hands_on_head_despair';
 
+export function getHexColorLuminance(hex: string): number {
+  const clean = hex.trim().replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  if (!/^[0-9a-f]{6}$/i.test(full)) return 128;
+  const r = Number.parseInt(full.slice(0, 2), 16);
+  const g = Number.parseInt(full.slice(2, 4), 16);
+  const b = Number.parseInt(full.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+/**
+ * Guarantees crisp 1px readability on both very dark (black/navy) and very bright (white/ivory)
+ * user club kits without mutating the primary hue itself.
+ */
+export function guardClubKitContrast(
+  clubPrimaryColor: string,
+  clubSecondaryColor: string,
+): {
+  primary: string;
+  secondary: string;
+  shade: string;
+  highlight: string;
+  trim: string;
+  outline: string;
+} {
+  const pLum = getHexColorLuminance(clubPrimaryColor);
+  const sLum = getHexColorLuminance(clubSecondaryColor);
+  const isVeryDarkPrimary = pLum < 45;
+  const isVeryBrightPrimary = pLum > 220;
+
+  // Pick trim/accent that never disappears into primary
+  let trim = clubSecondaryColor;
+  if (Math.abs(pLum - sLum) < 34) {
+    trim = isVeryBrightPrimary ? '#334155' : '#e2e8f0';
+  } else if (isVeryDarkPrimary && sLum < 55) {
+    trim = '#cbd5e1';
+  }
+
+  const shade = isVeryDarkPrimary
+    ? '#2b3648'
+    : isVeryBrightPrimary
+      ? '#94a3b8'
+      : '#151c26';
+  const highlight = isVeryDarkPrimary
+    ? '#64748b'
+    : isVeryBrightPrimary
+      ? '#cbd5e1'
+      : trim;
+
+  return {
+    primary: clubPrimaryColor,
+    secondary: trim,
+    shade,
+    highlight,
+    trim,
+    outline: '#141016',
+  };
+}
+
 export function resolveManagerPalette(
   avatar?: Partial<ManagerAvatarConfig> | null,
   clubPrimaryColor = '#10b981',
@@ -247,6 +312,7 @@ export function resolveManagerPalette(
   const hair =
     HAIR_COLOR_OPTIONS.find((h) => h.id === cfg.hairColor) ??
     HAIR_COLOR_OPTIONS[0];
+  const guardedKit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
 
   let topMain = isFemale ? '#232938' : '#1e2430';
   let topShade = isFemale ? '#141824' : '#12161f';
@@ -264,15 +330,15 @@ export function resolveManagerPalette(
     cfg.outfit === 'female_tracksuit' ||
     cfg.outfit === 'team_tracksuit'
   ) {
-    topMain = clubPrimaryColor;
-    topShade = '#151c26';
-    topHighlight = clubSecondaryColor;
+    topMain = guardedKit.primary;
+    topShade = guardedKit.shade;
+    topHighlight = guardedKit.highlight;
     bottomMain = '#19202c';
     shoeMain = '#f1f5f9';
   } else if (cfg.outfit === 'female_team_polo' || cfg.outfit === 'team_polo') {
-    topMain = clubPrimaryColor;
-    topShade = '#141b26';
-    topHighlight = clubSecondaryColor;
+    topMain = guardedKit.primary;
+    topShade = guardedKit.shade;
+    topHighlight = guardedKit.highlight;
     bottomMain = '#1e293b';
     shoeMain = '#f1f5f9';
   } else if (cfg.outfit === 'female_knit_skirt') {
@@ -1065,17 +1131,18 @@ export function getManagerAvatarRects({
       shoeMain = '#3b241c';
       shoeHi = '#6b4334';
     } else if (cfg.outfit === 'female_tracksuit') {
-      topMain = clubPrimaryColor;
-      topShade = '#151c26';
-      topHighlight = clubSecondaryColor;
-      innerMain = clubSecondaryColor;
-      accent = clubSecondaryColor;
+      const gk = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+      topMain = gk.primary;
+      topShade = gk.shade;
+      topHighlight = gk.highlight;
+      innerMain = gk.trim;
+      accent = gk.trim;
       bottomMain = '#19202c';
       bottomShade = '#0f141d';
-      bottomHighlight = clubPrimaryColor;
+      bottomHighlight = gk.trim;
       isSkirtOrDress = false; // fitted slim joggers!
       shoeMain = '#f1f5f9';
-      shoeHi = clubPrimaryColor;
+      shoeHi = gk.primary;
     } else if (cfg.outfit === 'female_knit_skirt') {
       topMain = '#f3e8d8';
       topShade = '#d6c3a8';
@@ -1125,17 +1192,18 @@ export function getManagerAvatarRects({
       shoeMain = '#261b18';
       shoeHi = '#523c36';
     } else if (cfg.outfit === 'female_team_polo') {
-      topMain = clubPrimaryColor;
-      topShade = '#151c26';
-      topHighlight = clubSecondaryColor;
-      innerMain = clubSecondaryColor;
-      accent = clubSecondaryColor;
+      const gk = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+      topMain = gk.primary;
+      topShade = gk.shade;
+      topHighlight = gk.highlight;
+      innerMain = gk.trim;
+      accent = gk.trim;
       bottomMain = '#1e293b'; // pleated athletic navy skirt
       bottomShade = '#0f172a';
       bottomHighlight = '#334155';
       isSkirtOrDress = true;
       shoeMain = '#f1f5f9';
-      shoeHi = clubPrimaryColor;
+      shoeHi = gk.primary;
     }
 
     // Upper chest / shoulders (y=19..21, width 10px: x=9..18)
@@ -1383,11 +1451,12 @@ export function getManagerAvatarRects({
       pantsMain = '#202630';
       pantsShade = '#141820';
     } else if (cfg.outfit === 'team_tracksuit') {
-      topMain = clubPrimaryColor;
-      topShade = '#151c26';
-      topHighlight = clubSecondaryColor;
-      innerMain = clubSecondaryColor;
-      accent = clubSecondaryColor;
+      const gk = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+      topMain = gk.primary;
+      topShade = gk.shade;
+      topHighlight = gk.highlight;
+      innerMain = gk.trim;
+      accent = gk.trim;
       pantsMain = '#19202b';
       pantsShade = '#10151d';
     } else if (cfg.outfit === 'casual_shirt') {
@@ -1431,11 +1500,12 @@ export function getManagerAvatarRects({
       pantsMain = '#1e2430';
       pantsShade = '#12161f';
     } else if (cfg.outfit === 'team_polo') {
-      topMain = clubPrimaryColor;
-      topShade = '#151c26';
-      topHighlight = clubSecondaryColor;
-      innerMain = clubSecondaryColor;
-      accent = clubSecondaryColor;
+      const gk = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+      topMain = gk.primary;
+      topShade = gk.shade;
+      topHighlight = gk.highlight;
+      innerMain = gk.trim;
+      accent = gk.trim;
       pantsMain = '#1e293b';
       pantsShade = '#0f172a';
       shoeMain = '#f1f5f9';

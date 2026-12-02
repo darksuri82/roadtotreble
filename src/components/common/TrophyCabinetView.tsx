@@ -214,34 +214,67 @@ export function TrophyCabinetView({
       </div>
 
       {/* ═══ HIGH-CONTRAST GOLDEN-FRAMED PIXEL-ART CLUB DISPLAY CABINET ═══ */}
-      <div className="relative overflow-hidden rounded-lg border-2 border-amber-400/55 ring-1 ring-amber-200/20 bg-gradient-to-b from-[#1a130c] via-panel to-canvas shadow-[inset_0_1px_0_rgba(253,224,71,0.35),0_16px_40px_rgba(0,0,0,0.68)]">
-        {/* Top Dark Mahogany & Brass Molding + Bright Ceiling Pixel Spotlights SVG */}
-        <div className="relative h-8 w-full border-b-2 border-amber-500/45 bg-gradient-to-b from-[#332215] via-[#24180f] to-[#170f0a]">
+      <div className="relative overflow-hidden rounded-lg border border-amber-400/45 bg-gradient-to-b from-[#16110e] via-panel to-canvas shadow-[inset_0_1px_0_rgba(253,224,71,0.28),0_16px_40px_rgba(0,0,0,0.68)]">
+        {/* Top Native 1px Mahogany & Brass Cornice + Sculpted Ceiling Pixel Spotlights */}
+        <div className="relative h-8 w-full border-b border-amber-500/45 bg-[#1b120c]">
           <svg
-            viewBox="0 0 320 32"
-            preserveAspectRatio="none"
+            viewBox="0 0 360 28"
+            preserveAspectRatio="xMidYMid slice"
             shapeRendering="crispEdges"
-            className="h-full w-full"
+            className="pixel-crisp block h-full w-full"
             aria-hidden="true"
           >
-            {/* Outer gold-brass trim */}
-            <rect x="0" y="0" width="320" height="3" fill="#b45309" />
-            <rect x="0" y="3" width="320" height="1" fill="#fde047" opacity="0.85" />
-            <rect x="0" y="29" width="320" height="2" fill="#78350f" />
-            {/* 4 bright brass ceiling spotlight housings */}
-            {[46, 120, 198, 272].map((lx) => (
-              <g key={lx}>
-                <rect x={lx - 10} y="16" width="20" height="5" fill="#451a03" />
-                <rect x={lx - 8} y="21" width="16" height="4" fill="#fde047" />
-                <rect x={lx - 5} y="22" width="10" height="2" fill="#ffffff" />
+            {/* Layered mahogany cornice with 1px grain & Bayer dithered shade */}
+            <rect x="0" y="0" width="360" height="28" fill="#23160e" />
+            <rect x="0" y="0" width="360" height="2" fill="#92400e" />
+            <rect x="0" y="2" width="360" height="1" fill="#fde047" opacity="0.88" />
+            <rect x="0" y="3" width="360" height="4" fill="#3a2315" />
+            <rect x="0" y="7" width="360" height="1" fill="#54331f" />
+            <rect x="0" y="8" width="360" height="8" fill="#2b1a10" />
+            <rect x="0" y="16" width="360" height="9" fill="#1a100a" />
+            <rect x="0" y="25" width="360" height="2" fill="#78350f" />
+            <rect x="0" y="27" width="360" height="1" fill="#090d13" />
+            {/* 1px Bayer wood-grain dithering & carved vertical ribs */}
+            {Array.from({ length: 45 }, (_, i) => (
+              <g key={`wg-${i}`}>
+                <rect x={i * 8} y="4" width="2" height="1" fill="#4f301d" opacity="0.65" />
+                <rect x={i * 8 + 4} y="6" width="2" height="1" fill="#23150d" opacity="0.7" />
+                <rect x={i * 8 + 2} y="10" width="3" height="1" fill="#3a2315" opacity="0.6" />
+                <rect x={i * 8 + 5} y="13" width="2" height="1" fill="#140c07" opacity="0.7" />
+              </g>
+            ))}
+            {/* Brass corner medallions & recessed ceiling rivet trim */}
+            {[8, 178, 348].map((bx) => (
+              <g key={`riv-${bx}`}>
+                <rect x={bx} y="5" width="4" height="4" fill="#78350f" />
+                <rect x={bx + 1} y="6" width="2" height="2" fill="#fbbf24" />
+                <rect x={bx + 1} y="6" width="1" height="1" fill="#fef9c3" />
+              </g>
+            ))}
+            {/* 4 Sculpted Brass Recessed Spotlight Housings + Downward Glow Beams */}
+            {[54, 138, 222, 306].map((lx) => (
+              <g key={`spot-${lx}`}>
+                <rect x={lx - 13} y="14" width="26" height="2" fill="#0f0906" />
+                <rect x={lx - 12} y="15" width="24" height="5" fill="#451a03" />
+                <rect x={lx - 11} y="15" width="22" height="1" fill="#d97706" />
+                <rect x={lx - 10} y="18" width="20" height="4" fill="#b45309" />
+                <rect x={lx - 8} y="20" width="16" height="3" fill="#fde047" />
+                <rect x={lx - 5} y="21" width="10" height="2" fill="#ffffff" />
+                <g shapeRendering="auto">
+                  <polygon
+                    points={`${lx - 8},23 ${lx + 8},23 ${lx + 18},28 ${lx - 18},28`}
+                    fill="#fef08a"
+                    opacity="0.22"
+                  />
+                </g>
               </g>
             ))}
           </svg>
         </div>
 
-        {/* Crisp Glass Cabinet Diagonal Highlight Reflection */}
+        {/* Crisp Pixel Glass Cabinet Diagonal Specular Reflection */}
         <div
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(122deg,rgba(255,255,255,0.065)_0%,transparent_24%,rgba(253,224,71,0.035)_42%,transparent_58%,rgba(255,255,255,0.03)_84%,transparent_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(122deg,rgba(255,255,255,0.055)_0%,transparent_22%,rgba(253,224,71,0.03)_42%,transparent_58%,rgba(148,163,184,0.035)_84%,transparent_100%)]"
           aria-hidden="true"
         />
 
@@ -259,10 +292,10 @@ export function TrophyCabinetView({
               </span>
             </div>
 
-            <div className="relative rounded-lg border border-amber-500/30 bg-gradient-to-b from-raised via-panel to-[#1a140d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
-              {/* Intense Volumetric Golden & UCL Spotlight Cones */}
+            <div className="relative rounded-lg border border-amber-500/30 bg-gradient-to-b from-[#0d131d] via-[#101621] to-[#17120d] pt-5 pb-2.5 px-2 sm:px-3.5 overflow-hidden">
+              {/* Restrained Volumetric Golden & UCL Spotlight Cones */}
               <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.24),transparent_62%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.25),transparent_62%)]"
+                className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_17%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_50%_0%,rgba(254,240,138,0.2),transparent_60%),radial-gradient(ellipse_at_83%_0%,rgba(56,189,248,0.22),transparent_60%)]"
                 aria-hidden="true"
               />
 
@@ -282,9 +315,9 @@ export function TrophyCabinetView({
                     >
                       {hasEarned ? (
                         <div className="relative flex flex-col items-center w-full">
-                          {/* Golden Floor Glow Halo under Earned Trophy */}
+                          {/* Subtle Golden Floor Sheen under Earned Trophy */}
                           <div
-                            className="pointer-events-none absolute bottom-1 h-4 w-16 rounded-full bg-amber-400/25 blur-md"
+                            className="pointer-events-none absolute bottom-1 h-3 w-14 rounded-full bg-amber-400/20 blur-sm"
                             aria-hidden="true"
                           />
                           {/* Display up to 3 trophies side-by-side when won multiple seasons! */}
@@ -315,7 +348,7 @@ export function TrophyCabinetView({
                                   }`}
                                   title={`시즌 ${item.seasonNumber} · ${item.title}`}
                                 >
-                                  <div className="drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]">
+                                  <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.32)]">
                                     <PixelTrophySvg
                                       variant={item.variant}
                                       size={trophySize}
@@ -374,8 +407,31 @@ export function TrophyCabinetView({
                 })}
               </div>
 
-              {/* Heavy Polished Mahogany + Gold Trim Shelf Ledge */}
-              <div className="mt-2.5 h-2.5 w-full rounded-sm border-t border-amber-400/45 bg-gradient-to-b from-[#7c5331] via-[#4f341e] to-[#26180d] shadow-md" />
+              {/* Crisp 1px Native Pixel Mahogany + Brass Shelf Ledge */}
+              <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
+                <svg
+                  viewBox="0 0 360 12"
+                  preserveAspectRatio="xMidYMid slice"
+                  shapeRendering="crispEdges"
+                  className="pixel-crisp block h-full w-full"
+                  aria-hidden="true"
+                >
+                  <rect x="0" y="0" width="360" height="1" fill="#fde047" opacity="0.72" />
+                  <rect x="0" y="1" width="360" height="2" fill="#92582c" />
+                  <rect x="0" y="3" width="360" height="5" fill="#5e361a" />
+                  <rect x="0" y="8" width="360" height="3" fill="#321b0c" />
+                  <rect x="0" y="11" width="360" height="1" fill="#120905" />
+                  {Array.from({ length: 45 }, (_, i) => (
+                    <g key={`sh1-${i}`}>
+                      <rect x={i * 8 + 1} y="4" width="3" height="1" fill="#7c4a26" opacity="0.7" />
+                      <rect x={i * 8 + 4} y="6" width="2" height="1" fill="#422410" opacity="0.8" />
+                    </g>
+                  ))}
+                  {[10, 178, 346].map((rx) => (
+                    <rect key={`br1-${rx}`} x={rx} y="4" width="4" height="3" fill="#d97706" />
+                  ))}
+                </svg>
+              </div>
             </div>
           </div>
 
@@ -391,7 +447,7 @@ export function TrophyCabinetView({
               </span>
             </div>
 
-            <div className="relative rounded-lg border border-amber-500/25 bg-gradient-to-b from-panel via-canvas to-[#17120c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
+            <div className="relative rounded-lg border border-amber-500/25 bg-gradient-to-b from-[#0b111b] via-[#0e141d] to-[#16110c] pt-4 pb-2.5 px-2 sm:px-3 overflow-hidden">
               <div
                 className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(ellipse_at_25%_0%,rgba(253,224,71,0.14),transparent_65%),radial-gradient(ellipse_at_75%_0%,rgba(56,189,248,0.15),transparent_65%)]"
                 aria-hidden="true"
@@ -434,7 +490,7 @@ export function TrophyCabinetView({
                           }`}
                           title={`${primary.title} — ${primary.recipientName}`}
                         >
-                          <div className="drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]">
+                          <div className="drop-shadow-[0_2px_6px_rgba(251,191,36,0.3)]">
                             <PixelTrophySvg
                               variant={slot.variant}
                               size={compact ? 36 : 42}
@@ -484,14 +540,34 @@ export function TrophyCabinetView({
                 })}
               </div>
 
-              {/* Wooden Shelf Ledge */}
-              <div className="mt-2.5 h-2.5 w-full rounded-sm border-t border-amber-400/40 bg-gradient-to-b from-[#7c5331] via-[#4f341e] to-[#26180d] shadow-md" />
+              {/* Crisp 1px Native Pixel Mahogany Shelf Ledge */}
+              <div className="mt-2.5 h-3 w-full overflow-hidden rounded-xs shadow-md">
+                <svg
+                  viewBox="0 0 360 12"
+                  preserveAspectRatio="xMidYMid slice"
+                  shapeRendering="crispEdges"
+                  className="pixel-crisp block h-full w-full"
+                  aria-hidden="true"
+                >
+                  <rect x="0" y="0" width="360" height="1" fill="#fbbf24" opacity="0.62" />
+                  <rect x="0" y="1" width="360" height="2" fill="#854f27" />
+                  <rect x="0" y="3" width="360" height="5" fill="#563117" />
+                  <rect x="0" y="8" width="360" height="3" fill="#2e190b" />
+                  <rect x="0" y="11" width="360" height="1" fill="#120905" />
+                  {Array.from({ length: 45 }, (_, i) => (
+                    <g key={`sh2-${i}`}>
+                      <rect x={i * 8 + 2} y="4" width="3" height="1" fill="#734423" opacity="0.7" />
+                      <rect x={i * 8 + 5} y="6" width="2" height="1" fill="#3a200f" opacity="0.8" />
+                    </g>
+                  ))}
+                </svg>
+              </div>
             </div>
           </div>
 
           {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/65 bg-gradient-to-r from-[#452f14] via-[#6b491c] to-[#452f14] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/55 bg-gradient-to-r from-[#3a2712] via-[#5c3e18] to-[#3a2712] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
               <span>{clubName} · TROPHY ROOM</span>
             </div>
           </div>

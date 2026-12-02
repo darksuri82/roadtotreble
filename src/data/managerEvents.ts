@@ -154,10 +154,32 @@ export function resolveManagerEventSceneId(params: {
       return 'tv_broadcast_studio';
     }
     if (
+      sp.includes('원정') ||
+      id.includes('away_curse') ||
+      id.includes('hostile_away')
+    ) {
+      return 'press_hostile_away';
+    }
+    if (
       tr === 'transfer_rumor' &&
       (sp.includes('이적') || sp.includes('구단') || id.includes('market') || id.includes('contract'))
     ) {
       return 'club_boardroom';
+    }
+    if (tr === 'unbeaten_run' || id.includes('trophy_corridor')) {
+      return 'club_trophy_corridor';
+    }
+    if (id.includes('home_atmosphere') || sp.includes('팬 데이')) {
+      return 'fan_open_training';
+    }
+    if (
+      sp.includes('타블로이드') ||
+      sp.includes('가십') ||
+      tr === 'heavy_loss' ||
+      tr === 'lose_streak' ||
+      tr === 'player_poor_rating'
+    ) {
+      return 'press_night_flash';
     }
     if (
       tr === 'cup_or_ucl' ||
@@ -173,14 +195,11 @@ export function resolveManagerEventSceneId(params: {
       sp.includes('경기 후') ||
       sp.includes('방송사') ||
       tr === 'big_win' ||
-      tr === 'heavy_loss' ||
       tr === 'comeback_win' ||
       tr === 'player_mom_or_hattrick' ||
-      tr === 'player_poor_rating' ||
       tr === 'xg_underperform' ||
       tr === 'conceded_many' ||
-      tr === 'win_streak' ||
-      tr === 'lose_streak'
+      tr === 'win_streak'
     ) {
       return 'press_mixed_zone';
     }
@@ -197,9 +216,24 @@ export function resolveManagerEventSceneId(params: {
   }
 
   if (
+    tr === 'heavy_loss' ||
+    tr === 'lose_streak' ||
+    tr === 'player_poor_rating'
+  ) {
+    return 'locker_defeat_silence';
+  }
+
+  if (
+    tr === 'player_goal_drought' ||
+    id.includes('high_line') ||
+    id.includes('rainy_ground')
+  ) {
+    return 'training_rainy_ground';
+  }
+
+  if (
     sp.includes('훈련장') ||
     sp.includes('훈련 후') ||
-    tr === 'player_goal_drought' ||
     id.includes('training')
   ) {
     return 'training_pitch';
@@ -213,7 +247,10 @@ export function resolveManagerEventSceneId(params: {
     if (tr === 'big_win' || tr === 'clean_sheet_streak') {
       return 'celebration_locker';
     }
-    if (tr === 'big_match' || tr === 'cup_or_ucl') {
+    if (tr === 'big_match' || sp.includes('전술 미팅')) {
+      return 'locker_prematch_tactics';
+    }
+    if (tr === 'cup_or_ucl') {
       return 'stadium_tunnel';
     }
     return 'training_pitch';
@@ -230,20 +267,27 @@ export function resolveManagerEventSceneId(params: {
   }
 
   // Team-wide locker room scenes
+  if (tr === 'cup_or_ucl' || id.includes('cup_ucl_knockout') || id.includes('charter')) {
+    return 'team_charter_lounge';
+  }
+  if (tr === 'title_race' || tr === 'unbeaten_run') {
+    return 'club_trophy_corridor';
+  }
+  if (tr === 'win_streak' || id.includes('team_dinner')) {
+    return 'fan_open_training';
+  }
   if (
     tr === 'big_win' ||
     tr === 'comeback_win' ||
-    tr === 'win_streak' ||
-    tr === 'clean_sheet_streak' ||
-    tr === 'unbeaten_run'
+    tr === 'clean_sheet_streak'
   ) {
     return 'celebration_locker';
   }
+  if (tr === 'big_match' && sp.includes('경기 직전')) {
+    return 'locker_prematch_tactics';
+  }
   if (
     tr === 'big_match' ||
-    tr === 'cup_or_ucl' ||
-    tr === 'title_race' ||
-    sp.includes('경기 직전') ||
     sp.includes('터널') ||
     template.title.includes('터널')
   ) {

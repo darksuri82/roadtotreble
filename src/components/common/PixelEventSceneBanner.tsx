@@ -6,7 +6,7 @@ import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import type { Position, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from './CountryFlagSvg';
-import { PixelManagerAvatar } from './PixelManagerAvatar';
+import { guardClubKitContrast, PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
 
 export const SCENE_META: Record<
@@ -82,6 +82,47 @@ export const SCENE_META: Record<
     label: '구단 메디컬·회복실',
     icon: '🩺',
     accentClass: 'border-teal-400/45 bg-teal-950/85 text-teal-200',
+  },
+  // v11.8.4 (1-B-2): 8 new high-density (360×144) Press / Locker / Club scenes
+  press_hostile_away: {
+    label: '원정 적대적 믹스트존',
+    icon: '🔥',
+    accentClass: 'border-rose-400/50 bg-rose-950/85 text-rose-200',
+  },
+  press_night_flash: {
+    label: '야간 긴급 기자회견실',
+    icon: '📸',
+    accentClass: 'border-amber-400/50 bg-amber-950/85 text-amber-200',
+  },
+  locker_prematch_tactics: {
+    label: '경기 직전 전술 라커룸',
+    icon: '📋',
+    accentClass: 'border-emerald-400/50 bg-emerald-950/85 text-emerald-200',
+  },
+  locker_defeat_silence: {
+    label: '패배 후 침묵의 라커룸',
+    icon: '🕯️',
+    accentClass: 'border-slate-400/45 bg-panel/90 text-slate-300',
+  },
+  training_rainy_ground: {
+    label: '우중 야외 훈련장',
+    icon: '⛈️',
+    accentClass: 'border-sky-400/45 bg-sky-950/85 text-sky-200',
+  },
+  team_charter_lounge: {
+    label: '원정 구단 전세기 라운지',
+    icon: '🛫',
+    accentClass: 'border-indigo-400/50 bg-indigo-950/85 text-indigo-200',
+  },
+  club_trophy_corridor: {
+    label: '구단 박물관·트로피 복도',
+    icon: '🏆',
+    accentClass: 'border-yellow-400/50 bg-amber-950/85 text-yellow-200',
+  },
+  fan_open_training: {
+    label: '팬 오픈 트레이닝 데이',
+    icon: '📣',
+    accentClass: 'border-emerald-400/50 bg-emerald-950/85 text-emerald-200',
   },
   // v11.4.0: 8 high-density (360×144) Club Commercial / Sponsor / Investment scenes
   commercial_boardroom: {
@@ -316,57 +357,71 @@ function SceneBackgroundSvg({
     case 'press_mixed_zone':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Night stadium sky */}
-          <rect x="0" y="0" width="160" height="24" fill="#070e1c" />
-          {/* Stadium floodlight towers */}
-          <rect x="14" y="4" width="14" height="7" fill="#e2e8f0" opacity="0.9" />
-          <rect x="16" y="5" width="10" height="5" fill="#ffffff" />
-          <rect x="19" y="11" width="3" height="14" fill="#1e293b" />
-          <polygon points="14,11 28,11 48,64 0,64" fill="#bae6fd" opacity="0.08" />
-
-          <rect x="132" y="4" width="14" height="7" fill="#e2e8f0" opacity="0.9" />
-          <rect x="134" y="5" width="10" height="5" fill="#ffffff" />
-          <rect x="138" y="11" width="3" height="14" fill="#1e293b" />
-          <polygon points="132,11 146,11 160,64 112,64" fill="#bae6fd" opacity="0.08" />
-
-          {/* Stadium stands & blurred crowd pixels */}
-          <rect x="0" y="18" width="160" height="20" fill="#111a2b" />
-          <rect x="0" y="22" width="160" height="1" fill="#1e293b" />
-          <rect x="0" y="28" width="160" height="1" fill="#1e293b" />
-          {[6, 14, 22, 34, 42, 54, 66, 78, 90, 102, 114, 124, 138, 148].map((cx, idx) => (
-            <g key={`crowd-${idx}`}>
-              <rect x={cx} y={20 + (idx % 3) * 4} width="3" height="3" fill={idx % 3 === 0 ? primary : idx % 2 === 0 ? '#94a3b8' : secondary} opacity="0.65" />
-              <rect x={cx + 5} y={24 + ((idx + 1) % 3) * 3} width="2" height="2" fill="#e2e8f0" opacity="0.4" />
+          {/* Bayer-dithered Matchnight Sky */}
+          <rect x="0" y="0" width="360" height="22" fill="#060c1a" />
+          <rect x="0" y="22" width="360" height="26" fill="#0c1830" />
+          <BayerDitherBand x={0} y={20} width={360} height={6} fill="#0c1830" density={2} />
+          {/* Twin Stadium Floodlight Towers + Soft Volumetric Cones */}
+          {[24, 312].map((fx) => (
+            <g key={`mz-fl-${fx}`}>
+              <rect x={fx + 10} y="16" width="4" height="32" fill="#1e293b" />
+              <rect x={fx} y="7" width="24" height="9" fill="#090d13" />
+              <rect x={fx + 2} y="9" width="20" height="5" fill="#1e293b" />
+              {[4, 9, 14, 19].map((lx) => (
+                <rect key={`mzl-${lx}`} x={fx + lx} y="10" width="3" height="3" fill="#fef9c3" />
+              ))}
+              <g shapeRendering="auto">
+                <polygon points={`${fx},16 ${fx + 24},16 ${fx + 78},144 ${fx - 54},144`} fill="#bae6fd" opacity="0.06" />
+              </g>
             </g>
           ))}
-          {/* LED Touchline advertising board */}
-          <rect x="0" y="38" width="160" height="7" fill="#0f172a" />
-          <rect x="0" y="39" width="160" height="5" fill={primary} opacity="0.85" />
-          <rect x="8" y="41" width="22" height="1" fill={secondary} />
-          <rect x="46" y="41" width="26" height="1" fill="#ffffff" />
-          <rect x="92" y="41" width="20" height="1" fill={secondary} />
-          <rect x="128" y="41" width="24" height="1" fill="#ffffff" />
-
-          {/* Stadium pitch turf */}
-          <rect x="0" y="45" width="160" height="19" fill="#14532d" />
-          <rect x="0" y="45" width="160" height="3" fill="#166534" />
-          <rect x="0" y="52" width="160" height="4" fill="#15803d" opacity="0.45" />
-          {/* Touchline chalk line */}
-          <rect x="0" y="47" width="160" height="1" fill="#f8fafc" opacity="0.85" />
-          {/* Flash interview backdrop board behind manager */}
-          <rect x="52" y="16" width="56" height="30" fill="#0f1829" />
-          <rect x="52" y="16" width="56" height="2" fill={primary} />
-          <rect x="56" y="22" width="14" height="4" fill="#1e293b" />
-          <rect x="74" y="22" width="14" height="4" fill="#1e293b" />
-          <rect x="92" y="22" width="12" height="4" fill="#1e293b" />
-          <rect x="60" y="31" width="14" height="4" fill="#1e293b" />
-          <rect x="80" y="31" width="14" height="4" fill="#1e293b" />
+          {/* Tiered Night Stands + Dense 1px Crowd */}
+          <rect x="0" y="42" width="360" height="3" fill="#25344d" />
+          <rect x="0" y="45" width="360" height="18" fill="#0e1628" />
+          <rect x="0" y="63" width="360" height="1" fill="#25344d" />
+          <rect x="0" y="64" width="360" height="22" fill="#131e34" />
+          {Array.from({ length: 76 }, (_, i) => (
+            <rect
+              key={`mzcr-${i}`}
+              x={8 + ((i * 17) % 344)}
+              y={48 + (i % 6) * 6}
+              width="2"
+              height="2"
+              fill={i % 4 === 0 ? primary : i % 3 === 0 ? secondary : '#94a3b8'}
+              opacity="0.7"
+            />
+          ))}
+          {/* LED Touchline Advertising Hoarding */}
+          <rect x="0" y="86" width="360" height="12" fill="#090d13" />
+          <rect x="0" y="88" width="360" height="8" fill={primary} opacity="0.88" />
+          {[18, 86, 158, 232, 302].map((lx, i) => (
+            <rect key={`mzled-${lx}`} x={lx} y="91" width="44" height="2" fill={i % 2 === 0 ? secondary : '#ffffff'} opacity="0.88" />
+          ))}
+          {/* Mowed Emerald Touchline Pitch */}
+          <rect x="0" y="98" width="360" height="46" fill="#0e4527" />
+          {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((gx) => (
+            <rect key={`mzg-${gx}`} x={gx} y="98" width="20" height="46" fill="#125832" />
+          ))}
+          <rect x="0" y="103" width="360" height="2" fill="#f8fafc" opacity="0.75" />
+          {/* Mixed-Zone Flash Interview Backdrop Wall behind Manager */}
+          <rect x="108" y="34" width="144" height="68" fill="#090d13" />
+          <rect x="110" y="36" width="140" height="64" fill="#101a2e" />
+          <rect x="110" y="36" width="140" height="4" fill={primary} />
+          <rect x="110" y="40" width="140" height="2" fill={secondary} opacity="0.85" />
+          {[120, 162, 204].map((bx, i) => (
+            <g key={`mzbd-${bx}`}>
+              <rect x={bx} y="50" width="32" height="10" fill="#17243b" />
+              <rect x={bx + 4} y="54" width="24" height="2" fill={i % 2 === 0 ? primary : secondary} opacity="0.8" />
+              <rect x={bx} y="68" width="32" height="10" fill="#142036" />
+              <rect x={bx + 6} y="72" width="20" height="2" fill="#94a3b8" opacity="0.65" />
+            </g>
+          ))}
         </svg>
       );
 
@@ -459,47 +514,49 @@ function SceneBackgroundSvg({
     case 'stadium_tunnel':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Dark concrete tunnel outer walls */}
-          <rect x="0" y="0" width="160" height="64" fill="#090d16" />
-          {/* Perspective tunnel walls */}
-          <polygon points="0,0 56,12 56,50 0,64" fill="#141c2c" />
-          <polygon points="160,0 104,12 104,50 160,64" fill="#141c2c" />
-          {/* Club color accent stripes along tunnel walls */}
-          <polygon points="0,24 56,26 56,30 0,32" fill={primary} opacity="0.8" />
-          <polygon points="160,24 104,26 104,30 160,32" fill={primary} opacity="0.8" />
-          <polygon points="0,33 56,31 56,32 0,35" fill={secondary} opacity="0.7" />
-          <polygon points="160,33 104,31 104,32 160,35" fill={secondary} opacity="0.7" />
-
-          {/* Bright stadium opening at tunnel end */}
-          <rect x="56" y="12" width="48" height="38" fill="#1e3a5f" />
-          <rect x="56" y="12" width="48" height="14" fill="#38bdf8" opacity="0.35" />
-          {/* Blinding stadium floodlight glow */}
-          <rect x="64" y="14" width="32" height="8" fill="#e0f2fe" opacity="0.85" />
-          <rect x="70" y="15" width="20" height="5" fill="#ffffff" />
-          {/* Distant stands & green pitch */}
-          <rect x="56" y="26" width="48" height="10" fill="#1e293b" />
-          <rect x="56" y="36" width="48" height="14" fill="#15803d" />
-          <rect x="56" y="42" width="48" height="2" fill="#22c55e" opacity="0.5" />
-
-          {/* Light cone spilling onto tunnel floor */}
-          <polygon points="56,50 104,50 132,64 28,64" fill="#bae6fd" opacity="0.18" />
-
-          {/* MATCHDAY neon header sign above tunnel */}
-          <rect x="60" y="3" width="40" height="7" fill="#0f172a" />
-          <rect x="61" y="4" width="38" height="5" fill={primary} opacity="0.9" />
-          <rect x="66" y="6" width="28" height="1" fill="#ffffff" />
-
-          {/* Tunnel ribbed ceiling lights */}
-          <rect x="18" y="4" width="12" height="2" fill="#f8fafc" opacity="0.5" />
-          <rect x="130" y="4" width="12" height="2" fill="#f8fafc" opacity="0.5" />
-          {/* Concrete floor */}
-          <rect x="0" y="50" width="160" height="14" fill="#111827" opacity="0.65" />
+          {/* Deep Concrete Players' Tunnel */}
+          <rect x="0" y="0" width="360" height="144" fill="#080c15" />
+          <g shapeRendering="auto">
+            <polygon points="0,0 118,26 118,112 0,144" fill="#131c2c" />
+            <polygon points="360,0 242,26 242,112 360,144" fill="#131c2c" />
+            <polygon points="0,54 118,58 118,68 0,72" fill={primary} opacity="0.82" />
+            <polygon points="360,54 242,58 242,68 360,72" fill={primary} opacity="0.82" />
+            <polygon points="0,73 118,69 118,72 0,78" fill={secondary} opacity="0.72" />
+            <polygon points="360,73 242,69 242,72 360,78" fill={secondary} opacity="0.72" />
+            <polygon points="118,112 242,112 308,144 52,144" fill="#bae6fd" opacity="0.16" />
+          </g>
+          {/* Ribbed Architectural Tunnel Structural Arches */}
+          {[24, 58, 90].map((tx, i) => (
+            <g key={`tnr-${tx}`}>
+              <rect x={tx} y={10 + i * 5} width="3" height={122 - i * 10} fill="#1f2d45" />
+              <rect x={360 - tx - 3} y={10 + i * 5} width="3" height={122 - i * 10} fill="#1f2d45" />
+            </g>
+          ))}
+          {/* Blinding Floodlit Stadium Opening at Tunnel End */}
+          <rect x="116" y="24" width="128" height="90" fill="#090d13" />
+          <rect x="118" y="26" width="124" height="44" fill="#163052" />
+          <rect x="128" y="30" width="104" height="22" fill="#7dd3fc" opacity="0.35" />
+          <rect x="148" y="34" width="64" height="12" fill="#e0f2fe" opacity="0.88" />
+          <rect x="162" y="36" width="36" height="6" fill="#ffffff" />
+          {/* Distant Packed Stands & Bright Pitch Beyond */}
+          <rect x="118" y="64" width="124" height="18" fill="#141e33" />
+          <rect x="118" y="82" width="124" height="30" fill="#136a35" />
+          <rect x="118" y="92" width="124" height="2" fill="#ffffff" opacity="0.55" />
+          {/* Overhead Matchday Crest Header */}
+          <rect x="126" y="6" width="108" height="14" fill="#0b111e" />
+          <rect x="128" y="8" width="104" height="10" fill={primary} opacity="0.92" />
+          <rect x="142" y="12" width="76" height="2" fill="#ffffff" />
+          {/* Ceiling Strip Lights & Concrete Floor */}
+          <rect x="34" y="8" width="32" height="3" fill="#e2e8f0" opacity="0.55" />
+          <rect x="294" y="8" width="32" height="3" fill="#e2e8f0" opacity="0.55" />
+          <rect x="0" y="112" width="360" height="32" fill="#0d1421" opacity="0.65" />
+          <BayerDitherBand x={0} y={112} width={360} height={8} fill="#162236" density={1} />
         </svg>
       );
 
@@ -658,300 +715,319 @@ function SceneBackgroundSvg({
     default:
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Warm festive locker room */}
-          <rect x="0" y="0" width="160" height="50" fill="#1a1f2e" />
-          <rect x="0" y="0" width="160" height="7" fill="#121420" />
-          {/* Golden celebratory spotlights */}
-          <polygon points="26,5 38,5 58,64 6,64" fill="#facc15" opacity="0.12" />
-          <polygon points="74,5 86,5 110,64 50,64" fill="#fde047" opacity="0.14" />
-          <polygon points="122,5 134,5 154,64 102,64" fill="#facc15" opacity="0.12" />
-
-          {/* Left & Right Lockers with Team Jerseys */}
-          {[10, 30, 114, 134].map((lx, idx) => (
-            <g key={`cel-lk-${idx}`}>
-              <rect x={lx} y="11" width="16" height="37" fill="#262e42" />
-              <rect x={lx + 1} y="12" width="14" height="35" fill="#111827" />
-              <rect x={lx + 1} y="12" width="14" height="4" fill={primary} />
-              <rect x={lx + 4} y="19" width="8" height="10" fill={primary} />
-              <rect x={lx + 6} y="21" width="4" height="6" fill={secondary} />
-              <rect x={lx} y="43" width="16" height="4" fill="#92400e" />
+          {/* Warm Festive Championship Locker Room */}
+          <rect x="0" y="0" width="360" height="112" fill="#181c2b" />
+          <rect x="0" y="0" width="360" height="14" fill="#0d101c" />
+          <BayerDitherBand x={0} y={14} width={360} height={18} fill="#121624" density={1} />
+          {/* Golden Celebratory Spotlight Cones */}
+          {[54, 156, 258].map((lx) => (
+            <g key={`cel-sp-${lx}`}>
+              <rect x={lx} y="5" width="48" height="4" fill="#fde68a" opacity="0.9" />
+              <g shapeRendering="auto">
+                <polygon points={`${lx},9 ${lx + 48},9 ${lx + 76},144 ${lx - 28},144`} fill="#facc15" opacity="0.09" />
+              </g>
             </g>
           ))}
-
-          {/* Victory Banner Board in Center */}
-          <rect x="54" y="13" width="52" height="24" fill="#0f172a" />
-          <rect x="54" y="13" width="52" height="2" fill="#facc15" />
-          <rect x="54" y="35" width="52" height="2" fill="#facc15" />
-          <rect x="62" y="19" width="36" height="3" fill={primary} />
-          <rect x="68" y="25" width="24" height="2" fill="#fde047" />
-          <rect x="74" y="30" width="12" height="2" fill="#34d399" />
-
-          {/* Pixel Confetti & Sparkles */}
-          {[
-            [18, 14, '#facc15'], [42, 20, '#34d399'], [58, 10, '#f472b6'],
-            [70, 12, '#38bdf8'], [92, 9, '#facc15'], [108, 18, '#34d399'],
-            [126, 12, '#facc15'], [144, 22, '#38bdf8'], [26, 30, '#fb7185'],
-            [138, 32, '#fde047'], [48, 34, '#facc15'], [110, 32, '#f472b6'],
-          ].map(([cx, cy, col], idx) => (
+          {/* Left & Right Festive Cubby Lockers with Hanging Kits */}
+          {[14, 58, 264, 308].map((lx, idx) => (
+            <g key={`cel-lk360-${idx}`}>
+              <rect x={lx} y="22" width="38" height="86" fill="#232c40" />
+              <rect x={lx + 2} y="24" width="34" height="82" fill="#0f1522" />
+              <rect x={lx + 2} y="24" width="34" height="8" fill={primary} />
+              <rect x={lx + 10} y="40" width="18" height="22" fill="#070b12" />
+              <rect x={lx + 11} y="41" width="16" height="20" fill={primary} />
+              <rect x={lx + 15} y="45" width="8" height="12" fill={secondary} />
+              <rect x={lx} y="96" width="38" height="9" fill="#78350f" />
+              <rect x={lx} y="96" width="38" height="2" fill="#d97706" />
+            </g>
+          ))}
+          {/* Center Golden Victory Banner Board + Champagne Bottles */}
+          <rect x="114" y="26" width="132" height="58" fill="#090d13" />
+          <rect x="116" y="28" width="128" height="54" fill="#10182a" />
+          <rect x="116" y="28" width="128" height="4" fill="#facc15" />
+          <rect x="116" y="78" width="128" height="4" fill="#facc15" />
+          <rect x="136" y="42" width="88" height="8" fill={primary} />
+          <rect x="150" y="54" width="60" height="5" fill="#fde047" />
+          <rect x="166" y="64" width="28" height="4" fill="#34d399" />
+          {/* Champagne Spray & Dense Confetti */}
+          {Array.from({ length: 34 }, (_, i) => (
             <rect
-              key={`conf-${idx}`}
-              x={cx as number}
-              y={cy as number}
-              width="2"
+              key={`conf360-${i}`}
+              x={14 + ((i * 23) % 332)}
+              y={16 + ((i * 19) % 86)}
+              width={i % 3 === 0 ? 3 : 2}
               height="2"
-              fill={col as string}
-              opacity="0.9"
+              fill={i % 4 === 0 ? '#facc15' : i % 4 === 1 ? '#34d399' : i % 4 === 2 ? '#38bdf8' : '#f472b6'}
+              opacity="0.92"
             />
           ))}
-
-          {/* Floor */}
-          <rect x="0" y="48" width="160" height="16" fill="#121622" />
-          <rect x="0" y="48" width="160" height="1" fill="#facc15" opacity="0.35" />
+          {/* Glossy Slate Floor */}
+          <rect x="0" y="108" width="360" height="36" fill="#0d111e" />
+          <rect x="0" y="108" width="360" height="2" fill="#facc15" opacity="0.45" />
         </svg>
       );
 
     case 'tv_broadcast_studio':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Sleek dark studio wall */}
-          <rect x="0" y="0" width="160" height="52" fill="#09101d" />
-          {/* Studio ceiling lighting rig */}
-          <rect x="0" y="0" width="160" height="6" fill="#060a14" />
-          <rect x="16" y="2" width="22" height="2" fill="#22d3ee" opacity="0.85" />
-          <rect x="68" y="2" width="24" height="2" fill="#f8fafc" opacity="0.85" />
-          <rect x="122" y="2" width="22" height="2" fill="#22d3ee" opacity="0.85" />
-          {/* Vertical studio neon pillars */}
-          <rect x="10" y="8" width="2" height="44" fill="#06b6d4" opacity="0.7" />
-          <rect x="148" y="8" width="2" height="44" fill="#06b6d4" opacity="0.7" />
-          <rect x="16" y="10" width="1" height="42" fill={primary} opacity="0.75" />
-          <rect x="143" y="10" width="1" height="42" fill={primary} opacity="0.75" />
-          {/* Giant LED Tactical Analysis Screen */}
-          <rect x="24" y="10" width="112" height="36" fill="#0f1b2e" />
-          <rect x="24" y="10" width="112" height="1" fill="#38bdf8" opacity="0.85" />
-          <rect x="24" y="45" width="112" height="1" fill="#38bdf8" opacity="0.6" />
-          {/* Mini Live Pitch Tactical Graphic on Screen (Left) */}
-          <rect x="28" y="14" width="44" height="27" fill="#0f3d28" />
-          <rect x="49" y="14" width="1" height="27" fill="#dcfce7" opacity="0.45" />
-          <rect x="28" y="22" width="6" height="11" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.4" />
-          <rect x="66" y="22" width="6" height="11" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.4" />
-          <rect x="36" y="20" width="2" height="2" fill="#38bdf8" />
-          <rect x="36" y="32" width="2" height="2" fill="#38bdf8" />
-          <rect x="45" y="26" width="2" height="2" fill="#38bdf8" />
-          <rect x="55" y="19" width="2" height="2" fill="#facc15" />
-          <rect x="55" y="33" width="2" height="2" fill="#facc15" />
-          <rect x="62" y="26" width="2" height="2" fill="#fb7185" />
-          {/* Bar Chart & xG Telemetry on Screen (Right) */}
-          <rect x="88" y="14" width="44" height="27" fill="#0b1424" />
-          <rect x="92" y="17" width="14" height="2" fill="#22d3ee" opacity="0.8" />
-          <rect x="92" y="22" width="28" height="2" fill={primary} />
-          <rect x="92" y="26" width="20" height="2" fill="#38bdf8" />
-          <rect x="92" y="30" width="34" height="2" fill="#f59e0b" />
-          <rect x="92" y="34" width="24" height="2" fill="#34d399" />
-          {/* LIVE ON AIR Badge */}
-          <rect x="114" y="16" width="14" height="4" fill="#dc2626" />
-          <rect x="116" y="17" width="10" height="2" fill="#ffffff" opacity="0.9" />
-          {/* Glossy studio floor */}
-          <rect x="0" y="52" width="160" height="12" fill="#060b16" />
-          <rect x="24" y="52" width="112" height="1" fill="#22d3ee" opacity="0.3" />
+          {/* Sleek Dark Broadcast Wall + Bayer Gradient */}
+          <rect x="0" y="0" width="360" height="114" fill="#080f1d" />
+          <rect x="0" y="0" width="360" height="14" fill="#050912" />
+          <BayerDitherBand x={0} y={14} width={360} height={18} fill="#0b1528" density={1} />
+          {/* Overhead Studio LED Light Truss */}
+          {[32, 152, 276].map((lx, i) => (
+            <rect key={`tvl-${lx}`} x={lx} y="5" width="52" height="4" fill={i === 1 ? '#f8fafc' : '#22d3ee'} opacity="0.88" />
+          ))}
+          {/* Vertical Cyan & Club Accent Neon Pillars */}
+          <rect x="18" y="18" width="4" height="96" fill="#06b6d4" opacity="0.75" />
+          <rect x="338" y="18" width="4" height="96" fill="#06b6d4" opacity="0.75" />
+          <rect x="30" y="22" width="2" height="92" fill={primary} opacity="0.85" />
+          <rect x="328" y="22" width="2" height="92" fill={primary} opacity="0.85" />
+          {/* Giant Panoramic Studio LED Analysis Wall */}
+          <rect x="46" y="20" width="268" height="84" fill="#090d13" />
+          <rect x="48" y="22" width="264" height="80" fill="#0e1b30" />
+          <rect x="48" y="22" width="264" height="2" fill="#38bdf8" />
+          <rect x="48" y="100" width="264" height="2" fill="#38bdf8" opacity="0.65" />
+          {/* Left Panel: Live Tactical Pitch Formation Screen */}
+          <rect x="58" y="30" width="108" height="62" fill="#0e3c26" />
+          <rect x="111" y="30" width="2" height="62" fill="#dcfce7" opacity="0.45" />
+          <rect x="58" y="47" width="14" height="28" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.42" />
+          <rect x="152" y="47" width="14" height="28" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.42" />
+          {[
+            [74, 42, '#38bdf8'], [74, 72, '#38bdf8'], [96, 58, '#38bdf8'],
+            [122, 40, '#facc15'], [122, 74, '#facc15'], [140, 58, '#fb7185'],
+          ].map(([px, py, pc], idx) => (
+            <rect key={`tvp-${idx}`} x={px as number} y={py as number} width="5" height="5" fill={pc as string} />
+          ))}
+          {/* Right Panel: Telemetry xG & Possession Bars */}
+          <rect x="188" y="30" width="114" height="62" fill="#0a1324" />
+          <rect x="196" y="36" width="34" height="4" fill="#22d3ee" opacity="0.85" />
+          <rect x="266" y="35" width="28" height="7" fill="#dc2626" />
+          <rect x="270" y="37" width="20" height="3" fill="#ffffff" />
+          <rect x="196" y="48" width="66" height="5" fill={primary} />
+          <rect x="196" y="58" width="48" height="5" fill="#38bdf8" />
+          <rect x="196" y="68" width="84" height="5" fill="#f59e0b" />
+          <rect x="196" y="78" width="58" height="5" fill="#34d399" />
+          {/* Glossy Broadcast Studio Floor */}
+          <rect x="0" y="114" width="360" height="30" fill="#050a14" />
+          <rect x="46" y="114" width="268" height="2" fill="#22d3ee" opacity="0.35" />
         </svg>
       );
 
     case 'press_rainy_pitch':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Stormy overcast matchnight sky */}
-          <rect x="0" y="0" width="160" height="28" fill="#0b1322" />
-          <rect x="0" y="14" width="160" height="14" fill="#132136" opacity="0.7" />
-          {/* Misty floodlight halos */}
-          <rect x="16" y="4" width="12" height="5" fill="#e2e8f0" opacity="0.75" />
-          <polygon points="16,9 28,9 52,58 0,58" fill="#94a3b8" opacity="0.1" />
-          <rect x="132" y="4" width="12" height="5" fill="#e2e8f0" opacity="0.75" />
-          <polygon points="132,9 144,9 160,58 108,58" fill="#94a3b8" opacity="0.1" />
-          {/* Rainy stadium stands */}
-          <rect x="0" y="22" width="160" height="16" fill="#111a29" />
-          {[8, 20, 32, 46, 60, 74, 88, 102, 116, 130, 144].map((rx, idx) => (
-            <rect
-              key={`rseat-${idx}`}
-              x={rx}
-              y={25 + (idx % 2) * 4}
-              width="6"
-              height="3"
-              fill={idx % 3 === 0 ? primary : '#334155'}
-              opacity="0.55"
-            />
-          ))}
-          {/* Wet LED Perimeter Board */}
-          <rect x="0" y="38" width="160" height="6" fill="#0b1220" />
-          <rect x="0" y="39" width="160" height="4" fill={primary} opacity="0.75" />
-          <rect x="14" y="40" width="24" height="1" fill={secondary} opacity="0.85" />
-          <rect x="64" y="40" width="32" height="1" fill="#e2e8f0" opacity="0.85" />
-          <rect x="122" y="40" width="24" height="1" fill={secondary} opacity="0.85" />
-          {/* Rain-soaked dark pitch */}
-          <rect x="0" y="44" width="160" height="20" fill="#0f3f26" />
-          <rect x="0" y="47" width="160" height="1" fill="#e2e8f0" opacity="0.6" />
-          {/* Puddle sheen highlights on turf */}
-          <rect x="18" y="52" width="20" height="2" fill="#bae6fd" opacity="0.18" />
-          <rect x="116" y="54" width="24" height="2" fill="#bae6fd" opacity="0.18" />
-          {/* Crisp Diagonal Pixel Rain Streaks */}
-          {[
-            [10, 6], [26, 18], [40, 8], [54, 22], [68, 10], [86, 16],
-            [102, 6], [118, 20], [134, 10], [148, 24], [18, 36], [48, 40],
-            [94, 38], [126, 36], [142, 46], [34, 48],
-          ].map(([rx, ry], idx) => (
-            <g key={`rain-${idx}`}>
-              <rect x={rx} y={ry} width="1" height="4" fill="#bae6fd" opacity="0.5" />
-              <rect x={rx - 1} y={ry + 4} width="1" height="4" fill="#7dd3fc" opacity="0.38" />
+          {/* Stormy Overcast Matchnight Sky with Bayer Dithering */}
+          <rect x="0" y="0" width="360" height="26" fill="#070e1b" />
+          <rect x="0" y="26" width="360" height="28" fill="#101c30" />
+          <BayerDitherBand x={0} y={24} width={360} height={8} fill="#101c30" density={2} />
+          {/* Misty Floodlight Towers & Rain Halos */}
+          {[26, 310].map((fx) => (
+            <g key={`prp-fl-${fx}`}>
+              <rect x={fx + 10} y="16" width="4" height="34" fill="#1e293b" />
+              <rect x={fx} y="8" width="24" height="8" fill="#090d13" />
+              <rect x={fx + 2} y="10" width="20" height="4" fill="#cbd5e1" opacity="0.85" />
+              <g shapeRendering="auto">
+                <polygon points={`${fx},16 ${fx + 24},16 ${fx + 84},136 ${fx - 56},136`} fill="#94a3b8" opacity="0.09" />
+              </g>
             </g>
           ))}
+          {/* Wet Dark Stands & Rain-Slicked LED Hoarding */}
+          <rect x="0" y="48" width="360" height="36" fill="#0f1726" />
+          <rect x="0" y="64" width="360" height="1" fill="#25344d" />
+          {Array.from({ length: 48 }, (_, i) => (
+            <rect
+              key={`prps-${i}`}
+              x={10 + ((i * 19) % 340)}
+              y={52 + (i % 5) * 6}
+              width="8"
+              height="3"
+              fill={i % 3 === 0 ? primary : '#27344a'}
+              opacity="0.58"
+            />
+          ))}
+          <rect x="0" y="84" width="360" height="12" fill="#090d13" />
+          <rect x="0" y="86" width="360" height="8" fill={primary} opacity="0.78" />
+          {[28, 128, 248].map((lx) => (
+            <rect key={`prpl-${lx}`} x={lx} y="89" width="64" height="2" fill={secondary} opacity="0.82" />
+          ))}
+          {/* Rain-Soaked Emerald Pitch with Puddle Sheen */}
+          <rect x="0" y="96" width="360" height="48" fill="#0c3a22" />
+          <rect x="0" y="102" width="360" height="2" fill="#e2e8f0" opacity="0.6" />
+          <rect x="34" y="114" width="48" height="4" fill="#bae6fd" opacity="0.2" />
+          <rect x="256" y="120" width="58" height="4" fill="#bae6fd" opacity="0.2" />
+          {/* Crisp 1px Diagonal Rain Streaks */}
+          {Array.from({ length: 34 }, (_, i) => {
+            const rx = 10 + ((i * 11) % 344);
+            const ry = 6 + ((i * 23) % 124);
+            return (
+              <g key={`prprn-${i}`}>
+                <rect x={rx} y={ry} width="1" height="5" fill="#bae6fd" opacity="0.55" />
+                <rect x={rx - 1} y={ry + 5} width="1" height="5" fill="#7dd3fc" opacity="0.4" />
+              </g>
+            );
+          })}
         </svg>
       );
 
     case 'club_boardroom':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Prestigious dark marble & mahogany executive lounge */}
-          <rect x="0" y="0" width="160" height="52" fill="#181412" />
-          <rect x="0" y="0" width="160" height="5" fill="#0c0a09" />
-          {/* Recessed golden ceiling lights */}
-          <rect x="26" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
-          <rect x="73" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
-          <rect x="120" y="2" width="14" height="2" fill="#fde68a" opacity="0.8" />
-          {/* Panoramic Night Stadium Window (center) */}
-          <rect x="38" y="8" width="84" height="34" fill="#0b1324" />
-          <rect x="40" y="10" width="80" height="16" fill="#111d36" />
-          {/* Distant illuminated stadium bowl & lights */}
-          <rect x="48" y="14" width="8" height="2" fill="#fef08a" opacity="0.85" />
-          <rect x="104" y="14" width="8" height="2" fill="#fef08a" opacity="0.85" />
-          <rect x="40" y="26" width="80" height="14" fill="#14532d" opacity="0.85" />
-          <rect x="40" y="32" width="80" height="1" fill="#dcfce7" opacity="0.4" />
-          {/* Window frame gold trim */}
-          <rect x="38" y="8" width="84" height="1" fill="#b45309" />
-          <rect x="38" y="41" width="84" height="1" fill="#b45309" />
-          <rect x="79" y="8" width="2" height="34" fill="#292524" />
-          {/* Left & Right Club Crest Tapestry Banners */}
-          <rect x="10" y="10" width="20" height="32" fill="#261f1b" />
-          <rect x="12" y="12" width="16" height="26" fill={primary} opacity="0.85" />
-          <rect x="16" y="18" width="8" height="10" fill={secondary} opacity="0.85" />
-          <rect x="130" y="10" width="20" height="32" fill="#261f1b" />
-          <rect x="132" y="12" width="16" height="26" fill="#1c1917" />
-          <rect x="137" y="18" width="6" height="9" fill="#facc15" />
-          <rect x="136" y="27" width="8" height="3" fill="#b45309" />
-          {/* Floor */}
-          <rect x="0" y="50" width="160" height="14" fill="#120f0d" />
+          {/* Prestigious Dark Marble & Mahogany Boardroom Lounge */}
+          <rect x="0" y="0" width="360" height="114" fill="#171311" />
+          <rect x="0" y="0" width="360" height="12" fill="#0c0a09" />
+          <BayerDitherBand x={0} y={12} width={360} height={18} fill="#110e0c" density={1} />
+          {/* Warm Golden Ceiling Recessed Lights */}
+          {[58, 162, 266].map((lx) => (
+            <g key={`cbr-l-${lx}`}>
+              <rect x={lx} y="4" width="36" height="4" fill="#fde68a" opacity="0.85" />
+              <g shapeRendering="auto">
+                <polygon points={`${lx},8 ${lx + 36},8 ${lx + 54},114 ${lx - 18},114`} fill="#fde68a" opacity="0.05" />
+              </g>
+            </g>
+          ))}
+          {/* Center Panoramic Window Overlooking Night Stadium Bowl */}
+          <rect x="86" y="18" width="188" height="76" fill="#090d13" />
+          <rect x="88" y="20" width="184" height="38" fill="#0f1b34" />
+          <rect x="108" y="28" width="18" height="4" fill="#fef08a" opacity="0.88" />
+          <rect x="234" y="28" width="18" height="4" fill="#fef08a" opacity="0.88" />
+          <rect x="88" y="58" width="184" height="34" fill="#124a2a" />
+          <rect x="88" y="72" width="184" height="2" fill="#dcfce7" opacity="0.45" />
+          <rect x="86" y="18" width="188" height="3" fill="#b45309" />
+          <rect x="86" y="92" width="188" height="3" fill="#b45309" />
+          <rect x="178" y="20" width="4" height="72" fill="#292524" />
+          {/* Left Club Crest Tapestry & Right Trophy Alcove */}
+          <rect x="20" y="22" width="48" height="74" fill="#261f1b" />
+          <rect x="24" y="26" width="40" height="62" fill={primary} opacity="0.88" />
+          <rect x="34" y="42" width="20" height="24" fill={secondary} opacity="0.9" />
+          <rect x="292" y="22" width="48" height="74" fill="#261f1b" />
+          <rect x="296" y="26" width="40" height="62" fill="#120f0d" />
+          <rect x="309" y="40" width="14" height="20" fill="#facc15" />
+          <rect x="311" y="42" width="4" height="12" fill="#fef08a" />
+          <rect x="306" y="60" width="20" height="6" fill="#b45309" />
+          {/* Mahogany Floor */}
+          <rect x="0" y="114" width="360" height="30" fill="#100d0b" />
+          <rect x="0" y="114" width="360" height="2" fill="#3a2f2a" />
         </svg>
       );
 
     case 'team_bus_away':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Bus interior roof & luggage racks */}
-          <rect x="0" y="0" width="160" height="64" fill="#0d1320" />
-          <rect x="0" y="0" width="160" height="10" fill="#161f33" />
-          {/* Overhead reading LED strip */}
-          <rect x="14" y="7" width="42" height="2" fill="#818cf8" opacity="0.7" />
-          <rect x="104" y="7" width="42" height="2" fill="#818cf8" opacity="0.7" />
-          <rect x="64" y="3" width="32" height="4" fill="#090d16" />
-          <rect x="68" y="4" width="24" height="2" fill={primary} opacity="0.85" />
-          {/* Wide Tinted Bus Windows showing night highway city lights */}
-          <rect x="6" y="12" width="54" height="24" fill="#070d1c" />
-          <rect x="100" y="12" width="54" height="24" fill="#070d1c" />
-          {/* Night skyline & passing highway streetlights */}
-          {[10, 22, 36, 48, 106, 118, 132, 144].map((bx, idx) => (
-            <g key={`city-${idx}`}>
-              <rect x={bx} y={18 + (idx % 3) * 3} width="8" height={18 - (idx % 3) * 3} fill="#172554" opacity="0.75" />
-              <rect x={bx + 2} y={22 + (idx % 2) * 3} width="2" height="2" fill="#fde047" opacity="0.8" />
+          {/* Team Coach Interior Ceiling & Overhead Luggage Racks */}
+          <rect x="0" y="0" width="360" height="144" fill="#0b111e" />
+          <rect x="0" y="0" width="360" height="22" fill="#151f33" />
+          <BayerDitherBand x={0} y={22} width={360} height={10} fill="#101829" density={1} />
+          <rect x="26" y="14" width="96" height="4" fill="#818cf8" opacity="0.72" />
+          <rect x="238" y="14" width="96" height="4" fill="#818cf8" opacity="0.72" />
+          <rect x="142" y="6" width="76" height="10" fill="#070b13" />
+          <rect x="150" y="9" width="60" height="4" fill={primary} />
+          {/* Panoramic Tinted Night Highway Windows */}
+          {[14, 224].map((wx, side) => (
+            <g key={`busw-${wx}`}>
+              <rect x={wx} y="28" width="122" height="54" fill="#060c1a" />
+              <rect x={wx} y="28" width="122" height="2" fill="#334155" />
+              {[8, 30, 56, 82, 102].map((bx, i) => (
+                <g key={`bc-${side}-${bx}`}>
+                  <rect x={wx + bx} y={40 + (i % 3) * 8} width="16" height={42 - (i % 3) * 8} fill="#14234a" />
+                  <rect x={wx + bx + 4} y={48 + (i % 2) * 8} width="4" height="4" fill="#fde047" opacity="0.82" />
+                </g>
+              ))}
+              {/* Passing Highway Light Streaks */}
+              <rect x={wx + 12} y="72" width="34" height="2" fill="#fbbf24" opacity="0.7" />
+              <rect x={wx + 66} y="75" width="42" height="2" fill={side === 0 ? '#f87171' : '#38bdf8'} opacity="0.65" />
             </g>
           ))}
-          {/* Highway light streaks */}
-          <rect x="8" y="32" width="14" height="1" fill="#fbbf24" opacity="0.65" />
-          <rect x="34" y="33" width="18" height="1" fill="#f87171" opacity="0.6" />
-          <rect x="106" y="32" width="18" height="1" fill="#fbbf24" opacity="0.65" />
-          <rect x="132" y="33" width="16" height="1" fill="#38bdf8" opacity="0.6" />
-          {/* Club-trimmed leather bus seats on left & right */}
-          {[8, 30, 112, 134].map((sx, idx) => (
-            <g key={`seat-${idx}`}>
-              <rect x={sx} y="32" width="18" height="22" fill="#1e293b" />
-              <rect x={sx + 2} y="34" width="14" height="6" fill={primary} opacity="0.85" />
-              <rect x={sx + 5} y="36" width="8" height="2" fill={secondary} opacity="0.8" />
-              <rect x={sx + 1} y="42" width="16" height="10" fill="#111827" />
+          {/* Club-Trimmed Leather Bus Seats */}
+          {[18, 66, 250, 298].map((sx) => (
+            <g key={`bseat-${sx}`}>
+              <rect x={sx} y="72" width="40" height="52" fill="#1e293b" />
+              <rect x={sx + 4} y="76" width="32" height="14" fill={primary} />
+              <rect x={sx + 12} y="81" width="16" height="4" fill={secondary} />
+              <rect x={sx + 2} y="94" width="36" height="26" fill="#0f172a" />
             </g>
           ))}
-          {/* Center bus aisle perspective */}
-          <polygon points="64,34 96,34 110,64 50,64" fill="#111827" />
-          <rect x="78" y="38" width="4" height="26" fill={primary} opacity="0.25" />
+          {/* Center Aisle Perspective */}
+          <g shapeRendering="auto">
+            <polygon points="142,76 218,76 248,144 112,144" fill="#0f1625" />
+          </g>
+          <rect x="176" y="84" width="8" height="60" fill={primary} opacity="0.28" />
         </svg>
       );
 
     case 'video_analysis_room':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Dim theater-style tactical briefing room */}
-          <rect x="0" y="0" width="160" height="64" fill="#090a14" />
-          {/* Ceiling projector & faint light cone */}
-          <rect x="74" y="2" width="12" height="4" fill="#334155" />
-          <rect x="78" y="5" width="4" height="2" fill="#a78bfa" />
-          <polygon points="76,7 84,7 132,46 28,46" fill="#8b5cf6" opacity="0.08" />
+          {/* Dim Theater Tactical Analysis Suite */}
+          <rect x="0" y="0" width="360" height="144" fill="#080913" />
+          <BayerDitherBand x={0} y={0} width={360} height={18} fill="#0e1021" density={1} />
+          {/* Ceiling Projector + Volumetric Violet Beam */}
+          <rect x="166" y="4" width="28" height="9" fill="#334155" />
+          <rect x="175" y="11" width="10" height="3" fill="#a78bfa" />
+          <g shapeRendering="auto">
+            <polygon points="172,14 188,14 304,104 56,104" fill="#8b5cf6" opacity="0.08" />
+          </g>
           {/* Giant Wall Projector Screen */}
-          <rect x="20" y="9" width="120" height="37" fill="#111827" />
-          <rect x="20" y="9" width="120" height="1" fill="#a78bfa" opacity="0.7" />
-          <rect x="20" y="45" width="120" height="1" fill="#a78bfa" opacity="0.5" />
-          {/* Projected Pitch Frame + Pressing Heatmap & Tactical Vectors */}
-          <rect x="24" y="12" width="112" height="30" fill="#0f3a25" />
-          <rect x="79" y="12" width="1" height="30" fill="#dcfce7" opacity="0.5" />
-          <rect x="24" y="19" width="10" height="16" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
-          <rect x="126" y="19" width="10" height="16" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
-          {/* Glowing Tactical Pressing Zones */}
-          <rect x="46" y="16" width="22" height="10" fill="#ef4444" opacity="0.28" />
-          <rect x="92" y="24" width="24" height="12" fill="#38bdf8" opacity="0.26" />
-          {/* Video Replay Vectors & Markers */}
-          <rect x="38" y="26" width="3" height="3" fill="#facc15" />
-          <rect x="56" y="20" width="3" height="3" fill="#fb7185" />
-          <rect x="100" y="28" width="3" height="3" fill="#38bdf8" />
-          <rect x="116" y="20" width="3" height="3" fill="#34d399" />
-          {/* Timeline Scrubber Bar on Screen Bottom */}
-          <rect x="28" y="39" width="104" height="2" fill="#0f172a" />
-          <rect x="28" y="39" width="64" height="2" fill="#a78bfa" />
-          <rect x="91" y="38" width="2" height="4" fill="#ffffff" />
-          {/* Tiered dark briefing seats */}
-          <rect x="0" y="50" width="160" height="14" fill="#0d0f1a" />
-          {[14, 34, 114, 134].map((vx) => (
-            <rect key={`vseat-${vx}`} x={vx} y="49" width="14" height="8" fill="#1e1b4b" opacity="0.85" />
+          <rect x="44" y="18" width="272" height="84" fill="#090d13" />
+          <rect x="46" y="20" width="268" height="80" fill="#111827" />
+          <rect x="46" y="20" width="268" height="2" fill="#a78bfa" />
+          <rect x="46" y="98" width="268" height="2" fill="#a78bfa" opacity="0.6" />
+          {/* Projected Pitch Frame + Pressing Heatmap + Vectors */}
+          <rect x="54" y="26" width="252" height="64" fill="#0e3823" />
+          <rect x="179" y="26" width="2" height="64" fill="#dcfce7" opacity="0.48" />
+          <rect x="54" y="42" width="24" height="32" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
+          <rect x="282" y="42" width="24" height="32" fill="none" stroke="#dcfce7" strokeWidth="1" opacity="0.45" />
+          <rect x="104" y="34" width="52" height="22" fill="#ef4444" opacity="0.28" />
+          <rect x="206" y="54" width="56" height="24" fill="#38bdf8" opacity="0.26" />
+          {[
+            [86, 56, '#facc15'], [126, 42, '#fb7185'], [224, 62, '#38bdf8'], [262, 42, '#34d399'],
+          ].map(([vx, vy, vc], i) => (
+            <rect key={`vidm-${i}`} x={vx as number} y={vy as number} width="6" height="6" fill={vc as string} />
+          ))}
+          {/* Video Timeline Scrubber */}
+          <rect x="64" y="92" width="232" height="4" fill="#0f172a" />
+          <rect x="64" y="92" width="144" height="4" fill="#a78bfa" />
+          <rect x="206" y="90" width="4" height="8" fill="#ffffff" />
+          {/* Tiered Briefing Seats */}
+          <rect x="0" y="112" width="360" height="32" fill="#0c0e1a" />
+          {[28, 72, 252, 296].map((vx) => (
+            <rect key={`vseat360-${vx}`} x={vx} y="108" width="34" height="18" fill="#1e1b4b" />
           ))}
         </svg>
       );
@@ -959,44 +1035,425 @@ function SceneBackgroundSvg({
     case 'medical_rehab_room':
       return (
         <svg
-          viewBox="0 0 160 64"
+          viewBox="0 0 360 144"
           preserveAspectRatio="xMidYMid slice"
           shapeRendering="crispEdges"
-          className="h-full w-full"
+          className="pixel-crisp h-full w-full"
           aria-hidden="true"
         >
-          {/* Clean modern sports-science lab & medical room */}
-          <rect x="0" y="0" width="160" height="50" fill="#0f1c24" />
-          <rect x="0" y="0" width="160" height="6" fill="#0a131a" />
-          <rect x="24" y="2" width="28" height="2" fill="#5eead4" opacity="0.8" />
-          <rect x="108" y="2" width="28" height="2" fill="#5eead4" opacity="0.8" />
-          {/* Left Sports Science ECG / Stamina Monitor */}
-          <rect x="10" y="12" width="38" height="24" fill="#1e293b" />
-          <rect x="12" y="14" width="34" height="20" fill="#08131a" />
-          {/* Crisp Pixel ECG Heartbeat Line */}
-          <rect x="14" y="24" width="8" height="1" fill="#2dd4bf" />
-          <rect x="22" y="19" width="2" height="6" fill="#2dd4bf" />
-          <rect x="24" y="24" width="2" height="4" fill="#2dd4bf" />
-          <rect x="26" y="24" width="18" height="1" fill="#2dd4bf" />
-          <rect x="14" y="16" width="12" height="2" fill="#38bdf8" opacity="0.7" />
-          <rect x="32" y="16" width="10" height="2" fill="#34d399" />
-          {/* Center Club Medical Emblem Wall */}
-          <rect x="64" y="10" width="32" height="22" fill="#132630" />
-          <rect x="78" y="14" width="4" height="12" fill="#14b8a6" />
-          <rect x="74" y="18" width="12" height="4" fill="#14b8a6" />
-          {/* Right Physio / Recovery Bed & Cryo Unit */}
-          <rect x="112" y="12" width="38" height="24" fill="#132630" />
-          <rect x="116" y="15" width="30" height="3" fill={primary} opacity="0.8" />
-          <rect x="116" y="21" width="10" height="12" fill="#38bdf8" opacity="0.28" />
-          <rect x="130" y="21" width="16" height="12" fill="#0f172a" />
-          <rect x="132" y="24" width="12" height="2" fill="#5eead4" opacity="0.8" />
-          <rect x="132" y="28" width="8" height="2" fill="#facc15" opacity="0.8" />
-          {/* Physio table silhouettes */}
-          <rect x="12" y="42" width="34" height="5" fill="#0d9488" />
-          <rect x="114" y="42" width="34" height="5" fill="#0d9488" />
-          {/* Clean clinical floor */}
-          <rect x="0" y="48" width="160" height="16" fill="#0a151c" />
-          <rect x="0" y="48" width="160" height="1" fill="#2dd4bf" opacity="0.35" />
+          {/* Modern Sports-Science & Medical Recovery Lab */}
+          <rect x="0" y="0" width="360" height="110" fill="#0e1b23" />
+          <rect x="0" y="0" width="360" height="14" fill="#081117" />
+          <BayerDitherBand x={0} y={14} width={360} height={16} fill="#11222c" density={1} />
+          <rect x="48" y="5" width="66" height="4" fill="#5eead4" opacity="0.85" />
+          <rect x="246" y="5" width="66" height="4" fill="#5eead4" opacity="0.85" />
+          {/* Left Sports Science ECG & Telemetry Monitor */}
+          <rect x="22" y="26" width="88" height="54" fill="#1e293b" />
+          <rect x="26" y="30" width="80" height="46" fill="#071219" />
+          <rect x="30" y="54" width="18" height="2" fill="#2dd4bf" />
+          <rect x="48" y="42" width="3" height="14" fill="#2dd4bf" />
+          <rect x="51" y="54" width="3" height="10" fill="#2dd4bf" />
+          <rect x="54" y="54" width="46" height="2" fill="#2dd4bf" />
+          <rect x="30" y="35" width="28" height="4" fill="#38bdf8" opacity="0.75" />
+          <rect x="72" y="35" width="24" height="4" fill="#34d399" />
+          {/* Center Club Medical Cross Plaque */}
+          <rect x="142" y="22" width="76" height="50" fill="#132630" />
+          <rect x="174" y="30" width="12" height="34" fill="#14b8a6" />
+          <rect x="163" y="41" width="34" height="12" fill="#14b8a6" />
+          {/* Right Cryotherapy & Physio Recovery Panel */}
+          <rect x="250" y="26" width="88" height="54" fill="#132630" />
+          <rect x="258" y="32" width="72" height="6" fill={primary} />
+          <rect x="258" y="44" width="24" height="28" fill="#38bdf8" opacity="0.3" />
+          <rect x="290" y="44" width="40" height="28" fill="#0b1420" />
+          <rect x="296" y="52" width="28" height="4" fill="#5eead4" />
+          <rect x="296" y="61" width="18" height="4" fill="#facc15" />
+          {/* Physio Tables & Clinical Floor */}
+          <rect x="26" y="94" width="80" height="12" fill="#0d9488" />
+          <rect x="254" y="94" width="80" height="12" fill="#0d9488" />
+          <rect x="0" y="108" width="360" height="36" fill="#09131a" />
+          <rect x="0" y="108" width="360" height="2" fill="#2dd4bf" opacity="0.4" />
+        </svg>
+      );
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // v11.8.4 (1-B-2): 8 Brand-New High-Density 360×144 Press / Locker / Club Scenes
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    case 'press_hostile_away':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Cold Hostile Concrete Away Mixed Zone Corridor */}
+          <rect x="0" y="0" width="360" height="110" fill="#151319" />
+          <rect x="0" y="0" width="360" height="16" fill="#0b090e" />
+          <BayerDitherBand x={0} y={16} width={360} height={22} fill="#1d141c" density={2} />
+          {/* Harsh Flickering Overhead Fluorescent Tube */}
+          <rect x="116" y="6" width="128" height="4" fill="#fda4af" opacity="0.8" />
+          <g shapeRendering="auto">
+            <polygon points="116,10 244,10 288,144 72,144" fill="#f43f5e" opacity="0.065" />
+          </g>
+          {/* Hostile Rival Home Banners Behind Steel Mesh Barrier */}
+          <rect x="16" y="24" width="94" height="68" fill="#231218" />
+          <rect x="250" y="24" width="94" height="68" fill="#231218" />
+          <rect x="16" y="34" width="94" height="10" fill="#be123c" opacity="0.82" />
+          <rect x="250" y="34" width="94" height="10" fill="#be123c" opacity="0.82" />
+          {/* Steel Chain-Link Security Fence Columns */}
+          {[28, 44, 60, 76, 92, 262, 278, 294, 310, 326].map((fx) => (
+            <rect key={`haf-${fx}`} x={fx} y="24" width="1" height="68" fill="#475569" opacity="0.45" />
+          ))}
+          {[38, 54, 70, 86].map((fy) => (
+            <g key={`hafy-${fy}`}>
+              <rect x="16" y={fy} width="94" height="1" fill="#475569" opacity="0.4" />
+              <rect x="250" y={fy} width="94" height="1" fill="#475569" opacity="0.4" />
+            </g>
+          ))}
+          {/* Center Away Press Backdrop with Rival Red Warning Band */}
+          <rect x="122" y="24" width="116" height="78" fill="#0d0b11" />
+          <rect x="124" y="26" width="112" height="6" fill="#e11d48" />
+          {[134, 170, 206].map((bx) => (
+            <g key={`hab-${bx}`}>
+              <rect x={bx} y="42" width="24" height="8" fill="#1e1b26" />
+              <rect x={bx} y="58" width="24" height="8" fill="#1e1b26" />
+              <rect x={bx} y="74" width="24" height="8" fill="#1e1b26" />
+            </g>
+          ))}
+          {/* Wet Concrete Mixed Zone Floor */}
+          <rect x="0" y="108" width="360" height="36" fill="#0d0c12" />
+          <rect x="0" y="108" width="360" height="2" fill="#e11d48" opacity="0.4" />
+        </svg>
+      );
+
+    case 'press_night_flash':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Emergency Late-Night Pressroom with Camera Strobe Bursts */}
+          <rect x="0" y="0" width="360" height="114" fill="#0a0e18" />
+          <rect x="0" y="0" width="360" height="16" fill="#050810" />
+          <BayerDitherBand x={0} y={16} width={360} height={24} fill="#10182b" density={2} />
+          {/* Intense Overhead Press Spotlight */}
+          <rect x="148" y="4" width="64" height="5" fill="#fef08a" />
+          <g shapeRendering="auto">
+            <polygon points="148,9 212,9 266,144 94,144" fill="#fef08a" opacity="0.09" />
+          </g>
+          {/* Breaking Amber Backwall Stripe */}
+          <rect x="34" y="24" width="292" height="82" fill="#0f1728" />
+          <rect x="34" y="24" width="292" height="5" fill="#f59e0b" />
+          <rect x="34" y="29" width="292" height="2" fill={primary} />
+          {/* Paparazzi Strobe Flash Bursts Left & Right */}
+          {[
+            [52, 46], [88, 72], [272, 44], [308, 74], [112, 42], [248, 68],
+          ].map(([fx, fy], idx) => (
+            <g key={`strob-${idx}`}>
+              <rect x={fx - 1} y={fy - 7} width="2" height="14" fill="#fef9c3" opacity="0.85" />
+              <rect x={fx - 7} y={fy - 1} width="14" height="2" fill="#fef9c3" opacity="0.85" />
+              <rect x={fx - 3} y={fy - 3} width="6" height="6" fill="#ffffff" />
+            </g>
+          ))}
+          {/* Press Camera Lens Tripods in Side Wings */}
+          {[16, 326].map((cx) => (
+            <g key={`cam-${cx}`}>
+              <rect x={cx} y="62" width="18" height="12" fill="#1e293b" />
+              <rect x={cx + 5} y="65" width="8" height="6" fill="#38bdf8" opacity="0.65" />
+              <rect x={cx + 8} y="74" width="2" height="38" fill="#334155" />
+            </g>
+          ))}
+          <rect x="0" y="112" width="360" height="32" fill="#070a12" />
+          <rect x="0" y="112" width="360" height="2" fill="#f59e0b" opacity="0.45" />
+        </svg>
+      );
+
+    case 'locker_prematch_tactics':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Pre-Match Tactical Huddle Room */}
+          <rect x="0" y="0" width="360" height="112" fill="#0d1624" />
+          <rect x="0" y="0" width="360" height="16" fill="#070c16" />
+          <BayerDitherBand x={0} y={16} width={360} height={16} fill="#111e30" density={1} />
+          {/* Kickoff Countdown LED Bar Overhead */}
+          <rect x="130" y="4" width="100" height="9" fill="#090d13" />
+          <rect x="132" y="6" width="96" height="5" fill="#10b981" opacity="0.28" />
+          {[140, 152, 164, 176, 188, 200, 212].map((bx, i) => (
+            <rect key={`kcb-${bx}`} x={bx} y="7" width="8" height="3" fill={i < 5 ? '#34d399' : '#facc15'} />
+          ))}
+          {/* Oversized Illuminated Tactical Pitch Board Centered Behind Manager */}
+          <rect x="92" y="22" width="176" height="78" fill="#090d13" />
+          <rect x="94" y="24" width="172" height="74" fill="#334155" />
+          <rect x="98" y="28" width="164" height="66" fill="#0d3d24" />
+          <rect x="179" y="28" width="2" height="66" fill="#86efac" opacity="0.45" />
+          <rect x="98" y="45" width="18" height="32" fill="none" stroke="#86efac" strokeWidth="1" opacity="0.45" />
+          <rect x="244" y="45" width="18" height="32" fill="none" stroke="#86efac" strokeWidth="1" opacity="0.45" />
+          {/* Attacking Arrow Lines & Formation Magnets */}
+          <rect x="136" y="42" width="66" height="2" fill="#fde047" opacity="0.85" />
+          <rect x="136" y="76" width="76" height="2" fill="#38bdf8" opacity="0.85" />
+          {[
+            [114, 59, '#facc15'], [134, 40, primary], [134, 74, primary],
+            [164, 58, primary], [204, 40, '#f43f5e'], [214, 74, '#f43f5e'],
+          ].map(([mx, my, mc], i) => (
+            <rect key={`pmm-${i}`} x={mx as number} y={my as number} width="5" height="5" fill={mc as string} />
+          ))}
+          {/* Flanking Matchday Ready Jerseys + Captain Armband */}
+          {[20, 290].map((jx) => (
+            <g key={`pmj-${jx}`}>
+              <rect x={jx} y="24" width="50" height="84" fill="#182336" />
+              <rect x={jx + 4} y="28" width="42" height="76" fill="#0c121f" />
+              <rect x={jx + 14} y="40" width="22" height="26" fill={primary} />
+              <rect x={jx + 18} y="45" width="14" height="14" fill={secondary} />
+              <rect x={jx + 34} y="47" width="4" height="5" fill="#facc15" />
+              <rect x={jx} y="96" width="50" height="8" fill="#78350f" />
+            </g>
+          ))}
+          <rect x="0" y="110" width="360" height="34" fill="#090f1a" />
+          <rect x="0" y="110" width="360" height="2" fill="#34d399" opacity="0.45" />
+        </svg>
+      );
+
+    case 'locker_defeat_silence':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Heavy Post-Defeat Dim Cool-Blue Locker Room */}
+          <rect x="0" y="0" width="360" height="112" fill="#0b1019" />
+          <rect x="0" y="0" width="360" height="16" fill="#06090f" />
+          <BayerDitherBand x={0} y={16} width={360} height={24} fill="#0e1522" density={2} />
+          {/* Solitary Dim Flickering Center Lamp */}
+          <rect x="164" y="6" width="32" height="3" fill="#94a3b8" opacity="0.6" />
+          <g shapeRendering="auto">
+            <polygon points="164,9 196,9 232,144 128,144" fill="#94a3b8" opacity="0.055" />
+          </g>
+          {/* Dim Shadowed Lockers with Half-Open Doors & Hanging Towels */}
+          {[18, 66, 250, 298].map((lx, idx) => (
+            <g key={`dslk-${lx}`}>
+              <rect x={lx} y="24" width="42" height="84" fill="#151e2e" />
+              <rect x={lx + 3} y="27" width="36" height="78" fill="#090e17" />
+              <rect x={lx + 3} y="27" width="36" height="5" fill={primary} opacity="0.38" />
+              {/* Dropped towel draped on bench */}
+              <rect x={lx + 10 + (idx % 2) * 8} y="88" width="14" height="12" fill="#cbd5e1" opacity="0.45" />
+              <rect x={lx} y="96" width="42" height="8" fill="#3b2618" />
+            </g>
+          ))}
+          {/* Unlit Center Score/Notice Board */}
+          <rect x="128" y="28" width="104" height="56" fill="#111827" />
+          <rect x="130" y="30" width="100" height="52" fill="#080c14" />
+          <rect x="130" y="30" width="100" height="2" fill="#475569" opacity="0.55" />
+          {/* Dropped Water Bottle & Wet Slate Floor */}
+          <rect x="94" y="118" width="10" height="4" fill="#38bdf8" opacity="0.4" />
+          <rect x="0" y="110" width="360" height="34" fill="#070a11" />
+          <rect x="0" y="110" width="360" height="1" fill="#334155" opacity="0.5" />
+        </svg>
+      );
+
+    case 'training_rainy_ground':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Heavy Storm Sky over Outdoor Training Complex */}
+          <rect x="0" y="0" width="360" height="24" fill="#08111e" />
+          <rect x="0" y="24" width="360" height="26" fill="#112136" />
+          <rect x="0" y="50" width="360" height="16" fill="#1a314a" />
+          <BayerDitherBand x={0} y={22} width={360} height={8} fill="#112136" density={2} />
+          <BayerDitherBand x={0} y={48} width={360} height={8} fill="#1a314a" density={2} />
+          {/* Warm Illuminated Training Clubhouse on Left */}
+          <rect x="14" y="34" width="92" height="34" fill="#141e2e" />
+          <rect x="14" y="34" width="92" height="3" fill={primary} />
+          {[22, 46, 70].map((wx) => (
+            <rect key={`trgw-${wx}`} x={wx} y="44" width="18" height="12" fill="#fde047" opacity="0.55" />
+          ))}
+          {/* Waterproof Touchline Dugout Shelter on Right */}
+          <rect x="256" y="42" width="88" height="26" fill="#1e293b" />
+          <rect x="252" y="39" width="96" height="4" fill="#475569" />
+          <rect x="262" y="46" width="76" height="16" fill="#0f172a" />
+          <rect x="262" y="56" width="76" height="4" fill={primary} opacity="0.7" />
+          {/* Rain-Drenched Turf with Puddles & Wet Cones */}
+          <rect x="0" y="68" width="360" height="76" fill="#0b3b24" />
+          {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((gx) => (
+            <rect key={`trgg-${gx}`} x={gx} y="68" width="20" height="76" fill="#0f4c2f" opacity="0.7" />
+          ))}
+          <rect x="44" y="96" width="54" height="5" fill="#7dd3fc" opacity="0.22" />
+          <rect x="234" y="106" width="62" height="5" fill="#7dd3fc" opacity="0.22" />
+          {[112, 134, 224, 246].map((cx) => (
+            <g key={`trgcn-${cx}`}>
+              <rect x={cx} y="108" width="8" height="3" fill="#c2410c" />
+              <rect x={cx + 2} y="103" width="4" height="5" fill="#f97316" />
+            </g>
+          ))}
+          {/* Driving Diagonal 1px Storm Rain */}
+          {Array.from({ length: 38 }, (_, i) => {
+            const rx = 8 + ((i * 11) % 348);
+            const ry = 4 + ((i * 21) % 126);
+            return (
+              <g key={`trgrn-${i}`}>
+                <rect x={rx} y={ry} width="1" height="5" fill="#bae6fd" opacity="0.58" />
+                <rect x={rx - 1} y={ry + 5} width="1" height="5" fill="#38bdf8" opacity="0.42" />
+              </g>
+            );
+          })}
+        </svg>
+      );
+
+    case 'team_charter_lounge':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Private European Away Charter Terminal Lounge */}
+          <rect x="0" y="0" width="360" height="114" fill="#101829" />
+          <rect x="0" y="0" width="360" height="14" fill="#080d18" />
+          {/* Panoramic Airport Terminal Window Overlooking Twilight Tarmac */}
+          <rect x="20" y="18" width="320" height="74" fill="#0a1630" />
+          <rect x="20" y="18" width="320" height="24" fill="#0d1b3d" />
+          <rect x="20" y="42" width="320" height="20" fill="#1e2b4d" />
+          <BayerDitherBand x={20} y={40} width={320} height={6} fill="#1e2b4d" density={2} />
+          {/* Tarmac Runway + Blue Taxiway Edge Lights */}
+          <rect x="20" y="62" width="320" height="30" fill="#111827" />
+          {[36, 76, 116, 156, 196, 236, 276, 316].map((rx) => (
+            <rect key={`rwl-${rx}`} x={rx} y="78" width="6" height="2" fill="#38bdf8" opacity="0.8" />
+          ))}
+          {/* Club-Livery Private Charter Jet Silhouette on Tarmac */}
+          <rect x="210" y="54" width="96" height="12" fill="#e2e8f0" />
+          <rect x="214" y="59" width="88" height="3" fill={primary} />
+          <rect x="284" y="38" width="16" height="18" fill={primary} />
+          <rect x="288" y="42" width="8" height="8" fill={secondary} />
+          <rect x="226" y="56" width="44" height="2" fill="#0f172a" />
+          {/* Terminal Structural Window Mullions */}
+          {[126, 234].map((mx) => (
+            <rect key={`tm-${mx}`} x={mx} y="18" width="4" height="74" fill="#1e293b" />
+          ))}
+          {/* Flight Departure Board on Left Pillar */}
+          <rect x="30" y="26" width="64" height="32" fill="#070b14" />
+          <rect x="30" y="26" width="64" height="3" fill="#6366f1" />
+          <rect x="36" y="34" width="34" height="3" fill="#fde047" />
+          <rect x="36" y="41" width="48" height="2" fill="#38bdf8" />
+          <rect x="36" y="47" width="40" height="2" fill="#34d399" />
+          {/* Plush Executive Lounge Carpet & Seats */}
+          <rect x="0" y="106" width="360" height="38" fill="#0c1220" />
+          <rect x="24" y="94" width="46" height="16" fill="#1e293b" />
+          <rect x="290" y="94" width="46" height="16" fill="#1e293b" />
+          <rect x="0" y="106" width="360" height="2" fill={primary} opacity="0.5" />
+        </svg>
+      );
+
+    case 'club_trophy_corridor':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Vaulted Dark-Oak Club Museum & Trophy Hallway */}
+          <rect x="0" y="0" width="360" height="110" fill="#16110e" />
+          <rect x="0" y="0" width="360" height="14" fill="#0b0807" />
+          <BayerDitherBand x={0} y={14} width={360} height={18} fill="#110d0b" density={1} />
+          {/* Perspective Recessed Museum Arches */}
+          {[32, 92, 232, 292].map((ax, i) => (
+            <g key={`tc-ar-${ax}`}>
+              <rect x={ax} y="20" width="36" height="84" fill="#231a14" />
+              <rect x={ax + 3} y="24" width="30" height="76" fill="#0d0a08" />
+              <rect x={ax + 3} y="24" width="30" height="2" fill="#facc15" opacity="0.65" />
+              {/* Glowing Trophy Plinth inside Glass Case */}
+              <rect x={ax + 12} y="44" width="12" height="18" fill={i % 2 === 0 ? '#facc15' : '#e2e8f0'} />
+              <rect x={ax + 14} y="46" width="4" height="12" fill="#ffffff" opacity="0.7" />
+              <rect x={ax + 9} y="62" width="18" height="36" fill="#1f1712" />
+              <rect x={ax + 9} y="62" width="18" height="2" fill="#d97706" />
+            </g>
+          ))}
+          {/* Center Club Crest Honor Plaque */}
+          <rect x="144" y="22" width="72" height="76" fill="#231a14" />
+          <rect x="148" y="26" width="64" height="68" fill="#100d0b" />
+          <rect x="148" y="26" width="64" height="3" fill="#facc15" />
+          <rect x="166" y="40" width="28" height="34" fill={primary} />
+          <rect x="172" y="46" width="16" height="20" fill={secondary} />
+          {/* Plush Crimson Honor Carpet Runner */}
+          <rect x="0" y="108" width="360" height="36" fill="#120d0b" />
+          <g shapeRendering="auto">
+            <polygon points="124,108 236,108 278,144 82,144" fill="#7f1d1d" />
+          </g>
+          <rect x="124" y="108" width="112" height="2" fill="#facc15" opacity="0.8" />
+        </svg>
+      );
+
+    case 'fan_open_training':
+      return (
+        <svg
+          viewBox="0 0 360 144"
+          preserveAspectRatio="xMidYMid slice"
+          shapeRendering="crispEdges"
+          className="pixel-crisp h-full w-full"
+          aria-hidden="true"
+        >
+          {/* Bright Daytime Azure Sky with Bayer Dither & Crisp Clouds */}
+          <rect x="0" y="0" width="360" height="18" fill="#164e7a" />
+          <rect x="0" y="18" width="360" height="18" fill="#1e6b9e" />
+          <rect x="0" y="36" width="360" height="14" fill="#2b86bc" />
+          <BayerDitherBand x={0} y={16} width={360} height={6} fill="#1e6b9e" density={2} />
+          <BayerDitherBand x={0} y={34} width={360} height={6} fill="#2b86bc" density={2} />
+          <rect x="38" y="10" width="46" height="6" fill="#f0f9ff" opacity="0.7" />
+          <rect x="48" y="6" width="24" height="4" fill="#ffffff" opacity="0.7" />
+          <rect x="252" y="14" width="54" height="6" fill="#f0f9ff" opacity="0.65" />
+          {/* Packed Daytime Family Stand Waving Club Scarves */}
+          <rect x="0" y="48" width="360" height="3" fill="#e2e8f0" />
+          <rect x="0" y="51" width="360" height="27" fill="#162235" />
+          {Array.from({ length: 82 }, (_, i) => (
+            <rect
+              key={`fotc-${i}`}
+              x={8 + ((i * 13) % 344)}
+              y={54 + (i % 5) * 4}
+              width="3"
+              height="2"
+              fill={i % 3 === 0 ? primary : i % 3 === 1 ? secondary : '#fde047'}
+              opacity="0.88"
+            />
+          ))}
+          {/* Autograph Fencing & Club Welcome Banner along Touchline */}
+          <rect x="0" y="78" width="360" height="10" fill="#0f172a" />
+          <rect x="0" y="80" width="360" height="6" fill={primary} />
+          {[24, 96, 168, 240, 312].map((fx) => (
+            <rect key={`fotb-${fx}`} x={fx} y="82" width="36" height="2" fill={secondary} />
+          ))}
+          {/* Sunlit Mowed Pitch with Training Mannequins & Flags */}
+          <rect x="0" y="88" width="360" height="56" fill="#15803d" />
+          {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((gx) => (
+            <rect key={`fotg-${gx}`} x={gx} y="88" width="20" height="56" fill="#16a34a" opacity="0.55" />
+          ))}
+          <rect x="0" y="94" width="360" height="2" fill="#ffffff" opacity="0.7" />
+          {[62, 294].map((mx) => (
+            <g key={`manq-${mx}`}>
+              <rect x={mx} y="92" width="2" height="24" fill="#f8fafc" />
+              <rect x={mx + 2} y="92" width="12" height="7" fill={primary} />
+            </g>
+          ))}
         </svg>
       );
 
@@ -1555,39 +2012,50 @@ function ForegroundDeskOverlay({
   primary: string;
   secondary: string;
 }) {
-  if (sceneId === 'press_official' || sceneId === 'press_ucl_night') {
+  if (
+    sceneId === 'press_official' ||
+    sceneId === 'press_ucl_night' ||
+    sceneId === 'press_night_flash' ||
+    sceneId === 'press_hostile_away'
+  ) {
     const isUcl = sceneId === 'press_ucl_night';
+    const isHostile = sceneId === 'press_hostile_away';
+    const isFlash = sceneId === 'press_night_flash';
     return (
       <svg
-        viewBox="0 0 160 28"
+        viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[40%] w-full"
         aria-hidden="true"
       >
-        {/* Microphones sticking up from podium */}
-        <rect x="64" y="2" width="1" height="9" fill="#94a3b8" />
-        <rect x="62" y="0" width="5" height="4" fill={isUcl ? '#38bdf8' : primary} />
-        <rect x="63" y="1" width="3" height="2" fill="#f8fafc" />
+        {/* Crisp 1px-outlined Broadcast Microphones */}
+        {[
+          { mx: 138, cap: isUcl ? '#38bdf8' : isHostile ? '#e11d48' : primary, core: '#f8fafc', h: 16 },
+          { mx: 168, cap: '#1e293b', core: '#facc15', h: 19 },
+          { mx: 196, cap: '#ef4444', core: '#ffffff', h: 17 },
+          ...(isHostile || isFlash ? [{ mx: 220, cap: '#f59e0b', core: '#fef08a', h: 15 }] : []),
+        ].map((m) => (
+          <g key={`pmic-${m.mx}`}>
+            <rect x={m.mx} y={22 - m.h} width="2" height={m.h} fill="#94a3b8" />
+            <rect x={m.mx - 4} y={16 - m.h} width="10" height="8" fill="#090d13" />
+            <rect x={m.mx - 3} y={17 - m.h} width="8" height="6" fill={m.cap} />
+            <rect x={m.mx - 1} y={19 - m.h} width="4" height="2" fill={m.core} />
+          </g>
+        ))}
 
-        <rect x="80" y="1" width="1" height="10" fill="#cbd5e1" />
-        <rect x="78" y="0" width="5" height="4" fill="#1e293b" />
-        <rect x="79" y="1" width="3" height="2" fill="#facc15" />
+        {/* Mineral Water Bottle on Desk */}
+        <rect x="242" y="9" width="6" height="12" fill="#bae6fd" opacity="0.82" />
+        <rect x="242" y="7" width="6" height="2" fill="#38bdf8" />
+        <rect x="243" y="13" width="4" height="3" fill={primary} opacity="0.8" />
 
-        <rect x="95" y="2" width="1" height="9" fill="#94a3b8" />
-        <rect x="93" y="0" width="5" height="4" fill="#ef4444" />
-        <rect x="94" y="1" width="3" height="2" fill="#ffffff" />
-
-        {/* Water bottle on desk */}
-        <rect x="108" y="4" width="3" height="7" fill="#bae6fd" opacity="0.8" />
-        <rect x="108" y="3" width="3" height="1" fill="#38bdf8" />
-
-        {/* Press Conference Table Front */}
-        <rect x="34" y="11" width="92" height="17" fill={isUcl ? '#0b173d' : '#162032'} />
-        <rect x="32" y="10" width="96" height="3" fill={isUcl ? '#1e3a8a' : '#263449'} />
-        <rect x="34" y="13" width="92" height="2" fill={isUcl ? '#38bdf8' : primary} />
-        <rect x="68" y="18" width="24" height="5" fill="#0f172a" opacity="0.7" />
-        <rect x="71" y="20" width="18" height="1" fill={isUcl ? '#fbbf24' : secondary} />
+        {/* High-Density 360x56 Press Conference Table Front */}
+        <rect x="66" y="21" width="228" height="35" fill={isUcl ? '#0b173d' : isHostile ? '#1a0d14' : '#151e30'} />
+        <rect x="62" y="19" width="236" height="4" fill={isUcl ? '#1e3a8a' : isHostile ? '#3f1220' : '#263449'} />
+        <rect x="66" y="23" width="228" height="3" fill={isUcl ? '#38bdf8' : isHostile ? '#e11d48' : isFlash ? '#f59e0b' : primary} />
+        <rect x="66" y="26" width="228" height="1" fill={secondary} opacity="0.7" />
+        <rect x="144" y="34" width="72" height="10" fill="#090d13" opacity="0.82" />
+        <rect x="152" y="38" width="56" height="2" fill={isUcl || isFlash ? '#fbbf24' : secondary} />
       </svg>
     );
   }
@@ -1595,23 +2063,23 @@ function ForegroundDeskOverlay({
   if (sceneId === 'tv_broadcast_studio') {
     return (
       <svg
-        viewBox="0 0 160 26"
+        viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[40%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
         aria-hidden="true"
       >
-        {/* Studio tablet & broadcast mug */}
-        <rect x="52" y="4" width="10" height="5" fill="#1e293b" />
-        <rect x="53" y="5" width="8" height="3" fill="#22d3ee" opacity="0.7" />
-        <rect x="102" y="4" width="4" height="5" fill="#f8fafc" />
-        <rect x="103" y="5" width="2" height="2" fill={primary} />
-        {/* Sleek glass broadcast anchor desk */}
-        <rect x="30" y="9" width="100" height="17" fill="#0d1829" />
-        <rect x="28" y="8" width="104" height="2" fill="#38bdf8" opacity="0.85" />
-        <rect x="34" y="14" width="92" height="2" fill={primary} opacity="0.9" />
-        <rect x="64" y="18" width="32" height="4" fill="#060c18" />
-        <rect x="68" y="19" width="24" height="2" fill="#22d3ee" opacity="0.8" />
+        {/* Broadcast Tablet & Studio Mug */}
+        <rect x="114" y="9" width="24" height="10" fill="#1e293b" />
+        <rect x="116" y="11" width="20" height="6" fill="#22d3ee" opacity="0.78" />
+        <rect x="228" y="9" width="9" height="10" fill="#f8fafc" />
+        <rect x="230" y="11" width="5" height="4" fill={primary} />
+        {/* Sleek Glass Broadcast Anchor Desk */}
+        <rect x="64" y="19" width="232" height="37" fill="#0d1829" />
+        <rect x="60" y="17" width="240" height="4" fill="#38bdf8" opacity="0.88" />
+        <rect x="72" y="27" width="216" height="4" fill={primary} opacity="0.92" />
+        <rect x="140" y="36" width="80" height="10" fill="#060c18" />
+        <rect x="152" y="40" width="56" height="3" fill="#22d3ee" opacity="0.85" />
       </svg>
     );
   }
@@ -1622,7 +2090,7 @@ function ForegroundDeskOverlay({
         viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
         aria-hidden="true"
       >
         {/* Executive Contract Dossier & Fountain Pen */}
@@ -1648,7 +2116,7 @@ function ForegroundDeskOverlay({
         viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
         aria-hidden="true"
       >
         {/* Signing contract folder & dual desk mics */}
@@ -1674,7 +2142,7 @@ function ForegroundDeskOverlay({
         viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[38%] w-full"
         aria-hidden="true"
       >
         {/* Laptop & Financial Ledger */}
@@ -1695,21 +2163,22 @@ function ForegroundDeskOverlay({
   if (sceneId === 'manager_office') {
     return (
       <svg
-        viewBox="0 0 160 24"
+        viewBox="0 0 360 56"
         preserveAspectRatio="xMidYMax meet"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] w-full"
+        className="pixel-crisp pointer-events-none absolute inset-x-0 bottom-0 h-[36%] w-full"
         aria-hidden="true"
       >
-        {/* Coffee mug & tactical notebook on desk */}
-        <rect x="52" y="3" width="4" height="5" fill="#f8fafc" />
-        <rect x="56" y="4" width="2" height="3" fill="#cbd5e1" />
-        <rect x="96" y="5" width="14" height="3" fill="#15803d" />
-        <rect x="98" y="6" width="10" height="1" fill="#dcfce7" />
-        {/* Wooden Manager Desk */}
-        <rect x="36" y="8" width="88" height="16" fill="#451a03" />
-        <rect x="34" y="7" width="92" height="3" fill="#78350f" />
-        <rect x="36" y="10" width="88" height="1" fill="#92400e" />
+        {/* Coffee Mug & Tactical Notebook on Walnut Desk */}
+        <rect x="114" y="7" width="10" height="12" fill="#f8fafc" />
+        <rect x="124" y="9" width="4" height="7" fill="#cbd5e1" />
+        <rect x="116" y="11" width="6" height="4" fill={primary} />
+        <rect x="214" y="11" width="34" height="8" fill="#15803d" />
+        <rect x="218" y="13" width="26" height="3" fill="#dcfce7" />
+        {/* Polished Walnut Manager Desk */}
+        <rect x="74" y="19" width="212" height="37" fill="#3b1808" />
+        <rect x="70" y="17" width="220" height="5" fill="#78350f" />
+        <rect x="74" y="22" width="212" height="2" fill="#b45309" />
       </svg>
     );
   }
@@ -1728,13 +2197,16 @@ export function PixelEventSceneBanner({
   compact = false,
 }: PixelEventSceneBannerProps) {
   const meta = SCENE_META[sceneId] ?? SCENE_META.press_official;
-  const primary = userClub?.primaryColor ?? '#10b981';
-  const secondary = userClub?.secondaryColor ?? '#f8fafc';
+  const rawPrimary = userClub?.primaryColor ?? '#10b981';
+  const rawSecondary = userClub?.secondaryColor ?? '#f8fafc';
+  const guarded = guardClubKitContrast(rawPrimary, rawSecondary);
   const avatar = managerAvatar ?? DEFAULT_MANAGER_AVATAR;
 
   const isDeskScene =
     sceneId === 'press_official' ||
     sceneId === 'press_ucl_night' ||
+    sceneId === 'press_night_flash' ||
+    sceneId === 'press_hostile_away' ||
     sceneId === 'tv_broadcast_studio' ||
     sceneId === 'club_boardroom' ||
     sceneId === 'manager_office' ||
@@ -1745,45 +2217,24 @@ export function PixelEventSceneBanner({
   const hasTargetPlayer = targetScope === 'player' && Boolean(targetPlayer?.name);
 
   return (
-    <div
-      className={`relative w-full overflow-hidden border-b border-line bg-canvas ${
-        compact ? 'h-24 sm:h-28' : 'h-36 sm:h-44'
-      }`}
-    >
-      {/* Crisp Pixel Art Background Scene */}
-      <div className="absolute inset-0">
-        <SceneBackgroundSvg
-          sceneId={sceneId}
-          primary={primary}
-          secondary={secondary}
-        />
-      </div>
-
-      {/* Subtle Vignette for readability */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas/85 via-transparent to-canvas/45"
-      />
-
-      {/* Top-Left Scene Badge */}
-      <div className="absolute top-2.5 left-3 z-20 flex items-center gap-1.5">
-        <span
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-extrabold shadow-sm ${meta.accentClass}`}
-        >
-          <span>{meta.icon}</span>
-          <span>{meta.label}</span>
-        </span>
-        {userClub?.shortName && (
-          <span className="hidden sm:inline-flex items-center rounded-md border border-line-strong bg-canvas/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
-            {userClub.name}
+    <div className="w-full overflow-hidden border-b border-line bg-[#090d13]">
+      {/* Non-Overlapping Top Scene Header Bar */}
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-[#0d131d] px-3 py-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${meta.accentClass}`}
+          >
+            <span>{meta.icon}</span>
+            <span>{meta.label}</span>
           </span>
-        )}
-      </div>
-
-      {/* Top-Right Scope Pill (if team or position group) */}
-      {!hasTargetPlayer && (
-        <div className="absolute top-2.5 right-3 z-20">
-          <span className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-canvas/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+          {userClub?.shortName && (
+            <span className="hidden sm:inline-block truncate text-[10px] font-bold text-slate-400">
+              {userClub.name}
+            </span>
+          )}
+        </div>
+        {!hasTargetPlayer && (
+          <span className="shrink-0 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
             {targetScope === 'position_group'
               ? positionGroup === 'FW'
                 ? '🎯 공격진 미팅'
@@ -1792,88 +2243,99 @@ export function PixelEventSceneBanner({
                   : '🛡️ 수비진·GK 미팅'
               : '👥 팀 전체'}
           </span>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Custom User Manager Pixel Avatar standing/sitting inside the Scene */}
+      {/* Unobstructed 360×144 Native Pixel Art Stage + Custom User Manager Foreground */}
       <div
-        className={`absolute z-10 flex flex-col items-center transition-all ${
-          hasTargetPlayer
-            ? 'left-[28%] sm:left-[34%] -translate-x-1/2'
-            : 'left-1/2 -translate-x-1/2'
-        } ${isDeskScene ? 'bottom-1.5 sm:bottom-2' : 'bottom-2 sm:bottom-2.5'}`}
+        className={`relative w-full overflow-hidden bg-canvas ${
+          compact ? 'h-24 sm:h-28' : 'h-32 sm:h-40'
+        }`}
       >
-        <div className="drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]">
-          <PixelManagerAvatar
-            avatar={avatar}
-            clubPrimaryColor={primary}
-            clubSecondaryColor={secondary}
-            size={compact ? 58 : 82}
+        <div className="absolute inset-0">
+          <SceneBackgroundSvg
+            sceneId={sceneId}
+            primary={guarded.primary}
+            secondary={guarded.secondary}
+          />
+        </div>
+
+        {/* Custom User Manager Pixel Avatar standing/sitting cleanly in scene center */}
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 z-10 flex flex-col items-center ${
+            isDeskScene ? 'bottom-1 sm:bottom-1.5' : 'bottom-1.5 sm:bottom-2'
+          }`}
+        >
+          <div className="drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
+            <PixelManagerAvatar
+              avatar={avatar}
+              clubPrimaryColor={rawPrimary}
+              clubSecondaryColor={rawSecondary}
+              size={compact ? 56 : 80}
+            />
+          </div>
+        </div>
+
+        {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
+        <div className="pointer-events-none absolute inset-0 z-[15]">
+          <ForegroundDeskOverlay
+            sceneId={sceneId}
+            primary={guarded.primary}
+            secondary={guarded.secondary}
           />
         </div>
       </div>
 
-      {/* Foreground Desk / Press Podium & Microphones layered over Manager's lower body */}
-      <div
-        className={`pointer-events-none absolute inset-0 z-[15] ${
-          hasTargetPlayer ? '-translate-x-[16%] sm:-translate-x-[13%]' : ''
-        }`}
-      >
-        <ForegroundDeskOverlay
-          sceneId={sceneId}
-          primary={primary}
-          secondary={secondary}
-        />
-      </div>
-
-      {/* Manager Nameplate at bottom-left */}
-      {managerName && (
-        <div className="absolute bottom-2 left-3 z-20 rounded-md border border-line-strong bg-canvas/85 px-2 py-0.5 text-[10px] font-bold text-slate-200">
-          {managerName} 감독
-        </div>
-      )}
-
-      {/* Right-Side Target Player Mini Card for 1:1 / Individual Player Events */}
-      {hasTargetPlayer && targetPlayer && (
-        <div className="absolute right-3 bottom-2.5 z-20 flex items-center gap-2 rounded-lg border border-emerald-400/45 bg-canvas/90 px-2.5 py-2 shadow-xl max-w-[54%] sm:max-w-[230px]">
-          <div className="flex flex-col items-center shrink-0 gap-1">
-            <CountryFlagSvg
-              code={targetPlayer.nationalityCode}
-              nationality={targetPlayer.nationality}
-              size="md"
-            />
-            {typeof targetPlayer.ovr === 'number' && (
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.2 font-mono text-[10px] font-black text-amber-300 border border-amber-400/35">
-                {targetPlayer.ovr}
+      {/* Non-Overlapping Footer Caption & Target Player Strip */}
+      {(managerName || (hasTargetPlayer && targetPlayer)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#0d131d] px-3 py-1.5">
+          {managerName ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-xs border border-white/25"
+                style={{ backgroundColor: rawPrimary }}
+                aria-hidden="true"
+              />
+              <span className="truncate text-[11px] font-bold text-slate-200">
+                {managerName} 감독
               </span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1">
-              <span className="rounded bg-raised px-1 py-0.2 text-[9px] font-extrabold text-emerald-300">
+            </div>
+          ) : (
+            <span />
+          )}
+
+          {hasTargetPlayer && targetPlayer && (
+            <div className="flex items-center gap-2 rounded-md border border-emerald-400/35 bg-canvas px-2 py-1 min-w-0 max-w-full">
+              <CountryFlagSvg
+                code={targetPlayer.nationalityCode}
+                nationality={targetPlayer.nationality}
+                size="sm"
+              />
+              <span className="rounded bg-raised px-1 py-px text-[9px] font-extrabold text-emerald-300 whitespace-nowrap">
                 {targetPlayer.mainPosition ?? targetPlayer.position ?? 'PLY'}
               </span>
-              {targetPlayer.injured && (
-                <PixelStatusIcon variant="injury" size={12} />
+              <span className="truncate text-[11px] font-extrabold text-white">
+                {targetPlayer.name}
+              </span>
+              {typeof targetPlayer.ovr === 'number' && (
+                <span className="font-mono text-[10px] font-black text-amber-300 tabular-nums whitespace-nowrap">
+                  {targetPlayer.ovr}
+                </span>
               )}
-              {typeof targetPlayer.morale === 'number' &&
-                targetPlayer.morale >= 4 && (
-                  <PixelStatusIcon variant="morale_high" size={12} />
-                )}
-              {typeof targetPlayer.morale === 'number' &&
-                targetPlayer.morale <= -3 && (
-                  <PixelStatusIcon variant="morale_low" size={12} />
-                )}
+              {targetPlayer.injured && <PixelStatusIcon variant="injury" size={12} />}
+              {typeof targetPlayer.morale === 'number' && targetPlayer.morale >= 4 && (
+                <PixelStatusIcon variant="morale_high" size={12} />
+              )}
+              {typeof targetPlayer.morale === 'number' && targetPlayer.morale <= -3 && (
+                <PixelStatusIcon variant="morale_low" size={12} />
+              )}
+              {typeof targetPlayer.morale === 'number' && (
+                <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap tabular-nums">
+                  사기 {targetPlayer.morale > 0 ? `+${targetPlayer.morale}` : targetPlayer.morale}
+                </span>
+              )}
             </div>
-            <div className="truncate text-xs font-extrabold text-white mt-0.5">
-              {targetPlayer.name}
-            </div>
-            <div className="text-[10px] text-slate-400">
-              {typeof targetPlayer.morale === 'number'
-                ? `현재 사기 ${targetPlayer.morale > 0 ? `+${targetPlayer.morale}` : targetPlayer.morale}`
-                : '대상 선수'}
-            </div>
-          </div>
+          )}
         </div>
       )}
     </div>

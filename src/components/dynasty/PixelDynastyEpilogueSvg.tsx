@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import {
   getManagerAvatarRects,
+  guardClubKitContrast,
   resolveManagerPalette,
   type ManagerPoseId,
 } from '../common/PixelManagerAvatar';
@@ -11,10 +12,10 @@ import {
 } from '../common/PixelTrophySvg';
 
 /**
- * v11.3.0 Cinematic 3-Season Dynasty Pixel Epilogue scenes (280x118, crispEdges).
- * 12 dedicated epilogue-grade scenes: dithered skies, layered depth, spotlight beams,
- * restrained pixel twinkle / fire / rain / snow, the user's custom manager sprite,
- * club colors and the trophies actually won.
+ * v11.8.4 Cinematic 3-Season Dynasty Pixel Epilogue scenes (560x236 native 1px crispEdges).
+ * 18 dedicated epilogue-grade scenes: dithered skies, layered depth, spotlight beams,
+ * restrained pixel twinkle / fire / rain / snow, integer pixel scales, the user's custom
+ * manager sprite, contrast-guarded club colors and the trophies actually won.
  */
 export type DynastyEpilogueSceneId =
   | 'dynasty_genesis'
@@ -28,7 +29,14 @@ export type DynastyEpilogueSceneId =
   | 'dynasty_threepeat_parade'
   | 'dynasty_trophy_hall'
   | 'dynasty_bittersweet_sunset'
-  | 'dynasty_monument';
+  | 'dynasty_monument'
+  // v11.8.4 (1-B-2): 6 new high-density dynasty milestone scenes (18 total)
+  | 'dynasty_late_miracle'
+  | 'dynasty_iron_fortress'
+  | 'dynasty_baton_pass'
+  | 'dynasty_rainy_final_tears'
+  | 'dynasty_golden_gala'
+  | 'dynasty_wall_of_fame';
 
 export const DYNASTY_EPILOGUE_SCENE_IDS: readonly DynastyEpilogueSceneId[] = [
   'dynasty_genesis',
@@ -43,6 +51,12 @@ export const DYNASTY_EPILOGUE_SCENE_IDS: readonly DynastyEpilogueSceneId[] = [
   'dynasty_trophy_hall',
   'dynasty_bittersweet_sunset',
   'dynasty_monument',
+  'dynasty_late_miracle',
+  'dynasty_iron_fortress',
+  'dynasty_baton_pass',
+  'dynasty_rainy_final_tears',
+  'dynasty_golden_gala',
+  'dynasty_wall_of_fame',
 ];
 
 export interface PixelDynastyEpilogueSvgProps {
@@ -124,6 +138,11 @@ function rampMap(rects: readonly PxRect[], ramp: readonly string[]): PxRect[] {
   });
 }
 
+/** Snaps to exact 0.5 steps so every rect maps to integer pixels under <g transform="scale(2)">. */
+function snapHalf(v: number): number {
+  return Math.round(v * 2) / 2;
+}
+
 function Px({
   rects,
   x,
@@ -136,14 +155,16 @@ function Px({
   rects: readonly PxRect[];
   x: number;
   y: number;
-  s?: number;
+  s?: 0.5 | 1 | 1.5 | 2;
   flip?: boolean;
   width?: number;
   opacity?: number;
 }) {
+  const sx = snapHalf(x);
+  const sy = snapHalf(y);
   const t = flip
-    ? `translate(${x + width * s} ${y}) scale(${-s} ${s})`
-    : `translate(${x} ${y}) scale(${s})`;
+    ? `translate(${snapHalf(sx + width * s)} ${sy}) scale(${-s} ${s})`
+    : `translate(${sx} ${sy}) scale(${s})`;
   return (
     <g transform={t} opacity={opacity}>
       {rects.map((r, i) => (
@@ -163,7 +184,7 @@ function trophyData(v: PixelTrophyVariant) {
   return d;
 }
 
-function Trophy({ variant, x, y, s = 1 }: { variant: PixelTrophyVariant; x: number; y: number; s?: number }) {
+function Trophy({ variant, x, y, s = 1 }: { variant: PixelTrophyVariant; x: number; y: number; s?: 0.5 | 1 | 1.5 }) {
   return <Px rects={trophyData(variant).rects} x={x} y={y} s={s} />;
 }
 
@@ -437,18 +458,19 @@ function Footballer({
   shorts?: string;
   tone?: number;
   hair?: string;
-  s?: number;
+  s?: 0.5 | 1 | 1.5;
   flip?: boolean;
   opacity?: number;
 }) {
+  const guarded = guardClubKitContrast(kit, trim);
   const rects = bitmapToRects(FB_BITMAPS[pose], {
-    O,
+    O: guarded.outline || O,
     H: hair ?? HAIR_TONES[tone % HAIR_TONES.length],
     S: SKIN_TONES[tone % SKIN_TONES.length],
-    K: kit,
-    k: trim,
-    W: shorts ?? trim,
-    L: kit,
+    K: guarded.primary,
+    k: guarded.secondary,
+    W: shorts ?? guarded.secondary,
+    L: guarded.primary,
     B: '#1b1d24',
   });
   return <Px rects={rects} x={x} y={y} s={s} flip={flip} width={9} opacity={opacity} />;
@@ -611,7 +633,8 @@ function Banner({ x, y, w, h, primary, secondary }: { x: number; y: number; w: n
 }
 
 /** Pixel club crest (shield) with primary field + secondary chevron & gold rim. */
-function Crest({ x, y, primary, secondary, s = 1 }: { x: number; y: number; primary: string; secondary: string; s?: number }) {
+function Crest({ x, y, primary, secondary, s = 1 }: { x: number; y: number; primary: string; secondary: string; s?: 0.5 | 1 | 1.5 }) {
+  const guarded = guardClubKitContrast(primary, secondary);
   const rects = bitmapToRects(
     [
       'GGGGGGGGGGG',
@@ -627,7 +650,7 @@ function Crest({ x, y, primary, secondary, s = 1 }: { x: number; y: number; prim
       '...GPPPG...',
       '....GGG....',
     ],
-    { G: '#f59e0b', P: primary, S: secondary },
+    { G: '#f59e0b', P: guarded.primary, S: guarded.secondary },
   );
   return <Px rects={rects} x={x} y={y} s={s} />;
 }
@@ -826,8 +849,8 @@ function SceneGenesis({ primary, secondary, mgr }: SceneCtx) {
       <rect x={195} y={69} width={1} height={1} fill="#fbbf24" />
       <rect x={176} y={96} width={40} height={2} fill="#020617" opacity={0.35} />
       {/* Young manager before the board */}
-      <Shadow x={150} y={95} w={20} />
-      <Px rects={mgr} x={146} y={70} s={0.76} />
+      <Shadow x={148} y={95} w={16} />
+      <Px rects={mgr} x={149} y={79} s={0.5} />
     </g>
   );
 }
@@ -912,12 +935,12 @@ function SceneBreakout({ uid, primary, secondary, mgr }: SceneCtx) {
       <Embers seed={`brk-emb-${uid}`} n={16} x0={118} x1={162} y0={62} y1={84} />
       {/* Awakened ace */}
       <Shadow x={130} y={104} w={20} opacity={0.6} />
-      <Footballer x={133} y={81} pose="stand" kit={primary} trim={secondary} tone={1} s={1.35} />
+      <Footballer x={133} y={80} pose="stand" kit={primary} trim={secondary} tone={1} s={1.5} />
       <rect x={136} y={82} width={1} height={1} fill="#fef08a" className="dynEpi-tw1" />
       <Ball x={154} y={102} />
       {/* Manager watching, arms crossed */}
-      <Shadow x={70} y={102} w={18} />
-      <Px rects={mgr} x={66} y={80} s={0.66} />
+      <Shadow x={70} y={102} w={16} />
+      <Px rects={mgr} x={71} y={85} s={0.5} />
     </g>
   );
 }
@@ -975,7 +998,7 @@ function SceneYouthStar({ uid, primary, secondary }: SceneCtx) {
       <rect x={112} y={31} width={56} height={7} fill={O} />
       <rect x={113} y={32} width={54} height={5} fill={primary} />
       <rect x={113} y={34} width={54} height={1} fill={secondary} />
-      <Crest x={136} y={30} primary={primary} secondary={secondary} s={0.7} />
+      <Crest x={137} y={31} primary={primary} secondary={secondary} s={0.5} />
       {/* Stewards silhouettes */}
       <rect x={88} y={74} width={5} height={18} fill="#0a0f18" />
       <rect x={89} y={71} width={3} height={3} fill="#0a0f18" />
@@ -1060,12 +1083,12 @@ function SceneTitleClash({ uid, primary, secondary, rival, mgr }: SceneCtx) {
       {/* Six-pointer duel */}
       <Shadow x={146} y={104} w={16} opacity={0.5} />
       <Shadow x={166} y={104} w={16} opacity={0.5} />
-      <Footballer x={146} y={80} pose="run" kit={primary} trim={secondary} tone={0} s={1.4} flip />
-      <Footballer x={165} y={80} pose="run" kit={rival} trim="#e2e8f0" tone={3} s={1.4} />
+      <Footballer x={145} y={80} pose="run" kit={primary} trim={secondary} tone={0} s={1.5} flip />
+      <Footballer x={165} y={80} pose="run" kit={rival} trim="#e2e8f0" tone={3} s={1.5} />
       <Ball x={160} y={101} />
       {/* Manager on the touchline */}
-      <Shadow x={38} y={110} w={18} opacity={0.5} />
-      <Px rects={mgr} x={36} y={88} s={0.66} />
+      <Shadow x={38} y={110} w={16} opacity={0.5} />
+      <Px rects={mgr} x={39} y={93} s={0.5} />
       {/* Rain */}
       <Rain seed={`tc-rain-a-${uid}`} n={70} />
       <Rain seed={`tc-rain-b-${uid}`} n={50} opacity={0.22} cls="dynEpi-rain2" />
@@ -1111,10 +1134,10 @@ function SceneRivalBetrayal({ uid, primary, secondary, rival, mgr }: SceneCtx) {
       {/* Former player now in rival colors, facing the manager */}
       <polygon points="168,106 186,106 214,114 196,114" fill="#020617" opacity={0.4} />
       <polygon points="96,106 112,106 82,114 64,114" fill="#020617" opacity={0.4} />
-      <Shadow x={95} y={104} w={20} opacity={0.55} />
-      <Px rects={mgr} x={92} y={79} s={0.74} />
+      <Shadow x={96} y={104} w={16} opacity={0.55} />
+      <Px rects={mgr} x={97} y={87} s={0.5} />
       <Shadow x={168} y={104} w={16} opacity={0.55} />
-      <Footballer x={170} y={81} pose="stand" kit={rival} trim="#e2e8f0" tone={1} s={1.35} flip />
+      <Footballer x={169} y={80} pose="stand" kit={rival} trim="#e2e8f0" tone={1} s={1.5} flip />
       <rect x={170} y={84} width={1} height={12} fill="#fca5a5" opacity={0.45} />
       <Ball x={139} y={103} />
       <Embers seed={`rb-ash-${uid}`} n={12} x0={110} x1={170} y0={60} y1={96} colors={['#ef4444', '#f97316', '#fca5a5']} />
@@ -1169,14 +1192,14 @@ function SceneCupNight({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       <rect x={196} y={102} width={3} height={1} fill="#f8fafc" opacity={0.8} />
       {/* Captain lifting the cup amid teammates */}
       <Shadow x={102} y={104} w={22} opacity={0.55} />
-      <Footballer x={80} y={84} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1.15} />
-      <Footballer x={142} y={84} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1.15} />
-      <Footballer x={106} y={80} pose="arms_up" kit={primary} trim={secondary} tone={0} s={1.4} />
-      <Trophy variant={cupVariant} x={102} y={52} s={0.82} />
+      <Footballer x={82} y={88} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1} />
+      <Footballer x={142} y={88} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1} />
+      <Footballer x={106} y={80} pose="arms_up" kit={primary} trim={secondary} tone={0} s={1.5} />
+      <Trophy variant={cupVariant} x={101} y={51} s={1} />
       <rect x={105} y={55} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
       {/* Manager celebrating */}
-      <Shadow x={40} y={108} w={18} opacity={0.5} />
-      <Px rects={mgr} x={36} y={86} s={0.66} />
+      <Shadow x={40} y={108} w={16} opacity={0.5} />
+      <Px rects={mgr} x={41} y={91} s={0.5} />
       <Confetti seed={`cn-cf-${uid}`} n={34} x0={20} x1={200} y0={26} y1={96} colors={['#fde047', primary, '#ffffff', secondary]} />
     </g>
   );
@@ -1225,14 +1248,14 @@ function SceneRebuildWinter({ uid, primary, secondary, mgr }: SceneCtx) {
         <Footballer key={gx} x={gx} y={84} pose="stand" kit={primary} trim={secondary} tone={i + 2} s={1} flip />
       ))}
       {/* Departing veteran waving farewell */}
-      <Shadow x={134} y={103} w={14} opacity={0.5} />
-      <Footballer x={135} y={80} pose="arms_up" kit={primary} trim={secondary} tone={0} hair="#cbd5e1" s={1.25} />
+      <Shadow x={134} y={103} w={16} opacity={0.5} />
+      <Footballer x={134} y={79} pose="arms_up" kit={primary} trim={secondary} tone={0} hair="#cbd5e1" s={1.5} />
       {/* Footprints */}
       {[0, 1, 2, 3].map((i) => (
         <rect key={i} x={142 + i * 4} y={108 + (i % 2)} width={2} height={1} fill="#cbd5e1" opacity={0.5} />
       ))}
-      <Shadow x={62} y={104} w={18} opacity={0.5} />
-      <Px rects={mgr} x={58} y={82} s={0.66} />
+      <Shadow x={62} y={104} w={16} opacity={0.5} />
+      <Px rects={mgr} x={63} y={87} s={0.5} />
       <Snow seed={`rw-snow-a-${uid}`} n={60} />
       <Snow seed={`rw-snow-b-${uid}`} n={40} cls="dynEpi-snow2" />
     </g>
@@ -1289,15 +1312,15 @@ function SceneUclSummit({ uid, primary, secondary, mgr }: SceneCtx) {
       <rect x={98} y={101} width={84} height={3} fill="#0f172a" />
       <rect x={98} y={101} width={84} height={1} fill="#38bdf8" opacity={0.6} />
       {/* Big-ear lift */}
-      <Footballer x={98} y={80} pose="arms_up" kit={primary} trim={secondary} tone={1} s={1.1} />
-      <Footballer x={162} y={80} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1.1} />
-      <Footballer x={114} y={78} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1.2} />
-      <Footballer x={150} y={78} pose="arms_up" kit={primary} trim={secondary} tone={2} s={1.2} />
+      <Footballer x={98} y={82} pose="arms_up" kit={primary} trim={secondary} tone={1} s={1} />
+      <Footballer x={162} y={82} pose="arms_up" kit={primary} trim={secondary} tone={3} s={1} />
+      <Footballer x={115} y={81} pose="arms_up" kit={primary} trim={secondary} tone={4} s={1} />
+      <Footballer x={151} y={81} pose="arms_up" kit={primary} trim={secondary} tone={2} s={1} />
       <Footballer x={133} y={75} pose="arms_up" kit={primary} trim={secondary} tone={0} s={1.5} />
-      <Trophy variant="ucl" x={125} y={38} s={1.25} />
-      <rect x={129} y={44} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
-      <rect x={154} y={42} width={1} height={1} fill="#ffffff" className="dynEpi-tw2" />
-      <Px rects={mgr} x={60} y={86} s={0.62} />
+      <Trophy variant="ucl" x={128} y={46} s={1} />
+      <rect x={131} y={50} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
+      <rect x={150} y={48} width={1} height={1} fill="#ffffff" className="dynEpi-tw2" />
+      <Px rects={mgr} x={62} y={90} s={0.5} />
       <Confetti seed={`ucl-cf-${uid}`} n={30} x0={60} x1={220} y0={20} y1={90} colors={['#e2e8f0', '#38bdf8', '#fde68a', '#ffffff']} />
     </g>
   );
@@ -1389,7 +1412,7 @@ function SceneParade({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
         <Footballer key={px} x={px} y={52} pose="arms_up" kit={primary} trim={secondary} tone={i} s={1} />
       ))}
       {deckTrophies.map((v, i) => (
-        <Trophy key={`${v}-${i}`} variant={v} x={[78, 106, 134, 162, 190][i] - 1} y={36} s={0.46} />
+        <Trophy key={`${v}-${i}`} variant={v} x={[78, 106, 134, 162, 190][i] - 1} y={38} s={0.5} />
       ))}
       <Px rects={mgr} x={200} y={50} s={0.5} />
       <Confetti seed={`pp-cf-${uid}`} n={40} x0={10} x1={270} y0={30} y1={100} colors={['#fde047', primary, '#ffffff', secondary, '#fb7185']} />
@@ -1463,7 +1486,7 @@ function SceneTrophyHall({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       {/* Back row (smaller, on wall shelf) */}
       {back.length > 0 && <rect x={66} y={70} width={150} height={3} fill="#3a2a14" />}
       {back.map((v, i) => (
-        <Trophy key={`b-${i}`} variant={v} x={backSlots[i] - 5} y={56} s={0.4} />
+        <Trophy key={`b-${i}`} variant={v} x={backSlots[i] - 6} y={56} s={0.5} />
       ))}
       {/* Front plinths with glass cases */}
       {front.map((v, i) => {
@@ -1478,7 +1501,7 @@ function SceneTrophyHall({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
             <rect x={sx + 1} y={68} width={16} height={20} fill="#e2e8f0" opacity={0.06} />
             <rect x={sx + 1} y={68} width={1} height={20} fill="#e2e8f0" opacity={0.25} />
             <rect x={sx + 1} y={68} width={16} height={1} fill="#e2e8f0" opacity={0.25} />
-            <Trophy variant={v} x={sx + 2} y={71} s={0.58} />
+            <Trophy variant={v} x={sx + 3} y={73} s={0.5} />
             <rect x={sx + 6} y={73} width={1} height={1} fill="#ffffff" className={`dynEpi-tw${(i % 3) + 1}`} />
             <rect x={sx + 5} y={96} width={8} height={2} fill="#fbbf24" opacity={0.7} />
           </g>
@@ -1656,9 +1679,644 @@ function SceneMonument({ uid, primary, secondary, mgr, seasonCounts }: SceneCtx)
       ))}
       {/* Visiting fans with scarves */}
       {[62, 76, 200, 214].map((fx, i) => (
-        <Footballer key={fx} x={fx} y={92} pose={i % 2 ? 'stand' : 'back'} kit="#334155" trim={primary} shorts="#1e293b" tone={i} s={0.95} flip={fx > 140} />
+        <Footballer key={fx} x={fx} y={92} pose={i % 2 ? 'stand' : 'back'} kit="#334155" trim={primary} shorts="#1e293b" tone={i} s={1} flip={fx > 140} />
       ))}
       <Confetti seed={`mn-petal-${uid}`} n={10} x0={96} x1={184} y0={40} y1={100} colors={['#fde68a', '#fca5a5']} />
+    </g>
+  );
+}
+
+/** 13. 85'+ 극장골 폭발의 밤: 야간 코너 플래그·LED 시계·부푼 골망·무릎 슬라이딩 세리머니 */
+function SceneLateMiracle({ uid, primary, secondary, mgr }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  // Pixel sliding scorer silhouette (14x10)
+  const slider = bitmapToRects(
+    [
+      '....OOOO......',
+      '...OSSSSO.....',
+      '...OSSSSO.....',
+      '..OOPPPPOO....',
+      '.OPPPssPPPO...',
+      'OOPPPPPPPPOO..',
+      '.OOTTTTTTTOO..',
+      '..OOBBBBBOOO..',
+      '.OBBB..OBBBO..',
+      '.OFO....OFO...',
+    ],
+    {
+      O,
+      S: '#f1c29b',
+      P: guarded.primary,
+      s: guarded.secondary,
+      T: guarded.primary,
+      B: '#0f172a',
+      F: '#f8fafc',
+    },
+  );
+  return (
+    <g>
+      <Sky
+        bands={[
+          { y: 0, h: 12, c: '#040711' },
+          { y: 12, h: 12, c: '#081024' },
+          { y: 24, h: 12, c: '#111d38' },
+          { y: 36, h: 8, c: '#1d2744' },
+        ]}
+      />
+      <Stars seed={`lm-stars-${uid}`} n={16} yMax={22} />
+      {/* Stadium roof cantilever + giant injury-time LED board (pure pixel digits, no SVG <text>) */}
+      <rect x={0} y={32} width={280} height={4} fill="#1e293b" />
+      <rect x={0} y={36} width={280} height={2} fill={guarded.primary} opacity={0.8} />
+      <rect x={106} y={10} width={68} height={20} fill={O} />
+      <rect x={107} y={11} width={66} height={18} fill="#090d16" />
+      <rect x={108} y={12} width={64} height={1} fill="#334155" />
+      {/* Pixel "90+" glowing amber-red LED matrix */}
+      <g fill="#f59e0b">
+        {/* 9 */}
+        <rect x={115} y={15} width={6} height={1} />
+        <rect x={115} y={16} width={1} height={4} />
+        <rect x={120} y={16} width={1} height={9} />
+        <rect x={115} y={19} width={6} height={1} />
+        <rect x={115} y={24} width={6} height={1} />
+        {/* 0 */}
+        <rect x={125} y={15} width={6} height={1} />
+        <rect x={125} y={16} width={1} height={8} />
+        <rect x={130} y={16} width={1} height={8} />
+        <rect x={125} y={24} width={6} height={1} />
+      </g>
+      {/* Pulsing crimson "+" and extra-time bar */}
+      <g fill="#ef4444" className="dynEpi-tw1">
+        <rect x={136} y={17} width={2} height={6} />
+        <rect x={134} y={19} width={6} height={2} />
+        <rect x={144} y={16} width={18} height={2} />
+        <rect x={144} y={20} width={12} height={2} fill="#fbbf24" />
+        <rect x={144} y={23} width={22} height={1} fill="#22c55e" />
+      </g>
+      {/* Roaring corner terrace stand */}
+      <rect x={0} y={38} width={280} height={28} fill="#0e1628" />
+      <Crowd
+        seed={`lm-crowd-${uid}`}
+        x={0}
+        y={40}
+        w={280}
+        h={24}
+        colors={[guarded.primary, guarded.secondary, '#fde047', '#ffffff', guarded.primary]}
+        density={0.72}
+        flashes={22}
+      />
+      <rect x={0} y={64} width={280} height={2} fill="#070c16" />
+      {/* Dramatic floodlights & diagonal beams */}
+      <Beam points="14,10 26,10 156,112 88,112" color="#fef08a" opacity={0.1} />
+      <Beam points="254,10 266,10 218,112 162,112" color="#fde68a" opacity={0.11} />
+      <Floodlight x={14} y={8} h={28} />
+      <Floodlight x={256} y={8} h={28} />
+      {/* Pitch */}
+      <Pitch y={66} a="#0c3c29" b="#104731" />
+      {/* Left side goalmouth with bulging net & top-corner strike */}
+      <rect x={10} y={58} width={54} height={2} fill="#f8fafc" />
+      <rect x={10} y={58} width={2} height={38} fill="#f8fafc" />
+      <rect x={62} y={58} width={2} height={38} fill="#f8fafc" />
+      <g opacity={0.34}>
+        {Array.from({ length: 13 }, (_, i) => (
+          <rect key={`lv-${i}`} x={14 + i * 4} y={60} width={1} height={36} fill="#cbd5e1" />
+        ))}
+        {Array.from({ length: 9 }, (_, i) => (
+          <rect key={`lh-${i}`} x={12} y={64 + i * 4} width={50} height={1} fill="#cbd5e1" />
+        ))}
+      </g>
+      {/* Net bulge & impact shockwave in top-right corner */}
+      <rect x={48} y={64} width={10} height={9} fill="#e2e8f0" opacity={0.22} />
+      <rect x={46} y={66} width={12} height={5} fill="#fde047" opacity={0.18} className="dynEpi-tw2" />
+      <Ball x={52} y={66} />
+      {/* Speed trail into the top corner */}
+      <rect x={62} y={70} width={12} height={1} fill="#fef08a" opacity={0.65} />
+      <rect x={76} y={73} width={10} height={1} fill="#fef08a" opacity={0.4} />
+      <rect x={88} y={76} width={6} height={1} fill="#fde68a" opacity={0.25} />
+      {/* Corner flag bending on right foreground */}
+      <rect x={238} y={78} width={2} height={26} fill="#f8fafc" />
+      <rect x={240} y={79} width={10} height={6} fill={guarded.primary} />
+      <rect x={240} y={81} width={10} height={2} fill={guarded.secondary} />
+      {/* Knee-slide turf marks & celebrating scorer */}
+      <rect x={130} y={102} width={34} height={1} fill="#062417" opacity={0.7} />
+      <rect x={134} y={104} width={30} height={1} fill="#062417" opacity={0.65} />
+      <Shadow x={164} y={104} w={22} opacity={0.6} />
+      <Px rects={slider} x={162} y={89} s={1.5} />
+      {/* Turf spray pixels */}
+      {[156, 152, 148, 158].map((sx, i) => (
+        <rect key={sx} x={sx} y={98 + (i % 2) * 2} width={1} height={1} fill="#4ade80" className="dynEpi-rise" />
+      ))}
+      {/* Teammates sprinting in to mob the scorer */}
+      <Shadow x={112} y={100} w={14} opacity={0.5} />
+      <Footballer x={112} y={76} pose="arms_up" kit={primary} trim={secondary} tone={2} s={1.5} />
+      <Shadow x={198} y={99} w={12} opacity={0.5} />
+      <Footballer x={198} y={83} pose="run" kit={primary} trim={secondary} tone={4} s={1} flip />
+      {/* Manager erupting on the touchline */}
+      <Shadow x={218} y={108} w={16} opacity={0.55} />
+      <Px rects={mgr} x={219} y={91} s={0.5} />
+      <Confetti seed={`lm-cf-${uid}`} n={26} x0={20} x1={260} y0={28} y1={94} colors={['#fde047', guarded.primary, '#ffffff', guarded.secondary]} />
+    </g>
+  );
+}
+
+/** 14. 무패·철벽 수비의 성벽: 성채 배틀먼트 스타디움·불꽃 화로·다이빙 선방·4백 철벽 라인 */
+function SceneIronFortress({ uid, primary, secondary, rival, mgr }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  // Diving goalkeeper sprite (16x8)
+  const divingGk = bitmapToRects(
+    [
+      'OO..............',
+      'OGGO....OOOO....',
+      '.OGGGOOOGGGGO...',
+      '..OGGGGGGGGGGO..',
+      '....OOGGGGGGSSO.',
+      '......OOBBBBO...',
+      '.......OBBOOBBO.',
+      '........OO..OO..',
+    ],
+    {
+      O,
+      G: '#facc15',
+      S: '#f1c29b',
+      B: '#0f172a',
+    },
+  );
+  return (
+    <g>
+      <Sky
+        bands={[
+          { y: 0, h: 12, c: '#050812' },
+          { y: 12, h: 12, c: '#0b1326' },
+          { y: 24, h: 10, c: '#15223d' },
+          { y: 34, h: 8, c: '#1e2f4f' },
+        ]}
+      />
+      <Stars seed={`if-stars-${uid}`} n={18} yMax={26} colors={['#cbd5e1', '#93c5fd', '#f8fafc']} />
+      {/* Fortress battlement stone rampart crowning the stadium */}
+      <rect x={0} y={32} width={280} height={34} fill="#141c2c" />
+      <rect x={0} y={32} width={280} height={2} fill="#334155" />
+      {Array.from({ length: 20 }, (_, i) => (
+        <g key={i}>
+          <rect x={i * 14} y={26} width={8} height={6} fill="#1e293b" />
+          <rect x={i * 14} y={26} width={8} height={1} fill="#64748b" />
+          <rect x={i * 14 + 2} y={36} width={10} height={20} fill="#0c1220" />
+          <rect x={i * 14 + 3} y={35} width={8} height={1} fill="#475569" opacity={0.6} />
+        </g>
+      ))}
+      {/* Club banners hanging down stone pillars */}
+      {[28, 72, 198, 242].map((bx) => (
+        <g key={bx}>
+          <rect x={bx} y={34} width={10} height={24} fill={O} />
+          <rect x={bx + 1} y={35} width={8} height={22} fill={guarded.primary} />
+          <rect x={bx + 1} y={44} width={8} height={3} fill={guarded.secondary} />
+        </g>
+      ))}
+      {/* Central illuminated Fortress Shield Crest */}
+      <rect x={122} y={22} width={36} height={36} fill={O} />
+      <rect x={123} y={23} width={34} height={34} fill="#1e293b" />
+      <rect x={123} y={23} width={34} height={1} fill="#94a3b8" />
+      <Crest x={132} y={30} primary={primary} secondary={secondary} s={1.5} />
+      {/* Twin bronze beacon braziers with flickering fire */}
+      {[104, 168].map((bx) => (
+        <g key={bx}>
+          <rect x={bx} y={46} width={8} height={16} fill="#273244" />
+          <rect x={bx - 1} y={44} width={10} height={2} fill="#94a3b8" />
+          <g className="dynEpi-fire">
+            <rect x={bx + 1} y={38} width={6} height={6} fill="#ea580c" />
+            <rect x={bx + 2} y={35} width={4} height={4} fill="#facc15" />
+          </g>
+          <rect x={bx - 4} y={32} width={16} height={12} fill="#fb923c" opacity={0.12} />
+        </g>
+      ))}
+      <Beam points="106,36 110,36 122,108 66,108" color="#93c5fd" opacity={0.07} />
+      <Beam points="170,36 174,36 214,108 158,108" color="#93c5fd" opacity={0.07} />
+      {/* Pitch & steel-crisp penalty area */}
+      <Pitch y={66} a="#0c3426" b="#0f3e2e" />
+      <rect x={58} y={68} width={164} height={1} fill="#e2e8f0" opacity={0.55} />
+      <rect x={58} y={68} width={1} height={38} fill="#e2e8f0" opacity={0.45} />
+      <rect x={221} y={68} width={1} height={38} fill="#e2e8f0" opacity={0.45} />
+      {/* Goal frame behind the iron wall */}
+      <rect x={88} y={56} width={104} height={2} fill="#f8fafc" />
+      <rect x={88} y={56} width={2} height={26} fill="#f8fafc" />
+      <rect x={190} y={56} width={2} height={26} fill="#f8fafc" />
+      <g opacity={0.25}>
+        {Array.from({ length: 24 }, (_, i) => (
+          <rect key={`iv-${i}`} x={92 + i * 4} y={58} width={1} height={24} fill="#cbd5e1" />
+        ))}
+        {Array.from({ length: 6 }, (_, i) => (
+          <rect key={`ih-${i}`} x={90} y={62 + i * 4} width={100} height={1} fill="#cbd5e1" />
+        ))}
+      </g>
+      {/* Diving goalkeeper tipping rival shot over the bar */}
+      <Px rects={divingGk} x={100} y={64} s={1} />
+      <Ball x={95} y={63} />
+      {/* Impact parry sparks */}
+      <g className="dynEpi-tw1">
+        <rect x={92} y={60} width={2} height={1} fill="#fef08a" />
+        <rect x={94} y={58} width={1} height={2} fill="#ffffff" />
+        <rect x={90} y={63} width={2} height={1} fill="#38bdf8" />
+      </g>
+      {/* Blocked rival striker in background */}
+      <Footballer x={208} y={82} pose="run" kit={rival} trim="#e2e8f0" tone={2} s={1} flip />
+      {/* Unbreakable flat back-four defensive wall */}
+      {[84, 118, 152, 186].map((dx, i) => (
+        <g key={dx}>
+          <Shadow x={dx - 1} y={104} w={14} opacity={0.55} />
+          <Footballer x={dx} y={80} pose="stand" kit={primary} trim={secondary} tone={i} s={1.5} />
+        </g>
+      ))}
+      {/* Stoic manager on left flank */}
+      <Shadow x={32} y={106} w={16} opacity={0.5} />
+      <Px rects={mgr} x={33} y={89} s={0.5} />
+      <Embers seed={`if-spark-${uid}`} n={12} x0={88} x1={192} y0={28} y1={62} colors={['#facc15', '#fb923c', '#93c5fd']} />
+    </g>
+  );
+}
+
+/** 15. 성골 유스 세대교체 바통 터치: 황혼 터치라인·교체 전광판·베테랑과 유스 초신성의 완장 인계 */
+function SceneBatonPass({ uid, primary, secondary, mgr }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  return (
+    <g>
+      <Sky
+        bands={[
+          { y: 0, h: 10, c: '#171332' },
+          { y: 10, h: 10, c: '#301d47' },
+          { y: 20, h: 10, c: '#5c2a4d' },
+          { y: 30, h: 8, c: '#9e4747' },
+          { y: 38, h: 8, c: '#d97b3e' },
+        ]}
+      />
+      <Stars seed={`bp-stars-${uid}`} n={10} yMax={16} colors={['#fde68a', '#e2e8f0']} />
+      {/* Warm autumn clouds */}
+      {[[22, 16, 42], [184, 12, 54], [116, 22, 34]].map(([cx, cy, cw]) => (
+        <g key={cx}>
+          <rect x={cx} y={cy} width={cw} height={3} fill="#7c3650" opacity={0.65} />
+          <rect x={cx + 6} y={cy + 3} width={cw - 12} height={1} fill="#f59e0b" opacity={0.45} />
+        </g>
+      ))}
+      {/* Standing ovation stand */}
+      <rect x={0} y={42} width={280} height={24} fill="#161426" />
+      <rect x={0} y={40} width={280} height={2} fill="#312e47" />
+      <Crowd
+        seed={`bp-crowd-${uid}`}
+        x={0}
+        y={44}
+        w={280}
+        h={20}
+        colors={[guarded.primary, guarded.secondary, '#fde68a', '#f8fafc']}
+        density={0.6}
+        flashes={12}
+      />
+      <rect x={0} y={64} width={280} height={2} fill="#0b0d17" />
+      {/* Golden spotlight cone centered on the touchline handoff */}
+      <Beam points="122,0 158,0 176,108 104,108" color="#fde68a" opacity={0.13} />
+      <Floodlight x={20} y={12} h={28} />
+      <Floodlight x={250} y={12} h={28} />
+      {/* Pitch & bright touchline */}
+      <Pitch y={66} a="#11422c" b="#154d33" />
+      <rect x={0} y={98} width={280} height={2} fill="#f8fafc" opacity={0.75} />
+      {/* Dugout canopy on left */}
+      <rect x={12} y={76} width={66} height={18} fill="#0f172a" />
+      <rect x={10} y={74} width={70} height={3} fill="#334155" />
+      <rect x={12} y={77} width={66} height={2} fill={guarded.primary} />
+      {[20, 34, 48].map((sx, i) => (
+        <Footballer key={sx} x={sx} y={78} pose="arms_up" kit={primary} trim={secondary} tone={i + 1} s={1} />
+      ))}
+      {/* Fourth official & digital LED substitution board (green up / red down pixel matrix) */}
+      <rect x={198} y={66} width={28} height={14} fill={O} />
+      <rect x={199} y={67} width={26} height={12} fill="#090d16" />
+      {/* Red outgoing indicator */}
+      <rect x={202} y={70} width={8} height={2} fill="#ef4444" />
+      <rect x={204} y={72} width={4} height={4} fill="#ef4444" />
+      <rect x={205} y={76} width={2} height={1} fill="#ef4444" />
+      {/* Green incoming indicator */}
+      <rect x={215} y={70} width={2} height={1} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={214} y={71} width={4} height={4} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={212} y={75} width={8} height={2} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={210} y={80} width={4} height={22} fill="#1e293b" />
+      <rect x={209} y={77} width={6} height={4} fill="#e2b48d" />
+      {/* Departing silver-haired veteran handing over the golden captain's armband */}
+      <Shadow x={118} y={104} w={16} opacity={0.55} />
+      <Footballer x={118} y={80} pose="stand" kit={primary} trim={secondary} tone={0} hair="#e2e8f0" s={1.5} />
+      {/* Incoming youth prodigy stepping onto the pitch */}
+      <Shadow x={148} y={104} w={16} opacity={0.55} />
+      <Footballer x={148} y={80} pose="stand" kit={primary} trim={secondary} tone={2} s={1.5} flip />
+      {/* Glowing captain's armband / torch spark between them */}
+      <rect x={135} y={87} width={10} height={3} fill={O} />
+      <rect x={136} y={88} width={8} height={1} fill="#facc15" />
+      <rect x={139} y={85} width={2} height={1} fill="#fef9c3" className="dynEpi-tw1" />
+      <rect x={139} y={91} width={2} height={1} fill="#fef9c3" className="dynEpi-tw2" />
+      {/* Manager applauding near the technical area */}
+      <Shadow x={76} y={106} w={16} opacity={0.5} />
+      <Px rects={mgr} x={77} y={89} s={0.5} />
+      <Embers seed={`bp-glow-${uid}`} n={16} x0={110} x1={170} y0={56} y1={96} colors={['#fde047', '#fb923c', '#ffffff']} />
+    </g>
+  );
+}
+
+/** 16. 우천 속 결승전 석패의 여운: 폭우·원거리 번개·은메달·고개 숙인 주장·위로하러 다가가는 감독 */
+function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  // Kneeling heartbroken captain sprite (12x12)
+  const kneeler = bitmapToRects(
+    [
+      '....OOOO....',
+      '...OHHHHO...',
+      '...OSSSSO...',
+      '..OOPPPPOO..',
+      '.OPPPssPPPO.',
+      '.OPPPPPPPPO.',
+      '.OSPPPPPPPO.',
+      '..OOBBBBBO..',
+      '..OBBBBBBO..',
+      '.OBBBOOOBBO.',
+      '.OFFO..OFFO.',
+      '..OO....OO..',
+    ],
+    {
+      O,
+      H: '#1e1b18',
+      S: '#e2b48d',
+      P: guarded.primary,
+      s: guarded.secondary,
+      B: '#0f172a',
+      F: '#cbd5e1',
+    },
+  );
+  return (
+    <g>
+      <Sky
+        bands={[
+          { y: 0, h: 14, c: '#03050a' },
+          { y: 14, h: 14, c: '#070b14' },
+          { y: 28, h: 14, c: '#0d1424' },
+        ]}
+      />
+      {/* Storm clouds & distant pixel lightning bolt */}
+      {[[12, 4, 78], [108, 6, 94], [202, 3, 72]].map(([cx, cy, cw]) => (
+        <g key={cx}>
+          <rect x={cx} y={cy} width={cw} height={6} fill="#11192a" />
+          <rect x={cx + 8} y={cy - 2} width={cw - 20} height={2} fill="#182238" />
+        </g>
+      ))}
+      <g className="dynEpi-tw3" opacity={0.75}>
+        <rect x={68} y={8} width={2} height={8} fill="#e0f2fe" />
+        <rect x={66} y={16} width={4} height={2} fill="#bae6fd" />
+        <rect x={65} y={18} width={2} height={10} fill="#e0f2fe" />
+        <rect x={63} y={28} width={3} height={2} fill="#7dd3fc" />
+        <rect x={62} y={30} width={1} height={8} fill="#bae6fd" />
+      </g>
+      {/* Dimmed emptying stadium bowl */}
+      <rect x={0} y={40} width={280} height={26} fill="#090e1a" />
+      <Crowd
+        seed={`rf-crowd-${uid}`}
+        x={0}
+        y={42}
+        w={280}
+        h={22}
+        colors={['#1e293b', '#334155', guarded.primary, '#475569']}
+        density={0.34}
+        flashes={3}
+      />
+      {/* Far-right distant rival trophy celebration glow (blurred contrast against our quiet foreground) */}
+      <rect x={218} y={56} width={46} height={10} fill={rival} opacity={0.28} />
+      <rect x={232} y={50} width={18} height={6} fill="#fde68a" opacity={0.18} className="dynEpi-tw2" />
+      <Beam points="16,12 24,12 132,112 58,112" color="#93c5fd" opacity={0.07} />
+      <Floodlight x={16} y={10} h={30} />
+      <Floodlight x={254} y={10} h={30} on={false} />
+      {/* Rain-drenched dark pitch with reflective puddles */}
+      <Pitch y={66} a="#082419" b="#0a2d20" />
+      {[[42, 86, 36], [116, 98, 48], [192, 90, 32], [78, 108, 30]].map(([px, py, pw], i) => (
+        <g key={px}>
+          <rect x={px} y={py} width={pw} height={3} fill="#123042" opacity={0.65} />
+          <rect x={px + 6} y={py + 1} width={pw - 14} height={1} fill="#64748b" opacity={0.45} className={`dynEpi-tw${(i % 3) + 1}`} />
+        </g>
+      ))}
+      {/* Abandoned ball & gleaming silver runner-up medal on the wet turf */}
+      <Ball x={156} y={103} />
+      <rect x={144} y={104} width={4} height={1} fill="#475569" />
+      <rect x={147} y={103} width={3} height={3} fill="#e2e8f0" />
+      <rect x={148} y={103} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
+      {/* Kneeling captain in the rain */}
+      <Shadow x={118} y={105} w={20} opacity={0.6} />
+      <Px rects={kneeler} x={119} y={88} s={1.5} />
+      {/* Manager stepping over to console the captain */}
+      <Shadow x={90} y={104} w={16} opacity={0.55} />
+      <Px rects={mgr} x={91} y={87} s={0.5} />
+      {/* Heavy double-layer rain */}
+      <Rain seed={`rf-rain-a-${uid}`} n={95} opacity={0.34} />
+      <Rain seed={`rf-rain-b-${uid}`} n={65} opacity={0.24} cls="dynEpi-rain2" />
+    </g>
+  );
+}
+
+/** 17. 골든 갈라 시상식: 붉은 벨벳 극장·크리스털 샹들리에·골든볼/골든부트 시상대·플래시 세례 */
+function SceneGoldenGala({ uid, primary, secondary, mgr }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  return (
+    <g>
+      {/* Rich burgundy-noir theater backdrop */}
+      <Sky
+        bands={[
+          { y: 0, h: 16, c: '#16070c' },
+          { y: 16, h: 18, c: '#240b13' },
+          { y: 34, h: 24, c: '#33101a' },
+          { y: 58, h: 20, c: '#210b12' },
+        ]}
+      />
+      {/* Velvet stage curtains left & right with gold tassels */}
+      {Array.from({ length: 6 }, (_, i) => (
+        <g key={`curt-${i}`}>
+          <rect x={i * 7} y={0} width={6} height={78} fill={i % 2 ? '#4c1020' : '#631528'} />
+          <rect x={238 + i * 7} y={0} width={6} height={78} fill={i % 2 ? '#631528' : '#4c1020'} />
+        </g>
+      ))}
+      <rect x={42} y={0} width={2} height={78} fill="#d97706" />
+      <rect x={236} y={0} width={2} height={78} fill="#d97706" />
+      {/* Golden proscenium arch */}
+      <rect x={44} y={8} width={192} height={4} fill="#b45309" />
+      <rect x={44} y={8} width={192} height={1} fill="#fde68a" />
+      <rect x={44} y={12} width={192} height={1} fill="#78350f" />
+      {/* Crystal chandelier */}
+      <rect x={139} y={0} width={2} height={10} fill="#d97706" />
+      <rect x={122} y={10} width={36} height={2} fill="#f59e0b" />
+      <rect x={128} y={12} width={24} height={3} fill="#fef3c7" opacity={0.8} />
+      <rect x={134} y={15} width={12} height={3} fill="#fde68a" />
+      {[124, 132, 140, 148, 156].map((cx, i) => (
+        <rect key={cx} x={cx} y={14 + (i % 2)} width={1} height={3} fill="#ffffff" className={`dynEpi-tw${(i % 3) + 1}`} />
+      ))}
+      {/* Back-wall gala crest medallion */}
+      <rect x={118} y={24} width={44} height={36} fill="#1a0910" />
+      <rect x={118} y={24} width={44} height={1} fill="#d97706" />
+      <rect x={118} y={59} width={44} height={1} fill="#d97706" />
+      <Crest x={134} y={32} primary={primary} secondary={secondary} s={1} />
+      {/* Crossed golden stage spotlights */}
+      <Beam points="58,12 70,12 162,92 118,92" color="#fde68a" opacity={0.11} />
+      <Beam points="210,12 222,12 162,92 118,92" color="#fde68a" opacity={0.11} />
+      {/* Polished dark oak stage & red carpet walkway */}
+      <rect x={0} y={78} width={280} height={40} fill="#180c0d" />
+      <rect x={0} y={78} width={280} height={2} fill="#b45309" />
+      <polygon points="110,80 170,80 202,118 78,118" fill="#7f1d1d" />
+      <polygon points="114,80 166,80 194,118 86,118" fill="#991b1b" />
+      <polygon points="112,80 114,80 86,118 82,118" fill="#f59e0b" opacity={0.8} />
+      <polygon points="166,80 168,80 198,118 194,118" fill="#f59e0b" opacity={0.8} />
+      {/* Brass stanchion posts */}
+      {[78, 96, 184, 202].map((px) => (
+        <g key={px}>
+          <rect x={px} y={88} width={2} height={14} fill="#d97706" />
+          <rect x={px - 1} y={87} width={4} height={2} fill="#fde68a" />
+          <rect x={px - 2} y={102} width={6} height={2} fill="#78350f" />
+        </g>
+      ))}
+      {/* Audience & press silhouettes with camera flashes */}
+      <Crowd
+        seed={`gg-aud-${uid}`}
+        x={0}
+        y={104}
+        w={78}
+        h={14}
+        colors={['#0f172a', '#1e293b', '#334155']}
+        density={0.7}
+        flashes={6}
+      />
+      <Crowd
+        seed={`gg-aud-r-${uid}`}
+        x={202}
+        y={104}
+        w={78}
+        h={14}
+        colors={['#0f172a', '#1e293b', '#334155']}
+        density={0.7}
+        flashes={6}
+      />
+      {/* Central award pedestal holding golden individual award */}
+      <rect x={128} y={82} width={24} height={18} fill="#261317" />
+      <rect x={126} y={80} width={28} height={2} fill="#f59e0b" />
+      <rect x={128} y={80} width={24} height={1} fill="#fef3c7" />
+      <Trophy variant="league" x={134} y={66} s={0.5} />
+      <rect x={138} y={68} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
+      {/* Laureate ace & manager standing beside the podium */}
+      <Shadow x={106} y={100} w={16} opacity={0.55} />
+      <Footballer x={106} y={76} pose="arms_up" kit="#0f172a" trim={guarded.primary} shorts="#090d16" tone={1} s={1.5} />
+      <Shadow x={160} y={100} w={16} opacity={0.55} />
+      <Px rects={mgr} x={161} y={83} s={0.5} />
+      <Embers seed={`gg-glint-${uid}`} n={18} x0={60} x1={220} y0={18} y1={86} colors={['#fde047', '#fef3c7', '#f59e0b']} />
+    </g>
+  );
+}
+
+/** 18. 구장 앞 명예의 벽: 블루아워 콘코스 대리석 연대기 석판 3면·모자이크 엠블럼·영원의 불꽃 */
+function SceneWallOfFame({ uid, primary, secondary, mgrBack, seasonCounts }: SceneCtx) {
+  const guarded = guardClubKitContrast(primary, secondary);
+  return (
+    <g>
+      <Sky
+        bands={[
+          { y: 0, h: 12, c: '#070d1d' },
+          { y: 12, h: 12, c: '#101d3b' },
+          { y: 24, h: 10, c: '#1c2f59' },
+          { y: 34, h: 8, c: '#2e4170' },
+        ]}
+      />
+      <Stars seed={`wf-stars-${uid}`} n={22} yMax={28} colors={['#e2e8f0', '#fde68a', '#bae6fd']} />
+      {/* Grand granite Wall of Fame colonnade */}
+      <rect x={14} y={24} width={252} height={58} fill="#141b29" />
+      <rect x={10} y={20} width={260} height={4} fill="#263147" />
+      <rect x={10} y={20} width={260} height={1} fill="#94a3b8" />
+      <rect x={14} y={24} width={252} height={2} fill={guarded.primary} />
+      <rect x={14} y={26} width={252} height={1} fill={guarded.secondary} opacity={0.75} />
+      {/* Marble columns dividing the wall */}
+      {[18, 84, 188, 254].map((cx) => (
+        <g key={cx}>
+          <rect x={cx} y={24} width={8} height={58} fill="#1f293d" />
+          <rect x={cx + 1} y={24} width={2} height={58} fill="#384766" />
+          <rect x={cx - 1} y={24} width={10} height={2} fill="#d97706" />
+          <rect x={cx - 1} y={80} width={10} height={2} fill="#475569" />
+        </g>
+      ))}
+      {/* Left & Right engraved chronicle tablets + central crest monument */}
+      {[
+        { x: 32, idx: 0 },
+        { x: 202, idx: 2 },
+      ].map(({ x, idx }) => {
+        const count = Math.min(3, seasonCounts[idx] ?? 0);
+        return (
+          <g key={x}>
+            <rect x={x} y={34} width={44} height={38} fill={O} />
+            <rect x={x + 1} y={35} width={42} height={36} fill="#1b2436" />
+            <rect x={x + 1} y={35} width={42} height={1} fill="#f59e0b" />
+            {/* Engraved gold pixel relief portrait & chronicle bars */}
+            <rect x={x + 16} y={40} width={12} height={12} fill="#29354d" />
+            <rect x={x + 19} y={42} width={6} height={5} fill="#d97706" />
+            <rect x={x + 17} y={48} width={10} height={4} fill="#b45309" />
+            <rect x={x + 8} y={56} width={28} height={1} fill="#94a3b8" opacity={0.7} />
+            <rect x={x + 12} y={59} width={20} height={1} fill="#64748b" opacity={0.7} />
+            {/* Trophy pips for the season */}
+            {[0, 1, 2].map((k) => (
+              <rect
+                key={k}
+                x={x + 12 + k * 8}
+                y={64}
+                width={4}
+                height={4}
+                fill={k < count ? '#facc15' : '#0f172a'}
+              />
+            ))}
+          </g>
+        );
+      })}
+      {/* Center illuminated sanctuary bay: Mosaic Crest + Season 2 laurel bar */}
+      <rect x={100} y={30} width={80} height={48} fill="#0f1726" />
+      <rect x={100} y={30} width={80} height={2} fill="#f59e0b" />
+      <rect x={100} y={76} width={80} height={2} fill="#b45309" />
+      <Beam points="116,28 164,28 176,82 104,82" color="#fde68a" opacity={0.09} />
+      <Crest x={132} y={36} primary={primary} secondary={secondary} s={1.5} />
+      {/* Season 2 + dynasty star laurels under crest */}
+      {[0, 1, 2, 3, 4].map((k) => {
+        const lit = k < Math.max(1, Math.min(5, (seasonCounts[0] ?? 0) + (seasonCounts[1] ?? 0) + (seasonCounts[2] ?? 0)));
+        return (
+          <rect
+            key={k}
+            x={116 + k * 11}
+            y={60}
+            width={4}
+            height={4}
+            fill={lit ? '#fde047' : '#1e293b'}
+            className={lit && k % 2 === 0 ? 'dynEpi-tw1' : undefined}
+          />
+        );
+      })}
+      {/* Twin eternal-flame stone braziers flanking the center */}
+      {[92, 182].map((bx) => (
+        <g key={bx}>
+          <rect x={bx} y={66} width={6} height={16} fill="#2b3548" />
+          <rect x={bx - 1} y={64} width={8} height={2} fill="#d97706" />
+          <g className="dynEpi-fire2">
+            <rect x={bx + 1} y={59} width={4} height={5} fill="#f97316" />
+            <rect x={bx + 2} y={56} width={2} height={4} fill="#fde047" />
+          </g>
+        </g>
+      ))}
+      {/* Reflective granite concourse plaza */}
+      <rect x={0} y={82} width={280} height={36} fill="#151b26" />
+      <rect x={0} y={82} width={280} height={2} fill="#334155" />
+      {Array.from({ length: 14 }, (_, c) => (
+        <rect key={`wc-${c}`} x={c * 20} y={84} width={1} height={34} fill="#1f2838" />
+      ))}
+      {/* Warm uplight reflections on the plaza */}
+      <rect x={108} y={86} width={64} height={6} fill="#fde68a" opacity={0.08} />
+      <rect x={36} y={86} width={36} height={4} fill="#f59e0b" opacity={0.07} />
+      <rect x={206} y={86} width={36} height={4} fill="#f59e0b" opacity={0.07} />
+      {/* Manager (back view) & fans admiring the Wall of Legends */}
+      <Shadow x={133} y={108} w={16} opacity={0.55} />
+      <Px rects={mgrBack} x={133} y={86} s={1} />
+      {[64, 208].map((fx, i) => (
+        <g key={fx}>
+          <Shadow x={fx - 1} y={108} w={12} opacity={0.45} />
+          <Footballer x={fx} y={92} pose="back" kit="#243047" trim={primary} shorts="#111827" tone={i + 1} s={1} />
+        </g>
+      ))}
+      <Embers seed={`wf-lantern-${uid}`} n={16} x0={24} x1={256} y0={16} y1={76} colors={['#fde047', '#fb923c', '#fef3c7']} />
     </g>
   );
 }
@@ -1676,6 +2334,12 @@ const SCENE_POSE: Record<DynastyEpilogueSceneId, ManagerPoseId> = {
   dynasty_trophy_hall: 'default',
   dynasty_bittersweet_sunset: 'default',
   dynasty_monument: 'arms_crossed_smug',
+  dynasty_late_miracle: 'fist_pump',
+  dynasty_iron_fortress: 'arms_crossed_smug',
+  dynasty_baton_pass: 'default',
+  dynasty_rainy_final_tears: 'default',
+  dynasty_golden_gala: 'arms_up_cheer',
+  dynasty_wall_of_fame: 'default',
 };
 
 const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
@@ -1691,6 +2355,12 @@ const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
   dynasty_trophy_hall: '3년간 들어 올린 트로피가 진열된 황금빛 구단 박물관',
   dynasty_bittersweet_sunset: '노을 진 빈 관중석을 바라보는 감독의 뒷모습',
   dynasty_monument: '경기장 앞 광장의 구단 문장과 감독 동상 기념비',
+  dynasty_late_miracle: '추가시간 극장골 직후 코너 플래그로 질주하는 환호의 밤',
+  dynasty_iron_fortress: '성벽 같은 수비 라인과 골키퍼 선방이 지켜낸 무패의 요새',
+  dynasty_baton_pass: '황혼의 터치라인에서 베테랑이 유스 초신성에게 주장 완장을 건네는 세대교체',
+  dynasty_rainy_final_tears: '폭우 속 결승전 석패 후 고개 숙인 주장을 위로하는 감독',
+  dynasty_golden_gala: '황금빛 시상식 레드카펫 위 개인 수상의 영광',
+  dynasty_wall_of_fame: '구장 앞 명예의 벽에 새겨진 3시즌 왕조 연대기와 영원의 불꽃',
 };
 
 export function PixelDynastyEpilogueSvg({
@@ -1705,7 +2375,9 @@ export function PixelDynastyEpilogueSvg({
   className = '',
 }: PixelDynastyEpilogueSvgProps) {
   const uid = useId().replace(/:/g, '');
-  const pose = SCENE_POSE[sceneId];
+  const safeSceneId: DynastyEpilogueSceneId =
+    sceneId in SCENE_POSE ? sceneId : 'dynasty_monument';
+  const pose = SCENE_POSE[safeSceneId];
   const mgr = useMemo(
     () =>
       getManagerAvatarRects({
@@ -1737,25 +2409,31 @@ export function PixelDynastyEpilogueSvg({
     <svg
       viewBox="0 0 560 236"
       role="img"
-      aria-label={SCENE_LABEL[sceneId]}
+      aria-label={SCENE_LABEL[safeSceneId]}
       shapeRendering="crispEdges"
       preserveAspectRatio="xMidYMid slice"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >
       <style>{STYLE_CSS}</style>
       <g transform="scale(2)">
-        {sceneId === 'dynasty_genesis' && <SceneGenesis {...ctx} />}
-        {sceneId === 'dynasty_breakout' && <SceneBreakout {...ctx} />}
-        {sceneId === 'dynasty_youth_star' && <SceneYouthStar {...ctx} />}
-        {sceneId === 'dynasty_title_clash' && <SceneTitleClash {...ctx} />}
-        {sceneId === 'dynasty_rival_betrayal' && <SceneRivalBetrayal {...ctx} />}
-        {sceneId === 'dynasty_cup_night' && <SceneCupNight {...ctx} />}
-        {sceneId === 'dynasty_rebuild_winter' && <SceneRebuildWinter {...ctx} />}
-        {sceneId === 'dynasty_ucl_summit' && <SceneUclSummit {...ctx} />}
-        {sceneId === 'dynasty_threepeat_parade' && <SceneParade {...ctx} />}
-        {sceneId === 'dynasty_trophy_hall' && <SceneTrophyHall {...ctx} />}
-        {sceneId === 'dynasty_bittersweet_sunset' && <SceneBittersweet {...ctx} />}
-        {sceneId === 'dynasty_monument' && <SceneMonument {...ctx} />}
+        {safeSceneId === 'dynasty_genesis' && <SceneGenesis {...ctx} />}
+        {safeSceneId === 'dynasty_breakout' && <SceneBreakout {...ctx} />}
+        {safeSceneId === 'dynasty_youth_star' && <SceneYouthStar {...ctx} />}
+        {safeSceneId === 'dynasty_title_clash' && <SceneTitleClash {...ctx} />}
+        {safeSceneId === 'dynasty_rival_betrayal' && <SceneRivalBetrayal {...ctx} />}
+        {safeSceneId === 'dynasty_cup_night' && <SceneCupNight {...ctx} />}
+        {safeSceneId === 'dynasty_rebuild_winter' && <SceneRebuildWinter {...ctx} />}
+        {safeSceneId === 'dynasty_ucl_summit' && <SceneUclSummit {...ctx} />}
+        {safeSceneId === 'dynasty_threepeat_parade' && <SceneParade {...ctx} />}
+        {safeSceneId === 'dynasty_trophy_hall' && <SceneTrophyHall {...ctx} />}
+        {safeSceneId === 'dynasty_bittersweet_sunset' && <SceneBittersweet {...ctx} />}
+        {safeSceneId === 'dynasty_monument' && <SceneMonument {...ctx} />}
+        {safeSceneId === 'dynasty_late_miracle' && <SceneLateMiracle {...ctx} />}
+        {safeSceneId === 'dynasty_iron_fortress' && <SceneIronFortress {...ctx} />}
+        {safeSceneId === 'dynasty_baton_pass' && <SceneBatonPass {...ctx} />}
+        {safeSceneId === 'dynasty_rainy_final_tears' && <SceneRainyFinalTears {...ctx} />}
+        {safeSceneId === 'dynasty_golden_gala' && <SceneGoldenGala {...ctx} />}
+        {safeSceneId === 'dynasty_wall_of_fame' && <SceneWallOfFame {...ctx} />}
       </g>
       <rect x={0} y={0} width={560} height={3} fill="#02040a" opacity={0.55} />
       <rect x={0} y={233} width={560} height={3} fill="#02040a" opacity={0.65} />

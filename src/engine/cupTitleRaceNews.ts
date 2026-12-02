@@ -798,21 +798,21 @@ function buildTitleVisual(
   };
   switch (cand.kind) {
     case 'six_preview':
-      return { ...base, playerName: t.ourStar, scoreText: 'VS', badgeText: `TITLE SIX-POINTER · ${t.gapTag}` };
+      return { ...base, kind: 'derby_clash', playerName: t.ourStar, scoreText: 'VS', badgeText: `TITLE SIX-POINTER · ${t.gapTag}` };
     case 'six_win':
-      return { ...base, scoreText: t.score, badgeText: 'SIX-POINTER WIN · 승점 6점 승리', isWin: true };
+      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: 'SIX-POINTER WIN · 승점 6점 승리', isWin: true };
     case 'six_draw':
-      return { ...base, scoreText: t.score, badgeText: 'SIX-POINTER · 무승부' };
+      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: 'SIX-POINTER · 무승부' };
     case 'six_loss':
       return { ...base, kind: 'crisis_press', scoreText: t.score, badgeText: 'SIX-POINTER LOSS · 추격 허용', isLoss: true };
     case 'retake_first':
-      return { ...base, rightLabel: t.chaser, scoreText: 'NO.1', badgeText: 'BACK ON TOP · 선두 탈환', isWin: true };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: 'NO.1', badgeText: 'BACK ON TOP · 선두 탈환', isWin: true };
     case 'stretch_away':
-      return { ...base, rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CLEAR AT THE TOP · ${t.lead}점 차` };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CLEAR AT THE TOP · ${t.lead}점 차` };
     case 'chaser_closing':
-      return { ...base, kind: 'crisis_press', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CHASER CLOSING · ${t.leadTag}`, isLoss: true };
+      return { ...base, kind: 'tactical_pressure', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CHASER CLOSING · ${t.leadTag}`, isLoss: true };
     case 'magic_number':
-      return { ...base, rightLabel: t.chaser, scoreText: `M-${t.magic}`, badgeText: `MAGIC NUMBER ${t.magic}` };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `M-${t.magic}`, badgeText: `MAGIC NUMBER ${t.magic}` };
     case 'title_clinched':
     case 'final_day_title':
       return { ...base, kind: 'title_parade', rightLabel: 'CHAMPIONS', badgeText: 'LEAGUE CHAMPIONS · 리그 우승', isWin: true };
@@ -1149,7 +1149,12 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
             : won
               ? {
                   ...visualBase,
-                  kind: kind === 'giant_kill_win' ? 'big_win' : 'tactical_bigmatch',
+                  kind:
+                    kind === 'giant_kill_win'
+                      ? 'cup_giant_killing'
+                      : isStrongCupOpp
+                        ? 'derby_clash'
+                        : 'tactical_bigmatch',
                   badgeText:
                     kind === 'giant_kill_win'
                       ? 'GIANT KILLING · 이변'
@@ -1214,7 +1219,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
         priority: 78,
         ctx,
         visual: {
-          kind: 'big_win',
+          kind: 'cup_giant_killing',
           leftLabel: ctx.winner,
           rightLabel: ctx.loser,
           leftColor: colorOf(up.winnerId),
@@ -1292,7 +1297,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       priority: stage === 'final' ? (isStrongCupOpp ? 108 : 104) : isStrongCupOpp ? 96 : 91,
       ctx,
       visual: {
-        kind: 'tactical_bigmatch',
+        kind: 'derby_clash',
         leftLabel: userClubName,
         rightLabel: ctx.opp,
         leftColor: userClubPrimaryColor,

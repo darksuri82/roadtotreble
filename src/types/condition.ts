@@ -156,6 +156,15 @@ export type ManagerEventSceneId =
   | 'team_bus_away'
   | 'video_analysis_room'
   | 'medical_rehab_room'
+  // v11.8.4 (1-B-2): 8 new high-density (360x144) Press / Locker / Club scenes (30 total)
+  | 'press_hostile_away'
+  | 'press_night_flash'
+  | 'locker_prematch_tactics'
+  | 'locker_defeat_silence'
+  | 'training_rainy_ground'
+  | 'team_charter_lounge'
+  | 'club_trophy_corridor'
+  | 'fan_open_training'
   // v11.4.0: 8 high-density (360x144) Club Commercial / Sponsor / Investment scenes
   | 'commercial_boardroom'
   | 'commercial_sponsor_wall'

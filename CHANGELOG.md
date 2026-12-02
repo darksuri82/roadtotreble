@@ -5,6 +5,32 @@
 
 ---
 
+## v11.8.4 — 1-B-2 도트 일러스트 씬 대폭 확충(+23종) · 전 도트(14종) 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비
+
+> 도트 일러스트·상황별 씬 매핑·타이틀 타이포그래피 전용 패치입니다. 경기 엔진, 확률·성장·경제 수식, 세이브 포맷, 스토어 액션, Supabase 서비스는 1줄도 수정하지 않았으며, 구버전 세이브 및 공용 헬퍼(`getManagerAvatarRects`, `getPixelTrophyRects`)와 100% 하위 호환됩니다. 롤백 태그 `stable-before-pixel-1b2` 생성 및 원격 푸시 완료.
+
+- **1. 상황별 고밀도 도트 씬 +23종 대폭 확충**:
+  - **뉴스 · 여론 도트 (`NewsHeroVisualSvg.tsx`, `types/dynasty.ts`, `newsEngine.ts`, `cupTitleRaceNews.ts`, `NewsFeedModal.tsx`) — 15 → 24종 (+9종)**:
+    - `derby_clash`(더비/빅매치 대치), `hattrick_blitz`(해트트릭·득점왕 폭주), `gk_heroics`(골키퍼 슈퍼세이브·클린시트), `cup_giant_killing`(컵대회 야간 자이언트 킬링), `title_race_magic`(우승 매직넘버 전광판), `youth_debut_tunnel`(유스 초신성 데뷔 터널), `medical_injury_blow`(핵심 부상·메디컬 비보), `tactical_pressure`(전술 논란·감독 압박), `ucl_knockout_night`(UCL 녹아웃 야간 대격돌) 신설 및 1:1 매핑.
+    - 내부 SVG `<text>` 4건 전량 제거 → 텍스트 없는 픽셀 전광판/게이지 + 비겹침 HTML 하단 스코어/캡션 바로 분리.
+  - **기자회견 · 라커룸 · 경영 이벤트 도트 (`PixelEventSceneBanner.tsx`, `types/condition.ts`, `managerEvents.ts`) — 22 → 30종 (+8종, 기자/라커룸 14 → 22종)**:
+    - `press_hostile_away`(원정 적대적 믹스트존), `press_night_flash`(홈 야간 플래시 기자실), `locker_prematch_tactics`(경기 직전 전술판 라커룸), `locker_defeat_silence`(패배 후 침묵의 라커룸), `training_rainy_ground`(비 오는 날 우중 훈련장), `team_charter_lounge`(원정 구단 전세기 라운지), `club_trophy_corridor`(구단 박물관·트로피 복도), `fan_open_training`(팬 오픈 트레이닝 데이) 신설 및 100종 이벤트 자연 라우팅.
+    - 구버전 저밀도 `160×64` 9종 + 전경 데스크 `160×24~28` 3종 전체를 네이티브 `360×144` / `360×56` `crispEdges` + Bayer 디더링으로 전면 승격(160px 구버전 씬 0건), 배지·명패·대상 선수 카드를 비겹침 HTML 헤더/푸터로 분리.
+  - **3시즌 왕조 에필로그 도트 (`PixelDynastyEpilogueSvg.tsx`, `dynastyEpilogueEngine.ts`) — 12 → 18종 (+6종)**:
+    - `dynasty_late_miracle`(추가시간 극장골 폭발의 밤), `dynasty_iron_fortress`(무패·철벽 수비의 성벽), `dynasty_baton_pass`(성골 유스 세대교체 바통 터치), `dynasty_rainy_final_tears`(우천 속 결승전 석패의 여운), `dynasty_golden_gala`(골든 갈라 개인 수상), `dynasty_wall_of_fame`(구장 앞 명예의 벽 연대기) 신설 및 실제 아카이브 기록 연동.
+    - 모든 스프라이트/트로피/문장 배율을 정수 격자(`0.5 | 1 | 1.5`)로 엄격화 및 구버전 안전 폴백 추가.
+  - **시즌 전환 브릿지 (`SeasonBridgePixelSceneSvg.tsx`) & 스토리 모드 (`StoryPixelSceneSvg.tsx`)**:
+    - 5종 브릿지 무드에 `getManagerAvatarRects`/`getPixelTrophyRects` 정수 `scale(1)` 네이티브 통합·Bayer 디더링·비겹침 HTML 바 적용; 7종 스토리 구장 고유 픽셀 지붕 랜드마크(산 시로 나선 타워·바이아레나 링 캐노피·하이버리 아르데코 시계탑·화이트 하트 레인 트러스·올드 트래포드 캔틸레버·킹 파워 아치·루즈니키 골드 아치) 보강.
+- **2. 프로젝트 전체 도트 컴포넌트(14종 전수) 4대 규격 통일 & 구버전 고급화**:
+  - 14종 전체 `shapeRendering="crispEdges"` 강제, 소수점 SVG 배율(`RoadToTrebleHeroSvg`, `DynastyHeroBannerSvg`, `SeasonBridgePixelSceneSvg`, `PixelDynastyEpilogueSvg`) 전량 제거.
+  - 저밀도 구버전 업그레이드: `TrophyCabinetView`(360×28 마호가니 Bayer 몰딩 + 360×12 선반), `FfpOpeningNoticeModal`(160×68 → 360×132 유럽 재정 감사 청문실 + 커스텀 감독), `PenaltyShootoutVisual`(360×132 1px UCL 승부차기 디오라마 + 비겹침 판정 스트립), `PixelTrophySvg`(12종 5단계 금속 광택), `PixelStatusIcon`(1px 외곽선·하이라이트), `TrainingGroundTab`(비겹침 HTML 하단 상태 바).
+  - `guardClubKitContrast` 공용 헬퍼 신설 및 `PixelManagerAvatar` + 전 도트 씬 적용: 극단적 어두운/밝은 구단 컬러에서도 1px 윤곽선·트림 대비 보장.
+- **3. 타이틀 `ROAD TO TREBLE` 한 줄 로고 재정비 (`TitleScreen.tsx`, `src/index.css`)**:
+  - 과장된 2단 엠블럼 장식을 제거하고 간결한 한 줄 구도로 개편: 쿨 화이트 `ROAD TO` + 샴페인 골드 포인트 및 2px 골드 언더라인을 준 `TREBLE`로 360px 모바일과 데스크톱 모두 선명하게 균형 유지.
+- **4. 테스트 · 문서 동기화**: `v1184PixelScenesAndStandards.test.ts` 신설, `v113DynastyEpilogue.test.ts`(12→18)·`v1034AwakeningAndVariety.test.ts`(22→30, 14→22) 갱신, `patchNotes.ts` `v11.8.4`, `WhatsNewModal` 최근 5개 롤링(`v11.8.0 ~ v11.8.4`, `v1172` 정리), `PROJECT_HANDOFF.md` 갱신.
+
+---
+
 ## v11.8.3 — 1-B-1 비주얼 마감 패치 (타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈)
 
 > UI·도트 SVG·직속 CSS 전용 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 1줄도 수정하지 않았으며, 게임 규칙·밸런스·세이브 구조·컴포넌트 props 시그니처는 100% 동일합니다. 롤백 태그 `stable-before-pixel-1b1` 생성 완료.

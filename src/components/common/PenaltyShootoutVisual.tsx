@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { Club, PenaltyKickLog } from '../../types/league';
+import { guardClubKitContrast } from './PixelManagerAvatar';
 
 export interface PenaltyShootoutVisualProps {
   homeClub?: Club | null;
@@ -109,6 +110,15 @@ const ZONE_COORDS: Record<ShotZone, { x: number; y: number; side: -1 | 0 | 1 }> 
 
 const SHOT_ZONES: readonly ShotZone[] = ['tl', 'tr', 'bl', 'br', 'ct'];
 
+const PK_CROWD_PIXELS: ReadonlyArray<{ x: number; y: number; c: string }> = Array.from(
+  { length: 78 },
+  (_, i) => ({
+    x: 6 + ((i * 19 + (i % 3) * 5) % 348),
+    y: 44 + (i % 6) * 4,
+    c: i % 7 === 0 ? '#fef08a' : i % 5 === 0 ? '#38bdf8' : i % 3 === 0 ? '#cbd5e1' : '#64748b',
+  }),
+);
+
 function hashKick(kick: PenaltyKickLog, idx: number): number {
   let h = (idx + 1) * 31 + kick.round * 17;
   const s = `${kick.teamId}:${kick.kickerName}`;
@@ -182,9 +192,24 @@ function resolveKickChoreography(kick: PenaltyKickLog, idx: number) {
   };
 }
 
+function PkDitherBand({ y, upper, lower }: { y: number; upper: string; lower: string }) {
+  const cols: number[] = [];
+  for (let x = 0; x < 360; x += 4) cols.push(x);
+  return (
+    <g>
+      {cols.map((x) => (
+        <g key={x}>
+          <rect x={x} y={y - 1} width={2} height={1} fill={lower} />
+          <rect x={x + 2} y={y} width={2} height={1} fill={upper} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /**
  * Refined UEFA Champions League broadcast-style Penalty Shootout visual.
- * Renders a crisp dark-stadium SVG penalty spot / goalpost / diving keeper scene
+ * Renders a crisp 1px native-grid dark-stadium pixel goalpost / diving keeper scene
  * paired with a clean kick-by-kick scoreboard. Scoped strictly to UCL competitions.
  */
 export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
@@ -222,10 +247,14 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
   const kickerClub = kickerIsHome ? homeClub : awayClub;
   const keeperClub = kickerIsHome ? awayClub : homeClub;
 
-  const kickerColor = kickerClub?.primaryColor ?? '#38bdf8';
-  const kickerTrim = kickerClub?.secondaryColor ?? '#f8fafc';
-  const keeperColor = keeperClub?.secondaryColor ?? '#f59e0b';
-  const keeperTrim = keeperClub?.primaryColor ?? '#0f172a';
+  const kickerKit = guardClubKitContrast(
+    kickerClub?.primaryColor ?? '#38bdf8',
+    kickerClub?.secondaryColor ?? '#f8fafc',
+  );
+  const keeperKit = guardClubKitContrast(
+    keeperClub?.secondaryColor ?? '#f59e0b',
+    keeperClub?.primaryColor ?? '#0f172a',
+  );
 
   const choreo = latestKick
     ? resolveKickChoreography(latestKick, shownKicks.length - 1)
@@ -248,13 +277,13 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-sky-500/30 bg-[#070e1c] ${
+      className={`overflow-hidden rounded-lg border border-sky-500/30 bg-[#090d13] ${
         isBroadcast ? 'p-3.5 sm:p-4 space-y-3' : 'mt-2 p-2.5 space-y-2'
       }`}
     >
       <style>{PK_ANIM_CSS}</style>
 
-      {/* Top Broadcast Strip */}
+      {/* Top Broadcast Strip (includes non-overlapping kick outcome pill) */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
@@ -266,132 +295,189 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             UCL 승부차기
           </span>
           {isSuddenDeath && (
-            <span className="rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-px text-[9px] font-black text-rose-200">
+            <span className="rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap">
               서든데스
             </span>
           )}
         </div>
-        <div
-          className={`flex items-center gap-1.5 font-mono font-black tabular-nums ${
-            isBroadcast ? 'text-base text-white' : 'text-xs text-sky-100'
-          }`}
-        >
-          <span className="text-[10px] font-bold tracking-widest text-sky-400/80">PK</span>
-          <span>{liveHomePen}</span>
-          <span className="text-slate-600">:</span>
-          <span>{liveAwayPen}</span>
+        <div className="flex items-center gap-2 shrink-0">
+          {latestKick && choreo ? (
+            <span
+              key={`pill-${animKey}`}
+              style={{ animation: 'uclPkBannerFade 0.25s ease-out forwards' }}
+              className={`rounded border px-1.5 py-px text-[9.5px] font-black tracking-wider whitespace-nowrap ${
+                latestKick.scored
+                  ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
+                  : 'border-rose-400/50 bg-rose-950/80 text-rose-200'
+              }`}
+            >
+              {latestKick.scored
+                ? 'GOAL'
+                : choreo.missType === 'post'
+                  ? 'POST'
+                  : 'SAVED'}
+            </span>
+          ) : nextKick ? (
+            <span className="rounded border border-sky-400/40 bg-canvas px-1.5 py-px text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
+              READY · {nextKick.teamShortName}
+            </span>
+          ) : null}
+          <div
+            className={`flex items-center gap-1.5 font-mono font-black tabular-nums ${
+              isBroadcast ? 'text-base text-white' : 'text-xs text-sky-100'
+            }`}
+          >
+            <span className="text-[10px] font-bold tracking-widest text-sky-400/80">PK</span>
+            <span>{liveHomePen}</span>
+            <span className="text-slate-600">:</span>
+            <span>{liveAwayPen}</span>
+          </div>
         </div>
       </div>
 
-      {/* Sleek Dark-Stadium Goalpost & Penalty Spot SVG */}
+      {/* Native 1px Pixel UCL Night Goalpost & Penalty Spot Stage */}
       <div
-        className={`relative overflow-hidden rounded-lg border border-line bg-[#050b16] ${
+        className={`relative overflow-hidden rounded-lg border border-line bg-[#060b14] ${
           isBroadcast ? 'mx-auto max-w-xl' : ''
         }`}
       >
         <svg
           viewBox="0 0 360 132"
-          className={`block w-full select-none ${
-            isBroadcast ? 'max-h-[210px]' : 'max-h-[118px]'
+          shapeRendering="crispEdges"
+          className={`pixel-crisp block w-full select-none ${
+            isBroadcast ? 'max-h-[210px]' : 'max-h-[124px]'
           }`}
           role="img"
-          aria-label="UCL 승부차기 연출"
+          aria-label="UCL 승부차기 픽셀 연출"
         >
-          <defs>
-            <linearGradient id={`pkSky-${variant}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#050b18" />
-              <stop offset="100%" stopColor="#0c1b36" />
-            </linearGradient>
-            <radialGradient id={`pkFlood-${variant}`} cx="50%" cy="18%" r="58%">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.16" />
-              <stop offset="65%" stopColor="#1d4ed8" stopOpacity="0.05" />
-              <stop offset="100%" stopColor="#050b18" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id={`pkTurf-${variant}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0a2720" />
-              <stop offset="55%" stopColor="#0d3228" />
-              <stop offset="100%" stopColor="#08201a" />
-            </linearGradient>
-            <pattern
-              id={`pkNet-${variant}`}
-              width="8"
-              height="8"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d="M 8 0 L 0 0 0 8"
-                fill="none"
-                stroke="#cbd5e1"
-                strokeOpacity="0.14"
-                strokeWidth="0.65"
-              />
-            </pattern>
-          </defs>
+          {/* Bayer-dithered UCL Midnight Sky */}
+          <rect x={0} y={0} width={360} height={14} fill="#050914" />
+          <rect x={0} y={14} width={360} height={14} fill="#091226" />
+          <rect x={0} y={28} width={360} height={14} fill="#0e1c3a" />
+          <PkDitherBand y={14} upper="#050914" lower="#091226" />
+          <PkDitherBand y={28} upper="#091226" lower="#0e1c3a" />
 
-          {/* Night Stadium Backdrop + Soft Floodlight Wash */}
-          <rect x="0" y="0" width="360" height="78" fill={`url(#pkSky-${variant})`} />
-          <rect x="0" y="0" width="360" height="78" fill={`url(#pkFlood-${variant})`} />
-
-          {/* Subtle Stadium Tier Hairlines */}
-          <line x1="0" y1="44" x2="360" y2="44" stroke="#38bdf8" strokeOpacity="0.08" strokeWidth="1" />
-          <line x1="0" y1="60" x2="360" y2="60" stroke="#38bdf8" strokeOpacity="0.10" strokeWidth="1" />
-          <rect x="0" y="64" width="360" height="12" fill="#071126" opacity="0.85" />
-          <line x1="0" y1="64" x2="360" y2="64" stroke="#38bdf8" strokeOpacity="0.22" strokeWidth="0.75" />
-
-          {/* Dark Emerald Pitch & Perspective Box Lines */}
-          <rect x="0" y="76" width="360" height="56" fill={`url(#pkTurf-${variant})`} />
-          <line x1="0" y1="76" x2="360" y2="76" stroke="#e2e8f0" strokeOpacity="0.32" strokeWidth="1" />
-          {/* 6-yard box perspective */}
-          <polygon
-            points="64,76 296,76 318,96 42,96"
-            fill="none"
-            stroke="#e2e8f0"
-            strokeOpacity="0.18"
-            strokeWidth="0.9"
-          />
-          {/* Subtle turf stripe */}
-          <polygon points="88,76 272,76 294,132 66,132" fill="#10b981" fillOpacity="0.04" />
-
-          {/* Goal Net Interior & Architectural Goal Frame */}
-          <polygon
-            points="92,22 268,22 260,76 100,76"
-            fill="#040914"
-            fillOpacity="0.58"
-          />
-          <polygon
-            points="92,22 268,22 260,76 100,76"
-            fill={`url(#pkNet-${variant})`}
-          />
-          {/* Inner net depth diagonals */}
-          <line x1="92" y1="22" x2="100" y2="76" stroke="#94a3b8" strokeOpacity="0.22" strokeWidth="0.8" />
-          <line x1="268" y1="22" x2="260" y2="76" stroke="#94a3b8" strokeOpacity="0.22" strokeWidth="0.8" />
-          <line x1="100" y1="76" x2="260" y2="76" stroke="#cbd5e1" strokeOpacity="0.35" strokeWidth="0.9" />
-          {/* Crisp Goalposts & Crossbar */}
-          <path
-            d="M 90 76 L 90 20 L 270 20 L 270 76"
-            fill="none"
-            stroke="#e2e8f0"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Penalty Spot */}
-          <ellipse cx={spotX} cy={spotY} rx="4.5" ry="2" fill="#e2e8f0" fillOpacity="0.72" />
-          {!latestKick && inProgress && (
-            <circle
-              cx={spotX}
-              cy={spotY}
-              r="8"
-              fill="none"
-              stroke="#38bdf8"
-              strokeOpacity="0.55"
-              strokeWidth="1.2"
-              className="animate-pulse"
+          {/* Distant UCL Night Stars */}
+          {[32, 68, 122, 158, 204, 242, 298, 326].map((sx, i) => (
+            <rect
+              key={`st-${sx}`}
+              x={sx}
+              y={5 + (i % 3) * 5}
+              width={1}
+              height={1}
+              fill={i % 2 === 0 ? '#e0f2fe' : '#fef08a'}
+              opacity={0.7}
             />
+          ))}
+
+          {/* Twin UCL Floodlight Towers + Soft Volumetric Cones */}
+          {[14, 332].map((fx) => (
+            <g key={`fl-${fx}`}>
+              <rect x={fx + 6} y={13} width={2} height={27} fill="#334155" />
+              <rect x={fx + 5} y={13} width={1} height={27} fill="#1e293b" />
+              <rect x={fx} y={8} width={14} height={5} fill="#0f172a" />
+              <rect x={fx + 1} y={9} width={12} height={3} fill="#1e293b" />
+              <rect x={fx + 2} y={10} width={2} height={1} fill="#fef9c3" />
+              <rect x={fx + 5} y={10} width={2} height={1} fill="#ffffff" />
+              <rect x={fx + 8} y={10} width={2} height={1} fill="#fef9c3" />
+              <rect x={fx + 10} y={10} width={2} height={1} fill="#ffffff" />
+            </g>
+          ))}
+          <g shapeRendering="auto">
+            <polygon points="16,13 28,13 134,82 0,82" fill="#38bdf8" opacity={0.05} />
+            <polygon points="332,13 344,13 360,82 226,82" fill="#38bdf8" opacity={0.05} />
+          </g>
+
+          {/* Stadium Roof Fascia & Tiered Stands */}
+          <rect x={0} y={38} width={360} height={2} fill="#1e3a5f" />
+          <rect x={0} y={40} width={360} height={2} fill="#0b1324" />
+          <rect x={0} y={42} width={360} height={12} fill="#0c1528" />
+          <rect x={0} y={54} width={360} height={1} fill="#1e3a5f" />
+          <rect x={0} y={55} width={360} height={13} fill="#101c34" />
+
+          {/* Pixel Crowd + Camera Flashes */}
+          {PK_CROWD_PIXELS.map((p, idx) => (
+            <rect key={`cr-${idx}`} x={p.x} y={p.y} width={1} height={1} fill={p.c} opacity={0.75} />
+          ))}
+
+          {/* UCL Blue Perimeter LED Hoarding */}
+          <rect x={0} y={68} width={360} height={8} fill="#071126" />
+          <rect x={0} y={69} width={360} height={2} fill="#1d4ed8" />
+          <rect x={0} y={71} width={360} height={1} fill="#38bdf8" opacity={0.65} />
+          {[28, 76, 128, 224, 276, 324].map((lx) => (
+            <rect key={`led-${lx}`} x={lx} y={73} width={18} height={1} fill="#e0f2fe" opacity={0.35} />
+          ))}
+
+          {/* Mowed Pixel Emerald Pitch & Perspective 6-Yard Box */}
+          <rect x={0} y={76} width={360} height={56} fill="#0a291c" />
+          {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((gx) => (
+            <rect key={`tf-${gx}`} x={gx} y={76} width={18} height={56} fill="#0e3826" />
+          ))}
+          <PkDitherBand y={96} upper="#0e3826" lower="#092418" />
+          {/* Goal Line */}
+          <rect x={0} y={76} width={360} height={1} fill="#e2e8f0" opacity={0.45} />
+          {/* Stepped 1px 6-yard box lines */}
+          <rect x={46} y={96} width={268} height={1} fill="#e2e8f0" opacity={0.28} />
+          {Array.from({ length: 20 }, (_, i) => (
+            <g key={`bx-${i}`}>
+              <rect x={64 - Math.floor(i * 0.9)} y={77 + i} width={1} height={1} fill="#e2e8f0" opacity={0.26} />
+              <rect x={296 + Math.floor(i * 0.9)} y={77 + i} width={1} height={1} fill="#e2e8f0" opacity={0.26} />
+            </g>
+          ))}
+
+          {/* Goal Net Interior (1px Native Crisp Mesh) */}
+          <rect x={92} y={22} width={176} height={54} fill="#050b16" opacity={0.66} />
+          {/* Horizontal net cords */}
+          {[28, 34, 40, 46, 52, 58, 64, 70].map((ny) => (
+            <rect key={`nh-${ny}`} x={94} y={ny} width={172} height={1} fill="#cbd5e1" opacity={0.16} />
+          ))}
+          {/* Vertical net cords */}
+          {Array.from({ length: 22 }, (_, i) => (
+            <rect
+              key={`nv-${i}`}
+              x={96 + i * 8}
+              y={22}
+              width={1}
+              height={54}
+              fill="#cbd5e1"
+              opacity={0.15}
+            />
+          ))}
+          {/* Back stanchion depth lines */}
+          <rect x={100} y={26} width={160} height={1} fill="#94a3b8" opacity={0.24} />
+          <rect x={100} y={26} width={1} height={50} fill="#94a3b8" opacity={0.24} />
+          <rect x={259} y={26} width={1} height={50} fill="#94a3b8" opacity={0.24} />
+          <rect x={100} y={75} width={160} height={1} fill="#cbd5e1" opacity={0.38} />
+
+          {/* Crisp 1px-Outlined Goalposts & Crossbar with Rim Highlight */}
+          {/* Outer dark outline */}
+          <rect x={88} y={18} width={184} height={5} fill="#090d13" />
+          <rect x={88} y={20} width={5} height={57} fill="#090d13" />
+          <rect x={267} y={20} width={5} height={57} fill="#090d13" />
+          {/* Metallic white crossbar & posts */}
+          <rect x={89} y={19} width={182} height={3} fill="#e2e8f0" />
+          <rect x={89} y={19} width={182} height={1} fill="#ffffff" />
+          <rect x={89} y={21} width={182} height={1} fill="#94a3b8" />
+          <rect x={89} y={21} width={3} height={55} fill="#e2e8f0" />
+          <rect x={89} y={21} width={1} height={55} fill="#ffffff" />
+          <rect x={91} y={21} width={1} height={55} fill="#94a3b8" />
+          <rect x={268} y={21} width={3} height={55} fill="#e2e8f0" />
+          <rect x={268} y={21} width={1} height={55} fill="#ffffff" />
+          <rect x={270} y={21} width={1} height={55} fill="#94a3b8" />
+
+          {/* Pixel Penalty Spot */}
+          <rect x={spotX - 4} y={spotY} width={8} height={2} fill="#e2e8f0" opacity={0.85} />
+          <rect x={spotX - 3} y={spotY - 1} width={6} height={1} fill="#ffffff" opacity={0.5} />
+          {!latestKick && inProgress && (
+            <g className="animate-pulse">
+              <rect x={spotX - 9} y={spotY - 5} width={4} height={1} fill="#38bdf8" />
+              <rect x={spotX + 5} y={spotY - 5} width={4} height={1} fill="#38bdf8" />
+              <rect x={spotX - 9} y={spotY + 4} width={4} height={1} fill="#38bdf8" />
+              <rect x={spotX + 5} y={spotY + 4} width={4} height={1} fill="#38bdf8" />
+            </g>
           )}
 
-          {/* Goalkeeper (Clean Minimalist Broadcast Figure) */}
+          {/* Detailed 1px-Outlined Pixel Goalkeeper */}
           <g
             key={`gk-${animKey}`}
             style={
@@ -406,64 +492,93 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                 : undefined
             }
           >
-            {/* Subtle turf shadow */}
-            <ellipse cx="180" cy="75" rx="11" ry="2.6" fill="#000000" fillOpacity="0.45" />
-            {/* Legs */}
-            <path d="M 176 66 L 173 74 M 184 66 L 187 74" stroke="#cbd5e1" strokeWidth="2.4" strokeLinecap="round" />
-            {/* Torso */}
-            <rect
-              x="173"
-              y="52"
-              width="14"
-              height="15"
-              rx="4"
-              fill={keeperColor}
-              stroke={keeperTrim}
-              strokeWidth="1"
-            />
-            {/* Outstretched arms + gloves */}
-            <path
-              d="M 173 56 L 163 51 M 187 56 L 197 51"
-              stroke={keeperColor}
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-            <circle cx="162" cy="50.5" r="2.3" fill="#f8fafc" />
-            <circle cx="198" cy="50.5" r="2.3" fill="#f8fafc" />
-            {/* Head */}
-            <circle cx="180" cy="46.5" r="4" fill="#e2e8f0" />
+            {/* Ground shadow */}
+            <rect x={170} y={74} width={20} height={2} fill="#04120b" opacity={0.65} />
+            {/* Head + dark outline */}
+            <rect x={176} y={42} width={8} height={8} fill="#090d13" />
+            <rect x={177} y={43} width={6} height={2} fill="#1e293b" />
+            <rect x={177} y={45} width={6} height={4} fill="#f1c7a4" />
+            <rect x={178} y={46} width={1} height={1} fill="#0f172a" />
+            <rect x={181} y={46} width={1} height={1} fill="#0f172a" />
+            {/* Outstretched arms + luminous pixel gloves */}
+            <rect x={161} y={48} width={13} height={5} fill="#090d13" />
+            <rect x={165} y={49} width={9} height={3} fill={keeperKit.primary} />
+            <rect x={162} y={49} width={3} height={3} fill="#f8fafc" />
+            <rect x={186} y={48} width={13} height={5} fill="#090d13" />
+            <rect x={186} y={49} width={9} height={3} fill={keeperKit.primary} />
+            <rect x={195} y={49} width={3} height={3} fill="#f8fafc" />
+            {/* Torso jersey with contrast outline & collar */}
+            <rect x={173} y={50} width={14} height={14} fill="#090d13" />
+            <rect x={174} y={51} width={12} height={12} fill={keeperKit.primary} />
+            <rect x={174} y={51} width={12} height={2} fill={keeperKit.highlight} opacity={0.55} />
+            <rect x={178} y={51} width={4} height={2} fill={keeperKit.secondary} />
+            <rect x={174} y={61} width={12} height={2} fill={keeperKit.shade} />
+            {/* Shorts & legs */}
+            <rect x={174} y={64} width={12} height={4} fill="#090d13" />
+            <rect x={175} y={64} width={10} height={3} fill="#1e293b" />
+            <rect x={174} y={68} width={4} height={7} fill="#090d13" />
+            <rect x={175} y={68} width={2} height={5} fill="#cbd5e1" />
+            <rect x={175} y={73} width={3} height={2} fill="#0f172a" />
+            <rect x={182} y={68} width={4} height={7} fill="#090d13" />
+            <rect x={183} y={68} width={2} height={5} fill="#cbd5e1" />
+            <rect x={182} y={73} width={3} height={2} fill="#0f172a" />
           </g>
 
-          {/* Shot Arc Trail + Impact Ripple */}
+          {/* Shot Arc Trail + Stepped Pixel Impact Burst */}
           {latestKick && choreo && (
             <g key={`arc-${animKey}`}>
-              <path
-                d={`M ${spotX} ${spotY} Q ${(spotX + choreo.targetX) * 0.5} ${Math.min(spotY, choreo.targetY) - 14} ${choreo.targetX} ${choreo.targetY}`}
-                fill="none"
-                stroke={latestKick.scored ? '#34d399' : '#fb7185'}
-                strokeWidth="1.7"
-                strokeDasharray="4 4"
-                style={{
-                  strokeDasharray: '160',
-                  animation: 'uclPkPathDraw 0.48s ease-out forwards',
-                }}
-              />
-              <circle
-                cx={choreo.targetX}
-                cy={choreo.targetY}
-                r={latestKick.scored ? 11 : 9}
-                fill="none"
-                stroke={latestKick.scored ? '#34d399' : '#fb7185'}
-                strokeWidth="1.8"
+              <g shapeRendering="auto">
+                <path
+                  d={`M ${spotX} ${spotY} Q ${Math.round((spotX + choreo.targetX) * 0.5)} ${Math.min(spotY, choreo.targetY) - 14} ${choreo.targetX} ${choreo.targetY}`}
+                  fill="none"
+                  stroke={latestKick.scored ? '#34d399' : '#fb7185'}
+                  strokeWidth="1.6"
+                  style={{
+                    strokeDasharray: '160',
+                    animation: 'uclPkPathDraw 0.48s ease-out forwards',
+                  }}
+                />
+              </g>
+              {/* Pixel square ripple burst */}
+              <g
                 style={{
                   transformOrigin: `${choreo.targetX}px ${choreo.targetY}px`,
                   animation: 'uclPkNetRipple 0.55s ease-out forwards',
                 }}
-              />
+              >
+                <rect
+                  x={choreo.targetX - 9}
+                  y={choreo.targetY - 9}
+                  width={18}
+                  height={2}
+                  fill={latestKick.scored ? '#34d399' : '#fb7185'}
+                />
+                <rect
+                  x={choreo.targetX - 9}
+                  y={choreo.targetY + 7}
+                  width={18}
+                  height={2}
+                  fill={latestKick.scored ? '#34d399' : '#fb7185'}
+                />
+                <rect
+                  x={choreo.targetX - 9}
+                  y={choreo.targetY - 7}
+                  width={2}
+                  height={14}
+                  fill={latestKick.scored ? '#34d399' : '#fb7185'}
+                />
+                <rect
+                  x={choreo.targetX + 7}
+                  y={choreo.targetY - 7}
+                  width={2}
+                  height={14}
+                  fill={latestKick.scored ? '#34d399' : '#fb7185'}
+                />
+              </g>
             </g>
           )}
 
-          {/* Ball */}
+          {/* Crisp 1px Pixel Football */}
           <g
             key={`ball-${animKey}`}
             style={
@@ -480,56 +595,40 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                 : undefined
             }
           >
-            <circle
-              cx={spotX}
-              cy={spotY - 2}
-              r="4.2"
-              fill="#f8fafc"
-              stroke="#0f172a"
-              strokeWidth="0.9"
-            />
-            <circle cx={spotX - 1} cy={spotY - 3} r="1.2" fill="#334155" />
+            <rect x={spotX - 3} y={spotY - 6} width={6} height={8} fill="#090d13" />
+            <rect x={spotX - 4} y={spotY - 5} width={8} height={6} fill="#090d13" />
+            <rect x={spotX - 3} y={spotY - 5} width={6} height={6} fill="#f8fafc" />
+            <rect x={spotX - 2} y={spotY - 4} width={2} height={2} fill="#1e293b" />
+            <rect x={spotX + 1} y={spotY - 2} width={2} height={2} fill="#334155" />
+            <rect x={spotX - 2} y={spotY - 5} width={2} height={1} fill="#ffffff" />
           </g>
 
-          {/* Kicker Silhouette Marker (foreground left-of-spot, clean jersey tone) */}
-          <g opacity="0.92">
-            <ellipse cx="159" cy="122" rx="7" ry="2" fill="#000000" fillOpacity="0.45" />
-            <rect
-              x="154"
-              y="107"
-              width="10"
-              height="12"
-              rx="3"
-              fill={kickerColor}
-              stroke={kickerTrim}
-              strokeWidth="0.9"
-            />
-            <circle cx="159" cy="103" r="3.2" fill="#e2e8f0" />
+          {/* Detailed 1px-Outlined Foreground Pixel Kicker */}
+          <g>
+            <rect x={150} y={124} width={16} height={2} fill="#04120b" opacity={0.65} />
+            {/* Head */}
+            <rect x={154} y={96} width={8} height={8} fill="#090d13" />
+            <rect x={155} y={97} width={6} height={2} fill="#334155" />
+            <rect x={155} y={99} width={6} height={4} fill="#e8be9e" />
+            {/* Jersey with contrast guard */}
+            <rect x={151} y={104} width={14} height={12} fill="#090d13" />
+            <rect x={152} y={105} width={12} height={10} fill={kickerKit.primary} />
+            <rect x={152} y={105} width={12} height={2} fill={kickerKit.highlight} opacity={0.5} />
+            <rect x={155} y={105} width={6} height={2} fill={kickerKit.secondary} />
+            <rect x={152} y={113} width={12} height={2} fill={kickerKit.shade} />
+            {/* Shorts & Boots */}
+            <rect x={152} y={116} width={12} height={4} fill="#090d13" />
+            <rect x={153} y={116} width={10} height={3} fill={kickerKit.secondary} />
+            <rect x={153} y={120} width={4} height={5} fill="#090d13" />
+            <rect x={154} y={120} width={2} height={3} fill={kickerKit.primary} />
+            <rect x={159} y={120} width={4} height={5} fill="#090d13" />
+            <rect x={160} y={120} width={2} height={3} fill={kickerKit.primary} />
           </g>
+
+          {/* Subtle dark frame trim */}
+          <rect x={0} y={0} width={360} height={1} fill="#02050a" opacity={0.7} />
+          <rect x={0} y={131} width={360} height={1} fill="#02050a" opacity={0.7} />
         </svg>
-
-        {/* Minimalist Broadcast Corner Overlay Pill */}
-        {latestKick && choreo ? (
-          <div
-            key={`pill-${animKey}`}
-            style={{ animation: 'uclPkBannerFade 0.25s ease-out forwards' }}
-            className={`absolute right-2 top-2 rounded-md border px-2 py-0.5 text-[10px] font-black tracking-wider ${
-              latestKick.scored
-                ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
-                : 'border-rose-400/50 bg-rose-950/80 text-rose-200'
-            }`}
-          >
-            {latestKick.scored
-              ? 'GOAL'
-              : choreo.missType === 'post'
-                ? 'POST'
-                : 'SAVED'}
-          </div>
-        ) : nextKick ? (
-          <div className="absolute right-2 top-2 rounded-md border border-sky-400/40 bg-canvas/80 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-            READY · {nextKick.teamShortName}
-          </div>
-        ) : null}
       </div>
 
       {/* Kick-by-kick Broadcast Dot Board */}

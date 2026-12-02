@@ -5,7 +5,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   FFP_TIER1_CHEM_PENALTY,
   FFP_TIER1_LOSS_MORALE_EXTRA,
@@ -28,7 +28,7 @@ import type {
   SeasonBudgetState,
   UserClubProfile,
 } from '../../types/game';
-import { PixelManagerAvatar } from './PixelManagerAvatar';
+import { getManagerAvatarRects } from './PixelManagerAvatar';
 
 interface FfpOpeningNoticeModalProps {
   budgetState: SeasonBudgetState;
@@ -53,132 +53,212 @@ function PixelFfpAuditBanner({
 }) {
   const accent = isTier2 ? '#f43f5e' : '#f59e0b';
   const accentSoft = isTier2 ? '#fda4af' : '#fcd34d';
+  const accentDeep = isTier2 ? '#881337' : '#78350f';
   const primary = userClub?.primaryColor ?? '#10b981';
   const secondary = userClub?.secondaryColor ?? '#f8fafc';
 
+  const mgrSprite = useMemo(
+    () =>
+      getManagerAvatarRects({
+        avatar: managerAvatar,
+        clubPrimaryColor: primary,
+        clubSecondaryColor: secondary,
+        expression: 'dizzy_shock',
+        pose: 'hands_on_head_despair',
+      }),
+    [managerAvatar, primary, secondary],
+  );
+
   return (
-    <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-line bg-canvas">
-      {/* Crisp Pixel-Art FFP Audit & Disciplinary Committee Room SVG */}
+    <div className="w-full overflow-hidden border-b border-line bg-canvas">
+      {/* High-Density 360x132 Native 1px FFP Disciplinary Hearing Chamber */}
       <svg
-        viewBox="0 0 160 68"
+        viewBox="0 0 360 132"
         preserveAspectRatio="xMidYMid slice"
         shapeRendering="crispEdges"
-        className="h-full w-full pixel-crisp"
+        className="pixel-crisp block h-[126px] sm:h-[144px] w-full select-none"
         aria-hidden="true"
       >
-        {/* Boardroom dark slate wall & wooden panel trim */}
-        <rect x="0" y="0" width="160" height="46" fill="#0d1320" />
-        <rect x="0" y="40" width="160" height="6" fill="#161f30" />
-        <rect x="0" y="46" width="160" height="22" fill="#090e17" />
-        <rect x="0" y="45" width="160" height="1" fill="#26334a" />
+        {/* Dark Navy-Slate Panelled Chamber Walls + 4x4 Bayer Dither */}
+        <rect x="0" y="0" width="360" height="94" fill="#0b111c" />
+        <rect x="0" y="0" width="360" height="16" fill="#070b13" />
+        <rect x="0" y="16" width="360" height="2" fill="#1b263b" />
+        {Array.from({ length: 90 }, (_, i) => (
+          <g key={`ffp-d-${i}`}>
+            <rect x={i * 4} y="18" width="2" height="1" fill="#070b13" />
+            <rect x={i * 4 + 2} y="20" width="1" height="1" fill="#070b13" />
+            <rect x={i * 4} y="82" width="2" height="1" fill="#131d2e" />
+          </g>
+        ))}
+        {/* Carved Architectural Vertical Wall Flutes */}
+        {[14, 30, 128, 230, 328, 344].map((wx) => (
+          <g key={`wfl-${wx}`}>
+            <rect x={wx} y="18" width="2" height="74" fill="#152033" />
+            <rect x={wx + 2} y="18" width="1" height="74" fill="#060910" />
+          </g>
+        ))}
+        {/* Wainscoting Mahogany Dado Rail */}
+        <rect x="0" y="84" width="360" height="10" fill="#1a1412" />
+        <rect x="0" y="84" width="360" height="1" fill="#44332a" />
+        <rect x="0" y="93" width="360" height="1" fill="#090d13" />
 
-        {/* Overhead harsh disciplinary spotlight */}
-        <rect x="64" y="0" width="32" height="3" fill="#1e293b" />
-        <rect x="68" y="3" width="24" height="2" fill={accent} opacity="0.9" />
-        <polygon points="68,5 92,5 114,48 46,48" fill={accent} opacity="0.09" />
+        {/* Overhead Disciplinary Spotlight Rig + Restrained Volumetric Beam */}
+        <rect x="140" y="2" width="80" height="6" fill="#162033" />
+        <rect x="144" y="8" width="72" height="3" fill={accent} opacity="0.92" />
+        <rect x="156" y="9" width="48" height="2" fill="#ffffff" opacity="0.85" />
+        <g shapeRendering="auto">
+          <polygon
+            points="146,11 214,11 264,96 96,96"
+            fill={accent}
+            opacity="0.085"
+          />
+          <polygon
+            points="162,11 198,11 226,96 134,96"
+            fill="#ffffff"
+            opacity="0.045"
+          />
+        </g>
 
-        {/* Left: FFP Financial Audit Screen showing red overrun bar chart */}
-        <rect x="7" y="8" width="48" height="30" fill="#1e293b" />
-        <rect x="9" y="10" width="44" height="26" fill="#0a101c" />
-        {/* Cap dashed limit line */}
-        <rect x="11" y="21" width="40" height="1" fill="#fbbf24" opacity="0.7" />
-        {/* Bars breaching cap */}
-        <rect x="13" y="25" width="5" height="9" fill="#34d399" />
-        <rect x="20" y="22" width="5" height="12" fill="#38bdf8" />
-        <rect x="27" y="17" width="5" height="17" fill="#f59e0b" />
-        <rect x="34" y="13" width="5" height="21" fill="#f43f5e" />
-        <rect x="41" y="12" width="6" height="22" fill="#e11d48" />
-        {/* Tiny warning pixel icon */}
-        <rect x="12" y="12" width="3" height="5" fill={accent} />
-        <rect x="12" y="18" width="3" height="2" fill={accent} />
+        {/* Left: High-Density FFP Financial Telemetry & Budget-Cap Breach Monitor */}
+        <rect x="20" y="22" width="102" height="58" fill="#070b12" />
+        <rect x="21" y="23" width="100" height="56" fill="#1e293b" />
+        <rect x="23" y="25" width="96" height="52" fill="#09111e" />
+        {/* Screen header strip */}
+        <rect x="23" y="25" width="96" height="7" fill={accentDeep} opacity="0.85" />
+        <rect x="27" y="27" width="4" height="3" fill={accent} />
+        <rect x="34" y="28" width="28" height="2" fill="#e2e8f0" opacity="0.8" />
+        <rect x="96" y="27" width="18" height="3" fill={accent} />
+        {/* Grid lines */}
+        {[40, 50, 60, 70].map((gy) => (
+          <rect key={`fg-${gy}`} x="26" y={gy} width="90" height="1" fill="#162338" />
+        ))}
+        {/* Budget Cap Dashed Warning Line */}
+        {Array.from({ length: 15 }, (_, i) => (
+          <rect key={`cap-${i}`} x={26 + i * 6} y="49" width="4" height="1" fill="#fbbf24" />
+        ))}
+        {/* Spending Bars Breaching Cap */}
+        {[
+          [30, 58, 16, '#34d399'],
+          [44, 53, 21, '#38bdf8'],
+          [58, 45, 29, '#f59e0b'],
+          [72, 38, 36, '#f43f5e'],
+          [86, 35, 39, '#e11d48'],
+          [100, 33, 41, '#be123c'],
+        ].map(([bx, by, bh, bc], i) => (
+          <g key={`bar-${i}`}>
+            <rect x={bx as number} y={by as number} width="10" height={bh as number} fill={bc as string} />
+            <rect x={bx as number} y={by as number} width="10" height="1" fill="#ffffff" opacity="0.35" />
+          </g>
+        ))}
 
-        {/* Right: Official FFP Disciplinary Board Banner & Red Stamp Dossier */}
-        <rect x="106" y="8" width="47" height="28" fill="#1e293b" />
-        <rect x="108" y="10" width="43" height="24" fill="#111827" />
-        <rect x="111" y="13" width="18" height="3" fill={accent} />
-        <rect x="111" y="18" width="36" height="2" fill="#334155" />
-        <rect x="111" y="22" width="30" height="2" fill="#334155" />
-        <rect x="111" y="26" width="22" height="2" fill="#334155" />
-        {/* Red official seal stamp */}
-        <rect x="136" y="21" width="11" height="10" fill={accent} opacity="0.9" />
-        <rect x="138" y="23" width="7" height="6" fill="#111827" />
-        <rect x="140" y="25" width="3" height="2" fill={accentSoft} />
+        {/* Right: Official FFP Disciplinary Committee Board & Red Wax Audit Seal */}
+        <rect x="238" y="22" width="102" height="58" fill="#070b12" />
+        <rect x="239" y="23" width="100" height="56" fill="#1e293b" />
+        <rect x="241" y="25" width="96" height="52" fill="#0d1422" />
+        <rect x="241" y="25" width="96" height="4" fill={accent} opacity="0.85" />
+        {/* Dossier lines & red stamp */}
+        <rect x="247" y="34" width="44" height="3" fill="#e2e8f0" opacity="0.8" />
+        <rect x="247" y="41" width="60" height="2" fill="#475569" />
+        <rect x="247" y="46" width="52" height="2" fill="#475569" />
+        <rect x="247" y="51" width="48" height="2" fill="#475569" />
+        <rect x="247" y="57" width="36" height="2" fill={accentSoft} opacity="0.7" />
+        <rect x="247" y="62" width="42" height="2" fill="#334155" />
+        {/* Framed Official Audit Seal */}
+        <rect x="304" y="46" width="24" height="24" fill="#141016" />
+        <rect x="305" y="47" width="22" height="22" fill={accent} />
+        <rect x="307" y="49" width="18" height="18" fill="#111827" />
+        <rect x="311" y="53" width="10" height="10" fill={accent} />
+        <rect x="314" y="56" width="4" height="4" fill={accentSoft} />
 
-        {/* Conference / Press Hearing Table in foreground */}
-        <rect x="12" y="48" width="136" height="4" fill="#1e293b" />
-        <rect x="12" y="52" width="136" height="16" fill="#121a28" />
-        {/* Audit stacks of paper dossiers on left & right of desk */}
-        <rect x="22" y="42" width="16" height="6" fill="#cbd5e1" />
-        <rect x="23" y="44" width="14" height="1" fill="#94a3b8" />
-        <rect x="24" y="40" width="12" height="2" fill={accent} />
-        <rect x="122" y="43" width="18" height="5" fill="#cbd5e1" />
-        <rect x="123" y="45" width="16" height="1" fill="#94a3b8" />
-        <rect x="125" y="41" width="11" height="2" fill="#f59e0b" />
-        {/* Hearing Microphone in front of manager */}
-        <rect x="78" y="45" width="4" height="4" fill="#475569" />
-        <rect x="79" y="42" width="2" height="3" fill="#94a3b8" />
-        <rect x="78" y="40" width="4" height="2" fill="#e2e8f0" />
+        {/* Center Background Club Emblem Crest Hanging Behind Hearing Chair */}
+        <rect x="164" y="22" width="32" height="30" fill="#070b12" />
+        <rect x="165" y="23" width="30" height="28" fill="#141e30" />
+        <rect x="165" y="23" width="30" height="2" fill={accent} opacity="0.65" />
+        <rect x="172" y="29" width="16" height="16" fill={primary} opacity="0.85" />
+        <rect x="176" y="33" width="8" height="8" fill={secondary} opacity="0.85" />
 
-        {/* Pixel Sweat Drop & Flustered Lines around manager's head */}
-        <rect x="94" y="18" width="2" height="2" fill="#38bdf8" />
-        <rect x="93" y="20" width="4" height="3" fill="#38bdf8" />
-        <rect x="94" y="21" width="1" height="1" fill="#e0f2fe" />
-        {/* Flustered motion ticks left of head */}
-        <rect x="61" y="18" width="3" height="1" fill={accentSoft} />
-        <rect x="60" y="21" width="4" height="1" fill={accentSoft} />
+        {/* Embedded Custom User Manager Sprite (Native 1:1 Integer Grid, Flustered at Hearing!) */}
+        <g transform="translate(166 58)">
+          {mgrSprite.rects.map((r, idx) => (
+            <rect key={`ffp-m-${idx}`} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
+          ))}
+        </g>
+
+        {/* Crisp Pixel Sweat Drop & Tension Sparks beside Manager */}
+        <rect x="197" y="61" width="2" height="2" fill="#38bdf8" />
+        <rect x="196" y="63" width="4" height="3" fill="#38bdf8" />
+        <rect x="197" y="64" width="1" height="1" fill="#e0f2fe" />
+        <rect x="158" y="61" width="4" height="1" fill={accentSoft} />
+        <rect x="156" y="65" width="5" height="1" fill={accentSoft} />
+
+        {/* Foreground Mahogany & Slate Disciplinary Hearing Table */}
+        <rect x="0" y="94" width="360" height="38" fill="#080c14" />
+        <rect x="28" y="88" width="304" height="5" fill="#3d2415" />
+        <rect x="28" y="88" width="304" height="1" fill="#7c4a26" />
+        <rect x="32" y="93" width="296" height="39" fill="#171f2e" />
+        <rect x="32" y="93" width="296" height="2" fill={accent} opacity="0.72" />
+        {/* Center Hearing Desk Emblem Plate */}
+        <rect x="148" y="102" width="64" height="16" fill="#0b111c" />
+        <rect x="148" y="102" width="64" height="1" fill={accent} opacity="0.75" />
+        <rect x="156" y="108" width="48" height="3" fill={accentSoft} opacity="0.8" />
+
+        {/* Stacked Paper Audit Dossiers & Gavel on Desk */}
+        <rect x="54" y="76" width="34" height="12" fill="#141016" />
+        <rect x="55" y="77" width="32" height="10" fill="#cbd5e1" />
+        <rect x="55" y="80" width="32" height="1" fill="#94a3b8" />
+        <rect x="55" y="84" width="32" height="1" fill="#94a3b8" />
+        <rect x="58" y="73" width="26" height="4" fill={accent} />
+
+        <rect x="272" y="78" width="36" height="10" fill="#141016" />
+        <rect x="273" y="79" width="34" height="8" fill="#e2e8f0" />
+        <rect x="273" y="82" width="34" height="1" fill="#94a3b8" />
+        <rect x="277" y="75" width="24" height="4" fill="#f59e0b" />
+
+        {/* Twin Gooseneck Hearing Microphones */}
+        {[162, 196].map((mx) => (
+          <g key={`hmic-${mx}`}>
+            <rect x={mx - 3} y="85" width="6" height="3" fill="#334155" />
+            <rect x={mx - 1} y="78" width="2" height="7" fill="#94a3b8" />
+            <rect x={mx - 2} y="74" width="4" height="4" fill="#141016" />
+            <rect x={mx - 1} y="75" width="2" height="2" fill="#e2e8f0" />
+          </g>
+        ))}
+
+        {/* Crisp Frame Edge Vignette */}
+        <rect x="0" y="0" width="360" height="2" fill="#04070d" opacity="0.6" />
+        <rect x="0" y="130" width="360" height="2" fill="#04070d" opacity="0.65" />
       </svg>
 
-      {/* Bottom dark fade */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/35" />
-
-      {/* User's own Manager Avatar looking flustered/shocked at the audit hearing */}
-      <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex flex-col items-center">
-        <div className="drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
-          <PixelManagerAvatar
-            avatar={managerAvatar}
-            clubPrimaryColor={primary}
-            clubSecondaryColor={secondary}
-            size={66}
-            expression="dizzy_shock"
-            pose="default"
-          />
-        </div>
-      </div>
-
-      {/* Top-Left Scene Chip */}
-      <div className="absolute top-2.5 left-3 flex items-center gap-1.5">
+      {/* Clean Non-Overlapping HTML Caption Strip */}
+      <div className="flex items-center justify-between gap-2 border-t border-line bg-canvas px-3 py-1.5">
         <span
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
-            isTier2
-              ? 'border-rose-400/55 bg-rose-950/85 text-rose-200'
-              : 'border-amber-400/55 bg-amber-950/85 text-amber-200'
+          className={`inline-flex items-center gap-1 text-[10px] font-black whitespace-nowrap truncate ${
+            isTier2 ? 'text-rose-300' : 'text-amber-300'
           }`}
         >
           {isTier2 ? (
-            <ShieldAlert className="w-3 h-3" />
+            <ShieldAlert className="w-3 h-3 shrink-0" />
           ) : (
-            <FileWarning className="w-3 h-3" />
+            <FileWarning className="w-3 h-3 shrink-0" />
           )}
           리그 재정 감사 위원회 · FFP 통지
         </span>
-      </div>
-
-      {/* Bottom-Right Overrun & Manager Tag */}
-      <div className="absolute bottom-2 right-3 flex items-center gap-1.5 text-[10px] font-bold">
-        <span
-          className={`rounded border px-1.5 py-0.5 font-black tabular-nums whitespace-nowrap ${
-            isTier2
-              ? 'border-rose-400/50 bg-rose-950/85 text-rose-200'
-              : 'border-amber-400/50 bg-amber-950/85 text-amber-200'
-          }`}
-        >
-          +{excessPct}% 초과
-        </span>
-        {managerName && (
-          <span className="rounded border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-slate-300 max-w-[7rem] truncate">
-            {managerName}
+        <div className="flex items-center gap-1.5 text-[10px] font-bold shrink-0">
+          <span
+            className={`rounded border px-1.5 py-px font-black tabular-nums whitespace-nowrap ${
+              isTier2
+                ? 'border-rose-400/50 bg-rose-950/80 text-rose-200'
+                : 'border-amber-400/50 bg-amber-950/80 text-amber-200'
+            }`}
+          >
+            +{excessPct}% 초과
           </span>
-        )}
+          {managerName && (
+            <span className="hidden sm:inline text-slate-400 max-w-[7rem] truncate">
+              {managerName} 감독
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

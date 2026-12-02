@@ -12,14 +12,46 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v11.8.3';
+export const CURRENT_APP_VERSION = 'v11.8.4';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v11.8.4',
+    codename: '1-B-2 도트 일러스트 씬 대폭 확충(+23종) · 전 도트(14종) 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '반복적으로 마주치던 뉴스·기자회견·라커룸·왕조 에필로그 도트 씬에 23종의 고유 신작 장면을 대폭 추가하고, 프로젝트 내 14개 도트 컴포넌트 전체를 1px 네이티브 crispEdges 정수 격자·Bayer 디더링·대비 윤곽선 가드로 통일했습니다. 타이틀 ROAD TO TREBLE 로고도 한 줄로 간결하고 포인트 있게 재정비했습니다. 게임 엔진·밸런스·세이브 구조는 변경 없습니다.',
+    sections: [
+      {
+        category: '1. 상황별 도트 씬 +23종 대폭 확충 (`NewsHeroVisualSvg`, `PixelEventSceneBanner`, `PixelDynastyEpilogueSvg`)',
+        items: [
+          '**뉴스 · 여론 도트 (15 → 24종, +9종)**: 더비/빅매치 격돌(`derby_clash`), 해트트릭·득점왕 폭주(`hattrick_blitz`), 골키퍼 슈퍼세이브·클린시트(`gk_heroics`), 컵 자이언트 킬링(`cup_giant_killing`), 우승 매직넘버 전광판(`title_race_magic`), 유스 초신성 데뷔 터널(`youth_debut_tunnel`), 부상·메디컬 비보(`medical_injury_blow`), 전술 논란·압박(`tactical_pressure`), UCL 녹아웃 밤(`ucl_knockout_night`)을 신설하고 뉴스 매퍼와 1:1 연결했습니다.',
+          '**기자회견 · 라커룸 · 경영 이벤트 도트 (22 → 30종, +8종)**: 원정 적대적 믹스트존(`press_hostile_away`), 홈 야간 플래시 기자실(`press_night_flash`), 경기 직전 전술판 라커룸(`locker_prematch_tactics`), 패배 후 침묵의 라커룸(`locker_defeat_silence`), 우중 훈련장(`training_rainy_ground`), 원정 구단 전세기 라운지(`team_charter_lounge`), 트로피 복도(`club_trophy_corridor`), 팬 오픈 트레이닝 데이(`fan_open_training`)를 추가하고 구버전 160×64 9종 + 전경 데스크 3종을 전부 360×144 네이티브로 승격했습니다.',
+          '**3시즌 왕조 에필로그 도트 (12 → 18종, +6종)**: 추가시간 극장골(`dynasty_late_miracle`), 무패 철벽 성벽(`dynasty_iron_fortress`), 성골 유스 바통 터치(`dynasty_baton_pass`), 우천 결승 석패의 여운(`dynasty_rainy_final_tears`), 골든 갈라 시상식(`dynasty_golden_gala`), 구장 앞 명예의 벽(`dynasty_wall_of_fame`)을 실제 3시즌 아카이브 기록과 연동했습니다.',
+        ],
+      },
+      {
+        category: '2. 프로젝트 전체 도트 14종 고밀도 규격 통일 & 저밀도 씬 전면 업그레이드',
+        items: [
+          '**1px 네이티브 crispEdges & 정수 격자 통일**: 14개 도트 컴포넌트 전체에 `shapeRendering="crispEdges"`를 적용하고 `RoadToTrebleHeroSvg`, `DynastyHeroBannerSvg`, `SeasonBridgePixelSceneSvg`, `PixelDynastyEpilogueSvg` 등의 소수점 `scale`을 정수 격자로 전수 교정했습니다.',
+          '**구버전 저밀도 씬 고밀도 리뉴얼**: `TrophyCabinetView`(마호가니 목재 Bayer 디더링 몰딩·선반), `FfpOpeningNoticeModal`(360×132 유럽 재정 감사 위원회 청문실 + 커스텀 감독), `PenaltyShootoutVisual`(360×132 UCL 야간 승부차기 디오라마), `PixelTrophySvg`(12종 5단계 금속 광택 램프), `StoryPixelSceneSvg`(7개 상징 구장 고유 픽셀 지붕 랜드마크)를 고밀도화했습니다.',
+          '**캔버스 겹침 제거 & 구단 컬러 대비 가드**: 뉴스/이벤트/훈련장/시즌 브릿지/승부차기/FFP 도트 위에 얹히던 텍스트·배지·SVG `<text>`를 깔끔한 HTML 캡션 바로 분리하고, 극단적 어두운/밝은 구단 컬러에서도 묻히지 않는 `guardClubKitContrast` 1px 대비 윤곽선 가드를 전수 적용했습니다.',
+        ],
+      },
+      {
+        category: '3. 타이틀 ROAD TO TREBLE 한 줄 로고 재정비 (`TitleScreen.tsx`, `index.css`)',
+        items: [
+          '**간결한 한 줄 워드마크**: 복잡하던 2단 장식을 걷어내고 `ROAD TO TREBLE`을 단정한 한 줄 구도로 정돈했습니다. 차분한 실버 화이트 `ROAD TO`와 샴페인 골드 포인트 + 하단 얇은 골드 언더라인으로 힘을 준 `TREBLE`이 모바일(360px)과 데스크톱 모두 선명하게 돋보입니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v11.8.3',
     codename: '1-B-1 비주얼 마감 패치 — 타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '깊은 다크 네이비 스포츠 대시보드 톤 위에서 핵심 연출 화면의 완성도를 끌어올리고, 정보·거래 팝업은 군더더기 배경을 걷어내 깔끔하게 마감했습니다. 게임 규칙·밸런스·세이브 구조는 변경 없습니다.',
     sections: [

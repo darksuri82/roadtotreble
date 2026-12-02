@@ -11,7 +11,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.7.2 ~ v11.8.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.0 ~ v11.8.4';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -46,18 +46,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1183' | 'v1182' | 'v1181' | 'v1180' | 'v1172';
+type WhatsNewTabId = 'v1184' | 'v1183' | 'v1182' | 'v1181' | 'v1180';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
-  { id: 'v1183', label: '로고 · 각성 · 훈련장 마감', badge: '11.8.3' },
+  { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
+  { id: 'v1183', label: '각성 · 훈련장 마감', badge: '11.8.3' },
   { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
   { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
   { id: 'v1180', label: '전 화면 UI 새 단장', badge: '11.8.0' },
-  { id: 'v1172', label: '멀티 2배속 · 전담 마크 · 체력 수정', badge: '11.7.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -112,7 +112,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1183');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1184');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
 
   const handleClose = () => {
@@ -186,10 +186,65 @@ export function WhatsNewModal({
 
         {/* Single Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep">
+          {activeTab === 'v1184' && (
+            <UpdateSheet
+              version="v11.8.4"
+              isLatest
+              headline="도트 일러스트 +23종 대폭 확충 · 전 14종 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비"
+              sections={[
+                {
+                  title: '뉴스 · 이벤트 · 에필로그 도트 +23종',
+                  body: (
+                    <>
+                      <p>
+                        • 뉴스 <strong className="text-slate-100">15 → 24종(+9)</strong>, 기자회견·라커룸·경영 <strong className="text-slate-100">22 → 30종(+8)</strong>, 3시즌 왕조 에필로그 <strong className="text-slate-100">12 → 18종(+6)</strong>으로 상황별 전용 장면을 대폭 확충했습니다.
+                      </p>
+                      <p>
+                        • 더비 격돌·해트트릭·GK 슈퍼세이브·야간 기자실·침묵 라커룸·추가시간 극장골·명예의 벽 등 모든 신작 씬이 실제 경기/기록과 1:1 연동됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '프로젝트 전 도트(14종) 1px 고밀도 통일',
+                  body: (
+                    <>
+                      <p>
+                        • 구버전 저밀도 160px 씬·진열장·FFP 청문실·승부차기·트로피·스토리 7구장·시즌 브릿지를 전부 <strong className="text-slate-100">1px crispEdges 정수 격자 + Bayer 디더링</strong>으로 승격했습니다.
+                      </p>
+                      <p>
+                        • 도트 위 겹치던 글자/배지를 깔끔한 HTML 캡션 바로 분리하고, 어두운/밝은 구단 컬러 대비 1px 윤곽선 가드를 전수 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '타이틀 ROAD TO TREBLE 한 줄 재정비',
+                  body: (
+                    <>
+                      <p>
+                        • 복잡한 2단 장식을 덜어내고 <strong className="text-slate-100">ROAD TO</strong>와 <strong className="text-amber-200">샴페인 골드 TREBLE</strong>(골드 언더라인 포인트)을 간결한 한 줄 구도로 정돈했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '코어 밸런스 · 세이브 100% 보존',
+                  body: (
+                    <>
+                      <p>
+                        • 경기 엔진·성장·경제 수식과 기존 세이브 데이터는 변경 없이 100% 호환됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1183' && (
             <UpdateSheet
               version="v11.8.3"
-              isLatest
               headline="타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈"
               sections={[
                 {
@@ -378,41 +433,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 트로피·기록·랭킹이 비어 있거나 불러오는 중일 때도 정돈된 안내 상태로 보입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1172' && (
-            <UpdateSheet
-              version="v11.7.2"
-              headline="로비 0ms 즉시 반응 · 1대1 기본 2배속 & 동기화 템포·1:1 밀착 마크 · 드래프트 빠른 선발 · 체력 소모 버그 수정"
-              sections={[
-                {
-                  title: '로비 즉시 반응 · 1대1 2배속 & 전담 마크',
-                  body: (
-                    <>
-                      <p>
-                        • 멀티리그·1대1 로비 설정에 <strong className="text-slate-100">0ms 낙관적 반영</strong>과 직렬 저장 큐를 적용해 연속 클릭에도 즉시 전환됩니다.
-                      </p>
-                      <p>
-                        • 1대1 블라인드 중계 기본 배속을 <strong className="text-slate-100">2x 동기화</strong>로 상향하고, 킥오프 공개·하프타임·연장 라커룸에서 <strong className="text-slate-100">잠그기/균형/총공세</strong>와 <strong className="text-slate-100">1:1 밀착 마크</strong>를 디싱크 없이 지원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드래프트 빠른 선발 · 하프타임 체력 누적 수정',
-                  body: (
-                    <>
-                      <p>
-                        • 1대1 블라인드 드래프트와 멀티리그 스네이크 드래프트 내 팀 헤더에 원클릭 <strong className="text-slate-100">[빠른 선발]</strong>을 탑재했습니다.
-                      </p>
-                      <p>
-                        • 싱글·스토리·드림 매치에서 하프타임(<strong className="text-slate-100">45&apos;</strong>)·연장(<strong className="text-slate-100">90&apos;/105&apos;</strong>) 전술 변경 시 이미 소모된 체력이 되살아나던 버그를 수정해 이후 구간만 정확히 반영됩니다.
                       </p>
                     </>
                   ),

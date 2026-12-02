@@ -1,7 +1,10 @@
 import { useId, useMemo } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import type { JerseyPattern } from '../../types/league';
-import { getManagerAvatarRects } from '../common/PixelManagerAvatar';
+import {
+  getManagerAvatarRects,
+  guardClubKitContrast,
+} from '../common/PixelManagerAvatar';
 import {
   getPixelTrophyRects,
   type PixelTrophyVariant,
@@ -55,11 +58,13 @@ function EmbeddedPixelTrophy({
   data: ReturnType<typeof getPixelTrophyRects>;
   x: number;
   y: number;
-  scale?: number;
+  scale?: 1 | 2;
   variantKey: PixelTrophyVariant;
 }) {
+  const tx = Math.round(x);
+  const ty = Math.round(y);
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+    <g transform={scale === 1 ? `translate(${tx} ${ty})` : `translate(${tx} ${ty}) scale(${scale})`}>
       {data.rects.map((r, idx) => (
         <rect
           key={`${variantKey}-${idx}`}
@@ -91,6 +96,10 @@ export function RoadToTrebleHeroSvg({
   const beamGoldId = `rtt-beam-gold-${uid}`;
   const beamSkyId = `rtt-beam-sky-${uid}`;
   const beamSoftId = `rtt-beam-soft-${uid}`;
+
+  const guardedKit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+  const bannerPrimary = guardedKit.primary;
+  const bannerSecondary = guardedKit.trim;
 
   const managerSprite = useMemo(
     () =>
@@ -450,84 +459,84 @@ export function RoadToTrebleHeroSvg({
         <rect x="7" y="57" width="14" height="11" fill="#141016" />
         <rect x="21" y="58" width="1" height="9" fill="#141016" />
 
-        {/* Banner Base Fill (Team Primary Color) */}
-        <rect x="8" y="58" width="12" height="9" fill={clubPrimaryColor} />
-        <rect x="20" y="59" width="1" height="7" fill={clubPrimaryColor} />
+        {/* Banner Base Fill (Team Primary Color + 1px contrast guard) */}
+        <rect x="8" y="58" width="12" height="9" fill={bannerPrimary} />
+        <rect x="20" y="59" width="1" height="7" fill={bannerPrimary} />
 
-        {/* Pattern Accent (Team Secondary Color) */}
+        {/* Pattern Accent (Team Secondary Color with luminance guard) */}
         {clubPattern === 'stripes' && (
           <>
-            <rect x="10" y="58" width="2" height="9" fill={clubSecondaryColor} />
-            <rect x="14" y="58" width="2" height="9" fill={clubSecondaryColor} />
-            <rect x="18" y="58" width="2" height="9" fill={clubSecondaryColor} />
+            <rect x="10" y="58" width="2" height="9" fill={bannerSecondary} />
+            <rect x="14" y="58" width="2" height="9" fill={bannerSecondary} />
+            <rect x="18" y="58" width="2" height="9" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'hoops' && (
           <>
-            <rect x="8" y="60" width="12" height="2" fill={clubSecondaryColor} />
-            <rect x="8" y="64" width="12" height="2" fill={clubSecondaryColor} />
+            <rect x="8" y="60" width="12" height="2" fill={bannerSecondary} />
+            <rect x="8" y="64" width="12" height="2" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'half' && (
-          <rect x="14" y="58" width="6" height="9" fill={clubSecondaryColor} />
+          <rect x="14" y="58" width="6" height="9" fill={bannerSecondary} />
         )}
         {clubPattern === 'sash' && (
           <>
-            <rect x="9" y="58" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="11" y="60" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="13" y="62" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="15" y="64" width="3" height="3" fill={clubSecondaryColor} />
+            <rect x="9" y="58" width="3" height="2" fill={bannerSecondary} />
+            <rect x="11" y="60" width="3" height="2" fill={bannerSecondary} />
+            <rect x="13" y="62" width="3" height="2" fill={bannerSecondary} />
+            <rect x="15" y="64" width="3" height="3" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'solid' && (
           <>
-            <rect x="8" y="61" width="12" height="3" fill={clubSecondaryColor} />
-            <rect x="12" y="58" width="3" height="9" fill={clubSecondaryColor} />
+            <rect x="8" y="61" width="12" height="3" fill={bannerSecondary} />
+            <rect x="12" y="58" width="3" height="9" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'pinstripes' && (
           <>
-            <rect x="9" y="58" width="1" height="9" fill={clubSecondaryColor} />
-            <rect x="12" y="58" width="1" height="9" fill={clubSecondaryColor} />
-            <rect x="15" y="58" width="1" height="9" fill={clubSecondaryColor} />
-            <rect x="18" y="58" width="1" height="9" fill={clubSecondaryColor} />
+            <rect x="9" y="58" width="1" height="9" fill={bannerSecondary} />
+            <rect x="12" y="58" width="1" height="9" fill={bannerSecondary} />
+            <rect x="15" y="58" width="1" height="9" fill={bannerSecondary} />
+            <rect x="18" y="58" width="1" height="9" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'chevron' && (
           <>
-            <rect x="8" y="59" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="17" y="59" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="10" y="61" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="15" y="61" width="3" height="2" fill={clubSecondaryColor} />
-            <rect x="12" y="63" width="4" height="2" fill={clubSecondaryColor} />
+            <rect x="8" y="59" width="3" height="2" fill={bannerSecondary} />
+            <rect x="17" y="59" width="3" height="2" fill={bannerSecondary} />
+            <rect x="10" y="61" width="3" height="2" fill={bannerSecondary} />
+            <rect x="15" y="61" width="3" height="2" fill={bannerSecondary} />
+            <rect x="12" y="63" width="4" height="2" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'quarters' && (
           <>
-            <rect x="14" y="58" width="6" height="4" fill={clubSecondaryColor} />
-            <rect x="8" y="62" width="6" height="5" fill={clubSecondaryColor} />
+            <rect x="14" y="58" width="6" height="4" fill={bannerSecondary} />
+            <rect x="8" y="62" width="6" height="5" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'center_band' && (
-          <rect x="12" y="58" width="4" height="9" fill={clubSecondaryColor} />
+          <rect x="12" y="58" width="4" height="9" fill={bannerSecondary} />
         )}
         {clubPattern === 'chest_band' && (
-          <rect x="8" y="61" width="12" height="3" fill={clubSecondaryColor} />
+          <rect x="8" y="61" width="12" height="3" fill={bannerSecondary} />
         )}
         {clubPattern === 'checkered' && (
           <>
-            <rect x="8" y="58" width="3" height="3" fill={clubSecondaryColor} />
-            <rect x="14" y="58" width="3" height="3" fill={clubSecondaryColor} />
-            <rect x="11" y="61" width="3" height="3" fill={clubSecondaryColor} />
-            <rect x="17" y="61" width="3" height="3" fill={clubSecondaryColor} />
-            <rect x="8" y="64" width="3" height="3" fill={clubSecondaryColor} />
-            <rect x="14" y="64" width="3" height="3" fill={clubSecondaryColor} />
+            <rect x="8" y="58" width="3" height="3" fill={bannerSecondary} />
+            <rect x="14" y="58" width="3" height="3" fill={bannerSecondary} />
+            <rect x="11" y="61" width="3" height="3" fill={bannerSecondary} />
+            <rect x="17" y="61" width="3" height="3" fill={bannerSecondary} />
+            <rect x="8" y="64" width="3" height="3" fill={bannerSecondary} />
+            <rect x="14" y="64" width="3" height="3" fill={bannerSecondary} />
           </>
         )}
         {clubPattern === 'gradient' && (
           <>
-            <rect x="8" y="62" width="12" height="2" fill={clubSecondaryColor} opacity="0.45" />
-            <rect x="8" y="64" width="12" height="3" fill={clubSecondaryColor} opacity="0.88" />
+            <rect x="8" y="62" width="12" height="2" fill={bannerSecondary} opacity="0.45" />
+            <rect x="8" y="64" width="12" height="3" fill={bannerSecondary} opacity="0.88" />
           </>
         )}
 
@@ -540,8 +549,8 @@ export function RoadToTrebleHeroSvg({
       <rect x="23" y="89" width="18" height="2" fill="#5e4b31" opacity="0.58" />
       <rect x="25" y="90" width="14" height="1" fill="#3d301e" opacity="0.45" />
 
-      {/* User's Live Customized Pixel Manager Avatar (28x34 grid embedded crisply) */}
-      <g transform="translate(20 60) scale(0.88)">
+      {/* User's Live Customized Pixel Manager Avatar (28x34 native 1:1 integer pixel grid) */}
+      <g transform="translate(19 56)">
         {managerSprite.rects.map((r, idx) => (
           <rect
             key={`mgr-${idx}`}
@@ -651,12 +660,28 @@ export function RoadToTrebleHeroSvg({
       <rect x="217" y="52" width="1" height="1" fill="#fef08a" />
       <rect x="226" y="52" width="1" height="1" fill="#fef08a" />
 
-      {/* Hero Big Ears UCL Pixel Trophy (Commanding 1.38x Scale) */}
+      {/* Crisp 1px Golden Summit Laurel Arch framing Big Ears */}
+      <g opacity="0.88">
+        <rect x="204" y="34" width="2" height="3" fill="#d97706" />
+        <rect x="203" y="28" width="2" height="5" fill="#f59e0b" />
+        <rect x="204" y="23" width="2" height="4" fill="#fbbf24" />
+        <rect x="206" y="19" width="2" height="3" fill="#fde047" />
+        <rect x="238" y="34" width="2" height="3" fill="#d97706" />
+        <rect x="239" y="28" width="2" height="5" fill="#f59e0b" />
+        <rect x="238" y="23" width="2" height="4" fill="#fbbf24" />
+        <rect x="236" y="19" width="2" height="3" fill="#fde047" />
+        {/* Summit Crown Star above Big Ears */}
+        <rect x="221" y="10" width="2" height="6" fill="#fde047" />
+        <rect x="219" y="12" width="6" height="2" fill="#fde047" />
+        <rect x="221" y="12" width="2" height="2" fill="#ffffff" />
+      </g>
+
+      {/* Hero Big Ears UCL Pixel Trophy (Native 1:1 Integer Pixel Grid!) */}
       <EmbeddedPixelTrophy
         data={UCL_TROPHY}
-        x={205.5}
-        y={8.5}
-        scale={1.38}
+        x={210}
+        y={19}
+        scale={1}
         variantKey="ucl"
       />
 

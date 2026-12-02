@@ -1156,7 +1156,7 @@ export function generateRoundNewsFeed(
           body: `${star.clubName}의 어린 재능 ${star.player.name}(OVR ${star.player.ovr})이 연일 압도적 경기력을 선보이며 빅클럽 스카우트들의 레이더망을 뜨겁게 달구고 있습니다.`,
           spoilerTag: `차기 시즌 폭풍 성장 후보`,
           visualMeta: {
-            kind: 'wonderkid_rising',
+            kind: getPlayerAge(star.player) <= 20 ? 'youth_debut_tunnel' : 'wonderkid_rising',
             leftLabel: star.clubName,
             leftColor: star.clubColor || '#38bdf8',
             playerName: star.player.name,
@@ -1330,7 +1330,7 @@ export function generateRoundNewsFeed(
       body: `최근 ${exposure.consecutiveExactStreak}경기 연속 동일 전술이 이어지면서 강팀 감독들이 하프타임 전부터 맞춤형 카운터 전술을 꺼내 들 가능성이 커졌습니다.`,
       spoilerTag: `전술 노출도 ${Math.round(exposure.exposureScore)} · 포메이션/전술 변주 권장`,
       visualMeta: {
-        kind: 'tactical_bigmatch',
+        kind: 'tactical_pressure',
         leftColor: userClubPrimaryColor,
         playerName: momPlayerObj?.name ?? userClubName,
         playerSeed: momPlayerObj?.id ?? 'tac-player',
@@ -1487,7 +1487,7 @@ export function generateRoundNewsFeed(
         body: `유럽 최고의 클럽을 가리는 챔피언스리그 결승 대진이 완성됐습니다. ${finOppStr >= 84 ? `전력 ${finOppStr.toFixed(1)}의 초강호 ` : ''}${josa(finOppName, '과/와')} 빅이어를 놓고 맞붙는 ${josa(userClubName, '은/는')} 총력전 라인업과 맞춤 전술로 역사의 한 페이지를 겨냥합니다.`,
         spoilerTag: `🏆 UCL 결승 임박 · vs ${finOppName}`,
         visualMeta: {
-          kind: 'tactical_bigmatch',
+          kind: 'ucl_knockout_night',
           leftLabel: userClubName,
           rightLabel: finOppName,
           leftColor: userClubPrimaryColor,
@@ -1601,7 +1601,7 @@ export function generateRoundNewsFeed(
             ? `${stageKo} ${advanced ? '진출' : '탈락'} · ${aggText}`
             : `${stageKo} 1차전 ${legScore} · 2차전 예정`,
           visualMeta: {
-            kind: eliminated || lostLeg ? 'crisis_press' : koHasLateWinner ? 'dramatic_comeback' : 'tactical_bigmatch',
+            kind: eliminated || lostLeg ? 'crisis_press' : koHasLateWinner ? 'dramatic_comeback' : 'ucl_knockout_night',
             leftLabel: userClubName,
             rightLabel: tieOppName,
             leftColor: userClubPrimaryColor,
@@ -1769,6 +1769,16 @@ export function generateRoundNewsFeed(
             `"명장의 수싸움" ${userClubName}, ${round >= 6 ? `${oppName}(${oppRank}위)` : `강호 ${oppName}`} 상대로 ${scoreText} 완승`,
             `"절정의 폼" ${lastUserMatch.momPlayerName} 맹활약 앞세운 ${userClubName}, ${oppName} ${scoreText} 격파`,
           ];
+      const bigWinVisualKind =
+        uGoals >= 4 || (uGoals >= 3 && momPlayerObj?.position === 'FW')
+          ? 'hattrick_blitz'
+          : momPlayerObj?.position === 'GK' || (oGoals === 0 && momPlayerObj?.position === 'DF')
+            ? 'gk_heroics'
+            : isUclComp
+              ? 'ucl_knockout_night'
+              : isStrongOpp
+                ? 'derby_clash'
+                : 'hattrick_blitz';
       newItems.push({
         id: `${genKey}-our-bigwin`,
         round,
@@ -1783,7 +1793,7 @@ export function generateRoundNewsFeed(
         body: `치밀한 경기 운영과 압도적 공격 전개로 ${isStrongOpp ? '강호 ' : ''}${josa(oppName, '을/를')} 무력화했습니다. MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})의 활약으로 ${rankContextLabel}를 질주 중입니다.`,
         spoilerTag: `${rankContextLabel} · MOM ${lastUserMatch.momPlayerName} (${lastUserMatch.momRating.toFixed(1)})`,
         visualMeta: {
-          kind: isStrongOpp ? 'tactical_bigmatch' : 'big_win',
+          kind: bigWinVisualKind,
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -1859,6 +1869,13 @@ export function generateRoundNewsFeed(
           : remainingRounds > 6
             ? `ㄴ 지금 ${userRank}위라 정신만 차리면 충분히 뒤집는다. 다음 경기 무조건 반등하자`
             : `ㄴ 시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 전승 말고 답이 없다 ㅠㅠ`;
+      const hadUserInjury = Boolean(
+        lastUserMatch.events?.some(
+          (ev) =>
+            ev.teamId === USER_CLUB_ID &&
+            ((ev.type === 'sub' && ev.minute <= 55) || /부상|경련|통증|메디컬/.test(ev.description)),
+        ),
+      );
       newItems.push({
         id: `${genKey}-our-loss`,
         round,
@@ -1873,7 +1890,11 @@ export function generateRoundNewsFeed(
         body: `${oppName}에게 뼈아픈 패배를 당하며 분위기가 가라앉았습니다. 현지 언론은 "전술 변화와 로테이션으로 빠르게 반등하지 못하면 ${isUclComp ? '유럽 무대 16강 직행' : '순위표'} 경쟁에서 밀릴 수 있다"고 지적했습니다.`,
         spoilerTag: `${rankContextLabel} · 전술/라인업 재정비 필요`,
         visualMeta: {
-          kind: 'crisis_press',
+          kind: hadUserInjury
+            ? 'medical_injury_blow'
+            : exposure && exposure.tier === 'danger'
+              ? 'tactical_pressure'
+              : 'crisis_press',
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
@@ -1911,6 +1932,16 @@ export function generateRoundNewsFeed(
         ],
       });
     } else {
+      const regularMatchVisualKind =
+        uGoals > oGoals && (momPlayerObj?.position === 'GK' || (oGoals === 0 && uGoals <= 2))
+          ? 'gk_heroics'
+          : uGoals > oGoals && uGoals >= 3
+            ? 'hattrick_blitz'
+            : isUclComp
+              ? 'ucl_knockout_night'
+              : uGoals > oGoals
+                ? 'tactical_bigmatch'
+                : 'derby_clash';
       newItems.push({
         id: `${genKey}-our-match`,
         round,
@@ -1926,7 +1957,7 @@ export function generateRoundNewsFeed(
         body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${josa(userClubName, '이/가')} ${isUclComp ? `UCL 리그 페이즈 ${round}라운드` : `${round}라운드`}를 마무리했습니다.`,
         spoilerTag: `${rankContextLabel} · ${scoreText}`,
         visualMeta: {
-          kind: uGoals > oGoals ? 'big_win' : 'tactical_bigmatch',
+          kind: regularMatchVisualKind,
           leftLabel: userClubName,
           rightLabel: oppName,
           leftColor: userClubPrimaryColor,
