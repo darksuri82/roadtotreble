@@ -2595,7 +2595,7 @@ function TransferMarketModalInner({
             {/* Step 1: 3-Club Roulette Banner (or FFP Tier 2 Embargo Notice) */}
             {ffpEmbargoActive ? (
               <div className="rounded-lg border border-rose-500/35 bg-rose-500/[0.04] p-5 sm:p-6 text-center space-y-3">
-                <div className="hud-chip border-rose-500/45 bg-transparent px-2.5 py-1 text-[11px] font-black text-rose-200 whitespace-normal break-keep">
+                <div className="hud-chip border-rose-500/45 bg-rose-500/15 px-2.5 py-1 text-[11px] font-black text-rose-200 whitespace-normal break-keep">
                   FFP 2단계 예산 초과 · {tm.windowIndex}차 이적시장 영입 동결
                 </div>
                 <h3 className="text-base sm:text-lg font-black text-white break-keep">
@@ -2611,7 +2611,7 @@ function TransferMarketModalInner({
                   <button
                     type="button"
                     onClick={() => setActiveTab('tactics')}
-                    className="btn-ghost px-4 py-2.5 text-xs"
+                    className="btn-ghost border-emerald-500/40 px-4 py-2.5 text-xs text-emerald-200 hover:bg-emerald-500/10 hover:text-emerald-100"
                   >
                     스쿼드 · 전술 정비하기
                   </button>
@@ -2626,7 +2626,7 @@ function TransferMarketModalInner({
               </div>
             ) : !tm.hasSpunClubs && !counterOfferClub ? (
               <div className="rounded-lg border border-line bg-canvas p-4 sm:p-6 text-center space-y-4">
-                <div className="text-[11px] font-bold text-slate-400 break-keep">
+                <div className="text-[11px] font-bold text-sky-300 break-keep">
                   {isStoryMode
                     ? `${state.storyMode?.seasonLabel} 시대 5대 리그 룰렛 · 3곳 추첨`
                     : '협상 구단 3곳 추첨'}
@@ -2686,7 +2686,7 @@ function TransferMarketModalInner({
                     <button
                       type="button"
                       onClick={() => setActiveTab('incoming')}
-                      className="btn-ghost px-4 py-3 text-xs tabular-nums whitespace-nowrap"
+                      className="btn-ghost border-amber-400/45 px-4 py-3 text-xs text-amber-200 hover:bg-amber-500/10 hover:text-amber-100 tabular-nums whitespace-nowrap"
                     >
                       <Inbox className="h-4 w-4" />
                       도착한 제안 {pendingIncomingCount}건 먼저 보기
@@ -2697,7 +2697,7 @@ function TransferMarketModalInner({
                 {/* Offseason-only Position-Focused Paid Scouting (€8M) */}
                 {isOffseasonMode && (
                   <div className="mx-auto max-w-xl border-t border-line pt-3.5 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold text-slate-100 tabular-nums">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold text-emerald-200 tabular-nums">
                       <span>포지션 집중 스카우팅 (€{POSITION_SCOUT_COST_M}M)</span>
                       <span className="text-[10.5px] font-normal text-slate-400 break-keep">
                         — 원하는 포지션 강호 3구단 확정 등장
@@ -2727,7 +2727,7 @@ function TransferMarketModalInner({
                           animating || availableCashM < POSITION_SCOUT_COST_M
                         }
                         onClick={() => handlePositionScoutSpin(scoutPos)}
-                        className="btn-ghost px-4 py-2 text-xs tabular-nums whitespace-nowrap"
+                        className="btn-ghost border-emerald-500/50 px-4 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 tabular-nums whitespace-nowrap"
                       >
                         🎯 {scoutPos} 집중 스카우팅 (-€{POSITION_SCOUT_COST_M}M)
                       </button>
@@ -2738,13 +2738,13 @@ function TransferMarketModalInner({
             ) : (
               <>
                 {isOffseasonMode && !counterOfferClub && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-200 tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-canvas px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-emerald-200 tabular-nums">
                       <span>
                         포지션 집중 스카우팅 (€{POSITION_SCOUT_COST_M}M)
                       </span>
                       {off?.scoutedPosition && (
-                        <span className="hud-chip">
+                        <span className="hud-chip border-emerald-400/40 bg-emerald-500/20 text-emerald-200">
                           현재: {off.scoutedPosition} 특화
                         </span>
                       )}
@@ -2772,7 +2772,7 @@ function TransferMarketModalInner({
                           animating || availableCashM < POSITION_SCOUT_COST_M
                         }
                         onClick={() => handlePositionScoutSpin(scoutPos)}
-                        className="btn-ghost min-h-8 px-3 py-1 text-[11px] tabular-nums whitespace-nowrap"
+                        className="btn-ghost min-h-8 border-emerald-500/50 px-3 py-1 text-[11px] text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 tabular-nums whitespace-nowrap"
                       >
                         🎯 {scoutPos} 재스카우팅 (-€{POSITION_SCOUT_COST_M}M)
                       </button>
@@ -2806,10 +2806,10 @@ function TransferMarketModalInner({
                         className={`min-w-0 rounded-lg border p-3 text-left transition-colors duration-150 cursor-pointer ${
                           offer.isLegendSlot
                             ? isSelected
-                              ? 'border-amber-400/80 bg-raised ring-1 ring-amber-400/40'
-                              : 'border-amber-400/35 bg-canvas hover:bg-hover'
+                              ? 'border-amber-400/80 bg-amber-950/35 ring-1 ring-amber-400/40'
+                              : 'border-amber-500/45 bg-amber-950/15 hover:bg-hover'
                             : isSelected
-                              ? 'border-emerald-500/80 bg-raised ring-1 ring-emerald-500/40'
+                              ? 'border-sky-400/80 bg-sky-950/35 ring-1 ring-sky-400/40'
                               : 'border-line bg-canvas hover:bg-hover'
                         }`}
                       >
@@ -2845,7 +2845,7 @@ function TransferMarketModalInner({
                                   <div className="text-xs font-black text-amber-300 break-keep">
                                     👑 {eraMeta ? `${eraMeta.shortLabel} CLASSIC FA` : 'CLASSIC FA'} 특별 슬롯
                                   </div>
-                                  <div className="truncate text-[11px] text-slate-300 font-bold tabular-nums">
+                                  <div className="truncate text-[11px] text-amber-100 font-bold tabular-nums">
                                     {classicP
                                       ? `${formatPlayerRecordName(classicP)} (OVR ${classicP.ovr})`
                                       : '클래식 FA'}
@@ -2886,8 +2886,8 @@ function TransferMarketModalInner({
                                       key={`${idx}-need-${p}`}
                                       className={`hud-chip text-[9px] ${
                                         nIdx === 0
-                                          ? 'border-line-strong text-white'
-                                          : 'text-slate-300'
+                                          ? 'border-amber-400/40 bg-amber-500/20 text-amber-200'
+                                          : 'border-sky-400/35 bg-sky-500/15 text-sky-200'
                                       }`}
                                     >
                                       {nIdx === 0 ? '🔥 최우선' : '✨ 필요'}{' '}
@@ -2961,7 +2961,7 @@ function TransferMarketModalInner({
                                     ? ` · ${legTarget.player.classicSeasonTag}`
                                     : ''}
                                 </span>
-                                <span className="hud-chip whitespace-nowrap border-amber-400/45 bg-transparent text-xs font-black text-amber-200">
+                                <span className="hud-chip whitespace-nowrap border-amber-400/45 bg-amber-500/15 text-xs font-black text-amber-200">
                                   OVR {legTarget.player.ovr}
                                 </span>
                                 {renderMyManagerFitBadge(
@@ -2970,12 +2970,12 @@ function TransferMarketModalInner({
                                   'pill',
                                 )}
                                 {legSwapPair && !isOffseasonEmptySlotMode && (
-                                  <span className="hud-chip whitespace-nowrap border-rose-500/45 bg-transparent text-rose-200">
+                                  <span className="hud-chip whitespace-nowrap border-rose-500/45 bg-rose-950/50 text-rose-200">
                                     ↔ FA 방출: {legSwapPair.outPlayer.name} ({legSwapPair.outPlayer.ovr})
                                   </span>
                                 )}
                                 {isOffseasonEmptySlotMode && (
-                                  <span className="hud-chip whitespace-nowrap">
+                                  <span className="hud-chip whitespace-nowrap border-sky-400/50 bg-sky-950/45 text-sky-200">
                                     빈자리 현금 영입
                                   </span>
                                 )}
@@ -2985,11 +2985,11 @@ function TransferMarketModalInner({
                                 {isOffseasonEmptySlotMode && offseasonLegendCashEval ? (
                                   <>
                                     총 이적료{' '}
-                                    <strong className="text-white">
+                                    <strong className="text-emerald-300">
                                       €{offseasonLegendCashEval.totalCostM}M
                                     </strong>{' '}
                                     · {legTarget.formSummary} · 영입 성공 확률{' '}
-                                    <strong className="text-white">
+                                    <strong className="text-amber-300">
                                       {offseasonLegendCashEval.signingChance}%
                                     </strong>
                                   </>
@@ -2998,7 +2998,7 @@ function TransferMarketModalInner({
                                     €{computePlayerMarketValueM(legTarget.player, {
                                       marketValueMOverride: legTarget.marketValueM,
                                     })}M · {legTarget.formSummary} · 영입 성공 확률{' '}
-                                    <strong className="text-white">
+                                    <strong className="text-amber-300">
                                       {Math.min(
                                         95,
                                         Math.round(
