@@ -3878,26 +3878,26 @@ function TransferMarketModalInner({
                                                 : isPicked
                                                   ? 'border-emerald-300 bg-emerald-950/95 ring-1 ring-emerald-400/70 shadow-md z-20 cursor-pointer'
                                                   : t.isShockBargain
-                                                    ? 'border-rose-400/80 bg-rose-950/90 ring-1 ring-rose-400/45 hover:border-emerald-400 z-15 cursor-pointer'
+                                                    ? 'border-emerald-500/60 bg-canvas/95 hover:border-emerald-400 z-15 cursor-pointer'
                                                     : myFit.bonus > 0
-                                                      ? 'border-amber-400/55 bg-canvas/90 hover:border-emerald-400/70 z-10 cursor-pointer'
+                                                      ? 'border-slate-300/55 bg-canvas/90 hover:border-emerald-400/70 z-10 cursor-pointer'
                                                       : 'border-line-strong bg-canvas/90 hover:border-emerald-400/60 z-10 cursor-pointer'
                                           }`}
                                         >
                                           {mirroredPair ? (
-                                            <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 max-w-[76px] truncate whitespace-nowrap rounded bg-rose-500 px-1 py-px text-[7px] font-black text-white shadow">
+                                            <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 max-w-[76px] truncate whitespace-nowrap rounded border border-rose-400/70 bg-rose-950 px-1 py-px text-[7px] font-black text-rose-100">
                                               ↔{shortPitchName(origP.name)}
                                             </span>
                                           ) : t.isRetiringLocked ? (
-                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 py-px text-[7px] font-black text-amber-200 shadow">
+                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-rose-500/55 bg-canvas px-1 py-px text-[7px] font-black text-rose-200">
                                               은퇴예정
                                             </span>
                                           ) : t.isCoreAceNfs ? (
-                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-raised border border-slate-600/80 px-1 py-px text-[7px] font-black text-slate-300 shadow">
+                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-rose-500/55 bg-canvas px-1 py-px text-[7px] font-black text-rose-200">
                                               🔒판매불가
                                             </span>
                                           ) : t.isShockBargain ? (
-                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-rose-600 px-1 py-px text-[7px] font-black text-white shadow">
+                                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-emerald-500/60 bg-canvas px-1 py-px text-[7px] font-black text-emerald-300 tabular-nums">
                                               급매-35%
                                             </span>
                                           ) : null}
@@ -3905,7 +3905,7 @@ function TransferMarketModalInner({
                                             <span className="font-semibold text-slate-400">
                                               {slot.label}
                                             </span>
-                                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-300">
+                                            <span className="inline-flex items-center gap-0.5 font-bold text-white">
                                               {!mirroredPair &&
                                                 renderMyManagerFitBadge(
                                                   p,
@@ -3961,8 +3961,8 @@ function TransferMarketModalInner({
 
                                 {/* Partner Club 5 Core Bench Below Pitch */}
                                 <div className="space-y-1.5">
-                                  <div className="flex items-center justify-between text-[10px]">
-                                    <span className="font-extrabold text-slate-300">
+                                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                                    <span className="font-extrabold text-slate-300 tabular-nums">
                                       상대 벤치 ({partnerFormationLayout.bench.length}명)
                                     </span>
                                     <span className="text-slate-500">
@@ -4033,33 +4033,33 @@ function TransferMarketModalInner({
                                                   ? `${origP.name} · ${t.nfsReason ?? '핵심 에이스 · 판매 불가'}`
                                                   : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
                                           }
-                                          className={`rounded-lg border px-2 py-1.5 transition-colors select-none touch-manipulation ${
+                                          className={`min-w-0 rounded-md border px-2 py-1.5 transition-colors duration-150 select-none touch-manipulation ${
                                             mirroredPair
                                               ? 'border-rose-400 bg-rose-950/50 ring-1 ring-rose-400/60 cursor-pointer'
                                               : t.isCoreAceNfs || t.isRetiringLocked
-                                                ? 'border-line bg-canvas/70 opacity-70 cursor-not-allowed'
+                                                ? 'border-line bg-panel opacity-60 cursor-not-allowed'
                                                 : isPicked
-                                                  ? 'border-emerald-400 bg-emerald-950/45 ring-1 ring-emerald-400/50 cursor-pointer'
+                                                  ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40 cursor-pointer'
                                                   : t.isShockBargain
-                                                    ? 'border-rose-400/70 bg-rose-950/30 hover:border-emerald-400 cursor-pointer'
+                                                    ? 'border-emerald-500/45 bg-panel hover:bg-hover cursor-pointer'
                                                     : myFit.bonus > 0
-                                                      ? 'border-amber-400/45 bg-raised hover:border-emerald-400/70 cursor-pointer'
-                                                      : 'border-line bg-raised hover:border-slate-600 cursor-pointer'
+                                                      ? 'border-line-strong bg-panel hover:bg-hover cursor-pointer'
+                                                      : 'border-line bg-panel hover:bg-hover cursor-pointer'
                                           }`}
                                         >
                                           <div className="flex items-center justify-between text-[9px] tabular-nums">
                                             <span
-                                              className={`whitespace-nowrap rounded px-1 py-px font-bold ${
+                                              className={`whitespace-nowrap font-bold ${
                                                 mirroredPair
-                                                  ? 'bg-rose-500/25 text-rose-200'
-                                                  : 'bg-raised text-slate-200'
+                                                  ? 'text-rose-200'
+                                                  : 'text-slate-400'
                                               }`}
                                             >
                                               {mirroredPair
                                                 ? `↔${shortPitchName(origP.name)}`
                                                 : (t.slotLabel ?? `벤치 ${origP.position}`)}
                                             </span>
-                                            <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-black text-amber-300">
+                                            <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-black text-slate-100">
                                               {!mirroredPair &&
                                                 renderMyManagerFitBadge(
                                                   p,
@@ -4081,17 +4081,17 @@ function TransferMarketModalInner({
                                               </span>
                                             </div>
                                             {!mirroredPair && t.isRetiringLocked && (
-                                              <span className="whitespace-nowrap rounded bg-amber-950 border border-amber-500/60 px-1 text-[8px] font-black text-amber-200 shrink-0">
+                                              <span className="whitespace-nowrap rounded border border-rose-500/50 px-1 text-[8px] font-black text-rose-200 shrink-0">
                                                 은퇴예정
                                               </span>
                                             )}
                                             {!mirroredPair && !t.isRetiringLocked && t.isCoreAceNfs && (
-                                              <span className="whitespace-nowrap rounded bg-raised border border-slate-600/80 px-1 text-[8px] font-black text-slate-300 shrink-0">
+                                              <span className="whitespace-nowrap rounded border border-rose-500/50 px-1 text-[8px] font-black text-rose-200 shrink-0">
                                                 🔒불가
                                               </span>
                                             )}
                                             {!mirroredPair && !t.isRetiringLocked && !t.isCoreAceNfs && t.isShockBargain && (
-                                              <span className="whitespace-nowrap rounded bg-rose-500/25 px-1 text-[8px] font-black text-rose-200 shrink-0">
+                                              <span className="whitespace-nowrap rounded border border-emerald-500/50 px-1 text-[8px] font-black text-emerald-300 shrink-0">
                                                 급매
                                               </span>
                                             )}
@@ -4104,7 +4104,7 @@ function TransferMarketModalInner({
                             </div>
 
                             {/* RIGHT: User Club Formation Pitch + 5 Bench Below */}
-                            <div className="lg:col-span-6 rounded-lg border border-line bg-panel p-3.5 space-y-3">
+                            <div className="lg:col-span-6 rounded-lg border border-line bg-canvas p-3 sm:p-3.5 space-y-3">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <JerseySvg
@@ -4117,15 +4117,15 @@ function TransferMarketModalInner({
                                     size={28}
                                   />
                                   <div className="min-w-0">
-                                    <div className="truncate text-xs font-black text-emerald-300">
+                                    <div className="truncate text-xs font-black text-white">
                                       📤 {state.userClub.name} ({state.formation} · 주전 11 + 벤치 {Math.max(0, userSquadPlayers.length - 11)})
                                     </div>
-                                    <div className="text-[10px] text-slate-400">
+                                    <div className="text-[10px] text-slate-500 break-keep">
                                       🔥 상대 최우선 니즈 +32% · ✨ 보강 니즈 +18% · ⚠️ 포화 -25%
                                     </div>
                                   </div>
                                 </div>
-                                <span className="rounded bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 text-[10px] font-extrabold text-rose-200 shrink-0">
+                                <span className="hud-chip shrink-0 whitespace-nowrap">
                                   보내는 선수 {selectedUserSlots.length}/3
                                 </span>
                               </div>
