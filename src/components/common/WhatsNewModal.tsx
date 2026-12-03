@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.2 ~ v12.5.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.2.0 ~ v12.6.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1250' | 'v1240' | 'v1230' | 'v1220' | 'v1212';
+type WhatsNewTabId = 'v1260' | 'v1250' | 'v1240' | 'v1230' | 'v1220';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
   { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
   { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
   { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
   { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
-  { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1250');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1260');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1260' && (
+            <UpdateSheet
+              version="v12.6.0"
+              isLatest
+              headline="실전 피드백 패치 B — 배당 과거 시점 타임머신 · 결산 배당 그래프 · UCL/발롱도르 배당 · 전반기 중간결산 4탭 풀 리뉴얼"
+              sections={[
+                {
+                  title: '배당 그래프: 과거 라운드 클릭 시 당시 실제 기록 타임머신',
+                  body: (
+                    <>
+                      <p>
+                        • 매 라운드 스냅샷에 <strong className="text-emerald-300">당시 순위·승/무/패·승점·득실</strong> 및 <strong className="text-amber-300">출전·득점·도움·평점</strong>을 함께 영구 저장합니다.
+                      </p>
+                      <p>
+                        • 그래프 포인트 클릭·슬라이더로 <strong className="text-slate-100">과거 라운드(예: 16R)를 고정</strong>하면 아래 배당 카드 전체가 정확히 그 시점 기록과 직전 라운드 대비 등락으로 전환됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '리그 최종 결산 [배당 추이] 탭 신설 (0R → 38R/34R)',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 종료 후 <strong className="text-slate-100">SeasonSummary</strong>에 <strong className="text-emerald-300">[배당 추이]</strong> 탭을 추가해 개막부터 최종전까지 우승·MVP 배당 역전 서사를 라운드별로 복기할 수 있습니다.
+                      </p>
+                      <p>
+                        • 38R/34R 풀 시즌 X축 눈금을 모바일·PC 모두 겹침 없이 자동 최적화했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '챔스(UCL) 우승 배당 & 발롱도르 예측 배당 신설',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">UCL 우승 배당</strong>(리그 페이즈 MD1~8 → 토너먼트 → 결승, 탈락 팀 0%·탈락 표기)과 <strong className="text-amber-300">발롱도르 예측 배당</strong>(리그+컵+UCL 통합 스탯+생존 가중치)을 매 라운드 누적합니다.
+                      </p>
+                      <p>
+                        • UCL 대시보드 상단 <strong className="text-sky-200">[UCL · 발롱도르 배당]</strong> 버튼과 최종 결산·발롱도르 화면에서 바로 복기할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전반기 중간결산 4탭 브로드캐스트 스페셜 리뉴얼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">탭 1 총평·리포트</strong>(S~D 등급·홈/원정·최근 5경기·구단주 기대치·팀 4관왕 미니 어워드 &amp; 유스 도트 초상화) · <strong className="text-emerald-300">탭 2 배당 타임라인</strong>(개막 대비 변화 배너 + 풀사이즈 그래프).
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">탭 3 리그 판도·화제</strong>(우승/TOP 4/강등권·개인 타이틀 TOP 3·화제 스토리 3선) · <strong className="text-slate-100">탭 4 겨울 시장 프리뷰</strong>(포지션 진단 + 바겐세일/거액 오퍼/불화 FA 브리핑).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1250' && (
             <UpdateSheet
               version="v12.5.0"
-              isLatest
               headline="실전 피드백 패치 A — 피치 프리뷰 교정 · [스쿼드·전술] 탭 & 오프시즌 매각 · 유스 실전 성장 · 빅클럽 불화 FA"
               sections={[
                 {
@@ -448,38 +509,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 우측(모바일 바텀시트) 계약 데스크에서 주전 1:1 비교·<strong className="text-slate-100">16명 교체 방출 인라인 선택</strong>·<strong className="text-emerald-300">[계약서 서명] 체결 피드백</strong>까지 한 흐름으로 처리합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1212' && (
-            <UpdateSheet
-              version="v12.1.2"
-              headline="아카데미 탭 진입 크래시 긴급 핫픽스 — 도트 초상화 무부호 해시 보정 & 안전 폴백"
-              sections={[
-                {
-                  title: '아카데미 탭 진입 크래시 근본 수정',
-                  body: (
-                    <>
-                      <p>
-                        • 유망주 도트 초상화 해시 계산 중 부호 있는 32비트 정수 변환으로 음수 인덱스가 반환되던 문제를 <strong className="text-emerald-300">무부호 정수 연산</strong>으로 즉시 수정했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-100">200종 시드 및 실렌더 회귀 테스트</strong>를 추가해 아카데미 탭 진입 시 100% 안정 렌더링을 검증했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '국적 코드 · 구단 컬러 방어 폴백 보강',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-slate-100">GB-ENG</strong> 등 하이픈 국적 코드 매칭과 구버전 세이브의 빈 구단 컬러·감독 아바타 안전 폴백을 보강했습니다.
                       </p>
                     </>
                   ),

@@ -1,18 +1,39 @@
-import { Award, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react';
+import {
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  RotateCcw,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  X,
+} from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
+import {
+  formatMvpEntryRecordText,
+  formatTitleEntryRecordText,
+} from '../../engine/oddsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape, useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
-import type { MvpOddsSnapshot, TitleOddsSnapshot } from '../../types/game';
+import type {
+  MvpOddsEntry,
+  MvpOddsSnapshot,
+  TitleOddsEntry,
+  TitleOddsSnapshot,
+} from '../../types/game';
 import {
   formatDecimal1,
   formatDecimal2,
   formatOddsMultiplier,
   formatOddsPct,
   round1,
+  round2,
 } from '../../utils/numberFormat';
 
-type OddsCategoryTab = 'title' | 'mvp';
+export type OddsCategoryTab = 'title' | 'mvp';
 type OddsDisplayMode = 'odds' | 'prob';
+export type OddsGraphMode = 'league' | 'ucl';
 
 const CATEGORY_TABS: readonly OddsCategoryTab[] = ['title', 'mvp'];
 
@@ -22,6 +43,7 @@ const RIVAL_LINE_PALETTE = [
   '#fb7185', // Rose
   '#94a3b8', // Slate
   '#f472b6', // Pink
+  '#2dd4bf', // Teal
 ] as const;
 
 export interface LiveOddsGraphPanelProps {
@@ -33,28 +55,67 @@ export interface LiveOddsGraphPanelProps {
   compact?: boolean;
   defaultCategory?: OddsCategoryTab;
   isModal?: boolean;
+  /** 'league' (Title + MVP) or 'ucl' (UCL Title + Ballon d'Or). Phase 4 Multiplayer can reuse both directly. */
+  mode?: OddsGraphMode;
+  primaryTabLabel?: string;
+  secondaryTabLabel?: string;
+  footerContextText?: string;
+  /** Disable internal swipe/arrow key listeners when embedded inside a parent tabbed modal/page */
+  disableKeyAndSwipe?: boolean;
 }
 
 interface ChartSeries {
   id: string;
   label: string;
-  subLabel: string;
   isUser: boolean;
   color: string;
-  latestOdds: number;
-  latestProbPct: number;
-  deltaProbPct: number;
-  deltaOdds: number;
-  rankOrStatText: string;
   points: Array<{
+    snapIndex: number;
     round: number;
     odds: number;
     probPct: number;
+    isEliminated?: boolean;
   }>;
 }
 
+interface ActiveCardItem {
+  id: string;
+  label: string;
+  isUser: boolean;
+  color: string;
+  recordText: string;
+  odds: number;
+  probPct: number;
+  isEliminated: boolean;
+  deltaProb: number;
+  deltaOdds: number;
+}
+
+function getSnapshotLabel(
+  snap: { round: number; label?: string },
+  mode: OddsGraphMode,
+): string {
+  if (snap.label) return snap.label;
+  if (mode === 'ucl') {
+    return snap.round === 0 ? '개막' : `MD${snap.round}`;
+  }
+  return snap.round === 0 ? '개막' : `${snap.round}R`;
+}
+
+function getSnapshotTitleLabel(
+  snap: { round: number; label?: string },
+  mode: OddsGraphMode,
+): string {
+  if (mode === 'ucl') {
+    return getSnapshotLabel(snap, mode);
+  }
+  return snap.round === 0 ? '개막(0R)' : `${snap.round}R`;
+}
+
 /**
- * Lightweight, zero-dependency Broadcast SVG Line Chart for League Title Odds & League MVP Odds.
+ * Lightweight, zero-dependency Broadcast SVG Line Chart for League Title/MVP Odds
+ * and UCL Title/Ballon d'Or Predictive Odds.
+ * Supports interactive past-round time-machine selection showing exact historical records.
  * Designed with pure generic props so Phase 4 Multiplayer League can reuse it directly.
  */
 export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
@@ -66,145 +127,205 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
   compact = false,
   defaultCategory = 'title',
   isModal = false,
+  mode = 'league',
+  primaryTabLabel,
+  secondaryTabLabel,
+  footerContextText,
+  disableKeyAndSwipe = false,
 }: LiveOddsGraphPanelProps) {
   const [category, setCategory] = useState<OddsCategoryTab>(defaultCategory);
   const [viewMode, setViewMode] = useState<OddsDisplayMode>('odds');
-  const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [pinnedRound, setPinnedRound] = useState<number | null>(null);
+  const [hoveredRound, setHoveredRound] = useState<number | null>(null);
+
+  const isUclMode = mode === 'ucl';
+  const resolvedPrimaryTabLabel =
+    primaryTabLabel ?? (isUclMode ? 'UCL 우승 배당' : '우승 배당');
+  const resolvedSecondaryTabLabel =
+    secondaryTabLabel ?? (isUclMode ? '발롱도르 배당' : '리그 MVP 배당');
 
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: CATEGORY_TABS,
     activeTab: category,
     onChangeTab: (next) => {
       setCategory(next);
-      setSelectedRound(null);
+      setPinnedRound(null);
+      setHoveredRound(null);
     },
     isModal,
+    enabled: !disableKeyAndSwipe,
   });
 
-  const { rounds, seriesList, maxOddsScale } = useMemo(() => {
+  const activeSnaps = category === 'title' ? titleHistory : mvpHistory;
+
+  // Deterministic color map across all contenders in history + chart series for line rendering
+  const { colorById, seriesList, maxOddsScale } = useMemo(() => {
+    const colorMap = new Map<string, string>();
+    if (activeSnaps.length === 0) {
+      return {
+        colorById: colorMap,
+        seriesList: [] as ChartSeries[],
+        maxOddsScale: 20,
+      };
+    }
+
+    const latest = activeSnaps[activeSnaps.length - 1];
+    let rivalIdx = 0;
+
+    const assignColor = (id: string, isUser: boolean): string => {
+      const existing = colorMap.get(id);
+      if (existing) return existing;
+      const c = isUser
+        ? category === 'title'
+          ? isUclMode
+            ? '#38bdf8'
+            : '#10b981'
+          : '#f59e0b'
+        : RIVAL_LINE_PALETTE[rivalIdx++ % RIVAL_LINE_PALETTE.length];
+      colorMap.set(id, c);
+      return c;
+    };
+
+    // Assign colors to latest contenders first so legend colors stay stable
     if (category === 'title') {
       const snaps = titleHistory;
-      if (snaps.length === 0) {
-        return { rounds: [] as number[], seriesList: [] as ChartSeries[], maxOddsScale: 20 };
+      const latestEntries = (latest as TitleOddsSnapshot).entries;
+      for (const e of latestEntries) {
+        assignColor(e.teamId, e.isUser);
       }
-      const latest = snaps[snaps.length - 1];
-      const roundList = snaps.map((s) => s.round);
-      let rivalColorIdx = 0;
+      for (const snap of snaps) {
+        for (const e of snap.entries) {
+          assignColor(e.teamId, e.isUser);
+        }
+      }
 
-      const built: ChartSeries[] = latest.entries.slice(0, 6).map((entry) => {
-        const color = entry.isUser
-          ? '#10b981'
-          : RIVAL_LINE_PALETTE[rivalColorIdx++ % RIVAL_LINE_PALETTE.length];
+      // Build line series for latest top contenders (plus pinned contender if any)
+      const trackedIds = new Set<string>(latestEntries.slice(0, 6).map((e) => e.teamId));
+      const built: ChartSeries[] = [];
+      for (const id of trackedIds) {
+        const latestEntry = latestEntries.find((e) => e.teamId === id);
+        if (!latestEntry) continue;
         const pts: ChartSeries['points'] = [];
-        for (const snap of snaps) {
-          const found = snap.entries.find((e) => e.teamId === entry.teamId);
+        snaps.forEach((snap, snapIndex) => {
+          const found = snap.entries.find((e) => e.teamId === id);
           if (found) {
             pts.push({
+              snapIndex,
               round: snap.round,
               odds: found.decimalOdds,
               probPct: found.probabilityPct,
+              isEliminated: found.isEliminated,
             });
           }
-        }
-        return {
-          id: entry.teamId,
-          label: entry.isUser ? userClubName || entry.teamName : entry.teamName,
-          subLabel: `${entry.rank}위 · ${entry.points}점`,
-          isUser: entry.isUser,
-          color,
-          latestOdds: entry.decimalOdds,
-          latestProbPct: entry.probabilityPct,
-          deltaProbPct: entry.deltaProbPct,
-          deltaOdds: entry.deltaOdds,
-          rankOrStatText: `${entry.rank}위 (${entry.points}pt)`,
+        });
+        built.push({
+          id,
+          label: latestEntry.isUser ? userClubName || latestEntry.teamName : latestEntry.teamName,
+          isUser: latestEntry.isUser,
+          color: colorMap.get(id) ?? '#38bdf8',
           points: pts,
-        };
-      });
+        });
+      }
 
-      const allOdds = built.flatMap((s) => s.points.map((p) => p.odds));
-      const rawMax = allOdds.length > 0 ? Math.max(...allOdds) : 15;
+      const activeOdds = built.flatMap((s) =>
+        s.points.filter((p) => !p.isEliminated).map((p) => p.odds),
+      );
+      const rawMax = activeOdds.length > 0 ? Math.max(...activeOdds) : 15;
       const cappedMax = Math.min(80, Math.max(8, Math.ceil(rawMax / 5) * 5));
-
-      return { rounds: roundList, seriesList: built, maxOddsScale: cappedMax };
+      return { colorById: colorMap, seriesList: built, maxOddsScale: cappedMax };
     }
 
+    // MVP / Ballon d'Or
     const snaps = mvpHistory;
-    if (snaps.length === 0) {
-      return { rounds: [] as number[], seriesList: [] as ChartSeries[], maxOddsScale: 20 };
+    const latestEntries = (latest as MvpOddsSnapshot).entries;
+    for (const e of latestEntries) {
+      assignColor(e.playerId, e.isUserPlayer);
     }
-    const latest = snaps[snaps.length - 1];
-    const roundList = snaps.map((s) => s.round);
-    let rivalColorIdx = 0;
+    for (const snap of snaps) {
+      for (const e of snap.entries) {
+        assignColor(e.playerId, e.isUserPlayer);
+      }
+    }
 
-    const built: ChartSeries[] = latest.entries.slice(0, 6).map((entry) => {
-      const color = entry.isUserPlayer
-        ? '#f59e0b'
-        : RIVAL_LINE_PALETTE[rivalColorIdx++ % RIVAL_LINE_PALETTE.length];
+    const trackedIds = new Set<string>(latestEntries.slice(0, 6).map((e) => e.playerId));
+    const built: ChartSeries[] = [];
+    for (const id of trackedIds) {
+      const latestEntry = latestEntries.find((e) => e.playerId === id);
+      if (!latestEntry) continue;
       const pts: ChartSeries['points'] = [];
-      for (const snap of snaps) {
-        const found = snap.entries.find((e) => e.playerId === entry.playerId);
+      snaps.forEach((snap, snapIndex) => {
+        const found = snap.entries.find((e) => e.playerId === id);
         if (found) {
           pts.push({
+            snapIndex,
             round: snap.round,
             odds: found.decimalOdds,
             probPct: found.probabilityPct,
           });
         }
-      }
-      const statStr =
-        entry.avgRating > 0
-          ? `평점 ${formatDecimal2(entry.avgRating)} · ${entry.goals}G ${entry.assists}A`
-          : `${entry.teamShortName} · ${entry.position}`;
-      return {
-        id: entry.playerId,
-        label: entry.playerName,
-        subLabel: `${entry.teamShortName} · ${entry.position}`,
-        isUser: entry.isUserPlayer,
-        color,
-        latestOdds: entry.decimalOdds,
-        latestProbPct: entry.probabilityPct,
-        deltaProbPct: entry.deltaProbPct,
-        deltaOdds: entry.deltaOdds,
-        rankOrStatText: statStr,
+      });
+      built.push({
+        id,
+        label: latestEntry.playerName,
+        isUser: latestEntry.isUserPlayer,
+        color: colorMap.get(id) ?? '#f59e0b',
         points: pts,
-      };
-    });
+      });
+    }
 
     const allOdds = built.flatMap((s) => s.points.map((p) => p.odds));
     const rawMax = allOdds.length > 0 ? Math.max(...allOdds) : 20;
     const cappedMax = Math.min(80, Math.max(10, Math.ceil(rawMax / 5) * 5));
+    return { colorById: colorMap, seriesList: built, maxOddsScale: cappedMax };
+  }, [activeSnaps, category, titleHistory, mvpHistory, userClubName, isUclMode]);
 
-    return { rounds: roundList, seriesList: built, maxOddsScale: cappedMax };
-  }, [category, titleHistory, mvpHistory, userClubName]);
+  const latestSnap =
+    activeSnaps.length > 0 ? activeSnaps[activeSnaps.length - 1] : null;
+  const latestRound = latestSnap?.round ?? currentRound;
 
-  const activeRound =
-    selectedRound !== null && rounds.includes(selectedRound)
-      ? selectedRound
-      : (rounds[rounds.length - 1] ?? currentRound);
+  const effectiveSelectedRound =
+    pinnedRound !== null && activeSnaps.some((s) => s.round === pinnedRound)
+      ? pinnedRound
+      : hoveredRound !== null && activeSnaps.some((s) => s.round === hoveredRound)
+        ? hoveredRound
+        : latestRound;
 
-  // SVG layout coordinates (memoized)
+  const activeSnapIndex = useMemo(() => {
+    const idx = activeSnaps.findIndex((s) => s.round === effectiveSelectedRound);
+    return idx >= 0 ? idx : Math.max(0, activeSnaps.length - 1);
+  }, [activeSnaps, effectiveSelectedRound]);
+
+  const activeSnap = activeSnaps[activeSnapIndex] ?? latestSnap;
+  const prevSnap = activeSnapIndex > 0 ? activeSnaps[activeSnapIndex - 1] : null;
+  const isViewingPastSnapshot =
+    activeSnap !== null && latestSnap !== null && activeSnap.round !== latestSnap.round;
+
+  // SVG layout coordinates
   const SVG_W = 620;
-  const SVG_H = compact ? 190 : 224;
-  const PAD_L = 44;
-  const PAD_R = 16;
+  const SVG_H = compact ? 188 : 226;
+  const PAD_L = 46;
+  const PAD_R = 18;
   const PAD_T = 16;
   const PAD_B = 28;
   const plotW = SVG_W - PAD_L - PAD_R;
   const plotH = SVG_H - PAD_T - PAD_B;
 
-  const { xForRound, yForPoint, yTicks, xTicks } = useMemo(() => {
-    const maxRoundAxis = Math.max(1, rounds[rounds.length - 1] ?? 1, currentRound);
-    const xFn = (r: number) => {
-      if (rounds.length <= 1) return PAD_L + plotW * 0.5;
-      return PAD_L + (r / Math.max(1, maxRoundAxis)) * plotW;
+  const { xForSnapIndex, yForPoint, yTicks, xTickIndices } = useMemo(() => {
+    const count = activeSnaps.length;
+    const xFn = (snapIdx: number) => {
+      if (count <= 1) return PAD_L + plotW * 0.5;
+      return PAD_L + (snapIdx / (count - 1)) * plotW;
     };
 
-    const yFn = (odds: number, probPct: number) => {
+    const yFn = (odds: number, probPct: number, isEliminated?: boolean) => {
       if (viewMode === 'prob') {
-        const clamped = Math.min(100, Math.max(0, probPct));
+        const clamped = isEliminated ? 0 : Math.min(100, Math.max(0, probPct));
         return PAD_T + (1 - clamped / 100) * plotH;
       }
-      // Log-like compressed odds scale with favorite (1.01배) at TOP, underdog at BOTTOM
+      if (isEliminated) {
+        return PAD_T + plotH;
+      }
+      // Log-compressed odds scale with favorite (1.01배) at TOP, underdog at BOTTOM
       const clamped = Math.min(maxOddsScale, Math.max(1.01, odds));
       const logMin = Math.log(1.01);
       const logMax = Math.log(maxOddsScale);
@@ -229,45 +350,130 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             { y: yFn(maxOddsScale, 0), label: `${maxOddsScale}배` },
           ];
 
-    const rawXTicks: number[] = [];
-    if (rounds.length <= 1) {
-      rawXTicks.push(rounds[0] ?? 0);
+    // Auto-optimize X-axis ticks so 34R / 38R / 18-stage UCL never collide on 360px mobile
+    const ticks: number[] = [];
+    if (count <= 1) {
+      if (count === 1) ticks.push(0);
+    } else if (count <= 7) {
+      for (let i = 0; i < count; i += 1) ticks.push(i);
     } else {
-      const step = maxRoundAxis <= 8 ? 2 : maxRoundAxis <= 20 ? 5 : 10;
-      for (let r = 0; r <= maxRoundAxis; r += step) {
-        rawXTicks.push(r);
+      const targetTickCount = isUclMode ? 6 : 6;
+      const step = Math.max(1, Math.round((count - 1) / (targetTickCount - 1)));
+      for (let i = 0; i < count; i += step) {
+        ticks.push(i);
       }
-      if (rawXTicks[rawXTicks.length - 1] !== maxRoundAxis) {
-        rawXTicks.push(maxRoundAxis);
+      const lastIdx = count - 1;
+      if (ticks[ticks.length - 1] !== lastIdx) {
+        // Avoid crowding the final tick too close to the second-to-last tick
+        if (ticks.length >= 2 && xFn(lastIdx) - xFn(ticks[ticks.length - 1]) < 48) {
+          ticks[ticks.length - 1] = lastIdx;
+        } else {
+          ticks.push(lastIdx);
+        }
       }
     }
 
     return {
-      xForRound: xFn,
+      xForSnapIndex: xFn,
       yForPoint: yFn,
       yTicks: yTickValues,
-      xTicks: rawXTicks,
+      xTickIndices: ticks,
     };
-  }, [rounds, currentRound, viewMode, maxOddsScale, plotW, plotH]);
+  }, [activeSnaps.length, viewMode, maxOddsScale, plotW, plotH, isUclMode]);
 
-  // Tooltip breakdown for activeRound
-  const activeRoundDetails = useMemo(() => {
-    return seriesList
-      .map((s) => {
-        const pt = s.points.find((p) => p.round === activeRound);
-        const prevIdx = s.points.findIndex((p) => p.round === activeRound) - 1;
-        const prevPt = prevIdx >= 0 ? s.points[prevIdx] : null;
+  // Quick milestone chips for 1-click timeline jumps
+  const quickMilestoneIndices = useMemo(() => {
+    const count = activeSnaps.length;
+    if (count <= 1) return [] as number[];
+    const picked = new Set<number>([0, count - 1]);
+    if (isUclMode) {
+      activeSnaps.forEach((s, idx) => {
+        const lbl = s.label ?? '';
+        if (lbl === 'MD8' || lbl === '16강' || lbl === '8강' || lbl === '4강' || lbl === '결승') {
+          picked.add(idx);
+        }
+      });
+    } else {
+      const halfRound = Math.floor(totalRounds / 2);
+      const halfIdx = activeSnaps.findIndex((s) => s.round === halfRound);
+      if (halfIdx > 0 && halfIdx < count - 1) {
+        picked.add(halfIdx);
+      } else if (count >= 5) {
+        picked.add(Math.floor((count - 1) / 2));
+      }
+      if (count >= 12) {
+        picked.add(Math.floor((count - 1) * 0.25));
+        picked.add(Math.floor((count - 1) * 0.75));
+      }
+    }
+    return Array.from(picked)
+      .sort((a, b) => a - b)
+      .slice(0, 6);
+  }, [activeSnaps, isUclMode, totalRounds]);
+
+  // Build cards directly from activeSnap so past-round clicks show EXACT past-round standings/stats & deltas
+  const activeCardItems = useMemo<ActiveCardItem[]>(() => {
+    if (!activeSnap) return [];
+    if (category === 'title') {
+      const snap = activeSnap as TitleOddsSnapshot;
+      const prevEntries = (prevSnap as TitleOddsSnapshot | null)?.entries ?? [];
+      const prevMap = new Map<string, TitleOddsEntry>(
+        prevEntries.map((e) => [e.teamId, e]),
+      );
+
+      return snap.entries.map((entry) => {
+        const prev = prevMap.get(entry.teamId);
+        const deltaProb = prev
+          ? round1(entry.probabilityPct - prev.probabilityPct)
+          : entry.deltaProbPct;
+        const deltaOdds = prev
+          ? round2(entry.decimalOdds - prev.decimalOdds)
+          : entry.deltaOdds;
         return {
-          series: s,
-          point: pt ?? s.points[s.points.length - 1] ?? null,
-          deltaProb: pt && prevPt ? round1(pt.probPct - prevPt.probPct) : 0,
+          id: entry.teamId,
+          label: entry.isUser ? userClubName || entry.teamName : entry.teamName,
+          isUser: entry.isUser,
+          color: colorById.get(entry.teamId) ?? (entry.isUser ? '#10b981' : '#38bdf8'),
+          recordText: formatTitleEntryRecordText(entry, snap.round),
+          odds: entry.decimalOdds,
+          probPct: entry.probabilityPct,
+          isEliminated: Boolean(entry.isEliminated),
+          deltaProb,
+          deltaOdds,
         };
-      })
-      .filter((x) => x.point !== null)
-      .sort((a, b) => (b.point?.probPct ?? 0) - (a.point?.probPct ?? 0));
-  }, [seriesList, activeRound]);
+      });
+    }
 
-  if (seriesList.length === 0) {
+    const snap = activeSnap as MvpOddsSnapshot;
+    const prevEntries = (prevSnap as MvpOddsSnapshot | null)?.entries ?? [];
+    const prevMap = new Map<string, MvpOddsEntry>(
+      prevEntries.map((e) => [e.playerId, e]),
+    );
+
+    return snap.entries.map((entry) => {
+      const prev = prevMap.get(entry.playerId);
+      const deltaProb = prev
+        ? round1(entry.probabilityPct - prev.probabilityPct)
+        : entry.deltaProbPct;
+      const deltaOdds = prev
+        ? round2(entry.decimalOdds - prev.decimalOdds)
+        : entry.deltaOdds;
+      return {
+        id: entry.playerId,
+        label: entry.playerName,
+        isUser: entry.isUserPlayer,
+        color: colorById.get(entry.playerId) ?? (entry.isUserPlayer ? '#f59e0b' : '#38bdf8'),
+        recordText: formatMvpEntryRecordText(entry, snap.round),
+        odds: entry.decimalOdds,
+        probPct: entry.probabilityPct,
+        isEliminated: false,
+        deltaProb,
+        deltaOdds,
+      };
+    });
+  }, [activeSnap, prevSnap, category, userClubName, colorById]);
+
+  if (activeSnaps.length === 0 || !activeSnap || !latestSnap) {
     return (
       <div className="empty-state rounded-lg border border-line bg-canvas py-8 px-4 text-xs">
         아직 집계된 배당 데이터가 없습니다.
@@ -275,9 +481,30 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
     );
   }
 
+  const activeTitleLabel = getSnapshotTitleLabel(activeSnap, mode);
+  const latestTitleLabel = getSnapshotTitleLabel(latestSnap, mode);
+  const prevTitleLabel = prevSnap ? getSnapshotTitleLabel(prevSnap, mode) : null;
+
+  const stepRoundBy = (delta: -1 | 1) => {
+    const nextIdx = Math.max(0, Math.min(activeSnaps.length - 1, activeSnapIndex + delta));
+    const targetSnap = activeSnaps[nextIdx];
+    if (!targetSnap) return;
+    setHoveredRound(null);
+    setPinnedRound(targetSnap.round === latestRound ? null : targetSnap.round);
+  };
+
+  const chartTitle =
+    category === 'title'
+      ? isUclMode
+        ? 'UCL 우승 배당 추이'
+        : '리그 우승 배당 추이'
+      : isUclMode
+        ? '발롱도르 예측 배당 추이'
+        : '리그 MVP 배당 추이';
+
   return (
-    <div {...swipeHandlers} className="space-y-3 break-keep">
-      {/* Top Controls: [우승 배당] ↔ [리그 MVP 배당] + [배당률(배) / 확률(%)] */}
+    <div {...(disableKeyAndSwipe ? {} : swipeHandlers)} className="space-y-3 break-keep">
+      {/* Top Controls: Category Tabs + [배당률(배) / 확률(%)] */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
@@ -290,16 +517,23 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             aria-selected={category === 'title'}
             onClick={() => {
               setCategory('title');
-              setSelectedRound(null);
+              setPinnedRound(null);
+              setHoveredRound(null);
             }}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
               category === 'title'
-                ? 'border-emerald-400/40 bg-[#152436] text-white'
+                ? isUclMode
+                  ? 'border-sky-400/45 bg-[#10223a] text-white'
+                  : 'border-emerald-400/40 bg-[#152436] text-white'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            우승 배당
+            <Trophy
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isUclMode ? 'text-sky-400' : 'text-emerald-400'
+              }`}
+            />
+            {resolvedPrimaryTabLabel}
           </button>
           <button
             type="button"
@@ -307,7 +541,8 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             aria-selected={category === 'mvp'}
             onClick={() => {
               setCategory('mvp');
-              setSelectedRound(null);
+              setPinnedRound(null);
+              setHoveredRound(null);
             }}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
               category === 'mvp'
@@ -316,7 +551,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             }`}
           >
             <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            리그 MVP 배당
+            {resolvedSecondaryTabLabel}
           </button>
         </div>
 
@@ -348,30 +583,54 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
 
       {/* Broadcast SVG Line Chart Container */}
       <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2.5">
+        {/* Chart Header + Past-Snapshot Time-Machine Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 tabular-nums">
-          <span className="font-bold text-slate-200">
-            {category === 'title' ? '리그 우승 배당 추이' : '리그 MVP 배당 추이'} ·{' '}
-            <span className="text-emerald-300">
-              {activeRound === 0 ? '개막 전(0R)' : `${activeRound}R 기준`}
-            </span>
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="font-bold text-slate-200">{chartTitle}</span>
+            {isViewingPastSnapshot ? (
+              <span className="inline-flex items-center gap-1.5 rounded border border-amber-400/45 bg-amber-500/12 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
+                <History className="w-3 h-3 shrink-0 text-amber-300" />
+                <span>{activeTitleLabel} 시점 스냅샷</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedRound(null);
+                    setHoveredRound(null);
+                  }}
+                  className="ml-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300/40 bg-panel px-1.5 py-px text-[9.5px] font-black text-white hover:border-emerald-400/60 hover:text-emerald-200 cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  최신 {latestTitleLabel}로 돌아가기
+                </button>
+              </span>
+            ) : (
+              <span
+                className={`font-bold whitespace-nowrap ${
+                  isUclMode ? 'text-sky-300' : 'text-emerald-300'
+                }`}
+              >
+                · {activeTitleLabel} 기준
+              </span>
+            )}
+          </div>
           <span className="text-[10px] text-slate-500 whitespace-nowrap">
             {viewMode === 'odds'
-              ? '상단일수록 유력(낮은 배당) · 포인트 탭/호버'
-              : '상단일수록 높은 확률 · 포인트 탭/호버'}
+              ? '상단일수록 유력 · 포인트 클릭으로 과거 시점 고정'
+              : '상단일수록 높은 확률 · 포인트 클릭으로 과거 시점 고정'}
           </span>
         </div>
 
-        <div className="w-full overflow-hidden">
+        {/* SVG Chart */}
+        <div
+          data-no-swipe="true"
+          className="w-full overflow-hidden"
+          onMouseLeave={() => setHoveredRound(null)}
+        >
           <svg
             viewBox={`0 0 ${SVG_W} ${SVG_H}`}
             className="w-full h-auto block select-none"
             role="img"
-            aria-label={
-              category === 'title'
-                ? '라운드별 리그 우승 배당 추이 그래프'
-                : '라운드별 리그 MVP 배당 추이 그래프'
-            }
+            aria-label={chartTitle}
           >
             {/* Horizontal grid lines & Y-axis labels */}
             {yTicks.map((tick, idx) => (
@@ -398,32 +657,41 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               </g>
             ))}
 
-            {/* X-axis round ticks */}
-            {xTicks.map((r) => {
-              const x = xForRound(r);
+            {/* X-axis round/stage ticks */}
+            {xTickIndices.map((idx) => {
+              const snap = activeSnaps[idx];
+              if (!snap) return null;
+              const x = xForSnapIndex(idx);
+              const isAct = idx === activeSnapIndex;
               return (
                 <text
-                  key={`xt-${r}`}
+                  key={`xt-${snap.round}-${idx}`}
                   x={x}
                   y={SVG_H - 8}
                   textAnchor="middle"
-                  fill={r === activeRound ? '#e2e8f0' : '#64748b'}
+                  fill={isAct ? '#f8fafc' : '#64748b'}
                   fontSize="9.5"
-                  fontWeight={r === activeRound ? '800' : '600'}
+                  fontWeight={isAct ? '800' : '600'}
                 >
-                  {r}R
+                  {getSnapshotLabel(snap, mode)}
                 </text>
               );
             })}
 
             {/* Active Round Vertical Guide Line */}
             <line
-              x1={xForRound(activeRound)}
+              x1={xForSnapIndex(activeSnapIndex)}
               y1={PAD_T}
-              x2={xForRound(activeRound)}
+              x2={xForSnapIndex(activeSnapIndex)}
               y2={PAD_T + plotH}
-              stroke="rgba(16,185,129,0.38)"
-              strokeWidth="1.2"
+              stroke={
+                isViewingPastSnapshot
+                  ? 'rgba(251,191,36,0.55)'
+                  : isUclMode
+                    ? 'rgba(56,189,248,0.45)'
+                    : 'rgba(16,185,129,0.42)'
+              }
+              strokeWidth="1.4"
               strokeDasharray="3 2"
             />
 
@@ -434,14 +702,12 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                 if (s.points.length === 0) return null;
                 const d = s.points
                   .map((pt, i) => {
-                    const x = xForRound(pt.round);
-                    const y = yForPoint(pt.odds, pt.probPct);
+                    const x = xForSnapIndex(pt.snapIndex);
+                    const y = yForPoint(pt.odds, pt.probPct, pt.isEliminated);
                     return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
                   })
                   .join(' ');
-                const activePt =
-                  s.points.find((p) => p.round === activeRound) ??
-                  s.points[s.points.length - 1];
+                const activePt = s.points.find((p) => p.snapIndex === activeSnapIndex);
 
                 return (
                   <g key={s.id}>
@@ -458,118 +724,255 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                     )}
                     {activePt && (
                       <circle
-                        cx={xForRound(activePt.round)}
-                        cy={yForPoint(activePt.odds, activePt.probPct)}
-                        r={s.isUser ? 4.4 : 3.0}
+                        cx={xForSnapIndex(activePt.snapIndex)}
+                        cy={yForPoint(activePt.odds, activePt.probPct, activePt.isEliminated)}
+                        r={s.isUser ? 4.5 : 3.2}
                         fill={s.color}
                         stroke="#090d13"
-                        strokeWidth="1.4"
+                        strokeWidth="1.5"
                       />
                     )}
                   </g>
                 );
               })}
 
-            {/* Interactive full-height hit columns for hover / tap */}
-            {rounds.map((r, idx) => {
-              const cx = xForRound(r);
-              const prevX = idx > 0 ? xForRound(rounds[idx - 1]) : PAD_L;
+            {/* Interactive full-height hit columns for click-pin & unpinned hover */}
+            {activeSnaps.map((snap, idx) => {
+              const cx = xForSnapIndex(idx);
+              const prevX = idx > 0 ? xForSnapIndex(idx - 1) : PAD_L;
               const nextX =
-                idx < rounds.length - 1
-                  ? xForRound(rounds[idx + 1])
+                idx < activeSnaps.length - 1
+                  ? xForSnapIndex(idx + 1)
                   : SVG_W - PAD_R;
               const xStart = idx === 0 ? PAD_L : (prevX + cx) / 2;
-              const xEnd = idx === rounds.length - 1 ? SVG_W - PAD_R : (cx + nextX) / 2;
+              const xEnd = idx === activeSnaps.length - 1 ? SVG_W - PAD_R : (cx + nextX) / 2;
               return (
                 <rect
-                  key={`hit-${r}`}
+                  key={`hit-${snap.round}-${idx}`}
                   x={xStart}
                   y={PAD_T}
                   width={Math.max(8, xEnd - xStart)}
                   height={plotH}
                   fill="transparent"
                   className="cursor-pointer"
-                  onMouseEnter={() => setSelectedRound(r)}
-                  onClick={() => setSelectedRound(r)}
+                  onMouseEnter={() => {
+                    if (pinnedRound === null) setHoveredRound(snap.round);
+                  }}
+                  onClick={() => {
+                    setHoveredRound(null);
+                    setPinnedRound((prev) =>
+                      prev === snap.round || snap.round === latestRound
+                        ? null
+                        : snap.round,
+                    );
+                  }}
                 />
               );
             })}
           </svg>
         </div>
 
-        {/* Non-Overlapping Mobile-Safe Selected Round Inspection Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 border-t border-line pt-2.5 tabular-nums">
-          {activeRoundDetails.map(({ series, point, deltaProb }) => {
-            if (!point) return null;
-            const up = deltaProb > 0.05;
-            const down = deltaProb < -0.05;
-            return (
-              <div
-                key={series.id}
-                className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 min-w-0 overflow-hidden ${
-                  series.isUser
-                    ? 'border-emerald-400/45 bg-emerald-500/[0.08]'
-                    : 'border-line bg-panel'
-                }`}
+        {/* Interactive Timeline Scrubber + Quick Milestone Chips */}
+        {activeSnaps.length > 1 && (
+          <div
+            data-no-swipe="true"
+            className="flex flex-col gap-2 border-t border-line pt-2.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <button
+                type="button"
+                aria-label="이전 라운드 스냅샷"
+                disabled={activeSnapIndex <= 0}
+                onClick={() => stepRoundBy(-1)}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: series.color }}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="text-[11px] font-extrabold text-white truncate">
-                        {series.label}
-                      </span>
-                      {series.isUser && (
-                        <span className="rounded bg-emerald-500/20 px-1 py-px text-[8.5px] font-black text-emerald-300 shrink-0 whitespace-nowrap">
-                          MY
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[9.5px] text-slate-400 truncate">
-                      {series.rankOrStatText}
-                    </div>
-                  </div>
-                </div>
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <input
+                type="range"
+                aria-label="라운드 시점 선택 슬라이더"
+                min={0}
+                max={activeSnaps.length - 1}
+                step={1}
+                value={activeSnapIndex}
+                onChange={(e) => {
+                  const idx = Number(e.target.value);
+                  const target = activeSnaps[idx];
+                  if (!target) return;
+                  setHoveredRound(null);
+                  setPinnedRound(target.round === latestRound ? null : target.round);
+                }}
+                className="h-1.5 flex-1 min-w-0 cursor-pointer accent-emerald-400"
+              />
+              <button
+                type="button"
+                aria-label="다음 라운드 스냅샷"
+                disabled={activeSnapIndex >= activeSnaps.length - 1}
+                onClick={() => stepRoundBy(1)}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <span className="min-w-[52px] text-right font-mono text-[10.5px] font-extrabold text-slate-200 tabular-nums whitespace-nowrap">
+                {getSnapshotLabel(activeSnap, mode)}
+              </span>
+            </div>
 
-                <div className="text-right shrink-0">
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="font-display text-xs font-black text-white whitespace-nowrap">
-                      {formatOddsMultiplier(point.odds)}
-                    </span>
-                    {up ? (
-                      <span className="inline-flex items-center text-[9.5px] font-black text-emerald-300 whitespace-nowrap">
-                        <TrendingUp className="w-2.5 h-2.5 mr-0.5" />▲
-                      </span>
-                    ) : down ? (
-                      <span className="inline-flex items-center text-[9.5px] font-black text-rose-300 whitespace-nowrap">
-                        <TrendingDown className="w-2.5 h-2.5 mr-0.5" />▼
-                      </span>
-                    ) : null}
+            {quickMilestoneIndices.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 shrink-0">
+                {quickMilestoneIndices.map((idx) => {
+                  const s = activeSnaps[idx];
+                  if (!s) return null;
+                  const isAct = idx === activeSnapIndex;
+                  return (
+                    <button
+                      key={`chip-${s.round}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setHoveredRound(null);
+                        setPinnedRound(s.round === latestRound ? null : s.round);
+                      }}
+                      className={`rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
+                        isAct
+                          ? isViewingPastSnapshot
+                            ? 'border-amber-400/60 bg-amber-500/18 text-amber-200'
+                            : isUclMode
+                              ? 'border-sky-400/60 bg-sky-500/18 text-sky-200'
+                              : 'border-emerald-400/60 bg-emerald-500/18 text-emerald-200'
+                          : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                      }`}
+                    >
+                      {getSnapshotLabel(s, mode)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Selected Round Exact Snapshot Cards */}
+        <div className="space-y-1.5 border-t border-line pt-2.5 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+            <span className="font-bold text-slate-300">
+              {activeTitleLabel} 시점 배당 순위 & 당시 실제 기록
+            </span>
+            {prevTitleLabel && (
+              <span className="text-slate-500 whitespace-nowrap">
+                등락 기준: {prevTitleLabel} → {activeTitleLabel}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            {activeCardItems.map((item, rankIdx) => {
+              const up = !item.isEliminated && item.deltaProb > 0.05;
+              const down = !item.isEliminated && item.deltaProb < -0.05;
+              const oddsDeltaVisible =
+                !item.isEliminated && Math.abs(item.deltaOdds) >= 0.05;
+              return (
+                <div
+                  key={`${activeSnap.round}-${item.id}`}
+                  className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 min-w-0 overflow-hidden ${
+                    item.isUser
+                      ? isUclMode
+                        ? 'border-sky-400/50 bg-sky-500/[0.10]'
+                        : 'border-emerald-400/45 bg-emerald-500/[0.08]'
+                      : item.isEliminated
+                        ? 'border-line bg-panel/60 opacity-75'
+                        : 'border-line bg-panel'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: item.isEliminated ? '#64748b' : item.color }}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                          {rankIdx + 1}.
+                        </span>
+                        <span className="text-[11px] font-extrabold text-white truncate">
+                          {item.label}
+                        </span>
+                        {item.isUser && (
+                          <span
+                            className={`rounded px-1 py-px text-[8.5px] font-black shrink-0 whitespace-nowrap ${
+                              isUclMode
+                                ? 'bg-sky-500/20 text-sky-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            MY
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[9.5px] text-slate-400 truncate">
+                        {item.recordText}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">
-                    {formatOddsPct(point.probPct)}
-                    {Math.abs(deltaProb) >= 0.1
-                      ? ` (${deltaProb > 0 ? `+${formatDecimal1(deltaProb)}` : formatDecimal1(deltaProb)}%)`
-                      : ''}
+
+                  <div className="text-right shrink-0">
+                    {item.isEliminated ? (
+                      <>
+                        <div className="inline-flex items-center justify-end">
+                          <span className="rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
+                            탈락
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                          0.0%
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-end gap-1">
+                          <span className="font-display text-xs font-black text-white whitespace-nowrap">
+                            {formatOddsMultiplier(item.odds)}
+                          </span>
+                          {up ? (
+                            <span className="inline-flex items-center text-[9.5px] font-black text-emerald-300 whitespace-nowrap">
+                              <TrendingUp className="w-2.5 h-2.5 mr-0.5" />▲
+                            </span>
+                          ) : down ? (
+                            <span className="inline-flex items-center text-[9.5px] font-black text-rose-300 whitespace-nowrap">
+                              <TrendingDown className="w-2.5 h-2.5 mr-0.5" />▼
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">
+                          {formatOddsPct(item.probPct)}
+                          {Math.abs(item.deltaProb) >= 0.1
+                            ? ` (${item.deltaProb > 0 ? `+${formatDecimal1(item.deltaProb)}` : formatDecimal1(item.deltaProb)}%)`
+                            : oddsDeltaVisible
+                              ? ` (${item.deltaOdds > 0 ? `+${formatDecimal2(item.deltaOdds)}` : formatDecimal2(item.deltaOdds)})`
+                              : ''}
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {/* Footer Note */}
       <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500 tabular-nums">
         <span>
-          전체 {totalRounds}R 시즌 중 {currentRound}R 완료 기준 실시간 산출
+          {footerContextText ??
+            (isUclMode
+              ? `챔피언스리그 ${activeSnaps.length}개 시점 스냅샷 누적 · 라운드 클릭 시 당시 기록 복기`
+              : `전체 ${totalRounds}R 시즌 중 ${currentRound}R 완료 기준 실시간 산출`)}
         </span>
-        <span className="whitespace-nowrap">
-          좌/우 스와이프 · 화살표 키로 탭 전환
-        </span>
+        {!disableKeyAndSwipe && (
+          <span className="whitespace-nowrap">
+            좌/우 스와이프 · 화살표 키로 탭 전환
+          </span>
+        )}
       </div>
     </div>
   );
@@ -582,6 +985,10 @@ export interface LiveOddsModalProps {
   currentRound: number;
   userClubName: string;
   leagueName?: string;
+  mode?: OddsGraphMode;
+  defaultCategory?: OddsCategoryTab;
+  title?: string;
+  subtitle?: string;
   onClose: () => void;
 }
 
@@ -592,10 +999,27 @@ export function LiveOddsModal({
   currentRound,
   userClubName,
   leagueName,
+  mode = 'league',
+  defaultCategory = 'title',
+  title,
+  subtitle,
   onClose,
 }: LiveOddsModalProps) {
   useBodyScrollLock(true);
   useModalEscape(onClose, true);
+
+  const isUcl = mode === 'ucl';
+  const modalTitle =
+    title ?? (isUcl ? '실시간 UCL · 발롱도르 배당 트래커' : '실시간 리그 배당 트래커');
+  const modalSubtitle =
+    subtitle ??
+    (isUcl
+      ? `${leagueName ? `${leagueName} · ` : ''}챔피언스리그 우승 & 시즌 통합 발롱도르 실시간 배당`
+      : `${leagueName ? `${leagueName} · ` : ''}${
+          currentRound === 0
+            ? '시즌 개막 전(0R) 배당률'
+            : `${currentRound}R / ${totalRounds}R 실시간 우승 · MVP 배당`
+        }`);
 
   return (
     <div
@@ -607,17 +1031,17 @@ export function LiveOddsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden break-keep">
-        <div className="modal-header sm:px-5">
+      <div className="modal-panel flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden break-keep">
+        <div className="modal-header sm:px-5 shrink-0">
           <div className="min-w-0">
-            <h2 id="live-odds-modal-title" className="modal-title truncate">
-              실시간 리그 배당 트래커
+            <h2
+              id="live-odds-modal-title"
+              className={`modal-title truncate ${isUcl ? 'modal-title--sky' : ''}`}
+            >
+              {modalTitle}
             </h2>
             <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 truncate tabular-nums">
-              {leagueName ? `${leagueName} · ` : ''}
-              {currentRound === 0
-                ? '시즌 개막 전(0R) 배당률'
-                : `${currentRound}R / ${totalRounds}R 실시간 우승 · MVP 배당`}
+              {modalSubtitle}
             </p>
           </div>
           <button
@@ -630,18 +1054,20 @@ export function LiveOddsModal({
           </button>
         </div>
 
-        <div className="modal-scroll flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5">
           <LiveOddsGraphPanel
             titleHistory={titleHistory}
             mvpHistory={mvpHistory}
             totalRounds={totalRounds}
             currentRound={currentRound}
             userClubName={userClubName}
+            mode={mode}
+            defaultCategory={defaultCategory}
             isModal
           />
         </div>
 
-        <div className="modal-footer justify-end">
+        <div className="modal-footer justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}

@@ -1561,6 +1561,10 @@ export function simulateUclToCompletion(params: {
   ownedIds?: Set<string>;
   humanClubIds?: Set<string>;
   rng?: () => number;
+  onStepComplete?: (
+    ucl: UclTournamentState,
+    uclPlayerStats: Record<string, PlayerSeasonStats>,
+  ) => void;
 }): {
   ucl: UclTournamentState;
   uclPlayerStats: Record<string, PlayerSeasonStats>;
@@ -1595,6 +1599,7 @@ export function simulateUclToCompletion(params: {
       curUcl = res.ucl;
       curStats = res.uclPlayerStats;
       if (res.userResult) newUserMatches.push(res.userResult);
+      params.onStepComplete?.(curUcl, curStats);
     } else {
       const res = advanceUclKnockoutLeg({
         ucl: curUcl,
@@ -1610,6 +1615,7 @@ export function simulateUclToCompletion(params: {
       curUcl = res.ucl;
       curStats = res.uclPlayerStats;
       if (res.userResult) newUserMatches.push(res.userResult);
+      params.onStepComplete?.(curUcl, curStats);
     }
   }
 
@@ -1644,6 +1650,10 @@ export function simulateUclLeaguePhaseToEnd(params: {
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
   rng?: () => number;
+  onStepComplete?: (
+    ucl: UclTournamentState,
+    uclPlayerStats: Record<string, PlayerSeasonStats>,
+  ) => void;
 }): {
   ucl: UclTournamentState;
   uclPlayerStats: Record<string, PlayerSeasonStats>;
@@ -1677,6 +1687,7 @@ export function simulateUclLeaguePhaseToEnd(params: {
     if (res.userResult) {
       newUserMatches.push(res.userResult);
     }
+    params.onStepComplete?.(curUcl, curStats);
   }
 
   const finalRank =
@@ -1714,6 +1725,10 @@ export function advanceUclPlayoffToCompletion(params: {
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
   rng?: () => number;
+  onStepComplete?: (
+    ucl: UclTournamentState,
+    uclPlayerStats: Record<string, PlayerSeasonStats>,
+  ) => void;
 }): {
   ucl: UclTournamentState;
   uclPlayerStats: Record<string, PlayerSeasonStats>;
@@ -1735,6 +1750,7 @@ export function advanceUclPlayoffToCompletion(params: {
     });
     curUcl = res.ucl;
     curStats = res.uclPlayerStats;
+    params.onStepComplete?.(curUcl, curStats);
   }
   return { ucl: curUcl, uclPlayerStats: curStats };
 }

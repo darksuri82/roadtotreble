@@ -5,6 +5,27 @@
 
 ---
 
+## v12.6.0 — 실전 플레이 피드백 패치 B: 실시간 배당 과거 시점 기록 타임머신 · 리그 결산 배당 그래프 · UCL 우승 & 발롱도르 예측 배당 · 전반기 중간결산 4탭 브로드캐스트 스페셜 리뉴얼
+
+> 패치 A 및 1~3단계 코어 로직 · `rosterIntegrity.ts` · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존(UCL/발롱도르 배당 엔진과 타임머신 그래프는 4단계 멀티리그 재사용 가능한 순수/범용 인터페이스로 설계). 신규 필드(`wins`/`draws`/`losses`/`played`/`goalDiff`/`matches`/`teamRank`/`uclTitleOddsHistory`/`ballonDorOddsHistory`) 미보유 구버전 세이브 100% 하위 호환. 롤백 태그 `stable-before-feedback-patch-b` 생성 및 원격 푸시 완료.
+
+- **1. 실시간 배당 그래프: 라운드 클릭 시 과거 시점 실제 기록 타임머신 (`oddsEngine.ts`, `LiveOddsGraphPanel.tsx`, `types/game.ts`, `GameContext.tsx`)**:
+  - 우승 배당 스냅샷(`titleOddsHistory[r]`)에 당시 `rank`·`played`·`wins`·`draws`·`losses`·`points`·`goalDiff`·`clubOvr`(0R: `개막 전 예상 · OVR XX`)를, MVP 배당 스냅샷(`mvpOddsHistory[r]`)에 당시 `matches`·`goals`·`assists`·`avgRating`·`momCount`·`cleanSheets`·`teamRank`를 함께 영구 보존.
+  - 그래프 포인트 클릭·하단 타임라인 슬라이더·마일스톤 칩으로 특정 라운드(예: 16R)를 고정 선택하면 상단 `16R 시점 스냅샷 (최신 30R로 돌아가기)` 배지와 함께 아래 배당 순위 카드 전체가 정확히 그 시점의 배당률·확률·당시 기록·직전 라운드(`15R → 16R`) 대비 등락으로 전환.
+  - 일반 세이브 압축(`compactGameStateForStorage`)에서 전체 라운드 스냅샷을 유지하고, 구버전 세이브는 안전 폴백 포맷터로 무크래시 표시.
+- **2. 리그 최종 결산(`SeasonSummary.tsx`)에 시즌 전체 배당 추이 그래프 탑재**:
+  - `SeasonSummary`에 **`[배당 추이]`** 탭을 신설해 `0R 개막 → 38R(34R) 최종전`까지 한 시즌 전체의 리그 우승 배당·리그 MVP 배당 추이를 개막 대비 배당 변화 배너와 함께 복기(38R/34R X축 눈금 자동 최적화).
+  - UCL 완료 시 같은 `[배당 추이]` 탭에서 UCL 우승 & 발롱도르 예측 배당 추이도 함께 복기하며, 발롱도르 TOP 5 카드에서 원클릭 이동 지원.
+- **3. 챔스(UCL) 실시간 [UCL 우승 배당] & [발롱도르 예측 배당] 구현 (`oddsEngine.ts`, `uclEngine.ts`, `UclDashboard.tsx`, `GameContext.tsx`)**:
+  - `computeUclTitleOddsSnapshot`: UCL 개막 전 → 리그 페이즈(MD1~MD8) → 플레이오프 → 16강·8강·4강·결승·우승확정까지 매 스텝(2D·중계·스킵·패스트심 전 경로 `onStepComplete` 훅 포함) 누적, 탈락 팀 확률 `0%`·`탈락` 표기 및 `NaN`/`Infinity`/`0배` 0건 보장.
+  - `computeBallonDorOddsSnapshot`: 정규 리그 + 국내 컵 + UCL 통합 출전·득점·도움·평점·MOM + 트로피/UCL 생존 가중치 기반 TOP 5 + 우리 팀 에이스 예측 배당 및 통합 기록(`시즌 N경기 · G골 A도움 · UCL 4강`) 누적.
+  - `UclDashboard` 상단 `[UCL · 발롱도르 배당]` 버튼(실시간 배당률 뱃지 포함) 및 UCL 완료 화면에 `LiveOddsModal(mode="ucl")` 연동.
+- **4. 전반기 중간결산(`MidSeasonReviewModal.tsx`) 4탭 브로드캐스트 스페셜 풀 리뉴얼 (`midSeasonAnalytics.ts` 신설, `MidSeasonReviewModal.tsx`)**:
+  - `useTabSwipeAndKeys` 모바일 스와이프·PC `←/→` 화살표 지원 4탭 개편: ① **총평·팀 리포트**(S~D 등급·구단주 기대치·홈/원정·최근 5경기·연승/무패/클린시트·팀 내 4관왕 미니 어워드 + `PixelYouthPortraitSvg`), ② **배당 타임라인**(개막 대비 변화 배너 + 풀사이즈 타임머신 그래프), ③ **리그 판도·화제**(우승/TOP 4/강등권 요약·개인 타이틀 레이스 TOP 3·전반기 화제 스토리 3선: 최대 이변 팀/부진 빅클럽/최고의 명승부), ④ **겨울 시장 프리뷰**(예산·수익·FFP·포지션 전력 진단·바겐세일/거액 오퍼/FA 라커룸 불화 떡밥 브리핑).
+- **5. 검증**: `src/__tests__/oddsSnapshotAndUclBallonDor.test.ts`(3 cases: 30R 중 16R 과거 기록 보존 · UCL/발롱도르 전 단계 누적 & 탈락 0% · 18/20팀 전반기 중간결산 분석) 신설 + 전체 Vitest 스위트 · `npm run lint` · `npm run build` 0 errors.
+
+---
+
 ## v12.5.0 — 실전 플레이 피드백 패치 A: 피치 프리뷰 3대 교정 · 당해 시장 되팔이 차단 · [스쿼드·전술] 탭 & 오프시즌 매각 개방 · 성골 유스 실전 성장/감독궁합/멀티포지션 · 빅클럽 불화 FA
 
 > 기존 `rosterIntegrity.ts` 전역 중복 0% · 방출→FA 파이프라인 · 부동소수점 포맷터 · 멀티리그(`src/components/multiplayer/**`) 무변경을 100% 보존했습니다. 신규 필드(`acquiredInCurrentWindowIds`, `faDramaShockHints`, `youthMatchExp`, `youthMatchGrowthEvents`) 미보유 구버전 세이브 하위 호환 완료. 롤백 태그 `stable-before-feedback-patch-a` 생성 및 원격 푸시 완료.

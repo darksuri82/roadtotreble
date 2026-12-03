@@ -1,4 +1,4 @@
-import { CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
+import { CheckCircle2, RotateCcw, TrendingUp, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { FORMATIONS } from '../../data/formations';
@@ -24,6 +24,11 @@ import {
 } from '../../engine/legacyEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { generateSeasonEndNewsFeed } from '../../engine/newsEngine';
+import {
+  ensureSeasonOddsHistories,
+  ensureUclOddsHistories,
+  getUclOddsStepInfo,
+} from '../../engine/oddsEngine';
 import { buildFiveLeagueUclQualifiers } from '../../engine/otherLeaguesEngine';
 import { formatMainPositions } from '../../engine/positionEngine';
 import {
@@ -61,6 +66,12 @@ import {
   generateRelegationBuyoutPool,
 } from '../../engine/offseasonEngine';
 import {
+  formatDecimal1,
+  formatOddsMultiplier,
+  formatOddsPct,
+  round1,
+} from '../../utils/numberFormat';
+import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
   resolveClubRoster,
@@ -70,6 +81,7 @@ import { ClubSquadModal } from '../common/ClubSquadModal';
 import { ClubTag } from '../common/ClubTag';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
+import { LiveOddsGraphPanel } from '../common/LiveOddsGraphPanel';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import { NewsFeedPanel } from '../common/NewsFeedModal';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -114,6 +126,7 @@ type SummaryMainTab =
   | 'league'
   | 'cup'
   | 'ucl'
+  | 'odds'
   | 'news'
   | 'history';
 type AwardRankTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
@@ -268,12 +281,13 @@ export function SeasonSummary() {
     resetGame,
   } = useGame();
   const [mainTab, setMainTab] = useState<SummaryMainTab>('overview');
+  const [oddsDefaultUclCategory, setOddsDefaultUclCategory] = useState<'title' | 'mvp'>('title');
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const summaryTabs = useMemo<readonly SummaryMainTab[]>(
     () =>
       state.storyMode
-        ? ['overview', 'my_team', 'league', 'cup', 'ucl', 'history']
-        : ['overview', 'my_team', 'league', 'cup', 'ucl', 'news', 'history'],
+        ? ['overview', 'my_team', 'league', 'cup', 'ucl', 'odds', 'history']
+        : ['overview', 'my_team', 'league', 'cup', 'ucl', 'odds', 'news', 'history'],
     [state.storyMode],
   );
   const [rankTab, setRankTab] = useState<AwardRankTab>('goals');
@@ -713,6 +727,26 @@ export function SeasonSummary() {
     combinedStatsMap,
     thisSeasonAwakenedIds,
   ]);
+
+  const leagueOddsHistories = useMemo(() => {
+    if (!season) return { titleOddsHistory: [], mvpOddsHistory: [] };
+    return ensureSeasonOddsHistories({
+      season,
+      userStarters: state.starters,
+      userBench: state.bench,
+      userTeamOvrOverride: ratings.ovr,
+    });
+  }, [season, state.starters, state.bench, ratings.ovr]);
+
+  const uclOddsHistories = useMemo(() => {
+    if (!season?.ucl) return { uclTitleOddsHistory: [], ballonDorOddsHistory: [] };
+    return ensureUclOddsHistories({
+      season,
+      userStarters: state.starters,
+      userBench: state.bench,
+      userTeamOvrOverride: ratings.ovr,
+    });
+  }, [season, state.starters, state.bench, ratings.ovr]);
 
   if (!season || !combinedTeamAnalytics || !leagueTeamAnalytics) return null;
 
@@ -1507,10 +1541,10 @@ export function SeasonSummary() {
         </section>
       )}
 
-      {/* 7-Tab Full Competition Records & News Bar (6-Tab in Story Mode without Dynasty News) */}
+      {/* 8-Tab Full Competition Records, Odds Timeline & News Bar (7-Tab in Story Mode) */}
       <div
-        className={`grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel p-1 sm:grid-cols-3 ${
-          isStoryMode ? 'lg:grid-cols-6' : 'sm:grid-cols-4 lg:grid-cols-7'
+        className={`grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel p-1 sm:grid-cols-4 ${
+          isStoryMode ? 'lg:grid-cols-7' : 'lg:grid-cols-8'
         }`}
       >
         {(
@@ -1520,6 +1554,7 @@ export function SeasonSummary() {
             ['league', '리그 기록'],
             ['cup', season.cup?.meta.koreanName ?? '자국 컵'],
             ['ucl', '챔피언스리그'],
+            ['odds', '배당 추이'],
             ...(!isStoryMode
               ? ([['news', '뉴스 · 여론']] as [SummaryMainTab, string][])
               : []),
@@ -1541,6 +1576,103 @@ export function SeasonSummary() {
           </button>
         ))}
       </div>
+
+      {/* TAB: FULL SEASON ODDS TIMELINE (0R -> 38R/34R League + UCL & Ballon d'Or) */}
+      {mainTab === 'odds' && (() => {
+        const leagueTitleHist = leagueOddsHistories.titleOddsHistory;
+        const firstUserEntry = leagueTitleHist[0]?.entries.find((e) => e.isUser);
+        const lastUserEntry =
+          leagueTitleHist[leagueTitleHist.length - 1]?.entries.find((e) => e.isUser);
+        const probShift =
+          firstUserEntry && lastUserEntry
+            ? round1(lastUserEntry.probabilityPct - firstUserEntry.probabilityPct)
+            : null;
+        const hasUclOdds =
+          Boolean(season.ucl) &&
+          (uclOddsHistories.uclTitleOddsHistory.length > 0 ||
+            uclOddsHistories.ballonDorOddsHistory.length > 0);
+        const uclStep = season.ucl ? getUclOddsStepInfo(season.ucl) : null;
+
+        return (
+          <div className="space-y-5">
+            {/* 1. Regular League Full-Season Odds Timeline */}
+            <section className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="hud-title text-sm sm:text-base">
+                    정규 리그 시즌 전체 배당 추이 (0R 개막 → {season.totalRounds}R 최종전)
+                  </h3>
+                  <p className="mt-1 break-keep text-xs text-slate-400">
+                    그래프의 원하는 라운드를 클릭하거나 슬라이더를 움직이면 그 시점의 정확한 순위·승무패·득실·개인 기록을 타임머신처럼 복기할 수 있습니다.
+                  </p>
+                </div>
+                {firstUserEntry && lastUserEntry && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/[0.08] px-3 py-1.5 text-[11px] font-bold tabular-nums">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span className="text-slate-300">개막</span>
+                    <span className="text-white">
+                      {formatOddsMultiplier(firstUserEntry.decimalOdds)}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                    <span className="text-slate-300">최종</span>
+                    <span className="text-emerald-300">
+                      {formatOddsMultiplier(lastUserEntry.decimalOdds)} (
+                      {formatOddsPct(lastUserEntry.probabilityPct)})
+                    </span>
+                    {probShift !== null && Math.abs(probShift) >= 0.1 && (
+                      <span
+                        className={`text-[10px] font-black whitespace-nowrap ${
+                          probShift > 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {probShift > 0
+                          ? `▲ +${formatDecimal1(probShift)}%p`
+                          : `▼ ${formatDecimal1(probShift)}%p`}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <LiveOddsGraphPanel
+                titleHistory={leagueOddsHistories.titleOddsHistory}
+                mvpHistory={leagueOddsHistories.mvpOddsHistory}
+                totalRounds={season.totalRounds}
+                currentRound={season.currentRound}
+                userClubName={state.userClub.name}
+                disableKeyAndSwipe
+                footerContextText={`${league.koreanName} 0R 개막 ~ ${season.totalRounds}R 최종전 전체 라운드 스냅샷 복기`}
+              />
+            </section>
+
+            {/* 2. UCL Title & Ballon d'Or Predictive Odds Timeline */}
+            {hasUclOdds && uclStep && (
+              <section className="rounded-lg border border-sky-500/30 bg-panel p-4 sm:p-5 space-y-4">
+                <div className="min-w-0">
+                  <h3 className="hud-title hud-title--sky text-sm sm:text-base">
+                    UEFA 챔피언스리그 우승 &amp; 발롱도르 예측 배당 추이
+                  </h3>
+                  <p className="mt-1 break-keep text-xs text-slate-400">
+                    챔피언스리그 개막부터 리그 페이즈·토너먼트·결승까지 우승 배당과 시즌 통합 발롱도르 판도 변화를 라운드별로 복기할 수 있습니다.
+                  </p>
+                </div>
+
+                <LiveOddsGraphPanel
+                  key={`summary-ucl-odds-${oddsDefaultUclCategory}`}
+                  mode="ucl"
+                  defaultCategory={oddsDefaultUclCategory}
+                  titleHistory={uclOddsHistories.uclTitleOddsHistory}
+                  mvpHistory={uclOddsHistories.ballonDorOddsHistory}
+                  totalRounds={uclStep.maxSteps}
+                  currentRound={uclStep.step}
+                  userClubName={state.userClub.name}
+                  disableKeyAndSwipe
+                />
+              </section>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB: SEASON-END NEWS & FAN COMMUNITY (Solo/Dynasty only) */}
       {!isStoryMode && mainTab === 'news' && (
@@ -1898,9 +2030,24 @@ export function SeasonSummary() {
                     <span className="hud-title hud-title--gold">
                       🏆 발롱도르 최종 후보 TOP 5
                     </span>
-                    <span className="text-[11px] text-slate-500">
-                      선수 이름 클릭 시 세부 스탯
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {uclOddsHistories.ballonDorOddsHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOddsDefaultUclCategory('mvp');
+                            setMainTab('odds');
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          <TrendingUp className="w-3 h-3 shrink-0" />
+                          발롱도르 배당 추이 →
+                        </button>
+                      )}
+                      <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                        이름 클릭 시 세부 스탯
+                      </span>
+                    </div>
                   </div>
 
                   <div className="space-y-1.5">

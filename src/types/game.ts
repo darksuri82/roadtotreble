@@ -847,6 +847,10 @@ export interface SeasonState {
   titleOddsHistory?: TitleOddsSnapshot[];
   /** v12.4.0: Round-by-round League MVP Odds history (0R..totalRounds) */
   mvpOddsHistory?: MvpOddsSnapshot[];
+  /** v12.6.0: Stage-by-stage UCL Title Odds history (opening -> MD1..MD8 -> KO -> final) */
+  uclTitleOddsHistory?: TitleOddsSnapshot[];
+  /** v12.6.0: Stage-by-stage Ballon d'Or Predictive Odds history across UCL stages */
+  ballonDorOddsHistory?: MvpOddsSnapshot[];
   /** v12.4.0: Pre-seeded upcoming transfer market bargain & big-club mega offer hints (100% synced with market listings) */
   upcomingTransferHints?: UpcomingTransferHintState | null;
   /** v12.4.0: Season opening 3-tab briefing modal pending flag (auto-shown once at 0R) */
@@ -881,6 +885,17 @@ export interface TitleOddsEntry {
   isUser: boolean;
   rank: number;
   points: number;
+  /** v12.6.0: Exact snapshot record at this round (optional for legacy save compatibility) */
+  played?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  goalDiff?: number;
+  clubOvr?: number;
+  /** v12.6.0: UCL elimination indicator (probabilityPct = 0 when eliminated) */
+  isEliminated?: boolean;
+  /** v12.6.0: Contextual stage/record summary (e.g. 'MD5 · 4승 1무 0패 · 2위', '8강 진출') */
+  stageLabel?: string;
   probabilityPct: number;
   decimalOdds: number;
   deltaProbPct: number;
@@ -889,6 +904,8 @@ export interface TitleOddsEntry {
 
 export interface TitleOddsSnapshot {
   round: number;
+  /** Optional stage/round display label (e.g. '개막', '16R', 'MD5', '8강', '결승') */
+  label?: string;
   entries: TitleOddsEntry[];
 }
 
@@ -901,10 +918,17 @@ export interface MvpOddsEntry {
   teamPrimaryColor: string;
   position: Position;
   isUserPlayer: boolean;
+  /** v12.6.0: Exact snapshot stats at this round (optional for legacy save compatibility) */
+  matches?: number;
   avgRating: number;
   goals: number;
   assists: number;
   momCount: number;
+  cleanSheets?: number;
+  teamRank?: number;
+  ovr?: number;
+  /** v12.6.0: Contextual summary (e.g. Ballon d'Or '시즌 44경기 · 31골 12도움 · UCL 4강') */
+  stageLabel?: string;
   probabilityPct: number;
   decimalOdds: number;
   deltaProbPct: number;
@@ -913,6 +937,8 @@ export interface MvpOddsEntry {
 
 export interface MvpOddsSnapshot {
   round: number;
+  /** Optional stage/round display label (e.g. '개막', '16R', 'MD5', '8강', '결승') */
+  label?: string;
   entries: MvpOddsEntry[];
 }
 

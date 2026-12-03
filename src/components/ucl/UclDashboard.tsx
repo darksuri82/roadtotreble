@@ -7,6 +7,7 @@ import {
   Newspaper,
   Play,
   Radio,
+  TrendingUp,
   Trophy,
   Tv,
   UserCheck,
@@ -32,6 +33,10 @@ import {
 } from '../../engine/conditionEngine';
 import { didUserWinCup } from '../../engine/cupEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import {
+  ensureUclOddsHistories,
+  getUclOddsStepInfo,
+} from '../../engine/oddsEngine';
 import { formatMainPositions } from '../../engine/positionEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
@@ -56,7 +61,7 @@ import type {
   UclKnockoutTie,
   UclPhaseStage,
 } from '../../types/ucl';
-import { formatDecimal1 } from '../../utils/numberFormat';
+import { formatDecimal1, formatOddsMultiplier } from '../../utils/numberFormat';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -70,6 +75,7 @@ import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
+import { LiveOddsModal } from '../common/LiveOddsGraphPanel';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
@@ -204,6 +210,7 @@ export function UclDashboard() {
   const [tab, setTab] = useState<UclTab>('match');
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
+  const [uclOddsOpen, setUclOddsOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
@@ -269,6 +276,7 @@ export function UclDashboard() {
       activeBlockingModal === null &&
       !newsModalOpen &&
       !alwaysFaOpen &&
+      !uclOddsOpen &&
       !trophyCabinetOpen &&
       !inspected &&
       !inspectedMatch &&
@@ -741,6 +749,18 @@ export function UclDashboard() {
     };
   }, [season]);
 
+  const uclOddsHistories = useMemo(() => {
+    if (!season || !ucl) {
+      return { uclTitleOddsHistory: [], ballonDorOddsHistory: [] };
+    }
+    return ensureUclOddsHistories({
+      season,
+      userStarters: state.starters,
+      userBench: state.bench,
+      userTeamOvrOverride: ratings.ovr,
+    });
+  }, [season, ucl, state.starters, state.bench, ratings.ovr]);
+
   if (!season || !ucl) return null;
 
   const userUclRank = getUserRank(ucl.standings, USER_CLUB_ID);
@@ -1120,70 +1140,103 @@ export function UclDashboard() {
                 ))}
               </div>
 
-              <div
-                className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-3' : 'grid-cols-2'
-                }`}
-              >
-                {showNewsTab && (
-                  <button
-                    id="ucl-news-feed-btn"
-                    type="button"
-                    onClick={() => setNewsModalOpen(true)}
-                    title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
-                      unreadNewsCount > 0
-                        ? 'border-sky-400/60 bg-sky-500/12 text-sky-100 hover:bg-sky-500/18'
-                        : 'border-sky-500/30 text-sky-200 hover:bg-sky-500/10 hover:text-sky-100'
+              {(() => {
+                const latestUclOddsSnap =
+                  uclOddsHistories.uclTitleOddsHistory[
+                    uclOddsHistories.uclTitleOddsHistory.length - 1
+                  ];
+                const myUclOddsEntry = latestUclOddsSnap?.entries.find((e) => e.isUser);
+                return (
+                  <div
+                    className={`grid gap-1.5 ${
+                      showNewsTab ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
                     }`}
                   >
-                    <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                    <span className="truncate">뉴스 · 커뮤</span>
-                    {unreadNewsCount > 0 && (
-                      <span className="inline-flex items-center rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-px font-mono text-[9.5px] font-bold text-rose-200 leading-tight shrink-0">
-                        N{unreadNewsCount}
-                      </span>
+                    {showNewsTab && (
+                      <button
+                        id="ucl-news-feed-btn"
+                        type="button"
+                        onClick={() => setNewsModalOpen(true)}
+                        title="주요 톱 뉴스 · 스포일러 · 해축 커뮤 반응 보기"
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                          unreadNewsCount > 0
+                            ? 'border-sky-400/60 bg-sky-500/12 text-sky-100 hover:bg-sky-500/18'
+                            : 'border-sky-500/30 text-sky-200 hover:bg-sky-500/10 hover:text-sky-100'
+                        }`}
+                      >
+                        <Newspaper className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                        <span className="truncate">뉴스 · 커뮤</span>
+                        {unreadNewsCount > 0 && (
+                          <span className="inline-flex items-center rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-px font-mono text-[9.5px] font-bold text-rose-200 leading-tight shrink-0">
+                            N{unreadNewsCount}
+                          </span>
+                        )}
+                      </button>
                     )}
-                  </button>
-                )}
 
-                <button
-                  id="ucl-always-fa-btn"
-                  type="button"
-                  onClick={() => setAlwaysFaOpen(true)}
-                  title="상시 자유계약(FA) 시장 열기 (시즌 남은 FA 한도 공유 · 방출 선수 즉시 노출)"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-2 text-[11.5px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
-                >
-                  <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span className="truncate">FA 영입</span>
-                  <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[10px] font-black text-emerald-200 leading-tight shrink-0">
-                    {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
-                  </span>
-                </button>
+                    <button
+                      id="ucl-live-odds-btn"
+                      type="button"
+                      onClick={() => setUclOddsOpen(true)}
+                      title="실시간 UCL 우승 배당 & 발롱도르 예측 배당 추이 보기"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-400/45 bg-sky-500/[0.10] px-2.5 py-2 text-[11.5px] sm:text-xs font-bold text-sky-100 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-sky-500/20"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                      <span className="truncate">UCL · 발롱도르 배당</span>
+                      {myUclOddsEntry && (
+                        <span
+                          className={`rounded border px-1 py-px font-mono text-[9.5px] font-bold leading-tight shrink-0 ${
+                            myUclOddsEntry.isEliminated
+                              ? 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                              : 'border-sky-300/45 bg-sky-400/15 text-sky-200'
+                          }`}
+                        >
+                          {myUclOddsEntry.isEliminated
+                            ? '탈락'
+                            : formatOddsMultiplier(myUclOddsEntry.decimalOdds)}
+                        </span>
+                      )}
+                    </button>
 
-                <button
-                  id="ucl-trophy-cabinet-btn"
-                  type="button"
-                  onClick={handleOpenTrophyCabinet}
-                  title="구단 픽셀 트로피 보관함 열기"
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums ${
-                    hasNewTrophies
-                      ? 'border-amber-300/80 bg-amber-500/20 text-amber-100 hover:bg-amber-500/25'
-                      : 'border-amber-400/60 bg-amber-500/12 text-amber-100 hover:bg-amber-500/18'
-                  }`}
-                >
-                  <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="truncate">트로피함</span>
-                  <span className="rounded border border-amber-300/50 bg-amber-400/15 px-1.5 py-px font-mono text-[10px] font-bold text-amber-200 leading-tight shrink-0">
-                    {liveTrophyItems.length}
-                  </span>
-                  {hasNewTrophies && (
-                    <span className="rounded bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0">
-                      NEW
-                    </span>
-                  )}
-                </button>
-              </div>
+                    <button
+                      id="ucl-always-fa-btn"
+                      type="button"
+                      onClick={() => setAlwaysFaOpen(true)}
+                      title="상시 자유계약(FA) 시장 열기 (시즌 남은 FA 한도 공유 · 방출 선수 즉시 노출)"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-2 text-[11.5px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span className="truncate">FA 영입</span>
+                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[10px] font-black text-emerald-200 leading-tight shrink-0">
+                        {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                      </span>
+                    </button>
+
+                    <button
+                      id="ucl-trophy-cabinet-btn"
+                      type="button"
+                      onClick={handleOpenTrophyCabinet}
+                      title="구단 픽셀 트로피 보관함 열기"
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums ${
+                        hasNewTrophies
+                          ? 'border-amber-300/80 bg-amber-500/20 text-amber-100 hover:bg-amber-500/25'
+                          : 'border-amber-400/60 bg-amber-500/12 text-amber-100 hover:bg-amber-500/18'
+                      }`}
+                    >
+                      <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span className="truncate">트로피함</span>
+                      <span className="rounded border border-amber-300/50 bg-amber-400/15 px-1.5 py-px font-mono text-[10px] font-bold text-amber-200 leading-tight shrink-0">
+                        {liveTrophyItems.length}
+                      </span>
+                      {hasNewTrophies && (
+                        <span className="rounded bg-amber-400 px-1.5 py-px text-[9px] font-black text-slate-950 leading-tight shrink-0">
+                          NEW
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -2146,13 +2199,23 @@ export function UclDashboard() {
                       ` (리그 페이즈 ${ucl.userLeaguePhaseRank}위)`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={finishUclToSummary}
-                  className="inline-flex max-w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 sm:px-6 py-3 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-300 transition-colors duration-150 cursor-pointer break-keep"
-                >
-                  시즌 최종 결산 · 발롱도르 &amp; 명예의 전당 확인 →
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUclOddsOpen(true)}
+                    className="btn-ghost border-sky-400/45 px-4 py-2.5 text-xs text-sky-200 hover:bg-sky-500/12 whitespace-nowrap"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    UCL · 발롱도르 배당 추이 복기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finishUclToSummary}
+                    className="inline-flex max-w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 sm:px-6 py-3 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-300 transition-colors duration-150 cursor-pointer break-keep"
+                  >
+                    시즌 최종 결산 · 발롱도르 &amp; 명예의 전당 확인 →
+                  </button>
+                </div>
               </div>
             ) : isUserNextMatch && nextHome && nextAway ? (
               (() => {
@@ -3196,6 +3259,23 @@ export function UclDashboard() {
           editLocked={Boolean(autoPopupMode)}
         />
       )}
+
+      {uclOddsOpen && (() => {
+        const uclStep = getUclOddsStepInfo(ucl);
+        return (
+          <LiveOddsModal
+            mode="ucl"
+            titleHistory={uclOddsHistories.uclTitleOddsHistory}
+            mvpHistory={uclOddsHistories.ballonDorOddsHistory}
+            totalRounds={uclStep.maxSteps}
+            currentRound={uclStep.step}
+            userClubName={state.userClub.name}
+            leagueName={ucl.seasonLabel ?? 'UEFA 챔피언스리그'}
+            subtitle={`${ucl.seasonLabel ?? 'UEFA 챔피언스리그'} · 현재 ${uclStep.label} 기준 우승 & 발롱도르 실시간 배당`}
+            onClose={() => setUclOddsOpen(false)}
+          />
+        );
+      })()}
 
       <TrophyCabinetModal
         open={trophyCabinetOpen}

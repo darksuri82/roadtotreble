@@ -214,7 +214,11 @@ import {
   createInitialNewsFeedState,
   generateRoundNewsFeed,
 } from '../engine/newsEngine';
-import { appendSeasonOddsSnapshots } from '../engine/oddsEngine';
+import {
+  appendSeasonOddsSnapshots,
+  appendUclAndBallonDorOddsSnapshots,
+  getUclOddsStepInfo,
+} from '../engine/oddsEngine';
 import { ensureUpcomingTransferHints } from '../engine/transferHintEngine';
 import {
   getRivalBetrayalNewsKey,
@@ -9054,6 +9058,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.departedPlayerIds,
       );
 
+      let lpUclOddsHist = state.season.uclTitleOddsHistory ?? [];
+      let lpBallonOddsHist = state.season.ballonDorOddsHistory ?? [];
+      if (lpUclOddsHist.length === 0 || lpBallonOddsHist.length === 0) {
+        const initOdds = appendUclAndBallonDorOddsSnapshots({
+          season: state.season,
+          uclOverride: syncedUcl,
+          uclPlayerStatsOverride: state.season.uclPlayerStats,
+          prevUclHistory: lpUclOddsHist,
+          prevBallonHistory: lpBallonOddsHist,
+          userStarters: state.starters,
+          userBench: state.bench,
+          userTeamOvrOverride: ratings.ovr,
+        });
+        lpUclOddsHist = initOdds.uclTitleOddsHistory;
+        lpBallonOddsHist = initOdds.ballonDorOddsHistory;
+      }
+
       const res = simulateUclLeaguePhaseToEnd({
         ucl: syncedUcl,
         uclPlayerStats: state.season.uclPlayerStats,
@@ -9079,6 +9100,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           competition: 'ucl',
           allowAutoSubs: true,
         },
+        onStepComplete: (stepUcl, stepStats) => {
+          const stepOdds = appendUclAndBallonDorOddsSnapshots({
+            season: state.season!,
+            uclOverride: stepUcl,
+            uclPlayerStatsOverride: stepStats,
+            prevUclHistory: lpUclOddsHist,
+            prevBallonHistory: lpBallonOddsHist,
+            userStarters: state.starters,
+            userBench: state.bench,
+            userTeamOvrOverride: ratings.ovr,
+          });
+          lpUclOddsHist = stepOdds.uclTitleOddsHistory;
+          lpBallonOddsHist = stepOdds.ballonDorOddsHistory;
+        },
       });
 
       let nextTrackers = state.season.achievementTrackers;
@@ -9087,6 +9122,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         nextMatchTactic: null,
         ucl: res.ucl,
         uclPlayerStats: res.uclPlayerStats,
+        uclTitleOddsHistory: lpUclOddsHist,
+        ballonDorOddsHistory: lpBallonOddsHist,
         userUclMatchHistory: [
           ...state.season.userUclMatchHistory,
           ...res.newUserMatches,
@@ -9139,12 +9176,27 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.bench,
         state.season.departedPlayerIds,
       );
+      let poUclOddsHist = state.season.uclTitleOddsHistory ?? [];
+      let poBallonOddsHist = state.season.ballonDorOddsHistory ?? [];
       const res = advanceUclPlayoffToCompletion({
         ucl: state.season.ucl,
         uclPlayerStats: state.season.uclPlayerStats,
         conditionMap: workingConditions,
         excludeIds,
         ownedIds,
+        onStepComplete: (stepUcl, stepStats) => {
+          const stepOdds = appendUclAndBallonDorOddsSnapshots({
+            season: state.season!,
+            uclOverride: stepUcl,
+            uclPlayerStatsOverride: stepStats,
+            prevUclHistory: poUclOddsHist,
+            prevBallonHistory: poBallonOddsHist,
+            userStarters: state.starters,
+            userBench: state.bench,
+          });
+          poUclOddsHist = stepOdds.uclTitleOddsHistory;
+          poBallonOddsHist = stepOdds.ballonDorOddsHistory;
+        },
       });
       return {
         ...state,
@@ -9153,6 +9205,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           nextMatchTactic: null,
           ucl: res.ucl,
           uclPlayerStats: res.uclPlayerStats,
+          uclTitleOddsHistory: poUclOddsHist,
+          ballonDorOddsHistory: poBallonOddsHist,
           playerConditions: workingConditions,
         },
       };
@@ -9206,6 +9260,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ),
       };
 
+      let endUclOddsHist = state.season.uclTitleOddsHistory ?? [];
+      let endBallonOddsHist = state.season.ballonDorOddsHistory ?? [];
+      if (endUclOddsHist.length === 0 || endBallonOddsHist.length === 0) {
+        const initOdds = appendUclAndBallonDorOddsSnapshots({
+          season: state.season,
+          uclOverride: syncedUcl,
+          uclPlayerStatsOverride: state.season.uclPlayerStats,
+          prevUclHistory: endUclOddsHist,
+          prevBallonHistory: endBallonOddsHist,
+          userStarters: state.starters,
+          userBench: state.bench,
+          userTeamOvrOverride: ratings.ovr,
+        });
+        endUclOddsHist = initOdds.uclTitleOddsHistory;
+        endBallonOddsHist = initOdds.ballonDorOddsHistory;
+      }
+
       const res = simulateUclToCompletion({
         ucl: syncedUcl,
         uclPlayerStats: state.season.uclPlayerStats,
@@ -9230,6 +9301,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           competition: 'ucl',
           allowAutoSubs: true,
         },
+        onStepComplete: (stepUcl, stepStats) => {
+          const stepOdds = appendUclAndBallonDorOddsSnapshots({
+            season: state.season!,
+            uclOverride: stepUcl,
+            uclPlayerStatsOverride: stepStats,
+            prevUclHistory: endUclOddsHist,
+            prevBallonHistory: endBallonOddsHist,
+            userStarters: state.starters,
+            userBench: state.bench,
+            userTeamOvrOverride: ratings.ovr,
+          });
+          endUclOddsHist = stepOdds.uclTitleOddsHistory;
+          endBallonOddsHist = stepOdds.ballonDorOddsHistory;
+        },
       });
 
       let nextTrackers = state.season.achievementTrackers;
@@ -9238,6 +9323,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         nextMatchTactic: null,
         ucl: res.ucl,
         uclPlayerStats: res.uclPlayerStats,
+        uclTitleOddsHistory: endUclOddsHist,
+        ballonDorOddsHistory: endBallonOddsHist,
         userUclMatchHistory: [
           ...state.season.userUclMatchHistory,
           ...res.newUserMatches,
@@ -9383,6 +9470,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         });
       }
 
+      let skipUclOddsHist = state.season.uclTitleOddsHistory ?? [];
+      let skipBallonOddsHist = state.season.ballonDorOddsHistory ?? [];
+      if (skipUclOddsHist.length === 0 || skipBallonOddsHist.length === 0) {
+        const initOdds = appendUclAndBallonDorOddsSnapshots({
+          season: state.season,
+          uclOverride: init.ucl,
+          uclPlayerStatsOverride: init.uclPlayerStats,
+          prevUclHistory: skipUclOddsHist,
+          prevBallonHistory: skipBallonOddsHist,
+          userStarters: state.starters,
+          userBench: state.bench,
+          userTeamOvrOverride: ratings.ovr,
+        });
+        skipUclOddsHist = initOdds.uclTitleOddsHistory;
+        skipBallonOddsHist = initOdds.ballonDorOddsHistory;
+      }
+
       const sim = init.ucl.completed
         ? {
             ucl: init.ucl,
@@ -9409,6 +9513,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   allowAutoSubs: true,
                 }
               : undefined,
+            onStepComplete: (stepUcl, stepStats) => {
+              const stepOdds = appendUclAndBallonDorOddsSnapshots({
+                season: state.season!,
+                uclOverride: stepUcl,
+                uclPlayerStatsOverride: stepStats,
+                prevUclHistory: skipUclOddsHist,
+                prevBallonHistory: skipBallonOddsHist,
+                userStarters: state.starters,
+                userBench: state.bench,
+                userTeamOvrOverride: ratings.ovr,
+              });
+              skipUclOddsHist = stepOdds.uclTitleOddsHistory;
+              skipBallonOddsHist = stepOdds.ballonDorOddsHistory;
+            },
           });
 
       let nextTrackers = state.season.achievementTrackers;
@@ -9420,6 +9538,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         nextMatchTactic: null,
         ucl: sim.ucl,
         uclPlayerStats: sim.uclPlayerStats,
+        uclTitleOddsHistory: skipUclOddsHist,
+        ballonDorOddsHistory: skipBallonOddsHist,
         userUclMatchHistory: [
           ...state.season.userUclMatchHistory,
           ...sim.newUserMatches,
@@ -10798,6 +10918,34 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
   }
 
+  // v12.6.0: UCL Title Odds & Ballon d'Or Predictive Odds round/stage snapshot hook
+  if (next.season?.ucl && next !== state) {
+    const prevUcl = state.season?.ucl ?? null;
+    const nextUcl = next.season.ucl;
+    const nextStep = getUclOddsStepInfo(nextUcl).step;
+    const prevStep = prevUcl ? getUclOddsStepInfo(prevUcl).step : -1;
+    const existingUclHist = next.season.uclTitleOddsHistory ?? [];
+    const existingBallonHist = next.season.ballonDorOddsHistory ?? [];
+    const hasCurrentStep =
+      existingUclHist.some((s) => s.round === nextStep) &&
+      existingBallonHist.some((s) => s.round === nextStep);
+    if (!hasCurrentStep && (prevStep !== nextStep || existingUclHist.length === 0)) {
+      const nextUclOdds = appendUclAndBallonDorOddsSnapshots({
+        season: next.season,
+        userStarters: next.starters,
+        userBench: next.bench,
+      });
+      next = {
+        ...next,
+        season: {
+          ...next.season,
+          uclTitleOddsHistory: nextUclOdds.uclTitleOddsHistory,
+          ballonDorOddsHistory: nextUclOdds.ballonDorOddsHistory,
+        },
+      };
+    }
+  }
+
   // Record market & academy action cues for newsEngine (youth call-up, 6-month loan, big cash sale)
   if (next.season && next !== state) {
     const prevCues = next.season.recentMarketNewsCues ?? [];
@@ -11546,12 +11694,15 @@ export function compactGameStateForStorage(
         }
       : season.newsFeed;
 
-  const compactOddsHistory = <T extends { round: number }>(
+  const compactOddsSlice = <T extends { round: number }>(
     history: T[] | undefined,
   ): T[] | undefined => {
     if (!history || history.length <= 2) return history;
     if (emergency) {
       return [history[0], history[history.length - 1]];
+    }
+    if (!aggressive && history.length <= 20) {
+      return history;
     }
     const midRound = Math.floor(season.totalRounds / 2);
     const lastIdx = history.length - 1;
@@ -11563,6 +11714,43 @@ export function compactGameStateForStorage(
       if (snap.round === midRound) return true;
       return snap.round % step === 0;
     });
+  };
+
+  const compactTitleOdds = (
+    history: import('../types/game').TitleOddsSnapshot[] | undefined,
+    isLeagueStandard: boolean,
+  ): import('../types/game').TitleOddsSnapshot[] | undefined => {
+    const sliced = compactOddsSlice(history);
+    if (!sliced) return sliced;
+    return sliced.map((snap) => ({
+      round: snap.round,
+      ...(snap.label && !isLeagueStandard ? { label: snap.label } : {}),
+      entries: snap.entries.map((e) => ({
+        ...e,
+        shortName: '',
+        primaryColor: '',
+        ...(snap.round > 0 ? { clubOvr: undefined } : {}),
+      })),
+    }));
+  };
+
+  const compactMvpOdds = (
+    history: import('../types/game').MvpOddsSnapshot[] | undefined,
+    isLeagueStandard: boolean,
+  ): import('../types/game').MvpOddsSnapshot[] | undefined => {
+    const sliced = compactOddsSlice(history);
+    if (!sliced) return sliced;
+    return sliced.map((snap) => ({
+      round: snap.round,
+      ...(snap.label && !isLeagueStandard ? { label: snap.label } : {}),
+      entries: snap.entries.map((e) => ({
+        ...e,
+        teamName: '',
+        teamPrimaryColor: '',
+        ...(snap.round > 0 ? { ovr: undefined } : {}),
+        ...(e.position !== 'GK' && !e.cleanSheets ? { cleanSheets: undefined } : {}),
+      })),
+    }));
   };
 
   const compactedTransferMarket = !season.transferMarket.isOpen
@@ -11581,20 +11769,29 @@ export function compactGameStateForStorage(
   const sanitizedSeason: SeasonState = {
     ...season,
     transferMarket: compactedTransferMarket,
+    youthMatchUpdatedById: undefined,
     ...(emergency
       ? {
           titleOddsHistory: undefined,
           mvpOddsHistory: undefined,
+          uclTitleOddsHistory: undefined,
+          ballonDorOddsHistory: undefined,
           alwaysFaMarket: undefined,
           upcomingTransferHints: null,
           recentMarketNewsCues: [],
         }
       : {
           ...(season.titleOddsHistory
-            ? { titleOddsHistory: compactOddsHistory(season.titleOddsHistory) }
+            ? { titleOddsHistory: compactTitleOdds(season.titleOddsHistory, true) }
             : {}),
           ...(season.mvpOddsHistory
-            ? { mvpOddsHistory: compactOddsHistory(season.mvpOddsHistory) }
+            ? { mvpOddsHistory: compactMvpOdds(season.mvpOddsHistory, true) }
+            : {}),
+          ...(season.uclTitleOddsHistory
+            ? { uclTitleOddsHistory: compactTitleOdds(season.uclTitleOddsHistory, false) }
+            : {}),
+          ...(season.ballonDorOddsHistory
+            ? { ballonDorOddsHistory: compactMvpOdds(season.ballonDorOddsHistory, false) }
             : {}),
         }),
     aiRosters: compactRosterMapForStorage(
