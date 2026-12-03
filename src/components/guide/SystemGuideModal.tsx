@@ -154,7 +154,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
     { id: 'guide-squad-awakening', label: '영구 포텐 각성' },
   ],
   transfer: [
-    { id: 'guide-transfer-rules', label: '트레이드·니즈·통합세' },
+    { id: 'guide-transfer-rules', label: '현금 이적·FA·피치 프리뷰' },
     { id: 'guide-transfer-coaches', label: '수석 코치 12종 도감' },
   ],
   match: [
@@ -164,7 +164,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   ],
   legacy: [
     { id: 'guide-legacy-competitions', label: '5대 리그·컵·UCL' },
-    { id: 'guide-legacy-dynasty', label: '3시즌 왕조·오프시즌·뉴스' },
+    { id: 'guide-legacy-dynasty', label: '개막·중간점검·배당·왕조' },
     { id: 'guide-legacy-story', label: '스토리 모드 (7종)' },
     { id: 'guide-legacy-hof', label: '명전·주간 왕조·셀프 매치' },
     { id: 'guide-legacy-reset', label: '랭킹 격리·주간 초기화' },
@@ -302,7 +302,7 @@ export function SystemGuideContent({
                   시대별 클래식 (60s~10s · {classicPoolCount}명)
                 </div>
                 <div className="mt-1 font-mono text-slate-200 tabular-nums">
-                  드래프트 {baseLegendPct}% · 이적시장 {transferLegendPct}% 통합 고정
+                  드래프트 {baseLegendPct}% · 멀티 이적창 {transferLegendPct}% 통합 고정
                 </div>
                 <div className="mt-0.5 text-[10px] text-slate-400">
                   10s 클래식은 현역과 별도 시대 배지로 공존
@@ -1079,7 +1079,10 @@ export function SystemGuideContent({
                 • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울 시장과 동일한 현금 영입·매각 3탭 구조(여름 정가)로 리빌딩을 진행하며 프리시즌 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다.
               </div>
               <div>
-                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) &amp; 실시간 케미 프리뷰:</strong> 정규 리그·UCL·스토리 전 모드에서 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 이적·FA 시장 우측 인스펙터의 <strong className="text-sky-300">[내 스쿼드 · 케미 프리뷰]</strong>에서 교체 슬롯을 직접 골라 예상 선발 OVR·팀 케미·시너지 증감을 실시간 시뮬레이션할 수 있습니다.
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) &amp; 포메이션 피치 시너지선 프리뷰:</strong> 정규 리그·UCL·스토리 전 모드에서 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 이적시장 탭1·탭2 및 FA 시장 우측에서 게임 본편과 동일한 <strong className="text-sky-300">포메이션 피치 &amp; 시너지 연결선 프리뷰</strong>(신규 연결 에메랄드 실선 · 유지선 · 해제 점선 · IN 배지)로 선발 11명·벤치 5명을 직접 클릭해 가상 교체 결과(ATT·MID·DEF·팀 케미)를 즉시 확인할 수 있습니다.
+              </div>
+              <div>
+                • <strong className="text-amber-300">사전 시드 이적시장 떡밥 뉴스 100% 연동:</strong> 겨울 개장 4~5R 전(14~18R / 분데스리가 12~16R)과 시즌 막판 여름 개장 전(33~37R / 29~33R)에 실제 바겐세일 후보·빅클럽 거액 오퍼 대상을 미리 시드해 두고, 📰 뉴스·커뮤에 불만·방출설 및 스카우트 파견 기사를 사전 보도합니다.
               </div>
               <div>
                 • 멀티리그는 기존 3창 룰렛·패키지 트레이드(클래식 출현율 {transferLegendPct}% · 구단 니즈/가상 교체 프리뷰) 규칙을 별도 유지합니다.
@@ -1292,8 +1295,9 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
+                • <strong className="text-emerald-300">시즌 개막 3탭 브리핑 &amp; 전반기 중간점검(19R/17R) · 실시간 우승/MVP 배당 그래프</strong>: 드래프트 완료 직후 최우선으로 열리는 <strong className="text-white">개막 3탭 브리핑</strong>에서 구단·이월 예산·0R 우승 배당과 <strong className="text-emerald-200">성골 유스 아카데미 3인</strong>을 바로 확인하고, 반환점(19R/분데스리가 17R) <strong className="text-white">전반기 중간점검</strong>에서 S~D 전반기 성적표·에이스/아카데미 성장 리포트·겨울 이적 떡밥과 <strong className="text-sky-300">라운드별 리그 우승 배당 &amp; MVP 배당 SVG 추이 그래프</strong>를 한눈에 확인합니다(대시보드 <strong className="text-sky-200">[실시간 배당]</strong>에서도 매 라운드 상시 열람 가능).<br />
                 • <strong className="text-amber-200">시즌 중 구단 경영 · 스폰서 · 투자 팝업(15종 · 고밀도 도트 8씬)</strong>: 싱글/3시즌 왕조 전용으로 기존 기자회견·라커룸 이벤트 비율 일부(약 23%, 시즌당 2~4회)를 대체해 등장하며, 발생한 손익은 <strong className="text-emerald-300">시즌 중 이적 예산에 섞이지 않고 시즌 종료 후 오프시즌 Step 2 정산에 일괄 반영</strong>됩니다.<br />
-                • <strong className="text-sky-300">홈 구장 흥행 · 팬심 여론 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈·빈자리 논란 기사가 뉴스·커뮤에 실시간 보도됩니다.<br />
+                • <strong className="text-sky-300">홈 구장 흥행 · 팬심 여론 · 이적 떡밥 · 유스 초신성 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈 기사가 보도되며, 이적시장 4~5R 전 사전 시드 바겐세일/빅클럽 스카우트 떡밥·아카데미 초신성 급부상·유스 1군 데뷔·6개월 임대·대형 현금 매각도 뉴스·커뮤에 실시간 반영됩니다.<br />
                 • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-rose-300">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
                 • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
                 • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.<br />

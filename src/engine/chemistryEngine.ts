@@ -23,6 +23,7 @@ import {
   evaluateStaffCoachEffect,
   getDevCoachPlayerBonus,
 } from './staffCoachEngine';
+import { round1 } from '../utils/numberFormat';
 
 /**
  * Unified 4-Pillar Player Synergy Engine:
@@ -656,12 +657,9 @@ export function calculateTeamRatings(
     rawOvr: Math.round(rawOvrAvg),
     chemistryBonus: fullChemBonus,
     synergyOvrBonus: avgSynergyBonus,
-    effectiveAtt:
-      Math.round((rawAtt + teamOrgBonus + totalAttBonus) * 10) / 10,
-    effectiveMid:
-      Math.round((rawMid + teamOrgBonus + totalMidBonus) * 10) / 10,
-    effectiveDef:
-      Math.round((rawDef + teamOrgBonus + totalDefBonus) * 10) / 10,
+    effectiveAtt: round1(rawAtt + teamOrgBonus + totalAttBonus),
+    effectiveMid: round1(rawMid + teamOrgBonus + totalMidBonus),
+    effectiveDef: round1(rawDef + teamOrgBonus + totalDefBonus),
     managerAttBonus: mgrEffect.baseAttDelta,
     managerMidBonus: mgrEffect.baseMidDelta,
     managerDefBonus: mgrEffect.baseDefDelta,
@@ -748,10 +746,6 @@ export interface TradeSwapPreviewResult {
   cashBeforeM?: number;
   cashAfterM?: number;
   cashDeltaM?: number;
-}
-
-function round1(v: number): number {
-  return Math.round(v * 10) / 10;
 }
 
 /**

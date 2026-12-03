@@ -28,6 +28,7 @@ import { STAFF_COACHES } from '../../engine/staffCoachEngine';
 import { getPlayerAllStintsTotal } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { generateMpClubTeamStory } from '../../engine/teamStoryEngine';
+import { formatDecimal1, formatSignedDelta1 } from '../../utils/numberFormat';
 import type {
   FormationId,
   ManagerAvatarConfig,
@@ -332,36 +333,34 @@ export function TeamSeasonArchiveTab({
                   <span className="text-slate-600">→</span>
                   <span className="text-emerald-400 font-bold">실효</span>
                   <strong className="font-display text-sm text-emerald-300">
-                    {effectiveTotalOvr.toFixed(1)}
+                    {formatDecimal1(effectiveTotalOvr)}
                   </strong>
-                  {effectiveDelta !== 0 && (
+                  {Math.abs(effectiveDelta) >= 0.05 && (
                     <span
-                      className={`rounded px-1 py-px text-[10px] font-black ${
+                      className={`rounded px-1 py-px text-[10px] font-black tabular-nums ${
                         effectiveDelta > 0
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : 'bg-rose-500/15 text-rose-300'
                       }`}
                     >
-                      {effectiveDelta > 0
-                        ? `+${effectiveDelta.toFixed(1)}`
-                        : effectiveDelta.toFixed(1)}
+                      {formatSignedDelta1(effectiveDelta, '0.0')}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs">
+                <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs tabular-nums">
                   <span className="text-slate-400">ATT</span>
                   <strong className="font-display text-sm text-white">
-                    {ratings.effectiveAtt.toFixed(1)}
+                    {formatDecimal1(ratings.effectiveAtt)}
                   </strong>
                   <span className="text-slate-600">/</span>
                   <span className="text-slate-400">MID</span>
                   <strong className="font-display text-sm text-white">
-                    {ratings.effectiveMid.toFixed(1)}
+                    {formatDecimal1(ratings.effectiveMid)}
                   </strong>
                   <span className="text-slate-600">/</span>
                   <span className="text-slate-400">DEF</span>
                   <strong className="font-display text-sm text-white">
-                    {ratings.effectiveDef.toFixed(1)}
+                    {formatDecimal1(ratings.effectiveDef)}
                   </strong>
                 </div>
                 <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-extrabold text-emerald-200 whitespace-nowrap">

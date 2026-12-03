@@ -37,7 +37,7 @@ import {
   type MarketInspectorMode,
   MarketInspectorModeSwitch,
   MarketPreviewSummaryStrip,
-  MarketSquadChemPreviewPanel,
+  FormationSynergyPreviewPitch,
   StarterHeadToHeadCard,
 } from '../transfer/MarketSharedWidgets';
 import {
@@ -89,7 +89,7 @@ export function FreeAgentMarketModal({
   const [selectedFaId, setSelectedFaId] = useState<string | null>(null);
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(null);
   const [inspectorMode, setInspectorMode] =
-    useState<MarketInspectorMode>('analysis');
+    useState<MarketInspectorMode>('preview');
   const [customPreviewSlot, setCustomPreviewSlot] =
     useState<MarketPreviewSlotRef | null>(null);
   const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
@@ -640,13 +640,18 @@ export function FreeAgentMarketModal({
           )}
 
           {inspectorMode === 'preview' && activePreview ? (
-            <MarketSquadChemPreviewPanel
+            <FormationSynergyPreviewPitch
               candidate={player}
               formation={state.formation}
               preview={activePreview}
+              managerTraitId={state.manager.traitId}
+              tactic={activeTactic}
+              staffCoachId={staffCoachId}
+              adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
               onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
               onResetSlot={() => setCustomPreviewSlot(null)}
+              onInspectPlayer={setInspectedPlayer}
               onPickReleasePlayerId={
                 needsRelease && remainingSignings > 0 && !editLocked
                   ? (pid) => {

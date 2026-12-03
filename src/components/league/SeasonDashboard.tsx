@@ -9,6 +9,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Star,
+  TrendingUp,
   Trophy,
   UserCheck,
   Users,
@@ -36,6 +37,7 @@ import {
 } from '../../engine/cupEngine';
 import { getLeagueById, LEAGUES } from '../../engine/dataLoader';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
@@ -47,6 +49,7 @@ import type {
   MatchResult,
   PlayerSeasonStats,
 } from '../../types/league';
+import { formatDecimal1, formatSignedDelta1 } from '../../utils/numberFormat';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -61,6 +64,7 @@ import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
+import { LiveOddsModal } from '../common/LiveOddsGraphPanel';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import {
   getDomesticCupTrophyVariant,
@@ -160,6 +164,7 @@ export function SeasonDashboard() {
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
+  const [liveOddsOpen, setLiveOddsOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
   const [seenTrophyCount, setSeenTrophyCount] = useState<number>(() =>
@@ -864,14 +869,13 @@ export function SeasonDashboard() {
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-slate-400 tabular-nums lg:justify-end">
             <span className="whitespace-nowrap">
-              A <strong className="text-slate-200">{ratings.effectiveAtt}</strong> · M{' '}
-              <strong className="text-slate-200">{ratings.effectiveMid}</strong> · D{' '}
-              <strong className="text-slate-200">{ratings.effectiveDef}</strong>
+              A <strong className="text-slate-200">{formatDecimal1(ratings.effectiveAtt)}</strong> · M{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveMid)}</strong> · D{' '}
+              <strong className="text-slate-200">{formatDecimal1(ratings.effectiveDef)}</strong>
             </span>
             <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-300 whitespace-nowrap">
               <Zap className="w-3 h-3" />
-              {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
-              {chemistry.chemistryOvrBonus.toFixed(1)})
+              {chemistry.total} ({formatSignedDelta1(chemistry.chemistryOvrBonus, '+0.0')})
             </span>
             {(() => {
               const condMap = season.playerConditions;
@@ -1082,6 +1086,16 @@ export function SeasonDashboard() {
                     </button>
                   );
                 })()}
+                <button
+                  id="season-live-odds-btn"
+                  type="button"
+                  onClick={() => setLiveOddsOpen(true)}
+                  title="라운드별 실시간 리그 우승 배당 및 리그 MVP 배당 그래프 확인"
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-amber-500/18 hover:text-amber-100"
+                >
+                  <TrendingUp className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">실시간 배당</span>
+                </button>
 
                 <button
                   id="season-trophy-cabinet-btn"
@@ -2342,6 +2356,26 @@ export function SeasonDashboard() {
           editLocked={controlsBlocked}
         />
       )}
+
+      {liveOddsOpen && (() => {
+        const oddsData = ensureSeasonOddsHistories({
+          season,
+          userStarters: state.starters,
+          userBench: state.bench,
+          userTeamOvrOverride: ratings.ovr,
+        });
+        return (
+          <LiveOddsModal
+            titleHistory={oddsData.titleOddsHistory}
+            mvpHistory={oddsData.mvpOddsHistory}
+            totalRounds={season.totalRounds}
+            currentRound={season.currentRound}
+            userClubName={state.userClub.name}
+            leagueName={league?.koreanName}
+            onClose={() => setLiveOddsOpen(false)}
+          />
+        );
+      })()}
 
       <TrophyCabinetModal
         open={trophyCabinetOpen}

@@ -26,6 +26,11 @@ import type {
   OffseasonStep,
 } from '../../types/dynasty';
 import type { Player } from '../../types/player';
+import {
+  formatDecimal1,
+  formatSignedDelta1,
+  round1,
+} from '../../utils/numberFormat';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -195,8 +200,7 @@ export function OffseasonWizard() {
   const totalCount = countSquadPlayers(state.starters, state.bench);
   const gkCount = countSquadGoalkeepers(state.starters, state.bench);
   const integrity = validateSquad16Integrity(state.starters, state.bench);
-  const ovrDelta =
-    Math.round((currentStarterAvgOvr - off.prevTeamAvgOvr) * 10) / 10;
+  const ovrDelta = round1(currentStarterAvgOvr - off.prevTeamAvgOvr);
 
   const acceptedBidPlayerIds = new Set(
     off.bigClubBids
@@ -312,7 +316,7 @@ export function OffseasonWizard() {
             <div className="rounded-md border border-line bg-canvas px-2.5 py-1.5 whitespace-nowrap">
               <span className="text-slate-500">전력 OVR </span>
               <strong className="text-slate-200">
-                {off.prevTeamAvgOvr.toFixed(1)} → {currentStarterAvgOvr.toFixed(1)}
+                {formatDecimal1(off.prevTeamAvgOvr)} → {formatDecimal1(currentStarterAvgOvr)}
               </strong>{' '}
               <span
                 className={`font-extrabold ${
@@ -323,7 +327,7 @@ export function OffseasonWizard() {
                       : 'text-slate-400'
                 }`}
               >
-                ({ovrDelta > 0 ? `+${ovrDelta.toFixed(1)}` : ovrDelta.toFixed(1)})
+                ({formatSignedDelta1(ovrDelta, '0.0')})
               </span>
             </div>
             <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 font-extrabold text-emerald-300 whitespace-nowrap">
@@ -1317,9 +1321,9 @@ export function OffseasonWizard() {
                         }
                         headerRight={
                           <span className="font-mono text-[10px] font-bold text-slate-300 tabular-nums">
-                            A <strong className="text-white">{activeRatings.effectiveAtt}</strong> · M{' '}
-                            <strong className="text-white">{activeRatings.effectiveMid}</strong> · D{' '}
-                            <strong className="text-white">{activeRatings.effectiveDef}</strong>
+                            A <strong className="text-white">{formatDecimal1(activeRatings.effectiveAtt)}</strong> · M{' '}
+                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveMid)}</strong> · D{' '}
+                            <strong className="text-white">{formatDecimal1(activeRatings.effectiveDef)}</strong>
                           </span>
                         }
                         slotExtraMeta={(_, __, player) => {
@@ -1369,8 +1373,7 @@ export function OffseasonWizard() {
                                     : 'text-slate-300'
                               }
                             >
-                              OVR {youthPreview.ovrDelta > 0 ? '+' : ''}
-                              {youthPreview.ovrDelta.toFixed(1)}
+                              OVR {formatSignedDelta1(youthPreview.ovrDelta, '0.0')}
                             </span>
                           </div>
                         </div>

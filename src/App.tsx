@@ -12,7 +12,9 @@ import { DraftScreen } from './components/draft/DraftScreen';
 import { DreamMatchArena } from './components/dream/DreamMatchArena';
 import { OffseasonWizard } from './components/dynasty/OffseasonWizard';
 import { LeagueSelect } from './components/league/LeagueSelect';
+import { MidSeasonReviewModal } from './components/league/MidSeasonReviewModal';
 import { SeasonDashboard } from './components/league/SeasonDashboard';
+import { SeasonKickoffModal } from './components/league/SeasonKickoffModal';
 import { SeasonSummary } from './components/league/SeasonSummary';
 import { AchievementToast } from './components/legacy/AchievementToast';
 import { LegacyHubModal } from './components/legacy/LegacyHubModal';
@@ -44,6 +46,8 @@ function GameRouter() {
     hireStaffCoach,
     skipStaffCoach,
     dismissFfpOpeningNotice,
+    dismissKickoffBriefing,
+    dismissMidSeasonReview,
     dismissAdaptationAlert,
     dismissAwakeningAlert,
     dismissPremonitionAlert,
@@ -65,7 +69,10 @@ function GameRouter() {
     isPlayableSeason ? (state.season?.injuryReturnToasts ?? []) : [];
 
   // Single Active Blocking Modal Gate (resolved synchronously via resolveActiveBlockingModal in GameContext)
-  // Priority: 1) Match/Trophy/Finale/UCL -> 2) FFP -> 3) Awakening -> Premonition -> 4) Injury -> 5) Manager Event -> 6) Adaptation -> 7) Staff Coach -> 8) Transfer -> 9) Resume
+  // Priority: 1) Match/Trophy/Finale/UCL -> 1.5) Season Kickoff -> 2) FFP -> 3) Awakening -> Premonition -> 4) Injury -> 5) Manager Event -> 6) Adaptation -> 6.5) Mid-Season Review -> 7) Staff Coach -> 8) Transfer -> 9) Resume
+  const hasPendingKickoffBriefing = Boolean(
+    activeBlockingModal === 'season_kickoff_briefing' && state.season,
+  );
   const hasPendingFfpNotice = Boolean(
     activeBlockingModal === 'ffp_opening_notice' &&
       state.season?.budgetState &&
@@ -95,6 +102,9 @@ function GameRouter() {
     activeBlockingModal === 'tactical_adaptation'
       ? (state.season?.tacticalAdaptation?.pendingAlert ?? null)
       : null;
+  const hasPendingMidSeasonReview = Boolean(
+    activeBlockingModal === 'mid_season_review' && state.season,
+  );
   const hasPendingStaffCoach = Boolean(
     activeBlockingModal === 'staff_coach_hire' &&
       !pendingAwakeningAlert &&
@@ -133,6 +143,15 @@ function GameRouter() {
         toasts={injuryReturnToasts}
         onDismiss={dismissInjuryReturnToast}
       />
+      {hasPendingKickoffBriefing && state.season && (
+        <SeasonKickoffModal
+          key={`kickoff-${state.season.seasonNumber ?? 1}-${state.season.leagueId}`}
+          state={state}
+          chemistry={chemistry}
+          ratings={ratings}
+          onStartSeason={dismissKickoffBriefing}
+        />
+      )}
       {hasPendingFfpNotice && state.season?.budgetState && (
         <FfpOpeningNoticeModal
           key={`ffp-${state.season.seasonNumber ?? 1}-${state.season.leagueId}`}
@@ -197,6 +216,14 @@ function GameRouter() {
               window.dispatchEvent(new CustomEvent('rtt:go-to-tactics'));
             }
           }}
+        />
+      )}
+      {hasPendingMidSeasonReview && state.season && (
+        <MidSeasonReviewModal
+          key={`midseason-${state.season.seasonNumber ?? 1}-r${state.season.currentRound}`}
+          state={state}
+          ratings={ratings}
+          onProceed={dismissMidSeasonReview}
         />
       )}
       {hasPendingStaffCoach && state.season?.staffCoach && (

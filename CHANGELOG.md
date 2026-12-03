@@ -5,6 +5,29 @@
 
 ---
 
+## v12.4.0 — 포메이션 피치 시너지선 프리뷰 · 전역 부동소수점 근절 · 실시간 우승/MVP 배당 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동
+
+> 기존 1~2단계 및 아카데미 도트 UI·`rosterIntegrity.ts` 전역 중복 0%·현금 이적·드래프트 잔액 이월·겨울 1회·성골 유스·상시 FA·UCL/스토리 동기화·멀티리그(`src/components/multiplayer/**`) 무변경을 100% 보존했습니다. 구버전 세이브 하위 호환 및 전역 단일 모달 게이트 준수. 롤백 태그 `stable-before-pitch-opt-p3` 유지.
+
+- **1. 이적시장 & FA 우측 — 본편 `PitchBoard` 양식 포메이션 피치 & 실시간 시너지 연결선 (`PitchBoard.tsx`, `MarketSharedWidgets.tsx`, `marketPreviewEngine.ts`, `TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`)**:
+  - 기존 텍스트 칩(`구단 0선 · 국적 0선`) 단독 나열을 제거하고 `FormationSynergyPreviewPitch`가 본편 `PitchBoard`를 직접 렌더링하도록 개편.
+  - 실시간 시너지 연결선 디프(`linkDiffs`)로 유지선 · 신규 연결(에메랄드/골드 실선) · 해제(붉은 점선) · `IN` 배지 · 컴팩트 벤치 5인 스트립 및 피치/벤치 클릭 가상 교체 슬롯 전환을 이적시장 탭 1·탭 2와 상시 FA 시장 전체에 탑재.
+- **2. 부동소수점 오류 전역 근절 & 고정 App-Shell·성능 최적화 (`src/utils/numberFormat.ts` 신설, `chemistryEngine.ts`, `TradeSwapPreviewCard.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `SquadManagerModal.tsx`, `ClubSquadModal.tsx`, `InjuryAlertModal.tsx`, `TeamSeasonArchiveTab.tsx`, `OffseasonWizard.tsx`, `StorySetupScreen.tsx`)**:
+  - `round1`/`round2`/`formatDecimal1`/`formatDecimal2`/`formatSignedDelta1`/`formatSignedInt`/`formatOddsMultiplier`/`formatOddsPct` 유틸로 `+2.29999999999999`, `-1.100000000000008`, `-0.0` 등 IEEE 754 오차 출력 전역 차단 및 `tabular-nums` 일관 적용.
+  - 고정 App-Shell(`h-[88dvh] max-h-[90dvh] flex flex-col overflow-hidden`) 이중 스크롤 0건 및 `useMemo` 최적화 검증 완료.
+- **3. 실시간 라운드별 리그 우승 배당 & 리그 MVP 배당 (`src/engine/oddsEngine.ts` 신설, `src/components/common/LiveOddsGraphPanel.tsx` 신설, `SeasonDashboard.tsx`, `GameContext.tsx`)**:
+  - 0R 개막 및 매 라운드 종료 시 우승 배당·MVP 배당 스냅샷 누적(`NaN`/`Infinity`/`0배` 불가, 우리 구단/핵심 선수 항상 포함, 4단계 멀티리그 재사용 가능한 순수/범용 설계).
+  - 커스텀 SVG 인터랙티브 추이 그래프(스와이프+화살표 키, 배당률/확률 토글, 라운드별 호버/탭 툴팁)를 대시보드 `[실시간 배당]` 모달 및 전반기 중간점검에 연동.
+- **4. 드래프트 직후 3탭 개막 브리핑 & 반환점 전반기 중간점검 (`SeasonKickoffModal.tsx` 신설, `MidSeasonReviewModal.tsx` 신설, `blockingModalGate.ts`, `App.tsx`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - `SeasonKickoffModal`: 단일 모달 게이트 최우선 노출(FFP 공지 이전), `useTabSwipeAndKeys` + `useBodyScrollLock`, 탭1(구단·예산 `기본 €20M + 드래프트 이월`·0R 우승 배당 + 신입 유스 3명 `PixelYouthPortraitSvg` 하이라이트) · 탭2(신입 성골 유스 입단 리포트 & 3대 특전) · 탭3(스쿼드 진단 & 로드맵).
+  - `MidSeasonReviewModal`: 19R/17R 반환점 겨울 이적시장·수석 코치 직전 노출, S~D 성적표 · `LiveOddsGraphPanel` · 에이스/훈련장 & 아카데미 잔류 유스 급부상 리포트 · 겨울 이적시장 떡밥 프리뷰 통합.
+- **5. 사전 시드 이적시장 떡밥 뉴스 100% 연동 · 가이드북 동기화 · 세이브 압축 최적화 (`transferHintEngine.ts` 신설, `newsEngine.ts`, `cashTransferEngine.ts`, `offseasonEngine.ts`, `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`, `GameContext.tsx`)**:
+  - 14~18R(18팀 12~16R) 및 33~37R(18팀 29~33R) 사전 시드 바겐세일/빅클럽 거액 오퍼 선수 ID가 실제 겨울/여름 개장 매물·오퍼와 100% 일치하도록 엔진 정합화(여름 레전드 제외·빅클럽 기준 정렬·구단 ID 안전 조회) 및 아카데미 초신성/유스 콜업/6개월 임대/대형 매각 뉴스 연동.
+  - `compactGameStateForStorage`에 배당 히스토리·종료된 이적창 후보 압축을 추가해 38R 풀 시즌 `compact`(< 2.5MB) 및 `emergency`(< 1.2MB) 로컬 스토리지 쿼터 안전 통과.
+  - `src/__tests__/oddsAndTransferHints.test.ts`(5 cases) 신설 및 전체 101개 테스트 파일 100% 통과, `npm run lint` · `npm run build` 0 errors.
+
+---
+
 ## v12.3.0 — 이적시장·FA 고정 App-Shell & 실시간 내 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화
 
 > 코어 밸런스·`rosterIntegrity.ts` 전역 중복 방지·현금 이적·겨울 1회·아카데미 3대 특전/성장·상시 FA 규칙을 100% 보존하고 구버전 `ucl.stage === 'special_transfer'` 세이브 안전 마이그레이션 가드를 유지했습니다. 롤백 태그 `stable-before-market-ux-ucl-story-sync` 생성 및 원격 푸시 완료.

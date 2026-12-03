@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.0 ~ v12.3.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.1 ~ v12.4.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1230' | 'v1220' | 'v1212' | 'v1211' | 'v1210';
+type WhatsNewTabId = 'v1240' | 'v1230' | 'v1220' | 'v1212' | 'v1211';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
   { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
   { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
   { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
   { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
-  { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1230');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1240');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1240' && (
+            <UpdateSheet
+              version="v12.4.0"
+              isLatest
+              headline="포메이션 피치 시너지선 프리뷰 · 실시간 우승/MVP 배당 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동"
+              sections={[
+                {
+                  title: '본편 PitchBoard 양식 피치 & 실시간 시너지 연결선 프리뷰',
+                  body: (
+                    <>
+                      <p>
+                        • 이적시장(탭1·탭2)과 상시 FA 시장 우측에서 <strong className="text-emerald-300">선발 11명 피치 + 벤치 5인 스트립</strong>과 신규(에메랄드/골드 실선)·유지·해제(붉은 점선) 시너지 연결선을 실시간 확인합니다.
+                      </p>
+                      <p>
+                        • 피치·벤치 슬롯을 클릭해 가상 교체 대상을 즉시 바꿀 수 있으며, 전역 <strong className="text-slate-100">부동소수점 표시 오류</strong>(`+2.29999…`, `-0.0`)를 완전 근절했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실시간 라운드별 리그 우승 · MVP 배당 그래프',
+                  body: (
+                    <>
+                      <p>
+                        • 0R 개막부터 매 라운드 종료 시 승점·잔여 경기·폼·평점·공격포인트를 반영한 <strong className="text-amber-300">우승 배당 &amp; 리그 MVP 배당</strong>이 누적됩니다.
+                      </p>
+                      <p>
+                        • 대시보드 <strong className="text-slate-100">[실시간 배당]</strong>과 중간점검에서 커스텀 SVG 추이 그래프(배당률/확률 토글 · 라운드 툴팁 · 스와이프/키 전환)를 확인하세요.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '드래프트 직후 3탭 개막 브리핑 & 전반기 중간점검',
+                  body: (
+                    <>
+                      <p>
+                        • 드래프트 완료 직후 최우선으로 열리는 <strong className="text-emerald-300">3탭 개막 브리핑</strong>에서 구단·이월 예산(`기본 €20M + 드래프트 이월`)·0R 배당과 <strong className="text-slate-100">신입 성골 유스 3명</strong>을 바로 확인합니다.
+                      </p>
+                      <p>
+                        • 반환점(19R/17R) <strong className="text-sky-300">전반기 중간점검</strong>에서 S~D 성적표·배당 추이·아카데미 잔류 유스 급부상 리포트·겨울 이적 프리뷰를 한눈에 점검합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '사전 시드 이적시장 떡밥 뉴스 100% 일치 연동',
+                  body: (
+                    <>
+                      <p>
+                        • 겨울 개장 전(14~18R / 12~16R)과 시즌 막판(33~37R / 29~33R)에 실제 <strong className="text-amber-200">바겐세일 후보 &amp; 빅클럽 거액 오퍼 대상</strong>이 📰 뉴스·해축 커뮤에 사전 보도되며 실제 시장 매물과 100% 일치합니다.
+                      </p>
+                      <p>
+                        • 아카데미 초신성 급부상·성골 1군 데뷔·6개월 임대·대형 현금 매각 보도와 가이드북/튜토리얼 전수 동기화를 마쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1230' && (
             <UpdateSheet
               version="v12.3.0"
-              isLatest
               headline="이적·FA 고정 App-Shell & 실시간 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화"
               sections={[
                 {
@@ -416,64 +477,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 경기·육성·이적·무결성 엔진과 콜업/교체 모달 동작은 기존 그대로 완벽 호환되며, 360px 모바일부터 와이드 화면까지 깨짐 없이 마감했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1210' && (
-            <UpdateSheet
-              version="v12.1.0"
-              headline="대형 개편 2단계 — 성골 유스 아카데미(개막 3명 · 3대 특전 · 급부상) & 실존 선수 상시 FA 시장"
-              sections={[
-                {
-                  title: '개막 유스 3명 · 상시 €0 콜업 · 3대 특전',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 1 개막 시 17~19세 OVR 70~75 성골 유스 3명(공격·미드·수비 균형)이 입단하며, <strong className="text-slate-100">시즌 중 언제든 €0으로 콜업</strong>할 수 있습니다(교체 방출 선수는 즉시 FA 시장 이동).
-                      </p>
-                      <p>
-                        • 성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제</strong> 3대 특전을 받습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '1군 폭풍 성장 & 잔류 유스 희박한 초신성 급부상',
-                  body: (
-                    <>
-                      <p>
-                        • 1군 콜업 유스는 오프시즌마다 주전·훈련 <strong className="text-emerald-300">+5~+8 OVR</strong>, 로테이션 +3~+5, 벤치 +2~+3 폭풍 성장을 기록합니다.
-                      </p>
-                      <p>
-                        • 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장하며, 희박한 확률로 <strong className="text-amber-300">유스 리그 폭주(+3~+4) · 역대급 폭발(+4~+6)</strong>이 발동합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유스 아카데미 전용 스카우트 보드 UI',
-                  body: (
-                    <>
-                      <p>
-                        • 스쿼드 우측 <strong className="text-slate-100">아카데미 탭</strong>에 누적 성장 델타(`73→77 ▲+4`), 초신성 골드 하이라이트, 핵심 4스탯 미니 바와 성장 리포트를 깔끔하게 배치했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실존 선수 상시 FA 시장 & [최근 방출] 연동',
-                  body: (
-                    <>
-                      <p>
-                        • 미할당 실존 선수 6~8명(GK 1명+ · <strong className="text-emerald-300">비상 €0 자원</strong> 보장 · 5~6R 로테이션)을 대시보드/스쿼드 <strong className="text-slate-100">[FA 영입]</strong>으로 상시 영입(시즌 최대 2명 · FFP 2단계 허용)합니다.
-                      </p>
-                      <p>
-                        • 우리 팀에서 방출된 선수는 <strong className="text-amber-200">[최근 방출]</strong> 배지와 함께 FA 시장 최상단에 즉시 노출됩니다(중복 0%).
                       </p>
                     </>
                   ),

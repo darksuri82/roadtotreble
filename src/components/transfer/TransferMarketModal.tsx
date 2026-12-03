@@ -14,7 +14,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
@@ -61,11 +61,11 @@ import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import {
   type CompareSquadOption,
   CompactFourStats,
+  FormationSynergyPreviewPitch,
   type MarketInspectorMode,
   MarketInspectorModeSwitch,
   MarketPreviewSummaryStrip,
   MarketSellNegotiationDesk,
-  MarketSquadChemPreviewPanel,
   StarterCompareStrip,
   StarterHeadToHeadCard,
 } from './MarketSharedWidgets';
@@ -183,6 +183,12 @@ function TransferMarketModalInner({
 
   const [activeTab, setActiveTab] = useState<CashMarketTab>('featured');
   const [featuredSubTab, setFeaturedSubTab] = useState<FeaturedSubTab>('all');
+  const [selectedFeaturedPlayerId, setSelectedFeaturedPlayerId] = useState<string | null>(null);
+  const [featuredInspectorMode, setFeaturedInspectorMode] =
+    useState<MarketInspectorMode>('preview');
+  const [featuredCustomSlot, setFeaturedCustomSlot] =
+    useState<MarketPreviewSlotRef | null>(null);
+  const [mobileFeaturedSheetOpen, setMobileFeaturedSheetOpen] = useState(false);
 
   // Explorer filters & Master-Detail selection
   const [leagueFilter, setLeagueFilter] = useState<LeagueFilter>('ALL');
@@ -193,13 +199,14 @@ function TransferMarketModalInner({
   const [onlyManagerFit, setOnlyManagerFit] = useState(false);
   const [onlyChemBoost, setOnlyChemBoost] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [explorePage, setExplorePage] = useState(1);
   const [selectedExploreKey, setSelectedExploreKey] = useState<string | null>(null);
   const [mobileExploreSheetOpen, setMobileExploreSheetOpen] = useState(false);
 
-  // Right Inspector 2-Mode Switch + interactive preview slot + quick 1:1 compare override
+  // Right Inspector 2-Mode Switch (default: PitchBoard synergy preview) + interactive preview slot + quick 1:1 compare override
   const [exploreInspectorMode, setExploreInspectorMode] =
-    useState<MarketInspectorMode>('analysis');
+    useState<MarketInspectorMode>('preview');
   const [customPreviewSlot, setCustomPreviewSlot] =
     useState<MarketPreviewSlotRef | null>(null);
   const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
@@ -338,33 +345,11 @@ function TransferMarketModalInner({
     });
   }, [state.starters, state.bench]);
 
-  const explorerRows = useMemo<ExplorerRow[]>(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const minOvr = ovrFilter === 'ALL' ? 0 : Number(ovrFilter);
-    const maxBudget =
-      budgetFilter === 'AFFORDABLE'
-        ? availableCashM
-        : budgetFilter === '30'
-          ? 30
-          : budgetFilter === '60'
-            ? 60
-            : Number.POSITIVE_INFINITY;
-
+  // Pre-index all 1,500+ European players once per squad/worldClubs change (zero pricing/chem recompute on filter/typing)
+  const explorerBaseRows = useMemo<ExplorerRow[]>(() => {
     const rows: ExplorerRow[] = [];
     for (const entry of worldClubs) {
-      if (leagueFilter !== 'ALL' && entry.leagueId !== leagueFilter) continue;
-      if (clubFilterId !== 'ALL' && entry.club.id !== clubFilterId) continue;
-
       entry.roster.forEach((player, idx) => {
-        if (posFilter !== 'ALL' && player.position !== posFilter) return;
-        if (player.ovr < minOvr) return;
-        if (
-          q &&
-          !player.name.toLowerCase().includes(q) &&
-          !entry.club.name.toLowerCase().includes(q)
-        ) {
-          return;
-        }
         const pricing = computeClubDirectBuyPriceM({
           player,
           clubRank: entry.clubRank,
@@ -372,11 +357,8 @@ function TransferMarketModalInner({
           isWinter,
           isStarter: idx < 11,
         });
-        if (pricing.askingPriceM > maxBudget) return;
         const syn = evaluateManagerPlayerSynergy(player, state.manager.traitId);
-        if (onlyManagerFit && syn.bonus <= 0) return;
         const quickChemDelta = quickChemEval(player).chemDelta;
-        if (onlyChemBoost && quickChemDelta <= 0) return;
         rows.push({
           player,
           club: entry.club,
@@ -394,11 +376,41 @@ function TransferMarketModalInner({
         });
       });
     }
-
     rows.sort((a, b) => b.player.ovr - a.player.ovr || a.askingPriceM - b.askingPriceM);
     return rows;
+  }, [worldClubs, isWinter, state.manager.traitId, quickChemEval]);
+
+  const explorerRows = useMemo<ExplorerRow[]>(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
+    const minOvr = ovrFilter === 'ALL' ? 0 : Number(ovrFilter);
+    const maxBudget =
+      budgetFilter === 'AFFORDABLE'
+        ? availableCashM
+        : budgetFilter === '30'
+          ? 30
+          : budgetFilter === '60'
+            ? 60
+            : Number.POSITIVE_INFINITY;
+
+    return explorerBaseRows.filter((row) => {
+      if (leagueFilter !== 'ALL' && row.leagueId !== leagueFilter) return false;
+      if (clubFilterId !== 'ALL' && row.club.id !== clubFilterId) return false;
+      if (posFilter !== 'ALL' && row.player.position !== posFilter) return false;
+      if (row.player.ovr < minOvr) return false;
+      if (row.askingPriceM > maxBudget) return false;
+      if (onlyManagerFit && row.managerFitBonus <= 0) return false;
+      if (onlyChemBoost && row.quickChemDelta <= 0) return false;
+      if (
+        q &&
+        !row.player.name.toLowerCase().includes(q) &&
+        !row.club.name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
   }, [
-    worldClubs,
+    explorerBaseRows,
     leagueFilter,
     clubFilterId,
     posFilter,
@@ -406,11 +418,8 @@ function TransferMarketModalInner({
     budgetFilter,
     onlyManagerFit,
     onlyChemBoost,
-    searchQuery,
+    deferredSearchQuery,
     availableCashM,
-    isWinter,
-    state.manager.traitId,
-    quickChemEval,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(explorerRows.length / PAGE_SIZE));
@@ -656,6 +665,169 @@ function TransferMarketModalInner({
     freeAgentPool.length,
   ]);
 
+  // Tab 1 (Featured) unified candidate registry for right-hand PitchBoard & synergy link preview
+  const featuredCandidates = useMemo<
+    Array<{
+      player: Player;
+      subtitle: string;
+      priceLabel: string;
+      badgeLabel: string;
+      club?: Club;
+    }>
+  >(() => {
+    const out: Array<{
+      player: Player;
+      subtitle: string;
+      priceLabel: string;
+      badgeLabel: string;
+      club?: Club;
+    }> = [];
+    const seen = new Set<string>();
+    const pushUnique = (item: {
+      player: Player;
+      subtitle: string;
+      priceLabel: string;
+      badgeLabel: string;
+      club?: Club;
+    }) => {
+      if (seen.has(item.player.id)) return;
+      seen.add(item.player.id);
+      out.push(item);
+    };
+
+    if (isWinter) {
+      for (const b of bargainList) {
+        pushUnique({
+          player: b.player,
+          subtitle: `${b.sellingClub.name} · ${LEAGUE_LABELS[b.sellingLeagueId]}`,
+          priceLabel: `€${b.askingPriceM}M (-${b.discountPct}%)`,
+          badgeLabel: '바겐세일',
+          club: b.sellingClub,
+        });
+      }
+      for (const loan of loanList) {
+        pushUnique({
+          player: loan.player,
+          subtitle: `${loan.originClub.name} · ${LEAGUE_LABELS[loan.originLeagueId]}`,
+          priceLabel: `임대료 €${loan.loanFeeM}M`,
+          badgeLabel: '6개월 임대',
+          club: loan.originClub,
+        });
+      }
+      for (const sc of winterScoutList) {
+        const clubEntry = worldClubs.find(
+          (e) =>
+            e.club.name === sc.clubName &&
+            e.roster.some((p) => p.id === sc.player.id),
+        );
+        pushUnique({
+          player: sc.player,
+          subtitle: sc.clubName,
+          priceLabel: `€${sc.marketValueM}M`,
+          badgeLabel: '스카우트 추천',
+          club: clubEntry?.club,
+        });
+      }
+    } else {
+      for (const fa of bosmanList) {
+        pushUnique({
+          player: fa.player,
+          subtitle: fa.archetypeLabel,
+          priceLabel: `계약금 €${fa.signingBonusM}M`,
+          badgeLabel: '보스만 FA',
+        });
+      }
+      for (const b of buyoutList) {
+        pushUnique({
+          player: b.player,
+          subtitle: `${b.club.name} (${b.leagueKoreanName} ${b.finalRank}위)`,
+          priceLabel: `바이아웃 €${b.buyoutFeeM}M`,
+          badgeLabel: '바이아웃',
+          club: b.club,
+        });
+      }
+      for (const row of summerScoutTargets) {
+        pushUnique({
+          player: row.player,
+          subtitle: `${row.club.name} · 여름 정가`,
+          priceLabel: `€${row.askingPriceM}M`,
+          badgeLabel: '스카우트 추천',
+          club: row.club,
+        });
+      }
+    }
+    for (const fa of freeAgentPool.slice(0, 24)) {
+      pushUnique({
+        player: fa,
+        subtitle: '무소속 자유계약(FA)',
+        priceLabel: '€0 영입',
+        badgeLabel: 'FA 풀',
+      });
+    }
+    return out;
+  }, [
+    isWinter,
+    bargainList,
+    loanList,
+    winterScoutList,
+    worldClubs,
+    bosmanList,
+    buyoutList,
+    summerScoutTargets,
+    freeAgentPool,
+  ]);
+
+  const activeFeaturedCandidate = useMemo(() => {
+    if (featuredCandidates.length === 0) return null;
+    if (selectedFeaturedPlayerId) {
+      const found = featuredCandidates.find(
+        (c) => c.player.id === selectedFeaturedPlayerId,
+      );
+      if (found) return found;
+    }
+    return featuredCandidates[0];
+  }, [featuredCandidates, selectedFeaturedPlayerId]);
+
+  const activeFeaturedPlayerId = activeFeaturedCandidate?.player.id ?? null;
+
+  useEffect(() => {
+    setFeaturedCustomSlot(null);
+  }, [activeFeaturedPlayerId]);
+
+  const activeFeaturedPreview = useMemo(() => {
+    if (!activeFeaturedCandidate) return null;
+    return simulateTransferSquadPreview({
+      candidate: activeFeaturedCandidate.player,
+      formation: state.formation,
+      starters: state.starters,
+      bench: state.bench,
+      tactic: activeTactic,
+      managerTraitId: state.manager.traitId,
+      staffCoachId,
+      ffpChemPenalty,
+      adaptationMatches,
+      replaceSlot: featuredCustomSlot,
+    });
+  }, [
+    activeFeaturedCandidate,
+    state.formation,
+    state.starters,
+    state.bench,
+    activeTactic,
+    state.manager.traitId,
+    staffCoachId,
+    ffpChemPenalty,
+    adaptationMatches,
+    featuredCustomSlot,
+  ]);
+
+  const handleSelectFeaturedPreview = (playerId: string, openMobileSheet = false) => {
+    setSelectedFeaturedPlayerId(playerId);
+    if (openMobileSheet) {
+      setMobileFeaturedSheetOpen(true);
+    }
+  };
+
   // Swipe & arrow-key navigation across 3 tabs
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: TAB_ORDER,
@@ -668,12 +840,17 @@ function TransferMarketModalInner({
     enabled:
       !inspectedPlayer &&
       !pendingHijack &&
+      !mobileFeaturedSheetOpen &&
       !mobileExploreSheetOpen &&
       !mobileSellSheetOpen,
   });
 
   useModalEscape(
     () => {
+      if (mobileFeaturedSheetOpen) {
+        setMobileFeaturedSheetOpen(false);
+        return;
+      }
       if (mobileExploreSheetOpen) {
         setMobileExploreSheetOpen(false);
         return;
@@ -840,13 +1017,18 @@ function TransferMarketModalInner({
           )}
 
           {exploreInspectorMode === 'preview' && activeExplorePreview ? (
-            <MarketSquadChemPreviewPanel
+            <FormationSynergyPreviewPitch
               candidate={row.player}
               formation={state.formation}
               preview={activeExplorePreview}
+              managerTraitId={state.manager.traitId}
+              tactic={activeTactic}
+              staffCoachId={staffCoachId}
+              adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
               onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
               onResetSlot={() => setCustomPreviewSlot(null)}
+              onInspectPlayer={setInspectedPlayer}
             />
           ) : (
             <>
@@ -954,6 +1136,135 @@ function TransferMarketModalInner({
               )}
             </button>
           </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Tab 1 (Featured) Live PitchBoard & Synergy Preview Dossier
+  const renderFeaturedPreviewDossier = (isMobileSheet = false) => {
+    if (!activeFeaturedCandidate || !activeFeaturedPreview) {
+      return (
+        <div className="empty-state rounded-xl border border-white/[0.08] bg-[#101723] py-12 px-4 text-xs">
+          좌측 특집 카드를 선택하면 내 포메이션 피치와 실시간 시너지 연결선을 확인할 수 있습니다.
+        </div>
+      );
+    }
+
+    const { player, subtitle, priceLabel, badgeLabel, club } = activeFeaturedCandidate;
+    const comparison = compareWithUserStarter(
+      player,
+      state.starters,
+      state.bench,
+      compareOverrideId,
+    );
+
+    return (
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        <div
+          className="h-[2.5px] w-full"
+          style={{
+            background: club
+              ? `linear-gradient(90deg, ${club.primaryColor || '#10b981'} 0%, ${club.secondaryColor || '#38bdf8'} 100%)`
+              : 'linear-gradient(90deg, #10b981 0%, #f59e0b 100%)',
+          }}
+        />
+
+        <div className="flex items-start justify-between gap-2.5 border-b border-white/[0.07] bg-[#0d1420] px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {club && (
+              <JerseySvg
+                primaryColor={club.primaryColor}
+                secondaryColor={club.secondaryColor}
+                pattern={club.pattern}
+                label={club.shortName}
+                size={36}
+              />
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[9px] font-black text-emerald-200 whitespace-nowrap">
+                  {badgeLabel}
+                </span>
+                <span
+                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
+                >
+                  {player.mainPositions[0] ?? player.position}
+                </span>
+                <CountryFlagSvg code={player.nationalityCode} size="xs" />
+                {renderManagerFitTag(player)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedPlayer(player)}
+                className="block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+              >
+                {formatPlayerRecordName(player)}
+              </button>
+              <div className="text-[10.5px] text-slate-400 truncate tabular-nums">
+                {subtitle} · <strong className="text-slate-200">{priceLabel}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 shrink-0">
+            <div className="text-right tabular-nums">
+              <div className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(player.ovr)}`}>
+                {player.ovr}
+              </div>
+              <div className="mt-0.5 text-[9px] font-bold text-slate-500">OVR</div>
+            </div>
+            {isMobileSheet && (
+              <button
+                type="button"
+                onClick={() => setMobileFeaturedSheetOpen(false)}
+                aria-label="프리뷰 닫기"
+                className="modal-close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <MarketPreviewSummaryStrip
+          preview={activeFeaturedPreview}
+          managerTraitId={state.manager.traitId}
+        />
+
+        <div className="p-3 sm:p-3.5 space-y-2.5">
+          <MarketInspectorModeSwitch
+            mode={featuredInspectorMode}
+            onChange={setFeaturedInspectorMode}
+            chemDelta={activeFeaturedPreview.chemDelta}
+          />
+
+          {featuredInspectorMode === 'preview' ? (
+            <FormationSynergyPreviewPitch
+              candidate={player}
+              formation={state.formation}
+              preview={activeFeaturedPreview}
+              managerTraitId={state.manager.traitId}
+              tactic={activeTactic}
+              staffCoachId={staffCoachId}
+              adaptationMatches={adaptationMatches}
+              hasCustomSlot={featuredCustomSlot !== null}
+              onSelectSlot={(slot) => setFeaturedCustomSlot(slot)}
+              onResetSlot={() => setFeaturedCustomSlot(null)}
+              onInspectPlayer={setInspectedPlayer}
+            />
+          ) : (
+            <>
+              <CompactFourStats player={player} />
+              <StarterHeadToHeadCard
+                target={player}
+                comparison={comparison}
+                squadOptions={compareSquadOptions}
+                selectedComparePlayerId={compareOverrideId}
+                onSelectComparePlayerId={setCompareOverrideId}
+              />
+            </>
+          )}
         </div>
       </div>
     );
@@ -1294,12 +1605,25 @@ function TransferMarketModalInner({
               })}
             </div>
 
-            <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
-              {weakAnalysis.summary}
-            </span>
+            <div className="flex items-center gap-2">
+              {activeFeaturedCandidate && (
+                <button
+                  type="button"
+                  onClick={() => setMobileFeaturedSheetOpen(true)}
+                  className="lg:hidden inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2 py-1 text-[10.5px] font-extrabold text-emerald-200 whitespace-nowrap cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  피치 프리뷰
+                </button>
+              )}
+              <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
+                {weakAnalysis.summary}
+              </span>
+            </div>
           </div>
 
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 sm:px-5 pt-4 pb-5 space-y-5">
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.22fr)_minmax(345px,0.95fr)] lg:divide-x lg:divide-white/[0.08]">
+          <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
 
             {isWinter ? (
               <>
@@ -1311,7 +1635,7 @@ function TransferMarketModalInner({
                         바겐세일 급매 (20~30% 할인)
                       </h3>
                       <span className="text-[11px] text-slate-400 break-keep">
-                        초기 사기 -1~-2 적용 · 저가 즉시 전력
+                        초기 사기 -1~-2 적용 · 클릭 시 우측 피치 프리뷰
                       </span>
                     </div>
 
@@ -1320,7 +1644,7 @@ function TransferMarketModalInner({
                         이번 겨울 바겐세일 매물이 모두 마감되었습니다.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {bargainList.map((b) => {
                           const signed = b.status === 'signed';
                           const canAfford = availableCashM >= b.askingPriceM;
@@ -1335,10 +1659,13 @@ function TransferMarketModalInner({
                             state.bench,
                           );
                           const afterCashM = availableCashM - b.askingPriceM;
+                          const isPreviewSelected =
+                            activeFeaturedPlayerId === b.player.id;
 
                           return (
                             <article
                               key={b.id}
+                              onClick={() => handleSelectFeaturedPreview(b.player.id)}
                               onMouseEnter={() =>
                                 !signed &&
                                 setBudgetPreview({
@@ -1347,7 +1674,11 @@ function TransferMarketModalInner({
                                 })
                               }
                               onMouseLeave={() => setBudgetPreview(null)}
-                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                              className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                                isPreviewSelected
+                                  ? 'border-emerald-400/60 bg-[#131f30]'
+                                  : 'border-white/[0.08] hover:border-white/[0.16]'
+                              }`}
                             >
                               <div className="h-[2px] w-full bg-amber-400/80" />
 
@@ -1509,9 +1840,9 @@ function TransferMarketModalInner({
                         임대 가능한 선수가 없습니다.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {(featuredSubTab === 'all'
-                          ? loanList.slice(0, 3)
+                          ? loanList.slice(0, 4)
                           : loanList
                         ).map((loan) => {
                           const signed = loan.status === 'signed';
@@ -1527,10 +1858,13 @@ function TransferMarketModalInner({
                             state.bench,
                           );
                           const afterCashM = availableCashM - loan.loanFeeM;
+                          const isPreviewSelected =
+                            activeFeaturedPlayerId === loan.player.id;
 
                           return (
                             <article
                               key={loan.id}
+                              onClick={() => handleSelectFeaturedPreview(loan.player.id)}
                               onMouseEnter={() =>
                                 !signed &&
                                 setBudgetPreview({
@@ -1539,7 +1873,11 @@ function TransferMarketModalInner({
                                 })
                               }
                               onMouseLeave={() => setBudgetPreview(null)}
-                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                              className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                                isPreviewSelected
+                                  ? 'border-emerald-400/60 bg-[#131f30]'
+                                  : 'border-white/[0.08] hover:border-white/[0.16]'
+                              }`}
                             >
                               <div className="h-[2px] w-full bg-sky-400/80" />
 
@@ -1682,9 +2020,9 @@ function TransferMarketModalInner({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {(featuredSubTab === 'all'
-                        ? winterScoutList.slice(0, 3)
+                        ? winterScoutList.slice(0, 4)
                         : winterScoutList
                       ).map((t) => {
                         const clubEntry = worldClubs.find(
@@ -1710,10 +2048,13 @@ function TransferMarketModalInner({
                           state.bench,
                         );
                         const afterCashM = availableCashM - t.marketValueM;
+                        const isPreviewSelected =
+                          activeFeaturedPlayerId === t.player.id;
 
                         return (
                           <article
                             key={t.player.id}
+                            onClick={() => handleSelectFeaturedPreview(t.player.id)}
                             onMouseEnter={() =>
                               !alreadySigned &&
                               setBudgetPreview({
@@ -1722,7 +2063,11 @@ function TransferMarketModalInner({
                               })
                             }
                             onMouseLeave={() => setBudgetPreview(null)}
-                            className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                              isPreviewSelected
+                                ? 'border-emerald-400/60 bg-[#131f30]'
+                                : 'border-white/[0.08] hover:border-white/[0.16]'
+                            }`}
                           >
                             <div className="h-[2px] w-full bg-emerald-400/75" />
 
@@ -1862,7 +2207,7 @@ function TransferMarketModalInner({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {bosmanList.map((fa) => {
                           const avail = fa.status === 'available';
                           const canAfford = availableCashM >= fa.signingBonusM;
@@ -1876,10 +2221,13 @@ function TransferMarketModalInner({
                             state.bench,
                           );
                           const afterCashM = availableCashM - fa.signingBonusM;
+                          const isPreviewSelected =
+                            activeFeaturedPlayerId === fa.player.id;
 
                           return (
                             <article
                               key={fa.id}
+                              onClick={() => handleSelectFeaturedPreview(fa.player.id)}
                               onMouseEnter={() =>
                                 avail &&
                                 setBudgetPreview({
@@ -1888,7 +2236,11 @@ function TransferMarketModalInner({
                                 })
                               }
                               onMouseLeave={() => setBudgetPreview(null)}
-                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                              className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                                isPreviewSelected
+                                  ? 'border-emerald-400/60 bg-[#131f30]'
+                                  : 'border-white/[0.08] hover:border-white/[0.16]'
+                              }`}
                             >
                               <div className="h-[2px] w-full bg-emerald-400/80" />
 
@@ -2003,7 +2355,7 @@ function TransferMarketModalInner({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {buyoutList.map((b) => {
                           const avail = b.status === 'available';
                           const canAfford = availableCashM >= b.buyoutFeeM;
@@ -2017,10 +2369,13 @@ function TransferMarketModalInner({
                             state.bench,
                           );
                           const afterCashM = availableCashM - b.buyoutFeeM;
+                          const isPreviewSelected =
+                            activeFeaturedPlayerId === b.player.id;
 
                           return (
                             <article
                               key={b.id}
+                              onClick={() => handleSelectFeaturedPreview(b.player.id)}
                               onMouseEnter={() =>
                                 avail &&
                                 setBudgetPreview({
@@ -2029,7 +2384,11 @@ function TransferMarketModalInner({
                                 })
                               }
                               onMouseLeave={() => setBudgetPreview(null)}
-                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                              className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                                isPreviewSelected
+                                  ? 'border-emerald-400/60 bg-[#131f30]'
+                                  : 'border-white/[0.08] hover:border-white/[0.16]'
+                              }`}
                             >
                               <div className="h-[2px] w-full bg-amber-400/80" />
 
@@ -2156,9 +2515,9 @@ function TransferMarketModalInner({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {(featuredSubTab === 'all'
-                        ? summerScoutTargets.slice(0, 3)
+                        ? summerScoutTargets.slice(0, 4)
                         : summerScoutTargets
                       ).map((row) => {
                         const canAfford = availableCashM >= row.askingPriceM;
@@ -2170,10 +2529,13 @@ function TransferMarketModalInner({
                           state.bench,
                         );
                         const afterCashM = availableCashM - row.askingPriceM;
+                        const isPreviewSelected =
+                          activeFeaturedPlayerId === row.player.id;
 
                         return (
                           <article
                             key={row.player.id}
+                            onClick={() => handleSelectFeaturedPreview(row.player.id)}
                             onMouseEnter={() =>
                               setBudgetPreview({
                                 deltaM: -row.askingPriceM,
@@ -2181,7 +2543,11 @@ function TransferMarketModalInner({
                               })
                             }
                             onMouseLeave={() => setBudgetPreview(null)}
-                            className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            className={`relative overflow-hidden rounded-xl border bg-[#101723] transition-colors flex flex-col justify-between cursor-pointer ${
+                              isPreviewSelected
+                                ? 'border-emerald-400/60 bg-[#131f30]'
+                                : 'border-white/[0.08] hover:border-white/[0.16]'
+                            }`}
                           >
                             <div className="h-[2px] w-full bg-emerald-400/75" />
 
@@ -2303,7 +2669,7 @@ function TransferMarketModalInner({
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(featuredSubTab === 'all'
                       ? freeAgentPool.slice(0, 6)
                       : freeAgentPool.slice(0, 24)
@@ -2314,14 +2680,23 @@ function TransferMarketModalInner({
                         state.starters,
                         state.bench,
                       );
+                      const isPreviewSelected = activeFeaturedPlayerId === fa.id;
                       return (
                         <div
                           key={fa.id}
-                          className="rounded-lg border border-white/[0.08] bg-[#101723] px-3 py-2.5 flex items-center justify-between gap-2 hover:border-white/[0.15] transition-colors"
+                          onClick={() => handleSelectFeaturedPreview(fa.id)}
+                          className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isPreviewSelected
+                              ? 'border-emerald-400/60 bg-[#131f30]'
+                              : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.15]'
+                          }`}
                         >
                           <button
                             type="button"
-                            onClick={() => setInspectedPlayer(fa)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInspectedPlayer(fa);
+                            }}
                             className="min-w-0 text-left cursor-pointer group"
                           >
                             <div className="flex items-center gap-1.5">
@@ -2353,13 +2728,14 @@ function TransferMarketModalInner({
                           <button
                             type="button"
                             disabled={disabled}
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               cashSignFreeAgent({
                                 playerId: fa.id,
                                 feeM: 0,
                                 emergencyFree: gate.totalCount < gate.minRequired,
-                              })
-                            }
+                              });
+                            }}
                             className="min-h-7 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/[0.2] whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
                           >
                             €0 영입
@@ -2371,6 +2747,28 @@ function TransferMarketModalInner({
                 </section>
               )}
           </div>
+
+          {/* PC Right Independent PitchBoard & Synergy Preview Pane */}
+          <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain p-4 bg-[#0b111c]">
+            {renderFeaturedPreviewDossier(false)}
+          </div>
+          </div>
+
+          {/* Mobile Featured PitchBoard Bottom Sheet */}
+          {mobileFeaturedSheetOpen && activeFeaturedCandidate && (
+            <div
+              className="lg:hidden fixed inset-0 z-[92] flex items-end justify-center bg-black/75 p-2"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setMobileFeaturedSheetOpen(false);
+                }
+              }}
+            >
+              <div className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y">
+                {renderFeaturedPreviewDossier(true)}
+              </div>
+            </div>
+          )}
         </>
       )}
 

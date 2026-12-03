@@ -14,6 +14,7 @@ import { getStoryScenarioMeta } from '../../data/story/storyRegistry';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type { Player, SubPosition } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard, type SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -171,7 +172,7 @@ export function StorySetupScreen() {
                     빠른 선발
                   </button>
                   <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
-                    OVR <strong className="text-white">{ratings.ovr}</strong> · A{ratings.effectiveAtt}/M{ratings.effectiveMid}/D{ratings.effectiveDef}
+                    OVR <strong className="text-white">{ratings.ovr}</strong> · A{formatDecimal1(ratings.effectiveAtt)}/M{formatDecimal1(ratings.effectiveMid)}/D{formatDecimal1(ratings.effectiveDef)}
                   </span>
                 </div>
               }

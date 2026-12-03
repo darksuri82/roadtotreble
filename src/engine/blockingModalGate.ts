@@ -28,12 +28,14 @@ export type ActiveBlockingModalKey =
   | 'league_finale'
   | 'ucl_lp_standings'
   | 'ucl_milestone'
+  | 'season_kickoff_briefing'
   | 'ffp_opening_notice'
   | 'awakening_celebration'
   | 'awakening_premonition'
   | 'injury_alert'
   | 'manager_event'
   | 'tactical_adaptation'
+  | 'mid_season_review'
   | 'staff_coach_hire'
   | 'transfer_market'
   | 'global_top15_celebration'
@@ -151,6 +153,16 @@ export function resolveActiveBlockingModal(
     return 'ucl_milestone';
   }
 
+  // ── 1.5) Season opening 3-tab briefing (0R right after draft/offseason, strictly before FFP notice) ──
+  if (
+    isSeasonPhase &&
+    !state.storyMode &&
+    season.pendingKickoffBriefing &&
+    season.currentRound === 0
+  ) {
+    return 'season_kickoff_briefing';
+  }
+
   // ── 2) FFP opening audit notice (Round 1) ──
   const hasPendingFfpNotice = Boolean(
     isPlayableSeason &&
@@ -187,6 +199,15 @@ export function resolveActiveBlockingModal(
     // ── 6) Tactical adaptation warning ──
     if (season.tacticalAdaptation?.pendingAlert) {
       return 'tactical_adaptation';
+    }
+
+    // ── 6.5) Mid-season halfway review (19R/17R right before winter staff coach & transfer market) ──
+    if (
+      isSeasonPhase &&
+      season.pendingMidSeasonReview &&
+      !flags.leagueFastSimRunning
+    ) {
+      return 'mid_season_review';
     }
 
     // ── 7) Mid-season staff coach hire ──

@@ -25,7 +25,11 @@ import type {
   YouthAcademyCandidate,
   YouthProspectTier,
 } from '../types/dynasty';
-import type { ManagerTraitId, OtherLeagueSeasonState } from '../types/game';
+import type {
+  ManagerTraitId,
+  OtherLeagueSeasonState,
+  SeededMegaOfferHint,
+} from '../types/game';
 import type {
   Club,
   LeagueId,
@@ -671,6 +675,7 @@ export function generateBigClubCashBids(params: {
   userLeagueId: LeagueId;
   userLeagueClubs: Club[];
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  seededSummerHint?: SeededMegaOfferHint | null;
   rng?: () => number;
 }): OffseasonBigClubBid[] {
   const rng = params.rng ?? Math.random;
@@ -695,8 +700,6 @@ export function generateBigClubCashBids(params: {
       return bScore - aScore;
     });
 
-  if (candidates.length === 0) return [];
-
   // Big-club buyer pool across all 5 leagues (avg strength >= 81)
   const buyers: Array<{ club: Club; leagueId: LeagueId }> = [];
   for (const c of params.userLeagueClubs) {
@@ -717,16 +720,72 @@ export function generateBigClubCashBids(params: {
   }
   if (buyers.length === 0) return [];
 
-  const bidCount = candidates.length >= 2 && rng() < 0.72 ? 2 : 1;
   const bids: OffseasonBigClubBid[] = [];
   const usedBuyerIds = new Set<string>();
+  const usedPlayerIds = new Set<string>();
 
-  for (let i = 0; i < bidCount && i < candidates.length; i += 1) {
-    const target = candidates[i];
+  // Honor pre-seeded 33~37R summer rumor hint first for 100% rumor-to-bid alignment
+  const seeded = params.seededSummerHint;
+  if (seeded) {
+    const seededPlayer = validPlayers.find(
+      (p) =>
+        p.id === seeded.targetPlayerId &&
+        !p.isLegend &&
+        !p.isRetiringThisSeason &&
+        !(p.position === 'GK' && gkCount <= 1),
+    );
+    const findAllWorldClub = (
+      clubId: string,
+    ): { club: Club; leagueId: LeagueId } | undefined => {
+      const inOwn = params.userLeagueClubs.find(
+        (c) => c.id === clubId && c.id !== USER_CLUB_ID,
+      );
+      if (inOwn) return { club: inOwn, leagueId: params.userLeagueId };
+      for (const [lid, other] of Object.entries(params.otherLeagues)) {
+        if (!other) continue;
+        const found = other.clubs.find(
+          (c) => c.id === clubId && c.id !== USER_CLUB_ID,
+        );
+        if (found) return { club: found, leagueId: lid as LeagueId };
+      }
+      return undefined;
+    };
+    const seededBuyer =
+      buyers.find((b) => b.club.id === seeded.buyingClubId) ??
+      findAllWorldClub(seeded.buyingClubId);
+    if (seededPlayer && seededBuyer) {
+      usedBuyerIds.add(seededBuyer.club.id);
+      usedPlayerIds.add(seededPlayer.id);
+      const mv = computePlayerMarketValueM(seededPlayer);
+      const offerCashM = Math.max(
+        25,
+        Math.round(mv * (1 + Math.max(15, seeded.premiumPct) / 100)),
+      );
+      bids.push({
+        id: `bid-${seededBuyer.club.id}-${seededPlayer.id}`,
+        player: seededPlayer,
+        buyingClub: seededBuyer.club,
+        buyingLeagueId: seededBuyer.leagueId,
+        offerCashM,
+        marketValueM: mv,
+        pitch: `시즌 막판부터 스카우트를 파견해 온 ${seededBuyer.club.name}이(가) ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
+        status: 'pending',
+      });
+    }
+  }
+
+  if (candidates.length === 0) return bids;
+
+  const bidCount = candidates.length >= 2 && rng() < 0.72 ? 2 : 1;
+
+  for (const target of candidates) {
+    if (bids.length >= bidCount) break;
+    if (usedPlayerIds.has(target.id)) continue;
     const availableBuyers = buyers.filter((b) => !usedBuyerIds.has(b.club.id));
     if (availableBuyers.length === 0) break;
     const picked = availableBuyers[Math.floor(rng() * availableBuyers.length)];
     usedBuyerIds.add(picked.club.id);
+    usedPlayerIds.add(target.id);
 
     const mv = computePlayerMarketValueM(target);
     const mult = 1.15 + rng() * 0.2; // 1.15x .. 1.35x cash offer

@@ -799,6 +799,109 @@ export interface SeasonState {
   departedCorePlayers?: import('./dynasty').DepartedCorePlayerRecord[];
   /** v11.8.2: Synchronously flagged when regular season completes to season_end (prevents 1-frame modal overlap) */
   pendingLeagueFinaleBanner?: boolean;
+  /** v12.4.0: Round-by-round League Title Odds history (0R..totalRounds) */
+  titleOddsHistory?: TitleOddsSnapshot[];
+  /** v12.4.0: Round-by-round League MVP Odds history (0R..totalRounds) */
+  mvpOddsHistory?: MvpOddsSnapshot[];
+  /** v12.4.0: Pre-seeded upcoming transfer market bargain & big-club mega offer hints (100% synced with market listings) */
+  upcomingTransferHints?: UpcomingTransferHintState | null;
+  /** v12.4.0: Season opening 3-tab briefing modal pending flag (auto-shown once at 0R) */
+  pendingKickoffBriefing?: boolean;
+  /** v12.4.0: Mid-season halfway review modal pending flag (19R/17R right before winter transfer window) */
+  pendingMidSeasonReview?: boolean;
+  /** v12.4.0: True once mid-season halfway review modal has been shown/dismissed */
+  midSeasonReviewShown?: boolean;
+  /** v12.4.0: Recent market/academy action cues (youth call-up, 6-month loan, big cash sale) for news & community */
+  recentMarketNewsCues?: RecentMarketNewsCue[];
+}
+
+export interface TitleOddsEntry {
+  teamId: string;
+  teamName: string;
+  shortName: string;
+  primaryColor: string;
+  isUser: boolean;
+  rank: number;
+  points: number;
+  probabilityPct: number;
+  decimalOdds: number;
+  deltaProbPct: number;
+  deltaOdds: number;
+}
+
+export interface TitleOddsSnapshot {
+  round: number;
+  entries: TitleOddsEntry[];
+}
+
+export interface MvpOddsEntry {
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  teamName: string;
+  teamShortName: string;
+  teamPrimaryColor: string;
+  position: Position;
+  isUserPlayer: boolean;
+  avgRating: number;
+  goals: number;
+  assists: number;
+  momCount: number;
+  probabilityPct: number;
+  decimalOdds: number;
+  deltaProbPct: number;
+  deltaOdds: number;
+}
+
+export interface MvpOddsSnapshot {
+  round: number;
+  entries: MvpOddsEntry[];
+}
+
+export interface SeededBargainHint {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  clubId: string;
+  clubName: string;
+  leagueId: LeagueId;
+  hintKind: 'unhappy_playtime' | 'slump_fire_sale';
+  discountPct: number;
+  bargainReason: string;
+  seededAtRound: number;
+}
+
+export interface SeededMegaOfferHint {
+  targetPlayerId: string;
+  targetPlayerName: string;
+  targetPosition: Position;
+  targetOvr: number;
+  buyingClubId: string;
+  buyingClubName: string;
+  buyingLeagueId: LeagueId;
+  premiumPct: number;
+  seededAtRound: number;
+}
+
+export interface UpcomingTransferHintState {
+  windowType: 'winter' | 'summer';
+  targetWindowRound: number;
+  seededBargains: SeededBargainHint[];
+  seededMegaOffer: SeededMegaOfferHint | null;
+  publishedHintKeys: string[];
+}
+
+export interface RecentMarketNewsCue {
+  id: string;
+  kind: 'youth_callup' | 'loan_in' | 'big_cash_sale';
+  round: number;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  clubName?: string;
+  feeM?: number;
 }
 
 export interface SeasonStoryInjuryLogEntry {

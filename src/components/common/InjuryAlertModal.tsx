@@ -30,6 +30,7 @@ import type {
   TeamRatings,
 } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PitchBoard, type SlotRef } from './PitchBoard';
 import { PixelStatusIcon } from './PixelStatusIcon';
@@ -314,8 +315,8 @@ export function InjuryAlertModal({
                   )}
                 </span>
                 <span className="text-[10px] sm:text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
-                  A {ratings.effectiveAtt} / M {ratings.effectiveMid} / D{' '}
-                  {ratings.effectiveDef}
+                  A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
+                  {formatDecimal1(ratings.effectiveDef)}
                 </span>
               </div>
 

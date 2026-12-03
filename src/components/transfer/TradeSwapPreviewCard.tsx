@@ -1,6 +1,11 @@
 import { Eye, EyeOff, RotateCcw } from 'lucide-react';
 import type { TradeSwapPreviewResult } from '../../engine/chemistryEngine';
 import { formatPlayerRecordName } from '../../types/player';
+import {
+  formatDecimal1,
+  formatSignedDelta1,
+  formatSignedInt,
+} from '../../utils/numberFormat';
 
 interface TradeSwapPreviewCardProps {
   preview: TradeSwapPreviewResult;
@@ -10,15 +15,15 @@ interface TradeSwapPreviewCardProps {
 }
 
 function formatSigned(v: number, decimals = 0): string {
-  const fixed = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
-  if (v > 0) return `+${fixed}`;
-  if (v < 0) return fixed;
-  return decimals > 0 ? `0.${'0'.repeat(decimals)}` : '0';
+  return decimals > 0
+    ? formatSignedDelta1(v, '0.0')
+    : formatSignedInt(v, '0');
 }
 
 function deltaTone(v: number): string {
-  if (v > 0) return 'text-emerald-300';
-  if (v < 0) return 'text-rose-300';
+  const safe = Math.abs(v) < 0.05 ? 0 : v;
+  if (safe > 0) return 'text-emerald-300';
+  if (safe < 0) return 'text-rose-300';
   return 'text-slate-400';
 }
 
@@ -110,44 +115,44 @@ export function TradeSwapPreviewCard({
           </div>
         </div>
 
-        <div className="bg-canvas px-2 py-1.5">
+        <div className="bg-canvas px-2 py-1.5 overflow-hidden">
           <div className="text-[9.5px] text-slate-500 whitespace-nowrap">실효 OVR</div>
-          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
-            {preview.beforeEffectiveAvgOvr.toFixed(1)}→
-            {preview.afterEffectiveAvgOvr.toFixed(1)}{' '}
+          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap truncate">
+            {formatDecimal1(preview.beforeEffectiveAvgOvr)}→
+            {formatDecimal1(preview.afterEffectiveAvgOvr)}{' '}
             <span className={deltaTone(preview.ovrDelta)}>
               ({formatSigned(preview.ovrDelta, 1)})
             </span>
           </div>
         </div>
 
-        <div className="bg-canvas px-2 py-1.5">
+        <div className="bg-canvas px-2 py-1.5 overflow-hidden">
           <div className="text-[9.5px] text-slate-500 whitespace-nowrap">ATT</div>
-          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
-            {preview.beforeRatings.effectiveAtt.toFixed(1)}→
-            {preview.afterRatings.effectiveAtt.toFixed(1)}{' '}
+          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap truncate">
+            {formatDecimal1(preview.beforeRatings.effectiveAtt)}→
+            {formatDecimal1(preview.afterRatings.effectiveAtt)}{' '}
             <span className={deltaTone(preview.attDelta)}>
               ({formatSigned(preview.attDelta, 1)})
             </span>
           </div>
         </div>
 
-        <div className="bg-canvas px-2 py-1.5">
+        <div className="bg-canvas px-2 py-1.5 overflow-hidden">
           <div className="text-[9.5px] text-slate-500 whitespace-nowrap">MID</div>
-          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
-            {preview.beforeRatings.effectiveMid.toFixed(1)}→
-            {preview.afterRatings.effectiveMid.toFixed(1)}{' '}
+          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap truncate">
+            {formatDecimal1(preview.beforeRatings.effectiveMid)}→
+            {formatDecimal1(preview.afterRatings.effectiveMid)}{' '}
             <span className={deltaTone(preview.midDelta)}>
               ({formatSigned(preview.midDelta, 1)})
             </span>
           </div>
         </div>
 
-        <div className="bg-canvas px-2 py-1.5">
+        <div className="bg-canvas px-2 py-1.5 overflow-hidden">
           <div className="text-[9.5px] text-slate-500 whitespace-nowrap">DEF</div>
-          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap">
-            {preview.beforeRatings.effectiveDef.toFixed(1)}→
-            {preview.afterRatings.effectiveDef.toFixed(1)}{' '}
+          <div className="mt-0.5 font-mono font-bold text-white whitespace-nowrap truncate">
+            {formatDecimal1(preview.beforeRatings.effectiveDef)}→
+            {formatDecimal1(preview.afterRatings.effectiveDef)}{' '}
             <span className={deltaTone(preview.defDelta)}>
               ({formatSigned(preview.defDelta, 1)})
             </span>

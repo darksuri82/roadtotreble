@@ -295,14 +295,53 @@ export function generateWinterMarketSpecials(params: {
   }
 
   // ── 1) Dissatisfied / Listed Bargain Stars (2~3 players, 20~30% off, -1/-2 morale) ──
-  const bargainCount = rng() < 0.55 ? 3 : 2;
+  // Consume pre-seeded winter hints first so 14~18R news rumors match actual winter listings 100%
+  const winterHintState =
+    season.upcomingTransferHints?.windowType === 'winter'
+      ? season.upcomingTransferHints
+      : null;
+  const seededBargains = winterHintState?.seededBargains ?? [];
+  const bargainCount = Math.max(seededBargains.length, rng() < 0.55 ? 3 : 2);
+  const winterBargainPool: WinterBargainTarget[] = [];
+  const usedBargainClubs = new Set<string>();
+
+  for (const hint of seededBargains) {
+    if (winterBargainPool.length >= bargainCount) break;
+    const matched = allCandidates.find(
+      (c) => c.player.id === hint.playerId && c.club.id === hint.clubId,
+    ) ?? allCandidates.find((c) => c.player.id === hint.playerId);
+    if (!matched) continue;
+    if (usedSpecialPlayerIds.has(matched.player.id)) continue;
+    if (usedBargainClubs.has(matched.club.id)) continue;
+    usedSpecialPlayerIds.add(matched.player.id);
+    usedBargainClubs.add(matched.club.id);
+
+    const marketValueM = computePlayerMarketValueM(matched.player);
+    const discountPct = clamp(Math.round(hint.discountPct), 20, 30);
+    const askingPriceM = Math.max(
+      4,
+      Math.round(marketValueM * (1 - discountPct / 100)),
+    );
+    const initialMoralePenalty: -1 | -2 = discountPct >= 26 ? -2 : -1;
+    winterBargainPool.push({
+      id: `bargain-r${season.currentRound}-${matched.player.id}`,
+      player: matched.player,
+      sellingClub: matched.club,
+      sellingLeagueId: matched.leagueId,
+      marketValueM,
+      discountPct,
+      askingPriceM,
+      initialMoralePenalty,
+      bargainReason: hint.bargainReason,
+      status: 'available',
+    });
+  }
+
   const bargainCandidates = shuffle(
     allCandidates.filter(
       (c) => c.player.ovr >= 80 && c.player.ovr <= 87 && !c.player.isLegend,
     ),
   );
-  const winterBargainPool: WinterBargainTarget[] = [];
-  const usedBargainClubs = new Set<string>();
   for (const cand of bargainCandidates) {
     if (winterBargainPool.length >= bargainCount) break;
     if (usedSpecialPlayerIds.has(cand.player.id)) continue;
@@ -459,53 +498,83 @@ export function generateWinterMegaOffer(params: {
   if (eligibleStarters.length === 0) return null;
 
   const statsMap: Record<string, PlayerSeasonStats> = season.allPlayerStats ?? {};
-  const scored = eligibleStarters.map((player) => {
-    const st = statsMap[player.id];
-    const ratingScore = st && st.appearances >= 3 ? st.avgRating * 10 : player.ovr * 0.85;
-    const outputScore = st ? st.goals * 2.2 + st.assists * 1.6 + st.cleanSheets * 1.4 : 0;
-    return {
-      player,
-      score: ratingScore + outputScore + player.ovr * 0.35,
-      stats: st,
-    };
-  });
-  scored.sort((a, b) => b.score - a.score);
-  const topPick = scored[0];
-  if (!topPick) return null;
-
   const clubs = params.worldClubs ?? getAllExplorableWorldClubs(season);
-  const bigClubs = clubs
-    .filter((e) => (e.club.att + e.club.mid + e.club.def) / 3 >= 80)
-    .sort(
-      (a, b) =>
-        b.club.att + b.club.mid + b.club.def - (a.club.att + a.club.mid + a.club.def),
-    );
-  const buyerPool = bigClubs.length > 0 ? bigClubs.slice(0, 12) : clubs.slice(0, 8);
-  if (buyerPool.length === 0) return null;
-  const buyer = buyerPool[Math.floor(rng() * buyerPool.length)];
 
-  const marketValueM = computePlayerMarketValueM(topPick.player);
-  const premiumPct = 25 + Math.floor(rng() * 16); // 25..40%
+  // Honor pre-seeded winter mega offer hint first so 14~18R scout rumors match 100%
+  const seededMega =
+    season.upcomingTransferHints?.windowType === 'winter'
+      ? season.upcomingTransferHints.seededMegaOffer
+      : null;
+
+  let chosenPlayer: Player | null = null;
+  let chosenBuyer: ExplorableClubEntry | null = null;
+  let chosenPremiumPct: number | null = null;
+
+  if (seededMega) {
+    const seededStarter = eligibleStarters.find(
+      (p) => p.id === seededMega.targetPlayerId,
+    );
+    const seededClub = clubs.find((e) => e.club.id === seededMega.buyingClubId);
+    if (seededStarter && seededClub) {
+      chosenPlayer = seededStarter;
+      chosenBuyer = seededClub;
+      chosenPremiumPct = clamp(Math.round(seededMega.premiumPct), 25, 40);
+    }
+  }
+
+  if (!chosenPlayer) {
+    const scored = eligibleStarters.map((player) => {
+      const st = statsMap[player.id];
+      const ratingScore =
+        st && st.appearances >= 3 ? st.avgRating * 10 : player.ovr * 0.85;
+      const outputScore = st
+        ? st.goals * 2.2 + st.assists * 1.6 + st.cleanSheets * 1.4
+        : 0;
+      return {
+        player,
+        score: ratingScore + outputScore + player.ovr * 0.35,
+      };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    chosenPlayer = scored[0]?.player ?? null;
+  }
+  if (!chosenPlayer) return null;
+
+  if (!chosenBuyer) {
+    const bigClubs = clubs
+      .filter((e) => (e.club.att + e.club.mid + e.club.def) / 3 >= 80)
+      .sort(
+        (a, b) =>
+          b.club.att + b.club.mid + b.club.def - (a.club.att + a.club.mid + a.club.def),
+      );
+    const buyerPool = bigClubs.length > 0 ? bigClubs.slice(0, 12) : clubs.slice(0, 8);
+    if (buyerPool.length === 0) return null;
+    chosenBuyer = buyerPool[Math.floor(rng() * buyerPool.length)];
+  }
+  if (!chosenBuyer) return null;
+
+  const marketValueM = computePlayerMarketValueM(chosenPlayer);
+  const premiumPct = chosenPremiumPct ?? 25 + Math.floor(rng() * 16); // 25..40%
   const offerCashM = Math.max(
     marketValueM + 5,
     Math.round(marketValueM * (1 + premiumPct / 100)),
   );
-  const st = topPick.stats;
+  const st = statsMap[chosenPlayer.id];
   const formSnippet =
     st && st.appearances >= 3
       ? `전반기 ${st.appearances}경기 평점 ${st.avgRating.toFixed(2)}${st.goals > 0 ? ` · ${st.goals}골` : ''}${st.assists > 0 ? ` · ${st.assists}도움` : ''}`
-      : `OVR ${topPick.player.ovr} 핵심 주전`;
+      : `OVR ${chosenPlayer.ovr} 핵심 주전`;
 
   return {
-    id: `mega-r${season.currentRound}-${topPick.player.id}`,
-    player: topPick.player,
-    buyingClub: buyer.club,
-    buyingLeagueId: buyer.leagueId,
+    id: `mega-r${season.currentRound}-${chosenPlayer.id}`,
+    player: chosenPlayer,
+    buyingClub: chosenBuyer.club,
+    buyingLeagueId: chosenBuyer.leagueId,
     marketValueM,
     premiumPct,
     offerCashM,
-    headline: `${buyer.club.name}, ${topPick.player.name}에 +${premiumPct}% 깜짝 거액 오퍼!`,
-    pitch: `${formSnippet} 활약에 반한 ${buyer.club.name}이(가) 시장가 대비 +${premiumPct}% 프리미엄 현금 €${offerCashM}M을 즉각 제시했습니다.`,
+    headline: `${chosenBuyer.club.name}, ${chosenPlayer.name}에 +${premiumPct}% 깜짝 거액 오퍼!`,
+    pitch: `${formSnippet} 활약에 반한 ${chosenBuyer.club.name}이(가) 시장가 대비 +${premiumPct}% 프리미엄 현금 €${offerCashM}M을 즉각 제시했습니다.`,
     status: 'pending',
   };
 }

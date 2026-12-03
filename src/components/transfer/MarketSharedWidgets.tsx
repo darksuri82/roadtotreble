@@ -11,18 +11,29 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import type {
   MarketPreviewSlotRef,
   MarketSquadPreviewResult,
 } from '../../engine/marketPreviewEngine';
-import type { ManagerTraitId, WinterSellOffer } from '../../types/game';
-import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
-import { formatPlayerRecordName, type Player, type Position } from '../../types/player';
+import type {
+  FormationId,
+  ManagerTraitId,
+  StaffCoachId,
+  WinterSellOffer,
+} from '../../types/game';
+import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
+import { formatPlayerRecordName, type Player } from '../../types/player';
+import {
+  formatDecimal1,
+  formatSignedDelta1,
+  formatSignedInt,
+} from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
+import { PitchBoard } from '../common/PitchBoard';
 import {
   type BudgetPreviewState,
   getHeroOvrColor,
@@ -883,32 +894,42 @@ export function MarketPreviewSummaryStrip({
   );
 }
 
-const LINE_ROWS: readonly { pos: Position; label: string; tone: string }[] = [
-  { pos: 'FW', label: 'FW', tone: 'text-rose-300' },
-  { pos: 'MF', label: 'MF', tone: 'text-emerald-300' },
-  { pos: 'DF', label: 'DF', tone: 'text-sky-300' },
-  { pos: 'GK', label: 'GK', tone: 'text-amber-300' },
-];
-
-export function MarketSquadChemPreviewPanel({
-  candidate,
-  formation,
-  preview,
-  hasCustomSlot,
-  onSelectSlot,
-  onResetSlot,
-  onPickReleasePlayerId,
-  selectedReleasePlayerId,
-}: {
+export interface FormationSynergyPreviewPitchProps {
   candidate: Player;
-  formation: string;
+  formation: FormationId;
   preview: MarketSquadPreviewResult;
+  managerTraitId?: ManagerTraitId | null;
+  tactic?: TacticId;
+  staffCoachId?: StaffCoachId | null;
+  adaptationMatches?: Record<string, number> | null;
   hasCustomSlot: boolean;
   onSelectSlot: (slot: MarketPreviewSlotRef) => void;
   onResetSlot: () => void;
   onPickReleasePlayerId?: (playerId: string) => void;
   selectedReleasePlayerId?: string | null;
-}) {
+  onInspectPlayer?: (player: Player) => void;
+}
+
+/**
+ * Unified PitchBoard-based Formation & Synergy Link Diff Preview for Transfer Market (Tab 1 & Tab 2)
+ * and Always-On Free Agent Market. Directly reuses the main game's PitchBoard coordinates, grass pitch,
+ * player nodes, 5-player bench strip, and SVG synergy lines with live added/maintained/removed diff rendering.
+ */
+export const FormationSynergyPreviewPitch = memo(function FormationSynergyPreviewPitch({
+  candidate,
+  formation,
+  preview,
+  managerTraitId = null,
+  tactic,
+  staffCoachId,
+  adaptationMatches,
+  hasCustomSlot,
+  onSelectSlot,
+  onResetSlot,
+  onPickReleasePlayerId,
+  selectedReleasePlayerId,
+  onInspectPlayer,
+}: FormationSynergyPreviewPitchProps) {
   const fitTone =
     !preview.candidateFit
       ? 'border-white/[0.08] bg-white/[0.03] text-slate-300'
@@ -920,190 +941,71 @@ export function MarketSquadChemPreviewPanel({
             ? 'border-amber-400/35 bg-amber-500/[0.12] text-amber-200'
             : 'border-rose-400/40 bg-rose-500/[0.14] text-rose-200';
 
-  const formatDelta = (n: number) =>
-    n > 0 ? `+${n}` : n < 0 ? `${n}` : '0';
+  const addedCount = preview.linkDiffs.reduce(
+    (sum, d) => sum + d.addedLines.length,
+    0,
+  );
+  const removedCount = preview.linkDiffs.reduce(
+    (sum, d) => sum + d.removedLines.length,
+    0,
+  );
+
+  const summaryTiles = [
+    {
+      label: 'ATT',
+      value: formatDecimal1(preview.attAfter),
+      deltaText: formatSignedDelta1(preview.attDelta, '—'),
+      deltaNum: preview.attDelta,
+    },
+    {
+      label: 'MID',
+      value: formatDecimal1(preview.midAfter),
+      deltaText: formatSignedDelta1(preview.midDelta, '—'),
+      deltaNum: preview.midDelta,
+    },
+    {
+      label: 'DEF',
+      value: formatDecimal1(preview.defAfter),
+      deltaText: formatSignedDelta1(preview.defDelta, '—'),
+      deltaNum: preview.defDelta,
+    },
+    {
+      label: '팀 케미',
+      value: `${preview.chemAfter}`,
+      deltaText: formatSignedInt(preview.chemDelta, '—'),
+      deltaNum: preview.chemDelta,
+    },
+  ];
 
   return (
-    <div className="space-y-3">
-      {/* Interactive Squad Lineup Board (FW / MF / DF / GK + Bench) */}
-      <div className="rounded-lg border border-emerald-500/20 bg-[#081219] p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-white">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>내 선발 11인 ({formation}) · 슬롯 클릭해 가상 투입</span>
-          </div>
-          {hasCustomSlot && (
-            <button
-              type="button"
-              onClick={onResetSlot}
-              className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-[#101926] px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:border-emerald-400/40 hover:text-white whitespace-nowrap cursor-pointer"
-            >
-              <RotateCcw className="w-2.5 h-2.5" />
-              추천 슬롯
-            </button>
-          )}
-        </div>
-
-        {/* Pitch-inspired Lineup Rows */}
-        <div className="space-y-1.5">
-          {LINE_ROWS.map((line) => {
-            const slotsInLine = preview.startersAfter.filter(
-              (s) => s.position === line.pos,
-            );
-            if (slotsInLine.length === 0) return null;
-            return (
-              <div
-                key={line.pos}
-                className="flex items-stretch gap-1.5 rounded-md border border-white/[0.05] bg-[#0b1820]/80 p-1.5"
-              >
-                <span
-                  className={`flex w-6 shrink-0 items-center justify-center text-[9.5px] font-black tracking-wider ${line.tone}`}
-                >
-                  {line.label}
+    <div className="space-y-2.5">
+      {/* Pitch Header: Replaced Slot Summary + Fit + Reset */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-[#0a1019] px-2.5 py-2 text-[11px]">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <div className="flex items-center gap-1 min-w-0 truncate">
+            {preview.replacedPlayer ? (
+              <>
+                <span className="text-slate-400 line-through truncate max-w-[92px]">
+                  {preview.replacedPlayer.name}
                 </span>
-                <div className="grid flex-1 min-w-0 gap-1" style={{ gridTemplateColumns: `repeat(${slotsInLine.length}, minmax(0, 1fr))` }}>
-                  {slotsInLine.map((slot) => {
-                    const isTarget = slot.isCandidate;
-                    const p = slot.player;
-                    return (
-                      <button
-                        key={slot.slotIndex}
-                        type="button"
-                        onClick={() =>
-                          onSelectSlot({ area: 'starter', index: slot.slotIndex })
-                        }
-                        title={
-                          isTarget
-                            ? `${slot.slotLabel} 슬롯에 ${candidate.name} 가상 투입 중`
-                            : `클릭 시 ${slot.slotLabel} ${p?.name ?? '빈 슬롯'} 자리에 ${candidate.name} 가상 투입`
-                        }
-                        className={`relative min-w-0 rounded border px-1.5 py-1.5 text-left transition-colors cursor-pointer ${
-                          isTarget
-                            ? 'border-emerald-400/75 bg-emerald-500/[0.18] text-white'
-                            : slot.isAdjacentToTarget
-                              ? 'border-sky-400/30 bg-[#101c28] text-slate-200 hover:border-emerald-400/45'
-                              : 'border-white/[0.07] bg-[#0e1622] text-slate-300 hover:border-white/[0.2] hover:bg-[#131e2e]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1 text-[9px] tabular-nums">
-                          <span
-                            className={`font-black whitespace-nowrap ${
-                              isTarget ? 'text-emerald-200' : 'text-slate-400'
-                            }`}
-                          >
-                            {slot.slotLabel}
-                          </span>
-                          <span className="flex items-center gap-0.5 shrink-0">
-                            {isTarget ? (
-                              <span className="rounded bg-emerald-400/25 px-1 text-[8.5px] font-black text-emerald-200">
-                                투입
-                              </span>
-                            ) : slot.linkScoreDelta !== 0 ? (
-                              <span
-                                className={`font-black ${
-                                  slot.linkScoreDelta > 0
-                                    ? 'text-emerald-300'
-                                    : 'text-rose-300'
-                                }`}
-                              >
-                                {slot.linkScoreDelta > 0
-                                  ? `+${slot.linkScoreDelta}선`
-                                  : `${slot.linkScoreDelta}선`}
-                              </span>
-                            ) : null}
-                            <strong
-                              className={`font-display text-[11px] font-black ${
-                                isTarget ? 'text-emerald-200' : 'text-white'
-                              }`}
-                            >
-                              {p ? p.ovr : '—'}
-                            </strong>
-                          </span>
-                        </div>
-                        <div className="mt-0.5 truncate text-[10px] font-bold leading-tight">
-                          {p ? p.name : '빈 슬롯'}
-                        </div>
-                        {isTarget && slot.fitPenalty < 0 && (
-                          <div className="mt-0.5 text-[8.5px] font-bold text-amber-300 whitespace-nowrap">
-                            포지션 {slot.fitPenalty}
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Bench Strip (5 players) */}
-        <div className="border-t border-white/[0.06] pt-2 space-y-1">
-          <div className="text-[9.5px] font-bold text-slate-500">
-            벤치 ({preview.benchAfter.filter((b) => b.player !== null).length}명)
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {preview.benchAfter.map((b) => {
-              const p = b.player;
-              const isTarget = b.isCandidate;
-              return (
-                <button
-                  key={b.benchIndex}
-                  type="button"
-                  onClick={() =>
-                    onSelectSlot({ area: 'bench', index: b.benchIndex })
-                  }
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                    isTarget
-                      ? 'border-emerald-400/65 bg-emerald-500/[0.16] text-emerald-100'
-                      : 'border-white/[0.07] bg-[#0c1420] text-slate-300 hover:border-white/[0.18]'
-                  }`}
-                >
-                  <span className="text-[9px] font-black text-slate-500">
-                    {p ? (p.mainPositions[0] ?? p.position) : '빈'}
-                  </span>
-                  <span className="max-w-[78px] truncate">
-                    {p ? p.name : `벤치 #${b.benchIndex + 1}`}
-                  </span>
-                  {p && (
-                    <strong className="font-bold text-slate-200">{p.ovr}</strong>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Replaced Slot & Position Fit / Line Ratings Breakdown */}
-      <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2.5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[10px] font-semibold text-slate-500">
-              가상 교체 슬롯
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-extrabold text-white">
-              {preview.replacedPlayer ? (
-                <>
-                  <span className="text-slate-400 line-through">
-                    {preview.replacedPlayer.name} ({preview.replacedPlayer.ovr})
-                  </span>
-                  <ArrowRight className="w-3 h-3 text-emerald-400 shrink-0" />
-                  <span className="text-emerald-200">
-                    {candidate.name} ({candidate.ovr})
-                  </span>
-                </>
-              ) : (
-                <span className="text-emerald-200">
-                  빈 슬롯 → {candidate.name} ({candidate.ovr})
+                <ArrowRight className="w-3 h-3 text-emerald-400 shrink-0" />
+                <span className="font-extrabold text-emerald-200 truncate">
+                  {candidate.name}
                 </span>
-              )}
-            </div>
+              </>
+            ) : (
+              <span className="font-extrabold text-emerald-200 truncate">
+                빈 슬롯 → {candidate.name}
+              </span>
+            )}
           </div>
+        </div>
 
+        <div className="flex items-center gap-1.5 shrink-0">
           {preview.candidateFit && (
             <span
-              className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap tabular-nums ${fitTone}`}
+              className={`rounded border px-1.5 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap tabular-nums ${fitTone}`}
             >
               {preview.candidateFit.slotLabel} · {preview.candidateFit.label}
               {preview.candidateFit.penalty < 0
@@ -1111,164 +1013,121 @@ export function MarketSquadChemPreviewPanel({
                 : ''}
             </span>
           )}
-        </div>
-
-        {/* Optional quick-select as FA swap release target */}
-        {onPickReleasePlayerId &&
-          preview.replacedPlayer &&
-          !preview.replacedPlayer.isLoanedIn && (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-[#101723] px-2.5 py-1.5 text-[10.5px]">
-              <span className="text-slate-400 truncate">
-                16명 교체 방출 대상으로 바로 지정
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  onPickReleasePlayerId(preview.replacedPlayer!.id)
-                }
-                className={`rounded border px-2 py-0.5 font-extrabold whitespace-nowrap cursor-pointer ${
-                  selectedReleasePlayerId === preview.replacedPlayer.id
-                    ? 'border-rose-400/55 bg-rose-500/20 text-rose-200'
-                    : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-rose-400/45 hover:text-rose-200'
-                }`}
-              >
-                {selectedReleasePlayerId === preview.replacedPlayer.id
-                  ? '방출 지정됨'
-                  : `${preview.replacedPlayer.name} 방출 지정`}
-              </button>
-            </div>
-          )}
-
-        {/* Line Ratings & Manager Fit Delta Grid */}
-        <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
-          {[
-            { label: 'ATT', after: preview.attAfter, delta: preview.attDelta },
-            { label: 'MID', after: preview.midAfter, delta: preview.midDelta },
-            { label: 'DEF', after: preview.defAfter, delta: preview.defDelta },
-            {
-              label: '감독궁합',
-              after: preview.managerMatchedAfter,
-              delta: preview.managerMatchedDelta,
-              suffix: '명',
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="rounded border border-white/[0.06] bg-[#0e1522] px-1.5 py-1.5"
+          {hasCustomSlot && (
+            <button
+              type="button"
+              onClick={onResetSlot}
+              className="inline-flex items-center gap-1 rounded border border-white/[0.12] bg-[#101926] px-1.5 py-0.5 text-[9.5px] font-bold text-slate-300 hover:border-emerald-400/45 hover:text-white whitespace-nowrap cursor-pointer"
             >
-              <div className="text-[9px] font-bold text-slate-500">
-                {item.label}
-              </div>
-              <div className="mt-0.5 text-xs font-black text-white leading-none">
-                {item.after}
-                {item.suffix ?? ''}
-              </div>
-              <div
-                className={`mt-1 text-[9.5px] font-extrabold leading-none ${
-                  item.delta > 0
-                    ? 'text-emerald-300'
-                    : item.delta < 0
-                      ? 'text-rose-300'
-                      : 'text-slate-500'
-                }`}
-              >
-                {item.delta === 0 ? '—' : formatDelta(item.delta)}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 4-Pillar Chemistry Breakdown Delta */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-bold tabular-nums">
-          {[
-            { label: '구단', val: preview.breakdownDelta.club },
-            { label: '국적', val: preview.breakdownDelta.nation },
-            { label: '스타일', val: preview.breakdownDelta.style },
-            { label: '엘리트', val: preview.breakdownDelta.elite },
-          ].map((b) => (
-            <span
-              key={b.label}
-              className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
-                b.val > 0
-                  ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200'
-                  : b.val < 0
-                    ? 'border-rose-400/30 bg-rose-500/[0.10] text-rose-200'
-                    : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
-              }`}
-            >
-              {b.label} {b.val === 0 ? '0' : formatDelta(b.val)}선
-            </span>
-          ))}
-          {preview.sameLeagueNeighborCount > 0 && (
-            <span className="rounded border border-sky-400/25 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
-              동일 리그 인접 {preview.sameLeagueNeighborCount}명
-            </span>
+              <RotateCcw className="w-2.5 h-2.5" />
+              추천 슬롯
+            </button>
           )}
         </div>
       </div>
 
-      {/* Activated vs Broken Synergy Links Detail */}
-      <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-slate-400">
-          <span>실시간 시너지 변화 상세</span>
-          <span className="tabular-nums text-slate-300">
-            투입 시 개인 시너지{' '}
-            <strong className="text-emerald-300">
-              +{preview.candidateSlotBonus}
-            </strong>{' '}
-            ({preview.candidateLineCount}선)
+      {/* Main Game PitchBoard with Real-Time Synergy Link Diff Overlay & Direct Slot-Click Swap */}
+      <PitchBoard
+        formation={formation}
+        starters={preview.previewStarters}
+        bench={preview.previewBench}
+        chemistry={preview.afterChemistry}
+        managerTraitId={managerTraitId}
+        tactic={tactic}
+        staffCoachId={staffCoachId}
+        adaptationMatches={adaptationMatches ?? undefined}
+        previewSlot={preview.targetSlot}
+        previewBadgeLabel="IN"
+        previewLinkDiffs={preview.linkDiffs}
+        onSlotClick={(area, index) => onSelectSlot({ area, index })}
+        onInspectPlayer={onInspectPlayer ? (p) => onInspectPlayer(p) : undefined}
+        compact
+        hideTopHeader
+        showBench
+        showChemBreakdown={false}
+        showChemLegend={false}
+        showManagerFitStrip={false}
+        showStaffCoachBadge={false}
+      />
+
+      {/* Concise 1-Line Synergy Link Diff Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#0a1019] px-2.5 py-1.5 text-[10px] text-slate-400 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 font-bold text-emerald-300 whitespace-nowrap">
+            <span className="h-[3px] w-3.5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+            신규 연결{addedCount > 0 ? ` +${addedCount}` : ''}
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300 whitespace-nowrap">
+            <span className="h-[2px] w-3.5 rounded-full bg-sky-400/85" />
+            유지
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-bold text-rose-300 whitespace-nowrap">
+            <span className="w-3.5 border-t-2 border-dashed border-rose-400" />
+            해제{removedCount > 0 ? ` -${removedCount}` : ''}
           </span>
         </div>
+        <span className="text-[9.5px] text-slate-500 whitespace-nowrap">
+          피치·벤치 클릭 시 교체 전환
+        </span>
+      </div>
 
-        {preview.gainedLinks.length === 0 && preview.lostLinks.length === 0 ? (
-          <div className="text-[11px] text-slate-500 break-keep">
-            {preview.targetSlot.area === 'bench'
-              ? '벤치 슬롯 배치 시 선발 케미스트리 변동이 없습니다. 상단 선발 슬롯을 클릭해 시너지를 확인하세요.'
-              : '선택한 슬롯에서 새로 생기거나 끊어지는 연결 시너지 변동이 없습니다.'}
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            {preview.gainedLinks.length > 0 && (
-              <div className="space-y-1">
-                <div className="text-[9.5px] font-extrabold text-emerald-300">
-                  + 새로 활성화되는 시너지 ({preview.gainedLinks.length})
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {preview.gainedLinks.map((lnk, idx) => (
-                    <span
-                      key={`g-${lnk.partnerSlotIndex}-${lnk.lineType}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded border border-emerald-400/30 bg-emerald-500/[0.10] px-1.5 py-0.5 text-[10px] font-bold text-emerald-100 whitespace-nowrap"
-                    >
-                      <span>{lnk.label}</span>
-                      <span className="text-emerald-300/80">· {lnk.partnerName}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {preview.lostLinks.length > 0 && (
-              <div className="space-y-1">
-                <div className="text-[9.5px] font-extrabold text-rose-300/90">
-                  - 끊어지는 기존 시너지 ({preview.lostLinks.length})
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {preview.lostLinks.map((lnk, idx) => (
-                    <span
-                      key={`l-${lnk.partnerSlotIndex}-${lnk.lineType}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded border border-rose-400/25 bg-rose-500/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-rose-200/90 whitespace-nowrap"
-                    >
-                      <span>{lnk.label}</span>
-                      <span className="text-rose-300/75">· {lnk.partnerName}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+      {/* Optional Quick-Select 16-Man Release Target (FA Market) */}
+      {onPickReleasePlayerId &&
+        preview.replacedPlayer &&
+        !preview.replacedPlayer.isLoanedIn && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#0d1522] px-2.5 py-1.5 text-[10.5px]">
+            <span className="text-slate-400 truncate">
+              16명 교체 방출 대상으로 지정
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onPickReleasePlayerId(preview.replacedPlayer!.id)
+              }
+              className={`rounded border px-2 py-0.5 font-extrabold whitespace-nowrap cursor-pointer ${
+                selectedReleasePlayerId === preview.replacedPlayer.id
+                  ? 'border-rose-400/55 bg-rose-500/20 text-rose-200'
+                  : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-rose-400/45 hover:text-rose-200'
+              }`}
+            >
+              {selectedReleasePlayerId === preview.replacedPlayer.id
+                ? '방출 지정됨'
+                : `${preview.replacedPlayer.name} 방출 지정`}
+            </button>
           </div>
         )}
+
+      {/* Clean Rounded 4-Tile Summary (ATT · MID · DEF · 팀 케미) */}
+      <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
+        {summaryTiles.map((tile) => (
+          <div
+            key={tile.label}
+            className="min-w-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#0a1019] px-1.5 py-1.5"
+          >
+            <div className="truncate text-[9px] font-bold text-slate-500">
+              {tile.label}
+            </div>
+            <div className="mt-0.5 truncate text-xs font-black text-white leading-none">
+              {tile.value}
+            </div>
+            <div
+              className={`mt-1 truncate text-[9.5px] font-extrabold leading-none ${
+                tile.deltaNum > 0
+                  ? 'text-emerald-300'
+                  : tile.deltaNum < 0
+                    ? 'text-rose-300'
+                    : 'text-slate-500'
+              }`}
+            >
+              {tile.deltaText}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
-}
+});
+
+export const MarketSquadChemPreviewPanel = FormationSynergyPreviewPitch;
+
 

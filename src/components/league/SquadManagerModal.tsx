@@ -40,6 +40,7 @@ import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
 import { buildPlayerCompetitionBreakdown } from '../../utils/playerLookup';
 import { AcademyPanel } from '../common/AcademyPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
@@ -368,8 +369,8 @@ export function SquadManagerModal({
                 : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
           </span>
           <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums whitespace-nowrap">
-            A {ratings.effectiveAtt} / M {ratings.effectiveMid} / D{' '}
-            {ratings.effectiveDef}
+            A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
+            {formatDecimal1(ratings.effectiveDef)}
           </span>
         </div>
 

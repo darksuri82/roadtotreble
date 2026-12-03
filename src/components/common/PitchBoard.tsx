@@ -9,6 +9,7 @@ import {
   getMoraleTier,
   isPlayerActivelyInjured,
 } from '../../engine/conditionEngine';
+import type { MarketEdgeLinkDiff } from '../../engine/marketPreviewEngine';
 import {
   evaluatePositionFit,
   formatMainPositions,
@@ -29,6 +30,7 @@ import {
   getClassicEraMeta,
 } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import { formatSignedDelta1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
@@ -71,6 +73,12 @@ interface PitchBoardProps {
   previewSlot?: SlotRef | null;
   /** Optional multi-slot virtual swap preview keys ("starter:9", "bench:1") used in Transfer Market */
   previewSlotKeys?: Set<string>;
+  /** Optional edge-level added/maintained/removed synergy line diff for Transfer & FA virtual preview */
+  previewLinkDiffs?: readonly MarketEdgeLinkDiff[];
+  /** Badge label shown on virtual preview slot (defaults to '프리뷰'; 'IN' for transfer/FA preview) */
+  previewBadgeLabel?: string;
+  /** Hide the top formation/chemistry bar when parent renders its own compact header */
+  hideTopHeader?: boolean;
   staminaByPlayerId?: Record<string, number>;
   conditionByPlayerId?: PlayerConditionMap;
   highlightedPlayerIds?: Set<string>;
@@ -160,6 +168,9 @@ export const PitchBoard = memo(function PitchBoard({
   slotExtraMeta,
   previewSlot = null,
   previewSlotKeys,
+  previewLinkDiffs,
+  previewBadgeLabel = '프리뷰',
+  hideTopHeader = false,
   staminaByPlayerId,
   conditionByPlayerId: conditionProp,
   highlightedPlayerIds,
@@ -349,6 +360,7 @@ export const PitchBoard = memo(function PitchBoard({
   return (
     <div className="flex flex-col gap-1.5" data-no-swipe="true">
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
+      {!hideTopHeader && (
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
         <div className="flex items-center gap-1.5 min-w-0">
           {headerLabel && (
@@ -359,9 +371,8 @@ export const PitchBoard = memo(function PitchBoard({
           <span className="hud-chip font-display shrink-0">
             {formationShort}
           </span>
-          <span className="hud-chip shrink-0">
-            케미 {chemistry.total} ({chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
-            {chemistry.chemistryOvrBonus.toFixed(1)})
+          <span className="hud-chip shrink-0 tabular-nums">
+            케미 {chemistry.total} ({formatSignedDelta1(chemistry.chemistryOvrBonus, '0.0')})
           </span>
           <InfoHelpButton
             title={`팀 케미 ${chemistry.total} · 연결선 내역`}
@@ -393,8 +404,7 @@ export const PitchBoard = memo(function PitchBoard({
                   • 총 <strong className="text-emerald-300">{totalChemLines}선</strong> → 팀 케미{' '}
                   <strong className="text-white">{chemistry.total}</strong> (기본 보정{' '}
                   <strong className="text-emerald-300">
-                    {chemistry.chemistryOvrBonus >= 0 ? '+' : ''}
-                    {chemistry.chemistryOvrBonus.toFixed(1)}
+                    {formatSignedDelta1(chemistry.chemistryOvrBonus, '0.0')}
                   </strong>
                   , 개별 시너지와 중복 차단 후 팀 조직력 최대 +0.8 추가)
                 </li>
@@ -408,6 +418,7 @@ export const PitchBoard = memo(function PitchBoard({
         </div>
         {headerRight && <div className="shrink-0">{headerRight}</div>}
       </div>
+      )}
 
       {/* Compact Manager Compatibility & Hired Assistant Coach Strip */}
       {((managerTraitId && showManagerFitStrip) ||
@@ -600,83 +611,213 @@ export const PitchBoard = memo(function PitchBoard({
             strokeWidth="0.42"
           />
 
-          {chemistry.links.map((link) => {
-            const fromSlot = config.slots[link.fromIndex];
-            const toSlot = config.slots[link.toIndex];
-            if (!fromSlot || !toSlot) return null;
+          {previewLinkDiffs
+            ? previewLinkDiffs.map((diff) => {
+                const fromSlot = config.slots[diff.fromIndex];
+                const toSlot = config.slots[diff.toIndex];
+                if (!fromSlot || !toSlot) return null;
 
-            const isLinkFocused =
-              focusedStarterIdx !== null &&
-              (link.fromIndex === focusedStarterIdx ||
-                link.toIndex === focusedStarterIdx);
-            const hasAnyFocus = focusedStarterIdx !== null;
+                const isLinkFocused =
+                  focusedStarterIdx !== null &&
+                  (diff.fromIndex === focusedStarterIdx ||
+                    diff.toIndex === focusedStarterIdx);
+                const hasAnyFocus = focusedStarterIdx !== null;
 
-            const activeLines = link.activeLines;
+                const segments: Array<{
+                  kind: 'maintained' | 'added' | 'removed';
+                  lineType: ChemistryLineType;
+                }> = [
+                  ...diff.maintainedLines.map((lt) => ({
+                    kind: 'maintained' as const,
+                    lineType: lt,
+                  })),
+                  ...diff.addedLines.map((lt) => ({
+                    kind: 'added' as const,
+                    lineType: lt,
+                  })),
+                  ...diff.removedLines.map((lt) => ({
+                    kind: 'removed' as const,
+                    lineType: lt,
+                  })),
+                ];
 
-            if (activeLines.length === 0) {
-              return (
-                <line
-                  key={`${link.fromIndex}-${link.toIndex}-none`}
-                  x1={fromSlot.x}
-                  y1={fromSlot.y}
-                  x2={toSlot.x}
-                  y2={toSlot.y}
-                  stroke="rgba(148, 163, 184, 0.16)"
-                  strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.35 : 0.08) : 0.16}
-                  strokeWidth="0.45"
-                  strokeDasharray="2 3"
-                  strokeLinecap="round"
-                />
-              );
-            }
+                if (segments.length === 0) {
+                  return (
+                    <line
+                      key={`diff-${diff.fromIndex}-${diff.toIndex}-none`}
+                      x1={fromSlot.x}
+                      y1={fromSlot.y}
+                      x2={toSlot.x}
+                      y2={toSlot.y}
+                      stroke="rgba(148, 163, 184, 0.14)"
+                      strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.32 : 0.08) : 0.14}
+                      strokeWidth="0.42"
+                      strokeDasharray="2 3"
+                      strokeLinecap="round"
+                    />
+                  );
+                }
 
-            // Compute perpendicular unit normal vector for crisp parallel offset lines
-            const dx = toSlot.x - fromSlot.x;
-            const dy = toSlot.y - fromSlot.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const nx = -dy / len;
-            const ny = dx / len;
-            const spacing =
-              activeLines.length >= 4
-                ? 0.8
-                : activeLines.length === 3
-                  ? 1.0
-                  : 1.12;
-            const centerOffset = ((activeLines.length - 1) * spacing) / 2;
-            const baseWidth =
-              activeLines.length >= 4
-                ? 0.6
-                : activeLines.length === 3
-                  ? 0.7
-                  : 0.82;
-            const strokeOpacity = hasAnyFocus
-              ? isLinkFocused
-                ? 1
-                : 0.38
-              : 0.88;
-            const strokeWidth = hasAnyFocus
-              ? isLinkFocused
-                ? baseWidth + 0.16
-                : baseWidth * 0.85
-              : baseWidth;
+                const dx = toSlot.x - fromSlot.x;
+                const dy = toSlot.y - fromSlot.y;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len;
+                const ny = dx / len;
+                const spacing =
+                  segments.length >= 4
+                    ? 0.95
+                    : segments.length === 3
+                      ? 1.1
+                      : 1.25;
+                const centerOffset = ((segments.length - 1) * spacing) / 2;
 
-            return activeLines.map((lineType, lineIdx) => {
-              const offset = lineIdx * spacing - centerOffset;
-              return (
-                <line
-                  key={`${link.fromIndex}-${link.toIndex}-${lineType}`}
-                  x1={fromSlot.x + nx * offset}
-                  y1={fromSlot.y + ny * offset}
-                  x2={toSlot.x + nx * offset}
-                  y2={toSlot.y + ny * offset}
-                  stroke={LINE_COLORS[lineType]}
-                  strokeOpacity={strokeOpacity}
-                  strokeWidth={strokeWidth}
-                  strokeLinecap="round"
-                />
-              );
-            });
-          })}
+                return segments.map((seg, segIdx) => {
+                  const offset = segIdx * spacing - centerOffset;
+                  const x1 = fromSlot.x + nx * offset;
+                  const y1 = fromSlot.y + ny * offset;
+                  const x2 = toSlot.x + nx * offset;
+                  const y2 = toSlot.y + ny * offset;
+
+                  if (seg.kind === 'added') {
+                    const addedColor =
+                      seg.lineType === 'style' || seg.lineType === 'elite'
+                        ? '#fbbf24'
+                        : '#34d399';
+                    return (
+                      <g key={`diff-add-${diff.fromIndex}-${diff.toIndex}-${seg.lineType}`}>
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={addedColor}
+                          strokeOpacity={0.35}
+                          strokeWidth={2.05}
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={addedColor}
+                          strokeOpacity={1}
+                          strokeWidth={1.18}
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    );
+                  }
+
+                  if (seg.kind === 'removed') {
+                    return (
+                      <line
+                        key={`diff-rem-${diff.fromIndex}-${diff.toIndex}-${seg.lineType}`}
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="#fb7185"
+                        strokeOpacity={0.92}
+                        strokeWidth={0.95}
+                        strokeDasharray="2.3 1.8"
+                        strokeLinecap="round"
+                      />
+                    );
+                  }
+
+                  return (
+                    <line
+                      key={`diff-keep-${diff.fromIndex}-${diff.toIndex}-${seg.lineType}`}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={LINE_COLORS[seg.lineType]}
+                      strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.96 : 0.34) : 0.72}
+                      strokeWidth={0.72}
+                      strokeLinecap="round"
+                    />
+                  );
+                });
+              })
+            : chemistry.links.map((link) => {
+                const fromSlot = config.slots[link.fromIndex];
+                const toSlot = config.slots[link.toIndex];
+                if (!fromSlot || !toSlot) return null;
+
+                const isLinkFocused =
+                  focusedStarterIdx !== null &&
+                  (link.fromIndex === focusedStarterIdx ||
+                    link.toIndex === focusedStarterIdx);
+                const hasAnyFocus = focusedStarterIdx !== null;
+
+                const activeLines = link.activeLines;
+
+                if (activeLines.length === 0) {
+                  return (
+                    <line
+                      key={`${link.fromIndex}-${link.toIndex}-none`}
+                      x1={fromSlot.x}
+                      y1={fromSlot.y}
+                      x2={toSlot.x}
+                      y2={toSlot.y}
+                      stroke="rgba(148, 163, 184, 0.16)"
+                      strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.35 : 0.08) : 0.16}
+                      strokeWidth="0.45"
+                      strokeDasharray="2 3"
+                      strokeLinecap="round"
+                    />
+                  );
+                }
+
+                // Compute perpendicular unit normal vector for crisp parallel offset lines
+                const dx = toSlot.x - fromSlot.x;
+                const dy = toSlot.y - fromSlot.y;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len;
+                const ny = dx / len;
+                const spacing =
+                  activeLines.length >= 4
+                    ? 0.8
+                    : activeLines.length === 3
+                      ? 1.0
+                      : 1.12;
+                const centerOffset = ((activeLines.length - 1) * spacing) / 2;
+                const baseWidth =
+                  activeLines.length >= 4
+                    ? 0.6
+                    : activeLines.length === 3
+                      ? 0.7
+                      : 0.82;
+                const strokeOpacity = hasAnyFocus
+                  ? isLinkFocused
+                    ? 1
+                    : 0.38
+                  : 0.88;
+                const strokeWidth = hasAnyFocus
+                  ? isLinkFocused
+                    ? baseWidth + 0.16
+                    : baseWidth * 0.85
+                  : baseWidth;
+
+                return activeLines.map((lineType, lineIdx) => {
+                  const offset = lineIdx * spacing - centerOffset;
+                  return (
+                    <line
+                      key={`${link.fromIndex}-${link.toIndex}-${lineType}`}
+                      x1={fromSlot.x + nx * offset}
+                      y1={fromSlot.y + ny * offset}
+                      x2={toSlot.x + nx * offset}
+                      y2={toSlot.y + ny * offset}
+                      stroke={LINE_COLORS[lineType]}
+                      strokeOpacity={strokeOpacity}
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="round"
+                    />
+                  );
+                });
+              })}
         </svg>
 
         {/* 11 Starter Nodes */}
@@ -857,8 +998,8 @@ export const PitchBoard = memo(function PitchBoard({
                     부상 발생
                   </span>
                 ) : isPreview && player ? (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-600/90 px-1.5 py-0.2 text-[8px] font-bold text-white shadow">
-                    프리뷰
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-400 px-1.5 py-px text-[8px] font-black tracking-wide text-slate-950 shadow">
+                    {previewBadgeLabel}
                   </span>
                 ) : isMissionKey && player ? (
                   <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1.5 py-0.2 text-[8px] font-black text-slate-950 shadow">
@@ -1422,7 +1563,7 @@ export const PitchBoard = memo(function PitchBoard({
                   )}
                   {isPreview && player ? (
                     <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-400 px-1 text-[7px] font-black text-slate-950">
-                      프리뷰
+                      {previewBadgeLabel}
                     </span>
                   ) : isMissionKey && player ? (
                     <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-400/95 px-1 py-px text-[7px] font-black text-slate-950 shadow">

@@ -39,11 +39,14 @@ import type {
   SeasonNewsItem,
 } from '../types/dynasty';
 import type {
+  AcademyGrowthEvent,
   AwakeningPremonitionRecord,
   FormationId,
   OtherLeagueSeasonState,
+  RecentMarketNewsCue,
   TacticalAdaptationState,
   TransferHistoryEntry,
+  UpcomingTransferHintState,
 } from '../types/game';
 import type {
   Club,
@@ -212,6 +215,12 @@ export interface GenerateRoundNewsParams {
   ucl?: UclTournamentState | null;
   /** v11.4.2: Background Big-5 leagues for verifying a player's current actual club before reporting */
   otherLeagues?: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  /** v12.4.0: Pre-seeded upcoming transfer bargain & big-club mega offer hints (100% synced with market) */
+  upcomingTransferHints?: UpcomingTransferHintState | null;
+  /** v12.4.0: Homegrown academy residual growth & supernova breakthrough events */
+  academyGrowthEvents?: readonly AcademyGrowthEvent[];
+  /** v12.4.0: Recent youth call-up, 6-month loan-in, and big cash sale cues */
+  recentMarketNewsCues?: readonly RecentMarketNewsCue[];
 }
 
 /**
@@ -301,6 +310,9 @@ export function generateRoundNewsFeed(
     departedCorePlayers = [],
     ucl = null,
     otherLeagues,
+    upcomingTransferHints = null,
+    academyGrowthEvents = [],
+    recentMarketNewsCues = [],
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -2579,6 +2591,352 @@ export function generateRoundNewsFeed(
         seed: `${genKey}-${cand.topicKey}`,
       }),
     );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // v12.4.0: Pre-Seeded Transfer Market Rumors (100% synced with actual listings),
+  // Academy Supernova Breakthroughs, Youth Call-Up Debuts, Loans & Big Cash Sales
+  // ═══════════════════════════════════════════════════════════════════════════
+  const existingTopicKeys = new Set(
+    existingItems.map((it) => it.topicKey).filter((k): k is string => Boolean(k)),
+  );
+  const existingPostKeys = new Set(
+    existingPosts.map((p) => p.topicKey).filter((k): k is string => Boolean(k)),
+  );
+  const leagueMedia = MEDIA_OUTLETS[leagueId] ?? MEDIA_OUTLETS.epl;
+
+  if (competition === 'league' && upcomingTransferHints) {
+    const { windowType, targetWindowRound, seededBargains, seededMegaOffer } =
+      upcomingTransferHints;
+    const isPreWindow =
+      round >= Math.max(1, targetWindowRound - 5) && round < targetWindowRound;
+
+    if (isPreWindow) {
+      const winKo = windowType === 'winter' ? '겨울' : '여름';
+      // Pick 1 unpublished bargain hint per round so rumors drip naturally across 14~18R / 33~37R
+      const nextBargain = seededBargains.find(
+        (b) => !existingTopicKeys.has(`hint-bargain-${windowType}-${b.playerId}`),
+      );
+      if (nextBargain) {
+        const topicKey = `hint-bargain-${windowType}-${nextBargain.playerId}`;
+        const isUnhappy = nextBargain.hintKind === 'unhappy_playtime';
+        const headline = isUnhappy
+          ? `⚡ ${nextBargain.clubName} 라커룸 불화설… ${nextBargain.playerName}, 출전 시간 불만으로 ${winKo} 이적 요청 유력`
+          : `📉 ${nextBargain.playerName} 극심한 부진, 구단 내부 '헐값 매각(바겐세일)' 검토`;
+        const body = isUnhappy
+          ? `${nextBargain.clubName} 내부 소식통에 따르면 ${nextBargain.playerName}(OVR ${nextBargain.ovr})이 최근 출전 시간 문제로 코칭스태프와 갈등을 빚고 있습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 시장가 대비 대폭 할인된 바겐세일 매물로 풀릴 가능성이 매우 높습니다.`
+          : `최근 경기력 난조를 겪고 있는 ${nextBargain.clubName}의 ${nextBargain.playerName}(OVR ${nextBargain.ovr})에 대해 구단 수뇌부가 ${targetWindowRound}R ${winKo} 시장에서 약 ${nextBargain.discountPct}% 할인된 조건으로 헐값 매각(바겐세일)을 검토 중이라는 보도가 나왔습니다.`;
+        const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
+        newItems.push({
+          id: `${genKey}-${topicKey}`,
+          round,
+          competition,
+          category: 'transfer_spoiler',
+          sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+          headline,
+          body,
+          priority: 94,
+          topicKey,
+          spoilerTag: `${targetWindowRound}R ${winKo} 바겐세일 예고`,
+          visualMeta: {
+            kind: 'transfer_war_hijack',
+            playerName: nextBargain.playerName,
+            playerOvr: nextBargain.ovr,
+            playerPosition: nextBargain.position,
+            leftLabel: nextBargain.clubName,
+            badgeText: `-${nextBargain.discountPct}% 바겐세일`,
+          },
+          comments: [
+            {
+              author: ch1,
+              text: `${nextBargain.playerName} 바겐세일 뜨면 무조건 노려봐야지 ㅋㅋㅋ 20~30% 할인 실화냐`,
+              likes: 164 + (stableHash(`${genKey}-hb1`) % 95),
+            },
+            {
+              author: ch2,
+              text: `초기 사기 좀 깎여서 와도 OVR ${nextBargain.ovr}이면 가성비 미쳤음`,
+              likes: 112 + (stableHash(`${genKey}-hb2`) % 70),
+            },
+          ],
+        });
+
+        if (!existingPostKeys.has(topicKey)) {
+          newPosts.unshift({
+            id: `${genKey}-post-${topicKey}`,
+            round,
+            competition,
+            boardTag: '이적루머',
+            title: isUnhappy
+              ? `[속보] ${nextBargain.clubName} ${nextBargain.playerName} 불화설 터짐 ㅋㅋ ${winKo} 헐값 각`
+              : `${nextBargain.playerName} 폼 개박살나서 구단에서 바겐세일 던진다는데`,
+            author: ch3,
+            body: `현지 유력 기자들 줄줄이 보도 중. ${targetWindowRound}R ${winKo} 시장 열리면 ${nextBargain.clubName}에서 ${nextBargain.playerName} 싸게 풀릴 듯. 우리 팀 총알 아껴뒀다 주워먹으면 꿀영입 아니냐?`,
+            views: 4210 + (stableHash(`${genKey}-hbv`) % 2800),
+            upvotes: 245 + (stableHash(`${genKey}-hbu`) % 160),
+            downvotes: 11 + (stableHash(`${genKey}-hbd`) % 24),
+            topicKey,
+            comments: [
+              {
+                author: ch1,
+                text: `예산 확인하고 바로 찜해둔다 ㅋㅋㅋ`,
+                likes: 128 + (stableHash(`${genKey}-hbc1`) % 60),
+              },
+              {
+                author: ch2,
+                text: `실제로 ${targetWindowRound}R 특집 탭에 뜨면 바로 긁는다`,
+                likes: 88 + (stableHash(`${genKey}-hbc2`) % 45),
+              },
+            ],
+          });
+        }
+      }
+
+      // Big-club scout rumor for our team's ace (published 2~3 rounds before window)
+      if (
+        seededMegaOffer &&
+        round >= Math.max(1, targetWindowRound - 3) &&
+        !existingTopicKeys.has(`hint-mega-${windowType}-${seededMegaOffer.targetPlayerId}`)
+      ) {
+        const topicKey = `hint-mega-${windowType}-${seededMegaOffer.targetPlayerId}`;
+        const [mh1, mh2, mh3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
+        newItems.push({
+          id: `${genKey}-${topicKey}`,
+          round,
+          competition,
+          category: 'transfer_spoiler',
+          sourceLabel: leagueMedia[1] ?? 'The Athletic',
+          headline: `👀 ${seededMegaOffer.buyingClubName} 스카우터, ${userClubName} 경기장 직접 참관… ${seededMegaOffer.targetPlayerName}에 거액 현금 오퍼 준비설`,
+          body: `${seededMegaOffer.buyingClubName} 수석 스카우터진이 최근 ${userClubName}의 경기를 현장에서 면밀히 관찰했습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 ${seededMegaOffer.targetPlayerName}(OVR ${seededMegaOffer.targetOvr})을 향해 시장가 대비 +${seededMegaOffer.premiumPct}% 수준의 거액 현금 오퍼를 공식 제시할 준비를 마쳤다는 전언입니다.`,
+          priority: 95,
+          topicKey,
+          spoilerTag: `${targetWindowRound}R 빅클럽 거액 오퍼 예고`,
+          visualMeta: {
+            kind: 'transfer_here_we_go',
+            playerName: seededMegaOffer.targetPlayerName,
+            playerOvr: seededMegaOffer.targetOvr,
+            playerPosition: seededMegaOffer.targetPosition,
+            leftLabel: userClubName,
+            rightLabel: seededMegaOffer.buyingClubName,
+            badgeText: `+${seededMegaOffer.premiumPct}% 오퍼 준비`,
+          },
+          comments: [
+            {
+              author: mh1,
+              text: `와 ${seededMegaOffer.buyingClubName}에서 ${seededMegaOffer.targetPlayerName} 노리네;; 프리미엄 +${seededMegaOffer.premiumPct}%면 팔고 스쿼드 갈아엎을까 고민된다`,
+              likes: 205 + (stableHash(`${genKey}-hm1`) % 110),
+            },
+            {
+              author: mh2,
+              text: `핵심 에이스 절대 지키자 vs 거액 챙겨서 2명 영입하자 개고민이네 ㅋㅋ`,
+              likes: 141 + (stableHash(`${genKey}-hm2`) % 80),
+            },
+          ],
+        });
+
+        if (!existingPostKeys.has(topicKey)) {
+          newPosts.unshift({
+            id: `${genKey}-post-${topicKey}`,
+            round,
+            competition,
+            boardTag: '이적루머',
+            title: `${seededMegaOffer.buyingClubName} 스카우터 우리 홈구장 직관 떴다 ㄷㄷ (${seededMegaOffer.targetPlayerName} 타겟)`,
+            author: mh3,
+            body: `중계 화면에 ${seededMegaOffer.buyingClubName} 단장이랑 스카우터 잡힘. ${targetWindowRound}R 열리자마자 ${seededMegaOffer.targetPlayerName}한테 거액 현금 오퍼 날린다는데 다들 팔 거임 지킬 거임?`,
+            views: 5340 + (stableHash(`${genKey}-hmv`) % 3100),
+            upvotes: 312 + (stableHash(`${genKey}-hmu`) % 190),
+            downvotes: 14 + (stableHash(`${genKey}-hmd`) % 28),
+            topicKey,
+            comments: [
+              {
+                author: mh1,
+                text: `금액 보고 결정하자 +${seededMegaOffer.premiumPct}% 프리미엄이면 진짜 혹하긴 함`,
+                likes: 152 + (stableHash(`${genKey}-hmc1`) % 75),
+              },
+              {
+                author: mh2,
+                text: `우리 팀 에이스를 어딜 감히 ㅋㅋㅋ 무조건 잔류다`,
+                likes: 118 + (stableHash(`${genKey}-hmc2`) % 60),
+              },
+            ],
+          });
+        }
+      }
+    }
+  }
+
+  // Academy Supernova Breakthrough News (19R/17R & Offseason)
+  const freshBreakthrough = academyGrowthEvents.find(
+    (ev) =>
+      ev.isBreakthrough &&
+      ev.seasonNumber === seasonNumber &&
+      !existingTopicKeys.has(`academy-bt-${ev.id}`),
+  );
+  if (freshBreakthrough) {
+    const topicKey = `academy-bt-${freshBreakthrough.id}`;
+    const [bh1, bh2, bh3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
+    newItems.push({
+      id: `${genKey}-${topicKey}`,
+      round,
+      competition,
+      category: 'training',
+      sourceLabel: leagueMedia[0] ?? 'BBC Sport',
+      headline: `🌟 아카데미 초신성 급부상! 미콜업 유스 ${freshBreakthrough.playerName}, 유스 리그 폭격하며 OVR 대폭 상승`,
+      body: `${userClubName} 유스 아카데미에 잔류 중이던 ${freshBreakthrough.playerName}(${freshBreakthrough.position})이 유스 리그를 완전히 평정하며 OVR ${freshBreakthrough.oldOvr} → ${freshBreakthrough.newOvr}(+${freshBreakthrough.ovrDelta})로 폭풍 성장했습니다. 지금 당장 €0 무료로 1군 콜업해 즉시 적응시킬 수 있습니다.`,
+      priority: 96,
+      topicKey,
+      spoilerTag: `아카데미 급부상 +${freshBreakthrough.ovrDelta} OVR`,
+      visualMeta: {
+        kind: 'wonderkid_rising',
+        playerName: freshBreakthrough.playerName,
+        playerOvr: freshBreakthrough.newOvr,
+        ovrBefore: freshBreakthrough.oldOvr,
+        playerPosition: freshBreakthrough.position,
+        leftLabel: userClubName,
+        badgeText: `+${freshBreakthrough.ovrDelta} 초신성`,
+      },
+      comments: [
+        {
+          author: bh1,
+          text: `미친 ㅋㅋ 아카데미에 묵혀뒀더니 초신성으로 터졌네 당장 1군 콜업해라`,
+          likes: 224 + (stableHash(`${genKey}-ab1`) % 110),
+        },
+        {
+          author: bh2,
+          text: `성골 유스라 적응기 0에 훈련 +30%까지 붙잖아 대박났다`,
+          likes: 162 + (stableHash(`${genKey}-ab2`) % 80),
+        },
+      ],
+    });
+    if (!existingPostKeys.has(topicKey)) {
+      newPosts.unshift({
+        id: `${genKey}-post-${topicKey}`,
+        round,
+        competition,
+        boardTag: '개념글',
+        title: `야 우리 아카데미에 괴물 떴다 ㄷㄷ ${freshBreakthrough.playerName} +${freshBreakthrough.ovrDelta} 급부상!`,
+        author: bh3,
+        body: `유스 리그 혼자 씹어먹고 OVR ${freshBreakthrough.oldOvr}에서 ${freshBreakthrough.newOvr}로 바로 뛰었음 ㅋㅋ 무료 콜업해서 바로 주전/로테이션 돌려도 되겠는데?`,
+        views: 4920 + (stableHash(`${genKey}-abv`) % 2600),
+        upvotes: 342 + (stableHash(`${genKey}-abu`) % 180),
+        downvotes: 6 + (stableHash(`${genKey}-abd`) % 14),
+        topicKey,
+        comments: [
+          {
+            author: bh1,
+            text: `이게 진짜 성골 로망이지 ㅠㅠ 바로 훈련장 박자`,
+            likes: 175 + (stableHash(`${genKey}-abc1`) % 70),
+          },
+        ],
+      });
+    }
+  }
+
+  // Recent Market & Academy Action Cues (Youth Call-Up Debut / 6-Month Loan / Big Cash Sale)
+  for (const cue of recentMarketNewsCues.slice(0, 2)) {
+    const topicKey = `market-cue-${cue.id}`;
+    if (existingTopicKeys.has(topicKey)) continue;
+    const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
+
+    if (cue.kind === 'youth_callup') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'training',
+        sourceLabel: leagueMedia[2] ?? 'Local Sports',
+        headline: `🌱 성골 유스 ${cue.playerName} 1군 콜업 데뷔… ${userClubName} 아카데미의 새 희망`,
+        body: `${userClubName}이 구단 아카데미 출신 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})을 1군 스쿼드로 전격 콜업했습니다. 성골 유스 특전으로 적응기 없이 즉시 경기에 투입될 수 있으며, 훈련장 집중 육성 효율도 +30% 높아집니다.`,
+        priority: 88,
+        topicKey,
+        visualMeta: {
+          kind: 'youth_debut_tunnel',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: userClubName,
+          badgeText: '성골 1군 콜업',
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `드디어 성골 ${cue.playerName} 1군 콜업! 훈련장 가속 붙여서 각성까지 가보자`,
+            likes: 138 + (stableHash(`${genKey}-yc1`) % 80),
+          },
+        ],
+      });
+      if (!existingPostKeys.has(topicKey)) {
+        newPosts.unshift({
+          id: `${genKey}-post-${topicKey}`,
+          round,
+          competition,
+          boardTag: '개념글',
+          title: `성골 유스 ${cue.playerName} 1군 콜업 오피셜 떴다`,
+          author: ch3,
+          body: `이적료 €0에 적응기도 없고 재계약 연봉 인상도 면제라 개꿀. 훈련장 꽂아두고 키워보자`,
+          views: 3120 + (stableHash(`${genKey}-ycv`) % 1800),
+          upvotes: 194 + (stableHash(`${genKey}-ycu`) % 110),
+          downvotes: 8,
+          topicKey,
+          comments: [{ author: ch2, text: `성골이 터져줘야 진짜 근본 팀이지`, likes: 92 }],
+        });
+      }
+    } else if (cue.kind === 'loan_in') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        headline: `🤝 6개월 단기 임대 영입! ${userClubName}, ${cue.playerName}(OVR ${cue.ovr}) 합류 확정`,
+        body: `${userClubName}이 ${cue.clubName ?? '유럽 명문'}으로부터 ${cue.playerName}을 임대료 €${cue.feeM ?? 8}M에 6개월 단기 임대 영입했습니다. 적은 비용으로 후반기 승부처와 토너먼트에 즉각적인 전력 보강을 이뤘습니다.`,
+        priority: 89,
+        topicKey,
+        visualMeta: {
+          kind: 'transfer_here_we_go',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: cue.clubName ?? '유럽 명문',
+          rightLabel: userClubName,
+          badgeText: `임대 €${cue.feeM ?? 8}M`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `임대료 €${cue.feeM ?? 8}M에 OVR ${cue.ovr} 6개월 임대면 후반기 치트키네 ㅋㅋ`,
+            likes: 152 + (stableHash(`${genKey}-ln1`) % 75),
+          },
+        ],
+      });
+    } else if (cue.kind === 'big_cash_sale') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: leagueMedia[1] ?? 'MARCA',
+        headline: `💸 거액 현금 매각! ${userClubName}, ${cue.playerName} ${cue.clubName ?? '유럽 빅클럽'}으로 €${cue.feeM ?? 45}M 이적 합의`,
+        body: `${userClubName}이 ${cue.playerName}(OVR ${cue.ovr})을 ${cue.clubName ?? '타 구단'}에 현금 €${cue.feeM ?? 45}M으로 매각하며 막대한 이적 자금을 확보했습니다. 확보된 실탄이 어떤 대형 보강으로 이어질지 팬들의 이목이 집중되고 있습니다.`,
+        priority: 91,
+        topicKey,
+        visualMeta: {
+          kind: 'commercial_deal',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: userClubName,
+          rightLabel: cue.clubName ?? '유럽 빅클럽',
+          badgeText: `€${cue.feeM ?? 45}M 매각`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `€${cue.feeM ?? 45}M 현금 꽂혔다 ㄷㄷ 이 돈으로 대체자 누구 데려올지 기대됨`,
+            likes: 184 + (stableHash(`${genKey}-cs1`) % 90),
+          },
+        ],
+      });
+    }
   }
 
   // Sort this round's news by priority descending so the biggest story leads at the very top

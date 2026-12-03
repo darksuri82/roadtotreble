@@ -26,6 +26,7 @@ import {
   pickDefaultPreviewSlot,
   simulateTransferSquadPreview,
 } from '../engine/marketPreviewEngine';
+import { round1 } from '../utils/numberFormat';
 import { assertGlobalRosterIntegrity } from '../engine/rosterIntegrity';
 import { STORY_ACTIVE_SAVE_KEY } from '../engine/storyModeEngine';
 import {
@@ -198,16 +199,24 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
         directAfterRatings.ovr - directBeforeRatings.ovr,
       );
       expect(preview.attDelta).toBe(
-        directAfterRatings.effectiveAtt - directBeforeRatings.effectiveAtt,
+        round1(directAfterRatings.effectiveAtt - directBeforeRatings.effectiveAtt),
       );
       expect(preview.midDelta).toBe(
-        directAfterRatings.effectiveMid - directBeforeRatings.effectiveMid,
+        round1(directAfterRatings.effectiveMid - directBeforeRatings.effectiveMid),
       );
       expect(preview.defDelta).toBe(
-        directAfterRatings.effectiveDef - directBeforeRatings.effectiveDef,
+        round1(directAfterRatings.effectiveDef - directBeforeRatings.effectiveDef),
       );
       expect(preview.startersAfter[defaultSlot.index].player?.id).toBe(candidate.id);
       expect(preview.startersAfter[defaultSlot.index].isCandidate).toBe(true);
+      expect(Array.isArray(preview.linkDiffs)).toBe(true);
+      expect(preview.linkDiffs.length).toBe(directAfterChem.links.length);
+      for (const edge of preview.linkDiffs) {
+        expect(Array.isArray(edge.addedLines)).toBe(true);
+        expect(Array.isArray(edge.maintainedLines)).toBe(true);
+        expect(Array.isArray(edge.removedLines)).toBe(true);
+      }
+      expect(preview.previewStarters[defaultSlot.index]?.id).toBe(candidate.id);
 
       // Fast incremental quick-evaluator must match exact full simulation 1:1
       const quickRes = quickEval(candidate);
@@ -525,6 +534,15 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
     }
     expect(widgetsSrc).not.toContain('backdrop-blur');
     expect(widgetsSrc).not.toMatch(/\bzoom\s*:/);
+
+    // Genuine PitchBoard formation & synergy link diff preview mounted in MarketSharedWidgets, TransferMarketModal (Tab 1 & Tab 2), and FreeAgentMarketModal
+    expect(widgetsSrc).toContain('<PitchBoard');
+    expect(widgetsSrc).toContain('previewLinkDiffs');
+    expect(widgetsSrc).toContain('FormationSynergyPreviewPitch');
+    expect(widgetsSrc).not.toContain('구단 {preview.clubLinksAfter}선');
+    expect(widgetsSrc).not.toContain('국적 {preview.nationLinksAfter}선');
+    expect(transferModalSrc).toContain('FormationSynergyPreviewPitch');
+    expect(freeAgentModalSrc).toContain('FormationSynergyPreviewPitch');
 
     // UCL Dashboard mounts both AcademyPanel and FreeAgentMarketModal
     expect(uclDashSrc).toContain('AcademyPanel');

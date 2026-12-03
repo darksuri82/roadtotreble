@@ -58,6 +58,7 @@ import {
 } from '../engine/lineupOptimizer';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import { createInitialNewsFeedState } from '../engine/newsEngine';
+import { appendSeasonOddsSnapshots } from '../engine/oddsEngine';
 import {
   accumulateDynastyUserClubStats,
   buildClassicContractsList,
@@ -811,6 +812,10 @@ export function handleEnterDynastyOffseason(
     userLeagueId: season.leagueId,
     userLeagueClubs: evolution.nextUserLeagueClubs,
     otherLeagues: evolution.nextOtherLeagues,
+    seededSummerHint:
+      season.upcomingTransferHints?.windowType === 'summer'
+        ? season.upcomingTransferHints.seededMegaOffer
+        : null,
     rng,
   });
   const offeredStaffCoachIds = rollMidSeasonStaffCoachOffers({
@@ -3100,17 +3105,34 @@ export function handleStartNextDynastySeason(
     })(),
   };
 
+  const openingOdds = appendSeasonOddsSnapshots({
+    season: nextSeason,
+    userStarters: nextStarters,
+    userBench: nextBench,
+  });
+
+  const nextSeasonWithOdds: SeasonState = {
+    ...nextSeason,
+    titleOddsHistory: openingOdds.titleOddsHistory,
+    mvpOddsHistory: openingOdds.mvpOddsHistory,
+    upcomingTransferHints: null,
+    pendingKickoffBriefing: true,
+    pendingMidSeasonReview: false,
+    midSeasonReviewShown: false,
+    recentMarketNewsCues: [],
+  };
+
   const nextSeasonState: GameState = {
     ...state,
     phase: 'season',
     starters: nextStarters,
     bench: nextBench,
-    season: nextSeason,
+    season: nextSeasonWithOdds,
     dynasty: {
       ...state.dynasty,
       currentSeasonNumber: off.targetSeasonNumber,
-      academyYouth: nextSeason.academyYouth ?? [],
-      academyGrowthEvents: nextSeason.academyGrowthEvents ?? [],
+      academyYouth: nextSeasonWithOdds.academyYouth ?? [],
+      academyGrowthEvents: nextSeasonWithOdds.academyGrowthEvents ?? [],
       offseason: null,
     },
   };

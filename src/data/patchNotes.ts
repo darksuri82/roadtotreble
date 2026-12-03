@@ -12,14 +12,59 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.3.0';
+export const CURRENT_APP_VERSION = 'v12.4.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.4.0',
+    codename: '포메이션 피치 시너지선 프리뷰 · 전역 부동소수점 근절 · 실시간 우승/MVP 배당 그래프 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '이적시장(탭1·탭2)과 상시 자유계약(FA) 시장 우측 프리뷰를 본편 `PitchBoard` 양식 그대로의 포메이션 피치·실시간 시너지 연결선(유지/신규 에메랄드·골드 실선/해제 붉은 점선)·컴팩트 벤치 5인 스트립으로 전면 업그레이드했습니다. 전역 부동소수점 표시 오류를 `numberFormat` 유틸로 완전히 제거하고, 0R부터 매 라운드 누적되는 실시간 리그 우승·MVP 배당 SVG 추이 그래프, 드래프트 직후 3탭 개막 브리핑(신입 유스 3명 도트 하이라이트), 반환점(19R/17R) 전반기 중간점검, 그리고 실제 매물·빅클럽 오퍼와 100% 일치하는 사전 시드 이적시장 떡밥 뉴스를 도입했습니다.',
+    sections: [
+      {
+        category: '1. 이적시장 & FA 우측 — 기존 PitchBoard 양식 포메이션 피치 & 실시간 시너지 연결선 (`PitchBoard`, `MarketSharedWidgets`, `marketPreviewEngine`, `TransferMarketModal`, `FreeAgentMarketModal`)',
+        items: [
+          '**선발 11명 피치 + 시너지 연결선 디프 렌더링**: 기존 텍스트 칩(`구단 0선 · 국적 0선`) 단독 나열을 제거하고, 본편 `PitchBoard` 좌표를 그대로 재사용해 유지선 · 신규 연결(에메랄드/골드 실선) · 해제(붉은 점선) · `IN` 배지를 실시간 시각화했습니다.',
+          '**피치·벤치 클릭 가상 교체 & 이중 스크롤 0건**: 이적시장 탭 1(특집)·탭 2(5대 리그 탐색)와 상시 FA 시장 모두에서 피치/벤치 5인 스트립을 클릭해 교체 슬롯을 전환하고, 고정 App-Shell(`h-[88dvh] max-h-[90dvh]`) + `useMemo` 최적화로 이중 스크롤과 버벅임을 완전히 제거했습니다.',
+        ],
+      },
+      {
+        category: '2. 부동소수점 표시 오류 전역 근절 (`src/utils/numberFormat.ts` 신설 및 전 화면 적용)',
+        items: [
+          '**중앙 집중 부동소수점 안전 포매터**: `round1` · `round2` · `formatDecimal1` · `formatDecimal2` · `formatSignedDelta1` · `formatSignedInt` · `formatOddsMultiplier` · `formatOddsPct`를 신설해 `+2.29999999999999`, `-1.100000000000008`, `-0.0` 같은 IEEE 754 노이즈를 전면 차단했습니다.',
+          '**전 화면 `tabular-nums` 정렬 통일**: 이적·FA 프리뷰, `TradeSwapPreviewCard`, `SeasonDashboard`, `UclDashboard`, `SquadManagerModal`, `ClubSquadModal`, `InjuryAlertModal`, `TeamSeasonArchiveTab`, `OffseasonWizard`, `StorySetupScreen` 등 전 수치를 1자리 소수·정수 규격으로 통일했습니다.',
+        ],
+      },
+      {
+        category: '3. 실시간 라운드별 리그 우승 배당 & 리그 MVP 배당 (`oddsEngine.ts` 신설, `LiveOddsGraphPanel.tsx` 신설, `SeasonDashboard`)',
+        items: [
+          '**0R 개막 ~ 전 라운드 누적 배당 엔진**: 현재 승점·잔여 경기·득실·최근 5경기 폼·구단 전력(우승 배당) 및 평점·골·도움·MOM·클린시트·순위(MVP 배당)를 결합해 `NaN`/`Infinity`/`0배` 없이 산출하며, 우리 구단과 핵심 선수를 항상 포함합니다(4단계 멀티리그 재사용 가능한 순수·범용 설계).',
+          '**제로 의존성 인터랙티브 SVG 배당 추이 그래프**: 대시보드 `[실시간 배당]` 버튼 및 전반기 중간점검에서 `[우승 배당]` ↔ `[리그 MVP 배당]`(스와이프+화살표 키) 및 `[배당률(배)]` ↔ `[확률(%)]` 토글, 라운드별 포인트 호버/탭 툴팁을 제공합니다.',
+        ],
+      },
+      {
+        category: '4. 드래프트 직후 3탭 개막 브리핑 & 전반기 중간점검 (`SeasonKickoffModal.tsx`, `MidSeasonReviewModal.tsx`, `blockingModalGate.ts`)',
+        items: [
+          '**개막 3탭 브리핑 (`SeasonKickoffModal`)**: 드래프트/오프시즌 직후 단일 모달 게이트 최우선으로 열리며, 탭1(구단·예산 `기본 €20M + 드래프트 이월`·0R 우승 배당 + 신입 유스 3명 `PixelYouthPortraitSvg` 하이라이트) · 탭2(성골 유스 입단 리포트 & 3대 특전) · 탭3(스쿼드 진단 & 시즌 로드맵)을 스와이프/화살표 키로 탐색합니다.',
+          '**반환점 전반기 중간점검 (`MidSeasonReviewModal`)**: 19R/분데스리가 17R 반환점 겨울 이적시장 직전에 열려 S~D 전반기 성적표 · 0R→반환점 배당 추이 그래프 · 에이스/훈련장 & 아카데미 잔류 유스 급부상 리포트 · 겨울 이적시장 떡밥 프리뷰를 한눈에 제공합니다.',
+        ],
+      },
+      {
+        category: '5. 사전 시드 이적시장 떡밥 뉴스 100% 연동 & 가이드북·세이브 압축 동기화 (`transferHintEngine.ts`, `newsEngine.ts`, `cashTransferEngine.ts`, `offseasonEngine.ts`, `GameContext.tsx`)',
+        items: [
+          '**실제 매물·빅클럽 오퍼 100% 일치**: 14~18R(18팀 12~16R)과 33~37R(18팀 29~33R)에 실제 바겐세일 후보 2~3명과 빅클럽 거액 오퍼 대상을 결정론적으로 사전 시드해 뉴스·해축 커뮤에 보도하고, 실제 겨울/여름 개장 시 동일 선수·구단이 그대로 등장합니다. 아카데미 초신성 급부상·성골 1군 데뷔·6개월 임대·대형 현금 매각 기사도 자동 연동됩니다.',
+          '**가이드북·튜토리얼 동기화 & 세이브 용량 최적화**: `SystemGuideModal`·`SoloVisualTutorialModal`을 새 시스템으로 전수 동기화하고, `compactGameStateForStorage`에 배당 히스토리·종료된 이적창 압축을 추가해 38R 풀 시즌 세이브 용량을 안전하게 유지합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.3.0',
     codename: '이적·FA 고정 App-Shell & 실시간 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '겨울·여름 이적시장과 상시 자유계약(FA) 시장의 이중 스크롤·지직거림·상단 HUD 잘림을 고정 App-Shell 구조로 원천 해결하고, 우측 인스펙터에 읽기 전용 `chemistryEngine` 기반 실시간 [내 스쿼드 · 케미 프리뷰]와 스마트 퀵 필터 3종·PC 키보드 탐색·1:1 비교 대상 변경을 추가했습니다. 아울러 UCL 특별 이적시장 UI/액션 잔재를 완전히 삭제(구버전 세이브 안전 마이그레이션 유지)하고, UCL 대시보드와 스토리 모드 전 시나리오에 유스 아카데미·상시 FA 시장을 100% 동기화했습니다.',
     sections: [

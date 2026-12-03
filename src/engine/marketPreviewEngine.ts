@@ -2,12 +2,14 @@ import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
 import type {
   ChemistryLineType,
+  ChemistryResult,
   FormationId,
   ManagerTraitId,
   StaffCoachId,
 } from '../types/game';
 import type { TacticId } from '../types/league';
 import type { Player, Position, SubPosition } from '../types/player';
+import { round1 } from '../utils/numberFormat';
 import {
   calculateChemistry,
   calculateTeamRatings,
@@ -21,6 +23,15 @@ import { evaluateStaffCoachEffect } from './staffCoachEngine';
 export interface MarketPreviewSlotRef {
   area: 'starter' | 'bench';
   index: number;
+}
+
+export interface MarketEdgeLinkDiff {
+  edgeIndex: number;
+  fromIndex: number;
+  toIndex: number;
+  addedLines: ChemistryLineType[];
+  maintainedLines: ChemistryLineType[];
+  removedLines: ChemistryLineType[];
 }
 
 export interface MarketSynergyLinkChange {
@@ -57,6 +68,11 @@ export interface MarketPreviewBenchSlot {
 export interface MarketSquadPreviewResult {
   targetSlot: MarketPreviewSlotRef;
   replacedPlayer: Player | null;
+  beforeChemistry: ChemistryResult;
+  afterChemistry: ChemistryResult;
+  linkDiffs: MarketEdgeLinkDiff[];
+  previewStarters: (Player | null)[];
+  previewBench: (Player | null)[];
   ovrBefore: number;
   ovrAfter: number;
   ovrDelta: number;
@@ -424,6 +440,37 @@ export function simulateTransferSquadPreview(
     }
   }
 
+  // Compute full edge-level diff (added / maintained / removed) across all formation links for PitchBoard SVG preview
+  const linkDiffs: MarketEdgeLinkDiff[] = formDef.links.map(([fromIndex, toIndex], edgeIndex) => {
+    const prevLink = beforeChem.links[edgeIndex];
+    const nextLink = afterChem.links[edgeIndex];
+    const prevLines = prevLink?.activeLines ?? [];
+    const nextLines = nextLink?.activeLines ?? [];
+    const prevSet = new Set<ChemistryLineType>(prevLines);
+    const nextSet = new Set<ChemistryLineType>(nextLines);
+
+    const addedLines: ChemistryLineType[] = [];
+    const maintainedLines: ChemistryLineType[] = [];
+    const removedLines: ChemistryLineType[] = [];
+
+    for (const lt of nextLines) {
+      if (prevSet.has(lt)) maintainedLines.push(lt);
+      else addedLines.push(lt);
+    }
+    for (const lt of prevLines) {
+      if (!nextSet.has(lt)) removedLines.push(lt);
+    }
+
+    return {
+      edgeIndex,
+      fromIndex,
+      toIndex,
+      addedLines,
+      maintainedLines,
+      removedLines,
+    };
+  });
+
   const startersAfter: MarketPreviewStarterSlot[] = formDef.slots.map((slot, idx) => {
     const p = nextStarters[idx] ?? null;
     const beforeSyn = beforeChem.slotSynergies[idx];
@@ -463,21 +510,33 @@ export function simulateTransferSquadPreview(
       ? afterChem.slotSynergies[targetSlot.index]
       : undefined;
 
+  const attBefore = round1(beforeRatings.effectiveAtt);
+  const attAfter = round1(afterRatings.effectiveAtt);
+  const midBefore = round1(beforeRatings.effectiveMid);
+  const midAfter = round1(afterRatings.effectiveMid);
+  const defBefore = round1(beforeRatings.effectiveDef);
+  const defAfter = round1(afterRatings.effectiveDef);
+
   return {
     targetSlot,
     replacedPlayer,
+    beforeChemistry: beforeChem,
+    afterChemistry: afterChem,
+    linkDiffs,
+    previewStarters: nextStarters,
+    previewBench: nextBench,
     ovrBefore: beforeRatings.ovr,
     ovrAfter: afterRatings.ovr,
     ovrDelta: afterRatings.ovr - beforeRatings.ovr,
-    attBefore: beforeRatings.effectiveAtt,
-    attAfter: afterRatings.effectiveAtt,
-    attDelta: afterRatings.effectiveAtt - beforeRatings.effectiveAtt,
-    midBefore: beforeRatings.effectiveMid,
-    midAfter: afterRatings.effectiveMid,
-    midDelta: afterRatings.effectiveMid - beforeRatings.effectiveMid,
-    defBefore: beforeRatings.effectiveDef,
-    defAfter: afterRatings.effectiveDef,
-    defDelta: afterRatings.effectiveDef - beforeRatings.effectiveDef,
+    attBefore,
+    attAfter,
+    attDelta: round1(attAfter - attBefore),
+    midBefore,
+    midAfter,
+    midDelta: round1(midAfter - midBefore),
+    defBefore,
+    defAfter,
+    defDelta: round1(defAfter - defBefore),
     chemBefore: beforeChem.total,
     chemAfter: afterChem.total,
     chemDelta: afterChem.total - beforeChem.total,

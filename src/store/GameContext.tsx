@@ -211,6 +211,8 @@ import {
   createInitialNewsFeedState,
   generateRoundNewsFeed,
 } from '../engine/newsEngine';
+import { appendSeasonOddsSnapshots } from '../engine/oddsEngine';
+import { ensureUpcomingTransferHints } from '../engine/transferHintEngine';
 import {
   getRivalBetrayalNewsKey,
   getWorldTransferNewsKey,
@@ -2340,6 +2342,8 @@ type GameAction =
   | { type: 'HIRE_STAFF_COACH'; payload: { coachId: StaffCoachId } }
   | { type: 'SKIP_STAFF_COACH' }
   | { type: 'DISMISS_FFP_OPENING_NOTICE' }
+  | { type: 'DISMISS_KICKOFF_BRIEFING' }
+  | { type: 'DISMISS_MID_SEASON_REVIEW' }
   | { type: 'DISMISS_ADAPTATION_ALERT' }
   | { type: 'OPEN_STORY_HUB' }
   | {
@@ -3073,9 +3077,15 @@ function openTransferAndMidSeasonCoach(params: {
     ].slice(0, 24);
     nextAcademyMidseasonCheckDone = true;
   }
+  const shouldOpenMidSeasonReview = Boolean(
+    windowIndex === 1 &&
+      !options?.isUclSpecial &&
+      !season.midSeasonReviewShown,
+  );
   return {
     ...season,
     transferMarket,
+    ...(shouldOpenMidSeasonReview ? { pendingMidSeasonReview: true } : {}),
     ...(nextStaffCoach ? { staffCoach: nextStaffCoach } : {}),
     ...(nextAcademyYouth !== undefined ? { academyYouth: nextAcademyYouth } : {}),
     ...(nextAcademyGrowthEvents !== undefined
@@ -4583,7 +4593,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           .map((p) => p.id),
         seasonTurnoverCount: 0,
         departedCorePlayers: [],
+        pendingKickoffBriefing: true,
+        pendingMidSeasonReview: false,
+        midSeasonReviewShown: false,
+        upcomingTransferHints: null,
+        recentMarketNewsCues: [],
       };
+
+      const openingOdds = appendSeasonOddsSnapshots({
+        season,
+        userStarters: state.starters,
+        userBench: state.bench,
+      });
+      season.titleOddsHistory = openingOdds.titleOddsHistory;
+      season.mvpOddsHistory = openingOdds.mvpOddsHistory;
 
       const startedState: GameState = {
         ...state,
@@ -8554,6 +8577,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'DISMISS_KICKOFF_BRIEFING': {
+      if (!state.season?.pendingKickoffBriefing) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          pendingKickoffBriefing: false,
+        },
+      };
+    }
+
+    case 'DISMISS_MID_SEASON_REVIEW': {
+      if (!state.season?.pendingMidSeasonReview) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          pendingMidSeasonReview: false,
+          midSeasonReviewShown: true,
+        },
+      };
+    }
+
     case 'DISMISS_ADAPTATION_ALERT': {
       if (!state.season?.tacticalAdaptation?.pendingAlert) return state;
       return {
@@ -10157,6 +10203,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         departedCorePlayers: s.departedCorePlayers ?? [],
         ucl: s.ucl,
         otherLeagues: s.otherLeagues,
+        upcomingTransferHints: s.upcomingTransferHints ?? null,
+        academyGrowthEvents: s.academyGrowthEvents ?? [],
+        recentMarketNewsCues: s.recentMarketNewsCues ?? [],
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
@@ -10391,6 +10440,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         }),
       };
 
+      const openingStoryOdds = appendSeasonOddsSnapshots({
+        season,
+        userStarters: filledStarters,
+        userBench: filledBench,
+      });
+      season.titleOddsHistory = openingStoryOdds.titleOddsHistory;
+      season.mvpOddsHistory = openingStoryOdds.mvpOddsHistory;
+      season.pendingKickoffBriefing = false;
+      season.pendingMidSeasonReview = false;
+      season.midSeasonReviewShown = false;
+
       const initialStoryState: GameState = {
         ...state,
         phase: 'season',
@@ -10529,7 +10589,7 @@ function attachPostMatchModalNotices(
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
-  // Phase 2 & Story Sync: Round-advance hooks for midseason academy growth safety net & 5~6R Always-On FA rotation
+  // Phase 2 & 3 Sync: Round-advance hooks for odds history, pre-seeded transfer hints, midseason academy growth, and 5~6R Always-On FA rotation
   if (
     next.season &&
     next.season.currentRound > (state.season?.currentRound ?? 0)
@@ -10558,6 +10618,31 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
       };
     }
+
+    if (next.season) {
+      const nextOdds = appendSeasonOddsSnapshots({
+        season: next.season,
+        userStarters: next.starters,
+        userBench: next.bench,
+      });
+      const nextHints = ensureUpcomingTransferHints({
+        season: next.season,
+        starters: next.starters,
+        bench: next.bench,
+        storyMode: next.storyMode,
+      });
+      next = {
+        ...next,
+        season: {
+          ...next.season,
+          pendingKickoffBriefing: false,
+          titleOddsHistory: nextOdds.titleOddsHistory,
+          mvpOddsHistory: nextOdds.mvpOddsHistory,
+          upcomingTransferHints: nextHints,
+        },
+      };
+    }
+
     const afterMidSeason = next.season;
     if (
       afterMidSeason &&
@@ -10565,6 +10650,88 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         afterMidSeason.currentRound >= afterMidSeason.alwaysFaMarket.nextRotationRound)
     ) {
       next = syncOrRotateAlwaysFaMarket(next);
+    }
+  }
+
+  // Record market & academy action cues for newsEngine (youth call-up, 6-month loan, big cash sale)
+  if (next.season && next !== state) {
+    const prevCues = next.season.recentMarketNewsCues ?? [];
+    let addedCue: import('../types/game').RecentMarketNewsCue | null = null;
+
+    if (action.type === 'CALL_UP_ACADEMY_YOUTH') {
+      const calledUp = [...next.starters, ...next.bench].find(
+        (p): p is Player => p !== null && p.id === action.payload.youthPlayerId,
+      );
+      if (calledUp) {
+        addedCue = {
+          id: `youth-${next.season.currentRound}-${calledUp.id}`,
+          kind: 'youth_callup',
+          round: next.season.currentRound,
+          playerId: calledUp.id,
+          playerName: calledUp.name,
+          position: calledUp.position,
+          ovr: calledUp.ovr,
+        };
+      }
+    } else if (action.type === 'CASH_LOAN_PLAYER') {
+      const p = action.payload.targetPlayer;
+      if (next.season.transferMarket.signedPlayerIds.includes(p.id)) {
+        addedCue = {
+          id: `loan-${next.season.currentRound}-${p.id}`,
+          kind: 'loan_in',
+          round: next.season.currentRound,
+          playerId: p.id,
+          playerName: p.name,
+          position: p.position,
+          ovr: p.ovr,
+          clubName: action.payload.originClub.name,
+          feeM: Math.round(action.payload.loanFeeM),
+        };
+      }
+    } else if (action.type === 'CASH_SELL_PLAYER' && action.payload.cashM >= 28) {
+      const sold = [...state.starters, ...state.bench].find(
+        (p): p is Player => p !== null && p.id === action.payload.playerId,
+      );
+      if (sold) {
+        addedCue = {
+          id: `sale-${next.season.currentRound}-${sold.id}`,
+          kind: 'big_cash_sale',
+          round: next.season.currentRound,
+          playerId: sold.id,
+          playerName: sold.name,
+          position: sold.position,
+          ovr: sold.ovr,
+          clubName: action.payload.buyingClub.name,
+          feeM: Math.round(action.payload.cashM),
+        };
+      }
+    } else if (
+      action.type === 'CASH_DECIDE_MEGA_OFFER' &&
+      action.payload.decision === 'accepted' &&
+      state.season?.transferMarket.winterMegaOffer
+    ) {
+      const mega = state.season.transferMarket.winterMegaOffer;
+      addedCue = {
+        id: `mega-${next.season.currentRound}-${mega.player.id}`,
+        kind: 'big_cash_sale',
+        round: next.season.currentRound,
+        playerId: mega.player.id,
+        playerName: mega.player.name,
+        position: mega.player.position,
+        ovr: mega.player.ovr,
+        clubName: mega.buyingClub.name,
+        feeM: Math.round(mega.offerCashM),
+      };
+    }
+
+    if (addedCue && !prevCues.some((c) => c.id === addedCue!.id)) {
+      next = {
+        ...next,
+        season: {
+          ...next.season,
+          recentMarketNewsCues: [addedCue, ...prevCues].slice(0, 10),
+        },
+      };
     }
   }
   // Phase 1 Global Roster Integrity: cross-pool uniqueness across userSquad, 95 clubs, FA pool, academy, loans
@@ -11217,24 +11384,75 @@ export function compactGameStateForStorage(
         }
       : season.newsFeed;
 
+  const compactOddsHistory = <T extends { round: number }>(
+    history: T[] | undefined,
+  ): T[] | undefined => {
+    if (!history || history.length <= 2) return history;
+    if (emergency) {
+      return [history[0], history[history.length - 1]];
+    }
+    const midRound = Math.floor(season.totalRounds / 2);
+    const lastIdx = history.length - 1;
+    const step = aggressive ? 4 : 2;
+    const tailKeep = aggressive ? 3 : 6;
+    return history.filter((snap, idx) => {
+      if (idx === 0 || idx === lastIdx) return true;
+      if (idx >= history.length - tailKeep) return true;
+      if (snap.round === midRound) return true;
+      return snap.round % step === 0;
+    });
+  };
+
+  const compactedTransferMarket = !season.transferMarket.isOpen
+    ? {
+        ...season.transferMarket,
+        candidates: [],
+        incomingOffers: [],
+        winterBargainPool: [],
+        winterLoanPool: [],
+        winterScoutTargets: [],
+        winterMegaOffer: null,
+        negotiationResult: null,
+      }
+    : season.transferMarket;
+
   const sanitizedSeason: SeasonState = {
     ...season,
+    transferMarket: compactedTransferMarket,
+    ...(emergency
+      ? {
+          titleOddsHistory: undefined,
+          mvpOddsHistory: undefined,
+          alwaysFaMarket: undefined,
+          upcomingTransferHints: null,
+          recentMarketNewsCues: [],
+        }
+      : {
+          ...(season.titleOddsHistory
+            ? { titleOddsHistory: compactOddsHistory(season.titleOddsHistory) }
+            : {}),
+          ...(season.mvpOddsHistory
+            ? { mvpOddsHistory: compactOddsHistory(season.mvpOddsHistory) }
+            : {}),
+        }),
     aiRosters: compactRosterMapForStorage(
       season.aiRosters,
       preserveDynastyDeltas,
       preserveStoryDetails,
     ),
-    fixtures: season.fixtures.map((f) =>
-      f.played && f.result
-        ? {
-            id: f.id,
-            round: f.round,
-            homeTeamId: f.homeTeamId,
-            awayTeamId: f.awayTeamId,
-            played: true,
-          }
-        : f,
-    ),
+    fixtures: emergency
+      ? season.fixtures.filter((f) => !f.played)
+      : season.fixtures.map((f) =>
+          f.played && f.result
+            ? {
+                id: f.id,
+                round: f.round,
+                homeTeamId: f.homeTeamId,
+                awayTeamId: f.awayTeamId,
+                played: true,
+              }
+            : f,
+        ),
     otherLeagues: compactOtherLeaguesForLocalStorage(
       season.otherLeagues,
       preserveDynastyDeltas,
@@ -12288,6 +12506,8 @@ interface GameContextValue {
   hireStaffCoach: (coachId: StaffCoachId) => void;
   skipStaffCoach: () => void;
   dismissFfpOpeningNotice: () => void;
+  dismissKickoffBriefing: () => void;
+  dismissMidSeasonReview: () => void;
   dismissAdaptationAlert: () => void;
   dismissAwakeningAlert: () => void;
   dismissPremonitionAlert: () => void;
@@ -13356,6 +13576,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       skipStaffCoach: () => dispatch({ type: 'SKIP_STAFF_COACH' }),
       dismissFfpOpeningNotice: () =>
         dispatch({ type: 'DISMISS_FFP_OPENING_NOTICE' }),
+      dismissKickoffBriefing: () =>
+        dispatch({ type: 'DISMISS_KICKOFF_BRIEFING' }),
+      dismissMidSeasonReview: () =>
+        dispatch({ type: 'DISMISS_MID_SEASON_REVIEW' }),
       dismissAdaptationAlert: () =>
         dispatch({ type: 'DISMISS_ADAPTATION_ALERT' }),
       dismissAwakeningAlert: () =>

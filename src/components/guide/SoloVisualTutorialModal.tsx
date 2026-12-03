@@ -368,7 +368,7 @@ function Step5Visual() {
         <div className="sm:col-span-6 rounded-md bg-panel p-3 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-teal-300">
-              2차 이적시장 수석 코치
+              겨울 이적시장 수석 코치
             </span>
             <span className="hud-chip border-teal-400/35 bg-teal-500/15 text-teal-200">
               12종 중 3명 추천
@@ -396,9 +396,9 @@ function Step5Visual() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-[10px] rounded-md bg-emerald-500/8 px-2.5 py-1.5">
-            <span className="font-bold text-emerald-200">이월 자금 현금 협상</span>
+            <span className="font-bold text-emerald-200">이월 자금 현금 영입</span>
             <span className="font-bold text-emerald-300">
-              트레이드·FA 성사율 상승
+              피치 시너지선 실시간 프리뷰
             </span>
           </div>
         </div>
@@ -554,10 +554,10 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
   {
     id: 'growth',
     shortLabel: '5. 훈련·유스·FA',
-    headline: '훈련장 육성 · 성골 유스 아카데미 · 겨울/상시 FA 시장',
+    headline: '훈련장 육성 · 성골 유스 아카데미 · 피치 프리뷰 & 실시간 배당',
     bullets: [
-      '리그 · UCL · 스토리 전 모드 스쿼드 우측 [훈련장] 집중 육성(⚡꿈틀→영구 각성)과 [아카데미] 성골 유스 3명(€0 상시 콜업 · 적응기 0 · 훈련 +30% · 유지비/재계약 면제)을 함께 키워 보세요.',
-      '대시보드/스쿼드/UCL [FA 영입]과 반환점 겨울 시장(19R/17R)에서 우측 [내 스쿼드 · 케미 프리뷰]로 선발 OVR·팀 케미·시너지 변화를 실시간 확인하고 영입을 결정하세요.',
+      '드래프트 직후 [개막 3탭 브리핑]에서 성골 유스 3명(€0 상시 콜업 · 적응기 0 · 훈련 +30% · 유지비/재계약 면제)을 확인하고, 전 모드 [훈련장] 집중 육성(⚡꿈틀→영구 각성)과 함께 키워 보세요.',
+      '대시보드 [실시간 배당]으로 우승·MVP 배당 추이 그래프를 확인하고, [FA 영입]과 반환점 [중간점검 → 겨울 이적시장(19R/17R)] 우측 포메이션 피치에서 시너지 연결선·ATT/MID/DEF 변화를 직접 클릭하며 영입을 결정하세요.',
     ],
     visual: <Step5Visual />,
   },

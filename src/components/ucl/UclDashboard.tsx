@@ -56,6 +56,7 @@ import type {
   UclKnockoutTie,
   UclPhaseStage,
 } from '../../types/ucl';
+import { formatDecimal1 } from '../../utils/numberFormat';
 import {
   buildPlayerCompetitionBreakdown,
   getPlayerNationalityMeta,
@@ -2714,9 +2715,18 @@ export function UclDashboard() {
                         id="ucl-squad-line-ovr"
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-line px-2 py-0.5 text-[10.5px] font-bold text-slate-400 tabular-nums"
                       >
-                        A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
-                        <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
-                        <strong className="text-white">{ratings.effectiveDef}</strong>
+                        A{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveAtt)}
+                        </strong>{' '}
+                        / M{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveMid)}
+                        </strong>{' '}
+                        / D{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveDef)}
+                        </strong>
                       </span>
                       <button
                         type="button"
@@ -2807,9 +2817,18 @@ export function UclDashboard() {
                     }
                     headerRight={
                       <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-bold text-slate-400 tabular-nums">
-                        A <strong className="text-white">{ratings.effectiveAtt}</strong> / M{' '}
-                        <strong className="text-white">{ratings.effectiveMid}</strong> / D{' '}
-                        <strong className="text-white">{ratings.effectiveDef}</strong>
+                        A{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveAtt)}
+                        </strong>{' '}
+                        / M{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveMid)}
+                        </strong>{' '}
+                        / D{' '}
+                        <strong className="text-white">
+                          {formatDecimal1(ratings.effectiveDef)}
+                        </strong>
                       </span>
                     }
                     showBench

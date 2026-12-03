@@ -36,6 +36,7 @@ import {
   getClassicEraMeta,
 } from '../../types/player';
 import type { Player } from '../../types/player';
+import { formatDecimal1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { JerseySvg } from './JerseySvg';
 import { PitchBoard } from './PitchBoard';
@@ -403,9 +404,10 @@ export function ClubSquadModal({
                   {TACTICS[resolvedLineup.tactic]?.name ?? resolvedLineup.tactic}
                 </span>
                 <span>·</span>
-                <span className="whitespace-nowrap text-slate-300">
-                  A {ratings.effectiveAtt} / M {ratings.effectiveMid} / D{' '}
-                  {ratings.effectiveDef}
+                <span className="whitespace-nowrap text-slate-300 tabular-nums">
+                  A {formatDecimal1(ratings.effectiveAtt)} / M{' '}
+                  {formatDecimal1(ratings.effectiveMid)} / D{' '}
+                  {formatDecimal1(ratings.effectiveDef)}
                 </span>
                 {chemistry.total > 0 && (
                   <>
@@ -487,11 +489,18 @@ export function ClubSquadModal({
               showChemLegend
               headerRight={
                 <span className="whitespace-nowrap text-[10px] font-bold text-slate-300 tabular-nums">
-                  A <strong className="text-white">{ratings.effectiveAtt}</strong>{' '}
+                  A{' '}
+                  <strong className="text-white">
+                    {formatDecimal1(ratings.effectiveAtt)}
+                  </strong>{' '}
                   · M{' '}
-                  <strong className="text-white">{ratings.effectiveMid}</strong>{' '}
+                  <strong className="text-white">
+                    {formatDecimal1(ratings.effectiveMid)}
+                  </strong>{' '}
                   · D{' '}
-                  <strong className="text-white">{ratings.effectiveDef}</strong>
+                  <strong className="text-white">
+                    {formatDecimal1(ratings.effectiveDef)}
+                  </strong>
                 </span>
               }
             />
