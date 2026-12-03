@@ -1,17 +1,26 @@
 import {
   ArrowRight,
+  BarChart3,
   CheckCircle2,
   FastForward,
   Lock,
   Radio,
+  RotateCcw,
+  Sparkles,
   UserMinus,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
-import type { WinterSellOffer } from '../../types/game';
+import type {
+  MarketPreviewSlotRef,
+  MarketSquadPreviewResult,
+} from '../../engine/marketPreviewEngine';
+import type { ManagerTraitId, WinterSellOffer } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
-import { formatPlayerRecordName, type Player } from '../../types/player';
+import { formatPlayerRecordName, type Player, type Position } from '../../types/player';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import {
@@ -106,12 +115,24 @@ export function StarterCompareStrip({
   );
 }
 
+export interface CompareSquadOption {
+  player: Player;
+  roleLabel: string;
+  isStarter: boolean;
+}
+
 export function StarterHeadToHeadCard({
   target,
   comparison,
+  squadOptions,
+  selectedComparePlayerId,
+  onSelectComparePlayerId,
 }: {
   target: Player;
   comparison: StarterComparison;
+  squadOptions?: readonly CompareSquadOption[];
+  selectedComparePlayerId?: string | null;
+  onSelectComparePlayerId?: (playerId: string | null) => void;
 }) {
   const verdictPill =
     comparison.verdict === 'upgrade'
@@ -129,24 +150,92 @@ export function StarterHeadToHeadCard({
     { label: 'STA', val: target.stamina, delta: comparison.staDelta },
   ];
 
+  const samePosQuickOptions = squadOptions
+    ? squadOptions
+        .filter((opt) => opt.player.position === target.position)
+        .slice(0, 5)
+    : [];
+
   return (
     <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10.5px] font-bold tracking-wide text-slate-400 whitespace-nowrap">
-          우리 팀 동포지션 주전 1:1 비교
+          우리 팀 1:1 비교
         </span>
         <span
           className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums whitespace-nowrap ${verdictPill}`}
         >
           {comparison.verdict === 'upgrade'
-            ? `주전 ▲+${comparison.delta} 업그레이드`
+            ? `비교 대비 ▲+${comparison.delta} 업그레이드`
             : comparison.verdict === 'even'
-              ? '주전 동급 · 로테이션'
+              ? '동급 · 로테이션 경쟁'
               : comparison.verdict === 'fill'
                 ? '포지션 신규 보강'
-                : `주전 대비 ${comparison.delta}`}
+                : `비교 대비 ${comparison.delta}`}
         </span>
       </div>
+
+      {/* Quick Compare Target Switcher (dropdown + same-position chips) */}
+      {squadOptions && squadOptions.length > 0 && onSelectComparePlayerId && (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="1:1 비교 대상 선택"
+              value={selectedComparePlayerId ?? '__AUTO__'}
+              onChange={(e) =>
+                onSelectComparePlayerId(
+                  e.target.value === '__AUTO__' ? null : e.target.value,
+                )
+              }
+              className="flex-1 min-w-0 rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[11px] font-semibold text-slate-200 focus:border-emerald-400/55 focus:outline-none"
+            >
+              <option value="__AUTO__">
+                자동 추천 (동포지션 주전 우선)
+              </option>
+              {squadOptions.map((opt) => (
+                <option key={opt.player.id} value={opt.player.id}>
+                  [{opt.roleLabel}] {opt.player.mainPositions[0] ?? opt.player.position}{' '}
+                  {opt.player.name} (OVR {opt.player.ovr})
+                </option>
+              ))}
+            </select>
+            {selectedComparePlayerId && (
+              <button
+                type="button"
+                onClick={() => onSelectComparePlayerId(null)}
+                title="자동 추천 대상으로 복원"
+                className="rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[10px] font-bold text-slate-400 hover:text-white whitespace-nowrap cursor-pointer"
+              >
+                자동
+              </button>
+            )}
+          </div>
+
+          {samePosQuickOptions.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {samePosQuickOptions.map((opt) => {
+                const isActive =
+                  comparison.comparePlayer?.id === opt.player.id;
+                return (
+                  <button
+                    key={opt.player.id}
+                    type="button"
+                    onClick={() => onSelectComparePlayerId(opt.player.id)}
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                      isActive
+                        ? 'border-emerald-400/50 bg-emerald-500/[0.14] text-emerald-100'
+                        : 'border-white/[0.07] bg-[#0e1522] text-slate-400 hover:border-white/[0.15] hover:text-slate-200'
+                    }`}
+                  >
+                    {opt.player.name} {opt.player.ovr}
+                    {!opt.isStarter ? ' (후보)' : ''}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {comparison.comparePlayer ? (
         <>
@@ -657,3 +746,529 @@ export function MarketSellNegotiationDesk({
     </div>
   );
 }
+
+export type MarketInspectorMode = 'analysis' | 'preview';
+
+export function MarketInspectorModeSwitch({
+  mode,
+  onChange,
+  chemDelta,
+}: {
+  mode: MarketInspectorMode;
+  onChange: (next: MarketInspectorMode) => void;
+  chemDelta: number;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="인스펙터 보기 모드"
+      className="grid grid-cols-2 gap-1 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'analysis'}
+        onClick={() => onChange('analysis')}
+        className={`flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+          mode === 'analysis'
+            ? 'border-white/[0.12] bg-[#182334] text-white'
+            : 'border-transparent text-slate-400 hover:text-slate-200'
+        }`}
+      >
+        <BarChart3 className="w-3.5 h-3.5 text-sky-400/90 shrink-0" />
+        <span>선수 분석 · 1:1 비교</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'preview'}
+        onClick={() => onChange('preview')}
+        className={`flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+          mode === 'preview'
+            ? 'border-emerald-400/35 bg-[#152436] text-white'
+            : 'border-transparent text-slate-400 hover:text-slate-200'
+        }`}
+      >
+        <Users className="w-3.5 h-3.5 text-emerald-400/90 shrink-0" />
+        <span>내 스쿼드 · 케미 프리뷰</span>
+        {chemDelta !== 0 && (
+          <span
+            className={`rounded px-1 py-px text-[9.5px] font-black leading-none ${
+              chemDelta > 0
+                ? 'bg-emerald-500/25 text-emerald-200'
+                : 'bg-rose-500/20 text-rose-200'
+            }`}
+          >
+            {chemDelta > 0 ? `+${chemDelta}` : chemDelta}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function MarketPreviewSummaryStrip({
+  preview,
+  managerTraitId,
+}: {
+  preview: MarketSquadPreviewResult;
+  managerTraitId: ManagerTraitId | null;
+}) {
+  const traitName = managerTraitId
+    ? (MANAGER_TRAITS[managerTraitId]?.name ?? '감독 전술')
+    : null;
+
+  const ovrTone =
+    preview.ovrDelta > 0
+      ? 'border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200'
+      : preview.ovrDelta < 0
+        ? 'border-rose-400/30 bg-rose-500/[0.08] text-rose-200'
+        : 'border-white/[0.08] bg-[#0a1019] text-slate-300';
+
+  const chemTone =
+    preview.chemDelta > 0
+      ? 'border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200'
+      : preview.chemDelta < 0
+        ? 'border-rose-400/30 bg-rose-500/[0.08] text-rose-200'
+        : 'border-white/[0.08] bg-[#0a1019] text-slate-300';
+
+  const mgrTone = preview.candidateManagerMatch
+    ? 'border-amber-400/35 bg-amber-500/[0.12] text-amber-200'
+    : 'border-white/[0.08] bg-[#0a1019] text-slate-400';
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-white/[0.07] bg-[#0a1019] text-[10.5px] font-bold tabular-nums">
+      <span
+        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 whitespace-nowrap ${ovrTone}`}
+      >
+        <span className="text-slate-400 font-semibold">선발 OVR</span>
+        <span>
+          {preview.ovrBefore} → {preview.ovrAfter}
+        </span>
+        {preview.ovrDelta !== 0 && (
+          <strong className="font-black">
+            {preview.ovrDelta > 0
+              ? `▲+${preview.ovrDelta}`
+              : `▼${preview.ovrDelta}`}
+          </strong>
+        )}
+      </span>
+
+      <span
+        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 whitespace-nowrap ${chemTone}`}
+      >
+        <span className="text-slate-400 font-semibold">팀 케미</span>
+        <span>
+          {preview.chemBefore} → {preview.chemAfter}
+        </span>
+        {preview.chemDelta !== 0 && (
+          <strong className="font-black">
+            {preview.chemDelta > 0
+              ? `▲+${preview.chemDelta}`
+              : `▼${preview.chemDelta}`}
+          </strong>
+        )}
+      </span>
+
+      <span
+        title={traitName ? `우리 감독 특성: ${traitName}` : undefined}
+        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 whitespace-nowrap ${mgrTone}`}
+      >
+        <span>
+          {preview.candidateManagerMatch ? '★ 감독 궁합 일치' : '감독 궁합 불일치'}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+const LINE_ROWS: readonly { pos: Position; label: string; tone: string }[] = [
+  { pos: 'FW', label: 'FW', tone: 'text-rose-300' },
+  { pos: 'MF', label: 'MF', tone: 'text-emerald-300' },
+  { pos: 'DF', label: 'DF', tone: 'text-sky-300' },
+  { pos: 'GK', label: 'GK', tone: 'text-amber-300' },
+];
+
+export function MarketSquadChemPreviewPanel({
+  candidate,
+  formation,
+  preview,
+  hasCustomSlot,
+  onSelectSlot,
+  onResetSlot,
+  onPickReleasePlayerId,
+  selectedReleasePlayerId,
+}: {
+  candidate: Player;
+  formation: string;
+  preview: MarketSquadPreviewResult;
+  hasCustomSlot: boolean;
+  onSelectSlot: (slot: MarketPreviewSlotRef) => void;
+  onResetSlot: () => void;
+  onPickReleasePlayerId?: (playerId: string) => void;
+  selectedReleasePlayerId?: string | null;
+}) {
+  const fitTone =
+    !preview.candidateFit
+      ? 'border-white/[0.08] bg-white/[0.03] text-slate-300'
+      : preview.candidateFit.tier === 'exact'
+        ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200'
+        : preview.candidateFit.tier === 'secondary'
+          ? 'border-sky-400/35 bg-sky-500/[0.12] text-sky-200'
+          : preview.candidateFit.tier === 'similar'
+            ? 'border-amber-400/35 bg-amber-500/[0.12] text-amber-200'
+            : 'border-rose-400/40 bg-rose-500/[0.14] text-rose-200';
+
+  const formatDelta = (n: number) =>
+    n > 0 ? `+${n}` : n < 0 ? `${n}` : '0';
+
+  return (
+    <div className="space-y-3">
+      {/* Interactive Squad Lineup Board (FW / MF / DF / GK + Bench) */}
+      <div className="rounded-lg border border-emerald-500/20 bg-[#081219] p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-white">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>내 선발 11인 ({formation}) · 슬롯 클릭해 가상 투입</span>
+          </div>
+          {hasCustomSlot && (
+            <button
+              type="button"
+              onClick={onResetSlot}
+              className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-[#101926] px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:border-emerald-400/40 hover:text-white whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="w-2.5 h-2.5" />
+              추천 슬롯
+            </button>
+          )}
+        </div>
+
+        {/* Pitch-inspired Lineup Rows */}
+        <div className="space-y-1.5">
+          {LINE_ROWS.map((line) => {
+            const slotsInLine = preview.startersAfter.filter(
+              (s) => s.position === line.pos,
+            );
+            if (slotsInLine.length === 0) return null;
+            return (
+              <div
+                key={line.pos}
+                className="flex items-stretch gap-1.5 rounded-md border border-white/[0.05] bg-[#0b1820]/80 p-1.5"
+              >
+                <span
+                  className={`flex w-6 shrink-0 items-center justify-center text-[9.5px] font-black tracking-wider ${line.tone}`}
+                >
+                  {line.label}
+                </span>
+                <div className="grid flex-1 min-w-0 gap-1" style={{ gridTemplateColumns: `repeat(${slotsInLine.length}, minmax(0, 1fr))` }}>
+                  {slotsInLine.map((slot) => {
+                    const isTarget = slot.isCandidate;
+                    const p = slot.player;
+                    return (
+                      <button
+                        key={slot.slotIndex}
+                        type="button"
+                        onClick={() =>
+                          onSelectSlot({ area: 'starter', index: slot.slotIndex })
+                        }
+                        title={
+                          isTarget
+                            ? `${slot.slotLabel} 슬롯에 ${candidate.name} 가상 투입 중`
+                            : `클릭 시 ${slot.slotLabel} ${p?.name ?? '빈 슬롯'} 자리에 ${candidate.name} 가상 투입`
+                        }
+                        className={`relative min-w-0 rounded border px-1.5 py-1.5 text-left transition-colors cursor-pointer ${
+                          isTarget
+                            ? 'border-emerald-400/75 bg-emerald-500/[0.18] text-white'
+                            : slot.isAdjacentToTarget
+                              ? 'border-sky-400/30 bg-[#101c28] text-slate-200 hover:border-emerald-400/45'
+                              : 'border-white/[0.07] bg-[#0e1622] text-slate-300 hover:border-white/[0.2] hover:bg-[#131e2e]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[9px] tabular-nums">
+                          <span
+                            className={`font-black whitespace-nowrap ${
+                              isTarget ? 'text-emerald-200' : 'text-slate-400'
+                            }`}
+                          >
+                            {slot.slotLabel}
+                          </span>
+                          <span className="flex items-center gap-0.5 shrink-0">
+                            {isTarget ? (
+                              <span className="rounded bg-emerald-400/25 px-1 text-[8.5px] font-black text-emerald-200">
+                                투입
+                              </span>
+                            ) : slot.linkScoreDelta !== 0 ? (
+                              <span
+                                className={`font-black ${
+                                  slot.linkScoreDelta > 0
+                                    ? 'text-emerald-300'
+                                    : 'text-rose-300'
+                                }`}
+                              >
+                                {slot.linkScoreDelta > 0
+                                  ? `+${slot.linkScoreDelta}선`
+                                  : `${slot.linkScoreDelta}선`}
+                              </span>
+                            ) : null}
+                            <strong
+                              className={`font-display text-[11px] font-black ${
+                                isTarget ? 'text-emerald-200' : 'text-white'
+                              }`}
+                            >
+                              {p ? p.ovr : '—'}
+                            </strong>
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-[10px] font-bold leading-tight">
+                          {p ? p.name : '빈 슬롯'}
+                        </div>
+                        {isTarget && slot.fitPenalty < 0 && (
+                          <div className="mt-0.5 text-[8.5px] font-bold text-amber-300 whitespace-nowrap">
+                            포지션 {slot.fitPenalty}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bench Strip (5 players) */}
+        <div className="border-t border-white/[0.06] pt-2 space-y-1">
+          <div className="text-[9.5px] font-bold text-slate-500">
+            벤치 ({preview.benchAfter.filter((b) => b.player !== null).length}명)
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {preview.benchAfter.map((b) => {
+              const p = b.player;
+              const isTarget = b.isCandidate;
+              return (
+                <button
+                  key={b.benchIndex}
+                  type="button"
+                  onClick={() =>
+                    onSelectSlot({ area: 'bench', index: b.benchIndex })
+                  }
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                    isTarget
+                      ? 'border-emerald-400/65 bg-emerald-500/[0.16] text-emerald-100'
+                      : 'border-white/[0.07] bg-[#0c1420] text-slate-300 hover:border-white/[0.18]'
+                  }`}
+                >
+                  <span className="text-[9px] font-black text-slate-500">
+                    {p ? (p.mainPositions[0] ?? p.position) : '빈'}
+                  </span>
+                  <span className="max-w-[78px] truncate">
+                    {p ? p.name : `벤치 #${b.benchIndex + 1}`}
+                  </span>
+                  {p && (
+                    <strong className="font-bold text-slate-200">{p.ovr}</strong>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Replaced Slot & Position Fit / Line Ratings Breakdown */}
+      <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold text-slate-500">
+              가상 교체 슬롯
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-extrabold text-white">
+              {preview.replacedPlayer ? (
+                <>
+                  <span className="text-slate-400 line-through">
+                    {preview.replacedPlayer.name} ({preview.replacedPlayer.ovr})
+                  </span>
+                  <ArrowRight className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span className="text-emerald-200">
+                    {candidate.name} ({candidate.ovr})
+                  </span>
+                </>
+              ) : (
+                <span className="text-emerald-200">
+                  빈 슬롯 → {candidate.name} ({candidate.ovr})
+                </span>
+              )}
+            </div>
+          </div>
+
+          {preview.candidateFit && (
+            <span
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap tabular-nums ${fitTone}`}
+            >
+              {preview.candidateFit.slotLabel} · {preview.candidateFit.label}
+              {preview.candidateFit.penalty < 0
+                ? ` (${preview.candidateFit.penalty})`
+                : ''}
+            </span>
+          )}
+        </div>
+
+        {/* Optional quick-select as FA swap release target */}
+        {onPickReleasePlayerId &&
+          preview.replacedPlayer &&
+          !preview.replacedPlayer.isLoanedIn && (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-[#101723] px-2.5 py-1.5 text-[10.5px]">
+              <span className="text-slate-400 truncate">
+                16명 교체 방출 대상으로 바로 지정
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onPickReleasePlayerId(preview.replacedPlayer!.id)
+                }
+                className={`rounded border px-2 py-0.5 font-extrabold whitespace-nowrap cursor-pointer ${
+                  selectedReleasePlayerId === preview.replacedPlayer.id
+                    ? 'border-rose-400/55 bg-rose-500/20 text-rose-200'
+                    : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-rose-400/45 hover:text-rose-200'
+                }`}
+              >
+                {selectedReleasePlayerId === preview.replacedPlayer.id
+                  ? '방출 지정됨'
+                  : `${preview.replacedPlayer.name} 방출 지정`}
+              </button>
+            </div>
+          )}
+
+        {/* Line Ratings & Manager Fit Delta Grid */}
+        <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
+          {[
+            { label: 'ATT', after: preview.attAfter, delta: preview.attDelta },
+            { label: 'MID', after: preview.midAfter, delta: preview.midDelta },
+            { label: 'DEF', after: preview.defAfter, delta: preview.defDelta },
+            {
+              label: '감독궁합',
+              after: preview.managerMatchedAfter,
+              delta: preview.managerMatchedDelta,
+              suffix: '명',
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded border border-white/[0.06] bg-[#0e1522] px-1.5 py-1.5"
+            >
+              <div className="text-[9px] font-bold text-slate-500">
+                {item.label}
+              </div>
+              <div className="mt-0.5 text-xs font-black text-white leading-none">
+                {item.after}
+                {item.suffix ?? ''}
+              </div>
+              <div
+                className={`mt-1 text-[9.5px] font-extrabold leading-none ${
+                  item.delta > 0
+                    ? 'text-emerald-300'
+                    : item.delta < 0
+                      ? 'text-rose-300'
+                      : 'text-slate-500'
+                }`}
+              >
+                {item.delta === 0 ? '—' : formatDelta(item.delta)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* 4-Pillar Chemistry Breakdown Delta */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-bold tabular-nums">
+          {[
+            { label: '구단', val: preview.breakdownDelta.club },
+            { label: '국적', val: preview.breakdownDelta.nation },
+            { label: '스타일', val: preview.breakdownDelta.style },
+            { label: '엘리트', val: preview.breakdownDelta.elite },
+          ].map((b) => (
+            <span
+              key={b.label}
+              className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
+                b.val > 0
+                  ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200'
+                  : b.val < 0
+                    ? 'border-rose-400/30 bg-rose-500/[0.10] text-rose-200'
+                    : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
+              }`}
+            >
+              {b.label} {b.val === 0 ? '0' : formatDelta(b.val)}선
+            </span>
+          ))}
+          {preview.sameLeagueNeighborCount > 0 && (
+            <span className="rounded border border-sky-400/25 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
+              동일 리그 인접 {preview.sameLeagueNeighborCount}명
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Activated vs Broken Synergy Links Detail */}
+      <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-slate-400">
+          <span>실시간 시너지 변화 상세</span>
+          <span className="tabular-nums text-slate-300">
+            투입 시 개인 시너지{' '}
+            <strong className="text-emerald-300">
+              +{preview.candidateSlotBonus}
+            </strong>{' '}
+            ({preview.candidateLineCount}선)
+          </span>
+        </div>
+
+        {preview.gainedLinks.length === 0 && preview.lostLinks.length === 0 ? (
+          <div className="text-[11px] text-slate-500 break-keep">
+            {preview.targetSlot.area === 'bench'
+              ? '벤치 슬롯 배치 시 선발 케미스트리 변동이 없습니다. 상단 선발 슬롯을 클릭해 시너지를 확인하세요.'
+              : '선택한 슬롯에서 새로 생기거나 끊어지는 연결 시너지 변동이 없습니다.'}
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {preview.gainedLinks.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[9.5px] font-extrabold text-emerald-300">
+                  + 새로 활성화되는 시너지 ({preview.gainedLinks.length})
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {preview.gainedLinks.map((lnk, idx) => (
+                    <span
+                      key={`g-${lnk.partnerSlotIndex}-${lnk.lineType}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded border border-emerald-400/30 bg-emerald-500/[0.10] px-1.5 py-0.5 text-[10px] font-bold text-emerald-100 whitespace-nowrap"
+                    >
+                      <span>{lnk.label}</span>
+                      <span className="text-emerald-300/80">· {lnk.partnerName}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {preview.lostLinks.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[9.5px] font-extrabold text-rose-300/90">
+                  - 끊어지는 기존 시너지 ({preview.lostLinks.length})
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {preview.lostLinks.map((lnk, idx) => (
+                    <span
+                      key={`l-${lnk.partnerSlotIndex}-${lnk.lineType}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded border border-rose-400/25 bg-rose-500/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-rose-200/90 whitespace-nowrap"
+                    >
+                      <span>{lnk.label}</span>
+                      <span className="text-rose-300/75">· {lnk.partnerName}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

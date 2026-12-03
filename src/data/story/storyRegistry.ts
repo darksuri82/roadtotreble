@@ -54,11 +54,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 35,
     cashBudgetNote: '승격 2년 차 레스터 재정 (€35M)',
-    transferRule: 'standard_3_only',
+    transferRule: 'winter_1_only',
     allowUclTransferWindow: false,
-    transferRuleLabel: '시즌 3회 (10·19·28R 룰렛 · 창당 3회) · €35M',
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · €35M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 중 3회(10R·19R·28R) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 단, 룰렛 풀은 15-16 EPL 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 영입·매각 이적시장(15-16 EPL 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA 시장을 언제든 활용할 수 있습니다.',
     checklist: [
       {
         id: 'lei_epl_title',
@@ -251,11 +251,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 45,
     cashBudgetNote: '07-08 맨유 시즌 이적 예산 (€45M)',
-    transferRule: 'standard_3_plus_ucl',
-    allowUclTransferWindow: true,
-    transferRuleLabel: '시즌 3회 + UCL 직전 1회 (총 4회 · 창당 3회) · €45M',
+    transferRule: 'winter_1_only',
+    allowUclTransferWindow: false,
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €45M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 3회(10·19·28R) + UCL 16강 직전 1회(총 4회) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 07-08 EPL 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 이적시장(07-08 EPL 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA를 지원합니다. 리그 종료 후 별도 특별 시장 없이 곧바로 UCL 16강 본선에 직행합니다.',
     checklist: [
       {
         id: 'mun_double',
@@ -446,11 +446,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 65,
     cashBudgetNote: '북런던 신구장 시즌 재정 (€65M)',
-    transferRule: 'standard_3_plus_ucl',
-    allowUclTransferWindow: true,
-    transferRuleLabel: '시즌 3회 + UCL 직전 1회 (총 4회 · 창당 3회) · €65M',
+    transferRule: 'winter_1_only',
+    allowUclTransferWindow: false,
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €65M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 3회(10·19·28R) + UCL 16강 직전 1회(총 4회) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 18-19 EPL 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 이적시장(18-19 EPL 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA를 지원합니다. 리그 종료 후 별도 특별 시장 없이 곧바로 UCL 16강 본선에 직행합니다.',
     checklist: [
       {
         id: 'tot_epl_title',
@@ -654,11 +654,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 25,
     cashBudgetNote: '에미레이츠 신구장 건설 긴축 재정 (€25M)',
-    transferRule: 'standard_3_plus_ucl',
-    allowUclTransferWindow: true,
-    transferRuleLabel: '시즌 3회 + UCL 직전 1회 (총 4회 · 창당 3회) · €25M',
+    transferRule: 'winter_1_only',
+    allowUclTransferWindow: false,
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €25M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 3회(10·19·28R) + UCL 16강 직전 1회(총 4회) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 03-04 EPL 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 이적시장(03-04 EPL 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA를 지원합니다. 리그 종료 후 별도 특별 시장 없이 곧바로 UCL 16강 본선에 직행합니다.',
     checklist: [
       {
         id: 'ars_epl_title',
@@ -851,11 +851,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 55,
     cashBudgetNote: '13-14 아틀레티코 시즌 재정 (€55M)',
-    transferRule: 'standard_3_plus_ucl',
-    allowUclTransferWindow: true,
-    transferRuleLabel: '시즌 3회 + UCL 직전 1회 (총 4회 · 창당 3회) · €55M',
+    transferRule: 'winter_1_only',
+    allowUclTransferWindow: false,
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €55M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 3회(10·19·28R) + UCL 16강 직전 1회(총 4회) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 13-14 라리가 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 이적시장(13-14 라리가 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA를 지원합니다. 리그 종료 후 별도 특별 시장 없이 곧바로 UCL 16강 본선에 직행합니다.',
     checklist: [
       {
         id: 'atm_laliga_title',
@@ -1047,11 +1047,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 50,
     cashBudgetNote: '23-24 레버쿠젠 시즌 재정 (€50M)',
-    transferRule: 'standard_3_only',
+    transferRule: 'winter_1_only',
     allowUclTransferWindow: false,
-    transferRuleLabel: '시즌 3회 (9·17·25R 룰렛 · 창당 3회) · €50M',
+    transferRuleLabel: '겨울 1회 현금 이적시장(17R) · 아카데미 · 상시 FA · €50M',
     transferRuleReason:
-      '싱글플레이 분데스리가와 동일하게 시즌 중 3회(9R·17R·25R) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 23-24 분데스리가 17개 팀 + 타 4대 리그 당시 상위 4팀(총 33개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이 분데스리가와 동일하게 반환점 겨울 1회(17R) 현금 이적시장(23-24 분데스리가 17팀 + 타 4대 리그 상위 4팀 총 33구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA 시장을 언제든 활용할 수 있습니다.',
     checklist: [
       {
         id: 'lev_bundesliga_title',
@@ -1244,11 +1244,11 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     ],
     cashBudgetM: 60,
     cashBudgetNote: '09-10 인테르 시즌 재정 (€60M)',
-    transferRule: 'standard_3_plus_ucl',
-    allowUclTransferWindow: true,
-    transferRuleLabel: '시즌 3회 + UCL 직전 1회 (총 4회 · 창당 3회) · €60M',
+    transferRule: 'winter_1_only',
+    allowUclTransferWindow: false,
+    transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €60M',
     transferRuleReason:
-      '싱글플레이와 동일하게 시즌 3회(10·19·28R) + UCL 16강 직전 1회(총 4회) 이적시장이 열리며 창당 3회 제안 기회가 주어집니다. 룰렛 풀은 09-10 세리에 A 19개 팀 + 타 4대 리그 당시 상위 4팀(총 35개 팀) 실제 로스터로만 구성됩니다.',
+      '싱글플레이와 동일하게 반환점 겨울 1회(19R) 현금 이적시장(09-10 세리에 A 19팀 + 타 4대 리그 상위 4팀 총 35구단 실제 로스터)이 열리며, 성골 유스 아카데미 콜업(€0)과 상시 FA를 지원합니다. 리그 종료 후 별도 특별 시장 없이 곧바로 UCL 16강 본선에 직행합니다.',
     checklist: [
       {
         id: 'int_seriea_title',

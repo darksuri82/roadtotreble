@@ -1,6 +1,7 @@
 import {
   Dumbbell,
   FastForward,
+  GraduationCap,
   ListOrdered,
   Loader2,
   Newspaper,
@@ -8,6 +9,7 @@ import {
   Radio,
   Trophy,
   Tv,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,10 +17,12 @@ import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
+import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
   isEligibleForFocusedDevelopment,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../../engine/awakeningEngine';
+import { ACADEMY_MAX_SLOTS } from '../../engine/youthAcademyEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -58,9 +62,11 @@ import {
   resolveClubRoster,
   resolvePlayerById,
 } from '../../utils/playerLookup';
+import { AcademyPanel } from '../common/AcademyPanel';
 import { ClubSquadModal } from '../common/ClubSquadModal';
 import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
@@ -90,7 +96,6 @@ import {
 } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
-import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
 import { UclLeaguePhaseFastSimModal } from './UclLeaguePhaseFastSimModal';
@@ -182,6 +187,7 @@ export function UclDashboard() {
     setNextMatchTactic,
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
+    callUpAcademyYouth,
     startLiveMatch,
     startSoloStreamMatch,
     cancelSoloStreamMatch,
@@ -196,6 +202,7 @@ export function UclDashboard() {
 
   const [tab, setTab] = useState<UclTab>('match');
   const [newsModalOpen, setNewsModalOpen] = useState(false);
+  const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
@@ -208,7 +215,9 @@ export function UclDashboard() {
     setSeenTrophyCount(liveTrophyItems.length);
     setTrophyCabinetOpen(true);
   };
-  const [squadRightTab, setSquadRightTab] = useState<'stats' | 'training'>('training');
+  const [squadRightTab, setSquadRightTab] = useState<
+    'training' | 'academy' | 'stats'
+  >('training');
   const squadRightRef = useRef<HTMLDivElement | null>(null);
   const [lpSummaryDismissed, setLpSummaryDismissed] = useState(false);
   const lpFastSimOpen = Boolean(blockingModalFlags.uclLpFastSimOpen);
@@ -246,8 +255,8 @@ export function UclDashboard() {
   const [inspectedTie, setInspectedTie] = useState<UclKnockoutTie | null>(null);
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
-  const squadRightTabs = useMemo<readonly ('training' | 'stats')[]>(
-    () => ['training', 'stats'],
+  const squadRightTabs = useMemo<readonly ('training' | 'academy' | 'stats')[]>(
+    () => ['training', 'academy', 'stats'],
     [],
   );
   const squadRightSwipeHandlers = useTabSwipeAndKeys({
@@ -258,6 +267,7 @@ export function UclDashboard() {
       tab === 'squad' &&
       activeBlockingModal === null &&
       !newsModalOpen &&
+      !alwaysFaOpen &&
       !trophyCabinetOpen &&
       !inspected &&
       !inspectedMatch &&
@@ -745,9 +755,7 @@ export function UclDashboard() {
       ? findNextUserUclLeaguePhaseFixture(ucl, USER_CLUB_ID)
       : null;
   const nextKnockoutInfo =
-    ucl.stage !== 'special_transfer' &&
-    ucl.stage !== 'league_phase' &&
-    ucl.stage !== 'completed'
+    ucl.stage !== 'league_phase' && ucl.stage !== 'completed'
       ? getUserKnockoutFixtureInfo(ucl, USER_CLUB_ID)
       : null;
 
@@ -777,15 +785,18 @@ export function UclDashboard() {
       )
     : null;
 
+  const academyYouth = season.academyYouth ?? [];
+  const academyGrowthEvents = season.academyGrowthEvents ?? [];
+  const hasAcademyBreakthrough = academyYouth.some((p) =>
+    Boolean(p.academyBreakthroughTag),
+  );
+  const faSigningsRemaining = Math.max(
+    0,
+    MAX_ALWAYS_FA_SIGNINGS_PER_SEASON - (season.faSigningsUsed ?? 0),
+  );
+
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-5 space-y-5">
-      {/* UCL Special Transfer Window Modal (gated by single active blocking modal queue) */}
-      {activeBlockingModal === 'transfer_market' && (
-        <TransferMarketModal
-          key={`ucl-transfer-${season.transferMarket.completedWindows.length}`}
-        />
-      )}
-
       {/* Live Match Broadcast Modal (reuses full 2D pitch + Slow-Mo + Stamina + ET/PK!) */}
       {shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
         <LiveMatchBroadcast clubsById={clubsById} />
@@ -935,9 +946,7 @@ export function UclDashboard() {
                   {UCL_STAGE_LABELS[ucl.stage]}
                   {ucl.stage === 'league_phase'
                     ? ` ${ucl.leaguePhaseRound}/8R`
-                    : ucl.stage !== 'special_transfer' &&
-                        ucl.stage !== 'completed' &&
-                        ucl.stage !== 'final'
+                    : ucl.stage !== 'completed' && ucl.stage !== 'final'
                       ? ` · ${ucl.knockoutLeg}차전`
                       : ''}
                 </span>
@@ -1049,7 +1058,7 @@ export function UclDashboard() {
           </div>
         </div>
 
-        {/* Clean Unified Navigation Tabs (includes prominent News & Community tab) */}
+        {/* Clean Unified Navigation Tabs (includes Always-On FA, News & Community, Trophy Cabinet) */}
         {(() => {
           const activePremonitionCount = Object.keys(
             season.awakeningPremonitions ?? {},
@@ -1101,13 +1110,18 @@ export function UclDashboard() {
                         ⚡
                       </span>
                     )}
+                    {id === 'squad' && hasAcademyBreakthrough && (
+                      <span className="rounded bg-amber-400/25 border border-amber-400/45 px-1 py-px text-[9px] font-black text-amber-200 leading-none shrink-0">
+                        ★
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
 
               <div
                 className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-2' : 'grid-cols-1'
+                  showNewsTab ? 'grid-cols-3' : 'grid-cols-2'
                 }`}
               >
                 {showNewsTab && (
@@ -1131,6 +1145,20 @@ export function UclDashboard() {
                     )}
                   </button>
                 )}
+
+                <button
+                  id="ucl-always-fa-btn"
+                  type="button"
+                  onClick={() => setAlwaysFaOpen(true)}
+                  title="상시 자유계약(FA) 시장 열기 (시즌 남은 FA 한도 공유 · 방출 선수 즉시 노출)"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-2 text-[11.5px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span className="truncate">FA 영입</span>
+                  <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[10px] font-black text-emerald-200 leading-tight shrink-0">
+                    {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                  </span>
+                </button>
 
                 <button
                   id="ucl-trophy-cabinet-btn"
@@ -1159,8 +1187,6 @@ export function UclDashboard() {
           );
         })()}
       </div>
-
-      {/* UCL enters directly into League Phase / R16 (no special_transfer market) */}
 
       {/* Unified Centered UCL Auto-Advance Popup Modal (Shared Design + PK Visual + Solo Pause/Takeover + Boundary Confirmation) */}
       {uclAutoPopupVisible &&
@@ -2024,8 +2050,7 @@ export function UclDashboard() {
 
       {/* TAB 1: MATCH & PROGRESSION */}
       {tab === 'match' && (() => {
-        const isKnockoutStage =
-          ucl.stage !== 'league_phase' && ucl.stage !== 'special_transfer';
+        const isKnockoutStage = ucl.stage !== 'league_phase';
         const isLeg2Prep = Boolean(
           nextKnockoutInfo &&
             nextKnockoutInfo.tie.stage !== 'final' &&
@@ -2794,7 +2819,7 @@ export function UclDashboard() {
                 </div>
               </div>
 
-              {/* Right: Switchable [목록 / 기록 | 훈련장] Panel beside Live Formation (7 cols) */}
+              {/* Right: Switchable [훈련장 | 아카데미 | 목록 / 기록] Panel beside Live Formation (7 cols) */}
               <div
                 ref={squadRightRef}
                 {...squadRightSwipeHandlers}
@@ -2832,6 +2857,36 @@ export function UclDashboard() {
                       </span>
                     </button>
                     <button
+                      id="ucl-squad-academy-tab-btn"
+                      type="button"
+                      onClick={() => setSquadRightTab('academy')}
+                      className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'academy'
+                          ? hasAcademyBreakthrough
+                            ? 'border-amber-400 text-amber-100'
+                            : 'border-emerald-400 text-emerald-100'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <GraduationCap
+                        className={`w-3.5 h-3.5 ${
+                          hasAcademyBreakthrough ? 'text-amber-300' : 'text-emerald-300'
+                        }`}
+                      />
+                      아카데미
+                      <span
+                        className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
+                          hasAcademyBreakthrough
+                            ? 'bg-amber-500/25 text-amber-200'
+                            : 'bg-emerald-500/18 text-emerald-200'
+                        }`}
+                      >
+                        {hasAcademyBreakthrough
+                          ? `★${academyYouth.length}`
+                          : `${academyYouth.length}/${ACADEMY_MAX_SLOTS}`}
+                      </span>
+                    </button>
+                    <button
                       type="button"
                       onClick={() => setSquadRightTab('stats')}
                       className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
@@ -2848,14 +2903,40 @@ export function UclDashboard() {
                     </button>
                   </div>
 
-                  {squadRightTab === 'stats' && (
-                    <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                      이름 클릭 시 대회별 상세 기록
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      id="ucl-squad-open-always-fa-btn"
+                      type="button"
+                      disabled={uclEditLocked}
+                      onClick={() => setAlwaysFaOpen(true)}
+                      className="btn-ghost min-h-8 gap-1.5 rounded-md border-emerald-500/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/12 whitespace-nowrap tabular-nums"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      FA 영입
+                      <span className="rounded bg-emerald-500/20 px-1 py-px text-[9.5px] font-black text-emerald-200">
+                        {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                      </span>
+                    </button>
+                    {squadRightTab === 'stats' && (
+                      <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
+                        이름 클릭 시 대회별 상세 기록
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {squadRightTab === 'training' ? (
+                {squadRightTab === 'academy' ? (
+                  <AcademyPanel
+                    clubName={state.userClub.name}
+                    academyYouth={academyYouth}
+                    academyGrowthEvents={academyGrowthEvents}
+                    starters={state.starters}
+                    bench={state.bench}
+                    editLocked={uclEditLocked}
+                    onCallUpYouth={callUpAcademyYouth}
+                    onInspectPlayer={(player) => setInspected({ player })}
+                  />
+                ) : squadRightTab === 'training' ? (
                   <TrainingGroundTab
                     starters={state.starters}
                     bench={state.bench}
@@ -2879,6 +2960,9 @@ export function UclDashboard() {
                     isStoryMode={Boolean(state.storyMode)}
                     storyFocusPlayerIds={season.storyFocusPlayerIds}
                     missionKeyPlayerIds={state.storyMode?.missionKeyPlayerIds}
+                    academyYouthCount={academyYouth.length}
+                    hasAcademyBreakthrough={hasAcademyBreakthrough}
+                    onOpenAcademyTab={() => setSquadRightTab('academy')}
                     editLocked={uclEditLocked}
                     onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
                     onInspectPlayer={(playerId) => openPlayerById(playerId)}
@@ -3084,6 +3168,13 @@ export function UclDashboard() {
           clubSecondaryColor={state.userClub.secondaryColor}
           onClose={() => setNewsModalOpen(false)}
           onMarkRead={markNewsRead}
+        />
+      )}
+
+      {alwaysFaOpen && (
+        <FreeAgentMarketModal
+          onClose={() => setAlwaysFaOpen(false)}
+          editLocked={Boolean(autoPopupMode)}
         />
       )}
 

@@ -96,7 +96,7 @@ export function SquadManagerModal({
     slotSubPosition?: SubPosition;
   } | null>(null);
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
-  const showAcademyAndFa = Boolean(state.season && !state.storyMode);
+  const showAcademyAndFa = Boolean(state.season);
   const academyYouth = state.season?.academyYouth ?? [];
   const academyGrowthEvents = state.season?.academyGrowthEvents ?? [];
   const hasAcademyBreakthrough = academyYouth.some((p) =>

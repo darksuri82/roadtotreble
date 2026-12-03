@@ -8,12 +8,9 @@ import {
   FFP_TIER1_MAX_EXCESS_RATIO,
   FFP_TIER1_MAX_OVERRUN_PCT,
   FFP_TIER1_SCORE_PENALTY_PCT,
-  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
-  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
-  FFP_UCL_SPECIAL_MAX_ATTEMPTS,
   LEGEND_FLAT_DRAFT_COST_M,
 } from '../../engine/budgetEngine';
 import type { Player } from '../../types/player';
@@ -157,8 +154,8 @@ export function DraftBudgetBar({
             items={[
               `16인 총 예산 상한은 €${DRAFT_BUDGET_CAP_M}M입니다. 남은 예산은 시즌 이적시장 현금 협상 자금으로 100% 이월됩니다.`,
               `시대별 클래식은 전원 €${LEGEND_FLAT_DRAFT_COST_M}M 통일 균일가(슈퍼스타 하위권 수준)이며, 다수 수집 시 FFP 압박이 커집니다.`,
-              `1단계 초과 (+1%~+${FFP_TIER1_MAX_OVERRUN_PCT}%): 이월 €0 · 정규 1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회(UCL ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회) · 팀 케미 -${FFP_TIER1_CHEM_PENALTY} · 패배 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%.`,
-              `2단계 초과 (+${FFP_TIER1_MAX_OVERRUN_PCT}% 초과): 이월 €0 · 1·3차 동결/2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회(UCL ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회) · 팀 케미 -${FFP_TIER2_CHEM_PENALTY} · 패배 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%.`,
+              `1단계 초과 (+1%~+${FFP_TIER1_MAX_OVERRUN_PCT}%): 이월 €0 · 겨울 이적시장 영입(현금+임대) 최대 2건 · 팀 케미 -${FFP_TIER1_CHEM_PENALTY} · 패배 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%.`,
+              `2단계 초과 (+${FFP_TIER1_MAX_OVERRUN_PCT}% 초과): 이월 €0 · 겨울 현금 영입 금지(단기 임대 1건 · 상시 FA 허용) · 팀 케미 -${FFP_TIER2_CHEM_PENALTY} · 패배 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} 추가 · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%.`,
             ]}
           />
         </div>
@@ -224,8 +221,8 @@ export function DraftBudgetBar({
           {activeTier > 0 && (
             <span className="text-[11px] font-bold text-rose-300 break-keep">
               {activeTier === 1
-                ? `FFP 1단계: 1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회(UCL ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회) · 케미 -${FFP_TIER1_CHEM_PENALTY} · 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`
-                : `FFP 2단계: 1·3차 동결/2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회(UCL ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회) · 케미 -${FFP_TIER2_CHEM_PENALTY} · 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`}
+                ? `FFP 1단계: 겨울 최대 2건 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 사기 -${FFP_TIER1_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`
+                : `FFP 2단계: 겨울 현금 금지(임대 1건 · FA 허용) · 케미 -${FFP_TIER2_CHEM_PENALTY} · 사기 -${FFP_TIER2_LOSS_MORALE_EXTRA} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`}
             </span>
           )}
         </div>

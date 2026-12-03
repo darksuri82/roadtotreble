@@ -32,30 +32,41 @@ export function compareWithUserStarter(
   target: Player,
   starters: readonly (Player | null)[],
   bench: readonly (Player | null)[],
+  overrideComparePlayerId?: string | null,
 ): StarterComparison {
   const activeStarters = starters.filter((p): p is Player => p !== null);
+  const activeBench = bench.filter((p): p is Player => p !== null);
   const targetSub = target.mainPositions[0] ?? target.position;
 
-  const exactSubStarters = activeStarters.filter(
-    (p) =>
-      p.mainPositions[0] === targetSub ||
-      p.mainPositions.includes(targetSub),
-  );
-
-  const samePosStarters = activeStarters.filter(
-    (p) => p.position === target.position,
-  );
-
   let comparePlayer: Player | null = null;
-  if (exactSubStarters.length > 0) {
-    comparePlayer = [...exactSubStarters].sort((a, b) => a.ovr - b.ovr)[0];
-  } else if (samePosStarters.length > 0) {
-    comparePlayer = [...samePosStarters].sort((a, b) => a.ovr - b.ovr)[0];
-  } else {
-    const benchSamePos = bench
-      .filter((p): p is Player => p !== null && p.position === target.position)
-      .sort((a, b) => b.ovr - a.ovr);
-    comparePlayer = benchSamePos[0] ?? null;
+  if (overrideComparePlayerId) {
+    comparePlayer =
+      activeStarters.find((p) => p.id === overrideComparePlayerId) ??
+      activeBench.find((p) => p.id === overrideComparePlayerId) ??
+      null;
+  }
+
+  if (!comparePlayer) {
+    const exactSubStarters = activeStarters.filter(
+      (p) =>
+        p.mainPositions[0] === targetSub ||
+        p.mainPositions.includes(targetSub),
+    );
+
+    const samePosStarters = activeStarters.filter(
+      (p) => p.position === target.position,
+    );
+
+    if (exactSubStarters.length > 0) {
+      comparePlayer = [...exactSubStarters].sort((a, b) => a.ovr - b.ovr)[0];
+    } else if (samePosStarters.length > 0) {
+      comparePlayer = [...samePosStarters].sort((a, b) => a.ovr - b.ovr)[0];
+    } else {
+      const benchSamePos = activeBench
+        .filter((p) => p.position === target.position)
+        .sort((a, b) => b.ovr - a.ovr);
+      comparePlayer = benchSamePos[0] ?? null;
+    }
   }
 
   if (!comparePlayer) {

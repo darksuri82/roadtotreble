@@ -12,14 +12,45 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.2.0';
+export const CURRENT_APP_VERSION = 'v12.3.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.3.0',
+    codename: '이적·FA 고정 App-Shell & 실시간 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '겨울·여름 이적시장과 상시 자유계약(FA) 시장의 이중 스크롤·지직거림·상단 HUD 잘림을 고정 App-Shell 구조로 원천 해결하고, 우측 인스펙터에 읽기 전용 `chemistryEngine` 기반 실시간 [내 스쿼드 · 케미 프리뷰]와 스마트 퀵 필터 3종·PC 키보드 탐색·1:1 비교 대상 변경을 추가했습니다. 아울러 UCL 특별 이적시장 UI/액션 잔재를 완전히 삭제(구버전 세이브 안전 마이그레이션 유지)하고, UCL 대시보드와 스토리 모드 전 시나리오에 유스 아카데미·상시 FA 시장을 100% 동기화했습니다.',
+    sections: [
+      {
+        category: '1. 이중 스크롤·지직거림 원천 제거 — 고정 App-Shell (`TransferMarketModal`, `FreeAgentMarketModal`)',
+        items: [
+          '**PC 고정 높이 App-Shell (`h-[88dvh] max-h-[90dvh] flex flex-col overflow-hidden`)**: 상단 HUD · 인원 경고 배너 · 3탭 세그먼트 · 필터 바를 모두 `shrink-0`로 고정해 스크롤 시 예산·인원·탭이 절대 밀리거나 잘리지 않습니다.',
+          '**좌/우 독립 스크롤 & 모바일 단일 스크롤**: PC Master-Detail 본문을 `flex-1 min-h-0 lg:overflow-hidden`으로 잠그고 좌측 목록과 우측 인스펙터만 각각 `lg:h-full lg:overflow-y-auto lg:overscroll-contain`으로 분리해 이중 스크롤바를 0개로 제거했습니다. 모바일(`< lg`)은 본문 단일 스크롤 1개 + 바텀시트 도시에로 유지합니다.',
+        ],
+      },
+      {
+        category: '2. 우측 실시간 [내 스쿼드 · 케미 프리뷰] & 실전 편의성 업그레이드 (`marketPreviewEngine`, `MarketSharedWidgets`)',
+        items: [
+          '**2모드 라이브 인스펙터 (`[선수 분석 · 1:1 비교]` ↔ `[내 스쿼드 · 케미 프리뷰]`)**: 어떤 모드에 있든 상단 요약 스트립에서 예상 `선발 OVR` · `팀 케미` · `감독 궁합 일치/불일치` 변화를 실시간 확인하고, 프리뷰 보드에서 교체할 내 팀 선발/벤치 슬롯을 클릭해 새로 연결되거나 끊어지는 4대 시너지(구단·국적·전술 스타일·엘리트)를 영입 전에 직접 시뮬레이션할 수 있습니다.',
+          '**스마트 퀵 필터 3종 · 키보드 탐색 · 원클릭 이동**: 5대 리그 탐색과 FA 시장에 `[내 예산 내]` · `[★ 감독 궁합]` · `[케미 상승]` 원클릭 토글과 리스트 행 미니 `케미 +N` 배지를 추가했고, PC 키보드 `↑`/`↓` 화살표 탐색, 1:1 비교 대상 드롭다운/칩 변경, 인원 경고 배너 원클릭 `[매각/방출 탭으로 이동 →]` / `[영입/임대 탐색 →]` 퀵 버튼을 지원합니다.',
+        ],
+      },
+      {
+        category: '3. UCL 특별 이적시장 잔재 완전 삭제 & UCL/스토리 모드 아카데미·FA 100% 동기화 (`UclDashboard`, `SquadManagerModal`, `SeasonDashboard`, `GameContext`, `storyRegistry`, `rosterIntegrity`)',
+        items: [
+          '**UCL 특별 이적시장 잔재 0건 & 구버전 세이브 보호**: `OPEN_UCL_SPECIAL_TRANSFER` / `SKIP_UCL_SPECIAL_TRANSFER` 액션, `UclDashboard` 내 죽은 이적시장 마운트, `SeasonSummary`·`DraftBudgetBar`·`storyRegistry`의 구버전 문구와 옵션을 모두 제거했습니다. 단, 구버전 `ucl.stage === "special_transfer"` 세이브를 불러올 때는 소프트락 없이 즉시 UCL 본선(`league_phase`/`r16`)으로 안전 전환됩니다.',
+          '**UCL & 스토리 모드 성골 유스 아카데미 + 상시 FA 완전 연동**: UCL 대시보드 헤더·스쿼드 패널과 `SquadManagerModal`·`SeasonDashboard`에 정규 리그와 동일한 `[아카데미 (N/3)]` 탭(도트 디오라마·도트 초상화·상시 €0 콜업) 및 `[FA 영입]` 모달을 전면 연동했습니다. 스토리 모드 7종 시나리오 전 구간에서도 개막 유스 3명·반환점 성장·5~6R FA 로테이션이 `rosterIntegrity` 중복 0건으로 동일하게 작동합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.2.0',
     codename: '겨울·여름 이적시장 & 상시 FA 모달 Apple-Grade UX · Master-Detail · 러브콜 협상 연출 전면 리디자인',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '겨울·여름 이적시장(`TransferMarketModal`)과 상시 자유계약(FA) 시장(`FreeAgentMarketModal`)을 끝없는 스크롤을 없앤 Apple-Grade 다크 네이비 스포츠 대시보드 UX로 전면 리디자인했습니다. 상단 제목 잘림 버그를 원천 해결하고 1줄 미니멀 계기판 HUD·세그먼트 컨트롤·PC Master-Detail 스카우트 도시에·실시간 주전 1:1 비교·예산 변화 프리뷰·겨울/여름 공통 러브콜 수신 협상 연출을 구현했습니다. 코어 엔진·스토어·무결성 로직은 100% 무변경으로 유지했습니다.',
     sections: [

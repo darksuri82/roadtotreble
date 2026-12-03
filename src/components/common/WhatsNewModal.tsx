@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.0.0 ~ v12.2.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.0 ~ v12.3.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1220' | 'v1212' | 'v1211' | 'v1210' | 'v1200';
+type WhatsNewTabId = 'v1230' | 'v1220' | 'v1212' | 'v1211' | 'v1210';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
   { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
   { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
   { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
   { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
-  { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1220');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1230');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1230' && (
+            <UpdateSheet
+              version="v12.3.0"
+              isLatest
+              headline="이적·FA 고정 App-Shell & 실시간 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화"
+              sections={[
+                {
+                  title: '이중 스크롤·지직거림 원천 제거 (고정 App-Shell)',
+                  body: (
+                    <>
+                      <p>
+                        • PC 모달 높이를 <strong className="text-slate-100">고정 App-Shell(`88dvh`)</strong>로 잠그고 상단 HUD·경고 배너·탭·필터 바를 완벽 고정해 예산과 탭이 밀리거나 잘리지 않습니다.
+                      </p>
+                      <p>
+                        • 좌측 목록과 우측 인스펙터만 <strong className="text-emerald-300">독립 스크롤</strong>되도록 분리해 이중 스크롤바를 0개로 제거했고, 모바일은 단일 스크롤 + 바텀시트를 유지합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실시간 [내 스쿼드 · 케미 프리뷰]',
+                  body: (
+                    <>
+                      <p>
+                        • 우측 인스펙터를 <strong className="text-sky-300">[선수 분석 · 1:1 비교] ↔ [내 스쿼드 · 케미 프리뷰]</strong> 2모드로 전환하며 예상 선발 OVR·팀 케미·감독 궁합 변화를 즉시 확인합니다.
+                      </p>
+                      <p>
+                        • 프리뷰 보드에서 교체할 선발·벤치 슬롯을 클릭하면 <strong className="text-emerald-300">새로 연결/상실되는 시너지</strong>를 영입 전에 실시간 시뮬레이션합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '스마트 퀵 필터 · 키보드 탐색 · 원클릭 이동',
+                  body: (
+                    <>
+                      <p>
+                        • 5대 리그 탐색·FA 시장에 <strong className="text-slate-100">[내 예산 내] · [★ 감독 궁합] · [케미 상승]</strong> 원클릭 토글과 행 내 <strong className="text-emerald-300">케미 +N</strong> 배지를 추가했습니다.
+                      </p>
+                      <p>
+                        • PC <strong className="text-slate-100">↑/↓ 화살표 탐색</strong>, 1:1 비교 대상 드롭다운/칩 전환, 인원 경고 배너 <strong className="text-amber-300">[매각/방출 탭 이동 →]</strong> 퀵 버튼을 지원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'UCL 특별 시장 완전 삭제 & UCL·스토리 아카데미/FA 동기화',
+                  body: (
+                    <>
+                      <p>
+                        • UCL 특별 이적시장 잔재를 완전 삭제하고(구버전 세이브는 본선 안전 전환 유지) <strong className="text-sky-300">UCL 대시보드에도 [아카데미] 탭과 [FA 영입]</strong>을 100% 연동했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">스토리 모드 7종 시나리오</strong>에서도 개막 성골 유스 3명·상시 €0 콜업·상시 FA 시장을 중복 0건으로 동일하게 이용할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1220' && (
             <UpdateSheet
               version="v12.2.0"
-              isLatest
               headline="겨울·여름 이적시장 & 상시 FA 모달 Apple-Grade UX · Master-Detail · 러브콜 협상 연출 전면 리디자인"
               sections={[
                 {
@@ -413,67 +474,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 우리 팀에서 방출된 선수는 <strong className="text-amber-200">[최근 방출]</strong> 배지와 함께 FA 시장 최상단에 즉시 노출됩니다(중복 0%).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1200' && (
-            <UpdateSheet
-              version="v12.0.0"
-              headline="대형 개편 1단계 — 현금 중심 이적시장 · 드래프트 잔액 이월 · 겨울 1회 집중(95구단) · 전역 선수 무결성"
-              sections={[
-                {
-                  title: '현금 영입·매각 분리 & 14~18인 유동 게이트',
-                  body: (
-                    <>
-                      <p>
-                        • 1:1 트레이드를 폐지하고 <strong className="text-slate-100">현금 영입(Buy)과 현금 매각(Sell)</strong>을 완전 분리했습니다(겨울·오프시즌 여름 공통).
-                      </p>
-                      <p>
-                        • 시장 중 <strong className="text-slate-100">14~18명 유동</strong>을 허용하며, 15명 이하 예산 부족 시 <strong className="text-emerald-300">€0 긴급 자유계약(FA) 영입</strong>이 자동 활성화됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드래프트 잔액 100% 이월 · 겨울 1회 집중',
-                  body: (
-                    <>
-                      <p>
-                        • 드래프트 규칙·예산은 그대로 유지되며, 잔여 예산은 <strong className="text-emerald-300">개막 지원금 €20M + 100% 이월</strong>로 합산됩니다.
-                      </p>
-                      <p>
-                        • 시즌 중 시장을 <strong className="text-slate-100">겨울 1회(19R/17R)</strong>로 통합하고 <strong className="text-sky-300">UCL 특별 시장을 삭제</strong>해 곧바로 본선에 진입합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '겨울 4대 특집 & 5대 리그 95구단 탐색',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-slate-100">탭 1 특집</strong>: 바겐세일(20~30% 할인), 6개월 단기 임대(최대 2명·임대 배지), 약점 포지션 스카우트 추천.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-100">탭 2~3</strong>: 5대 리그 95구단 전수 탐색(OVR 84+ 라이벌 하이재킹)과 빅클럽 깜짝 거액 오퍼(+25~40%)·즉시 매각·FA 방출.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전역 선수 중복 0% & 방출→FA 파이프라인',
-                  body: (
-                    <>
-                      <p>
-                        • 방출·재계약 결렬 선수는 삭제되지 않고 <strong className="text-slate-100">자유계약(FA) 풀</strong>에 등록되며, 5대 리그 전 구단이 16인 규격을 유지합니다.
-                      </p>
-                      <p>
-                        • 임대 선수는 오프시즌 자동 복귀하고 유일 GK는 보호되며, 구버전 세이브와 100% 호환됩니다.
                       </p>
                     </>
                   ),

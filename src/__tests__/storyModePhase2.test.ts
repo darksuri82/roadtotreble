@@ -244,8 +244,8 @@ describe('Story Mode Phase 2 — All 7 Scenarios Playable, Data Integrity, UCL R
     expect(started.season?.transferWindows).toEqual([19]);
     expect(started.season?.budgetState?.transferCashM).toBe(25);
     expect(started.storyMode?.winterMaxSignings).toBeUndefined();
-    expect(started.storyMode?.allowUclTransferWindow).toBe(true);
-    expect(started.storyMode?.transferRule).toBe('standard_3_plus_ucl');
+    expect(started.storyMode?.allowUclTransferWindow).toBe(false);
+    expect(started.storyMode?.transferRule).toBe('winter_1_only');
   });
 
   it('evaluates 03-04 Arsenal unbeaten 38-match and UCL double checklist accurately', async () => {

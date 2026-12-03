@@ -354,6 +354,11 @@ export function collectAllManagedPlayerIds(state: GameState): Set<string> {
       for (const p of entry.roster) if (isValidPlayer(p)) ids.add(p.id);
     }
   }
+  if (state.storyMode?.uclR16Prepared?.aiRosters) {
+    for (const roster of Object.values(state.storyMode.uclR16Prepared.aiRosters)) {
+      for (const p of roster ?? []) if (isValidPlayer(p)) ids.add(p.id);
+    }
+  }
   return ids;
 }
 
@@ -730,6 +735,12 @@ export function dedupeRosterPools(
     for (const p of roster ?? []) if (isValidPlayer(p)) clubHeldIds.add(p.id);
   }
   for (const roster of Object.values(afterWorld.dynasty?.uclExternalRosters ?? {})) {
+    for (const p of roster ?? []) if (isValidPlayer(p)) clubHeldIds.add(p.id);
+  }
+  for (const entry of afterWorld.storyMode?.transferPoolClubs ?? []) {
+    for (const p of entry.roster ?? []) if (isValidPlayer(p)) clubHeldIds.add(p.id);
+  }
+  for (const roster of Object.values(afterWorld.storyMode?.uclR16Prepared?.aiRosters ?? {})) {
     for (const p of roster ?? []) if (isValidPlayer(p)) clubHeldIds.add(p.id);
   }
 

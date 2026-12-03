@@ -73,6 +73,7 @@ export function computeAlwaysFaSigningBonusM(
  */
 export function pickUnallocatedRealFaCandidates(params: {
   excludeIds: ReadonlySet<string>;
+  excludeNames?: ReadonlySet<string>;
   count: number;
   requireGk: boolean;
   allowRareVeteran81?: boolean;
@@ -80,6 +81,7 @@ export function pickUnallocatedRealFaCandidates(params: {
 }): Player[] {
   const {
     excludeIds,
+    excludeNames,
     count,
     requireGk,
     allowRareVeteran81 = true,
@@ -91,7 +93,10 @@ export function pickUnallocatedRealFaCandidates(params: {
   const picked: Player[] = [];
 
   const available = ACTIVE_PLAYERS.filter(
-    (p) => !p.isLegend && !blocked.has(p.id),
+    (p) =>
+      !p.isLegend &&
+      !blocked.has(p.id) &&
+      !(excludeNames && excludeNames.has(p.name.trim().toLowerCase())),
   );
   const normalBand = available.filter(
     (p) =>
@@ -190,7 +195,7 @@ export function syncOrRotateAlwaysFaMarket(
   state: GameState,
   options?: { forceRotate?: boolean; rng?: () => number },
 ): GameState {
-  if (!state.season || state.storyMode) return state;
+  if (!state.season) return state;
   const rng = options?.rng ?? Math.random;
   const season = state.season;
   const currentRound = season.currentRound;
@@ -223,6 +228,31 @@ export function syncOrRotateAlwaysFaMarket(
 
   // Build global exclusion set (all allocated clubs + user squad + academy + loans + retired + departed)
   const blocked = collectAllManagedPlayerIds(state);
+
+  // In Story Mode, also exclude normalized names already present in the scenario's era squads
+  let excludeNames: Set<string> | undefined;
+  if (state.storyMode) {
+    excludeNames = new Set<string>();
+    const addName = (p: Player | null | undefined) => {
+      if (p?.name) excludeNames!.add(p.name.trim().toLowerCase());
+    };
+    state.starters.forEach(addName);
+    state.bench.forEach(addName);
+    (season.academyYouth ?? []).forEach(addName);
+    for (const roster of Object.values(season.aiRosters ?? {})) {
+      (roster ?? []).forEach(addName);
+    }
+    for (const entry of state.storyMode.transferPoolClubs ?? []) {
+      entry.roster.forEach(addName);
+    }
+    for (const roster of Object.values(state.storyMode.uclR16Prepared?.aiRosters ?? {})) {
+      (roster ?? []).forEach(addName);
+    }
+    for (const roster of Object.values(season.ucl?.aiRosters ?? {})) {
+      (roster ?? []).forEach(addName);
+    }
+  }
+
   // Note: allow existingGeneral players we keep to stay, but exclude them from newly picked replacements
   let nextGeneral: Player[] = existingGeneral;
   let lastRotationRound = prevMarket?.lastRotationRound ?? currentRound;
@@ -240,6 +270,7 @@ export function syncOrRotateAlwaysFaMarket(
     const needed = Math.max(0, desiredGeneralCount - existingGeneral.length);
     const added = pickUnallocatedRealFaCandidates({
       excludeIds: blocked,
+      excludeNames,
       count: Math.max(needed, hasGkAlready ? 0 : 1),
       requireGk: !hasGkAlready,
       allowRareVeteran81: !existingGeneral.some((p) => p.ovr >= ALWAYS_FA_RARE_VET_OVR),
@@ -267,6 +298,7 @@ export function syncOrRotateAlwaysFaMarket(
     const freshCount = Math.max(1, desiredGeneralCount - keptGeneral.length);
     const fresh = pickUnallocatedRealFaCandidates({
       excludeIds: blocked,
+      excludeNames,
       count: freshCount,
       requireGk: !hasGkInKept,
       allowRareVeteran81: !keptGeneral.some((p) => p.ovr >= ALWAYS_FA_RARE_VET_OVR),
@@ -286,6 +318,7 @@ export function syncOrRotateAlwaysFaMarket(
     if (!hasGk) {
       const gkAdded = pickUnallocatedRealFaCandidates({
         excludeIds: blocked,
+        excludeNames,
         count: 1,
         requireGk: true,
         allowRareVeteran81: false,

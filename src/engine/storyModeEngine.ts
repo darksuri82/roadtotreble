@@ -323,7 +323,7 @@ export function hydrateStoryScenarioBundle(
     transferRuleLabel: meta.transferRuleLabel,
     transferRuleReason: meta.transferRuleReason,
     winterMaxSignings: meta.winterMaxSignings,
-    allowUclTransferWindow: meta.allowUclTransferWindow ?? meta.hasUcl,
+    allowUclTransferWindow: false,
     signingsThisWindow: 0,
     initialCashBudgetM: meta.cashBudgetM,
     transferPoolClubs,

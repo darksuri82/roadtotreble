@@ -949,7 +949,7 @@ export function SeasonSummary() {
                 >
                   {isStoryMode
                     ? `${state.storyMode?.uclLabel ?? 'UCL 16강'} 토너먼트 도전하기`
-                    : '36팀 챔피언스리그 도전하기 (특별 이적시장 1회)'}
+                    : '36팀 챔피언스리그 본선 도전하기'}
                 </button>
               )}
 

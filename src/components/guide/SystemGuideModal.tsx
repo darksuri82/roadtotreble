@@ -902,8 +902,8 @@ export function SystemGuideContent({
             <div className="rounded-md bg-canvas px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
                 <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
-                리그 <strong className="text-white">[스쿼드/전술]</strong> 및 UCL <strong className="text-white">[스쿼드]</strong> 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장]</strong> 탭을 전환해
-                좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보낼 수 있습니다.
+                리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미]</strong> 탭을 전환해
+                좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보내고, 성골 유스 아카데미를 상시 관리할 수 있습니다.
                 <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지 4선+</strong>을 맞춰 출전시키면 숙련도(0→100%)가 축적되어{' '}
                 <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 열립니다. (시너지 4선 미만은 속도와 확률이 크게 낮아지며, 85~89 고OVR 선수는 투입 가능하나 매우 느리고 희박합니다.)
               </div>
@@ -1079,7 +1079,7 @@ export function SystemGuideContent({
                 • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울 시장과 동일한 현금 영입·매각 3탭 구조(여름 정가)로 리빌딩을 진행하며 프리시즌 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다.
               </div>
               <div>
-                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]):</strong> 시즌 중 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 우리 팀에서 방출된 선수는 <strong className="text-amber-200">[최근 방출]</strong> 배지와 함께 최상단에 즉시 노출됩니다.
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) &amp; 실시간 케미 프리뷰:</strong> 정규 리그·UCL·스토리 전 모드에서 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 이적·FA 시장 우측 인스펙터의 <strong className="text-sky-300">[내 스쿼드 · 케미 프리뷰]</strong>에서 교체 슬롯을 직접 골라 예상 선발 OVR·팀 케미·시너지 증감을 실시간 시뮬레이션할 수 있습니다.
               </div>
               <div>
                 • 멀티리그는 기존 3창 룰렛·패키지 트레이드(클래식 출현율 {transferLegendPct}% · 구단 니즈/가상 교체 프리뷰) 규칙을 별도 유지합니다.
@@ -1415,7 +1415,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">드래프트 생략 · 즉시 개막:</strong> 실제 그 시절 자국 리그(18~20팀) 로스터와 감독·전술로 즉시 개막하며, <strong className="text-emerald-300">[빠른 선발]과 수동 배치·전술 로테이션</strong>을 모두 지원합니다.
               </div>
               <div>
-                • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R):</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며, 영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
+                • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R) · 유스 아카데미 · 상시 FA:</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며(영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터), 개막 시 <strong className="text-emerald-300">성골 유스 아카데미 3명(€0 상시 콜업)</strong>과 <strong className="text-sky-300">상시 FA 시장([FA 영입])</strong>도 리그·UCL 전 구간에서 동일하게 이용할 수 있습니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
               </div>
               <div>
                 • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.

@@ -14,7 +14,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
@@ -31,6 +31,11 @@ import {
   getAllExplorableWorldClubs,
 } from '../../engine/cashTransferEngine';
 import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
+import {
+  createQuickChemEvaluator,
+  type MarketPreviewSlotRef,
+  simulateTransferSquadPreview,
+} from '../../engine/marketPreviewEngine';
 import {
   canReleaseOrSellFromUserSquad,
   FLUID_MAX_SQUAD_SIZE,
@@ -54,8 +59,13 @@ import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import {
+  type CompareSquadOption,
   CompactFourStats,
+  type MarketInspectorMode,
+  MarketInspectorModeSwitch,
+  MarketPreviewSummaryStrip,
   MarketSellNegotiationDesk,
+  MarketSquadChemPreviewPanel,
   StarterCompareStrip,
   StarterHeadToHeadCard,
 } from './MarketSharedWidgets';
@@ -112,6 +122,7 @@ interface ExplorerRow {
   isSoleGk: boolean;
   isRetiring: boolean;
   managerFitBonus: number;
+  quickChemDelta: number;
 }
 
 export function TransferMarketModal({
@@ -155,6 +166,7 @@ function TransferMarketModalInner({
   useBodyScrollLock(!embedded);
   const {
     state,
+    activeTactic,
     transferCloseWindow,
     cashBuyPlayer,
     cashLoanPlayer,
@@ -178,10 +190,20 @@ function TransferMarketModalInner({
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
   const [ovrFilter, setOvrFilter] = useState<OvrFilter>('ALL');
   const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>('ALL');
+  const [onlyManagerFit, setOnlyManagerFit] = useState(false);
+  const [onlyChemBoost, setOnlyChemBoost] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [explorePage, setExplorePage] = useState(1);
   const [selectedExploreKey, setSelectedExploreKey] = useState<string | null>(null);
   const [mobileExploreSheetOpen, setMobileExploreSheetOpen] = useState(false);
+
+  // Right Inspector 2-Mode Switch + interactive preview slot + quick 1:1 compare override
+  const [exploreInspectorMode, setExploreInspectorMode] =
+    useState<MarketInspectorMode>('analysis');
+  const [customPreviewSlot, setCustomPreviewSlot] =
+    useState<MarketPreviewSlotRef | null>(null);
+  const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
+  const exploreRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Sell tab filters & Incoming Love Calls desk
   const [sellRoleFilter, setSellRoleFilter] = useState<SellRoleFilter>('ALL');
@@ -199,6 +221,9 @@ function TransferMarketModalInner({
   const isStoryMode = Boolean(state.storyMode);
   const tm = season.transferMarket;
   const off = mode === 'offseason' ? (state.dynasty?.offseason ?? null) : null;
+  const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
+  const ffpChemPenalty = season.budgetState?.chemPenalty ?? 0;
+  const adaptationMatches = season.playerAdaptationMatches ?? null;
 
   const availableCashM = season.budgetState?.transferCashM ?? 0;
   const carryoverM =
@@ -277,6 +302,42 @@ function TransferMarketModalInner({
     return [...base].sort((a, b) => a.club.name.localeCompare(b.club.name, 'ko'));
   }, [worldClubs, leagueFilter]);
 
+  const quickChemEval = useMemo(
+    () =>
+      createQuickChemEvaluator({
+        formation: state.formation,
+        starters: state.starters,
+        tactic: activeTactic,
+        managerTraitId: state.manager.traitId,
+        staffCoachId,
+        ffpChemPenalty,
+        adaptationMatches,
+      }),
+    [
+      state.formation,
+      state.starters,
+      activeTactic,
+      state.manager.traitId,
+      staffCoachId,
+      ffpChemPenalty,
+      adaptationMatches,
+    ],
+  );
+
+  const compareSquadOptions = useMemo<CompareSquadOption[]>(() => {
+    const list: CompareSquadOption[] = [];
+    state.starters.forEach((p) => {
+      if (p) list.push({ player: p, roleLabel: '선발', isStarter: true });
+    });
+    state.bench.forEach((p) => {
+      if (p) list.push({ player: p, roleLabel: '벤치', isStarter: false });
+    });
+    return list.sort((a, b) => {
+      if (a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
+      return b.player.ovr - a.player.ovr;
+    });
+  }, [state.starters, state.bench]);
+
   const explorerRows = useMemo<ExplorerRow[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     const minOvr = ovrFilter === 'ALL' ? 0 : Number(ovrFilter);
@@ -313,6 +374,9 @@ function TransferMarketModalInner({
         });
         if (pricing.askingPriceM > maxBudget) return;
         const syn = evaluateManagerPlayerSynergy(player, state.manager.traitId);
+        if (onlyManagerFit && syn.bonus <= 0) return;
+        const quickChemDelta = quickChemEval(player).chemDelta;
+        if (onlyChemBoost && quickChemDelta <= 0) return;
         rows.push({
           player,
           club: entry.club,
@@ -326,6 +390,7 @@ function TransferMarketModalInner({
           isSoleGk: isSoleClubGoalkeeper(entry.roster, player.id),
           isRetiring: isPlayerRetiringLocked(player),
           managerFitBonus: syn.bonus,
+          quickChemDelta,
         });
       });
     }
@@ -339,10 +404,13 @@ function TransferMarketModalInner({
     posFilter,
     ovrFilter,
     budgetFilter,
+    onlyManagerFit,
+    onlyChemBoost,
     searchQuery,
     availableCashM,
     isWinter,
     state.manager.traitId,
+    quickChemEval,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(explorerRows.length / PAGE_SIZE));
@@ -363,6 +431,93 @@ function TransferMarketModalInner({
     }
     return pagedExplorerRows[0];
   }, [pagedExplorerRows, selectedExploreKey]);
+
+  const activeExploreKey = activeExploreRow
+    ? `${activeExploreRow.club.id}-${activeExploreRow.player.id}`
+    : null;
+
+  // Reset per-player custom preview slot & 1:1 compare override on target change
+  useEffect(() => {
+    setCustomPreviewSlot(null);
+    setCompareOverrideId(null);
+  }, [activeExploreKey]);
+
+  // PC Keyboard ↑ / ↓ explorer list navigation (immediately refreshes dossier & chem preview)
+  useEffect(() => {
+    if (
+      activeTab !== 'explore' ||
+      inspectedPlayer ||
+      pendingHijack ||
+      mobileExploreSheetOpen ||
+      pagedExplorerRows.length <= 1
+    ) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const curIdx = activeExploreKey
+        ? pagedExplorerRows.findIndex(
+            (r) => `${r.club.id}-${r.player.id}` === activeExploreKey,
+          )
+        : 0;
+      const nextIdx =
+        e.key === 'ArrowDown'
+          ? (curIdx + 1) % pagedExplorerRows.length
+          : (curIdx - 1 + pagedExplorerRows.length) % pagedExplorerRows.length;
+      const nextRow = pagedExplorerRows[nextIdx];
+      if (!nextRow) return;
+      const nextKey = `${nextRow.club.id}-${nextRow.player.id}`;
+      setSelectedExploreKey(nextKey);
+      exploreRowRefs.current[nextKey]?.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    activeTab,
+    inspectedPlayer,
+    pendingHijack,
+    mobileExploreSheetOpen,
+    pagedExplorerRows,
+    activeExploreKey,
+  ]);
+
+  const activeExplorePreview = useMemo(() => {
+    if (!activeExploreRow) return null;
+    return simulateTransferSquadPreview({
+      candidate: activeExploreRow.player,
+      formation: state.formation,
+      starters: state.starters,
+      bench: state.bench,
+      tactic: activeTactic,
+      managerTraitId: state.manager.traitId,
+      staffCoachId,
+      ffpChemPenalty,
+      adaptationMatches,
+      replaceSlot: customPreviewSlot,
+    });
+  }, [
+    activeExploreRow,
+    state.formation,
+    state.starters,
+    state.bench,
+    activeTactic,
+    state.manager.traitId,
+    staffCoachId,
+    ffpChemPenalty,
+    adaptationMatches,
+    customPreviewSlot,
+  ]);
 
   // Summer scout recommendations (computed live at regular 0% premium price)
   const summerScoutTargets = useMemo(() => {
@@ -395,6 +550,7 @@ function TransferMarketModalInner({
           isSoleGk: false,
           isRetiring: false,
           managerFitBonus: syn.bonus,
+          quickChemDelta: quickChemEval(player).chemDelta,
         });
       }
     }
@@ -408,7 +564,13 @@ function TransferMarketModalInner({
       picked.push(row);
     }
     return picked;
-  }, [isWinter, worldClubs, weakAnalysis.weakPositions, state.manager.traitId]);
+  }, [
+    isWinter,
+    worldClubs,
+    weakAnalysis.weakPositions,
+    state.manager.traitId,
+    quickChemEval,
+  ]);
 
   // Selected user player's instant cash sell offers (wrapped with live love-call presentation)
   const selectedSellEntry = useMemo(
@@ -570,7 +732,7 @@ function TransferMarketModalInner({
     setMobileSellSheetOpen(true);
   };
 
-  // Reusable Explorer Live Scout Dossier renderer (used in PC sticky right pane & Mobile bottom sheet)
+  // Reusable Explorer Live Scout Dossier renderer (used in PC independent right pane & Mobile bottom sheet)
   const renderExploreDossier = (row: ExplorerRow, isMobileSheet = false) => {
     const canAfford = availableCashM >= row.askingPriceM;
     const disabled =
@@ -584,6 +746,7 @@ function TransferMarketModalInner({
       row.player,
       state.starters,
       state.bench,
+      compareOverrideId,
     );
 
     return (
@@ -597,14 +760,14 @@ function TransferMarketModalInner({
         />
 
         {/* Dossier Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#0d1420] px-4 py-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#0d1420] px-4 py-3">
           <div className="flex items-center gap-3 min-w-0">
             <JerseySvg
               primaryColor={row.club.primaryColor}
               secondaryColor={row.club.secondaryColor}
               pattern={row.club.pattern}
               label={row.club.shortName}
-              size={44}
+              size={42}
             />
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -658,11 +821,46 @@ function TransferMarketModalInner({
           </div>
         </div>
 
-        {/* Dossier Body */}
-        <div className="p-4 space-y-3">
-          <CompactFourStats player={row.player} />
+        {/* Always-Visible Real-Time Team Impact Summary Strip */}
+        {activeExplorePreview && (
+          <MarketPreviewSummaryStrip
+            preview={activeExplorePreview}
+            managerTraitId={state.manager.traitId}
+          />
+        )}
 
-          <StarterHeadToHeadCard target={row.player} comparison={comparison} />
+        {/* Dossier Mode Switch + Body */}
+        <div className="p-3.5 sm:p-4 space-y-3">
+          {activeExplorePreview && (
+            <MarketInspectorModeSwitch
+              mode={exploreInspectorMode}
+              onChange={setExploreInspectorMode}
+              chemDelta={activeExplorePreview.chemDelta}
+            />
+          )}
+
+          {exploreInspectorMode === 'preview' && activeExplorePreview ? (
+            <MarketSquadChemPreviewPanel
+              candidate={row.player}
+              formation={state.formation}
+              preview={activeExplorePreview}
+              hasCustomSlot={customPreviewSlot !== null}
+              onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
+              onResetSlot={() => setCustomPreviewSlot(null)}
+            />
+          ) : (
+            <>
+              <CompactFourStats player={row.player} />
+
+              <StarterHeadToHeadCard
+                target={row.player}
+                comparison={comparison}
+                squadOptions={compareSquadOptions}
+                selectedComparePlayerId={compareOverrideId}
+                onSelectComparePlayerId={setCompareOverrideId}
+              />
+            </>
+          )}
 
           {/* Pricing & Projected Budget Breakdown */}
           <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-1.5 text-xs tabular-nums">
@@ -765,8 +963,8 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100'
-          : 'modal-panel relative flex max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
+          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[82dvh] lg:max-h-[86dvh]'
+          : 'modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
@@ -929,7 +1127,7 @@ function TransferMarketModalInner({
         </div>
       </div>
 
-      {/* ═══════════ SLIM GATE / ACTION FEEDBACK BANNER (shrink-0) ═══════════ */}
+      {/* ═══════════ SLIM GATE / ACTION FEEDBACK BANNER WITH 1-CLICK JUMP (shrink-0) ═══════════ */}
       {(!gate.canClose || lastMessage) && (
         <div
           className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-b px-3.5 sm:px-5 py-2 text-[11.5px] ${
@@ -949,15 +1147,52 @@ function TransferMarketModalInner({
             </span>
           </div>
 
-          {needsEmergencyFa && (
-            <button
-              type="button"
-              onClick={() => cashSignFreeAgent({ emergencyFree: true })}
-              className="inline-flex min-h-7 items-center rounded-md border border-emerald-400/50 bg-emerald-500/[0.18] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.26] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              €0 긴급 자유계약(FA) 영입
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
+            {!gate.canClose &&
+              gate.totalCount > gate.maxAllowed &&
+              activeTab !== 'sell' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('sell');
+                    setBudgetPreview(null);
+                  }}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/[0.16] px-2.5 py-1 text-[11px] font-extrabold text-amber-100 hover:bg-amber-500/[0.26] whitespace-nowrap cursor-pointer"
+                >
+                  매각/방출 탭으로 이동 →
+                </button>
+              )}
+
+            {!gate.canClose &&
+              (gate.totalCount < gate.minRequired || gate.gkCount < 1) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextTab: CashMarketTab =
+                      activeTab === 'explore' ? 'featured' : 'explore';
+                    setActiveTab(nextTab);
+                    if (gate.gkCount < 1 && nextTab === 'explore') {
+                      setPosFilter('GK');
+                      setExplorePage(1);
+                    }
+                    setBudgetPreview(null);
+                  }}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/[0.16] px-2.5 py-1 text-[11px] font-extrabold text-sky-100 hover:bg-sky-500/[0.26] whitespace-nowrap cursor-pointer"
+                >
+                  영입/임대 탐색 →
+                </button>
+              )}
+
+            {needsEmergencyFa && (
+              <button
+                type="button"
+                onClick={() => cashSignFreeAgent({ emergencyFree: true })}
+                className="inline-flex min-h-7 items-center rounded-md border border-emerald-400/50 bg-emerald-500/[0.18] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.26] whitespace-nowrap cursor-pointer"
+              >
+                €0 긴급 자유계약(FA) 영입
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -1032,46 +1267,39 @@ function TransferMarketModalInner({
         </div>
       </div>
 
-      {/* ═══════════ SCROLLABLE BODY (clean separation + generous pt-4/5 prevents any top clipping) ═══════════ */}
-      <div
-        className={
-          embedded
-            ? 'px-3.5 sm:px-5 pt-4 sm:pt-5 pb-5 space-y-5'
-            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 sm:px-5 pt-4 sm:pt-5 pb-5 space-y-5'
-        }
-      >
-        {/* ─────────── TAB 1: FEATURED & RECOMMENDATIONS ─────────── */}
-        {activeTab === 'featured' && (
-          <div className="space-y-5">
-            {/* Mini Sub-Segment Switch + Weak-Position Summary */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-1">
-                {featuredSubTabs.map((st) => {
-                  const active = featuredSubTab === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setFeaturedSubTab(st.id)}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
-                        active
-                          ? 'bg-[#1a2638] text-white border border-white/[0.12]'
-                          : 'border border-transparent text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {st.label}
-                      {st.count !== undefined && (
-                        <span className="ml-1 opacity-65">{st.count}</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
-                {weakAnalysis.summary}
-              </span>
+      {/* ═══════════ TAB 1: FEATURED & RECOMMENDATIONS (Fixed Sub-Bar + Single Scroll Body) ═══════════ */}
+      {activeTab === 'featured' && (
+        <>
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0b121e] px-3.5 sm:px-5 py-2">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+              {featuredSubTabs.map((st) => {
+                const active = featuredSubTab === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setFeaturedSubTab(st.id)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
+                      active
+                        ? 'bg-[#1a2638] text-white border border-white/[0.12]'
+                        : 'border border-transparent text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {st.label}
+                    {st.count !== undefined && (
+                      <span className="ml-1 opacity-65">{st.count}</span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
+
+            <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
+              {weakAnalysis.summary}
+            </span>
+          </div>
+
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 sm:px-5 pt-4 pb-5 space-y-5">
 
             {isWinter ? (
               <>
@@ -2143,16 +2371,18 @@ function TransferMarketModalInner({
                 </section>
               )}
           </div>
-        )}
+        </>
+      )}
 
-        {/* ─────────── TAB 2: 5-LEAGUE EXPLORER — APPLE MASTER-DETAIL DESK ─────────── */}
-        {activeTab === 'explore' && (
-          <div className="space-y-3.5">
-            {/* Compact Filter Bar */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e1522] p-3 space-y-2.5">
-              {/* Row 1: League Segmented Bar + Results & Pagination */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+      {/* ═══════════ TAB 2: 5-LEAGUE EXPLORER — FIXED APP-SHELL MASTER-DETAIL DESK ═══════════ */}
+      {activeTab === 'explore' && (
+        <>
+          {/* Fixed Compact Filter & Smart Quick-Filter Bar (shrink-0) */}
+          <div className="shrink-0 border-b border-white/[0.08] bg-[#0d1421] px-3.5 sm:px-5 py-2.5 space-y-2">
+            {/* Row 1: League Segmented Bar + 3 Smart Quick Toggles + Results & Pagination */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
                   {LEAGUE_FILTER_LIST.map((lg) => (
                     <button
                       key={lg.id}
@@ -2162,7 +2392,7 @@ function TransferMarketModalInner({
                         setClubFilterId('ALL');
                         setExplorePage(1);
                       }}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                         leagueFilter === lg.id
                           ? 'bg-[#1a2638] text-white border border-white/[0.12]'
                           : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -2173,655 +2403,722 @@ function TransferMarketModalInner({
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
-                  <span>
-                    <strong className="text-slate-200">{explorerRows.length}</strong>명
-                  </span>
-                  {totalPages > 1 && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={safePage <= 1}
-                        onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
-                        aria-label="이전 페이지"
-                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="px-1 font-bold text-slate-200">
-                        {safePage}/{totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() =>
-                          setExplorePage((p) => Math.min(totalPages, p + 1))
-                        }
-                        aria-label="다음 페이지"
-                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                {/* 3 One-Click Smart Quick Filters */}
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBudgetFilter((prev) =>
+                        prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
+                      );
+                      setExplorePage(1);
+                    }}
+                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      budgetFilter === 'AFFORDABLE'
+                        ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
+                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    }`}
+                  >
+                    내 예산 내
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyManagerFit((v) => !v);
+                      setExplorePage(1);
+                    }}
+                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      onlyManagerFit
+                        ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
+                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    }`}
+                  >
+                    ★ 감독 궁합
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyChemBoost((v) => !v);
+                      setExplorePage(1);
+                    }}
+                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      onlyChemBoost
+                        ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
+                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                    }`}
+                  >
+                    케미 상승
+                  </button>
                 </div>
               </div>
 
-              {/* Row 2: Club + Position + OVR + Budget + Search */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
-                <select
-                  aria-label="구단 선택"
-                  value={clubFilterId}
-                  onChange={(e) => {
-                    setClubFilterId(e.target.value);
-                    setExplorePage(1);
-                  }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-                >
-                  <option value="ALL">
-                    전체 구단 ({filteredClubsForDropdown.length})
-                  </option>
-                  {filteredClubsForDropdown.map((c) => (
-                    <option key={c.club.id} value={c.club.id}>
-                      {c.club.name} ({c.leagueLabel} {c.clubRank}위)
-                    </option>
-                  ))}
-                </select>
-
-                <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
-                  {POS_FILTERS.map((pf) => (
+              <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                <span className="hidden xl:inline text-[10px] text-slate-500">
+                  ↑/↓ 키 탐색
+                </span>
+                <span>
+                  <strong className="text-slate-200">{explorerRows.length}</strong>명
+                </span>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1">
                     <button
-                      key={pf.id}
                       type="button"
-                      onClick={() => {
-                        setPosFilter(pf.id);
-                        setExplorePage(1);
-                      }}
-                      className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                        posFilter === pf.id
-                          ? 'bg-[#1a2638] text-emerald-200'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
+                      disabled={safePage <= 1}
+                      onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
+                      aria-label="이전 페이지"
+                      className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
                     >
-                      {pf.label}
+                      <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-                  ))}
-                </div>
-
-                <select
-                  aria-label="최소 OVR 필터"
-                  value={ovrFilter}
-                  onChange={(e) => {
-                    setOvrFilter(e.target.value as OvrFilter);
-                    setExplorePage(1);
-                  }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-                >
-                  <option value="ALL">OVR 전체</option>
-                  <option value="75">OVR 75+</option>
-                  <option value="80">OVR 80+</option>
-                  <option value="84">OVR 84+</option>
-                  <option value="87">OVR 87+</option>
-                </select>
-
-                <select
-                  aria-label="예산 필터"
-                  value={budgetFilter}
-                  onChange={(e) => {
-                    setBudgetFilter(e.target.value as BudgetFilter);
-                    setExplorePage(1);
-                  }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-                >
-                  <option value="ALL">가격 전체</option>
-                  <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
-                  <option value="30">€30M 이하</option>
-                  <option value="60">€60M 이하</option>
-                </select>
-
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setExplorePage(1);
-                    }}
-                    placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
-                  />
-                </div>
+                    <span className="px-1 font-bold text-slate-200">
+                      {safePage}/{totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() =>
+                        setExplorePage((p) => Math.min(totalPages, p + 1))
+                      }
+                      aria-label="다음 페이지"
+                      className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Master-Detail Split (Desktop 58% / 42% sticky; Mobile compact list + bottom sheet) */}
-            {pagedExplorerRows.length === 0 ? (
-              <div className="empty-state py-10 text-xs">
+            {/* Row 2: Club + Position + OVR + Budget + Search */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
+              <select
+                aria-label="구단 선택"
+                value={clubFilterId}
+                onChange={(e) => {
+                  setClubFilterId(e.target.value);
+                  setExplorePage(1);
+                }}
+                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+              >
+                <option value="ALL">
+                  전체 구단 ({filteredClubsForDropdown.length})
+                </option>
+                {filteredClubsForDropdown.map((c) => (
+                  <option key={c.club.id} value={c.club.id}>
+                    {c.club.name} ({c.leagueLabel} {c.clubRank}위)
+                  </option>
+                ))}
+              </select>
+
+              <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
+                {POS_FILTERS.map((pf) => (
+                  <button
+                    key={pf.id}
+                    type="button"
+                    onClick={() => {
+                      setPosFilter(pf.id);
+                      setExplorePage(1);
+                    }}
+                    className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      posFilter === pf.id
+                        ? 'bg-[#1a2638] text-emerald-200'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {pf.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="최소 OVR 필터"
+                value={ovrFilter}
+                onChange={(e) => {
+                  setOvrFilter(e.target.value as OvrFilter);
+                  setExplorePage(1);
+                }}
+                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+              >
+                <option value="ALL">OVR 전체</option>
+                <option value="75">OVR 75+</option>
+                <option value="80">OVR 80+</option>
+                <option value="84">OVR 84+</option>
+                <option value="87">OVR 87+</option>
+              </select>
+
+              <select
+                aria-label="예산 필터"
+                value={budgetFilter}
+                onChange={(e) => {
+                  setBudgetFilter(e.target.value as BudgetFilter);
+                  setExplorePage(1);
+                }}
+                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+              >
+                <option value="ALL">가격 전체</option>
+                <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                <option value="30">€30M 이하</option>
+                <option value="60">€60M 이하</option>
+              </select>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setExplorePage(1);
+                  }}
+                  placeholder="선수·구단 검색..."
+                  className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Independent Master-Detail Split (Desktop 55%/45% independent scroll; Mobile single scroll + bottom sheet) */}
+          {pagedExplorerRows.length === 0 ? (
+            <div className="flex-1 min-h-0 flex items-center justify-center px-4">
+              <div className="empty-state py-10 text-xs max-w-md w-full">
                 조건에 맞는 선수가 없습니다. 필터를 조정해보세요.
               </div>
-            ) : (
-              <div className="lg:grid lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start lg:gap-4">
-                {/* Left: Dense Scannable Player List */}
-                <div className="space-y-1.5">
-                  {pagedExplorerRows.map((row) => {
-                    const rowKey = `${row.club.id}-${row.player.id}`;
-                    const isSelected =
-                      activeExploreRow !== null &&
-                      `${activeExploreRow.club.id}-${activeExploreRow.player.id}` ===
-                        rowKey;
-                    const canAfford = availableCashM >= row.askingPriceM;
-                    const comparison = compareWithUserStarter(
-                      row.player,
-                      state.starters,
-                      state.bench,
-                    );
+            </div>
+          ) : (
+            <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,55%)_minmax(0,45%)] lg:divide-x lg:divide-white/[0.08]">
+              {/* Left (55%): Dense Scannable Player List */}
+              <div className="px-3.5 sm:px-5 py-3 space-y-1.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+                {pagedExplorerRows.map((row) => {
+                  const rowKey = `${row.club.id}-${row.player.id}`;
+                  const isSelected =
+                    activeExploreRow !== null &&
+                    `${activeExploreRow.club.id}-${activeExploreRow.player.id}` ===
+                      rowKey;
+                  const canAfford = availableCashM >= row.askingPriceM;
+                  const comparison = compareWithUserStarter(
+                    row.player,
+                    state.starters,
+                    state.bench,
+                  );
 
-                    return (
-                      <button
-                        key={rowKey}
-                        type="button"
-                        onClick={() => {
-                          setSelectedExploreKey(rowKey);
-                          setMobileExploreSheetOpen(true);
-                        }}
-                        onMouseEnter={() =>
-                          setBudgetPreview({
-                            deltaM: -row.askingPriceM,
-                            label: row.player.name,
-                          })
-                        }
-                        onMouseLeave={() => setBudgetPreview(null)}
-                        className={`w-full rounded-lg border px-3 py-2 text-left flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'border-emerald-400/50 bg-[#152133]'
-                            : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.15] hover:bg-[#131c2b]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <JerseySvg
-                            primaryColor={row.club.primaryColor}
-                            secondaryColor={row.club.secondaryColor}
-                            pattern={row.club.pattern}
-                            size={24}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
-                              >
-                                {row.player.mainPositions[0] ?? row.player.position}
-                              </span>
-                              <CountryFlagSvg
-                                code={row.player.nationalityCode}
-                                size="xs"
-                              />
-                              <span className="text-xs sm:text-[13px] font-extrabold text-white truncate">
-                                {formatPlayerRecordName(row.player)}
-                              </span>
-                              {row.managerFitBonus > 0 && (
-                                <span
-                                  title="감독 궁합"
-                                  className="text-[10px] font-black text-amber-300 shrink-0"
-                                >
-                                  ★
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums truncate">
-                              <span className="truncate">
-                                {row.club.name} · {row.leagueLabel} {row.clubRank}위
-                              </span>
-                              <span>·</span>
-                              <span className="shrink-0">{getPlayerAge(row.player)}세</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                          {/* Starter Delta Chip */}
-                          <span
-                            className={`hidden sm:inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
-                              comparison.verdict === 'upgrade'
-                                ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
-                                : comparison.verdict === 'even'
-                                  ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
-                                  : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
-                            }`}
-                          >
-                            {comparison.deltaBadge}
-                          </span>
-
-                          {/* OVR */}
-                          <span
-                            className={`font-display text-lg font-black w-7 text-right ${getHeroOvrColor(row.player.ovr)}`}
-                          >
-                            {row.player.ovr}
-                          </span>
-
-                          {/* Asking Price */}
-                          <div className="text-right min-w-[54px]">
-                            <div
-                              className={`text-xs font-black whitespace-nowrap ${
-                                row.isSoleGk || row.isRetiring
-                                  ? 'text-slate-500'
-                                  : canAfford
-                                    ? 'text-white'
-                                    : 'text-rose-300/90'
-                              }`}
+                  return (
+                    <button
+                      key={rowKey}
+                      ref={(el) => {
+                        exploreRowRefs.current[rowKey] = el;
+                      }}
+                      type="button"
+                      onClick={() => {
+                        setSelectedExploreKey(rowKey);
+                        setMobileExploreSheetOpen(true);
+                      }}
+                      onMouseEnter={() =>
+                        setBudgetPreview({
+                          deltaM: -row.askingPriceM,
+                          label: row.player.name,
+                        })
+                      }
+                      onMouseLeave={() => setBudgetPreview(null)}
+                      className={`w-full rounded-lg border px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-emerald-400/50 bg-[#152133]'
+                          : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.15] hover:bg-[#131c2b]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <JerseySvg
+                          primaryColor={row.club.primaryColor}
+                          secondaryColor={row.club.secondaryColor}
+                          pattern={row.club.pattern}
+                          size={24}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
                             >
-                              {row.isSoleGk
-                                ? '🔒GK'
-                                : row.isRetiring
-                                  ? '은퇴'
-                                  : `€${row.askingPriceM}M`}
-                            </div>
-                            {row.premiumPct > 0 && !row.isSoleGk && !row.isRetiring && (
-                              <div className="text-[9.5px] font-semibold text-amber-300/80 whitespace-nowrap">
-                                +{row.premiumPct}%
-                              </div>
+                              {row.player.mainPositions[0] ?? row.player.position}
+                            </span>
+                            <CountryFlagSvg
+                              code={row.player.nationalityCode}
+                              size="xs"
+                            />
+                            <span className="text-xs sm:text-[13px] font-extrabold text-white truncate">
+                              {formatPlayerRecordName(row.player)}
+                            </span>
+                            {row.managerFitBonus > 0 && (
+                              <span
+                                title="감독 궁합"
+                                className="text-[10px] font-black text-amber-300 shrink-0"
+                              >
+                                ★
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums truncate">
+                            <span className="truncate">
+                              {row.club.name} · {row.leagueLabel} {row.clubRank}위
+                            </span>
+                            <span>·</span>
+                            <span className="shrink-0">{getPlayerAge(row.player)}세</span>
+                            {row.quickChemDelta !== 0 && (
+                              <span
+                                className={`shrink-0 rounded border px-1 py-px text-[9px] font-extrabold whitespace-nowrap ${
+                                  row.quickChemDelta > 0
+                                    ? 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-300'
+                                    : 'border-white/[0.07] bg-white/[0.02] text-slate-500'
+                                }`}
+                              >
+                                케미{' '}
+                                {row.quickChemDelta > 0
+                                  ? `+${row.quickChemDelta}`
+                                  : row.quickChemDelta}
+                              </span>
                             )}
                           </div>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      </div>
 
-                {/* Right (Desktop): Sticky Live Scout Dossier */}
-                <div className="hidden lg:block lg:sticky lg:top-0">
-                  {activeExploreRow && renderExploreDossier(activeExploreRow, false)}
-                </div>
+                      <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                        {/* Starter Delta Chip */}
+                        <span
+                          className={`hidden sm:inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
+                            comparison.verdict === 'upgrade'
+                              ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
+                              : comparison.verdict === 'even'
+                                ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
+                                : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
+                          }`}
+                        >
+                          {comparison.deltaBadge}
+                        </span>
+
+                        {/* OVR */}
+                        <span
+                          className={`font-display text-lg font-black w-7 text-right ${getHeroOvrColor(row.player.ovr)}`}
+                        >
+                          {row.player.ovr}
+                        </span>
+
+                        {/* Asking Price */}
+                        <div className="text-right min-w-[52px]">
+                          <div
+                            className={`text-xs font-black whitespace-nowrap ${
+                              row.isSoleGk || row.isRetiring
+                                ? 'text-slate-500'
+                                : canAfford
+                                  ? 'text-white'
+                                  : 'text-rose-300/90'
+                            }`}
+                          >
+                            {row.isSoleGk
+                              ? '🔒GK'
+                              : row.isRetiring
+                                ? '은퇴'
+                                : `€${row.askingPriceM}M`}
+                          </div>
+                          {row.premiumPct > 0 && !row.isSoleGk && !row.isRetiring && (
+                            <div className="text-[9.5px] font-semibold text-amber-300/80 whitespace-nowrap">
+                              +{row.premiumPct}%
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        )}
 
-        {/* ─────────── TAB 3: SELL & INCOMING LOVE CALLS ─────────── */}
-        {activeTab === 'sell' && (
-          <div className="space-y-5">
-            {/* VIP Big-Club Surprise Mega Offer (Winter) */}
-            {pendingMegaOffer && (
-              <section
-                onMouseEnter={() =>
-                  setBudgetPreview({
-                    deltaM: pendingMegaOffer.offerCashM,
-                    label: `${pendingMegaOffer.player.name} 거액 오퍼`,
-                  })
-                }
-                onMouseLeave={() => setBudgetPreview(null)}
-                className="relative overflow-hidden rounded-xl border border-amber-400/35 bg-[#101723]"
-              >
-                <div className="h-[2.5px] w-full bg-gradient-to-r from-amber-400 via-emerald-400/85 to-amber-300" />
-                <div className="p-4 space-y-3.5 bg-gradient-to-b from-amber-500/[0.06] to-transparent">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Flame className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span className="text-[10.5px] font-black tracking-wider text-amber-300 whitespace-nowrap">
-                        VIP 공식 영입 브리핑
-                      </span>
-                      <span className="rounded border border-amber-400/40 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 tabular-nums whitespace-nowrap">
-                        +{pendingMegaOffer.premiumPct}% 프리미엄
+              {/* Right (45% Desktop): Independent Scroll Live Scout Dossier & Squad Chem Preview */}
+              <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain px-4 py-3 bg-[#0a1019]/50">
+                {activeExploreRow && renderExploreDossier(activeExploreRow, false)}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ═══════════ TAB 3: SELL & INCOMING LOVE CALLS (Fixed Filter Strip + Independent Split) ═══════════ */}
+      {activeTab === 'sell' && (
+        <>
+          {/* Fixed Squad Role & Position Filter Strip (shrink-0) */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0d1421] px-3.5 sm:px-5 py-2">
+            <h3 className="hud-title text-xs sm:text-sm font-extrabold text-white">
+              내 스쿼드 매각 · 러브콜 타진 ({squadEntries.length}명)
+            </h3>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[11px] font-bold tabular-nums">
+                {(
+                  [
+                    { id: 'ALL', label: `전체 ${squadEntries.length}` },
+                    { id: 'STARTER', label: `선발 ${starterCount}` },
+                    { id: 'BENCH', label: `벤치 ${benchCount}` },
+                  ] as const
+                ).map((rf) => (
+                  <button
+                    key={rf.id}
+                    type="button"
+                    onClick={() => setSellRoleFilter(rf.id)}
+                    className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                      sellRoleFilter === rf.id
+                        ? 'bg-[#1a2638] text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {rf.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10.5px] font-bold">
+                {POS_FILTERS.map((pf) => (
+                  <button
+                    key={pf.id}
+                    type="button"
+                    onClick={() => setSellPosFilter(pf.id)}
+                    className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                      sellPosFilter === pf.id
+                        ? 'bg-[#1a2638] text-emerald-200'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {pf.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]">
+            {/* Left (52%): VIP Offers + Compact Squad List */}
+            <div className="px-3.5 sm:px-5 py-3.5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+              {/* VIP Big-Club Surprise Mega Offer (Winter) */}
+              {pendingMegaOffer && (
+                <section
+                  onMouseEnter={() =>
+                    setBudgetPreview({
+                      deltaM: pendingMegaOffer.offerCashM,
+                      label: `${pendingMegaOffer.player.name} 거액 오퍼`,
+                    })
+                  }
+                  onMouseLeave={() => setBudgetPreview(null)}
+                  className="relative overflow-hidden rounded-xl border border-amber-400/35 bg-[#101723]"
+                >
+                  <div className="h-[2.5px] w-full bg-gradient-to-r from-amber-400 via-emerald-400/85 to-amber-300" />
+                  <div className="p-3.5 space-y-3 bg-gradient-to-b from-amber-500/[0.06] to-transparent">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="text-[10.5px] font-black tracking-wider text-amber-300 whitespace-nowrap">
+                          VIP 공식 영입 브리핑
+                        </span>
+                        <span className="rounded border border-amber-400/40 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 tabular-nums whitespace-nowrap">
+                          +{pendingMegaOffer.premiumPct}% 프리미엄
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                        시장가 €{pendingMegaOffer.marketValueM}M
                       </span>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
-                      시장가 €{pendingMegaOffer.marketValueM}M
-                    </span>
-                  </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <JerseySvg
                         primaryColor={pendingMegaOffer.buyingClub.primaryColor}
                         secondaryColor={pendingMegaOffer.buyingClub.secondaryColor}
                         pattern={pendingMegaOffer.buyingClub.pattern}
                         label={pendingMegaOffer.buyingClub.shortName}
-                        size={42}
+                        size={38}
                       />
                       <div className="min-w-0 space-y-0.5">
-                        <h3 className="text-sm sm:text-[15px] font-black text-white break-keep">
+                        <h4 className="text-sm font-black text-white break-keep">
                           {pendingMegaOffer.headline}
-                        </h3>
+                        </h4>
                         <p className="text-xs text-slate-300 break-keep leading-relaxed">
                           {pendingMegaOffer.pitch}
                         </p>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Financial Leap Strip + Decision Buttons */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3.5 py-2.5">
-                    <div className="space-y-0.5 tabular-nums">
-                      <div className="text-[10px] font-bold text-slate-500">
-                        수락 시 구단 예산 변화
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-black">
-                        <span className="text-slate-300">€{availableCashM}M</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
-                        <span className="font-display text-lg text-emerald-300">
-                          €{availableCashM + pendingMegaOffer.offerCashM}M
-                        </span>
-                        <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[10.5px] font-extrabold text-emerald-200">
-                          +€{pendingMegaOffer.offerCashM}M
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 ml-auto">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBudgetPreview(null);
-                          cashDecideMegaOffer('rejected');
-                        }}
-                        className="btn-ghost min-h-9 px-3.5 text-xs whitespace-nowrap"
-                      >
-                        오퍼 거절
-                      </button>
-                      <button
-                        type="button"
-                        disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
-                        onClick={() => {
-                          setBudgetPreview(null);
-                          cashDecideMegaOffer('accepted');
-                        }}
-                        className="min-h-9 rounded-lg border border-amber-400/50 bg-amber-500/[0.18] px-4 text-xs font-extrabold text-amber-100 hover:border-amber-300/75 hover:bg-amber-500/[0.26] hover:text-white whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
-                      >
-                        매각 수락 (+€{pendingMegaOffer.offerCashM}M)
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {/* Summer Big-Club Bids */}
-            {pendingSummerBids.length > 0 && (
-              <section className="space-y-2.5">
-                <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
-                  빅클럽 공식 영입 제안 ({pendingSummerBids.length}건)
-                </h3>
-                <div className="space-y-2.5">
-                  {pendingSummerBids.map((bid) => (
-                    <div
-                      key={bid.id}
-                      onMouseEnter={() =>
-                        setBudgetPreview({
-                          deltaM: bid.offerCashM,
-                          label: `${bid.player.name} 오퍼`,
-                        })
-                      }
-                      onMouseLeave={() => setBudgetPreview(null)}
-                      className="relative overflow-hidden rounded-xl border border-amber-400/30 bg-[#101723]"
-                    >
-                      <div className="h-[2px] w-full bg-gradient-to-r from-amber-400/85 to-emerald-400/75" />
-                      <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <JerseySvg
-                            primaryColor={bid.buyingClub.primaryColor}
-                            secondaryColor={bid.buyingClub.secondaryColor}
-                            pattern={bid.buyingClub.pattern}
-                            label={bid.buyingClub.shortName}
-                            size={36}
-                          />
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="text-xs sm:text-sm font-black text-white">
-                              {bid.buyingClub.name} → {bid.player.name} (
-                              {bid.player.position} {bid.player.ovr})
-                            </div>
-                            <div className="text-[11px] text-slate-400 break-keep">
-                              {bid.pitch}
-                            </div>
-                            <div className="text-[11px] font-bold text-slate-300 tabular-nums">
-                              예산 €{availableCashM}M →{' '}
-                              <span className="text-emerald-300">
-                                €{availableCashM + bid.offerCashM}M (+€{bid.offerCashM}M)
-                              </span>
-                            </div>
-                          </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3 py-2">
+                      <div className="space-y-0.5 tabular-nums">
+                        <div className="text-[10px] font-bold text-slate-500">
+                          수락 시 구단 예산 변화
                         </div>
-
-                        <div className="flex items-center gap-2 ml-auto shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBudgetPreview(null);
-                              offseasonDecideBigClubBid(bid.id, 'rejected');
-                            }}
-                            className="btn-ghost min-h-8 px-3 text-xs whitespace-nowrap"
-                          >
-                            거절
-                          </button>
-                          <button
-                            type="button"
-                            disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
-                            onClick={() => {
-                              setBudgetPreview(null);
-                              offseasonDecideBigClubBid(bid.id, 'accepted');
-                            }}
-                            className="min-h-8 rounded-md border border-amber-400/45 bg-amber-500/[0.16] px-3.5 text-xs font-extrabold text-amber-100 hover:bg-amber-500/[0.24] whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
-                          >
-                            수락 (+€{bid.offerCashM}M)
-                          </button>
+                        <div className="flex flex-wrap items-center gap-1.5 text-sm font-black">
+                          <span className="text-slate-300">€{availableCashM}M</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                          <span className="font-display text-base text-emerald-300">
+                            €{availableCashM + pendingMegaOffer.offerCashM}M
+                          </span>
+                          <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[10px] font-extrabold text-emerald-200">
+                            +€{pendingMegaOffer.offerCashM}M
+                          </span>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
 
-            {/* Squad Quick Filters + Master-Detail Incoming Love Calls Desk */}
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="hud-title text-sm font-extrabold text-white">
-                  내 스쿼드 매각 · 러브콜 타진 ({squadEntries.length}명)
-                </h3>
-
-                {/* Quick Role & Position Filters */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[11px] font-bold tabular-nums">
-                    {(
-                      [
-                        { id: 'ALL', label: `전체 ${squadEntries.length}` },
-                        { id: 'STARTER', label: `선발 ${starterCount}` },
-                        { id: 'BENCH', label: `벤치 ${benchCount}` },
-                      ] as const
-                    ).map((rf) => (
-                      <button
-                        key={rf.id}
-                        type="button"
-                        onClick={() => setSellRoleFilter(rf.id)}
-                        className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
-                          sellRoleFilter === rf.id
-                            ? 'bg-[#1a2638] text-white'
-                            : 'text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {rf.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10.5px] font-bold">
-                    {POS_FILTERS.map((pf) => (
-                      <button
-                        key={pf.id}
-                        type="button"
-                        onClick={() => setSellPosFilter(pf.id)}
-                        className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
-                          sellPosFilter === pf.id
-                            ? 'bg-[#1a2638] text-emerald-200'
-                            : 'text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {pf.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:items-start lg:gap-4">
-                {/* Left: Compact Squad List */}
-                <div className="space-y-1.5">
-                  {filteredSellSquadEntries.length === 0 ? (
-                    <div className="empty-state py-8 text-xs">
-                      선택한 필터에 해당하는 스쿼드 선수가 없습니다.
-                    </div>
-                  ) : (
-                    filteredSellSquadEntries.map(({ player, role }) => {
-                      const guard = canReleaseOrSellFromUserSquad(
-                        state.starters,
-                        state.bench,
-                        player.id,
-                      );
-                      const isSoleGk = isSoleClubGoalkeeper(
-                        userSquadPlayers,
-                        player.id,
-                      );
-                      const isSelected = selectedSellPlayerId === player.id;
-                      const marketValueM = computePlayerMarketValueM(player);
-                      const st = season.allPlayerStats?.[player.id];
-
-                      return (
-                        <div
-                          key={player.id}
-                          className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
-                            isSelected
-                              ? 'border-emerald-400/50 bg-[#152133]'
-                              : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.14]'
-                          }`}
+                      <div className="flex items-center gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBudgetPreview(null);
+                            cashDecideMegaOffer('rejected');
+                          }}
+                          className="btn-ghost min-h-8 px-3 text-xs whitespace-nowrap"
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
-                              >
-                                {player.mainPositions[0] ?? player.position}
-                              </span>
-                              <span
-                                className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
-                                  role === '선발'
-                                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300'
-                                    : 'border-white/[0.08] text-slate-400'
-                                }`}
-                              >
-                                {role}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setInspectedPlayer(player)}
-                                className="text-xs sm:text-[13px] font-extrabold text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
-                              >
-                                {formatPlayerRecordName(player)}
-                              </button>
-                            </div>
+                          오퍼 거절
+                        </button>
+                        <button
+                          type="button"
+                          disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
+                          onClick={() => {
+                            setBudgetPreview(null);
+                            cashDecideMegaOffer('accepted');
+                          }}
+                          className="min-h-8 rounded-lg border border-amber-400/50 bg-amber-500/[0.18] px-3 text-xs font-extrabold text-amber-100 hover:border-amber-300/75 hover:bg-amber-500/[0.26] hover:text-white whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
+                        >
+                          매각 수락 (+€{pendingMegaOffer.offerCashM}M)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
 
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
-                              <span className="font-bold text-slate-200">
-                                OVR {player.ovr}
-                              </span>
-                              <span>·</span>
-                              <span>추정 €{marketValueM}M</span>
-                              <span>·</span>
-                              <span>{getPlayerAge(player)}세</span>
-                              {st && st.appearances > 0 && (
-                                <>
-                                  <span>·</span>
-                                  <span>
-                                    {st.appearances}G 평점 {st.avgRating.toFixed(2)}
-                                  </span>
-                                </>
-                              )}
+              {/* Summer Big-Club Bids */}
+              {pendingSummerBids.length > 0 && (
+                <section className="space-y-2">
+                  <h4 className="hud-title hud-title--gold text-xs sm:text-sm font-extrabold text-white">
+                    빅클럽 공식 영입 제안 ({pendingSummerBids.length}건)
+                  </h4>
+                  <div className="space-y-2">
+                    {pendingSummerBids.map((bid) => (
+                      <div
+                        key={bid.id}
+                        onMouseEnter={() =>
+                          setBudgetPreview({
+                            deltaM: bid.offerCashM,
+                            label: `${bid.player.name} 오퍼`,
+                          })
+                        }
+                        onMouseLeave={() => setBudgetPreview(null)}
+                        className="relative overflow-hidden rounded-xl border border-amber-400/30 bg-[#101723]"
+                      >
+                        <div className="h-[2px] w-full bg-gradient-to-r from-amber-400/85 to-emerald-400/75" />
+                        <div className="p-3 flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <JerseySvg
+                              primaryColor={bid.buyingClub.primaryColor}
+                              secondaryColor={bid.buyingClub.secondaryColor}
+                              pattern={bid.buyingClub.pattern}
+                              label={bid.buyingClub.shortName}
+                              size={32}
+                            />
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="text-xs sm:text-sm font-black text-white">
+                                {bid.buyingClub.name} → {bid.player.name} (
+                                {bid.player.position} {bid.player.ovr})
+                              </div>
+                              <div className="text-[11px] text-slate-400 break-keep">
+                                {bid.pitch}
+                              </div>
+                              <div className="text-[11px] font-bold text-slate-300 tabular-nums">
+                                예산 €{availableCashM}M →{' '}
+                                <span className="text-emerald-300">
+                                  €{availableCashM + bid.offerCashM}M (+€{bid.offerCashM}M)
+                                </span>
+                              </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0">
-                            {!guard.allowed ? (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
-                                <Lock className="w-3 h-3 text-amber-300/80" />
-                                {player.isLoanedIn
-                                  ? '임대 잠금'
-                                  : isSoleGk
-                                    ? '유일 GK'
-                                    : '잠금'}
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleTriggerLoveCallInquiry(player.id)
-                                }
-                                className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'border-emerald-400/55 bg-emerald-500/[0.18] text-emerald-100'
-                                    : 'border-white/[0.12] bg-[#162030] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200'
-                                }`}
-                              >
-                                <Radio className="w-3 h-3 text-emerald-400/85" />
-                                오퍼 타진
-                              </button>
+                          <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBudgetPreview(null);
+                                offseasonDecideBigClubBid(bid.id, 'rejected');
+                              }}
+                              className="btn-ghost min-h-8 px-2.5 text-xs whitespace-nowrap"
+                            >
+                              거절
+                            </button>
+                            <button
+                              type="button"
+                              disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
+                              onClick={() => {
+                                setBudgetPreview(null);
+                                offseasonDecideBigClubBid(bid.id, 'accepted');
+                              }}
+                              className="min-h-8 rounded-md border border-amber-400/45 bg-amber-500/[0.16] px-3 text-xs font-extrabold text-amber-100 hover:bg-amber-500/[0.24] whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
+                            >
+                              수락 (+€{bid.offerCashM}M)
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Compact Squad List */}
+              <div className="space-y-1.5">
+                {filteredSellSquadEntries.length === 0 ? (
+                  <div className="empty-state py-8 text-xs">
+                    선택한 필터에 해당하는 스쿼드 선수가 없습니다.
+                  </div>
+                ) : (
+                  filteredSellSquadEntries.map(({ player, role }) => {
+                    const guard = canReleaseOrSellFromUserSquad(
+                      state.starters,
+                      state.bench,
+                      player.id,
+                    );
+                    const isSoleGk = isSoleClubGoalkeeper(
+                      userSquadPlayers,
+                      player.id,
+                    );
+                    const isSelected = selectedSellPlayerId === player.id;
+                    const marketValueM = computePlayerMarketValueM(player);
+                    const st = season.allPlayerStats?.[player.id];
+
+                    return (
+                      <div
+                        key={player.id}
+                        className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                          isSelected
+                            ? 'border-emerald-400/50 bg-[#152133]'
+                            : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.14]'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
+                            >
+                              {player.mainPositions[0] ?? player.position}
+                            </span>
+                            <span
+                              className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
+                                role === '선발'
+                                  ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300'
+                                  : 'border-white/[0.08] text-slate-400'
+                              }`}
+                            >
+                              {role}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setInspectedPlayer(player)}
+                              className="text-xs sm:text-[13px] font-extrabold text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+                            >
+                              {formatPlayerRecordName(player)}
+                            </button>
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
+                            <span className="font-bold text-slate-200">
+                              OVR {player.ovr}
+                            </span>
+                            <span>·</span>
+                            <span>추정 €{marketValueM}M</span>
+                            <span>·</span>
+                            <span>{getPlayerAge(player)}세</span>
+                            {st && st.appearances > 0 && (
+                              <>
+                                <span>·</span>
+                                <span>
+                                  {st.appearances}G 평점 {st.avgRating.toFixed(2)}
+                                </span>
+                              </>
                             )}
                           </div>
                         </div>
-                      );
-                    })
-                  )}
-                </div>
 
-                {/* Right (Desktop): Sticky Incoming Love Calls Negotiation Desk */}
-                <div className="hidden lg:block lg:sticky lg:top-0">
-                  <MarketSellNegotiationDesk
-                    player={selectedSellEntry?.player ?? null}
-                    roleLabel={selectedSellEntry?.role}
-                    marketValueM={
-                      selectedSellEntry
-                        ? computePlayerMarketValueM(selectedSellEntry.player)
-                        : 0
-                    }
-                    playerStats={
-                      selectedSellEntry
-                        ? season.allPlayerStats?.[selectedSellEntry.player.id]
-                        : undefined
-                    }
-                    offers={selectedSellOffers}
-                    availableCashM={availableCashM}
-                    inquiryNonce={sellInquiryNonce}
-                    isSoleGk={
-                      selectedSellEntry
-                        ? isSoleClubGoalkeeper(
-                            userSquadPlayers,
-                            selectedSellEntry.player.id,
-                          )
-                        : false
-                    }
-                    isLoanedIn={Boolean(selectedSellEntry?.player.isLoanedIn)}
-                    canSellOrRelease={Boolean(selectedSellGuard?.allowed)}
-                    blockReason={selectedSellGuard?.reason}
-                    onAcceptOffer={(payload) => {
-                      cashSellPlayer(payload);
-                      setSelectedSellPlayerId(null);
-                      setMobileSellSheetOpen(false);
-                    }}
-                    onReleasePlayer={(playerId) => {
-                      cashReleasePlayer(playerId);
-                      setSelectedSellPlayerId(null);
-                      setMobileSellSheetOpen(false);
-                    }}
-                    onDismiss={() => {
-                      setSelectedSellPlayerId(null);
-                      setMobileSellSheetOpen(false);
-                    }}
-                    onInspectPlayer={setInspectedPlayer}
-                    onPreviewBudget={setBudgetPreview}
-                  />
-                </div>
+                        <div className="shrink-0">
+                          {!guard.allowed ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+                              <Lock className="w-3 h-3 text-amber-300/80" />
+                              {player.isLoanedIn
+                                ? '임대 잠금'
+                                : isSoleGk
+                                  ? '유일 GK'
+                                  : '잠금'}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleTriggerLoveCallInquiry(player.id)
+                              }
+                              className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'border-emerald-400/55 bg-emerald-500/[0.18] text-emerald-100'
+                                  : 'border-white/[0.12] bg-[#162030] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200'
+                              }`}
+                            >
+                              <Radio className="w-3 h-3 text-emerald-400/85" />
+                              오퍼 타진
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
-            </section>
+            </div>
+
+            {/* Right (48% Desktop): Independent Scroll Incoming Love Calls Negotiation Desk */}
+            <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain px-4 py-3.5 bg-[#0a1019]/50">
+              <MarketSellNegotiationDesk
+                player={selectedSellEntry?.player ?? null}
+                roleLabel={selectedSellEntry?.role}
+                marketValueM={
+                  selectedSellEntry
+                    ? computePlayerMarketValueM(selectedSellEntry.player)
+                    : 0
+                }
+                playerStats={
+                  selectedSellEntry
+                    ? season.allPlayerStats?.[selectedSellEntry.player.id]
+                    : undefined
+                }
+                offers={selectedSellOffers}
+                availableCashM={availableCashM}
+                inquiryNonce={sellInquiryNonce}
+                isSoleGk={
+                  selectedSellEntry
+                    ? isSoleClubGoalkeeper(
+                        userSquadPlayers,
+                        selectedSellEntry.player.id,
+                      )
+                    : false
+                }
+                isLoanedIn={Boolean(selectedSellEntry?.player.isLoanedIn)}
+                canSellOrRelease={Boolean(selectedSellGuard?.allowed)}
+                blockReason={selectedSellGuard?.reason}
+                onAcceptOffer={(payload) => {
+                  cashSellPlayer(payload);
+                  setSelectedSellPlayerId(null);
+                  setMobileSellSheetOpen(false);
+                }}
+                onReleasePlayer={(playerId) => {
+                  cashReleasePlayer(playerId);
+                  setSelectedSellPlayerId(null);
+                  setMobileSellSheetOpen(false);
+                }}
+                onDismiss={() => {
+                  setSelectedSellPlayerId(null);
+                  setMobileSellSheetOpen(false);
+                }}
+                onInspectPlayer={setInspectedPlayer}
+                onPreviewBudget={setBudgetPreview}
+              />
+            </div>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {/* ═══════════ MOBILE BOTTOM-SHEET: EXPLORER LIVE SCOUT DOSSIER ═══════════ */}
       {mobileExploreSheetOpen && activeTab === 'explore' && activeExploreRow && (

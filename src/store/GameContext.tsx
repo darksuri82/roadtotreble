@@ -2362,8 +2362,6 @@ type GameAction =
   | { type: 'DISMISS_UCL_LP_STANDINGS_NOTICE' }
   | { type: 'DISMISS_UCL_MILESTONE'; payload?: { keepChampion?: boolean } }
   | { type: 'ENTER_UCL_MODE' }
-  | { type: 'OPEN_UCL_SPECIAL_TRANSFER' }
-  | { type: 'SKIP_UCL_SPECIAL_TRANSFER' }
   | { type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }
   | { type: 'SIMULATE_UCL_PLAYOFF_BYE' }
   | { type: 'SIMULATE_UCL_TO_END' }
@@ -8633,9 +8631,25 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
       if (!state.storyMode && userRank > 4) return state;
 
-      // If UCL already created, just switch back into UCL phase
+      // If UCL already created, switch back into UCL phase (auto-migrating any legacy special_transfer stage)
       if (state.season.ucl) {
-        return { ...state, phase: 'ucl' };
+        const safeUcl =
+          state.season.ucl.stage === 'special_transfer'
+            ? {
+                ...state.season.ucl,
+                stage: state.season.ucl.isDirectR16
+                  ? ('r16' as const)
+                  : ('league_phase' as const),
+              }
+            : state.season.ucl;
+        return {
+          ...state,
+          phase: 'ucl',
+          season: {
+            ...state.season,
+            ucl: safeUcl,
+          },
+        };
       }
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
@@ -8746,80 +8760,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           userUclMatchHistory: [],
           transferMarket: closedTransfer,
           liveHalftime: null,
-        },
-      };
-    }
-
-    case 'OPEN_UCL_SPECIAL_TRANSFER': {
-      if (
-        state.phase !== 'ucl' ||
-        !state.season ||
-        !state.season.ucl ||
-        state.season.ucl.stage !== 'special_transfer' ||
-        state.season.transferMarket.isOpen
-      ) {
-        return state;
-      }
-      const userRank = getUserRank(state.season.standings, USER_CLUB_ID);
-      const specialTransfer = openTransferWindowWithIncomingOffers({
-        season: state.season,
-        starters: state.starters,
-        bench: state.bench,
-        windowIndex: 4,
-        triggerRound: state.season.totalRounds,
-        userRank,
-        ...(state.storyMode
-          ? { storyMode: state.storyMode }
-          : { allowedLeagueIds: state.draftLeaguePool }),
-        options: {
-          isUclSpecial: true,
-          championBonusActive: userRank === 1,
-        },
-      });
-      return {
-        ...state,
-        ...(state.storyMode
-          ? {
-              storyMode: {
-                ...state.storyMode,
-                signingsThisWindow: 0,
-              },
-            }
-          : {}),
-        season: {
-          ...state.season,
-          transferMarket: specialTransfer,
-        },
-      };
-    }
-
-    case 'SKIP_UCL_SPECIAL_TRANSFER': {
-      if (
-        state.phase !== 'ucl' ||
-        !state.season ||
-        !state.season.ucl ||
-        state.season.ucl.stage !== 'special_transfer' ||
-        state.season.transferMarket.isOpen
-      ) {
-        return state;
-      }
-      const tm = state.season.transferMarket;
-      const nextCompleted = Array.from(new Set([...tm.completedWindows, 4]));
-      return {
-        ...state,
-        season: {
-          ...state.season,
-          ucl: {
-            ...state.season.ucl,
-            stage: state.season.ucl.isDirectR16
-              ? ('r16' as const)
-              : ('league_phase' as const),
-          },
-          transferMarket: createClosedTransferState(
-            nextCompleted,
-            tm.history,
-            tm.tradeHistory ?? [],
-          ),
         },
       };
     }
@@ -10423,8 +10363,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         departedPlayerIds: [],
         freeAgentPool: [],
         releasedToFaIds: [],
+        userReleasedFaIds: [],
         loanedIn: [],
-        academyYouth: [],
+        academyYouth: generateOpeningAcademyYouth({
+          leagueId: meta.leagueId,
+          userClubName: state.userClub.name,
+          seasonNumber: 1,
+        }),
+        academyGrowthEvents: [],
+        academyMidseasonCheckDone: false,
+        faSigningsUsed: 0,
         playerConditions: {},
         managerEvents: createDefaultManagerEventsState(),
         pendingInjuryAlerts: [],
@@ -10443,7 +10391,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         }),
       };
 
-      return {
+      const initialStoryState: GameState = {
         ...state,
         phase: 'season',
         season,
@@ -10454,6 +10402,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           codexRecorded: false,
         },
       };
+      return syncOrRotateAlwaysFaMarket(initialStoryState);
     }
 
     case 'RESUME_STORY_SAVE': {
@@ -10580,10 +10529,9 @@ function attachPostMatchModalNotices(
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
-  // Phase 2: Round-advance hooks for midseason academy growth safety net & 5~6R Always-On FA rotation
+  // Phase 2 & Story Sync: Round-advance hooks for midseason academy growth safety net & 5~6R Always-On FA rotation
   if (
     next.season &&
-    !next.storyMode &&
     next.season.currentRound > (state.season?.currentRound ?? 0)
   ) {
     const midRound = next.season.transferWindows?.[0] ?? Math.floor(next.season.totalRounds / 2);
@@ -11513,8 +11461,18 @@ export function loadSavedStoryGameState(): GameState | null {
     if (!Array.isArray(parsed.season.loanedIn)) {
       parsed.season.loanedIn = [];
     }
-    if (!Array.isArray(parsed.season.academyYouth)) {
-      parsed.season.academyYouth = [];
+    const hasPromotedHomegrown = [...parsed.starters, ...parsed.bench].some(
+      (p) => Boolean(p && (p.isHomegrownYouth || p.isYouthAcademy)),
+    );
+    if (
+      !Array.isArray(parsed.season.academyYouth) ||
+      (parsed.season.academyYouth.length === 0 && !hasPromotedHomegrown)
+    ) {
+      parsed.season.academyYouth = generateOpeningAcademyYouth({
+        leagueId: parsed.season.leagueId,
+        userClubName: parsed.userClub?.name ?? '구단',
+        seasonNumber: parsed.season.seasonNumber ?? 1,
+      });
     }
     if (!Array.isArray(parsed.season.academyGrowthEvents)) {
       parsed.season.academyGrowthEvents = [];
@@ -11645,6 +11603,11 @@ export function loadSavedStoryGameState(): GameState | null {
     parsed.season.uclPlayerStats = normalizeLegacyPlayerStatsMap(
       parsed.season.uclPlayerStats,
     );
+
+    if (!parsed.season.alwaysFaMarket) {
+      const synced = syncOrRotateAlwaysFaMarket(parsed);
+      if (synced.season) parsed.season = synced.season;
+    }
 
     if (parsed.season.liveHalftime) {
       const committed = gameReducer(parsed, { type: 'COMMIT_LIVE_MATCH' });
@@ -12067,13 +12030,11 @@ export function loadSavedGameState(): GameState {
           parsed.season.loanedIn = [];
         }
         if (!Array.isArray(parsed.season.academyYouth)) {
-          parsed.season.academyYouth = parsed.storyMode
-            ? []
-            : generateOpeningAcademyYouth({
-                leagueId: parsed.season.leagueId,
-                userClubName: parsed.userClub?.name ?? '구단',
-                seasonNumber: parsed.season.seasonNumber ?? 1,
-              });
+          parsed.season.academyYouth = generateOpeningAcademyYouth({
+            leagueId: parsed.season.leagueId,
+            userClubName: parsed.userClub?.name ?? '구단',
+            seasonNumber: parsed.season.seasonNumber ?? 1,
+          });
         }
         if (!Array.isArray(parsed.season.academyGrowthEvents)) {
           parsed.season.academyGrowthEvents = [];
@@ -12129,9 +12090,13 @@ export function loadSavedGameState(): GameState {
             retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
           });
           const healedStory = dedupeRosterPools(parsed);
-          parsed.starters = healedStory.starters;
-          parsed.bench = healedStory.bench;
-          if (healedStory.season) parsed.season = healedStory.season;
+          const withStoryFa =
+            healedStory.season && !healedStory.season.alwaysFaMarket
+              ? syncOrRotateAlwaysFaMarket(healedStory)
+              : healedStory;
+          parsed.starters = withStoryFa.starters;
+          parsed.bench = withStoryFa.bench;
+          if (withStoryFa.season) parsed.season = withStoryFa.season;
         } else {
           // Canonical cross-pool uniqueness self-heal (user > clubs > FA > academy)
           const healedWorld = dedupeRosterPools(parsed, {
@@ -12332,8 +12297,6 @@ interface GameContextValue {
   dismissUclLpStandingsNotice: () => void;
   dismissUclMilestone: (keepChampion?: boolean) => void;
   enterUclMode: () => void;
-  openUclSpecialTransfer: () => void;
-  skipUclSpecialTransfer: () => void;
   simulateUclLeaguePhaseToEnd: () => void;
   simulateUclPlayoffBye: () => void;
   simulateUclToEnd: () => void;
@@ -13418,10 +13381,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
         resetBlockingModalFlags();
         dispatch({ type: 'ENTER_UCL_MODE' });
       },
-      openUclSpecialTransfer: () =>
-        dispatch({ type: 'OPEN_UCL_SPECIAL_TRANSFER' }),
-      skipUclSpecialTransfer: () =>
-        dispatch({ type: 'SKIP_UCL_SPECIAL_TRANSFER' }),
       simulateUclLeaguePhaseToEnd: () =>
         dispatch({ type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }),
       simulateUclPlayoffBye: () =>

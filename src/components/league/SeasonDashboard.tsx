@@ -1035,7 +1035,7 @@ export function SeasonDashboard() {
 
               <div
                 className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-3' : 'grid-cols-1'
+                  showNewsTab ? 'grid-cols-3' : 'grid-cols-2'
                 }`}
               >
                 {showNewsTab && (
@@ -1060,7 +1060,7 @@ export function SeasonDashboard() {
                   </button>
                 )}
 
-                {showNewsTab && (() => {
+                {(() => {
                   const faRemaining = Math.max(
                     0,
                     MAX_ALWAYS_FA_SIGNINGS_PER_SEASON - (season.faSigningsUsed ?? 0),
@@ -2336,7 +2336,7 @@ export function SeasonDashboard() {
         />
       )}
 
-      {!state.storyMode && alwaysFaOpen && (
+      {alwaysFaOpen && (
         <FreeAgentMarketModal
           onClose={() => setAlwaysFaOpen(false)}
           editLocked={controlsBlocked}

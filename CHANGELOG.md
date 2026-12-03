@@ -5,6 +5,26 @@
 
 ---
 
+## v12.3.0 — 이적시장·FA 고정 App-Shell & 실시간 내 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화
+
+> 코어 밸런스·`rosterIntegrity.ts` 전역 중복 방지·현금 이적·겨울 1회·아카데미 3대 특전/성장·상시 FA 규칙을 100% 보존하고 구버전 `ucl.stage === 'special_transfer'` 세이브 안전 마이그레이션 가드를 유지했습니다. 롤백 태그 `stable-before-market-ux-ucl-story-sync` 생성 및 원격 푸시 완료.
+
+- **1. 이중 스크롤·지직거림 & 상단 HUD 잘림 원천 해결 (`TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`)**:
+  - PC(`lg:` 이상) 모달을 `lg:h-[88dvh] max-h-[90dvh] flex flex-col overflow-hidden` 고정 App-Shell로 전환하고 헤더 HUD · 인원 경고 배너 · 3탭 · 검색/필터 바를 모두 `shrink-0` 상단 고정.
+  - 본문 Master-Detail 영역을 `flex-1 min-h-0 lg:overflow-hidden`으로 잠그고 좌측 목록(`lg:h-full lg:overflow-y-auto lg:overscroll-contain`)과 우측 인스펙터(`lg:h-full lg:overflow-y-auto lg:overscroll-contain`)만 독립 스크롤되도록 분리(이중 스크롤바 0개 · 모바일 `< lg` 단일 스크롤 + 바텀시트 도시에).
+- **2. 우측 실시간 [내 스쿼드 · 케미 프리뷰] & 실전 편의성 업그레이드 (`src/engine/marketPreviewEngine.ts` 신설, `MarketSharedWidgets.tsx`, `marketUiUtils.ts`, `TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`)**:
+  - 읽기 전용 `chemistryEngine` 시뮬레이션(`simulateTransferSquadPreview` + 고속 증분 `createQuickChemEvaluator`)을 신설해 원본 스쿼드 무변동으로 OVR·라인별 능력치·팀 케미·감독 궁합·신규/상실 시너지 링크를 즉석 계산.
+  - 우측 인스펙터 상단 `[선수 분석 · 1:1 비교]` ↔ `[내 스쿼드 · 케미 프리뷰]` 2모드 스위치 + 상시 팀 변화 요약 스트립(`선발 OVR` · `팀 케미` · `감독 궁합`) + 클릭형 선발 11인/벤치 5인 슬롯 교체 프리뷰 보드 추가.
+  - 편의성 4종 추가: ① 인원 경고 배너 원클릭 `[매각/방출 탭으로 이동 →]` / `[영입/임대 탐색 →]` 퀵 버튼, ② 스마트 퀵 필터 3종(`내 예산 내` · `★ 감독 궁합` · `케미 상승` + 행 내 미니 `케미 +N` 배지), ③ PC 키보드 `↑`/`↓` 리스트 탐색(입력창 포커스 제외), ④ 1:1 비교 대상 빠른 변경(전체 스쿼드 드롭다운 + 동포지션 칩).
+- **3. UCL 특별 이적시장 잔재 완전 삭제 & UCL/스토리 모드 아카데미·FA 100% 동기화 (`UclDashboard.tsx`, `SquadManagerModal.tsx`, `SeasonDashboard.tsx`, `SeasonSummary.tsx`, `DraftBudgetBar.tsx`, `GameContext.tsx`, `storyModeEngine.ts`, `storyRegistry.ts`, `alwaysFaMarketEngine.ts`, `rosterIntegrity.ts`, `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`)**:
+  - `OPEN_UCL_SPECIAL_TRANSFER` / `SKIP_UCL_SPECIAL_TRANSFER` 액션 및 `UclDashboard`·`SeasonSummary`·`DraftBudgetBar`·`storyRegistry` 내 특별 이적시장 잔재 전면 제거(구버전 `special_transfer` 세이브 자동 본선 전환 가드는 유지).
+  - `UclDashboard` 상단 `[FA 영입]` 버튼 및 우측 스쿼드 패널 `[아카데미 (N/3)]` 탭(`AcademyPanel`) + `<FreeAgentMarketModal>` 완전 연동.
+  - 스토리 모드 7종 시나리오 전 구간에 개막 성골 유스 3명 생성 · 반환점 아카데미 성장 · 5~6R 상시 FA 로테이션 · 구버전 스토리 세이브 자동 보강 · `storyMode.uclR16Prepared` 전역 중복 검사(`rosterIntegrity.ts`) 및 이름 중복 가드 적용.
+- **4. 검증 (`src/__tests__/marketPreviewAndUclStorySync.test.ts` 신설, `storyModePhase1.test.ts`, `storyModePhase2.test.ts`)**:
+  - 프리뷰 정확성/불변성, UCL `special_transfer` 0건 및 구버전 세이브 마이그레이션, UCL·스토리 모드 아카데미/FA `rosterIntegrity` 중복 0건, 고정 App-Shell 레이아웃 불변성 단위 테스트 통과 + `npm run build` · `npm run lint` · 전체 Vitest 통과.
+
+---
+
 ## v12.2.0 — 겨울·여름 이적시장 & 상시 FA 모달 Apple-Grade UX · Master-Detail · 러브콜 협상 연출 전면 리디자인
 
 > 순수 UI/UX 프레젠테이션 리디자인 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외) 코어 엔진·무결성 로직은 100% 무변경으로 유지했으며, 기존 현금 영입·임대·하이재킹·빅클럽 오퍼·매각·방출·16인 게이트·스와이프/ESC 핸들러를 완벽 호환합니다. 롤백 태그 `stable-before-market-apple-ux` 생성 및 원격 푸시 완료.
