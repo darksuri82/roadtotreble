@@ -2,6 +2,7 @@ import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
+import type { YouthMatchGrowthEvent } from '../../types/game';
 import type { Club, MatchResult } from '../../types/league';
 import { ClubTag } from '../common/ClubTag';
 import { JerseySvg } from '../common/JerseySvg';
@@ -11,6 +12,7 @@ interface MatchReportPanelProps {
   match: MatchResult;
   clubsById: Record<string, Club>;
   myTeamId?: string;
+  youthGrowthEvents?: readonly YouthMatchGrowthEvent[];
   onSelectPlayer?: (playerId: string) => void;
   onOpenDetail?: (match: MatchResult) => void;
 }
@@ -19,6 +21,7 @@ export function MatchReportPanel({
   match,
   clubsById,
   myTeamId = USER_CLUB_ID,
+  youthGrowthEvents,
   onSelectPlayer,
   onOpenDetail,
 }: MatchReportPanelProps) {
@@ -26,6 +29,10 @@ export function MatchReportPanel({
   const home = clubsById[match.homeTeamId];
   const away = clubsById[match.awayTeamId];
   if (!home || !away) return null;
+
+  const roundYouthGrowth = (youthGrowthEvents ?? []).filter(
+    (ev) => ev.round === match.round,
+  );
 
   const isUserHome = home.id === myTeamId;
   const userGoals = isUserHome ? match.homeGoals : match.awayGoals;
@@ -159,6 +166,23 @@ export function MatchReportPanel({
           </span>
         </div>
       </div>
+
+      {/* Real-time Homegrown Youth Match-Exp OVR Growth Notice */}
+      {roundYouthGrowth.length > 0 && (
+        <div className="space-y-1">
+          {roundYouthGrowth.map((ev) => (
+            <div
+              key={ev.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/40 bg-emerald-500/[0.10] px-3 py-1.5 text-[11px] font-extrabold text-emerald-100 break-keep tabular-nums"
+            >
+              <span>{ev.headline}</span>
+              <span className="rounded border border-emerald-400/45 bg-emerald-500/20 px-1.5 py-px text-[10px] text-emerald-200 whitespace-nowrap shrink-0">
+                OVR {ev.oldOvr} → {ev.newOvr} (+{ev.ovrDelta})
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Metrics Bar */}
       <div className="grid grid-cols-4 divide-x divide-line rounded-lg bg-canvas text-center text-[11px] tabular-nums">

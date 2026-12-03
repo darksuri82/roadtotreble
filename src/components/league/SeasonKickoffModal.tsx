@@ -9,13 +9,17 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { MANAGER_TRAITS } from '../../data/managerTraits';
+import {
+  evaluateManagerPlayerSynergy,
+  MANAGER_TRAITS,
+} from '../../data/managerTraits';
 import { SEASON1_BASE_OPENING_GRANT_M } from '../../engine/budgetEngine';
 import { detectWeakSquadPositions } from '../../engine/cashTransferEngine';
 import { getLeagueById } from '../../engine/dataLoader';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
+import { formatYouthAllPositions } from '../../engine/youthAcademyEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import type {
@@ -403,44 +407,61 @@ export function SeasonKickoffModal({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {academyYouth.map((y) => (
-                      <button
-                        key={y.id}
-                        type="button"
-                        onClick={() => setActiveTab('youth')}
-                        className="flex items-center gap-2.5 rounded-md border border-line bg-panel/90 p-2 text-left hover:border-emerald-400/45 transition-colors cursor-pointer min-w-0"
-                      >
-                        <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-[#070d18] p-0.5">
-                          <PixelYouthPortraitSvg
-                            playerId={y.id}
-                            nationalityCode={y.nationalityCode}
-                            position={y.position}
-                            clubPrimaryColor={clubPrimaryColor}
-                            clubSecondaryColor={clubSecondaryColor}
-                            size={48}
-                            className="rounded-[2px]"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 tabular-nums">
-                          <div className="flex items-center gap-1">
-                            <span
-                              className={`rounded border px-1 py-px text-[8.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[y.position]}`}
-                            >
-                              {y.mainPositions[0] ?? y.position}
-                            </span>
-                            <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                              {getPlayerAge(y)}세
-                            </span>
+                    {academyYouth.map((y) => {
+                      const posText = [
+                        ...(y.mainPositions ?? []),
+                        ...(y.secondaryPositions ?? []),
+                      ]
+                        .filter((v, idx, arr) => arr.indexOf(v) === idx)
+                        .join(' · ') || y.position;
+                      const mgrMatch = evaluateManagerPlayerSynergy(
+                        y,
+                        state.manager.traitId,
+                      ).isMatch;
+                      return (
+                        <button
+                          key={y.id}
+                          type="button"
+                          onClick={() => setActiveTab('youth')}
+                          className="flex items-center gap-2.5 rounded-md border border-line bg-panel/90 p-2 text-left hover:border-emerald-400/45 transition-colors cursor-pointer min-w-0"
+                        >
+                          <div className="shrink-0 overflow-hidden rounded border border-line-strong bg-[#070d18] p-0.5">
+                            <PixelYouthPortraitSvg
+                              playerId={y.id}
+                              nationalityCode={y.nationalityCode}
+                              position={y.position}
+                              clubPrimaryColor={clubPrimaryColor}
+                              clubSecondaryColor={clubSecondaryColor}
+                              size={48}
+                              className="rounded-[2px]"
+                            />
                           </div>
-                          <div className="mt-0.5 truncate text-xs font-black text-white">
-                            {y.name}
+                          <div className="min-w-0 flex-1 tabular-nums">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`rounded border px-1 py-px text-[8.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[y.position]}`}
+                              >
+                                {posText}
+                              </span>
+                              <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                                {getPlayerAge(y)}세
+                              </span>
+                              {mgrMatch && (
+                                <span className="rounded border border-amber-400/40 bg-amber-500/[0.14] px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
+                                  ★ 감독 궁합
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 truncate text-xs font-black text-white">
+                              {y.name}
+                            </div>
+                            <div className="text-[10px] font-bold text-emerald-300">
+                              OVR {y.ovr} · 잠재 ~{y.potentialCap ?? 88}
+                            </div>
                           </div>
-                          <div className="text-[10px] font-bold text-emerald-300">
-                            OVR {y.ovr} · 잠재 ~{y.potentialCap ?? 88}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {topYouth && (
@@ -507,7 +528,13 @@ export function SeasonKickoffModal({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {academyYouth.map((youth) => (
+                  {academyYouth.map((youth) => {
+                    const posText = formatYouthAllPositions(youth);
+                    const mgrMatch = evaluateManagerPlayerSynergy(
+                      youth,
+                      state.manager.traitId,
+                    ).isMatch;
+                    return (
                     <article
                       key={youth.id}
                       className="rounded-lg border border-line bg-canvas p-3 flex flex-col justify-between gap-2.5"
@@ -527,13 +554,18 @@ export function SeasonKickoffModal({
                               />
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 <span
                                   className={`rounded border px-1.5 py-px text-[9px] font-black whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
                                 >
-                                  {youth.mainPositions[0] ?? youth.position}
+                                  {posText}
                                 </span>
                                 <CountryFlagSvg code={youth.nationalityCode} size="xs" />
+                                {mgrMatch && (
+                                  <span className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                                    ★ 감독 궁합
+                                  </span>
+                                )}
                               </div>
                               <div className="mt-0.5 text-sm font-black text-white truncate">
                                 {youth.name}
@@ -583,7 +615,8 @@ export function SeasonKickoffModal({
                         &rdquo;
                       </div>
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

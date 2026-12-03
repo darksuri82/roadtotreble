@@ -286,12 +286,20 @@ export function evaluatePlayerOffseasonEvolution(params: {
       !isStarterAndTrained &&
       (apps >= 6 || (trained && apps >= 3));
 
+    const inSeasonGain = player.youthInSeasonOvrGain ?? 0;
     let rawGain: number;
     let growthReason: string;
     if (isStarterAndTrained) {
-      rawGain = hadPremonitionUnawakened
-        ? 6 + Math.floor(rng() * 3) // +6..+8
-        : 5 + Math.floor(rng() * 4); // +5..+8
+      if (inSeasonGain >= 3) {
+        // Already grew +3..+5 in-season via real match exp -> strong +4..+6 offseason leap
+        rawGain = hadPremonitionUnawakened
+          ? 5 + Math.floor(rng() * 2) // +5..+6
+          : 4 + Math.floor(rng() * 3); // +4..+6
+      } else {
+        rawGain = hadPremonitionUnawakened
+          ? 6 + Math.floor(rng() * 3) // +6..+8
+          : 5 + Math.floor(rng() * 4); // +5..+8
+      }
       growthReason = `성골 유스 1군 주전·훈련 폭풍 성장`;
     } else if (isRotation) {
       rawGain = 3 + Math.floor(rng() * 3); // +3..+5
@@ -306,13 +314,17 @@ export function evaluatePlayerOffseasonEvolution(params: {
       Math.min(2, Math.max(0, ceiling - oldOvr)),
       Math.min(rawGain, Math.max(0, ceiling - oldOvr)),
     );
-    const updated = applyOffseasonDeltaToPlayer({
+    const updatedBase = applyOffseasonDeltaToPlayer({
       player,
       newAge,
       ovrDelta: cappedDelta,
       staminaDelta: isStarterAndTrained ? 3 : 2,
       phyDelta: Math.max(2, cappedDelta),
     });
+    const updated: Player = {
+      ...updatedBase,
+      youthInSeasonOvrGain: 0,
+    };
     const actualDelta = updated.ovr - oldOvr;
     return {
       updatedPlayer: updated,

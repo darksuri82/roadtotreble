@@ -261,7 +261,11 @@ export function OffseasonWizard() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-2.5 sm:px-4 py-3 sm:py-5 space-y-4">
+    <div
+      className={`mx-auto px-2.5 sm:px-4 py-3 sm:py-5 space-y-4 ${
+        off.step === 4 ? 'max-w-[1380px]' : 'max-w-6xl'
+      }`}
+    >
       {/* Top Dynasty Offseason HUD + Refined 4-Step Progress Bar */}
       <section className="relative overflow-hidden rounded-lg border border-amber-500/25 bg-panel">
         <div className="p-3.5 sm:p-5">

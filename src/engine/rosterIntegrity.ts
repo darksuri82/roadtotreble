@@ -24,6 +24,7 @@ import { USER_CLUB_ID } from './matchEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 
 export const FLUID_MIN_SQUAD_SIZE = 14;
+export const OFFSEASON_MIN_SQUAD_SIZE = 11;
 export const FLUID_MAX_SQUAD_SIZE = 18;
 export const REQUIRED_SQUAD_SIZE = 16;
 export const AI_CLUB_SQUAD_SIZE = 16;
@@ -46,6 +47,26 @@ export interface MarketCloseGateResult {
 
 function isValidPlayer(p: Player | null | undefined): p is Player {
   return Boolean(p) && typeof p?.id === 'string' && p.id.length > 0;
+}
+
+export function isAcquiredInCurrentWindow(
+  season: Pick<SeasonState, 'acquiredInCurrentWindowIds'> | null | undefined,
+  playerId: string,
+): boolean {
+  if (!season?.acquiredInCurrentWindowIds?.length) return false;
+  return season.acquiredInCurrentWindowIds.includes(playerId);
+}
+
+export function recordAcquiredInCurrentWindow(
+  season: SeasonState,
+  playerId: string,
+): SeasonState {
+  const prev = season.acquiredInCurrentWindowIds ?? [];
+  if (prev.includes(playerId)) return season;
+  return {
+    ...season,
+    acquiredInCurrentWindowIds: [...prev, playerId],
+  };
 }
 
 export function stripLoanMetadata(player: Player): Player {
@@ -115,8 +136,10 @@ export function canReleaseOrSellFromUserSquad(
   options?: {
     minSquadSize?: number;
     allowLoaned?: boolean;
+    forCashSale?: boolean;
+    acquiredInCurrentWindowIds?: readonly string[];
   },
-): { allowed: boolean; reason?: string } {
+): { allowed: boolean; reason?: string; blockedByCurrentWindowResale?: boolean } {
   const minSquadSize = options?.minSquadSize ?? FLUID_MIN_SQUAD_SIZE;
   const allowLoaned = options?.allowLoaned ?? false;
   const all = [...starters, ...bench].filter(isValidPlayer);
@@ -134,6 +157,17 @@ export function canReleaseOrSellFromUserSquad(
     return {
       allowed: false,
       reason: '유일한 골키퍼(GK)는 매각하거나 방출할 수 없습니다.',
+    };
+  }
+  if (
+    options?.forCashSale &&
+    options?.acquiredInCurrentWindowIds?.includes(playerId)
+  ) {
+    return {
+      allowed: false,
+      blockedByCurrentWindowResale: true,
+      reason:
+        '이번 시장에서 새로 영입한 선수는 당해 이적시장에서 현금 재매각할 수 없습니다. (€0 방출만 가능)',
     };
   }
   if (all.length <= minSquadSize) {
@@ -876,7 +910,11 @@ export function executeUserSellToAiClub(
     state.starters,
     state.bench,
     params.playerId,
-    { minSquadSize: params.minSquadSize ?? FLUID_MIN_SQUAD_SIZE },
+    {
+      minSquadSize: params.minSquadSize ?? FLUID_MIN_SQUAD_SIZE,
+      forCashSale: true,
+      acquiredInCurrentWindowIds: state.season.acquiredInCurrentWindowIds,
+    },
   );
   if (!guard.allowed) {
     return { state, soldPlayer: null, evictedToFa: [], error: guard.reason };
@@ -1180,14 +1218,17 @@ export function executeUserAcquireFromAiClub(
     ? prevDeparted
     : [...prevDeparted, acquiredPlayer.id];
 
-  nextSeason = {
-    ...nextSeason,
-    ...(nextBudget ? { budgetState: nextBudget } : {}),
-    freeAgentPool: nextFa,
-    loanedIn: nextLoans,
-    playerConditions: nextConditions,
-    departedPlayerIds: nextDeparted,
-  };
+  nextSeason = recordAcquiredInCurrentWindow(
+    {
+      ...nextSeason,
+      ...(nextBudget ? { budgetState: nextBudget } : {}),
+      freeAgentPool: nextFa,
+      loanedIn: nextLoans,
+      playerConditions: nextConditions,
+      departedPlayerIds: nextDeparted,
+    },
+    acquiredPlayer.id,
+  );
 
   const nextState = dedupeRosterPools({
     ...state,
@@ -1305,16 +1346,21 @@ export function executeUserSignFromFreeAgentPool(
     ? prevDeparted
     : [...prevDeparted, signedPlayer.id];
 
-  const nextState = dedupeRosterPools({
-    ...state,
-    starters: inserted.starters,
-    bench: inserted.bench,
-    season: {
+  const nextSeason = recordAcquiredInCurrentWindow(
+    {
       ...state.season,
       ...(nextBudget ? { budgetState: nextBudget } : {}),
       freeAgentPool: nextFa,
       departedPlayerIds: nextDeparted,
     },
+    signedPlayer.id,
+  );
+
+  const nextState = dedupeRosterPools({
+    ...state,
+    starters: inserted.starters,
+    bench: inserted.bench,
+    season: nextSeason,
   });
 
   return { state: nextState, signedPlayer };
@@ -1513,4 +1559,177 @@ export function normalizeAllBig5ClubsTo16(state: GameState): GameState {
     season: nextSeason,
   });
 }
+
+/**
+ * Atomic Big-Club Mutual Contract Termination -> Free Agent Pool:
+ * - Removes `playerId` from `originClubId` (rejecting sole GK).
+ * - Immediately refills `originClubId` with a globally unallocated real player of the same position
+ *   to preserve exact 16-player parity across all 95 clubs.
+ * - Moves the terminated player straight into `season.freeAgentPool` with `formerClubs` updated and
+ *   runs `dedupeRosterPools` for 0% global duplicate guarantee.
+ */
+export function releaseAiClubPlayerToFreeAgent(
+  state: GameState,
+  params: {
+    playerId: string;
+    originClubId: string;
+    markRecentlyReleased?: boolean;
+  },
+): {
+  state: GameState;
+  releasedPlayer: Player | null;
+  replacementPlayer: Player | null;
+  originClubName: string | null;
+} {
+  if (!state.season) {
+    return { state, releasedPlayer: null, replacementPlayer: null, originClubName: null };
+  }
+
+  const entry = findAiClubRosterInSeason(state.season, params.originClubId);
+  if (!entry) {
+    return { state, releasedPlayer: null, replacementPlayer: null, originClubName: null };
+  }
+
+  const target = entry.roster.find((p) => p.id === params.playerId);
+  if (!target || isSoleClubGoalkeeper(entry.roster, target.id)) {
+    return { state, releasedPlayer: null, replacementPlayer: null, originClubName: null };
+  }
+
+  // Never touch a player who somehow joined the user squad already
+  const userIds = new Set(
+    [...state.starters, ...state.bench]
+      .filter(isValidPlayer)
+      .map((p) => p.id),
+  );
+  if (userIds.has(target.id)) {
+    return { state, releasedPlayer: null, replacementPlayer: null, originClubName: null };
+  }
+
+  const blockedIds = collectAllManagedPlayerIds(state);
+  blockedIds.add(target.id);
+
+  const remaining = entry.roster.filter((p) => p.id !== target.id);
+  const replacement = pickUnallocatedRealReplacement({
+    club: entry.club,
+    leagueId: entry.leagueId,
+    departedPlayer: target,
+    currentRoster: remaining,
+    excludeIds: blockedIds,
+    round: state.season.currentRound,
+  });
+  blockedIds.add(replacement.id);
+
+  let nextSeason = updateAiClubRosterInSeason({
+    season: state.season,
+    club: entry.club,
+    leagueId: entry.leagueId,
+    nextRoster: [...remaining, replacement],
+  });
+
+  const faReady: Player = {
+    ...preparePlayerForFreeAgent(target),
+    formerClubs: appendFormerClub(target, '자유계약(FA)'),
+  };
+  nextSeason = addPlayerToFreeAgentPool(nextSeason, faReady, {
+    markRecentlyReleased: params.markRecentlyReleased ?? false,
+  });
+
+  const nextState = dedupeRosterPools({
+    ...state,
+    season: nextSeason,
+  });
+
+  return {
+    state: nextState,
+    releasedPlayer: faReady,
+    replacementPlayer: replacement,
+    originClubName: entry.club.name,
+  };
+}
+
+/**
+ * Atomic Free Agent -> Rival Club Signing (e.g., when a locker-room fallout star expires from the
+ * user's FA window and signs with another Big-5 club):
+ * - Removes `player.id` from `season.freeAgentPool`.
+ * - Adds `player` to `targetClub`'s roster and trims surplus back to 16 (moving displaced player to
+ *   `freeAgentPool`, never evicting a sole GK).
+ * - Recalculates club ratings & runs `dedupeRosterPools` for 0% global duplicate guarantee.
+ */
+export function signFreeAgentToAiClub(
+  state: GameState,
+  params: {
+    targetClub: Club;
+    targetLeagueId: LeagueId;
+    player: Player;
+  },
+): GameState {
+  if (!state.season) return state;
+  const entry = findAiClubRosterInSeason(state.season, params.targetClub.id);
+  if (!entry) return state;
+
+  const incoming: Player = {
+    ...params.player,
+    club: entry.club.name,
+    leagueId: entry.leagueId,
+    isLoanedIn: false,
+    loanOriginClubId: undefined,
+    loanOriginClubName: undefined,
+    loanOriginLeagueId: undefined,
+    formerClubs: appendFormerClub(params.player, entry.club.name),
+  };
+
+  const nextRoster = entry.roster.filter((p) => p.id !== incoming.id);
+  nextRoster.push(incoming);
+
+  const evicted: Player[] = [];
+  while (nextRoster.length > AI_CLUB_SQUAD_SIZE) {
+    const samePosIdx = nextRoster
+      .map((p, idx) => ({ p, idx }))
+      .filter(
+        ({ p }) =>
+          p.id !== incoming.id &&
+          p.position === incoming.position &&
+          !isSoleClubGoalkeeper(nextRoster, p.id),
+      )
+      .sort((a, b) => a.p.ovr - b.p.ovr)[0]?.idx;
+
+    const fallbackIdx =
+      samePosIdx ??
+      nextRoster
+        .map((p, idx) => ({ p, idx }))
+        .filter(
+          ({ p }) =>
+            p.id !== incoming.id && !isSoleClubGoalkeeper(nextRoster, p.id),
+        )
+        .sort((a, b) => a.p.ovr - b.p.ovr)[0]?.idx;
+
+    if (fallbackIdx === undefined) break;
+    const [removed] = nextRoster.splice(fallbackIdx, 1);
+    if (removed) evicted.push(removed);
+  }
+
+  let nextSeason: SeasonState = {
+    ...state.season,
+    freeAgentPool: (state.season.freeAgentPool ?? []).filter(
+      (p) => p.id !== incoming.id,
+    ),
+  };
+  nextSeason = updateAiClubRosterInSeason({
+    season: nextSeason,
+    club: entry.club,
+    leagueId: entry.leagueId,
+    nextRoster,
+  });
+  for (const ev of evicted) {
+    nextSeason = addPlayerToFreeAgentPool(nextSeason, ev, {
+      markRecentlyReleased: false,
+    });
+  }
+
+  return dedupeRosterPools({
+    ...state,
+    season: nextSeason,
+  });
+}
+
 

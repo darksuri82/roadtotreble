@@ -258,6 +258,10 @@ export interface Player {
   academyLastGrowthDelta?: number;
   /** Phase 2: Season number (1..3) when promoted to the 1st team */
   promotedSeasonNumber?: number;
+  /** v12.5.0: Accumulated real-match experience for homegrown youth (4.0 pts -> immediate OVR +1 & core sub-stats) */
+  youthMatchExp?: number;
+  /** v12.5.0: In-season OVR gained via real-match experience this season (capped at +5/season) */
+  youthInSeasonOvrGain?: number;
   /** True when a veteran is scheduled to retire at the end of the current season (locked from transfer) */
   isRetiringThisSeason?: boolean;
   attrs?: PlayerAttributes;

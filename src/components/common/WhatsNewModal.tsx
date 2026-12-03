@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.1 ~ v12.4.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.1.2 ~ v12.5.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1240' | 'v1230' | 'v1220' | 'v1212' | 'v1211';
+type WhatsNewTabId = 'v1250' | 'v1240' | 'v1230' | 'v1220' | 'v1212';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
   { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
   { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
   { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
   { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
-  { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1240');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1250');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1250' && (
+            <UpdateSheet
+              version="v12.5.0"
+              isLatest
+              headline="실전 피드백 패치 A — 피치 프리뷰 교정 · [스쿼드·전술] 탭 & 오프시즌 매각 · 유스 실전 성장 · 빅클럽 불화 FA"
+              sections={[
+                {
+                  title: '포메이션 프리뷰 3대 교정 (원본 기본 + 클릭 프리뷰)',
+                  body: (
+                    <>
+                      <p>
+                        • 프리뷰 시너지 연결선 굵기·간격을 본편 <strong className="text-slate-100">PitchBoard와 동일 규격</strong>으로 정돈했습니다.
+                      </p>
+                      <p>
+                        • 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 먼저 표시하고, 교체할 내 선수를 클릭하면 프리뷰가 열리며 <strong className="text-emerald-300">[원본 포메이션으로 돌아가기]</strong>로 즉시 복귀합니다. PC 모달 폭도 <strong className="text-slate-100">48:52</strong> 비율로 대폭 확장했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '당해 시장 되팔이 차단 · 겨울 마감 확인 · [스쿼드 · 전술] 탭',
+                  body: (
+                    <>
+                      <p>
+                        • 당해 이적시장·상시 FA에서 새로 영입한 선수의 즉시 현금 재매각을 차단(<strong className="text-amber-300">이번 시장 영입 · 재매각 불가</strong>)하되, 16명 정원용 €0 방출은 허용합니다.
+                      </p>
+                      <p>
+                        • 겨울 마감 시 <strong className="text-slate-100">2차 확인 모달</strong>을 추가했고, 겨울/오프시즌 공통 4번째 탭 <strong className="text-violet-300">[스쿼드 · 전술]</strong>과 <strong className="text-emerald-300">오프시즌 여름 현금 매각 전면 개방</strong>을 지원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '성골 유스 감독 궁합 · 멀티 포지션 · 실전 출전 확정 성장',
+                  body: (
+                    <>
+                      <p>
+                        • 유스 생성 시 <strong className="text-amber-200">감독 궁합(~70%)</strong>과 <strong className="text-emerald-300">자연 멀티 포지션(~75%)</strong> 확률을 대폭 상향해 개막 3명부터 즉시 로테이션에 투입할 수 있습니다.
+                      </p>
+                      <p>
+                        • 각성과 별개로 1군 경기 출전 경험치(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4)가 <strong className="text-emerald-300">4.0 쌓일 때마다 즉시 OVR +1</strong>(시즌 최대 +5) 확정 성장합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상시 FA 빅클럽 주전 라커룸 불화 계약 해지 + 뉴스 사전 예고',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 중 전반기·후반기 각 1회, 타 5대 리그 빅클럽 주전(OVR 83~87)의 <strong className="text-rose-300">라커룸 불화 계약 해지</strong>가 2~3R 전 뉴스·커뮤에 예고된 뒤 상시 FA 최상단에 등장합니다.
+                      </p>
+                      <p>
+                        • 이적료 <strong className="text-emerald-300">€0</strong> + 계약금 €14M~€24M · 초기 사기 -2 조건으로 4~5R 한정 영입 가능하며, 미영입 시 타 빅클럽이 채갑니다(전역 중복 0%).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1240' && (
             <UpdateSheet
               version="v12.4.0"
-              isLatest
               headline="포메이션 피치 시너지선 프리뷰 · 실시간 우승/MVP 배당 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동"
               sections={[
                 {
@@ -419,64 +480,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-slate-100">GB-ENG</strong> 등 하이픈 국적 코드 매칭과 구버전 세이브의 빈 구단 컬러·감독 아바타 안전 폴백을 보강했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1211' && (
-            <UpdateSheet
-              version="v12.1.1"
-              headline="성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 도트 초상화 · 카드·버튼 UI 전면 리디자인"
-              sections={[
-                {
-                  title: '아카데미 전용 1px 도트 캠퍼스 디오라마',
-                  body: (
-                    <>
-                      <p>
-                        • Bayer 디더링 새벽/황혼 하늘 · 볼스톱 펜스 망 · 구단 컬러 2층 클럽하우스와 깃발 · 3D 미니 골대/사다리/콘 위에 <strong className="text-slate-100">클립보드를 든 도트 감독</strong>을 배치했습니다.
-                      </p>
-                      <p>
-                        • 대기 유망주 수(0~3명)에 맞춰 드리블·리프팅·스프린트 스프라이트가 실시간 표시되며, <strong className="text-amber-300">초신성 급부상</strong> 시 골드-에메랄드 픽셀 스파크 오라가 연출됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유망주 개인별 고유 1px 도트 초상화',
-                  body: (
-                    <>
-                      <p>
-                        • 선수 ID와 국적 해시로 <strong className="text-emerald-300">8종 헤어 · 7종 머리색 · 5종 피부톤 · 4종 표정</strong>이 100% 결정론적으로 생성되며 상단 디오라마 스프라이트와 외형이 연동됩니다.
-                      </p>
-                      <p>
-                        • 구단/골키퍼 컬러 대비 윤곽선 가드와 초신성 급부상 전용 <strong className="text-amber-200">골드-에메랄드 픽셀 프레임</strong>을 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '고밀도 스카우팅 카드 & 다크 에메랄드 콜업 버튼',
-                  body: (
-                    <>
-                      <p>
-                        • 좌측 56×56 도트 초상화와 우측 묵직한 OVR·성장 델타·잠재력, 고밀도 <strong className="text-slate-100">4열 컴팩트 스탯 칩</strong>과 인용형 스카우팅 리포트로 시인성을 끌어올렸습니다.
-                      </p>
-                      <p>
-                        • 풀폭 원색 초록 버튼을 폐지하고 푸터 우측의 절제된 <strong className="text-emerald-300">다크 에메랄드 글래스/라인 [1군 콜업 €0]</strong> 버튼으로 정돈했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '순수 비주얼·도트 보강 (로직 100% 무변경)',
-                  body: (
-                    <>
-                      <p>
-                        • 경기·육성·이적·무결성 엔진과 콜업/교체 모달 동작은 기존 그대로 완벽 호환되며, 360px 모바일부터 와이드 화면까지 깨짐 없이 마감했습니다.
                       </p>
                     </>
                   ),

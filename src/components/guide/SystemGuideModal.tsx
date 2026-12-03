@@ -1076,10 +1076,10 @@ export function SystemGuideContent({
                 • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; FFP 단순화:</strong> 겨울 시장에서 OVR 84+ 핵심 매물 현금 영입 시 25~30% 확률로 라이벌 빅클럽이 경쟁 입찰(+€6~12M 추가 지불 / 포기)을 겁니다. FFP 1단계는 겨울 영입 최대 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건, 2단계는 현금 영입 금지·단기 임대 최대 {FFP_TIER2_WINTER_MAX_LOANS}건만 허용됩니다.
               </div>
               <div>
-                • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울 시장과 동일한 현금 영입·매각 3탭 구조(여름 정가)로 리빌딩을 진행하며 프리시즌 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다.
+                • <strong className="text-sky-300">오프시즌 여름 이적시장 &amp; 4탭 [스쿼드 · 전술] / 당해 시장 재매각 방지:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울·여름 모두 4탭 구조(<strong className="text-white">마켓 특집 · 5대 리그 탐색 · 매각/오퍼 · 스쿼드/전술</strong>)로 시장을 나가지 않고도 포메이션·선발/벤치·전술을 즉시 정비할 수 있습니다. 오프시즌 여름 시장에서도 최소 11명까지 현금 매각·방출이 전면 개방되며(마감 전 16명+GK 1명+ 충족 필수), 당해 시장·FA에서 방금 영입한 선수는 시장 마감 전 현금 재매각이 잠금(<strong className="text-amber-300">€0 방출은 허용</strong>)됩니다.
               </div>
               <div>
-                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) &amp; 포메이션 피치 시너지선 프리뷰:</strong> 정규 리그·UCL·스토리 전 모드에서 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 이적시장 탭1·탭2 및 FA 시장 우측에서 게임 본편과 동일한 <strong className="text-sky-300">포메이션 피치 &amp; 시너지 연결선 프리뷰</strong>(신규 연결 에메랄드 실선 · 유지선 · 해제 점선 · IN 배지)로 선발 11명·벤치 5명을 직접 클릭해 가상 교체 결과(ATT·MID·DEF·팀 케미)를 즉시 확인할 수 있습니다.
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) · 빅클럽 불화 계약 해지 FA &amp; 클릭형 피치 프리뷰:</strong> 정규 리그·UCL·스토리 전 모드에서 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 보장)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 허용). 여기에 시즌 중 전·후반기 각 1회 타 5대 리그 빅클럽 주전(OVR 83~87)이 <strong className="text-rose-300">라커룸 불화 계약 해지</strong>로 2~3R 전 뉴스 예고 후 FA 최상단에 한정 기간(4~5R · 계약금 €14M~€24M · 초기 사기 -2) 등장합니다. 이적시장·FA 우측 피치는 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 보여 주며, 교체할 내 선수를 클릭하면 본편과 동일한 시너지선 프리뷰가 활성화됩니다.
               </div>
               <div>
                 • <strong className="text-amber-300">사전 시드 이적시장 떡밥 뉴스 100% 연동:</strong> 겨울 개장 4~5R 전(14~18R / 분데스리가 12~16R)과 시즌 막판 여름 개장 전(33~37R / 29~33R)에 실제 바겐세일 후보·빅클럽 거액 오퍼 대상을 미리 시드해 두고, 📰 뉴스·커뮤에 불만·방출설 및 스카우트 파견 기사를 사전 보도합니다.
@@ -1282,14 +1282,14 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 정산 &amp; 상시 €0 콜업</div>
                   <div className="text-slate-300">
-                    시즌 1 개막부터 17~19세 OVR 70~75 성골 유스 3명이 아카데미에 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 100% 면제</strong> 3대 특전과 1군 폭풍 성장(주전+훈련 +5~+8 · 로테이션 +3~+5 · 벤치 +2~+3)을 받으며, 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장 및 희박한 <strong className="text-amber-300">초신성 급부상(+3~+6)</strong>이 발동하고 오프시즌마다 빈 슬롯이 3명으로 자동 보충됩니다.
+                    시즌 1 개막부터 현 감독 철학 궁합(약 70% · 개막 3명 중 1~2명+ 확정)과 자연 멀티 포지션(약 75% · 개막 3명 중 2명+ 확정)을 갖춘 17~19세 OVR 70~75 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 100% 면제</strong> 3대 특전과 각성 독립 <strong className="text-emerald-200">실전 출전 확정 성장(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4 → 4.0 EXP마다 즉시 OVR +1, 시즌 최대 +5)</strong>을 받으며, 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장 및 <strong className="text-amber-300">초신성 급부상(+3~+6)</strong>이 발동합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (현금 영입 · 95구단 정가 · FA)</div>
+                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (4탭 현금 영입/매각 · [스쿼드 · 전술] · FA)</div>
                   <div className="text-slate-300">
-                    겨울 시장과 동일한 3탭 현금 영입·매각 분리 구조(여름 오프시즌 정가 · 14~18명 유동 · 마감 시 16명+GK 1명+)로 리빌딩합니다.
+                    겨울 시장과 동일한 4탭 구조(여름 오프시즌 정가 · 최소 11명까지 현금 매각/방출 전면 개방 · 최대 18명 유동 · 마감 시 16명+GK 1명+)로 리빌딩하며, <strong className="text-violet-300">[스쿼드 · 전술]</strong> 탭에서 포메이션·라인업·전술까지 바로 정비하고 개막할 수 있습니다.
                     재계약 결렬·방출 선수가 합류한 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">5대 리그 95구단 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다.
                   </div>
                 </div>

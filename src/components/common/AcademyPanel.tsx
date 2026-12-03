@@ -7,8 +7,13 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import {
+  evaluateManagerPlayerSynergy,
+  MANAGER_TRAITS,
+} from '../../data/managerTraits';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
+import { formatYouthAllPositions } from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
@@ -225,7 +230,14 @@ export function AcademyPanel({
               const totalGrowth = youth.ovr - initialOvr;
               const isBreakthrough = Boolean(youth.academyBreakthroughTag);
               const age = getPlayerAge(youth);
-              const primarySub = youth.mainPositions[0] ?? youth.position;
+              const allPositionsLabel = formatYouthAllPositions(youth);
+              const managerFitEval = evaluateManagerPlayerSynergy(
+                youth,
+                state.manager.traitId,
+              );
+              const traitName = state.manager.traitId
+                ? (MANAGER_TRAITS[state.manager.traitId]?.name ?? '감독 궁합')
+                : null;
 
               return (
                 <article
@@ -276,12 +288,24 @@ export function AcademyPanel({
                             <span
                               className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[youth.position]}`}
                             >
-                              {primarySub}
+                              {allPositionsLabel}
                             </span>
                             <CountryFlagSvg code={youth.nationalityCode} size="xs" />
                             <span className="text-[10.5px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                               {age}세
                             </span>
+                            {managerFitEval.isMatch && (
+                              <span
+                                title={
+                                  traitName
+                                    ? `${traitName} 감독 궁합 일치 (+1 OVR)`
+                                    : '감독 궁합 일치 (+1 OVR)'
+                                }
+                                className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap"
+                              >
+                                ★ 감독 궁합
+                              </span>
+                            )}
                           </div>
 
                           <button

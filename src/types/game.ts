@@ -459,10 +459,52 @@ export interface AcademyGrowthEvent {
   reportLine: string;
 }
 
+export interface FaDramaShockActiveMeta {
+  eventId: string;
+  originClubId: string;
+  originClubName: string;
+  signingBonusM: number;
+  enteredRound: number;
+  expiresRound: number;
+  reason: string;
+}
+
+export interface FaDramaShockEvent {
+  id: string;
+  half: 'first' | 'second';
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  originClubId: string;
+  originClubName: string;
+  originLeagueId: LeagueId;
+  rumorRound: number;
+  releaseRound: number;
+  expiresRound: number;
+  signingBonusM: number;
+  reason: string;
+  status: 'scheduled' | 'rumored' | 'released' | 'signed_by_user' | 'signed_by_other';
+  signedByClubName?: string;
+}
+
+export interface YouthMatchGrowthEvent {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+  oldOvr: number;
+  newOvr: number;
+  ovrDelta: number;
+  headline: string;
+}
+
 export interface AlwaysFaMarketState {
   /** Player IDs currently featured in the general unallocated FA showcase (6..8 total incl. released) */
   generalFeaturedIds: string[];
-  /** Signing bonus (€M) per FA player ID (0 for emergency free resource, 3..9 for normal) */
+  /** Signing bonus (€M) per FA player ID (0 for emergency free resource, 3..9 for normal, 14..24 for drama shock) */
   signingBonusById: Record<string, number>;
   /** Guaranteed €0 anti-bankruptcy emergency FA player ID */
   emergencyFreePlayerId: string | null;
@@ -470,6 +512,8 @@ export interface AlwaysFaMarketState {
   lastRotationRound: number;
   /** Next league round when uncontracted general FA listings auto-rotate (every 5..6R) */
   nextRotationRound: number;
+  /** v12.5.0: Active big-club locker-room fallout contract-termination FA stars */
+  dramaShockById?: Record<string, FaDramaShockActiveMeta>;
 }
 
 export interface WinterBargainTarget {
@@ -813,6 +857,20 @@ export interface SeasonState {
   midSeasonReviewShown?: boolean;
   /** v12.4.0: Recent market/academy action cues (youth call-up, 6-month loan, big cash sale) for news & community */
   recentMarketNewsCues?: RecentMarketNewsCue[];
+  /** v12.5.0: Player IDs newly acquired in the current transfer window/half (blocked from immediate cash flip; €0 release allowed) */
+  acquiredInCurrentWindowIds?: string[];
+  /** v12.5.0: Pre-seeded big-club locker-room fallout FA shock schedule (1~2 per season, 100% synced with news & FA pool) */
+  faDramaShockHints?: FaDramaShockEvent[];
+  /** v12.5.0: Real-time in-season homegrown youth match-exp OVR growth log */
+  youthMatchGrowthEvents?: YouthMatchGrowthEvent[];
+  /** v12.5.0: Sync map of homegrown youth real-match exp & stat progressions to apply onto starter/bench slots */
+  youthMatchUpdatedById?: Record<
+    string,
+    Pick<
+      Player,
+      'ovr' | 'att' | 'mid' | 'def' | 'stamina' | 'attrs' | 'youthMatchExp' | 'youthInSeasonOvrGain'
+    >
+  >;
 }
 
 export interface TitleOddsEntry {
@@ -894,14 +952,21 @@ export interface UpcomingTransferHintState {
 
 export interface RecentMarketNewsCue {
   id: string;
-  kind: 'youth_callup' | 'loan_in' | 'big_cash_sale';
+  kind:
+    | 'youth_callup'
+    | 'loan_in'
+    | 'big_cash_sale'
+    | 'youth_match_growth'
+    | 'fa_drama_released';
   round: number;
   playerId: string;
   playerName: string;
   position: Position;
   ovr: number;
+  oldOvr?: number;
   clubName?: string;
   feeM?: number;
+  reason?: string;
 }
 
 export interface SeasonStoryInjuryLogEntry {

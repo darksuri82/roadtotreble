@@ -198,10 +198,13 @@ import {
   validateMarketCloseGate,
 } from '../engine/rosterIntegrity';
 import {
+  ensureFaDramaShockSchedule,
   executeAlwaysFaSigning,
+  processFaDramaShockRoundEvents,
   syncOrRotateAlwaysFaMarket,
 } from '../engine/alwaysFaMarketEngine';
 import {
+  evaluateHomegrownYouthMatchExp,
   evaluateMidseasonAcademyGrowth,
   executeAcademyYouthCallUp,
   generateOpeningAcademyYouth,
@@ -744,6 +747,43 @@ function applyAwakenedPlayersToSlots(
   return changed ? next : slots;
 }
 
+function applyYouthMatchGrowthToSlots(
+  slots: (Player | null)[],
+  youthMap: SeasonState['youthMatchUpdatedById'],
+): (Player | null)[] {
+  if (!youthMap || Object.keys(youthMap).length === 0) return slots;
+  let changed = false;
+  const next = slots.map((p) => {
+    if (!p) return null;
+    const patch = youthMap[p.id];
+    if (!patch) return p;
+    if (
+      p.ovr === patch.ovr &&
+      p.att === patch.att &&
+      p.mid === patch.mid &&
+      p.def === patch.def &&
+      p.stamina === patch.stamina &&
+      p.youthMatchExp === patch.youthMatchExp &&
+      p.youthInSeasonOvrGain === patch.youthInSeasonOvrGain
+    ) {
+      return p;
+    }
+    changed = true;
+    return {
+      ...p,
+      ovr: Math.max(p.ovr, patch.ovr),
+      att: Math.max(p.att, patch.att),
+      mid: Math.max(p.mid, patch.mid),
+      def: Math.max(p.def, patch.def),
+      stamina: Math.max(p.stamina, patch.stamina),
+      attrs: patch.attrs ?? p.attrs,
+      youthMatchExp: patch.youthMatchExp,
+      youthInSeasonOvrGain: patch.youthInSeasonOvrGain,
+    };
+  });
+  return changed ? next : slots;
+}
+
 interface PostUserMatchUpdateResult {
   playerConditions: PlayerConditionMap;
   managerEvents: ManagerEventsState;
@@ -760,6 +800,8 @@ interface PostUserMatchUpdateResult {
   commercialEventsTriggeredCount: number;
   matchesSinceLastCommercialEvent: number;
   matchCashBonusM?: number;
+  youthMatchGrowthEvents?: import('../types/game').YouthMatchGrowthEvent[];
+  youthMatchUpdatedById?: SeasonState['youthMatchUpdatedById'];
 }
 
 function mergePostMatchUpdatesToSeason(
@@ -776,6 +818,46 @@ function mergePostMatchUpdatesToSeason(
             (season.budgetState.inSeasonMatchRevenueM ?? 0) + cashBonus,
         }
       : season.budgetState;
+
+  const newYouthEvents = postCond.youthMatchGrowthEvents ?? [];
+  const prevYouthEvents = season.youthMatchGrowthEvents ?? [];
+  const mergedYouthEvents =
+    newYouthEvents.length > 0
+      ? [
+          ...newYouthEvents.filter(
+            (ev) => !prevYouthEvents.some((p) => p.id === ev.id),
+          ),
+          ...prevYouthEvents,
+        ].slice(0, 24)
+      : prevYouthEvents;
+
+  const prevCues = season.recentMarketNewsCues ?? [];
+  const youthNewsCues: import('../types/game').RecentMarketNewsCue[] =
+    newYouthEvents.map((ev) => ({
+      id: ev.id,
+      kind: 'youth_match_growth' as const,
+      round: ev.round,
+      playerId: ev.playerId,
+      playerName: ev.playerName,
+      position: ev.position,
+      ovr: ev.newOvr,
+      oldOvr: ev.oldOvr,
+    }));
+  const mergedCues =
+    youthNewsCues.length > 0
+      ? [
+          ...youthNewsCues.filter((c) => !prevCues.some((p) => p.id === c.id)),
+          ...prevCues,
+        ].slice(0, 12)
+      : prevCues;
+
+  const mergedYouthUpdatedById = postCond.youthMatchUpdatedById
+    ? {
+        ...season.youthMatchUpdatedById,
+        ...postCond.youthMatchUpdatedById,
+      }
+    : season.youthMatchUpdatedById;
+
   return {
     ...season,
     ...(nextBudget ? { budgetState: nextBudget } : {}),
@@ -793,6 +875,9 @@ function mergePostMatchUpdatesToSeason(
     storyCrisisLog: postCond.storyCrisisLog,
     commercialEventsTriggeredCount: postCond.commercialEventsTriggeredCount,
     matchesSinceLastCommercialEvent: postCond.matchesSinceLastCommercialEvent,
+    ...(mergedYouthEvents.length > 0 ? { youthMatchGrowthEvents: mergedYouthEvents } : {}),
+    ...(mergedYouthUpdatedById ? { youthMatchUpdatedById: mergedYouthUpdatedById } : {}),
+    ...(mergedCues !== prevCues ? { recentMarketNewsCues: mergedCues } : {}),
   };
 }
 
@@ -1369,6 +1454,36 @@ function applyPostUserMatchConditionAndEvents(params: {
     totalRounds: season.totalRounds,
   });
 
+  // v12.5.0: Guaranteed in-season real-match experience growth for 1st-team homegrown youth (independent of Awakening)
+  const youthRes = evaluateHomegrownYouthMatchExp({
+    starters: applyYouthMatchGrowthToSlots(starters, season.youthMatchUpdatedById),
+    bench: applyYouthMatchGrowthToSlots(bench, season.youthMatchUpdatedById),
+    starterIds,
+    minutesByPlayerId,
+    ratingsByPlayerId,
+    goalsByPlayerId,
+    assistsByPlayerId,
+    round: matchRound,
+    competition,
+  });
+  let youthMatchUpdatedById: SeasonState['youthMatchUpdatedById'];
+  if (youthRes.changed) {
+    const map: NonNullable<SeasonState['youthMatchUpdatedById']> = {};
+    for (const [pid, up] of Object.entries(youthRes.updatedPlayersById)) {
+      map[pid] = {
+        ovr: up.ovr,
+        att: up.att,
+        mid: up.mid,
+        def: up.def,
+        stamina: up.stamina,
+        attrs: up.attrs,
+        youthMatchExp: up.youthMatchExp,
+        youthInSeasonOvrGain: up.youthInSeasonOvrGain,
+      };
+    }
+    youthMatchUpdatedById = map;
+  }
+
   return {
     playerConditions: mergedConditions,
     managerEvents: nextEventsState,
@@ -1385,6 +1500,10 @@ function applyPostUserMatchConditionAndEvents(params: {
     commercialEventsTriggeredCount: nextCommercialCount,
     matchesSinceLastCommercialEvent: nextMatchesSinceCommercial,
     matchCashBonusM,
+    ...(youthRes.growthEvents.length > 0
+      ? { youthMatchGrowthEvents: youthRes.growthEvents }
+      : {}),
+    ...(youthMatchUpdatedById ? { youthMatchUpdatedById } : {}),
   };
 }
 
@@ -4526,6 +4645,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         leagueId: league.id,
         userClubName: state.userClub.name,
         seasonNumber: 1,
+        managerTraitId: state.manager.traitId,
         excludeIds: allocatedIds,
       });
       for (const y of openingAcademyYouth) allocatedIds.add(y.id);
@@ -4598,6 +4718,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         midSeasonReviewShown: false,
         upcomingTransferHints: null,
         recentMarketNewsCues: [],
+        acquiredInCurrentWindowIds: [],
+        faDramaShockHints: [],
+        youthMatchGrowthEvents: [],
       };
 
       const openingOdds = appendSeasonOddsSnapshots({
@@ -4623,7 +4746,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         },
       };
 
-      return syncOrRotateAlwaysFaMarket(startedState);
+      const syncedWithFa = syncOrRotateAlwaysFaMarket(startedState);
+      if (syncedWithFa.season) {
+        const dramaHints = ensureFaDramaShockSchedule(syncedWithFa);
+        return {
+          ...syncedWithFa,
+          season: {
+            ...syncedWithFa.season,
+            faDramaShockHints: dramaHints,
+          },
+        };
+      }
+      return syncedWithFa;
     }
 
     case 'SET_NEXT_MATCH_TACTIC': {
@@ -8492,6 +8626,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         worldTransferLogs: nextWorldLogs,
         rivalBetrayalEvents: nextSeasonBetrayals,
         ucl: nextUcl,
+        acquiredInCurrentWindowIds: [],
         transferMarket: createClosedTransferState(
           nextCompleted,
           tm.history,
@@ -10206,6 +10341,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         upcomingTransferHints: s.upcomingTransferHints ?? null,
         academyGrowthEvents: s.academyGrowthEvents ?? [],
         recentMarketNewsCues: s.recentMarketNewsCues ?? [],
+        faDramaShockHints: s.faDramaShockHints ?? [],
       });
       // v11.3.0: Domestic cup stage previews / results / giant killings (each stage covered once)
       const nextFeed = isUcl
@@ -10418,10 +10554,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           leagueId: meta.leagueId,
           userClubName: state.userClub.name,
           seasonNumber: 1,
+          managerTraitId: state.manager.traitId,
         }),
         academyGrowthEvents: [],
         academyMidseasonCheckDone: false,
         faSigningsUsed: 0,
+        acquiredInCurrentWindowIds: [],
+        faDramaShockHints: [],
+        youthMatchGrowthEvents: [],
         playerConditions: {},
         managerEvents: createDefaultManagerEventsState(),
         pendingInjuryAlerts: [],
@@ -10644,10 +10784,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     const afterMidSeason = next.season;
+    if (afterMidSeason && !next.storyMode) {
+      next = processFaDramaShockRoundEvents(next);
+    }
+
+    const afterDramaSeason = next.season;
     if (
-      afterMidSeason &&
-      (!afterMidSeason.alwaysFaMarket ||
-        afterMidSeason.currentRound >= afterMidSeason.alwaysFaMarket.nextRotationRound)
+      afterDramaSeason &&
+      (!afterDramaSeason.alwaysFaMarket ||
+        afterDramaSeason.currentRound >= afterDramaSeason.alwaysFaMarket.nextRotationRound)
     ) {
       next = syncOrRotateAlwaysFaMarket(next);
     }
@@ -10729,7 +10874,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...next,
         season: {
           ...next.season,
-          recentMarketNewsCues: [addedCue, ...prevCues].slice(0, 10),
+          recentMarketNewsCues: [addedCue, ...prevCues].slice(0, 12),
         },
       };
     }
@@ -10752,6 +10897,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...next,
         starters: syncedStarters,
         bench: syncedBench,
+      };
+    }
+  }
+  if (next.season?.youthMatchUpdatedById) {
+    const syncedYouthStarters = applyYouthMatchGrowthToSlots(
+      next.starters,
+      next.season.youthMatchUpdatedById,
+    );
+    const syncedYouthBench = applyYouthMatchGrowthToSlots(
+      next.bench,
+      next.season.youthMatchUpdatedById,
+    );
+    if (syncedYouthStarters !== next.starters || syncedYouthBench !== next.bench) {
+      next = {
+        ...next,
+        starters: syncedYouthStarters,
+        bench: syncedYouthBench,
       };
     }
   }
@@ -11690,6 +11852,7 @@ export function loadSavedStoryGameState(): GameState | null {
         leagueId: parsed.season.leagueId,
         userClubName: parsed.userClub?.name ?? '구단',
         seasonNumber: parsed.season.seasonNumber ?? 1,
+        managerTraitId: parsed.manager?.traitId ?? null,
       });
     }
     if (!Array.isArray(parsed.season.academyGrowthEvents)) {
@@ -11700,6 +11863,15 @@ export function loadSavedStoryGameState(): GameState | null {
     }
     if (!Array.isArray(parsed.season.userReleasedFaIds)) {
       parsed.season.userReleasedFaIds = [...(parsed.season.releasedToFaIds ?? [])];
+    }
+    if (!Array.isArray(parsed.season.acquiredInCurrentWindowIds)) {
+      parsed.season.acquiredInCurrentWindowIds = [];
+    }
+    if (!Array.isArray(parsed.season.faDramaShockHints)) {
+      parsed.season.faDramaShockHints = [];
+    }
+    if (!Array.isArray(parsed.season.youthMatchGrowthEvents)) {
+      parsed.season.youthMatchGrowthEvents = [];
     }
     if (parsed.season.ucl?.stage === 'special_transfer') {
       parsed.season.ucl = {
@@ -12252,10 +12424,20 @@ export function loadSavedGameState(): GameState {
             leagueId: parsed.season.leagueId,
             userClubName: parsed.userClub?.name ?? '구단',
             seasonNumber: parsed.season.seasonNumber ?? 1,
+            managerTraitId: parsed.manager?.traitId ?? null,
           });
         }
         if (!Array.isArray(parsed.season.academyGrowthEvents)) {
           parsed.season.academyGrowthEvents = [];
+        }
+        if (!Array.isArray(parsed.season.acquiredInCurrentWindowIds)) {
+          parsed.season.acquiredInCurrentWindowIds = [];
+        }
+        if (!Array.isArray(parsed.season.faDramaShockHints)) {
+          parsed.season.faDramaShockHints = [];
+        }
+        if (!Array.isArray(parsed.season.youthMatchGrowthEvents)) {
+          parsed.season.youthMatchGrowthEvents = [];
         }
         if (typeof parsed.season.faSigningsUsed !== 'number') {
           parsed.season.faSigningsUsed = 0;

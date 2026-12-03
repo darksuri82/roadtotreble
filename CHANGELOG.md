@@ -5,6 +5,30 @@
 
 ---
 
+## v12.5.0 — 실전 플레이 피드백 패치 A: 피치 프리뷰 3대 교정 · 당해 시장 되팔이 차단 · [스쿼드·전술] 탭 & 오프시즌 매각 개방 · 성골 유스 실전 성장/감독궁합/멀티포지션 · 빅클럽 불화 FA
+
+> 기존 `rosterIntegrity.ts` 전역 중복 0% · 방출→FA 파이프라인 · 부동소수점 포맷터 · 멀티리그(`src/components/multiplayer/**`) 무변경을 100% 보존했습니다. 신규 필드(`acquiredInCurrentWindowIds`, `faDramaShockHints`, `youthMatchExp`, `youthMatchGrowthEvents`) 미보유 구버전 세이브 하위 호환 완료. 롤백 태그 `stable-before-feedback-patch-a` 생성 및 원격 푸시 완료.
+
+- **1. 이적시장 & FA 우측 포메이션 프리뷰 3대 교정 (`PitchBoard.tsx`, `MarketSharedWidgets.tsx`, `TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`, `OffseasonWizard.tsx`)**:
+  - `PitchBoard.tsx` `previewLinkDiffs` 연결선 `spacing`/`baseWidth`를 본편 일반 시너지선과 동일한 규격으로 정상화(과도한 2.05/1.18 굵기 제거).
+  - 자동 강제 가상 투입 폐지 → 기본 상태에서 **우리 팀 현재 원본 선발 11인 & 실제 시너지선(`현재 내 포메이션`)**을 표시하고, 피치 위 내 선수를 클릭했을 때 가상 투입 프리뷰가 활성화되며 **`[원본 포메이션으로 돌아가기]`** 1클릭 복귀 버튼 제공.
+  - PC 모달 최대 폭 확장(`TransferMarketModal` / `OffseasonWizard` Step 4 `max-w-[1380px]`, `FreeAgentMarketModal` `max-w-[1360px]`) 및 48:52 비율 · `compact={false}` 피치 높이 확보(고정 App-Shell 이중 스크롤 0건 유지).
+- **2. 당해 이적시장(및 €0 FA) 영입 선수 즉시 되팔이 원천 차단 (`rosterIntegrity.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `alwaysFaMarketEngine.ts`, `TransferMarketModal.tsx`)**:
+  - 겨울·오프시즌 여름·상시 FA에서 신규 영입한 선수 ID를 `acquiredInCurrentWindowIds`에 기록해 해당 윈도우 마감 전 현금 재매각 원천 차단(`이번 시장 영입 · 재매각 불가` 배지).
+  - 16명 정원 조정을 위한 `€0` 자유계약 방출(유일 GK 보호 내)은 허용하며, 시장 마감/다음 시즌 전환 시 자동 해제.
+- **3. 겨울 마감 2차 확인 모달 · 겨울/오프시즌 `[스쿼드 · 전술]` 4번째 탭 · 오프시즌 여름 매각 전면 개방 (`TransferMarketModal.tsx`, `MarketSquadTacticsTab.tsx` 신설, `dynastyReducerHelpers.ts`)**:
+  - 겨울 이적시장 `[시장 마감]`/`X`/`ESC` 시 남은 예산·영입/임대 한도·미응답 빅클럽 거액 오퍼 경고를 담은 2차 확인 모달 표시.
+  - 겨울·오프시즌 여름 시장 공통 4번째 탭 **`[스쿼드 · 전술]`** 신설(포메이션 변경 · 선발/벤치 스왑 · 기본 전술 변경 · 자동 최적 선발 · 실시간 OVR/케미 확인 + 오프시즌 커스텀 라인업 다음 시즌 보존).
+  - 오프시즌 여름 시장 매각 최소 인원을 `OFFSEASON_MIN_SQUAD_SIZE = 11`로 개방해 은퇴·계약 만료 후 12~14명 상태에서도 현금 매각(러브콜 연출)과 FA 방출 가능.
+- **4. 성골 유스 감독 궁합 · 멀티 포지션 · 실전 출전 확정 성장 (`youthAcademyEngine.ts`, `dynastyAgingEngine.ts`, `AcademyPanel.tsx`, `SeasonKickoffModal.tsx`, `MatchReportPanel.tsx`, `newsEngine.ts`, `GameContext.tsx`)**:
+  - 아카데미 유스 생성 시 현 감독 궁합 일치 확률 약 70%(개막 3명 중 1~2명+ 확정), 자연 멀티 포지션 보유 확률 약 75%(개막 3명 중 2명+ 확정)로 상향하고 `AcademyPanel`·`SeasonKickoffModal`에 멀티 포지션(`LW · ST · RW`)과 `★ 감독 궁합` 배지 표기.
+  - 각성과 완전 독립된 실시간 실전 출전 경험치(`youthMatchExp`: 선발 `+1.0`, 교체 `+0.6`, 평점 7.2+ 또는 공격포인트 `+0.4`, `4.0`마다 즉시 `OVR +1` + 포지션 핵심 스탯 상승, 시즌 최대 `+5 OVR`) 도입 및 경기 리포트·뉴스 속보 연동.
+- **5. 상시 FA 시장 빅클럽 주전 라커룸 불화 계약 해지 & 2~3R 뉴스 사전 예고 (`alwaysFaMarketEngine.ts`, `rosterIntegrity.ts`, `newsEngine.ts`, `FreeAgentMarketModal.tsx`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - 시즌당 2회(전반기 8~13R · 후반기 24~30R) 타 5대 리그 빅클럽 주전(OVR 83~87, 레전드·유일 GK 제외)을 사전 시드해 2~3R 전 뉴스·해축 커뮤에 속보 예고 후, 동일 선수를 `releaseAiClubPlayerToFreeAgent`로 원소속 16명 유지 + FA 최상단 `[라커룸 불화 · 계약 해지]`(€0 이적료 · €14M~€24M 계약금 · 초기 사기 `-2`)로 등장. 4~5R 내 미영입 시 `signFreeAgentToAiClub`으로 타 빅클럽 영입(전역 중복 0%).
+- **6. 검증**: `src/__tests__/feedbackPatchA.test.ts`(6 cases) 신설 + 전체 Vitest 스위트 · `npm run lint` · `npm run build` 0 errors.
+
+---
+
 ## v12.4.0 — 포메이션 피치 시너지선 프리뷰 · 전역 부동소수점 근절 · 실시간 우승/MVP 배당 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동
 
 > 기존 1~2단계 및 아카데미 도트 UI·`rosterIntegrity.ts` 전역 중복 0%·현금 이적·드래프트 잔액 이월·겨울 1회·성골 유스·상시 FA·UCL/스토리 동기화·멀티리그(`src/components/multiplayer/**`) 무변경을 100% 보존했습니다. 구버전 세이브 하위 호환 및 전역 단일 모달 게이트 준수. 롤백 태그 `stable-before-pitch-opt-p3` 유지.

@@ -41,6 +41,7 @@ import type {
 import type {
   AcademyGrowthEvent,
   AwakeningPremonitionRecord,
+  FaDramaShockEvent,
   FormationId,
   OtherLeagueSeasonState,
   RecentMarketNewsCue,
@@ -221,6 +222,8 @@ export interface GenerateRoundNewsParams {
   academyGrowthEvents?: readonly AcademyGrowthEvent[];
   /** v12.4.0: Recent youth call-up, 6-month loan-in, and big cash sale cues */
   recentMarketNewsCues?: readonly RecentMarketNewsCue[];
+  /** v12.5.0: Pre-seeded big-club locker-room fallout FA shock schedule */
+  faDramaShockHints?: readonly FaDramaShockEvent[];
 }
 
 /**
@@ -313,6 +316,7 @@ export function generateRoundNewsFeed(
     upcomingTransferHints = null,
     academyGrowthEvents = [],
     recentMarketNewsCues = [],
+    faDramaShockHints = [],
   } = params;
 
   const genKey = `${NEWS_ENGINE_SCHEMA_VERSION}-s${seasonNumber}-${competition}-r${round}`;
@@ -2936,6 +2940,163 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+    } else if (cue.kind === 'youth_match_growth') {
+      const prevOvr = cue.oldOvr ?? Math.max(70, cue.ovr - 1);
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'training',
+        sourceLabel: leagueMedia[2] ?? 'Local Sports',
+        headline: `🌱 성골 유스 ${cue.playerName}, 실전 경험을 쌓으며 기량 급성장 (OVR ${prevOvr} → ${cue.ovr})`,
+        body: `${userClubName} 1군 무대에서 꾸준히 출전 기회를 받은 성골 유스 ${cue.playerName}(${cue.position})가 실전 감각을 끌어올리며 OVR ${prevOvr}에서 ${cue.ovr}로 즉시 성장했습니다. 각성과 별개로 실전 출전 경험이 쌓일수록 추가 도약이 기대됩니다.`,
+        priority: 90,
+        topicKey,
+        visualMeta: {
+          kind: 'wonderkid_rising',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          ovrBefore: prevOvr,
+          playerPosition: cue.position,
+          leftLabel: userClubName,
+          badgeText: `실전 성장 OVR ${cue.ovr}`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `성골 유스 계속 뛰게 해주니까 진짜로 OVR 바로바로 오르네 ㅋㅋㅋ 육성 맛 지린다`,
+            likes: 146 + (stableHash(`${genKey}-ymg1`) % 78),
+          },
+        ],
+      });
+    } else if (cue.kind === 'fa_drama_released') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        headline: `🔥 [오피셜] ${cue.clubName ?? '유럽 빅클럽'}, ${cue.playerName}(OVR ${cue.ovr}) 상호 계약 해지… 상시 FA 시장 긴급 합류!`,
+        body: `${cue.clubName ?? '유럽 빅클럽'}과 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})이 결국 상호 합의 하에 계약을 해지했습니다. 이적료 €0(계약금 €${cue.feeM ?? 18}M · 초기 사기 -2) 조건으로 상시 FA 시장 최상단에 등록됐으며, 몇 라운드 내 타 빅클럽이 채갈 수 있어 빠른 결단이 필요합니다.`,
+        priority: 96,
+        topicKey,
+        spoilerTag: `FA 시장 긴급 매물 · €0 이적료`,
+        visualMeta: {
+          kind: 'transfer_war_hijack',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: cue.clubName ?? '유럽 빅클럽',
+          rightLabel: '자유계약(FA)',
+          badgeText: `계약 해지 FA`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `미쳤다 진짜 풀렸네!! ${cue.playerName} OVR ${cue.ovr}를 이적료 0원으로 FA 영입할 기회 실화냐`,
+            likes: 238 + (stableHash(`${genKey}-fdr1`) % 115),
+          },
+        ],
+      });
+      if (!existingPostKeys.has(topicKey)) {
+        newPosts.unshift({
+          id: `${genKey}-post-${topicKey}`,
+          round,
+          competition,
+          boardTag: '개념글',
+          title: `[오피셜] ${cue.playerName}(OVR ${cue.ovr}) 결국 ${cue.clubName ?? '빅클럽'}과 계약 해지 -> FA 시장 떴다!!`,
+          author: ch3,
+          body: `며칠 전부터 불화설 돌더니 진짜 상호 해지 엔딩 남 ㄷㄷ 지금 상시 FA 시장 맨 위에 올라와 있음. 계약금 €${cue.feeM ?? 18}M에 이적료 0원인데 4~5R 안에 안 데려가면 다른 빅클럽이 채갈 듯.`,
+          views: 6420 + (stableHash(`${genKey}-fdrv`) % 3100),
+          upvotes: 412 + (stableHash(`${genKey}-fdru`) % 200),
+          downvotes: 9,
+          topicKey,
+          comments: [
+            {
+              author: ch2,
+              text: `FA 영입 기회 아껴둔 보람이 있네 바로 계약서 들고 뛰어간다`,
+              likes: 196 + (stableHash(`${genKey}-fdrc1`) % 85),
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  // v12.5.0: Big-Club Locker-Room Fallout FA Pre-Announcement (2~3 rounds BEFORE actual FA release)
+  if (competition === 'league' && faDramaShockHints.length > 0) {
+    for (const ev of faDramaShockHints) {
+      const inRumorWindow =
+        round >= ev.rumorRound &&
+        round < ev.releaseRound &&
+        (ev.status === 'scheduled' || ev.status === 'rumored');
+      if (!inRumorWindow) continue;
+      const topicKey = `fa-drama-rumor-${ev.id}`;
+      if (existingTopicKeys.has(topicKey)) continue;
+      const [dh1, dh2, dh3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
+      const roundsLeft = Math.max(1, ev.releaseRound - round);
+
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: leagueMedia[0] ?? 'The Athletic',
+        headline: `🔥 [속보] ${ev.originClubName} 라커룸 대형 충돌! ${ev.playerName}(OVR ${ev.ovr}), 감독과 갈등 끝 상호 계약 해지 수순… 조만간 FA 시장 매물로 풀릴 전망`,
+        body: `${ev.originClubName} 라커룸에서 대형 불화가 터졌습니다. 핵심 전력 ${ev.playerName}(${ev.position} · OVR ${ev.ovr})이 감독과의 심각한 갈등 끝에 상호 계약 해지 절차에 돌입했으며, 약 ${roundsLeft}라운드 뒤(${ev.releaseRound}R 무렵) 상시 FA 시장에 이적료 €0(예상 계약금 €${ev.signingBonusM}M) 매물로 깜짝 등장할 전망입니다. FA 영입 한도와 예산을 미리 아껴둘 절호의 타이밍입니다.`,
+        priority: 97,
+        topicKey,
+        spoilerTag: `${ev.releaseRound}R 대형 FA 예고`,
+        visualMeta: {
+          kind: 'transfer_war_hijack',
+          playerName: ev.playerName,
+          playerOvr: ev.ovr,
+          playerPosition: ev.position,
+          leftLabel: ev.originClubName,
+          rightLabel: 'FA 임박',
+          badgeText: `불화 · 계약 해지 임박`,
+        },
+        comments: [
+          {
+            author: dh1,
+            text: `와 ${ev.originClubName} 라커룸 터졌네;; ${ev.playerName} OVR ${ev.ovr}이 FA로 풀린다고? FA 횟수랑 계약금 아껴둬야겠다`,
+            likes: 274 + (stableHash(`${genKey}-fdrn1`) % 130),
+          },
+          {
+            author: dh2,
+            text: `${ev.releaseRound}R쯤 풀린다니 딱 €${ev.signingBonusM}M 맞춰서 총알 장전해둔다 ㅋㅋㅋ`,
+            likes: 189 + (stableHash(`${genKey}-fdrn2`) % 95),
+          },
+        ],
+      });
+
+      if (!existingPostKeys.has(topicKey)) {
+        newPosts.unshift({
+          id: `${genKey}-post-${topicKey}`,
+          round,
+          competition,
+          boardTag: '이적루머',
+          title: `🔥 [속보] ${ev.originClubName} 라커룸 초토화… ${ev.playerName}(OVR ${ev.ovr}) 상호 계약 해지 임박!`,
+          author: dh3,
+          body: `유력지 전부 속보 뜸. ${ev.originClubName} 감독이랑 대판 싸우고 상호 계약 해지 수순이라는데, ${roundsLeft}라운드 뒤(${ev.releaseRound}R)쯤 상시 FA 시장에 뜰 가능성 100%라고 함. 예상 계약금 €${ev.signingBonusM}M 정도라니 FA 슬롯 미리 아껴둬라!`,
+          views: 6850 + (stableHash(`${genKey}-fdrnv`) % 3400),
+          upvotes: 458 + (stableHash(`${genKey}-fdrnu`) % 220),
+          downvotes: 11 + (stableHash(`${genKey}-fdrnd`) % 18),
+          topicKey,
+          comments: [
+            {
+              author: dh1,
+              text: `이건 무조건 존버해서 주워먹어야지 ㅋㅋㅋ OVR ${ev.ovr} 주전급이 이적료 0원`,
+              likes: 218 + (stableHash(`${genKey}-fdrnc1`) % 90),
+            },
+            {
+              author: dh2,
+              text: `FA 한도 미리 다 써버린 사람들 오열 중 ㅠㅠ`,
+              likes: 147 + (stableHash(`${genKey}-fdrnc2`) % 70),
+            },
+          ],
+        });
+      }
     }
   }
 

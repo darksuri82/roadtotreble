@@ -1,8 +1,17 @@
-import type { AlwaysFaMarketState, GameState, SeasonState } from '../types/game';
+import type {
+  AlwaysFaMarketState,
+  FaDramaShockActiveMeta,
+  FaDramaShockEvent,
+  GameState,
+  RecentMarketNewsCue,
+  SeasonState,
+} from '../types/game';
+import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
 import { REGULAR_TRANSFER_ADAPTATION_MATCHES } from './chemistryEngine';
+import { clampMorale, createDefaultCondition } from './conditionEngine';
 import { ACTIVE_PLAYERS } from './dataLoader';
-import { getPlayerAge } from './dynastyAgingEngine';
+import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
   addPlayerToFreeAgentPool,
@@ -12,7 +21,10 @@ import {
   insertPlayerIntoFluidSquad,
   isSoleClubGoalkeeper,
   preparePlayerForFreeAgent,
+  recordAcquiredInCurrentWindow,
+  releaseAiClubPlayerToFreeAgent,
   removePlayerFromFluidSquad,
+  signFreeAgentToAiClub,
 } from './rosterIntegrity';
 import { isHomegrownYouthPlayer } from './youthAcademyEngine';
 
@@ -26,16 +38,48 @@ export const ALWAYS_FA_GENERAL_MAX_OVR = 80;
 export const ALWAYS_FA_RARE_VET_OVR = 81;
 export const ALWAYS_FA_RARE_VET_MIN_AGE = 32;
 
+/** v12.5.0: Big-club locker-room fallout contract-termination shock FA constants */
+export const FA_DRAMA_MIN_OVR = 83;
+export const FA_DRAMA_MAX_OVR = 87;
+export const FA_DRAMA_INITIAL_MORALE_PENALTY = -2;
+
+const DRAMA_SHOCK_REASONS: readonly string[] = [
+  '감독과 전술 갈등 끝 상호 계약 해지',
+  '라커룸 대형 충돌로 구단과 계약 해지 합의',
+  '주전 기용 불만·수뇌부 갈등 끝 자유계약 결별',
+];
+
 export interface AlwaysFaListing {
   player: Player;
   signingBonusM: number;
   isEmergencyFree: boolean;
   isRecentlyReleased: boolean;
   isRareVeteran: boolean;
+  isDramaShock?: boolean;
+  dramaOriginClubName?: string;
+  dramaReason?: string;
+  dramaExpiresInRounds?: number;
 }
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+function hashDramaSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createDramaRng(seedStr: string): () => number {
+  let s = hashDramaSeed(seedStr) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -47,6 +91,17 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
     arr[j] = tmp;
   }
   return arr;
+}
+
+/**
+ * Computes signing bonus (€14M..€24M) for a Big-Club Locker-Room Fallout Shock FA (OVR 83..87).
+ */
+export function computeDramaShockSigningBonusM(ovr: number): number {
+  if (ovr <= 83) return 14;
+  if (ovr === 84) return 16;
+  if (ovr === 85) return 19;
+  if (ovr === 86) return 21;
+  return 24;
 }
 
 /**
@@ -205,10 +260,27 @@ export function syncOrRotateAlwaysFaMarket(
     ...(season.releasedToFaIds ?? []),
     ...(season.userReleasedFaIds ?? []),
   ]);
+  const prevDramaById: Record<string, FaDramaShockActiveMeta> = {
+    ...prevMarket?.dramaShockById,
+  };
 
   const existingPool = season.freeAgentPool ?? [];
-  const releasedPlayers = existingPool.filter((p) => releasedSet.has(p.id));
-  const existingGeneral = existingPool.filter((p) => !releasedSet.has(p.id));
+  const dramaPlayers = existingPool.filter((p) => Boolean(prevDramaById[p.id]));
+  const dramaIdSet = new Set(dramaPlayers.map((p) => p.id));
+  const releasedPlayers = existingPool.filter(
+    (p) => !dramaIdSet.has(p.id) && releasedSet.has(p.id),
+  );
+  const existingGeneral = existingPool.filter(
+    (p) => !dramaIdSet.has(p.id) && !releasedSet.has(p.id),
+  );
+
+  // Clean up any stale drama metadata whose player left the pool
+  const activeDramaById: Record<string, FaDramaShockActiveMeta> = {};
+  for (const dp of dramaPlayers) {
+    if (prevDramaById[dp.id]) {
+      activeDramaById[dp.id] = prevDramaById[dp.id];
+    }
+  }
 
   const needsInitialBuild = !prevMarket || existingPool.length < ALWAYS_FA_MIN_LISTINGS;
   const shouldRotate =
@@ -221,7 +293,7 @@ export function syncOrRotateAlwaysFaMarket(
     ALWAYS_FA_MIN_LISTINGS +
     Math.floor(rng() * (ALWAYS_FA_MAX_LISTINGS - ALWAYS_FA_MIN_LISTINGS + 1)); // 6..8
   const desiredGeneralCount = clamp(
-    Math.max(4, targetTotal - releasedPlayers.length),
+    Math.max(4, targetTotal - releasedPlayers.length - dramaPlayers.length),
     4,
     ALWAYS_FA_MAX_LISTINGS,
   );
@@ -264,7 +336,7 @@ export function syncOrRotateAlwaysFaMarket(
 
   if (needsInitialBuild) {
     // Keep any valid existing general players and top up to desiredGeneralCount
-    const hasGkAlready = [...releasedPlayers, ...existingGeneral].some(
+    const hasGkAlready = [...dramaPlayers, ...releasedPlayers, ...existingGeneral].some(
       (p) => p.position === 'GK',
     );
     const needed = Math.max(0, desiredGeneralCount - existingGeneral.length);
@@ -292,7 +364,7 @@ export function syncOrRotateAlwaysFaMarket(
     for (const old of rotatedOut) blocked.add(old.id);
     for (const k of keptGeneral) blocked.add(k.id);
 
-    const hasGkInKept = [...releasedPlayers, ...keptGeneral].some(
+    const hasGkInKept = [...dramaPlayers, ...releasedPlayers, ...keptGeneral].some(
       (p) => p.position === 'GK',
     );
     const freshCount = Math.max(1, desiredGeneralCount - keptGeneral.length);
@@ -312,7 +384,7 @@ export function syncOrRotateAlwaysFaMarket(
         Math.floor(rng() * (ALWAYS_FA_ROTATION_MAX_ROUNDS - ALWAYS_FA_ROTATION_MIN_ROUNDS + 1)));
   } else {
     // Health check between rotations: guarantee at least 1 GK exists
-    const hasGk = [...releasedPlayers, ...nextGeneral].some(
+    const hasGk = [...dramaPlayers, ...releasedPlayers, ...nextGeneral].some(
       (p) => p.position === 'GK',
     );
     if (!hasGk) {
@@ -333,22 +405,27 @@ export function syncOrRotateAlwaysFaMarket(
     }
   }
 
-  // Merge releasedPlayers (top priority) + nextGeneral without any duplicate IDs
+  // Merge dramaPlayers (highest priority) + releasedPlayers + nextGeneral without any duplicate IDs
   const seen = new Set<string>();
   const mergedPool: Player[] = [];
-  for (const p of [...releasedPlayers, ...nextGeneral]) {
+  for (const p of [...dramaPlayers, ...releasedPlayers, ...nextGeneral]) {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
     mergedPool.push(p);
   }
 
-  // Pick / preserve guaranteed €0 anti-bankruptcy emergency resource (prefer lowest-OVR general FA)
+  // Pick / preserve guaranteed €0 anti-bankruptcy emergency resource (never pick a drama-shock star!)
   let emergencyFreePlayerId = prevMarket?.emergencyFreePlayerId ?? null;
   if (
     !emergencyFreePlayerId ||
+    dramaIdSet.has(emergencyFreePlayerId) ||
     !mergedPool.some((p) => p.id === emergencyFreePlayerId)
   ) {
-    const emergencyCandidates = (nextGeneral.length > 0 ? nextGeneral : mergedPool)
+    const emergencyPool =
+      nextGeneral.length > 0
+        ? nextGeneral
+        : mergedPool.filter((p) => !dramaIdSet.has(p.id));
+    const emergencyCandidates = emergencyPool
       .slice()
       .sort((a, b) => a.ovr - b.ovr);
     emergencyFreePlayerId = emergencyCandidates[0]?.id ?? null;
@@ -356,8 +433,13 @@ export function syncOrRotateAlwaysFaMarket(
 
   const signingBonusById: Record<string, number> = {};
   for (const p of mergedPool) {
-    const isEmerg = p.id === emergencyFreePlayerId;
-    signingBonusById[p.id] = computeAlwaysFaSigningBonusM(p, isEmerg);
+    const dramaMeta = activeDramaById[p.id];
+    if (dramaMeta) {
+      signingBonusById[p.id] = dramaMeta.signingBonusM;
+    } else {
+      const isEmerg = p.id === emergencyFreePlayerId;
+      signingBonusById[p.id] = computeAlwaysFaSigningBonusM(p, isEmerg);
+    }
   }
 
   const nextMarket: AlwaysFaMarketState = {
@@ -366,6 +448,9 @@ export function syncOrRotateAlwaysFaMarket(
     emergencyFreePlayerId,
     lastRotationRound,
     nextRotationRound,
+    ...(Object.keys(activeDramaById).length > 0
+      ? { dramaShockById: activeDramaById }
+      : {}),
   };
 
   return dedupeRosterPools({
@@ -381,12 +466,14 @@ export function syncOrRotateAlwaysFaMarket(
 
 /**
  * Returns the formatted, deduplicated Always-On FA Market listings for display:
- * - Recently released players (user & other clubs) always appear at the top with `isRecentlyReleased: true`.
+ * - Big-Club Locker-Room Fallout Shock FA stars appear at the VERY TOP with `isDramaShock: true`.
+ * - Recently released players (user & other clubs) follow with `isRecentlyReleased: true`.
  * - General unallocated real FA listings follow cleanly.
  */
 export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[] {
   const pool = season.freeAgentPool ?? [];
   const market = season.alwaysFaMarket;
+  const dramaById = market?.dramaShockById ?? {};
   const releasedOrder = new Map<string, number>();
   (season.userReleasedFaIds ?? []).forEach((id, idx) => {
     releasedOrder.set(id, idx);
@@ -397,18 +484,23 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
   ]);
 
   const seen = new Set<string>();
+  const dramaItems: AlwaysFaListing[] = [];
   const releasedItems: AlwaysFaListing[] = [];
   const generalItems: AlwaysFaListing[] = [];
 
   for (const p of pool) {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
-    const isRecentlyReleased = releasedSet.has(p.id);
-    const isEmergencyFree = market?.emergencyFreePlayerId === p.id;
-    const signingBonusM =
-      market?.signingBonusById?.[p.id] ??
-      computeAlwaysFaSigningBonusM(p, isEmergencyFree);
+    const dramaMeta = dramaById[p.id];
+    const isDramaShock = Boolean(dramaMeta);
+    const isRecentlyReleased = !isDramaShock && releasedSet.has(p.id);
+    const isEmergencyFree = !isDramaShock && market?.emergencyFreePlayerId === p.id;
+    const signingBonusM = dramaMeta
+      ? dramaMeta.signingBonusM
+      : (market?.signingBonusById?.[p.id] ??
+        computeAlwaysFaSigningBonusM(p, isEmergencyFree));
     const isRareVeteran =
+      !isDramaShock &&
       !isRecentlyReleased &&
       p.ovr >= ALWAYS_FA_RARE_VET_OVR &&
       getPlayerAge(p) >= ALWAYS_FA_RARE_VET_MIN_AGE;
@@ -419,10 +511,25 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
       isEmergencyFree,
       isRecentlyReleased,
       isRareVeteran,
+      ...(dramaMeta
+        ? {
+            isDramaShock: true,
+            dramaOriginClubName: dramaMeta.originClubName,
+            dramaReason: dramaMeta.reason,
+            dramaExpiresInRounds: Math.max(
+              1,
+              dramaMeta.expiresRound - season.currentRound,
+            ),
+          }
+        : {}),
     };
-    if (isRecentlyReleased) releasedItems.push(item);
+    if (isDramaShock) dramaItems.push(item);
+    else if (isRecentlyReleased) releasedItems.push(item);
     else generalItems.push(item);
   }
+
+  // Sort drama shock stars by OVR desc
+  dramaItems.sort((a, b) => b.player.ovr - a.player.ovr);
 
   // Sort recently released: most recently released first, then OVR desc
   releasedItems.sort((a, b) => {
@@ -438,7 +545,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     return b.player.ovr - a.player.ovr;
   });
 
-  return [...releasedItems, ...generalItems];
+  return [...dramaItems, ...releasedItems, ...generalItems];
 }
 
 /**
@@ -665,17 +772,47 @@ export function executeAlwaysFaSigning(
   const nextPremonitions = { ...nextSeason.awakeningPremonitions };
   if (releasedPlayer) delete nextPremonitions[releasedPlayer.id];
 
-  nextSeason = {
-    ...nextSeason,
-    ...(nextBudget ? { budgetState: nextBudget } : {}),
-    freeAgentPool: nextFaPool,
-    userReleasedFaIds: nextUserReleased,
-    departedPlayerIds: nextDeparted,
-    faSigningsUsed: used + 1,
-    playerAdaptationMatches: nextAdapt,
-    focusedDevelopmentPlayerIds: nextFocused,
-    awakeningPremonitions: nextPremonitions,
-  };
+  // v12.5.0: Apply initial morale -2 penalty when signing a locker-room fallout drama FA star
+  const nextConditions = { ...nextSeason.playerConditions };
+  if (target.isDramaShock) {
+    const existingCond = nextConditions[signedPlayer.id] ?? createDefaultCondition();
+    nextConditions[signedPlayer.id] = {
+      ...existingCond,
+      morale: clampMorale(existingCond.morale + FA_DRAMA_INITIAL_MORALE_PENALTY),
+    };
+  }
+
+  const nextDramaHints = (nextSeason.faDramaShockHints ?? []).map((ev) =>
+    ev.playerId === signedPlayer.id && ev.status === 'released'
+      ? { ...ev, status: 'signed_by_user' as const }
+      : ev,
+  );
+  const prevDramaMap = { ...nextSeason.alwaysFaMarket?.dramaShockById };
+  delete prevDramaMap[signedPlayer.id];
+  const nextAlwaysFaMarket: AlwaysFaMarketState | undefined = nextSeason.alwaysFaMarket
+    ? {
+        ...nextSeason.alwaysFaMarket,
+        dramaShockById: prevDramaMap,
+      }
+    : undefined;
+
+  nextSeason = recordAcquiredInCurrentWindow(
+    {
+      ...nextSeason,
+      ...(nextBudget ? { budgetState: nextBudget } : {}),
+      ...(nextAlwaysFaMarket ? { alwaysFaMarket: nextAlwaysFaMarket } : {}),
+      freeAgentPool: nextFaPool,
+      userReleasedFaIds: nextUserReleased,
+      departedPlayerIds: nextDeparted,
+      faSigningsUsed: used + 1,
+      playerAdaptationMatches: nextAdapt,
+      focusedDevelopmentPlayerIds: nextFocused,
+      awakeningPremonitions: nextPremonitions,
+      playerConditions: nextConditions,
+      ...(nextDramaHints.length > 0 ? { faDramaShockHints: nextDramaHints } : {}),
+    },
+    signedPlayer.id,
+  );
 
   const withSign: GameState = {
     ...state,
@@ -703,4 +840,319 @@ export function executeAlwaysFaSigning(
     releasedPlayer,
     signingBonusM: bonusM,
   };
+}
+
+interface DramaClubCandidate {
+  club: Club;
+  leagueId: LeagueId;
+  roster: Player[];
+  clubAvg: number;
+  isOtherLeague: boolean;
+}
+
+function collectDramaEligibleClubs(season: SeasonState): DramaClubCandidate[] {
+  const out: DramaClubCandidate[] = [];
+  for (const [lid, bg] of Object.entries(season.otherLeagues ?? {}) as [
+    LeagueId,
+    SeasonState['otherLeagues'][LeagueId],
+  ][]) {
+    if (!bg?.aiRosters) continue;
+    for (const club of bg.clubs ?? []) {
+      const roster = bg.aiRosters[club.id] ?? [];
+      if (roster.length === 0) continue;
+      const clubAvg = (club.att + club.mid + club.def) / 3;
+      out.push({ club, leagueId: lid, roster, clubAvg, isOtherLeague: true });
+    }
+  }
+  // Fallback: domestic non-user big clubs if otherLeagues had none
+  if (out.length === 0) {
+    for (const club of season.clubs ?? []) {
+      if (club.isUser) continue;
+      const roster = season.aiRosters?.[club.id] ?? [];
+      if (roster.length === 0) continue;
+      const clubAvg = (club.att + club.mid + club.def) / 3;
+      out.push({
+        club,
+        leagueId: season.leagueId,
+        roster,
+        clubAvg,
+        isOtherLeague: false,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Deterministically pre-seeds 2 Big-Club Locker-Room Fallout Contract-Termination FA Shock events
+ * per season (1st half 8~13R, 2nd half 24~30R; scaled cleanly for 18-team leagues).
+ * News rumors break 2~3 rounds BEFORE actual release so the player can conserve FA quota & cash!
+ */
+export function ensureFaDramaShockSchedule(state: GameState): FaDramaShockEvent[] {
+  const season = state.season;
+  if (!season || state.storyMode) return season?.faDramaShockHints ?? [];
+  if (season.faDramaShockHints && season.faDramaShockHints.length > 0) {
+    return season.faDramaShockHints;
+  }
+
+  const rng = createDramaRng(
+    `fa-drama-s${season.seasonNumber ?? 1}-${season.leagueId}-${state.userClub.name}-${season.totalRounds}`,
+  );
+  const clubs = collectDramaEligibleClubs(season);
+  if (clubs.length === 0) return [];
+
+  const userIds = new Set(
+    [...state.starters, ...state.bench]
+      .filter((p): p is Player => p !== null)
+      .map((p) => p.id),
+  );
+  const faIds = new Set((season.freeAgentPool ?? []).map((p) => p.id));
+
+  // Prefer big clubs (clubAvg >= 80) from other Big-5 leagues
+  const bigClubs = clubs.filter((c) => c.clubAvg >= 80);
+  const searchClubs = bigClubs.length >= 4 ? bigClubs : clubs;
+
+  interface CandidateStar {
+    player: Player;
+    club: Club;
+    leagueId: LeagueId;
+    isStarter: boolean;
+  }
+  const stars: CandidateStar[] = [];
+  for (const c of searchClubs) {
+    c.roster.forEach((p, idx) => {
+      if (userIds.has(p.id) || faIds.has(p.id)) return;
+      if (p.isLegend) return;
+      if (p.ovr < FA_DRAMA_MIN_OVR || p.ovr > FA_DRAMA_MAX_OVR) return;
+      if (isPlayerRetiringLocked(p)) return;
+      if (isSoleClubGoalkeeper(c.roster, p.id)) return;
+      stars.push({ player: p, club: c.club, leagueId: c.leagueId, isStarter: idx < 11 });
+    });
+  }
+  if (stars.length === 0) return [];
+
+  // Prefer starters first, then deterministic shuffle within tier
+  const starterStars = shuffleWithRng(
+    stars.filter((s) => s.isStarter),
+    rng,
+  );
+  const rotationStars = shuffleWithRng(
+    stars.filter((s) => !s.isStarter),
+    rng,
+  );
+  const ordered = [...starterStars, ...rotationStars];
+
+  const is18Team = season.totalRounds <= 34;
+  const firstReleaseRound = is18Team
+    ? 7 + Math.floor(rng() * 5) // 7..11R
+    : 8 + Math.floor(rng() * 6); // 8..13R
+  const secondReleaseRound = is18Team
+    ? 21 + Math.floor(rng() * 6) // 21..26R
+    : 24 + Math.floor(rng() * 7); // 24..30R
+
+  const scheduleSpecs: Array<{ half: 'first' | 'second'; releaseRound: number }> = [
+    { half: 'first', releaseRound: firstReleaseRound },
+    { half: 'second', releaseRound: secondReleaseRound },
+  ];
+
+  const usedPlayerIds = new Set<string>();
+  const usedClubIds = new Set<string>();
+  const events: FaDramaShockEvent[] = [];
+
+  for (const spec of scheduleSpecs) {
+    const pick = ordered.find(
+      (s) => !usedPlayerIds.has(s.player.id) && !usedClubIds.has(s.club.id),
+    );
+    if (!pick) break;
+    usedPlayerIds.add(pick.player.id);
+    usedClubIds.add(pick.club.id);
+
+    const leadRounds = rng() < 0.5 ? 2 : 3; // 2..3 rounds before release
+    const stayRounds = rng() < 0.5 ? 4 : 5; // 4..5 rounds in FA before another big club signs him
+    const rumorRound = Math.max(1, spec.releaseRound - leadRounds);
+    const expiresRound = Math.min(season.totalRounds, spec.releaseRound + stayRounds);
+    const reason =
+      DRAMA_SHOCK_REASONS[Math.floor(rng() * DRAMA_SHOCK_REASONS.length)];
+
+    events.push({
+      id: `fa-drama-s${season.seasonNumber ?? 1}-${spec.half}-${pick.player.id}`,
+      half: spec.half,
+      playerId: pick.player.id,
+      playerName: pick.player.name,
+      position: pick.player.position,
+      ovr: pick.player.ovr,
+      originClubId: pick.club.id,
+      originClubName: pick.club.name,
+      originLeagueId: pick.leagueId,
+      rumorRound,
+      releaseRound: spec.releaseRound,
+      expiresRound,
+      signingBonusM: computeDramaShockSigningBonusM(pick.player.ovr),
+      reason,
+      status: 'scheduled',
+    });
+  }
+
+  return events;
+}
+
+/**
+ * Advances Big-Club Locker-Room Fallout FA Shock events for the current league round:
+ * 1) `rumorRound <= currentRound < releaseRound`: marks `rumored` (newsEngine publishes 2~3R warning)
+ * 2) `currentRound >= releaseRound`: atomically terminates contract from origin club (refilling origin
+ *    club to 16 players) and moves star straight into `freeAgentPool` + `dramaShockById`
+ * 3) `currentRound >= expiresRound`: if user didn't sign within 4~5R, another big club snaps him up
+ *    (trimming surplus to FA) so global roster integrity remains 100% duplicate-free.
+ */
+export function processFaDramaShockRoundEvents(state: GameState): GameState {
+  if (!state.season || state.storyMode) return state;
+
+  let working = state;
+  let season = working.season!;
+  const currentRound = season.currentRound;
+  let events: FaDramaShockEvent[] =
+    season.faDramaShockHints && season.faDramaShockHints.length > 0
+      ? season.faDramaShockHints.map((e) => ({ ...e }))
+      : ensureFaDramaShockSchedule(working);
+
+  if (events.length === 0) return state;
+
+  let stateMutated = !season.faDramaShockHints || season.faDramaShockHints.length === 0;
+  const addedNewsCues: RecentMarketNewsCue[] = [];
+  const nextDramaById: Record<string, FaDramaShockActiveMeta> = {
+    ...season.alwaysFaMarket?.dramaShockById,
+  };
+  let dramaMetaChanged = false;
+
+  for (let i = 0; i < events.length; i += 1) {
+    const ev = events[i];
+
+    // 1) Pre-announcement rumor window (2~3R prior)
+    if (
+      ev.status === 'scheduled' &&
+      currentRound >= ev.rumorRound &&
+      currentRound < ev.releaseRound
+    ) {
+      events[i] = { ...ev, status: 'rumored' };
+      stateMutated = true;
+      continue;
+    }
+
+    // 2) Actual mutual contract termination -> atomic move to FA pool
+    if (
+      (ev.status === 'scheduled' || ev.status === 'rumored') &&
+      currentRound >= ev.releaseRound
+    ) {
+      const rel = releaseAiClubPlayerToFreeAgent(working, {
+        playerId: ev.playerId,
+        originClubId: ev.originClubId,
+        markRecentlyReleased: false,
+      });
+      if (rel.releasedPlayer && rel.state.season) {
+        working = rel.state;
+        season = working.season!;
+        events[i] = { ...ev, status: 'released' };
+        nextDramaById[ev.playerId] = {
+          eventId: ev.id,
+          originClubId: ev.originClubId,
+          originClubName: ev.originClubName,
+          signingBonusM: ev.signingBonusM,
+          enteredRound: currentRound,
+          expiresRound: ev.expiresRound,
+          reason: ev.reason,
+        };
+        dramaMetaChanged = true;
+        stateMutated = true;
+        addedNewsCues.push({
+          id: `fa-drama-rel-${ev.id}`,
+          kind: 'fa_drama_released',
+          round: currentRound,
+          playerId: ev.playerId,
+          playerName: ev.playerName,
+          position: ev.position,
+          ovr: ev.ovr,
+          clubName: ev.originClubName,
+          feeM: ev.signingBonusM,
+          reason: ev.reason,
+        });
+      }
+      continue;
+    }
+
+    // 3) Natural expiry after 4~5 rounds -> another big club signs him away cleanly
+    if (ev.status === 'released' && currentRound >= ev.expiresRound) {
+      const inFa = (season.freeAgentPool ?? []).find((p) => p.id === ev.playerId);
+      if (inFa) {
+        const clubs = collectDramaEligibleClubs(season)
+          .filter((c) => c.club.id !== ev.originClubId && c.clubAvg >= 80)
+          .sort((a, b) => b.clubAvg - a.clubAvg);
+        const fallbackClubs = collectDramaEligibleClubs(season).filter(
+          (c) => c.club.id !== ev.originClubId,
+        );
+        const pool = clubs.length > 0 ? clubs : fallbackClubs;
+        const rng = createDramaRng(`fa-expire-${ev.id}-${currentRound}`);
+        const buyer = pool[Math.floor(rng() * Math.min(pool.length, 10))];
+        if (buyer) {
+          working = signFreeAgentToAiClub(working, {
+            targetClub: buyer.club,
+            targetLeagueId: buyer.leagueId,
+            player: inFa,
+          });
+          season = working.season!;
+          events[i] = {
+            ...ev,
+            status: 'signed_by_other',
+            signedByClubName: buyer.club.name,
+          };
+          delete nextDramaById[ev.playerId];
+          dramaMetaChanged = true;
+          stateMutated = true;
+        }
+      } else {
+        delete nextDramaById[ev.playerId];
+        dramaMetaChanged = true;
+        events[i] = { ...ev, status: 'signed_by_other' };
+        stateMutated = true;
+      }
+    }
+  }
+
+  if (!stateMutated && !dramaMetaChanged) return state;
+
+  const prevMarket = season.alwaysFaMarket;
+  const nextSigningBonusById: Record<string, number> = {
+    ...prevMarket?.signingBonusById,
+  };
+  for (const [pid, meta] of Object.entries(nextDramaById)) {
+    nextSigningBonusById[pid] = meta.signingBonusM;
+  }
+
+  const nextMarket: AlwaysFaMarketState | undefined = prevMarket
+    ? {
+        ...prevMarket,
+        signingBonusById: nextSigningBonusById,
+        dramaShockById: nextDramaById,
+      }
+    : undefined;
+
+  const prevCues = season.recentMarketNewsCues ?? [];
+  const mergedCues =
+    addedNewsCues.length > 0
+      ? [
+          ...addedNewsCues.filter((c) => !prevCues.some((p) => p.id === c.id)),
+          ...prevCues,
+        ].slice(0, 12)
+      : prevCues;
+
+  const updatedState: GameState = {
+    ...working,
+    season: {
+      ...season,
+      faDramaShockHints: events,
+      ...(nextMarket ? { alwaysFaMarket: nextMarket } : {}),
+      recentMarketNewsCues: mergedCues,
+    },
+  };
+
+  return dramaMetaChanged ? syncOrRotateAlwaysFaMarket(updatedState) : updatedState;
 }

@@ -83,7 +83,10 @@ import {
   removePlayerFromSquadById,
   validateSquad16Integrity,
 } from '../engine/offseasonEngine';
-import { syncOrRotateAlwaysFaMarket } from '../engine/alwaysFaMarketEngine';
+import {
+  ensureFaDramaShockSchedule,
+  syncOrRotateAlwaysFaMarket,
+} from '../engine/alwaysFaMarketEngine';
 import {
   buildYouthAcademyCandidatesFromPool,
   evaluateOffseasonAcademyGrowthAndRefill,
@@ -113,6 +116,8 @@ import {
   executeUserSellToAiClub,
   executeUserSignFromFreeAgentPool,
   normalizeAllBig5ClubsTo16,
+  OFFSEASON_MIN_SQUAD_SIZE,
+  recordAcquiredInCurrentWindow,
   returnAllLoanedPlayersToOriginClubs,
   trimAiClubSurplusTo16,
 } from '../engine/rosterIntegrity';
@@ -834,6 +839,7 @@ export function handleEnterDynastyOffseason(
     leagueId: season.leagueId,
     userClubName: state.userClub.name,
     targetSeasonNumber,
+    managerTraitId: state.manager.traitId,
     excludeIds: academyExcludeIds,
     rng,
   });
@@ -987,6 +993,7 @@ export function handleEnterDynastyOffseason(
       academyGrowthEvents: nextAcademyGrowthEvents,
       budgetState: nextBudget,
       playerConditions: {},
+      acquiredInCurrentWindowIds: [],
     },
     dynasty: {
       ...baseDynasty,
@@ -2219,10 +2226,13 @@ export function handleOffseasonSignBosman(
     ...state,
     starters: nextStarters,
     bench: nextBench,
-    season: {
-      ...state.season,
-      budgetState: deductTransferCash(state.season.budgetState, target.signingBonusM),
-    },
+    season: recordAcquiredInCurrentWindow(
+      {
+        ...state.season,
+        budgetState: deductTransferCash(state.season.budgetState, target.signingBonusM),
+      },
+      target.player.id,
+    ),
     dynasty: {
       ...state.dynasty,
       formerUserPlayers: nextFormer,
@@ -2371,14 +2381,17 @@ export function handleOffseasonTriggerBuyout(
   const ownedIds = new Set(
     [...nextStarters, ...nextBench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  const nextSeason = removePlayerFromSellingAiClub({
-    season: {
-      ...state.season,
-      budgetState: deductTransferCash(state.season.budgetState, target.buyoutFeeM),
-    },
-    playerId: target.player.id,
-    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-  });
+  const nextSeason = recordAcquiredInCurrentWindow(
+    removePlayerFromSellingAiClub({
+      season: {
+        ...state.season,
+        budgetState: deductTransferCash(state.season.budgetState, target.buyoutFeeM),
+      },
+      playerId: target.player.id,
+      excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+    }),
+    target.player.id,
+  );
 
   const nextBuyouts = buyoutList.map((b) =>
     b.id === buyoutTargetId ? { ...b, status: 'signed' as const } : b,
@@ -2467,13 +2480,16 @@ export function handleOffseasonResolveHijack(
       ...state.season,
       budgetState: deductTransferCash(state.season.budgetState, totalCost),
     };
-    const nextSeason = hijack.isBosmanAuction
-      ? baseSeasonWithBudget
-      : removePlayerFromSellingAiClub({
-          season: baseSeasonWithBudget,
-          playerId: hijack.targetPlayer.id,
-          excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
-        });
+    const nextSeason = recordAcquiredInCurrentWindow(
+      hijack.isBosmanAuction
+        ? baseSeasonWithBudget
+        : removePlayerFromSellingAiClub({
+            season: baseSeasonWithBudget,
+            playerId: hijack.targetPlayer.id,
+            excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+          }),
+      hijack.targetPlayer.id,
+    );
 
     const nextBosman = (off.bosmanPool ?? []).map((b) =>
       (hijack.bosmanTargetId && b.id === hijack.bosmanTargetId) ||
@@ -2626,11 +2642,13 @@ export function handleOffseasonEmergencyFill(
     ...state,
     starters: nextStarters,
     bench: nextBench,
+    season: recordAcquiredInCurrentWindow(state.season, backup.id),
     dynasty: {
       ...state.dynasty,
       offseason: {
         ...off,
         emergencyFillCount: off.emergencyFillCount + 1,
+        summerSignedPlayerIds: [...off.summerSignedPlayerIds, backup.id],
         summerLastMessage: `긴급 충원 완료: ${backup.name} (${backup.position} · OVR ${backup.ovr}) 무료 합류`,
       },
     },
@@ -2702,7 +2720,22 @@ export function handleOffseasonDirectCashSell(
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
   const off = state.dynasty.offseason;
-  const res = executeUserSellToAiClub(state, params);
+  if (off.summerSignedPlayerIds.includes(params.playerId)) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: '이번 시장에서 영입한 선수는 당해 이적시장에서 현금 재매각할 수 없습니다.',
+        },
+      },
+    };
+  }
+  const res = executeUserSellToAiClub(state, {
+    ...params,
+    minSquadSize: OFFSEASON_MIN_SQUAD_SIZE,
+  });
   if (!res.soldPlayer) {
     return {
       ...state,
@@ -2739,7 +2772,9 @@ export function handleOffseasonReleaseToFa(
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
   const off = state.dynasty.offseason;
-  const res = executeUserReleaseToFa(state, playerId);
+  const res = executeUserReleaseToFa(state, playerId, {
+    minSquadSize: OFFSEASON_MIN_SQUAD_SIZE,
+  });
   if (!res.releasedPlayer) {
     return {
       ...state,
@@ -2827,20 +2862,34 @@ export function handleStartNextDynastySeason(
   const integrity = validateSquad16Integrity(state.starters, state.bench);
   if (!integrity.valid) return state;
 
-  // Auto-optimize starters/bench order cleanly so no null gaps remain in starters[0..10]
+  // Preserve custom user lineup arranged in the offseason [스쿼드 · 전술] tab when all 11 starters + 5 bench are filled;
+  // only auto-optimize if null gaps remain in starters/bench.
   const all16 = [...state.starters, ...state.bench].filter((p): p is Player => p !== null);
-  const optimizedLineup = optimizeBestLineup(
-    all16.slice(0, 11),
-    all16.slice(11, 16),
-    state.formation,
-    state.defaultTactic,
-    state.manager.traitId,
-  );
-  const nextStarters: (Player | null)[] = optimizedLineup.starters;
-  const nextBench: (Player | null)[] = Array.from(
-    { length: 5 },
-    (_, i) => optimizedLineup.bench[i] ?? null,
-  );
+  const hasCompleteCustomLineup =
+    state.starters.length === 11 &&
+    state.starters.every((p) => p !== null) &&
+    state.bench.length === 5 &&
+    state.bench.every((p) => p !== null);
+
+  let nextStarters: (Player | null)[];
+  let nextBench: (Player | null)[];
+  if (hasCompleteCustomLineup) {
+    nextStarters = [...state.starters];
+    nextBench = [...state.bench];
+  } else {
+    const optimizedLineup = optimizeBestLineup(
+      all16.slice(0, 11),
+      all16.slice(11, 16),
+      state.formation,
+      state.defaultTactic,
+      state.manager.traitId,
+    );
+    nextStarters = optimizedLineup.starters;
+    nextBench = Array.from(
+      { length: 5 },
+      (_, i) => optimizedLineup.bench[i] ?? null,
+    );
+  }
 
   // Clean Season 2/3 budget: FFP penalties RESET (ffpTier = 0), carry over remaining transferCashM
   const carryCashM = Math.max(0, prevSeason.budgetState?.transferCashM ?? 0);
@@ -3120,6 +3169,10 @@ export function handleStartNextDynastySeason(
     pendingMidSeasonReview: false,
     midSeasonReviewShown: false,
     recentMarketNewsCues: [],
+    acquiredInCurrentWindowIds: [],
+    faDramaShockHints: [],
+    youthMatchGrowthEvents: [],
+    youthMatchUpdatedById: undefined,
   };
 
   const nextSeasonState: GameState = {
@@ -3137,7 +3190,17 @@ export function handleStartNextDynastySeason(
     },
   };
 
-  return syncOrRotateAlwaysFaMarket(nextSeasonState, { forceRotate: true, rng });
+  const synced = syncOrRotateAlwaysFaMarket(nextSeasonState, { forceRotate: true, rng });
+  const dramaHints = ensureFaDramaShockSchedule(synced);
+  return synced.season
+    ? {
+        ...synced,
+        season: {
+          ...synced.season,
+          faDramaShockHints: dramaHints,
+        },
+      }
+    : synced;
 }
 
 /**

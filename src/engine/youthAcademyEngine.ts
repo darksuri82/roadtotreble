@@ -1,12 +1,20 @@
-import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
+import { evaluateManagerPlayerSynergy, MANAGER_TRAITS } from '../data/managerTraits';
 import type { YouthAcademyCandidate, YouthProspectTier } from '../types/dynasty';
 import type {
   AcademyGrowthEvent,
   GameState,
   ManagerTraitId,
+  YouthMatchGrowthEvent,
 } from '../types/game';
 import type { LeagueId } from '../types/league';
-import type { Player, PlaystyleId, Position, SubPosition } from '../types/player';
+import type {
+  Player,
+  PlayerAttributes,
+  PlaystyleId,
+  Position,
+  SubPosition,
+} from '../types/player';
+import { round1 } from '../utils/numberFormat';
 import { getPlayerAttributes } from './attributeEngine';
 import { applyOffseasonDeltaToPlayer, getPlayerAge } from './dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
@@ -28,6 +36,19 @@ export const ACADEMY_MAX_OPENING_OVR = 75;
 /** Homegrown Youth Perk #2: +30% training & potential cultivation speed */
 export const HOMEGROWN_TRAINING_SPEED_MULT = 1.3;
 
+/** v12.5.0: High probability (~70%) that newly generated academy youth match current manager's philosophy */
+export const ACADEMY_MANAGER_FIT_PROB = 0.7;
+
+/** v12.5.0: High probability (~75%) that newly generated academy youth hold 1~2 natural secondary positions */
+export const ACADEMY_MULTI_POS_PROB = 0.75;
+
+/** v12.5.0: Real-time in-season match experience growth constants (independent of Awakening) */
+export const YOUTH_MATCH_EXP_THRESHOLD = 4.0;
+export const YOUTH_MATCH_EXP_STARTER = 1.0;
+export const YOUTH_MATCH_EXP_SUB = 0.6;
+export const YOUTH_MATCH_EXP_PERF_BONUS = 0.4;
+export const YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN = 5;
+
 /** Midseason (19R/17R) residual academy breakthrough chance (9% — within 8~10%) */
 export const ACADEMY_MIDSEASON_BREAKTHROUGH_PROB = 0.09;
 
@@ -38,6 +59,20 @@ export function isHomegrownYouthPlayer(
   player: Pick<Player, 'isHomegrownYouth' | 'isYouthAcademy'> | null | undefined,
 ): boolean {
   return Boolean(player && (player.isHomegrownYouth || player.isYouthAcademy));
+}
+
+/**
+ * Formats a youth player's primary + natural secondary positions cleanly (e.g., "LW · ST · RW").
+ */
+export function formatYouthAllPositions(
+  player: Pick<Player, 'position' | 'mainPositions' | 'secondaryPositions'>,
+): string {
+  const ordered: SubPosition[] = [];
+  for (const pos of [...(player.mainPositions ?? []), ...(player.secondaryPositions ?? [])]) {
+    if (!ordered.includes(pos)) ordered.push(pos);
+  }
+  if (ordered.length === 0) return player.position;
+  return ordered.join(' · ');
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -147,11 +182,22 @@ const SUBPOS_BY_POS: Record<Position, SubPosition[]> = {
   FW: ['ST', 'LW', 'RW'],
 };
 
-const WIDE_SECONDARY: Partial<Record<SubPosition, SubPosition>> = {
-  LWB: 'LB',
-  RWB: 'RB',
-  LM: 'LW',
-  RM: 'RW',
+/** Natural football-realistic secondary position pools per primary sub-position */
+const NATURAL_SECONDARY_POOLS: Record<SubPosition, readonly SubPosition[]> = {
+  GK: [],
+  ST: ['LW', 'RW', 'CAM'],
+  LW: ['ST', 'RW', 'LM', 'CAM'],
+  RW: ['LW', 'ST', 'RM', 'CAM'],
+  CAM: ['CM', 'LW', 'RW', 'ST'],
+  CM: ['CDM', 'CAM', 'LM', 'RM'],
+  CDM: ['CM', 'CB'],
+  LM: ['LW', 'CM', 'LWB'],
+  RM: ['RW', 'CM', 'RWB'],
+  CB: ['RB', 'LB', 'CDM'],
+  LB: ['RB', 'LWB', 'CB'],
+  RB: ['LB', 'RWB', 'CB'],
+  LWB: ['LB', 'LM', 'RWB'],
+  RWB: ['RB', 'RM', 'LWB'],
 };
 
 const PLAYSTYLES_BY_POS: Record<Position, PlaystyleId[]> = {
@@ -182,6 +228,60 @@ const INITIAL_SCOUT_LINES: Record<Position, readonly string[]> = {
     'U-19 골키퍼 원석 · 안정적인 캐칭과 후방 롱킥이 장점',
   ],
 };
+
+function getMatchingPlaystylesForPosition(
+  position: Position,
+  managerTraitId: ManagerTraitId | null | undefined,
+): PlaystyleId[] {
+  if (!managerTraitId) return [];
+  const trait = MANAGER_TRAITS[managerTraitId];
+  if (!trait || trait.synergyPlaystyles.length === 0) return [];
+  const posStyles = PLAYSTYLES_BY_POS[position];
+  return posStyles.filter((ps) => trait.synergyPlaystyles.includes(ps));
+}
+
+function canPositionMatchManagerTrait(
+  position: Position,
+  managerTraitId: ManagerTraitId | null | undefined,
+): boolean {
+  if (!managerTraitId) return false;
+  if (managerTraitId === 'total_football') return position !== 'GK';
+  if (managerTraitId === 'super_sub') return true;
+  if (managerTraitId === 'galactico_manager') return false;
+  return getMatchingPlaystylesForPosition(position, managerTraitId).length > 0;
+}
+
+function pickNaturalSecondaryPositions(params: {
+  mainSub: SubPosition;
+  forceMultiPos: boolean;
+  requireTwoSecondaries: boolean;
+  rng: () => number;
+}): SubPosition[] {
+  const { mainSub, forceMultiPos, requireTwoSecondaries, rng } = params;
+  const pool = NATURAL_SECONDARY_POOLS[mainSub] ?? [];
+  if (pool.length === 0) return [];
+
+  const grantMulti = requireTwoSecondaries || forceMultiPos || rng() < ACADEMY_MULTI_POS_PROB;
+  if (!grantMulti) return [];
+
+  const desiredCount = requireTwoSecondaries
+    ? Math.min(2, pool.length)
+    : pool.length >= 2 && rng() < 0.55
+      ? 2
+      : 1;
+
+  // Pick distinct natural secondary positions deterministically with rng
+  const candidates = [...pool];
+  const chosen: SubPosition[] = [];
+  while (chosen.length < desiredCount && candidates.length > 0) {
+    const idx = Math.floor(rng() * candidates.length);
+    const [picked] = candidates.splice(idx, 1);
+    if (picked && picked !== mainSub && !chosen.includes(picked)) {
+      chosen.push(picked);
+    }
+  }
+  return chosen;
+}
 
 function buildMidseasonReportLine(
   pos: Position,
@@ -237,6 +337,9 @@ function buildOffseasonReportLine(
 
 /**
  * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 70~75).
+ * When `managerTraitId` is passed, aligns playstyle / versatility / stamina with the manager's
+ * philosophy at ~70% probability (or 100% when `forceManagerFit` is true).
+ * Natural multi-position (1~2 secondary positions) probability is ~75% (or 100% when `forceMultiPos` is true).
  */
 export function generateHomegrownYouthPlayer(params: {
   leagueId: LeagueId;
@@ -244,6 +347,9 @@ export function generateHomegrownYouthPlayer(params: {
   position: Position;
   seasonNumber: number;
   slotIndex: number;
+  managerTraitId?: ManagerTraitId | null;
+  forceManagerFit?: boolean;
+  forceMultiPos?: boolean;
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
   rng?: () => number;
@@ -254,6 +360,9 @@ export function generateHomegrownYouthPlayer(params: {
     position,
     seasonNumber,
     slotIndex,
+    managerTraitId = null,
+    forceManagerFit = false,
+    forceMultiPos = false,
     excludeIds,
     existingNames,
     rng = Math.random,
@@ -276,15 +385,31 @@ export function generateHomegrownYouthPlayer(params: {
     94,
   );
 
+  const canFitManager = canPositionMatchManagerTrait(position, managerTraitId);
+  const wantManagerFit =
+    canFitManager && (forceManagerFit || rng() < ACADEMY_MANAGER_FIT_PROB);
+
   const subChoices = SUBPOS_BY_POS[position];
   const mainSub = subChoices[Math.floor(rng() * subChoices.length)];
-  const wideSec = WIDE_SECONDARY[mainSub];
-  const secondary: SubPosition[] = wideSec
-    ? [wideSec]
-    : subChoices.filter((s) => s !== mainSub).slice(0, 1);
+  const secondary = pickNaturalSecondaryPositions({
+    mainSub,
+    forceMultiPos,
+    requireTwoSecondaries:
+      wantManagerFit && managerTraitId === 'total_football' && position !== 'GK',
+    rng,
+  });
 
   const posStyles = PLAYSTYLES_BY_POS[position];
-  const primaryStyle = posStyles[Math.floor(rng() * posStyles.length)];
+  const matchingStyles = getMatchingPlaystylesForPosition(position, managerTraitId);
+  const primaryStyle =
+    wantManagerFit && matchingStyles.length > 0
+      ? matchingStyles[Math.floor(rng() * matchingStyles.length)]
+      : posStyles[Math.floor(rng() * posStyles.length)];
+
+  let stamina = clamp(75 + Math.floor(rng() * 12), 74, 88);
+  if (wantManagerFit && managerTraitId === 'super_sub' && matchingStyles.length === 0) {
+    stamina = clamp(86 + Math.floor(rng() * 3), 86, 89);
+  }
 
   let id = `hg-youth-s${seasonNumber}-${slotIndex}-${Math.floor(rng() * 1e6)}`;
   let salt = 0;
@@ -310,6 +435,8 @@ export function generateHomegrownYouthPlayer(params: {
     academyInitialOvr: ovr,
     academyJoinedSeason: seasonNumber,
     academyReportLine: reportLine,
+    youthMatchExp: 0,
+    youthInSeasonOvrGain: 0,
     nationality: locale.nationality,
     nationalityCode: locale.code,
     leagueId,
@@ -334,7 +461,7 @@ export function generateHomegrownYouthPlayer(params: {
         : position === 'MF'
           ? ovr - 3
           : Math.max(42, ovr - 20),
-    stamina: clamp(75 + Math.floor(rng() * 12), 74, 88),
+    stamina,
     playstyles: [primaryStyle],
     scoutNote: `${userClubName} 성골 유스 (${age}세 · 잠재력 ~${potentialCap})`,
     isLegend: false,
@@ -349,12 +476,15 @@ export function generateHomegrownYouthPlayer(params: {
 
 /**
  * Generates the initial 3 Homegrown Youth Academy players for Season 1 opening.
- * Guarantees balanced FW / MF / DF position diversity (zero duplicate position lines).
+ * Guarantees balanced FW / MF / DF position diversity (zero duplicate position lines),
+ * at least 2 multi-position prospects, and (when `managerTraitId` is supplied and matchable)
+ * at least 1~2 prospects guaranteed to match the manager's philosophy!
  */
 export function generateOpeningAcademyYouth(params: {
   leagueId: LeagueId;
   userClubName: string;
   seasonNumber?: number;
+  managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
   rng?: () => number;
 }): Player[] {
@@ -362,6 +492,7 @@ export function generateOpeningAcademyYouth(params: {
     leagueId,
     userClubName,
     seasonNumber = 1,
+    managerTraitId = null,
     excludeIds,
     rng = Math.random,
   } = params;
@@ -375,6 +506,32 @@ export function generateOpeningAcademyYouth(params: {
     positions[j] = tmp;
   }
 
+  // Guarantee at least 2 of 3 opening youth have natural multi-positions
+  const multiIndices = new Set<number>([0, 1, 2]);
+  const nonForcedMultiIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  multiIndices.delete(nonForcedMultiIdx);
+
+  // Guarantee at least 1~2 opening youth match the active manager's philosophy (when matchable)
+  const matchableIndices = positions
+    .map((pos, idx) => ({ pos, idx }))
+    .filter(({ pos }) => canPositionMatchManagerTrait(pos, managerTraitId))
+    .map(({ idx }) => idx);
+  const forcedFitIndices = new Set<number>();
+  if (matchableIndices.length > 0) {
+    const shuffledMatchable = [...matchableIndices];
+    for (let i = shuffledMatchable.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledMatchable[i], shuffledMatchable[j]] = [
+        shuffledMatchable[j],
+        shuffledMatchable[i],
+      ];
+    }
+    const minGuaranteedFit = Math.min(2, shuffledMatchable.length);
+    for (let k = 0; k < minGuaranteedFit; k += 1) {
+      forcedFitIndices.add(shuffledMatchable[k]);
+    }
+  }
+
   const usedIds = new Set<string>(excludeIds ?? []);
   const usedNames = new Set<string>();
   const created: Player[] = [];
@@ -386,6 +543,9 @@ export function generateOpeningAcademyYouth(params: {
       position: positions[i],
       seasonNumber,
       slotIndex: i,
+      managerTraitId,
+      forceManagerFit: forcedFitIndices.has(i),
+      forceMultiPos: multiIndices.has(i),
       excludeIds: usedIds,
       existingNames: usedNames,
       rng,
@@ -407,6 +567,7 @@ export function refillAcademyYouthToThree(params: {
   leagueId: LeagueId;
   userClubName: string;
   seasonNumber: number;
+  managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
   rng?: () => number;
 }): { academyYouth: Player[]; newRecruits: Player[] } {
@@ -415,6 +576,7 @@ export function refillAcademyYouthToThree(params: {
     leagueId,
     userClubName,
     seasonNumber,
+    managerTraitId = null,
     excludeIds,
     rng = Math.random,
   } = params;
@@ -453,6 +615,7 @@ export function refillAcademyYouthToThree(params: {
       position: chosenPos,
       seasonNumber,
       slotIndex: kept.length + i,
+      managerTraitId,
       excludeIds: usedIds,
       existingNames: usedNames,
       rng,
@@ -466,6 +629,169 @@ export function refillAcademyYouthToThree(params: {
   return {
     academyYouth: [...kept, ...newRecruits],
     newRecruits,
+  };
+}
+
+/**
+ * Applies a single guaranteed in-season real-match OVR +1 step-up with position-core sub-stat
+ * boosts (+1..+2) for a 1st-team homegrown youth player.
+ */
+function applyYouthMatchOvrStepUp(player: Player): Player {
+  const nextOvr = clamp(player.ovr + 1, 58, 94);
+  const actualDelta = nextOvr - player.ovr;
+  if (actualDelta <= 0) return player;
+
+  const baseAttrs = getPlayerAttributes(player);
+  const bump = (v: number, inc: number) => clamp(v + inc, 40, 99);
+  const isFw = player.position === 'FW';
+  const isMf = player.position === 'MF';
+  const isDf = player.position === 'DF';
+  const isGk = player.position === 'GK';
+
+  const nextAttrs: PlayerAttributes = {
+    sho: bump(baseAttrs.sho, isFw ? 2 : isMf ? 1 : 0),
+    pas: bump(baseAttrs.pas, isMf ? 2 : 1),
+    cro: bump(baseAttrs.cro, isMf || isFw ? 1 : 0),
+    dri: bump(baseAttrs.dri, isFw || isMf ? 2 : 1),
+    aer: bump(baseAttrs.aer, isDf || isFw ? 1 : 0),
+    def: bump(baseAttrs.def, isDf ? 2 : isMf ? 1 : 0),
+    phy: bump(baseAttrs.phy, 1),
+    ...(baseAttrs.gk
+      ? {
+          gk: {
+            div: bump(baseAttrs.gk.div, isGk ? 2 : 1),
+            han: bump(baseAttrs.gk.han, isGk ? 1 : 0),
+            ref: bump(baseAttrs.gk.ref, isGk ? 2 : 1),
+            kic: bump(baseAttrs.gk.kic, 1),
+            pos: bump(baseAttrs.gk.pos, isGk ? 1 : 0),
+          },
+        }
+      : {}),
+  };
+
+  return {
+    ...player,
+    ovr: nextOvr,
+    att: clamp(player.att + (isFw ? 2 : isMf ? 1 : 0), 30, 97),
+    mid: clamp(player.mid + (isMf ? 2 : 1), 35, 97),
+    def: clamp(player.def + (isDf || isGk ? 2 : isMf ? 1 : 0), 30, 97),
+    stamina: clamp(player.stamina + 1, 55, 99),
+    attrs: nextAttrs,
+  };
+}
+
+/**
+ * Evaluates real-time in-season match experience growth for 1st-team homegrown youth players
+ * (independent of Permanent Awakening):
+ * - Starter appearance: +1.0 exp
+ * - Substitute appearance: +0.6 exp
+ * - High rating (7.2+) or Goal/Assist recorded: +0.4 bonus exp
+ * - Every 4.0 accumulated exp -> immediate guaranteed OVR +1 & core sub-stats (+1..+2),
+ *   capped at +5 OVR per season and the player's potential ceiling.
+ */
+export function evaluateHomegrownYouthMatchExp(params: {
+  starters: readonly (Player | null)[];
+  bench: readonly (Player | null)[];
+  starterIds: ReadonlySet<string>;
+  minutesByPlayerId: Record<string, number>;
+  ratingsByPlayerId: Record<string, number>;
+  goalsByPlayerId: Record<string, number>;
+  assistsByPlayerId: Record<string, number>;
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+}): {
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  updatedPlayersById: Record<string, Player>;
+  growthEvents: YouthMatchGrowthEvent[];
+  changed: boolean;
+} {
+  const {
+    starters,
+    bench,
+    starterIds,
+    minutesByPlayerId,
+    ratingsByPlayerId,
+    goalsByPlayerId,
+    assistsByPlayerId,
+    round,
+    competition,
+  } = params;
+
+  const updatedPlayersById: Record<string, Player> = {};
+  const growthEvents: YouthMatchGrowthEvent[] = [];
+  let changed = false;
+
+  const processPlayer = (player: Player | null): Player | null => {
+    if (!player || !isHomegrownYouthPlayer(player)) return player;
+    const mins = minutesByPlayerId[player.id] ?? 0;
+    if (mins <= 0) return player;
+
+    const isStarter = starterIds.has(player.id);
+    const baseExp = isStarter ? YOUTH_MATCH_EXP_STARTER : YOUTH_MATCH_EXP_SUB;
+    const matchRating = ratingsByPlayerId[player.id] ?? 0;
+    const ga = (goalsByPlayerId[player.id] ?? 0) + (assistsByPlayerId[player.id] ?? 0);
+    const perfBonus = matchRating >= 7.2 || ga >= 1 ? YOUTH_MATCH_EXP_PERF_BONUS : 0;
+
+    let exp = round1((player.youthMatchExp ?? 0) + baseExp + perfBonus);
+    let seasonGain = player.youthInSeasonOvrGain ?? 0;
+    const ceiling = clamp(Math.max(player.potentialCap ?? 89, 86), 86, 94);
+
+    let nextPlayer: Player = player;
+    const oldOvr = player.ovr;
+
+    while (
+      exp >= YOUTH_MATCH_EXP_THRESHOLD &&
+      seasonGain < YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN &&
+      nextPlayer.ovr < ceiling
+    ) {
+      exp = round1(exp - YOUTH_MATCH_EXP_THRESHOLD);
+      seasonGain += 1;
+      nextPlayer = applyYouthMatchOvrStepUp(nextPlayer);
+    }
+
+    // Clamp excess exp when season cap or OVR ceiling is reached
+    if (seasonGain >= YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN || nextPlayer.ovr >= ceiling) {
+      exp = Math.min(exp, YOUTH_MATCH_EXP_THRESHOLD - 0.1);
+    }
+
+    nextPlayer = {
+      ...nextPlayer,
+      youthMatchExp: exp,
+      youthInSeasonOvrGain: seasonGain,
+    };
+
+    changed = true;
+    updatedPlayersById[nextPlayer.id] = nextPlayer;
+
+    if (nextPlayer.ovr > oldOvr) {
+      const ovrDelta = nextPlayer.ovr - oldOvr;
+      growthEvents.push({
+        id: `ymg-${competition}-r${round}-${nextPlayer.id}-${nextPlayer.ovr}`,
+        playerId: nextPlayer.id,
+        playerName: nextPlayer.name,
+        position: nextPlayer.position,
+        round,
+        competition,
+        oldOvr,
+        newOvr: nextPlayer.ovr,
+        ovrDelta,
+        headline: `🌱 성골 유스 ${nextPlayer.name}, 실전 경험을 쌓으며 기량 급성장 (OVR ${oldOvr} → ${nextPlayer.ovr})`,
+      });
+    }
+
+    return nextPlayer;
+  };
+
+  const nextStarters = starters.map(processPlayer);
+  const nextBench = bench.map(processPlayer);
+
+  return {
+    starters: changed ? nextStarters : [...starters],
+    bench: changed ? nextBench : [...bench],
+    updatedPlayersById,
+    growthEvents,
+    changed,
   };
 }
 
@@ -560,6 +886,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
   leagueId: LeagueId;
   userClubName: string;
   targetSeasonNumber: 2 | 3;
+  managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
   rng?: () => number;
 }): {
@@ -572,6 +899,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     leagueId,
     userClubName,
     targetSeasonNumber,
+    managerTraitId = null,
     excludeIds,
     rng = Math.random,
   } = params;
@@ -639,6 +967,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     leagueId,
     userClubName,
     seasonNumber: targetSeasonNumber,
+    managerTraitId,
     excludeIds,
     rng,
   });

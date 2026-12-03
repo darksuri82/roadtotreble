@@ -1471,6 +1471,7 @@ export function SeasonDashboard() {
               <MatchReportPanel
                 match={displayLastMatch}
                 clubsById={clubsById}
+                youthGrowthEvents={season.youthMatchGrowthEvents}
                 onSelectPlayer={(playerId) => setInspectedPlayer({ playerId })}
                 onOpenDetail={(m) => setInspectedMatch(m)}
               />

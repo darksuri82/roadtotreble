@@ -665,11 +665,17 @@ export const PitchBoard = memo(function PitchBoard({
                 const ny = dx / len;
                 const spacing =
                   segments.length >= 4
-                    ? 0.95
+                    ? 0.8
                     : segments.length === 3
-                      ? 1.1
-                      : 1.25;
+                      ? 1.0
+                      : 1.12;
                 const centerOffset = ((segments.length - 1) * spacing) / 2;
+                const baseWidth =
+                  segments.length >= 4
+                    ? 0.6
+                    : segments.length === 3
+                      ? 0.7
+                      : 0.82;
 
                 return segments.map((seg, segIdx) => {
                   const offset = segIdx * spacing - centerOffset;
@@ -691,8 +697,8 @@ export const PitchBoard = memo(function PitchBoard({
                           x2={x2}
                           y2={y2}
                           stroke={addedColor}
-                          strokeOpacity={0.35}
-                          strokeWidth={2.05}
+                          strokeOpacity={0.22}
+                          strokeWidth={baseWidth + 0.34}
                           strokeLinecap="round"
                         />
                         <line
@@ -701,8 +707,8 @@ export const PitchBoard = memo(function PitchBoard({
                           x2={x2}
                           y2={y2}
                           stroke={addedColor}
-                          strokeOpacity={1}
-                          strokeWidth={1.18}
+                          strokeOpacity={0.96}
+                          strokeWidth={baseWidth + 0.08}
                           strokeLinecap="round"
                         />
                       </g>
@@ -718,9 +724,9 @@ export const PitchBoard = memo(function PitchBoard({
                         x2={x2}
                         y2={y2}
                         stroke="#fb7185"
-                        strokeOpacity={0.92}
-                        strokeWidth={0.95}
-                        strokeDasharray="2.3 1.8"
+                        strokeOpacity={0.86}
+                        strokeWidth={baseWidth * 0.92}
+                        strokeDasharray="2.0 2.1"
                         strokeLinecap="round"
                       />
                     );
@@ -734,8 +740,14 @@ export const PitchBoard = memo(function PitchBoard({
                       x2={x2}
                       y2={y2}
                       stroke={LINE_COLORS[seg.lineType]}
-                      strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.96 : 0.34) : 0.72}
-                      strokeWidth={0.72}
+                      strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.96 : 0.36) : 0.84}
+                      strokeWidth={
+                        hasAnyFocus
+                          ? isLinkFocused
+                            ? baseWidth + 0.14
+                            : baseWidth * 0.85
+                          : baseWidth
+                      }
                       strokeLinecap="round"
                     />
                   );

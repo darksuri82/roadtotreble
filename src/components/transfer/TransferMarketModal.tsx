@@ -10,6 +10,7 @@ import {
   Radio,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   X,
@@ -41,6 +42,7 @@ import {
   FLUID_MAX_SQUAD_SIZE,
   FLUID_MIN_SQUAD_SIZE,
   isSoleClubGoalkeeper,
+  OFFSEASON_MIN_SQUAD_SIZE,
   validateMarketCloseGate,
 } from '../../engine/rosterIntegrity';
 import { computePlayerMarketValueM } from '../../engine/transferEngine';
@@ -69,6 +71,7 @@ import {
   StarterCompareStrip,
   StarterHeadToHeadCard,
 } from './MarketSharedWidgets';
+import { MarketSquadTacticsTab } from './MarketSquadTacticsTab';
 import {
   type BudgetPreviewState,
   compareWithUserStarter,
@@ -81,7 +84,7 @@ interface TransferMarketModalProps {
   mode?: 'season' | 'offseason';
 }
 
-type CashMarketTab = 'featured' | 'explore' | 'sell';
+type CashMarketTab = 'featured' | 'explore' | 'sell' | 'squad';
 type FeaturedSubTab = 'all' | 'deal' | 'loan' | 'scout' | 'fa';
 type SellRoleFilter = 'ALL' | 'STARTER' | 'BENCH';
 type LeagueFilter = 'ALL' | LeagueId;
@@ -89,7 +92,7 @@ type PosFilter = 'ALL' | Position;
 type OvrFilter = 'ALL' | '75' | '80' | '84' | '87';
 type BudgetFilter = 'ALL' | 'AFFORDABLE' | '30' | '60';
 
-const TAB_ORDER: readonly CashMarketTab[] = ['featured', 'explore', 'sell'];
+const TAB_ORDER: readonly CashMarketTab[] = ['featured', 'explore', 'sell', 'squad'];
 const PAGE_SIZE = 20;
 
 const LEAGUE_FILTER_LIST: readonly { id: LeagueFilter; label: string }[] = [
@@ -219,9 +222,11 @@ function TransferMarketModalInner({
   const [sellInquiryNonce, setSellInquiryNonce] = useState(0);
   const [mobileSellSheetOpen, setMobileSellSheetOpen] = useState(false);
 
-  // Live HUD budget preview + player detail modal
+  // Live HUD budget preview + player detail modal + winter close confirmation + inline release confirm
   const [budgetPreview, setBudgetPreview] = useState<BudgetPreviewState | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [inlineReleaseConfirmId, setInlineReleaseConfirmId] = useState<string | null>(null);
 
   const season = state.season!;
   const isWinter = mode === 'season';
@@ -595,14 +600,40 @@ function TransferMarketModalInner({
     });
   }, [selectedSellEntry, season, state.storyMode]);
 
+  const effectiveSellMinSquadSize = isWinter
+    ? FLUID_MIN_SQUAD_SIZE
+    : OFFSEASON_MIN_SQUAD_SIZE;
+
+  const acquiredWindowIds = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...(season.acquiredInCurrentWindowIds ?? []),
+          ...(off?.summerSignedPlayerIds ?? []),
+        ]),
+      ),
+    [season.acquiredInCurrentWindowIds, off?.summerSignedPlayerIds],
+  );
+
   const selectedSellGuard = useMemo(() => {
     if (!selectedSellEntry) return null;
     return canReleaseOrSellFromUserSquad(
       state.starters,
       state.bench,
       selectedSellEntry.player.id,
+      {
+        minSquadSize: effectiveSellMinSquadSize,
+        forCashSale: true,
+        acquiredInCurrentWindowIds: acquiredWindowIds,
+      },
     );
-  }, [selectedSellEntry, state.starters, state.bench]);
+  }, [
+    selectedSellEntry,
+    state.starters,
+    state.bench,
+    effectiveSellMinSquadSize,
+    acquiredWindowIds,
+  ]);
 
   const freeAgentPool = season.freeAgentPool ?? [];
   const needsEmergencyFa =
@@ -828,7 +859,7 @@ function TransferMarketModalInner({
     }
   };
 
-  // Swipe & arrow-key navigation across 3 tabs
+  // Swipe & arrow-key navigation across 4 tabs
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: TAB_ORDER,
     activeTab,
@@ -840,6 +871,7 @@ function TransferMarketModalInner({
     enabled:
       !inspectedPlayer &&
       !pendingHijack &&
+      !closeConfirmOpen &&
       !mobileFeaturedSheetOpen &&
       !mobileExploreSheetOpen &&
       !mobileSellSheetOpen,
@@ -847,6 +879,10 @@ function TransferMarketModalInner({
 
   useModalEscape(
     () => {
+      if (closeConfirmOpen) {
+        setCloseConfirmOpen(false);
+        return;
+      }
       if (mobileFeaturedSheetOpen) {
         setMobileFeaturedSheetOpen(false);
         return;
@@ -860,7 +896,7 @@ function TransferMarketModalInner({
         return;
       }
       if (!embedded && gate.canClose && !pendingHijack) {
-        transferCloseWindow();
+        setCloseConfirmOpen(true);
       }
     },
     !inspectedPlayer && !pendingHijack,
@@ -884,6 +920,12 @@ function TransferMarketModalInner({
 
   const handleCloseMarket = () => {
     if (!gate.canClose || pendingHijack) return;
+    setCloseConfirmOpen(true);
+  };
+
+  const handleConfirmCloseMarket = () => {
+    if (!gate.canClose || pendingHijack) return;
+    setCloseConfirmOpen(false);
     transferCloseWindow();
   };
 
@@ -1003,6 +1045,7 @@ function TransferMarketModalInner({
           <MarketPreviewSummaryStrip
             preview={activeExplorePreview}
             managerTraitId={state.manager.traitId}
+            previewActive={customPreviewSlot !== null}
           />
         )}
 
@@ -1012,7 +1055,9 @@ function TransferMarketModalInner({
             <MarketInspectorModeSwitch
               mode={exploreInspectorMode}
               onChange={setExploreInspectorMode}
-              chemDelta={activeExplorePreview.chemDelta}
+              chemDelta={
+                customPreviewSlot !== null ? activeExplorePreview.chemDelta : 0
+              }
             />
           )}
 
@@ -1021,6 +1066,9 @@ function TransferMarketModalInner({
               candidate={row.player}
               formation={state.formation}
               preview={activeExplorePreview}
+              originalStarters={state.starters}
+              originalBench={state.bench}
+              previewActive={customPreviewSlot !== null}
               managerTraitId={state.manager.traitId}
               tactic={activeTactic}
               staffCoachId={staffCoachId}
@@ -1230,13 +1278,16 @@ function TransferMarketModalInner({
         <MarketPreviewSummaryStrip
           preview={activeFeaturedPreview}
           managerTraitId={state.manager.traitId}
+          previewActive={featuredCustomSlot !== null}
         />
 
         <div className="p-3 sm:p-3.5 space-y-2.5">
           <MarketInspectorModeSwitch
             mode={featuredInspectorMode}
             onChange={setFeaturedInspectorMode}
-            chemDelta={activeFeaturedPreview.chemDelta}
+            chemDelta={
+              featuredCustomSlot !== null ? activeFeaturedPreview.chemDelta : 0
+            }
           />
 
           {featuredInspectorMode === 'preview' ? (
@@ -1244,6 +1295,9 @@ function TransferMarketModalInner({
               candidate={player}
               formation={state.formation}
               preview={activeFeaturedPreview}
+              originalStarters={state.starters}
+              originalBench={state.bench}
+              previewActive={featuredCustomSlot !== null}
               managerTraitId={state.manager.traitId}
               tactic={activeTactic}
               staffCoachId={staffCoachId}
@@ -1274,8 +1328,8 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[82dvh] lg:max-h-[86dvh]'
-          : 'modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
+          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[84dvh] lg:max-h-[88dvh]'
+          : 'modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-[96vw] max-w-[1380px] flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
@@ -1312,8 +1366,8 @@ function TransferMarketModalInner({
                     ]
                   : [
                       '여름 오프시즌에는 겨울 프리미엄 없이 정가로 5대 리그 95개 구단 선수를 현금 영입할 수 있습니다.',
-                      `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 시즌 개막 전 16명 · GK 1명 이상을 맞춰야 합니다.`,
-                      '보스만 FA · 강등권 바이아웃 · 방출 FA 풀 · 전 구단 탐색과 선수 현금 매각/방출을 자유롭게 활용하세요.',
+                      `시장 진행 중 스쿼드는 ${OFFSEASON_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 시즌 개막 전 16명 · GK 1명 이상을 맞춰야 합니다.`,
+                      '보스만 FA · 강등권 바이아웃 · 방출 FA 풀 · 전 구단 탐색과 선수 현금 매각/방출 및 스쿼드·전술 정비를 자유롭게 활용하세요.',
                     ]
               }
             />
@@ -1507,12 +1561,12 @@ function TransferMarketModalInner({
         </div>
       )}
 
-      {/* ═══════════ APPLE SEGMENTED CONTROL 3-TAB BAR (shrink-0) ═══════════ */}
+      {/* ═══════════ APPLE SEGMENTED CONTROL 4-TAB BAR (shrink-0) ═══════════ */}
       <div className="shrink-0 border-b border-white/[0.08] bg-[#0c131f] px-3 sm:px-5 py-2">
         <div
           role="tablist"
           aria-label="이적시장 탭"
-          className="grid grid-cols-3 gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-1"
+          className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-1"
         >
           <button
             type="button"
@@ -1522,14 +1576,15 @@ function TransferMarketModalInner({
               setActiveTab('featured');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'featured'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0 text-emerald-400/90" />
-            <span>마켓 특집</span>
+            <Sparkles className="w-3.5 h-3.5 shrink-0 text-emerald-400/90 hidden sm:block" />
+            <span className="sm:hidden">특집</span>
+            <span className="hidden sm:inline">마켓 특집</span>
           </button>
 
           <button
@@ -1540,15 +1595,16 @@ function TransferMarketModalInner({
               setActiveTab('explore');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'explore'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Search className="w-3.5 h-3.5 shrink-0 text-sky-400/90" />
-            <span>5대 리그 탐색</span>
-            <span className="hidden sm:inline text-[10px] font-bold text-slate-400 tabular-nums">
+            <Search className="w-3.5 h-3.5 shrink-0 text-sky-400/90 hidden sm:block" />
+            <span className="sm:hidden">리그 탐색</span>
+            <span className="hidden sm:inline">5대 리그 탐색</span>
+            <span className="hidden md:inline text-[10px] font-bold text-slate-400 tabular-nums">
               {worldClubs.length}
             </span>
           </button>
@@ -1561,19 +1617,39 @@ function TransferMarketModalInner({
               setActiveTab('sell');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'sell'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Tag className="w-3.5 h-3.5 shrink-0 text-amber-400/90" />
-            <span>매각 · 오퍼</span>
+            <Tag className="w-3.5 h-3.5 shrink-0 text-amber-400/90 hidden sm:block" />
+            <span className="sm:hidden">매각</span>
+            <span className="hidden sm:inline">매각 · 오퍼</span>
             {sellTabAlertCount > 0 && (
               <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1 py-px text-[9.5px] font-black text-amber-200 tabular-nums leading-none">
                 {sellTabAlertCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'squad'}
+            onClick={() => {
+              setActiveTab('squad');
+              setBudgetPreview(null);
+            }}
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'squad'
+                ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-violet-400/90 hidden sm:block" />
+            <span className="sm:hidden">스쿼드</span>
+            <span className="hidden sm:inline">스쿼드 · 전술</span>
           </button>
         </div>
       </div>
@@ -1622,7 +1698,7 @@ function TransferMarketModalInner({
             </div>
           </div>
 
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.22fr)_minmax(345px,0.95fr)] lg:divide-x lg:divide-white/[0.08]">
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
           <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
 
             {isWinter ? (
@@ -2983,7 +3059,7 @@ function TransferMarketModalInner({
               </div>
             </div>
           ) : (
-            <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,55%)_minmax(0,45%)] lg:divide-x lg:divide-white/[0.08]">
+            <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
               {/* Left (55%): Dense Scannable Player List */}
               <div className="px-3.5 sm:px-5 py-3 space-y-1.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
                 {pagedExplorerRows.map((row) => {
@@ -3342,7 +3418,7 @@ function TransferMarketModalInner({
                             </button>
                             <button
                               type="button"
-                              disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
+                              disabled={gate.totalCount <= effectiveSellMinSquadSize}
                               onClick={() => {
                                 setBudgetPreview(null);
                                 offseasonDecideBigClubBid(bid.id, 'accepted');
@@ -3371,7 +3447,23 @@ function TransferMarketModalInner({
                       state.starters,
                       state.bench,
                       player.id,
+                      {
+                        minSquadSize: effectiveSellMinSquadSize,
+                        forCashSale: true,
+                        acquiredInCurrentWindowIds: acquiredWindowIds,
+                      },
                     );
+                    const releaseOnlyGuard = guard.blockedByCurrentWindowResale
+                      ? canReleaseOrSellFromUserSquad(
+                          state.starters,
+                          state.bench,
+                          player.id,
+                          {
+                            minSquadSize: effectiveSellMinSquadSize,
+                            forCashSale: false,
+                          },
+                        )
+                      : null;
                     const isSoleGk = isSoleClubGoalkeeper(
                       userSquadPlayers,
                       player.id,
@@ -3379,6 +3471,8 @@ function TransferMarketModalInner({
                     const isSelected = selectedSellPlayerId === player.id;
                     const marketValueM = computePlayerMarketValueM(player);
                     const st = season.allPlayerStats?.[player.id];
+                    const isConfirmingInlineRelease =
+                      inlineReleaseConfirmId === player.id;
 
                     return (
                       <div
@@ -3390,7 +3484,7 @@ function TransferMarketModalInner({
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span
                               className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
                             >
@@ -3412,6 +3506,11 @@ function TransferMarketModalInner({
                             >
                               {formatPlayerRecordName(player)}
                             </button>
+                            {guard.blockedByCurrentWindowResale && (
+                              <span className="rounded border border-amber-400/40 bg-amber-500/[0.12] px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
+                                이번 시장 영입 · 재매각 불가
+                              </span>
+                            )}
                           </div>
 
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
@@ -3433,9 +3532,56 @@ function TransferMarketModalInner({
                           </div>
                         </div>
 
-                        <div className="shrink-0">
-                          {!guard.allowed ? (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {guard.blockedByCurrentWindowResale ? (
+                            isConfirmingInlineRelease ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setInlineReleaseConfirmId(null)}
+                                  className="rounded border border-white/[0.12] bg-[#141d2b] px-2 py-1 text-[10px] font-bold text-slate-300 hover:text-white whitespace-nowrap cursor-pointer"
+                                >
+                                  취소
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineReleaseConfirmId(null);
+                                    cashReleasePlayer(player.id);
+                                  }}
+                                  className="rounded border border-rose-400/55 bg-rose-500/20 px-2 py-1 text-[10px] font-extrabold text-rose-100 hover:bg-rose-500/30 whitespace-nowrap cursor-pointer"
+                                >
+                                  €0 방출 확정
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span
+                                  title={guard.reason}
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-400/30 bg-amber-500/[0.08] px-2 py-1.5 text-[10px] font-bold text-amber-200/90 whitespace-nowrap"
+                                >
+                                  <Lock className="w-3 h-3 shrink-0" />
+                                  매각 잠금
+                                </span>
+                                {releaseOnlyGuard?.allowed && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setInlineReleaseConfirmId(player.id)
+                                    }
+                                    title="현금 매각은 불가하지만 16명 정원 조정을 위한 €0 자유계약 방출은 가능합니다"
+                                    className="inline-flex min-h-8 items-center rounded-md border border-rose-400/35 bg-rose-500/[0.10] px-2 py-1 text-[10.5px] font-extrabold text-rose-200 hover:border-rose-400/60 hover:bg-rose-500/[0.20] whitespace-nowrap cursor-pointer"
+                                  >
+                                    €0 방출
+                                  </button>
+                                )}
+                              </>
+                            )
+                          ) : !guard.allowed ? (
+                            <span
+                              title={guard.reason}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] font-bold text-slate-400 whitespace-nowrap"
+                            >
                               <Lock className="w-3 h-3 text-amber-300/80" />
                               {player.isLoanedIn
                                 ? '임대 잠금'
@@ -3516,6 +3662,13 @@ function TransferMarketModalInner({
             </div>
           </div>
         </>
+      )}
+
+      {/* ═══════════ TAB 4: IN-MARKET SQUAD & TACTICS (WINTER & OFFSEASON SUMMER) ═══════════ */}
+      {activeTab === 'squad' && (
+        <MarketSquadTacticsTab
+          onInspectPlayer={(p) => setInspectedPlayer(p)}
+        />
       )}
 
       {/* ═══════════ MOBILE BOTTOM-SHEET: EXPLORER LIVE SCOUT DOSSIER ═══════════ */}
@@ -3672,6 +3825,84 @@ function TransferMarketModalInner({
                   +€{pendingHijack.matchCashRequiredM}M 추가 지불 후 영입
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {closeConfirmOpen && !embedded && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCloseConfirmOpen(false);
+          }}
+        >
+          <div className="modal-panel w-full max-w-md border-white/[0.14] bg-[#0e1522] p-4 sm:p-5 space-y-4 text-slate-100">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <h3 className="text-sm sm:text-base font-extrabold text-white">
+                    겨울 이적시장 마감 확인
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed break-keep">
+                  겨울 이적시장을 마감하고 후반기를 진행하시겠습니까? 마감 후에는 이번 시즌 이적시장을 다시 열 수 없습니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloseConfirmOpen(false)}
+                aria-label="확인 모달 닫기"
+                className="modal-close shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+              <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
+                <div className="text-[10px] font-bold text-slate-400">남은 예산</div>
+                <div className="mt-0.5 text-sm font-black text-emerald-300">
+                  €{availableCashM}M
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
+                <div className="text-[10px] font-bold text-slate-400">남은 영입</div>
+                <div className="mt-0.5 text-sm font-black text-white">
+                  {tm.attemptsRemaining}/{tm.maxAttempts}건
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
+                <div className="text-[10px] font-bold text-slate-400">남은 임대</div>
+                <div className="mt-0.5 text-sm font-black text-sky-300">
+                  {Math.max(0, ffpPolicy.maxLoans - loansSignedCount)}/{ffpPolicy.maxLoans}건
+                </div>
+              </div>
+            </div>
+
+            {pendingMegaOffer && (
+              <div className="rounded-lg border border-amber-400/40 bg-amber-500/[0.10] px-3 py-2 text-[11.5px] font-semibold text-amber-100 break-keep">
+                ⚠️ 미응답 거액 오퍼가 남아 있습니다: <strong className="text-white">{pendingMegaOffer.player.name}</strong> ({pendingMegaOffer.buyingClub.name} · €{pendingMegaOffer.offerCashM}M). 마감 시 오퍼가 자동 거절됩니다.
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCloseConfirmOpen(false)}
+                className="btn-ghost min-h-9 px-3.5 text-xs font-bold whitespace-nowrap"
+              >
+                돌아가기
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCloseMarket}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/[0.18] px-4 text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/[0.28] hover:text-white whitespace-nowrap cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                이적시장 마감 확정
+              </button>
             </div>
           </div>
         </div>

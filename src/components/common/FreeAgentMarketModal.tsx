@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   FileSignature,
+  Flame,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -168,19 +169,34 @@ export function FreeAgentMarketModal({
     });
   }, [listings, posFilter, onlyAffordable, onlyManagerFit, onlyChemBoost, cashM]);
 
+  const dramaShockListings = useMemo(
+    () => filteredListings.filter((item) => item.isDramaShock),
+    [filteredListings],
+  );
+
   const recentlyReleasedListings = useMemo(
-    () => filteredListings.filter((item) => item.isRecentlyReleased),
+    () =>
+      filteredListings.filter(
+        (item) => !item.isDramaShock && item.isRecentlyReleased,
+      ),
     [filteredListings],
   );
 
   const regularFaListings = useMemo(
-    () => filteredListings.filter((item) => !item.isRecentlyReleased),
+    () =>
+      filteredListings.filter(
+        (item) => !item.isDramaShock && !item.isRecentlyReleased,
+      ),
     [filteredListings],
   );
 
   const orderedVisibleListings = useMemo(
-    () => [...recentlyReleasedListings, ...regularFaListings],
-    [recentlyReleasedListings, regularFaListings],
+    () => [
+      ...dramaShockListings,
+      ...recentlyReleasedListings,
+      ...regularFaListings,
+    ],
+    [dramaShockListings, recentlyReleasedListings, regularFaListings],
   );
 
   const activeListing = useMemo<EnrichedFaListing | null>(() => {
@@ -365,12 +381,17 @@ export function FreeAgentMarketModal({
       isEmergencyFree,
       isRecentlyReleased,
       isRareVeteran,
+      isDramaShock,
+      dramaOriginClubName,
+      dramaExpiresInRounds,
       managerFitBonus,
       quickChemDelta,
     } = item;
     const isSelected = activeListing?.player.id === player.id;
     const canAfford = cashM >= signingBonusM;
     const comparison = compareWithUserStarter(player, state.starters, state.bench);
+    const remainingDramaRounds =
+      typeof dramaExpiresInRounds === 'number' ? dramaExpiresInRounds : null;
 
     return (
       <button
@@ -383,28 +404,38 @@ export function FreeAgentMarketModal({
         className={`relative w-full overflow-hidden rounded-xl border text-left transition-colors cursor-pointer ${
           isSelected
             ? 'border-emerald-400/55 bg-[#152133]'
-            : isRecentlyReleased
-              ? 'border-amber-400/30 bg-[#101723] hover:border-amber-300/50'
-              : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.16] hover:bg-[#131c2b]'
+            : isDramaShock
+              ? 'border-rose-400/45 bg-[#18121c] hover:border-amber-300/60'
+              : isRecentlyReleased
+                ? 'border-amber-400/30 bg-[#101723] hover:border-amber-300/50'
+                : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.16] hover:bg-[#131c2b]'
         }`}
       >
         {/* Top 2px accent bar */}
         <div
           className={`h-[2px] w-full ${
-            isRecentlyReleased
-              ? 'bg-gradient-to-r from-amber-400/90 via-rose-400/80 to-amber-300/75'
-              : isEmergencyFree
-                ? 'bg-emerald-400/80'
-                : isRareVeteran
-                  ? 'bg-sky-400/75'
-                  : 'bg-white/[0.09]'
+            isDramaShock
+              ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
+              : isRecentlyReleased
+                ? 'bg-gradient-to-r from-amber-400/90 via-rose-400/80 to-amber-300/75'
+                : isEmergencyFree
+                  ? 'bg-emerald-400/80'
+                  : isRareVeteran
+                    ? 'bg-sky-400/75'
+                    : 'bg-white/[0.09]'
           }`}
         />
 
         <div className="px-3 py-2.5 flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              {isRecentlyReleased && (
+              {isDramaShock && (
+                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/55 bg-rose-500/[0.18] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                  <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
+                  라커룸 불화 · 계약 해지
+                </span>
+              )}
+              {!isDramaShock && isRecentlyReleased && (
                 <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
                   최근 방출
                 </span>
@@ -439,9 +470,19 @@ export function FreeAgentMarketModal({
               <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
                 {getPlayerAge(player)}세
               </span>
+              {isDramaShock && remainingDramaRounds !== null && (
+                <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
+                  잔여 {remainingDramaRounds}R
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
+              {isDramaShock && dramaOriginClubName && (
+                <span className="font-bold text-rose-200/90">
+                  전 {dramaOriginClubName}
+                </span>
+              )}
               <span>ATT {player.att}</span>
               <span>MID {player.mid}</span>
               <span>DEF {player.def}</span>
@@ -508,10 +549,15 @@ export function FreeAgentMarketModal({
       isEmergencyFree,
       isRecentlyReleased,
       isRareVeteran,
+      isDramaShock,
+      dramaOriginClubName,
+      dramaExpiresInRounds,
       managerFitBonus,
     } = item;
     const canAfford = cashM >= signingBonusM;
     const afterCashM = cashM - signingBonusM;
+    const remainingDramaRounds =
+      typeof dramaExpiresInRounds === 'number' ? dramaExpiresInRounds : null;
     const comparison = compareWithUserStarter(
       player,
       state.starters,
@@ -533,11 +579,13 @@ export function FreeAgentMarketModal({
         {/* Top Accent */}
         <div
           className={`h-[2.5px] w-full ${
-            isRecentlyReleased
-              ? 'bg-gradient-to-r from-amber-400 via-rose-400/85 to-amber-300'
-              : isEmergencyFree
-                ? 'bg-emerald-400'
-                : 'bg-gradient-to-r from-emerald-400/80 to-sky-400/75'
+            isDramaShock
+              ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
+              : isRecentlyReleased
+                ? 'bg-gradient-to-r from-amber-400 via-rose-400/85 to-amber-300'
+                : isEmergencyFree
+                  ? 'bg-emerald-400'
+                  : 'bg-gradient-to-r from-emerald-400/80 to-sky-400/75'
           }`}
         />
 
@@ -548,7 +596,14 @@ export function FreeAgentMarketModal({
               <span className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-px text-[9.5px] font-bold text-slate-300 whitespace-nowrap">
                 자유계약 무소속
               </span>
-              {isRecentlyReleased && (
+              {isDramaShock && (
+                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/55 bg-rose-500/[0.18] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                  <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
+                  라커룸 불화 · 계약 해지
+                  {remainingDramaRounds !== null ? ` · 잔여 ${remainingDramaRounds}R` : ''}
+                </span>
+              )}
+              {!isDramaShock && isRecentlyReleased && (
                 <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
                   최근 방출
                 </span>
@@ -591,9 +646,11 @@ export function FreeAgentMarketModal({
 
             <div className="text-[11px] text-slate-400 tabular-nums truncate">
               {getPlayerAge(player)}세
-              {player.formerClubs && player.formerClubs.length > 0
-                ? ` · 전 소속 ${player.formerClubs[player.formerClubs.length - 1]}`
-                : ' · 무소속 자유계약'}
+              {isDramaShock && dramaOriginClubName
+                ? ` · ${dramaOriginClubName} 계약 해지`
+                : player.formerClubs && player.formerClubs.length > 0
+                  ? ` · 전 소속 ${player.formerClubs[player.formerClubs.length - 1]}`
+                  : ' · 무소속 자유계약'}
             </div>
           </div>
 
@@ -626,6 +683,7 @@ export function FreeAgentMarketModal({
           <MarketPreviewSummaryStrip
             preview={activePreview}
             managerTraitId={state.manager.traitId}
+            previewActive={customPreviewSlot !== null}
           />
         )}
 
@@ -635,7 +693,9 @@ export function FreeAgentMarketModal({
             <MarketInspectorModeSwitch
               mode={inspectorMode}
               onChange={setInspectorMode}
-              chemDelta={activePreview.chemDelta}
+              chemDelta={
+                customPreviewSlot !== null ? activePreview.chemDelta : 0
+              }
             />
           )}
 
@@ -644,6 +704,9 @@ export function FreeAgentMarketModal({
               candidate={player}
               formation={state.formation}
               preview={activePreview}
+              originalStarters={state.starters}
+              originalBench={state.bench}
+              previewActive={customPreviewSlot !== null}
               managerTraitId={state.manager.traitId}
               tactic={activeTactic}
               staffCoachId={staffCoachId}
@@ -702,6 +765,14 @@ export function FreeAgentMarketModal({
                 {isEmergencyFree ? '€0 (비상 자원)' : `€${signingBonusM}M`}
               </span>
             </div>
+            {isDramaShock && (
+              <div className="flex items-center justify-between text-[11px] text-amber-200/90">
+                <span>합류 시 리스크</span>
+                <span className="font-extrabold text-rose-300">
+                  초기 사기 -2 · 타 빅클럽 경쟁 중
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t border-white/[0.07] pt-2 text-[11px]">
               <span className="text-slate-400">서명 후 예상 예산</span>
               <span
@@ -855,7 +926,7 @@ export function FreeAgentMarketModal({
     >
       <ModalBodyLock active />
       {/* FIXED APP-SHELL CONTAINER: Zero outer scroll jitter, zero HUD clipping */}
-      <div className="modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
+      <div className="modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-[96vw] max-w-[1360px] flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
         {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
         <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
           <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
@@ -1050,9 +1121,26 @@ export function FreeAgentMarketModal({
             </div>
           </div>
         ) : (
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,54%)_minmax(0,46%)] lg:divide-x lg:divide-white/[0.08]">
-            {/* Left (54%): Independent scrollable FA list on Desktop, natural flow on Mobile */}
+          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
+            {/* Left (48%): Independent scrollable FA list on Desktop, natural flow on Mobile */}
             <div className="px-3.5 sm:px-5 py-3.5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+              {dramaShockListings.length > 0 && (
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
+                      <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      라커룸 불화 · 계약 해지 주전 ({dramaShockListings.length})
+                    </h3>
+                    <span className="text-[10.5px] font-bold text-rose-300/90 whitespace-nowrap">
+                      한정 기간 · 타 빅클럽 경쟁
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {dramaShockListings.map((item) => renderFaListItem(item))}
+                  </div>
+                </section>
+              )}
+
               {recentlyReleasedListings.length > 0 && (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
