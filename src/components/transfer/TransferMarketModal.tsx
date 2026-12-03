@@ -1,19 +1,17 @@
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Coins,
   Flame,
   Lock,
+  Radio,
   Search,
   ShieldAlert,
   Sparkles,
   Tag,
-  TrendingUp,
-  UserMinus,
-  Users,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -55,6 +53,18 @@ import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
+import {
+  CompactFourStats,
+  MarketSellNegotiationDesk,
+  StarterCompareStrip,
+  StarterHeadToHeadCard,
+} from './MarketSharedWidgets';
+import {
+  type BudgetPreviewState,
+  compareWithUserStarter,
+  getHeroOvrColor,
+  MARKET_POS_CHIP_CLASS,
+} from './marketUiUtils';
 
 interface TransferMarketModalProps {
   embedded?: boolean;
@@ -62,30 +72,47 @@ interface TransferMarketModalProps {
 }
 
 type CashMarketTab = 'featured' | 'explore' | 'sell';
+type FeaturedSubTab = 'all' | 'deal' | 'loan' | 'scout' | 'fa';
+type SellRoleFilter = 'ALL' | 'STARTER' | 'BENCH';
 type LeagueFilter = 'ALL' | LeagueId;
 type PosFilter = 'ALL' | Position;
 type OvrFilter = 'ALL' | '75' | '80' | '84' | '87';
 type BudgetFilter = 'ALL' | 'AFFORDABLE' | '30' | '60';
 
 const TAB_ORDER: readonly CashMarketTab[] = ['featured', 'explore', 'sell'];
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 20;
 
-const LEAGUE_FILTER_LIST: { id: LeagueFilter; label: string }[] = [
-  { id: 'ALL', label: '전체 5대 리그' },
+const LEAGUE_FILTER_LIST: readonly { id: LeagueFilter; label: string }[] = [
+  { id: 'ALL', label: '전체' },
   { id: 'epl', label: 'EPL' },
   { id: 'laliga', label: '라리가' },
   { id: 'seriea', label: '세리에 A' },
-  { id: 'bundesliga', label: '분데스리가' },
+  { id: 'bundesliga', label: '분데스' },
   { id: 'ligue1', label: '리그 1' },
 ];
 
-const POS_FILTERS: { id: PosFilter; label: string }[] = [
+const POS_FILTERS: readonly { id: PosFilter; label: string }[] = [
   { id: 'ALL', label: '전체' },
   { id: 'GK', label: 'GK' },
   { id: 'DF', label: 'DF' },
   { id: 'MF', label: 'MF' },
   { id: 'FW', label: 'FW' },
 ];
+
+interface ExplorerRow {
+  player: Player;
+  club: Club;
+  leagueId: LeagueId;
+  leagueLabel: string;
+  clubRank: number;
+  leagueSize: number;
+  marketValueM: number;
+  premiumPct: number;
+  askingPriceM: number;
+  isSoleGk: boolean;
+  isRetiring: boolean;
+  managerFitBonus: number;
+}
 
 export function TransferMarketModal({
   embedded = false,
@@ -143,6 +170,9 @@ function TransferMarketModalInner({
   } = useGame();
 
   const [activeTab, setActiveTab] = useState<CashMarketTab>('featured');
+  const [featuredSubTab, setFeaturedSubTab] = useState<FeaturedSubTab>('all');
+
+  // Explorer filters & Master-Detail selection
   const [leagueFilter, setLeagueFilter] = useState<LeagueFilter>('ALL');
   const [clubFilterId, setClubFilterId] = useState<string>('ALL');
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
@@ -150,10 +180,18 @@ function TransferMarketModalInner({
   const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [explorePage, setExplorePage] = useState(1);
-  const [selectedSellPlayerId, setSelectedSellPlayerId] = useState<string | null>(
-    null,
-  );
-  const [confirmReleaseId, setConfirmReleaseId] = useState<string | null>(null);
+  const [selectedExploreKey, setSelectedExploreKey] = useState<string | null>(null);
+  const [mobileExploreSheetOpen, setMobileExploreSheetOpen] = useState(false);
+
+  // Sell tab filters & Incoming Love Calls desk
+  const [sellRoleFilter, setSellRoleFilter] = useState<SellRoleFilter>('ALL');
+  const [sellPosFilter, setSellPosFilter] = useState<PosFilter>('ALL');
+  const [selectedSellPlayerId, setSelectedSellPlayerId] = useState<string | null>(null);
+  const [sellInquiryNonce, setSellInquiryNonce] = useState(0);
+  const [mobileSellSheetOpen, setMobileSellSheetOpen] = useState(false);
+
+  // Live HUD budget preview + player detail modal
+  const [budgetPreview, setBudgetPreview] = useState<BudgetPreviewState | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
 
   const season = state.season!;
@@ -163,6 +201,10 @@ function TransferMarketModalInner({
   const off = mode === 'offseason' ? (state.dynasty?.offseason ?? null) : null;
 
   const availableCashM = season.budgetState?.transferCashM ?? 0;
+  const carryoverM =
+    season.seasonNumber === 1
+      ? (season.budgetState?.draftBudgetCarryover ?? 0)
+      : 0;
   const ffpPolicy = getWinterFfpPolicy(season.budgetState, isStoryMode);
   const gate = validateMarketCloseGate(state.starters, state.bench, isStoryMode);
 
@@ -171,6 +213,10 @@ function TransferMarketModalInner({
     : (off?.pendingHijack ?? null);
 
   const loansSignedCount = tm.winterLoansSignedCount ?? 0;
+  const winterUsedAcquisitions = Math.max(
+    0,
+    tm.maxAttempts - tm.attemptsRemaining,
+  );
   const canBuyMoreWinter =
     !isWinter || (ffpPolicy.cashBuyAllowed && tm.attemptsRemaining > 0);
   const canLoanMoreWinter =
@@ -189,10 +235,28 @@ function TransferMarketModalInner({
     return list;
   }, [state.starters, state.bench]);
 
+  const starterCount = useMemo(
+    () => squadEntries.filter((e) => e.role === '선발').length,
+    [squadEntries],
+  );
+  const benchCount = useMemo(
+    () => squadEntries.filter((e) => e.role === '벤치').length,
+    [squadEntries],
+  );
+
   const userSquadPlayers = useMemo(
     () => squadEntries.map((e) => e.player),
     [squadEntries],
   );
+
+  const filteredSellSquadEntries = useMemo(() => {
+    return squadEntries.filter(({ player, role }) => {
+      if (sellRoleFilter === 'STARTER' && role !== '선발') return false;
+      if (sellRoleFilter === 'BENCH' && role !== '벤치') return false;
+      if (sellPosFilter !== 'ALL' && player.position !== sellPosFilter) return false;
+      return true;
+    });
+  }, [squadEntries, sellRoleFilter, sellPosFilter]);
 
   const weakAnalysis = useMemo(
     () => detectWeakSquadPositions(state.starters, state.bench),
@@ -212,21 +276,6 @@ function TransferMarketModalInner({
         : worldClubs.filter((c) => c.leagueId === leagueFilter);
     return [...base].sort((a, b) => a.club.name.localeCompare(b.club.name, 'ko'));
   }, [worldClubs, leagueFilter]);
-
-  interface ExplorerRow {
-    player: Player;
-    club: Club;
-    leagueId: LeagueId;
-    leagueLabel: string;
-    clubRank: number;
-    leagueSize: number;
-    marketValueM: number;
-    premiumPct: number;
-    askingPriceM: number;
-    isSoleGk: boolean;
-    isRetiring: boolean;
-    managerFitBonus: number;
-  }
 
   const explorerRows = useMemo<ExplorerRow[]>(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -248,7 +297,11 @@ function TransferMarketModalInner({
       entry.roster.forEach((player, idx) => {
         if (posFilter !== 'ALL' && player.position !== posFilter) return;
         if (player.ovr < minOvr) return;
-        if (q && !player.name.toLowerCase().includes(q) && !entry.club.name.toLowerCase().includes(q)) {
+        if (
+          q &&
+          !player.name.toLowerCase().includes(q) &&
+          !entry.club.name.toLowerCase().includes(q)
+        ) {
           return;
         }
         const pricing = computeClubDirectBuyPriceM({
@@ -299,6 +352,18 @@ function TransferMarketModalInner({
     [explorerRows, safePage],
   );
 
+  // Active Explorer Dossier target (defaults to first row on current page)
+  const activeExploreRow = useMemo(() => {
+    if (pagedExplorerRows.length === 0) return null;
+    if (selectedExploreKey) {
+      const found = pagedExplorerRows.find(
+        (r) => `${r.club.id}-${r.player.id}` === selectedExploreKey,
+      );
+      if (found) return found;
+    }
+    return pagedExplorerRows[0];
+  }, [pagedExplorerRows, selectedExploreKey]);
+
   // Summer scout recommendations (computed live at regular 0% premium price)
   const summerScoutTargets = useMemo(() => {
     if (isWinter) return [];
@@ -345,19 +410,28 @@ function TransferMarketModalInner({
     return picked;
   }, [isWinter, worldClubs, weakAnalysis.weakPositions, state.manager.traitId]);
 
-  // Selected user player's instant cash sell offers
-  const selectedSellPlayer = useMemo(
-    () => userSquadPlayers.find((p) => p.id === selectedSellPlayerId) ?? null,
-    [userSquadPlayers, selectedSellPlayerId],
+  // Selected user player's instant cash sell offers (wrapped with live love-call presentation)
+  const selectedSellEntry = useMemo(
+    () => squadEntries.find((e) => e.player.id === selectedSellPlayerId) ?? null,
+    [squadEntries, selectedSellPlayerId],
   );
   const selectedSellOffers = useMemo(() => {
-    if (!selectedSellPlayer) return [];
+    if (!selectedSellEntry) return [];
     return generateInstantCashSellOffers({
-      player: selectedSellPlayer,
+      player: selectedSellEntry.player,
       season,
       storyMode: state.storyMode,
     });
-  }, [selectedSellPlayer, season, state.storyMode]);
+  }, [selectedSellEntry, season, state.storyMode]);
+
+  const selectedSellGuard = useMemo(() => {
+    if (!selectedSellEntry) return null;
+    return canReleaseOrSellFromUserSquad(
+      state.starters,
+      state.bench,
+      selectedSellEntry.player.id,
+    );
+  }, [selectedSellEntry, state.starters, state.bench]);
 
   const freeAgentPool = season.freeAgentPool ?? [];
   const needsEmergencyFa =
@@ -379,22 +453,78 @@ function TransferMarketModalInner({
 
   const lastMessage = isWinter ? tm.lastActionMessage : off?.summerLastMessage;
 
+  // Featured sub-segment counts
+  const bargainList = tm.winterBargainPool ?? [];
+  const loanList = tm.winterLoanPool ?? [];
+  const winterScoutList = tm.winterScoutTargets ?? [];
+  const bosmanList = off?.bosmanPool ?? [];
+  const buyoutList = off?.buyoutTargets ?? [];
+
+  const featuredSubTabs = useMemo(() => {
+    if (isWinter) {
+      const items: Array<{ id: FeaturedSubTab; label: string; count?: number }> = [
+        { id: 'all', label: '전체 요약' },
+        { id: 'deal', label: '바겐세일', count: bargainList.length },
+        { id: 'loan', label: '6개월 임대', count: loanList.length },
+        { id: 'scout', label: '맞춤 추천', count: winterScoutList.length },
+      ];
+      if (freeAgentPool.length > 0) {
+        items.push({ id: 'fa', label: 'FA 풀', count: freeAgentPool.length });
+      }
+      return items;
+    }
+    const items: Array<{ id: FeaturedSubTab; label: string; count?: number }> = [
+      { id: 'all', label: '전체 요약' },
+      { id: 'deal', label: '보스만 FA', count: bosmanList.length },
+      { id: 'loan', label: '바이아웃', count: buyoutList.length },
+      { id: 'scout', label: '맞춤 추천', count: summerScoutTargets.length },
+    ];
+    if (freeAgentPool.length > 0) {
+      items.push({ id: 'fa', label: 'FA 풀', count: freeAgentPool.length });
+    }
+    return items;
+  }, [
+    isWinter,
+    bargainList.length,
+    loanList.length,
+    winterScoutList.length,
+    bosmanList.length,
+    buyoutList.length,
+    summerScoutTargets.length,
+    freeAgentPool.length,
+  ]);
+
   // Swipe & arrow-key navigation across 3 tabs
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: TAB_ORDER,
     activeTab,
-    onChangeTab: (nextTab) => setActiveTab(nextTab),
+    onChangeTab: (nextTab) => {
+      setActiveTab(nextTab);
+      setBudgetPreview(null);
+    },
     isModal: !embedded,
-    enabled: !inspectedPlayer && !pendingHijack,
+    enabled:
+      !inspectedPlayer &&
+      !pendingHijack &&
+      !mobileExploreSheetOpen &&
+      !mobileSellSheetOpen,
   });
 
   useModalEscape(
     () => {
+      if (mobileExploreSheetOpen) {
+        setMobileExploreSheetOpen(false);
+        return;
+      }
+      if (mobileSellSheetOpen) {
+        setMobileSellSheetOpen(false);
+        return;
+      }
       if (!embedded && gate.canClose && !pendingHijack) {
         transferCloseWindow();
       }
     },
-    !embedded && !inspectedPlayer && !pendingHijack,
+    !inspectedPlayer && !pendingHijack,
   );
 
   const renderManagerFitTag = (player: Player) => {
@@ -406,7 +536,7 @@ function TransferMarketModalInner({
     return (
       <span
         title={`내 감독 궁합 일치 (${traitName})`}
-        className="inline-flex items-center gap-0.5 rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-0.5 rounded border border-amber-400/35 bg-amber-500/[0.12] px-1.5 py-px text-[9.5px] font-bold text-amber-200 whitespace-nowrap shrink-0"
       >
         ★ 궁합
       </span>
@@ -422,132 +552,397 @@ function TransferMarketModalInner({
     ? buildFfpPenaltyHelpItems(season.budgetState)
     : [];
 
+  // Active HUD budget preview (hovering/focusing an action, or active explorer target when on explore tab)
+  const effectiveBudgetPreview = useMemo<BudgetPreviewState | null>(() => {
+    if (budgetPreview) return budgetPreview;
+    if (activeTab === 'explore' && activeExploreRow) {
+      return {
+        deltaM: -activeExploreRow.askingPriceM,
+        label: activeExploreRow.player.name,
+      };
+    }
+    return null;
+  }, [budgetPreview, activeTab, activeExploreRow]);
+
+  const handleTriggerLoveCallInquiry = (playerId: string) => {
+    setSelectedSellPlayerId(playerId);
+    setSellInquiryNonce((n) => n + 1);
+    setMobileSellSheetOpen(true);
+  };
+
+  // Reusable Explorer Live Scout Dossier renderer (used in PC sticky right pane & Mobile bottom sheet)
+  const renderExploreDossier = (row: ExplorerRow, isMobileSheet = false) => {
+    const canAfford = availableCashM >= row.askingPriceM;
+    const disabled =
+      row.isSoleGk ||
+      row.isRetiring ||
+      !canBuyMoreWinter ||
+      !canAfford ||
+      gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+    const afterCashM = availableCashM - row.askingPriceM;
+    const comparison = compareWithUserStarter(
+      row.player,
+      state.starters,
+      state.bench,
+    );
+
+    return (
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        {/* Club-toned 2px accent bar */}
+        <div
+          className="h-[2.5px] w-full"
+          style={{
+            background: `linear-gradient(90deg, ${row.club.primaryColor || '#10b981'} 0%, ${row.club.secondaryColor || '#38bdf8'} 100%)`,
+          }}
+        />
+
+        {/* Dossier Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#0d1420] px-4 py-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <JerseySvg
+              primaryColor={row.club.primaryColor}
+              secondaryColor={row.club.secondaryColor}
+              pattern={row.club.pattern}
+              label={row.club.shortName}
+              size={44}
+            />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
+                >
+                  {row.player.mainPositions[0] ?? row.player.position}
+                </span>
+                <CountryFlagSvg code={row.player.nationalityCode} size="xs" />
+                <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                  {getPlayerAge(row.player)}세
+                </span>
+                {renderManagerFitTag(row.player)}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectedPlayer(row.player)}
+                className="block max-w-full text-left text-base font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+              >
+                {formatPlayerRecordName(row.player)}
+              </button>
+
+              <div className="text-[11px] text-slate-400 truncate">
+                {row.club.name} · {row.leagueLabel} {row.clubRank}위
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 shrink-0">
+            <div className="text-right tabular-nums">
+              <div
+                className={`font-display text-3xl font-black leading-none ${getHeroOvrColor(row.player.ovr)}`}
+              >
+                {row.player.ovr}
+              </div>
+              <div className="mt-0.5 text-[9.5px] font-bold tracking-wider text-slate-500">
+                OVR
+              </div>
+            </div>
+            {isMobileSheet && (
+              <button
+                type="button"
+                onClick={() => setMobileExploreSheetOpen(false)}
+                aria-label="도시에 닫기"
+                className="modal-close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Dossier Body */}
+        <div className="p-4 space-y-3">
+          <CompactFourStats player={row.player} />
+
+          <StarterHeadToHeadCard target={row.player} comparison={comparison} />
+
+          {/* Pricing & Projected Budget Breakdown */}
+          <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-1.5 text-xs tabular-nums">
+            <div className="flex items-center justify-between text-slate-400">
+              <span>기준 시장가</span>
+              <span className="font-bold text-slate-200">€{row.marketValueM}M</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-400">
+              <span>시즌 시세 조정</span>
+              {row.premiumPct > 0 ? (
+                <span className="font-bold text-amber-300">
+                  겨울 프리미엄 +{row.premiumPct}%
+                </span>
+              ) : (
+                <span className="font-bold text-emerald-300">여름 정가 (0%)</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between border-t border-white/[0.07] pt-2">
+              <span className="font-bold text-slate-200">최종 영입가</span>
+              <span className="font-display text-lg font-black text-white">
+                €{row.askingPriceM}M
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-slate-400">영입 후 예상 예산</span>
+              <span
+                className={`font-extrabold ${
+                  canAfford ? 'text-emerald-300' : 'text-rose-300'
+                }`}
+              >
+                €{availableCashM}M → €{afterCashM}M
+              </span>
+            </div>
+          </div>
+
+          {isWinter && row.player.ovr >= 84 && !isStoryMode && (
+            <div className="rounded-md border border-amber-400/25 bg-amber-500/[0.07] px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-200/90 break-keep">
+              OVR 84+ 핵심 선수 영입 시 경쟁 빅클럽 하이재킹(+€6~12M)이 발생할 수 있습니다.
+            </div>
+          )}
+
+          {/* Action CTA */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setInspectedPlayer(row.player)}
+              className="btn-ghost min-h-10 px-3 text-xs whitespace-nowrap"
+            >
+              상세 프로필
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onMouseEnter={() =>
+                setBudgetPreview({ deltaM: -row.askingPriceM, label: row.player.name })
+              }
+              onMouseLeave={() => setBudgetPreview(null)}
+              onClick={() => {
+                setBudgetPreview(null);
+                cashBuyPlayer({
+                  targetPlayer: row.player,
+                  sellingClub: row.club,
+                  sellingLeagueId: row.leagueId,
+                  feeM: row.askingPriceM,
+                });
+                if (isMobileSheet) setMobileExploreSheetOpen(false);
+              }}
+              className={`flex-1 min-h-10 rounded-lg border px-4 text-xs font-extrabold whitespace-nowrap transition-colors tabular-nums ${
+                disabled
+                  ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                  : 'border-emerald-400/45 bg-emerald-500/[0.15] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.24] hover:text-white cursor-pointer'
+              }`}
+            >
+              {row.isSoleGk ? (
+                <span className="inline-flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5" />
+                  상대 구단 유일 GK 잠금
+                </span>
+              ) : row.isRetiring ? (
+                '은퇴 예정 선수'
+              ) : !ffpPolicy.cashBuyAllowed && isWinter ? (
+                'FFP 2단계 현금 영입 제한'
+              ) : isWinter && tm.attemptsRemaining <= 0 ? (
+                '겨울 영입 한도 도달'
+              ) : gate.totalCount >= FLUID_MAX_SQUAD_SIZE ? (
+                `스쿼드 최대(${FLUID_MAX_SQUAD_SIZE}명) 도달`
+              ) : !canAfford ? (
+                `예산 부족 (€${row.askingPriceM}M 필요)`
+              ) : (
+                `현금 영입 · €${row.askingPriceM}M`
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const innerContent = (
     <div
       className={
         embedded
-          ? 'w-full rounded-xl border border-line bg-panel text-slate-100 overflow-hidden'
-          : 'modal-panel relative flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden bg-panel text-slate-100'
+          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100'
+          : 'modal-panel relative flex max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
-      {/* ═══════════ HEADER ═══════════ */}
-      <div className="modal-header flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="h-5 w-1 rounded-sm bg-emerald-400 shrink-0" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="modal-title text-base sm:text-lg font-extrabold tracking-tight text-white break-keep">
-                {isWinter
-                  ? `겨울 이적시장 · ${tm.triggerRound}R 반환점`
-                  : `여름 프리시즌 이적시장 · 시즌 ${off?.targetSeasonNumber ?? 2}`}
-              </h2>
-              <InfoHelpButton
-                title={
-                  isStoryMode
-                    ? '스토리 모드 이적시장 규칙 · NFS · 적응기'
-                    : isWinter
-                      ? '겨울 이적시장 규칙'
-                      : '여름 프리시즌 이적시장 규칙'
-                }
-                items={
-                  isWinter
-                    ? [
-                        '현금 영입과 현금 매각이 완전 분리되어 운영됩니다. (1:1 트레이드 없음)',
-                        `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 마감 시 ${gate.minRequired}${gate.maxAllowed > gate.minRequired ? `~${gate.maxAllowed}` : ''}명 · GK 1명 이상이어야 합니다.`,
-                        `겨울 영입(현금+임대)은 최대 ${tm.maxAttempts}건, 6개월 단기 임대는 최대 ${ffpPolicy.maxLoans}건까지 가능합니다.`,
-                        '타 구단 직접 영입 시 겨울 시즌 중 프리미엄(+15~25%)이 붙으며, OVR 84+ 영입 시 라이벌 하이재킹이 발생할 수 있습니다.',
-                        '방출한 선수는 삭제되지 않고 즉시 자유계약(FA) 풀에 등록됩니다.',
-                      ]
-                    : [
-                        '여름 오프시즌에는 겨울 프리미엄 없이 정가로 5대 리그 95개 구단 선수를 현금 영입할 수 있습니다.',
-                        `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 시즌 개막 전 16명 · GK 1명 이상을 맞춰야 합니다.`,
-                        '보스만 FA · 강등권 바이아웃 · 방출 FA 풀 · 전 구단 탐색과 선수 현금 매각/방출을 자유롭게 활용하세요.',
-                      ]
-                }
-              />
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="hud-chip border-emerald-500/35 bg-emerald-500/12 text-emerald-200 font-extrabold tabular-nums whitespace-nowrap">
-                <Coins className="w-3.5 h-3.5 inline mr-1" />
-                예산 €{availableCashM}M
-              </span>
-              {season.seasonNumber === 1 && (season.budgetState?.openingGrantM ?? 0) > 0 && (
-                <span className="hud-chip border-line bg-raised text-slate-300 text-[10px] tabular-nums whitespace-nowrap">
-                  기본 €{season.budgetState?.openingGrantM}M + 드래프트 이월 +€
-                  {season.budgetState?.draftBudgetCarryover ?? 0}M
-                </span>
-              )}
-              <span
-                className={`hud-chip font-extrabold tabular-nums whitespace-nowrap ${
-                  gate.canClose
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                    : 'border-rose-500/50 bg-rose-500/15 text-rose-200'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5 inline mr-1" />
-                스쿼드 {gate.totalCount}/{gate.maxAllowed}명 · GK {gate.gkCount}
-              </span>
-              {isWinter && (
-                <span className="hud-chip border-sky-500/35 bg-sky-500/12 text-sky-200 font-bold tabular-nums whitespace-nowrap">
-                  영입 한도 {tm.attemptsRemaining}/{tm.maxAttempts}건 · 임대 {loansSignedCount}/
-                  {ffpPolicy.maxLoans}
-                </span>
-              )}
-              {season.budgetState && season.budgetState.ffpTier >= 1 && (
-                <span className="inline-flex items-center gap-1 rounded border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-200 whitespace-nowrap">
-                  <ShieldAlert className="w-3 h-3 shrink-0" />
+      {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
+      <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
+        {/* Top Title & Close Row */}
+        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="h-2 w-2 rounded-full bg-emerald-400 ring-4 ring-emerald-400/15 shrink-0"
+              aria-hidden="true"
+            />
+            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
+              {isWinter
+                ? `겨울 이적시장 · ${tm.triggerRound}R`
+                : `여름 이적시장 · 시즌 ${off?.targetSeasonNumber ?? 2}`}
+            </h2>
+            <InfoHelpButton
+              title={
+                isStoryMode
+                  ? '스토리 모드 이적시장 규칙 · NFS · 적응기'
+                  : isWinter
+                    ? '겨울 이적시장 규칙'
+                    : '여름 프리시즌 이적시장 규칙'
+              }
+              items={
+                isWinter
+                  ? [
+                      '현금 영입과 현금 매각이 완전 분리되어 운영됩니다. (1:1 트레이드 없음)',
+                      `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 마감 시 ${gate.minRequired}${gate.maxAllowed > gate.minRequired ? `~${gate.maxAllowed}` : ''}명 · GK 1명 이상이어야 합니다.`,
+                      `겨울 영입(현금+임대)은 최대 ${tm.maxAttempts}건, 6개월 단기 임대는 최대 ${ffpPolicy.maxLoans}건까지 가능합니다.`,
+                      '타 구단 직접 영입 시 겨울 시즌 중 프리미엄(+15~25%)이 붙으며, OVR 84+ 영입 시 라이벌 하이재킹이 발생할 수 있습니다.',
+                      '방출한 선수는 삭제되지 않고 즉시 자유계약(FA) 풀에 등록됩니다.',
+                    ]
+                  : [
+                      '여름 오프시즌에는 겨울 프리미엄 없이 정가로 5대 리그 95개 구단 선수를 현금 영입할 수 있습니다.',
+                      `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 시즌 개막 전 16명 · GK 1명 이상을 맞춰야 합니다.`,
+                      '보스만 FA · 강등권 바이아웃 · 방출 FA 풀 · 전 구단 탐색과 선수 현금 매각/방출을 자유롭게 활용하세요.',
+                    ]
+              }
+            />
+            {season.budgetState && season.budgetState.ffpTier >= 1 && (
+              <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0">
+                <ShieldAlert className="w-3 h-3 shrink-0" />
+                <span className="hidden sm:inline">
                   {formatFfpBadgeSummary(season.budgetState.ffpTier, {
                     isEmbargo: !ffpPolicy.cashBuyAllowed,
                   })}
-                  <InfoHelpButton title="FFP 적용 상세" items={ffpHelpItems} />
                 </span>
-              )}
-            </div>
+                <span className="sm:hidden">FFP {season.budgetState.ffpTier}단계</span>
+                <InfoHelpButton title="FFP 적용 상세" items={ffpHelpItems} />
+              </span>
+            )}
           </div>
+
+          {!embedded && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={!gate.canClose || Boolean(pendingHijack)}
+                onClick={handleCloseMarket}
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                  gate.canClose && !pendingHijack
+                    ? 'border-white/[0.16] bg-[#162030] text-slate-100 hover:border-emerald-400/45 hover:bg-[#1b293d] hover:text-white cursor-pointer'
+                    : 'border-rose-500/35 bg-rose-950/25 text-rose-200/80 opacity-75 cursor-not-allowed'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                    gate.canClose && !pendingHijack
+                      ? 'bg-emerald-400'
+                      : 'bg-rose-400'
+                  }`}
+                />
+                {gate.canClose
+                  ? '시장 마감'
+                  : `마감 불가 (${gate.totalCount}/${gate.maxAllowed})`}
+              </button>
+              <button
+                type="button"
+                disabled={!gate.canClose || Boolean(pendingHijack)}
+                onClick={handleCloseMarket}
+                aria-label="이적시장 닫기"
+                className="modal-close disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
-        {!embedded && (
-          <div className="flex items-center gap-2 ml-auto">
-            <button
-              type="button"
-              disabled={!gate.canClose || Boolean(pendingHijack)}
-              onClick={handleCloseMarket}
-              className={`px-4 py-2 text-xs font-extrabold whitespace-nowrap ${
-                gate.canClose && !pendingHijack
-                  ? 'btn-primary'
-                  : 'btn-ghost opacity-50 cursor-not-allowed'
+        {/* Minimal 1-Line Apple Instrument HUD */}
+        <div className="flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs tabular-nums">
+          {/* Budget + Live Projected Transition */}
+          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+            <span className="text-slate-500 font-semibold">예산</span>
+            <span className="font-extrabold text-white">€{availableCashM}M</span>
+            {effectiveBudgetPreview ? (
+              <span
+                className={`inline-flex items-center gap-1 font-extrabold ${
+                  effectiveBudgetPreview.deltaM >= 0
+                    ? 'text-emerald-300'
+                    : availableCashM + effectiveBudgetPreview.deltaM >= 0
+                      ? 'text-sky-300'
+                      : 'text-rose-300'
+                }`}
+              >
+                <ArrowRight className="w-3 h-3 opacity-70" />€
+                {availableCashM + effectiveBudgetPreview.deltaM}M
+              </span>
+            ) : carryoverM > 0 ? (
+              <span className="hidden sm:inline text-[10px] font-semibold text-slate-400">
+                (이월 +€{carryoverM}M)
+              </span>
+            ) : null}
+          </div>
+
+          {/* Squad Count & GK Gate */}
+          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+            <span className="text-slate-500 font-semibold">스쿼드</span>
+            <span
+              className={`font-extrabold ${
+                gate.canClose ? 'text-slate-100' : 'text-rose-300'
               }`}
             >
-              {gate.canClose ? '시장 마감' : `마감 불가 (${gate.totalCount}/${gate.maxAllowed})`}
-            </button>
-            <button
-              type="button"
-              disabled={!gate.canClose || Boolean(pendingHijack)}
-              onClick={handleCloseMarket}
-              aria-label="이적시장 닫기"
-              className="modal-close disabled:opacity-40 disabled:cursor-not-allowed"
+              {gate.totalCount}/{gate.maxAllowed}
+            </span>
+            <span
+              className={`text-[10.5px] font-bold ${
+                gate.gkCount >= 1 ? 'text-slate-400' : 'text-rose-300'
+              }`}
             >
-              <X className="w-4 h-4" />
-            </button>
+              (GK {gate.gkCount})
+            </span>
           </div>
-        )}
+
+          {/* Window Limits */}
+          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+            {isWinter ? (
+              <>
+                <span className="text-slate-500 font-semibold">영입</span>
+                <span className="font-extrabold text-slate-100">
+                  {winterUsedAcquisitions}/{tm.maxAttempts}
+                </span>
+                <span className="text-slate-600">·</span>
+                <span className="text-slate-500 font-semibold">임대</span>
+                <span className="font-extrabold text-sky-300">
+                  {loansSignedCount}/{ffpPolicy.maxLoans}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-slate-500 font-semibold">시세</span>
+                <span className="font-bold text-emerald-300">
+                  여름 정가 · 프리미엄 0%
+                </span>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* ═══════════ SQUAD GATE & FEEDBACK BANNER ═══════════ */}
+      {/* ═══════════ SLIM GATE / ACTION FEEDBACK BANNER (shrink-0) ═══════════ */}
       {(!gate.canClose || lastMessage) && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-xs ${
+          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-b px-3.5 sm:px-5 py-2 text-[11.5px] ${
             !gate.canClose
-              ? 'border-rose-500/35 bg-rose-950/35 text-rose-100'
-              : 'border-emerald-500/30 bg-emerald-950/25 text-emerald-100'
+              ? 'border-rose-500/30 bg-rose-950/30 text-rose-100'
+              : 'border-emerald-500/25 bg-emerald-950/20 text-emerald-100'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2 break-keep">
+          <div className="flex min-w-0 items-center gap-1.5 break-keep">
             {!gate.canClose ? (
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             )}
             <span className="font-semibold">
               {!gate.canClose ? gate.reason : lastMessage}
@@ -558,7 +953,7 @@ function TransferMarketModalInner({
             <button
               type="button"
               onClick={() => cashSignFreeAgent({ emergencyFree: true })}
-              className="btn-primary px-3 py-1.5 text-xs whitespace-nowrap shrink-0"
+              className="inline-flex min-h-7 items-center rounded-md border border-emerald-400/50 bg-emerald-500/[0.18] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.26] whitespace-nowrap shrink-0 cursor-pointer"
             >
               €0 긴급 자유계약(FA) 영입
             </button>
@@ -566,683 +961,1254 @@ function TransferMarketModalInner({
         </div>
       )}
 
-      {/* ═══════════ 3-TAB BAR ═══════════ */}
-      <div className="grid grid-cols-3 border-b border-line bg-canvas px-2 sm:px-4 pt-2 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setActiveTab('featured')}
-          className={`flex items-center justify-center gap-1.5 rounded-t-md border-b-2 px-2 py-2.5 text-xs sm:text-[13px] font-extrabold transition-colors whitespace-nowrap ${
-            activeTab === 'featured'
-              ? 'border-emerald-400 bg-panel text-emerald-300'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-raised/60'
-          }`}
+      {/* ═══════════ APPLE SEGMENTED CONTROL 3-TAB BAR (shrink-0) ═══════════ */}
+      <div className="shrink-0 border-b border-white/[0.08] bg-[#0c131f] px-3 sm:px-5 py-2">
+        <div
+          role="tablist"
+          aria-label="이적시장 탭"
+          className="grid grid-cols-3 gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-1"
         >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span>마켓 특집 & 추천</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'featured'}
+            onClick={() => {
+              setActiveTab('featured');
+              setBudgetPreview(null);
+            }}
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'featured'
+                ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0 text-emerald-400/90" />
+            <span>마켓 특집</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('explore')}
-          className={`flex items-center justify-center gap-1.5 rounded-t-md border-b-2 px-2 py-2.5 text-xs sm:text-[13px] font-extrabold transition-colors whitespace-nowrap ${
-            activeTab === 'explore'
-              ? 'border-emerald-400 bg-panel text-emerald-300'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-raised/60'
-          }`}
-        >
-          <Search className="w-3.5 h-3.5 shrink-0" />
-          <span>5대 리그 탐색 ({worldClubs.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('sell')}
-          className={`flex items-center justify-center gap-1.5 rounded-t-md border-b-2 px-2 py-2.5 text-xs sm:text-[13px] font-extrabold transition-colors whitespace-nowrap ${
-            activeTab === 'sell'
-              ? 'border-emerald-400 bg-panel text-emerald-300'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-raised/60'
-          }`}
-        >
-          <Tag className="w-3.5 h-3.5 shrink-0" />
-          <span>매각 · 수신 오퍼</span>
-          {sellTabAlertCount > 0 && (
-            <span className="rounded bg-amber-500/25 border border-amber-400/50 px-1.5 py-0.5 text-[10px] font-black text-amber-200 tabular-nums">
-              {sellTabAlertCount}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'explore'}
+            onClick={() => {
+              setActiveTab('explore');
+              setBudgetPreview(null);
+            }}
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'explore'
+                ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0 text-sky-400/90" />
+            <span>5대 리그 탐색</span>
+            <span className="hidden sm:inline text-[10px] font-bold text-slate-400 tabular-nums">
+              {worldClubs.length}
             </span>
-          )}
-        </button>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'sell'}
+            onClick={() => {
+              setActiveTab('sell');
+              setBudgetPreview(null);
+            }}
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'sell'
+                ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Tag className="w-3.5 h-3.5 shrink-0 text-amber-400/90" />
+            <span>매각 · 오퍼</span>
+            {sellTabAlertCount > 0 && (
+              <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1 py-px text-[9.5px] font-black text-amber-200 tabular-nums leading-none">
+                {sellTabAlertCount}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* ═══════════ BODY CONTENT ═══════════ */}
+      {/* ═══════════ SCROLLABLE BODY (clean separation + generous pt-4/5 prevents any top clipping) ═══════════ */}
       <div
         className={
           embedded
-            ? 'p-4 space-y-5'
-            : 'modal-scroll flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-5'
+            ? 'px-3.5 sm:px-5 pt-4 sm:pt-5 pb-5 space-y-5'
+            : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 sm:px-5 pt-4 sm:pt-5 pb-5 space-y-5'
         }
       >
-        {/* ─────────── TAB 1: FEATURED & SCOUT ─────────── */}
+        {/* ─────────── TAB 1: FEATURED & RECOMMENDATIONS ─────────── */}
         {activeTab === 'featured' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
+            {/* Mini Sub-Segment Switch + Weak-Position Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-1">
+                {featuredSubTabs.map((st) => {
+                  const active = featuredSubTab === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setFeaturedSubTab(st.id)}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
+                        active
+                          ? 'bg-[#1a2638] text-white border border-white/[0.12]'
+                          : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {st.label}
+                      {st.count !== undefined && (
+                        <span className="ml-1 opacity-65">{st.count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
+                {weakAnalysis.summary}
+              </span>
+            </div>
+
             {isWinter ? (
               <>
-                {/* 1. Bargain Sale (2~3 dissatisfied stars, 20~30% off) */}
-                <section className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="hud-title text-sm font-extrabold text-amber-200">
-                      불만 / 방출 명단 바겐세일 (20~30% 할인)
-                    </h3>
-                    <span className="text-[11px] text-slate-400 break-keep">
-                      저렴하게 영입 가능하지만 초기 사기 패널티(-1~-2)가 적용됩니다.
-                    </span>
-                  </div>
-                  {(tm.winterBargainPool ?? []).length === 0 ? (
-                    <div className="empty-state py-5 text-xs text-slate-400">
-                      이번 겨울 바겐세일 매물이 모두 마감되었습니다.
+                {/* 1. Winter Bargain Sale */}
+                {(featuredSubTab === 'all' || featuredSubTab === 'deal') && (
+                  <section className="space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
+                        바겐세일 급매 (20~30% 할인)
+                      </h3>
+                      <span className="text-[11px] text-slate-400 break-keep">
+                        초기 사기 -1~-2 적용 · 저가 즉시 전력
+                      </span>
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {(tm.winterBargainPool ?? []).map((b) => {
-                        const signed = b.status === 'signed';
-                        const canAfford = availableCashM >= b.askingPriceM;
-                        const disabled =
-                          signed ||
-                          !canBuyMoreWinter ||
-                          !canAfford ||
-                          gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-                        return (
-                          <div
-                            key={b.id}
-                            className="rounded-lg border border-amber-500/30 bg-raised p-3.5 flex flex-col justify-between gap-3"
-                          >
-                            <div className="space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setInspectedPlayer(b.player)}
-                                  className="text-left min-w-0 hover:underline cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-1.5">
-                                    <CountryFlagSvg
-                                      code={b.player.nationalityCode}
-                                      className="w-4 h-3 shrink-0"
+
+                    {bargainList.length === 0 ? (
+                      <div className="empty-state py-5 text-xs">
+                        이번 겨울 바겐세일 매물이 모두 마감되었습니다.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {bargainList.map((b) => {
+                          const signed = b.status === 'signed';
+                          const canAfford = availableCashM >= b.askingPriceM;
+                          const disabled =
+                            signed ||
+                            !canBuyMoreWinter ||
+                            !canAfford ||
+                            gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                          const comparison = compareWithUserStarter(
+                            b.player,
+                            state.starters,
+                            state.bench,
+                          );
+                          const afterCashM = availableCashM - b.askingPriceM;
+
+                          return (
+                            <article
+                              key={b.id}
+                              onMouseEnter={() =>
+                                !signed &&
+                                setBudgetPreview({
+                                  deltaM: -b.askingPriceM,
+                                  label: b.player.name,
+                                })
+                              }
+                              onMouseLeave={() => setBudgetPreview(null)}
+                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            >
+                              <div className="h-[2px] w-full bg-amber-400/80" />
+
+                              <div className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <JerseySvg
+                                      primaryColor={b.sellingClub.primaryColor}
+                                      secondaryColor={b.sellingClub.secondaryColor}
+                                      pattern={b.sellingClub.pattern}
+                                      label={b.sellingClub.shortName}
+                                      size={30}
                                     />
-                                    <span className="font-extrabold text-sm text-white truncate">
-                                      {formatPlayerRecordName(b.player)}
-                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1">
+                                        <span
+                                          className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[b.player.position]}`}
+                                        >
+                                          {b.player.mainPositions[0] ?? b.player.position}
+                                        </span>
+                                        <CountryFlagSvg
+                                          code={b.player.nationalityCode}
+                                          size="xs"
+                                        />
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {getPlayerAge(b.player)}세
+                                        </span>
+                                        {renderManagerFitTag(b.player)}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setInspectedPlayer(b.player)}
+                                        className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                      >
+                                        {formatPlayerRecordName(b.player)}
+                                      </button>
+                                      <div className="text-[10.5px] text-slate-400 truncate">
+                                        {b.sellingClub.name} · {LEAGUE_LABELS[b.sellingLeagueId]}
+                                      </div>
+                                    </div>
                                   </div>
-                                  <div className="mt-0.5 text-[11px] text-slate-400 truncate">
-                                    {b.sellingClub.name} · {LEAGUE_LABELS[b.sellingLeagueId]} ·{' '}
-                                    {getPlayerAge(b.player)}세
+
+                                  <div className="text-right shrink-0 tabular-nums">
+                                    <div
+                                      className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(b.player.ovr)}`}
+                                    >
+                                      {b.player.ovr}
+                                    </div>
+                                    <div className="mt-1 rounded border border-amber-400/35 bg-amber-500/[0.12] px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                                      -{b.discountPct}%
+                                    </div>
                                   </div>
-                                </button>
-                                <div className="text-right shrink-0">
-                                  <span className="inline-block rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-emerald-300 tabular-nums">
-                                    {b.player.position} {b.player.ovr}
+                                </div>
+
+                                <CompactFourStats player={b.player} dense />
+                                <StarterCompareStrip comparison={comparison} />
+
+                                <div className="flex items-center justify-between gap-2 text-[10.5px] text-slate-400">
+                                  <span className="truncate">{b.bargainReason}</span>
+                                  <span className="shrink-0 font-bold text-rose-300/90 whitespace-nowrap">
+                                    사기 {b.initialMoralePenalty}
                                   </span>
                                 </div>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                                <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 font-bold text-amber-200 whitespace-nowrap">
-                                  -{b.discountPct}% 할인
-                                </span>
-                                <span className="rounded border border-rose-400/40 bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-200 whitespace-nowrap">
-                                  초기 사기 {b.initialMoralePenalty}
-                                </span>
-                                {renderManagerFitTag(b.player)}
-                              </div>
-
-                              <p className="text-[11px] text-slate-300 break-keep">
-                                {b.bargainReason}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-                              <div className="tabular-nums">
-                                <span className="text-[11px] text-slate-500 line-through mr-1.5">
-                                  €{b.marketValueM}M
-                                </span>
-                                <span className="text-sm font-black text-amber-300">
-                                  €{b.askingPriceM}M
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={disabled}
-                                onClick={() =>
-                                  cashBuyPlayer({
-                                    targetPlayer: b.player,
-                                    sellingClub: b.sellingClub,
-                                    sellingLeagueId: b.sellingLeagueId,
-                                    feeM: b.askingPriceM,
-                                    bargainId: b.id,
-                                    initialMoralePenalty: b.initialMoralePenalty,
-                                  })
-                                }
-                                className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
-                                  signed
-                                    ? 'btn-ghost text-emerald-300 border-emerald-500/40'
-                                    : disabled
-                                      ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                      : 'btn-primary'
-                                }`}
-                              >
-                                {signed
-                                  ? '영입 완료'
-                                  : !ffpPolicy.cashBuyAllowed
-                                    ? 'FFP 제한'
-                                    : !canAfford
-                                      ? '예산 부족'
-                                      : '현금 영입'}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-
-                {/* 2. 6-Month Short-Term Loan (OVR 82~86, €6~14M, max 2) */}
-                <section className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="hud-title hud-title--sky text-sm font-extrabold text-sky-200">
-                      6개월 단기 임대 (겨울 전용 · 최대 {ffpPolicy.maxLoans}명)
-                    </h3>
-                    <span className="text-[11px] text-slate-400 break-keep">
-                      후반기·UCL 즉시 전력 임대(12~15%) · 매각 불가 · 시즌 종료 후 원소속 자동 복귀
-                    </span>
-                  </div>
-                  {(tm.winterLoanPool ?? []).length === 0 ? (
-                    <div className="empty-state py-5 text-xs text-slate-400">
-                      임대 가능한 선수가 없습니다.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {(tm.winterLoanPool ?? []).map((loan) => {
-                        const signed = loan.status === 'signed';
-                        const canAfford = availableCashM >= loan.loanFeeM;
-                        const disabled =
-                          signed ||
-                          !canLoanMoreWinter ||
-                          !canAfford ||
-                          gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-                        return (
-                          <div
-                            key={loan.id}
-                            className="rounded-lg border border-sky-500/30 bg-raised p-3.5 flex flex-col justify-between gap-3"
-                          >
-                            <div className="space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setInspectedPlayer(loan.player)}
-                                  className="text-left min-w-0 hover:underline cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-1.5">
-                                    <CountryFlagSvg
-                                      code={loan.player.nationalityCode}
-                                      className="w-4 h-3 shrink-0"
-                                    />
-                                    <span className="font-extrabold text-sm text-white truncate">
-                                      {formatPlayerRecordName(loan.player)}
+                              <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                                <div className="tabular-nums leading-tight">
+                                  <div className="flex items-baseline gap-1.5">
+                                    <span className="text-[10.5px] text-slate-500 line-through">
+                                      €{b.marketValueM}M
+                                    </span>
+                                    <span className="font-display text-base font-black text-amber-200">
+                                      €{b.askingPriceM}M
                                     </span>
                                   </div>
-                                  <div className="mt-0.5 text-[11px] text-slate-400 truncate">
-                                    원소속: {loan.originClub.name} ·{' '}
-                                    {LEAGUE_LABELS[loan.originLeagueId]}
-                                  </div>
+                                  {!signed && (
+                                    <div
+                                      className={`text-[10px] font-semibold ${
+                                        canAfford ? 'text-slate-400' : 'text-rose-300'
+                                      }`}
+                                    >
+                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                    </div>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onFocus={() =>
+                                    !signed &&
+                                    setBudgetPreview({
+                                      deltaM: -b.askingPriceM,
+                                      label: b.player.name,
+                                    })
+                                  }
+                                  onBlur={() => setBudgetPreview(null)}
+                                  onClick={() => {
+                                    setBudgetPreview(null);
+                                    cashBuyPlayer({
+                                      targetPlayer: b.player,
+                                      sellingClub: b.sellingClub,
+                                      sellingLeagueId: b.sellingLeagueId,
+                                      feeM: b.askingPriceM,
+                                      bargainId: b.id,
+                                      initialMoralePenalty: b.initialMoralePenalty,
+                                    });
+                                  }}
+                                  className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                    signed
+                                      ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 cursor-default'
+                                      : disabled
+                                        ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                        : 'border-amber-400/45 bg-amber-500/[0.14] text-amber-100 hover:border-amber-300/70 hover:bg-amber-500/[0.22] cursor-pointer'
+                                  }`}
+                                >
+                                  {signed
+                                    ? '영입 완료'
+                                    : !ffpPolicy.cashBuyAllowed
+                                      ? 'FFP 제한'
+                                      : !canAfford
+                                        ? '예산 부족'
+                                        : '현금 영입'}
                                 </button>
-                                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-sky-300 tabular-nums shrink-0">
-                                  {loan.player.position} {loan.player.ovr}
-                                </span>
                               </div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                                <span className="inline-flex items-center gap-1 rounded border border-sky-400/45 bg-sky-500/15 px-1.5 py-0.5 font-bold text-sky-200 whitespace-nowrap">
-                                  <Clock className="w-3 h-3" />
-                                  6개월 임대 ({loan.loanPct}%)
-                                </span>
-                                {renderManagerFitTag(loan.player)}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* 2. Winter 6-Month Short-Term Loan */}
+                {(featuredSubTab === 'all' || featuredSubTab === 'loan') && (
+                  <section className="space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="hud-title hud-title--sky text-sm font-extrabold text-white">
+                        6개월 단기 임대 (최대 {ffpPolicy.maxLoans}명)
+                      </h3>
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                        <span className="break-keep">
+                          후반기·UCL 즉시 전력 · 시즌 후 자동 복귀
+                        </span>
+                        {featuredSubTab === 'all' && loanList.length > 3 && (
+                          <button
+                            type="button"
+                            onClick={() => setFeaturedSubTab('loan')}
+                            className="font-bold text-sky-300 hover:text-sky-200 whitespace-nowrap cursor-pointer"
+                          >
+                            전체 {loanList.length}명 →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {loanList.length === 0 ? (
+                      <div className="empty-state py-5 text-xs">
+                        임대 가능한 선수가 없습니다.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {(featuredSubTab === 'all'
+                          ? loanList.slice(0, 3)
+                          : loanList
+                        ).map((loan) => {
+                          const signed = loan.status === 'signed';
+                          const canAfford = availableCashM >= loan.loanFeeM;
+                          const disabled =
+                            signed ||
+                            !canLoanMoreWinter ||
+                            !canAfford ||
+                            gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                          const comparison = compareWithUserStarter(
+                            loan.player,
+                            state.starters,
+                            state.bench,
+                          );
+                          const afterCashM = availableCashM - loan.loanFeeM;
+
+                          return (
+                            <article
+                              key={loan.id}
+                              onMouseEnter={() =>
+                                !signed &&
+                                setBudgetPreview({
+                                  deltaM: -loan.loanFeeM,
+                                  label: loan.player.name,
+                                })
+                              }
+                              onMouseLeave={() => setBudgetPreview(null)}
+                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            >
+                              <div className="h-[2px] w-full bg-sky-400/80" />
+
+                              <div className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <JerseySvg
+                                      primaryColor={loan.originClub.primaryColor}
+                                      secondaryColor={loan.originClub.secondaryColor}
+                                      pattern={loan.originClub.pattern}
+                                      label={loan.originClub.shortName}
+                                      size={30}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1">
+                                        <span
+                                          className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[loan.player.position]}`}
+                                        >
+                                          {loan.player.mainPositions[0] ?? loan.player.position}
+                                        </span>
+                                        <CountryFlagSvg
+                                          code={loan.player.nationalityCode}
+                                          size="xs"
+                                        />
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {getPlayerAge(loan.player)}세
+                                        </span>
+                                        {renderManagerFitTag(loan.player)}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setInspectedPlayer(loan.player)}
+                                        className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                      >
+                                        {formatPlayerRecordName(loan.player)}
+                                      </button>
+                                      <div className="text-[10.5px] text-slate-400 truncate">
+                                        {loan.originClub.name} · {LEAGUE_LABELS[loan.originLeagueId]}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right shrink-0 tabular-nums">
+                                    <div
+                                      className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(loan.player.ovr)}`}
+                                    >
+                                      {loan.player.ovr}
+                                    </div>
+                                    <div className="mt-1 inline-flex items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/[0.12] px-1.5 py-px text-[9.5px] font-extrabold text-sky-200 whitespace-nowrap">
+                                      <Clock className="w-2.5 h-2.5" />
+                                      임대 {loan.loanPct}%
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <CompactFourStats player={loan.player} dense />
+                                <StarterCompareStrip comparison={comparison} />
                               </div>
+
+                              <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                                <div className="tabular-nums leading-tight">
+                                  <div className="font-display text-base font-black text-sky-200">
+                                    €{loan.loanFeeM}M
+                                    <span className="ml-1 font-sans text-[10px] font-semibold text-slate-500">
+                                      임대료
+                                    </span>
+                                  </div>
+                                  {!signed && (
+                                    <div
+                                      className={`text-[10px] font-semibold ${
+                                        canAfford ? 'text-slate-400' : 'text-rose-300'
+                                      }`}
+                                    >
+                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                    </div>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onFocus={() =>
+                                    !signed &&
+                                    setBudgetPreview({
+                                      deltaM: -loan.loanFeeM,
+                                      label: loan.player.name,
+                                    })
+                                  }
+                                  onBlur={() => setBudgetPreview(null)}
+                                  onClick={() => {
+                                    setBudgetPreview(null);
+                                    cashLoanPlayer({
+                                      loanId: loan.id,
+                                      targetPlayer: loan.player,
+                                      originClub: loan.originClub,
+                                      originLeagueId: loan.originLeagueId,
+                                      loanFeeM: loan.loanFeeM,
+                                    });
+                                  }}
+                                  className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                    signed
+                                      ? 'border-sky-500/30 bg-sky-500/[0.08] text-sky-300 cursor-default'
+                                      : disabled
+                                        ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                        : 'border-sky-400/45 bg-sky-500/[0.14] text-sky-100 hover:border-sky-300/70 hover:bg-sky-500/[0.22] cursor-pointer'
+                                  }`}
+                                >
+                                  {signed
+                                    ? '임대 완료'
+                                    : loansSignedCount >= ffpPolicy.maxLoans
+                                      ? '임대 한도'
+                                      : !canAfford
+                                        ? '예산 부족'
+                                        : '단기 임대'}
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* 3. Winter Weak-Position Scout Recommendations */}
+                {(featuredSubTab === 'all' || featuredSubTab === 'scout') && (
+                  <section className="space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="hud-title text-sm font-extrabold text-white">
+                        스카우트 약점 포지션 맞춤 추천
+                      </h3>
+                      {featuredSubTab === 'all' && winterScoutList.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setFeaturedSubTab('scout')}
+                          className="text-[11px] font-bold text-emerald-300 hover:text-emerald-200 whitespace-nowrap cursor-pointer"
+                        >
+                          전체 {winterScoutList.length}명 →
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {(featuredSubTab === 'all'
+                        ? winterScoutList.slice(0, 3)
+                        : winterScoutList
+                      ).map((t) => {
+                        const clubEntry = worldClubs.find(
+                          (e) =>
+                            e.club.name === t.clubName &&
+                            e.roster.some((p) => p.id === t.player.id),
+                        );
+                        const alreadySigned = tm.signedPlayerIds.includes(t.player.id);
+                        const canAfford = availableCashM >= t.marketValueM;
+                        const isSoleGk = clubEntry
+                          ? isSoleClubGoalkeeper(clubEntry.roster, t.player.id)
+                          : false;
+                        const disabled =
+                          !clubEntry ||
+                          alreadySigned ||
+                          isSoleGk ||
+                          !canBuyMoreWinter ||
+                          !canAfford ||
+                          gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                        const comparison = compareWithUserStarter(
+                          t.player,
+                          state.starters,
+                          state.bench,
+                        );
+                        const afterCashM = availableCashM - t.marketValueM;
+
+                        return (
+                          <article
+                            key={t.player.id}
+                            onMouseEnter={() =>
+                              !alreadySigned &&
+                              setBudgetPreview({
+                                deltaM: -t.marketValueM,
+                                label: t.player.name,
+                              })
+                            }
+                            onMouseLeave={() => setBudgetPreview(null)}
+                            className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                          >
+                            <div className="h-[2px] w-full bg-emerald-400/75" />
+
+                            <div className="p-3.5 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {clubEntry && (
+                                    <JerseySvg
+                                      primaryColor={clubEntry.club.primaryColor}
+                                      secondaryColor={clubEntry.club.secondaryColor}
+                                      pattern={clubEntry.club.pattern}
+                                      label={clubEntry.club.shortName}
+                                      size={30}
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1">
+                                      <span
+                                        className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[t.player.position]}`}
+                                      >
+                                        {t.player.mainPositions[0] ?? t.player.position}
+                                      </span>
+                                      <CountryFlagSvg
+                                        code={t.player.nationalityCode}
+                                        size="xs"
+                                      />
+                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                        {getPlayerAge(t.player)}세
+                                      </span>
+                                      {renderManagerFitTag(t.player)}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setInspectedPlayer(t.player)}
+                                      className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                    >
+                                      {formatPlayerRecordName(t.player)}
+                                    </button>
+                                    <div className="text-[10.5px] text-slate-400 truncate">
+                                      {t.clubName}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0 tabular-nums">
+                                  <div
+                                    className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(t.player.ovr)}`}
+                                  >
+                                    {t.player.ovr}
+                                  </div>
+                                  <div className="mt-0.5 text-[9.5px] font-bold text-emerald-300/80">
+                                    추천
+                                  </div>
+                                </div>
+                              </div>
+
+                              <CompactFourStats player={t.player} dense />
+                              <StarterCompareStrip comparison={comparison} />
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-                              <div className="tabular-nums">
-                                <span className="text-[11px] text-slate-400 mr-1">
-                                  임대료
-                                </span>
-                                <span className="text-sm font-black text-sky-300">
-                                  €{loan.loanFeeM}M
-                                </span>
+                            <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                              <div className="tabular-nums leading-tight">
+                                <div className="font-display text-base font-black text-white">
+                                  €{t.marketValueM}M
+                                </div>
+                                {!alreadySigned && (
+                                  <div
+                                    className={`text-[10px] font-semibold ${
+                                      canAfford ? 'text-slate-400' : 'text-rose-300'
+                                    }`}
+                                  >
+                                    잔액 €{availableCashM}M → €{afterCashM}M
+                                  </div>
+                                )}
                               </div>
+
                               <button
                                 type="button"
                                 disabled={disabled}
-                                onClick={() =>
-                                  cashLoanPlayer({
-                                    loanId: loan.id,
-                                    targetPlayer: loan.player,
-                                    originClub: loan.originClub,
-                                    originLeagueId: loan.originLeagueId,
-                                    loanFeeM: loan.loanFeeM,
+                                onFocus={() =>
+                                  !alreadySigned &&
+                                  setBudgetPreview({
+                                    deltaM: -t.marketValueM,
+                                    label: t.player.name,
                                   })
                                 }
-                                className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
-                                  signed
-                                    ? 'btn-ghost text-sky-300 border-sky-500/40'
+                                onBlur={() => setBudgetPreview(null)}
+                                onClick={() => {
+                                  if (!clubEntry) return;
+                                  setBudgetPreview(null);
+                                  cashBuyPlayer({
+                                    targetPlayer: t.player,
+                                    sellingClub: clubEntry.club,
+                                    sellingLeagueId: clubEntry.leagueId,
+                                    feeM: t.marketValueM,
+                                  });
+                                }}
+                                className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                  alreadySigned
+                                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 cursor-default'
                                     : disabled
-                                      ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                      : 'btn-ghost border-sky-400/50 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                                      ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                      : 'border-emerald-400/45 bg-emerald-500/[0.14] text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-500/[0.22] cursor-pointer'
                                 }`}
                               >
-                                {signed
-                                  ? '임대 완료'
-                                  : loansSignedCount >= ffpPolicy.maxLoans
-                                    ? '임대 한도'
-                                    : !canAfford
-                                      ? '예산 부족'
-                                      : '단기 임대'}
+                                {alreadySigned
+                                  ? '영입 완료'
+                                  : isSoleGk
+                                    ? '유일 GK'
+                                    : !ffpPolicy.cashBuyAllowed
+                                      ? 'FFP 제한'
+                                      : !canAfford
+                                        ? '예산 부족'
+                                        : '현금 영입'}
                               </button>
                             </div>
-                          </div>
+                          </article>
                         );
                       })}
                     </div>
-                  )}
-                </section>
-
-                {/* 3. Scout Weak-Position Recommendations */}
-                <section className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="hud-title text-sm font-extrabold text-emerald-200">
-                      스카우트 약점 포지션 추천
-                    </h3>
-                    <span className="text-[11px] font-semibold text-emerald-300/90 break-keep">
-                      {weakAnalysis.summary}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {(tm.winterScoutTargets ?? []).map((t) => {
-                      const clubEntry = worldClubs.find(
-                        (e) =>
-                          e.club.name === t.clubName &&
-                          e.roster.some((p) => p.id === t.player.id),
-                      );
-                      const alreadySigned = tm.signedPlayerIds.includes(t.player.id);
-                      const canAfford = availableCashM >= t.marketValueM;
-                      const isSoleGk = clubEntry
-                        ? isSoleClubGoalkeeper(clubEntry.roster, t.player.id)
-                        : false;
-                      const disabled =
-                        !clubEntry ||
-                        alreadySigned ||
-                        isSoleGk ||
-                        !canBuyMoreWinter ||
-                        !canAfford ||
-                        gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-
-                      return (
-                        <div
-                          key={t.player.id}
-                          className="rounded-lg border border-line bg-raised p-3 flex items-center justify-between gap-2"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setInspectedPlayer(t.player)}
-                            className="min-w-0 text-left hover:underline cursor-pointer"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
-                                {t.player.position} {t.player.ovr}
-                              </span>
-                              <span className="text-xs font-extrabold text-white truncate">
-                                {formatPlayerRecordName(t.player)}
-                              </span>
-                              {renderManagerFitTag(t.player)}
-                            </div>
-                            <div className="mt-1 text-[11px] text-slate-400 truncate">
-                              {t.clubName} · €{t.marketValueM}M
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => {
-                              if (!clubEntry) return;
-                              cashBuyPlayer({
-                                targetPlayer: t.player,
-                                sellingClub: clubEntry.club,
-                                sellingLeagueId: clubEntry.leagueId,
-                                feeM: t.marketValueM,
-                              });
-                            }}
-                            className={`px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
-                              alreadySigned
-                                ? 'btn-ghost text-emerald-300'
-                                : disabled
-                                  ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                  : 'btn-ghost border-emerald-500/45 text-emerald-200 hover:bg-emerald-500/15'
-                            }`}
-                          >
-                            {alreadySigned
-                              ? '영입됨'
-                              : isSoleGk
-                                ? '유일 GK'
-                                : `€${t.marketValueM}M`}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                  </section>
+                )}
               </>
             ) : (
               /* ─────────── SUMMER OFFSEASON FEATURED ─────────── */
               <>
                 {/* 1. Bosman Free Agents */}
-                {off && (off.bosmanPool ?? []).length > 0 && (
-                  <section className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="hud-title text-sm font-extrabold text-emerald-200">
-                        여름 보스만 자유계약(FA) 특집
-                      </h3>
-                      <span className="text-[11px] text-slate-400 break-keep">
-                        이적료 €0 · 소액 계약금만으로 즉시 영입
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {(off.bosmanPool ?? []).map((fa) => {
-                        const avail = fa.status === 'available';
-                        const canAfford = availableCashM >= fa.signingBonusM;
-                        const disabled =
-                          !avail || !canAfford || gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-                        return (
-                          <div
-                            key={fa.id}
-                            className="rounded-lg border border-emerald-500/30 bg-raised p-3.5 flex flex-col justify-between gap-2.5"
-                          >
-                            <div>
-                              <div className="flex items-start justify-between gap-2">
+                {(featuredSubTab === 'all' || featuredSubTab === 'deal') &&
+                  bosmanList.length > 0 && (
+                    <section className="space-y-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="hud-title text-sm font-extrabold text-white">
+                          여름 보스만 자유계약(FA) 특집
+                        </h3>
+                        <span className="text-[11px] text-slate-400 break-keep">
+                          이적료 €0 · 소액 계약금만으로 즉시 영입
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {bosmanList.map((fa) => {
+                          const avail = fa.status === 'available';
+                          const canAfford = availableCashM >= fa.signingBonusM;
+                          const disabled =
+                            !avail ||
+                            !canAfford ||
+                            gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                          const comparison = compareWithUserStarter(
+                            fa.player,
+                            state.starters,
+                            state.bench,
+                          );
+                          const afterCashM = availableCashM - fa.signingBonusM;
+
+                          return (
+                            <article
+                              key={fa.id}
+                              onMouseEnter={() =>
+                                avail &&
+                                setBudgetPreview({
+                                  deltaM: -fa.signingBonusM,
+                                  label: fa.player.name,
+                                })
+                              }
+                              onMouseLeave={() => setBudgetPreview(null)}
+                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            >
+                              <div className="h-[2px] w-full bg-emerald-400/80" />
+
+                              <div className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1">
+                                      <span
+                                        className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[fa.player.position]}`}
+                                      >
+                                        {fa.player.mainPositions[0] ?? fa.player.position}
+                                      </span>
+                                      <CountryFlagSvg
+                                        code={fa.player.nationalityCode}
+                                        size="xs"
+                                      />
+                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                        {getPlayerAge(fa.player)}세
+                                      </span>
+                                      {renderManagerFitTag(fa.player)}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setInspectedPlayer(fa.player)}
+                                      className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                    >
+                                      {formatPlayerRecordName(fa.player)}
+                                    </button>
+                                    <div className="text-[10.5px] text-slate-400 truncate">
+                                      {fa.archetypeLabel}
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right shrink-0 tabular-nums">
+                                    <div
+                                      className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(fa.player.ovr)}`}
+                                    >
+                                      {fa.player.ovr}
+                                    </div>
+                                    <div className="mt-0.5 text-[9.5px] font-bold text-emerald-300">
+                                      이적료 €0
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <CompactFourStats player={fa.player} dense />
+                                <StarterCompareStrip comparison={comparison} />
+
+                                <p className="text-[11px] text-slate-400 break-keep leading-snug">
+                                  {fa.scoutPitch}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                                <div className="tabular-nums leading-tight">
+                                  <div className="font-display text-base font-black text-emerald-300">
+                                    €{fa.signingBonusM}M
+                                    <span className="ml-1 font-sans text-[10px] font-semibold text-slate-500">
+                                      계약금
+                                    </span>
+                                  </div>
+                                  {avail && (
+                                    <div
+                                      className={`text-[10px] font-semibold ${
+                                        canAfford ? 'text-slate-400' : 'text-rose-300'
+                                      }`}
+                                    >
+                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                    </div>
+                                  )}
+                                </div>
+
                                 <button
                                   type="button"
-                                  onClick={() => setInspectedPlayer(fa.player)}
-                                  className="min-w-0 text-left hover:underline cursor-pointer"
+                                  disabled={disabled}
+                                  onClick={() => {
+                                    setBudgetPreview(null);
+                                    offseasonSignBosman(fa.id);
+                                  }}
+                                  className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                    !avail
+                                      ? 'border-white/[0.08] bg-white/[0.03] text-slate-400 cursor-default'
+                                      : disabled
+                                        ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                        : 'border-emerald-400/45 bg-emerald-500/[0.14] text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-500/[0.22] cursor-pointer'
+                                  }`}
                                 >
-                                  <div className="font-extrabold text-sm text-white truncate">
-                                    {formatPlayerRecordName(fa.player)}
-                                  </div>
-                                  <div className="text-[11px] text-slate-400">
-                                    {fa.archetypeLabel} · {getPlayerAge(fa.player)}세
-                                  </div>
+                                  {fa.status === 'signed'
+                                    ? '영입 완료'
+                                    : fa.status === 'lost'
+                                      ? '타 구단행'
+                                      : 'FA 영입'}
                                 </button>
-                                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-emerald-300 tabular-nums shrink-0">
-                                  {fa.player.position} {fa.player.ovr}
-                                </span>
                               </div>
-                              <p className="mt-1.5 text-[11px] text-slate-300 break-keep">
-                                {fa.scoutPitch}
-                              </p>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-                              <span className="text-xs font-black text-emerald-300 tabular-nums">
-                                계약금 €{fa.signingBonusM}M
-                              </span>
-                              <button
-                                type="button"
-                                disabled={disabled}
-                                onClick={() => offseasonSignBosman(fa.id)}
-                                className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
-                                  !avail
-                                    ? 'btn-ghost opacity-50'
-                                    : disabled
-                                      ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                      : 'btn-primary'
-                                }`}
-                              >
-                                {fa.status === 'signed'
-                                  ? '영입 완료'
-                                  : fa.status === 'lost'
-                                    ? '타 구단행'
-                                    : 'FA 영입'}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
 
                 {/* 2. Relegation Buyout Targets */}
-                {off && (off.buyoutTargets ?? []).length > 0 && (
-                  <section className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="hud-title text-sm font-extrabold text-amber-200">
-                        강등권 바이아웃 특가
-                      </h3>
-                      <span className="text-[11px] text-slate-400 break-keep">
-                        하위권 구단 핵심 선수를 할인된 바이아웃 금액으로 영입
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {(off.buyoutTargets ?? []).map((b) => {
-                        const avail = b.status === 'available';
-                        const canAfford = availableCashM >= b.buyoutFeeM;
-                        const disabled =
-                          !avail || !canAfford || gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-                        return (
-                          <div
-                            key={b.id}
-                            className="rounded-lg border border-amber-500/30 bg-raised p-3.5 flex flex-col justify-between gap-2.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setInspectedPlayer(b.player)}
-                                className="min-w-0 text-left hover:underline cursor-pointer"
-                              >
-                                <div className="font-extrabold text-sm text-white truncate">
-                                  {formatPlayerRecordName(b.player)}
+                {(featuredSubTab === 'all' || featuredSubTab === 'loan') &&
+                  buyoutList.length > 0 && (
+                    <section className="space-y-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
+                          강등권 바이아웃 특가
+                        </h3>
+                        <span className="text-[11px] text-slate-400 break-keep">
+                          하위권 구단 핵심 선수를 할인 바이아웃으로 영입
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {buyoutList.map((b) => {
+                          const avail = b.status === 'available';
+                          const canAfford = availableCashM >= b.buyoutFeeM;
+                          const disabled =
+                            !avail ||
+                            !canAfford ||
+                            gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                          const comparison = compareWithUserStarter(
+                            b.player,
+                            state.starters,
+                            state.bench,
+                          );
+                          const afterCashM = availableCashM - b.buyoutFeeM;
+
+                          return (
+                            <article
+                              key={b.id}
+                              onMouseEnter={() =>
+                                avail &&
+                                setBudgetPreview({
+                                  deltaM: -b.buyoutFeeM,
+                                  label: b.player.name,
+                                })
+                              }
+                              onMouseLeave={() => setBudgetPreview(null)}
+                              className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                            >
+                              <div className="h-[2px] w-full bg-amber-400/80" />
+
+                              <div className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <JerseySvg
+                                      primaryColor={b.club.primaryColor}
+                                      secondaryColor={b.club.secondaryColor}
+                                      pattern={b.club.pattern}
+                                      label={b.club.shortName}
+                                      size={30}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1">
+                                        <span
+                                          className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[b.player.position]}`}
+                                        >
+                                          {b.player.mainPositions[0] ?? b.player.position}
+                                        </span>
+                                        <CountryFlagSvg
+                                          code={b.player.nationalityCode}
+                                          size="xs"
+                                        />
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {getPlayerAge(b.player)}세
+                                        </span>
+                                        {renderManagerFitTag(b.player)}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setInspectedPlayer(b.player)}
+                                        className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                      >
+                                        {formatPlayerRecordName(b.player)}
+                                      </button>
+                                      <div className="text-[10.5px] text-slate-400 truncate">
+                                        {b.club.name} ({b.leagueKoreanName} {b.finalRank}위)
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right shrink-0 tabular-nums">
+                                    <div
+                                      className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(b.player.ovr)}`}
+                                    >
+                                      {b.player.ovr}
+                                    </div>
+                                    <div className="mt-0.5 text-[9.5px] font-bold text-amber-300">
+                                      바이아웃
+                                    </div>
+                                  </div>
                                 </div>
-                                <div className="text-[11px] text-slate-400">
-                                  {b.club.name} ({b.leagueKoreanName} {b.finalRank}위)
-                                </div>
-                              </button>
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-amber-300 tabular-nums shrink-0">
-                                {b.player.position} {b.player.ovr}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-                              <div className="tabular-nums">
-                                <span className="text-[11px] text-slate-500 line-through mr-1">
-                                  €{b.marketValueM}M
-                                </span>
-                                <span className="text-xs font-black text-amber-300">
-                                  €{b.buyoutFeeM}M
-                                </span>
+
+                                <CompactFourStats player={b.player} dense />
+                                <StarterCompareStrip comparison={comparison} />
                               </div>
+
+                              <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                                <div className="tabular-nums leading-tight">
+                                  <div className="flex items-baseline gap-1.5">
+                                    <span className="text-[10.5px] text-slate-500 line-through">
+                                      €{b.marketValueM}M
+                                    </span>
+                                    <span className="font-display text-base font-black text-amber-200">
+                                      €{b.buyoutFeeM}M
+                                    </span>
+                                  </div>
+                                  {avail && (
+                                    <div
+                                      className={`text-[10px] font-semibold ${
+                                        canAfford ? 'text-slate-400' : 'text-rose-300'
+                                      }`}
+                                    >
+                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                    </div>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => {
+                                    setBudgetPreview(null);
+                                    offseasonTriggerBuyout(b.id);
+                                  }}
+                                  className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                    !avail
+                                      ? 'border-white/[0.08] bg-white/[0.03] text-slate-400 cursor-default'
+                                      : disabled
+                                        ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                        : 'border-amber-400/45 bg-amber-500/[0.14] text-amber-100 hover:border-amber-300/70 hover:bg-amber-500/[0.22] cursor-pointer'
+                                  }`}
+                                >
+                                  {b.status === 'signed'
+                                    ? '영입 완료'
+                                    : b.status === 'lost'
+                                      ? '타 구단행'
+                                      : '바이아웃 발동'}
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                {/* 3. Summer Scout Recommendations (Regular Price) */}
+                {(featuredSubTab === 'all' || featuredSubTab === 'scout') && (
+                  <section className="space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="hud-title hud-title--sky text-sm font-extrabold text-white">
+                        스카우트 약점 포지션 추천 (여름 정가)
+                      </h3>
+                      {featuredSubTab === 'all' && summerScoutTargets.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setFeaturedSubTab('scout')}
+                          className="text-[11px] font-bold text-sky-300 hover:text-sky-200 whitespace-nowrap cursor-pointer"
+                        >
+                          전체 {summerScoutTargets.length}명 →
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {(featuredSubTab === 'all'
+                        ? summerScoutTargets.slice(0, 3)
+                        : summerScoutTargets
+                      ).map((row) => {
+                        const canAfford = availableCashM >= row.askingPriceM;
+                        const disabled =
+                          !canAfford || gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                        const comparison = compareWithUserStarter(
+                          row.player,
+                          state.starters,
+                          state.bench,
+                        );
+                        const afterCashM = availableCashM - row.askingPriceM;
+
+                        return (
+                          <article
+                            key={row.player.id}
+                            onMouseEnter={() =>
+                              setBudgetPreview({
+                                deltaM: -row.askingPriceM,
+                                label: row.player.name,
+                              })
+                            }
+                            onMouseLeave={() => setBudgetPreview(null)}
+                            className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#101723] hover:border-white/[0.16] transition-colors flex flex-col justify-between"
+                          >
+                            <div className="h-[2px] w-full bg-emerald-400/75" />
+
+                            <div className="p-3.5 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <JerseySvg
+                                    primaryColor={row.club.primaryColor}
+                                    secondaryColor={row.club.secondaryColor}
+                                    pattern={row.club.pattern}
+                                    label={row.club.shortName}
+                                    size={30}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1">
+                                      <span
+                                        className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
+                                      >
+                                        {row.player.mainPositions[0] ?? row.player.position}
+                                      </span>
+                                      <CountryFlagSvg
+                                        code={row.player.nationalityCode}
+                                        size="xs"
+                                      />
+                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                        {getPlayerAge(row.player)}세
+                                      </span>
+                                      {renderManagerFitTag(row.player)}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setInspectedPlayer(row.player)}
+                                      className="mt-0.5 block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                                    >
+                                      {formatPlayerRecordName(row.player)}
+                                    </button>
+                                    <div className="text-[10.5px] text-slate-400 truncate">
+                                      {row.club.name} · 정가
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0 tabular-nums">
+                                  <div
+                                    className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(row.player.ovr)}`}
+                                  >
+                                    {row.player.ovr}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <CompactFourStats player={row.player} dense />
+                              <StarterCompareStrip comparison={comparison} />
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] bg-[#0c121d] px-3.5 py-2.5">
+                              <div className="tabular-nums leading-tight">
+                                <div className="font-display text-base font-black text-white">
+                                  €{row.askingPriceM}M
+                                </div>
+                                <div
+                                  className={`text-[10px] font-semibold ${
+                                    canAfford ? 'text-slate-400' : 'text-rose-300'
+                                  }`}
+                                >
+                                  잔액 €{availableCashM}M → €{afterCashM}M
+                                </div>
+                              </div>
+
                               <button
                                 type="button"
                                 disabled={disabled}
-                                onClick={() => offseasonTriggerBuyout(b.id)}
-                                className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
-                                  !avail
-                                    ? 'btn-ghost opacity-50'
-                                    : disabled
-                                      ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                      : 'btn-primary'
+                                onClick={() => {
+                                  setBudgetPreview(null);
+                                  cashBuyPlayer({
+                                    targetPlayer: row.player,
+                                    sellingClub: row.club,
+                                    sellingLeagueId: row.leagueId,
+                                    feeM: row.askingPriceM,
+                                    skipHijackCheck: true,
+                                  });
+                                }}
+                                className={`min-h-8 rounded-md border px-3 py-1 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                                  disabled
+                                    ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                    : 'border-emerald-400/45 bg-emerald-500/[0.14] text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-500/[0.22] cursor-pointer'
                                 }`}
                               >
-                                {b.status === 'signed'
-                                  ? '영입 완료'
-                                  : b.status === 'lost'
-                                    ? '타 구단행'
-                                    : '바이아웃 발동'}
+                                {!canAfford ? '예산 부족' : '현금 영입'}
                               </button>
                             </div>
-                          </div>
+                          </article>
                         );
                       })}
                     </div>
                   </section>
                 )}
+              </>
+            )}
 
-                {/* 3. Summer Scout Recommendations (Regular Price) */}
+            {/* 4. Free Agent Pool (Released / Surplus FA players) */}
+            {freeAgentPool.length > 0 &&
+              (featuredSubTab === 'all' || featuredSubTab === 'fa') && (
                 <section className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="hud-title text-sm font-extrabold text-sky-200">
-                      스카우트 약점 포지션 추천 (여름 정가)
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="hud-title hud-title--mono text-sm font-extrabold text-white">
+                      자유계약(FA) 풀 ({freeAgentPool.length}명)
                     </h3>
-                    <span className="text-[11px] text-sky-300/90 break-keep">
-                      {weakAnalysis.summary}
-                    </span>
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                      <span>방출·만료 무소속 선수 · €0 즉시 합류</span>
+                      {featuredSubTab === 'all' && freeAgentPool.length > 6 && (
+                        <button
+                          type="button"
+                          onClick={() => setFeaturedSubTab('fa')}
+                          className="font-bold text-emerald-300 hover:text-emerald-200 whitespace-nowrap cursor-pointer"
+                        >
+                          전체 {freeAgentPool.length}명 →
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {summerScoutTargets.map((row) => {
-                      const canAfford = availableCashM >= row.askingPriceM;
-                      const disabled =
-                        !canAfford || gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {(featuredSubTab === 'all'
+                      ? freeAgentPool.slice(0, 6)
+                      : freeAgentPool.slice(0, 24)
+                    ).map((fa) => {
+                      const disabled = gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                      const comparison = compareWithUserStarter(
+                        fa,
+                        state.starters,
+                        state.bench,
+                      );
                       return (
                         <div
-                          key={row.player.id}
-                          className="rounded-lg border border-line bg-raised p-3 flex items-center justify-between gap-2"
+                          key={fa.id}
+                          className="rounded-lg border border-white/[0.08] bg-[#101723] px-3 py-2.5 flex items-center justify-between gap-2 hover:border-white/[0.15] transition-colors"
                         >
                           <button
                             type="button"
-                            onClick={() => setInspectedPlayer(row.player)}
-                            className="min-w-0 text-left hover:underline cursor-pointer"
+                            onClick={() => setInspectedPlayer(fa)}
+                            className="min-w-0 text-left cursor-pointer group"
                           >
                             <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
-                                {row.player.position} {row.player.ovr}
+                              <span
+                                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[fa.position]}`}
+                              >
+                                {fa.mainPositions[0] ?? fa.position}
                               </span>
-                              <span className="text-xs font-extrabold text-white truncate">
-                                {formatPlayerRecordName(row.player)}
+                              <span className="text-xs font-extrabold text-white truncate group-hover:underline">
+                                {formatPlayerRecordName(fa)}
                               </span>
-                              {renderManagerFitTag(row.player)}
                             </div>
-                            <div className="mt-1 text-[11px] text-slate-400 truncate">
-                              {row.club.name} · 정가 €{row.askingPriceM}M
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
+                              <strong className="text-slate-200">OVR {fa.ovr}</strong>
+                              <span>·</span>
+                              <span>{getPlayerAge(fa)}세</span>
+                              <span>·</span>
+                              <span
+                                className={
+                                  comparison.verdict === 'upgrade'
+                                    ? 'text-emerald-300 font-bold'
+                                    : 'text-slate-400'
+                                }
+                              >
+                                {comparison.deltaBadge}
+                              </span>
                             </div>
                           </button>
                           <button
                             type="button"
                             disabled={disabled}
                             onClick={() =>
-                              cashBuyPlayer({
-                                targetPlayer: row.player,
-                                sellingClub: row.club,
-                                sellingLeagueId: row.leagueId,
-                                feeM: row.askingPriceM,
-                                skipHijackCheck: true,
+                              cashSignFreeAgent({
+                                playerId: fa.id,
+                                feeM: 0,
+                                emergencyFree: gate.totalCount < gate.minRequired,
                               })
                             }
-                            className={`px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
-                              disabled
-                                ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                : 'btn-ghost border-emerald-500/45 text-emerald-200 hover:bg-emerald-500/15'
-                            }`}
+                            className="min-h-7 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/[0.2] whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
                           >
-                            €{row.askingPriceM}M 영입
+                            €0 영입
                           </button>
                         </div>
                       );
                     })}
                   </div>
                 </section>
-              </>
-            )}
-
-            {/* 4. Free Agent Pool (Released / Surplus FA players) */}
-            {freeAgentPool.length > 0 && (
-              <section className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="hud-title text-sm font-extrabold text-slate-200">
-                    자유계약(FA) 풀 ({freeAgentPool.length}명)
-                  </h3>
-                  <span className="text-[11px] text-slate-400 break-keep">
-                    방출·계약 만료·잉여 정리로 등록된 무소속 실존 선수 (€0 즉시 합류)
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {freeAgentPool.slice(0, 12).map((fa) => {
-                    const disabled = gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-                    return (
-                      <div
-                        key={fa.id}
-                        className="rounded-lg border border-line bg-canvas p-2.5 flex items-center justify-between gap-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setInspectedPlayer(fa)}
-                          className="min-w-0 text-left hover:underline cursor-pointer"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
-                              {fa.position} {fa.ovr}
-                            </span>
-                            <span className="text-xs font-bold text-white truncate">
-                              {formatPlayerRecordName(fa)}
-                            </span>
-                          </div>
-                          <div className="text-[10.5px] text-slate-400">
-                            자유계약 · {getPlayerAge(fa)}세
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() =>
-                            cashSignFreeAgent({
-                              playerId: fa.id,
-                              feeM: 0,
-                              emergencyFree: gate.totalCount < gate.minRequired,
-                            })
-                          }
-                          className="btn-ghost border-emerald-500/40 text-emerald-200 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 disabled:opacity-40"
-                        >
-                          €0 영입
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+              )}
           </div>
         )}
 
-        {/* ─────────── TAB 2: ALL 95 CLUBS EXPLORER ─────────── */}
+        {/* ─────────── TAB 2: 5-LEAGUE EXPLORER — APPLE MASTER-DETAIL DESK ─────────── */}
         {activeTab === 'explore' && (
           <div className="space-y-3.5">
-            {/* Filter Controls */}
-            <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
-              {/* League Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {LEAGUE_FILTER_LIST.map((lg) => (
-                  <button
-                    key={lg.id}
-                    type="button"
-                    onClick={() => {
-                      setLeagueFilter(lg.id);
-                      setClubFilterId('ALL');
-                      setExplorePage(1);
-                    }}
-                    className={`rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors ${
-                      leagueFilter === lg.id
-                        ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-200'
-                        : 'border-line bg-panel text-slate-300 hover:bg-hover'
-                    }`}
-                  >
-                    {lg.label}
-                  </button>
-                ))}
+            {/* Compact Filter Bar */}
+            <div className="rounded-xl border border-white/[0.08] bg-[#0e1522] p-3 space-y-2.5">
+              {/* Row 1: League Segmented Bar + Results & Pagination */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+                  {LEAGUE_FILTER_LIST.map((lg) => (
+                    <button
+                      key={lg.id}
+                      type="button"
+                      onClick={() => {
+                        setLeagueFilter(lg.id);
+                        setClubFilterId('ALL');
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        leagueFilter === lg.id
+                          ? 'bg-[#1a2638] text-white border border-white/[0.12]'
+                          : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {lg.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                  <span>
+                    <strong className="text-slate-200">{explorerRows.length}</strong>명
+                  </span>
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
+                        aria-label="이전 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-1 font-bold text-slate-200">
+                        {safePage}/{totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() =>
+                          setExplorePage((p) => Math.min(totalPages, p + 1))
+                        }
+                        aria-label="다음 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Club Dropdown + Position + OVR + Budget + Name Search */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {/* Row 2: Club + Position + OVR + Budget + Search */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
                 <select
                   aria-label="구단 선택"
                   value={clubFilterId}
@@ -1250,10 +2216,10 @@ function TransferMarketModalInner({
                     setClubFilterId(e.target.value);
                     setExplorePage(1);
                   }}
-                  className="rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">
-                    전체 구단 ({filteredClubsForDropdown.length}개)
+                    전체 구단 ({filteredClubsForDropdown.length})
                   </option>
                   {filteredClubsForDropdown.map((c) => (
                     <option key={c.club.id} value={c.club.id}>
@@ -1262,7 +2228,7 @@ function TransferMarketModalInner({
                   ))}
                 </select>
 
-                <div className="flex items-center gap-1">
+                <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
                   {POS_FILTERS.map((pf) => (
                     <button
                       key={pf.id}
@@ -1271,10 +2237,10 @@ function TransferMarketModalInner({
                         setPosFilter(pf.id);
                         setExplorePage(1);
                       }}
-                      className={`flex-1 rounded-md border py-1.5 text-[11px] font-bold whitespace-nowrap ${
+                      className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                         posFilter === pf.id
-                          ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-200'
-                          : 'border-line bg-panel text-slate-300 hover:bg-hover'
+                          ? 'bg-[#1a2638] text-emerald-200'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {pf.label}
@@ -1289,13 +2255,13 @@ function TransferMarketModalInner({
                     setOvrFilter(e.target.value as OvrFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">OVR 전체</option>
                   <option value="75">OVR 75+</option>
                   <option value="80">OVR 80+</option>
-                  <option value="84">OVR 84+ (핵심)</option>
-                  <option value="87">OVR 87+ (월드클래스)</option>
+                  <option value="84">OVR 84+</option>
+                  <option value="87">OVR 87+</option>
                 </select>
 
                 <select
@@ -1305,16 +2271,16 @@ function TransferMarketModalInner({
                     setBudgetFilter(e.target.value as BudgetFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">가격 전체</option>
-                  <option value="AFFORDABLE">내 예산 이내 (€{availableCashM}M)</option>
+                  <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
                   <option value="30">€30M 이하</option>
                   <option value="60">€60M 이하</option>
                 </select>
 
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -1322,219 +2288,248 @@ function TransferMarketModalInner({
                       setSearchQuery(e.target.value);
                       setExplorePage(1);
                     }}
-                    placeholder="선수/구단 이름 검색..."
-                    className="w-full rounded-md border border-line bg-panel pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                    placeholder="선수·구단 검색..."
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
                   />
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span>
-                  검색 결과{' '}
-                  <strong className="text-slate-200 tabular-nums">
-                    {explorerRows.length}명
-                  </strong>
-                  {isWinter
-                    ? ' · 겨울 직접 영입 프리미엄(+15~25%) 적용 · OVR 84+ 하이재킹 주의'
-                    : ' · 여름 오프시즌 정가 적용 (프리미엄 0%)'}
-                </span>
-                {totalPages > 1 && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={safePage <= 1}
-                      onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
-                      className="btn-ghost px-2 py-1 text-[11px] disabled:opacity-40"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="tabular-nums font-bold text-slate-200">
-                      {safePage} / {totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={safePage >= totalPages}
-                      onClick={() =>
-                        setExplorePage((p) => Math.min(totalPages, p + 1))
-                      }
-                      className="btn-ghost px-2 py-1 text-[11px] disabled:opacity-40"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
 
-            {/* Player List */}
+            {/* Master-Detail Split (Desktop 58% / 42% sticky; Mobile compact list + bottom sheet) */}
             {pagedExplorerRows.length === 0 ? (
-              <div className="empty-state py-8 text-xs text-slate-400">
+              <div className="empty-state py-10 text-xs">
                 조건에 맞는 선수가 없습니다. 필터를 조정해보세요.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {pagedExplorerRows.map((row) => {
-                  const canAfford = availableCashM >= row.askingPriceM;
-                  const disabled =
-                    row.isSoleGk ||
-                    row.isRetiring ||
-                    !canBuyMoreWinter ||
-                    !canAfford ||
-                    gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+              <div className="lg:grid lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start lg:gap-4">
+                {/* Left: Dense Scannable Player List */}
+                <div className="space-y-1.5">
+                  {pagedExplorerRows.map((row) => {
+                    const rowKey = `${row.club.id}-${row.player.id}`;
+                    const isSelected =
+                      activeExploreRow !== null &&
+                      `${activeExploreRow.club.id}-${activeExploreRow.player.id}` ===
+                        rowKey;
+                    const canAfford = availableCashM >= row.askingPriceM;
+                    const comparison = compareWithUserStarter(
+                      row.player,
+                      state.starters,
+                      state.bench,
+                    );
 
-                  return (
-                    <div
-                      key={`${row.club.id}-${row.player.id}`}
-                      className="rounded-lg border border-line bg-raised px-3 py-2.5 flex items-center justify-between gap-2.5 hover:border-line-strong transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10.5px] font-black text-emerald-300 tabular-nums shrink-0">
-                            {row.player.position} {row.player.ovr}
-                          </span>
-                          <CountryFlagSvg
-                            code={row.player.nationalityCode}
-                            className="w-3.5 h-2.5 shrink-0"
+                    return (
+                      <button
+                        key={rowKey}
+                        type="button"
+                        onClick={() => {
+                          setSelectedExploreKey(rowKey);
+                          setMobileExploreSheetOpen(true);
+                        }}
+                        onMouseEnter={() =>
+                          setBudgetPreview({
+                            deltaM: -row.askingPriceM,
+                            label: row.player.name,
+                          })
+                        }
+                        onMouseLeave={() => setBudgetPreview(null)}
+                        className={`w-full rounded-lg border px-3 py-2 text-left flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-emerald-400/50 bg-[#152133]'
+                            : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.15] hover:bg-[#131c2b]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <JerseySvg
+                            primaryColor={row.club.primaryColor}
+                            secondaryColor={row.club.secondaryColor}
+                            pattern={row.club.pattern}
+                            size={24}
                           />
-                          <button
-                            type="button"
-                            onClick={() => setInspectedPlayer(row.player)}
-                            className="text-xs sm:text-[13px] font-extrabold text-white truncate hover:underline cursor-pointer"
-                          >
-                            {formatPlayerRecordName(row.player)}
-                          </button>
-                          {renderManagerFitTag(row.player)}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
-                          <span className="truncate">
-                            {row.club.name} · {row.leagueLabel} {row.clubRank}위
-                          </span>
-                          <span className="tabular-nums">{getPlayerAge(row.player)}세</span>
-                          {row.premiumPct > 0 ? (
-                            <span className="text-amber-300/90 tabular-nums whitespace-nowrap">
-                              겨울 +{row.premiumPct}%
-                            </span>
-                          ) : (
-                            <span className="text-emerald-300/80 whitespace-nowrap">
-                              여름 정가
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="text-right tabular-nums">
-                          <div className="text-xs font-black text-white">
-                            €{row.askingPriceM}M
-                          </div>
-                          {row.premiumPct > 0 && (
-                            <div className="text-[10px] text-slate-500">
-                              시장가 €{row.marketValueM}M
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
+                              >
+                                {row.player.mainPositions[0] ?? row.player.position}
+                              </span>
+                              <CountryFlagSvg
+                                code={row.player.nationalityCode}
+                                size="xs"
+                              />
+                              <span className="text-xs sm:text-[13px] font-extrabold text-white truncate">
+                                {formatPlayerRecordName(row.player)}
+                              </span>
+                              {row.managerFitBonus > 0 && (
+                                <span
+                                  title="감독 궁합"
+                                  className="text-[10px] font-black text-amber-300 shrink-0"
+                                >
+                                  ★
+                                </span>
+                              )}
                             </div>
-                          )}
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums truncate">
+                              <span className="truncate">
+                                {row.club.name} · {row.leagueLabel} {row.clubRank}위
+                              </span>
+                              <span>·</span>
+                              <span className="shrink-0">{getPlayerAge(row.player)}세</span>
+                            </div>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() =>
-                            cashBuyPlayer({
-                              targetPlayer: row.player,
-                              sellingClub: row.club,
-                              sellingLeagueId: row.leagueId,
-                              feeM: row.askingPriceM,
-                            })
-                          }
-                          className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap ${
-                            row.isSoleGk || row.isRetiring
-                              ? 'btn-ghost opacity-45 cursor-not-allowed'
-                              : disabled
-                                ? 'btn-ghost opacity-45 cursor-not-allowed'
-                                : 'btn-primary'
-                          }`}
-                        >
-                          {row.isSoleGk ? (
-                            <span className="inline-flex items-center gap-1">
-                              <Lock className="w-3 h-3" />
-                              유일 GK
-                            </span>
-                          ) : row.isRetiring ? (
-                            '은퇴 예정'
-                          ) : !ffpPolicy.cashBuyAllowed && isWinter ? (
-                            'FFP 제한'
-                          ) : !canAfford ? (
-                            '예산 부족'
-                          ) : (
-                            '현금 영입'
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+
+                        <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+                          {/* Starter Delta Chip */}
+                          <span
+                            className={`hidden sm:inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
+                              comparison.verdict === 'upgrade'
+                                ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
+                                : comparison.verdict === 'even'
+                                  ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
+                                  : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
+                            }`}
+                          >
+                            {comparison.deltaBadge}
+                          </span>
+
+                          {/* OVR */}
+                          <span
+                            className={`font-display text-lg font-black w-7 text-right ${getHeroOvrColor(row.player.ovr)}`}
+                          >
+                            {row.player.ovr}
+                          </span>
+
+                          {/* Asking Price */}
+                          <div className="text-right min-w-[54px]">
+                            <div
+                              className={`text-xs font-black whitespace-nowrap ${
+                                row.isSoleGk || row.isRetiring
+                                  ? 'text-slate-500'
+                                  : canAfford
+                                    ? 'text-white'
+                                    : 'text-rose-300/90'
+                              }`}
+                            >
+                              {row.isSoleGk
+                                ? '🔒GK'
+                                : row.isRetiring
+                                  ? '은퇴'
+                                  : `€${row.askingPriceM}M`}
+                            </div>
+                            {row.premiumPct > 0 && !row.isSoleGk && !row.isRetiring && (
+                              <div className="text-[9.5px] font-semibold text-amber-300/80 whitespace-nowrap">
+                                +{row.premiumPct}%
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Right (Desktop): Sticky Live Scout Dossier */}
+                <div className="hidden lg:block lg:sticky lg:top-0">
+                  {activeExploreRow && renderExploreDossier(activeExploreRow, false)}
+                </div>
               </div>
             )}
           </div>
         )}
 
-        {/* ─────────── TAB 3: SELL & INCOMING BIG-CLUB OFFERS ─────────── */}
+        {/* ─────────── TAB 3: SELL & INCOMING LOVE CALLS ─────────── */}
         {activeTab === 'sell' && (
           <div className="space-y-5">
-            {/* Big-Club Surprise Mega Offer (Winter) */}
+            {/* VIP Big-Club Surprise Mega Offer (Winter) */}
             {pendingMegaOffer && (
-              <section className="rounded-lg border border-amber-400/50 bg-amber-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Flame className="w-4 h-4 text-amber-400 shrink-0" />
-                    <h3 className="text-sm font-extrabold text-amber-200 break-keep">
-                      {pendingMegaOffer.headline}
-                    </h3>
+              <section
+                onMouseEnter={() =>
+                  setBudgetPreview({
+                    deltaM: pendingMegaOffer.offerCashM,
+                    label: `${pendingMegaOffer.player.name} 거액 오퍼`,
+                  })
+                }
+                onMouseLeave={() => setBudgetPreview(null)}
+                className="relative overflow-hidden rounded-xl border border-amber-400/35 bg-[#101723]"
+              >
+                <div className="h-[2.5px] w-full bg-gradient-to-r from-amber-400 via-emerald-400/85 to-amber-300" />
+                <div className="p-4 space-y-3.5 bg-gradient-to-b from-amber-500/[0.06] to-transparent">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span className="text-[10.5px] font-black tracking-wider text-amber-300 whitespace-nowrap">
+                        VIP 공식 영입 브리핑
+                      </span>
+                      <span className="rounded border border-amber-400/40 bg-amber-500/[0.15] px-1.5 py-px text-[10px] font-black text-amber-200 tabular-nums whitespace-nowrap">
+                        +{pendingMegaOffer.premiumPct}% 프리미엄
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                      시장가 €{pendingMegaOffer.marketValueM}M
+                    </span>
                   </div>
-                  <span className="rounded border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[11px] font-black text-amber-200 tabular-nums whitespace-nowrap">
-                    +{pendingMegaOffer.premiumPct}% 프리미엄
-                  </span>
-                </div>
 
-                <p className="text-xs text-slate-200 break-keep">
-                  {pendingMegaOffer.pitch}
-                </p>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-panel px-3 py-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <JerseySvg
-                      primaryColor={pendingMegaOffer.buyingClub.primaryColor}
-                      secondaryColor={pendingMegaOffer.buyingClub.secondaryColor}
-                      pattern={pendingMegaOffer.buyingClub.pattern}
-                      className="w-7 h-7 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-white truncate">
-                        {pendingMegaOffer.player.name} ({pendingMegaOffer.player.position}{' '}
-                        {pendingMegaOffer.player.ovr}) → {pendingMegaOffer.buyingClub.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums">
-                        시장가 €{pendingMegaOffer.marketValueM}M → 제시액{' '}
-                        <strong className="text-amber-300">
-                          €{pendingMegaOffer.offerCashM}M
-                        </strong>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <JerseySvg
+                        primaryColor={pendingMegaOffer.buyingClub.primaryColor}
+                        secondaryColor={pendingMegaOffer.buyingClub.secondaryColor}
+                        pattern={pendingMegaOffer.buyingClub.pattern}
+                        label={pendingMegaOffer.buyingClub.shortName}
+                        size={42}
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <h3 className="text-sm sm:text-[15px] font-black text-white break-keep">
+                          {pendingMegaOffer.headline}
+                        </h3>
+                        <p className="text-xs text-slate-300 break-keep leading-relaxed">
+                          {pendingMegaOffer.pitch}
+                        </p>
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 ml-auto">
-                    <button
-                      type="button"
-                      onClick={() => cashDecideMegaOffer('rejected')}
-                      className="btn-ghost px-3 py-1.5 text-xs whitespace-nowrap"
-                    >
-                      거절
-                    </button>
-                    <button
-                      type="button"
-                      disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
-                      onClick={() => cashDecideMegaOffer('accepted')}
-                      className="btn-primary px-3.5 py-1.5 text-xs whitespace-nowrap disabled:opacity-45"
-                    >
-                      수락 (+€{pendingMegaOffer.offerCashM}M)
-                    </button>
+
+                  {/* Financial Leap Strip + Decision Buttons */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3.5 py-2.5">
+                    <div className="space-y-0.5 tabular-nums">
+                      <div className="text-[10px] font-bold text-slate-500">
+                        수락 시 구단 예산 변화
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-black">
+                        <span className="text-slate-300">€{availableCashM}M</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                        <span className="font-display text-lg text-emerald-300">
+                          €{availableCashM + pendingMegaOffer.offerCashM}M
+                        </span>
+                        <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[10.5px] font-extrabold text-emerald-200">
+                          +€{pendingMegaOffer.offerCashM}M
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBudgetPreview(null);
+                          cashDecideMegaOffer('rejected');
+                        }}
+                        className="btn-ghost min-h-9 px-3.5 text-xs whitespace-nowrap"
+                      >
+                        오퍼 거절
+                      </button>
+                      <button
+                        type="button"
+                        disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
+                        onClick={() => {
+                          setBudgetPreview(null);
+                          cashDecideMegaOffer('accepted');
+                        }}
+                        className="min-h-9 rounded-lg border border-amber-400/50 bg-amber-500/[0.18] px-4 text-xs font-extrabold text-amber-100 hover:border-amber-300/75 hover:bg-amber-500/[0.26] hover:text-white whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
+                      >
+                        매각 수락 (+€{pendingMegaOffer.offerCashM}M)
+                      </button>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -1543,40 +2538,72 @@ function TransferMarketModalInner({
             {/* Summer Big-Club Bids */}
             {pendingSummerBids.length > 0 && (
               <section className="space-y-2.5">
-                <h3 className="hud-title text-sm font-extrabold text-amber-200">
-                  빅클럽 현금 영입 제안 ({pendingSummerBids.length}건)
+                <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
+                  빅클럽 공식 영입 제안 ({pendingSummerBids.length}건)
                 </h3>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {pendingSummerBids.map((bid) => (
                     <div
                       key={bid.id}
-                      className="rounded-lg border border-amber-500/35 bg-raised p-3 flex flex-wrap items-center justify-between gap-2"
+                      onMouseEnter={() =>
+                        setBudgetPreview({
+                          deltaM: bid.offerCashM,
+                          label: `${bid.player.name} 오퍼`,
+                        })
+                      }
+                      onMouseLeave={() => setBudgetPreview(null)}
+                      className="relative overflow-hidden rounded-xl border border-amber-400/30 bg-[#101723]"
                     >
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-white">
-                          {bid.buyingClub.name} → {bid.player.name} ({bid.player.position}{' '}
-                          {bid.player.ovr})
+                      <div className="h-[2px] w-full bg-gradient-to-r from-amber-400/85 to-emerald-400/75" />
+                      <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <JerseySvg
+                            primaryColor={bid.buyingClub.primaryColor}
+                            secondaryColor={bid.buyingClub.secondaryColor}
+                            pattern={bid.buyingClub.pattern}
+                            label={bid.buyingClub.shortName}
+                            size={36}
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs sm:text-sm font-black text-white">
+                              {bid.buyingClub.name} → {bid.player.name} (
+                              {bid.player.position} {bid.player.ovr})
+                            </div>
+                            <div className="text-[11px] text-slate-400 break-keep">
+                              {bid.pitch}
+                            </div>
+                            <div className="text-[11px] font-bold text-slate-300 tabular-nums">
+                              예산 €{availableCashM}M →{' '}
+                              <span className="text-emerald-300">
+                                €{availableCashM + bid.offerCashM}M (+€{bid.offerCashM}M)
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-400 break-keep">
-                          {bid.pitch} (제시액 €{bid.offerCashM}M)
+
+                        <div className="flex items-center gap-2 ml-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBudgetPreview(null);
+                              offseasonDecideBigClubBid(bid.id, 'rejected');
+                            }}
+                            className="btn-ghost min-h-8 px-3 text-xs whitespace-nowrap"
+                          >
+                            거절
+                          </button>
+                          <button
+                            type="button"
+                            disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
+                            onClick={() => {
+                              setBudgetPreview(null);
+                              offseasonDecideBigClubBid(bid.id, 'accepted');
+                            }}
+                            className="min-h-8 rounded-md border border-amber-400/45 bg-amber-500/[0.16] px-3.5 text-xs font-extrabold text-amber-100 hover:bg-amber-500/[0.24] whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
+                          >
+                            수락 (+€{bid.offerCashM}M)
+                          </button>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2 ml-auto">
-                        <button
-                          type="button"
-                          onClick={() => offseasonDecideBigClubBid(bid.id, 'rejected')}
-                          className="btn-ghost px-3 py-1.5 text-xs whitespace-nowrap"
-                        >
-                          거절
-                        </button>
-                        <button
-                          type="button"
-                          disabled={gate.totalCount <= FLUID_MIN_SQUAD_SIZE}
-                          onClick={() => offseasonDecideBigClubBid(bid.id, 'accepted')}
-                          className="btn-primary px-3 py-1.5 text-xs whitespace-nowrap disabled:opacity-45"
-                        >
-                          수락 (+€{bid.offerCashM}M)
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -1584,276 +2611,372 @@ function TransferMarketModalInner({
               </section>
             )}
 
-            {/* User Squad Cash Sale & Release to FA */}
-            <section className="space-y-2.5">
+            {/* Squad Quick Filters + Master-Detail Incoming Love Calls Desk */}
+            <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="hud-title text-sm font-extrabold text-slate-100">
-                  내 스쿼드 현금 매각 & 자유계약 방출 ({squadEntries.length}명)
+                <h3 className="hud-title text-sm font-extrabold text-white">
+                  내 스쿼드 매각 · 러브콜 타진 ({squadEntries.length}명)
                 </h3>
-                <span className="text-[11px] text-slate-400 break-keep">
-                  선수 선택 시 즉시 현금 오퍼(1~2건) 확인 · 방출 시 자유계약(FA) 풀 이동 (유일 GK·임대 잠금)
-                </span>
+
+                {/* Quick Role & Position Filters */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[11px] font-bold tabular-nums">
+                    {(
+                      [
+                        { id: 'ALL', label: `전체 ${squadEntries.length}` },
+                        { id: 'STARTER', label: `선발 ${starterCount}` },
+                        { id: 'BENCH', label: `벤치 ${benchCount}` },
+                      ] as const
+                    ).map((rf) => (
+                      <button
+                        key={rf.id}
+                        type="button"
+                        onClick={() => setSellRoleFilter(rf.id)}
+                        className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                          sellRoleFilter === rf.id
+                            ? 'bg-[#1a2638] text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {rf.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10.5px] font-bold">
+                    {POS_FILTERS.map((pf) => (
+                      <button
+                        key={pf.id}
+                        type="button"
+                        onClick={() => setSellPosFilter(pf.id)}
+                        className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                          sellPosFilter === pf.id
+                            ? 'bg-[#1a2638] text-emerald-200'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {pf.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-                {squadEntries.map(({ player, role }) => {
-                  const guard = canReleaseOrSellFromUserSquad(
-                    state.starters,
-                    state.bench,
-                    player.id,
-                  );
-                  const isSoleGk = isSoleClubGoalkeeper(userSquadPlayers, player.id);
-                  const isSelected = selectedSellPlayerId === player.id;
-                  const marketValueM = computePlayerMarketValueM(player);
-                  const st = season.allPlayerStats?.[player.id];
+              <div className="lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:items-start lg:gap-4">
+                {/* Left: Compact Squad List */}
+                <div className="space-y-1.5">
+                  {filteredSellSquadEntries.length === 0 ? (
+                    <div className="empty-state py-8 text-xs">
+                      선택한 필터에 해당하는 스쿼드 선수가 없습니다.
+                    </div>
+                  ) : (
+                    filteredSellSquadEntries.map(({ player, role }) => {
+                      const guard = canReleaseOrSellFromUserSquad(
+                        state.starters,
+                        state.bench,
+                        player.id,
+                      );
+                      const isSoleGk = isSoleClubGoalkeeper(
+                        userSquadPlayers,
+                        player.id,
+                      );
+                      const isSelected = selectedSellPlayerId === player.id;
+                      const marketValueM = computePlayerMarketValueM(player);
+                      const st = season.allPlayerStats?.[player.id];
 
-                  return (
-                    <div
-                      key={player.id}
-                      className={`rounded-lg border p-3 transition-colors ${
-                        isSelected
-                          ? 'border-emerald-400/60 bg-hover/50'
-                          : 'border-line bg-raised'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
-                              {player.position} {player.ovr}
-                            </span>
-                            <span className="rounded border border-line bg-panel px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-                              {role}
-                            </span>
-                            {player.isLoanedIn && (
-                              <span className="rounded border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-200 whitespace-nowrap">
-                                임대
-                              </span>
-                            )}
-                            {isSoleGk && (
-                              <span className="rounded border border-amber-400/50 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-                                🔒 유일 GK
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setInspectedPlayer(player)}
-                              className="text-xs font-extrabold text-white truncate hover:underline cursor-pointer"
-                            >
-                              {formatPlayerRecordName(player)}
-                            </button>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-400 tabular-nums">
-                            <span>추정가 €{marketValueM}M</span>
-                            <span>{getPlayerAge(player)}세</span>
-                            {st && st.appearances > 0 && (
-                              <span>
-                                {st.appearances}경기 · 평점 {st.avgRating.toFixed(2)}
-                                {st.goals > 0 ? ` · ${st.goals}골` : ''}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={!guard.allowed}
-                          onClick={() => {
-                            setConfirmReleaseId(null);
-                            setSelectedSellPlayerId((prev) =>
-                              prev === player.id ? null : player.id,
-                            );
-                          }}
-                          className={`px-3 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 ${
-                            !guard.allowed
-                              ? 'btn-ghost opacity-40 cursor-not-allowed'
-                              : isSelected
-                                ? 'btn-primary'
-                                : 'btn-ghost border-line-strong text-slate-200'
+                      return (
+                        <div
+                          key={player.id}
+                          className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
+                            isSelected
+                              ? 'border-emerald-400/50 bg-[#152133]'
+                              : 'border-white/[0.07] bg-[#101723] hover:border-white/[0.14]'
                           }`}
                         >
-                          {player.isLoanedIn
-                            ? '매각 불가'
-                            : isSoleGk
-                              ? '유일 GK'
-                              : isSelected
-                                ? '닫기'
-                                : '매각 / 방출'}
-                        </button>
-                      </div>
-
-                      {/* Expanded Instant Offers + Release Panel */}
-                      {isSelected && guard.allowed && (
-                        <div className="mt-3 pt-3 border-t border-line space-y-2.5">
-                          <div className="space-y-1.5">
-                            <div className="text-[11px] font-bold text-emerald-300 flex items-center gap-1">
-                              <TrendingUp className="w-3.5 h-3.5" />
-                              즉시 수신 현금 오퍼 ({selectedSellOffers.length}건)
-                            </div>
-                            {selectedSellOffers.map((offer) => (
-                              <div
-                                key={offer.id}
-                                className="rounded-md border border-line bg-panel px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
                               >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-extrabold text-white">
-                                    {offer.buyingClub.name}{' '}
-                                    <span className="text-[10.5px] font-normal text-slate-400">
-                                      ({offer.leagueLabel})
-                                    </span>
-                                  </div>
-                                  <div className="text-[10.5px] text-slate-400 break-keep">
-                                    {offer.pitch} (시장가 대비{' '}
-                                    {offer.deltaPct >= 0
-                                      ? `+${offer.deltaPct}%`
-                                      : `${offer.deltaPct}%`}
-                                    )
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    cashSellPlayer({
-                                      playerId: player.id,
-                                      buyingClub: offer.buyingClub,
-                                      buyingLeagueId: offer.buyingLeagueId,
-                                      cashM: offer.offerCashM,
-                                    });
-                                    setSelectedSellPlayerId(null);
-                                  }}
-                                  className="btn-primary px-3 py-1.5 text-xs whitespace-nowrap shrink-0"
-                                >
-                                  +€{offer.offerCashM}M 매각
-                                </button>
-                              </div>
-                            ))}
+                                {player.mainPositions[0] ?? player.position}
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
+                                  role === '선발'
+                                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300'
+                                    : 'border-white/[0.08] text-slate-400'
+                                }`}
+                              >
+                                {role}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setInspectedPlayer(player)}
+                                className="text-xs sm:text-[13px] font-extrabold text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+                              >
+                                {formatPlayerRecordName(player)}
+                              </button>
+                            </div>
+
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
+                              <span className="font-bold text-slate-200">
+                                OVR {player.ovr}
+                              </span>
+                              <span>·</span>
+                              <span>추정 €{marketValueM}M</span>
+                              <span>·</span>
+                              <span>{getPlayerAge(player)}세</span>
+                              {st && st.appearances > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span>
+                                    {st.appearances}G 평점 {st.avgRating.toFixed(2)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            {confirmReleaseId === player.id ? (
-                              <div className="flex flex-wrap items-center gap-2 w-full justify-between rounded-md border border-rose-500/40 bg-rose-950/30 px-2.5 py-2">
-                                <span className="text-[11px] text-rose-200 font-semibold break-keep">
-                                  정말 방출하시겠습니까? 자유계약(FA) 풀에 등록됩니다.
-                                </span>
-                                <div className="flex items-center gap-1.5 ml-auto">
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmReleaseId(null)}
-                                    className="btn-ghost px-2.5 py-1 text-[11px]"
-                                  >
-                                    취소
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      cashReleasePlayer(player.id);
-                                      setConfirmReleaseId(null);
-                                      setSelectedSellPlayerId(null);
-                                    }}
-                                    className="rounded-md bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-extrabold text-white whitespace-nowrap"
-                                  >
-                                    방출 확정
-                                  </button>
-                                </div>
-                              </div>
+                          <div className="shrink-0">
+                            {!guard.allowed ? (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] font-bold text-slate-400 whitespace-nowrap">
+                                <Lock className="w-3 h-3 text-amber-300/80" />
+                                {player.isLoanedIn
+                                  ? '임대 잠금'
+                                  : isSoleGk
+                                    ? '유일 GK'
+                                    : '잠금'}
+                              </span>
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => setConfirmReleaseId(player.id)}
-                                className="btn-ghost border-rose-500/35 text-rose-300 hover:bg-rose-500/15 px-2.5 py-1 text-[11px] inline-flex items-center gap-1 ml-auto whitespace-nowrap"
+                                onClick={() =>
+                                  handleTriggerLoveCallInquiry(player.id)
+                                }
+                                className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'border-emerald-400/55 bg-emerald-500/[0.18] text-emerald-100'
+                                    : 'border-white/[0.12] bg-[#162030] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200'
+                                }`}
                               >
-                                <UserMinus className="w-3.5 h-3.5" />
-                                자유계약(FA) 방출 (€0)
+                                <Radio className="w-3 h-3 text-emerald-400/85" />
+                                오퍼 타진
                               </button>
                             )}
                           </div>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Right (Desktop): Sticky Incoming Love Calls Negotiation Desk */}
+                <div className="hidden lg:block lg:sticky lg:top-0">
+                  <MarketSellNegotiationDesk
+                    player={selectedSellEntry?.player ?? null}
+                    roleLabel={selectedSellEntry?.role}
+                    marketValueM={
+                      selectedSellEntry
+                        ? computePlayerMarketValueM(selectedSellEntry.player)
+                        : 0
+                    }
+                    playerStats={
+                      selectedSellEntry
+                        ? season.allPlayerStats?.[selectedSellEntry.player.id]
+                        : undefined
+                    }
+                    offers={selectedSellOffers}
+                    availableCashM={availableCashM}
+                    inquiryNonce={sellInquiryNonce}
+                    isSoleGk={
+                      selectedSellEntry
+                        ? isSoleClubGoalkeeper(
+                            userSquadPlayers,
+                            selectedSellEntry.player.id,
+                          )
+                        : false
+                    }
+                    isLoanedIn={Boolean(selectedSellEntry?.player.isLoanedIn)}
+                    canSellOrRelease={Boolean(selectedSellGuard?.allowed)}
+                    blockReason={selectedSellGuard?.reason}
+                    onAcceptOffer={(payload) => {
+                      cashSellPlayer(payload);
+                      setSelectedSellPlayerId(null);
+                      setMobileSellSheetOpen(false);
+                    }}
+                    onReleasePlayer={(playerId) => {
+                      cashReleasePlayer(playerId);
+                      setSelectedSellPlayerId(null);
+                      setMobileSellSheetOpen(false);
+                    }}
+                    onDismiss={() => {
+                      setSelectedSellPlayerId(null);
+                      setMobileSellSheetOpen(false);
+                    }}
+                    onInspectPlayer={setInspectedPlayer}
+                    onPreviewBudget={setBudgetPreview}
+                  />
+                </div>
               </div>
             </section>
           </div>
         )}
       </div>
 
+      {/* ═══════════ MOBILE BOTTOM-SHEET: EXPLORER LIVE SCOUT DOSSIER ═══════════ */}
+      {mobileExploreSheetOpen && activeTab === 'explore' && activeExploreRow && (
+        <div
+          className="fixed inset-0 z-[65] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileExploreSheetOpen(false);
+          }}
+        >
+          <div className="modal-scroll w-full max-w-lg max-h-[84dvh] overflow-y-auto overscroll-contain touch-pan-y">
+            {renderExploreDossier(activeExploreRow, true)}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════ MOBILE BOTTOM-SHEET: INCOMING LOVE CALLS DESK ═══════════ */}
+      {mobileSellSheetOpen && activeTab === 'sell' && selectedSellEntry && (
+        <div
+          className="fixed inset-0 z-[65] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileSellSheetOpen(false);
+          }}
+        >
+          <div className="modal-scroll w-full max-w-lg max-h-[84dvh] overflow-y-auto overscroll-contain touch-pan-y">
+            <MarketSellNegotiationDesk
+              player={selectedSellEntry.player}
+              roleLabel={selectedSellEntry.role}
+              marketValueM={computePlayerMarketValueM(selectedSellEntry.player)}
+              playerStats={season.allPlayerStats?.[selectedSellEntry.player.id]}
+              offers={selectedSellOffers}
+              availableCashM={availableCashM}
+              inquiryNonce={sellInquiryNonce}
+              isSoleGk={isSoleClubGoalkeeper(
+                userSquadPlayers,
+                selectedSellEntry.player.id,
+              )}
+              isLoanedIn={Boolean(selectedSellEntry.player.isLoanedIn)}
+              canSellOrRelease={Boolean(selectedSellGuard?.allowed)}
+              blockReason={selectedSellGuard?.reason}
+              onAcceptOffer={(payload) => {
+                cashSellPlayer(payload);
+                setSelectedSellPlayerId(null);
+                setMobileSellSheetOpen(false);
+              }}
+              onReleasePlayer={(playerId) => {
+                cashReleasePlayer(playerId);
+                setSelectedSellPlayerId(null);
+                setMobileSellSheetOpen(false);
+              }}
+              onDismiss={() => {
+                setSelectedSellPlayerId(null);
+                setMobileSellSheetOpen(false);
+              }}
+              onInspectPlayer={setInspectedPlayer}
+              onPreviewBudget={setBudgetPreview}
+              compactMobile
+            />
+          </div>
+        </div>
+      )}
+
       {/* ═══════════ RIVAL HIJACKING SHOWDOWN OVERLAY ═══════════ */}
       {pendingHijack && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-4">
-          <div className="modal-panel w-full max-w-md border-amber-400/50 bg-panel p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="h-6 w-1 rounded-sm bg-amber-400 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <h3 className="text-base font-extrabold text-amber-200 break-keep">
-                  {pendingHijack.headline}
-                </h3>
-                <p className="mt-1 text-xs text-slate-300 break-keep">
-                  {pendingHijack.detail}
-                </p>
+          <div className="modal-panel relative w-full max-w-md overflow-hidden border-amber-400/45 bg-[#101723]">
+            <div className="h-[2.5px] w-full bg-gradient-to-r from-amber-400 via-rose-400/80 to-amber-300" />
+            <div className="p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <JerseySvg
+                  primaryColor={pendingHijack.hijackingClub.primaryColor}
+                  secondaryColor={pendingHijack.hijackingClub.secondaryColor}
+                  pattern={pendingHijack.hijackingClub.pattern}
+                  label={pendingHijack.hijackingClub.shortName}
+                  size={38}
+                />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-black tracking-wider text-amber-300">
+                    라이벌 하이재킹 경보
+                  </div>
+                  <h3 className="mt-0.5 text-sm sm:text-base font-extrabold text-white break-keep">
+                    {pendingHijack.headline}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-300 break-keep leading-relaxed">
+                    {pendingHijack.detail}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5 text-xs tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-slate-400">영입 대상</span>
-                <span className="font-extrabold text-white">
-                  {pendingHijack.targetPlayer.name} ({pendingHijack.targetPlayer.position}{' '}
-                  {pendingHijack.targetPlayer.ovr})
-                </span>
+              <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-1.5 text-xs tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">영입 대상</span>
+                  <span className="font-extrabold text-white">
+                    {pendingHijack.targetPlayer.name} (
+                    {pendingHijack.targetPlayer.position}{' '}
+                    {pendingHijack.targetPlayer.ovr})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">경쟁 구단</span>
+                  <span className="font-bold text-amber-300">
+                    {pendingHijack.hijackingClub.name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">기존 제시액</span>
+                  <span className="text-slate-200">
+                    €{pendingHijack.originalCashOfferM}M
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">추가 필요 금액</span>
+                  <span className="font-black text-rose-300">
+                    +€{pendingHijack.matchCashRequiredM}M
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-white/[0.07]">
+                  <span className="text-slate-300 font-bold">
+                    총 영입 비용 / 보유 예산
+                  </span>
+                  <span className="font-black text-emerald-300">
+                    €
+                    {pendingHijack.originalCashOfferM +
+                      pendingHijack.matchCashRequiredM}
+                    M / €{availableCashM}M
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">경쟁 구단</span>
-                <span className="font-bold text-amber-300">
-                  {pendingHijack.hijackingClub.name}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">기존 제시액</span>
-                <span className="text-slate-200">
-                  €{pendingHijack.originalCashOfferM}M
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">추가 필요 금액</span>
-                <span className="font-black text-rose-300">
-                  +€{pendingHijack.matchCashRequiredM}M
-                </span>
-              </div>
-              <div className="flex justify-between pt-1.5 border-t border-line">
-                <span className="text-slate-300 font-bold">총 영입 비용 / 보유 예산</span>
-                <span className="font-black text-emerald-300">
-                  €{pendingHijack.originalCashOfferM + pendingHijack.matchCashRequiredM}M / €
-                  {availableCashM}M
-                </span>
-              </div>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isWinter) cashResolveHijack('fold');
-                  else offseasonResolveHijack(false);
-                }}
-                className="btn-ghost px-3.5 py-2 text-xs whitespace-nowrap"
-              >
-                포기
-              </button>
-              <button
-                type="button"
-                disabled={
-                  availableCashM <
-                  pendingHijack.originalCashOfferM + pendingHijack.matchCashRequiredM
-                }
-                onClick={() => {
-                  if (isWinter) cashResolveHijack('match');
-                  else offseasonResolveHijack(true);
-                }}
-                className="btn-primary px-4 py-2 text-xs whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
-              >
-                €{pendingHijack.matchCashRequiredM}M 추가 지불하고 영입
-              </button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isWinter) cashResolveHijack('fold');
+                    else offseasonResolveHijack(false);
+                  }}
+                  className="btn-ghost min-h-9 px-3.5 text-xs whitespace-nowrap"
+                >
+                  영입 포기
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    availableCashM <
+                    pendingHijack.originalCashOfferM +
+                      pendingHijack.matchCashRequiredM
+                  }
+                  onClick={() => {
+                    if (isWinter) cashResolveHijack('match');
+                    else offseasonResolveHijack(true);
+                  }}
+                  className="min-h-9 rounded-lg border border-amber-400/50 bg-amber-500/[0.18] px-4 text-xs font-extrabold text-amber-100 hover:border-amber-300/75 hover:bg-amber-500/[0.26] hover:text-white whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer tabular-nums"
+                >
+                  +€{pendingHijack.matchCashRequiredM}M 추가 지불 후 영입
+                </button>
+              </div>
             </div>
           </div>
         </div>

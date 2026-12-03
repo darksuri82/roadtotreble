@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.5 ~ v12.1.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.0.0 ~ v12.2.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1212' | 'v1211' | 'v1210' | 'v1200' | 'v1185';
+type WhatsNewTabId = 'v1220' | 'v1212' | 'v1211' | 'v1210' | 'v1200';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
   { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
   { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
   { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
   { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
-  { id: 'v1185', label: '슬라이드 · 스와이프 · UX', badge: '11.8.5' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1212');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1220');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1220' && (
+            <UpdateSheet
+              version="v12.2.0"
+              isLatest
+              headline="겨울·여름 이적시장 & 상시 FA 모달 Apple-Grade UX · Master-Detail · 러브콜 협상 연출 전면 리디자인"
+              sections={[
+                {
+                  title: '1줄 계기판 HUD & 상단 잘림 원천 수정',
+                  body: (
+                    <>
+                      <p>
+                        • 복잡한 알약 칩과 원색 버튼을 걷어내고 <strong className="text-slate-100">라이브 도트 + 1줄 미니멀 계기판 HUD + 세그먼트 컨트롤</strong>로 정돈했으며, 탭 아래 첫 제목 잘림 버그를 완전 해결했습니다.
+                      </p>
+                      <p>
+                        • 카드·버튼 호버/선택 시 <strong className="text-emerald-300">거래 후 예상 예산 변화(€52M → €242M)</strong>와 <strong className="text-sky-300">동포지션 주전 대비 OVR 비교</strong>를 실시간 표시합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '서브 세그먼트 & 5대 리그 Master-Detail',
+                  body: (
+                    <>
+                      <p>
+                        • 탭 1은 <strong className="text-slate-100">미니 서브 세그먼트</strong>로 바겐세일·임대·추천을 즉시 전환하고, 구단 유니폼·대형 OVR·4스탯 게이지를 담은 컴팩트 카드로 스크롤 피로를 없앴습니다.
+                      </p>
+                      <p>
+                        • 탭 2는 PC <strong className="text-emerald-300">좌우 분할(58%/42%) 라이브 스카우트 도시에</strong>(모바일 바텀시트)로 팝업 없이 주전 1:1 비교 후 바로 영입합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'VIP 오퍼 & 러브콜 수신 협상 연출',
+                  body: (
+                    <>
+                      <p>
+                        • VIP 빅클럽 거액 오퍼는 수락 시 예산 도약을 강조한 <strong className="text-amber-300">공식 브리핑 카드</strong>로 격상했습니다.
+                      </p>
+                      <p>
+                        • 스쿼드 퀵 필터([전체|선발|벤치]·포지션)와 겨울·여름 공통 <strong className="text-emerald-300">러브콜 수신 시퀀스</strong>(1.3초 스킵 가능 스캔 → 0.2초 순차 오퍼 도착)를 구현했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상시 FA 시장 Apple-Grade 계약 데스크',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">[최근 방출] 스포트라이트</strong>와 1줄 계기판 HUD(남은 기회·예산·로테이션 잔여 R)를 적용했습니다.
+                      </p>
+                      <p>
+                        • 우측(모바일 바텀시트) 계약 데스크에서 주전 1:1 비교·<strong className="text-slate-100">16명 교체 방출 인라인 선택</strong>·<strong className="text-emerald-300">[계약서 서명] 체결 피드백</strong>까지 한 흐름으로 처리합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1212' && (
             <UpdateSheet
               version="v12.1.2"
-              isLatest
               headline="아카데미 탭 진입 크래시 긴급 핫픽스 — 도트 초상화 무부호 해시 보정 & 안전 폴백"
               sections={[
                 {
@@ -420,68 +481,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v1185' && (
-            <UpdateSheet
-              version="v11.8.5"
-              headline="모바일 슬라이드 · 탭 스와이프 · 화살표 키 · 애니메이션 다이어트 · UX 고도화"
-              sections={[
-                {
-                  title: '포메이션 · 감독 특성 모바일 슬라이드',
-                  body: (
-                    <>
-                      <p>
-                        • 모바일 포메이션 선택을 <strong className="text-slate-100">2×2 3페이지 슬라이드</strong> + 하단 강점/약점 요약 바로, 감독 특성을 <strong className="text-slate-100">2×3 슬라이드</strong>(필터 시 1p 리셋)로 개편했습니다.
-                      </p>
-                      <p>
-                        • 설정·리그 선택 모바일 하단 진행 버튼을 <strong className="text-slate-100">고정 바</strong>로 정돈했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전 화면 스와이프 · PC ←/→ · ESC 보강',
-                  body: (
-                    <>
-                      <p>
-                        • 뉴스·커뮤, 가이드북, 전술 도감, 명예의 전당, 업데이트 안내, 결산, 스쿼드/훈련장, 전술실, 에필로그·스토리 인트로에 <strong className="text-slate-100">좌/우 스와이프 + PC ←/→ 키</strong>를 통일 적용했습니다.
-                      </p>
-                      <p>
-                        • 세로 스크롤·피치 드래그·가로 대진표 충돌을 차단하고 주요 팝업 <strong className="text-slate-100">ESC 닫기</strong>를 보강했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '일상 팝업 애니메이션 다이어트',
-                  body: (
-                    <>
-                      <p>
-                        • 선수·경기 상세, 구단 스쿼드, 이적시장, 뉴스, 가이드, 매각 등 자주 여는 팝업의 튕김 모션을 없애고 <strong className="text-slate-100">90ms 순수 페이드</strong>로 즉각 반응하게 정리했습니다.
-                      </p>
-                      <p>
-                        • 각성·꿈틀·우승·에필로그·시즌 브릿지 등 <strong className="text-slate-100">클라이맥스 연출만 선별 유지</strong>했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'UCL 특별 이적시장 수동 진입 전환',
-                  body: (
-                    <>
-                      <p>
-                        • 리그 종료 결산과 UCL 진입 직후 이적시장이 자동으로 덮어 뜨지 않도록 차단했습니다.
-                      </p>
-                      <p>
-                        • UCL 대시보드 상단에서 대진표를 먼저 확인한 뒤 <strong className="text-slate-100">[특별 이적시장 열기]</strong> 또는 <strong className="text-slate-100">[건너뛰고 UCL 시작]</strong>을 직접 선택할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
         </div>
 
         {/* Footer */}

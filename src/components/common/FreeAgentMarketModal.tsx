@@ -1,13 +1,16 @@
 import {
-  ArrowLeft,
-  Coins,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileSignature,
   Lock,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getAlwaysFaMarketListings,
   MAX_ALWAYS_FA_SIGNINGS_PER_SEASON,
@@ -19,6 +22,15 @@ import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { Player, Position } from '../../types/player';
+import {
+  CompactFourStats,
+  StarterHeadToHeadCard,
+} from '../transfer/MarketSharedWidgets';
+import {
+  compareWithUserStarter,
+  getHeroOvrColor,
+  MARKET_POS_CHIP_CLASS,
+} from '../transfer/marketUiUtils';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PlayerDetailModal } from './PlayerDetailModal';
 
@@ -37,12 +49,13 @@ const POS_FILTERS: readonly { id: PosFilter; label: string }[] = [
   { id: 'FW', label: 'FW' },
 ];
 
-const POS_BADGE_CLASS: Record<Position, string> = {
-  FW: 'border-rose-400/40 bg-rose-500/12 text-rose-200',
-  MF: 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200',
-  DF: 'border-sky-400/40 bg-sky-500/12 text-sky-200',
-  GK: 'border-amber-400/40 bg-amber-500/12 text-amber-200',
-};
+interface SignedReceipt {
+  playerName: string;
+  positionLabel: string;
+  ovr: number;
+  bonusM: number;
+  releasedName?: string;
+}
 
 export function FreeAgentMarketModal({
   onClose,
@@ -50,15 +63,26 @@ export function FreeAgentMarketModal({
 }: FreeAgentMarketModalProps) {
   const { state, signAlwaysFaPlayer } = useGame();
   const [posFilter, setPosFilter] = useState<PosFilter>('ALL');
-  const [pendingSign, setPendingSign] = useState<AlwaysFaListing | null>(null);
+  const [selectedFaId, setSelectedFaId] = useState<string | null>(null);
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [signedReceipt, setSignedReceipt] = useState<SignedReceipt | null>(null);
+  const [isJustSignedPulse, setIsJustSignedPulse] = useState(false);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
+  const signTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (signTimerRef.current !== null) {
+        window.clearTimeout(signTimerRef.current);
+        signTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useModalEscape(() => {
-    if (pendingSign) {
-      setPendingSign(null);
-      setSelectedReleaseId(null);
+    if (mobileSheetOpen) {
+      setMobileSheetOpen(false);
     } else {
       onClose();
     }
@@ -77,6 +101,25 @@ export function FreeAgentMarketModal({
         : listings.filter((item) => item.player.position === posFilter),
     [listings, posFilter],
   );
+
+  const recentlyReleasedListings = useMemo(
+    () => filteredListings.filter((item) => item.isRecentlyReleased),
+    [filteredListings],
+  );
+
+  const regularFaListings = useMemo(
+    () => filteredListings.filter((item) => !item.isRecentlyReleased),
+    [filteredListings],
+  );
+
+  const activeListing = useMemo<AlwaysFaListing | null>(() => {
+    if (filteredListings.length === 0) return null;
+    if (selectedFaId) {
+      const found = filteredListings.find((l) => l.player.id === selectedFaId);
+      if (found) return found;
+    }
+    return filteredListings[0];
+  }, [filteredListings, selectedFaId]);
 
   const totalSquadCount = useMemo(
     () => countSquadPlayers(state.starters, state.bench),
@@ -108,38 +151,452 @@ export function FreeAgentMarketModal({
   const cashM = season.budgetState?.transferCashM ?? 0;
   const needsRelease = totalSquadCount >= 16;
   const nextRotRound = season.alwaysFaMarket?.nextRotationRound ?? null;
-  const recentlyReleasedCount = listings.filter((l) => l.isRecentlyReleased).length;
+  const roundsUntilRotation =
+    nextRotRound !== null && nextRotRound <= season.totalRounds
+      ? Math.max(1, nextRotRound - season.currentRound)
+      : null;
 
-  const handleSelectListing = (item: AlwaysFaListing) => {
-    if (editLocked || remainingSignings <= 0) return;
-    if (cashM < item.signingBonusM) return;
-
-    if (!needsRelease) {
-      signAlwaysFaPlayer(item.player.id);
-      setStatusMessage(
-        `${item.player.name} 영입 완료 (${item.signingBonusM === 0 ? '비상 €0' : `계약금 €${item.signingBonusM}M`})`,
-      );
-      return;
-    }
-
-    setPendingSign(item);
+  const handleSelectFaCard = (item: AlwaysFaListing) => {
+    setSelectedFaId(item.player.id);
     setSelectedReleaseId(null);
+    setMobileSheetOpen(true);
   };
 
-  const handleConfirmSwapSign = () => {
-    if (!pendingSign || !selectedReleaseId) return;
-    const rel = squadList.find((x) => x.player.id === selectedReleaseId)?.player;
-    signAlwaysFaPlayer(pendingSign.player.id, selectedReleaseId);
-    setStatusMessage(
-      `${pendingSign.player.name} 영입 완료 (${pendingSign.signingBonusM === 0 ? '비상 €0' : `계약금 €${pendingSign.signingBonusM}M`})${rel ? ` · ${rel.name} 선수 FA 시장([최근 방출]) 이동` : ''}`,
-    );
-    setPendingSign(null);
+  const handleSignContract = (item: AlwaysFaListing) => {
+    if (editLocked || remainingSignings <= 0) return;
+    if (cashM < item.signingBonusM) return;
+    if (needsRelease && !selectedReleaseId) return;
+
+    const releasedPlayer = selectedReleaseId
+      ? squadList.find((x) => x.player.id === selectedReleaseId)?.player
+      : undefined;
+
+    if (needsRelease && selectedReleaseId) {
+      signAlwaysFaPlayer(item.player.id, selectedReleaseId);
+    } else {
+      signAlwaysFaPlayer(item.player.id);
+    }
+
+    setSignedReceipt({
+      playerName: item.player.name,
+      positionLabel: item.player.mainPositions[0] ?? item.player.position,
+      ovr: item.player.ovr,
+      bonusM: item.signingBonusM,
+      releasedName: releasedPlayer?.name,
+    });
+    setIsJustSignedPulse(true);
     setSelectedReleaseId(null);
+    setSelectedFaId(null);
+    setMobileSheetOpen(false);
+
+    if (signTimerRef.current !== null) {
+      window.clearTimeout(signTimerRef.current);
+    }
+    signTimerRef.current = window.setTimeout(() => {
+      setIsJustSignedPulse(false);
+    }, 950);
+  };
+
+  const renderFaListItem = (item: AlwaysFaListing) => {
+    const {
+      player,
+      signingBonusM,
+      isEmergencyFree,
+      isRecentlyReleased,
+      isRareVeteran,
+    } = item;
+    const isSelected = activeListing?.player.id === player.id;
+    const canAfford = cashM >= signingBonusM;
+    const comparison = compareWithUserStarter(player, state.starters, state.bench);
+
+    return (
+      <button
+        key={player.id}
+        type="button"
+        onClick={() => handleSelectFaCard(item)}
+        className={`relative w-full overflow-hidden rounded-xl border text-left transition-colors cursor-pointer ${
+          isSelected
+            ? 'border-emerald-400/55 bg-[#152133]'
+            : isRecentlyReleased
+              ? 'border-amber-400/30 bg-[#101723] hover:border-amber-300/50'
+              : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.16] hover:bg-[#131c2b]'
+        }`}
+      >
+        {/* Top 2px accent bar */}
+        <div
+          className={`h-[2px] w-full ${
+            isRecentlyReleased
+              ? 'bg-gradient-to-r from-amber-400/90 via-rose-400/80 to-amber-300/75'
+              : isEmergencyFree
+                ? 'bg-emerald-400/80'
+                : isRareVeteran
+                  ? 'bg-sky-400/75'
+                  : 'bg-white/[0.09]'
+          }`}
+        />
+
+        <div className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isRecentlyReleased && (
+                <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                  최근 방출
+                </span>
+              )}
+              {isEmergencyFree && (
+                <span className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap">
+                  비상 €0
+                </span>
+              )}
+              {isRareVeteran && (
+                <span className="rounded border border-sky-400/40 bg-sky-500/[0.14] px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap">
+                  베테랑 FA
+                </span>
+              )}
+              <span
+                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
+              >
+                {player.mainPositions[0] ?? player.position}
+              </span>
+              <CountryFlagSvg code={player.nationalityCode} size="xs" />
+              <span className="text-xs sm:text-[13px] font-black text-white truncate">
+                {player.name}
+              </span>
+              <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                {getPlayerAge(player)}세
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
+              <span>ATT {player.att}</span>
+              <span>MID {player.mid}</span>
+              <span>DEF {player.def}</span>
+              <span>STA {player.stamina}</span>
+              {player.formerClubs && player.formerClubs.length > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="truncate text-slate-500">
+                    전 {player.formerClubs[player.formerClubs.length - 1]}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+            <span
+              className={`hidden sm:inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
+                comparison.verdict === 'upgrade'
+                  ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
+                  : comparison.verdict === 'even'
+                    ? 'border-sky-400/30 bg-sky-500/[0.10] text-sky-300'
+                    : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
+              }`}
+            >
+              {comparison.deltaBadge}
+            </span>
+
+            <span
+              className={`font-display text-xl font-black w-7 text-right ${getHeroOvrColor(player.ovr)}`}
+            >
+              {player.ovr}
+            </span>
+
+            <div className="text-right min-w-[56px]">
+              <div
+                className={`text-xs font-black whitespace-nowrap ${
+                  isEmergencyFree
+                    ? 'text-emerald-300'
+                    : canAfford
+                      ? 'text-white'
+                      : 'text-rose-300'
+                }`}
+              >
+                {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
+              </div>
+              <div className="text-[9.5px] text-slate-500 whitespace-nowrap">
+                {isEmergencyFree ? '비상 자원' : '계약금'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  const renderContractDesk = (item: AlwaysFaListing, isMobileSheet = false) => {
+    const {
+      player,
+      signingBonusM,
+      isEmergencyFree,
+      isRecentlyReleased,
+      isRareVeteran,
+    } = item;
+    const canAfford = cashM >= signingBonusM;
+    const afterCashM = cashM - signingBonusM;
+    const comparison = compareWithUserStarter(player, state.starters, state.bench);
+    const canExecuteSign =
+      !editLocked &&
+      remainingSignings > 0 &&
+      canAfford &&
+      (!needsRelease || Boolean(selectedReleaseId));
+
+    return (
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        {/* Top Accent */}
+        <div
+          className={`h-[2.5px] w-full ${
+            isRecentlyReleased
+              ? 'bg-gradient-to-r from-amber-400 via-rose-400/85 to-amber-300'
+              : isEmergencyFree
+                ? 'bg-emerald-400'
+                : 'bg-gradient-to-r from-emerald-400/80 to-sky-400/75'
+          }`}
+        />
+
+        {/* Free Agent Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#0d1420] px-4 py-3.5">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-px text-[9.5px] font-bold text-slate-300 whitespace-nowrap">
+                자유계약 무소속
+              </span>
+              {isRecentlyReleased && (
+                <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
+                  최근 방출
+                </span>
+              )}
+              {isEmergencyFree && (
+                <span className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap">
+                  비상 €0 자원
+                </span>
+              )}
+              {isRareVeteran && (
+                <span className="rounded border border-sky-400/40 bg-sky-500/[0.14] px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap">
+                  베테랑 FA
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
+              >
+                {player.mainPositions[0] ?? player.position}
+              </span>
+              <CountryFlagSvg code={player.nationalityCode} size="xs" />
+              <button
+                type="button"
+                onClick={() => setInspectedPlayer(player)}
+                className="text-base font-black text-white truncate hover:underline underline-offset-2 cursor-pointer text-left"
+              >
+                {player.name}
+              </button>
+            </div>
+
+            <div className="text-[11px] text-slate-400 tabular-nums truncate">
+              {getPlayerAge(player)}세
+              {player.formerClubs && player.formerClubs.length > 0
+                ? ` · 전 소속 ${player.formerClubs[player.formerClubs.length - 1]}`
+                : ' · 무소속 자유계약'}
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 shrink-0">
+            <div className="text-right tabular-nums">
+              <div
+                className={`font-display text-3xl font-black leading-none ${getHeroOvrColor(player.ovr)}`}
+              >
+                {player.ovr}
+              </div>
+              <div className="mt-0.5 text-[9.5px] font-bold tracking-wider text-slate-500">
+                OVR
+              </div>
+            </div>
+            {isMobileSheet && (
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                aria-label="계약 데스크 닫기"
+                className="modal-close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Contract Desk Body */}
+        <div className="p-4 space-y-3">
+          <CompactFourStats player={player} />
+
+          <StarterHeadToHeadCard target={player} comparison={comparison} />
+
+          {/* Contract Terms Summary */}
+          <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-1.5 text-xs tabular-nums">
+            <div className="flex items-center justify-between text-slate-400">
+              <span>구단 이적료</span>
+              <span className="font-extrabold text-emerald-300">€0 (자유계약)</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-400">
+              <span>계약금</span>
+              <span
+                className={`font-display text-base font-black ${
+                  isEmergencyFree
+                    ? 'text-emerald-300'
+                    : canAfford
+                      ? 'text-white'
+                      : 'text-rose-300'
+                }`}
+              >
+                {isEmergencyFree ? '€0 (비상 자원)' : `€${signingBonusM}M`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-white/[0.07] pt-2 text-[11px]">
+              <span className="text-slate-400">서명 후 예상 예산</span>
+              <span
+                className={`font-extrabold ${
+                  canAfford ? 'text-emerald-300' : 'text-rose-300'
+                }`}
+              >
+                €{cashM}M → €{afterCashM}M
+              </span>
+            </div>
+          </div>
+
+          {/* Inline 16-Man Swap Release Selector (No clunky nested full-screen popup) */}
+          {needsRelease && remainingSignings > 0 && !editLocked && (
+            <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-200">
+                  교체 방출할 1군 선수 선택 (16/16)
+                </span>
+                <span className="text-[10px] font-semibold text-amber-300/90 whitespace-nowrap">
+                  방출 시 [최근 방출] FA 등록
+                </span>
+              </div>
+
+              <div className="max-h-40 overflow-y-auto overscroll-contain space-y-1 pr-0.5">
+                {squadList.map(({ player: sqPlayer, roleLabel, isStarter }) => {
+                  const isSoleGkLocked =
+                    sqPlayer.position === 'GK' &&
+                    gkCount <= 1 &&
+                    player.position !== 'GK';
+                  const isLoanLocked = Boolean(sqPlayer.isLoanedIn);
+                  const disabled = isSoleGkLocked || isLoanLocked;
+                  const chosen = selectedReleaseId === sqPlayer.id;
+
+                  return (
+                    <button
+                      key={sqPlayer.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        setSelectedReleaseId((prev) =>
+                          prev === sqPlayer.id ? null : sqPlayer.id,
+                        )
+                      }
+                      className={`w-full flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
+                        disabled
+                          ? 'border-white/[0.05] bg-white/[0.01] opacity-45 cursor-not-allowed'
+                          : chosen
+                            ? 'border-rose-400/60 bg-rose-500/[0.14] cursor-pointer'
+                            : 'border-white/[0.06] bg-[#101723] hover:border-white/[0.16] cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`rounded border px-1 py-px text-[9px] font-bold whitespace-nowrap shrink-0 ${
+                            isStarter
+                              ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300'
+                              : 'border-white/[0.08] text-slate-400'
+                          }`}
+                        >
+                          {roleLabel}
+                        </span>
+                        <span
+                          className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[sqPlayer.position]}`}
+                        >
+                          {sqPlayer.mainPositions[0] ?? sqPlayer.position}
+                        </span>
+                        <span className="text-[11.5px] font-bold text-white truncate">
+                          {sqPlayer.name}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                        {isSoleGkLocked && (
+                          <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-amber-300 whitespace-nowrap">
+                            <Lock className="w-2.5 h-2.5" />
+                            유일 GK
+                          </span>
+                        )}
+                        {isLoanLocked && (
+                          <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-sky-300 whitespace-nowrap">
+                            <Lock className="w-2.5 h-2.5" />
+                            임대
+                          </span>
+                        )}
+                        {chosen && (
+                          <span className="rounded bg-rose-500/25 px-1 py-px text-[9px] font-black text-rose-200 whitespace-nowrap">
+                            방출 선택
+                          </span>
+                        )}
+                        <span className="font-display text-sm font-black text-slate-200">
+                          {sqPlayer.ovr}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Sign Contract CTA */}
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setInspectedPlayer(player)}
+              className="btn-ghost min-h-10 px-3 text-xs whitespace-nowrap"
+            >
+              상세 프로필
+            </button>
+
+            <button
+              type="button"
+              disabled={!canExecuteSign}
+              onClick={() => handleSignContract(item)}
+              className={`flex-1 min-h-10 inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-extrabold whitespace-nowrap transition-colors tabular-nums ${
+                canExecuteSign
+                  ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.25] hover:text-white cursor-pointer'
+                  : 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+              }`}
+            >
+              {remainingSignings <= 0 ? (
+                '시즌 FA 한도(2/2명) 완료'
+              ) : !canAfford ? (
+                `예산 부족 (€${signingBonusM}M 필요)`
+              ) : needsRelease && !selectedReleaseId ? (
+                '위에서 교체 방출 선수 선택'
+              ) : (
+                <>
+                  <FileSignature className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    계약서 서명 · {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[86] flex items-center justify-center p-2.5 sm:p-5"
+      className="modal-backdrop fixed inset-0 z-[86] flex items-center justify-center p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="always-fa-modal-title"
@@ -150,383 +607,246 @@ export function FreeAgentMarketModal({
       }}
     >
       <ModalBodyLock active />
-      <div className="modal-panel flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden break-keep">
-        {/* Header */}
-        <div className="modal-header sm:px-5">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="always-fa-modal-title" className="modal-title text-sm sm:text-base">
+      <div className="modal-panel relative flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
+        {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
+        <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
+          <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="h-2 w-2 rounded-full bg-emerald-400 ring-4 ring-emerald-400/15 shrink-0"
+                aria-hidden="true"
+              />
+              <h2
+                id="always-fa-modal-title"
+                className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate"
+              >
                 상시 자유계약(FA) 시장
               </h2>
-              <span
-                className={`hud-chip tabular-nums whitespace-nowrap ${
-                  remainingSignings > 0
-                    ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200'
-                    : 'border-rose-400/40 bg-rose-500/12 text-rose-200'
-                }`}
-              >
-                시즌 한도 {usedCount} / {MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}명
-              </span>
-              {recentlyReleasedCount > 0 && (
-                <span className="hud-chip border-amber-400/45 bg-amber-500/15 text-amber-200 tabular-nums whitespace-nowrap">
-                  최근 방출 {recentlyReleasedCount}명
+              {(season.budgetState?.ffpTier ?? 0) >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0">
+                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                  FFP 2단계 허용
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 tabular-nums">
-              <span className="inline-flex items-center gap-1 font-bold text-emerald-300">
-                <Coins className="w-3 h-3" />
-                보유 예산 €{cashM}M
-              </span>
-              <span>·</span>
-              <span>스쿼드 {totalSquadCount}/16명 (GK {gkCount})</span>
-              {nextRotRound !== null && nextRotRound <= season.totalRounds && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <RefreshCw className="w-3 h-3 text-sky-300" />
-                    다음 로테이션 {nextRotRound}R
-                  </span>
-                </>
-              )}
-            </div>
+
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={onClose}
+              className="modal-close"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            aria-label="닫기"
-            onClick={onClose}
-            className="modal-close"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {/* 1-Line Apple Instrument HUD */}
+          <div className="flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs tabular-nums">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+              <span className="text-slate-500 font-semibold">FA 영입 기회</span>
+              <span
+                className={`font-extrabold ${
+                  remainingSignings > 0 ? 'text-emerald-300' : 'text-rose-300'
+                }`}
+              >
+                {remainingSignings}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+              <span className="text-slate-500 font-semibold">예산</span>
+              <span className="font-extrabold text-white">€{cashM}M</span>
+              {activeListing && remainingSignings > 0 && (
+                <span
+                  className={`inline-flex items-center gap-1 font-extrabold ${
+                    cashM >= activeListing.signingBonusM
+                      ? 'text-sky-300'
+                      : 'text-rose-300'
+                  }`}
+                >
+                  <ArrowRight className="w-3 h-3 opacity-70" />€
+                  {cashM - activeListing.signingBonusM}M
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+              <span className="text-slate-500 font-semibold">스쿼드</span>
+              <span className="font-extrabold text-slate-100">
+                {totalSquadCount}/16
+              </span>
+              <span className="text-[10.5px] font-bold text-slate-400">
+                (GK {gkCount})
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 px-2 py-0.5 whitespace-nowrap">
+              <RefreshCw className="w-3 h-3 text-sky-400/80 shrink-0" />
+              <span className="text-slate-400 font-semibold">
+                {roundsUntilRotation !== null
+                  ? `다음 로테이션까지 ${roundsUntilRotation}R`
+                  : '시즌 로테이션 완료'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* Concise Rule Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-2 text-[10.5px] text-slate-400">
-          <span>
-            이적료 <strong className="text-white">€0</strong> · 소액 계약금{' '}
-            <strong className="text-slate-200">€3~9M</strong> (비상 €0 자원 상시 포함) ·
-            우리 팀 방출 선수 최상단 즉시 노출
+        {/* ═══════════ POSITION QUICK FILTER SEGMENT BAR (shrink-0) ═══════════ */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0c131f] px-3.5 sm:px-5 py-2">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-0.5">
+            {POS_FILTERS.map((f) => {
+              const active = posFilter === f.id;
+              const cnt =
+                f.id === 'ALL'
+                  ? listings.length
+                  : listings.filter((l) => l.player.position === f.id).length;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setPosFilter(f.id);
+                    setSelectedReleaseId(null);
+                  }}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-bold tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#182334] text-white border border-white/[0.12]'
+                      : 'border border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {f.label} <span className="opacity-65">{cnt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="text-[11px] text-slate-400 whitespace-nowrap">
+            이적료 <strong className="text-slate-200">€0</strong> · 비상 €0 자원 상시 포함
           </span>
-          {(season.budgetState?.ffpTier ?? 0) >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 whitespace-nowrap">
-              <ShieldCheck className="w-3 h-3" />
-              FFP 2단계 징계 중에도 영입 가능
-            </span>
-          )}
         </div>
 
-        {statusMessage && (
-          <div className="border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-200">
-            {statusMessage}
+        {/* ═══════════ SIGNED CONTRACT CONFIRMATION BANNER (shrink-0) ═══════════ */}
+        {signedReceipt && (
+          <div
+            className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/30 bg-emerald-500/[0.10] px-3.5 sm:px-5 py-2.5 text-xs ${
+              isJustSignedPulse ? 'market-signed-pop' : ''
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 shrink-0">
+                <Check className="w-3.5 h-3.5 stroke-[3]" />
+              </span>
+              <span className="font-extrabold text-emerald-100 break-keep">
+                계약 체결 완료 · {signedReceipt.playerName} (
+                {signedReceipt.positionLabel} {signedReceipt.ovr}) 스쿼드 합류 (
+                {signedReceipt.bonusM === 0
+                  ? '비상 €0'
+                  : `계약금 €${signedReceipt.bonusM}M`}
+                )
+                {signedReceipt.releasedName
+                  ? ` · ${signedReceipt.releasedName} [최근 방출] 이동`
+                  : ''}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded border border-emerald-400/35 bg-emerald-500/[0.15] px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+              <CheckCircle2 className="w-3 h-3" />
+              서명 완료
+            </span>
           </div>
         )}
 
-        {/* Body: Either Swap Selection Step OR Listings Grid */}
-        {pendingSign ? (
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-2.5">
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-white">
-                  교체 방출할 기존 1군 선수 1명을 선택하세요
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-400">
-                  영입 대상:{' '}
-                  <strong className="text-emerald-300">
-                    {pendingSign.player.name} ({pendingSign.player.mainPositions[0] ?? pendingSign.player.position} · OVR {pendingSign.player.ovr})
-                  </strong>{' '}
-                  ·{' '}
-                  {pendingSign.signingBonusM === 0
-                    ? '비상 자원 €0'
-                    : `계약금 €${pendingSign.signingBonusM}M`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingSign(null);
-                  setSelectedReleaseId(null);
-                }}
-                className="btn-ghost min-h-8 gap-1 px-2.5 text-xs whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                목록으로
-              </button>
+        {/* ═══════════ SCROLLABLE BODY (PC Master-Detail / Mobile Single Scroll) ═══════════ */}
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 sm:px-5 pt-4 sm:pt-5 pb-5">
+          {filteredListings.length === 0 ? (
+            <div className="empty-state py-12 text-xs">
+              선택한 포지션에 등록된 자유계약 선수가 없습니다.
             </div>
-
-            <div className="modal-scroll flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-1.5">
-              {squadList.map(({ player, roleLabel, isStarter }) => {
-                const isSoleGkLocked =
-                  player.position === 'GK' &&
-                  gkCount <= 1 &&
-                  pendingSign.player.position !== 'GK';
-                const isLoanLocked = Boolean(player.isLoanedIn);
-                const disabled = isSoleGkLocked || isLoanLocked;
-                const selected = selectedReleaseId === player.id;
-
-                return (
-                  <button
-                    key={player.id}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      setSelectedReleaseId((prev) =>
-                        prev === player.id ? null : player.id,
-                      )
-                    }
-                    className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors duration-150 ${
-                      disabled
-                        ? 'border-line bg-canvas/60 opacity-50 cursor-not-allowed'
-                        : selected
-                          ? 'border-rose-400/70 bg-rose-500/12 cursor-pointer'
-                          : 'border-line bg-canvas hover:border-line-strong hover:bg-hover cursor-pointer'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${
-                          isStarter
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                            : 'border-line text-slate-400'
-                        }`}
-                      >
-                        {roleLabel}
-                      </span>
-                      <span
-                        className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[player.position]}`}
-                      >
-                        {player.mainPositions[0] ?? player.position}
-                      </span>
-                      <span className="text-xs font-extrabold text-white truncate">
-                        {player.name}
-                      </span>
-                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                        {player.isLegend ? (player.classicEra ?? '클래식') : `${getPlayerAge(player)}세`}
+          ) : (
+            <div className="lg:grid lg:grid-cols-[minmax(0,56%)_minmax(0,44%)] lg:items-start lg:gap-4">
+              {/* Left (56%): [최근 방출] Spotlight + Regular FA Pool */}
+              <div className="space-y-4">
+                {recentlyReleasedListings.length > 0 && (
+                  <section className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="hud-title hud-title--gold text-xs sm:text-[13px] font-extrabold text-amber-100 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        최근 방출 스포트라이트 ({recentlyReleasedListings.length})
+                      </h3>
+                      <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
+                        방금 FA 풀 합류
                       </span>
                     </div>
+                    <div className="space-y-2">
+                      {recentlyReleasedListings.map((item) =>
+                        renderFaListItem(item),
+                      )}
+                    </div>
+                  </section>
+                )}
 
-                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                      {isSoleGkLocked && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
-                          <Lock className="w-3 h-3" />
-                          유일 GK
-                        </span>
-                      )}
-                      {isLoanLocked && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-300 whitespace-nowrap">
-                          <Lock className="w-3 h-3" />
-                          임대
-                        </span>
-                      )}
-                      <span className="font-display text-sm font-black text-slate-100">
-                        {player.ovr}
+                {regularFaListings.length > 0 && (
+                  <section className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="hud-title text-xs sm:text-[13px] font-extrabold text-white">
+                        자유계약(FA) 선수 풀 ({regularFaListings.length})
+                      </h3>
+                      <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
+                        선택 시 계약 데스크 확인
                       </span>
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="modal-footer flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] font-semibold text-amber-200/90">
-                방출되는 선수는 즉시 FA 시장 최상단([최근 방출])에 등록됩니다.
-              </p>
-              <div className="flex items-center justify-end gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingSign(null);
-                    setSelectedReleaseId(null);
-                  }}
-                  className="btn-ghost min-h-9 px-3.5 text-xs whitespace-nowrap"
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  disabled={!selectedReleaseId}
-                  onClick={handleConfirmSwapSign}
-                  className="btn-primary min-h-9 px-4 text-xs whitespace-nowrap tabular-nums"
-                >
-                  FA 영입 확정 ({pendingSign.signingBonusM === 0 ? '€0' : `€${pendingSign.signingBonusM}M`})
-                </button>
+                    <div className="space-y-2">
+                      {regularFaListings.map((item) => renderFaListItem(item))}
+                    </div>
+                  </section>
+                )}
               </div>
+
+              {/* Right (44% Desktop Sticky): Live Contract Desk Dossier */}
+              <div className="hidden lg:block lg:sticky lg:top-0">
+                {activeListing ? (
+                  renderContractDesk(activeListing, false)
+                ) : (
+                  <div className="rounded-xl border border-white/[0.08] bg-[#101723] p-6 text-center space-y-2">
+                    <UserCheck className="w-5 h-5 text-emerald-400/80 mx-auto" />
+                    <div className="text-sm font-extrabold text-white">
+                      자유계약 선수를 선택하세요
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      동포지션 주전 비교와 계약 조건을 확인하고 즉시 서명할 수 있습니다.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Clean Footer */}
+        <div className="modal-footer shrink-0 justify-between border-white/[0.08] bg-[#0e1522] sm:px-5">
+          <span className="text-[11px] text-slate-400 truncate">
+            실존 미할당 선수 풀 · 전역 중복 0% 보장
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-ghost min-h-8 px-4 text-xs whitespace-nowrap"
+          >
+            닫기
+          </button>
+        </div>
+
+        {/* ═══════════ MOBILE BOTTOM-SHEET CONTRACT DESK ═══════════ */}
+        {mobileSheetOpen && activeListing && (
+          <div
+            className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMobileSheetOpen(false);
+            }}
+          >
+            <div className="modal-scroll w-full max-w-lg max-h-[85dvh] overflow-y-auto overscroll-contain touch-pan-y">
+              {renderContractDesk(activeListing, true)}
             </div>
           </div>
-        ) : (
-          <>
-            {/* Position Filter Row */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-              <div className="flex items-center gap-1">
-                {POS_FILTERS.map((f) => {
-                  const active = posFilter === f.id;
-                  const cnt =
-                    f.id === 'ALL'
-                      ? listings.length
-                      : listings.filter((l) => l.player.position === f.id).length;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setPosFilter(f.id)}
-                      className={`min-h-8 rounded-md border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'border-emerald-400/60 bg-emerald-500/15 text-white'
-                          : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
-                      }`}
-                    >
-                      {f.label} <span className="opacity-70">{cnt}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {remainingSignings <= 0 && (
-                <span className="text-[11px] font-bold text-rose-300">
-                  이번 시즌 FA 영입 한도(2/2명)를 모두 사용했습니다
-                </span>
-              )}
-            </div>
-
-            {/* FA Player List */}
-            <div className="modal-scroll flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-2">
-              {filteredListings.length === 0 ? (
-                <div className="empty-state py-10 text-xs">
-                  선택한 포지션에 등록된 자유계약 선수가 없습니다.
-                </div>
-              ) : (
-                filteredListings.map((item) => {
-                  const {
-                    player,
-                    signingBonusM,
-                    isEmergencyFree,
-                    isRecentlyReleased,
-                    isRareVeteran,
-                  } = item;
-                  const age = getPlayerAge(player);
-                  const canAfford = cashM >= signingBonusM;
-                  const canSign = !editLocked && remainingSignings > 0 && canAfford;
-
-                  return (
-                    <div
-                      key={player.id}
-                      className={`flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-lg border p-3 transition-colors duration-150 ${
-                        isRecentlyReleased
-                          ? 'border-amber-400/45 bg-raised'
-                          : isEmergencyFree
-                            ? 'border-emerald-500/35 bg-canvas'
-                            : 'border-line bg-canvas hover:border-line-strong'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {isRecentlyReleased && (
-                            <span className="rounded border border-amber-400/55 bg-amber-500/18 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap">
-                              최근 방출
-                            </span>
-                          )}
-                          {isEmergencyFree && (
-                            <span className="rounded border border-emerald-400/50 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap">
-                              비상 €0
-                            </span>
-                          )}
-                          {isRareVeteran && (
-                            <span className="rounded border border-sky-400/45 bg-sky-500/15 px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap">
-                              베테랑 FA
-                            </span>
-                          )}
-                          <span
-                            className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${POS_BADGE_CLASS[player.position]}`}
-                          >
-                            {player.mainPositions[0] ?? player.position}
-                          </span>
-                          <CountryFlagSvg code={player.nationalityCode} size="xs" />
-                          <button
-                            type="button"
-                            onClick={() => setInspectedPlayer(player)}
-                            className="text-xs sm:text-[13px] font-black text-white underline-offset-2 hover:underline truncate cursor-pointer text-left"
-                          >
-                            {player.name}
-                          </button>
-                          <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
-                            {age}세
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] text-slate-400 tabular-nums">
-                          <span>
-                            OVR <strong className="text-white">{player.ovr}</strong>
-                          </span>
-                          <span>·</span>
-                          <span>ATT {player.att}</span>
-                          <span>MID {player.mid}</span>
-                          <span>DEF {player.def}</span>
-                          <span>STA {player.stamina}</span>
-                          {player.formerClubs && player.formerClubs.length > 0 && (
-                            <>
-                              <span>·</span>
-                              <span className="truncate text-slate-500">
-                                전 {player.formerClubs[player.formerClubs.length - 1]}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-line">
-                        <div className="text-left sm:text-right tabular-nums">
-                          <div className="text-[10px] font-semibold text-slate-500">
-                            이적료 €0
-                          </div>
-                          <div
-                            className={`text-xs font-black whitespace-nowrap ${
-                              isEmergencyFree
-                                ? 'text-emerald-300'
-                                : canAfford
-                                  ? 'text-white'
-                                  : 'text-rose-300'
-                            }`}
-                          >
-                            {isEmergencyFree ? '계약금 €0' : `계약금 €${signingBonusM}M`}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={!canSign}
-                          onClick={() => handleSelectListing(item)}
-                          className={`min-h-9 gap-1 px-3.5 text-xs whitespace-nowrap ${
-                            canSign ? 'btn-primary' : 'btn-ghost opacity-45'
-                          }`}
-                        >
-                          <UserCheck className="w-3.5 h-3.5" />
-                          {!canAfford
-                            ? '예산 부족'
-                            : needsRelease
-                              ? '교체 영입'
-                              : '영입'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="modal-footer justify-between">
-              <span className="text-[11px] text-slate-400">
-                실존 미할당 선수 풀 기반 · 중복 영입 0% 보장
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn-ghost min-h-9 px-4 text-xs"
-              >
-                닫기
-              </button>
-            </div>
-          </>
         )}
       </div>
 
