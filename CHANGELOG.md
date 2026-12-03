@@ -5,6 +5,24 @@
 
 ---
 
+## v12.1.1 — 성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 유망주 도트 초상화 · 카드·버튼 UI 전면 리디자인
+
+> 순수 비주얼·도트 보강 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외) 로직 파일은 100% 무변경으로 유지했으며, 기존 `AcademyPanel` props 시그니처와 콜업·16명 교체 모달·상세 모달 연동을 완벽 호환합니다. 롤백 태그 `stable-before-academy-pixel-ui` 생성 및 원격 푸시 완료.
+
+- **1. 아카데미 전용 고밀도 1px 도트 캠퍼스 디오라마 신설 (`src/components/common/PixelAcademyBannerSvg.tsx`)**:
+  - `360×132` `crispEdges` 네이티브 1px 규격(소수점 좌표·내부 `<text>` 없음)으로 Bayer 디더링 새벽/황혼 하늘, 원경 수목과 유스 구장 볼스톱 펜스 망, 구단 메인/보조 컬러 파사드·트윈 깃발이 달린 2층 아카데미 클럽하우스, 조명탑, 스트라이프 유스 피치, 3D 미니 골대·민첩성 사다리·드리블 콘·공 바구니 구현.
+  - 사이드라인에서 스카우팅 클립보드를 들고 관찰하는 커스텀 도트 감독(`getManagerAvatarRects` 재사용)과 현재 `academyYouth` 인원(0~3명)에 맞춰 드리블·리프팅·스프린트 포즈로 훈련하는 유스 픽셀 스프라이트 배치(초신성 급부상 시 골드-에메랄드 픽셀 스파크 오라, 0명 시 고요한 유스 구장 풍경).
+  - 도트를 가리지 않는 하단 HTML 바에 아카데미 슬롯 현황(`N / 3명 대기`)과 성골 3대 특전(`적응기 0 · 훈련 +30% · 재계약 면제`) 통합 표시.
+- **2. 유망주 개인별 고유 1px 도트 초상화 신설 (`src/components/common/PixelYouthPortraitSvg.tsx`)**:
+  - `28×28` 정수 픽셀 그리드(`56×56px` 정확히 2배 렌더링, `crispEdges`)로 선수 `id` + 국적 코드 결정론적 해시 기반 8종 헤어스타일 · 7종 머리색 · 5종 피부톤 · 4종 표정/눈썹 · 눈동자 디테일 생성(리렌더 고정, 상단 디오라마 스프라이트와 외형 연동).
+  - `guardClubKitContrast` 1px 대비 윤곽선 가드(골키퍼는 골드/시안 전용 키트) 및 초신성 급부상 유스 전용 웜 골드-에메랄드 픽셀 프레임·코너 스파크 적용.
+- **3. 유망주 카드 레이아웃 & 콜업 버튼 전면 고급화 (`src/components/common/AcademyPanel.tsx`)**:
+  - 좌측 56×56 도트 초상화 프레임 + 포지션/국기/나이/이름 · 우측 묵직한 OVR/누적 성장 델타(`▲+N`)/잠재력 헤더, 고밀도 4열 컴팩트 스탯 칩(`ATT`/`MID`/`DEF`/`STA`), 좌측 헤어라인 인용 스카우팅 리포트, `@container` 기반 반응형 그리드 마감.
+  - 풀폭 밝은 초록 버튼을 폐지하고 카드 푸터 좌측 특전 요약(`무료 콜업 · 즉시 적응`) + 우측 절제된 다크 에메랄드 글래스/라인 버튼(`[1군 콜업 €0]`)으로 정제(16명 교체 모달 헤더에도 대상 유망주 48×48 도트 초상화 반영).
+- **4. 검증 & 문서 동기화**: `npm run build` · `npm run lint` · `youthAndAlwaysFa.test.ts` 통과 및 `patchNotes.ts`(`v12.1.1`), `WhatsNewModal.tsx`(최신 5개 롤링 `v11.8.4 ~ v12.1.1`, `v1183` 정리), `PROJECT_HANDOFF.md` 갱신.
+
+---
+
 ## v12.1.0 — 대형 개편 2단계: 성골 유스 아카데미(개막 3명 · 상시 €0 콜업 · 3대 특전 · 1군 폭풍 성장 & 잔류 급부상 · 스카우트 보드 UI) & 실존 선수 상시 자유계약(FA) 시장
 
 > 1단계 `rosterIntegrity.ts` 전역 선수 무결성 엔진 위에 구축한 대형 개편 2단계입니다. 드래프트 규칙·UI 및 멀티리그(`src/components/multiplayer/**`, `mpLeague*.ts`)는 100% 무변경으로 분리 보호했으며, 구버전 세이브(`academyYouth`, `faSigningsUsed`, `academyGrowthEvents`, `alwaysFaMarket` 미존재 시 자동 초기화) 하위 호환을 보장합니다. 롤백 태그 `stable-before-youth-fa-p2` 생성 및 원격 푸시 완료.

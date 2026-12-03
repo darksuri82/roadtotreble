@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.3 ~ v12.1.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.4 ~ v12.1.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1210' | 'v1200' | 'v1185' | 'v1184' | 'v1183';
+type WhatsNewTabId = 'v1211' | 'v1210' | 'v1200' | 'v1185' | 'v1184';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
   { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
   { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
   { id: 'v1185', label: '슬라이드 · 스와이프 · UX', badge: '11.8.5' },
   { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
-  { id: 'v1183', label: '각성 · 훈련장 마감', badge: '11.8.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1210');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1211');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,68 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1211' && (
+            <UpdateSheet
+              version="v12.1.1"
+              isLatest
+              headline="성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 도트 초상화 · 카드·버튼 UI 전면 리디자인"
+              sections={[
+                {
+                  title: '아카데미 전용 1px 도트 캠퍼스 디오라마',
+                  body: (
+                    <>
+                      <p>
+                        • Bayer 디더링 새벽/황혼 하늘 · 볼스톱 펜스 망 · 구단 컬러 2층 클럽하우스와 깃발 · 3D 미니 골대/사다리/콘 위에 <strong className="text-slate-100">클립보드를 든 도트 감독</strong>을 배치했습니다.
+                      </p>
+                      <p>
+                        • 대기 유망주 수(0~3명)에 맞춰 드리블·리프팅·스프린트 스프라이트가 실시간 표시되며, <strong className="text-amber-300">초신성 급부상</strong> 시 골드-에메랄드 픽셀 스파크 오라가 연출됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유망주 개인별 고유 1px 도트 초상화',
+                  body: (
+                    <>
+                      <p>
+                        • 선수 ID와 국적 해시로 <strong className="text-emerald-300">8종 헤어 · 7종 머리색 · 5종 피부톤 · 4종 표정</strong>이 100% 결정론적으로 생성되며 상단 디오라마 스프라이트와 외형이 연동됩니다.
+                      </p>
+                      <p>
+                        • 구단/골키퍼 컬러 대비 윤곽선 가드와 초신성 급부상 전용 <strong className="text-amber-200">골드-에메랄드 픽셀 프레임</strong>을 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '고밀도 스카우팅 카드 & 다크 에메랄드 콜업 버튼',
+                  body: (
+                    <>
+                      <p>
+                        • 좌측 56×56 도트 초상화와 우측 묵직한 OVR·성장 델타·잠재력, 고밀도 <strong className="text-slate-100">4열 컴팩트 스탯 칩</strong>과 인용형 스카우팅 리포트로 시인성을 끌어올렸습니다.
+                      </p>
+                      <p>
+                        • 풀폭 원색 초록 버튼을 폐지하고 푸터 우측의 절제된 <strong className="text-emerald-300">다크 에메랄드 글래스/라인 [1군 콜업 €0]</strong> 버튼으로 정돈했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '순수 비주얼·도트 보강 (로직 100% 무변경)',
+                  body: (
+                    <>
+                      <p>
+                        • 경기·육성·이적·무결성 엔진과 콜업/교체 모달 동작은 기존 그대로 완벽 호환되며, 360px 모바일부터 와이드 화면까지 깨짐 없이 마감했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1210' && (
             <UpdateSheet
               version="v12.1.0"
-              isLatest
               headline="대형 개편 2단계 — 성골 유스 아카데미(개막 3명 · 3대 특전 · 급부상) & 실존 선수 상시 FA 시장"
               sections={[
                 {
@@ -439,61 +497,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 경기 엔진·성장·경제 수식과 기존 세이브 데이터는 변경 없이 100% 호환됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1183' && (
-            <UpdateSheet
-              version="v11.8.3"
-              headline="타이틀 로고 · 꿈틀/각성 모달 대격상 · 도트 훈련장 디오라마 · 실무 팝업 정돈"
-              sections={[
-                {
-                  title: '타이틀 ROAD TO TREBLE 로고 고도화',
-                  body: (
-                    <>
-                      <p>
-                        • 상단 <strong className="text-slate-100">실버 메탈릭 ROAD TO</strong>와 하단 <strong className="text-amber-200">샴페인 골드 TREBLE</strong> 2단 엠블럼 락업, 정교한 입체 음영과 3트레블 픽셀 다이아몬드 디바이더를 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '꿈틀 · 각성 모달 대격상 & 3단계 연결 트랙',
-                  body: (
-                    <>
-                      <p>
-                        • 포텐 각성은 <strong className="text-rose-300">깊은 크림슨-로즈 화염</strong> 톤(버튼·게이지 포함)으로, 잠재력 꿈틀은 <strong className="text-cyan-200">딥 인디고-바이올렛 × 시안 프리즘</strong> 톤으로 전면 통일했습니다.
-                      </p>
-                      <p>
-                        • 3개 사각 박스를 폐지하고 <strong className="text-slate-100">훈련 축적 — 잠재력 꿈틀 — 각성 폭발</strong> 단일 수평 에너지 연결 트랙으로 개편했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '도트 훈련장 1px 디오라마 강화',
-                  body: (
-                    <>
-                      <p>
-                        • Bayer 디더링 하늘·구단 클럽하우스와 깃발·3D 미니 골대·프리킥 마네킹·공 바구니·전술보드 위에 <strong className="text-slate-100">커스텀 도트 감독</strong>과 역동적 훈련 선수를 직접 배치했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-cyan-200">⚡꿈틀</strong> 시 바이올렛-시안 오라·스파크, 0명 시 고요한 저녁 훈련장 분위기와 1px 대비 윤곽선 가드를 지원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실무·거래 팝업 헤더 정돈',
-                  body: (
-                    <>
-                      <p>
-                        • 오프시즌 <strong className="text-slate-100">현금 매각(도착한 현금 러브콜)</strong> 팝업 헤더의 겹치던 배경 도트를 제거하고 깔끔한 다크 네이비 브로드캐스트 헤더로 정돈했습니다.
                       </p>
                     </>
                   ),
