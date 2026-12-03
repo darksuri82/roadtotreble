@@ -73,7 +73,6 @@ import {
   generateEmergencyBackupPlayer,
   generateRelegationBuyoutPool,
   generateSummerBosmanPool,
-  generateYouthAcademyCandidates,
   insertPlayerIntoEmptySlot,
   isRivalClub,
   isWorthyRivalBetrayal,
@@ -83,6 +82,12 @@ import {
   removePlayerFromSquadById,
   validateSquad16Integrity,
 } from '../engine/offseasonEngine';
+import { syncOrRotateAlwaysFaMarket } from '../engine/alwaysFaMarketEngine';
+import {
+  buildYouthAcademyCandidatesFromPool,
+  evaluateOffseasonAcademyGrowthAndRefill,
+  executeAcademyYouthCallUp,
+} from '../engine/youthAcademyEngine';
 import { generateDoubleRoundRobin } from '../engine/scheduleEngine';
 import {
   createInitialStaffCoachState,
@@ -718,6 +723,8 @@ export function handleEnterDynastyOffseason(
     combinedUserStats: combinedStats,
     userAllPlayerStats: season.allPlayerStats,
     awakeningPremonitions: season.awakeningPremonitions,
+    focusedPlayerIds: season.focusedDevelopmentPlayerIds,
+    awakeningProgressByPlayerId: season.awakeningProgressByPlayerId,
     storyCrisisLog: season.storyCrisisLog,
     existingRetiredIds: baseDynasty.retiredPlayerIds,
     seasonNumberCompleted: curSeasonNum as 1 | 2,
@@ -811,14 +818,29 @@ export function handleEnterDynastyOffseason(
     rng,
   });
 
-  // Step 3: Wide-spectrum Youth Academy candidates (66..82 OVR)
-  const youthCandidates = generateYouthAcademyCandidates({
+  // Step 3: Phase 2 Homegrown Youth Academy offseason growth (+1..+2, rare +4..+6 explosion) + refill to 3 slots
+  const academyExcludeIds = new Set<string>([
+    ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
+    ...evolution.nextRetiredIds,
+    ...(season.freeAgentPool ?? []).map((p) => p.id),
+  ]);
+  const academySettlement = evaluateOffseasonAcademyGrowthAndRefill({
+    academyYouth: season.academyYouth ?? baseDynasty.academyYouth ?? [],
     leagueId: season.leagueId,
     userClubName: state.userClub.name,
+    targetSeasonNumber,
+    excludeIds: academyExcludeIds,
+    rng,
+  });
+  const nextAcademyYouth = academySettlement.nextAcademyYouth;
+  const nextAcademyGrowthEvents = [
+    ...academySettlement.events,
+    ...(season.academyGrowthEvents ?? baseDynasty.academyGrowthEvents ?? []),
+  ].slice(0, 24);
+  const youthCandidates = buildYouthAcademyCandidatesFromPool({
+    academyYouth: nextAcademyYouth,
     squad: postSquad,
     managerTraitId: state.manager.traitId,
-    seasonNumber: targetSeasonNumber,
-    rng,
   });
 
   // Step 4: Summer Bosman Free Agents (5~7 unique) & Relegation/Bottom-3 Buyout Sale (2~3)
@@ -827,6 +849,7 @@ export function handleEnterDynastyOffseason(
     ...evolution.nextRetiredIds,
     ...(season.freeAgentPool ?? []).map((p) => p.id),
     ...(season.releasedToFaIds ?? []),
+    ...nextAcademyYouth.map((p) => p.id),
   ]);
   for (const r of Object.values(evolution.nextUserAiRosters)) {
     for (const p of r) globallyUsedIds.add(p.id);
@@ -924,6 +947,8 @@ export function handleEnterDynastyOffseason(
     youthCandidates,
     youthDecisionDone: false,
     signedYouthPlayerId: null,
+    academyOffseasonEvents: academySettlement.events,
+    academyNewRecruits: academySettlement.newRecruits,
     summerAttemptsRemaining: OFFSEASON_SUMMER_MAX_ATTEMPTS,
     summerMaxAttempts: OFFSEASON_SUMMER_MAX_ATTEMPTS,
     summerHasSpun: false,
@@ -953,6 +978,8 @@ export function handleEnterDynastyOffseason(
       clubs: evolution.nextUserLeagueClubs,
       aiRosters: evolution.nextUserAiRosters,
       otherLeagues: evolution.nextOtherLeagues,
+      academyYouth: nextAcademyYouth,
+      academyGrowthEvents: nextAcademyGrowthEvents,
       budgetState: nextBudget,
       playerConditions: {},
     },
@@ -969,6 +996,8 @@ export function handleEnterDynastyOffseason(
         ...offseasonBetrayals,
         ...(baseDynasty.rivalBetrayalEvents ?? []),
       ].slice(0, 10),
+      academyYouth: nextAcademyYouth,
+      academyGrowthEvents: nextAcademyGrowthEvents,
       offseason: wizard,
     },
   });
@@ -981,6 +1010,7 @@ export function handleEnterDynastyOffseason(
             ...nextOffseasonState.dynasty,
             freeAgentPool: nextOffseasonState.season?.freeAgentPool ?? [],
             releasedToFaIds: nextOffseasonState.season?.releasedToFaIds ?? [],
+            userReleasedFaIds: nextOffseasonState.season?.userReleasedFaIds ?? [],
           },
         }
       : {}),
@@ -1500,6 +1530,15 @@ export function handleOffseasonDecideYouth(
 
   const cand = off.youthCandidates.find((c) => c.player.id === candidatePlayerId);
   if (!cand) return state;
+
+  // Phase 2: When candidate lives in season.academyYouth, delegate to unified atomic call-up
+  if (state.season?.academyYouth?.some((p) => p.id === candidatePlayerId)) {
+    const res = executeAcademyYouthCallUp(state, {
+      youthPlayerId: candidatePlayerId,
+      releasePlayerId,
+    });
+    return res.promotedPlayer ? res.state : state;
+  }
 
   const totalCount = countSquadPlayers(state.starters, state.bench);
   let nextStarters = [...state.starters];
@@ -2955,8 +2994,18 @@ export function handleStartNextDynastySeason(
         ...(state.dynasty.releasedToFaIds ?? []),
       ]),
     ),
+    userReleasedFaIds: Array.from(
+      new Set([
+        ...(prevSeason.userReleasedFaIds ?? []),
+        ...(state.dynasty.userReleasedFaIds ?? []),
+      ]),
+    ),
     loanedIn: [],
-    academyYouth: prevSeason.academyYouth ?? [],
+    academyYouth: prevSeason.academyYouth ?? state.dynasty.academyYouth ?? [],
+    academyGrowthEvents:
+      prevSeason.academyGrowthEvents ?? state.dynasty.academyGrowthEvents ?? [],
+    academyMidseasonCheckDone: false,
+    faSigningsUsed: 0,
     playerConditions: {},
     managerEvents: createDefaultManagerEventsState(),
     pendingInjuryAlerts: [],
@@ -3051,7 +3100,7 @@ export function handleStartNextDynastySeason(
     })(),
   };
 
-  return {
+  const nextSeasonState: GameState = {
     ...state,
     phase: 'season',
     starters: nextStarters,
@@ -3060,9 +3109,13 @@ export function handleStartNextDynastySeason(
     dynasty: {
       ...state.dynasty,
       currentSeasonNumber: off.targetSeasonNumber,
+      academyYouth: nextSeason.academyYouth ?? [],
+      academyGrowthEvents: nextSeason.academyGrowthEvents ?? [],
       offseason: null,
     },
   };
+
+  return syncOrRotateAlwaysFaMarket(nextSeasonState, { forceRotate: true, rng });
 }
 
 /**

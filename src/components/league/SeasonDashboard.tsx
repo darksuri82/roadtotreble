@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Star,
   Trophy,
+  UserCheck,
   Users,
   X,
   Zap,
@@ -17,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
 import { getStoryNoUclReason } from '../../data/story/storyRegistry';
+import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
@@ -56,6 +58,7 @@ import { ClubSquadModal } from '../common/ClubSquadModal';
 import { ClubTag } from '../common/ClubTag';
 import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { MatchDetailModal } from '../common/MatchDetailModal';
@@ -156,6 +159,7 @@ export function SeasonDashboard() {
   );
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
+  const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
   const [seenTrophyCount, setSeenTrophyCount] = useState<number>(() =>
@@ -1031,7 +1035,7 @@ export function SeasonDashboard() {
 
               <div
                 className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-2' : 'grid-cols-1'
+                  showNewsTab ? 'grid-cols-3' : 'grid-cols-1'
                 }`}
               >
                 {showNewsTab && (
@@ -1040,7 +1044,7 @@ export function SeasonDashboard() {
                     type="button"
                     onClick={() => setNewsModalOpen(true)}
                     title="주요 톱 뉴스 · 이적/훈련장 스포일러 · 해축 커뮤 반응 보기"
-                    className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-sky-500/15 hover:text-sky-100 ${
+                    className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 hover:bg-sky-500/15 hover:text-sky-100 ${
                       unreadNewsCount > 0
                         ? 'border-sky-400/60 bg-sky-500/10 text-sky-100'
                         : 'border-sky-400/30 text-sky-200'
@@ -1056,12 +1060,35 @@ export function SeasonDashboard() {
                   </button>
                 )}
 
+                {showNewsTab && (() => {
+                  const faRemaining = Math.max(
+                    0,
+                    MAX_ALWAYS_FA_SIGNINGS_PER_SEASON - (season.faSigningsUsed ?? 0),
+                  );
+                  return (
+                    <button
+                      id="season-always-fa-btn"
+                      type="button"
+                      disabled={controlsBlocked}
+                      onClick={() => setAlwaysFaOpen(true)}
+                      title="상시 자유계약(FA) 시장 열기 (시즌당 최대 2명 · 방출 선수 즉시 노출)"
+                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span className="truncate">FA 영입</span>
+                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px font-display text-[10px] font-black text-emerald-200 leading-tight shrink-0">
+                        {faRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                      </span>
+                    </button>
+                  );
+                })()}
+
                 <button
                   id="season-trophy-cabinet-btn"
                   type="button"
                   onClick={handleOpenTrophyCabinet}
                   title="구단 픽셀 트로피 보관함 열기"
-                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-amber-500/25 ${
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-amber-500/25 ${
                     hasNewTrophies
                       ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
                       : 'border-amber-400/60 bg-amber-500/12 text-amber-100'
@@ -2306,6 +2333,13 @@ export function SeasonDashboard() {
           clubSecondaryColor={state.userClub.secondaryColor}
           onClose={() => setNewsModalOpen(false)}
           onMarkRead={markNewsRead}
+        />
+      )}
+
+      {!state.storyMode && alwaysFaOpen && (
+        <FreeAgentMarketModal
+          onClose={() => setAlwaysFaOpen(false)}
+          editLocked={controlsBlocked}
         />
       )}
 

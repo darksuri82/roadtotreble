@@ -338,10 +338,10 @@ export function calculateChemistry(
     else if (lineCount >= 2) slotQuality[i] = 'weak';
     else slotQuality[i] = 'none';
 
-    const adaptationRemaining = Math.max(
-      0,
-      Math.floor(options?.adaptationMatches?.[p.id] ?? 0),
-    );
+    const isHomegrownExempt = Boolean(p.isHomegrownYouth || p.isYouthAcademy);
+    const adaptationRemaining = isHomegrownExempt
+      ? 0
+      : Math.max(0, Math.floor(options?.adaptationMatches?.[p.id] ?? 0));
     const isAdapting = adaptationRemaining > 0;
     const adaptationPenalty = isAdapting ? ADAPTATION_OVR_PENALTY : 0;
 

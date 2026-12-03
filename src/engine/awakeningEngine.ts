@@ -1200,6 +1200,10 @@ export function evaluatePostMatchAwakening(
       if (staffCoachId === 'sys_potential_dev') {
         delta *= 1.2;
       }
+      // Phase 2 Homegrown Youth Perk #2: +30% training & potential cultivation acceleration
+      if (p.isHomegrownYouth || p.isYouthAcademy) {
+        delta *= 1.3;
+      }
       // OVR-tier cultivation speed scaling (Story focus stars preserve healthy single-season pace even at OVR 85-89)
       const isHighOvrHardMode =
         !isStoryFocusPlayer && p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;

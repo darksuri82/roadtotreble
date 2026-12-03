@@ -210,6 +210,8 @@ export function evaluatePlayerOffseasonEvolution(params: {
   clubName: string;
   seasonStats?: PlayerSeasonStats;
   hadPremonitionUnawakened?: boolean;
+  /** Phase 2: True when player was actively trained in Focused Development during the season */
+  wasFocusedInTraining?: boolean;
   hadSevereInjury?: boolean;
   /** Upper bound on a single offseason's OVR growth (other clubs: natural growth only) */
   maxGrowthDelta?: number;
@@ -224,6 +226,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
     clubName,
     seasonStats,
     hadPremonitionUnawakened = false,
+    wasFocusedInTraining = false,
     hadSevereInjury = false,
     maxGrowthDelta,
     rng = Math.random,
@@ -261,6 +264,77 @@ export function evaluatePlayerOffseasonEvolution(params: {
   const perf = classifySeasonPerformance(seasonStats, player.position);
   const longLived = isLongLivedProfile(player);
   const isWorldclass = oldOvr >= 87;
+
+  // 0) Phase 2: Homegrown Youth 1st-Team 3-Season Rapid Growth Curve (S1->S2, S2->S3)
+  //    - Starter / active performer + Training Ground: +5..+8 OVR
+  //    - Rotation / substitute appearances: +3..+5 OVR
+  //    - 1st-team bench reserve: +2..+3 OVR
+  if (
+    clubId === 'user-club' &&
+    (player.isHomegrownYouth || player.isYouthAcademy) &&
+    newAge <= 23
+  ) {
+    const apps = seasonStats?.appearances ?? 0;
+    const starts = seasonStats?.starts ?? 0;
+    const avgRating = seasonStats?.avgRating ?? 0;
+    const trained = wasFocusedInTraining || hadPremonitionUnawakened;
+    const isStarterAndTrained =
+      ((starts >= 12 || apps >= 16 || (apps >= 10 && avgRating >= 7.05)) &&
+        trained) ||
+      (apps >= 20 && avgRating >= 7.2);
+    const isRotation =
+      !isStarterAndTrained &&
+      (apps >= 6 || (trained && apps >= 3));
+
+    let rawGain: number;
+    let growthReason: string;
+    if (isStarterAndTrained) {
+      rawGain = hadPremonitionUnawakened
+        ? 6 + Math.floor(rng() * 3) // +6..+8
+        : 5 + Math.floor(rng() * 4); // +5..+8
+      growthReason = `성골 유스 1군 주전·훈련 폭풍 성장`;
+    } else if (isRotation) {
+      rawGain = 3 + Math.floor(rng() * 3); // +3..+5
+      growthReason = `성골 유스 1군 로테이션 도약`;
+    } else {
+      rawGain = 2 + Math.floor(rng() * 2); // +2..+3
+      growthReason = `성골 유스 1군 동행 성장`;
+    }
+
+    const ceiling = Math.min(94, Math.max(potCap, 90));
+    const cappedDelta = Math.max(
+      Math.min(2, Math.max(0, ceiling - oldOvr)),
+      Math.min(rawGain, Math.max(0, ceiling - oldOvr)),
+    );
+    const updated = applyOffseasonDeltaToPlayer({
+      player,
+      newAge,
+      ovrDelta: cappedDelta,
+      staminaDelta: isStarterAndTrained ? 3 : 2,
+      phyDelta: Math.max(2, cappedDelta),
+    });
+    const actualDelta = updated.ovr - oldOvr;
+    return {
+      updatedPlayer: updated,
+      change: {
+        playerId: player.id,
+        playerName: player.name,
+        clubId,
+        clubName,
+        position: player.position,
+        oldAge,
+        newAge,
+        oldOvr,
+        newOvr: updated.ovr,
+        ovrDelta: actualDelta,
+        oldStamina,
+        newStamina: updated.stamina,
+        retired: false,
+        fromPremonition: hadPremonitionUnawakened || undefined,
+        reason: `${growthReason} (+${actualDelta} OVR)`,
+      },
+    };
+  }
 
   // 1) Guaranteed Premonition Step-Up (+2..+3) for focused players who reached ⚡꿈틀 but did not awaken
   if (hadPremonitionUnawakened && !player.awakening) {
@@ -704,6 +778,8 @@ export function runOffseasonWorldEvolution(params: {
   combinedUserStats: Record<string, PlayerSeasonStats>;
   userAllPlayerStats: Record<string, PlayerSeasonStats>;
   awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
+  focusedPlayerIds?: readonly string[];
+  awakeningProgressByPlayerId?: Record<string, number>;
   storyCrisisLog?: SeasonStoryCrisisLog;
   existingRetiredIds?: string[];
   seasonNumberCompleted: 1 | 2;
@@ -720,6 +796,7 @@ export function runOffseasonWorldEvolution(params: {
 } {
   const rng = params.rng ?? Math.random;
   const retiredSet = new Set<string>(params.existingRetiredIds ?? []);
+  const focusedSet = new Set<string>(params.focusedPlayerIds ?? []);
   const severeInjurySet = new Set<string>(
     (params.storyCrisisLog?.keyInjuries ?? [])
       .filter((k) => k.severity === 'severe')
@@ -741,12 +818,16 @@ export function runOffseasonWorldEvolution(params: {
     const hadPremonition = Boolean(
       params.awakeningPremonitions?.[p.id] && !p.awakening,
     );
+    const wasFocusedInTraining =
+      focusedSet.has(p.id) ||
+      (params.awakeningProgressByPlayerId?.[p.id] ?? 0) >= 20;
     const { updatedPlayer, change } = evaluatePlayerOffseasonEvolution({
       player: p,
       clubId: 'user-club',
       clubName: params.userClubName,
       seasonStats: params.combinedUserStats[p.id],
       hadPremonitionUnawakened: hadPremonition,
+      wasFocusedInTraining,
       hadSevereInjury: severeInjurySet.has(p.id),
       rng,
     });

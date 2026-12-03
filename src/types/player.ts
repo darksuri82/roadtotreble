@@ -244,6 +244,20 @@ export interface Player {
   potentialCap?: number;
   /** True when promoted from the user's Youth Academy */
   isYouthAcademy?: boolean;
+  /** Phase 2: True for Homegrown Youth Academy players (0 adaptation, +30% training, upkeep/renewal exempt, rapid growth) */
+  isHomegrownYouth?: boolean;
+  /** Phase 2: Starting OVR when generated in the academy (for cumulative delta display e.g. 73 -> 77 ▲+4) */
+  academyInitialOvr?: number;
+  /** Phase 2: Special breakthrough badge when academy residual youth hits rare surge */
+  academyBreakthroughTag?: string;
+  /** Phase 2: Concise academy scouting report line */
+  academyReportLine?: string;
+  /** Phase 2: Season number (1..3) when this youth entered the academy */
+  academyJoinedSeason?: number;
+  /** Phase 2: Most recent OVR delta applied while in academy */
+  academyLastGrowthDelta?: number;
+  /** Phase 2: Season number (1..3) when promoted to the 1st team */
+  promotedSeasonNumber?: number;
   /** True when a veteran is scheduled to retire at the end of the current season (locked from transfer) */
   isRetiringThisSeason?: boolean;
   attrs?: PlayerAttributes;

@@ -198,6 +198,15 @@ import {
   validateMarketCloseGate,
 } from '../engine/rosterIntegrity';
 import {
+  executeAlwaysFaSigning,
+  syncOrRotateAlwaysFaMarket,
+} from '../engine/alwaysFaMarketEngine';
+import {
+  evaluateMidseasonAcademyGrowth,
+  executeAcademyYouthCallUp,
+  generateOpeningAcademyYouth,
+} from '../engine/youthAcademyEngine';
+import {
   computeUclNewsStep,
   createInitialNewsFeedState,
   generateRoundNewsFeed,
@@ -2320,6 +2329,14 @@ type GameAction =
       type: 'CASH_RESOLVE_HIJACK';
       payload: { decision: 'match' | 'fold' };
     }
+  | {
+      type: 'CALL_UP_ACADEMY_YOUTH';
+      payload: { youthPlayerId: string; releasePlayerId?: string };
+    }
+  | {
+      type: 'SIGN_ALWAYS_FA_PLAYER';
+      payload: { faPlayerId: string; releasePlayerId?: string };
+    }
   | { type: 'HIRE_STAFF_COACH'; payload: { coachId: StaffCoachId } }
   | { type: 'SKIP_STAFF_COACH' }
   | { type: 'DISMISS_FFP_OPENING_NOTICE' }
@@ -3036,10 +3053,39 @@ function openTransferAndMidSeasonCoach(params: {
       pendingSelection: true,
     };
   }
+  let nextAcademyYouth = season.academyYouth;
+  let nextAcademyGrowthEvents = season.academyGrowthEvents;
+  let nextAcademyMidseasonCheckDone = season.academyMidseasonCheckDone;
+  if (
+    windowIndex === 1 &&
+    !options?.isUclSpecial &&
+    !params.storyMode &&
+    !season.academyMidseasonCheckDone &&
+    (season.academyYouth?.length ?? 0) > 0
+  ) {
+    const midRes = evaluateMidseasonAcademyGrowth({
+      academyYouth: season.academyYouth!,
+      seasonNumber: season.seasonNumber ?? 1,
+      round: params.triggerRound,
+    });
+    nextAcademyYouth = midRes.nextAcademyYouth;
+    nextAcademyGrowthEvents = [
+      ...midRes.events,
+      ...(season.academyGrowthEvents ?? []),
+    ].slice(0, 24);
+    nextAcademyMidseasonCheckDone = true;
+  }
   return {
     ...season,
     transferMarket,
     ...(nextStaffCoach ? { staffCoach: nextStaffCoach } : {}),
+    ...(nextAcademyYouth !== undefined ? { academyYouth: nextAcademyYouth } : {}),
+    ...(nextAcademyGrowthEvents !== undefined
+      ? { academyGrowthEvents: nextAcademyGrowthEvents }
+      : {}),
+    ...(nextAcademyMidseasonCheckDone !== undefined
+      ? { academyMidseasonCheckDone: nextAcademyMidseasonCheckDone }
+      : {}),
   };
 }
 
@@ -4468,6 +4514,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         aiRosters,
       });
 
+      const openingAcademyYouth = generateOpeningAcademyYouth({
+        leagueId: league.id,
+        userClubName: state.userClub.name,
+        seasonNumber: 1,
+        excludeIds: allocatedIds,
+      });
+      for (const y of openingAcademyYouth) allocatedIds.add(y.id);
+
       const season: SeasonState = {
         runId: generateSeasonRunId(),
         leagueId: league.id,
@@ -4501,8 +4555,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         departedPlayerIds: [],
         freeAgentPool: [],
         releasedToFaIds: [],
+        userReleasedFaIds: [],
         loanedIn: [],
-        academyYouth: [],
+        academyYouth: openingAcademyYouth,
+        academyGrowthEvents: [],
+        academyMidseasonCheckDone: false,
+        faSigningsUsed: 0,
         draftBudgetCarryover: budgetState.draftBudgetCarryover ?? 0,
         playerConditions: {},
         managerEvents: createDefaultManagerEventsState(),
@@ -4529,16 +4587,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         departedCorePlayers: [],
       };
 
-      return {
+      const startedState: GameState = {
         ...state,
         phase: 'season',
         season,
         phase2Handoff: null,
-        dynasty: createInitialDynastyState(state.draftLeaguePool, [
-          ...state.starters,
-          ...state.bench,
-        ]),
+        dynasty: {
+          ...createInitialDynastyState(state.draftLeaguePool, [
+            ...state.starters,
+            ...state.bench,
+          ]),
+          academyYouth: openingAcademyYouth,
+          academyGrowthEvents: [],
+        },
       };
+
+      return syncOrRotateAlwaysFaMarket(startedState);
     }
 
     case 'SET_NEXT_MATCH_TACTIC': {
@@ -8289,6 +8353,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       });
     }
 
+    case 'CALL_UP_ACADEMY_YOUTH': {
+      if (!state.season) return state;
+      const res = executeAcademyYouthCallUp(state, action.payload);
+      if (!res.promotedPlayer) return state;
+      return res.state;
+    }
+
+    case 'SIGN_ALWAYS_FA_PLAYER': {
+      if (!state.season) return state;
+      const res = executeAlwaysFaSigning(state, action.payload);
+      if (!res.signedPlayer) return state;
+      return res.state;
+    }
+
     case 'TRANSFER_CLOSE_WINDOW': {
       if (!state.season || !state.season.transferMarket.isOpen) return state;
       const tm = state.season.transferMarket;
@@ -10502,6 +10580,45 @@ function attachPostMatchModalNotices(
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
+  // Phase 2: Round-advance hooks for midseason academy growth safety net & 5~6R Always-On FA rotation
+  if (
+    next.season &&
+    !next.storyMode &&
+    next.season.currentRound > (state.season?.currentRound ?? 0)
+  ) {
+    const midRound = next.season.transferWindows?.[0] ?? Math.floor(next.season.totalRounds / 2);
+    if (
+      !next.season.academyMidseasonCheckDone &&
+      next.season.currentRound >= midRound &&
+      (next.season.academyYouth?.length ?? 0) > 0
+    ) {
+      const midRes = evaluateMidseasonAcademyGrowth({
+        academyYouth: next.season.academyYouth!,
+        seasonNumber: next.season.seasonNumber ?? 1,
+        round: next.season.currentRound,
+      });
+      next = {
+        ...next,
+        season: {
+          ...next.season,
+          academyYouth: midRes.nextAcademyYouth,
+          academyGrowthEvents: [
+            ...midRes.events,
+            ...(next.season.academyGrowthEvents ?? []),
+          ].slice(0, 24),
+          academyMidseasonCheckDone: true,
+        },
+      };
+    }
+    const afterMidSeason = next.season;
+    if (
+      afterMidSeason &&
+      (!afterMidSeason.alwaysFaMarket ||
+        afterMidSeason.currentRound >= afterMidSeason.alwaysFaMarket.nextRotationRound)
+    ) {
+      next = syncOrRotateAlwaysFaMarket(next);
+    }
+  }
   // Phase 1 Global Roster Integrity: cross-pool uniqueness across userSquad, 95 clubs, FA pool, academy, loans
   if (didWorldRostersChange(state, next)) {
     next = dedupeRosterPools(next);
@@ -10655,6 +10772,25 @@ function compactPlayerForStorage(
     ...(player.age !== undefined ? { age: player.age } : {}),
     ...(player.potentialCap !== undefined ? { potentialCap: player.potentialCap } : {}),
     ...(player.isYouthAcademy ? { isYouthAcademy: true } : {}),
+    ...(player.isHomegrownYouth ? { isHomegrownYouth: true } : {}),
+    ...(player.academyInitialOvr !== undefined
+      ? { academyInitialOvr: player.academyInitialOvr }
+      : {}),
+    ...(player.academyBreakthroughTag
+      ? { academyBreakthroughTag: player.academyBreakthroughTag }
+      : {}),
+    ...(player.academyReportLine
+      ? { academyReportLine: player.academyReportLine }
+      : {}),
+    ...(player.academyJoinedSeason !== undefined
+      ? { academyJoinedSeason: player.academyJoinedSeason }
+      : {}),
+    ...(player.academyLastGrowthDelta !== undefined
+      ? { academyLastGrowthDelta: player.academyLastGrowthDelta }
+      : {}),
+    ...(player.promotedSeasonNumber !== undefined
+      ? { promotedSeasonNumber: player.promotedSeasonNumber }
+      : {}),
     ...(player.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
     ...(player.isGenerated ? { isGenerated: true } : {}),
     ...(player.awakeningSpent ? { awakeningSpent: true } : {}),
@@ -11380,6 +11516,15 @@ export function loadSavedStoryGameState(): GameState | null {
     if (!Array.isArray(parsed.season.academyYouth)) {
       parsed.season.academyYouth = [];
     }
+    if (!Array.isArray(parsed.season.academyGrowthEvents)) {
+      parsed.season.academyGrowthEvents = [];
+    }
+    if (typeof parsed.season.faSigningsUsed !== 'number') {
+      parsed.season.faSigningsUsed = 0;
+    }
+    if (!Array.isArray(parsed.season.userReleasedFaIds)) {
+      parsed.season.userReleasedFaIds = [...(parsed.season.releasedToFaIds ?? [])];
+    }
     if (parsed.season.ucl?.stage === 'special_transfer') {
       parsed.season.ucl = {
         ...parsed.season.ucl,
@@ -11922,7 +12067,22 @@ export function loadSavedGameState(): GameState {
           parsed.season.loanedIn = [];
         }
         if (!Array.isArray(parsed.season.academyYouth)) {
-          parsed.season.academyYouth = [];
+          parsed.season.academyYouth = parsed.storyMode
+            ? []
+            : generateOpeningAcademyYouth({
+                leagueId: parsed.season.leagueId,
+                userClubName: parsed.userClub?.name ?? '구단',
+                seasonNumber: parsed.season.seasonNumber ?? 1,
+              });
+        }
+        if (!Array.isArray(parsed.season.academyGrowthEvents)) {
+          parsed.season.academyGrowthEvents = [];
+        }
+        if (typeof parsed.season.faSigningsUsed !== 'number') {
+          parsed.season.faSigningsUsed = 0;
+        }
+        if (!Array.isArray(parsed.season.userReleasedFaIds)) {
+          parsed.season.userReleasedFaIds = [...(parsed.season.releasedToFaIds ?? [])];
         }
         if (typeof parsed.season.draftBudgetCarryover !== 'number') {
           parsed.season.draftBudgetCarryover =
@@ -11977,10 +12137,14 @@ export function loadSavedGameState(): GameState {
           const healedWorld = dedupeRosterPools(parsed, {
             forceUclLeagueSync: true,
           });
-          parsed.starters = healedWorld.starters;
-          parsed.bench = healedWorld.bench;
-          if (healedWorld.season) parsed.season = healedWorld.season;
-          if (healedWorld.dynasty) parsed.dynasty = healedWorld.dynasty;
+          const withFaMarket =
+            healedWorld.season && !healedWorld.season.alwaysFaMarket
+              ? syncOrRotateAlwaysFaMarket(healedWorld)
+              : healedWorld;
+          parsed.starters = withFaMarket.starters;
+          parsed.bench = withFaMarket.bench;
+          if (withFaMarket.season) parsed.season = withFaMarket.season;
+          if (withFaMarket.dynasty) parsed.dynasty = withFaMarket.dynasty;
         }
 
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream
@@ -12260,6 +12424,8 @@ interface GameContextValue {
     emergencyFree?: boolean;
   }) => void;
   cashResolveHijack: (decision: 'match' | 'fold') => void;
+  callUpAcademyYouth: (youthPlayerId: string, releasePlayerId?: string) => void;
+  signAlwaysFaPlayer: (faPlayerId: string, releasePlayerId?: string) => void;
   markNewsRead: () => void;
   removeDynastyArchiveEntry: (dynastyRunId: string) => void;
   submitDynastyEntryToGlobal: (
@@ -13392,6 +13558,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'CASH_SIGN_FREE_AGENT', payload }),
       cashResolveHijack: (decision) =>
         dispatch({ type: 'CASH_RESOLVE_HIJACK', payload: { decision } }),
+      callUpAcademyYouth: (youthPlayerId, releasePlayerId) =>
+        dispatch({
+          type: 'CALL_UP_ACADEMY_YOUTH',
+          payload: { youthPlayerId, releasePlayerId },
+        }),
+      signAlwaysFaPlayer: (faPlayerId, releasePlayerId) =>
+        dispatch({
+          type: 'SIGN_ALWAYS_FA_PLAYER',
+          payload: { faPlayerId, releasePlayerId },
+        }),
       markNewsRead: () => dispatch({ type: 'MARK_NEWS_READ' }),
       removeDynastyArchiveEntry,
       submitDynastyEntryToGlobal,

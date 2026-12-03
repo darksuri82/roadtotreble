@@ -770,6 +770,14 @@ export function OffseasonWizard() {
                     </strong>
                   </div>
                 )}
+                {(off.finance.homegrownUpkeepSavedM ?? 0) > 0 && (
+                  <div className="flex justify-between gap-2 text-emerald-200">
+                    <span>성골 유스 아카데미 유지비 100% 면제</span>
+                    <strong className="shrink-0 text-emerald-300">
+                      +€{off.finance.homegrownUpkeepSavedM}M 절감
+                    </strong>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2 text-[11.5px] font-bold text-rose-300 pt-0.5">
                   <span>최종 유지비</span>
                   <span>-€{off.finance.finalSquadUpkeepM}M</span>
@@ -1157,16 +1165,16 @@ export function OffseasonWizard() {
               <div>
                 <div className="flex items-center gap-1.5">
                   <h2 className="hud-title text-sm">
-                    유스 아카데미 성골 원석 콜업 (무료 · 1명 승격 또는 건너뛰기)
+                    유스 아카데미 정산 · 신규 유스 입단 (무료 €0 · 시즌 중 상시 콜업 가능)
                   </h2>
                   <InfoHelpButton
-                    title="Step 3 · 성골 유스 콜업 & 포메이션 프리뷰"
+                    title="Step 3 · 성골 유스 아카데미 정산 & 콜업"
                     align="left"
                     guideTab="legacy"
                     items={[
-                      '17~18세 성골 유스 원석 3명 중 1명을 무료로 승격하거나 건너뛸 수 있습니다.',
-                      '유스 카드를 클릭하면 좌측 피치에서 포지션 적합도·감독 궁합·시너지 변화를 바로 가늠할 수 있습니다.',
-                      '16명 만석 상태에서는 피치/벤치 위 선수를 직접 클릭하거나 하단 목록에서 방출 대상 1명을 고른 뒤 확정하세요(유일 GK 방출 불가).',
+                      '아카데미 잔류 유망주는 오프시즌마다 자체 성장(+1~+2 OVR, 희박하게 +4~+6 역대급 폭발)하며 빈 슬롯은 신규 17~19세 유망주로 자동 보충되어 항상 3명이 유지됩니다.',
+                      '지금 바로 무료(€0)로 1명을 승격하거나, 건너뛰고 새 시즌 중 스쿼드/아카데미 탭에서 언제든 콜업할 수 있습니다.',
+                      '성골 유스는 적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제 3대 특전을 받습니다. 16명 만석 상태에서는 방출 대상 1명 선택 시 FA 시장으로 즉시 이동합니다.',
                     ]}
                   />
                 </div>
@@ -1188,10 +1196,79 @@ export function OffseasonWizard() {
                   }}
                   className="btn-ghost min-h-8 px-3 py-1.5 text-xs whitespace-nowrap"
                 >
-                  이번 시즌 콜업 건너뛰기
+                  아카데미 유지하고 넘어가기
                 </button>
               )}
             </div>
+
+            {/* Phase 2: Academy Offseason Residual Growth & New Recruits Settlement Summary */}
+            {((off.academyOffseasonEvents?.length ?? 0) > 0 ||
+              (off.academyNewRecruits?.length ?? 0) > 0) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-lg border border-line bg-canvas p-3 text-xs break-keep">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-emerald-300">
+                    잔류 유스 오프시즌 성장 정산
+                  </div>
+                  {(off.academyOffseasonEvents?.length ?? 0) > 0 ? (
+                    <div className="space-y-1">
+                      {off.academyOffseasonEvents!.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-[11px] tabular-nums ${
+                            ev.isBreakthrough
+                              ? 'border-amber-400/45 bg-amber-500/10 text-amber-100'
+                              : 'border-line bg-panel text-slate-200'
+                          }`}
+                        >
+                          <span className="truncate font-bold">
+                            {ev.isBreakthrough ? `★ [${ev.breakthroughTag ?? '역대급 폭발'}] ` : ''}
+                            {ev.playerName} ({ev.position})
+                          </span>
+                          <span
+                            className={`shrink-0 font-mono font-black ${
+                              ev.isBreakthrough ? 'text-amber-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            {ev.oldOvr} → {ev.newOvr} (+{ev.ovrDelta})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      직전 시즌 아카데미 대기 선수가 모두 콜업되어 신규 입단으로 전원 보충되었습니다.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold text-sky-300">
+                    신규 아카데미 입단 보충 (3명 유지)
+                  </div>
+                  {(off.academyNewRecruits?.length ?? 0) > 0 ? (
+                    <div className="space-y-1">
+                      {off.academyNewRecruits!.map((rec) => (
+                        <div
+                          key={rec.id}
+                          className="flex items-center justify-between gap-2 rounded border border-line bg-panel px-2 py-1 text-[11px] tabular-nums"
+                        >
+                          <span className="truncate font-bold text-white">
+                            {rec.name} ({rec.mainPositions[0] ?? rec.position} · {rec.age}세)
+                          </span>
+                          <span className="shrink-0 font-mono font-bold text-emerald-300">
+                            OVR {rec.ovr} · 잠재 ~{rec.potentialCap ?? 88}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      기존 아카데미 3인 슬롯이 가득 차 있어 추가 입단 없이 전원 성장을 마쳤습니다.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* PC Split (7 cols PitchBoard + 5 cols Youth Cards) / Mobile Stacked */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

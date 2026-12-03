@@ -306,7 +306,9 @@ export function validateMarketCloseGate(
 export function addPlayerToFreeAgentPool(
   season: SeasonState,
   player: Player,
+  options?: { markRecentlyReleased?: boolean },
 ): SeasonState {
+  const markRecentlyReleased = options?.markRecentlyReleased ?? true;
   const faPlayer = preparePlayerForFreeAgent(player);
   const prevPool = season.freeAgentPool ?? [];
   const nextPool = [
@@ -317,6 +319,11 @@ export function addPlayerToFreeAgentPool(
   const nextReleased = prevReleased.includes(faPlayer.id)
     ? prevReleased
     : [...prevReleased, faPlayer.id];
+  const prevUserReleased = season.userReleasedFaIds ?? [];
+  const nextUserReleased =
+    markRecentlyReleased && !prevUserReleased.includes(faPlayer.id)
+      ? [faPlayer.id, ...prevUserReleased]
+      : prevUserReleased;
   const prevDeparted = season.departedPlayerIds ?? [];
   const nextDeparted = prevDeparted.includes(faPlayer.id)
     ? prevDeparted
@@ -325,6 +332,7 @@ export function addPlayerToFreeAgentPool(
     ...season,
     freeAgentPool: nextPool,
     releasedToFaIds: nextReleased,
+    userReleasedFaIds: nextUserReleased,
     departedPlayerIds: nextDeparted,
   };
 }

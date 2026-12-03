@@ -442,6 +442,36 @@ export interface LoanedPlayerRecord {
   loanedRound: number;
 }
 
+export interface AcademyGrowthEvent {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  seasonNumber: number;
+  checkpoint: 'midseason' | 'offseason';
+  round: number;
+  oldOvr: number;
+  newOvr: number;
+  ovrDelta: number;
+  isBreakthrough: boolean;
+  breakthroughTag?: string;
+  headline: string;
+  reportLine: string;
+}
+
+export interface AlwaysFaMarketState {
+  /** Player IDs currently featured in the general unallocated FA showcase (6..8 total incl. released) */
+  generalFeaturedIds: string[];
+  /** Signing bonus (€M) per FA player ID (0 for emergency free resource, 3..9 for normal) */
+  signingBonusById: Record<string, number>;
+  /** Guaranteed €0 anti-bankruptcy emergency FA player ID */
+  emergencyFreePlayerId: string | null;
+  /** Round when the general FA showcase last rotated */
+  lastRotationRound: number;
+  /** Next league round when uncontracted general FA listings auto-rotate (every 5..6R) */
+  nextRotationRound: number;
+}
+
 export interface WinterBargainTarget {
   id: string;
   player: Player;
@@ -696,14 +726,24 @@ export interface SeasonState {
   legacyArchived?: boolean;
   departedPlayerIds?: string[];
   // Phase 1 Cash Transfer & Global Roster Integrity fields
-  /** Globally unique pool of released / contract-expired / evicted surplus players */
+  /** Phase 1: Globally unique pool of released / contract-expired / evicted surplus + curated FA players */
   freeAgentPool?: Player[];
-  /** IDs of players who entered the FA pool (excluded from catalog regeneration) */
+  /** IDs of players who entered the FA pool via release/eviction (excluded from catalog regeneration) */
   releasedToFaIds?: string[];
+  /** Phase 2: IDs of players directly released by user or other clubs to highlight with [최근 방출] badge */
+  userReleasedFaIds?: string[];
   /** Active 6-month winter loans to be returned to origin clubs at offseason entry */
   loanedIn?: LoanedPlayerRecord[];
-  /** Reserved Phase 2 youth academy pool included in global roster integrity checks */
+  /** Phase 2: Homegrown Youth Academy roster (up to 3 prospects available for anytime €0 call-up) */
   academyYouth?: Player[];
+  /** Phase 2: Midseason & offseason growth / supernova breakthrough log for academy youth (consumed by UI & Phase 3 news) */
+  academyGrowthEvents?: AcademyGrowthEvent[];
+  /** Phase 2: True once the first-half midpoint (19R/17R) academy residual growth check has executed */
+  academyMidseasonCheckDone?: boolean;
+  /** Phase 2: Number of Always-On FA Market signings used this season (max 2/season) */
+  faSigningsUsed?: number;
+  /** Phase 2: Always-On Free Agent Market state (curated 6..8 listings + 5..6R rotation schedule + signing bonuses) */
+  alwaysFaMarket?: AlwaysFaMarketState;
   /** Season 1 draft remaining budget (€M) carried over 100% into opening cash */
   draftBudgetCarryover?: number;
   // v3.0 / v3.1: 3-tier injuries, morale, press/locker room events & injury auto-return

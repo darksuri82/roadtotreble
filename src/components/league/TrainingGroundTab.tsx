@@ -62,6 +62,9 @@ interface TrainingGroundTabProps {
   isMultiplayer?: boolean;
   storyFocusPlayerIds?: string[];
   missionKeyPlayerIds?: string[];
+  academyYouthCount?: number;
+  hasAcademyBreakthrough?: boolean;
+  onOpenAcademyTab?: () => void;
   editLocked?: boolean;
   onToggleFocusedPlayer: (playerId: string) => void;
   onInspectPlayer?: (playerId: string) => void;
@@ -721,6 +724,9 @@ export function TrainingGroundTab({
   isMultiplayer = false,
   storyFocusPlayerIds,
   missionKeyPlayerIds,
+  academyYouthCount,
+  hasAcademyBreakthrough = false,
+  onOpenAcademyTab,
   editLocked = false,
   onToggleFocusedPlayer,
   onInspectPlayer,
@@ -905,6 +911,19 @@ export function TrainingGroundTab({
                 코치 가속 ×1.20
               </span>
             )}
+            {onOpenAcademyTab && typeof academyYouthCount === 'number' && (
+              <button
+                type="button"
+                onClick={onOpenAcademyTab}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-extrabold tabular-nums whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                  hasAcademyBreakthrough
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
+                }`}
+              >
+                {hasAcademyBreakthrough ? '★ 아카데미 급부상' : '유스 아카데미'} ({academyYouthCount}/3)
+              </button>
+            )}
           </div>
 
           <button
@@ -1025,6 +1044,7 @@ export function TrainingGroundTab({
                 <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
                 <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
                 <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장</span>
+                <span>• 성골 유스 아카데미 콜업 선수는 훈련 숙련도 축적 +30% 가속 및 유지비·재계약 면제</span>
                 <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
               </>
             )}
@@ -1101,6 +1121,11 @@ export function TrainingGroundTab({
                     {isStoryFocus && !isPrem && (
                       <span className="hud-chip whitespace-nowrap text-[8.5px] border-sky-400/40 bg-sky-500/15 text-sky-200">
                         📖 공명
+                      </span>
+                    )}
+                    {(player.isHomegrownYouth || player.isYouthAcademy) && (
+                      <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap">
+                        성골 +30%
                       </span>
                     )}
                     {cond.isHighOvrHardMode && !isPrem && (
@@ -1321,6 +1346,11 @@ export function TrainingGroundTab({
                       {isStoryFocus && (
                         <span className="hud-chip whitespace-nowrap text-[8.5px] border-sky-400/40 bg-sky-500/15 text-sky-200">
                           📖 공명
+                        </span>
+                      )}
+                      {(player.isHomegrownYouth || player.isYouthAcademy) && (
+                        <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap">
+                          성골 +30%
                         </span>
                       )}
                       <span className="text-[10.5px] font-black text-slate-300 tabular-nums whitespace-nowrap">

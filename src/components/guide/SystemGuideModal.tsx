@@ -1079,6 +1079,9 @@ export function SystemGuideContent({
                 • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울 시장과 동일한 현금 영입·매각 3탭 구조(여름 정가)로 리빌딩을 진행하며 프리시즌 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다.
               </div>
               <div>
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]):</strong> 시즌 중 언제든 미할당 실존 선수 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 이적료 €0 + 소액 계약금 €3~9M으로 영입할 수 있습니다(시즌당 최대 2명 · FFP 2단계 징계 중에도 허용 · 5~6R마다 일부 로테이션). 우리 팀에서 방출된 선수는 <strong className="text-amber-200">[최근 방출]</strong> 배지와 함께 최상단에 즉시 노출됩니다.
+              </div>
+              <div>
                 • 멀티리그는 기존 3창 룰렛·패키지 트레이드(클래식 출현율 {transferLegendPct}% · 구단 니즈/가상 교체 프리뷰) 규칙을 별도 유지합니다.
               </div>
             </div>
@@ -1274,9 +1277,10 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 3 · 유스 아카데미 &amp; 피치 실시간 프리뷰</div>
+                  <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 정산 &amp; 상시 €0 콜업</div>
                   <div className="text-slate-300">
-                    17~18세 성골 유스 3명 중 1명을 <strong className="text-emerald-300">내 포메이션 피치(`PitchBoard`) 시너지·나이</strong>와 나란히 비교하며 콜업(16명 만석 시 피치 직접 클릭으로 방출 선택 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
+                    시즌 1 개막부터 17~19세 OVR 70~75 성골 유스 3명이 아카데미에 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 100% 면제</strong> 3대 특전과 1군 폭풍 성장(주전+훈련 +5~+8 · 로테이션 +3~+5 · 벤치 +2~+3)을 받으며, 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장 및 희박한 <strong className="text-amber-300">초신성 급부상(+3~+6)</strong>이 발동하고 오프시즌마다 빈 슬롯이 3명으로 자동 보충됩니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

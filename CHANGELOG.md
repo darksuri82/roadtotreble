@@ -5,6 +5,28 @@
 
 ---
 
+## v12.1.0 — 대형 개편 2단계: 성골 유스 아카데미(개막 3명 · 상시 €0 콜업 · 3대 특전 · 1군 폭풍 성장 & 잔류 급부상 · 스카우트 보드 UI) & 실존 선수 상시 자유계약(FA) 시장
+
+> 1단계 `rosterIntegrity.ts` 전역 선수 무결성 엔진 위에 구축한 대형 개편 2단계입니다. 드래프트 규칙·UI 및 멀티리그(`src/components/multiplayer/**`, `mpLeague*.ts`)는 100% 무변경으로 분리 보호했으며, 구버전 세이브(`academyYouth`, `faSigningsUsed`, `academyGrowthEvents`, `alwaysFaMarket` 미존재 시 자동 초기화) 하위 호환을 보장합니다. 롤백 태그 `stable-before-youth-fa-p2` 생성 및 원격 푸시 완료.
+
+- **1. 성골 유스 아카데미 엔진 (`src/engine/youthAcademyEngine.ts` 신설, `chemistryEngine.ts`, `awakeningEngine.ts`, `offseasonEngine.ts`, `dynastyAgingEngine.ts`, `dynastyReducerHelpers.ts`, `GameContext.tsx`)**:
+  - **개막 유스 3명 자동 생성 & 오프시즌 보충**: 시즌 1 개막 시 우리 구단 아카데미(`academyYouth`)에 17~19세 OVR 70~75 랜덤 성골 유스 3명(FW/MF/DF 포지션 균형, `isHomegrownYouth`, `academyInitialOvr`, `academyReportLine` 기록)이 자동 입단하며, 오프시즌마다 빈 슬롯이 신규 유망주로 자동 보충되어 항상 3명을 유지.
+  - **시즌 중 상시 무료(€0) 콜업**: 16명 스쿼드 상태에서는 교체·방출할 1군 선수 1명(유일 GK·단기 임대 제외)을 선택해 즉시 교체(방출 선수는 즉시 `freeAgentPool` + `[최근 방출]` 등록)하며, 15명 이하 상태에서는 방출 없이 빈자리에 바로 합류.
+  - **성골 유스 전용 3대 특전 엔진 실반영**: ① 외부 영입생 3경기 적응기 페널티 100% 면제(`chemistryEngine.ts` 가드 + 0경기 적용), ② 훈련장 배치 시 육성·꿈틀 진행 속도 `+30%` 가속(`awakeningEngine.ts` `×1.30`), ③ 오프시즌 유지비(`homegrownUpkeepSavedM`) 및 재계약 연봉 인상 요구 100% 면제(`offseasonEngine.ts`).
+  - **1군 폭풍 성장 & 아카데미 잔류 자체 성장 · 희박한 초신성 급부상**:
+    - 1군 콜업 유스 오프시즌(S1→S2, S2→S3) 성장: 주전·훈련장 육성 `+5~+8 OVR`, 로테이션 출전 `+3~+5 OVR`, 1군 벤치 대기 `+2~+3 OVR` (세부 스탯 동반 상승).
+    - 아카데미 잔류(미콜업) 유스: 전반기 중간 체크포인트(19R/17R) 기본 `+0~+1 OVR` + 희박한 확률(9%) **`유스 리그 폭주` `+3~+4 OVR`**, 오프시즌 기본 `+1~+2 OVR` + 희박한 확률(11%) **`아카데미 역대급 폭발` `+4~+6 OVR`** 발동 및 `academyGrowthEvents` 기록.
+- **2. 유스 아카데미 전용 다크 네이비 스카우트 보드 UI (`src/components/common/AcademyPanel.tsx` 신설, `SquadManagerModal.tsx`, `TrainingGroundTab.tsx`, `OffseasonWizard.tsx`)**:
+  - 다크 네이비 토큰(`bg-canvas`/`bg-panel`/`bg-raised`) 위에 절제된 에메랄드(유스 육성) & 웜 골드(초신성 급부상) 포인트로 상단 헤더 바(`N/3명 대기` · 3대 특전 요약 스트립 · 최근 성장/급부상 리포트 배너), 3인 유망주 카드 그리드(누적 성장 델타 `73→77 ▲+4` · 급부상 하이라이트 테두리/배지 · 핵심 4스탯 미니 바 · 성장 리포트 한 줄 · `[1군 콜업 (€0)]`), 16명 교체 모달(유일 GK·임대 자동 잠금 · FA 이동 안내) 구축.
+  - `SquadManagerModal` 우측 `아카데미` 탭 신설 + `TrainingGroundTab` `성골 +30%` 배지/아카데미 1클릭 이동 + `OffseasonWizard` Step 2(유지비 면제)·Step 3(잔류 유스 정산 & 신규 입단 보충) 통합.
+- **3. 실존 선수 기반 상시 자유계약(FA) 시장 (`src/engine/alwaysFaMarketEngine.ts` 신설, `src/components/common/FreeAgentMarketModal.tsx` 신설, `SeasonDashboard.tsx`, `SquadManagerModal.tsx`, `rosterIntegrity.ts`)**:
+  - `activePlayers.json` 2,204명 중 96개 구단 미할당 실존 선수 풀로 `freeAgentPool`을 구성해 상시 6~8명(GK 최소 1명 · €0 비상 자원 1명 상시 보장, OVR 73~80 중심 + 드물게 32세+ 베테랑 81)을 노출하고 5~6R마다 미계약 일반 FA 일부를 자동 로테이션.
+  - 우리 팀(및 타 구단)에서 방출된 선수는 `[최근 방출]` 배지와 함께 최상단에 즉시 노출(고OVR 예외 허용, 중복 ID 0%).
+  - 이적료 €0 + 소액 계약금 €3~9M(비상 €0 자원 포함), 시즌당 최대 2명 영입 제한(FFP 2단계 징계 중에도 허용), 시즌 대시보드 및 스쿼드 관리에 `[FA 영입]` 진입 버튼 배치.
+- **4. 검증 & 문서 동기화**: 신규 회귀 단위 테스트 `src/__tests__/youthAndAlwaysFa.test.ts`(4 cases) 추가, `patchNotes.ts`(`v12.1.0`), `WhatsNewModal.tsx`(최신 5개 롤링 `v11.8.3 ~ v12.1.0`, `v1182` 정리), `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`, `PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.0.0 — 대형 개편 1단계: 현금 중심 이적시스템 · 드래프트 잔액 이월 · 겨울 1회 집중(4대 특집 · 95구단 탐색) · UCL 특별 시장 삭제 · 전역 선수 무결성
 
 > 싱글 커리어 · 3시즌 왕조 · 스토리 모드 전용 대형 개편 1단계입니다. 드래프트 규칙·예산(€850M)·선수 풀·UI와 멀티리그(`src/components/multiplayer/**`, `mpLeague*.ts`)는 100% 무변경으로 분리 보호했으며, 구버전 세이브 100% 하위 호환 마이그레이션을 지원합니다. 롤백 태그 `stable-before-cash-transfer-p1` 생성 및 원격 푸시 완료.

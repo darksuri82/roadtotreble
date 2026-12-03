@@ -544,12 +544,17 @@ export function computeOffseasonFinanceSummary(params: {
   const safeMatchdayM = Math.max(0, Math.round(matchdayRevenueM));
   const safeCommercialM = Math.round(commercialRevenueM);
 
-  // 4) Squad Upkeep (18% on finished-season squad, 50% awakening discount)
+  // 4) Squad Upkeep (18% on finished-season squad, 50% awakening discount, Homegrown Youth 100% exempt)
   let rawUpkeepFloat = 0;
   let discountFloat = 0;
+  let homegrownSavedFloat = 0;
   for (const p of squad) {
     if (!p) continue;
     const currentCost = computePlayerDraftCostM(p);
+    if (p.isHomegrownYouth || p.isYouthAcademy) {
+      homegrownSavedFloat += currentCost * OFFSEASON_UPKEEP_RATE;
+      continue;
+    }
     rawUpkeepFloat += currentCost * OFFSEASON_UPKEEP_RATE;
 
     if (
@@ -570,6 +575,7 @@ export function computeOffseasonFinanceSummary(params: {
 
   const rawSquadUpkeepM = Math.round(rawUpkeepFloat);
   const awakeningUpkeepDiscountM = Math.round(discountFloat);
+  const homegrownUpkeepSavedM = Math.round(homegrownSavedFloat);
   const finalSquadUpkeepM = Math.max(0, rawSquadUpkeepM - awakeningUpkeepDiscountM);
 
   const safeCarryBefore = Math.max(0, Math.round(carryOverCashM));
@@ -627,6 +633,7 @@ export function computeOffseasonFinanceSummary(params: {
       : {}),
     rawSquadUpkeepM,
     awakeningUpkeepDiscountM,
+    ...(homegrownUpkeepSavedM > 0 ? { homegrownUpkeepSavedM } : {}),
     finalSquadUpkeepM,
     netOffseasonCashM,
     carryOverCashBeforeM: safeCarryBefore,
@@ -1573,7 +1580,7 @@ export function buildExpiringContractsList(params: {
   const isExempt = (p: Player): boolean => {
     if (p.position === 'GK' && gkCount <= 1) return true;
     if (p.isLegend) return false;
-    if (p.isYouthAcademy || youthSet.has(p.id)) return true;
+    if (p.isHomegrownYouth || p.isYouthAcademy || youthSet.has(p.id)) return true;
     if (p.isRetiringThisSeason || isPlayerRetiringLocked(p)) return true;
     const age = getPlayerAge(p);
     if (age <= 21 || p.ovr <= 80) return true;

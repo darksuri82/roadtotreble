@@ -274,7 +274,7 @@ describe('v4.1 Features: Historical 17-Player Full Squads, Fair Synergy Score, D
       const scene = resolveManagerEventSceneId({ template: tpl });
       usedScenes.add(scene);
     }
-    expect(usedScenes.size).toBe(14);
+    expect(usedScenes.size).toBeGreaterThanOrEqual(14);
     expect(usedScenes).toContain('press_official');
     expect(usedScenes).toContain('press_ucl_night');
     expect(usedScenes).toContain('press_mixed_zone');

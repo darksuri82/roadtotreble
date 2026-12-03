@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.2 ~ v12.0.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.3 ~ v12.1.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1200' | 'v1185' | 'v1184' | 'v1183' | 'v1182';
+type WhatsNewTabId = 'v1210' | 'v1200' | 'v1185' | 'v1184' | 'v1183';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
   { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
   { id: 'v1185', label: '슬라이드 · 스와이프 · UX', badge: '11.8.5' },
   { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
   { id: 'v1183', label: '각성 · 훈련장 마감', badge: '11.8.3' },
-  { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1200');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1210');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,68 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1210' && (
+            <UpdateSheet
+              version="v12.1.0"
+              isLatest
+              headline="대형 개편 2단계 — 성골 유스 아카데미(개막 3명 · 3대 특전 · 급부상) & 실존 선수 상시 FA 시장"
+              sections={[
+                {
+                  title: '개막 유스 3명 · 상시 €0 콜업 · 3대 특전',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 1 개막 시 17~19세 OVR 70~75 성골 유스 3명(공격·미드·수비 균형)이 입단하며, <strong className="text-slate-100">시즌 중 언제든 €0으로 콜업</strong>할 수 있습니다(교체 방출 선수는 즉시 FA 시장 이동).
+                      </p>
+                      <p>
+                        • 성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제</strong> 3대 특전을 받습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '1군 폭풍 성장 & 잔류 유스 희박한 초신성 급부상',
+                  body: (
+                    <>
+                      <p>
+                        • 1군 콜업 유스는 오프시즌마다 주전·훈련 <strong className="text-emerald-300">+5~+8 OVR</strong>, 로테이션 +3~+5, 벤치 +2~+3 폭풍 성장을 기록합니다.
+                      </p>
+                      <p>
+                        • 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장하며, 희박한 확률로 <strong className="text-amber-300">유스 리그 폭주(+3~+4) · 역대급 폭발(+4~+6)</strong>이 발동합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유스 아카데미 전용 스카우트 보드 UI',
+                  body: (
+                    <>
+                      <p>
+                        • 스쿼드 우측 <strong className="text-slate-100">아카데미 탭</strong>에 누적 성장 델타(`73→77 ▲+4`), 초신성 골드 하이라이트, 핵심 4스탯 미니 바와 성장 리포트를 깔끔하게 배치했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실존 선수 상시 FA 시장 & [최근 방출] 연동',
+                  body: (
+                    <>
+                      <p>
+                        • 미할당 실존 선수 6~8명(GK 1명+ · <strong className="text-emerald-300">비상 €0 자원</strong> 보장 · 5~6R 로테이션)을 대시보드/스쿼드 <strong className="text-slate-100">[FA 영입]</strong>으로 상시 영입(시즌 최대 2명 · FFP 2단계 허용)합니다.
+                      </p>
+                      <p>
+                        • 우리 팀에서 방출된 선수는 <strong className="text-amber-200">[최근 방출]</strong> 배지와 함께 FA 시장 최상단에 즉시 노출됩니다(중복 0%).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1200' && (
             <UpdateSheet
               version="v12.0.0"
-              isLatest
               headline="대형 개편 1단계 — 현금 중심 이적시장 · 드래프트 잔액 이월 · 겨울 1회 집중(95구단) · 전역 선수 무결성"
               sections={[
                 {
@@ -444,40 +502,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v1182' && (
-            <UpdateSheet
-              version="v11.8.2"
-              headline="팝업 겹침 · 이중 배경 딤 · 1프레임 깜빡임 근본 수정"
-              sections={[
-                {
-                  title: '단일 모달 게이트 통합',
-                  body: (
-                    <>
-                      <p>
-                        • 1경기 스킵·경기 종료 직후 결과 요약, 컵 우승, 포텐 각성, 부상 교체, 감독 인터뷰, 이적시장이 동시에 충족돼도 <strong className="text-slate-100">항상 단 1개씩만 순차 등장</strong>합니다.
-                      </p>
-                      <p>
-                        • 정규리그 피날레, UCL 36팀 순위표·마일스톤도 경기 커밋과 동시에 판정되어 1프레임 깜빡임을 원천 차단했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '이중 딤 제거 · 자식 팝업 보호',
-                  body: (
-                    <>
-                      <p>
-                        • 대기 중인 하위 팝업과 고속 스킵 백드롭을 완전히 분리해 <strong className="text-slate-100">어두운 배경이 2중으로 겹치는 현상</strong>을 없애고 180ms 등장 모션을 매끄럽게 유지했습니다.
-                      </p>
-                      <p>
-                        • 팝업 안에서 선수 상세·경기 상세 기록·도움말을 여는 자식 모달은 기존처럼 부모 위에서 정상 동작하며, 멀티리그 오버레이 큐도 같은 순서로 통일했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
         </div>
 
         {/* Footer */}

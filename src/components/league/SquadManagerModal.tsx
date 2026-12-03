@@ -5,18 +5,22 @@ import {
   Crown,
   Diamond,
   Dumbbell,
+  GraduationCap,
   ListOrdered,
   SlidersHorizontal,
+  UserCheck,
   Wand2,
   X,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
+import { MAX_ALWAYS_FA_SIGNINGS_PER_SEASON } from '../../engine/alwaysFaMarketEngine';
 import {
   isEligibleForFocusedDevelopment,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../../engine/awakeningEngine';
+import { ACADEMY_MAX_SLOTS } from '../../engine/youthAcademyEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -37,7 +41,9 @@ import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
 import { buildPlayerCompetitionBreakdown } from '../../utils/playerLookup';
+import { AcademyPanel } from '../common/AcademyPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
@@ -61,7 +67,7 @@ interface SquadManagerModalProps {
 }
 
 type SortKey = 'ovr' | 'apps' | 'goals' | 'assists' | 'xg' | 'cs' | 'mom' | 'rating';
-type RightPanelTab = 'stats' | 'training';
+type RightPanelTab = 'stats' | 'training' | 'academy';
 
 export function SquadManagerModal({
   onClose,
@@ -77,26 +83,40 @@ export function SquadManagerModal({
     setDefaultTactic,
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
+    callUpAcademyYouth,
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
   const [rightTab, setRightTab] = useState<RightPanelTab>(() =>
     state.season ? 'training' : 'stats',
   );
+  const [faModalOpen, setFaModalOpen] = useState(false);
   const [inspected, setInspected] = useState<{
     player: Player;
     slotSubPosition?: SubPosition;
   } | null>(null);
   const rightPanelRef = useRef<HTMLDivElement | null>(null);
+  const showAcademyAndFa = Boolean(state.season && !state.storyMode);
+  const academyYouth = state.season?.academyYouth ?? [];
+  const academyGrowthEvents = state.season?.academyGrowthEvents ?? [];
+  const hasAcademyBreakthrough = academyYouth.some((p) =>
+    Boolean(p.academyBreakthroughTag),
+  );
+  const faSigningsRemaining = Math.max(
+    0,
+    MAX_ALWAYS_FA_SIGNINGS_PER_SEASON - (state.season?.faSigningsUsed ?? 0),
+  );
   const squadRightTabs: readonly RightPanelTab[] = state.season
-    ? ['training', 'stats']
+    ? showAcademyAndFa
+      ? ['training', 'academy', 'stats']
+      : ['training', 'stats']
     : ['stats'];
 
   const rightSwipeHandlers = useTabSwipeAndKeys({
     tabs: squadRightTabs,
     activeTab: rightTab,
     onChangeTab: setRightTab,
-    enabled: Boolean(state.season) && !inspected,
+    enabled: Boolean(state.season) && !inspected && !faModalOpen,
     isModal: !embedded,
     containerRef: rightPanelRef,
     onEscape: !embedded ? onClose : undefined,
@@ -423,6 +443,37 @@ export function SquadManagerModal({
                 </span>
               </button>
             )}
+            {showAcademyAndFa && (
+              <button
+                type="button"
+                onClick={() => setRightTab('academy')}
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  rightTab === 'academy'
+                    ? hasAcademyBreakthrough
+                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
+                      : 'border-transparent bg-hover text-emerald-200'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <GraduationCap
+                  className={`w-3.5 h-3.5 ${
+                    hasAcademyBreakthrough ? 'text-amber-300' : 'text-emerald-300'
+                  }`}
+                />
+                아카데미
+                <span
+                  className={`rounded px-1.5 py-px text-[9.5px] font-black tabular-nums ${
+                    hasAcademyBreakthrough
+                      ? 'bg-amber-500/25 text-amber-200'
+                      : 'bg-emerald-500/18 text-emerald-200'
+                  }`}
+                >
+                  {hasAcademyBreakthrough
+                    ? `★${academyYouth.length}`
+                    : `${academyYouth.length}/${ACADEMY_MAX_SLOTS}`}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setRightTab('stats')}
@@ -440,15 +491,43 @@ export function SquadManagerModal({
             </button>
           </div>
 
-          {rightTab === 'stats' && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
-              <ArrowUpDown className="w-3 h-3" />
-              정렬: {sortBy.toUpperCase()}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {showAcademyAndFa && (
+              <button
+                id="squad-open-always-fa-btn"
+                type="button"
+                disabled={editLocked}
+                onClick={() => setFaModalOpen(true)}
+                className="btn-ghost min-h-8 gap-1.5 rounded-md border-emerald-500/40 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/12 whitespace-nowrap tabular-nums"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                FA 영입
+                <span className="rounded bg-emerald-500/20 px-1 py-px text-[9.5px] font-black text-emerald-200">
+                  {faSigningsRemaining}/{MAX_ALWAYS_FA_SIGNINGS_PER_SEASON}
+                </span>
+              </button>
+            )}
+            {rightTab === 'stats' && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
+                <ArrowUpDown className="w-3 h-3" />
+                정렬: {sortBy.toUpperCase()}
+              </span>
+            )}
+          </div>
         </div>
 
-        {rightTab === 'training' && state.season ? (
+        {rightTab === 'academy' && showAcademyAndFa ? (
+          <AcademyPanel
+            clubName={state.userClub.name}
+            academyYouth={academyYouth}
+            academyGrowthEvents={academyGrowthEvents}
+            starters={state.starters}
+            bench={state.bench}
+            editLocked={editLocked}
+            onCallUpYouth={callUpAcademyYouth}
+            onInspectPlayer={(player) => setInspected({ player })}
+          />
+        ) : rightTab === 'training' && state.season ? (
           <TrainingGroundTab
             starters={state.starters}
             bench={state.bench}
@@ -472,6 +551,11 @@ export function SquadManagerModal({
             isStoryMode={Boolean(state.storyMode)}
             storyFocusPlayerIds={state.season.storyFocusPlayerIds}
             missionKeyPlayerIds={state.storyMode?.missionKeyPlayerIds}
+            academyYouthCount={showAcademyAndFa ? academyYouth.length : undefined}
+            hasAcademyBreakthrough={hasAcademyBreakthrough}
+            onOpenAcademyTab={
+              showAcademyAndFa ? () => setRightTab('academy') : undefined
+            }
             editLocked={editLocked}
             onToggleFocusedPlayer={toggleFocusedDevelopmentPlayer}
             onInspectPlayer={(playerId) => {
@@ -777,6 +861,13 @@ export function SquadManagerModal({
         }
         onClose={() => setInspected(null)}
       />
+
+      {faModalOpen && showAcademyAndFa && (
+        <FreeAgentMarketModal
+          onClose={() => setFaModalOpen(false)}
+          editLocked={editLocked}
+        />
+      )}
     </div>
   );
 

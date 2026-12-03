@@ -162,6 +162,8 @@ export interface OffseasonFinanceSummary {
   commercialDeficitDeductedFromCarryM?: number;
   rawSquadUpkeepM: number;
   awakeningUpkeepDiscountM: number;
+  /** Phase 2: Upkeep waived for Homegrown Youth Academy players */
+  homegrownUpkeepSavedM?: number;
   finalSquadUpkeepM: number;
   netOffseasonCashM: number;
   carryOverCashBeforeM: number;
@@ -356,6 +358,10 @@ export interface OffseasonWizardState {
   youthCandidates: YouthAcademyCandidate[];
   youthDecisionDone: boolean;
   signedYouthPlayerId: string | null;
+  /** Phase 2: Offseason residual growth & breakthrough events for academy youth */
+  academyOffseasonEvents?: import('./game').AcademyGrowthEvent[];
+  /** Phase 2: Newly recruited academy youth refilled to 3 slots at offseason entry */
+  academyNewRecruits?: Player[];
   summerAttemptsRemaining: number;
   summerMaxAttempts: number;
   summerHasSpun: boolean;
@@ -574,6 +580,12 @@ export interface DynastyCareerState {
   freeAgentPool?: Player[];
   /** Phase 1: Persistent released-to-FA player IDs across Seasons 1..3 */
   releasedToFaIds?: string[];
+  /** Phase 2: Persistent recently-released FA IDs for [최근 방출] badge across seasons */
+  userReleasedFaIds?: string[];
+  /** Phase 2: Persistent Homegrown Youth Academy roster across Seasons 1..3 */
+  academyYouth?: Player[];
+  /** Phase 2: Persistent academy growth & breakthrough events across Seasons 1..3 */
+  academyGrowthEvents?: import('./game').AcademyGrowthEvent[];
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';
