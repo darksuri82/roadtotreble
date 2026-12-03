@@ -181,7 +181,7 @@ export interface GenerateRoundNewsParams {
   clubs: Club[];
   aiRosters: Record<string, Player[]>;
   standings: StandingRow[];
-  transferWindows: [number, number, number];
+  transferWindows: readonly number[];
   completedWindows: number[];
   lastUserMatch: MatchResult | null;
   allPlayerStats: Record<string, PlayerSeasonStats>;

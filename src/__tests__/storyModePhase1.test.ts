@@ -222,7 +222,7 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
     expect(seasonState.season!.clubs).toHaveLength(20);
     expect(seasonState.season!.budgetState?.transferCashM).toBe(35);
     expect(seasonState.season!.budgetState?.ffpTier).toBe(0);
-    expect(seasonState.season!.transferWindows).toEqual([10, 19, 28]);
+    expect(seasonState.season!.transferWindows).toEqual([19]);
     expect(seasonState.season!.otherLeagues).toEqual({});
   });
 

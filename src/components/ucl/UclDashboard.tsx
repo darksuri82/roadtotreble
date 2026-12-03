@@ -191,8 +191,6 @@ export function UclDashboard() {
     simulateUclPlayoffBye,
     simulateUclToEnd,
     finishUclToSummary,
-    openUclSpecialTransfer,
-    skipUclSpecialTransfer,
     markNewsRead,
   } = useGame();
 
@@ -1162,49 +1160,7 @@ export function UclDashboard() {
         })()}
       </div>
 
-      {/* UCL Special Transfer Window Manual Entry Banner (never auto-pops over dashboard) */}
-      {ucl.stage === 'special_transfer' && !isTransferOpen && (
-        <div
-          id="ucl-special-transfer-banner"
-          className="rounded-lg border border-emerald-500/40 bg-panel px-4 py-3.5 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="min-w-0 space-y-0.5 break-keep">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="hud-title text-sm sm:text-base">
-                {ucl.isDirectR16
-                  ? 'UCL 16강 개막 전 특별 이적시장'
-                  : 'UCL 개막 전 특별 이적시장'}
-              </h2>
-              <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200">
-                수동 진입
-              </span>
-            </div>
-            <p className="text-[11.5px] sm:text-xs text-slate-400">
-              {ucl.isDirectR16
-                ? '16강 대진표와 스쿼드를 먼저 확인한 뒤, 원할 때 특별 이적시장을 열거나 바로 16강을 시작하세요.'
-                : '36팀 리그 페이즈 일정·대진표·스쿼드를 먼저 확인한 뒤, 원할 때 특별 이적시장을 열거나 바로 대회를 시작하세요.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              id="ucl-open-special-transfer-btn"
-              type="button"
-              onClick={openUclSpecialTransfer}
-              className="btn-primary px-4 py-2 text-xs sm:text-sm touch-manipulation"
-            >
-              특별 이적시장 열기
-            </button>
-            <button
-              id="ucl-skip-special-transfer-btn"
-              type="button"
-              onClick={skipUclSpecialTransfer}
-              className="btn-ghost px-3.5 py-2 text-xs sm:text-sm touch-manipulation"
-            >
-              이적시장 건너뛰고 UCL 시작
-            </button>
-          </div>
-        </div>
-      )}
+      {/* UCL enters directly into League Phase / R16 (no special_transfer market) */}
 
       {/* Unified Centered UCL Auto-Advance Popup Modal (Shared Design + PK Visual + Solo Pause/Takeover + Boundary Confirmation) */}
       {uclAutoPopupVisible &&
@@ -2349,47 +2305,6 @@ export function UclDashboard() {
                   </div>
                 );
               })()
-            ) : ucl.stage === 'special_transfer' ? (
-              <div className="rounded-lg border border-sky-500/30 bg-panel p-5 sm:p-6 text-center space-y-3.5 break-keep">
-                <div className="hud-chip border-sky-400/40 bg-sky-500/12 px-2 py-0.5 text-[11px] text-sky-200">
-                  {ucl.isDirectR16 ? '16강 토너먼트 개막 대기' : '36팀 리그 페이즈 개막 대기'}
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-white">
-                  {ucl.isDirectR16
-                    ? '챔피언스리그 16강 대진이 확정되었습니다'
-                    : '챔피언스리그 36팀 리그 페이즈가 준비되었습니다'}
-                </h3>
-                <p className="mx-auto max-w-md text-xs text-slate-400 leading-relaxed">
-                  {ucl.isDirectR16
-                    ? '대진표와 스쿼드를 먼저 살펴본 뒤, 상단의 [특별 이적시장 열기]로 전력을 보강하거나 바로 16강을 시작하세요.'
-                    : '우측 일정과 [리그페이즈 순위]·[대진표]·[스쿼드]를 먼저 살펴본 뒤, 특별 이적시장에 참여하거나 바로 1차전을 시작하세요.'}
-                </p>
-                <div className="flex flex-wrap justify-center gap-2 pt-1">
-                  {!ucl.isDirectR16 && (
-                    <button
-                      type="button"
-                      onClick={() => setTab('standings')}
-                      className="btn-ghost px-3.5 py-2 text-xs"
-                    >
-                      36팀 순위표 확인
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setTab('bracket')}
-                    className="btn-ghost px-3.5 py-2 text-xs"
-                  >
-                    대진표 확인
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('squad')}
-                    className="btn-ghost px-3.5 py-2 text-xs"
-                  >
-                    스쿼드 · 훈련장 점검
-                  </button>
-                </div>
-              </div>
             ) : (
               /* User Eliminated or Bye (Top 8 skipping Playoff!) */
               <div

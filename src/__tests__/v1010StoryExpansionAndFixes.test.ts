@@ -124,7 +124,7 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
       payload: { bundle },
     });
     expect(started.season!.totalRounds).toBe(34);
-    expect(started.season!.transferWindows).toEqual([9, 17, 25]);
+    expect(started.season!.transferWindows).toEqual([17]);
     expect(started.season!.budgetState?.window1MaxAttempts).toBe(3);
     expect(started.season!.budgetState?.window2MaxAttempts).toBe(3);
     expect(started.season!.budgetState?.window3MaxAttempts).toBe(3);
@@ -319,13 +319,22 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
         payload: { bundle },
       });
       const expectedWindows =
-        started.season!.totalRounds <= 34 ? [9, 17, 25] : [10, 19, 28];
+        started.season!.totalRounds <= 34 ? [17] : [19];
       expect(started.season!.transferWindows).toEqual(expectedWindows);
       expect(started.season!.budgetState?.window1MaxAttempts).toBe(3);
       expect(started.season!.budgetState?.window2MaxAttempts).toBe(3);
       expect(started.season!.budgetState?.window3MaxAttempts).toBe(3);
 
-      // Verify pre-UCL window opens with 3 attempts for ALL 5 UCL scenarios (including Arsenal!)
+      // Verify Story Mode transfer pool contains only unique era players (no modern/generated)
+      for (const entry of started.storyMode!.transferPoolClubs) {
+        for (const p of entry.roster) {
+          expect(MODERN_ACTIVE_IDS.has(p.id)).toBe(false);
+          expect(isStoryEraPlayerId(p.id)).toBe(true);
+          expect(Boolean(p.isGenerated)).toBe(false);
+        }
+      }
+
+      // Verify ALL 5 UCL scenarios enter R16 directly without special_transfer
       if (meta.hasUcl) {
         const uclState = gameReducer(
           {
@@ -339,35 +348,8 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
           { type: 'ENTER_UCL_MODE' },
         );
         expect(uclState.phase).toBe('ucl');
-        expect(uclState.season!.ucl?.stage).toBe('special_transfer');
+        expect(uclState.season!.ucl?.stage).toBe('r16');
         expect(uclState.season!.transferMarket.isOpen).toBe(false);
-
-        const openedUclTransfer = gameReducer(uclState, {
-          type: 'OPEN_UCL_SPECIAL_TRANSFER',
-        });
-        expect(openedUclTransfer.season!.transferMarket.isOpen).toBe(true);
-        expect(openedUclTransfer.season!.transferMarket.maxAttempts).toBe(3);
-
-        // Spin roulette inside Story Mode -> must return 3 unique era clubs, 0 Legend slots, 0 modern/generated players
-        const spun = gameReducer(openedUclTransfer, { type: 'TRANSFER_SPIN_CLUBS' });
-        expect(spun.season!.transferMarket.hasSpunClubs).toBe(true);
-        expect(spun.season!.transferMarket.rolledClubs).toHaveLength(3);
-        const validPoolIds = new Set(
-          spun.storyMode!.transferPoolClubs.map((c) => c.club.id),
-        );
-        const rolledIds = new Set<string>();
-        for (const offer of spun.season!.transferMarket.rolledClubs) {
-          expect(offer.isLegendSlot).toBe(false);
-          expect(offer.club).not.toBeNull();
-          expect(validPoolIds.has(offer.club!.id)).toBe(true);
-          expect(rolledIds.has(offer.club!.id)).toBe(false);
-          rolledIds.add(offer.club!.id);
-          for (const target of offer.squad) {
-            expect(MODERN_ACTIVE_IDS.has(target.player.id)).toBe(false);
-            expect(isStoryEraPlayerId(target.player.id)).toBe(true);
-            expect(Boolean(target.player.isGenerated)).toBe(false);
-          }
-        }
       }
     }
   });

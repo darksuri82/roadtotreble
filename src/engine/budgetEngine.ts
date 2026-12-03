@@ -37,8 +37,23 @@ export const FFP_TIER2_WINDOW3_MAX_ATTEMPTS = 0; // Window 3 signings frozen
 export const FFP_TIER2_SCORE_MULTIPLIER = 0.88; // -12% HOF / Daily Ranking score
 export const FFP_TIER2_SCORE_PENALTY_PCT = 12;
 
-/** UCL Special Transfer Window (Window 4) is exempt from FFP attempt caps */
+/** UCL Special Transfer Window (legacy/multiplayer) */
 export const FFP_UCL_SPECIAL_MAX_ATTEMPTS = 3;
+
+/** Phase 1 Cash Transfer Economy & Simplified Winter FFP Constants */
+export const SEASON1_BASE_OPENING_GRANT_M = 20;
+export const WINTER_MAX_ACQUISITIONS = 4;
+export const WINTER_MAX_LOANS = 2;
+export const FFP_TIER1_WINTER_MAX_ACQUISITIONS = 2;
+export const FFP_TIER2_WINTER_MAX_LOANS = 1;
+
+export interface WinterFfpPolicy {
+  ffpTier: FfpTier;
+  maxAcquisitions: number; // 4 (normal), 2 (FFP T1), 1 (FFP T2 loan-only)
+  maxLoans: number; // 2 (normal/T1), 1 (FFP T2)
+  cashBuyAllowed: boolean; // true (normal/T1), false (FFP T2)
+  summaryLabel: string;
+}
 
 /** Transfer Cash-Sweetener conversion rates */
 export const CASH_TO_TP_RATE = 1.25; // €1M -> +1.25 TP up to €100M
@@ -282,6 +297,7 @@ export function createSeasonBudgetState(
     excessPct: ev.excessPct,
     ffpTier: ev.ffpTier,
     transferCashM: ev.remainingM,
+    draftBudgetCarryover: ev.remainingM,
     chemPenalty: ev.chemPenalty,
     window1MaxAttempts: ev.window1MaxAttempts,
     window2MaxAttempts: ev.window2MaxAttempts,
@@ -289,6 +305,96 @@ export function createSeasonBudgetState(
     scoreMultiplier: ev.scoreMultiplier,
     extraLossMoraleDrop: ev.extraLossMoraleDrop,
   };
+}
+
+/**
+ * Phase 1 Season 1 Opening Budget for Single Career / 3-Season Dynasty:
+ * `opening transferCashM = €20M base opening grant + 100% draft remaining budget carryover`.
+ * Stores `draftBudgetCarryover` and `openingGrantM` separately for opening briefing breakdown.
+ */
+export function createOpeningSeasonBudgetState(
+  squad: (Player | null)[],
+  capM = DRAFT_BUDGET_CAP_M,
+): SeasonBudgetState {
+  const base = createSeasonBudgetState(squad, capM);
+  const carryover = Math.max(0, base.draftBudgetCarryover ?? base.transferCashM);
+  return {
+    ...base,
+    openingGrantM: SEASON1_BASE_OPENING_GRANT_M,
+    draftBudgetCarryover: carryover,
+    inSeasonMatchRevenueM: 0,
+    transferCashM: SEASON1_BASE_OPENING_GRANT_M + carryover,
+  };
+}
+
+/**
+ * Simplified single-window Winter FFP Policy:
+ * - Tier 0: up to 4 acquisitions (cash buy + loan combined), up to 2 loans
+ * - Tier 1: up to 2 acquisitions (cash buy + loan combined), up to 2 loans
+ * - Tier 2: cash buys banned; up to 1 low-cost 6-month loan allowed (+ emergency €0 FA / Phase 2 youth)
+ */
+export function getWinterFfpPolicy(
+  budget: SeasonBudgetState | undefined | null,
+  isStoryMode = false,
+): WinterFfpPolicy {
+  if (isStoryMode || !budget || budget.ffpTier === 0) {
+    return {
+      ffpTier: 0,
+      maxAcquisitions: WINTER_MAX_ACQUISITIONS,
+      maxLoans: WINTER_MAX_LOANS,
+      cashBuyAllowed: true,
+      summaryLabel: `겨울 영입 최대 ${WINTER_MAX_ACQUISITIONS}건 (임대 최대 ${WINTER_MAX_LOANS}건)`,
+    };
+  }
+  if (budget.ffpTier === 1) {
+    return {
+      ffpTier: 1,
+      maxAcquisitions: FFP_TIER1_WINTER_MAX_ACQUISITIONS,
+      maxLoans: FFP_TIER1_WINTER_MAX_ACQUISITIONS,
+      cashBuyAllowed: true,
+      summaryLabel: `FFP 1단계 · 겨울 영입 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
+    };
+  }
+  return {
+    ffpTier: 2,
+    maxAcquisitions: FFP_TIER2_WINTER_MAX_LOANS,
+    maxLoans: FFP_TIER2_WINTER_MAX_LOANS,
+    cashBuyAllowed: false,
+    summaryLabel: `FFP 2단계 · 현금 영입 금지 (6개월 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용)`,
+  };
+}
+
+/**
+ * Computes in-season matchday / win / cup cash revenue (€M) credited to transferCashM.
+ * Tuned so 1~19R (or 1~17R in 18-team leagues) naturally accumulates ~€25M~€45M by the winter window.
+ */
+export function computeInSeasonMatchCashBonusM(params: {
+  competition: 'league' | 'cup' | 'ucl';
+  won: boolean;
+  drew: boolean;
+  isHome: boolean;
+  round: number;
+  totalRounds: number;
+}): number {
+  const { competition, won, drew, isHome, round, totalRounds } = params;
+  const winterRound = totalRounds <= 34 ? 17 : 19;
+  if (competition === 'cup') {
+    return won ? 3 : 0;
+  }
+  if (competition === 'ucl') {
+    // UCL prize is settled in offseason Step 2; no double-dipping in UCL phase
+    return 0;
+  }
+  // League match: full revenue rate in first half (1..winterRound) so winter budget reaches €25M~€45M
+  if (round <= winterRound) {
+    const resultBonus = won ? 2 : drew ? 1 : 0;
+    const homeGate = isHome ? 1 : 0;
+    return resultBonus + homeGate;
+  }
+  // Second half: lighter pulse to avoid excessive late inflation before offseason settlement
+  const resultBonus = won ? 1 : 0;
+  const homeGate = isHome ? 1 : 0;
+  return resultBonus + homeGate;
 }
 
 /** Safe fallback for legacy saves without `budgetState`. */
@@ -300,6 +406,9 @@ export function createDefaultSeasonBudgetState(): SeasonBudgetState {
     excessPct: 0,
     ffpTier: 0,
     transferCashM: 0,
+    openingGrantM: 0,
+    draftBudgetCarryover: 0,
+    inSeasonMatchRevenueM: 0,
     chemPenalty: 0,
     window1MaxAttempts: 3,
     window2MaxAttempts: 3,
@@ -358,29 +467,12 @@ export function formatFfpBadgeSummary(
 ): string {
   if (ffpTier === 2) {
     if (options?.isEmbargo) {
-      const winPrefix = options.windowIndex ? `${options.windowIndex}차 ` : '';
-      return `FFP 2단계 · ${winPrefix}영입 동결 (케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%)`;
+      return `FFP 2단계 · 현금 영입 금지 (임대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용 · 케미 -${FFP_TIER2_CHEM_PENALTY})`;
     }
-    if (options?.isUclSpecial) {
-      return `FFP 2단계 · UCL 특별 ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회 (케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%)`;
-    }
-    if (options?.windowIndex === 2) {
-      return `FFP 2단계 · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 제한 (케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%)`;
-    }
-    return `FFP 2단계 · 1·3차 동결/2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`;
+    return `FFP 2단계 · 현금 영입 금지/임대 ${FFP_TIER2_WINTER_MAX_LOANS}건 · 케미 -${FFP_TIER2_CHEM_PENALTY} · 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}%`;
   }
   if (ffpTier === 1) {
-    if (options?.isUclSpecial) {
-      return `FFP 1단계 · UCL 특별 ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회 (케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%)`;
-    }
-    if (
-      options?.windowIndex &&
-      options.windowIndex >= 1 &&
-      options.windowIndex <= 3
-    ) {
-      return `FFP 1단계 · ${options.windowIndex}차 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 제한 (케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%)`;
-    }
-    return `FFP 1단계 · 1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`;
+    return `FFP 1단계 · 겨울 영입 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 · 케미 -${FFP_TIER1_CHEM_PENALTY} · 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}%`;
   }
   return '예산 준수';
 }
@@ -393,8 +485,8 @@ export function buildFfpPenaltyHelpItems(budget: SeasonBudgetState): string[] {
   if (budget.ffpTier === 2) {
     return [
       spendLine,
-      `이월 현금 €0M · 팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY} 적용`,
-      `정규 이적시장: 1차 동결(${FFP_TIER2_WINDOW1_MAX_ATTEMPTS}회) · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 · 3차 동결(${FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회) · UCL 특별 ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회`,
+      `드래프트 이월 €0M · 팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY} 적용`,
+      `겨울 이적시장: 현금 영입 전면 금지 (저가 6개월 단기 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 · 긴급 FA 허용)`,
       `경기 패배 시 선수단 사기 추가 하락 (-${FFP_TIER2_LOSS_MORALE_EXTRA}단계)`,
       `명예의 전당 · 일일 랭킹 최종 점수 -${FFP_TIER2_SCORE_PENALTY_PCT}% 감점`,
     ];
@@ -402,14 +494,22 @@ export function buildFfpPenaltyHelpItems(budget: SeasonBudgetState): string[] {
   if (budget.ffpTier === 1) {
     return [
       spendLine,
-      `이월 현금 €0M · 팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY} 적용`,
-      `정규 이적시장: 1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 제한 · UCL 특별 ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회`,
+      `드래프트 이월 €0M · 팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY} 적용`,
+      `겨울 이적시장: 영입(현금+임대) 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
       `경기 패배 시 선수단 사기 추가 하락 (-${FFP_TIER1_LOSS_MORALE_EXTRA}단계)`,
       `명예의 전당 · 일일 랭킹 최종 점수 -${FFP_TIER1_SCORE_PENALTY_PCT}% 감점`,
     ];
   }
+  const grant = budget.openingGrantM ?? 0;
+  const carry = budget.draftBudgetCarryover ?? 0;
+  if (grant > 0) {
+    return [
+      `예산 준수 · 현재 이적 자금 €${budget.transferCashM}M`,
+      `시즌 1 개막 구성: 기본 지원금 €${grant}M + 드래프트 이월 +€${carry}M`,
+    ];
+  }
   return [
-    `예산 준수 · 잔여 이월 현금 €${budget.transferCashM}M`,
+    `예산 준수 · 현재 이적 자금 €${budget.transferCashM}M`,
   ];
 }
 

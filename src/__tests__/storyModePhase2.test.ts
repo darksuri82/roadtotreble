@@ -241,7 +241,7 @@ describe('Story Mode Phase 2 — All 7 Scenarios Playable, Data Integrity, UCL R
     });
 
     expect(started.phase).toBe('season');
-    expect(started.season?.transferWindows).toEqual([10, 19, 28]);
+    expect(started.season?.transferWindows).toEqual([19]);
     expect(started.season?.budgetState?.transferCashM).toBe(25);
     expect(started.storyMode?.winterMaxSignings).toBeUndefined();
     expect(started.storyMode?.allowUclTransferWindow).toBe(true);

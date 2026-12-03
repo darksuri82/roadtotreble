@@ -38,14 +38,19 @@ import {
   FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER1_WINDOW2_MAX_ATTEMPTS,
   FFP_TIER1_WINDOW3_MAX_ATTEMPTS,
+  FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
   FFP_TIER2_WINDOW1_MAX_ATTEMPTS,
   FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
   FFP_TIER2_WINDOW3_MAX_ATTEMPTS,
+  FFP_TIER2_WINTER_MAX_LOANS,
   FFP_UCL_SPECIAL_MAX_ATTEMPTS,
   LEGEND_FLAT_DRAFT_COST_M,
+  SEASON1_BASE_OPENING_GRANT_M,
+  WINTER_MAX_ACQUISITIONS,
+  WINTER_MAX_LOANS,
 } from '../../engine/budgetEngine';
 import {
   COMPLEMENTARY_STYLE_PAIRS,
@@ -406,10 +411,10 @@ export function SystemGuideContent({
                       €{DRAFT_BUDGET_CAP_M}M 이하
                     </td>
                     <td className="px-2.5 py-2 text-emerald-200 whitespace-nowrap">
-                      1·2·3차 각 {ATTEMPTS_PER_WINDOW}회 · UCL {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회
+                      겨울 영입 최대 {WINTER_MAX_ACQUISITIONS}건 (임대 최대 {WINTER_MAX_LOANS}건)
                     </td>
                     <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">
-                      페널티 없음 · 잔액 100% 이월
+                      페널티 없음 · 기본 €{SEASON1_BASE_OPENING_GRANT_M}M + 잔액 100% 이월
                     </td>
                     <td className="px-2.5 py-2 font-bold text-emerald-300 whitespace-nowrap">
                       ×1.00 (0%)
@@ -423,7 +428,7 @@ export function SystemGuideContent({
                       +1~{FFP_TIER1_MAX_OVERRUN_PCT}% (€{DRAFT_BUDGET_CAP_M + 1}~{tier1UpperM}M)
                     </td>
                     <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">
-                      1차 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 · 2차 {FFP_TIER1_WINDOW2_MAX_ATTEMPTS}회 · 3차 {FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회 · UCL {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회
+                      겨울 영입(현금+임대) 최대 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한
                     </td>
                     <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">
                       케미 -{FFP_TIER1_CHEM_PENALTY} · 패배 사기 -{FFP_TIER1_LOSS_MORALE_EXTRA}
@@ -440,7 +445,7 @@ export function SystemGuideContent({
                       +{FFP_TIER1_MAX_OVERRUN_PCT}% 초과 (€{tier1UpperM + 1}M+)
                     </td>
                     <td className="px-2.5 py-2 font-semibold text-rose-200 whitespace-nowrap">
-                      1차 동결({FFP_TIER2_WINDOW1_MAX_ATTEMPTS}회) · 2차 {FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 · 3차 동결({FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회) · UCL {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회
+                      겨울 현금 영입 금지 · 단기 임대 최대 {FFP_TIER2_WINTER_MAX_LOANS}건
                     </td>
                     <td className="px-2.5 py-2 font-semibold text-rose-200 whitespace-nowrap">
                       케미 -{FFP_TIER2_CHEM_PENALTY} · 패배 사기 -{FFP_TIER2_LOSS_MORALE_EXTRA}
@@ -453,9 +458,9 @@ export function SystemGuideContent({
               </table>
             </div>
             <div className="text-[10.5px] text-slate-400">
-              • FFP 1·2단계 모두 이월 이적 자금은 <strong className="text-slate-200">€0M</strong>이며,
-              <strong className="text-sky-300">UCL 특별 이적시장({FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)</strong> 및
-              2차 이적시장 <strong className="text-emerald-300">수석 코치 1명 선임</strong>은 FFP와 무관하게 정상 허용됩니다.
+              • FFP 1·2단계는 드래프트 잔여 예산 이월이 <strong className="text-slate-200">€0M</strong>(기본 개막 지원금 €{SEASON1_BASE_OPENING_GRANT_M}M은 지급)이며,
+              반환점 <strong className="text-emerald-300">수석 코치 1명 선임</strong>은 FFP와 무관하게 정상 허용됩니다.
+              (멀티리그는 기존 3창 기준: 정상 각 {ATTEMPTS_PER_WINDOW}회 · 1단계 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS}/{FFP_TIER1_WINDOW2_MAX_ATTEMPTS}/{FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회 · 2단계 {FFP_TIER2_WINDOW1_MAX_ATTEMPTS}/{FFP_TIER2_WINDOW2_MAX_ATTEMPTS}/{FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회 · UCL {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)
             </div>
           </div>
 
@@ -465,34 +470,34 @@ export function SystemGuideContent({
             className="scroll-mt-2 border-t border-line pt-3.5"
           >
             <div className="hud-title text-[13px] mb-2">
-              잔여 예산 100% 이월 &amp; 이적시장 현금 협상
+              개막 지원금 €{SEASON1_BASE_OPENING_GRANT_M}M + 잔여 예산 100% 이월 &amp; 경기 수익
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px] tabular-nums">
               <div className="rounded-md bg-emerald-500/8 p-2.5">
-                <div className="font-bold text-emerald-300">트레이드 TP 환산</div>
+                <div className="font-bold text-emerald-300">시즌 1 개막 자금</div>
                 <div className="mt-0.5 text-slate-200">
-                  €{CASH_TO_TP_SOFT_CAP_M}M 이하: €1M = +{CASH_TO_TP_RATE} TP
+                  기본 €{SEASON1_BASE_OPENING_GRANT_M}M + 드래프트 잔액 100%
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  초과분 +{CASH_TO_TP_OVER_CAP_RATE} TP · 통합세 면제
+                  전반기 리그·컵 승리·홈 수익으로 추가 축적
                 </div>
               </div>
               <div className="rounded-md bg-sky-500/8 p-2.5">
-                <div className="font-bold text-sky-300">슈퍼스타 가드 완화</div>
+                <div className="font-bold text-sky-300">현금 영입 · 매각 분리</div>
                 <div className="mt-0.5 text-slate-200">
-                  현금 €{CASH_STAR_GUARD_RELIEF_THRESHOLD_M}M+ 추가 시
+                  1:1 스왑 폐지 · 5대 리그 95구단 직접 영입
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  OVR 87+ 핵심 자산(OVR-7) 하한 1 완화
+                  겨울 프리미엄 +15~25% · 여름 오프시즌 정가
                 </div>
               </div>
               <div className="rounded-md bg-amber-500/8 p-2.5">
-                <div className="font-bold text-amber-300">클래식 FA 협상</div>
+                <div className="font-bold text-amber-300">멀티리그 트레이드 환산</div>
                 <div className="mt-0.5 text-slate-200">
-                  €10M당 +{CASH_LEGEND_CHANCE_PER_10M}%p
+                  €{CASH_TO_TP_SOFT_CAP_M}M 이하 €1M=+{CASH_TO_TP_RATE} TP · 초과 +{CASH_TO_TP_OVER_CAP_RATE}
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p 성사 확률 가산
+                  스타 가드 €{CASH_STAR_GUARD_RELIEF_THRESHOLD_M}M+ 완화 · 클래식 €10M당 +{CASH_LEGEND_CHANCE_PER_10M}%p(최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p)
                 </div>
               </div>
             </div>
@@ -1021,66 +1026,60 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--sky text-[13px]">
-                NBA 패키지 트레이드 · 가상 교체 프리뷰 · 구단 니즈
+                현금 중심 이적시장 · 겨울 1회 집중(4대 특집) · 5대 리그 95구단 탐색
               </div>
               <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
-                기본 {ATTEMPTS_PER_WINDOW}회/창 · 1:1~3:1 패키지
+                겨울 영입 최대 {WINTER_MAX_ACQUISITIONS}건 · 시장 중 14~18인 유동
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                <div className="font-bold text-white">구단 니즈 &amp; 급매 보정</div>
+                <div className="font-bold text-white">탭 1 · 마켓 특집 &amp; 스카우트 추천</div>
                 <div className="text-slate-300">
-                  • 최우선 니즈 <strong className="text-rose-300">🔥 +32% · +8%p</strong> / 보강{' '}
-                  <strong className="text-amber-300">✨ +18% · +4%p</strong> / 포화{' '}
-                  <strong className="text-slate-400">-25% · -10%p</strong>
+                  • 불만·방출 명단 바겐세일 <strong className="text-emerald-300">20~30% 할인</strong> (2~3명 · 초기 사기 -1~-2)
                 </div>
                 <div className="text-slate-300">
-                  • 프런트 급매 <strong className="text-emerald-300">🚨 -35% · +12%p</strong> (슈퍼스타 가드 면제)
+                  • 6개월 단기 임대 <strong className="text-sky-300">OVR 82~86 · 시장가 12~15%</strong> (겨울 최대 {WINTER_MAX_LOANS}명 · 오프시즌 자동 복귀)
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                <div className="font-bold text-white">다인 통합세 &amp; 슈퍼스타 가드</div>
+                <div className="font-bold text-white">탭 2·3 · 95구단 탐색 &amp; 매각·오퍼</div>
                 <div className="text-slate-300">
-                  • 다인 패키지 2·3번째 선수 가치{' '}
-                  <strong className="text-sky-300">100% / 78% / 60%</strong> (상대 니즈 시 +15% 완화)
+                  • 5대 리그 95구단 필터·검색 직접 영입 (<strong className="text-amber-300">겨울 +15~25%</strong> · 여름 정가)
                 </div>
                 <div className="text-slate-300">
-                  • OVR 87+ 영입 시 대상 OVR-7 핵심 자산 필요 (현금 €
-                  {CASH_STAR_GUARD_RELIEF_THRESHOLD_M}M+ 시 1 완화)
+                  • 빅클럽 깜짝 거액 오퍼 <strong className="text-emerald-300">+25~40%</strong> 1건 · 즉시 현금 매각 오퍼(±10%) · <strong className="text-slate-200">FA 방출</strong>
                 </div>
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
               <div className="rounded-md bg-rose-500/8 px-3 py-2 text-slate-300">
-                <strong className="text-rose-300">핵심 에이스 판매 불가 (🔒 NFS):</strong>{' '}
-                각 상대 구단 최상위 1~2옵션(OVR 87+)은 기본 협상 불가이며, ① 상대 구단 중하위권 추락, ② 급매물 발동, ③ 우리 팀 리그 선두권/우승 위상일 때만 동급 핵심 주전 패키지로 협상이 개방됩니다.
+                <strong className="text-rose-300">전역 선수 고유성 &amp; 방출→FA 파이프라인:</strong>{' '}
+                방출·재계약 결렬 선수는 삭제되지 않고 즉시 <strong className="text-white">자유계약(FA) 풀</strong>에 등록되며, 5대 리그 모든 구단이 항상 16인 규격을 유지합니다(우리 팀·상대 구단 모두 유일한 GK 보호 잠금).
               </div>
               <div className="rounded-md bg-sky-500/8 px-3 py-2 text-slate-300">
                 <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
-                시즌 중 영입 선수는 <strong className="text-white">3경기(UCL창 2경기)</strong> 동안 인접 시너지 절반·실효 OVR -1 적응기를 거치며, 이전 구단과 우리 팀의 스탯·트로피 귀속은 엄격히 분리됩니다.
+                시즌 중 영입 선수는 <strong className="text-white">3경기</strong> 동안 인접 시너지 절반·실효 OVR -1 적응기를 거치며, 이전 구단과 우리 팀의 스탯·트로피 귀속은 엄격히 분리됩니다.
               </div>
             </div>
             <div className="rounded-md bg-emerald-500/8 px-3 py-2 text-[10.5px] text-slate-300">
-              <strong className="text-emerald-300">가상 교체(스왑) 시너지 프리뷰 → 제안 확정:</strong>{' '}
-              내 스쿼드 선수와 상대·클래식 선수를 선택하면 즉시 거래가 진행되지 않고, 내 포메이션 피치에 임시 투입된{' '}
-              <strong className="text-white">시너지 연결선 · 팀 케미 · 감독 궁합 · 포지션 적합도 · A/M/D·실효 OVR · 현금 잔액 변화(Before → After Δ)</strong>를
-              실시간 비교한 뒤 <strong className="text-emerald-200">제안 확정</strong> 버튼으로 최종 요청할 수 있습니다(싱글·멀티리그 공통).
+              <strong className="text-emerald-300">14~18명 유동 스쿼드 &amp; 파산 소프트락 0% 안전장치:</strong>{' '}
+              시장 진행 중에는 먼저 매각해 자금을 확보(15/16명)하거나 먼저 영입한 뒤 잉여 자원을 정리(17/16명)할 수 있습니다. 시장 마감은 정확히{' '}
+              <strong className="text-white">16명 + GK 1명 이상</strong>일 때 가능하며, 15명 이하 상태에서 예산이 부족하면 자유계약(FA) 풀에서{' '}
+              <strong className="text-emerald-200">€0 긴급 자유계약 영입</strong> 버튼이 자동 활성화됩니다.
             </div>
             <div className="text-[10.5px] text-slate-400 space-y-1">
               <div>
-                • FFP 1단계(1·2·3차 각 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회) /
-                2단계(1·3차 동결 · 2차 {FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회) 제한이 싱글·멀티리그 동일 적용되며(UCL 특별 {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회 정상),
-                로스터 16인·GK 최소 1명 규칙이 항상 유지됩니다.
+                • 시즌 중 이적시장은 반환점 <strong className="text-slate-200">겨울 1회(20팀 19R / 18팀 17R)</strong>로 집중 운영되며, 리그 종료 후 UCL 진출 시 별도의 특별 이적시장 없이 <strong className="text-sky-300">곧바로 본선</strong>에 진입합니다.
               </div>
               <div>
-                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; 은퇴 예정 잠금:</strong> OVR 84+ 핵심 자원·급매 타깃 협상 시 라이벌 빅클럽이 기습 개입할 수 있으며, 추가 현금(+€15~35M) 맞불로 지켜내거나 철수 시 해당 선수가 실제 라이벌 구단 로스터로 합류합니다(몸값 나이 할인 미적용 · 올 시즌 은퇴 예정 노장은 영입 불가 잠금).
+                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; FFP 단순화:</strong> 겨울 시장에서 OVR 84+ 핵심 매물 현금 영입 시 25~30% 확률로 라이벌 빅클럽이 경쟁 입찰(+€6~12M 추가 지불 / 포기)을 겁니다. FFP 1단계는 겨울 영입 최대 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건, 2단계는 현금 영입 금지·단기 임대 최대 {FFP_TIER2_WINTER_MAX_LOANS}건만 허용됩니다.
               </div>
               <div>
-                • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 16명 미만 빈자리가 있을 때는 선수 방출 없이 <strong className="text-white">현금 단독 영입</strong>이 가능하며, 프리시즌 영입생의 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>으로 16인 충원 가능).
+                • <strong className="text-sky-300">오프시즌 여름 이적시장:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울 시장과 동일한 현금 영입·매각 3탭 구조(여름 정가)로 리빌딩을 진행하며 프리시즌 적응기는 <strong className="text-white">1경기</strong>로 완화됩니다.
               </div>
               <div>
-                • 리그 순위가 높을수록 타 구단의 영입 제안 수신 확률·건수가 증가합니다 (1위 최소 2건·2~4위 최소 1건 보장 / 이적시장 룰렛 클래식 출현율 {transferLegendPct}% 고정 · 클래식 FA 기본 성사율 15~30%, 우승 시 최대 34% + 현금 최대 +{CASH_LEGEND_CHANCE_MAX_BONUS}%p).
+                • 멀티리그는 기존 3창 룰렛·패키지 트레이드(클래식 출현율 {transferLegendPct}% · 구단 니즈/가상 교체 프리뷰) 규칙을 별도 유지합니다.
               </div>
             </div>
           </div>
@@ -1095,7 +1094,7 @@ export function SystemGuideContent({
                 반환점 수석 코치 {STAFF_COACH_LIST.length}종 전체 도감
               </div>
               <span className="hud-chip border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
-                2차 이적시장 분야별 1명씩 3명 추천 → 1명 선임
+                겨울 이적시장(19R/17R) 분야별 1명씩 3명 추천 → 1명 선임
               </span>
             </div>
             <div className="flex flex-col gap-0.5 text-[10.5px] text-slate-400 tabular-nums">
@@ -1281,10 +1280,10 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (FA · 스카우팅 · 바이아웃)</div>
+                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (현금 영입 · 95구단 정가 · FA)</div>
                   <div className="text-slate-300">
-                    정규 시즌과 동일한 양방향 피치·시너지 프리뷰 이적시장으로 15명 이하 <strong className="text-sky-300">빈자리 현금 단독 영입</strong> → 16명 충족 시 즉시 트레이드 전환(자금 부족 시 무료 <strong className="text-slate-200">OVR 73~75 긴급 백업</strong>).
-                    <strong className="text-emerald-300">자유계약 FA</strong>(이적료 €0 · 보스만 대어는 빅클럽 입찰 전쟁), <strong className="text-amber-300">🎯 포지션 스카우팅 €8M</strong>(GK/DF/MF/FW 집중 룰렛), <strong className="text-rose-300">🔥 강등·추락 구단 바이아웃</strong>(협상 100% 통과 · 하이재킹 55~70%)이 추가됩니다.
+                    겨울 시장과 동일한 3탭 현금 영입·매각 분리 구조(여름 오프시즌 정가 · 14~18명 유동 · 마감 시 16명+GK 1명+)로 리빌딩합니다.
+                    재계약 결렬·방출 선수가 합류한 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">5대 리그 95구단 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다.
                   </div>
                 </div>
               </div>
@@ -1412,7 +1411,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">드래프트 생략 · 즉시 개막:</strong> 실제 그 시절 자국 리그(18~20팀) 로스터와 감독·전술로 즉시 개막하며, <strong className="text-emerald-300">[빠른 선발]과 수동 배치·전술 로테이션</strong>을 모두 지원합니다.
               </div>
               <div>
-                • <strong className="text-white">그 시절 5대 리그 룰렛 이적시장 (시즌 3회 + UCL 직전 1회):</strong> 싱글플레이와 동일하게 시즌 중 3회(10·19·28R / 분데스리가 9·17·25R) + UCL 진출 시 16강 직전 1회(총 4회 · 창당 3회 협상) 3구단 룰렛으로 진행되며, 룰렛 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다.
+                • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R):</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며, 영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터로만 구성됩니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
               </div>
               <div>
                 • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.

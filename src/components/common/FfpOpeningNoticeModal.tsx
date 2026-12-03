@@ -11,16 +11,11 @@ import {
   FFP_TIER1_LOSS_MORALE_EXTRA,
   FFP_TIER1_MAX_OVERRUN_PCT,
   FFP_TIER1_SCORE_PENALTY_PCT,
-  FFP_TIER1_WINDOW1_MAX_ATTEMPTS,
-  FFP_TIER1_WINDOW2_MAX_ATTEMPTS,
-  FFP_TIER1_WINDOW3_MAX_ATTEMPTS,
+  FFP_TIER1_WINTER_MAX_ACQUISITIONS,
   FFP_TIER2_CHEM_PENALTY,
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
-  FFP_TIER2_WINDOW1_MAX_ATTEMPTS,
-  FFP_TIER2_WINDOW2_MAX_ATTEMPTS,
-  FFP_TIER2_WINDOW3_MAX_ATTEMPTS,
-  FFP_UCL_SPECIAL_MAX_ATTEMPTS,
+  FFP_TIER2_WINTER_MAX_LOANS,
 } from '../../engine/budgetEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
@@ -292,8 +287,8 @@ export function FfpOpeningNoticeModal({
   const penaltyItems: { label: string; detail: string; severe?: boolean }[] = isTier2
     ? [
         {
-          label: '이월 이적 자금 €0M',
-          detail: '잔여 예산 없음 — 트레이드 현금 얹기 불가',
+          label: '드래프트 이월 자금 €0M',
+          detail: '드래프트 잔여 예산 없음 (개막 기본 지원금 €20M만 지급)',
         },
         {
           label: `팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY}`,
@@ -301,8 +296,8 @@ export function FfpOpeningNoticeModal({
           severe: true,
         },
         {
-          label: `이적 제한: 1차 동결(${FFP_TIER2_WINDOW1_MAX_ATTEMPTS}회) · 2차 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 · 3차 동결(${FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회)`,
-          detail: `정규 1·3차 영입 전면 동결, 2차만 ${FFP_TIER2_WINDOW2_MAX_ATTEMPTS}회 허용 (UCL 특별 이적시장 ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회 정상)`,
+          label: `겨울 이적시장: 현금 영입 전면 금지 (6개월 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 허용)`,
+          detail: `겨울 현금 영입이 차단되며 저가 6개월 단기 임대 최대 ${FFP_TIER2_WINTER_MAX_LOANS}건 및 긴급 FA만 허용`,
           severe: true,
         },
         {
@@ -318,16 +313,16 @@ export function FfpOpeningNoticeModal({
       ]
     : [
         {
-          label: '이월 이적 자금 €0M',
-          detail: '잔여 예산 없음 — 트레이드 현금 얹기 불가',
+          label: '드래프트 이월 자금 €0M',
+          detail: '드래프트 잔여 예산 없음 (개막 기본 지원금 €20M만 지급)',
         },
         {
           label: `팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY}`,
           detail: `시즌 내내 팀 케미스트리 -${FFP_TIER1_CHEM_PENALTY} 페널티 적용`,
         },
         {
-          label: `이적 제한: 1·2·3차 각 ${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회 (UCL ${FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)`,
-          detail: `정규 1차(${FFP_TIER1_WINDOW1_MAX_ATTEMPTS}회)·2차(${FFP_TIER1_WINDOW2_MAX_ATTEMPTS}회)·3차(${FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회) 모두 3회→1회 축소, UCL 특별 이적시장 정상`,
+          label: `겨울 이적시장: 영입(현금+임대) 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건 제한`,
+          detail: `기본 4건에서 최대 ${FFP_TIER1_WINTER_MAX_ACQUISITIONS}건으로 겨울 영입 한도 축소`,
         },
         {
           label: `패배 시 사기 추가 하락 (-${FFP_TIER1_LOSS_MORALE_EXTRA}단계)`,

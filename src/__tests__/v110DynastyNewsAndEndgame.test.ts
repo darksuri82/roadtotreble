@@ -872,11 +872,12 @@ describe('v11.0.0 Dynasty Score, Weekly Top 30 Isolation & News Feed', () => {
       expect(reloadedExt![0].ovr).toBe(Math.min(94, origPlayer.ovr + 2));
       expect(reloadedExt![0].age).toBe((origPlayer.age ?? 25) + 1);
 
-      // Entering UCL after reload must succeed cleanly with 36 teams
+      // Entering UCL after reload must succeed cleanly with 36 teams directly in league_phase
       const uclState = gameReducer(reloaded, { type: 'ENTER_UCL_MODE' });
       expect(uclState.phase).toBe('ucl');
       expect(uclState.season?.ucl?.teams).toHaveLength(36);
-      expect(uclState.season?.transferMarket.isOpen).toBe(true);
+      expect(uclState.season?.ucl?.stage).toBe('league_phase');
+      expect(uclState.season?.transferMarket.isOpen).toBe(false);
 
       // Skipping UCL after reload must also succeed cleanly
       const skipped = gameReducer(reloaded, { type: 'SKIP_UCL_TO_FINAL_SUMMARY' });

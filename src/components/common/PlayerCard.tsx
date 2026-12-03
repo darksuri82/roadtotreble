@@ -186,6 +186,14 @@ export function PlayerCard({
                 <span className="truncate text-sm font-bold text-slate-100">
                   {player.name}
                 </span>
+                {player.isLoanedIn && (
+                  <span
+                    title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
+                    className="rounded border border-sky-400/50 bg-sky-500/20 px-1 py-px text-[9px] font-black text-sky-200 leading-none shrink-0 whitespace-nowrap"
+                  >
+                    임대
+                  </span>
+                )}
                 {isLegend && eraMeta && (
                   <span
                     className={`rounded px-1 py-px text-[9px] font-black leading-none shrink-0 ${eraMeta.inlineChipClass}`}

@@ -85,6 +85,9 @@ export function collectGlobalAllocatedIds(state: GameState): Set<string> {
   const season = state.season;
   if (!season) return ids;
   for (const id of season.departedPlayerIds ?? []) ids.add(id);
+  for (const id of season.releasedToFaIds ?? []) ids.add(id);
+  for (const p of season.freeAgentPool ?? []) if (isRosterPlayer(p)) ids.add(p.id);
+  for (const p of season.academyYouth ?? []) if (isRosterPlayer(p)) ids.add(p.id);
   for (const slot of collectLeagueSlots(season)) {
     for (const p of slot.roster) if (isRosterPlayer(p)) ids.add(p.id);
   }
@@ -233,7 +236,14 @@ export function enforceSeasonWorldUniqueness(params: {
   let blockedIds: Set<string> | null = null;
   const getBlockedIds = (): Set<string> => {
     if (blockedIds) return blockedIds;
-    const ids = new Set<string>([...userOwnedIds, ...retired, ...(season.departedPlayerIds ?? [])]);
+    const ids = new Set<string>([
+      ...userOwnedIds,
+      ...retired,
+      ...(season.departedPlayerIds ?? []),
+      ...(season.releasedToFaIds ?? []),
+    ]);
+    for (const p of season.freeAgentPool ?? []) if (isRosterPlayer(p)) ids.add(p.id);
+    for (const p of season.academyYouth ?? []) if (isRosterPlayer(p)) ids.add(p.id);
     for (const slot of slots) for (const p of slot.roster) if (isRosterPlayer(p)) ids.add(p.id);
     for (const roster of Object.values(season.ucl?.aiRosters ?? {})) {
       for (const p of roster ?? []) if (isRosterPlayer(p)) ids.add(p.id);
@@ -425,6 +435,12 @@ export function enforceSeasonWorldUniqueness(params: {
   const prevDeparted = season.departedPlayerIds ?? [];
   const departed = new Set<string>(prevDeparted);
   for (const id of retired) departed.add(id);
+  for (const id of season.releasedToFaIds ?? []) {
+    if (ACTIVE_HOME_CLUB_BY_ID.has(id)) departed.add(id);
+  }
+  for (const p of season.freeAgentPool ?? []) {
+    if (isRosterPlayer(p) && ACTIVE_HOME_CLUB_BY_ID.has(p.id)) departed.add(p.id);
+  }
   for (const id of userOwnedIds) if (ACTIVE_HOME_CLUB_BY_ID.has(id)) departed.add(id);
   for (const [cid, roster] of finalRosterByClubId.entries()) {
     const clubName = finalClubById.get(cid)?.name;
@@ -589,6 +605,10 @@ export function didWorldRostersChange(prev: GameState, next: GameState): boolean
     prev.bench !== next.bench ||
     a.aiRosters !== b.aiRosters ||
     a.departedPlayerIds !== b.departedPlayerIds ||
+    a.freeAgentPool !== b.freeAgentPool ||
+    a.releasedToFaIds !== b.releasedToFaIds ||
+    a.academyYouth !== b.academyYouth ||
+    a.loanedIn !== b.loanedIn ||
     a.ucl?.aiRosters !== b.ucl?.aiRosters ||
     prev.dynasty?.retiredPlayerIds !== next.dynasty?.retiredPlayerIds ||
     prev.dynasty?.uclExternalRosters !== next.dynasty?.uclExternalRosters ||

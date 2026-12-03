@@ -153,8 +153,8 @@ export function LeagueSelect() {
                         <span>평균 전력 {avgRating}</span>
                         <span>·</span>
                         <span>
-                          이적시장{' '}
-                          {league.transferWindows.map((r) => `${r}R`).join(' / ')}
+                          겨울 이적시장{' '}
+                          {league.totalRounds <= 34 ? '17R' : '19R'}
                         </span>
                       </div>
                     </div>

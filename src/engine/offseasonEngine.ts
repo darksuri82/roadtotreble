@@ -91,6 +91,14 @@ export function validateSquad16Integrity(
       reason: `스쿼드 인원이 ${totalCount}/16명입니다. 빈자리 ${16 - totalCount}명을 채워야 개막할 수 있습니다.`,
     };
   }
+  if (totalCount > 16) {
+    return {
+      valid: false,
+      totalCount,
+      gkCount,
+      reason: `스쿼드 인원이 ${totalCount}/16명입니다. ${totalCount - 16}명을 매각하거나 방출해 16명을 맞춰야 개막할 수 있습니다.`,
+    };
+  }
   if (gkCount < 1) {
     return {
       valid: false,

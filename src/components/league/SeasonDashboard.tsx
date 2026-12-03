@@ -920,7 +920,9 @@ export function SeasonDashboard() {
                   title={
                     season.budgetState.ffpTier >= 1
                       ? buildFfpPenaltyHelpItems(season.budgetState).join(' · ')
-                      : `이적시장 협상에 얹을 수 있는 잔여 예산 €${season.budgetState.transferCashM}M`
+                      : (season.budgetState.openingGrantM ?? 0) > 0
+                        ? `보유 예산 €${season.budgetState.transferCashM}M (기본 €${season.budgetState.openingGrantM}M + 드래프트 이월 +€${season.budgetState.draftBudgetCarryover ?? 0}M)`
+                        : `현금 이적시장 보유 예산 €${season.budgetState.transferCashM}M`
                   }
                   className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap tabular-nums ${
                     season.budgetState.ffpTier === 2

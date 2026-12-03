@@ -39,11 +39,11 @@ import {
 import { computeGlobalSeasonAwards, computeSeasonAwards } from '../engine/awardsEngine';
 import {
   computeCashLegendChanceBonus,
+  computeInSeasonMatchCashBonusM,
   createDefaultSeasonBudgetState,
-  createSeasonBudgetState,
+  createOpeningSeasonBudgetState,
   deductTransferCash,
-  getFfpWindowMaxAttempts,
-  isFfpEmbargoWindow,
+  getWinterFfpPolicy,
 } from '../engine/budgetEngine';
 import {
   calculateChemistry,
@@ -73,10 +73,7 @@ import {
   didUserWinCup,
   findUserCupMatch,
 } from '../engine/cupEngine';
-import {
-  didWorldRostersChange,
-  enforceGlobalPlayerUniqueness,
-} from '../engine/globalPlayerUniqueness';
+import { didWorldRostersChange } from '../engine/globalPlayerUniqueness';
 import {
   resolveActiveBlockingModal,
   type ActiveBlockingModalKey,
@@ -84,7 +81,6 @@ import {
 } from '../engine/blockingModalGate';
 import {
   ACTIVE_PLAYERS,
-  buildAiClubRoster,
   buildAiClubSquad16,
   getClubRealDepthPool,
   getLeagueById,
@@ -182,10 +178,25 @@ import {
   evaluateShockBargainStatus,
   evaluateTradePackage,
   generateIncomingTradeOffers,
+  getSingleWinterTransferWindows,
   rollTransferHijackingEvent,
   selectAutoFillerPlayers,
   spinTransferClubs,
 } from '../engine/transferEngine';
+import {
+  generateWinterMarketSpecials,
+  rollWinterHijackBid,
+} from '../engine/cashTransferEngine';
+import {
+  dedupeRosterPools,
+  executeUserAcquireFromAiClub,
+  executeUserReleaseToFa,
+  executeUserSellToAiClub,
+  executeUserSignFromFreeAgentPool,
+  normalizeAllBig5ClubsTo16,
+  normalizeSquadTo16,
+  validateMarketCloseGate,
+} from '../engine/rosterIntegrity';
 import {
   computeUclNewsStep,
   createInitialNewsFeedState,
@@ -209,8 +220,12 @@ import {
   handleOffseasonAttemptCashSigning,
   handleOffseasonAttemptSummerTrade,
   handleOffseasonDecideBigClubBid,
+  handleOffseasonDirectCashBuy,
+  handleOffseasonDirectCashSell,
   handleOffseasonMarkPlayerListed,
+  handleOffseasonReleaseToFa,
   handleOffseasonSellListedPlayer,
+  handleOffseasonSignFreeAgent,
   handleOffseasonDecideClassic,
   handleOffseasonDecideExpiringContract,
   handleOffseasonDecideYouth,
@@ -564,6 +579,42 @@ function computeUserChemAndRatings(params: {
  * v10.3.0: Shared helper for recording a player transfer inside a competition stats map
  * while strictly separating per-club stints and competition trophy registration.
  */
+function retagPlayerStatsOnTransfer(
+  sourceMap: Record<string, PlayerSeasonStats>,
+  player: Player,
+  toClubId: string,
+  toClubName: string,
+  isToUser: boolean,
+  registerCompetitions: ('league' | 'cup' | 'ucl')[],
+): Record<string, PlayerSeasonStats> {
+  const mapCompetition = registerCompetitions[0] ?? 'league';
+  const existing = sourceMap[player.id];
+  return applyPlayerTransferToStatsEntry({
+    sourceMap,
+    player,
+    toClub: {
+      id: toClubId,
+      name: toClubName,
+      shortName: toClubName.slice(0, 3).toUpperCase(),
+      primaryColor: '#10b981',
+      secondaryColor: '#0f172a',
+    },
+    isToUser,
+    record: {
+      fromClubId: existing?.teamId ?? 'prev',
+      fromClubName: existing?.teamName ?? player.club,
+      toClubId,
+      toClubName,
+      round: 0,
+      competition: mapCompetition === 'ucl' ? 'ucl' : 'league',
+      type: 'transfer',
+      windowLabel: '겨울 이적시장',
+    },
+    mapCompetition,
+    registerCompetitions,
+  });
+}
+
 function applyPlayerTransferToStatsEntry(params: {
   sourceMap: Record<string, PlayerSeasonStats>;
   player: Player;
@@ -697,14 +748,26 @@ interface PostUserMatchUpdateResult {
   storyCrisisLog: SeasonStoryCrisisLog;
   commercialEventsTriggeredCount: number;
   matchesSinceLastCommercialEvent: number;
+  matchCashBonusM?: number;
 }
 
 function mergePostMatchUpdatesToSeason(
   season: SeasonState,
   postCond: PostUserMatchUpdateResult,
 ): SeasonState {
+  const cashBonus = Math.max(0, Math.round(postCond.matchCashBonusM ?? 0));
+  const nextBudget =
+    cashBonus > 0 && season.budgetState
+      ? {
+          ...season.budgetState,
+          transferCashM: season.budgetState.transferCashM + cashBonus,
+          inSeasonMatchRevenueM:
+            (season.budgetState.inSeasonMatchRevenueM ?? 0) + cashBonus,
+        }
+      : season.budgetState;
   return {
     ...season,
+    ...(nextBudget ? { budgetState: nextBudget } : {}),
     playerConditions: postCond.playerConditions,
     managerEvents: postCond.managerEvents,
     pendingInjuryAlerts: postCond.pendingInjuryAlerts,
@@ -1286,6 +1349,15 @@ function applyPostUserMatchConditionAndEvents(params: {
     }
   }
 
+  const matchCashBonusM = computeInSeasonMatchCashBonusM({
+    competition,
+    won: outcome === 'W',
+    drew: outcome === 'D',
+    isHome: isUserHome,
+    round: matchRound,
+    totalRounds: season.totalRounds,
+  });
+
   return {
     playerConditions: mergedConditions,
     managerEvents: nextEventsState,
@@ -1301,6 +1373,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     storyCrisisLog: nextStoryCrisisLog,
     commercialEventsTriggeredCount: nextCommercialCount,
     matchesSinceLastCommercialEvent: nextMatchesSinceCommercial,
+    matchCashBonusM,
   };
 }
 
@@ -1503,7 +1576,8 @@ function simulateFullSingleRound(
       : season.achievementTrackers;
 
   const syncedOtherLeagues = advanceOtherLeaguesToProgress(
-    season.otherLeagues ?? createOtherLeaguesState(season.leagueId, excludeIds),
+    season.otherLeagues ??
+      createOtherLeaguesState(season.leagueId, excludeIds, Math.random, 16),
     nextRound,
     season.totalRounds,
     Math.random,
@@ -1905,7 +1979,7 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
     ? {}
     : advanceOtherLeaguesToProgress(
         finalSeason.otherLeagues ??
-          createOtherLeaguesState(finalSeason.leagueId, excludeIds),
+          createOtherLeaguesState(finalSeason.leagueId, excludeIds, Math.random, 16),
         finalSeason.totalRounds,
         finalSeason.totalRounds,
         Math.random,
@@ -2195,6 +2269,57 @@ type GameAction =
       payload: { offerId: string };
     }
   | { type: 'TRANSFER_CLOSE_WINDOW' }
+  | {
+      type: 'CASH_BUY_PLAYER';
+      payload: {
+        targetPlayer: Player;
+        sellingClub: Club;
+        sellingLeagueId: LeagueId;
+        feeM: number;
+        bargainId?: string;
+        initialMoralePenalty?: -1 | -2;
+        skipHijackCheck?: boolean;
+      };
+    }
+  | {
+      type: 'CASH_LOAN_PLAYER';
+      payload: {
+        loanId?: string;
+        targetPlayer: Player;
+        originClub: Club;
+        originLeagueId: LeagueId;
+        loanFeeM: number;
+      };
+    }
+  | {
+      type: 'CASH_SELL_PLAYER';
+      payload: {
+        playerId: string;
+        buyingClub: Club;
+        buyingLeagueId: LeagueId;
+        cashM: number;
+      };
+    }
+  | {
+      type: 'CASH_DECIDE_MEGA_OFFER';
+      payload: { decision: 'accepted' | 'rejected' };
+    }
+  | {
+      type: 'CASH_RELEASE_PLAYER';
+      payload: { playerId: string };
+    }
+  | {
+      type: 'CASH_SIGN_FREE_AGENT';
+      payload: {
+        playerId?: string;
+        feeM?: number;
+        emergencyFree?: boolean;
+      };
+    }
+  | {
+      type: 'CASH_RESOLVE_HIJACK';
+      payload: { decision: 'match' | 'fold' };
+    }
   | { type: 'HIRE_STAFF_COACH'; payload: { coachId: StaffCoachId } }
   | { type: 'SKIP_STAFF_COACH' }
   | { type: 'DISMISS_FFP_OPENING_NOTICE' }
@@ -2730,7 +2855,8 @@ function commitLiveMatchResult(
   );
 
   const syncedOtherLeagues = advanceOtherLeaguesToProgress(
-    season.otherLeagues ?? createOtherLeaguesState(season.leagueId, excludeIds),
+    season.otherLeagues ??
+      createOtherLeaguesState(season.leagueId, excludeIds, Math.random, 16),
     nextRound,
     season.totalRounds,
     Math.random,
@@ -2847,40 +2973,21 @@ function openTransferWindowWithIncomingOffers(params: {
     windowIndex,
     triggerRound,
     userRank,
-    allowedLeagueIds,
     storyMode,
     options,
   } = params;
-  const isRegularWindow = !options?.isUclSpecial;
-  const ffpEmbargoActive = storyMode
-    ? false
-    : isFfpEmbargoWindow(season.budgetState, windowIndex, {
-        isUclSpecial: options?.isUclSpecial,
-      });
-  const maxAttemptsOverride = storyMode
-    ? 3
-    : isRegularWindow
-      ? getFfpWindowMaxAttempts(season.budgetState, windowIndex, 3)
-      : undefined;
+  const ffpPolicy = getWinterFfpPolicy(season.budgetState, Boolean(storyMode));
+  const ffpEmbargoActive = !ffpPolicy.cashBuyAllowed;
+  const maxAttemptsOverride = ffpPolicy.maxAcquisitions;
 
-  const incomingOffers = ffpEmbargoActive
-    ? []
-    : generateIncomingTradeOffers({
-        windowIndex,
-        currentRound: season.currentRound,
-        userLeagueId: season.leagueId,
-        userRank,
-        userStarters: starters,
-        userBench: bench,
-        standings: season.standings,
-        otherLeagues: season.otherLeagues,
-        aiRosters: season.aiRosters,
-        allPlayerStats: season.allPlayerStats,
-        conditionMap: season.playerConditions,
-        departedPlayerIds: season.departedPlayerIds ?? [],
-        allowedLeagueIds,
-        ...(storyMode ? { storyTransferPool: storyMode.transferPoolClubs } : {}),
-      });
+  const specials = generateWinterMarketSpecials({
+    season,
+    starters,
+    bench,
+    userRank,
+    storyMode,
+  });
+
   return createOpenTransferState(
     windowIndex,
     triggerRound,
@@ -2888,9 +2995,13 @@ function openTransferWindowWithIncomingOffers(params: {
     season.transferMarket,
     {
       ...options,
-      incomingOffers,
+      incomingOffers: [],
       maxAttemptsOverride,
       ffpEmbargoActive,
+      winterBargainPool: specials.winterBargainPool,
+      winterLoanPool: specials.winterLoanPool,
+      winterScoutTargets: specials.winterScoutTargets,
+      winterMegaOffer: specials.winterMegaOffer,
     },
   );
 }
@@ -2909,8 +3020,9 @@ function openTransferAndMidSeasonCoach(params: {
   const { season, windowIndex, options } = params;
   const transferMarket = openTransferWindowWithIncomingOffers(params);
   let nextStaffCoach = season.staffCoach;
+  // Single winter window (19R for 20-team / 17R for 18-team) has windowIndex === 1 (same timing as halfway staff coach)
   if (
-    windowIndex === 2 &&
+    windowIndex === 1 &&
     !options?.isUclSpecial &&
     !season.staffCoach?.completed &&
     !season.staffCoach?.pendingSelection
@@ -4288,7 +4400,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
 
-      const budgetState = createSeasonBudgetState([
+      const budgetState = createOpeningSeasonBudgetState([
         ...filledStarters,
         ...filledBench,
       ]);
@@ -4321,7 +4433,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         c.id === weakest.id ? userClubEntry : c,
       );
 
-      const userSquadIds = new Set<string>([
+      const allocatedIds = new Set<string>([
         ...filledStarters.map((p) => p.id),
         ...filledBench.map((p) => p.id),
       ]);
@@ -4329,7 +4441,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const aiRosters: Record<string, Player[]> = {};
       for (const c of clubs) {
         if (c.id !== USER_CLUB_ID) {
-          aiRosters[c.id] = buildAiClubRoster(c, league.id, userSquadIds);
+          const sq16 = buildAiClubSquad16({
+            club: c,
+            leagueId: league.id,
+            excludeIds: allocatedIds,
+          });
+          const full16 = [...sq16.starters, ...sq16.bench];
+          for (const p of full16) allocatedIds.add(p.id);
+          aiRosters[c.id] = full16;
         }
       }
 
@@ -4360,9 +4479,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         fixtures,
         currentRound: 0,
         totalRounds: league.totalRounds,
-        transferWindows: league.transferWindows,
+        transferWindows: getSingleWinterTransferWindows(league.totalRounds),
         standings,
-        otherLeagues: createOtherLeaguesState(league.id, userSquadIds),
+        otherLeagues: createOtherLeaguesState(league.id, allocatedIds, Math.random, 16),
         lastUserMatch: null,
         liveHalftime: null,
         userMatchHistory: [],
@@ -4380,6 +4499,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         seasonScore: null,
         legacyArchived: false,
         departedPlayerIds: [],
+        freeAgentPool: [],
+        releasedToFaIds: [],
+        loanedIn: [],
+        academyYouth: [],
+        draftBudgetCarryover: budgetState.draftBudgetCarryover ?? 0,
         playerConditions: {},
         managerEvents: createDefaultManagerEventsState(),
         pendingInjuryAlerts: [],
@@ -7522,14 +7646,683 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'CASH_BUY_PLAYER': {
+      if (!state.season) return state;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        return handleOffseasonDirectCashBuy(state, action.payload);
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+      const ffpPolicy = getWinterFfpPolicy(
+        state.season.budgetState,
+        Boolean(state.storyMode),
+      );
+      if (!ffpPolicy.cashBuyAllowed) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage:
+                'FFP 2단계 제재 중에는 겨울 현금 영입이 제한됩니다. (저가 6개월 단기 임대 최대 1건 허용)',
+            },
+          },
+        };
+      }
+      if (tm.attemptsRemaining <= 0) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+            },
+          },
+        };
+      }
+
+      const {
+        targetPlayer,
+        sellingClub,
+        sellingLeagueId,
+        feeM,
+        bargainId,
+        initialMoralePenalty,
+        skipHijackCheck,
+      } = action.payload;
+
+      // Check cash & squad capacity before rolling hijack
+      const availableCash = state.season.budgetState?.transferCashM ?? 0;
+      if (availableCash < Math.round(feeM)) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `보유 자금(€${availableCash}M)이 부족합니다. (필요 €${Math.round(feeM)}M)`,
+            },
+          },
+        };
+      }
+
+      // Rival big-club hijacking (25~30% chance on OVR 84+ in winter, non-story)
+      if (!skipHijackCheck && !state.storyMode && targetPlayer.ovr >= 84) {
+        const hijack = rollWinterHijackBid({
+          targetPlayer,
+          sellingClub,
+          sellingLeagueId,
+          askingPriceM: Math.round(feeM),
+          season: state.season,
+          bargainId,
+          initialMoralePenalty,
+        });
+        if (hijack) {
+          return {
+            ...state,
+            season: {
+              ...state.season,
+              transferMarket: {
+                ...tm,
+                pendingHijack: hijack,
+                lastActionMessage: hijack.headline,
+              },
+            },
+          };
+        }
+      }
+
+      const res = executeUserAcquireFromAiClub(state, {
+        targetPlayer,
+        sellingClub,
+        sellingLeagueId,
+        feeM,
+        isLoan: false,
+        initialMoralePenalty,
+      });
+      if (!res.acquiredPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '현금 영입을 완료할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const acquired = res.acquiredPlayer;
+      const nextBargains = (tm.winterBargainPool ?? []).map((b) =>
+        b.id === bargainId || b.player.id === acquired.id
+          ? { ...b, status: 'signed' as const }
+          : b,
+      );
+      const nextLoansPool = (tm.winterLoanPool ?? []).filter(
+        (l) => l.player.id !== acquired.id,
+      );
+      const nextAdapt = {
+        ...res.state.season.playerAdaptationMatches,
+        [acquired.id]: REGULAR_TRANSFER_ADAPTATION_MATCHES,
+      };
+      const nextStats = retagPlayerStatsOnTransfer(
+        res.state.season.allPlayerStats,
+        acquired,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['league'],
+      );
+      const nextCupStats = retagPlayerStatsOnTransfer(
+        res.state.season.cupPlayerStats,
+        acquired,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['cup'],
+      );
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          allPlayerStats: nextStats,
+          cupPlayerStats: nextCupStats,
+          playerAdaptationMatches: nextAdapt,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            attemptsRemaining: Math.max(0, tm.attemptsRemaining - 1),
+            signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
+            winterBargainPool: nextBargains,
+            winterLoanPool: nextLoansPool,
+            lastActionMessage: `현금 영입 완료! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_LOAN_PLAYER': {
+      if (!state.season || !state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+      const ffpPolicy = getWinterFfpPolicy(
+        state.season.budgetState,
+        Boolean(state.storyMode),
+      );
+      const loansSigned = tm.winterLoansSignedCount ?? 0;
+      if (loansSigned >= ffpPolicy.maxLoans) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `6개월 단기 임대 한도(최대 ${ffpPolicy.maxLoans}명)를 모두 사용했습니다.`,
+            },
+          },
+        };
+      }
+      if (tm.attemptsRemaining <= 0) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+            },
+          },
+        };
+      }
+
+      const { loanId, targetPlayer, originClub, originLeagueId, loanFeeM } =
+        action.payload;
+      const res = executeUserAcquireFromAiClub(state, {
+        targetPlayer,
+        sellingClub: originClub,
+        sellingLeagueId: originLeagueId,
+        feeM: loanFeeM,
+        isLoan: true,
+      });
+      if (!res.acquiredPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '단기 임대를 완료할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const acquired = res.acquiredPlayer;
+      const nextLoansPool = (tm.winterLoanPool ?? []).map((l) =>
+        l.id === loanId || l.player.id === acquired.id
+          ? { ...l, status: 'signed' as const }
+          : l,
+      );
+      const nextBargains = (tm.winterBargainPool ?? []).filter(
+        (b) => b.player.id !== acquired.id,
+      );
+      const nextAdapt = {
+        ...res.state.season.playerAdaptationMatches,
+        [acquired.id]: REGULAR_TRANSFER_ADAPTATION_MATCHES,
+      };
+      const nextStats = retagPlayerStatsOnTransfer(
+        res.state.season.allPlayerStats,
+        acquired,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['league'],
+      );
+      const nextCupStats = retagPlayerStatsOnTransfer(
+        res.state.season.cupPlayerStats,
+        acquired,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['cup'],
+      );
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          allPlayerStats: nextStats,
+          cupPlayerStats: nextCupStats,
+          playerAdaptationMatches: nextAdapt,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            attemptsRemaining: Math.max(0, tm.attemptsRemaining - 1),
+            winterLoansSignedCount: loansSigned + 1,
+            signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
+            winterLoanPool: nextLoansPool,
+            winterBargainPool: nextBargains,
+            lastActionMessage: `6개월 단기 임대 완료! ${acquired.name} (${originClub.name} 임대, €${Math.round(loanFeeM)}M · 시즌 종료 후 자동 복귀)`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_SELL_PLAYER': {
+      if (!state.season) return state;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        return handleOffseasonDirectCashSell(state, action.payload);
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+
+      const { playerId, buyingClub, buyingLeagueId, cashM } = action.payload;
+      const res = executeUserSellToAiClub(state, {
+        playerId,
+        buyingClub,
+        buyingLeagueId,
+        cashM,
+      });
+      if (!res.soldPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '현금 매각을 완료할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const sold = res.soldPlayer;
+      const nextMega =
+        tm.winterMegaOffer && tm.winterMegaOffer.player.id === sold.id
+          ? { ...tm.winterMegaOffer, status: 'rejected' as const }
+          : tm.winterMegaOffer;
+      const nextStats =
+        buyingLeagueId === res.state.season.leagueId
+          ? retagPlayerStatsOnTransfer(
+              res.state.season.allPlayerStats,
+              sold,
+              buyingClub.id,
+              buyingClub.name,
+              false,
+              ['league'],
+            )
+          : res.state.season.allPlayerStats;
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          allPlayerStats: nextStats,
+          seasonTurnoverCount: (res.state.season.seasonTurnoverCount ?? 0) + 1,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            winterMegaOffer: nextMega,
+            soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
+            lastActionMessage: `현금 매각 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_DECIDE_MEGA_OFFER': {
+      if (!state.season || !state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      const mega = tm.winterMegaOffer;
+      if (!mega || mega.status !== 'pending') return state;
+
+      if (action.payload.decision === 'rejected') {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              winterMegaOffer: { ...mega, status: 'rejected' },
+              lastActionMessage: `${mega.buyingClub.name}의 ${mega.player.name} 거액 오퍼(€${mega.offerCashM}M)를 거절했습니다.`,
+            },
+          },
+        };
+      }
+
+      const res = executeUserSellToAiClub(state, {
+        playerId: mega.player.id,
+        buyingClub: mega.buyingClub,
+        buyingLeagueId: mega.buyingLeagueId,
+        cashM: mega.offerCashM,
+      });
+      if (!res.soldPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '거액 오퍼를 수락할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const sold = res.soldPlayer;
+      const nextStats =
+        mega.buyingLeagueId === res.state.season.leagueId
+          ? retagPlayerStatsOnTransfer(
+              res.state.season.allPlayerStats,
+              sold,
+              mega.buyingClub.id,
+              mega.buyingClub.name,
+              false,
+              ['league'],
+            )
+          : res.state.season.allPlayerStats;
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          allPlayerStats: nextStats,
+          seasonTurnoverCount: (res.state.season.seasonTurnoverCount ?? 0) + 1,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            winterMegaOffer: { ...mega, status: 'accepted' },
+            soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
+            lastActionMessage: `거액 오퍼 수락! ${sold.name} → ${mega.buyingClub.name} (+€${mega.offerCashM}M, +${mega.premiumPct}% 프리미엄)`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_RELEASE_PLAYER': {
+      if (!state.season) return state;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        return handleOffseasonReleaseToFa(state, action.payload.playerId);
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+
+      const res = executeUserReleaseToFa(state, action.payload.playerId);
+      if (!res.releasedPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '방출할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const rel = res.releasedPlayer;
+      const nextMega =
+        tm.winterMegaOffer && tm.winterMegaOffer.player.id === rel.id
+          ? { ...tm.winterMegaOffer, status: 'rejected' as const }
+          : tm.winterMegaOffer;
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          seasonTurnoverCount: (res.state.season.seasonTurnoverCount ?? 0) + 1,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            winterMegaOffer: nextMega,
+            lastActionMessage: `${rel.name} 선수를 방출했습니다. 자유계약(FA) 풀에 즉시 등록되었습니다.`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_SIGN_FREE_AGENT': {
+      if (!state.season) return state;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        return handleOffseasonSignFreeAgent(state, action.payload);
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+
+      const { playerId, feeM, emergencyFree } = action.payload;
+      if (!emergencyFree && tm.attemptsRemaining <= 0) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `겨울 영입 한도(${tm.maxAttempts}건)를 모두 사용했습니다.`,
+            },
+          },
+        };
+      }
+
+      const res = executeUserSignFromFreeAgentPool(state, {
+        playerId,
+        feeM,
+        emergencyFree,
+      });
+      if (!res.signedPlayer || !res.state.season) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: res.error ?? '자유계약 영입을 완료할 수 없습니다.',
+            },
+          },
+        };
+      }
+
+      const signed = res.signedPlayer;
+      const nextStats = retagPlayerStatsOnTransfer(
+        res.state.season.allPlayerStats,
+        signed,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['league'],
+      );
+      const nextCupStats = retagPlayerStatsOnTransfer(
+        res.state.season.cupPlayerStats,
+        signed,
+        USER_CLUB_ID,
+        state.userClub.name,
+        true,
+        ['cup'],
+      );
+
+      return {
+        ...res.state,
+        season: {
+          ...res.state.season,
+          allPlayerStats: nextStats,
+          cupPlayerStats: nextCupStats,
+          transferMarket: {
+            ...res.state.season.transferMarket,
+            attemptsRemaining: emergencyFree
+              ? tm.attemptsRemaining
+              : Math.max(0, tm.attemptsRemaining - 1),
+            signedPlayerIds: [...tm.signedPlayerIds, signed.id],
+            lastActionMessage: emergencyFree
+              ? `긴급 자유계약(€0) 영입 완료: ${signed.name} (${signed.position} · OVR ${signed.ovr})`
+              : `자유계약(FA) 영입 완료: ${signed.name} (${signed.position} · OVR ${signed.ovr})`,
+          },
+        },
+      };
+    }
+
+    case 'CASH_RESOLVE_HIJACK': {
+      if (!state.season || !state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      const hijack = tm.pendingHijack;
+      if (!hijack) return state;
+
+      if (action.payload.decision === 'match') {
+        const totalFeeM = hijack.originalCashOfferM + hijack.matchCashRequiredM;
+        const availableCash = state.season.budgetState?.transferCashM ?? 0;
+        if (availableCash < totalFeeM) {
+          return {
+            ...state,
+            season: {
+              ...state.season,
+              transferMarket: {
+                ...tm,
+                lastActionMessage: `추가 지불 자금이 부족합니다. (필요 €${totalFeeM}M / 보유 €${availableCash}M)`,
+              },
+            },
+          };
+        }
+        const sellingClub: Club =
+          state.season.clubs.find((c) => c.id === hijack.sellingClubId || c.name === hijack.sellingClubName) ??
+          Object.values(state.season.otherLeagues ?? {})
+            .flatMap((bg) => bg?.clubs ?? [])
+            .find((c) => c.id === hijack.sellingClubId || c.name === hijack.sellingClubName) ??
+          hijack.hijackingClub;
+        const sellingLeagueId: LeagueId =
+          hijack.sellingLeagueId === 'LEGEND'
+            ? state.season.leagueId
+            : hijack.sellingLeagueId;
+
+        const res = executeUserAcquireFromAiClub(state, {
+          targetPlayer: hijack.targetPlayer,
+          sellingClub,
+          sellingLeagueId,
+          feeM: totalFeeM,
+          isLoan: false,
+          initialMoralePenalty: hijack.initialMoralePenalty,
+        });
+        if (!res.acquiredPlayer || !res.state.season) {
+          return {
+            ...state,
+            season: {
+              ...state.season,
+              transferMarket: {
+                ...tm,
+                pendingHijack: null,
+                lastActionMessage: res.error ?? '하이재킹 맞불 영입을 완료할 수 없습니다.',
+              },
+            },
+          };
+        }
+        const acquired = res.acquiredPlayer;
+        const nextBargains = (tm.winterBargainPool ?? []).map((b) =>
+          b.id === hijack.bargainId || b.player.id === acquired.id
+            ? { ...b, status: 'signed' as const }
+            : b,
+        );
+        const nextAdapt = {
+          ...res.state.season.playerAdaptationMatches,
+          [acquired.id]: REGULAR_TRANSFER_ADAPTATION_MATCHES,
+        };
+        const nextStats = retagPlayerStatsOnTransfer(
+          res.state.season.allPlayerStats,
+          acquired,
+          USER_CLUB_ID,
+          state.userClub.name,
+          true,
+          ['league'],
+        );
+        const nextCupStats = retagPlayerStatsOnTransfer(
+          res.state.season.cupPlayerStats,
+          acquired,
+          USER_CLUB_ID,
+          state.userClub.name,
+          true,
+          ['cup'],
+        );
+        return {
+          ...res.state,
+          season: {
+            ...res.state.season,
+            allPlayerStats: nextStats,
+            cupPlayerStats: nextCupStats,
+            playerAdaptationMatches: nextAdapt,
+            transferMarket: {
+              ...res.state.season.transferMarket,
+              pendingHijack: null,
+              attemptsRemaining: Math.max(0, tm.attemptsRemaining - 1),
+              signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
+              winterBargainPool: nextBargains,
+              lastActionMessage: `하이재킹 승리! €${hijack.matchCashRequiredM}M 추가 지불로 ${acquired.name} 영입 확정 (총 €${totalFeeM}M)`,
+            },
+          },
+        };
+      }
+
+      // Fold: rival club signs the target player (with 16-man trim to FA & selling club refill — 0 duplicates!)
+      const nextSeasonWithRival = addPlayerToAiClubRoster({
+        season: state.season,
+        targetClub: hijack.hijackingClub,
+        targetLeagueId: hijack.hijackingLeagueId,
+        player: hijack.targetPlayer,
+      });
+      const nextBargains = (tm.winterBargainPool ?? []).filter(
+        (b) => b.player.id !== hijack.targetPlayer.id,
+      );
+      const nextLoansPool = (tm.winterLoanPool ?? []).filter(
+        (l) => l.player.id !== hijack.targetPlayer.id,
+      );
+      return dedupeRosterPools({
+        ...state,
+        season: {
+          ...nextSeasonWithRival,
+          transferMarket: {
+            ...nextSeasonWithRival.transferMarket,
+            pendingHijack: null,
+            winterBargainPool: nextBargains,
+            winterLoanPool: nextLoansPool,
+            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${hijack.hijackingClub.name}(으)로 이적했습니다.`,
+          },
+        },
+      });
+    }
+
     case 'TRANSFER_CLOSE_WINDOW': {
       if (!state.season || !state.season.transferMarket.isOpen) return state;
       const tm = state.season.transferMarket;
+      if (tm.pendingHijack) return state;
+
+      // Strict Closing Gate: exact 16 players + GK>=1 (16..18 + GK>=1 in Story Mode)
+      const closeGate = validateMarketCloseGate(
+        state.starters,
+        state.bench,
+        Boolean(state.storyMode),
+      );
+      if (!closeGate.canClose) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: closeGate.reason,
+            },
+          },
+        };
+      }
+
+      const normalizedSquad = normalizeSquadTo16(
+        state.starters,
+        state.bench,
+        Boolean(state.storyMode),
+      );
       const nextCompleted = Array.from(
         new Set([...tm.completedWindows, tm.windowIndex]),
       );
 
-      // If closing the UCL Special Window, advance UCL stage into R16 (Story Mode) or Swiss League Phase!
+      // Legacy safety: if somehow in special_transfer, advance cleanly
       const nextUcl =
         tm.isUclSpecial && state.season.ucl?.stage === 'special_transfer'
           ? {
@@ -7550,7 +8343,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (!tm.isUclSpecial && !state.storyMode) {
         const userOwnedIds = new Set<string>(
-          [...state.starters, ...state.bench]
+          [...normalizedSquad.starters, ...normalizedSquad.bench]
             .filter((p): p is Player => p !== null)
             .map((p) => p.id),
         );
@@ -7611,15 +8404,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         : deduplicateSeasonWorldRosters({
             season: closedSeasonBase,
             userOwnedIds: new Set(
-              [...state.starters, ...state.bench]
+              [...normalizedSquad.starters, ...normalizedSquad.bench]
                 .filter((p): p is Player => p !== null)
                 .map((p) => p.id),
             ),
             retiredPlayerIds: state.dynasty?.retiredPlayerIds ?? [],
           });
 
-      return {
+      const closedState: GameState = {
         ...state,
+        starters: normalizedSquad.starters,
+        bench: normalizedSquad.bench,
         ...(nextDynasty !== state.dynasty ? { dynasty: nextDynasty } : {}),
         ...(state.storyMode
           ? {
@@ -7631,6 +8426,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : {}),
         season: finalClosedSeason,
       };
+      return dedupeRosterPools(
+        state.storyMode ? closedState : normalizeAllBig5ClubsTo16(closedState),
+      );
     }
 
     case 'HIRE_STAFF_COACH': {
@@ -7792,7 +8590,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.departedPlayerIds,
       );
 
-      // Story Mode: jump directly to authentic 16-team UCL Round of 16 with 1 pre-UCL era transfer window
+      // Story Mode: jump directly to authentic 16-team UCL Round of 16 (no UCL special transfer market)
       if (state.storyMode) {
         const prep = state.storyMode.uclR16Prepared;
         if (!state.storyMode.hasUcl || !prep) return state;
@@ -7803,7 +8601,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             mergedAiRosters[c.id] = state.season.aiRosters[c.id];
           }
         }
-        const openPreUclWindow = true;
         const { ucl, uclPlayerStats } = createStoryUclR16State({
           seasonLabel: prep.seasonLabel,
           userClub: userClubEntry,
@@ -7814,7 +8611,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           originLabels: prep.originLabels,
           excludeIds,
           ownedIds,
-          startWithSpecialTransfer: openPreUclWindow,
+          startWithSpecialTransfer: false,
         });
         const closedTransfer = createClosedTransferState(
           state.season.transferMarket.completedWindows,
@@ -9512,9 +10309,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         aiRosters,
       });
 
-      // Story Mode: unified 3 league transfer windows matching Single Player ([9,17,25] for 34R Bundesliga / [10,19,28] for 38R leagues)
-      const transferWindows: [number, number, number] =
-        totalRounds <= 34 ? [9, 17, 25] : [10, 19, 28];
+      // Phase 1: Single winter transfer window ([17] for 34R Bundesliga / [19] for 38R leagues)
+      const transferWindows = getSingleWinterTransferWindows(totalRounds);
 
       const season: SeasonState = {
         runId: `story_${meta.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -9547,6 +10343,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         seasonScore: null,
         legacyArchived: false,
         departedPlayerIds: [],
+        freeAgentPool: [],
+        releasedToFaIds: [],
+        loanedIn: [],
+        academyYouth: [],
         playerConditions: {},
         managerEvents: createDefaultManagerEventsState(),
         pendingInjuryAlerts: [],
@@ -9702,9 +10502,9 @@ function attachPostMatchModalNotices(
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   let next = coreGameReducer(state, action);
-  // v11.5.0: world-wide "one player id = one club" invariant after any roster-changing action
-  if (!next.storyMode && didWorldRostersChange(state, next)) {
-    next = enforceGlobalPlayerUniqueness(next);
+  // Phase 1 Global Roster Integrity: cross-pool uniqueness across userSquad, 95 clubs, FA pool, academy, loans
+  if (didWorldRostersChange(state, next)) {
+    next = dedupeRosterPools(next);
   }
   if (next.season?.awakenedPlayers) {
     const syncedStarters = applyAwakenedPlayersToSlots(
@@ -10552,22 +11352,53 @@ export function loadSavedStoryGameState(): GameState | null {
         aiRosters: nextPrepAi,
       };
     }
-    // Migrate v10.0.1/v10.1.0 single-window schedule [99,17|19,99] to unified 3-window schedule [9,17,25] / [10,19,28]
-    const standardWindows: [number, number, number] =
-      parsed.season.totalRounds <= 34 ? [9, 17, 25] : [10, 19, 28];
-    if (
-      !parsed.season.transferWindows ||
-      parsed.season.transferWindows[0] === 99 ||
-      parsed.season.transferWindows[2] === 99
-    ) {
-      parsed.season.transferWindows = standardWindows;
+    // Phase 1 migration: single winter transfer window ([17] / [19]) and backfill FA/loan pools
+    const winterWindows = getSingleWinterTransferWindows(parsed.season.totalRounds);
+    const hadOldThreeWindows =
+      !Array.isArray(parsed.season.transferWindows) ||
+      parsed.season.transferWindows.length !== 1 ||
+      parsed.season.transferWindows[0] !== winterWindows[0];
+    if (hadOldThreeWindows) {
+      const oldCompleted = parsed.season.transferMarket?.completedWindows ?? [];
+      const winterDone =
+        oldCompleted.includes(2) ||
+        (parsed.season.currentRound > winterWindows[0] && !parsed.season.transferMarket?.isOpen);
+      parsed.season.transferWindows = winterWindows;
+      if (parsed.season.transferMarket) {
+        parsed.season.transferMarket.completedWindows = winterDone ? [1] : [];
+      }
+    }
+    if (!Array.isArray(parsed.season.freeAgentPool)) {
+      parsed.season.freeAgentPool = [];
+    }
+    if (!Array.isArray(parsed.season.releasedToFaIds)) {
+      parsed.season.releasedToFaIds = [];
+    }
+    if (!Array.isArray(parsed.season.loanedIn)) {
+      parsed.season.loanedIn = [];
+    }
+    if (!Array.isArray(parsed.season.academyYouth)) {
+      parsed.season.academyYouth = [];
+    }
+    if (parsed.season.ucl?.stage === 'special_transfer') {
+      parsed.season.ucl = {
+        ...parsed.season.ucl,
+        stage: parsed.season.ucl.isDirectR16 ? 'r16' : 'league_phase',
+      };
+      if (parsed.season.transferMarket?.isUclSpecial) {
+        parsed.season.transferMarket = createClosedTransferState(
+          parsed.season.transferMarket.completedWindows,
+          parsed.season.transferMarket.history,
+          parsed.season.transferMarket.tradeHistory ?? [],
+        );
+      }
     }
     const latestMeta = getStoryScenarioMeta(parsed.storyMode.scenarioId);
     parsed.storyMode.transferRule = latestMeta.transferRule;
     parsed.storyMode.transferRuleLabel = latestMeta.transferRuleLabel;
     parsed.storyMode.transferRuleReason = latestMeta.transferRuleReason;
     parsed.storyMode.winterMaxSignings = undefined;
-    parsed.storyMode.allowUclTransferWindow = parsed.storyMode.hasUcl;
+    parsed.storyMode.allowUclTransferWindow = false;
     if (
       parsed.storyMode.missionTargets &&
       Object.keys(parsed.storyMode.missionTargets).length === 0
@@ -10930,6 +11761,8 @@ export function loadSavedGameState(): GameState {
           const initOther = createOtherLeaguesState(
             parsed.season.leagueId,
             savedExcludeIds,
+            Math.random,
+            16,
           );
           parsed.season.otherLeagues = advanceOtherLeaguesToProgress(
             initOther,
@@ -11062,16 +11895,86 @@ export function loadSavedGameState(): GameState {
         parsed.season.uclPlayerStats = normalizeLegacyPlayerStatsMap(
           parsed.season.uclPlayerStats,
         );
-        // Self-heal any duplicate players across Big-5 leagues & UCL rosters from earlier saves
+        // Phase 1 backward-compatible migration for legacy saves missing cash-transfer & integrity fields
+        const winterWindows = getSingleWinterTransferWindows(parsed.season.totalRounds);
+        if (
+          !Array.isArray(parsed.season.transferWindows) ||
+          parsed.season.transferWindows.length !== 1 ||
+          parsed.season.transferWindows[0] !== winterWindows[0]
+        ) {
+          const oldCompleted = parsed.season.transferMarket?.completedWindows ?? [];
+          const winterDone =
+            oldCompleted.includes(2) ||
+            (parsed.season.currentRound > winterWindows[0] &&
+              !parsed.season.transferMarket?.isOpen);
+          parsed.season.transferWindows = winterWindows;
+          if (parsed.season.transferMarket) {
+            parsed.season.transferMarket.completedWindows = winterDone ? [1] : [];
+          }
+        }
+        if (!Array.isArray(parsed.season.freeAgentPool)) {
+          parsed.season.freeAgentPool = [];
+        }
+        if (!Array.isArray(parsed.season.releasedToFaIds)) {
+          parsed.season.releasedToFaIds = [];
+        }
+        if (!Array.isArray(parsed.season.loanedIn)) {
+          parsed.season.loanedIn = [];
+        }
+        if (!Array.isArray(parsed.season.academyYouth)) {
+          parsed.season.academyYouth = [];
+        }
+        if (typeof parsed.season.draftBudgetCarryover !== 'number') {
+          parsed.season.draftBudgetCarryover =
+            parsed.season.budgetState?.draftBudgetCarryover ?? 0;
+        }
+        if (parsed.season.transferMarket) {
+          if (!Array.isArray(parsed.season.transferMarket.winterBargainPool)) {
+            parsed.season.transferMarket.winterBargainPool = [];
+          }
+          if (!Array.isArray(parsed.season.transferMarket.winterLoanPool)) {
+            parsed.season.transferMarket.winterLoanPool = [];
+          }
+          if (!Array.isArray(parsed.season.transferMarket.winterScoutTargets)) {
+            parsed.season.transferMarket.winterScoutTargets = [];
+          }
+          if (parsed.season.transferMarket.winterMegaOffer === undefined) {
+            parsed.season.transferMarket.winterMegaOffer = null;
+          }
+          if (typeof parsed.season.transferMarket.winterLoansSignedCount !== 'number') {
+            parsed.season.transferMarket.winterLoansSignedCount = 0;
+          }
+          if (!Array.isArray(parsed.season.transferMarket.soldPlayerIds)) {
+            parsed.season.transferMarket.soldPlayerIds = [];
+          }
+        }
+        if (parsed.season.ucl?.stage === 'special_transfer') {
+          parsed.season.ucl = {
+            ...parsed.season.ucl,
+            stage: parsed.season.ucl.isDirectR16 ? 'r16' : 'league_phase',
+          };
+          if (parsed.season.transferMarket?.isUclSpecial) {
+            parsed.season.transferMarket = createClosedTransferState(
+              parsed.season.transferMarket.completedWindows,
+              parsed.season.transferMarket.history,
+              parsed.season.transferMarket.tradeHistory ?? [],
+            );
+          }
+        }
+        // Self-heal any duplicate players across Big-5 leagues, UCL rosters, FA pool, academy & loans
         if (parsed.storyMode) {
           parsed.season = deduplicateSeasonWorldRosters({
             season: parsed.season,
             userOwnedIds: seenSquadIds,
             retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
           });
+          const healedStory = dedupeRosterPools(parsed);
+          parsed.starters = healedStory.starters;
+          parsed.bench = healedStory.bench;
+          if (healedStory.season) parsed.season = healedStory.season;
         } else {
-          // v11.5.0: canonical world-uniqueness self-heal (user > grown/transferred copy > catalog copy)
-          const healedWorld = enforceGlobalPlayerUniqueness(parsed, {
+          // Canonical cross-pool uniqueness self-heal (user > clubs > FA > academy)
+          const healedWorld = dedupeRosterPools(parsed, {
             forceUclLeagueSync: true,
           });
           parsed.starters = healedWorld.starters;
@@ -11327,6 +12230,36 @@ interface GameContextValue {
   offseasonEmergencyFill: () => void;
   startNextDynastySeason: () => void;
   transferResolveHijack: (matchBid: boolean) => void;
+  cashBuyPlayer: (payload: {
+    targetPlayer: Player;
+    sellingClub: Club;
+    sellingLeagueId: LeagueId;
+    feeM: number;
+    bargainId?: string;
+    initialMoralePenalty?: -1 | -2;
+    skipHijackCheck?: boolean;
+  }) => void;
+  cashLoanPlayer: (payload: {
+    loanId?: string;
+    targetPlayer: Player;
+    originClub: Club;
+    originLeagueId: LeagueId;
+    loanFeeM: number;
+  }) => void;
+  cashSellPlayer: (payload: {
+    playerId: string;
+    buyingClub: Club;
+    buyingLeagueId: LeagueId;
+    cashM: number;
+  }) => void;
+  cashDecideMegaOffer: (decision: 'accepted' | 'rejected') => void;
+  cashReleasePlayer: (playerId: string) => void;
+  cashSignFreeAgent: (payload: {
+    playerId?: string;
+    feeM?: number;
+    emergencyFree?: boolean;
+  }) => void;
+  cashResolveHijack: (decision: 'match' | 'fold') => void;
   markNewsRead: () => void;
   removeDynastyArchiveEntry: (dynastyRunId: string) => void;
   submitDynastyEntryToGlobal: (
@@ -12445,6 +13378,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       transferResolveHijack: (matchBid) =>
         dispatch({ type: 'TRANSFER_RESOLVE_HIJACK', payload: { matchBid } }),
+      cashBuyPlayer: (payload) =>
+        dispatch({ type: 'CASH_BUY_PLAYER', payload }),
+      cashLoanPlayer: (payload) =>
+        dispatch({ type: 'CASH_LOAN_PLAYER', payload }),
+      cashSellPlayer: (payload) =>
+        dispatch({ type: 'CASH_SELL_PLAYER', payload }),
+      cashDecideMegaOffer: (decision) =>
+        dispatch({ type: 'CASH_DECIDE_MEGA_OFFER', payload: { decision } }),
+      cashReleasePlayer: (playerId) =>
+        dispatch({ type: 'CASH_RELEASE_PLAYER', payload: { playerId } }),
+      cashSignFreeAgent: (payload) =>
+        dispatch({ type: 'CASH_SIGN_FREE_AGENT', payload }),
+      cashResolveHijack: (decision) =>
+        dispatch({ type: 'CASH_RESOLVE_HIJACK', payload: { decision } }),
       markNewsRead: () => dispatch({ type: 'MARK_NEWS_READ' }),
       removeDynastyArchiveEntry,
       submitDynastyEntryToGlobal,

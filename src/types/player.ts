@@ -255,6 +255,12 @@ export interface Player {
    * dropped there (grown stats stay) and this lock keeps the once-per-lifetime awakening rule if he returns.
    */
   awakeningSpent?: boolean;
+  /** Phase 1 cash transfer: true while player is on a 6-month short-term winter loan at user's club */
+  isLoanedIn?: boolean;
+  loanOriginClubId?: string;
+  loanOriginClubName?: string;
+  loanOriginLeagueId?: Exclude<PlayerLeagueId, 'LEGEND'>;
+  loanFeeM?: number;
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.1 ~ v11.8.5';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.2 ~ v12.0.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1185' | 'v1184' | 'v1183' | 'v1182' | 'v1181';
+type WhatsNewTabId = 'v1200' | 'v1185' | 'v1184' | 'v1183' | 'v1182';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
-  { id: 'v1185', label: '슬라이드 · 스와이프 · UCL 이적', badge: '11.8.5' },
+  { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
+  { id: 'v1185', label: '슬라이드 · 스와이프 · UX', badge: '11.8.5' },
   { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
   { id: 'v1183', label: '각성 · 훈련장 마감', badge: '11.8.3' },
   { id: 'v1182', label: '팝업 겹침 근본 수정', badge: '11.8.2' },
-  { id: 'v1181', label: '네이비 색감 복원', badge: '11.8.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1185');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1200');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,11 +211,72 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1200' && (
+            <UpdateSheet
+              version="v12.0.0"
+              isLatest
+              headline="대형 개편 1단계 — 현금 중심 이적시장 · 드래프트 잔액 이월 · 겨울 1회 집중(95구단) · 전역 선수 무결성"
+              sections={[
+                {
+                  title: '현금 영입·매각 분리 & 14~18인 유동 게이트',
+                  body: (
+                    <>
+                      <p>
+                        • 1:1 트레이드를 폐지하고 <strong className="text-slate-100">현금 영입(Buy)과 현금 매각(Sell)</strong>을 완전 분리했습니다(겨울·오프시즌 여름 공통).
+                      </p>
+                      <p>
+                        • 시장 중 <strong className="text-slate-100">14~18명 유동</strong>을 허용하며, 15명 이하 예산 부족 시 <strong className="text-emerald-300">€0 긴급 자유계약(FA) 영입</strong>이 자동 활성화됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '드래프트 잔액 100% 이월 · 겨울 1회 집중',
+                  body: (
+                    <>
+                      <p>
+                        • 드래프트 규칙·예산은 그대로 유지되며, 잔여 예산은 <strong className="text-emerald-300">개막 지원금 €20M + 100% 이월</strong>로 합산됩니다.
+                      </p>
+                      <p>
+                        • 시즌 중 시장을 <strong className="text-slate-100">겨울 1회(19R/17R)</strong>로 통합하고 <strong className="text-sky-300">UCL 특별 시장을 삭제</strong>해 곧바로 본선에 진입합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '겨울 4대 특집 & 5대 리그 95구단 탐색',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-slate-100">탭 1 특집</strong>: 바겐세일(20~30% 할인), 6개월 단기 임대(최대 2명·임대 배지), 약점 포지션 스카우트 추천.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-100">탭 2~3</strong>: 5대 리그 95구단 전수 탐색(OVR 84+ 라이벌 하이재킹)과 빅클럽 깜짝 거액 오퍼(+25~40%)·즉시 매각·FA 방출.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전역 선수 중복 0% & 방출→FA 파이프라인',
+                  body: (
+                    <>
+                      <p>
+                        • 방출·재계약 결렬 선수는 삭제되지 않고 <strong className="text-slate-100">자유계약(FA) 풀</strong>에 등록되며, 5대 리그 전 구단이 16인 규격을 유지합니다.
+                      </p>
+                      <p>
+                        • 임대 선수는 오프시즌 자동 복귀하고 유일 GK는 보호되며, 구버전 세이브와 100% 호환됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1185' && (
             <UpdateSheet
               version="v11.8.5"
-              isLatest
-              headline="모바일 슬라이드 · 탭 스와이프 · 화살표 키 · 애니메이션 다이어트 · UCL 특별 이적시장 수동 진입"
+              headline="모바일 슬라이드 · 탭 스와이프 · 화살표 키 · 애니메이션 다이어트 · UX 고도화"
               sections={[
                 {
                   title: '포메이션 · 감독 특성 모바일 슬라이드',
@@ -410,54 +471,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 팝업 안에서 선수 상세·경기 상세 기록·도움말을 여는 자식 모달은 기존처럼 부모 위에서 정상 동작하며, 멀티리그 오버레이 큐도 같은 순서로 통일했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1181' && (
-            <UpdateSheet
-              version="v11.8.1"
-              headline="색감 복원 — 다크 네이비 톤과 또렷한 포인트 컬러, 새 구조는 그대로"
-              sections={[
-                {
-                  title: '다크 네이비 배경 복원',
-                  body: (
-                    <>
-                      <p>
-                        • 무채색 차콜이던 배경·패널·테두리를 이전의 <strong className="text-slate-100">깊은 다크 네이비 톤</strong>으로 되돌렸습니다.
-                      </p>
-                      <p>
-                        • 텍스트와 보조 요소도 네이비와 어울리는 쿨 슬레이트 톤으로 맞췄습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '포인트 컬러 되살리기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">에메랄드 그린</strong> · <strong className="text-sky-300">스카이 블루</strong> · <strong className="text-amber-300">골드</strong> 포인트를 다시 또렷하게 살렸습니다.
-                      </p>
-                      <p>
-                        • 순위표 존 색, 상태·분류 배지, 챔피언스리그 딥 네이비, 뉴스·커뮤 탭, 트로피함 버튼 색을 복원했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '새 구조는 그대로',
-                  body: (
-                    <>
-                      <p>
-                        • 플랫 상단 바, 정돈된 제목, 화면당 <strong className="text-slate-100">메인 버튼 하나</strong>, 통일된 팝업 프레임과 모션, 모바일 레이아웃은 변경 없이 유지합니다.
-                      </p>
-                      <p>
-                        • 과한 네온 글로우나 알약 배지는 되살리지 않았습니다. <strong className="text-slate-100">게임 규칙·밸런스는 변경 없음.</strong>
                       </p>
                     </>
                   ),

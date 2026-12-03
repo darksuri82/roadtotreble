@@ -485,23 +485,16 @@ describe('v3.2 / v3.3 NBA-Style Trade System, 16-Player AI Squad (11 Starters + 
         }
       }
 
-      expect(windowsHandled).toBe(3);
+      expect(windowsHandled).toBe(1);
       expect(st.phase).toBe('season_end');
       expect(st.season?.currentRound).toBe(st.season?.totalRounds);
       expect(st.season?.awards).not.toBeNull();
 
-      // If user finished Top 4, also verify UCL Special Transfer open -> trade -> close -> League Phase -> completion
+      // If user finished Top 4, verify direct UCL League Phase entry -> completion (no special_transfer)
       const userStandingIdx = st.season!.standings.findIndex((r) => r.isUser);
       if (userStandingIdx >= 0 && userStandingIdx < 4) {
         st = gameReducer(st, { type: 'ENTER_UCL_MODE' });
         expect(st.phase).toBe('ucl');
-        expect(st.season?.transferMarket.isOpen).toBe(false);
-        expect(st.season?.ucl?.stage).toBe('special_transfer');
-
-        st = gameReducer(st, { type: 'OPEN_UCL_SPECIAL_TRANSFER' });
-        expect(st.season?.transferMarket.isOpen).toBe(true);
-        st = gameReducer(st, { type: 'TRANSFER_SPIN_CLUBS' });
-        st = gameReducer(st, { type: 'TRANSFER_CLOSE_WINDOW' });
         expect(st.season?.transferMarket.isOpen).toBe(false);
         expect(st.season?.ucl?.stage).toBe('league_phase');
 

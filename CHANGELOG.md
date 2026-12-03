@@ -5,6 +5,26 @@
 
 ---
 
+## v12.0.0 — 대형 개편 1단계: 현금 중심 이적시스템 · 드래프트 잔액 이월 · 겨울 1회 집중(4대 특집 · 95구단 탐색) · UCL 특별 시장 삭제 · 전역 선수 무결성
+
+> 싱글 커리어 · 3시즌 왕조 · 스토리 모드 전용 대형 개편 1단계입니다. 드래프트 규칙·예산(€850M)·선수 풀·UI와 멀티리그(`src/components/multiplayer/**`, `mpLeague*.ts`)는 100% 무변경으로 분리 보호했으며, 구버전 세이브 100% 하위 호환 마이그레이션을 지원합니다. 롤백 태그 `stable-before-cash-transfer-p1` 생성 및 원격 푸시 완료.
+
+- **1. 전역 선수 고유성 무결성 엔진 & 방출→FA 파이프라인 (`src/engine/rosterIntegrity.ts` 신설, `globalPlayerUniqueness.ts`, `dataLoader.ts`, `otherLeaguesEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - `assertGlobalRosterIntegrity` · `dedupeRosterPools`: `userSquad` · 5대 리그 95개 구단(`allLeagueClubs`) · `freeAgentPool` · `academyYouth` · `loanOriginRecords` 5대 풀의 전역 ID 고유성(중복 0건) 및 타 구단 16인 규격을 모든 거래·임대·방출·임대복귀 직후 원자적으로 보증.
+  - **방출(Release) → FA 풀 직행**: 스쿼드 방출 선수·오프시즌 재계약 결렬 선수·매각 시 매수 구단 잉여 최저 OVR 1명을 삭제하지 않고 즉시 `freeAgentPool`에 등록. 현금 영입/임대 시 원소속 구단은 미할당 실존 선수 풀에서 동포지션 대체자를 즉시 보충해 95개 전 구단 16인 유지(유일 GK 보호).
+  - **임대 복귀 무결성**: 오프시즌 진입 최우선 단계에서 `isLoanedIn === true` 선수를 원소속 구단으로 복귀(`returnAllLoanedPlayersToOriginClubs`)하고 잉여 1명은 `freeAgentPool`로 정리.
+- **2. 드래프트 잔액 100% 이월 & 자금/시장 일정 개편 (`budgetEngine.ts`, `transferEngine.ts`, `uclEngine.ts`, `GameContext.tsx`, `UclDashboard.tsx`, `LeagueSelect.tsx`, `SeasonDashboard.tsx`)**:
+  - 시즌 1 개막 이적 예산 = `기본 개막 지원금 €20M + 드래프트 잔여 예산 100% 이월`(`draftBudgetCarryover` 별도 저장, `SeasonDashboard` 툴팁 표시). 전반기 리그·컵 경기 수익(`computeInSeasonMatchCashBonusM`)으로 평균 `+€25M~€45M` 축적.
+  - 시즌 중 3회(10·19·28R)를 **반환점 겨울 1회(20팀 19R / 18팀 17R, 수석 코치 3택1 동시)**로 통합 축소.
+  - **UCL 특별 이적시장(`special_transfer`) 완전 삭제**: `ENTER_UCL_MODE` 시 36팀 리그 페이즈(스토리 모드는 16강 토너먼트)로 즉시 직행(구버전 세이브의 `special_transfer` 상태도 로드 시 안전 자동 승격).
+  - **FFP 제재 단순화**: 1단계 = 겨울 영입(현금+임대) 최대 2건 / 2단계 = 겨울 현금 영입 전면 금지(저가 6개월 단기 임대 1건만 허용).
+- **3. 현금 영입/매각 분리 · 14~18인 유동 게이트 · 겨울 4대 특집 & 3탭 95구단 탐색 UI (`cashTransferEngine.ts` 신설, `TransferMarketModal.tsx`, `PlayerCard.tsx`, `PitchBoard.tsx`, `FfpOpeningNoticeModal.tsx`)**:
+  - 1:1 트레이드 폐지 → 겨울·여름 모두 **현금 영입(Buy) · 현금 매각(Sell) 완전 분리**, 시장 중 `14~18명` 유동 허용, 마감 시 `16명 + GK 1명+`(스토리 16~18명) 게이트 검증 + `15명 이하 & 예산 부족` 시 **€0 긴급 자유계약(FA) 영입** 자동 활성화.
+  - **3탭 UI 재설계**: ① 마켓 특집 & 스카우트 추천(20~30% 할인 바겐세일 2~3명 · 6개월 단기 임대 OVR 82~86 최대 2명 + `임대` 배지 · 약점 포지션 스카우트 추천), ② 5대 리그 95구단 탐색(리그/구단/포지션/OVR/예산/이름 검색 · 겨울 +15~25% 프리미엄 · OVR 84+ 25~30% 라이벌 하이재킹 +€6~12M 심리전), ③ 내 선수 매각 & 빅클럽 거액 오퍼(+25~40% 1건 · 즉시 현금 매각 오퍼 1~2곳 · FA 방출).
+- **4. 회귀 테스트 & 문서 동기화**: 신규 무결성 테스트 `src/__tests__/cashTransferIntegrity.test.ts`(5 cases) 추가 및 기존 9개 레거시 테스트 최신화, `patchNotes.ts`(`v12.0.0`), `WhatsNewModal.tsx`(최신 5개 롤링 `v11.8.2 ~ v12.0.0`), `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`, `PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v11.8.5 — 모바일·PC 전역 UX/레이아웃 편의성 고도화 (슬라이드 페이지네이션 · 탭 스와이프 · PC 화살표 키 · 팝업 애니메이션 다이어트 · UCL 특별 이적시장 수동 진입)
 
 > UX·레이아웃·모션 및 UCL 진입 이적시장 흐름 정비 패치입니다. `src/engine/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외)는 1줄도 수정하지 않았으며, `GameContext.tsx`는 UCL 특별 이적시장 수동 진입/스킵 제어(`OPEN_UCL_SPECIAL_TRANSFER`, `SKIP_UCL_SPECIAL_TRANSFER`)만 최소 수정했습니다. 롤백 태그 `stable-before-ux-slide-anim-ucl` 생성 및 원격 푸시 완료.

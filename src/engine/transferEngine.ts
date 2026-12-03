@@ -82,9 +82,17 @@ export function createClosedTransferState(
   };
 }
 
+export function getSingleWinterTransferRound(totalRounds: number): number {
+  return totalRounds <= 34 ? 17 : 19;
+}
+
+export function getSingleWinterTransferWindows(totalRounds: number): number[] {
+  return [getSingleWinterTransferRound(totalRounds)];
+}
+
 export function checkTransferWindowTrigger(
   currentRound: number,
-  transferWindows: [number, number, number],
+  transferWindows: readonly number[],
   completedWindows: number[],
 ): { windowIndex: number; triggerRound: number } | null {
   const idx = transferWindows.indexOf(currentRound);
@@ -96,7 +104,7 @@ export function checkTransferWindowTrigger(
 
 export function getNextTransferWindowRound(
   currentRound: number,
-  transferWindows: [number, number, number],
+  transferWindows: readonly number[],
   completedWindows: number[],
   totalRounds = 38,
 ): number | null {
@@ -127,6 +135,10 @@ export function createOpenTransferState(
     incomingOffers?: IncomingTradeOffer[];
     maxAttemptsOverride?: number;
     ffpEmbargoActive?: boolean;
+    winterBargainPool?: TransferMarketState['winterBargainPool'];
+    winterLoanPool?: TransferMarketState['winterLoanPool'];
+    winterScoutTargets?: TransferMarketState['winterScoutTargets'];
+    winterMegaOffer?: TransferMarketState['winterMegaOffer'];
   },
 ): TransferMarketState {
   const isUclSpecial = Boolean(options?.isUclSpecial);
@@ -155,6 +167,13 @@ export function createOpenTransferState(
     tradeHistory: prev.tradeHistory ?? [],
     completedWindows: prev.completedWindows,
     ffpEmbargoActive: Boolean(options?.ffpEmbargoActive),
+    winterBargainPool: options?.winterBargainPool ?? [],
+    winterLoanPool: options?.winterLoanPool ?? [],
+    winterScoutTargets: options?.winterScoutTargets ?? [],
+    winterMegaOffer: options?.winterMegaOffer ?? null,
+    winterLoansSignedCount: 0,
+    soldPlayerIds: [],
+    lastActionMessage: null,
   };
 }
 

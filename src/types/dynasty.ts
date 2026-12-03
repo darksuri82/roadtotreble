@@ -326,6 +326,11 @@ export interface PendingTransferHijack {
   buyoutTargetId?: string;
   /** When squad is 16/16 during Bosman/Buyout signing, player ID selected for release */
   releaseUserPlayerId?: string;
+  /** Phase 1 cash transfer hijack metadata */
+  sellingClubId?: string;
+  isCashOnlyWinter?: boolean;
+  bargainId?: string;
+  initialMoralePenalty?: -1 | -2;
   headline: string;
   detail: string;
 }
@@ -565,6 +570,10 @@ export interface DynastyCareerState {
   >;
   /** v11.4.0: Dynasty-wide used commercial/sponsor event template IDs */
   usedCommercialEventIds?: string[];
+  /** Phase 1: Persistent FA pool carried across Seasons 1..3 */
+  freeAgentPool?: Player[];
+  /** Phase 1: Persistent released-to-FA player IDs across Seasons 1..3 */
+  releasedToFaIds?: string[];
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';

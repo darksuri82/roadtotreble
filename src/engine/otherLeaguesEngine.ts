@@ -22,6 +22,7 @@ import {
 } from './cupEngine';
 import {
   buildAiClubRoster,
+  buildAiClubSquad16,
   LEAGUES,
   pickReplacementForAiClub,
 } from './dataLoader';
@@ -67,16 +68,29 @@ function buildBackgroundLeagueRosters(
   leagueId: LeagueId,
   clubs: Club[],
   excludeIds?: Set<string>,
+  squadSize: 11 | 16 = 11,
 ): Record<string, Player[]> {
   const aiRosters: Record<string, Player[]> = {};
+  const sharedBlocked = new Set<string>(excludeIds ?? []);
   for (const club of clubs) {
-    aiRosters[club.id] = buildAiClubRoster(club, leagueId, excludeIds);
+    if (squadSize === 16) {
+      const sq = buildAiClubSquad16({
+        club,
+        leagueId,
+        excludeIds: sharedBlocked,
+      });
+      const full16 = [...sq.starters, ...sq.bench];
+      for (const p of full16) sharedBlocked.add(p.id);
+      aiRosters[club.id] = full16;
+    } else {
+      aiRosters[club.id] = buildAiClubRoster(club, leagueId, excludeIds);
+    }
   }
   return aiRosters;
 }
 
 /**
- * Initializes season schedules, standings, real 11-player club rosters (from activePlayers.json),
+ * Initializes season schedules, standings, real club rosters (from activePlayers.json),
  * individual player stat maps, and 16-team Domestic Cup brackets for the 4 European Big-5 leagues
  * not chosen by the user.
  */
@@ -84,15 +98,27 @@ export function createOtherLeaguesState(
   userLeagueId: LeagueId,
   excludeIds?: Set<string>,
   rng: () => number = Math.random,
+  squadSize: 11 | 16 = 11,
 ): Partial<Record<LeagueId, OtherLeagueSeasonState>> {
   const map: Partial<Record<LeagueId, OtherLeagueSeasonState>> = {};
+  const sharedExclude = new Set<string>(excludeIds ?? []);
 
   for (const league of LEAGUES) {
     if (league.id === userLeagueId) continue;
     const clubs = league.clubs.map((c) => ({ ...c }));
     const fixtures = generateDoubleRoundRobin(clubs, rng);
     const standings = createInitialStandings(clubs);
-    const aiRosters = buildBackgroundLeagueRosters(league.id, clubs, excludeIds);
+    const aiRosters = buildBackgroundLeagueRosters(
+      league.id,
+      clubs,
+      sharedExclude,
+      squadSize,
+    );
+    if (squadSize === 16) {
+      for (const roster of Object.values(aiRosters)) {
+        for (const p of roster) sharedExclude.add(p.id);
+      }
+    }
     const cup = createDomesticCupState(
       league.id,
       clubs,

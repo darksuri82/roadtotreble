@@ -432,7 +432,7 @@ export function createUclTournamentState(params: {
   });
 
   const ucl: UclTournamentState = {
-    stage: userParticipated ? 'special_transfer' : 'league_phase',
+    stage: 'league_phase',
     teams,
     clubs,
     aiRosters,

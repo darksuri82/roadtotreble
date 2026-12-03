@@ -584,8 +584,8 @@ export function sanitizeAiClubRoster(params: {
 
   for (const { index, player } of removedAt) {
     baseExclude.add(player.id);
-    // Only backfill slots that belong to the starting XI (indices 0..10) so bench/extra duplicates simply drop cleanly
-    if (index >= 11) continue;
+    // Preserve 16-man roster size for standard Big-5 clubs (indices 0..15); strict Story era rosters only backfill starting XI
+    if (isStrictEra ? index >= 11 : index >= 16) continue;
 
     // In Story Mode era rosters (14~17 real players), promote an existing era bench player into the vacated starter slot first
     if (isStrictEra) {

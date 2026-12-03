@@ -432,15 +432,74 @@ export interface TransferAttemptResult {
   gmReaction?: string;
 }
 
+export interface LoanedPlayerRecord {
+  playerId: string;
+  playerName: string;
+  originClubId: string;
+  originClubName: string;
+  originLeagueId: LeagueId;
+  loanFeeM: number;
+  loanedRound: number;
+}
+
+export interface WinterBargainTarget {
+  id: string;
+  player: Player;
+  sellingClub: Club;
+  sellingLeagueId: LeagueId;
+  marketValueM: number;
+  discountPct: number; // 20..30
+  askingPriceM: number;
+  initialMoralePenalty: -1 | -2;
+  bargainReason: string;
+  status: 'available' | 'signed';
+}
+
+export interface WinterLoanTarget {
+  id: string;
+  player: Player;
+  originClub: Club;
+  originLeagueId: LeagueId;
+  marketValueM: number;
+  loanPct: number; // 12..15
+  loanFeeM: number; // 6..14
+  status: 'available' | 'signed';
+}
+
+export interface WinterMegaOffer {
+  id: string;
+  player: Player;
+  buyingClub: Club;
+  buyingLeagueId: LeagueId;
+  marketValueM: number;
+  premiumPct: number; // 25..40
+  offerCashM: number;
+  headline: string;
+  pitch: string;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
+export interface WinterSellOffer {
+  id: string;
+  playerId: string;
+  buyingClub: Club;
+  buyingLeagueId: LeagueId;
+  leagueLabel: string;
+  marketValueM: number;
+  offerCashM: number;
+  deltaPct: number;
+  pitch: string;
+}
+
 export interface TransferMarketState {
   isOpen: boolean;
-  windowIndex: number; // 1, 2, 3, or 4 (UCL Special)
+  windowIndex: number; // 1 (Winter window at 19R/17R)
   triggerRound: number;
-  attemptsRemaining: number; // starts at 3
-  maxAttempts: number; // 3
-  legendBonusActive: boolean; // Legacy field (transfer roulette Legend FA rate is now fixed at 2.5%)
+  attemptsRemaining: number; // Winter max acquisitions remaining (4 normal, 2 FFP T1, 1 loan-only FFP T2)
+  maxAttempts: number; // 4 (normal), 2 (FFP T1), 1 (FFP T2 loan-only)
+  legendBonusActive: boolean; // Legacy field
   isUclSpecial?: boolean;
-  championBonusActive?: boolean; // League champion entering UCL -> +5% signing / +3% trade prestige bonus
+  championBonusActive?: boolean;
   userRankAtOpen: number;
   hasSpunClubs: boolean;
   rolledClubs: TransferClubOffer[];
@@ -451,10 +510,24 @@ export interface TransferMarketState {
   history: TransferHistoryEntry[];
   tradeHistory?: TradeHistoryRecord[];
   completedWindows: number[];
-  /** FFP Tier 2 embargo active for the current regular transfer window (Window 1 & Window 3) */
+  /** FFP Tier 2 cash-buy embargo active for winter window (low-cost 6-month loan max 1 still allowed) */
   ffpEmbargoActive?: boolean;
-  /** v11.0.0: Pending AI big-club hijacking bid when user is about to sign OVR 84+ or shock bargain */
+  /** Pending rival big-club hijacking bid when user buys OVR 84+ in winter */
   pendingHijack?: import('./dynasty').PendingTransferHijack | null;
+  /** Phase 1 Winter Specials: 2~3 dissatisfied bargain stars (20~30% off, -1/-2 initial morale) */
+  winterBargainPool?: WinterBargainTarget[];
+  /** Phase 1 Winter Specials: OVR 82~86 6-month loan pool (12~15% fee, €6~14M, max 2 loans) */
+  winterLoanPool?: WinterLoanTarget[];
+  /** Phase 1 Winter Specials: Scout recommended targets for our weakest position(s) */
+  winterScoutTargets?: TransferTargetPlayer[];
+  /** Phase 1 Winter Specials: 1 surprise mega cash offer (+25~40%) for our top first-half starter */
+  winterMegaOffer?: WinterMegaOffer | null;
+  /** Number of 6-month loans completed in this winter window (max 2, FFP T2 max 1) */
+  winterLoansSignedCount?: number;
+  /** Player IDs sold during this open market (prevents duplicate sales) */
+  soldPlayerIds?: string[];
+  /** User-facing status message for last cash buy/sell/loan/release action */
+  lastActionMessage?: string | null;
 }
 
 // =============================================================================
@@ -470,10 +543,16 @@ export interface SeasonBudgetState {
   excessPct: number; // 0..100+
   ffpTier: FfpTier;
   transferCashM: number; // Remaining cash (€M) available for transfer negotiations
+  /** Phase 1: Base opening grant (€20M for Season 1) */
+  openingGrantM?: number;
+  /** Phase 1: Exact draft remaining budget (€M) carried over 100% into Season 1 */
+  draftBudgetCarryover?: number;
+  /** Phase 1: Accumulated in-season matchday / win / cup cash revenue (€M) */
+  inSeasonMatchRevenueM?: number;
   chemPenalty: number; // 0 (tier 0), -8 (tier 1), -14 (tier 2)
-  window1MaxAttempts?: number; // 3 (tier 0), 1 (tier 1), 0 (tier 2)
-  window2MaxAttempts: number; // 3 (tier 0), 1 (tier 1), 1 (tier 2)
-  window3MaxAttempts?: number; // 3 (tier 0), 1 (tier 1), 0 (tier 2)
+  window1MaxAttempts?: number; // legacy/mpLeague field
+  window2MaxAttempts: number; // legacy/mpLeague field
+  window3MaxAttempts?: number; // legacy/mpLeague field
   scoreMultiplier: number; // 1.0 (tier 0), 0.94 (tier 1), 0.88 (tier 2)
   extraLossMoraleDrop: number; // 0 (tier 0), 1 (tier 1), 2 (tier 2)
 }
@@ -593,7 +672,7 @@ export interface SeasonState {
   fixtures: Fixture[];
   currentRound: number;
   totalRounds: number;
-  transferWindows: [number, number, number];
+  transferWindows: number[];
   standings: StandingRow[];
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
   lastUserMatch: MatchResult | null;
@@ -616,6 +695,17 @@ export interface SeasonState {
   seasonScore: SeasonScoreBreakdown | null;
   legacyArchived?: boolean;
   departedPlayerIds?: string[];
+  // Phase 1 Cash Transfer & Global Roster Integrity fields
+  /** Globally unique pool of released / contract-expired / evicted surplus players */
+  freeAgentPool?: Player[];
+  /** IDs of players who entered the FA pool (excluded from catalog regeneration) */
+  releasedToFaIds?: string[];
+  /** Active 6-month winter loans to be returned to origin clubs at offseason entry */
+  loanedIn?: LoanedPlayerRecord[];
+  /** Reserved Phase 2 youth academy pool included in global roster integrity checks */
+  academyYouth?: Player[];
+  /** Season 1 draft remaining budget (€M) carried over 100% into opening cash */
+  draftBudgetCarryover?: number;
   // v3.0 / v3.1: 3-tier injuries, morale, press/locker room events & injury auto-return
   playerConditions?: PlayerConditionMap;
   managerEvents?: ManagerEventsState;

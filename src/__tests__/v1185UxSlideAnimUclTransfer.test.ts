@@ -89,39 +89,21 @@ describe('v11.8.5 UX Slide · Swipe/Keys · Animation Diet · Manual UCL Special
     expect(evaluateHorizontalSwipe(90, -50)).toBe('right'); // 90 > 80
   });
 
-  it('never opens transfer market on season_end or auto-pops it on ENTER_UCL_MODE, and supports both manual open and skip without softlock', () => {
+  it('never opens transfer market on season_end or ENTER_UCL_MODE and enters league_phase directly without softlock', () => {
     const atSeasonEnd = createLeagueEndStateQualifiedForUcl();
     expect(atSeasonEnd.phase).toBe('season_end');
     expect(atSeasonEnd.season!.transferMarket.isOpen).toBe(false);
     expect(resolveActiveBlockingModal(atSeasonEnd)).toBeNull();
 
-    // Enter UCL -> special_transfer stage, transferMarket.isOpen MUST remain false (no auto-popup)
+    // Enter UCL -> advances directly to league_phase (UCL special_transfer removed in Phase 1)
     const inUcl = gameReducer(atSeasonEnd, { type: 'ENTER_UCL_MODE' });
     expect(inUcl.phase).toBe('ucl');
-    expect(inUcl.season!.ucl?.stage).toBe('special_transfer');
+    expect(inUcl.season!.ucl?.stage).toBe('league_phase');
     expect(inUcl.season!.transferMarket.isOpen).toBe(false);
     expect(resolveActiveBlockingModal(inUcl)).toBeNull();
-
-    // Branch A: User manually clicks [특별 이적시장 열기] -> opens special window -> closing advances to league_phase
-    const opened = gameReducer(inUcl, { type: 'OPEN_UCL_SPECIAL_TRANSFER' });
-    expect(opened.season!.transferMarket.isOpen).toBe(true);
-    expect(opened.season!.transferMarket.isUclSpecial).toBe(true);
-    expect(resolveActiveBlockingModal(opened)).toBe('transfer_market');
-
-    const afterClose = gameReducer(opened, { type: 'TRANSFER_CLOSE_WINDOW' });
-    expect(afterClose.season!.transferMarket.isOpen).toBe(false);
-    expect(afterClose.season!.ucl?.stage).toBe('league_phase');
-    expect(afterClose.season!.transferMarket.completedWindows).toContain(4);
-
-    // Branch B: User manually clicks [이적시장 건너뛰고 UCL 시작] -> directly advances to league_phase
-    const skipped = gameReducer(inUcl, { type: 'SKIP_UCL_SPECIAL_TRANSFER' });
-    expect(skipped.season!.transferMarket.isOpen).toBe(false);
-    expect(skipped.season!.ucl?.stage).toBe('league_phase');
-    expect(skipped.season!.transferMarket.completedWindows).toContain(4);
-    expect(resolveActiveBlockingModal(skipped)).toBeNull();
   }, 20000);
 
-  it('supports manual open and skip of UCL special transfer in Story Mode direct-R16 without softlock', async () => {
+  it('enters UCL R16 directly in Story Mode without special_transfer or softlock', async () => {
     const munBundle = await loadStoryScenarioBundle('0708_manutd');
     const setup = gameReducer(createInitialState(), {
       type: 'ENTER_STORY_SETUP',
@@ -147,26 +129,12 @@ describe('v11.8.5 UX Slide · Swipe/Keys · Animation Diet · Manual UCL Special
     const inUcl = gameReducer(atSeasonEnd, { type: 'ENTER_UCL_MODE' });
     expect(inUcl.phase).toBe('ucl');
     expect(inUcl.season!.ucl?.isDirectR16).toBe(true);
-    expect(inUcl.season!.ucl?.stage).toBe('special_transfer');
+    expect(inUcl.season!.ucl?.stage).toBe('r16');
     expect(inUcl.season!.transferMarket.isOpen).toBe(false);
     expect(resolveActiveBlockingModal(inUcl)).toBeNull();
-
-    // Branch A: Manual open -> close -> R16
-    const opened = gameReducer(inUcl, { type: 'OPEN_UCL_SPECIAL_TRANSFER' });
-    expect(opened.season!.transferMarket.isOpen).toBe(true);
-    expect(opened.season!.transferMarket.isUclSpecial).toBe(true);
-    const closed = gameReducer(opened, { type: 'TRANSFER_CLOSE_WINDOW' });
-    expect(closed.season!.transferMarket.isOpen).toBe(false);
-    expect(closed.season!.ucl?.stage).toBe('r16');
-
-    // Branch B: Direct skip -> R16
-    const skipped = gameReducer(inUcl, { type: 'SKIP_UCL_SPECIAL_TRANSFER' });
-    expect(skipped.season!.transferMarket.isOpen).toBe(false);
-    expect(skipped.season!.ucl?.stage).toBe('r16');
-    expect(skipped.season!.transferMarket.completedWindows).toContain(4);
   });
 
-  it('verifies animation diet, mobile slide pagination, swipe guards, and manual UCL banner markup', () => {
+  it('verifies animation diet, mobile slide pagination, swipe guards, and removal of UCL special transfer buttons', () => {
     // Ceremony modals carry dedicated ceremony entrance; everyday utility modals dropped fade-up/stagger-in
     expect(cupChampionSrc).toContain('modal-panel--ceremony');
     expect(leagueFinaleSrc).toContain('modal-panel--ceremony');
@@ -182,10 +150,8 @@ describe('v11.8.5 UX Slide · Swipe/Keys · Animation Diet · Manual UCL Special
     expect(newsFeedModalSrc).toContain('useTabSwipeAndKeys');
     expect(pitchBoardSrc).toContain('data-no-swipe="true"');
 
-    // UclDashboard manual entry buttons
-    expect(uclDashboardSrc).toContain('id="ucl-open-special-transfer-btn"');
-    expect(uclDashboardSrc).toContain('id="ucl-skip-special-transfer-btn"');
-    expect(uclDashboardSrc).toContain('특별 이적시장 열기');
-    expect(uclDashboardSrc).toContain('이적시장 건너뛰고 UCL 시작');
+    // UclDashboard no longer exposes removed UCL special transfer buttons
+    expect(uclDashboardSrc).not.toContain('id="ucl-open-special-transfer-btn"');
+    expect(uclDashboardSrc).not.toContain('id="ucl-skip-special-transfer-btn"');
   });
 });

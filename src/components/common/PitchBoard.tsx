@@ -912,6 +912,15 @@ export const PitchBoard = memo(function PitchBoard({
                     </span>
                   )}
 
+                {player?.isLoanedIn && (
+                  <span
+                    title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
+                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[7px] font-black text-sky-200 shadow"
+                  >
+                    임대
+                  </span>
+                )}
+
                 {hasPenalty && fit && (
                   <span
                     className={`absolute -top-2 -left-1.5 rounded px-1 text-[8px] font-bold leading-tight ${penaltyTagCls}`}

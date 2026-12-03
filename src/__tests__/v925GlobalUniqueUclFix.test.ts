@@ -152,17 +152,17 @@ describe('v9.2.5 Global unique-player invariant across Serie A -> UCL vs Man Cit
     const { state: seasonState, haaland, manCityId } =
       buildHaalandSerieASeasonState();
 
-    // 1) Background EPL Man City roster must not contain Haaland
+    // 1) Background EPL Man City roster must have 16 players and not contain Haaland
     const bgCityRoster =
       seasonState.season!.otherLeagues.epl!.aiRosters?.[manCityId] ?? [];
-    expect(bgCityRoster).toHaveLength(11);
+    expect(bgCityRoster).toHaveLength(16);
     expect(bgCityRoster.some((p) => p.id === haaland.id)).toBe(false);
 
-    // 2) Enter UCL and verify Man City UCL roster has 11 players and zero Haaland
+    // 2) Enter UCL and verify Man City UCL roster has 16 players and zero Haaland
     const uclState = enterUclWithManCity(seasonState, manCityId);
     const ucl = uclState.season!.ucl!;
     expect(ucl.clubs.some((c) => c.id === manCityId)).toBe(true);
-    expect(ucl.aiRosters[manCityId]).toHaveLength(11);
+    expect(ucl.aiRosters[manCityId]).toHaveLength(16);
     expect(ucl.aiRosters[manCityId].some((p) => p.id === haaland.id)).toBe(
       false,
     );
@@ -386,11 +386,11 @@ describe('v9.2.5 Global unique-player invariant across Serie A -> UCL vs Man Cit
 
       const healedBgCity =
         healed.season!.otherLeagues.epl!.aiRosters?.[manCityId] ?? [];
-      expect(healedBgCity).toHaveLength(11);
+      expect(healedBgCity).toHaveLength(16);
       expect(healedBgCity.some((p) => p.id === haaland.id)).toBe(false);
 
       const healedUclCity = healed.season!.ucl!.aiRosters[manCityId];
-      expect(healedUclCity).toHaveLength(11);
+      expect(healedUclCity).toHaveLength(16);
       expect(healedUclCity.some((p) => p.id === haaland.id)).toBe(false);
 
       // 2) Legacy save missing otherLeagues entirely
@@ -402,7 +402,7 @@ describe('v9.2.5 Global unique-player invariant across Serie A -> UCL vs Man Cit
       const rebuilt = loadSavedGameState();
       const rebuiltCity =
         rebuilt.season!.otherLeagues.epl!.aiRosters?.[manCityId] ?? [];
-      expect(rebuiltCity).toHaveLength(11);
+      expect(rebuiltCity).toHaveLength(16);
       expect(rebuiltCity.some((p) => p.id === haaland.id)).toBe(false);
     } finally {
       Object.defineProperty(globalThis, 'window', {

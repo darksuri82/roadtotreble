@@ -272,7 +272,7 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
     });
     expect(checkTransferWindowTrigger(28, [99, 19, 99], [2])).toBeNull();
 
-    // All scenarios initialize with unified 3 league windows ([9, 17, 25] for 18-team Bundesliga, [10, 19, 28] for 20-team leagues)
+    // All scenarios initialize with unified single winter window ([17] for 18-team Bundesliga, [19] for 20-team leagues)
     for (const scenarioId of ALL_SCENARIO_IDS) {
       const bundle = await loadStoryScenarioBundle(scenarioId);
       const setup = gameReducer({} as GameState, {
@@ -284,11 +284,11 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
         payload: { bundle },
       });
       const expectedWindows =
-        started.season!.totalRounds <= 34 ? [9, 17, 25] : [10, 19, 28];
+        started.season!.totalRounds <= 34 ? [17] : [19];
       expect(started.season!.transferWindows).toEqual(expectedWindows);
     }
 
-    // UCL scenario (07-08 Man Utd): ENTER_UCL_MODE opens pre-UCL era transfer window, TRANSFER_CLOSE_WINDOW starts R16
+    // UCL scenario (07-08 Man Utd): ENTER_UCL_MODE advances directly to R16 (no special_transfer market)
     const munBundle = await loadStoryScenarioBundle('0708_manutd');
     const setup = gameReducer({} as GameState, {
       type: 'ENTER_STORY_SETUP',
@@ -309,26 +309,11 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
     const inUcl = gameReducer(atSeasonEnd, { type: 'ENTER_UCL_MODE' });
     expect(inUcl.phase).toBe('ucl');
     expect(inUcl.season!.ucl?.isDirectR16).toBe(true);
-    expect(inUcl.season!.ucl?.stage).toBe('special_transfer');
+    expect(inUcl.season!.ucl?.stage).toBe('r16');
     expect(inUcl.season!.transferMarket.isOpen).toBe(false);
-
-    const openedSpecial = gameReducer(inUcl, { type: 'OPEN_UCL_SPECIAL_TRANSFER' });
-    expect(openedSpecial.season!.transferMarket.isOpen).toBe(true);
-    expect(openedSpecial.season!.transferMarket.isUclSpecial).toBe(true);
-    for (const off of openedSpecial.season!.transferMarket.incomingOffers ?? []) {
-      expect(isStoryEraClubId(off.club.id)).toBe(true);
-      for (const p of off.aiOffersPlayers) {
-        expect(isStoryEraPlayerId(p.id)).toBe(true);
-        expect(Boolean(p.isGenerated)).toBe(false);
-      }
-    }
-
-    const afterClose = gameReducer(openedSpecial, { type: 'TRANSFER_CLOSE_WINDOW' });
-    expect(afterClose.season!.transferMarket.isOpen).toBe(false);
-    expect(afterClose.season!.ucl?.stage).toBe('r16');
   });
 
-  it('migrates legacy v10.0.0 Story Mode saves ([10,19,28] and modern-leaked incoming offers) cleanly on load', async () => {
+  it('migrates legacy v10.0.0 Story Mode saves (single winter [19] and modern-leaked incoming offers) cleanly on load', async () => {
     const store = new Map<string, string>();
     const prevWindow = globalThis.window;
     Object.defineProperty(globalThis, 'window', {
@@ -394,7 +379,7 @@ describe('v10.0.1 — Story Mode 100% Era Roster Isolation & 1 Winter + 1 Pre-UC
 
       const loaded = loadSavedStoryGameState();
       expect(loaded).not.toBeNull();
-      expect(loaded!.season!.transferWindows).toEqual([10, 19, 28]);
+      expect(loaded!.season!.transferWindows).toEqual([19]);
       for (const off of loaded!.season!.transferMarket.incomingOffers ?? []) {
         expect(isStoryEraClubId(off.club.id)).toBe(true);
         for (const p of off.aiOffersPlayers) {

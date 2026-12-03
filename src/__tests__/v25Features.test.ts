@@ -248,7 +248,7 @@ describe('v2.5 Core Requirements Verification', () => {
     expect(
       state.season!.aiRosters[barca.id].some((p) => p.id === yamal.id),
     ).toBe(false);
-    expect(state.season!.aiRosters[barca.id].length).toBe(11);
+    expect(state.season!.aiRosters[barca.id].length).toBe(16);
     expect(state.season!.departedPlayerIds).toContain(yamal.id);
     expect(outPlayer.id).not.toBe(yamal.id);
 
