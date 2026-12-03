@@ -92,9 +92,9 @@ export function AcademyPanel({
     setSelectedReleaseId(null);
   }, Boolean(swapTargetYouth));
 
-  const clubPrimaryColor = state.userClub.primaryColor;
-  const clubSecondaryColor = state.userClub.secondaryColor;
-  const managerAvatar = state.manager.avatar;
+  const clubPrimaryColor = state.userClub?.primaryColor || '#10b981';
+  const clubSecondaryColor = state.userClub?.secondaryColor || '#f8fafc';
+  const managerAvatar = state.manager?.avatar;
 
   const totalSquadCount = useMemo(
     () => countSquadPlayers(starters, bench),

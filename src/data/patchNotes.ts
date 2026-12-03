@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.1.1';
+export const CURRENT_APP_VERSION = 'v12.1.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.1.2',
+    codename: '아카데미 탭 진입 크래시 긴급 핫픽스 (도트 초상화 해시 음수 인덱스 수정 & 안전 폴백)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      'v12.1.1에서 도입된 유망주 도트 초상화 해시 함수가 부호 있는 32비트 정수로 음수 인덱스를 반환해 아카데미 탭 진입 시 화면이 튕기던 문제를 즉시 수정하고, 국적 코드(`GB-ENG` 등)·구단 컬러·감독 아바타 안전 폴백과 200종 시드 실렌더 회귀 테스트를 보강했습니다.',
+    sections: [
+      {
+        category: '1. 아카데미 탭 진입 크래시 근본 수정 (`PixelYouthPortraitSvg`, `PixelAcademyBannerSvg`, `AcademyPanel`)',
+        items: [
+          '**부호 없는 32비트 해시 보정**: `pickFromSeed`의 비트 XOR 연산 후 `(x >>> 0) % mod` 무부호 정수 변환을 강제해 음수 배열 인덱스(`undefined` 팔레트 참조)로 발생하던 렌더링 크래시를 100% 제거했습니다.',
+          '**방어 폴백 & 실렌더 회귀 테스트 보강**: `GB-ENG` 등 하이픈 국적 코드 매칭, 구버전 세이브의 빈 구단 컬러/아바타 폴백, 200종 해시 시드 및 `<GameProvider><AcademyPanel /></GameProvider>` 실렌더 회귀 테스트를 `youthAndAlwaysFa.test.ts`에 추가했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.1.1',
     codename: '성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 유망주 도트 초상화 · 카드·버튼 UI 전면 리디자인',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '유스 아카데미 전용 고밀도 1px 도트 캠퍼스 디오라마 배너와 선수별 고유 28×28 도트 상반신 초상화를 신설하고, 유망주 카드 레이아웃과 콜업 버튼 톤을 세련된 다크 네이비 스포츠 대시보드 퀄리티로 전면 리디자인했습니다. 경기·육성·이적 엔진 로직은 100% 무변경으로 유지했습니다.',
     sections: [

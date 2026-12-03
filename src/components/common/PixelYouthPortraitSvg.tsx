@@ -100,13 +100,13 @@ function hashString(input: string): number {
   return h >>> 0;
 }
 
-/** Deterministic mix helper so different traits never correlate awkwardly */
+/** Deterministic mix helper so different traits never correlate awkwardly (strictly unsigned 32-bit) */
 function pickFromSeed(seed: number, salt: number, mod: number): number {
   let x = (seed ^ Math.imul(salt + 1, 2654435761)) >>> 0;
-  x ^= x >>> 16;
+  x = (x ^ (x >>> 16)) >>> 0;
   x = Math.imul(x, 2246822507) >>> 0;
-  x ^= x >>> 13;
-  return x % mod;
+  x = (x ^ (x >>> 13)) >>> 0;
+  return (x >>> 0) % mod;
 }
 
 /**
@@ -117,34 +117,38 @@ export function resolveYouthPortraitTraits(
   playerId: string,
   nationalityCode?: string,
 ): YouthPortraitTraits {
-  const code = (nationalityCode ?? 'GB').toUpperCase();
-  const seed = hashString(`${playerId}::${code}`);
+  const rawCode = (nationalityCode ?? 'GB').toUpperCase();
+  const baseCode = rawCode.split('-')[0] || 'GB';
+  const seed = hashString(`${playerId}::${rawCode}`);
 
   // Region-weighted natural skin & hair selection with healthy variety
   let skinPool: readonly number[] = [0, 1, 2, 3, 4];
   let hairPool: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 
-  if (EAST_ASIAN_CODES.has(code)) {
+  if (EAST_ASIAN_CODES.has(baseCode)) {
     skinPool = [0, 1, 1, 2];
     hairPool = [0, 0, 1, 1, 5];
-  } else if (AFRICAN_CODES.has(code)) {
+  } else if (AFRICAN_CODES.has(baseCode)) {
     skinPool = [3, 4, 4, 4];
     hairPool = [0, 0, 0, 1];
-  } else if (NORDIC_NORTH_EURO_CODES.has(code)) {
+  } else if (NORDIC_NORTH_EURO_CODES.has(baseCode)) {
     skinPool = [0, 0, 1, 1, 2, 3];
     hairPool = [1, 2, 3, 3, 4, 5, 6];
-  } else if (SOUTH_EURO_LATAM_CODES.has(code)) {
+  } else if (SOUTH_EURO_LATAM_CODES.has(baseCode)) {
     skinPool = [1, 1, 2, 2, 3, 4];
     hairPool = [0, 1, 1, 2, 2, 5, 6];
   }
 
-  const skinIdx = skinPool[pickFromSeed(seed, 1, skinPool.length)];
-  const hairIdx = hairPool[pickFromSeed(seed, 2, hairPool.length)];
+  const skinIdx = skinPool[pickFromSeed(seed, 1, skinPool.length)] ?? 1;
+  const hairIdx = hairPool[pickFromSeed(seed, 2, hairPool.length)] ?? 0;
   const hairStyle =
-    YOUTH_HAIR_STYLES[pickFromSeed(seed, 3, YOUTH_HAIR_STYLES.length)];
+    YOUTH_HAIR_STYLES[pickFromSeed(seed, 3, YOUTH_HAIR_STYLES.length)] ??
+    'textured_crop';
   const expression =
-    YOUTH_EXPRESSIONS[pickFromSeed(seed, 4, YOUTH_EXPRESSIONS.length)];
-  const irisColor = IRIS_COLORS[pickFromSeed(seed, 5, IRIS_COLORS.length)];
+    YOUTH_EXPRESSIONS[pickFromSeed(seed, 4, YOUTH_EXPRESSIONS.length)] ??
+    'focused';
+  const irisColor =
+    IRIS_COLORS[pickFromSeed(seed, 5, IRIS_COLORS.length)] ?? '#181c28';
   const gkKitVariant = pickFromSeed(seed, 6, 2) === 0 ? 'gold' : 'cyan';
   const accentRoll = pickFromSeed(seed, 7, 3);
   const jerseyAccent =
@@ -155,8 +159,8 @@ export function resolveYouthPortraitTraits(
         : 'chest_band';
 
   return {
-    skin: YOUTH_SKIN_PALETTES[skinIdx],
-    hair: YOUTH_HAIR_PALETTES[hairIdx],
+    skin: YOUTH_SKIN_PALETTES[skinIdx] ?? YOUTH_SKIN_PALETTES[1],
+    hair: YOUTH_HAIR_PALETTES[hairIdx] ?? YOUTH_HAIR_PALETTES[0],
     hairStyle,
     expression,
     irisColor,
@@ -211,7 +215,9 @@ function buildYouthPortraitRects({
     traits;
 
   // Resolve contrast-guarded club kit (or dedicated GK kit)
-  const guarded = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+  const safePrimary = clubPrimaryColor || '#10b981';
+  const safeSecondary = clubSecondaryColor || '#f8fafc';
+  const guarded = guardClubKitContrast(safePrimary, safeSecondary);
   const kitPrimary =
     position === 'GK'
       ? gkKitVariant === 'gold'

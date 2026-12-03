@@ -77,20 +77,24 @@ export function PixelAcademyBannerSvg({
   const isQuietCampus = visibleYouth.length === 0;
   const hasBreakthrough = visibleYouth.some((y) => Boolean(y.academyBreakthroughTag));
 
+  const safePrimary = clubPrimaryColor || '#10b981';
+  const safeSecondary = clubSecondaryColor || '#f8fafc';
+  const safeAvatar = managerAvatar ?? DEFAULT_MANAGER_AVATAR;
+
   const guarded = useMemo(
-    () => guardClubKitContrast(clubPrimaryColor, clubSecondaryColor),
-    [clubPrimaryColor, clubSecondaryColor],
+    () => guardClubKitContrast(safePrimary, safeSecondary),
+    [safePrimary, safeSecondary],
   );
   const outline = '#090e17';
 
   const managerSprite = useMemo(
     () =>
       getManagerAvatarRects({
-        avatar: managerAvatar,
-        clubPrimaryColor,
-        clubSecondaryColor,
+        avatar: safeAvatar,
+        clubPrimaryColor: safePrimary,
+        clubSecondaryColor: safeSecondary,
       }),
-    [managerAvatar, clubPrimaryColor, clubSecondaryColor],
+    [safeAvatar, safePrimary, safeSecondary],
   );
 
   // Dawn/twilight campus palette (warmer serene twilight when 0 prospects waiting)

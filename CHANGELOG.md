@@ -5,6 +5,14 @@
 
 ---
 
+## v12.1.2 — 아카데미 탭 진입 크래시 긴급 핫픽스 (도트 초상화 무부호 해시 보정 & 안전 폴백)
+
+- **원인 & 수정 (`src/components/common/PixelYouthPortraitSvg.tsx`, `PixelAcademyBannerSvg.tsx`, `AcademyPanel.tsx`)**:
+  - `pickFromSeed` 내 비트 `^=` 연산이 부호 있는 32비트 정수로 평가되며 음수 모듈로 인덱스가 발생해 `YOUTH_SKIN_PALETTES`/`YOUTH_HAIR_PALETTES` 조회 시 `undefined` 크래시가 나던 문제를 `(x >>> 0) % mod` 무부호 정수 연산 및 전 팔레트 기본 폴백으로 근본 수정.
+  - 하이픈 국적 코드(`GB-ENG` 등) 정규화, 빈 구단 컬러/감독 아바타 안전 폴백 보강, `src/__tests__/youthAndAlwaysFa.test.ts`에 200종 시드 + `<GameProvider><AcademyPanel /></GameProvider>` 실렌더 회귀 테스트 추가.
+
+---
+
 ## v12.1.1 — 성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 유망주 도트 초상화 · 카드·버튼 UI 전면 리디자인
 
 > 순수 비주얼·도트 보강 패치입니다. `src/engine/*`, `src/store/*`, `src/services/*`, `src/data/*`(`patchNotes.ts` 제외) 로직 파일은 100% 무변경으로 유지했으며, 기존 `AcademyPanel` props 시그니처와 콜업·16명 교체 모달·상세 모달 연동을 완벽 호환합니다. 롤백 태그 `stable-before-academy-pixel-ui` 생성 및 원격 푸시 완료.

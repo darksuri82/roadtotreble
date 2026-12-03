@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.4 ~ v12.1.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v11.8.5 ~ v12.1.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1211' | 'v1210' | 'v1200' | 'v1185' | 'v1184';
+type WhatsNewTabId = 'v1212' | 'v1211' | 'v1210' | 'v1200' | 'v1185';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1212', label: '아카데미 크래시 핫픽스', badge: '12.1.2' },
   { id: 'v1211', label: '아카데미 도트 · UI 리디자인', badge: '12.1.1' },
   { id: 'v1210', label: '성골 유스 · 상시 FA 시장', badge: '12.1.0' },
   { id: 'v1200', label: '현금 이적 · 95구단 탐색', badge: '12.0.0' },
   { id: 'v1185', label: '슬라이드 · 스와이프 · UX', badge: '11.8.5' },
-  { id: 'v1184', label: '도트 +23종 · 전 14종 통일', badge: '11.8.4' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1211');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1212');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,42 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1212' && (
+            <UpdateSheet
+              version="v12.1.2"
+              isLatest
+              headline="아카데미 탭 진입 크래시 긴급 핫픽스 — 도트 초상화 무부호 해시 보정 & 안전 폴백"
+              sections={[
+                {
+                  title: '아카데미 탭 진입 크래시 근본 수정',
+                  body: (
+                    <>
+                      <p>
+                        • 유망주 도트 초상화 해시 계산 중 부호 있는 32비트 정수 변환으로 음수 인덱스가 반환되던 문제를 <strong className="text-emerald-300">무부호 정수 연산</strong>으로 즉시 수정했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-100">200종 시드 및 실렌더 회귀 테스트</strong>를 추가해 아카데미 탭 진입 시 100% 안정 렌더링을 검증했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '국적 코드 · 구단 컬러 방어 폴백 보강',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-slate-100">GB-ENG</strong> 등 하이픈 국적 코드 매칭과 구버전 세이브의 빈 구단 컬러·감독 아바타 안전 폴백을 보강했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1211' && (
             <UpdateSheet
               version="v12.1.1"
-              isLatest
               headline="성골 유스 아카데미 1px 도트 캠퍼스 디오라마 · 개별 도트 초상화 · 카드·버튼 UI 전면 리디자인"
               sections={[
                 {
@@ -442,61 +474,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • UCL 대시보드 상단에서 대진표를 먼저 확인한 뒤 <strong className="text-slate-100">[특별 이적시장 열기]</strong> 또는 <strong className="text-slate-100">[건너뛰고 UCL 시작]</strong>을 직접 선택할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1184' && (
-            <UpdateSheet
-              version="v11.8.4"
-              headline="도트 일러스트 +23종 대폭 확충 · 전 14종 고밀도 규격 통일 · 타이틀 한 줄 로고 재정비"
-              sections={[
-                {
-                  title: '뉴스 · 이벤트 · 에필로그 도트 +23종',
-                  body: (
-                    <>
-                      <p>
-                        • 뉴스 <strong className="text-slate-100">15 → 24종(+9)</strong>, 기자회견·라커룸·경영 <strong className="text-slate-100">22 → 30종(+8)</strong>, 3시즌 왕조 에필로그 <strong className="text-slate-100">12 → 18종(+6)</strong>으로 상황별 전용 장면을 대폭 확충했습니다.
-                      </p>
-                      <p>
-                        • 더비 격돌·해트트릭·GK 슈퍼세이브·야간 기자실·침묵 라커룸·추가시간 극장골·명예의 벽 등 모든 신작 씬이 실제 경기/기록과 1:1 연동됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '프로젝트 전 도트(14종) 1px 고밀도 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 구버전 저밀도 160px 씬·진열장·FFP 청문실·승부차기·트로피·스토리 7구장·시즌 브릿지를 전부 <strong className="text-slate-100">1px crispEdges 정수 격자 + Bayer 디더링</strong>으로 승격했습니다.
-                      </p>
-                      <p>
-                        • 도트 위 겹치던 글자/배지를 깔끔한 HTML 캡션 바로 분리하고, 어두운/밝은 구단 컬러 대비 1px 윤곽선 가드를 전수 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '타이틀 ROAD TO TREBLE 한 줄 재정비',
-                  body: (
-                    <>
-                      <p>
-                        • 복잡한 2단 장식을 덜어내고 <strong className="text-slate-100">ROAD TO</strong>와 <strong className="text-amber-200">샴페인 골드 TREBLE</strong>(골드 언더라인 포인트)을 간결한 한 줄 구도로 정돈했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '코어 밸런스 · 세이브 100% 보존',
-                  body: (
-                    <>
-                      <p>
-                        • 경기 엔진·성장·경제 수식과 기존 세이브 데이터는 변경 없이 100% 호환됩니다.
                       </p>
                     </>
                   ),

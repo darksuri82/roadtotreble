@@ -1,4 +1,12 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { AcademyPanel } from '../components/common/AcademyPanel';
+import { PixelAcademyBannerSvg } from '../components/common/PixelAcademyBannerSvg';
+import {
+  PixelYouthPortraitSvg,
+  resolveYouthPortraitTraits,
+} from '../components/common/PixelYouthPortraitSvg';
 import {
   ALWAYS_FA_GENERAL_MAX_OVR,
   ALWAYS_FA_GENERAL_MIN_OVR,
@@ -33,10 +41,12 @@ import {
   evaluateMidseasonAcademyGrowth,
   evaluateOffseasonAcademyGrowthAndRefill,
   executeAcademyYouthCallUp,
+  generateOpeningAcademyYouth,
 } from '../engine/youthAcademyEngine';
 import { MANAGER_TRAIT_LIST } from '../data/managerTraits';
 import {
   createInitialState,
+  GameProvider,
   gameReducer,
   loadSavedGameState,
 } from '../store/GameContext';
@@ -635,5 +645,103 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
         value: prevWindow,
       });
     }
+  });
+
+  it('5) AcademyPanel, PixelAcademyBannerSvg & PixelYouthPortraitSvg render cleanly with zero hash/palette crashes across 200+ seeds and edge states', () => {
+    const sampleNats = ['GB-ENG', 'ES', 'IT', 'DE', 'FR', 'KR', 'BR', 'NG', 'NO', undefined];
+    const seenHairStyles = new Set<string>();
+
+    // Stress-test 200 youth IDs to ensure pickFromSeed never returns negative/out-of-bounds indices
+    for (let i = 0; i < 200; i += 1) {
+      const id = `hg-youth-s1-${i}-${(i * 7919) % 999999}`;
+      const nat = sampleNats[i % sampleNats.length];
+      const traitsA = resolveYouthPortraitTraits(id, nat);
+      const traitsB = resolveYouthPortraitTraits(id, nat);
+      expect(traitsA).toEqual(traitsB); // 100% deterministic
+      expect(traitsA.skin.base).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(traitsA.hair.base).toMatch(/^#[0-9a-f]{6}$/i);
+      seenHairStyles.add(traitsA.hairStyle);
+    }
+    expect(seenHairStyles.size).toBeGreaterThanOrEqual(6);
+
+    // Render PixelYouthPortraitSvg for all positions, breakthrough true/false, and extreme/empty colors
+    for (const pos of ['FW', 'MF', 'DF', 'GK'] as const) {
+      for (const isBreakthrough of [false, true]) {
+        const html = renderToStaticMarkup(
+          createElement(PixelYouthPortraitSvg, {
+            playerId: `hg-youth-render-${pos}-${isBreakthrough}`,
+            nationalityCode: 'GB-ENG',
+            position: pos,
+            clubPrimaryColor: isBreakthrough ? '#05070c' : '',
+            clubSecondaryColor: isBreakthrough ? '#ffffff' : '',
+            isBreakthrough,
+            size: 56,
+          }),
+        );
+        expect(html).toContain('shape-rendering="crispEdges"');
+        expect(html).not.toContain('<text');
+      }
+    }
+
+    // Render PixelAcademyBannerSvg for 0, 1, 2, and 3 youth (including breakthrough)
+    const opening3 = generateOpeningAcademyYouth({
+      leagueId: 'epl',
+      userClubName: 'FC 아카데미',
+      seasonNumber: 1,
+      excludeIds: new Set(),
+      rng: makeSeededRng(42),
+    });
+    const withBreakthrough: Player[] = [
+      { ...opening3[0], academyBreakthroughTag: '유스 리그 폭주', ovr: opening3[0].ovr + 4 },
+      opening3[1],
+      opening3[2],
+    ];
+    for (const count of [0, 1, 2, 3]) {
+      const bannerHtml = renderToStaticMarkup(
+        createElement(PixelAcademyBannerSvg, {
+          clubName: 'FC 아카데미',
+          clubPrimaryColor: '#05070c',
+          clubSecondaryColor: '#ffffff',
+          academyYouth: withBreakthrough.slice(0, count),
+          totalSquadCount: 16,
+          needsRelease: true,
+        }),
+      );
+      expect(bannerHtml).toContain('shape-rendering="crispEdges"');
+      expect(bannerHtml).toContain(`${count} / ${ACADEMY_MAX_SLOTS}명 대기`);
+    }
+
+    // Render full AcademyPanel mounted inside GameProvider (3 youth + breakthrough + 0 youth)
+    const panelHtml = renderToStaticMarkup(
+      createElement(
+        GameProvider,
+        null,
+        createElement(AcademyPanel, {
+          clubName: 'FC 아카데미',
+          academyYouth: withBreakthrough,
+          starters: ACTIVE_PLAYERS.slice(0, 11),
+          bench: ACTIVE_PLAYERS.slice(11, 16),
+          onCallUpYouth: () => {},
+        }),
+      ),
+    );
+    expect(panelHtml).toContain(withBreakthrough[0].name);
+    expect(panelHtml).toContain('유스 리그 폭주');
+    expect(panelHtml).toContain('1군 콜업 €0');
+
+    const emptyPanelHtml = renderToStaticMarkup(
+      createElement(
+        GameProvider,
+        null,
+        createElement(AcademyPanel, {
+          clubName: 'FC 아카데미',
+          academyYouth: [],
+          starters: ACTIVE_PLAYERS.slice(0, 11),
+          bench: ACTIVE_PLAYERS.slice(11, 16),
+          onCallUpYouth: () => {},
+        }),
+      ),
+    );
+    expect(emptyPanelHtml).toContain('0 / 3명 대기');
   });
 });
