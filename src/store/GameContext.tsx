@@ -112,6 +112,7 @@ import {
   recordSeasonInCareerProfile,
   unlockAchievementsInStorage,
 } from '../engine/legacyEngine';
+import { recordMinigameGoalAndCheckAchievement } from '../engine/titleMinigameStorage';
 import {
   adjustAiClubRatingsForRosterChange,
   optimizeBestLineup,
@@ -13190,6 +13191,10 @@ interface GameContextValue {
     outcome: 'W' | 'D' | 'L';
     scoreLabel: string;
   }) => void;
+  recordTitleMinigameGoal: () => {
+    totalGoals: number;
+    newlyUnlocked: boolean;
+  };
   recentUnlocks: string[];
   dismissUnlockToast: (achievementId: string) => void;
   removeHallOfFameEntry: (entryId: string) => void;
@@ -14237,6 +14242,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const recordTitleMinigameGoal = useCallback(() => {
+    const res = recordMinigameGoalAndCheckAchievement({
+      clubName: latestStateRef.current.userClub.name,
+    });
+    if (res.newlyUnlockedIds.length > 0 && res.legacyState) {
+      setLegacyState(res.legacyState);
+      setRecentUnlocks((prev) =>
+        Array.from(new Set([...prev, ...res.newlyUnlockedIds])),
+      );
+    }
+    return {
+      totalGoals: res.totalGoals,
+      newlyUnlocked: res.newlyUnlockedIds.length > 0,
+    };
+  }, []);
+
   const value = useMemo<GameContextValue>(
     () => ({
       state,
@@ -14269,6 +14290,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openMultiplayer,
       closeMultiplayer,
       recordDreamMatchOutcome,
+      recordTitleMinigameGoal,
       recentUnlocks,
       dismissUnlockToast,
       removeHallOfFameEntry,
@@ -14596,6 +14618,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openMultiplayer,
       closeMultiplayer,
       recordDreamMatchOutcome,
+      recordTitleMinigameGoal,
       recentUnlocks,
       dismissUnlockToast,
       removeHallOfFameEntry,

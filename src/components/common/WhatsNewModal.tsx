@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.3 ~ v12.9.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.7.0 ~ v12.10.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1291' | 'v1290' | 'v1280' | 'v1270' | 'v1263';
+type WhatsNewTabId = 'v12100' | 'v1291' | 'v1290' | 'v1280' | 'v1270';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
   { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
   { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
   { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
   { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
-  { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1291');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12100');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,65 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12100' && (
+            <UpdateSheet
+              version="v12.10.0"
+              isLatest
+              headline="메인 배너 2페이지 확장: 야간 도트 스타디움 1v1 미니 축구장 & 누적 100골 이스터에그 도전과제"
+              sections={[
+                {
+                  title: '메인 상단 도트 배너 2페이지 전환 & 모바일 터치 패드',
+                  body: (
+                    <>
+                      <p>
+                        • 메인 배너 우측 하단 <strong className="text-emerald-300">⚽ 미니게임 →</strong> 또는 좌/우 화살표(<strong className="text-slate-100">&lt; / &gt;</strong>)로 야간 도트 미니 축구장을 바로 열 수 있습니다.
+                      </p>
+                      <p>
+                        • 데스크톱(<strong className="text-slate-100">방향키/WASD + Space</strong>)과 모바일 8방향 드래그 터치 패드·<strong className="text-emerald-300">KICK</strong> 버튼을 모두 지원하며, 1페이지 복귀 시 리소스를 100% 정리합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '야간 도트 스타디움 연출 & 골망 출렁임',
+                  body: (
+                    <>
+                      <p>
+                        • 별빛 밤하늘·야간 조명탑 라이트 빔·구단명 픽셀 <strong className="text-sky-300">LED 광고판</strong>·상단 전광판을 1페이지 배너와 같은 도트 세계관으로 완성했습니다.
+                      </p>
+                      <p>
+                        • 득점 시 관중석 도트 관중의 일제 점프·카메라 플래시·<strong className="text-amber-300">골망 출렁임(Mesh Ripple)</strong>과 폭죽 연출이 터집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '커스텀 감독 실시간 연동 · 찰진 이동 & 킥 물리',
+                  body: (
+                    <>
+                      <p>
+                        • 현재 설정한 <strong className="text-emerald-300">커스텀 감독 외형</strong>이 피치 위 캐릭터에 즉시 반영되며, 부드러운 관성 이동·드리블·킥 스윙 아크·25ms 히트스톱·2.5D 높이 바운스를 제공합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '누적 100골 이스터에그 도전과제 「터치라인의 전설」',
+                  body: (
+                    <>
+                      <p>
+                        • 라이벌 골대에 넣은 골이 영구 누적되며(<strong className="text-slate-100">[점수 리셋]</strong> 시에도 유지), 누적 <strong className="text-amber-300">100골</strong> 달성 시 히든 이스터에그 도전과제가 해금됩니다(본게임 밸런스·세이브 100% 무변경).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1291' && (
             <UpdateSheet
               version="v12.9.1"
-              isLatest
               headline="각성 3박자 균형화 & 템포 미세 튜닝 · 매각 오퍼 타진 스캔 연출 복구 · 이적시장 데스크톱 스크롤 고정 수정"
               sections={[
                 {
@@ -442,64 +497,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 개막 브리핑 탭 2와 아카데미 배너 특전 바에도 성골 유대 및 빠른 각성 안내를 일관 반영했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1263' && (
-            <UpdateSheet
-              version="v12.6.3"
-              headline="겨울·여름 이적시장 4탭 스크롤 완전 수정 · 우측 피치 벤치 상시 노출/방출·프리뷰 연동 · FA 커스텀 다크 방출 UI"
-              sections={[
-                {
-                  title: '겨울·여름 이적시장 4탭 & FA 스크롤 트랩 전수 제거',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">탭 4 [스쿼드·전술]</strong> PC 스크롤 잠김과 <strong className="text-sky-300">탭 3 [매각·오퍼]</strong> 빈 영역 스크롤 멈춤을 단일 본문 스크롤(<strong className="text-slate-100">flex-1 min-h-0</strong>)로 전면 교정했습니다.
-                      </p>
-                      <p>
-                        • 탭 1·2 및 FA 좌/우 독립 스크롤과 오프시즌 임베디드 스크롤 체이닝·하단 여백을 보강해 720px~1080px+ 전 해상도에서 쾌적하게 움직입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '벤치 5인 스트립 상시 노출 & 클릭 방출·선발 프리뷰 동시 연동',
-                  body: (
-                    <>
-                      <p>
-                        • 프리뷰를 켜도 <strong className="text-emerald-300">벤치 5인 스트립</strong>이 사라지지 않고 항상 표시되며, 방출 지정 벤치 칩은 로즈 테두리 + <strong className="text-rose-300">OUT</strong> 배지로 선명히 강조됩니다.
-                      </p>
-                      <p>
-                        • 벤치 선수 클릭 즉시 방출 대상이 확정되는 동시에 상단 피치에 최적 동포지션 선발 투입 시너지·스탯 프리뷰가 표시되고, 재클릭이나 <strong className="text-slate-100">[원본 포메이션으로 돌아가기]</strong>로 바로 복귀합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상시 FA 커스텀 다크 방출 선택기 — 기본 드롭다운 퇴출',
-                  body: (
-                    <>
-                      <p>
-                        • 브라우저 기본 선택 창을 완전히 제거하고 <strong className="text-amber-300">다크 스포츠 방출 바 + 위로 열리는 그룹형 팝오버</strong>(벤치 추천 방출 / 선발 분리 · 성골 배지 · 유일 GK 잠금)로 교체했습니다.
-                      </p>
-                      <p>
-                        • 벤치 방출(OUT)을 찍어둔 상태에서 피치 선발을 눌러 프리뷰를 옮겨도 기존 벤치 방출이 풀리지 않으며, 원클릭 <strong className="text-slate-100">[이 선수로 방출 변경]</strong>으로 안전하게 전환할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '코어 밸런스 · 전역 무결성 100% 보존',
-                  body: (
-                    <>
-                      <p>
-                        • 경기 엔진·이적 밸런스·유일 GK 보호·16명 정원 게이트·당해 시장 되팔이 차단·전역 중복 0% 무결성은 <strong className="text-emerald-300">100% 무변경</strong>으로 유지됩니다.
                       </p>
                     </>
                   ),

@@ -243,5 +243,28 @@ export const HIDDEN_ACHIEVEMENTS: HiddenAchievementDef[] = [
   },
 ];
 
+export const MINIGAME_100_GOALS_ACHIEVEMENT_ID = 'easter_touchline_legend';
+export const MINIGAME_100_GOALS_TARGET = 100;
+
+export const EASTER_EGG_ACHIEVEMENTS: HiddenAchievementDef[] = [
+  {
+    id: MINIGAME_100_GOALS_ACHIEVEMENT_ID,
+    index: 25,
+    category: 'easter_egg',
+    categoryLabel: '이스터에그',
+    isEasterEgg: true,
+    progressTarget: MINIGAME_100_GOALS_TARGET,
+    hint: '야간 배너 너머 작은 잔디밭에서 라이벌의 골망을 백 번 흔들어라',
+    title: '터치라인의 전설',
+    motif: '타이틀 배너 숨겨진 야간 1v1 미니 축구장에서 백 골을 꽂아 넣은 진정한 감독의 명예 이스터에그',
+    conditionText: '타이틀 미니 축구장에서 누적 100골 달성',
+  },
+];
+
+export const ALL_ACHIEVEMENTS: HiddenAchievementDef[] = [
+  ...HIDDEN_ACHIEVEMENTS,
+  ...EASTER_EGG_ACHIEVEMENTS,
+];
+
 export const HIDDEN_ACHIEVEMENTS_BY_ID: Record<string, HiddenAchievementDef> =
-  Object.fromEntries(HIDDEN_ACHIEVEMENTS.map((a) => [a.id, a]));
+  Object.fromEntries(ALL_ACHIEVEMENTS.map((a) => [a.id, a]));

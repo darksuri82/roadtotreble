@@ -5,6 +5,24 @@
 
 ---
 
+## v12.10.0 — 메인 타이틀 배너 2페이지 확장: 야간 도트 스타디움 1v1 미니 축구장 + 누적 100골 이스터에그 도전과제
+
+> 본게임 시즌 엔진·이적시장·배당·로스터 무결성·멀티리그(`src/components/multiplayer/**`)·세이브 스키마 100% 무변경. 커스텀 감독 외형 읽기 전용 실시간 연동 + 메타 저장소(`rtt_minigame_total_goals` / `pitch_manager_legacy_v1`)만 안전하게 사용. 롤백 태그 `stable-before-title-minigame` 생성 및 원격 푸시 완료.
+
+- **1. 메인 상단 도트 배너 2페이지 전환 UI & 모바일 터치 패드 (`TitleScreen.tsx`)**:
+  - 기존 배너 크기(`aspect-[280/108]`)와 1페이지 `ROAD TO TREBLE` 도트 배너를 유지하면서 좌/우 화살표(`<`/`>`), 페이지 인디케이터(`● ○`), 우측 하단 `⚽ 미니게임 →` 힌트 버튼을 추가.
+  - 2페이지 활성화 시 하단 스트립이 조작 안내(`이동: 방향키/WASD · 킥: Space`)·영구 누적 골 카운터·`[점수 리셋]` 바로 전환되며, 모바일/터치 기기에서는 배너 바로 아래 8방향 드래그 패드와 `KICK` 버튼(`touch-none`)을 제공.
+  - **성능·키보드 격리**: 1페이지 복귀 시 `TitleMinigameCanvas`가 완전 언마운트(`cancelAnimationFrame` + 리스너 100% 해제)되며, 2페이지에서 모달(`감독 커스텀` 등)이 열리거나 입력창에 포커스 시 키보드 `preventDefault`가 자동 해제.
+- **2. 고밀도 야간 도트 스타디움 1v1 캔버스 & 물리 (`TitleMinigameCanvas.tsx` 신설, `titleMinigameEngine.ts` 신설)**:
+  - `420×162`(`image-rendering: pixelated`) 야간 스타디움: 디더링 밤하늘·별빛·초승달, 양쪽 야간 조명탑과 사선 라이트 빔, 2단 도트 관중석(평소 웅성거림 → 득점 시 일제 점프 만세 + 카메라 플래시), 유저 구단명이 흐르는 픽셀 LED 광고판, 상단 중앙 도트 전광판(`[감독명] 0 : 0 라이벌`), 2톤 잔디 줄무늬·코너 깃발·입체 골대 & 충격파 골망 출렁임(Mesh Ripple) 구현.
+  - 커스텀 감독 외형(`getManagerAvatarRects`) 실시간 동기화 + 대비 자동 선택 라이벌 감독, 8방향 정규화 관성 이동·스텝 바운스·러너 린·잔디 먼지 파티클·자연스러운 드리블·킥 스윙 아크·25ms 히트스톱·임팩트 스파크·2.5D 높이 바운스/회전/잔상 트레일·자책골/코너 끼임 방지 라이벌 조향 구현.
+- **3. 누적 100골 이스터에그 도전과제 「터치라인의 전설」 (`types/legacy.ts`, `data/achievements.ts`, `engine/titleMinigameStorage.ts` 신설, `engine/legacyEngine.ts`, `store/GameContext.tsx`, `LegacyHubModal.tsx`, `AchievementToast.tsx`)**:
+  - 기존 시즌 24종 `HIDDEN_ACHIEVEMENTS`를 100% 유지하면서 `EASTER_EGG_ACHIEVEMENTS` / `ALL_ACHIEVEMENTS`(25종)로 자연 통합. 우측 라이벌 골대 득점을 `rtt_minigame_total_goals`에 영구 누적(`[점수 리셋]` 시에도 유지), 누적 100골 도달 시 즉시 이스터에그 도전과제 해금 토스트 표시 및 도감 `EX · 이스터에그 / 히든` 배지·`n / 100` 진행도 바 제공.
+- **4. 검증 & 문서 동기화 (`src/__tests__/titleMinigameAchievement.test.ts` 신설, `patchNotes.ts`, `WhatsNewModal.tsx`, `PROJECT_HANDOFF.md`)**:
+  - 누적 골 영속성/전광판 리셋 독립성, 99→100 해금 및 24종 기존 도전과제 무충돌, 관성 이동·킥 25ms 히트스톱·2.5D 바운스·골망 출렁임·리셋 물리, `backdrop-blur`/`zoom`/메타 용어 금지 검증 테스트 추가. `WhatsNewModal` 최신 5개 롤링(`v12.7.0 ~ v12.10.0`, `v1263` 정리).
+
+---
+
 ## v12.9.1 — 각성 3박자(시너지 4선+ · OVR 84↓ · 감독 궁합) 가중치 균형화 & 템포 튜닝 · 매각 오퍼 타진 스캔 연출 복구 · 오프시즌 이적시장 스크롤 고정 수정
 
 > 아키텍처·세이브 스키마·멀티리그(`src/components/multiplayer/**`)·성골 유스 `+30%` 가속 우위·스토리 모드 공명 100% 보존. 롤백 태그 `stable-before-awakening-tuning` 원격 푸시 완료.

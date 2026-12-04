@@ -1,15 +1,20 @@
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   GraduationCap,
   Play,
+  RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { MINIGAME_100_GOALS_TARGET } from '../../data/achievements';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
+import { loadMinigameTotalGoals } from '../../engine/titleMinigameStorage';
 import {
   GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
@@ -30,6 +35,10 @@ import {
 } from '../guide/SoloVisualTutorialModal';
 import { SystemGuideModal } from '../guide/SystemGuideModal';
 import { RoadToTrebleHeroSvg } from './RoadToTrebleHeroSvg';
+import {
+  type MinigameTouchInputState,
+  TitleMinigameCanvas,
+} from './TitleMinigameCanvas';
 
 let whatsNewClosedThisSession = false;
 
@@ -50,11 +59,13 @@ export function TitleScreen() {
     startNewCareer,
     applyUserProfile,
     legacyState,
+    legacyModalOpen,
     storyCodex,
     openStoryHub,
     openLegacyModal,
     openDreamMatch,
     openMultiplayer,
+    recordTitleMinigameGoal,
   } = useGame();
   const [showGuide, setShowGuide] = useState(false);
   const [showPatchNotes, setShowPatchNotes] = useState(false);
@@ -65,10 +76,98 @@ export function TitleScreen() {
   const [tutorialMode, setTutorialMode] = useState<
     'onboarding' | 'replay' | null
   >(null);
+  const [bannerPage, setBannerPage] = useState<1 | 2>(1);
+  const [minigameSessionScore, setMinigameSessionScore] = useState<{
+    player: number;
+    rival: number;
+  }>({ player: 0, rival: 0 });
+  const [minigameResetSignal, setMinigameResetSignal] = useState(0);
+  const [totalMinigameGoals, setTotalMinigameGoals] = useState<number>(() =>
+    loadMinigameTotalGoals(),
+  );
+  const [padThumb, setPadThumb] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
+
+  const touchInputRef = useRef<MinigameTouchInputState>({
+    moveX: 0,
+    moveY: 0,
+    kickQueued: false,
+  });
+  const dpadPointerIdRef = useRef<number | null>(null);
+
   const achProgress = getAchievementProgress(legacyState);
   const seasonCount = legacyState.hallOfFame.length;
   const storyStars = getTotalStoryStars(storyCodex);
   const maxStoryStars = STORY_SCENARIOS.length * 3;
+
+  const isAnyModalOpen =
+    showProfileCustomizer ||
+    showGuide ||
+    Boolean(tutorialMode) ||
+    showPatchNotes ||
+    showWhatsNew ||
+    legacyModalOpen;
+
+  const handleToggleBannerPage = useCallback((nextPage: 1 | 2) => {
+    setBannerPage(nextPage);
+    if (nextPage === 1) {
+      touchInputRef.current.moveX = 0;
+      touchInputRef.current.moveY = 0;
+      touchInputRef.current.kickQueued = false;
+      setPadThumb({ x: 0, y: 0 });
+    }
+  }, []);
+
+  const handleScoreChange = useCallback(
+    (player: number, rival: number) => {
+      setMinigameSessionScore({ player, rival });
+    },
+    [],
+  );
+
+  const handlePlayerMinigameGoal = useCallback(() => {
+    const res = recordTitleMinigameGoal();
+    setTotalMinigameGoals(res.totalGoals);
+  }, [recordTitleMinigameGoal]);
+
+  const handleResetMinigameScore = useCallback(() => {
+    setMinigameSessionScore({ player: 0, rival: 0 });
+    setMinigameResetSignal((n) => n + 1);
+  }, []);
+
+  const updateDpadFromPointer = useCallback(
+    (clientX: number, clientY: number, rect: DOMRect) => {
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = Math.max(18, rect.width * 0.36);
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        touchInputRef.current.moveX = 0;
+        touchInputRef.current.moveY = 0;
+        setPadThumb({ x: 0, y: 0 });
+        return;
+      }
+      const clamped = Math.min(dist, maxR);
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const mag = clamped / maxR;
+      touchInputRef.current.moveX = nx * mag;
+      touchInputRef.current.moveY = ny * mag;
+      setPadThumb({ x: nx * clamped * 0.65, y: ny * clamped * 0.65 });
+    },
+    [],
+  );
+
+  const clearDpad = useCallback(() => {
+    dpadPointerIdRef.current = null;
+    touchInputRef.current.moveX = 0;
+    touchInputRef.current.moveY = 0;
+    setPadThumb({ x: 0, y: 0 });
+  }, []);
 
   const handleStartSoloClick = () => {
     if (!isSoloTutorialDismissed()) {
@@ -128,30 +227,281 @@ export function TitleScreen() {
               </h1>
             </div>
 
-            {/* High-density retro pixel "Road To Treble" centerpiece */}
+            {/* High-density retro pixel "Road To Treble" 2-page centerpiece */}
             <div className="mx-auto mt-2.5 sm:mt-3.5 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-[#060b14] shadow-[inset_0_1px_0_rgba(243,223,177,0.16)]">
-              <RoadToTrebleHeroSvg
-                managerAvatar={state.manager.avatar}
-                clubPrimaryColor={state.userClub.primaryColor}
-                clubSecondaryColor={state.userClub.secondaryColor}
-                clubPattern={state.userClub.pattern}
-              />
-              <div className="grid grid-cols-4 divide-x divide-line border-t border-line bg-canvas text-[9.5px] font-bold sm:text-[11px]">
-                {ROAD_STAGES.map((stage, idx) => (
-                  <div
-                    key={stage.label}
-                    className={`flex items-center justify-center gap-1.5 min-w-0 px-1 py-1.5 sm:py-2 ${stage.accent}`}
+              <div className="relative">
+                {bannerPage === 1 ? (
+                  <RoadToTrebleHeroSvg
+                    managerAvatar={state.manager.avatar}
+                    clubPrimaryColor={state.userClub.primaryColor}
+                    clubSecondaryColor={state.userClub.secondaryColor}
+                    clubPattern={state.userClub.pattern}
+                  />
+                ) : (
+                  <TitleMinigameCanvas
+                    managerName={state.manager.name}
+                    managerAvatar={state.manager.avatar}
+                    clubName={state.userClub.name}
+                    clubPrimaryColor={state.userClub.primaryColor}
+                    clubSecondaryColor={state.userClub.secondaryColor}
+                    paused={isAnyModalOpen}
+                    resetSignal={minigameResetSignal}
+                    initialPlayerScore={minigameSessionScore.player}
+                    initialRivalScore={minigameSessionScore.rival}
+                    touchInputRef={touchInputRef}
+                    onScoreChange={handleScoreChange}
+                    onPlayerGoal={handlePlayerMinigameGoal}
+                  />
+                )}
+
+                {/* Left / Right sleek dark page switch arrows */}
+                <button
+                  id="title-banner-prev-btn"
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    handleToggleBannerPage(bannerPage === 1 ? 2 : 1);
+                  }}
+                  aria-label="이전 배너 페이지"
+                  title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
+                  className="absolute left-1 top-1/2 -translate-y-1/2 z-10 flex h-7 w-5 sm:h-8 sm:w-6 items-center justify-center rounded-md border border-line-strong bg-[#090d13]/85 text-slate-300 hover:border-emerald-400/50 hover:bg-[#111822] hover:text-white cursor-pointer touch-manipulation"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  id="title-banner-next-btn"
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    handleToggleBannerPage(bannerPage === 1 ? 2 : 1);
+                  }}
+                  aria-label="다음 배너 페이지"
+                  title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 z-10 flex h-7 w-5 sm:h-8 sm:w-6 items-center justify-center rounded-md border border-line-strong bg-[#090d13]/85 text-slate-300 hover:border-emerald-400/50 hover:bg-[#111822] hover:text-white cursor-pointer touch-manipulation"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+
+                {/* Page 1 subtle pixel hint button */}
+                {bannerPage === 1 && (
+                  <button
+                    id="title-minigame-hint-btn"
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      handleToggleBannerPage(2);
+                    }}
+                    className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 z-10 inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-[#090d13]/90 px-2 py-0.5 text-[9.5px] sm:text-[10.5px] font-bold text-emerald-300 hover:border-emerald-300 hover:bg-[#111822] hover:text-white cursor-pointer whitespace-nowrap touch-manipulation"
+                    title="야간 도트 스타디움 1v1 미니 축구장 플레이"
                   >
-                    <span className="hidden sm:inline font-mono text-[9px] font-semibold text-slate-600 tabular-nums shrink-0">
-                      0{idx + 1}
-                    </span>
-                    <span className="truncate whitespace-nowrap">
-                      {stage.label}
-                    </span>
-                  </div>
-                ))}
+                    <span>⚽ 미니게임 →</span>
+                  </button>
+                )}
+
+                {/* Banner page indicator dots (● ○) */}
+                <div
+                  role="tablist"
+                  aria-label="배너 페이지"
+                  className="absolute bottom-1 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full border border-line bg-[#090d13]/85 px-2 py-0.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={bannerPage === 1}
+                    aria-label="1페이지 메인 배너"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      handleToggleBannerPage(1);
+                    }}
+                    className={`h-1.5 w-1.5 rounded-full cursor-pointer ${
+                      bannerPage === 1
+                        ? 'bg-emerald-400'
+                        : 'bg-slate-600 hover:bg-slate-400'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={bannerPage === 2}
+                    aria-label="2페이지 1v1 미니 축구장"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      handleToggleBannerPage(2);
+                    }}
+                    className={`h-1.5 w-1.5 rounded-full cursor-pointer ${
+                      bannerPage === 2
+                        ? 'bg-emerald-400'
+                        : 'bg-slate-600 hover:bg-slate-400'
+                    }`}
+                  />
+                </div>
               </div>
+
+              {bannerPage === 1 ? (
+                <div className="grid grid-cols-4 divide-x divide-line border-t border-line bg-canvas text-[9.5px] font-bold sm:text-[11px]">
+                  {ROAD_STAGES.map((stage, idx) => (
+                    <div
+                      key={stage.label}
+                      className={`flex items-center justify-center gap-1.5 min-w-0 px-1 py-1.5 sm:py-2 ${stage.accent}`}
+                    >
+                      <span className="hidden sm:inline font-mono text-[9px] font-semibold text-slate-600 tabular-nums shrink-0">
+                        0{idx + 1}
+                      </span>
+                      <span className="truncate whitespace-nowrap">
+                        {stage.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 border-t border-line bg-canvas px-2.5 py-1.5 sm:px-3 sm:py-2 text-[10px] sm:text-[11px]">
+                  <span className="hidden sm:inline text-slate-400 font-semibold whitespace-nowrap truncate">
+                    이동: 방향키/WASD · 킥: Space
+                  </span>
+                  <span className="sm:hidden text-slate-400 font-semibold whitespace-nowrap truncate">
+                    터치 패드 조작
+                  </span>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums whitespace-nowrap text-slate-200">
+                      <span className="text-slate-400 font-sans font-semibold">
+                        누적 골:
+                      </span>
+                      <span
+                        className={
+                          totalMinigameGoals >= MINIGAME_100_GOALS_TARGET
+                            ? 'text-amber-300'
+                            : 'text-emerald-300'
+                        }
+                      >
+                        {totalMinigameGoals}
+                      </span>
+                      {totalMinigameGoals >= MINIGAME_100_GOALS_TARGET && (
+                        <span
+                          className="text-amber-300 text-[9.5px]"
+                          title="터치라인의 전설 달성!"
+                        >
+                          ★
+                        </span>
+                      )}
+                    </span>
+
+                    <button
+                      id="title-minigame-reset-btn"
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        handleResetMinigameScore();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:border-slate-500 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap touch-manipulation"
+                      title="전광판 점수를 0:0으로 초기화 (누적 골 기록 유지)"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5 shrink-0" />
+                      점수 리셋
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Mobile / Touch compact dark controller pad (shown right below banner only on Page 2) */}
+            {bannerPage === 2 && (
+              <div
+                aria-label="미니게임 터치 컨트롤러"
+                className="mx-auto mt-2 max-w-xl flex items-center justify-between gap-3 rounded-lg border border-line bg-raised px-3 py-2 lg:hidden [@media(pointer:coarse)]:flex select-none touch-none"
+              >
+                {/* Left 8-way draggable dark D-pad */}
+                <div
+                  role="application"
+                  aria-label="방향 이동 패드"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    dpadPointerIdRef.current = e.pointerId;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    updateDpadFromPointer(
+                      e.clientX,
+                      e.clientY,
+                      e.currentTarget.getBoundingClientRect(),
+                    );
+                  }}
+                  onPointerMove={(e) => {
+                    if (dpadPointerIdRef.current !== e.pointerId) return;
+                    e.preventDefault();
+                    updateDpadFromPointer(
+                      e.clientX,
+                      e.clientY,
+                      e.currentTarget.getBoundingClientRect(),
+                    );
+                  }}
+                  onPointerUp={(e) => {
+                    if (dpadPointerIdRef.current !== e.pointerId) return;
+                    clearDpad();
+                  }}
+                  onPointerCancel={(e) => {
+                    if (dpadPointerIdRef.current !== e.pointerId) return;
+                    clearDpad();
+                  }}
+                  className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-canvas touch-none select-none"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1.5 text-[8px] font-bold text-slate-500"
+                  >
+                    ▲
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-1.5 text-[8px] font-bold text-slate-500"
+                  >
+                    ▼
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1.5 text-[8px] font-bold text-slate-500"
+                  >
+                    ◀
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-1.5 text-[8px] font-bold text-slate-500"
+                  >
+                    ▶
+                  </span>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none h-7 w-7 rounded-full border border-emerald-400/50 bg-emerald-500/20"
+                    style={{
+                      transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
+                    }}
+                  />
+                </div>
+
+                {/* Center status */}
+                <div className="min-w-0 flex-1 text-center">
+                  <div className="text-[11px] font-extrabold text-slate-200 whitespace-nowrap">
+                    1v1 미니 축구장
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-400 break-keep">
+                    왼쪽 패드 드래그 · 오른쪽 킥
+                  </div>
+                </div>
+
+                {/* Right KICK button */}
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    touchInputRef.current.kickQueued = true;
+                  }}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                  }}
+                  className="flex h-14 w-16 shrink-0 items-center justify-center rounded-lg border border-emerald-400/45 bg-emerald-500/15 font-mono text-xs font-extrabold tracking-wider text-emerald-200 active:bg-emerald-500/35 cursor-pointer touch-none select-none whitespace-nowrap"
+                >
+                  KICK
+                </button>
+              </div>
+            )}
 
             {/* Slim 1-line compact manager & club profile bar (~50px height) */}
             <div className="mx-auto mt-2.5 sm:mt-3.5 max-w-xl">

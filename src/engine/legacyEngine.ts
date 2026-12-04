@@ -1,4 +1,4 @@
-import { HIDDEN_ACHIEVEMENTS } from '../data/achievements';
+import { ALL_ACHIEVEMENTS } from '../data/achievements';
 import type { DomesticCupState } from '../types/cup';
 import type {
   DynastyHallOfFameEntry,
@@ -1599,8 +1599,8 @@ export function getAchievementProgress(state: LegacyStorageState): {
   unlocked: number;
   total: number;
 } {
-  const total = HIDDEN_ACHIEVEMENTS.length;
-  const unlocked = HIDDEN_ACHIEVEMENTS.filter((a) =>
+  const total = ALL_ACHIEVEMENTS.length;
+  const unlocked = ALL_ACHIEVEMENTS.filter((a) =>
     Boolean(state.unlockedAchievements[a.id]),
   ).length;
   return { unlocked, total };

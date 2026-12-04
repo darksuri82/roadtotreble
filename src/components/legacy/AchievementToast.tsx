@@ -4,7 +4,7 @@ import { HIDDEN_ACHIEVEMENTS_BY_ID } from '../../data/achievements';
 import { useGame } from '../../store/GameContext';
 
 export function AchievementToast() {
-  const { recentUnlocks, dismissUnlockToast, setLegacyModalOpen } = useGame();
+  const { recentUnlocks, dismissUnlockToast, openLegacyModal } = useGame();
 
   useEffect(() => {
     if (recentUnlocks.length === 0) return;
@@ -31,7 +31,9 @@ export function AchievementToast() {
             <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-extrabold text-amber-300">
-                히든 레거시 해금!
+                {def.isEasterEgg
+                  ? '이스터에그 도전과제 해금!'
+                  : '히든 레거시 해금!'}
               </div>
               <div className="mt-0.5 text-sm font-extrabold text-white break-keep">
                 {def.title}
@@ -43,7 +45,7 @@ export function AchievementToast() {
                 type="button"
                 onClick={() => {
                   dismissUnlockToast(id);
-                  setLegacyModalOpen(true);
+                  openLegacyModal('achievements');
                 }}
                 className="mt-1 min-h-[28px] text-[11px] font-bold text-amber-300 underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
               >

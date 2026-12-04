@@ -12,7 +12,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { HIDDEN_ACHIEVEMENTS } from '../../data/achievements';
+import {
+  ALL_ACHIEVEMENTS,
+  MINIGAME_100_GOALS_ACHIEVEMENT_ID,
+} from '../../data/achievements';
 import { FORMATIONS } from '../../data/formations';
 import {
   buildUnifiedLeaderboard,
@@ -37,6 +40,7 @@ import {
   resolveGlobalEntryTeamStory,
   resolveHofTeamStory,
 } from '../../engine/teamStoryEngine';
+import { loadMinigameTotalGoals } from '../../engine/titleMinigameStorage';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
@@ -375,7 +379,7 @@ function LegacyHubModalContent({
   );
 
   const filteredAchievements = useMemo(() => {
-    return HIDDEN_ACHIEVEMENTS.filter((def) => {
+    return ALL_ACHIEVEMENTS.filter((def) => {
       const isUnlocked = Boolean(legacyState.unlockedAchievements[def.id]);
       if (achFilter === 'unlocked') return isUnlocked;
       if (achFilter === 'locked') return !isUnlocked;
@@ -2918,7 +2922,7 @@ function LegacyHubModalContent({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
-                      ['all', '전체 (24)'],
+                      ['all', `전체 (${progress.total})`],
                       ['unlocked', `해금됨 (${progress.unlocked})`],
                       ['locked', `미해금 (${progress.total - progress.unlocked})`],
                     ] as const
@@ -2943,6 +2947,19 @@ function LegacyHubModalContent({
                 {filteredAchievements.map((def) => {
                   const record = legacyState.unlockedAchievements[def.id];
                   const isUnlocked = Boolean(record);
+                  const isMinigameEgg =
+                    def.id === MINIGAME_100_GOALS_ACHIEVEMENT_ID &&
+                    typeof def.progressTarget === 'number';
+                  const currentGoals = isMinigameEgg
+                    ? loadMinigameTotalGoals()
+                    : 0;
+                  const targetGoals = def.progressTarget ?? 100;
+                  const clampedGoals = isUnlocked
+                    ? Math.max(currentGoals, targetGoals)
+                    : Math.min(currentGoals, targetGoals);
+                  const pctGoals = isMinigameEgg
+                    ? Math.min(100, Math.round((clampedGoals / targetGoals) * 100))
+                    : 0;
 
                   return (
                     <div
@@ -2950,19 +2967,32 @@ function LegacyHubModalContent({
                       className={`rounded-lg border p-4 ${
                         isUnlocked
                           ? 'border-amber-400/40 bg-panel'
-                          : 'border-line bg-canvas'
+                          : def.isEasterEgg
+                            ? 'border-emerald-400/25 bg-canvas'
+                            : 'border-line bg-canvas'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                            isUnlocked
-                              ? 'bg-amber-500/10 text-amber-300'
-                              : 'bg-raised text-slate-400'
-                          }`}
-                        >
-                          #{String(def.index).padStart(2, '0')} · {def.categoryLabel}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                              isUnlocked
+                                ? 'bg-amber-500/10 text-amber-300'
+                                : def.isEasterEgg
+                                  ? 'bg-emerald-500/10 text-emerald-300'
+                                  : 'bg-raised text-slate-400'
+                            }`}
+                          >
+                            {def.isEasterEgg
+                              ? `EX · ${def.categoryLabel}`
+                              : `#${String(def.index).padStart(2, '0')} · ${def.categoryLabel}`}
+                          </span>
+                          {def.isEasterEgg && (
+                            <span className="rounded-md border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300 whitespace-nowrap">
+                              히든
+                            </span>
+                          )}
+                        </div>
                         {isUnlocked ? (
                           <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
                             해금 완료
@@ -2981,9 +3011,25 @@ function LegacyHubModalContent({
                           <p className="text-[11px] font-semibold text-emerald-300 break-keep">
                             {def.conditionText}
                           </p>
-                          <p className="text-[11px] leading-relaxed text-slate-400">
+                          <p className="text-[11px] leading-relaxed text-slate-400 break-keep">
                             {def.motif}
                           </p>
+                          {isMinigameEgg && (
+                            <div className="pt-1">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-amber-300 tabular-nums">
+                                <span>누적 득점</span>
+                                <span>
+                                  {Math.max(currentGoals, targetGoals)} / {targetGoals}
+                                </span>
+                              </div>
+                              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-raised">
+                                <div
+                                  className="h-full rounded-full bg-amber-400"
+                                  style={{ width: '100%' }}
+                                />
+                              </div>
+                            </div>
+                          )}
                           <div className="border-t border-line pt-1.5 text-[10px] text-slate-500">
                             달성: {record.clubName} ({formatShortDate(record.unlockedAt)})
                           </div>
@@ -2993,12 +3039,29 @@ function LegacyHubModalContent({
                           <div className="font-mono text-sm font-black tracking-widest text-slate-500">
                             ???
                           </div>
-                          <p className="text-xs font-medium text-slate-300">
+                          <p className="text-xs font-medium text-slate-300 break-keep">
                             힌트: &ldquo;{def.hint}&rdquo;
                           </p>
-                          <p className="text-[10px] text-slate-500">
-                            조건을 달성하면 히든 레거시와 역사적 모티브가 공개됩니다.
-                          </p>
+                          {isMinigameEgg ? (
+                            <div className="pt-1">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
+                                <span className="text-emerald-300 font-semibold">진행도</span>
+                                <span>
+                                  {clampedGoals} / {targetGoals} ({pctGoals}%)
+                                </span>
+                              </div>
+                              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-raised">
+                                <div
+                                  className="h-full rounded-full bg-emerald-400 transition-[width] duration-300"
+                                  style={{ width: `${pctGoals}%` }}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-[10px] text-slate-500 break-keep">
+                              조건을 달성하면 히든 레거시와 역사적 모티브가 공개됩니다.
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>

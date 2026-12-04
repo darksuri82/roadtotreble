@@ -21,17 +21,20 @@ export type AchievementCategory =
   | 'individual'
   | 'defense'
   | 'chemistry'
-  | 'transfer';
+  | 'transfer'
+  | 'easter_egg';
 
 export interface HiddenAchievementDef {
   id: string;
-  index: number; // 1..24
+  index: number; // 1..24 (+ 25 Easter Egg)
   category: AchievementCategory;
   categoryLabel: string;
   hint: string; // Shown while locked (short historical motif hint)
   title: string; // Revealed on unlock
   motif: string; // Historical motif explanation revealed on unlock
   conditionText: string; // Exact condition revealed on unlock
+  isEasterEgg?: boolean;
+  progressTarget?: number;
 }
 
 export interface UnlockedAchievementRecord {
