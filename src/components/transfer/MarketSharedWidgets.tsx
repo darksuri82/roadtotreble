@@ -1012,13 +1012,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
   const chemDeltaText = formatSignedInt(preview.chemDelta, '');
 
   return (
-    <div
-      className={
-        fitToView
-          ? 'flex flex-col gap-1.5 lg:flex-1 lg:min-h-0 lg:overflow-hidden'
-          : 'space-y-2'
-      }
-    >
+    <div className="flex flex-col gap-1.5">
       {/* Top Compact Status Bar (shrink-0, 1~2 slim lines): Status/Reset on Left, Starter OVR & Team Chem on Right */}
       <div
         className={`shrink-0 rounded-lg border px-2.5 py-1.5 ${
@@ -1167,41 +1161,33 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         )}
       </div>
 
-      {/* Center Formation Pitch (Fit-to-View: never exceeds parent remaining height, ST~GK 0px clipping) */}
-      <div className={fitToView ? 'relative w-full lg:flex-1 lg:min-h-0' : 'w-full'}>
-        <div
-          className={
-            fitToView
-              ? 'w-full flex items-center justify-center lg:absolute lg:inset-0 lg:p-1'
-              : 'w-full'
+      {/* Center Formation Pitch (natural aspect-[4/3.6], fills right pane cleanly without squashing) */}
+      <div className="w-full flex items-center justify-center">
+        <PitchBoard
+          formation={formation}
+          starters={isShowingPreview ? preview.previewStarters : originalStarters!}
+          bench={displayBench}
+          chemistry={
+            isShowingPreview ? preview.afterChemistry : preview.beforeChemistry
           }
-        >
-          <PitchBoard
-            formation={formation}
-            starters={isShowingPreview ? preview.previewStarters : originalStarters!}
-            bench={displayBench}
-            chemistry={
-              isShowingPreview ? preview.afterChemistry : preview.beforeChemistry
-            }
-            managerTraitId={managerTraitId}
-            tactic={tactic}
-            staffCoachId={staffCoachId}
-            adaptationMatches={adaptationMatches ?? undefined}
-            previewSlot={isShowingPreview ? preview.targetSlot : null}
-            previewBadgeLabel="IN"
-            previewLinkDiffs={isShowingPreview ? preview.linkDiffs : undefined}
-            onSlotClick={(area, index) => onSelectSlot({ area, index })}
-            onInspectPlayer={onInspectPlayer ? (p) => onInspectPlayer(p) : undefined}
-            compact={false}
-            fitToView={fitToView}
-            hideTopHeader
-            showBench={!fitToView}
-            showChemBreakdown={false}
-            showChemLegend={false}
-            showManagerFitStrip={false}
-            showStaffCoachBadge={false}
-          />
-        </div>
+          managerTraitId={managerTraitId}
+          tactic={tactic}
+          staffCoachId={staffCoachId}
+          adaptationMatches={adaptationMatches ?? undefined}
+          previewSlot={isShowingPreview ? preview.targetSlot : null}
+          previewBadgeLabel="IN"
+          previewLinkDiffs={isShowingPreview ? preview.linkDiffs : undefined}
+          onSlotClick={(area, index) => onSelectSlot({ area, index })}
+          onInspectPlayer={onInspectPlayer ? (p) => onInspectPlayer(p) : undefined}
+          compact={false}
+          fitToView={fitToView}
+          hideTopHeader
+          showBench={!fitToView}
+          showChemBreakdown={false}
+          showChemLegend={false}
+          showManagerFitStrip={false}
+          showStaffCoachBadge={false}
+        />
       </div>
 
       {/* Bottom Compact Summary Strip (shrink-0) */}

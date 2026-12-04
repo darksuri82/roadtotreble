@@ -500,9 +500,9 @@ export function FreeAgentMarketModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 tabular-nums">
+          <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
             <span
-              className={`hidden sm:inline-block rounded border px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap ${
+              className={`hidden sm:inline-block lg:hidden xl:inline-block rounded border px-1 py-px text-[9.5px] font-extrabold whitespace-nowrap ${
                 comparison.verdict === 'upgrade'
                   ? 'border-emerald-400/30 bg-emerald-500/[0.10] text-emerald-300'
                   : comparison.verdict === 'even'
@@ -514,14 +514,14 @@ export function FreeAgentMarketModal({
             </span>
 
             <span
-              className={`font-display text-xl font-black w-7 text-right ${getHeroOvrColor(player.ovr)}`}
+              className={`font-display text-lg font-black w-6 text-right ${getHeroOvrColor(player.ovr)}`}
             >
               {player.ovr}
             </span>
 
-            <div className="text-right min-w-[52px]">
+            <div className="text-right min-w-[46px]">
               <div
-                className={`text-xs font-black whitespace-nowrap ${
+                className={`text-[11.5px] font-black whitespace-nowrap ${
                   isEmergencyFree
                     ? 'text-emerald-300'
                     : canAfford
@@ -531,7 +531,7 @@ export function FreeAgentMarketModal({
               >
                 {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
               </div>
-              <div className="text-[9.5px] text-slate-500 whitespace-nowrap">
+              <div className="text-[9px] text-slate-500 whitespace-nowrap">
                 {isEmergencyFree ? '비상 자원' : '계약금'}
               </div>
             </div>
@@ -574,14 +574,10 @@ export function FreeAgentMarketModal({
       : null;
 
     return (
-      <div
-        className={`relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100 ${
-          isMobileSheet ? '' : 'lg:flex lg:flex-col lg:h-full lg:min-h-0'
-        }`}
-      >
+      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
         {/* Top Accent */}
         <div
-          className={`h-[2px] w-full shrink-0 ${
+          className={`h-[2px] w-full ${
             isDramaShock
               ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
               : isRecentlyReleased
@@ -592,8 +588,8 @@ export function FreeAgentMarketModal({
           }`}
         />
 
-        {/* Slim Free Agent Header (shrink-0) */}
-        <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d1420] px-3 py-2">
+        {/* Slim Free Agent Header */}
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d1420] px-3 py-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span
@@ -674,9 +670,9 @@ export function FreeAgentMarketModal({
           </div>
         </div>
 
-        {/* Mode Switch (shrink-0) */}
+        {/* Mode Switch */}
         {activePreview && (
-          <div className="shrink-0 px-2.5 pt-1.5 pb-1">
+          <div className="px-2.5 pt-1.5 pb-1">
             <MarketInspectorModeSwitch
               mode={inspectorMode}
               onChange={setInspectorMode}
@@ -687,15 +683,9 @@ export function FreeAgentMarketModal({
           </div>
         )}
 
-        {/* Center Body: Fit-to-View Pitch (zero scroll on lg:) OR Scrollable Analysis */}
+        {/* Center Body: Natural-Ratio Formation Pitch OR Detailed Analysis */}
         {inspectorMode === 'preview' && activePreview ? (
-          <div
-            className={`px-2.5 pb-1.5 ${
-              isMobileSheet
-                ? 'space-y-1.5'
-                : 'lg:flex-1 lg:min-h-0 lg:flex lg:flex-col lg:overflow-hidden'
-            }`}
-          >
+          <div className="px-2.5 pb-2">
             <FormationSynergyPreviewPitch
               candidate={player}
               formation={state.formation}
@@ -730,13 +720,7 @@ export function FreeAgentMarketModal({
             />
           </div>
         ) : (
-          <div
-            className={`px-2.5 pb-2 space-y-2.5 ${
-              isMobileSheet
-                ? ''
-                : 'lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain'
-            }`}
-          >
+          <div className="px-2.5 pb-2 space-y-2.5">
             {activePreview && (
               <MarketPreviewSummaryStrip
                 preview={activePreview}
@@ -755,8 +739,8 @@ export function FreeAgentMarketModal({
           </div>
         )}
 
-        {/* Compact Contract Terms + 16/16 Release Picker + Sign CTA Footer (shrink-0) */}
-        <div className="shrink-0 border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
+        {/* Compact Contract Terms + 16/16 Release Picker + Sign CTA Footer */}
+        <div className="border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
             <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
               <span>
@@ -777,6 +761,14 @@ export function FreeAgentMarketModal({
                   {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
                 </strong>
               </span>
+              {isDramaShock && (
+                <span
+                  title="합류 시 초기 사기 -2 · 타 빅클럽 경쟁 중"
+                  className="rounded border border-rose-400/35 bg-rose-500/[0.12] px-1 py-px text-[9px] font-bold text-amber-200 whitespace-nowrap"
+                >
+                  ⚠ 사기-2
+                </span>
+              )}
             </div>
             <div className="whitespace-nowrap text-slate-400">
               예산{' '}
@@ -789,12 +781,6 @@ export function FreeAgentMarketModal({
               </span>
             </div>
           </div>
-
-          {isDramaShock && (
-            <div className="truncate rounded border border-rose-400/25 bg-rose-500/[0.08] px-2 py-0.5 text-[9.5px] font-semibold text-amber-200/95">
-              ⚠ 합류 시 초기 사기 -2 · 타 빅클럽 경쟁 중
-            </div>
-          )}
 
           {/* Compact 1-Line 16-Man Swap Release Selector (synced with pitch-click release picker) */}
           {needsRelease && remainingSignings > 0 && !editLocked && (
@@ -1141,7 +1127,7 @@ export function FreeAgentMarketModal({
           </div>
         ) : (
           <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]">
-            {/* Left (flex-1 ~60%): Spacious FA list on Desktop, natural flow on Mobile */}
+            {/* Left (flex-1 ~60%): 2-Column FA Grid on Desktop, 1-Column on Mobile */}
             <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-3.5 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {dramaShockListings.length > 0 && (
                 <section className="space-y-2">
@@ -1154,7 +1140,7 @@ export function FreeAgentMarketModal({
                       한정 기간 · 타 빅클럽 경쟁
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     {dramaShockListings.map((item) => renderFaListItem(item))}
                   </div>
                 </section>
@@ -1171,7 +1157,7 @@ export function FreeAgentMarketModal({
                       방금 FA 풀 합류
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     {recentlyReleasedListings.map((item) =>
                       renderFaListItem(item),
                     )}
@@ -1189,15 +1175,15 @@ export function FreeAgentMarketModal({
                       선택 시 계약 · 케미 프리뷰
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     {regularFaListings.map((item) => renderFaListItem(item))}
                   </div>
                 </section>
               )}
             </div>
 
-            {/* Right (Fixed 400~430px Desktop): Fit-to-View Contract Desk & Squad Chem Preview */}
-            <div className="hidden lg:flex lg:flex-col lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-hidden p-2.5 bg-[#0a1019]/50">
+            {/* Right (Fixed 400~430px Desktop): Independent Vertical Scroll Contract Desk & Squad Chem Preview */}
+            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 bg-[#0a1019]/50">
               {activeListing ? (
                 renderContractDesk(activeListing, false)
               ) : (

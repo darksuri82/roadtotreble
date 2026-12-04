@@ -365,14 +365,14 @@ export const PitchBoard = memo(function PitchBoard({
         : formation;
 
   // In fitToView mode, normalize formation coordinates into a guaranteed ST~GK safe zone
-  // (y: 13%~87%, x: 13.5%~86.5%) so top ST badges and bottom GK labels never clip by even 1px.
+  // (y: 12.5%~87.5%, x: 13.5%~86.5%) so top ST badges and bottom GK labels never clip by even 1px.
   const resolveSlotCoords = (slot: { x: number; y: number }) => {
     if (!fitToView) return { x: slot.x, y: slot.y };
     const clampedY = Math.max(14, Math.min(90, slot.y));
     const clampedX = Math.max(12, Math.min(88, slot.x));
     return {
       x: 13.5 + ((clampedX - 12) / 76) * 73,
-      y: 13 + ((clampedY - 14) / 76) * 74,
+      y: 12.5 + ((clampedY - 14) / 76) * 75,
     };
   };
 
@@ -380,7 +380,7 @@ export const PitchBoard = memo(function PitchBoard({
     <div
       className={
         fitToView
-          ? 'w-full lg:h-full flex items-center justify-center'
+          ? 'flex w-full flex-col items-center'
           : 'flex flex-col gap-1.5'
       }
       data-no-swipe="true"
@@ -581,7 +581,7 @@ export const PitchBoard = memo(function PitchBoard({
         }}
         className={`pitch-surface relative overflow-hidden rounded-lg border border-line touch-pan-y ${
           fitToView
-            ? 'w-full max-w-[388px] aspect-[4/4.1] lg:aspect-auto lg:h-full lg:max-h-[470px]'
+            ? 'w-full max-w-[396px] aspect-[4/3.6]'
             : compact
               ? 'w-full aspect-[4/3.15] sm:aspect-[4/3.3]'
               : 'w-full aspect-[4/3.35] sm:aspect-[4/3.45]'
@@ -1019,7 +1019,7 @@ export const PitchBoard = memo(function PitchBoard({
               <div
                 className={`relative flex flex-col items-center justify-center text-center shadow-md transition-colors ${
                   fitToView
-                    ? 'rounded-md px-1 py-[2px] min-w-[46px] max-w-[66px]'
+                    ? 'rounded-md px-1 py-[2px] min-w-[48px] max-w-[70px]'
                     : compact
                       ? 'rounded-lg px-1 py-0.5 min-w-[50px] sm:min-w-[62px] max-w-[80px] sm:max-w-[90px]'
                       : 'rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[70px] max-w-[86px] sm:max-w-[96px]'
