@@ -992,11 +992,12 @@ export function TrainingGroundTab({
             </div>
           </div>
 
-          {/* Synergy 4-Line Callout */}
+          {/* Balanced 3-Condition Awakening Callout */}
           <div className="rounded-md border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
-            <span className="font-extrabold text-sky-300">시너지 4선(+2) 필수 기준:</span>{' '}
-            저OVR 원석일수록 기본 확률이 높지만, 좌측 포메이션에서 연결 시너지가 <strong className="text-white">4선 이상</strong>이어야 본격적으로 육성·각성이 터집니다.{' '}
-            <span className="text-slate-400">4선 미만(0~3선)은 저OVR라도 속도와 발동 확률이 크게 억제됩니다.</span>
+            <span className="font-extrabold text-sky-300">각성 3박자 균형 기준 (시너지 4선+ · OVR 84↓ · 감독 궁합):</span>{' '}
+            주포지션 선발 기준으로 <strong className="text-white">3박자 충족 시 약 13~18경기(쾌속)</strong>,{' '}
+            <strong className="text-sky-200">3가지 중 2가지 충족 시 약 22~32경기(표준)</strong> 내외로 각성에 도달합니다.{' '}
+            <span className="text-slate-400">시너지 2~3선도 감독 궁합이 맞으면 정상 육성되며, 1박자 이하는 95% 대기·장기 육성입니다.</span>
           </div>
 
           {/* Compact OVR Tier Reference Grid */}
@@ -1245,7 +1246,7 @@ export function TrainingGroundTab({
                         : '시너지 4선 이상 충족 (완전 공명)'
                       : isStoryFocus
                         ? '스토리 공명 선수는 시너지 2선 이상 연결을 권장합니다'
-                        : '시너지 4선 미만은 육성·각성 효율이 크게 감쇠됩니다'
+                        : '시너지 4선 이상 시 완전 공명 (2~3선은 감독 궁합과 함께 맞추면 정상 육성 가능)'
                   }
                 >
                   {synergyMet

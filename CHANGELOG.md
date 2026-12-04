@@ -5,6 +5,22 @@
 
 ---
 
+## v12.9.1 — 각성 3박자(시너지 4선+ · OVR 84↓ · 감독 궁합) 가중치 균형화 & 템포 튜닝 · 매각 오퍼 타진 스캔 연출 복구 · 오프시즌 이적시장 스크롤 고정 수정
+
+> 아키텍처·세이브 스키마·멀티리그(`src/components/multiplayer/**`)·성골 유스 `+30%` 가속 우위·스토리 모드 공명 100% 보존. 롤백 태그 `stable-before-awakening-tuning` 원격 푸시 완료.
+
+- **1. 각성 3박자 가중치 균형화 & 전체 템포 미세 튜닝 (`awakeningEngine.ts`, `awakeningBalanceTuning.test.ts` 신설)**:
+  - **시너지 4선 미만 절벽 완화 & 감독 궁합 체급 통일**: 시너지 2~3선 구간의 이중 감쇠·하드 상한(`2.4`/`1.8`)을 `hasFullSynergy || mgrFit.isMatch` 기준으로 완화하고 감독 궁합 불일치 배율(`×0.68`)을 신설해 3조건(**① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합**) 비중을 대등하게 균형화. 2박자 3조합 모두 95% 대기 없이 전조(100%) 개방 및 **약 22~32경기** 구간에서 각성 도달.
+  - **10경기 미만 조기 각성 방지 & 세이브 안전성**: 기본 누적치를 소폭 감속해 3박자 일반 선수 **약 13~18경기**, 성골 유스 `+30%` 우위 유지 **약 12~13경기**, 1박자 이하 `95% 대기`/장기 육성 유지. 기존 세이브 게이지 `Number.isFinite` 방어 추가.
+- **2. 이적시장 매각 `[오퍼 타진]` 스캔 로딩 연출 복구 (`TransferMarketModal.tsx`)**:
+  - 첫 클릭 시 `recordPitchedSale`이 즉시 `alreadyPitched`를 켜며 `1320ms` 레이더 스캔 바 및 오퍼 카드 순차 등장 연출이 스킵되던 문제를 `sellSkipScan` 분리로 수정.
+- **3. 오프시즌 임베디드 이적시장 데스크톱 스크롤 고정 수정 (`TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`)**:
+  - `1024px+` 데스크톱에서 보이지 않는 `lg:hidden` 모바일 시트가 열리며 `document.body` 스크롤과 ↑/↓·ESC 키 입력을 잠그던 버그를 `isDesktopViewport` 감지 + 탭 전환 자동 해제로 해결.
+- **4. 패치노트 · 시작 업데이트 팝업 · 가이드북 · 튜토리얼 · 운영 규칙 동기화 (`patchNotes.ts`, `WhatsNewModal.tsx`, `SystemGuideModal.tsx`, `TrainingGroundTab.tsx`, `SoloVisualTutorialModal.tsx`, `CLAUDE.md`)**:
+  - `WhatsNewModal` 최신 5개 롤링(`v12.6.3 ~ v12.9.1`, `v1262` 정리), 시스템 가이드북·훈련장 가이드·입문 튜토리얼 Step 5 시각 카드(3박자 칩 + 템포 요약) 동기화.
+
+---
+
 ## v12.9.0 — 단일 시즌 & 3시즌 왕조 영구 역대 랭킹(TOP 30) 신설 · 기존 기록 무손실 이관 · 일일/주간 랭킹 100% 병행 유지
 
 > 기존 일일(TOP 20 · 지난 날짜 TOP 3)·주간(TOP 10) 단일 시즌 랭킹 및 주간 왕조 랭킹(TOP 30 · 월 00:00 KST 초기화) 100% 보존. 멀티리그(`src/components/multiplayer/**`)·스토리 모드 완전 격리 유지. 롤백 태그 `stable-before-all-time-rankings` 생성 및 원격 푸시 완료.

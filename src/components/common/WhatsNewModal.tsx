@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.2 ~ v12.9.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.3 ~ v12.9.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1290' | 'v1280' | 'v1270' | 'v1263' | 'v1262';
+type WhatsNewTabId = 'v1291' | 'v1290' | 'v1280' | 'v1270' | 'v1263';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
   { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
   { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
   { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
   { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
-  { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1290');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1291');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1291' && (
+            <UpdateSheet
+              version="v12.9.1"
+              isLatest
+              headline="각성 3박자 균형화 & 템포 미세 튜닝 · 매각 오퍼 타진 스캔 연출 복구 · 이적시장 데스크톱 스크롤 고정 수정"
+              sections={[
+                {
+                  title: '각성 3박자(시너지 4선+ · OVR 84↓ · 감독 궁합) 체급 통일',
+                  body: (
+                    <>
+                      <p>
+                        • 시너지 2~3선 구간의 급락 절벽을 완화하고 <strong className="text-amber-300">감독 궁합 비중을 상향</strong>해 3가지 조건이 대등한 비중을 갖도록 보정했습니다.
+                      </p>
+                      <p>
+                        • 3가지 중 <strong className="text-slate-100">어느 2가지만 맞아도 균형 있게</strong> 전조(100%) 개방 및 시즌 후반 각성(<strong className="text-sky-300">약 22~32경기</strong>)이 가능합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '각성 템포 소폭 감속 & 성골 유스 우위 보존',
+                  body: (
+                    <>
+                      <p>
+                        • 3박자 일반 선수의 10경기 미만 조기 각성을 막고 <strong className="text-emerald-300">약 13~18경기</strong> 구간에서 안정적으로 각성이 터지도록 조율했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-200">성골 유스 +30% 가속 우위</strong>는 그대로 유지되며(약 12~13경기), 1박자 이하는 95% 대기 · 장기 육성으로 구분됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이적시장 매각 [오퍼 타진] 레이더 스캔 연출 복구',
+                  body: (
+                    <>
+                      <p>
+                        • 첫 <strong className="text-emerald-300">[오퍼 타진]</strong> 클릭 시 0→100% 스캔 로딩 바와 오퍼 카드 순차 등장 연출이 건너뛰어지던 문제를 수정했습니다.
+                      </p>
+                      <p>
+                        • 이미 타진한 선수 재확인 시에는 기존처럼 즉시 결과를 확인할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '오프시즌 이적시장 데스크톱 스크롤 고정 버그 수정',
+                  body: (
+                    <>
+                      <p>
+                        • 데스크톱(`1024px+`)에서 보이지 않는 모바일 시트가 열리며 화면 스크롤이 잠기던 버그를 해결해 오프시즌 Step 4에서도 위아래 스크롤이 항상 자유롭습니다.
+                      </p>
+                      <p>
+                        • 시스템 가이드북 · 훈련장 가이드 · 입문 튜토리얼도 최신 각성 3박자 규칙에 맞춰 동기화했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1290' && (
             <UpdateSheet
               version="v12.9.0"
-              isLatest
               headline="단일 시즌 & 3시즌 왕조 역대 랭킹 TOP 30 신설 — 기존 일일·주간 랭킹 100% 유지 + 기존 기록 무손실 이관"
               sections={[
                 {
@@ -447,66 +508,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v1262' && (
-            <UpdateSheet
-              version="v12.6.2"
-              headline="유스 이름 중복 0건 & 18개국 확장 · 국적/구단 시너지 교정 · 성장 기간 격리 · FA 80중반 남발 원천 차단"
-              sections={[
-                {
-                  title: '유스 이름 중복 0건 & 18개국 풀 확장',
-                  body: (
-                    <>
-                      <p>
-                        • 유럽·남미·아시아 <strong className="text-emerald-300">18개국 4,000+ 조합</strong>으로 이름 풀을 대폭 확장해 3시즌 왕조를 반복해도 신선한 유망주가 등장합니다.
-                      </p>
-                      <p>
-                        • 세이브 전 시즌 누적 레지스트리(<strong className="text-slate-100">usedYouthNames</strong>)와 96개 구단·실존 선수 전체 대조로 동명이인 0건을 강제합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유스 국적·구단·스타일 시너지 전수 교정',
-                  body: (
-                    <>
-                      <p>
-                        • 잉글랜드(<strong className="text-sky-300">GB</strong>) 국적 코드 및 구단명 불일치를 실존 선수와 100% 통일해 국기 아이콘과 국적·구단·스타일 시너지가 정상 작동합니다.
-                      </p>
-                      <p>
-                        • 기존 세이브의 구버전 유스도 로드 및 콜업 시 자동으로 <strong className="text-slate-100">현행 시너지 규격</strong>으로 보정됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유스 성장 기록 시즌/구간 오염 차단',
-                  body: (
-                    <>
-                      <p>
-                        • 모든 성장 로그에 <strong className="text-emerald-300">시즌·구간(전반기/후반기/오프시즌)</strong> 스탬프를 강제해 지난 시즌·오프시즌 성장이 다음 시즌 중간결산에 재노출되지 않습니다.
-                      </p>
-                      <p>
-                        • 새 시즌 개막 시 직전 성장 델타와 기준 OVR을 초기화해 결산·아카데미 화면 기간을 100% 분리합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '겨울·상시 FA 80중반 남발 원천 차단',
-                  body: (
-                    <>
-                      <p>
-                        • 일반 FA <strong className="text-slate-100">OVR 72~79(€2~8M)</strong> · 32세+ 노장 최대 2명 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong> · <strong className="text-emerald-300">€0 비상 슬롯은 OVR 72~76</strong>만 허용합니다.
-                      </p>
-                      <p>
-                        • 겨울 `FA 풀`의 무조건 €0 우회를 폐지하고 단일 FA 엔진과 연동했으며, OVR 82+는 <strong className="text-rose-300">라커룸 불화(최대 1명 · €16~26M)</strong>와 <strong className="text-amber-300">최근 방출(시장가 35~45%)</strong>만 허용합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
         </div>
 
         {/* Footer */}

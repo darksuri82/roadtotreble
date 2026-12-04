@@ -892,10 +892,10 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="rounded-md bg-amber-500/8 p-2.5 space-y-1">
-                <div className="font-bold text-amber-200">기용 완성도 반영 요소</div>
+                <div className="font-bold text-amber-200">핵심 3박자 &amp; 기용 완성도</div>
                 <div className="text-[10.5px] text-slate-300">
-                  인접 시너지(<strong className="text-white">4선+(+2↑)</strong>부터 완전 공명, 4선 미만 0~3선 큰 감쇠) · 감독 궁합(★ 우대) · 사기(높을수록 상승) ·
-                  로테이션·부상 관리(로테이션 시 우대, 부상 강행 시 급감) · 주포지션 적합도(0 우대, 비적합 급감)
+                  <strong className="text-white">① 인접 시너지 4선+(+2↑) · ② OVR 84 이하 · ③ 감독 궁합(★)</strong> 3조건이 대등한 비중으로 반영되며(시너지 2~3선도 급락 없이 완만히 작동),
+                  주포지션 적합도(0 우대) · 사기 · 로테이션·부상 관리가 함께 작용합니다.
                 </div>
               </div>
             </div>
@@ -904,12 +904,13 @@ export function SystemGuideContent({
                 <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
                 리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미]</strong> 탭을 전환해
                 좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보내고, 성골 유스 아카데미를 상시 관리할 수 있습니다.
-                <strong className="text-white"> 주포지션 + 감독 궁합 + 인접 시너지 4선+</strong>을 맞춰 출전시키면 숙련도(0→100%)가 축적되어{' '}
-                <strong className="text-violet-300">⚡ 잠재력 꿈틀</strong> 전조가 열립니다. (시너지 4선 미만은 속도와 확률이 크게 낮아지며, 85~89 고OVR 선수는 투입 가능하나 매우 느리고 희박합니다.)
+                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 모두 충족 시 약 13~18경기(성골 유스 +30% 가속)</strong>,{' '}
+                <strong className="text-sky-200">3가지 중 어느 2가지만 충족해도 약 22~32경기</strong> 내외에서{' '}
+                <strong className="text-violet-300">⚡ 잠재력 꿈틀(100%)</strong> 전조를 거쳐 각성에 도달합니다. (1박자 이하는 95% 대기 · 장기 육성, 85~89 고OVR은 난육성)
               </div>
               <div>
                 <strong className="text-cyan-300">전조 → 영구 각성 폭발 &amp; 미지정 선수 규칙:</strong>{' '}
-                ⚡ 꿈틀 상태에서 <strong className="text-white">강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점·고평점)</strong>를 기록하면 조건 완성도(특히 시너지 4선+)에 비례해 영구 각성이 발동합니다. 미지정 선수의 무작위 각성은 억제되나, 리그 MVP급 압도적 시즌 활약 시에는 자력 각성할 수 있습니다(클래식 0%, 시즌 보통 0~3명).
+                ⚡ 꿈틀 상태에서 <strong className="text-white">강팀전 고평점 · MOM · 연속 공격포인트(수비/GK 무실점·고평점)</strong>를 기록하면 3조건 완성도(시너지 · 감독 궁합 · OVR)에 비례해 영구 각성이 발동합니다. 미지정 선수의 무작위 각성은 억제되나, 리그 MVP급 압도적 시즌 활약 시에는 자력 각성할 수 있습니다(클래식 0%, 시즌 보통 0~3명).
               </div>
               <div>
                 <strong className="text-amber-200">드래프트 프리뷰 표기 기준:</strong>{' '}
@@ -945,7 +946,7 @@ export function SystemGuideContent({
                       +6~+{AWAKENING_MAX_GAIN} / +5~+{AWAKENING_MAX_GAIN} / +4~+9 / +3~+7 / +3~+6
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      79 이하 드물게 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 저OVR도 시너지 4선+ 필수
+                      79 이하 드물게 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 시너지 4선+·감독 궁합 함께 충족 시 쾌속
                     </td>
                   </tr>
                   <tr>

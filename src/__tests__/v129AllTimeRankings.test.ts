@@ -359,7 +359,7 @@ describe('v12.9.0 Single-Season & Dynasty All-Time TOP 30 Rankings', () => {
   });
 
   it('5) keeps v12.9.0 release metadata synchronized across patchNotes and WhatsNewModal (5-tab cap)', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.9.0');
+    expect(PATCH_NOTES.some((p) => p.version === 'v12.9.0')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);

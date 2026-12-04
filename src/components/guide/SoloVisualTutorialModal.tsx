@@ -448,8 +448,29 @@ function Step5Visual() {
             </div>
           </div>
 
-          <div className="text-[10px] text-slate-400 break-keep">
-            잘 활용하고 활약한 선수의 <strong className="text-rose-200">순수 OVR 영구 상승</strong>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-extrabold tabular-nums">
+              <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+                ✓ 시너지 4선+
+              </span>
+              <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
+                ✓ OVR ≤84
+              </span>
+              <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
+                ★ 감독 궁합
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-400 tabular-nums">
+              <span>
+                <strong className="text-rose-200">3박자</strong> 약 13~18G
+              </span>
+              <span>
+                <strong className="text-sky-200">2박자</strong> 약 22~32G
+              </span>
+              <span>
+                <strong className="text-emerald-300">성골</strong> +30%
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -556,8 +577,8 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '5. 훈련·유스·FA',
     headline: '훈련장 육성 · 성골 유스 아카데미 · 피치 프리뷰 & 실시간 배당',
     bullets: [
-      '드래프트 직후 [개막 3탭 브리핑]과 아카데미 [? 유스 가이드]에서 성골 유스 3명(OVR 75~80 · 우리 팀 국적 연동 · €0 콜업 · 적응기 0 · 훈련 +30% · 성골 유대 백금선)을 확인하고, 1군 실전 성장(4.0 EXP마다 즉시 OVR +1)과 [훈련장] 빠른 각성을 함께 키워 보세요.',
-      '대시보드 [실시간 배당](전 구단 대칭 베스트 11 기준)·UCL [UCL · 발롱도르 배당](자국 5대 리그 최종 성적 PPG 기반)·결산 [배당 추이]에서 과거 라운드를 클릭해 당시 기록을 복기하고, 반환점 4탭 [전반기 중간결산]·[FA 영입]·겨울 시장 피치 프리뷰와 [스쿼드 · 전술] 탭으로 라인업을 정비하세요.',
+      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 균형 있게 반영되어 3박자 약 13~18경기, 2박자 약 22~32경기 내외로 영구 각성에 도달합니다. 성골 유스 3명(OVR 75~80 · €0 콜업 · 훈련 +30% · 성골 유대 백금선 · 4.0 EXP마다 OVR +1)과 함께 키워 보세요.',
+      '대시보드 [실시간 배당] · UCL [UCL · 발롱도르 배당] · 반환점 4탭 [전반기 중간결산] · 상시 [FA 영입] 및 이적시장 피치 프리뷰와 [스쿼드 · 전술] 탭으로 시즌 중 라인업을 손쉽게 정비할 수 있습니다.',
     ],
     visual: <Step5Visual />,
   },
