@@ -69,13 +69,13 @@ function createLeagueEndStateQualifiedForUcl(): GameState {
 }
 
 describe('v11.8.5 UX Slide · Swipe/Keys · Animation Diet · Manual UCL Special Transfer', () => {
-  it('enforces strict horizontal swipe thresholds (|dx| >= 48 && |dx| > |dy| * 1.6)', () => {
-    expect(SWIPE_MIN_DX).toBe(48);
+  it('enforces strict horizontal swipe thresholds (|dx| >= 56 && |dx| > |dy| * 1.6)', () => {
+    expect(SWIPE_MIN_DX).toBe(56);
     expect(SWIPE_AXIS_RATIO).toBe(1.6);
 
     // Below min dx
-    expect(evaluateHorizontalSwipe(-47, 0)).toBeNull();
-    expect(evaluateHorizontalSwipe(47, 0)).toBeNull();
+    expect(evaluateHorizontalSwipe(-55, 0)).toBeNull();
+    expect(evaluateHorizontalSwipe(55, 0)).toBeNull();
 
     // Vertical scroll or shallow diagonal must be rejected
     expect(evaluateHorizontalSwipe(-60, 40)).toBeNull(); // 60 <= 40 * 1.6 (64)
@@ -83,8 +83,8 @@ describe('v11.8.5 UX Slide · Swipe/Keys · Animation Diet · Manual UCL Special
     expect(evaluateHorizontalSwipe(10, 140)).toBeNull();
 
     // Clear intentional horizontal swipe accepted
-    expect(evaluateHorizontalSwipe(-48, 0)).toBe('left');
-    expect(evaluateHorizontalSwipe(48, 0)).toBe('right');
+    expect(evaluateHorizontalSwipe(-56, 0)).toBe('left');
+    expect(evaluateHorizontalSwipe(56, 0)).toBe('right');
     expect(evaluateHorizontalSwipe(-80, 45)).toBe('left'); // 80 > 72
     expect(evaluateHorizontalSwipe(90, -50)).toBe('right'); // 90 > 80
   });

@@ -1,14 +1,15 @@
 import type { RefObject, TouchEvent as ReactTouchEvent } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 
-export const SWIPE_MIN_DX = 48;
+export const SWIPE_MIN_DX = 56;
 export const SWIPE_AXIS_RATIO = 1.6;
 
 export type HorizontalSwipeDirection = 'left' | 'right' | null;
 
 /**
- * Pure gesture classifier: requires strong horizontal intent (`|dx| >= 48px` AND `|dx| > |dy| * 1.6`)
+ * Pure gesture classifier: requires strong horizontal intent (`|dx| >= 56px` AND `|dx| > |dy| * 1.6`)
  * so normal vertical scrolling never accidentally switches tabs or slides.
+ * Never attaches a blocking `touchmove` preventDefault listener so native vertical scroll always wins.
  */
 export function evaluateHorizontalSwipe(
   dx: number,
@@ -190,6 +191,7 @@ export function useSwipeAndArrowKeys({
       const start = touchStartRef.current;
       touchStartRef.current = null;
       if (!start || !enabled || !swipeEnabled) return;
+      if (e.touches.length > 0) return;
       const touch = e.changedTouches[0];
       if (!touch) return;
       const dx = touch.clientX - start.x;

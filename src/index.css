@@ -60,42 +60,6 @@ body {
   max-width: 100%;
 }
 
-/* ── Unified modal frame: crisp 90ms opacity fade for everyday modals; restrained entrance for ceremony modals only ── */
-.modal-backdrop {
-  overflow: hidden;
-  overscroll-behavior: none;
-  background-color: var(--modal-dim);
-  animation: rttDimIn 90ms ease-out;
-}
-
-.modal-panel {
-  max-height: 90dvh;
-  touch-action: auto;
-  border-radius: 0.75rem;
-  animation: rttModalFade 90ms ease-out;
-}
-
-/* Ceremony tier entrance (awakening, trophy celebration, finale, epilogue, season bridge):
-   No fill-mode so nested fixed overlays keep the viewport as containing block. */
-.modal-panel--ceremony,
-.modal-awakening-crimson,
-.modal-awakening-prism {
-  animation: rttCeremonyIn 220ms var(--ease-out-quint);
-}
-
-@media (min-width: 640px) {
-  .modal-panel {
-    max-height: calc(100dvh - 2.5rem);
-  }
-}
-
-.modal-scroll {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
-}
-
 @keyframes rttDimIn {
   from {
     opacity: 0;
@@ -162,13 +126,46 @@ body {
 }
 
 @layer components {
+  /* ── Unified modal frame: crisp 90ms opacity fade for everyday modals; restrained entrance for ceremony modals only ── */
+  .modal-backdrop {
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--modal-dim);
+    animation: rttDimIn 90ms ease-out;
+  }
+
   .modal-panel {
+    max-height: 90dvh;
+    touch-action: auto;
+    border-radius: 0.75rem;
+    animation: rttModalFade 90ms ease-out;
     background-color: var(--color-panel);
     border: 1px solid var(--color-line);
     box-shadow:
       inset 0 1px 0 rgba(148, 163, 184, 0.1),
       0 28px 72px -16px rgba(0, 0, 0, 0.78),
       0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Ceremony tier entrance (awakening, trophy celebration, finale, epilogue, season bridge):
+     No fill-mode so nested fixed overlays keep the viewport as containing block. */
+  .modal-panel--ceremony,
+  .modal-awakening-crimson,
+  .modal-awakening-prism {
+    animation: rttCeremonyIn 220ms var(--ease-out-quint);
+  }
+
+  @media (min-width: 640px) {
+    .modal-panel {
+      max-height: calc(100dvh - 2.5rem);
+    }
+  }
+
+  .modal-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
 
   /* Ceremony tier: same frame, 2px gold / crimson hairline on the top edge */

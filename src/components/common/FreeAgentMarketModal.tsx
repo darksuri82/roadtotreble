@@ -926,7 +926,7 @@ export function FreeAgentMarketModal({
     >
       <ModalBodyLock active />
       {/* FIXED APP-SHELL CONTAINER: Zero outer scroll jitter, zero HUD clipping */}
-      <div className="modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-[96vw] max-w-[1360px] flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
+      <div className="modal-panel relative flex h-[90dvh] max-h-[92dvh] lg:h-[88dvh] lg:max-h-[90dvh] w-[96vw] max-w-[1360px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
         {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
         <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
           <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
@@ -1123,7 +1123,7 @@ export function FreeAgentMarketModal({
         ) : (
           <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
             {/* Left (48%): Independent scrollable FA list on Desktop, natural flow on Mobile */}
-            <div className="px-3.5 sm:px-5 py-3.5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {dramaShockListings.length > 0 && (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">

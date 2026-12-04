@@ -166,7 +166,6 @@ function TransferMarketModalInner({
   embedded: boolean;
   mode: 'season' | 'offseason';
 }) {
-  useBodyScrollLock(!embedded);
   const {
     state,
     activeTactic,
@@ -214,6 +213,7 @@ function TransferMarketModalInner({
     useState<MarketPreviewSlotRef | null>(null);
   const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
   const exploreRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const featuredScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Sell tab filters & Incoming Love Calls desk
   const [sellRoleFilter, setSellRoleFilter] = useState<SellRoleFilter>('ALL');
@@ -221,6 +221,21 @@ function TransferMarketModalInner({
   const [selectedSellPlayerId, setSelectedSellPlayerId] = useState<string | null>(null);
   const [sellInquiryNonce, setSellInquiryNonce] = useState(0);
   const [mobileSellSheetOpen, setMobileSellSheetOpen] = useState(false);
+
+  // Never lock body scroll during embedded offseason page flow unless a mobile overlay bottom-sheet is open
+  useBodyScrollLock(
+    !embedded ||
+      mobileFeaturedSheetOpen ||
+      mobileExploreSheetOpen ||
+      mobileSellSheetOpen,
+  );
+
+  // Reset modal scroll container to top when switching Featured sub-tabs so top headings are never clipped
+  useEffect(() => {
+    if (!embedded && featuredScrollRef.current) {
+      featuredScrollRef.current.scrollTop = 0;
+    }
+  }, [embedded, featuredSubTab]);
 
   // Live HUD budget preview + player detail modal + winter close confirmation + inline release confirm
   const [budgetPreview, setBudgetPreview] = useState<BudgetPreviewState | null>(null);
@@ -1328,13 +1343,13 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[84dvh] lg:max-h-[88dvh]'
-          : 'modal-panel relative flex h-[92dvh] lg:h-[88dvh] max-h-[90dvh] w-[96vw] max-w-[1380px] flex-col overflow-hidden border-white/[0.1] bg-[#0b111b] text-slate-100'
+          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[84dvh] lg:max-h-[88dvh] lg:overflow-hidden'
+          : 'modal-panel relative flex h-[90dvh] max-h-[92dvh] lg:h-[88dvh] lg:max-h-[90dvh] w-[96vw] max-w-[1380px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
       {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
-      <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
+      <div className="shrink-0 rounded-t-xl border-b border-white/[0.08] bg-[#0e1522]">
         {/* Top Title & Close Row */}
         <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -1698,14 +1713,21 @@ function TransferMarketModalInner({
             </div>
           </div>
 
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
-          <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+          <div
+            ref={featuredScrollRef}
+            className={
+              embedded
+                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+            }
+          >
+          <div className="px-3.5 sm:px-5 pt-4 pb-6 space-y-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
 
             {isWinter ? (
               <>
                 {/* 1. Winter Bargain Sale */}
                 {(featuredSubTab === 'all' || featuredSubTab === 'deal') && (
-                  <section className="space-y-2.5">
+                  <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
                         바겐세일 급매 (20~30% 할인)
@@ -2273,7 +2295,7 @@ function TransferMarketModalInner({
                 {/* 1. Bosman Free Agents */}
                 {(featuredSubTab === 'all' || featuredSubTab === 'deal') &&
                   bosmanList.length > 0 && (
-                    <section className="space-y-2.5">
+                    <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="hud-title text-sm font-extrabold text-white">
                           여름 보스만 자유계약(FA) 특집
@@ -2421,7 +2443,7 @@ function TransferMarketModalInner({
                 {/* 2. Relegation Buyout Targets */}
                 {(featuredSubTab === 'all' || featuredSubTab === 'loan') &&
                   buyoutList.length > 0 && (
-                    <section className="space-y-2.5">
+                    <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="hud-title hud-title--gold text-sm font-extrabold text-white">
                           강등권 바이아웃 특가
@@ -2575,7 +2597,7 @@ function TransferMarketModalInner({
 
                 {/* 3. Summer Scout Recommendations (Regular Price) */}
                 {(featuredSubTab === 'all' || featuredSubTab === 'scout') && (
-                  <section className="space-y-2.5">
+                  <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="hud-title hud-title--sky text-sm font-extrabold text-white">
                         스카우트 약점 포지션 추천 (여름 정가)
@@ -2727,7 +2749,7 @@ function TransferMarketModalInner({
             {/* 4. Free Agent Pool (Released / Surplus FA players) */}
             {freeAgentPool.length > 0 &&
               (featuredSubTab === 'all' || featuredSubTab === 'fa') && (
-                <section className="space-y-2.5">
+                <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="hud-title hud-title--mono text-sm font-extrabold text-white">
                       자유계약(FA) 풀 ({freeAgentPool.length}명)
@@ -2840,7 +2862,7 @@ function TransferMarketModalInner({
                 }
               }}
             >
-              <div className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y">
+              <div className="modal-scroll w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain touch-pan-y">
                 {renderFeaturedPreviewDossier(true)}
               </div>
             </div>
@@ -3051,17 +3073,29 @@ function TransferMarketModalInner({
             </div>
           </div>
 
-          {/* Independent Master-Detail Split (Desktop 55%/45% independent scroll; Mobile single scroll + bottom sheet) */}
+          {/* Independent Master-Detail Split (Desktop 48%/52% independent scroll; Mobile embedded page-flow or modal single scroll + bottom sheet) */}
           {pagedExplorerRows.length === 0 ? (
-            <div className="flex-1 min-h-0 flex items-center justify-center px-4">
+            <div
+              className={
+                embedded
+                  ? 'py-10 px-4 flex items-center justify-center lg:flex-1 lg:min-h-0'
+                  : 'flex-1 min-h-0 flex items-center justify-center px-4'
+              }
+            >
               <div className="empty-state py-10 text-xs max-w-md w-full">
                 조건에 맞는 선수가 없습니다. 필터를 조정해보세요.
               </div>
             </div>
           ) : (
-            <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]">
-              {/* Left (55%): Dense Scannable Player List */}
-              <div className="px-3.5 sm:px-5 py-3 space-y-1.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            <div
+              className={
+                embedded
+                  ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+                  : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+              }
+            >
+              {/* Left (48%): Dense Scannable Player List */}
+              <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-1.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
                 {pagedExplorerRows.map((row) => {
                   const rowKey = `${row.club.id}-${row.player.id}`;
                   const isSelected =
@@ -3264,9 +3298,15 @@ function TransferMarketModalInner({
             </div>
           </div>
 
-          <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]">
+          <div
+            className={
+              embedded
+                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]'
+                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]'
+            }
+          >
             {/* Left (52%): VIP Offers + Compact Squad List */}
-            <div className="px-3.5 sm:px-5 py-3.5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {/* VIP Big-Club Surprise Mega Offer (Winter) */}
               {pendingMegaOffer && (
                 <section
@@ -3667,6 +3707,7 @@ function TransferMarketModalInner({
       {/* ═══════════ TAB 4: IN-MARKET SQUAD & TACTICS (WINTER & OFFSEASON SUMMER) ═══════════ */}
       {activeTab === 'squad' && (
         <MarketSquadTacticsTab
+          embedded={embedded}
           onInspectPlayer={(p) => setInspectedPlayer(p)}
         />
       )}

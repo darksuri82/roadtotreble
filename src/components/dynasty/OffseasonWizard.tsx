@@ -262,7 +262,7 @@ export function OffseasonWizard() {
 
   return (
     <div
-      className={`mx-auto px-2.5 sm:px-4 py-3 sm:py-5 space-y-4 ${
+      className={`mx-auto px-2.5 sm:px-4 pt-3.5 pb-6 sm:py-5 space-y-4 ${
         off.step === 4 ? 'max-w-[1380px]' : 'max-w-6xl'
       }`}
     >
@@ -1608,7 +1608,7 @@ export function OffseasonWizard() {
 
       {/* ═══════════════ STEP 4: UNIFIED TRANSFER MARKET + NEW SEASON KICKOFF ═══════════════ */}
       {off.step === 4 && (
-        <div className="space-y-4">
+        <div className="space-y-4 pt-1 scroll-mt-14">
           <TransferMarketModal embedded mode="offseason" />
 
           {/* Kickoff Footer with Strict 16-Man + 1 GK Validation */}
