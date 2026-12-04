@@ -11,7 +11,7 @@ import type {
 import type { Club, LeagueId, PlayerSeasonStats } from '../types/league';
 import { LEAGUE_LABELS, type Player, type Position } from '../types/player';
 import type { StoryModeRuntimeState } from '../types/storyMode';
-import { isPlayerRetiringLocked } from './dynastyAgingEngine';
+import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { isSoleClubGoalkeeper } from './rosterIntegrity';
 import { computePlayerMarketValueM, evaluateTransferTarget } from './transferEngine';
@@ -579,18 +579,220 @@ export function generateWinterMegaOffer(params: {
   };
 }
 
+// =============================================================================
+// v12.8.0 Transfer Market Realism Engine
+//  1) Realistic Selling Demand Engine + OVR 77+ Quick-Sale (-30%) Safety Valve
+//  2) Club-to-Club Buying Negotiation, Counter-Offer (+8~20% cap) & Rejection
+//  3) Popular-Target Hijacking + Strict Counter-Offer Mutual Exclusion Guard
+//  4) Dynamic Franchise Core NFS (Not For Sale) Contextual Locking
+// =============================================================================
+
+export const QUICK_SALE_MIN_OVR = 77;
+export const QUICK_SALE_DISCOUNT_PCT = 30;
+export const COUNTER_OFFER_MIN_MARKUP_PCT = 8;
+export const COUNTER_OFFER_MAX_MARKUP_PCT = 20;
+
+export type SellingClubStance = 'negotiable' | 'tough' | 'firm';
+
+export interface SellingClubStanceInfo {
+  stance: SellingClubStance;
+  label: string;
+  reason: string;
+  difficultyScore: number;
+}
+
+export interface TransferNegotiationResult {
+  outcome: 'accepted' | 'counter' | 'rejected';
+  offeredPriceM: number;
+  askingPriceM: number;
+  counterPriceM?: number;
+  counterMarkupPct?: number;
+  stance: SellingClubStanceInfo;
+  message: string;
+}
+
+export interface RealisticSellOfferResult {
+  offers: WinterSellOffer[];
+  noBidReason: string | null;
+  noBidProbability: number;
+  canQuickSale: boolean;
+  quickSaleMinOvr: number;
+}
+
+export interface WindowNfsResult {
+  nfsPlayerIds: string[];
+  nfsReasonByPlayerId: Record<string, string>;
+}
+
+function getClubAverageStrength(club: Club): number {
+  return (club.att + club.mid + club.def) / 3;
+}
+
+function estimateClubMaxBudgetM(club: Club, clubRank: number, leagueSize: number): number {
+  const avg = getClubAverageStrength(club);
+  const isTop4 = clubRank <= 4;
+  const isBottom5 = clubRank >= Math.max(10, leagueSize - 4);
+  if (avg >= 84 || (avg >= 82.5 && isTop4)) return 210;
+  if (avg >= 81 || (avg >= 79.5 && isTop4)) return 115;
+  if (avg >= 78.5) return isBottom5 ? 48 : 70;
+  if (avg >= 76) return 45;
+  return 28;
+}
+
+function getClubPositionBenchmarks(
+  roster: readonly Player[],
+  position: Position,
+): { starterOvr: number; secondOvr: number } {
+  const samePos = roster
+    .filter((p) => p.position === position)
+    .map((p) => p.ovr)
+    .sort((a, b) => b - a);
+  return {
+    starterOvr: samePos[0] ?? 72,
+    secondOvr: samePos[1] ?? Math.max(68, (samePos[0] ?? 72) - 4),
+  };
+}
+
+function getCompetitiveContext(clubRank: number, leagueSize: number): {
+  tier: 'title' | 'ucl' | 'relegation' | 'mid';
+  label: string;
+  weight: number;
+} {
+  if (clubRank <= 3) {
+    return { tier: 'title', label: '우승 경쟁', weight: 1.28 };
+  }
+  if (clubRank <= 6) {
+    return { tier: 'ucl', label: '챔스권 경쟁', weight: 1.16 };
+  }
+  if (clubRank >= Math.max(10, leagueSize - 4)) {
+    return { tier: 'relegation', label: '강등권 탈출', weight: 1.22 };
+  }
+  return { tier: 'mid', label: '중위권 보강', weight: 0.78 };
+}
+
 /**
- * Deterministically generates 1~2 instant cash sale offers for a user squad player
- * at market value ±10% (up to +15% if in strong form).
+ * Computes realistic no-bid probability and explanatory reason for selling a user squad player.
+ * Target bands:
+ * - Low OVR (<= 76) or aging poor-form (32+ with poor rating/low OVR): 60% ~ 75%
+ * - Mid-tier rotation/starter (OVR 77 ~ 82): 15% ~ 25%
+ * - High-OVR core star (OVR 83+): 10% ~ 18% (never 0% guaranteed sale)
  */
-export function generateInstantCashSellOffers(params: {
+export function computeRealisticNoBidProbability(params: {
+  player: Player;
+  season: SeasonState;
+  isWinter?: boolean;
+}): {
+  probability: number;
+  tier: 'low_or_aging' | 'mid' | 'star';
+  noBidReason: string;
+} {
+  const { player, season, isWinter = Boolean(season.transferMarket?.isOpen) } = params;
+  const age = getPlayerAge(player);
+  const marketValueM = computePlayerMarketValueM(player);
+  const st = season.allPlayerStats?.[player.id];
+  const hasStats = Boolean(st && st.appearances >= 3);
+  const avgRating = hasStats ? st!.avgRating : 0;
+  const isPoorForm = hasStats && avgRating < 6.65;
+  const isHotForm =
+    hasStats && (avgRating >= 7.2 || st!.goals + st!.assists >= 6);
+  const isAgingDeclining = age >= 32 && (isPoorForm || player.ovr <= 79);
+
+  if (player.ovr <= 76 || isAgingDeclining) {
+    let prob = 0.66;
+    if (player.ovr <= 74) prob += 0.06;
+    if (isPoorForm) prob += 0.05;
+    if (age >= 34) prob += 0.04;
+    if (age <= 22 && player.ovr === 76 && !isPoorForm) prob -= 0.05;
+    const clamped = Math.max(0.6, Math.min(0.75, Number(prob.toFixed(3))));
+    const noBidReason =
+      player.ovr <= 76
+        ? '유럽 5대 리그 구단들의 동포지션 주전·로테이션 기준에 미달해 이번 시장에서 공식 입찰이 접수되지 않았습니다.'
+        : '고연령과 최근 경기력 저하 부담으로 타 구단들이 현금 이적료 지출에 난색을 표했습니다.';
+    return { probability: clamped, tier: 'low_or_aging', noBidReason };
+  }
+
+  if (player.ovr <= 82) {
+    let prob = 0.2;
+    if (isHotForm) prob -= 0.04;
+    if (age <= 24) prob -= 0.03;
+    if (isWinter) prob += 0.03;
+    if (age >= 31) prob += 0.04;
+    if (isPoorForm) prob += 0.04;
+    const clamped = Math.max(0.15, Math.min(0.25, Number(prob.toFixed(3))));
+    const noBidReason = isWinter
+      ? '겨울 시장 중반 타 구단들의 포지션 보강 우선순위와 맞물리지 않아 공식 오퍼가 도착하지 않았습니다.'
+      : '관심 구단들의 동포지션 스쿼드 여유로 이번 시장에서는 제값 오퍼가 접수되지 않았습니다.';
+    return { probability: clamped, tier: 'mid', noBidReason };
+  }
+
+  // OVR 83+ high-tier stars: 10% ~ 18% realistic no-bid due to high fee / big-club position saturation
+  let prob = 0.13;
+  if (isWinter) prob += 0.03;
+  if (marketValueM >= 80) prob += 0.02;
+  if (isHotForm) prob -= 0.02;
+  const clamped = Math.max(0.1, Math.min(0.18, Number(prob.toFixed(3))));
+  const noBidReason = isWinter
+    ? '높은 이적료(€' +
+      marketValueM +
+      'M)와 빅클럽들의 동포지션 포화·겨울 예산 한도로 이번 시장에는 공식 입찰이 들어오지 않았습니다.'
+    : '고가 스타 자원을 감당할 상위 구단들의 동포지션이 포화 상태여서 이번 시장에서는 공식 오퍼가 없었습니다.';
+  return { probability: clamped, tier: 'star', noBidReason };
+}
+
+/**
+ * Evaluates realistic Big-5 club demand for selling a user squad player across 4 criteria:
+ * 1) Position upgrade need vs each club's current starter/depth
+ * 2) Club financial capacity (big clubs for €80M+ stars, mid/lower clubs for €10~55M)
+ * 3) Seasonal competitive context (title race / UCL race / relegation battle / mid-table)
+ * 4) Realistic no-bid probability bands (never 100% guaranteed cash sale)
+ */
+export function evaluateRealisticCashSellOffers(params: {
   player: Player;
   season: SeasonState;
   storyMode?: StoryModeRuntimeState | null;
-}): WinterSellOffer[] {
-  const { player, season, storyMode = null } = params;
+  isWinter?: boolean;
+  rng?: () => number;
+}): RealisticSellOfferResult {
+  const {
+    player,
+    season,
+    storyMode = null,
+    isWinter = Boolean(season.transferMarket?.isOpen),
+    rng,
+  } = params;
+
+  const noBidMeta = computeRealisticNoBidProbability({ player, season, isWinter });
+  const canQuickSale = player.ovr >= QUICK_SALE_MIN_OVR;
+
   const worldClubs = getAllExplorableWorldClubs(season, storyMode);
-  if (worldClubs.length === 0) return [];
+  if (worldClubs.length === 0) {
+    return {
+      offers: [],
+      noBidReason: '현재 입찰 가능한 유럽 5대 리그 구단이 없습니다.',
+      noBidProbability: 1,
+      canQuickSale,
+      quickSaleMinOvr: QUICK_SALE_MIN_OVR,
+    };
+  }
+
+  const windowTag = isWinter
+    ? `w${season.transferMarket?.windowIndex ?? 1}-r${season.currentRound}`
+    : `s${season.seasonNumber ?? 1}-off`;
+  const seedBase = `sell-v128-${season.seasonNumber ?? 1}-${windowTag}-${player.id}`;
+  const rollUnit = (key: string): number =>
+    rng ? rng() : seededUnit(`${seedBase}-${key}`);
+
+  // Roll realistic no-bid check first
+  const noBidRoll = rollUnit('nobid');
+  if (noBidRoll < noBidMeta.probability) {
+    return {
+      offers: [],
+      noBidReason: noBidMeta.noBidReason,
+      noBidProbability: noBidMeta.probability,
+      canQuickSale,
+      quickSaleMinOvr: QUICK_SALE_MIN_OVR,
+    };
+  }
 
   const marketValueM = computePlayerMarketValueM(player);
   const st = season.allPlayerStats?.[player.id];
@@ -599,37 +801,137 @@ export function generateInstantCashSellOffers(params: {
     st!.appearances >= 4 &&
     (st!.avgRating >= 7.2 || st!.goals + st!.assists >= 6);
 
-  const seedBase = `sell-${season.seasonNumber ?? 1}-r${season.currentRound}-${player.id}`;
-  const offerCount = seededUnit(`${seedBase}-cnt`) < 0.72 ? 2 : 1;
+  // Score every Big-5 club by position upgrade need, financial fit, and competitive urgency
+  const evaluatedClubs = worldClubs
+    .map((entry, idx) => {
+      const clubAvg = getClubAverageStrength(entry.club);
+      const maxBudgetM = estimateClubMaxBudgetM(
+        entry.club,
+        entry.clubRank,
+        entry.leagueSize,
+      );
+      const { starterOvr, secondOvr } = getClubPositionBenchmarks(
+        entry.roster,
+        player.position,
+      );
+      const context = getCompetitiveContext(entry.clubRank, entry.leagueSize);
 
-  // Prefer clubs whose average strength is reasonably close to player's OVR
-  const scoredClubs = worldClubs
-    .map((entry) => {
-      const avg = (entry.club.att + entry.club.mid + entry.club.def) / 3;
-      const fitDist = Math.abs(avg - (player.ovr - 2));
-      const jitter = seededUnit(`${seedBase}-${entry.club.id}`) * 14;
-      return { entry, sortKey: fitDist + jitter };
+      // 1) Position upgrade score
+      const starterDelta = player.ovr - starterOvr;
+      const depthDelta = player.ovr - secondOvr;
+      let posNeedScore = 0;
+      let needReason = '';
+      if (starterDelta >= 1) {
+        posNeedScore = 36 + Math.min(14, starterDelta * 3);
+        needReason = `주전 ${POSITION_KO[player.position]} 즉각 업그레이드`;
+      } else if (starterDelta >= -1) {
+        posNeedScore = 24;
+        needReason = `주전 ${POSITION_KO[player.position]} 경쟁 전력 확보`;
+      } else if (depthDelta >= 0) {
+        posNeedScore = 13 + Math.min(6, depthDelta * 2);
+        needReason = `${POSITION_KO[player.position]} 로테이션 뎁스 보강`;
+      } else {
+        posNeedScore = -25; // Position already saturated with stronger players
+      }
+
+      // 2) Club financial fit score
+      let financeScore = 0;
+      if (marketValueM >= 80) {
+        financeScore =
+          maxBudgetM >= marketValueM * 0.85
+            ? 26
+            : maxBudgetM >= marketValueM * 0.65
+              ? 8
+              : -35;
+      } else if (marketValueM >= 10 && marketValueM <= 55) {
+        // Mid/lower clubs actively compete in €10M~€55M band
+        financeScore = maxBudgetM >= marketValueM * 0.85 ? 20 : -15;
+        if (clubAvg <= 82 && clubAvg >= 74) financeScore += 6;
+      } else {
+        financeScore = maxBudgetM >= marketValueM * 0.8 ? 16 : -20;
+      }
+
+      // 3) Competitive context weight
+      let contextBonus = 0;
+      if (context.tier === 'title' && player.ovr >= 80) contextBonus = 16;
+      else if (context.tier === 'ucl' && player.ovr >= 78) contextBonus = 12;
+      else if (context.tier === 'relegation' && marketValueM <= 55 && player.ovr >= 74) {
+        contextBonus = 15;
+      } else if (context.tier === 'mid') {
+        contextBonus = -4;
+      }
+
+      // 4) Club-player OVR compatibility (avoid absurd mismatch)
+      const ovrGap = Math.abs(clubAvg - (player.ovr - 1));
+      const compatPenalty = ovrGap > 7 ? (ovrGap - 7) * 4 : 0;
+
+      const jitter = rollUnit(`club-${idx}-${entry.club.id}`) * 14;
+      const totalScore =
+        (posNeedScore + financeScore + contextBonus - compatPenalty) *
+          context.weight +
+        jitter;
+
+      return {
+        entry,
+        totalScore,
+        posNeedScore,
+        maxBudgetM,
+        context,
+        needReason: needReason || `${POSITION_KO[player.position]} 스쿼드 보강`,
+      };
     })
-    .sort((a, b) => a.sortKey - b.sortKey);
+    .filter((c) => c.maxBudgetM >= Math.min(marketValueM * 0.72, 90) && c.posNeedScore > -20)
+    .sort((a, b) => b.totalScore - a.totalScore);
+
+  // Fallback pool if strict filter leaves 0 (for valid non-noBid roll, keep realistic top financial fit)
+  const bidderPool =
+    evaluatedClubs.length > 0
+      ? evaluatedClubs
+      : worldClubs
+          .map((entry, idx) => ({
+            entry,
+            totalScore:
+              -Math.abs(getClubAverageStrength(entry.club) - player.ovr) +
+              rollUnit(`fb-${idx}-${entry.club.id}`) * 8,
+            posNeedScore: 10,
+            maxBudgetM: estimateClubMaxBudgetM(
+              entry.club,
+              entry.clubRank,
+              entry.leagueSize,
+            ),
+            context: getCompetitiveContext(entry.clubRank, entry.leagueSize),
+            needReason: `${POSITION_KO[player.position]} 스쿼드 보강`,
+          }))
+          .sort((a, b) => b.totalScore - a.totalScore);
+
+  const twoOfferChance =
+    noBidMeta.tier === 'low_or_aging'
+      ? 0.28
+      : noBidMeta.tier === 'star'
+        ? 0.62
+        : 0.56;
+  const offerCount =
+    rollUnit('cnt') < twoOfferChance && bidderPool.length >= 2 ? 2 : 1;
 
   const offers: WinterSellOffer[] = [];
-  for (let i = 0; i < Math.min(offerCount, scoredClubs.length); i += 1) {
-    const { entry } = scoredClubs[i];
-    const u = seededUnit(`${seedBase}-price-${i}`);
-    // Normal: -10% .. +10%, Hot form: +2% .. +15%
+  for (let i = 0; i < Math.min(offerCount, bidderPool.length); i += 1) {
+    const picked = bidderPool[i];
+    const { entry, context, needReason } = picked;
+    const u = rollUnit(`price-${i}`);
+    const urgencyBump =
+      context.tier === 'title' || context.tier === 'relegation' ? 3 : 0;
     const deltaPct = isHotForm
-      ? Math.round(2 + u * 13) // +2..+15
-      : Math.round(-10 + u * 20); // -10..+10
+      ? Math.round(2 + u * 13) // +2..+15%
+      : noBidMeta.tier === 'low_or_aging'
+        ? Math.round(-16 + u * 14) // -16..-2%
+        : Math.round(-10 + urgencyBump + u * 18); // -10..+11%
+
     const offerCashM = Math.max(
       2,
       Math.round(marketValueM * (1 + deltaPct / 100)),
     );
-    const pitch =
-      deltaPct >= 10
-        ? `전반기 맹활약을 높게 평가해 프리미엄 조건으로 즉시 영입을 희망합니다.`
-        : deltaPct >= 0
-          ? `즉시 전력 보강을 위해 적정 시장가 현금 제안을 보냈습니다.`
-          : `스쿼드 로테이션 보강 차원에서 현금 영입 의사를 타진했습니다.`;
+    const rankSnippet = `${entry.leagueLabel} ${entry.clubRank}위 · ${context.label}`;
+    const pitch = `${rankSnippet} — ${needReason}을 위해 현금 €${offerCashM}M을 공식 제안했습니다.`;
 
     offers.push({
       id: `sell-offer-${entry.club.id}-${player.id}`,
@@ -641,26 +943,492 @@ export function generateInstantCashSellOffers(params: {
       offerCashM,
       deltaPct,
       pitch,
+      demandTag: context.label,
     });
   }
 
   offers.sort((a, b) => b.offerCashM - a.offerCashM);
-  return offers;
+  return {
+    offers,
+    noBidReason: null,
+    noBidProbability: noBidMeta.probability,
+    canQuickSale,
+    quickSaleMinOvr: QUICK_SALE_MIN_OVR,
+  };
 }
 
 /**
- * Rolls a 25~30% (27%) rival big-club hijacking bid when attempting a cash purchase
- * of an OVR 84+ star during the winter market (non-Story Mode).
- * Returns a PendingTransferHijack requiring +€6M~€12M extra cash to win.
+ * Safety Valve: Generates a 1-time -30% quick-sale cash offer ONLY for OVR 77+ players
+ * when standard market pitching resulted in 0 offers.
+ * Strictly returns `null` for OVR <= 76 players (must retain or release €0 to FA).
  */
-export function rollWinterHijackBid(params: {
+export function generateQuickSaleDiscountOffer(params: {
+  player: Player;
+  season: SeasonState;
+  storyMode?: StoryModeRuntimeState | null;
+  rng?: () => number;
+}): WinterSellOffer | null {
+  const { player, season, storyMode = null, rng } = params;
+  if (player.ovr < QUICK_SALE_MIN_OVR) return null;
+
+  const worldClubs = getAllExplorableWorldClubs(season, storyMode);
+  if (worldClubs.length === 0) return null;
+
+  const marketValueM = computePlayerMarketValueM(player);
+  const quickCashM = Math.max(
+    3,
+    Math.round(marketValueM * ((100 - QUICK_SALE_DISCOUNT_PCT) / 100)),
+  );
+  const seedBase = `quicksale-v128-${season.seasonNumber ?? 1}-r${season.currentRound}-${player.id}`;
+  const rollUnit = (key: string): number =>
+    rng ? rng() : seededUnit(`${seedBase}-${key}`);
+
+  // Prefer cash-capable mid-table or opportunistic upper-mid clubs
+  const candidates = worldClubs
+    .map((entry, idx) => {
+      const maxBudget = estimateClubMaxBudgetM(
+        entry.club,
+        entry.clubRank,
+        entry.leagueSize,
+      );
+      const { starterOvr } = getClubPositionBenchmarks(entry.roster, player.position);
+      const midBonus =
+        entry.clubRank >= 5 && entry.clubRank <= 14 ? 14 : 6;
+      const budgetScore = maxBudget >= quickCashM ? 22 : -15;
+      const needScore = player.ovr >= starterOvr - 2 ? 12 : 4;
+      return {
+        entry,
+        score:
+          midBonus +
+          budgetScore +
+          needScore +
+          rollUnit(`qs-${idx}-${entry.club.id}`) * 10,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const buyer = candidates[0]?.entry;
+  if (!buyer) return null;
+
+  return {
+    id: `quick-sale-${buyer.club.id}-${player.id}`,
+    playerId: player.id,
+    buyingClub: buyer.club,
+    buyingLeagueId: buyer.leagueId,
+    leagueLabel: buyer.leagueLabel,
+    marketValueM,
+    offerCashM: quickCashM,
+    deltaPct: -QUICK_SALE_DISCOUNT_PCT,
+    pitch: `시장가 대비 ${QUICK_SALE_DISCOUNT_PCT}% 할인 급매(€${quickCashM}M) 조건에 즉각 반응해 현금 인수를 확정했습니다.`,
+    isQuickSale: true,
+    demandTag: '할인 급매 (-30%)',
+  };
+}
+
+/**
+ * Backward-compatible wrapper returning realistic cash sell offers (0..2 offers).
+ */
+export function generateInstantCashSellOffers(params: {
+  player: Player;
+  season: SeasonState;
+  storyMode?: StoryModeRuntimeState | null;
+  isWinter?: boolean;
+  rng?: () => number;
+}): WinterSellOffer[] {
+  return evaluateRealisticCashSellOffers(params).offers;
+}
+
+// =============================================================================
+// 2) Club-to-Club Buying Stance & Negotiation Engine
+// =============================================================================
+
+/**
+ * Evaluates a selling club's negotiation stance ('협상 가능' / '까다로움' / '매우 완강')
+ * based on club rank/status, starter importance, young high potential, and winter urgency.
+ */
+export function evaluateSellingClubStance(params: {
+  player: Player;
+  club: Club;
+  clubRank: number;
+  leagueSize: number;
+  isStarter: boolean;
+  isWinter: boolean;
+}): SellingClubStanceInfo {
+  const { player, club, clubRank, leagueSize, isStarter, isWinter } = params;
+  const age = getPlayerAge(player);
+  const clubAvg = getClubAverageStrength(club);
+  const reasons: string[] = [];
+  let score = 20;
+
+  if (clubRank <= 3 || clubAvg >= 83.5) {
+    score += 22;
+    reasons.push(clubRank <= 3 ? `리그 ${clubRank}위 상위권` : '빅클럽 주축');
+  } else if (clubRank <= 6) {
+    score += 10;
+    reasons.push('유럽 대항전 경쟁 구단');
+  } else if (clubRank >= Math.max(10, leagueSize - 4)) {
+    score -= 14;
+    reasons.push('하위권 자금 확보 필요');
+  }
+
+  if (isStarter && player.ovr >= clubAvg + 1) {
+    score += 20;
+    reasons.push('핵심 주전 자원');
+  } else if (isStarter) {
+    score += 10;
+  } else {
+    score -= 14;
+    reasons.push('로테이션·벤치 자원');
+  }
+
+  if (age <= 23 && player.ovr >= 82) {
+    score += 16;
+    reasons.push('고잠재력 유망주');
+  } else if (age >= 31) {
+    score -= 10;
+  }
+
+  if (isWinter) {
+    score += 10;
+    if (isStarter) reasons.push('겨울 중도 이탈 부담');
+  }
+
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  if (clamped >= 62) {
+    return {
+      stance: 'firm',
+      label: '매우 완강',
+      reason: reasons.slice(0, 2).join(' · ') || '핵심 전력 매각 거부 기조',
+      difficultyScore: clamped,
+    };
+  }
+  if (clamped >= 36) {
+    return {
+      stance: 'tough',
+      label: '까다로움',
+      reason: reasons.slice(0, 2).join(' · ') || '적정 프리미엄 요구',
+      difficultyScore: clamped,
+    };
+  }
+  return {
+    stance: 'negotiable',
+    label: '협상 가능',
+    reason: reasons.slice(0, 2).join(' · ') || '합리적 제안 시 이적 허용',
+    difficultyScore: clamped,
+  };
+}
+
+/**
+ * Evaluates a user's club-to-club transfer bid against the selling club's stance.
+ * Outcomes:
+ *  - 'accepted': Club accepts the offer -> proceeds to optional hijack check.
+ *  - 'counter': Club proposes a counter-offer strictly capped at +8% ~ +20% above baseline askingPriceM.
+ *               (Accepting a counter-offer guarantees 0% hijack!)
+ *  - 'rejected': Talks collapse -> player ID must be recorded in `failedNegotiationIds` for this window.
+ */
+export function evaluateTransferNegotiation(params: {
+  player: Player;
+  club: Club;
+  clubRank: number;
+  leagueSize: number;
+  isStarter: boolean;
+  isWinter: boolean;
+  askingPriceM: number;
+  offeredPriceM: number;
+  rng?: () => number;
+}): TransferNegotiationResult {
+  const {
+    player,
+    club,
+    clubRank,
+    leagueSize,
+    isStarter,
+    isWinter,
+    askingPriceM,
+    offeredPriceM,
+    rng = Math.random,
+  } = params;
+
+  const safeAsking = Math.max(3, Math.round(askingPriceM));
+  const safeOffer = Math.max(1, Math.round(offeredPriceM));
+  const ratio = safeOffer / safeAsking;
+  const stanceInfo = evaluateSellingClubStance({
+    player,
+    club,
+    clubRank,
+    leagueSize,
+    isStarter,
+    isWinter,
+  });
+
+  // Strict counter-offer markup bounds (+8% .. +20% above baseline askingPriceM)
+  const minCounterM = Math.max(
+    safeAsking + 1,
+    Math.round(safeAsking * (1 + COUNTER_OFFER_MIN_MARKUP_PCT / 100)),
+  );
+  const maxCounterM = Math.max(
+    minCounterM,
+    Math.round(safeAsking * (1 + COUNTER_OFFER_MAX_MARKUP_PCT / 100)),
+  );
+
+  // Probabilities [accept, counter] (remainder = reject)
+  let acceptProb = 0.5;
+  let counterProb = 0.35;
+  let counterMinPct = 8;
+  let counterMaxPct = 14;
+
+  if (ratio < 0.9) {
+    // Lowball (< -10%): strong breakdown risk
+    if (stanceInfo.stance === 'firm') {
+      acceptProb = 0;
+      counterProb = 0.15;
+      counterMinPct = 15;
+      counterMaxPct = 20;
+    } else if (stanceInfo.stance === 'tough') {
+      acceptProb = 0.02;
+      counterProb = 0.33;
+      counterMinPct = 12;
+      counterMaxPct = 18;
+    } else {
+      acceptProb = 0.12;
+      counterProb = 0.53;
+      counterMinPct = 8;
+      counterMaxPct = 14;
+    }
+  } else if (ratio < 0.99) {
+    // -5% discount probe
+    if (stanceInfo.stance === 'firm') {
+      acceptProb = 0.02;
+      counterProb = 0.44;
+      counterMinPct = 14;
+      counterMaxPct = 20;
+    } else if (stanceInfo.stance === 'tough') {
+      acceptProb = 0.18;
+      counterProb = 0.54;
+      counterMinPct = 10;
+      counterMaxPct = 16;
+    } else {
+      acceptProb = 0.48;
+      counterProb = 0.42;
+      counterMinPct = 8;
+      counterMaxPct = 12;
+    }
+  } else if (ratio < 1.08) {
+    // Baseline asking price (0%)
+    if (stanceInfo.stance === 'firm') {
+      acceptProb = 0.2;
+      counterProb = 0.52;
+      counterMinPct = 13;
+      counterMaxPct = 20;
+    } else if (stanceInfo.stance === 'tough') {
+      acceptProb = 0.44;
+      counterProb = 0.44;
+      counterMinPct = 10;
+      counterMaxPct = 16;
+    } else {
+      acceptProb = 0.74;
+      counterProb = 0.22;
+      counterMinPct = 8;
+      counterMaxPct = 12;
+    }
+  } else if (ratio < 1.18) {
+    // +10% strong offer
+    if (stanceInfo.stance === 'firm') {
+      acceptProb = 0.52;
+      counterProb = 0.36;
+      counterMinPct = 15;
+      counterMaxPct = 20;
+    } else if (stanceInfo.stance === 'tough') {
+      acceptProb = 0.74;
+      counterProb = 0.22;
+      counterMinPct = 13;
+      counterMaxPct = 18;
+    } else {
+      acceptProb = 0.92;
+      counterProb = 0.08;
+      counterMinPct = 12;
+      counterMaxPct = 15;
+    }
+  } else {
+    // +20%+ top-tier offer
+    if (stanceInfo.stance === 'firm') {
+      acceptProb = 0.84;
+      counterProb = 0.1;
+      counterMinPct = 18;
+      counterMaxPct = 20;
+    } else if (stanceInfo.stance === 'tough') {
+      acceptProb = 0.94;
+      counterProb = 0.06;
+      counterMinPct = 18;
+      counterMaxPct = 20;
+    } else {
+      acceptProb = 1;
+      counterProb = 0;
+    }
+  }
+
+  const roll = rng();
+  if (roll < acceptProb) {
+    return {
+      outcome: 'accepted',
+      offeredPriceM: safeOffer,
+      askingPriceM: safeAsking,
+      stance: stanceInfo,
+      message: `${club.name} 보드진이 €${safeOffer}M 공식 제안을 전격 수락했습니다!`,
+    };
+  }
+
+  if (roll < acceptProb + counterProb) {
+    // Compute counter-offer strictly capped at +8%..+20% above baseline askingPriceM
+    const span = Math.max(0, counterMaxPct - counterMinPct);
+    const rawPct = Math.min(
+      COUNTER_OFFER_MAX_MARKUP_PCT,
+      Math.max(
+        COUNTER_OFFER_MIN_MARKUP_PCT,
+        counterMinPct + Math.round(rng() * span),
+      ),
+    );
+    const rawCounterM = Math.max(
+      minCounterM,
+      Math.min(maxCounterM, Math.round(safeAsking * (1 + rawPct / 100))),
+    );
+
+    // If user already offered >= the capped counter-offer, accept immediately!
+    if (safeOffer >= rawCounterM) {
+      return {
+        outcome: 'accepted',
+        offeredPriceM: safeOffer,
+        askingPriceM: safeAsking,
+        stance: stanceInfo,
+        message: `${club.name}이(가) 상한선 수준의 파격 제안(€${safeOffer}M)을 즉시 수락했습니다!`,
+      };
+    }
+
+    const actualMarkupPct = Math.min(
+      COUNTER_OFFER_MAX_MARKUP_PCT,
+      Math.max(
+        COUNTER_OFFER_MIN_MARKUP_PCT,
+        Math.round(((rawCounterM - safeAsking) / safeAsking) * 100),
+      ),
+    );
+
+    return {
+      outcome: 'counter',
+      offeredPriceM: safeOffer,
+      askingPriceM: safeAsking,
+      counterPriceM: rawCounterM,
+      counterMarkupPct: actualMarkupPct,
+      stance: stanceInfo,
+      message: `${club.name}이(가) 기준가 대비 +${actualMarkupPct}%인 €${rawCounterM}M 역제안을 보냈습니다. 수락 시 하이재킹 없이 즉시 이적이 확정됩니다.`,
+    };
+  }
+
+  // Negotiation breakdown
+  const rejectMsg =
+    ratio < 0.95
+      ? `${club.name} 보드진이 낮은 제시액(€${safeOffer}M)에 협상 테이블을 접었습니다. 이번 시장에서는 재협상이 불가합니다.`
+      : `${club.name}이(가) ${player.name} 잔류 의지를 굽히지 않으며 협상을 종료했습니다. 이번 시장에서는 재협상이 불가합니다.`;
+
+  return {
+    outcome: 'rejected',
+    offeredPriceM: safeOffer,
+    askingPriceM: safeAsking,
+    stance: stanceInfo,
+    message: rejectMsg,
+  };
+}
+
+// =============================================================================
+// 3) Popular-Target Hijacking + Strict Mutual Exclusion ("No Double Gouging")
+// =============================================================================
+
+/**
+ * Classifies whether a target is a high-demand "popular" transfer target:
+ * - Age <= 24 & OVR >= 84 (elite young prospect)
+ * - OVR >= 86 (world-class superstar)
+ * - Hot season form (avgRating >= 7.3 with >= 4 apps)
+ * - Bargain fire-sale steal
+ */
+export function isPopularHijackTarget(params: {
+  targetPlayer: Player;
+  season: SeasonState;
+  isBargainDeal?: boolean;
+}): boolean {
+  const { targetPlayer, season, isBargainDeal = false } = params;
+  if (isBargainDeal) return true;
+  if (targetPlayer.ovr >= 86) return true;
+  const age = getPlayerAge(targetPlayer);
+  if (age <= 24 && targetPlayer.ovr >= 84) return true;
+  const st = season.allPlayerStats?.[targetPlayer.id];
+  if (st && st.appearances >= 4 && st.avgRating >= 7.3) return true;
+  return false;
+}
+
+/**
+ * Computes hijacking probability with strict mutual-exclusion enforcement:
+ * - If `acceptedFromCounterOffer === true`: ALWAYS 0% (strictly prevents double gouging!)
+ * - Popular targets: 25% ~ 42%
+ * - Normal targets (OVR >= 78): 8% ~ 12%
+ * - Depth fillers (OVR < 78, non-bargain): 0%
+ */
+export function computeHijackProbability(params: {
+  targetPlayer: Player;
+  season: SeasonState;
+  isBargainDeal?: boolean;
+  acceptedFromCounterOffer?: boolean;
+}): { probability: number; isPopular: boolean } {
+  const {
+    targetPlayer,
+    season,
+    isBargainDeal = false,
+    acceptedFromCounterOffer = false,
+  } = params;
+
+  // CRITICAL GUARD: Counter-offer acceptance NEVER triggers hijacking!
+  if (acceptedFromCounterOffer) {
+    return { probability: 0, isPopular: false };
+  }
+
+  const popular = isPopularHijackTarget({ targetPlayer, season, isBargainDeal });
+  if (popular) {
+    const age = getPlayerAge(targetPlayer);
+    const st = season.allPlayerStats?.[targetPlayer.id];
+    const isHotForm = Boolean(st && st.appearances >= 4 && st.avgRating >= 7.3);
+    let prob = 0.28;
+    if (targetPlayer.ovr >= 88) prob += 0.05;
+    if (isBargainDeal) prob += 0.05;
+    if ((age <= 24 && targetPlayer.ovr >= 84) || isHotForm) prob += 0.04;
+    return {
+      probability: Math.max(0.25, Math.min(0.42, Number(prob.toFixed(3)))),
+      isPopular: true,
+    };
+  }
+
+  if (targetPlayer.ovr < 78) {
+    return { probability: 0, isPopular: false };
+  }
+  const normalProb =
+    targetPlayer.ovr >= 84 ? 0.12 : targetPlayer.ovr >= 82 ? 0.1 : 0.08;
+  return { probability: normalProb, isPopular: false };
+}
+
+/**
+ * Rolls a realistic rival-club hijacking bid on 1st-round direct purchase or bargain deal.
+ * - STRICT MUTUAL EXCLUSION: Always returns `null` when `acceptedFromCounterOffer === true`.
+ * - Matches a genuinely financially capable & position-needing rival Big-5 club.
+ * - Rival bids +8% ~ +15% higher than user's accepted price.
+ */
+export function rollRealisticHijackBid(params: {
   targetPlayer: Player;
   sellingClub: Club;
   sellingLeagueId: LeagueId;
   askingPriceM: number;
   season: SeasonState;
+  isWinter: boolean;
   bargainId?: string;
+  isBargainDeal?: boolean;
   initialMoralePenalty?: -1 | -2;
+  acceptedFromCounterOffer?: boolean;
   rng?: () => number;
 }): PendingTransferHijack | null {
   const {
@@ -669,26 +1437,78 @@ export function rollWinterHijackBid(params: {
     sellingLeagueId,
     askingPriceM,
     season,
+    isWinter,
     bargainId,
+    isBargainDeal = Boolean(bargainId),
     initialMoralePenalty,
+    acceptedFromCounterOffer = false,
     rng = Math.random,
   } = params;
 
-  if (targetPlayer.ovr < 84) return null;
-  if (rng() >= 0.27) return null; // 27% chance (25~30% range)
+  // CRITICAL GUARD: NEVER stack hijacking on top of an accepted counter-offer!
+  if (acceptedFromCounterOffer) return null;
+
+  const { probability, isPopular } = computeHijackProbability({
+    targetPlayer,
+    season,
+    isBargainDeal,
+    acceptedFromCounterOffer,
+  });
+  if (probability <= 0) return null;
+  if (rng() >= probability) return null;
 
   const worldClubs = getAllExplorableWorldClubs(season);
-  const rivals = worldClubs.filter(
-    (e) =>
-      e.club.id !== sellingClub.id &&
-      (e.club.att + e.club.mid + e.club.def) / 3 >= 81,
+  const safePrice = Math.max(5, Math.round(askingPriceM));
+
+  // Score rival clubs by financial capacity, position upgrade need, and competitive standing
+  const scoredRivals = worldClubs
+    .filter((entry) => entry.club.id !== sellingClub.id)
+    .map((entry) => {
+      const avg = getClubAverageStrength(entry.club);
+      const maxBudget = estimateClubMaxBudgetM(
+        entry.club,
+        entry.clubRank,
+        entry.leagueSize,
+      );
+      const { starterOvr } = getClubPositionBenchmarks(
+        entry.roster,
+        targetPlayer.position,
+      );
+      const posNeed = targetPlayer.ovr >= starterOvr - 2;
+      const context = getCompetitiveContext(entry.clubRank, entry.leagueSize);
+      const canAfford = maxBudget >= safePrice * 0.9;
+      let score = 0;
+      if (canAfford) score += 30;
+      else score -= 40;
+      if (posNeed) score += 24;
+      if (context.tier === 'title') score += 16;
+      else if (context.tier === 'ucl') score += 10;
+      if (avg >= 81) score += 12;
+      score += rng() * 12;
+      return { entry, score, canAfford, posNeed, context };
+    })
+    .filter((r) => r.canAfford)
+    .sort((a, b) => b.score - a.score);
+
+  const topRivals = scoredRivals.slice(0, 5);
+  if (topRivals.length === 0) return null;
+
+  const chosen = topRivals[Math.floor(rng() * topRivals.length)];
+  const hijacker = chosen.entry;
+  // +8% ~ +15% rival bid increment
+  const markupPct = 8 + Math.floor(rng() * 8); // 8..15
+  const matchCashRequiredM = Math.max(
+    4,
+    Math.round((safePrice * markupPct) / 100),
   );
-  if (rivals.length === 0) return null;
-  const hijacker = rivals[Math.floor(rng() * rivals.length)];
-  const matchCashRequiredM = 6 + Math.floor(rng() * 7); // €6M .. €12M
+
+  const needPhrase = chosen.posNeed
+    ? `${POSITION_KO[targetPlayer.position]} 즉시 보강이 절실한`
+    : `${chosen.context.label} 전력 강화를 노리는`;
+  const hijackReason = `${hijacker.leagueLabel} ${hijacker.clubRank}위 · ${needPhrase} ${hijacker.club.name}이(가) +${markupPct}% 상향 오퍼를 긴급 투하했습니다.`;
 
   return {
-    id: `winter-hijack-${season.currentRound}-${targetPlayer.id}`,
+    id: `${isWinter ? 'winter' : 'summer'}-hijack-${season.currentRound}-${targetPlayer.id}`,
     targetPlayer,
     sellingClubId: sellingClub.id,
     sellingClubName: sellingClub.name,
@@ -697,12 +1517,149 @@ export function rollWinterHijackBid(params: {
     hijackingLeagueId: hijacker.leagueId,
     matchCashRequiredM,
     userSentPlayerIds: [],
-    originalCashOfferM: askingPriceM,
-    isOffseasonCashOnly: false,
-    isCashOnlyWinter: true,
+    originalCashOfferM: safePrice,
+    isOffseasonCashOnly: !isWinter,
+    isOffseasonDirectCash: !isWinter,
+    isCashOnlyWinter: isWinter,
     bargainId,
     initialMoralePenalty,
-    headline: `라이벌 하이재킹! ${hijacker.club.name}이(가) ${targetPlayer.name} 영입전에 급습했습니다`,
-    detail: `${hijacker.club.name}이(가) 더 높은 금액을 제시하며 협상에 끼어들었습니다. €${matchCashRequiredM}M을 추가 지불해 영입을 확정하거나, 포기하고 물러날 수 있습니다.`,
+    hijackReason,
+    headline: `${isPopular ? '🔥 인기 매물 하이재킹!' : '⚡ 라이벌 하이재킹!'} ${hijacker.club.name}, ${targetPlayer.name} 영입전 급습`,
+    detail: `${hijackReason} €${matchCashRequiredM}M을 추가 지불해 맞불 영입을 확정하거나, 포기하고 물러날 수 있습니다.`,
   };
 }
+
+/**
+ * Backward-compatible winter hijacking wrapper (respects strict counter-offer mutual exclusion).
+ */
+export function rollWinterHijackBid(params: {
+  targetPlayer: Player;
+  sellingClub: Club;
+  sellingLeagueId: LeagueId;
+  askingPriceM: number;
+  season: SeasonState;
+  bargainId?: string;
+  isBargainDeal?: boolean;
+  initialMoralePenalty?: -1 | -2;
+  acceptedFromCounterOffer?: boolean;
+  rng?: () => number;
+}): PendingTransferHijack | null {
+  return rollRealisticHijackBid({
+    ...params,
+    isWinter: true,
+  });
+}
+
+// =============================================================================
+// 4) Dynamic Franchise Core NFS (Not For Sale · 판매 불가)
+// =============================================================================
+
+/**
+ * Computes contextual NFS probability for an eligible club franchise icon:
+ * - Winter window (title/UCL top-4 clubs): 45% ~ 55%
+ * - Summer window (title/UCL top-4 clubs): 20% ~ 30%
+ * - Struggling / non-UCL clubs (rank 5+ / bottom): sharply dropped to 5% ~ 10%
+ */
+export function computeNfsProbability(params: {
+  clubRank: number;
+  leagueSize: number;
+  isWinter: boolean;
+}): number {
+  const { clubRank, leagueSize, isWinter } = params;
+  // Struggling / missed UCL (rank 5+ or bottom half): 5% ~ 10%
+  if (clubRank >= 5) {
+    const isBottomHalf = clubRank >= Math.ceil(leagueSize * 0.65);
+    return isBottomHalf ? 0.05 : 0.08;
+  }
+  // Title / UCL top-4 clubs
+  if (isWinter) {
+    return clubRank <= 2 ? 0.54 : 0.48; // 48% ~ 54% (within 45~55%)
+  }
+  return clubRank <= 2 ? 0.28 : 0.22; // 22% ~ 28% (within 20~30%)
+}
+
+/**
+ * Generates deterministic window-scoped NFS locks for each Big-5 club's top 1~2 icons
+ * (OVR >= 88 OR age <= 23 & OVR >= 86), excluding bargains, loans, retiring players, and sole GKs.
+ */
+export function generateWindowNfsMap(params: {
+  season: SeasonState;
+  isWinter: boolean;
+  storyMode?: StoryModeRuntimeState | null;
+  excludedPlayerIds?: ReadonlySet<string>;
+  rng?: () => number;
+}): WindowNfsResult {
+  const {
+    season,
+    isWinter,
+    storyMode = null,
+    excludedPlayerIds,
+    rng,
+  } = params;
+
+  // Keep curated Story Mode scenarios free from random NFS locks
+  if (storyMode) {
+    return { nfsPlayerIds: [], nfsReasonByPlayerId: {} };
+  }
+
+  const worldClubs = getAllExplorableWorldClubs(season, null);
+  const nfsPlayerIds: string[] = [];
+  const nfsReasonByPlayerId: Record<string, string> = {};
+  const seasonNum = season.seasonNumber ?? 1;
+  const phaseKey = isWinter ? `winter-r${season.currentRound}` : `summer-s${seasonNum}`;
+
+  for (const entry of worldClubs) {
+    const eligibleIcons = entry.roster
+      .filter((p) => {
+        if (excludedPlayerIds?.has(p.id)) return false;
+        if (isPlayerRetiringLocked(p)) return false;
+        if (isSoleClubGoalkeeper(entry.roster, p.id)) return false;
+        const age = getPlayerAge(p);
+        return p.ovr >= 88 || (age <= 23 && p.ovr >= 86);
+      })
+      .sort((a, b) => b.ovr - a.ovr || getPlayerAge(a) - getPlayerAge(b))
+      .slice(0, 2);
+
+    if (eligibleIcons.length === 0) continue;
+
+    const prob = computeNfsProbability({
+      clubRank: entry.clubRank,
+      leagueSize: entry.leagueSize,
+      isWinter,
+    });
+
+    for (const icon of eligibleIcons) {
+      const roll = rng
+        ? rng()
+        : seededUnit(`nfs-v128-${seasonNum}-${phaseKey}-${entry.club.id}-${icon.id}`);
+      if (roll < prob) {
+        nfsPlayerIds.push(icon.id);
+        const age = getPlayerAge(icon);
+        if (entry.clubRank >= 5) {
+          nfsReasonByPlayerId[icon.id] =
+            `${entry.club.name} 보드진의 절대 잔류 선언 · 이번 시장 판매 불가`;
+        } else if (age <= 23 && icon.ovr >= 86) {
+          nfsReasonByPlayerId[icon.id] =
+            `${entry.club.name} 차세대 핵심 프로젝트 유망주 · 이적 협상 불가`;
+        } else if (isWinter) {
+          nfsReasonByPlayerId[icon.id] =
+            `${entry.leagueLabel} ${entry.clubRank}위 우승·챔스 경쟁 핵심 아이콘 · 겨울 시장 판매 불가`;
+        } else {
+          nfsReasonByPlayerId[icon.id] =
+            `${entry.club.name} 프랜차이즈 핵심 코어 · 보드진 판매 불가 방침`;
+        }
+      }
+    }
+  }
+
+  return { nfsPlayerIds, nfsReasonByPlayerId };
+}
+
+export function isPlayerMarkedNfs(
+  playerId: string,
+  nfsPlayerIds?: readonly string[] | null,
+): boolean {
+  if (!nfsPlayerIds || nfsPlayerIds.length === 0) return false;
+  return nfsPlayerIds.includes(playerId);
+}
+

@@ -324,6 +324,10 @@ interface MarketSellNegotiationDeskProps {
   marketValueM: number;
   playerStats?: PlayerSeasonStats;
   offers: WinterSellOffer[];
+  noBidReason?: string | null;
+  alreadyPitched?: boolean;
+  quickSaleOffer?: WinterSellOffer | null;
+  quickSaleUsed?: boolean;
   availableCashM: number;
   inquiryNonce: number;
   isSoleGk: boolean;
@@ -335,6 +339,7 @@ interface MarketSellNegotiationDeskProps {
     buyingClub: Club;
     buyingLeagueId: LeagueId;
     cashM: number;
+    isQuickSale?: boolean;
   }) => void;
   onReleasePlayer: (playerId: string) => void;
   onDismiss: () => void;
@@ -349,6 +354,10 @@ export function MarketSellNegotiationDesk({
   marketValueM,
   playerStats,
   offers,
+  noBidReason = null,
+  alreadyPitched = false,
+  quickSaleOffer = null,
+  quickSaleUsed = false,
   availableCashM,
   inquiryNonce,
   isSoleGk,
@@ -412,7 +421,7 @@ export function MarketSellNegotiationDesk({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (prefersReduced) {
+    if (prefersReduced || alreadyPitched) {
       triggerStaggeredReveal(offers.length, true);
       return () => clearAllTimers();
     }
@@ -432,7 +441,7 @@ export function MarketSellNegotiationDesk({
     }, 40);
 
     return () => clearAllTimers();
-  }, [player?.id, inquiryNonce, canSellOrRelease, offers.length]);
+  }, [player?.id, inquiryNonce, canSellOrRelease, offers.length, alreadyPitched]);
 
   if (!player) {
     return (
@@ -444,7 +453,7 @@ export function MarketSellNegotiationDesk({
           이적 협상 데스크 대기 중
         </div>
         <p className="text-xs text-slate-400 leading-relaxed break-keep max-w-xs mx-auto">
-          좌측 스쿼드에서 선수의 <strong className="text-slate-200">[오퍼 타진]</strong>을 누르면 유럽 5대 리그 구단들에 공식 문의를 발송하고 현금 러브콜을 수신합니다.
+          좌측 스쿼드에서 선수의 <strong className="text-slate-200">[오퍼 타진]</strong>을 누르면 유럽 5대 리그 구단의 실제 포지션 수요와 재정력을 평가해 공식 오퍼를 수신합니다. (시장당 선수별 1회 타진)
         </p>
       </div>
     );
@@ -452,8 +461,8 @@ export function MarketSellNegotiationDesk({
 
   const scanLabel =
     progressPct < 52
-      ? '유럽 5대 리그 구단들에 영입 문의 발송 중...'
-      : '관심 구단 영입 위원회의 공식 현금 제안서 수신 중...';
+      ? '유럽 5대 리그 구단들의 포지션 수요·재정력 스캔 중...'
+      : '관심 구단 영입 위원회의 공식 입찰 응답 수신 중...';
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
@@ -581,9 +590,21 @@ export function MarketSellNegotiationDesk({
           <>
             {/* Arrived Love Calls Header */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>도착한 공식 러브콜 ({offers.length}건)</span>
+              <div
+                className={`flex items-center gap-1.5 text-xs font-extrabold ${
+                  offers.length > 0 ? 'text-emerald-200' : 'text-amber-200'
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    offers.length > 0 ? 'text-emerald-400' : 'text-amber-400'
+                  }`}
+                />
+                <span>
+                  {offers.length > 0
+                    ? `도착한 공식 러브콜 (${offers.length}건)`
+                    : '관심 구단 없음 (0건)'}
+                </span>
               </div>
               <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
                 현재 예산 €{availableCashM}M
@@ -591,8 +612,100 @@ export function MarketSellNegotiationDesk({
             </div>
 
             {offers.length === 0 ? (
-              <div className="empty-state py-6 text-xs">
-                현재 조건으로 도착한 현금 오퍼가 없습니다. 자유계약(FA) 방출로 정리할 수 있습니다.
+              <div className="space-y-3">
+                <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3.5 space-y-1.5">
+                  <div className="text-xs font-extrabold text-slate-200 break-keep">
+                    이번 시장에서는 공식 현금 오퍼가 접수되지 않았습니다
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
+                    {noBidReason ??
+                      '타 구단의 포지션 보강 우선순위와 맞지 않아 이번 시장에서 입찰이 들어오지 않았습니다.'}
+                  </p>
+                  <div className="pt-1 text-[10px] text-slate-500 break-keep">
+                    • 선수별 오퍼 타진은 이적시장당 1회로 제한됩니다.
+                  </div>
+                </div>
+
+                {/* OVR 77+ Safety Valve: 1-Time -30% Quick-Sale Escape Hatch */}
+                {quickSaleOffer && !quickSaleUsed ? (
+                  <div
+                    onMouseEnter={() =>
+                      onPreviewBudget({
+                        deltaM: quickSaleOffer.offerCashM,
+                        label: `${player.name} 할인 급매`,
+                      })
+                    }
+                    onMouseLeave={() => onPreviewBudget(null)}
+                    className="relative overflow-hidden rounded-lg border border-amber-400/40 bg-[#141925] p-3 space-y-2.5"
+                  >
+                    <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-orange-400/80 to-amber-300" />
+                    <div className="flex items-start justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <JerseySvg
+                          primaryColor={quickSaleOffer.buyingClub.primaryColor}
+                          secondaryColor={quickSaleOffer.buyingClub.secondaryColor}
+                          pattern={quickSaleOffer.buyingClub.pattern}
+                          label={quickSaleOffer.buyingClub.shortName}
+                          size={32}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                              할인 급매 탈출구 · 1회
+                            </span>
+                            <span className="text-xs font-black text-white truncate">
+                              {quickSaleOffer.buyingClub.name}
+                            </span>
+                            <span className="text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
+                              {quickSaleOffer.leagueLabel}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-300 leading-snug break-keep">
+                            {quickSaleOffer.pitch}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="font-display text-lg font-black text-amber-300 leading-none">
+                          +€{quickSaleOffer.offerCashM}M
+                        </div>
+                        <div className="mt-1 text-[9.5px] font-extrabold text-amber-200/85 whitespace-nowrap">
+                          시장가 -30%
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
+                      <div className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
+                        예산{' '}
+                        <span className="text-slate-300">€{availableCashM}M</span>{' '}
+                        <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
+                        <strong className="text-amber-300">
+                          €{availableCashM + quickSaleOffer.offerCashM}M
+                        </strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPreviewBudget(null);
+                          onAcceptOffer({
+                            playerId: player.id,
+                            buyingClub: quickSaleOffer.buyingClub,
+                            buyingLeagueId: quickSaleOffer.buyingLeagueId,
+                            cashM: quickSaleOffer.offerCashM,
+                            isQuickSale: true,
+                          });
+                        }}
+                        className="inline-flex min-h-8 items-center justify-center rounded-md border border-amber-400/55 bg-amber-500/[0.18] px-3 py-1 text-[11.5px] font-extrabold text-amber-100 hover:border-amber-300/80 hover:bg-amber-500/[0.28] hover:text-white whitespace-nowrap cursor-pointer tabular-nums"
+                      >
+                        할인 급매 처분 (-30% · +€{quickSaleOffer.offerCashM}M)
+                      </button>
+                    </div>
+                  </div>
+                ) : player.ovr < 77 ? (
+                  <div className="rounded-lg border border-white/[0.06] bg-[#0b111b] px-3 py-2 text-[11px] text-slate-400 break-keep leading-relaxed">
+                    <strong className="text-slate-300">OVR 76 이하</strong> 선수는 할인 급매(-30%) 대상이 아닙니다. 잔류시키거나 아래 <strong className="text-rose-200">자유계약(FA) 즉시 방출(€0)</strong>로 스쿼드 자리를 확보할 수 있습니다.
+                  </div>
+                ) : null}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -639,6 +752,11 @@ export function MarketSellNegotiationDesk({
                               <span className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-px text-[9.5px] font-bold text-slate-300 whitespace-nowrap">
                                 {offer.leagueLabel}
                               </span>
+                              {offer.demandTag && (
+                                <span className="rounded border border-sky-400/30 bg-sky-500/[0.10] px-1.5 py-px text-[9px] font-extrabold text-sky-200 whitespace-nowrap">
+                                  {offer.demandTag}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-0.5 text-[11px] text-slate-400 leading-snug break-keep">
                               &ldquo;{offer.pitch}&rdquo;
@@ -738,7 +856,7 @@ export function MarketSellNegotiationDesk({
                     }}
                     className="btn-ghost min-h-8 px-3 text-[11.5px] whitespace-nowrap"
                   >
-                    오퍼 거절
+                    {offers.length > 0 ? '오퍼 거절' : '닫기'}
                   </button>
                   <button
                     type="button"

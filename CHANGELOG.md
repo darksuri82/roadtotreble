@@ -5,6 +5,26 @@
 
 ---
 
+## v12.8.0 — 이적시장 리얼리즘 & 밸런스 고도화: 실제 구단 수요 매각(+OVR 77+ 1회 할인 급매) · 구단 간 협상/역제안/결렬 · 인기 매물 하이재킹(이중 바가지 원천 차단) · 프랜차이즈 유동 NFS
+
+> `rosterIntegrity.ts` 전역 중복 0% · 16명 마감 게이트 · 당해 시장 영입 재매각 차단(`acquiredInCurrentWindowIds`) · 유일 GK 보호 · 성골 유스(초기 75~80 · 백금선 · `?` 가이드) · 상시 FA · 피치 프리뷰 & 벤치 `OUT` 분리 · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존. 구버전 세이브 하위 호환 완료. 롤백 태그 `stable-before-transfer-realism` 생성 및 원격 푸시 완료.
+
+- **1. 현실적 매각 수요 엔진 + `OVR 77+` 1회 할인 급매(`-30%`) 탈출구 (`cashTransferEngine.ts`, `MarketSharedWidgets.tsx`, `TransferMarketModal.tsx`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - **4대 기준 실제 구단 수요 평가 (`evaluateRealisticCashSellOffers`)**: 내 선수 매각 타진 시 5대 리그 95구단의 ① 동포지션 업그레이드 필요도 ② 구단 재정력(`€80M+` 스타는 빅클럽, `€10~55M`은 중하위 구단 비중 확대) ③ 순위 경쟁 상황(우승 1~3위 · 챔스권 4~6위 · 강등권 가중) ④ 현실적 무응찰 확률(`OVR 76↓`/32세+ 저평점 `60~75%` · `OVR 77~82` `15~25%` · `OVR 83+` `10~18%`)을 종합 산출해 1줄 입찰·무응찰 사유를 노출.
+  - **시장당 1회 타진 고정 & `OVR 77+` 할인 급매(`-30%`)**: 선수별 `[오퍼 타진]`은 시장당 1회 제한(`pitchedSalePlayerIds`)되며, 무응찰(0건) 시 **OVR 77 이상** 선수에 한해 시장가 70% 수준으로 즉시 현금화하는 1회 `[할인 급매 처분 (-30%)]`(`generateQuickSaleDiscountOffer` · `quickSaleUsedPlayerIds`) 탈출구 제공(`OVR 76 이하`는 잔류 또는 `€0` FA 방출).
+- **2. 구단 간 영입 협상 · 역제안(`+8~20%` 상한) · 협상 결렬 (`cashTransferEngine.ts`, `TransferMarketModal.tsx`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - **구단 태도 배지 (`evaluateSellingClubStance`)**: 탭 2(`5대 리그 탐색`)에 `협상 가능` · `까다로움` · `매우 완강` 태도 배지를 표시하고, 1~2클릭 인라인 제안 데스크(`-5%` / `기준가` / `+10%` / `+20%` + `€1M` 미세 조정)로 수락·역제안·결렬을 즉시 판정(`바겐세일`·`6개월 임대`·`바이아웃`·`상시 FA`·`유스 콜업`은 빠른 템포 유지).
+  - **합리적 역제안 상한 & 결렬 잠금 (`evaluateTransferNegotiation`)**: 역제안은 기준가 대비 **`+8% ~ +20%`** 상한 내로 엄격 제한하며, 결렬 시 `failedNegotiationIds`에 기록되어 해당 시장 동안 재협상을 차단.
+- **3. 인기 매물 하이재킹 강화 & "이중 바가지 원천 금지" 상호 배타 가드 (`cashTransferEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `newsEngine.ts`)**:
+  - **역제안 ↔ 하이재킹 100% 상호 배타**: 구단 역제안을 수락한 영입(`acceptedFromCounterOffer: true`)은 **하이재킹 확률 0%(완전 스킵)**를 엔진 레벨에서 강제해 이중 바가지를 원천 차단.
+  - **인기 매물 하이재킹 & 속보 연동 (`rollRealisticHijackBid`)**: 1차 제안 수락 및 바겐세일 시 일반 매물 `8~12%`, 인기 매물(`24세↓ & OVR 84+` · `OVR 86+` · 평점 `7.3+` · 바겐세일) `25~42%` 확률로 자금력·포지션 수요가 있는 라이벌 구단이 `+8% ~ +15%` 상향 입찰. 포기 시 라이벌 이적(`dedupeRosterPools` 중복 0% · 16인 무결성 유지) 및 `hijack_stolen` 속보·커뮤니티 글 자동 발행.
+- **4. 초핵심 프랜차이즈 유동 `NFS (판매 불가)` & `[NFS 제외]` 퀵 필터 (`cashTransferEngine.ts`, `TransferMarketModal.tsx`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - **상황별 유동 NFS (`generateWindowNfsMap`)**: 구단별 최상위 아이콘 1~2명(`OVR 88+` 또는 `23세↓ & OVR 86+`, 바겐세일·임대·유일 GK 제외)에 겨울 상위권 `45~55%`, 여름 오프시즌 `20~30%`, 5위 이하 부진·챔스 탈락 구단 **`5~10%`** 적용.
+  - **엔진 잠금 & `[NFS 제외]` 토글**: 엔진 레벨 영입 차단 + 카드/도시에 `🔒 NFS · 판매 불가` 배지·1줄 사유 표시 + PC/모바일 탐색 필터 바 `[NFS 제외]` 퀵 토글 추가.
+- **5. 검증 (`src/__tests__/transferRealism.test.ts` 신설)**: 4대 영역(매각 무응찰 확률/급매 77+ 경계/1회 제한 · 협상/역제안 +8~20% 상한/결렬 잠금 · 역제안 후 하이재킹 0% 300회 검증/인기 매물 확률/포기 시 0% 중복 & 속보 · 겨울/여름/부진 구단 NFS 확률/엔진 차단/구버전 세이브 하위 호환) 및 `npm run lint` · `npm run build` · 전체 Vitest 100% 통과.
+
+---
+
 ## v12.7.0 — 성골 유스 실전 기용 완성 패치: 플래티넘 백금선 '성골 유대' 시너지 · 유스 초기 OVR 75~80 현실화 & 스쿼드 국적 연동 · 아카데미 `? 유스 가이드` 신설
 
 > 기존 `rosterIntegrity.ts` 전역 중복 0% · `usedYouthNames` 이름 중복 차단 · 성골 유스 기존 3대 특전(`즉시 적응` · `훈련장 +30%` · `유지비/재계약 면제`) · 실전 출전 확정 성장(`youthMatchExp`) · 감독 궁합 ~70% / 멀티 포지션 ~75% · 성장 기록 시즌/구간 격리 · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존. 진행 중인 세이브에도 `isHomegrownYouth === true` 기준 동적 계산으로 즉시 적용. 롤백 태그 `stable-before-youth-platinum-synergy` 생성 및 원격 푸시 완료.

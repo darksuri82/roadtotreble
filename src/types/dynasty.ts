@@ -331,6 +331,10 @@ export interface PendingTransferHijack {
   /** Phase 1 cash transfer hijack metadata */
   sellingClubId?: string;
   isCashOnlyWinter?: boolean;
+  /** v12.8.0: True when triggered from Offseason Step 4 direct cash transfer */
+  isOffseasonDirectCash?: boolean;
+  /** v12.8.0: 1-line rival club need/motivation explanation */
+  hijackReason?: string;
   bargainId?: string;
   initialMoralePenalty?: -1 | -2;
   headline: string;
@@ -377,6 +381,16 @@ export interface OffseasonWizardState {
   summerLastMessage: string | null;
   pendingHijack: PendingTransferHijack | null;
   emergencyFillCount: number;
+  /** v12.8.0: Franchise core icons marked NFS (Not For Sale) for this summer window */
+  nfsPlayerIds?: string[];
+  /** v12.8.0: 1-line club reason for each NFS-locked player */
+  nfsReasonByPlayerId?: Record<string, string>;
+  /** v12.8.0: Target player IDs whose buying negotiation broke down in this summer window */
+  failedNegotiationIds?: string[];
+  /** v12.8.0: User squad player IDs already pitched for sale offers in this summer window */
+  pitchedSalePlayerIds?: string[];
+  /** v12.8.0: User squad player IDs whose 1-time -30% quick-sale option has been used */
+  quickSaleUsedPlayerIds?: string[];
 }
 
 export interface DynastyCareerPlayerStats {

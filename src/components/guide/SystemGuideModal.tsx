@@ -1043,12 +1043,12 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                <div className="font-bold text-white">탭 2·3 · 95구단 탐색 &amp; 매각·오퍼</div>
+                <div className="font-bold text-white">탭 2·3 · 95구단 협상·NFS &amp; 현실적 매각·급매</div>
                 <div className="text-slate-300">
-                  • 5대 리그 95구단 필터·검색 직접 영입 (<strong className="text-amber-300">겨울 +15~25%</strong> · 여름 정가)
+                  • 5대 리그 95구단 탐색·구단 협상(<strong className="text-emerald-300">협상 가능</strong>/<strong className="text-amber-300">까다로움</strong>/<strong className="text-rose-300">매우 완강</strong> · 역제안 +8~20% 상한 · 핵심 아이콘 유동 <strong className="text-rose-300">🔒 NFS</strong> &amp; [NFS 제외] 필터)
                 </div>
                 <div className="text-slate-300">
-                  • 빅클럽 깜짝 거액 오퍼 <strong className="text-emerald-300">+25~40%</strong> 1건 · 즉시 현금 매각 오퍼(±10%) · <strong className="text-slate-200">FA 방출</strong>
+                  • 실제 구단 수요 기반 매각 오퍼(시장당 1회 타진 · 무응찰 시 <strong className="text-amber-200">OVR 77+ 1회 할인 급매 -30%</strong> 탈출구) · 빅클럽 거액 오퍼(+25~40%) · <strong className="text-slate-200">FA 방출</strong>
                 </div>
               </div>
             </div>
@@ -1073,7 +1073,7 @@ export function SystemGuideContent({
                 • 시즌 중 이적시장은 반환점 <strong className="text-slate-200">겨울 1회(20팀 19R / 18팀 17R)</strong>로 집중 운영되며, 리그 종료 후 UCL 진출 시 별도의 특별 이적시장 없이 <strong className="text-sky-300">곧바로 본선</strong>에 진입합니다.
               </div>
               <div>
-                • <strong className="text-rose-300">라이벌 빅클럽 하이재킹(🚨) &amp; FFP 단순화:</strong> 겨울 시장에서 OVR 84+ 핵심 매물 현금 영입 시 25~30% 확률로 라이벌 빅클럽이 경쟁 입찰(+€6~12M 추가 지불 / 포기)을 겁니다. FFP 1단계는 겨울 영입 최대 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건, 2단계는 현금 영입 금지·단기 임대 최대 {FFP_TIER2_WINTER_MAX_LOANS}건만 허용됩니다.
+                • <strong className="text-rose-300">인기 매물 하이재킹(🔥) &amp; 이중 바가지 원천 차단 · FFP 단순화:</strong> 1차 제안 수락 또는 바겐세일 시 일반 매물 8~12%, 인기 매물(24세↓ 84+ · 86+ · 평점 7.3+ · 바겐세일) 25~42% 확률로 라이벌 구단이 +8~15% 경쟁 입찰을 겁니다(포기 시 속보 발행 · 중복 0%). 단, <strong className="text-emerald-300">구단 역제안을 수락한 영입은 하이재킹 확률 0%</strong>가 보장됩니다. FFP 1단계는 겨울 영입 최대 {FFP_TIER1_WINTER_MAX_ACQUISITIONS}건, 2단계는 현금 영입 금지·단기 임대 최대 {FFP_TIER2_WINTER_MAX_LOANS}건만 허용됩니다.
               </div>
               <div>
                 • <strong className="text-sky-300">오프시즌 여름 이적시장 &amp; 4탭 [스쿼드 · 전술] / 당해 시장 재매각 방지:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울·여름 모두 4탭 구조(<strong className="text-white">마켓 특집 · 5대 리그 탐색 · 매각/오퍼 · 스쿼드/전술</strong>)로 시장을 나가지 않고도 포메이션·선발/벤치·전술을 즉시 정비할 수 있습니다. 오프시즌 여름 시장에서도 최소 11명까지 현금 매각·방출이 전면 개방되며(마감 전 16명+GK 1명+ 충족 필수), 당해 시장·FA에서 방금 영입한 선수는 시장 마감 전 현금 재매각이 잠금(<strong className="text-amber-300">€0 방출은 허용</strong>)됩니다.

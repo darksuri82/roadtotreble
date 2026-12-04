@@ -184,8 +184,10 @@ import {
   spinTransferClubs,
 } from '../engine/transferEngine';
 import {
+  generateWindowNfsMap,
   generateWinterMarketSpecials,
-  rollWinterHijackBid,
+  isPlayerMarkedNfs,
+  rollRealisticHijackBid,
 } from '../engine/cashTransferEngine';
 import {
   dedupeRosterPools,
@@ -2421,8 +2423,11 @@ type GameAction =
         sellingLeagueId: LeagueId;
         feeM: number;
         bargainId?: string;
+        isBargainDeal?: boolean;
         initialMoralePenalty?: -1 | -2;
         skipHijackCheck?: boolean;
+        acceptedFromCounterOffer?: boolean;
+        rollHijack?: boolean;
       };
     }
   | {
@@ -2442,6 +2447,20 @@ type GameAction =
         buyingClub: Club;
         buyingLeagueId: LeagueId;
         cashM: number;
+        isQuickSale?: boolean;
+      };
+    }
+  | {
+      type: 'RECORD_FAILED_NEGOTIATION';
+      payload: {
+        playerId: string;
+        message?: string;
+      };
+    }
+  | {
+      type: 'RECORD_PITCHED_SALE';
+      payload: {
+        playerId: string;
       };
     }
   | {
@@ -3140,6 +3159,17 @@ function openTransferWindowWithIncomingOffers(params: {
     storyMode,
   });
 
+  const excludedNfsIds = new Set<string>([
+    ...specials.winterBargainPool.map((b) => b.player.id),
+    ...specials.winterLoanPool.map((l) => l.player.id),
+  ]);
+  const winterNfs = generateWindowNfsMap({
+    season,
+    isWinter: true,
+    storyMode,
+    excludedPlayerIds: excludedNfsIds,
+  });
+
   return createOpenTransferState(
     windowIndex,
     triggerRound,
@@ -3154,6 +3184,8 @@ function openTransferWindowWithIncomingOffers(params: {
       winterLoanPool: specials.winterLoanPool,
       winterScoutTargets: specials.winterScoutTargets,
       winterMegaOffer: specials.winterMegaOffer,
+      nfsPlayerIds: winterNfs.nfsPlayerIds,
+      nfsReasonByPlayerId: winterNfs.nfsReasonByPlayerId,
     },
   );
 }
@@ -7961,9 +7993,42 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         sellingLeagueId,
         feeM,
         bargainId,
+        isBargainDeal,
         initialMoralePenalty,
         skipHijackCheck,
+        acceptedFromCounterOffer,
       } = action.payload;
+
+      // v12.8.0: Engine-level NFS lock (franchise icons cannot be purchased)
+      if (isPlayerMarkedNfs(targetPlayer.id, tm.nfsPlayerIds)) {
+        const nfsReason =
+          tm.nfsReasonByPlayerId?.[targetPlayer.id] ??
+          '원소속 구단의 핵심 프랜차이즈 자원으로 판매 불가(NFS) 상태입니다.';
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `🔒 [NFS] ${targetPlayer.name} 영입 불가 — ${nfsReason}`,
+            },
+          },
+        };
+      }
+
+      // v12.8.0: Engine-level failed negotiation lock for current window
+      if ((tm.failedNegotiationIds ?? []).includes(targetPlayer.id)) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: `${targetPlayer.name} 선수는 이번 이적시장 협상이 이미 결렬되어 재협상할 수 없습니다.`,
+            },
+          },
+        };
+      }
 
       // Check cash & squad capacity before rolling hijack
       const availableCash = state.season.budgetState?.transferCashM ?? 0;
@@ -7980,16 +8045,19 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
-      // Rival big-club hijacking (25~30% chance on OVR 84+ in winter, non-story)
-      if (!skipHijackCheck && !state.storyMode && targetPlayer.ovr >= 84) {
-        const hijack = rollWinterHijackBid({
+      // Rival hijacking with STRICT mutual exclusion: accepted counter-offer NEVER triggers hijacking!
+      if (!skipHijackCheck && !acceptedFromCounterOffer && !state.storyMode) {
+        const hijack = rollRealisticHijackBid({
           targetPlayer,
           sellingClub,
           sellingLeagueId,
           askingPriceM: Math.round(feeM),
           season: state.season,
+          isWinter: true,
           bargainId,
+          isBargainDeal: isBargainDeal ?? Boolean(bargainId),
           initialMoralePenalty,
+          acceptedFromCounterOffer: Boolean(acceptedFromCounterOffer),
         });
         if (hijack) {
           return {
@@ -8070,7 +8138,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             signedPlayerIds: [...tm.signedPlayerIds, acquired.id],
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
-            lastActionMessage: `현금 영입 완료! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`,
+            lastActionMessage: acceptedFromCounterOffer
+              ? `역제안 수락 영입 확정! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M · 하이재킹 없음)`
+              : `현금 영입 완료! ${acquired.name} (${sellingClub.name} → ${state.userClub.name}, €${Math.round(feeM)}M)`,
           },
         },
       };
@@ -8191,7 +8261,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const tm = state.season.transferMarket;
       if (tm.pendingHijack) return state;
 
-      const { playerId, buyingClub, buyingLeagueId, cashM } = action.payload;
+      const { playerId, buyingClub, buyingLeagueId, cashM, isQuickSale } =
+        action.payload;
+      if (isQuickSale && (tm.quickSaleUsedPlayerIds ?? []).includes(playerId)) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: {
+              ...tm,
+              lastActionMessage: '해당 선수의 할인 급매 기회는 이미 사용했습니다.',
+            },
+          },
+        };
+      }
       const res = executeUserSellToAiClub(state, {
         playerId,
         buyingClub,
@@ -8227,6 +8310,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ['league'],
             )
           : res.state.season.allPlayerStats;
+      const nextQuickUsed = isQuickSale
+        ? Array.from(new Set([...(tm.quickSaleUsedPlayerIds ?? []), sold.id]))
+        : tm.quickSaleUsedPlayerIds ?? [];
 
       return {
         ...res.state,
@@ -8238,7 +8324,84 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...res.state.season.transferMarket,
             winterMegaOffer: nextMega,
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
-            lastActionMessage: `현금 매각 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`,
+            quickSaleUsedPlayerIds: nextQuickUsed,
+            lastActionMessage: isQuickSale
+              ? `할인 급매(-30%) 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`
+              : `현금 매각 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`,
+          },
+        },
+      };
+    }
+
+    case 'RECORD_FAILED_NEGOTIATION': {
+      if (!state.season) return state;
+      const { playerId, message } = action.payload;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        const off = state.dynasty.offseason;
+        const nextFailed = Array.from(
+          new Set([...(off.failedNegotiationIds ?? []), playerId]),
+        );
+        return {
+          ...state,
+          dynasty: {
+            ...state.dynasty,
+            offseason: {
+              ...off,
+              failedNegotiationIds: nextFailed,
+              summerLastMessage: message ?? off.summerLastMessage,
+            },
+          },
+        };
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      const nextFailed = Array.from(
+        new Set([...(tm.failedNegotiationIds ?? []), playerId]),
+      );
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          transferMarket: {
+            ...tm,
+            failedNegotiationIds: nextFailed,
+            lastActionMessage: message ?? tm.lastActionMessage,
+          },
+        },
+      };
+    }
+
+    case 'RECORD_PITCHED_SALE': {
+      if (!state.season) return state;
+      const { playerId } = action.payload;
+      if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        const off = state.dynasty.offseason;
+        const nextPitched = Array.from(
+          new Set([...(off.pitchedSalePlayerIds ?? []), playerId]),
+        );
+        return {
+          ...state,
+          dynasty: {
+            ...state.dynasty,
+            offseason: {
+              ...off,
+              pitchedSalePlayerIds: nextPitched,
+            },
+          },
+        };
+      }
+      if (!state.season.transferMarket.isOpen) return state;
+      const tm = state.season.transferMarket;
+      const nextPitched = Array.from(
+        new Set([...(tm.pitchedSalePlayerIds ?? []), playerId]),
+      );
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          transferMarket: {
+            ...tm,
+            pitchedSalePlayerIds: nextPitched,
           },
         },
       };
@@ -8540,22 +8703,65 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         targetLeagueId: hijack.hijackingLeagueId,
         player: hijack.targetPlayer,
       });
+      const totalHijackFeeM =
+        hijack.originalCashOfferM + hijack.matchCashRequiredM;
+      const hijackCue = {
+        id: `hijack-w-${state.season.currentRound}-${hijack.targetPlayer.id}`,
+        kind: 'hijack_stolen' as const,
+        round: Math.max(1, state.season.currentRound),
+        playerId: hijack.targetPlayer.id,
+        playerName: hijack.targetPlayer.name,
+        position: hijack.targetPlayer.position,
+        ovr: hijack.targetPlayer.ovr,
+        clubName: hijack.hijackingClub.name,
+        feeM: totalHijackFeeM,
+        reason: hijack.hijackReason,
+      };
+      const hijackWorldLog = {
+        playerId: hijack.targetPlayer.id,
+        playerName: hijack.targetPlayer.name,
+        ovr: hijack.targetPlayer.ovr,
+        age: getPlayerAge(hijack.targetPlayer),
+        position: hijack.targetPlayer.position,
+        fromClubName: hijack.sellingClubName,
+        toClubName: hijack.hijackingClub.name,
+        leagueId: hijack.hijackingLeagueId,
+        feeM: totalHijackFeeM,
+        round: Math.max(1, state.season.currentRound),
+        seasonNumber: state.season.seasonNumber ?? 1,
+        occurredPhase: 'mid_season' as const,
+        occurredRound: Math.max(1, state.season.currentRound),
+      };
       const nextBargains = (tm.winterBargainPool ?? []).filter(
         (b) => b.player.id !== hijack.targetPlayer.id,
       );
       const nextLoansPool = (tm.winterLoanPool ?? []).filter(
         (l) => l.player.id !== hijack.targetPlayer.id,
       );
+      const nextFailedNeg = Array.from(
+        new Set([...(tm.failedNegotiationIds ?? []), hijack.targetPlayer.id]),
+      );
       return dedupeRosterPools({
         ...state,
         season: {
           ...nextSeasonWithRival,
+          worldTransferLogs: [
+            hijackWorldLog,
+            ...(nextSeasonWithRival.worldTransferLogs ?? []),
+          ].slice(0, 14),
+          recentMarketNewsCues: [
+            hijackCue,
+            ...(nextSeasonWithRival.recentMarketNewsCues ?? []).filter(
+              (c) => c.id !== hijackCue.id,
+            ),
+          ].slice(0, 12),
           transferMarket: {
             ...nextSeasonWithRival.transferMarket,
             pendingHijack: null,
+            failedNegotiationIds: nextFailedNeg,
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
-            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${hijack.hijackingClub.name}(으)로 이적했습니다.`,
+            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${hijack.hijackingClub.name}(으)로 최종 하이재킹 이적했습니다.`,
           },
         },
       });
@@ -12840,6 +13046,44 @@ export function loadSavedGameState(): GameState {
           if (!Array.isArray(parsed.season.transferMarket.soldPlayerIds)) {
             parsed.season.transferMarket.soldPlayerIds = [];
           }
+          if (!Array.isArray(parsed.season.transferMarket.nfsPlayerIds)) {
+            parsed.season.transferMarket.nfsPlayerIds = [];
+          }
+          if (
+            !parsed.season.transferMarket.nfsReasonByPlayerId ||
+            typeof parsed.season.transferMarket.nfsReasonByPlayerId !== 'object'
+          ) {
+            parsed.season.transferMarket.nfsReasonByPlayerId = {};
+          }
+          if (!Array.isArray(parsed.season.transferMarket.failedNegotiationIds)) {
+            parsed.season.transferMarket.failedNegotiationIds = [];
+          }
+          if (!Array.isArray(parsed.season.transferMarket.pitchedSalePlayerIds)) {
+            parsed.season.transferMarket.pitchedSalePlayerIds = [];
+          }
+          if (!Array.isArray(parsed.season.transferMarket.quickSaleUsedPlayerIds)) {
+            parsed.season.transferMarket.quickSaleUsedPlayerIds = [];
+          }
+        }
+        if (parsed.dynasty?.offseason) {
+          if (!Array.isArray(parsed.dynasty.offseason.nfsPlayerIds)) {
+            parsed.dynasty.offseason.nfsPlayerIds = [];
+          }
+          if (
+            !parsed.dynasty.offseason.nfsReasonByPlayerId ||
+            typeof parsed.dynasty.offseason.nfsReasonByPlayerId !== 'object'
+          ) {
+            parsed.dynasty.offseason.nfsReasonByPlayerId = {};
+          }
+          if (!Array.isArray(parsed.dynasty.offseason.failedNegotiationIds)) {
+            parsed.dynasty.offseason.failedNegotiationIds = [];
+          }
+          if (!Array.isArray(parsed.dynasty.offseason.pitchedSalePlayerIds)) {
+            parsed.dynasty.offseason.pitchedSalePlayerIds = [];
+          }
+          if (!Array.isArray(parsed.dynasty.offseason.quickSaleUsedPlayerIds)) {
+            parsed.dynasty.offseason.quickSaleUsedPlayerIds = [];
+          }
         }
         if (parsed.season.ucl?.stage === 'special_transfer') {
           parsed.season.ucl = {
@@ -13133,8 +13377,11 @@ interface GameContextValue {
     sellingLeagueId: LeagueId;
     feeM: number;
     bargainId?: string;
+    isBargainDeal?: boolean;
     initialMoralePenalty?: -1 | -2;
     skipHijackCheck?: boolean;
+    acceptedFromCounterOffer?: boolean;
+    rollHijack?: boolean;
   }) => void;
   cashLoanPlayer: (payload: {
     loanId?: string;
@@ -13148,7 +13395,10 @@ interface GameContextValue {
     buyingClub: Club;
     buyingLeagueId: LeagueId;
     cashM: number;
+    isQuickSale?: boolean;
   }) => void;
+  recordFailedNegotiation: (playerId: string, message?: string) => void;
+  recordPitchedSale: (playerId: string) => void;
   cashDecideMegaOffer: (decision: 'accepted' | 'rejected') => void;
   cashReleasePlayer: (playerId: string) => void;
   cashSignFreeAgent: (payload: {
@@ -14283,6 +14533,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'CASH_LOAN_PLAYER', payload }),
       cashSellPlayer: (payload) =>
         dispatch({ type: 'CASH_SELL_PLAYER', payload }),
+      recordFailedNegotiation: (playerId, message) =>
+        dispatch({
+          type: 'RECORD_FAILED_NEGOTIATION',
+          payload: { playerId, message },
+        }),
+      recordPitchedSale: (playerId) =>
+        dispatch({ type: 'RECORD_PITCHED_SALE', payload: { playerId } }),
       cashDecideMegaOffer: (decision) =>
         dispatch({ type: 'CASH_DECIDE_MEGA_OFFER', payload: { decision } }),
       cashReleasePlayer: (playerId) =>

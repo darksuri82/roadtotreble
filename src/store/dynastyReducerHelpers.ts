@@ -30,6 +30,11 @@ import {
   createDefaultSeasonBudgetState,
   deductTransferCash,
 } from '../engine/budgetEngine';
+import {
+  generateWindowNfsMap,
+  isPlayerMarkedNfs,
+  rollRealisticHijackBid,
+} from '../engine/cashTransferEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
 import { createDefaultManagerEventsState } from '../engine/conditionEngine';
 import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
@@ -980,6 +985,23 @@ export function handleEnterDynastyOffseason(
     }
   }
 
+  const summerNfsExcludedIds = new Set<string>([
+    ...bosmanPool.map((b) => b.player.id),
+    ...buyoutTargets.map((b) => b.player.id),
+  ]);
+  const summerNfs = generateWindowNfsMap({
+    season: {
+      ...season,
+      seasonNumber: targetSeasonNumber,
+      clubs: evolution.nextUserLeagueClubs,
+      aiRosters: evolution.nextUserAiRosters,
+      otherLeagues: evolution.nextOtherLeagues,
+    },
+    isWinter: false,
+    excludedPlayerIds: summerNfsExcludedIds,
+    rng,
+  });
+
   const wizard: OffseasonWizardState = {
     targetSeasonNumber,
     step: 1,
@@ -1010,6 +1032,11 @@ export function handleEnterDynastyOffseason(
     summerLastMessage: null,
     pendingHijack: null,
     emergencyFillCount: 0,
+    nfsPlayerIds: summerNfs.nfsPlayerIds,
+    nfsReasonByPlayerId: summerNfs.nfsReasonByPlayerId,
+    failedNegotiationIds: [],
+    pitchedSalePlayerIds: [],
+    quickSaleUsedPlayerIds: [],
   };
 
   const nextBudget: SeasonBudgetState = {
@@ -2473,6 +2500,64 @@ export function handleOffseasonResolveHijack(
     const totalCost = hijack.originalCashOfferM + hijack.matchCashRequiredM;
     if (availableCashM < totalCost) return state;
 
+    // v12.8.0: Direct cash offseason hijack match (fluid 11..18 squad via executeUserAcquireFromAiClub)
+    if (hijack.isOffseasonDirectCash) {
+      const sellingClub: Club =
+        state.season.clubs.find(
+          (c) => c.id === hijack.sellingClubId || c.name === hijack.sellingClubName,
+        ) ??
+        Object.values(state.season.otherLeagues ?? {})
+          .flatMap((bg) => bg?.clubs ?? [])
+          .find(
+            (c) =>
+              c.id === hijack.sellingClubId || c.name === hijack.sellingClubName,
+          ) ??
+        hijack.hijackingClub;
+      const sellingLeagueId: LeagueId =
+        hijack.sellingLeagueId === 'LEGEND'
+          ? state.season.leagueId
+          : hijack.sellingLeagueId;
+      const res = executeUserAcquireFromAiClub(state, {
+        targetPlayer: hijack.targetPlayer,
+        sellingClub,
+        sellingLeagueId,
+        feeM: totalCost,
+        isLoan: false,
+        initialMoralePenalty: hijack.initialMoralePenalty,
+      });
+      if (!res.acquiredPlayer) {
+        return {
+          ...state,
+          dynasty: {
+            ...state.dynasty,
+            offseason: {
+              ...off,
+              pendingHijack: null,
+              summerLastMessage:
+                res.error ?? '하이재킹 맞불 영입을 완료할 수 없습니다.',
+            },
+          },
+        };
+      }
+      return {
+        ...res.state,
+        dynasty: {
+          ...res.state.dynasty!,
+          freeAgentPool: res.state.season?.freeAgentPool ?? [],
+          releasedToFaIds: res.state.season?.releasedToFaIds ?? [],
+          offseason: {
+            ...off,
+            pendingHijack: null,
+            summerSignedPlayerIds: [
+              ...off.summerSignedPlayerIds,
+              res.acquiredPlayer.id,
+            ],
+            summerLastMessage: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${res.acquiredPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+          },
+        },
+      };
+    }
+
     let nextStarters = [...state.starters];
     let nextBench = [...state.bench];
     let nextFormer = { ...state.dynasty.formerUserPlayers };
@@ -2576,13 +2661,40 @@ export function handleOffseasonResolveHijack(
   const ownedIds = new Set(
     [...state.starters, ...state.bench].filter((p): p is Player => p !== null).map((p) => p.id),
   );
-  const nextSeason = addPlayerToAiClubRoster({
+  const fullExcludeIds = new Set<string>([
+    ...ownedIds,
+    ...state.dynasty.retiredPlayerIds,
+    ...(state.season.freeAgentPool ?? []).map((p) => p.id),
+    ...(state.season.academyYouth ?? []).map((p) => p.id),
+  ]);
+  const nextSeasonRaw = addPlayerToAiClubRoster({
     season: state.season,
     targetClub: hijack.hijackingClub,
     targetLeagueId: hijack.hijackingLeagueId,
     player: hijack.targetPlayer,
-    excludeIds: new Set([...ownedIds, ...state.dynasty.retiredPlayerIds]),
+    excludeIds: fullExcludeIds,
   });
+  const hijackCue = {
+    id: `hijack-off-s${off.targetSeasonNumber}-${hijack.targetPlayer.id}`,
+    kind: 'hijack_stolen' as const,
+    round: Math.max(1, nextSeasonRaw.currentRound),
+    playerId: hijack.targetPlayer.id,
+    playerName: hijack.targetPlayer.name,
+    position: hijack.targetPlayer.position,
+    ovr: hijack.targetPlayer.ovr,
+    clubName: hijack.hijackingClub.name,
+    feeM: hijack.isBosmanAuction
+      ? 0
+      : hijack.originalCashOfferM + hijack.matchCashRequiredM,
+    reason: hijack.hijackReason,
+  };
+  const nextSeason = {
+    ...nextSeasonRaw,
+    recentMarketNewsCues: [
+      hijackCue,
+      ...(nextSeasonRaw.recentMarketNewsCues ?? []).filter((c) => c.id !== hijackCue.id),
+    ].slice(0, 12),
+  };
 
   const nextBosman = (off.bosmanPool ?? []).map((b) =>
     (hijack.bosmanTargetId && b.id === hijack.bosmanTargetId) ||
@@ -2619,12 +2731,17 @@ export function handleOffseasonResolveHijack(
     },
     ...(state.dynasty.recentWorldTransfers ?? []),
   ].slice(0, 12);
+  const nextFailedNeg = Array.from(
+    new Set([...(off.failedNegotiationIds ?? []), hijack.targetPlayer.id]),
+  );
 
-  return {
+  return dedupeRosterPools({
     ...state,
     season: nextSeason,
     dynasty: {
       ...state.dynasty,
+      freeAgentPool: nextSeason.freeAgentPool ?? [],
+      releasedToFaIds: nextSeason.releasedToFaIds ?? [],
       recentWorldTransfers: nextWorldTransfers,
       offseason: {
         ...off,
@@ -2632,13 +2749,14 @@ export function handleOffseasonResolveHijack(
         bosmanPool: nextBosman,
         buyoutTargets: nextBuyouts,
         pendingHijack: null,
+        failedNegotiationIds: nextFailedNeg,
         summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, hijack.targetPlayer.id],
         summerLastMessage: hijack.isBosmanAuction
           ? `💸 입찰 철회: ${hijack.hijackingClub.name}이(가) 보스만 대어 ${hijack.targetPlayer.name}을(를) 품었습니다!`
           : `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
       },
     },
-  };
+  });
 }
 
 /**
@@ -2698,6 +2816,7 @@ export function handleOffseasonEmergencyFill(
 
 /**
  * Phase 1 unified cash-only summer purchase from any of the 95 European clubs (regular market price, 0% winter premium).
+ * v12.8.0: Enforces engine-level NFS lock, failedNegotiationIds lock, and popular-target hijacking with strict counter-offer mutual exclusion.
  */
 export function handleOffseasonDirectCashBuy(
   state: GameState,
@@ -2706,16 +2825,103 @@ export function handleOffseasonDirectCashBuy(
     sellingClub: Club;
     sellingLeagueId: LeagueId;
     feeM: number;
+    skipHijackCheck?: boolean;
+    acceptedFromCounterOffer?: boolean;
+    rollHijack?: boolean;
+    isBargainDeal?: boolean;
+    initialMoralePenalty?: -1 | -2;
   },
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
   const off = state.dynasty.offseason;
+  if (off.pendingHijack) return state;
+
+  // Engine-level NFS lock
+  if (isPlayerMarkedNfs(params.targetPlayer.id, off.nfsPlayerIds)) {
+    const nfsReason =
+      off.nfsReasonByPlayerId?.[params.targetPlayer.id] ??
+      '원소속 구단의 핵심 프랜차이즈 자원으로 판매 불가(NFS) 상태입니다.';
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `🔒 [NFS] ${params.targetPlayer.name} 영입 불가 — ${nfsReason}`,
+        },
+      },
+    };
+  }
+
+  // Engine-level failed negotiation lock for current window
+  if ((off.failedNegotiationIds ?? []).includes(params.targetPlayer.id)) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `${params.targetPlayer.name} 선수는 이번 이적시장 협상이 이미 결렬되어 재협상할 수 없습니다.`,
+        },
+      },
+    };
+  }
+
+  // Check cash before rolling hijack
+  const availableCash = state.season.budgetState?.transferCashM ?? 0;
+  if (availableCash < Math.round(params.feeM)) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: `보유 자금(€${availableCash}M)이 부족합니다. (필요 €${Math.round(params.feeM)}M)`,
+        },
+      },
+    };
+  }
+
+  // Popular-target hijacking with STRICT counter-offer mutual exclusion
+  if (
+    params.rollHijack &&
+    !params.skipHijackCheck &&
+    !params.acceptedFromCounterOffer &&
+    !state.storyMode
+  ) {
+    const hijack = rollRealisticHijackBid({
+      targetPlayer: params.targetPlayer,
+      sellingClub: params.sellingClub,
+      sellingLeagueId: params.sellingLeagueId,
+      askingPriceM: Math.round(params.feeM),
+      season: state.season,
+      isWinter: false,
+      isBargainDeal: params.isBargainDeal,
+      initialMoralePenalty: params.initialMoralePenalty,
+      acceptedFromCounterOffer: Boolean(params.acceptedFromCounterOffer),
+    });
+    if (hijack) {
+      return {
+        ...state,
+        dynasty: {
+          ...state.dynasty,
+          offseason: {
+            ...off,
+            pendingHijack: hijack,
+            summerLastMessage: hijack.headline,
+          },
+        },
+      };
+    }
+  }
+
   const res = executeUserAcquireFromAiClub(state, {
     targetPlayer: params.targetPlayer,
     sellingClub: params.sellingClub,
     sellingLeagueId: params.sellingLeagueId,
     feeM: params.feeM,
     isLoan: false,
+    initialMoralePenalty: params.initialMoralePenalty,
   });
   if (!res.acquiredPlayer) {
     return {
@@ -2741,7 +2947,9 @@ export function handleOffseasonDirectCashBuy(
           ...off.summerSignedPlayerIds,
           res.acquiredPlayer.id,
         ],
-        summerLastMessage: `현금 영입 완료! ${res.acquiredPlayer.name} (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M)`,
+        summerLastMessage: params.acceptedFromCounterOffer
+          ? `역제안 수락 영입 확정! ${res.acquiredPlayer.name} (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M · 하이재킹 없음)`
+          : `현금 영입 완료! ${res.acquiredPlayer.name} (${params.sellingClub.name} → ${state.userClub.name}, €${Math.round(params.feeM)}M)`,
       },
     },
   };
@@ -2757,6 +2965,7 @@ export function handleOffseasonDirectCashSell(
     buyingClub: Club;
     buyingLeagueId: LeagueId;
     cashM: number;
+    isQuickSale?: boolean;
   },
 ): GameState {
   if (!state.season || !state.dynasty?.offseason) return state;
@@ -2773,8 +2982,26 @@ export function handleOffseasonDirectCashSell(
       },
     };
   }
+  if (
+    params.isQuickSale &&
+    (off.quickSaleUsedPlayerIds ?? []).includes(params.playerId)
+  ) {
+    return {
+      ...state,
+      dynasty: {
+        ...state.dynasty,
+        offseason: {
+          ...off,
+          summerLastMessage: '해당 선수의 할인 급매 기회는 이미 사용했습니다.',
+        },
+      },
+    };
+  }
   const res = executeUserSellToAiClub(state, {
-    ...params,
+    playerId: params.playerId,
+    buyingClub: params.buyingClub,
+    buyingLeagueId: params.buyingLeagueId,
+    cashM: params.cashM,
     minSquadSize: OFFSEASON_MIN_SQUAD_SIZE,
   });
   if (!res.soldPlayer) {
@@ -2789,6 +3016,9 @@ export function handleOffseasonDirectCashSell(
       },
     };
   }
+  const nextQuickUsed = params.isQuickSale
+    ? Array.from(new Set([...(off.quickSaleUsedPlayerIds ?? []), params.playerId]))
+    : off.quickSaleUsedPlayerIds ?? [];
   return {
     ...res.state,
     dynasty: {
@@ -2797,8 +3027,11 @@ export function handleOffseasonDirectCashSell(
       releasedToFaIds: res.state.season?.releasedToFaIds ?? [],
       offseason: {
         ...off,
+        quickSaleUsedPlayerIds: nextQuickUsed,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== params.playerId),
-        summerLastMessage: `현금 매각 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (+€${Math.round(params.cashM)}M)`,
+        summerLastMessage: params.isQuickSale
+          ? `할인 급매(-30%) 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (+€${Math.round(params.cashM)}M)`
+          : `현금 매각 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (+€${Math.round(params.cashM)}M)`,
       },
     },
   };

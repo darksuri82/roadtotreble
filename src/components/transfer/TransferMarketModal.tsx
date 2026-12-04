@@ -29,8 +29,16 @@ import {
 import {
   computeClubDirectBuyPriceM,
   detectWeakSquadPositions,
-  generateInstantCashSellOffers,
+  evaluateRealisticCashSellOffers,
+  evaluateSellingClubStance,
+  evaluateTransferNegotiation,
+  generateQuickSaleDiscountOffer,
   getAllExplorableWorldClubs,
+  isPlayerMarkedNfs,
+  isPopularHijackTarget,
+  type SellingClubStance,
+  type SellingClubStanceInfo,
+  type TransferNegotiationResult,
 } from '../../engine/cashTransferEngine';
 import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
 import {
@@ -113,6 +121,12 @@ const POS_FILTERS: readonly { id: PosFilter; label: string }[] = [
   { id: 'FW', label: 'FW' },
 ];
 
+const STANCE_BADGE_CLASS: Record<SellingClubStance, string> = {
+  negotiable: 'border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200',
+  tough: 'border-amber-400/35 bg-amber-500/[0.12] text-amber-200',
+  firm: 'border-rose-400/40 bg-rose-500/[0.12] text-rose-200',
+};
+
 interface ExplorerRow {
   player: Player;
   club: Club;
@@ -123,8 +137,14 @@ interface ExplorerRow {
   marketValueM: number;
   premiumPct: number;
   askingPriceM: number;
+  isStarter: boolean;
   isSoleGk: boolean;
   isRetiring: boolean;
+  isNfs: boolean;
+  nfsReason?: string;
+  isNegotiationFailed: boolean;
+  stance: SellingClubStanceInfo;
+  isPopularTarget: boolean;
   managerFitBonus: number;
   quickChemDelta: number;
 }
@@ -174,6 +194,8 @@ function TransferMarketModalInner({
     cashBuyPlayer,
     cashLoanPlayer,
     cashSellPlayer,
+    recordFailedNegotiation,
+    recordPitchedSale,
     cashDecideMegaOffer,
     cashReleasePlayer,
     cashSignFreeAgent,
@@ -204,12 +226,19 @@ function TransferMarketModalInner({
   const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>('ALL');
   const [onlyManagerFit, setOnlyManagerFit] = useState(false);
   const [onlyChemBoost, setOnlyChemBoost] = useState(false);
+  const [excludeNfs, setExcludeNfs] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [explorePage, setExplorePage] = useState(1);
   const [selectedExploreKey, setSelectedExploreKey] = useState<string | null>(null);
   const [mobileExploreSheetOpen, setMobileExploreSheetOpen] = useState(false);
   const [mobileExploreFiltersOpen, setMobileExploreFiltersOpen] = useState(false);
+
+  // v12.8.0: Compact 1~2 click inline buying negotiation state for Tab 2 Explorer
+  const [negotiationTargetKey, setNegotiationTargetKey] = useState<string | null>(null);
+  const [negotiationOfferM, setNegotiationOfferM] = useState<number>(0);
+  const [negotiationResult, setNegotiationResult] =
+    useState<TransferNegotiationResult | null>(null);
 
   // Right Inspector 2-Mode Switch (default: PitchBoard synergy preview) + interactive preview slot + quick 1:1 compare override
   const [exploreInspectorMode, setExploreInspectorMode] =
@@ -270,6 +299,40 @@ function TransferMarketModalInner({
   const staffCoachId = season.staffCoach?.hiredCoachId ?? null;
   const ffpChemPenalty = season.budgetState?.chemPenalty ?? 0;
   const adaptationMatches = season.playerAdaptationMatches ?? null;
+
+  // v12.8.0: Window-scoped NFS, failed negotiation, pitched sale, and quick-sale registries
+  const activeNfsIds = useMemo(
+    () => (isWinter ? (tm.nfsPlayerIds ?? []) : (off?.nfsPlayerIds ?? [])),
+    [isWinter, tm.nfsPlayerIds, off?.nfsPlayerIds],
+  );
+  const activeNfsReasons = useMemo(
+    () =>
+      isWinter
+        ? (tm.nfsReasonByPlayerId ?? {})
+        : (off?.nfsReasonByPlayerId ?? {}),
+    [isWinter, tm.nfsReasonByPlayerId, off?.nfsReasonByPlayerId],
+  );
+  const activeFailedNegotiationIds = useMemo(
+    () =>
+      isWinter
+        ? (tm.failedNegotiationIds ?? [])
+        : (off?.failedNegotiationIds ?? []),
+    [isWinter, tm.failedNegotiationIds, off?.failedNegotiationIds],
+  );
+  const activePitchedSaleIds = useMemo(
+    () =>
+      isWinter
+        ? (tm.pitchedSalePlayerIds ?? [])
+        : (off?.pitchedSalePlayerIds ?? []),
+    [isWinter, tm.pitchedSalePlayerIds, off?.pitchedSalePlayerIds],
+  );
+  const activeQuickSaleUsedIds = useMemo(
+    () =>
+      isWinter
+        ? (tm.quickSaleUsedPlayerIds ?? [])
+        : (off?.quickSaleUsedPlayerIds ?? []),
+    [isWinter, tm.quickSaleUsedPlayerIds, off?.quickSaleUsedPlayerIds],
+  );
 
   const availableCashM = season.budgetState?.transferCashM ?? 0;
   const carryoverM =
@@ -386,18 +449,34 @@ function TransferMarketModalInner({
 
   // Pre-index all 1,500+ European players once per squad/worldClubs change (zero pricing/chem recompute on filter/typing)
   const explorerBaseRows = useMemo<ExplorerRow[]>(() => {
+    const nfsSet = new Set(activeNfsIds);
+    const failedSet = new Set(activeFailedNegotiationIds);
     const rows: ExplorerRow[] = [];
     for (const entry of worldClubs) {
       entry.roster.forEach((player, idx) => {
+        const isStarter = idx < 11;
         const pricing = computeClubDirectBuyPriceM({
           player,
           clubRank: entry.clubRank,
           leagueSize: entry.leagueSize,
           isWinter,
-          isStarter: idx < 11,
+          isStarter,
         });
         const syn = evaluateManagerPlayerSynergy(player, state.manager.traitId);
         const quickChemDelta = quickChemEval(player).chemDelta;
+        const isNfs = nfsSet.has(player.id);
+        const stance = evaluateSellingClubStance({
+          player,
+          club: entry.club,
+          clubRank: entry.clubRank,
+          leagueSize: entry.leagueSize,
+          isStarter,
+          isWinter,
+        });
+        const isPopularTarget = isPopularHijackTarget({
+          targetPlayer: player,
+          season,
+        });
         rows.push({
           player,
           club: entry.club,
@@ -408,8 +487,14 @@ function TransferMarketModalInner({
           marketValueM: pricing.marketValueM,
           premiumPct: pricing.premiumPct,
           askingPriceM: pricing.askingPriceM,
+          isStarter,
           isSoleGk: isSoleClubGoalkeeper(entry.roster, player.id),
           isRetiring: isPlayerRetiringLocked(player),
+          isNfs,
+          nfsReason: isNfs ? activeNfsReasons[player.id] : undefined,
+          isNegotiationFailed: failedSet.has(player.id),
+          stance,
+          isPopularTarget,
           managerFitBonus: syn.bonus,
           quickChemDelta,
         });
@@ -417,7 +502,16 @@ function TransferMarketModalInner({
     }
     rows.sort((a, b) => b.player.ovr - a.player.ovr || a.askingPriceM - b.askingPriceM);
     return rows;
-  }, [worldClubs, isWinter, state.manager.traitId, quickChemEval]);
+  }, [
+    worldClubs,
+    isWinter,
+    state.manager.traitId,
+    quickChemEval,
+    activeNfsIds,
+    activeNfsReasons,
+    activeFailedNegotiationIds,
+    season,
+  ]);
 
   const explorerRows = useMemo<ExplorerRow[]>(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
@@ -439,6 +533,7 @@ function TransferMarketModalInner({
       if (row.askingPriceM > maxBudget) return false;
       if (onlyManagerFit && row.managerFitBonus <= 0) return false;
       if (onlyChemBoost && row.quickChemDelta <= 0) return false;
+      if (excludeNfs && row.isNfs) return false;
       if (
         q &&
         !row.player.name.toLowerCase().includes(q) &&
@@ -457,6 +552,7 @@ function TransferMarketModalInner({
     budgetFilter,
     onlyManagerFit,
     onlyChemBoost,
+    excludeNfs,
     deferredSearchQuery,
     availableCashM,
   ]);
@@ -484,11 +580,13 @@ function TransferMarketModalInner({
     ? `${activeExploreRow.club.id}-${activeExploreRow.player.id}`
     : null;
 
-  // Reset per-player custom preview slot & 1:1 compare override on target change
+  // Reset per-player custom preview slot, 1:1 compare override & inline negotiation on target change
   useEffect(() => {
     setCustomPreviewSlot(null);
     setExploreActiveBenchIdx(null);
     setCompareOverrideId(null);
+    setNegotiationTargetKey(null);
+    setNegotiationResult(null);
   }, [activeExploreKey]);
 
   // PC Keyboard ↑ / ↓ explorer list navigation (immediately refreshes dossier & chem preview)
@@ -568,17 +666,18 @@ function TransferMarketModalInner({
     customPreviewSlot,
   ]);
 
-  // Summer scout recommendations (computed live at regular 0% premium price)
+  // Summer scout recommendations (computed live at regular 0% premium price, excluding NFS players)
   const summerScoutTargets = useMemo(() => {
     if (isWinter) return [];
     const weakSet = new Set(weakAnalysis.weakPositions);
     const list: ExplorerRow[] = [];
     for (const entry of worldClubs) {
-      for (const player of entry.roster) {
-        if (!weakSet.has(player.position)) continue;
-        if (player.ovr < 79 || player.ovr > 88) continue;
-        if (isPlayerRetiringLocked(player)) continue;
-        if (isSoleClubGoalkeeper(entry.roster, player.id)) continue;
+      entry.roster.forEach((player, idx) => {
+        if (!weakSet.has(player.position)) return;
+        if (player.ovr < 79 || player.ovr > 88) return;
+        if (isPlayerRetiringLocked(player)) return;
+        if (isSoleClubGoalkeeper(entry.roster, player.id)) return;
+        if (isPlayerMarkedNfs(player.id, activeNfsIds)) return;
         const pricing = computeClubDirectBuyPriceM({
           player,
           clubRank: entry.clubRank,
@@ -586,6 +685,14 @@ function TransferMarketModalInner({
           isWinter: false,
         });
         const syn = evaluateManagerPlayerSynergy(player, state.manager.traitId);
+        const stance = evaluateSellingClubStance({
+          player,
+          club: entry.club,
+          clubRank: entry.clubRank,
+          leagueSize: entry.leagueSize,
+          isStarter: idx < 11,
+          isWinter: false,
+        });
         list.push({
           player,
           club: entry.club,
@@ -596,12 +703,17 @@ function TransferMarketModalInner({
           marketValueM: pricing.marketValueM,
           premiumPct: 0,
           askingPriceM: pricing.askingPriceM,
+          isStarter: idx < 11,
           isSoleGk: false,
           isRetiring: false,
+          isNfs: false,
+          isNegotiationFailed: activeFailedNegotiationIds.includes(player.id),
+          stance,
+          isPopularTarget: isPopularHijackTarget({ targetPlayer: player, season }),
           managerFitBonus: syn.bonus,
           quickChemDelta: quickChemEval(player).chemDelta,
         });
-      }
+      });
     }
     list.sort((a, b) => b.managerFitBonus - a.managerFitBonus || b.player.ovr - a.player.ovr);
     const seenClubs = new Set<string>();
@@ -619,21 +731,55 @@ function TransferMarketModalInner({
     weakAnalysis.weakPositions,
     state.manager.traitId,
     quickChemEval,
+    activeNfsIds,
+    activeFailedNegotiationIds,
+    season,
   ]);
 
-  // Selected user player's instant cash sell offers (wrapped with live love-call presentation)
+  // Selected user player's realistic sell demand evaluation + OVR 77+ quick-sale safety valve
   const selectedSellEntry = useMemo(
     () => squadEntries.find((e) => e.player.id === selectedSellPlayerId) ?? null,
     [squadEntries, selectedSellPlayerId],
   );
-  const selectedSellOffers = useMemo(() => {
-    if (!selectedSellEntry) return [];
-    return generateInstantCashSellOffers({
+  const selectedSellEvaluation = useMemo(() => {
+    if (!selectedSellEntry) return null;
+    return evaluateRealisticCashSellOffers({
+      player: selectedSellEntry.player,
+      season,
+      storyMode: state.storyMode,
+      isWinter,
+    });
+  }, [selectedSellEntry, season, state.storyMode, isWinter]);
+  const selectedSellOffers = selectedSellEvaluation?.offers ?? [];
+  const selectedSellNoBidReason = selectedSellEvaluation?.noBidReason ?? null;
+  const selectedSellAlreadyPitched = selectedSellEntry
+    ? activePitchedSaleIds.includes(selectedSellEntry.player.id)
+    : false;
+  const selectedSellQuickSaleUsed = selectedSellEntry
+    ? activeQuickSaleUsedIds.includes(selectedSellEntry.player.id)
+    : false;
+  const selectedQuickSaleOffer = useMemo(() => {
+    if (
+      !selectedSellEntry ||
+      !selectedSellEvaluation ||
+      selectedSellEvaluation.offers.length > 0 ||
+      !selectedSellEvaluation.canQuickSale ||
+      selectedSellQuickSaleUsed
+    ) {
+      return null;
+    }
+    return generateQuickSaleDiscountOffer({
       player: selectedSellEntry.player,
       season,
       storyMode: state.storyMode,
     });
-  }, [selectedSellEntry, season, state.storyMode]);
+  }, [
+    selectedSellEntry,
+    selectedSellEvaluation,
+    selectedSellQuickSaleUsed,
+    season,
+    state.storyMode,
+  ]);
 
   const effectiveSellMinSquadSize = isWinter
     ? FLUID_MIN_SQUAD_SIZE
@@ -998,8 +1144,12 @@ function TransferMarketModalInner({
   }, [budgetPreview, activeTab, activeExploreRow]);
 
   const handleTriggerLoveCallInquiry = (playerId: string) => {
+    const wasAlreadyPitched = activePitchedSaleIds.includes(playerId);
     setSelectedSellPlayerId(playerId);
-    setSellInquiryNonce((n) => n + 1);
+    if (!wasAlreadyPitched) {
+      recordPitchedSale(playerId);
+      setSellInquiryNonce((n) => n + 1);
+    }
     setMobileSellSheetOpen(true);
   };
 
@@ -1041,20 +1191,96 @@ function TransferMarketModalInner({
 
   // Reusable Explorer Live Scout Dossier renderer (used in PC Fit-to-View right pane & Mobile bottom sheet)
   const renderExploreDossier = (row: ExplorerRow, isMobileSheet = false) => {
-    const canAfford = availableCashM >= row.askingPriceM;
-    const disabled =
+    const rowKey = `${row.club.id}-${row.player.id}`;
+    const isNegotiating = negotiationTargetKey === rowKey;
+    const minOfferM = Math.max(2, Math.round(row.askingPriceM * 0.85));
+    const maxOfferM = Math.max(row.askingPriceM + 5, Math.round(row.askingPriceM * 1.3));
+    const effectiveOfferM = isNegotiating
+      ? Math.max(minOfferM, Math.min(maxOfferM, negotiationOfferM))
+      : row.askingPriceM;
+    const canAffordBaseline = availableCashM >= row.askingPriceM;
+    const canAffordOffer = availableCashM >= effectiveOfferM;
+    const blockedByMarket =
       row.isSoleGk ||
       row.isRetiring ||
+      row.isNfs ||
+      row.isNegotiationFailed ||
       !canBuyMoreWinter ||
-      !canAfford ||
       gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
-    const afterCashM = availableCashM - row.askingPriceM;
+    const disabled = blockedByMarket || !canAffordBaseline;
+    const afterCashM = availableCashM - effectiveOfferM;
     const comparison = compareWithUserStarter(
       row.player,
       state.starters,
       state.bench,
       compareOverrideId,
     );
+
+    const openInlineNegotiation = () => {
+      setNegotiationTargetKey(rowKey);
+      setNegotiationOfferM(row.askingPriceM);
+      setNegotiationResult(null);
+    };
+
+    const submitNegotiationOffer = () => {
+      if (blockedByMarket || !canAffordOffer) return;
+      setBudgetPreview(null);
+      const res = evaluateTransferNegotiation({
+        player: row.player,
+        club: row.club,
+        clubRank: row.clubRank,
+        leagueSize: row.leagueSize,
+        isStarter: row.isStarter,
+        isWinter,
+        askingPriceM: row.askingPriceM,
+        offeredPriceM: effectiveOfferM,
+      });
+      if (res.outcome === 'accepted') {
+        setNegotiationTargetKey(null);
+        setNegotiationResult(null);
+        cashBuyPlayer({
+          targetPlayer: row.player,
+          sellingClub: row.club,
+          sellingLeagueId: row.leagueId,
+          feeM: effectiveOfferM,
+          rollHijack: true,
+          acceptedFromCounterOffer: false,
+        });
+        if (isMobileSheet) setMobileExploreSheetOpen(false);
+        return;
+      }
+      if (res.outcome === 'counter') {
+        setNegotiationResult(res);
+        return;
+      }
+      // Rejected / breakdown -> persist lock for the rest of this window
+      setNegotiationResult(res);
+      recordFailedNegotiation(row.player.id, res.message);
+    };
+
+    const acceptCounterOffer = (counterPriceM: number) => {
+      if (availableCashM < counterPriceM) return;
+      setBudgetPreview(null);
+      setNegotiationTargetKey(null);
+      setNegotiationResult(null);
+      // STRICT MUTUAL EXCLUSION: acceptedFromCounterOffer === true -> 0% hijack guaranteed!
+      cashBuyPlayer({
+        targetPlayer: row.player,
+        sellingClub: row.club,
+        sellingLeagueId: row.leagueId,
+        feeM: counterPriceM,
+        acceptedFromCounterOffer: true,
+        skipHijackCheck: true,
+      });
+      if (isMobileSheet) setMobileExploreSheetOpen(false);
+    };
+
+    const quickOfferPresets = [
+      { label: '-5%', priceM: Math.max(2, Math.round(row.askingPriceM * 0.95)) },
+      { label: '기준가', priceM: row.askingPriceM },
+      { label: '+10%', priceM: Math.round(row.askingPriceM * 1.1) },
+      { label: '+20%', priceM: Math.round(row.askingPriceM * 1.2) },
+    ];
 
     return (
       <div className="relative overflow-visible rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
@@ -1094,8 +1320,26 @@ function TransferMarketModalInner({
                 </button>
                 {renderManagerFitTag(row.player)}
               </div>
-              <div className="mt-0.5 text-[10px] text-slate-400 truncate tabular-nums">
-                {row.club.name} · {row.leagueLabel} {row.clubRank}위 · {getPlayerAge(row.player)}세
+              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 tabular-nums">
+                <span className="truncate">
+                  {row.club.name} · {row.leagueLabel} {row.clubRank}위 · {getPlayerAge(row.player)}세
+                </span>
+                {row.isNfs ? (
+                  <span className="rounded border border-rose-400/50 bg-rose-500/[0.16] px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap shrink-0">
+                    🔒 NFS · 판매 불가
+                  </span>
+                ) : row.isNegotiationFailed ? (
+                  <span className="rounded border border-slate-500/45 bg-slate-500/[0.18] px-1.5 py-px text-[9px] font-black text-slate-300 whitespace-nowrap shrink-0">
+                    이번 시장 협상 결렬
+                  </span>
+                ) : (
+                  <span
+                    title={row.stance.reason}
+                    className={`rounded border px-1.5 py-px text-[9px] font-extrabold whitespace-nowrap shrink-0 ${STANCE_BADGE_CLASS[row.stance.stance]}`}
+                  >
+                    {row.stance.label}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -1182,27 +1426,27 @@ function TransferMarketModalInner({
           </div>
         )}
 
-        {/* Compact Bottom Pricing & Action CTA Footer */}
-        <div className="rounded-b-xl border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
+        {/* Compact Bottom Pricing, Negotiation Desk & Action CTA Footer */}
+        <div className="rounded-b-xl border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
-            <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
-              <span>
+            <div className="flex flex-wrap items-center gap-1.5 text-slate-400">
+              <span className="whitespace-nowrap">
                 시장가 <strong className="text-slate-200">€{row.marketValueM}M</strong>
               </span>
               <span className="text-slate-600">·</span>
               {row.premiumPct > 0 ? (
-                <span className="font-bold text-amber-300">
+                <span className="font-bold text-amber-300 whitespace-nowrap">
                   겨울 +{row.premiumPct}%
                 </span>
               ) : (
-                <span className="font-bold text-emerald-300">여름 정가</span>
+                <span className="font-bold text-emerald-300 whitespace-nowrap">여름 정가</span>
               )}
-              {isWinter && row.player.ovr >= 84 && !isStoryMode && (
+              {row.isPopularTarget && !row.isNfs && !isStoryMode && (
                 <span
-                  title="OVR 84+ 핵심 선수 영입 시 경쟁 빅클럽 하이재킹(+€6~12M)이 발생할 수 있습니다."
+                  title="인기 매물은 1차 협상 수락 시 경쟁 빅클럽 하이재킹(+8~15%) 확률이 높습니다. (역제안 수락 시 하이재킹 0%)"
                   className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1 py-px text-[9px] font-bold text-amber-200 whitespace-nowrap"
                 >
-                  ⚠ 하이재킹
+                  🔥 인기 매물
                 </span>
               )}
             </div>
@@ -1210,7 +1454,7 @@ function TransferMarketModalInner({
               예산{' '}
               <span
                 className={`font-extrabold ${
-                  canAfford ? 'text-emerald-300' : 'text-rose-300'
+                  canAffordOffer ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
                 €{availableCashM}M → €{afterCashM}M
@@ -1218,57 +1462,225 @@ function TransferMarketModalInner({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setInspectedPlayer(row.player)}
-              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
-            >
-              상세
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onMouseEnter={() =>
-                setBudgetPreview({ deltaM: -row.askingPriceM, label: row.player.name })
-              }
-              onMouseLeave={() => setBudgetPreview(null)}
-              onClick={() => {
-                setBudgetPreview(null);
-                cashBuyPlayer({
-                  targetPlayer: row.player,
-                  sellingClub: row.club,
-                  sellingLeagueId: row.leagueId,
-                  feeM: row.askingPriceM,
-                });
-                if (isMobileSheet) setMobileExploreSheetOpen(false);
-              }}
-              className={`flex-1 min-h-8 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors tabular-nums ${
-                disabled
-                  ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
-                  : 'border-emerald-400/45 bg-emerald-500/[0.15] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.24] hover:text-white cursor-pointer'
-              }`}
-            >
-              {row.isSoleGk ? (
-                <span className="inline-flex items-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  상대 구단 유일 GK 잠금
-                </span>
-              ) : row.isRetiring ? (
-                '은퇴 예정 선수'
-              ) : !ffpPolicy.cashBuyAllowed && isWinter ? (
-                'FFP 2단계 현금 영입 제한'
-              ) : isWinter && tm.attemptsRemaining <= 0 ? (
-                '겨울 영입 한도 도달'
-              ) : gate.totalCount >= FLUID_MAX_SQUAD_SIZE ? (
-                `스쿼드 최대(${FLUID_MAX_SQUAD_SIZE}명) 도달`
-              ) : !canAfford ? (
-                `예산 부족 (€${row.askingPriceM}M 필요)`
+          {/* NFS 1-line Lock Banner */}
+          {row.isNfs && (
+            <div className="rounded-lg border border-rose-400/35 bg-rose-500/[0.09] px-2.5 py-1.5 text-[10.5px] text-rose-100 break-keep leading-snug">
+              <span className="font-black text-rose-200">🔒 NFS · 판매 불가:</span>{' '}
+              {row.nfsReason ?? '원소속 구단의 핵심 프랜차이즈 자원으로 이번 시장 이적이 불가합니다.'}
+            </div>
+          )}
+
+          {/* Negotiation Breakdown Banner */}
+          {!row.isNfs && row.isNegotiationFailed && (
+            <div className="rounded-lg border border-slate-500/35 bg-slate-500/[0.10] px-2.5 py-1.5 text-[10.5px] text-slate-300 break-keep leading-snug">
+              {negotiationResult?.outcome === 'rejected'
+                ? negotiationResult.message
+                : '이번 이적시장에서 원소속 구단과의 협상이 결렬되어 다음 시장까지 재협상할 수 없습니다.'}
+            </div>
+          )}
+
+          {/* Inline 1~2 Click Negotiation Desk */}
+          {isNegotiating && !blockedByMarket && (
+            <div className="rounded-lg border border-white/[0.1] bg-[#0a1019] p-2.5 space-y-2">
+              {negotiationResult?.outcome === 'counter' && negotiationResult.counterPriceM ? (
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
+                          구단 역제안 +{negotiationResult.counterMarkupPct}%
+                        </span>
+                        <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.12] px-1.5 py-px text-[9px] font-extrabold text-emerald-200 whitespace-nowrap">
+                          하이재킹 0% 보장
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-200 break-keep leading-snug">
+                        {negotiationResult.message}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <div className="font-display text-lg font-black text-amber-300 leading-none">
+                        €{negotiationResult.counterPriceM}M
+                      </div>
+                      <div className="text-[9px] text-slate-400 mt-0.5">최종 요구액</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNegotiationTargetKey(null);
+                        setNegotiationResult(null);
+                      }}
+                      className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
+                    >
+                      협상 철수
+                    </button>
+                    <button
+                      type="button"
+                      disabled={availableCashM < negotiationResult.counterPriceM}
+                      onClick={() => acceptCounterOffer(negotiationResult.counterPriceM!)}
+                      className={`flex-1 min-h-8 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap tabular-nums transition-colors ${
+                        availableCashM < negotiationResult.counterPriceM
+                          ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                          : 'border-amber-400/55 bg-amber-500/[0.18] text-amber-100 hover:border-amber-300/80 hover:bg-amber-500/[0.28] hover:text-white cursor-pointer'
+                      }`}
+                    >
+                      {availableCashM < negotiationResult.counterPriceM
+                        ? `예산 부족 (€${negotiationResult.counterPriceM}M 필요)`
+                        : `역제안 수락 · €${negotiationResult.counterPriceM}M`}
+                    </button>
+                  </div>
+                </div>
               ) : (
-                `현금 영입 · €${row.askingPriceM}M`
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="font-extrabold text-slate-200 whitespace-nowrap">
+                      제안가 선택{' '}
+                      <span className="font-normal text-slate-400">
+                        ({row.stance.label} · {row.stance.reason})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNegotiationTargetKey(null);
+                        setNegotiationResult(null);
+                      }}
+                      className="text-[10px] font-bold text-slate-400 hover:text-white whitespace-nowrap cursor-pointer"
+                    >
+                      취소
+                    </button>
+                  </div>
+
+                  {/* Quick Offer Presets (-5% / 기준가 / +10% / +20%) */}
+                  <div className="grid grid-cols-4 gap-1 tabular-nums">
+                    {quickOfferPresets.map((preset) => {
+                      const active = effectiveOfferM === preset.priceM;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setNegotiationOfferM(preset.priceM)}
+                          className={`rounded-md border px-1.5 py-1 text-center transition-colors cursor-pointer ${
+                            active
+                              ? 'border-emerald-400/60 bg-emerald-500/[0.18] text-emerald-100'
+                              : 'border-white/[0.08] bg-[#101723] text-slate-300 hover:border-white/[0.18]'
+                          }`}
+                        >
+                          <div className="text-[9.5px] font-bold whitespace-nowrap">{preset.label}</div>
+                          <div className="text-[10.5px] font-black whitespace-nowrap">€{preset.priceM}M</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Fine Adjust Stepper + Submit Bid */}
+                  <div className="flex items-center gap-1.5 tabular-nums">
+                    <div className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#101723] overflow-hidden shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNegotiationOfferM((v) => Math.max(minOfferM, v - 1))
+                        }
+                        aria-label="제안가 1M 감소"
+                        className="px-2 py-1 text-xs font-black text-slate-300 hover:bg-white/[0.07] hover:text-white cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="px-2 text-[11px] font-black text-white whitespace-nowrap">
+                        €{effectiveOfferM}M
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNegotiationOfferM((v) => Math.min(maxOfferM, v + 1))
+                        }
+                        aria-label="제안가 1M 증가"
+                        className="px-2 py-1 text-xs font-black text-slate-300 hover:bg-white/[0.07] hover:text-white cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!canAffordOffer}
+                      onMouseEnter={() =>
+                        setBudgetPreview({ deltaM: -effectiveOfferM, label: row.player.name })
+                      }
+                      onMouseLeave={() => setBudgetPreview(null)}
+                      onClick={submitNegotiationOffer}
+                      className={`flex-1 min-h-8 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
+                        !canAffordOffer
+                          ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                          : 'border-emerald-400/55 bg-emerald-500/[0.18] text-emerald-100 hover:border-emerald-300/80 hover:bg-emerald-500/[0.28] hover:text-white cursor-pointer'
+                      }`}
+                    >
+                      {!canAffordOffer
+                        ? `예산 부족 (€${effectiveOfferM}M)`
+                        : `공식 제안 발송 · €${effectiveOfferM}M`}
+                    </button>
+                  </div>
+                </div>
               )}
-            </button>
-          </div>
+            </div>
+          )}
+
+          {!isNegotiating && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setInspectedPlayer(row.player)}
+                className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
+              >
+                상세
+              </button>
+              <button
+                type="button"
+                disabled={disabled}
+                onMouseEnter={() =>
+                  !disabled &&
+                  setBudgetPreview({ deltaM: -row.askingPriceM, label: row.player.name })
+                }
+                onMouseLeave={() => setBudgetPreview(null)}
+                onClick={() => {
+                  setBudgetPreview(null);
+                  openInlineNegotiation();
+                }}
+                className={`flex-1 min-h-8 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors tabular-nums ${
+                  disabled
+                    ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                    : 'border-emerald-400/45 bg-emerald-500/[0.15] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.24] hover:text-white cursor-pointer'
+                }`}
+              >
+                {row.isNfs ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="w-3 h-3" />
+                    NFS · 판매 불가
+                  </span>
+                ) : row.isNegotiationFailed ? (
+                  '이번 시장 협상 결렬'
+                ) : row.isSoleGk ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="w-3 h-3" />
+                    상대 구단 유일 GK 잠금
+                  </span>
+                ) : row.isRetiring ? (
+                  '은퇴 예정 선수'
+                ) : !ffpPolicy.cashBuyAllowed && isWinter ? (
+                  'FFP 2단계 현금 영입 제한'
+                ) : isWinter && tm.attemptsRemaining <= 0 ? (
+                  '겨울 영입 한도 도달'
+                ) : gate.totalCount >= FLUID_MAX_SQUAD_SIZE ? (
+                  `스쿼드 최대(${FLUID_MAX_SQUAD_SIZE}명) 도달`
+                ) : !canAffordBaseline ? (
+                  `예산 부족 (€${row.askingPriceM}M 필요)`
+                ) : (
+                  `영입 협상 · 기준 €${row.askingPriceM}M`
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -2032,6 +2444,7 @@ function TransferMarketModalInner({
                                       sellingLeagueId: b.sellingLeagueId,
                                       feeM: b.askingPriceM,
                                       bargainId: b.id,
+                                      isBargainDeal: true,
                                       initialMoralePenalty: b.initialMoralePenalty,
                                     });
                                   }}
@@ -3083,7 +3496,8 @@ function TransferMarketModalInner({
           (ovrFilter !== 'ALL' ? 1 : 0) +
           (budgetFilter !== 'ALL' ? 1 : 0) +
           (onlyManagerFit ? 1 : 0) +
-          (onlyChemBoost ? 1 : 0);
+          (onlyChemBoost ? 1 : 0) +
+          (excludeNfs ? 1 : 0);
 
         const resetExploreFilters = () => {
           setLeagueFilter('ALL');
@@ -3093,6 +3507,7 @@ function TransferMarketModalInner({
           setBudgetFilter('ALL');
           setOnlyManagerFit(false);
           setOnlyChemBoost(false);
+          setExcludeNfs(false);
           setSearchQuery('');
           setExplorePage(1);
         };
@@ -3244,6 +3659,20 @@ function TransferMarketModalInner({
                     >
                       케미 상승
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExcludeNfs((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        excludeNfs
+                          ? 'border-rose-400/50 bg-rose-500/[0.16] text-rose-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400'
+                      }`}
+                    >
+                      NFS 제외
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
@@ -3348,7 +3777,7 @@ function TransferMarketModalInner({
 
             {/* PC (lg:+): Slim Fixed Compact Filter & Smart Quick-Filter Bar */}
             <div className="hidden lg:block space-y-1.5">
-              {/* Row 1: League Segmented Bar + 3 Smart Quick Toggles + Results & Pagination */}
+              {/* Row 1: League Segmented Bar + 4 Smart Quick Toggles + Results & Pagination */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
@@ -3372,7 +3801,7 @@ function TransferMarketModalInner({
                     ))}
                   </div>
 
-                  {/* 3 One-Click Smart Quick Filters */}
+                  {/* 4 One-Click Smart Quick Filters */}
                   <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
@@ -3417,6 +3846,20 @@ function TransferMarketModalInner({
                       }`}
                     >
                       케미 상승
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExcludeNfs((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        excludeNfs
+                          ? 'border-rose-400/50 bg-rose-500/[0.16] text-rose-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                      }`}
+                    >
+                      NFS 제외
                     </button>
                   </div>
                 </div>
@@ -3649,6 +4092,14 @@ function TransferMarketModalInner({
                             </span>
                             <span>·</span>
                             <span className="shrink-0">{getPlayerAge(row.player)}세</span>
+                            {!row.isNfs && !row.isNegotiationFailed && !row.isSoleGk && !row.isRetiring && (
+                              <span
+                                title={row.stance.reason}
+                                className={`hidden sm:inline-block shrink-0 rounded border px-1 py-px text-[8.5px] font-extrabold whitespace-nowrap ${STANCE_BADGE_CLASS[row.stance.stance]}`}
+                              >
+                                {row.stance.label}
+                              </span>
+                            )}
                             {row.quickChemDelta !== 0 && (
                               <span
                                 className={`shrink-0 rounded border px-1 py-px text-[8.5px] font-extrabold whitespace-nowrap ${
@@ -3688,24 +4139,34 @@ function TransferMarketModalInner({
                           {row.player.ovr}
                         </span>
 
-                        {/* Asking Price */}
-                        <div className="text-right min-w-[46px]">
+                        {/* Asking Price / Lock Status */}
+                        <div className="text-right min-w-[48px]">
                           <div
                             className={`text-[11.5px] font-black whitespace-nowrap ${
-                              row.isSoleGk || row.isRetiring
-                                ? 'text-slate-500'
-                                : canAfford
-                                  ? 'text-white'
-                                  : 'text-rose-300/90'
+                              row.isNfs
+                                ? 'text-rose-300'
+                                : row.isNegotiationFailed || row.isSoleGk || row.isRetiring
+                                  ? 'text-slate-500'
+                                  : canAfford
+                                    ? 'text-white'
+                                    : 'text-rose-300/90'
                             }`}
                           >
-                            {row.isSoleGk
-                              ? '🔒GK'
-                              : row.isRetiring
-                                ? '은퇴'
-                                : `€${row.askingPriceM}M`}
+                            {row.isNfs
+                              ? '🔒NFS'
+                              : row.isNegotiationFailed
+                                ? '결렬'
+                                : row.isSoleGk
+                                  ? '🔒GK'
+                                  : row.isRetiring
+                                    ? '은퇴'
+                                    : `€${row.askingPriceM}M`}
                           </div>
-                          {row.premiumPct > 0 && !row.isSoleGk && !row.isRetiring && (
+                          {row.premiumPct > 0 &&
+                            !row.isNfs &&
+                            !row.isNegotiationFailed &&
+                            !row.isSoleGk &&
+                            !row.isRetiring && (
                             <div className="text-[9px] font-semibold text-amber-300/80 whitespace-nowrap">
                               +{row.premiumPct}%
                             </div>
@@ -4125,11 +4586,21 @@ function TransferMarketModalInner({
                               className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                                 isSelected
                                   ? 'border-emerald-400/55 bg-emerald-500/[0.18] text-emerald-100'
-                                  : 'border-white/[0.12] bg-[#162030] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200'
+                                  : activePitchedSaleIds.includes(player.id)
+                                    ? 'border-sky-400/35 bg-sky-500/[0.10] text-sky-200 hover:border-sky-300/60'
+                                    : 'border-white/[0.12] bg-[#162030] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200'
                               }`}
                             >
-                              <Radio className="w-3 h-3 text-emerald-400/85" />
-                              오퍼 타진
+                              <Radio
+                                className={`w-3 h-3 ${
+                                  activePitchedSaleIds.includes(player.id)
+                                    ? 'text-sky-300'
+                                    : 'text-emerald-400/85'
+                                }`}
+                              />
+                              {activePitchedSaleIds.includes(player.id)
+                                ? '타진 완료 · 확인'
+                                : '오퍼 타진'}
                             </button>
                           )}
                         </div>
@@ -4156,6 +4627,10 @@ function TransferMarketModalInner({
                     : undefined
                 }
                 offers={selectedSellOffers}
+                noBidReason={selectedSellNoBidReason}
+                alreadyPitched={selectedSellAlreadyPitched}
+                quickSaleOffer={selectedQuickSaleOffer}
+                quickSaleUsed={selectedSellQuickSaleUsed}
                 availableCashM={availableCashM}
                 inquiryNonce={sellInquiryNonce}
                 isSoleGk={
@@ -4229,6 +4704,10 @@ function TransferMarketModalInner({
               marketValueM={computePlayerMarketValueM(selectedSellEntry.player)}
               playerStats={season.allPlayerStats?.[selectedSellEntry.player.id]}
               offers={selectedSellOffers}
+              noBidReason={selectedSellNoBidReason}
+              alreadyPitched={selectedSellAlreadyPitched}
+              quickSaleOffer={selectedQuickSaleOffer}
+              quickSaleUsed={selectedSellQuickSaleUsed}
               availableCashM={availableCashM}
               inquiryNonce={sellInquiryNonce}
               isSoleGk={isSoleClubGoalkeeper(

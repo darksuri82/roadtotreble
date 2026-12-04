@@ -3024,6 +3024,63 @@ export function generateRoundNewsFeed(
           ],
         });
       }
+    } else if (cue.kind === 'hijack_stolen') {
+      const rivalName = cue.clubName ?? '유럽 빅클럽';
+      const feeLabel = cue.feeM ? `€${cue.feeM}M` : '상향 금액';
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'transfer_spoiler',
+        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        headline: `⚡ [속보] 막판 하이재킹! ${rivalName}, ${userClubName} 타깃 ${cue.playerName}(OVR ${cue.ovr}) 가로채기 성공`,
+        body: `${userClubName}이 영입 합의를 눈앞에 뒀던 ${cue.playerName}(${cue.position} · OVR ${cue.ovr}) 영입전에 ${rivalName}이 막판 ${feeLabel} 상향 오퍼로 뛰어들어 끝내 선수를 품었습니다. ${cue.reason ?? '치열한 경쟁 끝에 이적시장 최대 반전이 연출됐습니다.'}`,
+        priority: 94,
+        topicKey,
+        visualMeta: {
+          kind: 'transfer_war_hijack',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: userClubName,
+          rightLabel: rivalName,
+          badgeText: `하이재킹 ${feeLabel}`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `아 ${cue.playerName} 거의 다 잡았는데 ${rivalName}이 막판에 돈 얹어서 채가네 ㅠㅠ`,
+            likes: 218 + (stableHash(`${genKey}-hj1`) % 95),
+          },
+          {
+            author: ch2,
+            text: `그래도 무리해서 바가지 안 쓰고 예산 아낀 게 나을 수도 있음. 플랜 B 노려보자`,
+            likes: 142 + (stableHash(`${genKey}-hj2`) % 70),
+          },
+        ],
+      });
+      if (!existingPostKeys.has(topicKey)) {
+        newPosts.unshift({
+          id: `${genKey}-post-${topicKey}`,
+          round,
+          competition,
+          boardTag: '이적루머',
+          title: `⚡ [속보] ${rivalName}, ${cue.playerName}(OVR ${cue.ovr}) 막판 하이재킹 오피셜 떴다`,
+          author: ch3,
+          body: `우리 팀이 거의 합의 직전까지 갔던 ${cue.playerName}을(를) ${rivalName}이(가) 총액 ${feeLabel}으로 가로채감. 이적시장 진짜 피 튀기네 ㅋㅋ`,
+          views: 5340 + (stableHash(`${genKey}-hjv`) % 2400),
+          upvotes: 312 + (stableHash(`${genKey}-hju`) % 160),
+          downvotes: 14,
+          topicKey,
+          comments: [
+            {
+              author: ch1,
+              text: `다음에 리그나 챔스에서 만나면 제대로 설욕하자`,
+              likes: 128 + (stableHash(`${genKey}-hjc1`) % 65),
+            },
+          ],
+        });
+      }
     }
   }
 

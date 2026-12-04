@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.0 ~ v12.7.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.1 ~ v12.8.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1270' | 'v1263' | 'v1262' | 'v1261' | 'v1260';
+type WhatsNewTabId = 'v1280' | 'v1270' | 'v1263' | 'v1262' | 'v1261';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
   { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
   { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
   { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
   { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
-  { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1270');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1280');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1280' && (
+            <UpdateSheet
+              version="v12.8.0"
+              isLatest
+              headline="이적시장 리얼리즘 & 밸런스 고도화 — 현실적 매각 수요 · 구단 협상/역제안 · 인기 매물 하이재킹 · 유동 NFS"
+              sections={[
+                {
+                  title: '실제 수요 기반 매각 & OVR 77+ 1회 할인 급매(-30%)',
+                  body: (
+                    <>
+                      <p>
+                        • 타 5대 리그 구단의 포지션 수요·재정력·순위 경쟁을 평가해 현실적인 <strong className="text-amber-300">관심 구단 없음(0건)</strong>이 발생합니다(시장당 선수별 1회 타진).
+                      </p>
+                      <p>
+                        • 무응찰 시 <strong className="text-emerald-300">OVR 77 이상</strong> 선수는 딱 1회 <strong className="text-amber-200">[할인 급매 처분 (-30%)]</strong>로 빠르게 현금화할 수 있습니다(OVR 76↓는 잔류 또는 €0 FA 방출).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '구단 간 영입 협상 · 역제안(+8~20%) · 결렬',
+                  body: (
+                    <>
+                      <p>
+                        • 5대 리그 탐색 카드에 구단 태도(<strong className="text-emerald-300">협상 가능</strong> · <strong className="text-amber-300">까다로움</strong> · <strong className="text-rose-300">매우 완강</strong>)가 표시되며, 1~2클릭 인라인 제안으로 수락·역제안·결렬이 즉시 갈립니다.
+                      </p>
+                      <p>
+                        • 바겐세일·6개월 임대·바이아웃·상시 FA·유스 콜업은 기존처럼 빠른 템포로 유지됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '인기 매물 하이재킹 강화 & 이중 바가지 원천 차단',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">역제안 수락 시 하이재킹 확률 0%</strong>를 강제해 이중 바가지를 원천 차단했습니다.
+                      </p>
+                      <p>
+                        • 1차 수락·바겐세일 시 인기 매물(24세↓ 84+ · 86+ · 평점 7.3+ · 바겐세일)은 25~42% 확률로 라이벌 구단이 +8~15% 하이재킹을 걸어오며, 포기 시 속보 기사가 발행됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '프랜차이즈 핵심 유동 NFS (판매 불가) & [NFS 제외] 필터',
+                  body: (
+                    <>
+                      <p>
+                        • 각 구단 최상위 아이콘 1~2명에 상황별 <strong className="text-rose-300">🔒 NFS · 판매 불가</strong>가 적용됩니다(겨울 상위권 45~55% · 여름 20~30% · 부진 구단 5~10%).
+                      </p>
+                      <p>
+                        • 탐색 필터 바에 <strong className="text-slate-100">[NFS 제외]</strong> 원클릭 토글을 추가했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1270' && (
             <UpdateSheet
               version="v12.7.0"
-              isLatest
               headline="성골 유스 실전 기용 완성 — 플래티넘 백금선 '성골 유대' · 초기 OVR 75~80 & 스쿼드 국적 연동 · ? 유스 가이드"
               sections={[
                 {
@@ -445,67 +506,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 기존 세이브에 자국 성적 스냅샷이 없더라도 크래시 없이 안전 폴백으로 동작합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1260' && (
-            <UpdateSheet
-              version="v12.6.0"
-              headline="실전 피드백 패치 B — 배당 과거 시점 타임머신 · 결산 배당 그래프 · UCL/발롱도르 배당 · 전반기 중간결산 4탭 풀 리뉴얼"
-              sections={[
-                {
-                  title: '배당 그래프: 과거 라운드 클릭 시 당시 실제 기록 타임머신',
-                  body: (
-                    <>
-                      <p>
-                        • 매 라운드 스냅샷에 <strong className="text-emerald-300">당시 순위·승/무/패·승점·득실</strong> 및 <strong className="text-amber-300">출전·득점·도움·평점</strong>을 함께 영구 저장합니다.
-                      </p>
-                      <p>
-                        • 그래프 포인트 클릭·슬라이더로 <strong className="text-slate-100">과거 라운드(예: 16R)를 고정</strong>하면 아래 배당 카드 전체가 정확히 그 시점 기록과 직전 라운드 대비 등락으로 전환됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '리그 최종 결산 [배당 추이] 탭 신설 (0R → 38R/34R)',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 종료 후 <strong className="text-slate-100">SeasonSummary</strong>에 <strong className="text-emerald-300">[배당 추이]</strong> 탭을 추가해 개막부터 최종전까지 우승·MVP 배당 역전 서사를 라운드별로 복기할 수 있습니다.
-                      </p>
-                      <p>
-                        • 38R/34R 풀 시즌 X축 눈금을 모바일·PC 모두 겹침 없이 자동 최적화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '챔스(UCL) 우승 배당 & 발롱도르 예측 배당 신설',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">UCL 우승 배당</strong>(리그 페이즈 MD1~8 → 토너먼트 → 결승, 탈락 팀 0%·탈락 표기)과 <strong className="text-amber-300">발롱도르 예측 배당</strong>(리그+컵+UCL 통합 스탯+생존 가중치)을 매 라운드 누적합니다.
-                      </p>
-                      <p>
-                        • UCL 대시보드 상단 <strong className="text-sky-200">[UCL · 발롱도르 배당]</strong> 버튼과 최종 결산·발롱도르 화면에서 바로 복기할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전반기 중간결산 4탭 브로드캐스트 스페셜 리뉴얼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">탭 1 총평·리포트</strong>(S~D 등급·홈/원정·최근 5경기·구단주 기대치·팀 4관왕 미니 어워드 &amp; 유스 도트 초상화) · <strong className="text-emerald-300">탭 2 배당 타임라인</strong>(개막 대비 변화 배너 + 풀사이즈 그래프).
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">탭 3 리그 판도·화제</strong>(우승/TOP 4/강등권·개인 타이틀 TOP 3·화제 스토리 3선) · <strong className="text-slate-100">탭 4 겨울 시장 프리뷰</strong>(포지션 진단 + 바겐세일/거액 오퍼/불화 FA 브리핑).
                       </p>
                     </>
                   ),

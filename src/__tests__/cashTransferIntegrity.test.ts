@@ -258,9 +258,15 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
     expect(specials.winterMegaOffer!.premiumPct).toBeLessThanOrEqual(40);
 
     // Verify winter direct buy premium (+15~25%) vs summer regular price (0%)
-    const sampleClub = allClubs[0];
+    const nfsSet = new Set(st.season!.transferMarket.nfsPlayerIds ?? []);
+    const sampleClub =
+      allClubs.find((c) =>
+        c.roster.some(
+          (p) => !isSoleClubGoalkeeper(c.roster, p.id) && !nfsSet.has(p.id),
+        ),
+      ) ?? allClubs[0];
     const sampleTarget = sampleClub.roster.find(
-      (p) => !isSoleClubGoalkeeper(sampleClub.roster, p.id),
+      (p) => !isSoleClubGoalkeeper(sampleClub.roster, p.id) && !nfsSet.has(p.id),
     )!;
     const winterPricing = computeClubDirectBuyPriceM({
       player: sampleTarget,
@@ -355,6 +361,7 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
     const sellOffers = generateInstantCashSellOffers({
       player: sellCandidate,
       season: st.season!,
+      rng: () => 0.9,
     });
     expect(sellOffers.length).toBeGreaterThanOrEqual(1);
     const bestSellOffer = sellOffers[0];

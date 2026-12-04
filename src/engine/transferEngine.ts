@@ -79,6 +79,11 @@ export function createClosedTransferState(
     history,
     tradeHistory,
     completedWindows,
+    nfsPlayerIds: [],
+    nfsReasonByPlayerId: {},
+    failedNegotiationIds: [],
+    pitchedSalePlayerIds: [],
+    quickSaleUsedPlayerIds: [],
   };
 }
 
@@ -139,6 +144,8 @@ export function createOpenTransferState(
     winterLoanPool?: TransferMarketState['winterLoanPool'];
     winterScoutTargets?: TransferMarketState['winterScoutTargets'];
     winterMegaOffer?: TransferMarketState['winterMegaOffer'];
+    nfsPlayerIds?: string[];
+    nfsReasonByPlayerId?: Record<string, string>;
   },
 ): TransferMarketState {
   const isUclSpecial = Boolean(options?.isUclSpecial);
@@ -173,6 +180,11 @@ export function createOpenTransferState(
     winterMegaOffer: options?.winterMegaOffer ?? null,
     winterLoansSignedCount: 0,
     soldPlayerIds: [],
+    nfsPlayerIds: options?.nfsPlayerIds ?? [],
+    nfsReasonByPlayerId: options?.nfsReasonByPlayerId ?? {},
+    failedNegotiationIds: [],
+    pitchedSalePlayerIds: [],
+    quickSaleUsedPlayerIds: [],
     lastActionMessage: null,
   };
 }

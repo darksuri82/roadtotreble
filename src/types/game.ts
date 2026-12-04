@@ -586,6 +586,10 @@ export interface WinterSellOffer {
   offerCashM: number;
   deltaPct: number;
   pitch: string;
+  /** v12.8.0: True when generated via the 1-time OVR 77+ -30% quick-sale safety valve */
+  isQuickSale?: boolean;
+  /** v12.8.0: Compact club need/context badge (e.g. '우승 경쟁', '강등권 보강', '급매 인수') */
+  demandTag?: string;
 }
 
 export interface TransferMarketState {
@@ -609,7 +613,7 @@ export interface TransferMarketState {
   completedWindows: number[];
   /** FFP Tier 2 cash-buy embargo active for winter window (low-cost 6-month loan max 1 still allowed) */
   ffpEmbargoActive?: boolean;
-  /** Pending rival big-club hijacking bid when user buys OVR 84+ in winter */
+  /** Pending rival big-club hijacking bid when user buys in winter */
   pendingHijack?: import('./dynasty').PendingTransferHijack | null;
   /** Phase 1 Winter Specials: 2~3 dissatisfied bargain stars (20~30% off, -1/-2 initial morale) */
   winterBargainPool?: WinterBargainTarget[];
@@ -623,6 +627,16 @@ export interface TransferMarketState {
   winterLoansSignedCount?: number;
   /** Player IDs sold during this open market (prevents duplicate sales) */
   soldPlayerIds?: string[];
+  /** v12.8.0: Franchise core icons marked NFS (Not For Sale) for this winter window */
+  nfsPlayerIds?: string[];
+  /** v12.8.0: 1-line club reason for each NFS-locked player */
+  nfsReasonByPlayerId?: Record<string, string>;
+  /** v12.8.0: Target player IDs whose buying negotiation broke down in this window */
+  failedNegotiationIds?: string[];
+  /** v12.8.0: User squad player IDs already pitched for sale offers in this window (1x limit) */
+  pitchedSalePlayerIds?: string[];
+  /** v12.8.0: User squad player IDs whose 1-time -30% quick-sale option has been used */
+  quickSaleUsedPlayerIds?: string[];
   /** User-facing status message for last cash buy/sell/loan/release action */
   lastActionMessage?: string | null;
 }
@@ -1010,7 +1024,8 @@ export interface RecentMarketNewsCue {
     | 'loan_in'
     | 'big_cash_sale'
     | 'youth_match_growth'
-    | 'fa_drama_released';
+    | 'fa_drama_released'
+    | 'hijack_stolen';
   round: number;
   playerId: string;
   playerName: string;
