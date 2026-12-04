@@ -1304,7 +1304,7 @@ export function SystemGuideContent({
                 • 시즌 전환 시 <strong className="text-amber-200">도트 스토리 &amp; 이번 시즌의 수확</strong> 모달로 오프시즌에 진입하며, 시즌 3 완주 후 왕조 아카이브·글로벌 랭킹에서 <strong className="text-slate-200">3년 연대기 스토리 · 트로피 보관함 · 시즌 1|2|3 종료 시점 피치 &amp; 선수단 변화(Diff)</strong>를 그대로 열람합니다.<br />
                 • <strong className="text-amber-200">이번 시즌 포텐 각성</strong> 목록에는 그 시즌에 새로 각성한 선수만 표시되고, 이전 시즌 각성 선수는 상승한 능력치·불꽃 테두리를 유지한 채 <strong className="text-slate-200">이전 시즌 각성 보유</strong>로 구분됩니다.<br />
                 • 뉴스·커뮤에서 <strong className="text-emerald-300">자국 컵대회</strong>(자이언트 킬링·결승·승부차기)와 <strong className="text-sky-300">우승 레이스</strong>(우승 경쟁팀 맞대결·선두 탈환·매직넘버·최종 라운드) 기사와 팬 반응을 볼 수 있습니다.<br />
-                • 시즌 3을 마치면 지난 3년의 결정적 장면을 도트 씬 4~5막으로 돌아보는 <strong className="text-amber-200">🎬 왕조 에필로그</strong>가 열리며, 왕조 결산과 명예의 전당 왕조 아카이브에서 다시 볼 수 있습니다.
+                • 시즌 3을 마치면 지난 3년의 결정적 장면을 도트 씬 4~5막으로 돌아보는 <strong className="text-amber-200">🎬 왕조 에필로그</strong>가 열리며, 완주 결산과 아카이브의 <strong className="text-amber-200">🏛️ 왕조 명예의 전당</strong>에서 전 선수(이탈 선수 포함) 3년 누적 기록 장부 · 실전 퍼포먼스 TOP 3 · 4대 개인 기록상(최고 평점 50경기+ 기준) · 3시즌 원클럽맨 프랜차이즈 스타 · 금테 왕조 베스트 XI 포메이션을 열람할 수 있습니다.
               </div>
             </div>
 

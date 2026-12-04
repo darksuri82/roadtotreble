@@ -147,6 +147,14 @@ import {
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
 import {
+  backfillDynastyPlayerLedger,
+  convertBestXiToLegacySlots,
+  createInitialDynastyPlayerLedger,
+  evaluateDynastyHallOfFame,
+  markRetiredPlayersInDynastyLedger,
+  mergeSeasonStatsIntoDynastyLedger,
+} from '../engine/dynastyHallOfFameEngine';
+import {
   buildEpilogueBetrayalFacts,
   collectSeasonEpilogueFacts,
 } from '../engine/dynastyEpilogueEngine';
@@ -196,6 +204,7 @@ export function createInitialDynastyState(
     season1FullFiveLeaguePool: isFullFiveLeagueDraftPool(draftLeaguePool),
     seasonSnapshots: [],
     cumulativeUserClubStats: {},
+    dynastyPlayerLedger: createInitialDynastyPlayerLedger(initialSquad ?? [], 1),
     lifetimeAwakenedPlayerIds: [],
     youthGraduateIds: [],
     retiredPlayerIds: [],
@@ -268,6 +277,47 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
   const trophyItems = collectSeasonTrophyItems(state);
   const epilogueFacts = collectSeasonEpilogueFacts(season, USER_CLUB_ID);
 
+  const allMatches = [
+    ...(season.userMatchHistory ?? []),
+    ...(season.userCupMatchHistory ?? []),
+    ...(season.userUclMatchHistory ?? []),
+  ];
+  let allCompRecord: DynastySeasonSnapshot['allCompRecord'];
+  if (allMatches.length > 0) {
+    let won = 0;
+    let drawn = 0;
+    let lost = 0;
+    let goalsFor = 0;
+    let goalsAgainst = 0;
+    for (const m of allMatches) {
+      const isHome = m.homeTeamId === USER_CLUB_ID;
+      const ug = isHome ? m.homeGoals : m.awayGoals;
+      const og = isHome ? m.awayGoals : m.homeGoals;
+      goalsFor += ug;
+      goalsAgainst += og;
+      if (ug > og) won += 1;
+      else if (ug === og) drawn += 1;
+      else lost += 1;
+    }
+    allCompRecord = {
+      played: allMatches.length,
+      won,
+      drawn,
+      lost,
+      goalsFor,
+      goalsAgainst,
+    };
+  } else if (row) {
+    allCompRecord = {
+      played: row.played,
+      won: row.won,
+      drawn: row.drawn,
+      lost: row.lost,
+      goalsFor: row.goalsFor,
+      goalsAgainst: row.goalsAgainst,
+    };
+  }
+
   return {
     seasonNumber: season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
     leagueId: season.leagueId,
@@ -302,6 +352,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     benchSnapshot,
     trophyItems,
     ...(epilogueFacts ? { epilogueFacts } : {}),
+    ...(allCompRecord ? { allCompRecord } : {}),
   };
 }
 
@@ -677,13 +728,47 @@ export function handleEnterDynastyOffseason(
   const curSeasonNum = rawSeason.seasonNumber ?? rawState.dynasty?.currentSeasonNumber ?? 1;
   if (curSeasonNum >= 3) return rawState;
 
+  const targetSeasonNumber = (curSeasonNum + 1) as 2 | 3;
+  const rawBaseDynasty =
+    rawState.dynasty ?? createInitialDynastyState(rawState.draftLeaguePool);
+  const rawCombinedStats = mergePlayerStatsMaps(
+    rawSeason.allPlayerStats,
+    rawSeason.cupPlayerStats,
+    rawSeason.uclPlayerStats,
+  );
+  const rawSquadAll = [...rawState.starters, ...rawState.bench];
+  const loanedOutDepartures = (rawSeason.loanedIn ?? [])
+    .map((l) => rawSquadAll.find((p) => p?.id === l.playerId))
+    .filter((p): p is Player => Boolean(p))
+    .map((player) => ({ player, status: 'loan_ended' as const }));
+  const preLedger =
+    rawBaseDynasty.dynastyPlayerLedger ??
+    backfillDynastyPlayerLedger({
+      seasonSnapshots: rawBaseDynasty.seasonSnapshots,
+      cumulativeUserClubStats: rawBaseDynasty.cumulativeUserClubStats,
+      formerUserPlayers: rawBaseDynasty.formerUserPlayers,
+      originalCoreMetaById: rawBaseDynasty.originalCoreMetaById,
+      retiredPlayerIds: rawBaseDynasty.retiredPlayerIds,
+      youthGraduateIds: rawBaseDynasty.youthGraduateIds,
+      currentSquad: rawSquadAll,
+      currentSeasonNumber: curSeasonNum as DynastySeasonNumber,
+    });
+  const ledgerAfterSeason = mergeSeasonStatsIntoDynastyLedger({
+    existingLedger: preLedger,
+    seasonNumber: curSeasonNum as DynastySeasonNumber,
+    combinedSeasonStats: rawCombinedStats,
+    currentSquad: rawSquadAll,
+    departedPlayers: loanedOutDepartures,
+    markActiveSeasonPresence: true,
+    markLoanedAtSeasonEnd: true,
+  });
+
   // Priority Step 0: Return all 6-month loaned players to their origin clubs BEFORE aging/contracts!
   // Any origin club exceeding 16 players evicts its lowest-OVR same-position surplus straight to freeAgentPool.
   const loanReturnRes = returnAllLoanedPlayersToOriginClubs(rawState);
   const state = loanReturnRes.state;
   const season = state.season!;
 
-  const targetSeasonNumber = (curSeasonNum + 1) as 2 | 3;
   const baseDynasty =
     state.dynasty ?? createInitialDynastyState(state.draftLeaguePool);
 
@@ -748,6 +833,10 @@ export function handleEnterDynastyOffseason(
   });
 
   const retiredAfterIds = evolution.report.userRetirements.map((r) => r.playerId);
+  const ledgerAfterRetirees = markRetiredPlayersInDynastyLedger(
+    ledgerAfterSeason,
+    retiredAfterIds,
+  );
   const snapshotsWithRetirees =
     snapshot && retiredAfterIds.length > 0
       ? nextSnapshots.map((sn) =>
@@ -1067,6 +1156,7 @@ export function handleEnterDynastyOffseason(
       isDynastyContinuation: true,
       seasonSnapshots: snapshotsWithRetirees,
       cumulativeUserClubStats: nextCumulativeStats,
+      dynastyPlayerLedger: ledgerAfterRetirees,
       lifetimeAwakenedPlayerIds: Array.from(lifetimeAwakenedSet),
       retiredPlayerIds: evolution.nextRetiredIds,
       uclExternalRosters: evolution.nextUclExternalRosters,
@@ -3494,6 +3584,26 @@ export function handleStartNextDynastySeason(
     .map(normalizeAcademyGrowthEvent)
     .slice(0, 32);
 
+  const baseLedgerForNext =
+    state.dynasty.dynastyPlayerLedger ??
+    backfillDynastyPlayerLedger({
+      seasonSnapshots: state.dynasty.seasonSnapshots,
+      cumulativeUserClubStats: state.dynasty.cumulativeUserClubStats,
+      formerUserPlayers: state.dynasty.formerUserPlayers,
+      originalCoreMetaById: state.dynasty.originalCoreMetaById,
+      retiredPlayerIds: state.dynasty.retiredPlayerIds,
+      youthGraduateIds: state.dynasty.youthGraduateIds,
+      currentSquad: [...nextStarters, ...nextBench],
+      currentSeasonNumber: off.targetSeasonNumber,
+    });
+  const nextSeasonLedger = mergeSeasonStatsIntoDynastyLedger({
+    existingLedger: baseLedgerForNext,
+    seasonNumber: off.targetSeasonNumber,
+    combinedSeasonStats: {},
+    currentSquad: [...nextStarters, ...nextBench],
+    markActiveSeasonPresence: true,
+  });
+
   const nextSeasonState: GameState = {
     ...state,
     phase: 'season',
@@ -3504,6 +3614,7 @@ export function handleStartNextDynastySeason(
     dynasty: {
       ...state.dynasty,
       currentSeasonNumber: off.targetSeasonNumber,
+      dynastyPlayerLedger: nextSeasonLedger,
       academyYouth: nextSeasonWithOdds.academyYouth ?? [],
       academyGrowthEvents: archivedAcademyEvents,
       usedYouthNames: nextUsedYouthNames,
@@ -3559,7 +3670,33 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     combinedSeasonStats: combinedS3,
     currentSquad: [...state.starters, ...state.bench],
   });
-  const dynastyBestXi = buildDynastyBestXi(fullCumulative);
+
+  const baseLedger =
+    dynasty.dynastyPlayerLedger ??
+    backfillDynastyPlayerLedger({
+      seasonSnapshots: dynasty.seasonSnapshots,
+      cumulativeUserClubStats: dynasty.cumulativeUserClubStats,
+      formerUserPlayers: dynasty.formerUserPlayers,
+      originalCoreMetaById: dynasty.originalCoreMetaById,
+      retiredPlayerIds: dynasty.retiredPlayerIds,
+      youthGraduateIds: dynasty.youthGraduateIds,
+      currentSquad: [...state.starters, ...state.bench],
+      currentSeasonNumber: 3,
+    });
+  const finalLedger = mergeSeasonStatsIntoDynastyLedger({
+    existingLedger: baseLedger,
+    seasonNumber: 3,
+    combinedSeasonStats: combinedS3,
+    currentSquad: [...state.starters, ...state.bench],
+    markActiveSeasonPresence: true,
+    markLoanedAtSeasonEnd: true,
+  });
+  const hofReport = evaluateDynastyHallOfFame(finalLedger, {
+    preferredFormation: state.formation,
+  });
+  const perfBestXi = convertBestXiToLegacySlots(hofReport.bestXI);
+  const dynastyBestXi =
+    perfBestXi.length > 0 ? perfBestXi : buildDynastyBestXi(fullCumulative);
 
   const lifetimeAwakened = new Set<string>(dynasty.lifetimeAwakenedPlayerIds);
   for (const pid of Object.keys(season.awakenedPlayers ?? {})) {
@@ -3601,6 +3738,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     managerSynergyCount: 6,
   });
 
+  const topAce = hofReport.top3Players[0]?.record;
   const topFranchise = Object.values(fullCumulative).sort(
     (a, b) => b.seasonsPlayed * 25 + b.appearances + b.goals * 2 + b.assists * 1.5 - (a.seasonsPlayed * 25 + a.appearances + a.goals * 2 + a.assists * 1.5),
   )[0];
@@ -3618,10 +3756,12 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     hasUclThreepeat: uclTitles === 3,
     awakenedCount: lifetimeAwakened.size,
     youthAwakenedCount,
-    franchiseStarName: topFranchise?.playerName,
-    franchiseStarSummary: topFranchise
-      ? `${topFranchise.seasonsPlayed}시즌 ${topFranchise.appearances}경기 ${topFranchise.goals}골 ${topFranchise.assists}도움`
-      : undefined,
+    franchiseStarName: topAce?.name ?? topFranchise?.playerName,
+    franchiseStarSummary: topAce
+      ? `${topAce.seasonsPresent.length}시즌 ${topAce.apps}경기 ${topAce.goals}골 ${topAce.assists}도움`
+      : topFranchise
+        ? `${topFranchise.seasonsPlayed}시즌 ${topFranchise.appearances}경기 ${topFranchise.goals}골 ${topFranchise.assists}도움`
+        : undefined,
     seedKey: dynasty.dynastyRunId,
   });
 
@@ -3652,6 +3792,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     youthAwakenedCount,
     dynastyScore,
     dynastyBestXi,
+    dynastyPlayerLedger: finalLedger,
     finalTeamAvgOvr: ratings.rawOvr,
     finalChemistry: chemistry.total,
     finalStarters,

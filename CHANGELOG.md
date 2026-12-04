@@ -5,6 +5,21 @@
 
 ---
 
+## v12.11.0 — 3시즌 왕조 최종 결산 대개편: 왕조 명예의 전당
+
+> 코어 경기 시뮬레이션·이적·배당·`rosterIntegrity.ts`·멀티리그(`src/components/multiplayer/**`) 무변경, 구버전 세이브 하위 호환 백필 지원, 롤백 태그 `stable-before-dynasty-hall-of-fame` 원격 푸시 완료.
+
+- **1. 3시즌 전 선수 누적 기록 장부 (`dynastyPlayerLedger`, `types/dynasty.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `globalRankingService.ts`)**:
+  - 시즌 1~3 동안 구단을 거쳐 간 현역 + 도중 이적(`sold`)·방출(`released`)·임대 종료(`loan_ended`)·은퇴(`retired`) 선수 전원의 공식전(리그+컵+UCL) 누적 스탯을 `bySeason[1|2|3]` 기반 멱등 머지 구조로 적재해 중복 가산 0% 달성.
+  - 한 번이라도 이탈한 선수는 재영입되더라도 `leftBeforeEnd: true`로 엄격 판정하며, `dynastyPlayerLedger`가 없는 구버전 세이브·아카이브도 `backfillDynastyPlayerLedger`로 안전 복원.
+- **2. 실전 퍼포먼스 기반 선정 엔진 (`dynastyHallOfFameEngine.ts` 신설)**:
+  - **OVR 직접 가점 0% + 소표본 차단 + 언더독 성장 서사**: `volumeFactor = Math.min(1, apps / 55)`와 최소 출전 컷(TOP 3 40경기+ · 베스트 XI 25경기+)으로 반짝 로테이션 억까를 차단하고, `initialOvr <= 81` 또는 성골 유스로 출발해 `ovrGrowth >= 4`(40경기+) 성장한 주역에게 `+8%~+15%` 서사 가산점 및 `성골 신화`·`언더독의 반란`·`폭풍 성장` 배지 부여, 3시즌 완주 원클럽맨에게 `+5%` 가산.
+  - **TOP 3 · 4대 개인 기록상 · 프랜차이즈 스타 · 무중복 베스트 XI**: 최다 득점 / 최고 평점(**50경기+ 엄격 기준**, 0명일 때만 30경기+ 폴백) / 최다 어시스트 / 최다 클린시트(GK 우선), `seasonsPresent [1,2,3] & leftBeforeEnd === false` 프랜차이즈 스타, 포지션 균형 11인 베스트 XI 자동 매칭.
+- **3. 도트 아트 왕조 명예의 전당 피날레 UI (`PixelDynastyHallOfFameSvg.tsx` · `DynastyBestXiPitch.tsx` · `DynastyHallOfFameView.tsx` 신설, `DynastyArchiveDetailView.tsx`, `SeasonSummary.tsx`, `DynastyRankingPanel.tsx`)**:
+  - 커스텀 감독 도트 + 획득 트로피 진열대 + 3시즌 성적 요약 배너, 3탭(`🏆 왕조 영예` TOP 3 픽셀 포디움·4대 기록상·프랜차이즈 / `⚜️ 왕조 베스트 XI` 금테 다크 에메랄드 피치 + 클릭형 S1~S3 궤적 카드 / `📊 전체 누적 기록실` 이탈 선수 포함 정렬·필터) 구현 및 모달 확대 보기 지원.
+
+---
+
 ## v12.10.3 — 타이틀 배너 좌우 스와이프 전환 · 미니 축구장 명예의 전당(HOF) 전설 감독 랜덤 매치업
 
 > 본게임 시즌 엔진·세이브·밸런스 100% 무변경.

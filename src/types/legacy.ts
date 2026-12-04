@@ -226,6 +226,8 @@ export interface GlobalSquadSnapshot {
   /** Optional 3-season Dynasty narrative & trophy cabinet persisted inside JSONB without SQL schema changes */
   dynastyStory?: import('./dynasty').DynastyChronicleStory;
   trophyCabinet?: import('./dynasty').TrophyCabinetItem[];
+  /** v12.11.0: Full 3-season player career ledger persisted inside JSONB without SQL schema changes */
+  dynastyPlayerLedger?: Record<string, import('./dynasty').DynastyPlayerCareerRecord>;
   starters: GlobalSquadSnapshotPlayer[];
   bench: GlobalSquadSnapshotPlayer[];
 }

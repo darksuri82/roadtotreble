@@ -2073,6 +2073,10 @@ export function buildDynastySubmissionPayload(entry: DynastyHallOfFameEntry) {
       ...(entry.trophyCabinet && entry.trophyCabinet.length > 0
         ? { trophyCabinet: entry.trophyCabinet }
         : {}),
+      ...(entry.dynastyPlayerLedger &&
+      Object.keys(entry.dynastyPlayerLedger).length > 0
+        ? { dynastyPlayerLedger: entry.dynastyPlayerLedger }
+        : {}),
       starters,
       bench,
     },
@@ -2146,6 +2150,10 @@ function mapRawDynastyRow(
     ...(Array.isArray(snapRaw.trophyCabinet)
       ? { trophyCabinet: snapRaw.trophyCabinet }
       : {}),
+    ...(snapRaw.dynastyPlayerLedger &&
+    typeof snapRaw.dynastyPlayerLedger === 'object'
+      ? { dynastyPlayerLedger: snapRaw.dynastyPlayerLedger }
+      : {}),
     starters: Array.isArray(snapRaw.starters) ? snapRaw.starters : [],
     bench: Array.isArray(snapRaw.bench) ? snapRaw.bench : [],
   };
@@ -2213,6 +2221,9 @@ function mapRawDynastyRow(
       : {}),
     ...(finalSquadSnapshot.trophyCabinet
       ? { trophyCabinet: finalSquadSnapshot.trophyCabinet }
+      : {}),
+    ...(finalSquadSnapshot.dynastyPlayerLedger
+      ? { dynastyPlayerLedger: finalSquadSnapshot.dynastyPlayerLedger }
       : {}),
     achievedAt: row.achieved_at,
   };

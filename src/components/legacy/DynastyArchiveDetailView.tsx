@@ -17,6 +17,7 @@ import type {
   DynastyChronicleStory,
   DynastyEpilogueBetrayalFact,
   DynastyGrade,
+  DynastyPlayerCareerRecord,
   DynastyScoreBreakdown,
   DynastySeasonNumber,
   DynastySeasonSnapshot,
@@ -42,6 +43,10 @@ import {
   hasSeenDynastyEpilogue,
   markDynastyEpilogueSeen,
 } from '../dynasty/DynastyEpilogueModal';
+import {
+  DynastyHallOfFameModal,
+  DynastyHallOfFameView,
+} from '../dynasty/DynastyHallOfFameView';
 
 export interface DynastyArchiveViewData {
   id: string;
@@ -75,6 +80,8 @@ export interface DynastyArchiveViewData {
   trophyCabinet?: TrophyCabinetItem[];
   /** v11.3.0: Former players' rival moves for the cinematic epilogue (optional) */
   epilogueBetrayals?: DynastyEpilogueBetrayalFact[];
+  /** v12.11.0: 3시즌 전 선수 공식전 누적 기록 장부 (이탈 선수 포함) */
+  dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
 }
 
 interface DynastyArchiveDetailViewProps {
@@ -84,6 +91,8 @@ interface DynastyArchiveDetailViewProps {
   headerActions?: React.ReactNode;
   /** Default active sub-tab */
   defaultTab?: 'story' | 'trophies' | 'seasons';
+  /** v12.11.0: Default top view mode */
+  defaultViewMode?: 'hall_of_fame' | 'archive';
   /** v11.3.0: Auto-play the dynasty epilogue once (Season 3 final summary) */
   autoOpenEpilogue?: boolean;
 }
@@ -253,8 +262,11 @@ export function DynastyArchiveDetailView({
   fallbackAvatar,
   headerActions,
   defaultTab = 'story',
+  defaultViewMode = 'hall_of_fame',
   autoOpenEpilogue = false,
 }: DynastyArchiveDetailViewProps) {
+  const [viewMode, setViewMode] = useState<'hall_of_fame' | 'archive'>(defaultViewMode);
+  const [hofModalOpen, setHofModalOpen] = useState(false);
   const [subTab, setSubTab] = useState<'story' | 'trophies' | 'seasons'>(defaultTab);
   const [selectedSeasonNum, setSelectedSeasonNum] = useState<DynastySeasonNumber>(3);
   const [epilogueOpen, setEpilogueOpen] = useState(false);
@@ -262,6 +274,34 @@ export function DynastyArchiveDetailView({
   const [epilogueAutoDone, setEpilogueAutoDone] = useState(false);
 
   const safeAvatar = resolveSafeAvatar(data.managerAvatar, fallbackAvatar);
+
+  const hofProps = useMemo(
+    () => ({
+      id: data.id,
+      rank: data.rank,
+      grade: data.grade,
+      dynastyScore: data.dynastyScore,
+      clubProfile: data.clubProfile,
+      managerName: data.managerName,
+      managerAvatar: safeAvatar,
+      leagueId: data.leagueId,
+      leagueKoreanName: data.leagueKoreanName,
+      formation: data.formation,
+      totalTrophies: data.totalTrophies,
+      leagueTitles: data.leagueTitles,
+      cupTitles: data.cupTitles,
+      uclTitles: data.uclTitles,
+      trebleCount: data.trebleCount,
+      hasLeagueThreepeat: data.hasLeagueThreepeat,
+      hasUclThreepeat: data.hasUclThreepeat,
+      seasonSnapshots: data.seasonSnapshots,
+      dynastyBestXi: data.dynastyBestXi,
+      finalStarters: data.finalStarters,
+      finalBench: data.finalBench,
+      dynastyPlayerLedger: data.dynastyPlayerLedger,
+    }),
+    [data, safeAvatar],
+  );
 
   const story = useMemo<DynastyChronicleStory>(() => {
     if (data.dynastyStory && data.dynastyStory.intro) {
@@ -405,6 +445,52 @@ export function DynastyArchiveDetailView({
   return (
     <>
     <div className="space-y-4 break-keep">
+      {/* ═══ TOP MODE SWITCHER (Hall of Fame vs Archive) ═══ */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setViewMode('hall_of_fame')}
+            className={`inline-flex min-h-[34px] items-center rounded-md border px-2.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              viewMode === 'hall_of_fame'
+                ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
+                : 'border-line bg-canvas text-slate-400 hover:text-white'
+            }`}
+          >
+            🏛️ 왕조 명예의 전당
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('archive')}
+            className={`inline-flex min-h-[34px] items-center rounded-md border px-2.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              viewMode === 'archive'
+                ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
+                : 'border-line bg-canvas text-slate-400 hover:text-white'
+            }`}
+          >
+            📜 연대기 · 보관함 · 시즌별 스쿼드
+          </button>
+        </div>
+
+        {canShowEpilogue && (
+          <button
+            type="button"
+            onClick={() => setEpilogueOpen(true)}
+            className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs whitespace-nowrap"
+          >
+            🎬 왕조 에필로그 다시 보기
+          </button>
+        )}
+      </div>
+
+      {viewMode === 'hall_of_fame' ? (
+        <DynastyHallOfFameView
+          {...hofProps}
+          headerActions={headerActions}
+          onExpandModal={() => setHofModalOpen(true)}
+        />
+      ) : (
+        <>
       {/* ═══ PRESTIGE DYNASTY HEADER (Avatar + Jersey + Score) ═══ */}
       <div className="rounded-lg border border-amber-400/30 bg-panel p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -464,15 +550,6 @@ export function DynastyArchiveDetailView({
                 {data.dynastyScore.toLocaleString()} PTS
               </div>
             </div>
-            {canShowEpilogue && (
-              <button
-                type="button"
-                onClick={() => setEpilogueOpen(true)}
-                className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
-              >
-                🎬 왕조 에필로그 다시 보기
-              </button>
-            )}
             {headerActions}
           </div>
         </div>
@@ -751,6 +828,8 @@ export function DynastyArchiveDetailView({
           )}
         </div>
       )}
+        </>
+      )}
     </div>
 
       {showEpilogue && (
@@ -761,6 +840,14 @@ export function DynastyArchiveDetailView({
           managerAvatar={safeAvatar}
           clubPrimaryColor={data.clubProfile.primaryColor}
           clubSecondaryColor={data.clubProfile.secondaryColor}
+        />
+      )}
+
+      {hofModalOpen && (
+        <DynastyHallOfFameModal
+          {...hofProps}
+          headerActions={headerActions}
+          onClose={() => setHofModalOpen(false)}
         />
       )}
     </>

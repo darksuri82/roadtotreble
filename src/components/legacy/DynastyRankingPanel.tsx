@@ -179,6 +179,7 @@ export function DynastyRankingPanel() {
       finalBench: bench,
       dynastyStory: selectedGlobal.dynastyStory,
       trophyCabinet: selectedGlobal.trophyCabinet,
+      dynastyPlayerLedger: selectedGlobal.dynastyPlayerLedger,
     };
 
     return (
@@ -248,6 +249,7 @@ export function DynastyRankingPanel() {
       dynastyStory: selectedLocal.dynastyStory,
       trophyCabinet: selectedLocal.trophyCabinet,
       epilogueBetrayals: selectedLocal.epilogueBetrayals,
+      dynastyPlayerLedger: selectedLocal.dynastyPlayerLedger,
     };
 
     return (

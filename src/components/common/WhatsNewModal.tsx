@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.9.1 ~ v12.10.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.0 ~ v12.11.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12103' | 'v12102' | 'v12101' | 'v12100' | 'v1291';
+type WhatsNewTabId = 'v12110' | 'v12103' | 'v12102' | 'v12101' | 'v12100';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
   { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
   { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
   { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
   { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
-  { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12103');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12110');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,62 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12110' && (
+            <UpdateSheet
+              version="v12.11.0"
+              isLatest
+              headline="3시즌 왕조 최종 결산 대개편 — '왕조 명예의 전당' (누적 장부 · 퍼포먼스 TOP 3 · 4대 기록상 · 프랜차이즈 · 금테 베스트 XI)"
+              sections={[
+                {
+                  title: '전 선수 3년 공식전 누적 기록 장부 (이탈 선수 보존)',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 1~3 동안 구단을 거쳐 간 <strong className="text-emerald-300">현역 + 도중 이적·방출·임대 종료·은퇴</strong> 선수 전원의 공식전(리그+컵+UCL) 누적 스탯을 멱등 구조(`bySeason`)로 기록합니다.
+                      </p>
+                      <p>
+                        • 구버전 세이브도 크래시 없이 기존 기록에서 안전하게 백필 복원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'OVR 가점 0% · 실전 퍼포먼스 TOP 3 & 언더독 서사',
+                  body: (
+                    <>
+                      <p>
+                        • 소표본 차단(`volumeFactor` + 최소 출전 컷)으로 반짝 출전 역전을 막고, <strong className="text-amber-300">OVR 81↓ · 성골 유스 폭풍 성장(+4 이상 · 40경기+)</strong> 주역에게 서사 보너스(+8~15%)와 배지를 부여합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '4대 개인 기록상 & 엄격 프랜차이즈 스타',
+                  body: (
+                    <>
+                      <p>
+                        • 3년 최다 득점 · 최고 평점(<strong className="text-sky-300">50경기+ 기준</strong>) · 최다 어시스트 · 최다 클린시트(GK 우선)와 <strong className="text-amber-200">3시즌 개근 + 무이탈</strong> 프랜차이즈 스타를 선정합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '도트 아트 피날레 & 금테 왕조 베스트 XI 피치',
+                  body: (
+                    <>
+                      <p>
+                        • 커스텀 감독·트로피 진열대 배너, 픽셀 TOP 3 포디움, 클릭형 S1~S3 궤적을 지원하는 <strong className="text-amber-300">금테 베스트 XI</strong>, <strong className="text-slate-100">전체 누적 기록실</strong>로 3년 대서사를 완성합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12103' && (
             <UpdateSheet
               version="v12.10.3"
-              isLatest
               headline="타이틀 배너 좌우 스와이프 전환 지원 · 미니 축구장 명예의 전당(HOF) 전설 감독 랜덤 출전"
               sections={[
                 {
@@ -359,67 +411,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 라이벌 골대에 넣은 골이 영구 누적되며(<strong className="text-slate-100">[점수 리셋]</strong> 시에도 유지), 누적 <strong className="text-amber-300">100골</strong> 달성 시 히든 이스터에그 도전과제가 해금됩니다(본게임 밸런스·세이브 100% 무변경).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1291' && (
-            <UpdateSheet
-              version="v12.9.1"
-              headline="각성 3박자 균형화 & 템포 미세 튜닝 · 매각 오퍼 타진 스캔 연출 복구 · 이적시장 데스크톱 스크롤 고정 수정"
-              sections={[
-                {
-                  title: '각성 3박자(시너지 4선+ · OVR 84↓ · 감독 궁합) 체급 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 시너지 2~3선 구간의 급락 절벽을 완화하고 <strong className="text-amber-300">감독 궁합 비중을 상향</strong>해 3가지 조건이 대등한 비중을 갖도록 보정했습니다.
-                      </p>
-                      <p>
-                        • 3가지 중 <strong className="text-slate-100">어느 2가지만 맞아도 균형 있게</strong> 전조(100%) 개방 및 시즌 후반 각성(<strong className="text-sky-300">약 22~32경기</strong>)이 가능합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '각성 템포 소폭 감속 & 성골 유스 우위 보존',
-                  body: (
-                    <>
-                      <p>
-                        • 3박자 일반 선수의 10경기 미만 조기 각성을 막고 <strong className="text-emerald-300">약 13~18경기</strong> 구간에서 안정적으로 각성이 터지도록 조율했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-200">성골 유스 +30% 가속 우위</strong>는 그대로 유지되며(약 12~13경기), 1박자 이하는 95% 대기 · 장기 육성으로 구분됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '이적시장 매각 [오퍼 타진] 레이더 스캔 연출 복구',
-                  body: (
-                    <>
-                      <p>
-                        • 첫 <strong className="text-emerald-300">[오퍼 타진]</strong> 클릭 시 0→100% 스캔 로딩 바와 오퍼 카드 순차 등장 연출이 건너뛰어지던 문제를 수정했습니다.
-                      </p>
-                      <p>
-                        • 이미 타진한 선수 재확인 시에는 기존처럼 즉시 결과를 확인할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '오프시즌 이적시장 데스크톱 스크롤 고정 버그 수정',
-                  body: (
-                    <>
-                      <p>
-                        • 데스크톱(`1024px+`)에서 보이지 않는 모바일 시트가 열리며 화면 스크롤이 잠기던 버그를 해결해 오프시즌 Step 4에서도 위아래 스크롤이 항상 자유롭습니다.
-                      </p>
-                      <p>
-                        • 시스템 가이드북 · 훈련장 가이드 · 입문 튜토리얼도 최신 각성 3박자 규칙에 맞춰 동기화했습니다.
                       </p>
                     </>
                   ),

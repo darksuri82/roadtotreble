@@ -268,6 +268,10 @@ import {
   removePlayerFromSellingAiClub,
 } from './dynastyReducerHelpers';
 import {
+  backfillDynastyPlayerLedger,
+  syncDynastyLedgerOnStateTransition,
+} from '../engine/dynastyHallOfFameEngine';
+import {
   applyOffseasonDeltaToPlayer,
   executeMidSeasonWorldTransfers,
   getPlayerAge,
@@ -11333,6 +11337,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
   }
+  next = syncDynastyLedgerOnStateTransition(state, next, action.type);
   next = attachPostMatchModalNotices(state, next);
   if (
     !next.season ||
@@ -13123,6 +13128,37 @@ export function loadSavedGameState(): GameState {
           parsed.usedYouthNames = migratedWorld.usedYouthNames;
           if (migratedWorld.season) parsed.season = migratedWorld.season;
           if (migratedWorld.dynasty) parsed.dynasty = migratedWorld.dynasty;
+          if (
+            parsed.dynasty &&
+            (!parsed.dynasty.dynastyPlayerLedger ||
+              Object.keys(parsed.dynasty.dynastyPlayerLedger).length === 0)
+          ) {
+            const curSeasonNum = (parsed.season.seasonNumber ??
+              parsed.dynasty.currentSeasonNumber ??
+              1) as import('../types/dynasty').DynastySeasonNumber;
+            const combinedCur = mergePlayerStatsMaps(
+              parsed.season.allPlayerStats,
+              parsed.season.cupPlayerStats,
+              parsed.season.uclPlayerStats,
+            );
+            parsed.dynasty = {
+              ...parsed.dynasty,
+              dynastyPlayerLedger: backfillDynastyPlayerLedger({
+                existingLedger: parsed.dynasty.dynastyPlayerLedger,
+                seasonSnapshots: parsed.dynasty.seasonSnapshots,
+                cumulativeUserClubStats: parsed.dynasty.cumulativeUserClubStats,
+                formerUserPlayers: parsed.dynasty.formerUserPlayers,
+                originalCoreMetaById: parsed.dynasty.originalCoreMetaById,
+                retiredPlayerIds: parsed.dynasty.retiredPlayerIds,
+                youthGraduateIds: parsed.dynasty.youthGraduateIds,
+                currentSquad: [...parsed.starters, ...parsed.bench],
+                currentSeasonNumber: curSeasonNum,
+                currentSeasonCombinedStats:
+                  parsed.phase === 'offseason' ? undefined : combinedCur,
+                completed: false,
+              }),
+            };
+          }
         }
 
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream

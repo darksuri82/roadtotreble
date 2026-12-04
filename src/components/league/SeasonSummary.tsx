@@ -1202,6 +1202,7 @@ export function SeasonSummary() {
                   dynastyStory: dynEntry.dynastyStory,
                   trophyCabinet: dynEntry.trophyCabinet,
                   epilogueBetrayals: dynEntry.epilogueBetrayals,
+                  dynastyPlayerLedger: dynEntry.dynastyPlayerLedger,
                 }}
                 fallbackAvatar={state.manager.avatar}
                 autoOpenEpilogue={activeBlockingModal === null}

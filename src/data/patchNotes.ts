@@ -12,14 +12,45 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.10.3';
+export const CURRENT_APP_VERSION = 'v12.11.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.11.0',
+    codename:
+      '3시즌 왕조 최종 결산 대개편: 왕조 명예의 전당 (전 선수 누적 장부 · 실전 퍼포먼스 TOP 3 · 4대 기록상 · 프랜차이즈 스타 · 금테 베스트 XI)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '3시즌 왕조 완주 시 우리 구단을 거쳐 간 모든 선수(현역 + 도중 이적·방출·임대 종료·은퇴)의 공식전 3년 누적 기록을 장부화하고, OVR 직접 가점 0% · 실전 퍼포먼스 & 언더독 성장 서사 기반으로 왕조 TOP 3·4대 개인 기록상·프랜차이즈 스타·금테 왕조 베스트 XI 포메이션과 도트 아트 피날레 UI를 선사합니다.',
+    sections: [
+      {
+        category: '1. 3시즌 전 선수 누적 기록 장부 (`dynastyPlayerLedger`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)',
+        items: [
+          '**이탈 선수 포함 완전 보존**: 매 시즌 종료·매각·방출·임대 복귀·은퇴 시점마다 공식전(리그+컵+UCL) 누적 스탯을 시즌별(`bySeason[1|2|3]`) 멱등 구조로 적재해 중복 합산 0%를 보장하고, 도중 팀을 떠난 선수도 이탈 상태(`이적`/`방출`/`임대 종료`/`은퇴`)와 함께 끝까지 보존합니다.',
+          '**구버전 세이브 하위 호환**: `dynastyPlayerLedger`가 없는 기존 세이브·아카이브도 기존 `seasonHistory`와 스쿼드 스냅샷에서 안전하게 백필 복원합니다.',
+        ],
+      },
+      {
+        category: '2. 실전 퍼포먼스 기반 선정 엔진 (`dynastyHallOfFameEngine.ts`)',
+        items: [
+          '**OVR 직접 가점 0% · 소표본 차단 · 언더독/성골 보너스**: `volumeFactor = Math.min(1, apps / 55)`와 최소 출전 컷으로 반짝 로테이션 역전을 차단하고, `initialOvr <= 81` 또는 성골 유스 출발 후 `ovrGrowth >= 4`(40경기+) 성장 주역에게 `+8%~+15%` 서사 보너스 및 전용 배지(`성골 신화`·`언더독의 반란`·`폭풍 성장`)를 부여합니다.',
+          '**4대 개인 기록상 · 엄격 프랜차이즈 스타 · 무중복 베스트 XI**: 3년 최다 득점(Golden Boot)·최고 평점(**50경기+ 엄격 기준**, 미충족 시만 30경기+ 폴백)·최다 어시스트·최다 클린시트(GK 우선), `seasonsPresent [1,2,3] & leftBeforeEnd === false` 원클럽맨 프랜차이즈 스타, 포지션 균형 11인 베스트 XI을 자동 선정합니다.',
+        ],
+      },
+      {
+        category: '3. 도트 아트 왕조 명예의 전당 피날레 UI (`DynastyHallOfFameView.tsx`, `DynastyBestXiPitch.tsx`, `PixelDynastyHallOfFameSvg.tsx`)',
+        items: [
+          '**픽셀 배너 & 3탭 구성**: 커스텀 감독 아바타 + 획득 트로피 진열대 + 3시즌 통합 성적 칩 헤더 아래 `🏆 왕조 영예(TOP 3 픽셀 포디움 · 4대 기록상 · 프랜차이즈)` · `⚜️ 왕조 베스트 XI(금테 다크 에메랄드 피치 + 클릭형 S1/S2/S3 상세 카드)` · `📊 전체 누적 기록실(이탈 선수 포함 필터/정렬)`을 제공합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.10.3',
     codename: '타이틀 배너 좌우 스와이프 전환 지원 · 미니 축구장 상대를 명예의 전당(HOF) 전설 감독 랜덤 매치업으로 개편',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '메인 배너 1페이지(도트 일러스트)와 2페이지(1v1 미니 축구장)를 좌우 스와이프로 손쉽게 넘길 수 있게 했으며, 상대 캐릭터를 고정 라이벌 대신 명예의 전당에 등재된 전설 감독(퍼거슨·과르디올라·무리뉴·클롭·지단 등)과 유저 명전 감독이 실제 도트 외형·구단 컬러로 랜덤 등장하도록 개편했습니다.',
     sections: [

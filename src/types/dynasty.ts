@@ -549,6 +549,80 @@ export interface DynastySeasonSnapshot {
   retiredAfterSeasonIds?: string[];
   /** v11.3.0: Rival / final-opponent facts for the cinematic dynasty epilogue */
   epilogueFacts?: DynastySeasonEpilogueFacts;
+  /** v12.11.0: All-competition (league + cup + UCL) record summary for 3-season Dynasty Hall of Fame header */
+  allCompRecord?: {
+    played: number;
+    won: number;
+    drawn: number;
+    lost: number;
+    goalsFor: number;
+    goalsAgainst: number;
+  };
+}
+
+export type DynastyPlayerEndStatus =
+  | 'active'
+  | 'sold'
+  | 'released'
+  | 'loan_ended'
+  | 'retired';
+
+export type DynastyGrowthBadge = '성골 신화' | '언더독의 반란' | '폭풍 성장';
+
+export interface DynastyPlayerSeasonBreakdown {
+  season: DynastySeasonNumber;
+  apps: number;
+  starts: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  ratingSum: number;
+  ratedApps: number;
+  avgRating: number;
+  motm: number;
+  ovrStart: number;
+  ovrEnd: number;
+}
+
+export interface DynastyPlayerCareerRecord {
+  playerId: string;
+  name: string;
+  position: Position;
+  primaryPosition: SubPosition;
+  positions: SubPosition[];
+  mainPositions: SubPosition[];
+  secondaryPositions?: SubPosition[];
+  nationality: string;
+  nationalityCode: string;
+  isHomegrownYouth: boolean;
+  isLegend?: boolean;
+  classicEra?: import('./player').ClassicEra;
+  ageAtStart: number;
+  ageAtEnd: number;
+  seasonsPresent: DynastySeasonNumber[];
+  joinedSeason: DynastySeasonNumber;
+  /** Strictly true if the player ever left before dynasty end (even if re-signed later) */
+  leftBeforeEnd: boolean;
+  statusAtEnd: DynastyPlayerEndStatus;
+  initialOvr: number;
+  peakOvr: number;
+  finalOvr: number;
+  ovrGrowth: number;
+  wasAwakened?: boolean;
+  awakenedOvrGain?: number;
+  /** Idempotent per-season official match record store (league + cup + UCL combined) */
+  bySeason: Partial<Record<DynastySeasonNumber, DynastyPlayerSeasonBreakdown>>;
+  /** Derived 3-season totals always recomputed from `bySeason` */
+  apps: number;
+  starts: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  ratingSum: number;
+  ratedApps: number;
+  avgRating: number;
+  motm: number;
+  seasonBreakdown: DynastyPlayerSeasonBreakdown[];
 }
 
 export interface DynastyCareerState {
@@ -561,6 +635,8 @@ export interface DynastyCareerState {
   seasonSnapshots: DynastySeasonSnapshot[];
   /** Strictly user-club stint stats accumulated across Seasons 1..3 for Dynasty Best XI */
   cumulativeUserClubStats: Record<string, DynastyCareerPlayerStats>;
+  /** v12.11.0: Complete 3-season idempotent player career ledger (active + departed/sold/retired/loaned) */
+  dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
   /** All player IDs awakened across the entire 3-season dynasty (enforces lifetime once-per-player rule) */
   lifetimeAwakenedPlayerIds: string[];
   /** Player IDs recruited through Youth Academy across Seasons 2..3 */
@@ -788,6 +864,8 @@ export interface DynastyHallOfFameEntry {
   trophyCabinet?: TrophyCabinetItem[];
   /** v11.3.0: Former user players who moved to rival clubs (for the cinematic epilogue) */
   epilogueBetrayals?: DynastyEpilogueBetrayalFact[];
+  /** v12.11.0: Full 3-season player career ledger for Dynasty Hall of Fame */
+  dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
 }
 
 export interface GlobalDynastyRankingEntry {
@@ -828,6 +906,8 @@ export interface GlobalDynastyRankingEntry {
   dynastyStory?: DynastyChronicleStory;
   /** v11.1.0: Cumulative club + individual trophy cabinet */
   trophyCabinet?: TrophyCabinetItem[];
+  /** v12.11.0: Full 3-season player career ledger persisted inside JSONB */
+  dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
   achievedAt: string;
 }
 
