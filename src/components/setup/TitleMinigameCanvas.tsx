@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import {
   getManagerAvatarRects,
@@ -157,14 +157,12 @@ function buildSpectators(
   const hairs = ['#1e222d', '#3d2b22', '#d9a441', '#8b3a2b'];
   const out: SpectatorDef[] = [];
 
-  // Two tiers inside upper stands (y=24 and y=31), leaving floodlight pylon margins
   const rows = [25, 31];
   for (let rowIdx = 0; rowIdx < rows.length; rowIdx += 1) {
     const y = rows[rowIdx];
     const startX = 44 + rowIdx * 3;
     for (let x = startX; x <= MINIGAME_WIDTH - 46; x += 11) {
       const seed = (x * 37 + rowIdx * 97) % 997;
-      // Right half leans slightly toward rival shirt colors, left half toward user club colors
       const shirtPoolIdx =
         x < PITCH_CENTER_X && seed % 3 === 0
           ? 0
@@ -269,7 +267,6 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
     ctx.fillStyle = light ? '#15573f' : '#104431';
     ctx.fillRect(sx, PITCH_TOP, nextSx - sx, pitchH);
 
-    // Subtle 1px pixel dither along stripe seam
     if (i > 0) {
       for (let dy = 0; dy < pitchH; dy += 4) {
         ctx.fillStyle = light ? '#104431' : '#15573f';
@@ -280,7 +277,6 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
     }
   }
 
-  // Subtle horizontal grass mowing sheen + pixel tufts
   ctx.fillStyle = 'rgba(167, 243, 208, 0.04)';
   ctx.fillRect(PITCH_LEFT, PITCH_TOP + 18, pitchW, 20);
   ctx.fillRect(PITCH_LEFT, PITCH_TOP + 62, pitchW, 20);
@@ -304,58 +300,46 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
 
   // 4) Crisp Chalk Pitch Markings
   ctx.fillStyle = 'rgba(236, 253, 245, 0.82)';
-  // Touchlines (top & bottom)
   ctx.fillRect(PITCH_LEFT, PITCH_TOP, pitchW + 1, 1);
   ctx.fillRect(PITCH_LEFT, PITCH_BOTTOM, pitchW + 1, 1);
-  // Goal lines (left & right)
   ctx.fillRect(PITCH_LEFT, PITCH_TOP, 1, pitchH + 1);
   ctx.fillRect(PITCH_RIGHT, PITCH_TOP, 1, pitchH + 1);
-  // Halfway line
   ctx.fillRect(PITCH_CENTER_X, PITCH_TOP, 1, pitchH + 1);
 
-  // Center circle (pixel-crisp Bresenham/stepped ellipse)
   ctx.strokeStyle = 'rgba(236, 253, 245, 0.78)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(PITCH_CENTER_X + 0.5, PITCH_CENTER_Y + 0.5, 22, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Center kickoff spot
   ctx.fillStyle = '#ecfdf5';
   ctx.fillRect(PITCH_CENTER_X - 1, PITCH_CENTER_Y - 1, 3, 3);
 
-  // Left & Right Penalty Boxes (44x68)
   const penW = 44;
   const penTop = PITCH_CENTER_Y - 34;
   const penH = 68;
   ctx.fillStyle = 'rgba(236, 253, 245, 0.78)';
-  // Left penalty box
   ctx.fillRect(PITCH_LEFT, penTop, penW, 1);
   ctx.fillRect(PITCH_LEFT, penTop + penH, penW, 1);
   ctx.fillRect(PITCH_LEFT + penW, penTop, 1, penH + 1);
-  // Right penalty box
   ctx.fillRect(PITCH_RIGHT - penW, penTop, penW, 1);
   ctx.fillRect(PITCH_RIGHT - penW, penTop + penH, penW, 1);
   ctx.fillRect(PITCH_RIGHT - penW, penTop, 1, penH + 1);
 
-  // Left & Right Goal Areas (18x42)
   const boxW = 18;
   const boxTop = PITCH_CENTER_Y - 21;
   const boxH = 42;
   ctx.fillRect(PITCH_LEFT, boxTop, boxW, 1);
   ctx.fillRect(PITCH_LEFT, boxTop + boxH, boxW, 1);
   ctx.fillRect(PITCH_LEFT + boxW, boxTop, 1, boxH + 1);
-
   ctx.fillRect(PITCH_RIGHT - boxW, boxTop, boxW, 1);
   ctx.fillRect(PITCH_RIGHT - boxW, boxTop + boxH, boxW, 1);
   ctx.fillRect(PITCH_RIGHT - boxW, boxTop, 1, boxH + 1);
 
-  // Penalty spots
   ctx.fillStyle = '#ecfdf5';
   ctx.fillRect(PITCH_LEFT + 31, PITCH_CENTER_Y - 1, 2, 2);
   ctx.fillRect(PITCH_RIGHT - 32, PITCH_CENTER_Y - 1, 2, 2);
 
-  // Penalty D-arcs
   ctx.strokeStyle = 'rgba(236, 253, 245, 0.74)';
   ctx.beginPath();
   ctx.arc(PITCH_LEFT + 31.5, PITCH_CENTER_Y + 0.5, 16, -0.72, 0.72);
@@ -364,7 +348,6 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
   ctx.arc(PITCH_RIGHT - 31.5, PITCH_CENTER_Y + 0.5, 16, Math.PI - 0.72, Math.PI + 0.72);
   ctx.stroke();
 
-  // 4 Corner arcs
   ctx.beginPath();
   ctx.arc(PITCH_LEFT + 0.5, PITCH_TOP + 0.5, 5, 0, Math.PI * 0.5);
   ctx.stroke();
@@ -378,9 +361,8 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
   ctx.arc(PITCH_RIGHT + 0.5, PITCH_BOTTOM + 0.5, 5, Math.PI, Math.PI * 1.5);
   ctx.stroke();
 
-  // 5) Twin Corner Floodlight Towers (matching RoadToTrebleHeroSvg pixel pylons)
+  // 5) Twin Corner Floodlight Towers
   const drawFloodlightTower = (cx: number) => {
-    // Lattice mast
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(cx - 1, 12, 3, 35);
     ctx.fillStyle = '#334155';
@@ -388,12 +370,10 @@ function buildStaticStadiumLayer(): HTMLCanvasElement | null {
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(cx - 3, 34, 7, 1);
     ctx.fillRect(cx - 4, 41, 9, 1);
-    // Lamp housing
     ctx.fillStyle = '#26354d';
     ctx.fillRect(cx - 7, 5, 15, 7);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(cx - 6, 6, 13, 5);
-    // Glowing 4x2 lamp bulb grid
     const bulbX = [cx - 5, cx - 2, cx + 1, cx + 4];
     for (let i = 0; i < bulbX.length; i += 1) {
       ctx.fillStyle = i === 1 || i === 2 ? '#ffffff' : '#fef9c3';
@@ -418,7 +398,6 @@ function drawFloodlightBeams(
     : 0.085 + Math.sin(time * 1.6) * 0.015;
 
   ctx.save();
-  // Left corner diagonal beam onto pitch
   const leftGrad = ctx.createLinearGradient(23, 10, 175, 130);
   leftGrad.addColorStop(0, `rgba(254, 249, 195, ${pulse * 1.5})`);
   leftGrad.addColorStop(0.55, `rgba(253, 230, 138, ${pulse * 0.65})`);
@@ -432,7 +411,6 @@ function drawFloodlightBeams(
   ctx.closePath();
   ctx.fill();
 
-  // Right corner diagonal beam onto pitch
   const rightGrad = ctx.createLinearGradient(MINIGAME_WIDTH - 24, 10, 245, 130);
   rightGrad.addColorStop(0, `rgba(224, 242, 254, ${pulse * 1.45})`);
   rightGrad.addColorStop(0.55, `rgba(186, 230, 253, ${pulse * 0.6})`);
@@ -464,17 +442,13 @@ function drawCrowdAndFlashes(
         : 0;
     const baseY = s.y - jumpOffset;
 
-    // Torso / shirt
     ctx.fillStyle = s.shirt;
     ctx.fillRect(s.x - 1, baseY, 4, 3);
-    // Head
     ctx.fillStyle = s.skin;
     ctx.fillRect(s.x, baseY - 2, 2, 2);
-    // Hair pixel
     ctx.fillStyle = s.hair;
     ctx.fillRect(s.x, baseY - 3, 2, 1);
 
-    // Raised cheering arms during GOAL celebration!
     if (isGoal) {
       ctx.fillStyle = s.skin;
       ctx.fillRect(s.x - 2, baseY - 2, 1, 2);
@@ -482,7 +456,6 @@ function drawCrowdAndFlashes(
     }
   }
 
-  // Sparkling stadium camera flashes
   for (const f of world.cameraFlashes) {
     const alpha = Math.max(0, Math.min(1, f.life / f.maxLife));
     const fx = Math.round(f.x);
@@ -495,118 +468,21 @@ function drawCrowdAndFlashes(
   }
 }
 
-function drawLedAdBoard(
+function drawLedBoardBezel(
   ctx: CanvasRenderingContext2D,
-  world: MinigameWorld,
-  clubName: string,
+  isGoal: boolean,
 ): void {
   const boardX = PITCH_LEFT;
   const boardY = 39;
   const boardW = PITCH_RIGHT - PITCH_LEFT;
   const boardH = 8;
-  const isGoal = world.goalCelebration !== null;
 
-  // Dark bezel
   ctx.fillStyle = '#070e1a';
   ctx.fillRect(boardX - 1, boardY, boardW + 2, boardH);
   ctx.fillStyle = isGoal ? '#f59e0b' : '#1e3a5f';
   ctx.fillRect(boardX, boardY, boardW, 1);
   ctx.fillStyle = isGoal ? '#fbbf24' : '#132744';
   ctx.fillRect(boardX, boardY + boardH - 1, boardW, 1);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(boardX + 1, boardY + 1, boardW - 2, boardH - 2);
-  ctx.clip();
-
-  const cleanClub = (clubName || 'ROAD TO TREBLE').trim().toUpperCase().slice(0, 18);
-  const tickerText = isGoal
-    ? '★★★   GOAL!   GOAL!   GOAL!   ★★★   '
-    : `★ ROAD TO TREBLE ★   ${cleanClub}   ★ MATCHDAY NIGHT ★   1V1 STADIUM   `;
-
-  ctx.font = 'bold 6px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textBaseline = 'middle';
-  const unitW = Math.max(120, Math.ceil(ctx.measureText(tickerText).width));
-  const offset = Math.floor(world.ledScrollPx) % unitW;
-
-  ctx.fillStyle = isGoal
-    ? Math.floor(world.time * 12) % 2 === 0
-      ? '#fef08a'
-      : '#34d399'
-    : '#38bdf8';
-
-  for (let drawX = boardX - offset; drawX < boardX + boardW + unitW; drawX += unitW) {
-    ctx.fillText(tickerText, drawX, boardY + 4.5);
-  }
-  ctx.restore();
-}
-
-function drawStadiumScoreboard(
-  ctx: CanvasRenderingContext2D,
-  world: MinigameWorld,
-  managerName: string,
-): void {
-  const w = 152;
-  const h = 15;
-  const x = Math.round(PITCH_CENTER_X - w / 2);
-  const y = 2;
-  const isGoal = world.goalCelebration !== null;
-
-  // Frame
-  ctx.fillStyle = '#050a14';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = isGoal ? '#fbbf24' : '#2c466b';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-
-  // Top highlight & corner LEDs
-  ctx.fillStyle = '#0b1629';
-  ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-  ctx.fillStyle = '#34d399';
-  ctx.fillRect(x + 2, y + 2, 2, 2);
-  ctx.fillStyle = '#fb7185';
-  ctx.fillRect(x + w - 4, y + 2, 2, 2);
-
-  // Center score pill well
-  ctx.fillStyle = '#040811';
-  ctx.fillRect(PITCH_CENTER_X - 20, y + 2, 40, h - 4);
-
-  const shortMgr =
-    managerName.trim().length > 6
-      ? `${managerName.trim().slice(0, 6)}..`
-      : managerName.trim() || '감독';
-
-  ctx.textBaseline = 'middle';
-  const textY = y + h / 2 + 0.5;
-
-  // Left: Manager Name
-  ctx.font = 'bold 7px Inter, Pretendard, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(shortMgr, PITCH_CENTER_X - 24, textY);
-
-  // Right: 라이벌
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#fda4af';
-  ctx.fillText('라이벌', PITCH_CENTER_X + 24, textY);
-
-  // Center Score
-  ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = 'right';
-  ctx.fillStyle =
-    world.goalCelebration?.scorer === 'player' ? '#fde047' : '#34d399';
-  ctx.fillText(String(world.playerScore), PITCH_CENTER_X - 4, textY);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#64748b';
-  ctx.fillText(':', PITCH_CENTER_X, textY - 0.5);
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle =
-    world.goalCelebration?.scorer === 'rival' ? '#fde047' : '#f8fafc';
-  ctx.fillText(String(world.rivalScore), PITCH_CENTER_X + 4, textY);
-
-  ctx.textAlign = 'left';
 }
 
 function drawCornerFlags(
@@ -623,12 +499,10 @@ function drawCornerFlags(
   const wave = Math.sin(time * 6.5) > 0 ? 1 : 0;
 
   for (const [cx, cy, dir] of corners) {
-    // Pole
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(cx, cy - 8, 1, 8);
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(cx, cy - 7, 1, 7);
-    // Fluttering pixel pennant
     ctx.fillStyle = dir > 0 ? clubPrimary : '#fbbf24';
     ctx.fillRect(cx + (dir > 0 ? 1 : -3), cy - 7, 3, 2);
     ctx.fillStyle = '#fef08a';
@@ -648,12 +522,10 @@ function drawGoalNetAndPosts(
   const dir = isLeft ? -1 : 1;
 
   if (pass === 'back') {
-    // Dark recessed interior shadow inside goal mouth
     ctx.fillStyle = 'rgba(4, 14, 12, 0.42)';
     const rx = isLeft ? backX : lineX;
     ctx.fillRect(rx, GOAL_TOP, GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP);
 
-    // Woven pixel grid net mesh with live traveling wave ripple!
     const cols = 4;
     const rows = 9;
     const meshStepY = (GOAL_BOTTOM - GOAL_TOP) / rows;
@@ -673,21 +545,19 @@ function drawGoalNetAndPosts(
     ctx.strokeStyle = 'rgba(203, 213, 225, 0.56)';
     ctx.lineWidth = 1;
 
-    // Horizontal net strands
     for (let r = 0; r <= rows; r += 1) {
       const y = GOAL_TOP + r * meshStepY;
       ctx.beginPath();
       for (let c = 0; c <= cols; c += 1) {
         const colT = c / cols;
         const px = getDisplacedX(colT, y);
-        const py = y - colT * 2.2; // subtle top-down 3D depth slant
+        const py = y - colT * 2.2;
         if (c === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
     }
 
-    // Vertical net strands
     for (let c = 1; c <= cols; c += 1) {
       const colT = c / cols;
       ctx.beginPath();
@@ -701,7 +571,6 @@ function drawGoalNetAndPosts(
       ctx.stroke();
     }
 
-    // Back metallic support stanchions
     ctx.fillStyle = '#475569';
     ctx.fillRect(Math.round(backX), GOAL_TOP - 2, 2, GOAL_BOTTOM - GOAL_TOP + 2);
     ctx.fillStyle = '#94a3b8';
@@ -720,8 +589,6 @@ function drawGoalNetAndPosts(
     return;
   }
 
-  // Front pass: crisp metallic pixel goalposts & crossbar rim
-  // Top post
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(lineX - 2, GOAL_TOP - 3, 5, 5);
   ctx.fillStyle = '#f8fafc';
@@ -729,7 +596,6 @@ function drawGoalNetAndPosts(
   ctx.fillStyle = '#94a3b8';
   ctx.fillRect(lineX - 1, GOAL_TOP, 3, 1);
 
-  // Bottom post
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(lineX - 2, GOAL_BOTTOM - 2, 5, 5);
   ctx.fillStyle = '#f8fafc';
@@ -737,7 +603,6 @@ function drawGoalNetAndPosts(
   ctx.fillStyle = '#94a3b8';
   ctx.fillRect(lineX - 1, GOAL_BOTTOM + 1, 3, 1);
 
-  // Thin crisp goal mouth crossbar highlight
   ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
   ctx.fillRect(lineX + (isLeft ? -1 : 1), GOAL_TOP, 1, GOAL_BOTTOM - GOAL_TOP);
 }
@@ -753,7 +618,6 @@ function drawCharacter(
   const speed = Math.hypot(actor.vx, actor.vy);
   const isMoving = speed > 9;
 
-  // Determine bounce & kick animation offsets
   const isCelebrating = world.goalCelebration?.scorer === who;
   const isConceding =
     world.goalCelebration !== null && world.goalCelebration.scorer !== who;
@@ -767,20 +631,17 @@ function drawCharacter(
     bounceY = (Math.sin(actor.idlePhase) * 0.5 + 0.5) * 0.9;
   }
 
-  // Kick wind-up -> lunge -> follow-through curve
   let kickTilt = 0;
   let kickLungeX = 0;
   let kickLungeY = 0;
   if (actor.kickAnimTimer > 0) {
-    const progress = 1 - actor.kickAnimTimer / actor.kickAnimDuration; // 0..1
+    const progress = 1 - actor.kickAnimTimer / actor.kickAnimDuration;
     if (progress < 0.28) {
-      // Wind-up: pull slightly back
       const p = progress / 0.28;
       kickTilt = -Math.sign(actor.kickDirX || 1) * 0.14 * p;
       kickLungeX = -actor.kickDirX * 1.8 * p;
       kickLungeY = -actor.kickDirY * 1.2 * p;
     } else if (progress < 0.65) {
-      // Strike: snappy forward lunge
       const p = (progress - 0.28) / 0.37;
       const punch = Math.sin(p * Math.PI);
       kickTilt = Math.sign(actor.kickDirX || 1) * 0.2 * punch;
@@ -788,7 +649,6 @@ function drawCharacter(
       kickLungeY = actor.kickDirY * 2.2 * punch;
       bounceY += punch * 1.4;
     } else {
-      // Follow-through settle
       const p = 1 - (progress - 0.65) / 0.35;
       kickTilt = Math.sign(actor.kickDirX || 1) * 0.06 * p;
     }
@@ -797,7 +657,6 @@ function drawCharacter(
   const gx = Math.round(actor.x);
   const gy = Math.round(actor.y);
 
-  // Subtle team ground indicator ring
   ctx.save();
   ctx.strokeStyle = ringColor;
   ctx.lineWidth = 1;
@@ -807,7 +666,6 @@ function drawCharacter(
   ctx.stroke();
   ctx.restore();
 
-  // Dynamic oval ground shadow (shrinks slightly as character hops)
   const shadowScale = Math.max(0.68, 1 - bounceY * 0.04);
   ctx.save();
   ctx.fillStyle = 'rgba(4, 14, 12, 0.56)';
@@ -824,7 +682,6 @@ function drawCharacter(
   ctx.fill();
   ctx.restore();
 
-  // Pick expressive pixel sprite frame
   const sprite = sprites
     ? isCelebrating
       ? sprites.celebrate
@@ -851,7 +708,6 @@ function drawCharacter(
     ctx.rotate(totalTilt);
   }
   ctx.scale(flipX, 1);
-  // Anchor feet right at (0, 0): sprite is 28x34, feet sit at y=33
   ctx.drawImage(sprite, -14, -33);
   ctx.restore();
 }
@@ -859,7 +715,6 @@ function drawCharacter(
 function drawBall(ctx: CanvasRenderingContext2D, world: MinigameWorld): void {
   const ball = world.ball;
 
-  // 1) Speed afterimage trail
   for (const tp of ball.trail) {
     const alpha = Math.max(0, (tp.life / tp.maxLife) * 0.42);
     const tx = Math.round(tp.x);
@@ -868,7 +723,6 @@ function drawBall(ctx: CanvasRenderingContext2D, world: MinigameWorld): void {
     ctx.fillRect(tx - 3, ty - 3, 6, 6);
   }
 
-  // 2) Separated ground shadow (gives strong 2.5D height cue)
   const shadowScale = Math.max(0.45, 1 - ball.z * 0.022);
   ctx.save();
   ctx.fillStyle = `rgba(4, 14, 12, ${Math.max(0.2, 0.54 - ball.z * 0.012)})`;
@@ -885,7 +739,6 @@ function drawBall(ctx: CanvasRenderingContext2D, world: MinigameWorld): void {
   ctx.fill();
   ctx.restore();
 
-  // 3) Crisp pixel soccer ball with altitude scale pop & rotating pentagon frame
   const bx = Math.round(ball.x);
   const by = Math.round(ball.y - ball.z * 0.85);
   const scale = 1 + Math.min(0.22, ball.z * 0.008);
@@ -895,7 +748,6 @@ function drawBall(ctx: CanvasRenderingContext2D, world: MinigameWorld): void {
   ctx.translate(bx, by);
   if (scale > 1.02) ctx.scale(scale, scale);
 
-  // 9x9 crisp pixel outline + white leather core
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(-3, -4, 6, 1);
   ctx.fillRect(-4, -3, 8, 6);
@@ -908,7 +760,6 @@ function drawBall(ctx: CanvasRenderingContext2D, world: MinigameWorld): void {
   ctx.fillStyle = '#cbd5e1';
   ctx.fillRect(-2, 2, 5, 1);
 
-  // Rotating dark pentagon panel pattern (4 clean frames)
   ctx.fillStyle = '#1e293b';
   if (frame === 0) {
     ctx.fillRect(-1, -1, 2, 2);
@@ -934,7 +785,6 @@ function drawFxOverlay(
   ctx: CanvasRenderingContext2D,
   world: MinigameWorld,
 ): void {
-  // Kick swing crescent arcs
   for (const arc of world.swingArcs) {
     const alpha = Math.max(0, arc.life / arc.maxLife);
     ctx.save();
@@ -954,7 +804,6 @@ function drawFxOverlay(
     ctx.restore();
   }
 
-  // Impact spark rings
   for (const r of world.impactRings) {
     const alpha = Math.max(0, r.life / r.maxLife);
     ctx.save();
@@ -967,7 +816,6 @@ function drawFxOverlay(
     ctx.restore();
   }
 
-  // Pixel particles (turf dust, sparks, goal fireworks)
   for (const p of world.particles) {
     const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
     ctx.fillStyle = p.color;
@@ -977,59 +825,6 @@ function drawFxOverlay(
     ctx.fillRect(px, py, p.size, p.size);
   }
   ctx.globalAlpha = 1;
-}
-
-function drawGoalBanner(
-  ctx: CanvasRenderingContext2D,
-  world: MinigameWorld,
-  managerName: string,
-): void {
-  const celeb = world.goalCelebration;
-  if (!celeb) return;
-
-  const elapsed = celeb.duration - celeb.timer;
-  const pop = elapsed < 0.14 ? 0.72 + (elapsed / 0.14) * 0.34 : 1.0;
-  const isPlayerGoal = celeb.scorer === 'player';
-
-  ctx.save();
-  ctx.translate(PITCH_CENTER_X, PITCH_CENTER_Y - 6);
-  ctx.scale(pop, pop);
-
-  const bw = 136;
-  const bh = 38;
-  // Crisp pixel plaque
-  ctx.fillStyle = '#060c18';
-  ctx.fillRect(-bw / 2 - 2, -bh / 2 - 2, bw + 4, bh + 4);
-  ctx.fillStyle = isPlayerGoal ? '#f59e0b' : '#e11d48';
-  ctx.fillRect(-bw / 2 - 1, -bh / 2 - 1, bw + 2, bh + 2);
-  ctx.fillStyle = '#0b1426';
-  ctx.fillRect(-bw / 2 + 1, -bh / 2 + 1, bw - 2, bh - 2);
-
-  // Corner gold studs
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(-bw / 2 + 3, -bh / 2 + 3, 2, 2);
-  ctx.fillRect(bw / 2 - 5, -bh / 2 + 3, 2, 2);
-  ctx.fillRect(-bw / 2 + 3, bh / 2 - 5, 2, 2);
-  ctx.fillRect(bw / 2 - 5, bh / 2 - 5, 2, 2);
-
-  // Bold GOAL! headline
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = '#0f172a';
-  ctx.fillText('GOAL!', 1, -4);
-  ctx.fillStyle = isPlayerGoal ? '#fde047' : '#fda4af';
-  ctx.fillText('GOAL!', 0, -5);
-
-  // Scorer caption
-  const caption = isPlayerGoal
-    ? `${managerName.trim().slice(0, 8) || '감독'} 득점!`
-    : '라이벌 득점!';
-  ctx.font = 'bold 8px Inter, Pretendard, sans-serif';
-  ctx.fillStyle = isPlayerGoal ? '#6ee7b7' : '#fecdd3';
-  ctx.fillText(caption, 0, 11);
-
-  ctx.restore();
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -1060,18 +855,21 @@ export function TitleMinigameCanvas({
   const keysRef = useRef<Set<string>>(new Set());
   const kickQueuedRef = useRef<boolean>(false);
   const lastResetSignalRef = useRef<number>(resetSignal);
+  const lastGoalScorerRef = useRef<'player' | 'rival' | null>(null);
 
-  // Keep latest callbacks/labels in refs so the RAF loop never restarts unnecessarily
+  // Crisp native-DPI HUD states (updated ONLY on discrete goal/reset events — 0 per-frame re-renders)
+  const [hudScore, setHudScore] = useState<{ player: number; rival: number }>({
+    player: initialPlayerScore,
+    rival: initialRivalScore,
+  });
+  const [goalScorer, setGoalScorer] = useState<'player' | 'rival' | null>(null);
+
   const metaRef = useRef({
-    managerName,
-    clubName,
     clubPrimaryColor,
     onScoreChange,
     onPlayerGoal,
   });
   metaRef.current = {
-    managerName,
-    clubName,
     clubPrimaryColor,
     onScoreChange,
     onPlayerGoal,
@@ -1143,11 +941,8 @@ export function TitleMinigameCanvas({
       spectators: crowd,
       rivalPrimary,
     } = spritesRef.current;
-    const {
-      managerName: mgrName,
-      clubName: cName,
-      clubPrimaryColor: cPrimary,
-    } = metaRef.current;
+    const { clubPrimaryColor: cPrimary } = metaRef.current;
+    const isGoal = world.goalCelebration !== null;
 
     ctx.imageSmoothingEnabled = false;
 
@@ -1168,13 +963,12 @@ export function TitleMinigameCanvas({
     }
     ctx.globalAlpha = 1;
 
-    // 3) Animated Crowd + Camera Flashes + LED Ad-board + Stadium Scoreboard
+    // 3) Animated Crowd + Camera Flashes + LED Bezel (crisp LED text rendered in native-DPI layer)
     drawCrowdAndFlashes(ctx, world, crowd);
-    drawLedAdBoard(ctx, world, cName);
-    drawStadiumScoreboard(ctx, world, mgrName);
+    drawLedBoardBezel(ctx, isGoal);
 
     // 4) Diagonal Floodlight Cones over upper stadium & pitch
-    drawFloodlightBeams(ctx, world.time, world.goalCelebration !== null);
+    drawFloodlightBeams(ctx, world.time, isGoal);
 
     // 5) Corner flags + Goal net back pass (with live wave ripple!)
     drawCornerFlags(ctx, world.time, cPrimary);
@@ -1203,11 +997,10 @@ export function TitleMinigameCanvas({
       item.draw();
     }
 
-    // 7) Goal posts front metallic pass + FX + Goal Celebration Banner
+    // 7) Goal posts front metallic pass + FX
     drawGoalNetAndPosts(ctx, 'left', world.netRippleLeft, 'front');
     drawGoalNetAndPosts(ctx, 'right', world.netRippleRight, 'front');
     drawFxOverlay(ctx, world);
-    drawGoalBanner(ctx, world, mgrName);
   };
 
   // Handle scoreboard reset signal from parent strip
@@ -1215,6 +1008,9 @@ export function TitleMinigameCanvas({
     if (lastResetSignalRef.current === resetSignal) return;
     lastResetSignalRef.current = resetSignal;
     resetMinigameScore(worldRef.current);
+    lastGoalScorerRef.current = null;
+    setGoalScorer(null);
+    setHudScore({ player: 0, rival: 0 });
     metaRef.current.onScoreChange?.(0, 0);
     renderFrame.current();
   }, [resetSignal]);
@@ -1222,7 +1018,7 @@ export function TitleMinigameCanvas({
   // Immediately re-render a frame whenever avatar/club visuals change (even while paused behind customizer!)
   useEffect(() => {
     renderFrame.current();
-  }, [playerSprites, rivalSprites, spectators, managerName, clubName]);
+  }, [playerSprites, rivalSprites, spectators]);
 
   // Keyboard listener lifecycle: ONLY attached while active (!paused)
   useEffect(() => {
@@ -1325,6 +1121,10 @@ export function TitleMinigameCanvas({
       );
 
       if (stepRes.scoredBy) {
+        setHudScore({
+          player: worldRef.current.playerScore,
+          rival: worldRef.current.rivalScore,
+        });
         metaRef.current.onScoreChange?.(
           worldRef.current.playerScore,
           worldRef.current.rivalScore,
@@ -1332,6 +1132,12 @@ export function TitleMinigameCanvas({
         if (stepRes.scoredBy === 'player') {
           metaRef.current.onPlayerGoal?.();
         }
+      }
+
+      const nextScorer = worldRef.current.goalCelebration?.scorer ?? null;
+      if (nextScorer !== lastGoalScorerRef.current) {
+        lastGoalScorerRef.current = nextScorer;
+        setGoalScorer(nextScorer);
       }
 
       renderFrame.current();
@@ -1344,14 +1150,134 @@ export function TitleMinigameCanvas({
     };
   }, [paused, touchInputRef]);
 
+  const shortManagerName =
+    managerName.trim().length > 7
+      ? `${managerName.trim().slice(0, 7)}…`
+      : managerName.trim() || '감독';
+
+  const cleanClubLabel = (clubName || 'ROAD TO TREBLE')
+    .trim()
+    .toUpperCase()
+    .slice(0, 18);
+
+  const ledSegment = goalScorer
+    ? '★  GOAL!   GOAL!   GOAL!   ★   GOAL!   GOAL!   GOAL!   '
+    : `★ ROAD TO TREBLE ★   ${cleanClubLabel}   ★ MATCHDAY NIGHT ★   1V1 STADIUM   `;
+
   return (
-    <canvas
-      ref={canvasRef}
-      width={MINIGAME_WIDTH}
-      height={MINIGAME_HEIGHT}
-      aria-label="야간 도트 스타디움 1v1 미니 축구장"
-      className="pixel-crisp block w-full aspect-[280/108] select-none bg-[#060b14]"
-      style={{ imageRendering: 'pixelated' }}
-    />
+    <div className="relative w-full aspect-[280/108] overflow-hidden select-none bg-[#060b14]">
+      <canvas
+        ref={canvasRef}
+        width={MINIGAME_WIDTH}
+        height={MINIGAME_HEIGHT}
+        aria-label="야간 도트 스타디움 1v1 미니 축구장"
+        className="pixel-crisp block h-full w-full select-none bg-[#060b14]"
+        style={{ imageRendering: 'pixelated' }}
+      />
+
+      {/* Crisp native-DPI Night Stadium Scoreboard (zero blurry canvas Hangul) */}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none absolute top-[1.5%] left-1/2 -translate-x-1/2 z-[5] flex items-center gap-1.5 sm:gap-2 rounded-[3px] border bg-[#060c18]/95 px-2 sm:px-2.5 py-[2px] shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${
+          goalScorer ? 'border-amber-400' : 'border-[#2c466b]'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-emerald-400"
+        />
+        <span className="max-w-[56px] sm:max-w-[82px] truncate text-[9px] sm:text-[10.5px] font-extrabold leading-none text-slate-100 whitespace-nowrap">
+          {shortManagerName}
+        </span>
+        <div className="flex items-center gap-1 rounded-[2px] border border-line bg-[#030710] px-1.5 py-[1px] font-mono text-[10px] sm:text-[11.5px] font-extrabold leading-none tabular-nums">
+          <span
+            className={
+              goalScorer === 'player' ? 'text-amber-300' : 'text-emerald-300'
+            }
+          >
+            {hudScore.player}
+          </span>
+          <span className="text-slate-600">:</span>
+          <span
+            className={
+              goalScorer === 'rival' ? 'text-amber-300' : 'text-slate-100'
+            }
+          >
+            {hudScore.rival}
+          </span>
+        </div>
+        <span className="text-[9px] sm:text-[10.5px] font-extrabold leading-none text-rose-300 whitespace-nowrap">
+          라이벌
+        </span>
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-rose-400"
+        />
+      </div>
+
+      {/* Crisp native-DPI Scrolling LED Ad-Board aligned over pitch-top bezel */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[23.6%] left-[7.8%] right-[7.8%] z-[4] flex h-[5.4%] items-center overflow-hidden"
+      >
+        <div
+          className={`minigame-led-track font-mono text-[6.5px] sm:text-[8px] font-bold leading-none tracking-[0.09em] whitespace-nowrap ${
+            goalScorer
+              ? 'minigame-led-track--goal text-amber-300'
+              : 'text-sky-300/90'
+          }`}
+        >
+          <span className="pr-4">{ledSegment}</span>
+          <span className="pr-4">{ledSegment}</span>
+        </div>
+      </div>
+
+      {/* Crisp native-DPI GOAL! Celebration Plaque */}
+      {goalScorer && (
+        <div
+          role="status"
+          className={`minigame-goal-pop pointer-events-none absolute top-[57%] left-1/2 z-[6] min-w-[146px] sm:min-w-[196px] rounded-[4px] border-2 bg-[#08101f]/95 px-4 py-2 sm:px-6 sm:py-2.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.75)] ${
+            goalScorer === 'player'
+              ? 'border-amber-400'
+              : 'border-rose-500'
+          }`}
+        >
+          {/* Corner pixel studs */}
+          <span
+            aria-hidden="true"
+            className="absolute top-1 left-1 h-1 w-1 bg-amber-200"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute top-1 right-1 h-1 w-1 bg-amber-200"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1 left-1 h-1 w-1 bg-amber-200"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1 right-1 h-1 w-1 bg-amber-200"
+          />
+
+          <div
+            className={`font-display text-xl sm:text-3xl font-bold leading-none tracking-[0.14em] whitespace-nowrap ${
+              goalScorer === 'player' ? 'text-amber-300' : 'text-rose-300'
+            }`}
+          >
+            GOAL!
+          </div>
+          <div
+            className={`mt-1 text-[10px] sm:text-xs font-extrabold leading-none whitespace-nowrap ${
+              goalScorer === 'player' ? 'text-emerald-300' : 'text-rose-200'
+            }`}
+          >
+            {goalScorer === 'player'
+              ? `${shortManagerName} 득점!`
+              : '라이벌 득점!'}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

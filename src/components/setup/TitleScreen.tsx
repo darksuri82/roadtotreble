@@ -229,7 +229,7 @@ export function TitleScreen() {
 
             {/* High-density retro pixel "Road To Treble" 2-page centerpiece */}
             <div className="mx-auto mt-2.5 sm:mt-3.5 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-[#060b14] shadow-[inset_0_1px_0_rgba(243,223,177,0.16)]">
-              <div className="relative">
+              <div className="group relative">
                 {bannerPage === 1 ? (
                   <RoadToTrebleHeroSvg
                     managerAvatar={state.manager.avatar}
@@ -254,7 +254,7 @@ export function TitleScreen() {
                   />
                 )}
 
-                {/* Left / Right sleek dark page switch arrows */}
+                {/* Left / Right minimal frameless translucent arrows (zero box clutter on artwork) */}
                 <button
                   id="title-banner-prev-btn"
                   type="button"
@@ -264,9 +264,9 @@ export function TitleScreen() {
                   }}
                   aria-label="이전 배너 페이지"
                   title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
-                  className="absolute left-1 top-1/2 -translate-y-1/2 z-10 flex h-7 w-5 sm:h-8 sm:w-6 items-center justify-center rounded-md border border-line-strong bg-[#090d13]/85 text-slate-300 hover:border-emerald-400/50 hover:bg-[#111822] hover:text-white cursor-pointer touch-manipulation"
+                  className="absolute left-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-5 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
                 <button
                   id="title-banner-next-btn"
@@ -277,12 +277,12 @@ export function TitleScreen() {
                   }}
                   aria-label="다음 배너 페이지"
                   title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 z-10 flex h-7 w-5 sm:h-8 sm:w-6 items-center justify-center rounded-md border border-line-strong bg-[#090d13]/85 text-slate-300 hover:border-emerald-400/50 hover:bg-[#111822] hover:text-white cursor-pointer touch-manipulation"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-5 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
 
-                {/* Page 1 subtle pixel hint button */}
+                {/* Page 1 whisper-quiet ghost Easter Egg hint (no heavy box) */}
                 {bannerPage === 1 && (
                   <button
                     id="title-minigame-hint-btn"
@@ -291,18 +291,18 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 z-10 inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-[#090d13]/90 px-2 py-0.5 text-[9.5px] sm:text-[10.5px] font-bold text-emerald-300 hover:border-emerald-300 hover:bg-[#111822] hover:text-white cursor-pointer whitespace-nowrap touch-manipulation"
+                    className="absolute bottom-1 right-2 z-10 inline-flex items-center gap-1 px-1 py-0.5 text-[9.5px] sm:text-[10px] font-semibold text-emerald-200/40 transition-colors duration-150 group-hover:text-emerald-200/80 hover:!text-emerald-200 cursor-pointer whitespace-nowrap touch-manipulation [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
                     title="야간 도트 스타디움 1v1 미니 축구장 플레이"
                   >
-                    <span>⚽ 미니게임 →</span>
+                    <span>⚽ 미니게임 ›</span>
                   </button>
                 )}
 
-                {/* Banner page indicator dots (● ○) */}
+                {/* Minimal frameless page indicator dots */}
                 <div
                   role="tablist"
                   aria-label="배너 페이지"
-                  className="absolute bottom-1 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full border border-line bg-[#090d13]/85 px-2 py-0.5"
+                  className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5"
                 >
                   <button
                     type="button"
@@ -313,10 +313,10 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(1);
                     }}
-                    className={`h-1.5 w-1.5 rounded-full cursor-pointer ${
+                    className={`h-1 rounded-full transition-all duration-150 cursor-pointer ${
                       bannerPage === 1
-                        ? 'bg-emerald-400'
-                        : 'bg-slate-600 hover:bg-slate-400'
+                        ? 'w-2.5 bg-emerald-400/75'
+                        : 'w-1 bg-white/25 hover:bg-white/60'
                     }`}
                   />
                   <button
@@ -328,10 +328,10 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className={`h-1.5 w-1.5 rounded-full cursor-pointer ${
+                    className={`h-1 rounded-full transition-all duration-150 cursor-pointer ${
                       bannerPage === 2
-                        ? 'bg-emerald-400'
-                        : 'bg-slate-600 hover:bg-slate-400'
+                        ? 'w-2.5 bg-emerald-400/75'
+                        : 'w-1 bg-white/25 hover:bg-white/60'
                     }`}
                   />
                 </div>
@@ -354,19 +354,42 @@ export function TitleScreen() {
                   ))}
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-2 border-t border-line bg-canvas px-2.5 py-1.5 sm:px-3 sm:py-2 text-[10px] sm:text-[11px]">
-                  <span className="hidden sm:inline text-slate-400 font-semibold whitespace-nowrap truncate">
-                    이동: 방향키/WASD · 킥: Space
-                  </span>
-                  <span className="sm:hidden text-slate-400 font-semibold whitespace-nowrap truncate">
-                    터치 패드 조작
-                  </span>
+                <div className="flex items-stretch divide-x divide-line border-t border-line bg-canvas text-[9.5px] font-bold sm:text-[11px]">
+                  {/* Controls HUD cell (matches Page 1 hairline broadcast strip) */}
+                  <div className="flex flex-1 items-center justify-center gap-1.5 sm:gap-2 min-w-0 px-2 py-1.5 sm:py-2">
+                    <span className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap">
+                      <kbd className="rounded-[3px] border border-line-strong bg-raised px-1 py-px font-mono text-[9px] font-bold text-slate-200 leading-tight">
+                        WASD/↑↓←→
+                      </kbd>
+                      <span className="text-sky-300">이동</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden sm:inline text-slate-700"
+                    >
+                      ·
+                    </span>
+                    <span className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap">
+                      <kbd className="rounded-[3px] border border-emerald-400/35 bg-emerald-500/10 px-1 py-px font-mono text-[9px] font-bold text-emerald-300 leading-tight">
+                        SPACE
+                      </kbd>
+                      <span className="text-emerald-300">킥</span>
+                    </span>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums whitespace-nowrap text-slate-200">
-                      <span className="text-slate-400 font-sans font-semibold">
-                        누적 골:
+                    <span className="sm:hidden inline-flex items-center gap-1 whitespace-nowrap truncate">
+                      <span className="font-mono text-[8.5px] font-semibold text-slate-500">
+                        PAD
                       </span>
+                      <span className="text-sky-300">터치 조작</span>
+                    </span>
+                  </div>
+
+                  {/* Cumulative Goals HUD cell */}
+                  <div className="flex shrink-0 items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 whitespace-nowrap">
+                    <span className="font-mono text-[8.5px] sm:text-[9px] font-semibold text-slate-500">
+                      누적
+                    </span>
+                    <span className="font-mono font-extrabold tabular-nums">
                       <span
                         className={
                           totalMinigameGoals >= MINIGAME_100_GOALS_TARGET
@@ -376,30 +399,35 @@ export function TitleScreen() {
                       >
                         {totalMinigameGoals}
                       </span>
-                      {totalMinigameGoals >= MINIGAME_100_GOALS_TARGET && (
-                        <span
-                          className="text-amber-300 text-[9.5px]"
-                          title="터치라인의 전설 달성!"
-                        >
-                          ★
-                        </span>
-                      )}
+                      <span className="text-[9px] font-semibold text-slate-600">
+                        /{MINIGAME_100_GOALS_TARGET}
+                      </span>
                     </span>
-
-                    <button
-                      id="title-minigame-reset-btn"
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        handleResetMinigameScore();
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md border border-line-strong bg-raised px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:border-slate-500 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap touch-manipulation"
-                      title="전광판 점수를 0:0으로 초기화 (누적 골 기록 유지)"
-                    >
-                      <RotateCcw className="h-2.5 w-2.5 shrink-0" />
-                      점수 리셋
-                    </button>
+                    {totalMinigameGoals >= MINIGAME_100_GOALS_TARGET && (
+                      <span
+                        className="text-amber-300 text-[9.5px] leading-none"
+                        title="터치라인의 전설 달성!"
+                      >
+                        ★
+                      </span>
+                    )}
                   </div>
+
+                  {/* Flat hairline Reset HUD action cell */}
+                  <button
+                    id="title-minigame-reset-btn"
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      handleResetMinigameScore();
+                    }}
+                    className="group/reset flex shrink-0 items-center justify-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-slate-400 hover:bg-hover hover:text-white cursor-pointer whitespace-nowrap touch-manipulation"
+                    title="전광판 점수를 0:0으로 초기화 (누적 골 기록 유지)"
+                  >
+                    <RotateCcw className="h-3 w-3 shrink-0 text-slate-500 group-hover/reset:text-amber-300" />
+                    <span className="hidden sm:inline">점수 리셋</span>
+                    <span className="sm:hidden">리셋</span>
+                  </button>
                 </div>
               )}
             </div>

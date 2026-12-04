@@ -1044,3 +1044,53 @@ textarea {
 .market-signed-pop {
   animation: rttMarketSignedPop 200ms var(--ease-out-quint) both;
 }
+
+/* Title Banner 1v1 Minigame crisp stadium LED marquee & GOAL plaque */
+@keyframes rttMinigameLedScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes rttMinigameGoalPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.minigame-led-track {
+  display: inline-flex;
+  width: max-content;
+  animation: rttMinigameLedScroll 14s linear infinite;
+  will-change: transform;
+}
+
+.minigame-led-track--goal {
+  animation-duration: 5.5s;
+}
+
+.minigame-goal-pop {
+  animation: rttMinigameGoalPop 220ms var(--ease-out-quint) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minigame-led-track {
+    animation: none;
+  }
+  .minigame-goal-pop {
+    animation: none;
+  }
+}
+

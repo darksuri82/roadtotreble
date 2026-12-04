@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.7.0 ~ v12.10.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.8.0 ~ v12.10.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12100' | 'v1291' | 'v1290' | 'v1280' | 'v1270';
+type WhatsNewTabId = 'v12101' | 'v12100' | 'v1291' | 'v1290' | 'v1280';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
   { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
   { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
   { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
   { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
-  { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12100');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12101');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,49 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12101' && (
+            <UpdateSheet
+              version="v12.10.1"
+              isLatest
+              headline="타이틀 배너 오버레이 최소화 · 미니게임 게임 HUD 스트립 통일 · 경기장 한글/GOAL! 초선명 개선"
+              sections={[
+                {
+                  title: '배너 전환 UI 무테·반투명 미니멀화',
+                  body: (
+                    <>
+                      <p>
+                        • 배너 좌/우 화살표(<strong className="text-slate-100">&lt; / &gt;</strong>), 하단 페이지 점, <strong className="text-emerald-300">⚽ 미니게임 ›</strong> 힌트에서 검은 테두리 박스를 제거해 기존 도트 배너 일러스트를 가리지 않도록 다듬었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2페이지 하단 조작·누적 골·리셋 게임 HUD 통일',
+                  body: (
+                    <>
+                      <p>
+                        • 1페이지 스테이지 바와 같은 <strong className="text-slate-100">헤어라인 분할 게임 HUD</strong>로 키캡(<strong className="text-sky-300">WASD/↑↓←→</strong> · <strong className="text-emerald-300">SPACE</strong>), <strong className="text-emerald-300">누적 n/100</strong>, 플랫 리셋 셀을 자연스럽게 통합했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기장 내 전광판 · LED 광고판 · GOAL! 배너 초선명화',
+                  body: (
+                    <>
+                      <p>
+                        • 저해상도 캔버스 업스케일링으로 흐리던 감독 이름·<strong className="text-rose-300">라이벌</strong>·LED 티커·<strong className="text-amber-300">GOAL!</strong> 득점 배너를 고해상도 네이티브 레이어로 분리해 또렷하게 개선했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12100' && (
             <UpdateSheet
               version="v12.10.0"
-              isLatest
               headline="메인 배너 2페이지 확장: 야간 도트 스타디움 1v1 미니 축구장 & 누적 100골 이스터에그 도전과제"
               sections={[
                 {
@@ -436,67 +475,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 탐색 필터 바에 <strong className="text-slate-100">[NFS 제외]</strong> 원클릭 토글을 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1270' && (
-            <UpdateSheet
-              version="v12.7.0"
-              headline="성골 유스 실전 기용 완성 — 플래티넘 백금선 '성골 유대' · 초기 OVR 75~80 & 스쿼드 국적 연동 · ? 유스 가이드"
-              sections={[
-                {
-                  title: '신규 시너지 "성골 유대 (플래티넘 백금선)"',
-                  body: (
-                    <>
-                      <p>
-                        • 성골 유스가 ① <strong className="text-slate-100">아카데미 동기</strong> ② <strong className="text-amber-200">감독 철학(★) 동조</strong> ③ <strong className="text-sky-300">베테랑 멘토(29세+ &amp; OVR 86+)</strong> 중 1개 이상을 만족하는 옆 동료와 만나면 구단 시너지급 <strong className="text-white">백금색 실선</strong>이 연결됩니다.
-                      </p>
-                      <p>
-                        • 초록 구단선과 중복 없이 단독 적용되며, 국적·스타일·엘리트 시너지와 정상 중첩됩니다(진행 중인 세이브 즉시 적용).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '유스 초기 OVR 75~80 현실화 & 스쿼드 국적 연동',
-                  body: (
-                    <>
-                      <p>
-                        • 매 기수 3명이 일반 2명 <strong className="text-slate-100">OVR 75~78</strong>(잠재 85~90) + 핵심 원석 1명 <strong className="text-emerald-300">OVR 78~80</strong>(잠재 88~92)으로 합류해 초반 로테이션 투입이 한결 수월해집니다.
-                      </p>
-                      <p>
-                        • 개막·오프시즌 생성 시 현재 우리 스쿼드의 다수 국적을 우선 반영해 <strong className="text-sky-300">3명 중 1~2명</strong>이 보유 국적으로 생성됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '아카데미 `? 유스 가이드` 신설 (빠른 각성 안내 포함)',
-                  body: (
-                    <>
-                      <p>
-                        • 아카데미 탭 상단에 <strong className="text-slate-100">[스카우트 보드] ↔ [? 유스 가이드]</strong> 전환 탭을 신설했습니다.
-                      </p>
-                      <p>
-                        • 무료 콜업 · 4대 특전 · 백금선 발동 조건 · 실전 확정 성장(`4.0 EXP → OVR +1`) &amp; <strong className="text-violet-300">훈련장 +30% 빠른 포텐 각성</strong> 조건을 4개 카드로 한눈에 확인할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '피치·이적시장 프리뷰·개막 브리핑 전수 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 본편 <strong className="text-emerald-300">PitchBoard</strong>와 이적시장·FA 피치 프리뷰의 SVG 백금선·범례(<strong className="text-slate-100">● 성골</strong>)·툴팁을 완벽히 통일했습니다.
-                      </p>
-                      <p>
-                        • 개막 브리핑 탭 2와 아카데미 배너 특전 바에도 성골 유대 및 빠른 각성 안내를 일관 반영했습니다.
                       </p>
                     </>
                   ),
