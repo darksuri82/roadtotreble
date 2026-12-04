@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.9.0 ~ v12.10.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.9.1 ~ v12.10.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12102' | 'v12101' | 'v12100' | 'v1291' | 'v1290';
+type WhatsNewTabId = 'v12103' | 'v12102' | 'v12101' | 'v12100' | 'v1291';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
   { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
   { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
   { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
   { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
-  { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12102');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12103');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,42 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12103' && (
+            <UpdateSheet
+              version="v12.10.3"
+              isLatest
+              headline="타이틀 배너 좌우 스와이프 전환 지원 · 미니 축구장 명예의 전당(HOF) 전설 감독 랜덤 출전"
+              sections={[
+                {
+                  title: '배너 좌우 스와이프 전환',
+                  body: (
+                    <>
+                      <p>
+                        • 메인 배너를 손가락이나 마우스로 <strong className="text-emerald-300">좌우 스와이프</strong>해 1페이지와 2페이지 미니 축구장을 자연스럽게 넘길 수 있습니다(세로 스크롤 · 하단 썸스틱 간섭 차단).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '명예의 전당(HOF) 감독 랜덤 매치업',
+                  body: (
+                    <>
+                      <p>
+                        • 고정 라이벌 대신 <strong className="text-amber-300">알렉스 퍼거슨 · 펩 과르디올라 · 조제 무리뉴 · 위르겐 클롭 · 지네딘 지단</strong> 등 명예의 전당 감독들이 실제 도트 외형과 구단 컬러로 랜덤 출전합니다.
+                      </p>
+                      <p>
+                        • 2페이지 진입 및 <strong className="text-slate-100">[점수 리셋]</strong>마다 새로운 명전 감독으로 자동 교체됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12102' && (
             <UpdateSheet
               version="v12.10.2"
-              isLatest
               headline="모바일 미니 축구장 일체형 휴대용 아케이드 컨트롤러 덱 리디자인"
               sections={[
                 {
@@ -388,61 +420,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 시스템 가이드북 · 훈련장 가이드 · 입문 튜토리얼도 최신 각성 3박자 규칙에 맞춰 동기화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1290' && (
-            <UpdateSheet
-              version="v12.9.0"
-              headline="단일 시즌 & 3시즌 왕조 역대 랭킹 TOP 30 신설 — 기존 일일·주간 랭킹 100% 유지 + 기존 기록 무손실 이관"
-              sections={[
-                {
-                  title: '단일 시즌 역대 TOP 30 신설 (영구 누적)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">글로벌 랭킹</strong> 탭에 주간 초기화와 무관하게 영구 보존되는 <strong className="text-slate-100">역대 TOP 30</strong> 탭을 추가했습니다.
-                      </p>
-                      <p>
-                        • 기존 <strong className="text-sky-300">주간 TOP 10 · 오늘 TOP 20 · 지난 날짜 TOP 3</strong>는 그대로 유지되며, 역대 랭킹 팀도 스쿼드 열람 및 1대1 드림 매치 도전이 가능합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '3시즌 왕조 역대 TOP 30 신설',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">👑 왕조 랭킹</strong>에 기존 <strong className="text-sky-300">주간 왕조 TOP 30</strong>과 나란히 <strong className="text-amber-200">역대 왕조 TOP 30</strong> 탭을 신설했습니다.
-                      </p>
-                      <p>
-                        • 3시즌 왕조 완주·수동 제출 시 주간 왕조 랭킹과 역대 왕조 랭킹에 동시 반영되며 두 순위를 함께 안내합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '기존 기록 무손실 이관 & 영구 격리 보존',
-                  body: (
-                    <>
-                      <p>
-                        • 전용 영구 테이블에 현재 등록된 단일·왕조 기록을 손실 없이 이관하며, 매주 월요일 00:00(KST) 주간 리셋 시에도 역대 기록은 절대 초기화되지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드림 매치 배지 & 가이드북 동기화',
-                  body: (
-                    <>
-                      <p>
-                        • 역대 단일/왕조 랭킹 팀으로 1대1 드림 매치 도전 시 <strong className="text-amber-200">역대 TOP 30 · 역대 왕조 TOP 30</strong> 전용 배지를 표시하고 가이드·튜토리얼을 현행화했습니다.
                       </p>
                     </>
                   ),

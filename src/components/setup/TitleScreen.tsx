@@ -8,13 +8,19 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { MINIGAME_100_GOALS_TARGET } from '../../data/achievements';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
+import {
+  buildHofOpponentPool,
+  type MinigameOpponentProfile,
+  pickRandomHofOpponent,
+} from '../../engine/titleMinigameOpponents';
 import { loadMinigameTotalGoals } from '../../engine/titleMinigameStorage';
+import { evaluateHorizontalSwipe } from '../../hooks/useTabSwipeAndKeys';
 import {
   GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
@@ -90,12 +96,28 @@ export function TitleScreen() {
     y: 0,
   });
 
+  const hofOpponentPool = useMemo(
+    () =>
+      buildHofOpponentPool({
+        userHofEntries: legacyState.hallOfFame,
+        excludeManagerName: state.manager.name,
+      }),
+    [legacyState.hallOfFame, state.manager.name],
+  );
+  const [currentHofOpponent, setCurrentHofOpponent] =
+    useState<MinigameOpponentProfile>(() =>
+      pickRandomHofOpponent(hofOpponentPool, {
+        userPrimaryColor: state.userClub.primaryColor,
+      }),
+    );
+
   const touchInputRef = useRef<MinigameTouchInputState>({
     moveX: 0,
     moveY: 0,
     kickQueued: false,
   });
   const dpadPointerIdRef = useRef<number | null>(null);
+  const bannerSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const achProgress = getAchievementProgress(legacyState);
   const seasonCount = legacyState.hallOfFame.length;
@@ -110,15 +132,42 @@ export function TitleScreen() {
     showWhatsNew ||
     legacyModalOpen;
 
-  const handleToggleBannerPage = useCallback((nextPage: 1 | 2) => {
-    setBannerPage(nextPage);
-    if (nextPage === 1) {
-      touchInputRef.current.moveX = 0;
-      touchInputRef.current.moveY = 0;
-      touchInputRef.current.kickQueued = false;
-      setPadThumb({ x: 0, y: 0 });
-    }
-  }, []);
+  const rollNextHofOpponent = useCallback(() => {
+    setCurrentHofOpponent((prev) =>
+      pickRandomHofOpponent(hofOpponentPool, {
+        excludeId: prev.id,
+        userPrimaryColor: state.userClub.primaryColor,
+      }),
+    );
+  }, [hofOpponentPool, state.userClub.primaryColor]);
+
+  const handleToggleBannerPage = useCallback(
+    (nextPage: 1 | 2) => {
+      setBannerPage((prev) => {
+        if (prev === 1 && nextPage === 2) {
+          rollNextHofOpponent();
+        }
+        return nextPage;
+      });
+      if (nextPage === 1) {
+        touchInputRef.current.moveX = 0;
+        touchInputRef.current.moveY = 0;
+        touchInputRef.current.kickQueued = false;
+        setPadThumb({ x: 0, y: 0 });
+      }
+    },
+    [rollNextHofOpponent],
+  );
+
+  const handleBannerSwipeComplete = useCallback(
+    (dx: number, dy: number) => {
+      const dir = evaluateHorizontalSwipe(dx, dy);
+      if (dir) {
+        handleToggleBannerPage(bannerPage === 1 ? 2 : 1);
+      }
+    },
+    [bannerPage, handleToggleBannerPage],
+  );
 
   const handleScoreChange = useCallback(
     (player: number, rival: number) => {
@@ -134,8 +183,9 @@ export function TitleScreen() {
 
   const handleResetMinigameScore = useCallback(() => {
     setMinigameSessionScore({ player: 0, rival: 0 });
+    rollNextHofOpponent();
     setMinigameResetSignal((n) => n + 1);
-  }, []);
+  }, [rollNextHofOpponent]);
 
   const updateDpadFromPointer = useCallback(
     (clientX: number, clientY: number, rect: DOMRect) => {
@@ -229,7 +279,45 @@ export function TitleScreen() {
 
             {/* High-density retro pixel "Road To Treble" 2-page centerpiece */}
             <div className="mx-auto mt-2.5 sm:mt-3.5 max-w-xl overflow-hidden rounded-lg border border-line-strong bg-[#060b14] shadow-[inset_0_1px_0_rgba(243,223,177,0.16)]">
-              <div className="group relative">
+              <div
+                className="group relative touch-pan-y"
+                onTouchStart={(e) => {
+                  if (e.touches.length !== 1) {
+                    bannerSwipeStartRef.current = null;
+                    return;
+                  }
+                  const t = e.touches[0];
+                  bannerSwipeStartRef.current = { x: t.clientX, y: t.clientY };
+                }}
+                onTouchEnd={(e) => {
+                  const start = bannerSwipeStartRef.current;
+                  bannerSwipeStartRef.current = null;
+                  if (!start || e.touches.length > 0) return;
+                  const t = e.changedTouches[0];
+                  if (!t) return;
+                  handleBannerSwipeComplete(t.clientX - start.x, t.clientY - start.y);
+                }}
+                onTouchCancel={() => {
+                  bannerSwipeStartRef.current = null;
+                }}
+                onPointerDown={(e) => {
+                  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                  if (e.target instanceof HTMLElement && e.target.closest('button')) {
+                    return;
+                  }
+                  bannerSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+                }}
+                onPointerUp={(e) => {
+                  if (e.pointerType !== 'mouse') return;
+                  const start = bannerSwipeStartRef.current;
+                  bannerSwipeStartRef.current = null;
+                  if (!start) return;
+                  handleBannerSwipeComplete(e.clientX - start.x, e.clientY - start.y);
+                }}
+                onPointerCancel={() => {
+                  bannerSwipeStartRef.current = null;
+                }}
+              >
                 {bannerPage === 1 ? (
                   <RoadToTrebleHeroSvg
                     managerAvatar={state.manager.avatar}
@@ -244,6 +332,7 @@ export function TitleScreen() {
                     clubName={state.userClub.name}
                     clubPrimaryColor={state.userClub.primaryColor}
                     clubSecondaryColor={state.userClub.secondaryColor}
+                    opponent={currentHofOpponent}
                     paused={isAnyModalOpen}
                     resetSignal={minigameResetSignal}
                     initialPlayerScore={minigameSessionScore.player}

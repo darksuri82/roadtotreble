@@ -12,14 +12,37 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.10.2';
+export const CURRENT_APP_VERSION = 'v12.10.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.10.3',
+    codename: '타이틀 배너 좌우 스와이프 전환 지원 · 미니 축구장 상대를 명예의 전당(HOF) 전설 감독 랜덤 매치업으로 개편',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '메인 배너 1페이지(도트 일러스트)와 2페이지(1v1 미니 축구장)를 좌우 스와이프로 손쉽게 넘길 수 있게 했으며, 상대 캐릭터를 고정 라이벌 대신 명예의 전당에 등재된 전설 감독(퍼거슨·과르디올라·무리뉴·클롭·지단 등)과 유저 명전 감독이 실제 도트 외형·구단 컬러로 랜덤 등장하도록 개편했습니다.',
+    sections: [
+      {
+        category: '1. 배너 좌우 스와이프 전환 (`TitleScreen.tsx`)',
+        items: [
+          '**터치 & 마우스 수평 스와이프**: 배너 영역을 좌우로 스와이프해 1페이지 ↔ 2페이지를 직관적으로 전환할 수 있으며, 세로 스크롤 보호(`evaluateHorizontalSwipe`) 및 하단 모바일 썸스틱 영역 분리로 오작동을 차단했습니다.',
+        ],
+      },
+      {
+        category: '2. 명예의 전당(HOF) 감독 랜덤 출전 (`titleMinigameOpponents.ts`, `TitleMinigameCanvas.tsx`, `TitleScreen.tsx`)',
+        items: [
+          '**전설 명장 19인 + 유저 명전 감독 랜덤 풀**: 알렉스 퍼거슨, 펩 과르디올라, 조제 무리뉴, 위르겐 클롭, 지네딘 지단, 아르센 벵거, 카를로 안첼로티, 사비 알론소 등 명예의 전당 감독들이 실제 커스텀 도트 아바타와 구단 컬러로 랜덤 등장합니다.',
+          '**전광판 · LED · 득점 배너 실명 연동 & 리셋 로테이션**: 상단 전광판(`[내 감독] 0 : 0 [명전 감독]`), LED 매치업 티커, 득점 배너에 실제 명전 감독 이름이 표시되며, 2페이지 진입 및 `[점수 리셋]`마다 새로운 명전 감독으로 자동 교체됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.10.2',
     codename: '모바일 미니 축구장 일체형 휴대용 아케이드 컨트롤러 덱 리디자인(입체 썸스틱 · 원형 KICK 버튼 · GOAL TRACK 게이지)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '모바일 2페이지 미니 축구장의 분리된 터치 패드 박스를 배너 카드 하단에 일체형으로 통합하고, 입체 다크 스틸 썸스틱·중앙 100골 GOAL TRACK 게이지 & 스피커 그릴·대칭형 원형 아케이드 KICK 버튼으로 휴대용 콘솔 감성에 맞게 리디자인했습니다.',
     sections: [

@@ -29,6 +29,10 @@ import {
   stepMinigameWorld,
 } from '../engine/titleMinigameEngine';
 import {
+  buildHofOpponentPool,
+  pickRandomHofOpponent,
+} from '../engine/titleMinigameOpponents';
+import {
   loadMinigameTotalGoals,
   recordMinigameGoalAndCheckAchievement,
   saveMinigameTotalGoals,
@@ -238,13 +242,29 @@ describe('Title Banner 1v1 Minigame & 100-Goal Easter Egg Achievement', () => {
     expect(world.ball.x).toBeCloseTo(PITCH_CENTER_X, 0);
     expect(world.ball.y).toBeCloseTo(PITCH_CENTER_Y, 0);
 
-    // Rival visual profile contrasts against reddish user clubs
+    // Rival fallback profile contrasts against reddish user clubs
     const rivalVsGreen = pickRivalProfile('#10b981');
     const rivalVsRed = pickRivalProfile('#ef4444');
     expect(rivalVsGreen.primaryColor).not.toBe(rivalVsRed.primaryColor);
+
+    // Hall of Fame opponent pool contains deduplicated legendary managers & avoids immediate repeats
+    const hofPool = buildHofOpponentPool();
+    expect(hofPool.length).toBeGreaterThanOrEqual(15);
+    const names = new Set(hofPool.map((m) => m.name));
+    expect(names.has('알렉스 퍼거슨')).toBe(true);
+    expect(names.has('펩 과르디올라')).toBe(true);
+    expect(names.has('조제 무리뉴')).toBe(true);
+    expect(names.has('위르겐 클롭')).toBe(true);
+
+    const first = pickRandomHofOpponent(hofPool, { rng: () => 0 });
+    const second = pickRandomHofOpponent(hofPool, {
+      excludeId: first.id,
+      rng: () => 0,
+    });
+    expect(second.id).not.toBe(first.id);
   });
 
-  it('4) enforces performance cleanup, live customizer sync, zero backdrop-blur/zoom, zero meta words, and synced release docs', () => {
+  it('4) enforces performance cleanup, live customizer sync, swipe navigation, HOF opponent wiring, zero backdrop-blur/zoom, zero meta words, and synced release docs', () => {
     // Canvas component standards & lifecycle cleanup
     expect(titleMinigameCanvasSrc).toContain('cancelAnimationFrame');
     expect(titleMinigameCanvasSrc).toContain('removeEventListener');
@@ -255,12 +275,16 @@ describe('Title Banner 1v1 Minigame & 100-Goal Easter Egg Achievement', () => {
     expect(titleMinigameCanvasSrc).not.toMatch(/\bzoom\s*:/);
     // Zero user-facing meta terms (AI / 봇 / 컴퓨터)
     expect(titleMinigameCanvasSrc).not.toMatch(/['"`][^'"`]*(\bAI\b|봇|컴퓨터)[^'"`]*['"`]/);
-    expect(titleMinigameCanvasSrc).toContain('라이벌');
+    expect(titleMinigameCanvasSrc).toContain('resolvedOpponent.name');
 
-    // TitleScreen 2-page integration & modal pause guard
+    // TitleScreen 2-page integration, swipe navigation, HOF random opponent & modal pause guard
     expect(titleScreenSrc).toContain('TitleMinigameCanvas');
     expect(titleScreenSrc).toContain('paused={isAnyModalOpen}');
     expect(titleScreenSrc).toContain('managerAvatar={state.manager.avatar}');
+    expect(titleScreenSrc).toContain('opponent={currentHofOpponent}');
+    expect(titleScreenSrc).toContain('evaluateHorizontalSwipe');
+    expect(titleScreenSrc).toContain('onTouchStart');
+    expect(titleScreenSrc).toContain('onTouchEnd');
     expect(titleScreenSrc).toContain('title-minigame-reset-btn');
     expect(titleScreenSrc).not.toContain('backdrop-blur');
     expect(titleScreenSrc).not.toMatch(/\bzoom\s*:/);

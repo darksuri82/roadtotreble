@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ManagerAvatarConfig } from '../../types/game';
 import {
+  getHexColorLuminance,
   getManagerAvatarRects,
   type PixelManagerAvatarRects,
 } from '../common/PixelManagerAvatar';
@@ -25,6 +26,7 @@ import {
   resetMinigameScore,
   stepMinigameWorld,
 } from '../../engine/titleMinigameEngine';
+import type { MinigameOpponentProfile } from '../../engine/titleMinigameOpponents';
 
 export interface MinigameTouchInputState {
   moveX: number;
@@ -38,6 +40,7 @@ interface TitleMinigameCanvasProps {
   clubName: string;
   clubPrimaryColor: string;
   clubSecondaryColor: string;
+  opponent?: MinigameOpponentProfile;
   paused: boolean;
   resetSignal: number;
   initialPlayerScore?: number;
@@ -840,6 +843,7 @@ export function TitleMinigameCanvas({
   clubName,
   clubPrimaryColor,
   clubSecondaryColor,
+  opponent,
   paused,
   resetSignal,
   initialPlayerScore = 0,
@@ -875,10 +879,25 @@ export function TitleMinigameCanvas({
     onPlayerGoal,
   };
 
-  const rivalProfile = useMemo(
-    () => pickRivalProfile(clubPrimaryColor),
-    [clubPrimaryColor],
-  );
+  const resolvedOpponent = useMemo(() => {
+    if (opponent) return opponent;
+    const fallback = pickRivalProfile(clubPrimaryColor);
+    return {
+      id: 'hof-default',
+      name: '명전 감독',
+      clubName: '명예의 전당',
+      avatar: fallback.avatar,
+      primaryColor: fallback.primaryColor,
+      secondaryColor: fallback.secondaryColor,
+    };
+  }, [opponent, clubPrimaryColor]);
+
+  // High-contrast floor ring color for the Hall of Fame opponent on emerald night turf
+  const opponentRingColor = useMemo(() => {
+    const lum = getHexColorLuminance(resolvedOpponent.primaryColor);
+    if (lum < 58) return '#fbbf24';
+    return resolvedOpponent.primaryColor;
+  }, [resolvedOpponent.primaryColor]);
 
   // Live reactive pixel manager sprite cache (updates immediately on customizer changes!)
   const playerSprites = useMemo(
@@ -894,11 +913,11 @@ export function TitleMinigameCanvas({
   const rivalSprites = useMemo(
     () =>
       buildSpritePack({
-        avatar: rivalProfile.avatar,
-        clubPrimaryColor: rivalProfile.primaryColor,
-        clubSecondaryColor: rivalProfile.secondaryColor,
+        avatar: resolvedOpponent.avatar,
+        clubPrimaryColor: resolvedOpponent.primaryColor,
+        clubSecondaryColor: resolvedOpponent.secondaryColor,
       }),
-    [rivalProfile],
+    [resolvedOpponent],
   );
 
   const staticLayer = useMemo(() => buildStaticStadiumLayer(), []);
@@ -907,9 +926,9 @@ export function TitleMinigameCanvas({
       buildSpectators(
         clubPrimaryColor,
         clubSecondaryColor,
-        rivalProfile.primaryColor,
+        resolvedOpponent.primaryColor,
       ),
-    [clubPrimaryColor, clubSecondaryColor, rivalProfile.primaryColor],
+    [clubPrimaryColor, clubSecondaryColor, resolvedOpponent.primaryColor],
   );
 
   const spritesRef = useRef({
@@ -917,14 +936,14 @@ export function TitleMinigameCanvas({
     rivalSprites,
     staticLayer,
     spectators,
-    rivalPrimary: rivalProfile.primaryColor,
+    opponentRingColor,
   });
   spritesRef.current = {
     playerSprites,
     rivalSprites,
     staticLayer,
     spectators,
-    rivalPrimary: rivalProfile.primaryColor,
+    opponentRingColor,
   };
 
   const renderFrame = useRef<() => void>(() => {});
@@ -939,7 +958,7 @@ export function TitleMinigameCanvas({
       rivalSprites: rSpr,
       staticLayer: bg,
       spectators: crowd,
-      rivalPrimary,
+      opponentRingColor: oppRing,
     } = spritesRef.current;
     const { clubPrimaryColor: cPrimary } = metaRef.current;
     const isGoal = world.goalCelebration !== null;
@@ -975,7 +994,7 @@ export function TitleMinigameCanvas({
     drawGoalNetAndPosts(ctx, 'left', world.netRippleLeft, 'back');
     drawGoalNetAndPosts(ctx, 'right', world.netRippleRight, 'back');
 
-    // 6) Y-sorted 2.5D entities (Player, Rival, Ball)
+    // 6) Y-sorted 2.5D entities (Player, HOF Opponent, Ball)
     const drawOrder: Array<{ y: number; draw: () => void }> = [
       {
         y: world.player.y,
@@ -985,7 +1004,7 @@ export function TitleMinigameCanvas({
       {
         y: world.rival.y,
         draw: () =>
-          drawCharacter(ctx, world.rival, rSpr, rivalPrimary, world, 'rival'),
+          drawCharacter(ctx, world.rival, rSpr, oppRing, world, 'rival'),
       },
       {
         y: world.ball.y + 1,
@@ -1155,14 +1174,19 @@ export function TitleMinigameCanvas({
       ? `${managerName.trim().slice(0, 7)}…`
       : managerName.trim() || '감독';
 
+  const shortOpponentName =
+    resolvedOpponent.name.trim().length > 8
+      ? `${resolvedOpponent.name.trim().slice(0, 8)}…`
+      : resolvedOpponent.name.trim() || '명전 감독';
+
   const cleanClubLabel = (clubName || 'ROAD TO TREBLE')
     .trim()
     .toUpperCase()
-    .slice(0, 18);
+    .slice(0, 16);
 
   const ledSegment = goalScorer
     ? '★  GOAL!   GOAL!   GOAL!   ★   GOAL!   GOAL!   GOAL!   '
-    : `★ ROAD TO TREBLE ★   ${cleanClubLabel}   ★ MATCHDAY NIGHT ★   1V1 STADIUM   `;
+    : `★ ROAD TO TREBLE ★   ${cleanClubLabel}  VS  ${resolvedOpponent.name}   ★ HALL OF FAME MATCHDAY ★   `;
 
   return (
     <div className="relative w-full aspect-[280/108] overflow-hidden select-none bg-[#060b14]">
@@ -1186,7 +1210,7 @@ export function TitleMinigameCanvas({
           aria-hidden="true"
           className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-emerald-400"
         />
-        <span className="max-w-[56px] sm:max-w-[82px] truncate text-[9px] sm:text-[10.5px] font-extrabold leading-none text-slate-100 whitespace-nowrap">
+        <span className="max-w-[54px] sm:max-w-[82px] truncate text-[9px] sm:text-[10.5px] font-extrabold leading-none text-slate-100 whitespace-nowrap">
           {shortManagerName}
         </span>
         <div className="flex items-center gap-1 rounded-[2px] border border-line bg-[#030710] px-1.5 py-[1px] font-mono text-[10px] sm:text-[11.5px] font-extrabold leading-none tabular-nums">
@@ -1206,12 +1230,13 @@ export function TitleMinigameCanvas({
             {hudScore.rival}
           </span>
         </div>
-        <span className="text-[9px] sm:text-[10.5px] font-extrabold leading-none text-rose-300 whitespace-nowrap">
-          라이벌
+        <span className="max-w-[64px] sm:max-w-[96px] truncate text-[9px] sm:text-[10.5px] font-extrabold leading-none text-amber-200 whitespace-nowrap">
+          {shortOpponentName}
         </span>
         <span
           aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-rose-400"
+          className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
+          style={{ backgroundColor: opponentRingColor }}
         />
       </div>
 
@@ -1269,12 +1294,12 @@ export function TitleMinigameCanvas({
           </div>
           <div
             className={`mt-1 text-[10px] sm:text-xs font-extrabold leading-none whitespace-nowrap ${
-              goalScorer === 'player' ? 'text-emerald-300' : 'text-rose-200'
+              goalScorer === 'player' ? 'text-emerald-300' : 'text-amber-200'
             }`}
           >
             {goalScorer === 'player'
               ? `${shortManagerName} 득점!`
-              : '라이벌 득점!'}
+              : `${shortOpponentName} 득점!`}
           </div>
         </div>
       )}
