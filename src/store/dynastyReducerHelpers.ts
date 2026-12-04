@@ -89,8 +89,13 @@ import {
 } from '../engine/alwaysFaMarketEngine';
 import {
   buildYouthAcademyCandidatesFromPool,
+  collectGlobalBlockedYouthNames,
   evaluateOffseasonAcademyGrowthAndRefill,
   executeAcademyYouthCallUp,
+  mergeUsedYouthNames,
+  normalizeAcademyGrowthEvent,
+  normalizeHomegrownYouthPlayer,
+  resetYouthPlayerForNewSeason,
 } from '../engine/youthAcademyEngine';
 import { generateDoubleRoundRobin } from '../engine/scheduleEngine';
 import {
@@ -834,20 +839,52 @@ export function handleEnterDynastyOffseason(
     ...evolution.nextRetiredIds,
     ...(season.freeAgentPool ?? []).map((p) => p.id),
   ]);
-  const academySettlement = evaluateOffseasonAcademyGrowthAndRefill({
+  const prevUsedYouthNames = mergeUsedYouthNames(
+    state.usedYouthNames,
+    [
+      ...(season.usedYouthNames ?? []),
+      ...(baseDynasty.usedYouthNames ?? []),
+      ...(season.academyYouth ?? []).map((p) => p.name),
+      ...postSquad.filter((p): p is Player => Boolean(p && (p.isHomegrownYouth || p.isYouthAcademy))).map((p) => p.name),
+    ],
+  );
+  const academyBlockedNames = collectGlobalBlockedYouthNames({
+    usedYouthNames: prevUsedYouthNames,
+    starters: evolution.nextUserStarters,
+    bench: evolution.nextUserBench,
     academyYouth: season.academyYouth ?? baseDynasty.academyYouth ?? [],
+    freeAgentPool: season.freeAgentPool ?? [],
+    aiRosters: evolution.nextUserAiRosters,
+    otherLeagues: evolution.nextOtherLeagues,
+    storyMode: state.storyMode,
+  });
+  const academySettlement = evaluateOffseasonAcademyGrowthAndRefill({
+    academyYouth: (season.academyYouth ?? baseDynasty.academyYouth ?? []).map((p) =>
+      normalizeHomegrownYouthPlayer(p, {
+        userClubName: state.userClub.name,
+        leagueId: season.leagueId,
+      }),
+    ),
     leagueId: season.leagueId,
     userClubName: state.userClub.name,
     targetSeasonNumber,
     managerTraitId: state.manager.traitId,
     excludeIds: academyExcludeIds,
+    existingNames: academyBlockedNames,
+    usedYouthNames: prevUsedYouthNames,
     rng,
   });
   const nextAcademyYouth = academySettlement.nextAcademyYouth;
+  const nextUsedYouthNames = mergeUsedYouthNames(
+    prevUsedYouthNames,
+    academySettlement.newRecruits.map((p) => p.name),
+  );
   const nextAcademyGrowthEvents = [
     ...academySettlement.events,
-    ...(season.academyGrowthEvents ?? baseDynasty.academyGrowthEvents ?? []),
-  ].slice(0, 24);
+    ...(season.academyGrowthEvents ?? baseDynasty.academyGrowthEvents ?? []).map(
+      normalizeAcademyGrowthEvent,
+    ),
+  ].slice(0, 32);
   const youthCandidates = buildYouthAcademyCandidatesFromPool({
     academyYouth: nextAcademyYouth,
     squad: postSquad,
@@ -982,6 +1019,7 @@ export function handleEnterDynastyOffseason(
   const nextOffseasonState = normalizeAllBig5ClubsTo16({
     ...state,
     phase: 'offseason',
+    usedYouthNames: nextUsedYouthNames,
     starters: evolution.nextUserStarters,
     bench: evolution.nextUserBench,
     season: {
@@ -991,6 +1029,7 @@ export function handleEnterDynastyOffseason(
       otherLeagues: evolution.nextOtherLeagues,
       academyYouth: nextAcademyYouth,
       academyGrowthEvents: nextAcademyGrowthEvents,
+      usedYouthNames: nextUsedYouthNames,
       budgetState: nextBudget,
       playerConditions: {},
       acquiredInCurrentWindowIds: [],
@@ -1010,6 +1049,7 @@ export function handleEnterDynastyOffseason(
       ].slice(0, 10),
       academyYouth: nextAcademyYouth,
       academyGrowthEvents: nextAcademyGrowthEvents,
+      usedYouthNames: nextUsedYouthNames,
       offseason: wizard,
     },
   });
@@ -2824,7 +2864,7 @@ export function handleOffseasonSignFreeAgent(
       },
     };
   }
-  return {
+  const updatedOff = {
     ...res.state,
     dynasty: {
       ...res.state.dynasty!,
@@ -2845,6 +2885,18 @@ export function handleOffseasonSignFreeAgent(
       },
     },
   };
+  const syncedFa = syncOrRotateAlwaysFaMarket(updatedOff, { sanitizeOnly: true });
+  return syncedFa.dynasty && syncedFa.season
+    ? {
+        ...syncedFa,
+        dynasty: {
+          ...syncedFa.dynasty,
+          freeAgentPool: syncedFa.season.freeAgentPool ?? [],
+          releasedToFaIds: syncedFa.season.releasedToFaIds ?? [],
+          userReleasedFaIds: syncedFa.season.userReleasedFaIds ?? [],
+        },
+      }
+    : syncedFa;
 }
 
 /**
@@ -2890,6 +2942,19 @@ export function handleStartNextDynastySeason(
       (_, i) => optimizedLineup.bench[i] ?? null,
     );
   }
+
+  // v12.6.2: Normalize youth synergy fields and reset per-season youth growth baselines
+  // so Season 1 / Offseason deltas NEVER bleed into Season 2/3 MidSeasonReviewModal!
+  const youthNormCtx = {
+    userClubName: state.userClub.name,
+    leagueId: prevSeason.leagueId,
+  };
+  nextStarters = nextStarters.map((p) =>
+    p ? resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)) : null,
+  );
+  nextBench = nextBench.map((p) =>
+    p ? resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)) : null,
+  );
 
   // Clean Season 2/3 budget: FFP penalties RESET (ffpTier = 0), carry over remaining transferCashM
   const carryCashM = Math.max(0, prevSeason.budgetState?.transferCashM ?? 0);
@@ -3055,10 +3120,21 @@ export function handleStartNextDynastySeason(
       ]),
     ),
     loanedIn: [],
-    academyYouth: prevSeason.academyYouth ?? state.dynasty.academyYouth ?? [],
-    academyGrowthEvents:
-      prevSeason.academyGrowthEvents ?? state.dynasty.academyGrowthEvents ?? [],
+    academyYouth: (prevSeason.academyYouth ?? state.dynasty.academyYouth ?? []).map((p) =>
+      resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)),
+    ),
+    // v12.6.2: Brand-new season starts with zero in-season academy growth events so prior-season/offseason
+    // logs NEVER contaminate Season 2/3 MidSeasonReviewModal (full history preserved on dynasty.academyGrowthEvents).
+    academyGrowthEvents: [],
     academyMidseasonCheckDone: false,
+    usedYouthNames: mergeUsedYouthNames(state.usedYouthNames, [
+      ...(prevSeason.usedYouthNames ?? []),
+      ...(state.dynasty.usedYouthNames ?? []),
+      ...(prevSeason.academyYouth ?? []).map((p) => p.name),
+      ...all16
+        .filter((p) => Boolean(p.isHomegrownYouth || p.isYouthAcademy))
+        .map((p) => p.name),
+    ]),
     faSigningsUsed: 0,
     playerConditions: {},
     managerEvents: createDefaultManagerEventsState(),
@@ -3175,9 +3251,19 @@ export function handleStartNextDynastySeason(
     youthMatchUpdatedById: undefined,
   };
 
+  const nextUsedYouthNames = nextSeasonWithOdds.usedYouthNames ?? [];
+  const archivedAcademyEvents = (
+    prevSeason.academyGrowthEvents ??
+    state.dynasty.academyGrowthEvents ??
+    []
+  )
+    .map(normalizeAcademyGrowthEvent)
+    .slice(0, 32);
+
   const nextSeasonState: GameState = {
     ...state,
     phase: 'season',
+    usedYouthNames: nextUsedYouthNames,
     starters: nextStarters,
     bench: nextBench,
     season: nextSeasonWithOdds,
@@ -3185,7 +3271,8 @@ export function handleStartNextDynastySeason(
       ...state.dynasty,
       currentSeasonNumber: off.targetSeasonNumber,
       academyYouth: nextSeasonWithOdds.academyYouth ?? [],
-      academyGrowthEvents: nextSeasonWithOdds.academyGrowthEvents ?? [],
+      academyGrowthEvents: archivedAcademyEvents,
+      usedYouthNames: nextUsedYouthNames,
       offseason: null,
     },
   };

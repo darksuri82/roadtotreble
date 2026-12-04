@@ -4,6 +4,7 @@ import type {
   AcademyGrowthEvent,
   GameState,
   ManagerTraitId,
+  YouthGrowthPhase,
   YouthMatchGrowthEvent,
 } from '../types/game';
 import type { LeagueId } from '../types/league';
@@ -16,6 +17,7 @@ import type {
 } from '../types/player';
 import { round1 } from '../utils/numberFormat';
 import { getPlayerAttributes } from './attributeEngine';
+import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from './dataLoader';
 import { applyOffseasonDeltaToPlayer, getPlayerAge } from './dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
@@ -79,101 +81,707 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-const ACADEMY_NAMES_BY_LEAGUE: Record<
-  LeagueId,
-  { nationality: string; code: string; names: string[] }
-> = {
-  epl: {
+export interface YouthNationalityPool {
+  key: string;
+  /** Exact Korean nationality string matching `activePlayers.json` */
+  nationality: string;
+  /** Exact ISO-2 nationalityCode matching `activePlayers.json` (e.g., England -> 'GB') */
+  code: string;
+  firstNames: readonly string[];
+  lastNames: readonly string[];
+  /** 'given_first' -> "First Last", 'family_first_space' -> "Last First", 'korean_compact' -> "LastFirst" */
+  nameOrder?: 'given_first' | 'family_first_space' | 'korean_compact';
+}
+
+/**
+ * Expanded 18-nation realistic football player name pools (>4,000 unique First × Last combos).
+ * Every nationality & nationalityCode matches `src/data/activePlayers.json` 1:1 for synergy & flags.
+ */
+export const YOUTH_NATIONALITY_POOLS: readonly YouthNationalityPool[] = [
+  {
+    key: 'england',
     nationality: '잉글랜드',
-    code: 'GB-ENG',
-    names: [
-      '리암 오코너',
-      '제이든 브룩스',
-      '칼럼 하퍼',
-      '노아 깁슨',
-      '해리슨 웰스',
-      '올리버 덴턴',
-      '에단 클라크',
-      '테오 마셜',
-      '조쉬 애쉬튼',
-      '핀리 쇼',
-      '매튜 파커',
-      '루이스 해리스',
+    code: 'GB',
+    firstNames: [
+      '리암', '제이든', '칼럼', '노아', '해리슨', '올리버', '에단', '테오',
+      '조쉬', '핀리', '매튜', '루이스', '알피', '오스카', '찰리', '해리',
+      '조지', '아치', '맥스', '토비',
+    ],
+    lastNames: [
+      '오코너', '브룩스', '하퍼', '깁슨', '웰스', '덴턴', '클라크', '마셜',
+      '애쉬튼', '쇼', '파커', '해리스', '버틀러', '왓슨', '포터', '에드워즈',
+      '휴즈', '터너', '우드', '쿠퍼',
     ],
   },
-  laliga: {
+  {
+    key: 'spain',
     nationality: '스페인',
     code: 'ES',
-    names: [
-      '마르크 솔레르',
-      '이케르 나바로',
-      '파블로 멘데스',
-      '알바로 로메로',
-      '다니엘 세라노',
-      '우나이 오르티스',
-      '가엘 비달',
-      '로만 프리에토',
-      '루카스 바르가스',
-      '아드리안 루이즈',
-      '세르히오 캄포스',
-      '하비에르 몰리나',
+    firstNames: [
+      '마르크', '이케르', '파블로', '알바로', '다니엘', '우나이', '가엘', '로만',
+      '루카스', '아드리안', '세르히오', '하비에르', '우고', '마르틴', '디에고', '마리오',
+      '카를로스', '호르헤', '미겔', '라울',
+    ],
+    lastNames: [
+      '솔레르', '나바로', '멘데스', '로메로', '세라노', '오르티스', '비달', '프리에토',
+      '바르가스', '루이즈', '캄포스', '몰리나', '델가도', '카스트로', '모랄레스', '이글레시아스',
+      '블랑코', '라모스', '히메네스', '산토스',
     ],
   },
-  seriea: {
-    nationality: '이탈리아',
-    code: 'IT',
-    names: [
-      '마테오 벨리니',
-      '로렌초 리치',
-      '필리포 산토로',
-      '알레산드로 콘티',
-      '다비데 모레티',
-      '니콜로 페리',
-      '자코모 갈리',
-      '토마소 브루노',
-      '시모네 롬바르디',
-      '에마누엘레 그레코',
-      '안드레아 마리노',
-      '파비오 코스타',
-    ],
-  },
-  bundesliga: {
-    nationality: '독일',
-    code: 'DE',
-    names: [
-      '루카스 베버',
-      '막시밀리안 바우어',
-      '요나스 슐츠',
-      '레온 하르트만',
-      '노아 크루거',
-      '핀 호프만',
-      '야닉 브라운',
-      '토비아스 크라우제',
-      '모리츠 리히터',
-      '펠릭스 슈나이더',
-      '파울 슈미트',
-      '율리안 마이 Meyer'.replace(' Meyer', '어'),
-    ],
-  },
-  ligue1: {
+  {
+    key: 'france',
     nationality: '프랑스',
     code: 'FR',
-    names: [
-      '엔조 로랑',
-      '테오 뒤발',
-      '마티스 르페브르',
-      '루카스 가르니에',
-      '노아 모렐',
-      '킬리안 베르트랑',
-      '라파엘 마르샹',
-      '에단 시몽',
-      '줄리앙 슈발리에',
-      '위고 르루',
-      '아르튀르 로뱅',
-      '막심 폰텐',
+    firstNames: [
+      '엔조', '테오', '마티스', '루카스', '노아', '라파엘', '에단', '줄리앙',
+      '위고', '아르튀르', '막심', '바티스', '클레망', '가브리엘', '레오', '사샤',
+      '앙투안', '로맹', '야니스', '말로',
+    ],
+    lastNames: [
+      '로랑', '뒤발', '르페브르', '가르니에', '모렐', '베르트랑', '마르샹', '시몽',
+      '슈발리에', '르루', '로뱅', '폰텐', '뒤퐁', '메르시에', '블랑', '지라르',
+      '페랭', '르마르', '보네', '프랑수아',
     ],
   },
+  {
+    key: 'germany',
+    nationality: '독일',
+    code: 'DE',
+    firstNames: [
+      '루카스', '막시밀리안', '요나스', '레온', '노아', '핀', '야닉', '토비아스',
+      '모리츠', '펠릭스', '파울', '율리안', '벤', '니클라스', '팀', '마르코',
+      '얀', '필립', '세바스티안', '데니스',
+    ],
+    lastNames: [
+      '베버', '바우어', '슐츠', '하르트만', '크루거', '호프만', '브라운', '크라우제',
+      '리히터', '슈나이더', '슈미트', '마이어', '피셔', '바그너', '베커', '슐체',
+      '랑게', '볼프', '노이만', '슈뢰더',
+    ],
+  },
+  {
+    key: 'italy',
+    nationality: '이탈리아',
+    code: 'IT',
+    firstNames: [
+      '마테오', '로렌초', '필리포', '알레산드로', '다비데', '니콜로', '자코모', '토마소',
+      '시모네', '에마누엘레', '안드레아', '파비오', '프란체스코', '레오나르도', '마르코', '루카',
+      '페데리코', '가브리엘레', '에도아르도', '스테파노',
+    ],
+    lastNames: [
+      '벨리니', '리치', '산토로', '콘티', '모레티', '페리', '갈리', '브루노',
+      '롬바르디', '그레코', '마리노', '코스타', '로시', '페라리', '에스포시토', '비안키',
+      '로마노', '콜롬보', '만치니', '리날디',
+    ],
+  },
+  {
+    key: 'portugal',
+    nationality: '포르투갈',
+    code: 'PT',
+    firstNames: [
+      '티아구', '곤살루', '디구', '주앙', '페드루', '안드레', '바스쿠', '두아르테',
+      '프란시스쿠', '마르팀', '아폰수', '호드리구', '토마스', '미겔', '루벤', '누누',
+    ],
+    lastNames: [
+      '올리베이라', '코스타', '페레이라', '알메이다', '수자', '마르틴스', '아라우주', '리베이루',
+      '테이셰이라', '카르발류', '고메스', '멘데스', '로페스', '누네스', '핀투', '모레이라',
+    ],
+  },
+  {
+    key: 'netherlands',
+    nationality: '네덜란드',
+    code: 'NL',
+    firstNames: [
+      '다안', '셈', '루크', '브람', '티스', '밀란', '예스퍼', '라르스',
+      '스벤', '요리스', '스틴', '카스퍼', '루벤', '율리안', '노아', '메스',
+    ],
+    lastNames: [
+      '더 프리스', '판 덴 베르흐', '바커르', '얀센', '피서르', '스미트', '메이어르', '더 보어',
+      '뮐더르', '보스', '헨드릭스', '데커르', '판 데이크', '브라우어르', '코크', '스하위르',
+    ],
+  },
+  {
+    key: 'belgium',
+    nationality: '벨기에',
+    code: 'BE',
+    firstNames: [
+      '마티스', '루카', '노아', '아르튀르', '율스', '밀란', '리암', '루이',
+      '빅토르', '세페', '야르네', '키안', '마테오', '로벤',
+    ],
+    lastNames: [
+      '페터르스', '얀센스', '마스', '야콥스', '메르턴스', '빌럼스', '클라에스', '고센스',
+      '바우터르스', '더 스메트', '베르메이렌', '페르하헌', '랑베르', '뒤몽',
+    ],
+  },
+  {
+    key: 'croatia',
+    nationality: '크로아티아',
+    code: 'HR',
+    firstNames: [
+      '루카', '마르코', '이반', '필립', '요십', '안테', '카를로', '브루노',
+      '페타르', '니콜라', '도미니크', '마테이', '로브로', '보르나',
+    ],
+    lastNames: [
+      '호르바트', '코바체비치', '바비치', '마리치', '유리치', '노바크', '크네제비치', '부코비치',
+      '마르코비치', '페트로비치', '토미치', '보지치', '블라시치', '크랄',
+    ],
+  },
+  {
+    key: 'denmark',
+    nationality: '덴마크',
+    code: 'DK',
+    firstNames: [
+      '미켈', '카스퍼', '에밀', '라스무스', '마그누스', '올리버', '프레데릭', '빅토르',
+      '마즈', '토비아스', '안데르스', '요나스',
+    ],
+    lastNames: [
+      '옌센', '닐센', '한센', '페데르센', '안데르센', '크리스텐센', '라르센', '쇠렌센',
+      '라스무센', '예르겐센', '마센', '묄러',
+    ],
+  },
+  {
+    key: 'norway',
+    nationality: '노르웨이',
+    code: 'NO',
+    firstNames: [
+      '헨리크', '마티아스', '토비아스', '산데르', '에밀', '마그누스', '크리스티안', '요나스',
+      '필립', '오스카르', '야콥', '마르쿠스',
+    ],
+    lastNames: [
+      '솔베르그', '요한센', '올센', '라르센', '안데르센', '페데르센', '닐센', '크리스티안센',
+      '옌센', '카를센', '욘센', '하겐',
+    ],
+  },
+  {
+    key: 'sweden',
+    nationality: '스웨덴',
+    code: 'SE',
+    firstNames: [
+      '알빈', '에밀', '구스타브', '필립', '휴고', '이스아크', '레오', '멜빈',
+      '올레', '오토', '빅토르', '악셀',
+    ],
+    lastNames: [
+      '안데르손', '요한손', '카를손', '닐손', '에릭손', '라르손', '올손', '페르손',
+      '스벤손', '구스타프손', '린드베리', '베리만',
+    ],
+  },
+  {
+    key: 'brazil',
+    nationality: '브라질',
+    code: 'BR',
+    firstNames: [
+      '카우앙', '엔조', '다비', '가브리엘', '마테우스', '루카스', '페드루', '주앙',
+      '하파엘', '브루누', '비토르', '카이크', '무릴루', '베르나르두', '구스타부', '헤낭',
+    ],
+    lastNames: [
+      '시우바', '산투스', '올리베이라', '소우자', '페레이라', '코스타', '호드리게스', '알메이다',
+      '나시멘투', '리마', '아라우주', '페르난데스', '카르발류', '고메스', '마르틴스', '호샤',
+    ],
+  },
+  {
+    key: 'argentina',
+    nationality: '아르헨티나',
+    code: 'AR',
+    firstNames: [
+      '티아고', '발렌틴', '산티아고', '마테오', '벤하민', '바우티스타', '라우타로', '호아킨',
+      '프랑코', '토마스', '이그나시오', '루시아노', '파쿤도', '아구스틴', '나우엘', '라미로',
+    ],
+    lastNames: [
+      '곤살레스', '로드리게스', '고메스', '페르난데스', '로페스', '디아스', '마르티네스', '페레스',
+      '산체스', '로메로', '소사', '토레스', '루이스', '알바레스', '베니테스', '아코스타',
+    ],
+  },
+  {
+    key: 'uruguay',
+    nationality: '우루과이',
+    code: 'UY',
+    firstNames: [
+      '마티아스', '파쿤도', '산티아고', '이그나시오', '호아킨', '로드리고', '니콜라스', '루카스',
+      '브루노', '에밀리아노', '가브리엘', '막시밀리아노',
+    ],
+    lastNames: [
+      '수아레스', '실바', '페레이라', '누녜스', '올리베라', '멘데스', '카브레라', '소사',
+      '모랄레스', '바스케스', '코레아', '아기레',
+    ],
+  },
+  {
+    key: 'colombia',
+    nationality: '콜롬비아',
+    code: 'CO',
+    firstNames: [
+      '후안', '안드레스', '카밀로', '산티아고', '다니엘', '세바스티안', '마테오', '디에고',
+      '루이스', '카를로스', '에스테반', '니콜라스',
+    ],
+    lastNames: [
+      '바르가스', '모레노', '라미레스', '카스트로', '오르티스', '구티에레스', '히메네스', '루이스',
+      '살라사르', '메히아', '아리아스', '카르도나',
+    ],
+  },
+  {
+    key: 'korea',
+    nationality: '한국',
+    code: 'KR',
+    nameOrder: 'korean_compact',
+    firstNames: [
+      '도윤', '서준', '하준', '시우', '지호', '예준', '주원', '유준',
+      '민준', '건우', '현우', '우진', '선우', '연우', '준서', '태윤',
+      '승현', '재원', '동현', '지훈',
+    ],
+    lastNames: [
+      '김', '이', '박', '최', '정', '강', '조', '윤',
+      '장', '임', '한', '오', '서', '신', '권', '황',
+    ],
+  },
+  {
+    key: 'japan',
+    nationality: '일본',
+    code: 'JP',
+    nameOrder: 'family_first_space',
+    firstNames: [
+      '하루토', '렌', '소라', '유토', '아오이', '리쿠', '미나토', '카이토',
+      '소타', '타쿠미', '다이키', '쇼타', '코타', '유마',
+    ],
+    lastNames: [
+      '사토', '타카하시', '타나카', '와타나베', '야마모토', '나카무라', '코바야시', '카토',
+      '요시다', '야마다', '사사키', '야마구치', '마츠모토', '이노우에',
+    ],
+  },
+];
+
+const POOL_BY_KEY: Record<string, YouthNationalityPool> = Object.fromEntries(
+  YOUTH_NATIONALITY_POOLS.map((p) => [p.key, p]),
+);
+
+const DOMESTIC_POOL_KEY_BY_LEAGUE: Record<LeagueId, string> = {
+  epl: 'england',
+  laliga: 'spain',
+  seriea: 'italy',
+  bundesliga: 'germany',
+  ligue1: 'france',
 };
+
+const INTERNATIONAL_WEIGHTS_BY_LEAGUE: Record<LeagueId, readonly string[]> = {
+  epl: ['france', 'spain', 'netherlands', 'portugal', 'belgium', 'brazil', 'argentina', 'korea', 'japan', 'denmark', 'norway', 'croatia', 'colombia'],
+  laliga: ['argentina', 'brazil', 'uruguay', 'colombia', 'france', 'portugal', 'netherlands', 'croatia', 'korea', 'japan', 'belgium', 'england'],
+  seriea: ['argentina', 'brazil', 'croatia', 'france', 'netherlands', 'belgium', 'portugal', 'uruguay', 'colombia', 'spain', 'germany', 'korea', 'japan'],
+  bundesliga: ['netherlands', 'croatia', 'denmark', 'france', 'japan', 'korea', 'brazil', 'argentina', 'sweden', 'norway', 'belgium', 'spain'],
+  ligue1: ['brazil', 'portugal', 'belgium', 'spain', 'italy', 'argentina', 'netherlands', 'japan', 'korea', 'colombia', 'uruguay', 'croatia'],
+};
+
+const CANONICAL_NAT_BY_CODE: Readonly<Record<string, { nationality: string; code: string }>> = {
+  GB: { nationality: '잉글랜드', code: 'GB' },
+  'GB-ENG': { nationality: '잉글랜드', code: 'GB' },
+  ENG: { nationality: '잉글랜드', code: 'GB' },
+  ES: { nationality: '스페인', code: 'ES' },
+  FR: { nationality: '프랑스', code: 'FR' },
+  DE: { nationality: '독일', code: 'DE' },
+  IT: { nationality: '이탈리아', code: 'IT' },
+  PT: { nationality: '포르투갈', code: 'PT' },
+  NL: { nationality: '네덜란드', code: 'NL' },
+  BE: { nationality: '벨기에', code: 'BE' },
+  HR: { nationality: '크로아티아', code: 'HR' },
+  DK: { nationality: '덴마크', code: 'DK' },
+  NO: { nationality: '노르웨이', code: 'NO' },
+  SE: { nationality: '스웨덴', code: 'SE' },
+  BR: { nationality: '브라질', code: 'BR' },
+  AR: { nationality: '아르헨티나', code: 'AR' },
+  UY: { nationality: '우루과이', code: 'UY' },
+  CO: { nationality: '콜롬비아', code: 'CO' },
+  KR: { nationality: '한국', code: 'KR' },
+  JP: { nationality: '일본', code: 'JP' },
+};
+
+const CANONICAL_CODE_BY_NAT: Readonly<Record<string, string>> = Object.fromEntries(
+  YOUTH_NATIONALITY_POOLS.map((p) => [p.nationality, p.code]),
+);
+
+/**
+ * Normalizes a player name for strict case-insensitive / whitespace-normalized uniqueness checks.
+ */
+export function normalizeYouthNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+let cachedRealPlayerNames: ReadonlySet<string> | null = null;
+
+/**
+ * Returns the cached normalized set of EVERY real active & legend player name across the DB
+ * so generated youth prospects NEVER share a name with a real player.
+ */
+export function getRealPlayerNormalizedNameSet(): ReadonlySet<string> {
+  if (!cachedRealPlayerNames) {
+    const set = new Set<string>();
+    for (const p of ACTIVE_PLAYERS) {
+      if (p?.name) set.add(normalizeYouthNameKey(p.name));
+    }
+    for (const p of LEGEND_PLAYERS) {
+      if (p?.name) set.add(normalizeYouthNameKey(p.name));
+    }
+    cachedRealPlayerNames = set;
+  }
+  return cachedRealPlayerNames;
+}
+
+/**
+ * Merges newly generated youth names into the persistent `usedYouthNames` history without duplicates.
+ */
+export function mergeUsedYouthNames(
+  prev: readonly string[] | undefined,
+  additions: readonly (string | null | undefined)[],
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...(prev ?? []), ...additions]) {
+    const cleaned = (raw ?? '').trim();
+    if (!cleaned) continue;
+    const key = normalizeYouthNameKey(cleaned);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+/**
+ * Collects EVERY normalized player name that must never be reused by new youth prospects:
+ * - All 2,200+ real active & legend players
+ * - Cumulative `usedYouthNames` across all seasons in this save
+ * - Current `academyYouth`, `userSquad`, all 96 Big-5 clubs (`aiRosters`, `otherLeagues`), `freeAgentPool`, & Story Mode pools
+ */
+export function collectGlobalBlockedYouthNames(params: {
+  usedYouthNames?: readonly string[];
+  starters?: readonly (Player | null)[];
+  bench?: readonly (Player | null)[];
+  academyYouth?: readonly Player[];
+  freeAgentPool?: readonly Player[];
+  aiRosters?: Record<string, Player[]>;
+  otherLeagues?: GameState['season'] extends infer S
+    ? S extends { otherLeagues: infer O }
+      ? O
+      : never
+    : never;
+  storyMode?: GameState['storyMode'];
+  extraNames?: Iterable<string>;
+}): Set<string> {
+  const blocked = new Set<string>(getRealPlayerNormalizedNameSet());
+  const add = (name: string | null | undefined) => {
+    if (!name) return;
+    const key = normalizeYouthNameKey(name);
+    if (key) blocked.add(key);
+  };
+  for (const n of params.usedYouthNames ?? []) add(n);
+  for (const p of params.starters ?? []) add(p?.name);
+  for (const p of params.bench ?? []) add(p?.name);
+  for (const p of params.academyYouth ?? []) add(p?.name);
+  for (const p of params.freeAgentPool ?? []) add(p?.name);
+  for (const roster of Object.values(params.aiRosters ?? {})) {
+    for (const p of roster ?? []) add(p?.name);
+  }
+  for (const bg of Object.values(params.otherLeagues ?? {})) {
+    if (!bg?.aiRosters) continue;
+    for (const roster of Object.values(bg.aiRosters)) {
+      for (const p of roster ?? []) add(p?.name);
+    }
+  }
+  if (params.storyMode?.transferPoolClubs) {
+    for (const entry of params.storyMode.transferPoolClubs) {
+      for (const p of entry.roster ?? []) add(p?.name);
+    }
+  }
+  if (params.storyMode?.uclR16Prepared?.aiRosters) {
+    for (const roster of Object.values(params.storyMode.uclR16Prepared.aiRosters)) {
+      for (const p of roster ?? []) add(p?.name);
+    }
+  }
+  if (params.extraNames) {
+    for (const n of params.extraNames) add(n);
+  }
+  return blocked;
+}
+
+function formatNameFromPool(
+  pool: YouthNationalityPool,
+  firstName: string,
+  lastName: string,
+): string {
+  if (pool.nameOrder === 'korean_compact') return `${lastName}${firstName}`;
+  if (pool.nameOrder === 'family_first_space') return `${lastName} ${firstName}`;
+  return `${firstName} ${lastName}`;
+}
+
+function pickUniqueYouthName(params: {
+  leagueId: LeagueId;
+  forceDomestic: boolean;
+  blockedNormalizedNames: ReadonlySet<string>;
+  rng: () => number;
+}): { name: string; nationality: string; code: string } {
+  const { leagueId, forceDomestic, blockedNormalizedNames, rng } = params;
+  const domesticKey = DOMESTIC_POOL_KEY_BY_LEAGUE[leagueId] ?? 'england';
+  const intlKeys = INTERNATIONAL_WEIGHTS_BY_LEAGUE[leagueId] ?? INTERNATIONAL_WEIGHTS_BY_LEAGUE.epl;
+
+  // ~62% domestic nationality, ~38% international academy scouting (100% domestic if forceDomestic)
+  const useDomestic = forceDomestic || rng() < 0.62;
+  const primaryKey = useDomestic
+    ? domesticKey
+    : intlKeys[Math.floor(rng() * intlKeys.length)] ?? domesticKey;
+
+  const primaryPool = POOL_BY_KEY[primaryKey] ?? POOL_BY_KEY.england;
+
+  // Fast random sampling on the primary nationality pool first (up to 64 attempts)
+  for (let attempt = 0; attempt < 64; attempt += 1) {
+    const first = primaryPool.firstNames[Math.floor(rng() * primaryPool.firstNames.length)];
+    const last = primaryPool.lastNames[Math.floor(rng() * primaryPool.lastNames.length)];
+    const candidate = formatNameFromPool(primaryPool, first, last);
+    if (!blockedNormalizedNames.has(normalizeYouthNameKey(candidate))) {
+      return {
+        name: candidate,
+        nationality: primaryPool.nationality,
+        code: primaryPool.code,
+      };
+    }
+  }
+
+  // Deterministic exhaustive scan across primary pool, then all other 17 pools
+  const orderedPools: YouthNationalityPool[] = [
+    primaryPool,
+    ...YOUTH_NATIONALITY_POOLS.filter((p) => p.key !== primaryPool.key),
+  ];
+  for (const pool of orderedPools) {
+    const fStart = Math.floor(rng() * pool.firstNames.length);
+    const lStart = Math.floor(rng() * pool.lastNames.length);
+    for (let fi = 0; fi < pool.firstNames.length; fi += 1) {
+      const first = pool.firstNames[(fStart + fi) % pool.firstNames.length];
+      for (let li = 0; li < pool.lastNames.length; li += 1) {
+        const last = pool.lastNames[(lStart + li) % pool.lastNames.length];
+        const candidate = formatNameFromPool(pool, first, last);
+        if (!blockedNormalizedNames.has(normalizeYouthNameKey(candidate))) {
+          return {
+            name: candidate,
+            nationality: pool.nationality,
+            code: pool.code,
+          };
+        }
+      }
+    }
+  }
+
+  // Ultimate impossible-case fallback with guaranteed unique suffix
+  let idx = 1;
+  while (blockedNormalizedNames.has(normalizeYouthNameKey(`아카데미 유망주 ${idx}`))) {
+    idx += 1;
+  }
+  return {
+    name: `아카데미 유망주 ${idx}`,
+    nationality: primaryPool.nationality,
+    code: primaryPool.code,
+  };
+}
+
+/**
+ * Normalizes a Homegrown Youth player (including legacy saves) so every synergy field
+ * (`nationality`, `nationalityCode`, `club`, `leagueId`, `playstyles`, `attrs`, homegrown flags)
+ * matches real players in `activePlayers.json` 100%.
+ */
+export function normalizeHomegrownYouthPlayer(
+  player: Player,
+  context: { userClubName: string; leagueId: LeagueId },
+): Player {
+  if (!isHomegrownYouthPlayer(player)) return player;
+
+  const trimmedNat = (player.nationality ?? '').trim();
+  const upperCode = (player.nationalityCode ?? '').trim().toUpperCase();
+  let nextNat = trimmedNat;
+  let nextCode = upperCode;
+
+  if (trimmedNat === '잉글랜드' || trimmedNat === 'England' || upperCode === 'GB-ENG' || upperCode === 'ENG') {
+    nextNat = '잉글랜드';
+    nextCode = 'GB';
+  } else if (trimmedNat === '대한민국' || trimmedNat === '한국' || upperCode === 'KOR') {
+    nextNat = '한국';
+    nextCode = 'KR';
+  } else if (CANONICAL_CODE_BY_NAT[trimmedNat]) {
+    nextCode = CANONICAL_CODE_BY_NAT[trimmedNat];
+  } else if (CANONICAL_NAT_BY_CODE[upperCode]) {
+    nextNat = nextNat || CANONICAL_NAT_BY_CODE[upperCode].nationality;
+    nextCode = CANONICAL_NAT_BY_CODE[upperCode].code;
+  } else if (!nextCode) {
+    const fallbackKey = DOMESTIC_POOL_KEY_BY_LEAGUE[context.leagueId] ?? 'england';
+    const fallbackPool = POOL_BY_KEY[fallbackKey] ?? POOL_BY_KEY.england;
+    nextNat = nextNat || fallbackPool.nationality;
+    nextCode = fallbackPool.code;
+  }
+
+  const rawClub = (player.club ?? '').trim();
+  const isLegacyAcademyClub =
+    !rawClub ||
+    rawClub === '유스 아카데미' ||
+    rawClub === '아카데미' ||
+    rawClub.endsWith(' 아카데미');
+  const nextClub = isLegacyAcademyClub ? context.userClubName : rawClub;
+
+  const nextLeagueId: LeagueId =
+    player.leagueId && player.leagueId !== 'LEGEND'
+      ? player.leagueId
+      : context.leagueId;
+
+  const validPosStyles = PLAYSTYLES_BY_POS[player.position] ?? PLAYSTYLES_BY_POS.MF;
+  const filteredStyles = (player.playstyles ?? []).filter((ps) =>
+    validPosStyles.includes(ps),
+  );
+  const nextPlaystyles: PlaystyleId[] =
+    filteredStyles.length > 0 ? filteredStyles : [validPosStyles[0]];
+
+  const normalized: Player = {
+    ...player,
+    nationality: nextNat,
+    nationalityCode: nextCode,
+    club: nextClub,
+    leagueId: nextLeagueId,
+    playstyles: nextPlaystyles,
+    isYouthAcademy: true,
+    isHomegrownYouth: true,
+    isLegend: false,
+    seasonStartOvr: player.seasonStartOvr ?? player.ovr,
+  };
+
+  return normalized.attrs
+    ? normalized
+    : { ...normalized, attrs: getPlayerAttributes(normalized) };
+}
+
+/**
+ * Resets per-season transient youth growth indicators when launching a brand-new dynasty season
+ * so prior-season / offseason growth deltas NEVER bleed into the new season's MidSeasonReviewModal.
+ */
+export function resetYouthPlayerForNewSeason(player: Player): Player {
+  if (!isHomegrownYouthPlayer(player)) return player;
+  const next: Player = {
+    ...player,
+    seasonStartOvr: player.ovr,
+    youthInSeasonOvrGain: 0,
+  };
+  delete next.academyLastGrowthDelta;
+  delete next.academyBreakthroughTag;
+  return next;
+}
+
+/**
+ * Normalizes a potentially legacy `AcademyGrowthEvent` so `season`, `seasonNumber`, `phase`,
+ * and `round` are always present and legacy offseason events (previously stamped with `targetSeasonNumber`)
+ * are properly attributed to the just-finished season (`targetSeasonNumber - 1`).
+ */
+export function normalizeAcademyGrowthEvent(
+  raw: AcademyGrowthEvent,
+): AcademyGrowthEvent {
+  const phase: YouthGrowthPhase =
+    raw.phase ?? (raw.checkpoint === 'offseason' ? 'offseason' : 'first_half');
+  let season =
+    typeof raw.season === 'number' && Number.isFinite(raw.season)
+      ? raw.season
+      : typeof raw.seasonNumber === 'number' && Number.isFinite(raw.seasonNumber)
+        ? raw.seasonNumber
+        : 1;
+
+  // Legacy migration: pre-v12.6.2 offseason events had `season === undefined` and `seasonNumber = targetSeasonNumber` (2 or 3)
+  if (raw.season === undefined && phase === 'offseason' && season >= 2) {
+    season = season - 1;
+  }
+
+  return {
+    ...raw,
+    season,
+    seasonNumber: season,
+    phase,
+    checkpoint: phase === 'offseason' ? 'offseason' : 'midseason',
+    round: typeof raw.round === 'number' && Number.isFinite(raw.round) ? raw.round : 0,
+  };
+}
+
+/**
+ * Normalizes a potentially legacy `YouthMatchGrowthEvent` so `season`, `phase`, and `round` are guaranteed.
+ */
+export function normalizeYouthMatchGrowthEvent(
+  raw: YouthMatchGrowthEvent,
+  fallbackSeason = 1,
+  midSeasonRound = 19,
+): YouthMatchGrowthEvent {
+  const season =
+    typeof raw.season === 'number' && Number.isFinite(raw.season)
+      ? raw.season
+      : fallbackSeason;
+  const round =
+    typeof raw.round === 'number' && Number.isFinite(raw.round) ? raw.round : 1;
+  const phase: YouthGrowthPhase =
+    raw.phase ??
+    ((raw.competition === 'league' || raw.competition === 'cup') && round <= midSeasonRound
+      ? 'first_half'
+      : 'second_half');
+  return {
+    ...raw,
+    season,
+    phase,
+    round,
+  };
+}
+
+/** Strict first-half filter for `MidSeasonReviewModal` (`season === currentSeason && phase === 'first_half'`). */
+export function filterFirstHalfAcademyEvents(
+  events: readonly AcademyGrowthEvent[] | undefined,
+  currentSeason: number,
+): AcademyGrowthEvent[] {
+  return (events ?? [])
+    .map(normalizeAcademyGrowthEvent)
+    .filter((e) => e.season === currentSeason && e.phase === 'first_half');
+}
+
+/** Strict in-season filter for `SeasonSummary` & `AcademyPanel` (`season === currentSeason && (first_half | second_half)`). */
+export function filterInSeasonAcademyEvents(
+  events: readonly AcademyGrowthEvent[] | undefined,
+  currentSeason: number,
+): AcademyGrowthEvent[] {
+  return (events ?? [])
+    .map(normalizeAcademyGrowthEvent)
+    .filter(
+      (e) =>
+        e.season === currentSeason &&
+        (e.phase === 'first_half' || e.phase === 'second_half'),
+    );
+}
+
+/** Strict offseason filter for `OffseasonWizard` (`season === finishedSeason && phase === 'offseason'`). */
+export function filterOffseasonAcademyEvents(
+  events: readonly AcademyGrowthEvent[] | undefined,
+  finishedSeason: number,
+): AcademyGrowthEvent[] {
+  return (events ?? [])
+    .map(normalizeAcademyGrowthEvent)
+    .filter((e) => e.season === finishedSeason && e.phase === 'offseason');
+}
+
+/** Strict first-half filter for 1st-team youth match-exp growth events (`season === currentSeason && phase === 'first_half'`). */
+export function filterFirstHalfYouthMatchEvents(
+  events: readonly YouthMatchGrowthEvent[] | undefined,
+  currentSeason: number,
+  midSeasonRound = 19,
+): YouthMatchGrowthEvent[] {
+  return (events ?? [])
+    .map((e) => normalizeYouthMatchGrowthEvent(e, currentSeason, midSeasonRound))
+    .filter((e) => e.season === currentSeason && e.phase === 'first_half');
+}
+
+/** Strict in-season filter for 1st-team youth match-exp growth events (`season === currentSeason && (first_half | second_half)`). */
+export function filterInSeasonYouthMatchEvents(
+  events: readonly YouthMatchGrowthEvent[] | undefined,
+  currentSeason: number,
+  midSeasonRound = 19,
+): YouthMatchGrowthEvent[] {
+  return (events ?? [])
+    .map((e) => normalizeYouthMatchGrowthEvent(e, currentSeason, midSeasonRound))
+    .filter(
+      (e) =>
+        e.season === currentSeason &&
+        (e.phase === 'first_half' || e.phase === 'second_half'),
+    );
+}
 
 const SUBPOS_BY_POS: Record<Position, SubPosition[]> = {
   GK: ['GK'],
@@ -350,8 +958,10 @@ export function generateHomegrownYouthPlayer(params: {
   managerTraitId?: ManagerTraitId | null;
   forceManagerFit?: boolean;
   forceMultiPos?: boolean;
+  forceDomesticNationality?: boolean;
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
+  usedYouthNames?: readonly string[];
   rng?: () => number;
 }): Player {
   const {
@@ -363,15 +973,27 @@ export function generateHomegrownYouthPlayer(params: {
     managerTraitId = null,
     forceManagerFit = false,
     forceMultiPos = false,
+    forceDomesticNationality = false,
     excludeIds,
     existingNames,
+    usedYouthNames,
     rng = Math.random,
   } = params;
 
-  const locale = ACADEMY_NAMES_BY_LEAGUE[leagueId] ?? ACADEMY_NAMES_BY_LEAGUE.epl;
-  const availableNames = locale.names.filter((n) => !existingNames?.has(n));
-  const pool = availableNames.length > 0 ? availableNames : locale.names;
-  const name = pool[Math.floor(rng() * pool.length)] ?? `아카데미 유망주 ${slotIndex + 1}`;
+  const blockedNormalized = new Set<string>(getRealPlayerNormalizedNameSet());
+  if (existingNames) {
+    for (const n of existingNames) blockedNormalized.add(normalizeYouthNameKey(n));
+  }
+  if (usedYouthNames) {
+    for (const n of usedYouthNames) blockedNormalized.add(normalizeYouthNameKey(n));
+  }
+
+  const pickedIdentity = pickUniqueYouthName({
+    leagueId,
+    forceDomestic: forceDomesticNationality,
+    blockedNormalizedNames: blockedNormalized,
+    rng,
+  });
 
   const age =
     ACADEMY_MIN_OPENING_AGE +
@@ -401,10 +1023,25 @@ export function generateHomegrownYouthPlayer(params: {
 
   const posStyles = PLAYSTYLES_BY_POS[position];
   const matchingStyles = getMatchingPlaystylesForPosition(position, managerTraitId);
-  const primaryStyle =
-    wantManagerFit && matchingStyles.length > 0
-      ? matchingStyles[Math.floor(rng() * matchingStyles.length)]
-      : posStyles[Math.floor(rng() * posStyles.length)];
+  const subAwareStyles: PlaystyleId[] =
+    position === 'DF'
+      ? mainSub === 'CB'
+        ? ['ball_playing_cb', 'stopper_cb']
+        : ['attacking_wingback', 'ball_playing_cb']
+      : position === 'FW'
+        ? mainSub === 'ST'
+          ? ['complete_forward', 'line_breaker', 'poacher']
+          : ['inverted_winger', 'classic_winger', 'line_breaker']
+        : posStyles;
+
+  let primaryStyle: PlaystyleId;
+  if (wantManagerFit && matchingStyles.length > 0) {
+    const subMatched = matchingStyles.filter((s) => subAwareStyles.includes(s));
+    const stylePool = subMatched.length > 0 ? subMatched : matchingStyles;
+    primaryStyle = stylePool[Math.floor(rng() * stylePool.length)];
+  } else {
+    primaryStyle = subAwareStyles[Math.floor(rng() * subAwareStyles.length)];
+  }
 
   let stamina = clamp(75 + Math.floor(rng() * 12), 74, 88);
   if (wantManagerFit && managerTraitId === 'super_sub' && matchingStyles.length === 0) {
@@ -423,7 +1060,7 @@ export function generateHomegrownYouthPlayer(params: {
 
   const base: Player = {
     id,
-    name,
+    name: pickedIdentity.name,
     position,
     mainPositions: [mainSub],
     secondaryPositions: secondary,
@@ -433,14 +1070,15 @@ export function generateHomegrownYouthPlayer(params: {
     isYouthAcademy: true,
     isHomegrownYouth: true,
     academyInitialOvr: ovr,
+    seasonStartOvr: ovr,
     academyJoinedSeason: seasonNumber,
     academyReportLine: reportLine,
     youthMatchExp: 0,
     youthInSeasonOvrGain: 0,
-    nationality: locale.nationality,
-    nationalityCode: locale.code,
+    nationality: pickedIdentity.nationality,
+    nationalityCode: pickedIdentity.code,
     leagueId,
-    club: `${userClubName} 아카데미`,
+    club: userClubName,
     att:
       position === 'FW'
         ? ovr + 2
@@ -477,8 +1115,10 @@ export function generateHomegrownYouthPlayer(params: {
 /**
  * Generates the initial 3 Homegrown Youth Academy players for Season 1 opening.
  * Guarantees balanced FW / MF / DF position diversity (zero duplicate position lines),
- * at least 2 multi-position prospects, and (when `managerTraitId` is supplied and matchable)
- * at least 1~2 prospects guaranteed to match the manager's philosophy!
+ * at least 2 multi-position prospects, at least 1 domestic-nationality prospect,
+ * zero duplicate names against real players & `usedYouthNames`, and
+ * (when `managerTraitId` is supplied and matchable) at least 1~2 prospects guaranteed
+ * to match the manager's philosophy!
  */
 export function generateOpeningAcademyYouth(params: {
   leagueId: LeagueId;
@@ -486,6 +1126,8 @@ export function generateOpeningAcademyYouth(params: {
   seasonNumber?: number;
   managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
+  existingNames?: ReadonlySet<string>;
+  usedYouthNames?: readonly string[];
   rng?: () => number;
 }): Player[] {
   const {
@@ -494,6 +1136,8 @@ export function generateOpeningAcademyYouth(params: {
     seasonNumber = 1,
     managerTraitId = null,
     excludeIds,
+    existingNames,
+    usedYouthNames,
     rng = Math.random,
   } = params;
 
@@ -510,6 +1154,9 @@ export function generateOpeningAcademyYouth(params: {
   const multiIndices = new Set<number>([0, 1, 2]);
   const nonForcedMultiIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
   multiIndices.delete(nonForcedMultiIdx);
+
+  // Guarantee at least 1 domestic-nationality youth so domestic nation synergy is immediately available
+  const forcedDomesticIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
 
   // Guarantee at least 1~2 opening youth match the active manager's philosophy (when matchable)
   const matchableIndices = positions
@@ -534,6 +1181,12 @@ export function generateOpeningAcademyYouth(params: {
 
   const usedIds = new Set<string>(excludeIds ?? []);
   const usedNames = new Set<string>();
+  if (existingNames) {
+    for (const n of existingNames) usedNames.add(normalizeYouthNameKey(n));
+  }
+  if (usedYouthNames) {
+    for (const n of usedYouthNames) usedNames.add(normalizeYouthNameKey(n));
+  }
   const created: Player[] = [];
 
   for (let i = 0; i < ACADEMY_MAX_SLOTS; i += 1) {
@@ -546,12 +1199,13 @@ export function generateOpeningAcademyYouth(params: {
       managerTraitId,
       forceManagerFit: forcedFitIndices.has(i),
       forceMultiPos: multiIndices.has(i),
+      forceDomesticNationality: i === forcedDomesticIdx,
       excludeIds: usedIds,
       existingNames: usedNames,
       rng,
     });
     usedIds.add(p.id);
-    usedNames.add(p.name);
+    usedNames.add(normalizeYouthNameKey(p.name));
     created.push(p);
   }
 
@@ -560,7 +1214,8 @@ export function generateOpeningAcademyYouth(params: {
 
 /**
  * Refills empty academy slots up to 3 prospects while preserving all existing remaining youth
- * and minimizing position overlap (filling missing FW/MF/DF lines first).
+ * and minimizing position overlap (filling missing FW/MF/DF lines first), with strict global
+ * name-uniqueness against `usedYouthNames`, `existingNames`, and all real players.
  */
 export function refillAcademyYouthToThree(params: {
   existingYouth: readonly Player[];
@@ -569,6 +1224,8 @@ export function refillAcademyYouthToThree(params: {
   seasonNumber: number;
   managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
+  existingNames?: ReadonlySet<string>;
+  usedYouthNames?: readonly string[];
   rng?: () => number;
 }): { academyYouth: Player[]; newRecruits: Player[] } {
   const {
@@ -578,6 +1235,8 @@ export function refillAcademyYouthToThree(params: {
     seasonNumber,
     managerTraitId = null,
     excludeIds,
+    existingNames,
+    usedYouthNames,
     rng = Math.random,
   } = params;
 
@@ -589,10 +1248,16 @@ export function refillAcademyYouthToThree(params: {
 
   const usedIds = new Set<string>(excludeIds ?? []);
   const usedNames = new Set<string>();
+  if (existingNames) {
+    for (const n of existingNames) usedNames.add(normalizeYouthNameKey(n));
+  }
+  if (usedYouthNames) {
+    for (const n of usedYouthNames) usedNames.add(normalizeYouthNameKey(n));
+  }
   const posCounts: Record<Position, number> = { GK: 0, DF: 0, MF: 0, FW: 0 };
   for (const p of kept) {
     usedIds.add(p.id);
-    usedNames.add(p.name);
+    usedNames.add(normalizeYouthNameKey(p.name));
     posCounts[p.position] += 1;
   }
 
@@ -621,7 +1286,7 @@ export function refillAcademyYouthToThree(params: {
       rng,
     });
     usedIds.add(recruit.id);
-    usedNames.add(recruit.name);
+    usedNames.add(normalizeYouthNameKey(recruit.name));
     posCounts[chosenPos] += 1;
     newRecruits.push(recruit);
   }
@@ -699,6 +1364,8 @@ export function evaluateHomegrownYouthMatchExp(params: {
   assistsByPlayerId: Record<string, number>;
   round: number;
   competition: 'league' | 'cup' | 'ucl';
+  seasonNumber?: number;
+  midSeasonRound?: number;
 }): {
   starters: (Player | null)[];
   bench: (Player | null)[];
@@ -716,7 +1383,14 @@ export function evaluateHomegrownYouthMatchExp(params: {
     assistsByPlayerId,
     round,
     competition,
+    seasonNumber = 1,
+    midSeasonRound = 19,
   } = params;
+
+  const eventPhase: YouthGrowthPhase =
+    (competition === 'league' || competition === 'cup') && round <= midSeasonRound
+      ? 'first_half'
+      : 'second_half';
 
   const updatedPlayersById: Record<string, Player> = {};
   const growthEvents: YouthMatchGrowthEvent[] = [];
@@ -767,10 +1441,12 @@ export function evaluateHomegrownYouthMatchExp(params: {
     if (nextPlayer.ovr > oldOvr) {
       const ovrDelta = nextPlayer.ovr - oldOvr;
       growthEvents.push({
-        id: `ymg-${competition}-r${round}-${nextPlayer.id}-${nextPlayer.ovr}`,
+        id: `ymg-s${seasonNumber}-${competition}-r${round}-${nextPlayer.id}-${nextPlayer.ovr}`,
         playerId: nextPlayer.id,
         playerName: nextPlayer.name,
         position: nextPlayer.position,
+        season: seasonNumber,
+        phase: eventPhase,
         round,
         competition,
         oldOvr,
@@ -856,7 +1532,9 @@ export function evaluateMidseasonAcademyGrowth(params: {
         playerId: p.id,
         playerName: p.name,
         position: p.position,
+        season: seasonNumber,
         seasonNumber,
+        phase: 'first_half',
         checkpoint: 'midseason',
         round,
         oldOvr,
@@ -879,6 +1557,8 @@ export function evaluateMidseasonAcademyGrowth(params: {
  * Offseason (S1->S2, S2->S3) settlement for remaining academy youth + refill to 3 slots:
  * - Each remaining youth ages +1 and grows +1..+2 OVR normally.
  * - Rare (~11%) '아카데미 역대급 잠재력 폭발' grants +4..+6 OVR!
+ * - Events are strictly stamped with the JUST-FINISHED season (`targetSeasonNumber - 1`) and
+ *   `phase: 'offseason'` so they NEVER contaminate the next season's MidSeasonReviewModal!
  * - Empty slots left by call-ups are automatically refilled with new 17~19yo recruits.
  */
 export function evaluateOffseasonAcademyGrowthAndRefill(params: {
@@ -888,6 +1568,8 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
   targetSeasonNumber: 2 | 3;
   managerTraitId?: ManagerTraitId | null;
   excludeIds?: ReadonlySet<string>;
+  existingNames?: ReadonlySet<string>;
+  usedYouthNames?: readonly string[];
   rng?: () => number;
 }): {
   nextAcademyYouth: Player[];
@@ -901,9 +1583,12 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     targetSeasonNumber,
     managerTraitId = null,
     excludeIds,
+    existingNames,
+    usedYouthNames,
     rng = Math.random,
   } = params;
 
+  const finishedSeason = Math.max(1, targetSeasonNumber - 1);
   const grownRemaining: Player[] = [];
   const events: AcademyGrowthEvent[] = [];
 
@@ -932,7 +1617,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
       : p.academyBreakthroughTag;
 
     const updated: Player = {
-      ...updatedBase,
+      ...normalizeHomegrownYouthPlayer(updatedBase, { userClubName, leagueId }),
       isYouthAcademy: true,
       isHomegrownYouth: true,
       academyInitialOvr: p.academyInitialOvr ?? oldOvr,
@@ -943,11 +1628,13 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     grownRemaining.push(updated);
 
     events.push({
-      id: `acad-off-s${targetSeasonNumber}-${p.id}`,
+      id: `acad-off-s${finishedSeason}-to-s${targetSeasonNumber}-${p.id}`,
       playerId: p.id,
       playerName: p.name,
       position: p.position,
-      seasonNumber: targetSeasonNumber,
+      season: finishedSeason,
+      seasonNumber: finishedSeason,
+      phase: 'offseason',
       checkpoint: 'offseason',
       round: 0,
       oldOvr,
@@ -969,6 +1656,8 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     seasonNumber: targetSeasonNumber,
     managerTraitId,
     excludeIds,
+    existingNames,
+    usedYouthNames,
     rng,
   });
 
@@ -1043,6 +1732,7 @@ export function buildYouthAcademyCandidatesFromPool(params: {
  * - If squad <= 15 (e.g., during transfer market or offseason vacancies): promotes directly into empty slot at €0.
  * - If squad >= 16 (normal 16-man roster): swaps out 1 chosen non-loaned, non-sole-GK 1st-team player ->
  *   that released player IMMEDIATELY enters `season.freeAgentPool` & `userReleasedFaIds` (zero duplicate IDs!).
+ * - Normalizes all synergy fields (`nationality`, `nationalityCode`, `club`, `leagueId`, `playstyles`, `attrs`).
  * - Homegrown youth receives 0 adaptation matches (Perk #1) and passes `dedupeRosterPools`.
  */
 export function executeAcademyYouthCallUp(
@@ -1163,13 +1853,19 @@ export function executeAcademyYouthCallUp(
     });
   }
 
+  const normalizedYouth = normalizeHomegrownYouthPlayer(youth, {
+    userClubName: state.userClub.name,
+    leagueId: nextSeason.leagueId,
+  });
+
   const promotedPlayer: Player = {
-    ...youth,
+    ...normalizedYouth,
     club: state.userClub.name,
     leagueId: nextSeason.leagueId,
     isYouthAcademy: true,
     isHomegrownYouth: true,
-    academyInitialOvr: youth.academyInitialOvr ?? youth.ovr,
+    academyInitialOvr: normalizedYouth.academyInitialOvr ?? normalizedYouth.ovr,
+    seasonStartOvr: normalizedYouth.seasonStartOvr ?? normalizedYouth.ovr,
     promotedSeasonNumber: nextSeason.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
   };
 

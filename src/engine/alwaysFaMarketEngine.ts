@@ -26,6 +26,7 @@ import {
   removePlayerFromFluidSquad,
   signFreeAgentToAiClub,
 } from './rosterIntegrity';
+import { computePlayerMarketValueM } from './transferEngine';
 import { isHomegrownYouthPlayer } from './youthAcademyEngine';
 
 export const MAX_ALWAYS_FA_SIGNINGS_PER_SEASON = 2;
@@ -33,14 +34,27 @@ export const ALWAYS_FA_MIN_LISTINGS = 6;
 export const ALWAYS_FA_MAX_LISTINGS = 8;
 export const ALWAYS_FA_ROTATION_MIN_ROUNDS = 5;
 export const ALWAYS_FA_ROTATION_MAX_ROUNDS = 6;
-export const ALWAYS_FA_GENERAL_MIN_OVR = 73;
-export const ALWAYS_FA_GENERAL_MAX_OVR = 80;
+
+/** v12.6.2: Strict general FA tier caps — OVR 82+ NEVER enters general unallocated FA! */
+export const ALWAYS_FA_GENERAL_MIN_OVR = 72;
+export const ALWAYS_FA_GENERAL_MAX_OVR = 79;
+export const ALWAYS_FA_VET_MIN_OVR = 80;
+export const ALWAYS_FA_VET_MAX_OVR = 81;
+/** Legacy alias preserved for compatibility */
 export const ALWAYS_FA_RARE_VET_OVR = 81;
 export const ALWAYS_FA_RARE_VET_MIN_AGE = 32;
+export const ALWAYS_FA_MAX_VETERANS = 2;
+export const ALWAYS_FA_GENERAL_HARD_CAP_OVR = 81;
 
-/** v12.5.0: Big-club locker-room fallout contract-termination shock FA constants */
+/** v12.6.2: €0 emergency free slots strictly capped at OVR 72..76 (OVR 77+ NEVER €0 free!) */
+export const ALWAYS_FA_EMERGENCY_FREE_MIN_OVR = 72;
+export const ALWAYS_FA_EMERGENCY_FREE_MAX_OVR = 76;
+export const ALWAYS_FA_MAX_EMERGENCY_SLOTS = 2;
+
+/** v12.6.2: Big-club locker-room fallout contract-termination shock FA (sole 82+ generated exception, max 1 concurrent) */
 export const FA_DRAMA_MIN_OVR = 83;
-export const FA_DRAMA_MAX_OVR = 87;
+export const FA_DRAMA_MAX_OVR = 86;
+export const FA_DRAMA_MAX_CONCURRENT = 1;
 export const FA_DRAMA_INITIAL_MORALE_PENALTY = -2;
 
 const DRAMA_SHOCK_REASONS: readonly string[] = [
@@ -94,44 +108,96 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
 }
 
 /**
- * Computes signing bonus (€14M..€24M) for a Big-Club Locker-Room Fallout Shock FA (OVR 83..87).
+ * Computes signing bonus (€16M..€26M) for a Big-Club Locker-Room Fallout Shock FA (OVR 83..86).
+ * NEVER free (€0).
  */
 export function computeDramaShockSigningBonusM(ovr: number): number {
-  if (ovr <= 83) return 14;
-  if (ovr === 84) return 16;
-  if (ovr === 85) return 19;
-  if (ovr === 86) return 21;
-  return 24;
+  if (ovr <= 83) return 16;
+  if (ovr === 84) return 19;
+  if (ovr === 85) return 22;
+  return 26;
 }
 
 /**
- * Computes the Always-On FA signing bonus (€0 for emergency free resource, €3M..€9M otherwise).
- * Transfer fee is always €0.
+ * Computes signing bonus for a recently released OVR 82+ player (35~45% of market value, min €14M+).
+ * Prevents zero-cost or bargain-bin poaching of released stars.
+ */
+export function computeReleasedHighOvrSigningBonusM(
+  player: Pick<Player, 'ovr' | 'age' | 'position' | 'isLegend'>,
+): number {
+  const mv = computePlayerMarketValueM(player as Player);
+  // 35..45% band scaled by OVR (82 -> 38%, 83 -> 40%, 84 -> 41%, 85 -> 42%, 86+ -> 44%)
+  const ratio =
+    player.ovr <= 82
+      ? 0.38
+      : player.ovr === 83
+        ? 0.4
+        : player.ovr === 84
+          ? 0.41
+          : player.ovr === 85
+            ? 0.42
+            : 0.44;
+  return Math.max(14, Math.round(mv * ratio));
+}
+
+/**
+ * Computes the canonical Always-On FA signing bonus:
+ * - Drama Shock (OVR 83..86): €16M..€26M (NEVER €0)
+ * - Released OVR 82+: 35~45% of Market Value, min €14M+ (NEVER €0)
+ * - Emergency Free Slot (ONLY OVR 72..76): €0 (OVR 77+ is NEVER €0!)
+ * - Veteran 32+ (OVR 80..81): €8M / €11M (strictly within €6M..€12M)
+ * - General Rotation/Backup (OVR 72..79): €2M..€8M
  */
 export function computeAlwaysFaSigningBonusM(
-  player: Pick<Player, 'ovr'>,
+  player: Pick<Player, 'ovr' | 'age' | 'position' | 'isLegend'>,
   isEmergencyFree = false,
+  options?: { isDramaShock?: boolean; isRecentlyReleased?: boolean },
 ): number {
-  if (isEmergencyFree) return 0;
-  if (player.ovr <= 73) return 3;
+  if (options?.isDramaShock) {
+    return computeDramaShockSigningBonusM(player.ovr);
+  }
+  if (isEmergencyFree && player.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR) {
+    return 0;
+  }
+  if (player.ovr >= 82) {
+    return computeReleasedHighOvrSigningBonusM(player);
+  }
+  if (player.ovr === 81) return 11;
+  if (player.ovr === 80) return 8;
+  if (player.ovr <= 72) return 2;
+  if (player.ovr === 73) return 3;
   if (player.ovr <= 75) return 4;
   if (player.ovr === 76) return 5;
   if (player.ovr === 77) return 6;
   if (player.ovr === 78) return 7;
-  if (player.ovr === 79) return 8;
-  return 9;
+  return 8; // OVR 79
+}
+
+export function isValidGeneralUnallocatedFa(player: Pick<Player, 'ovr' | 'age' | 'position' | 'isLegend'>): boolean {
+  if (player.isLegend) return false;
+  if (player.ovr > ALWAYS_FA_GENERAL_HARD_CAP_OVR) return false;
+  if (player.ovr >= ALWAYS_FA_VET_MIN_OVR) {
+    return getPlayerAge(player) >= ALWAYS_FA_RARE_VET_MIN_AGE;
+  }
+  return player.ovr >= ALWAYS_FA_GENERAL_MIN_OVR && player.ovr <= ALWAYS_FA_GENERAL_MAX_OVR;
 }
 
 /**
  * Picks globally unallocated REAL players from `ACTIVE_PLAYERS` (2,204 players)
- * within the balanced OVR 73~80 band (rarely 1 veteran 32+yo with OVR 81).
+ * strictly enforcing:
+ * - General rotation/backup: OVR 72..79 ONLY
+ * - Veteran 32+: OVR 80..81 ONLY (capped at `maxVeterans` <= 2)
+ * - Emergency-free eligible (<= 76) guaranteed when `requireEmergency76` is true
+ * - HARD CAP: OVR 82+ NEVER picked!
  */
 export function pickUnallocatedRealFaCandidates(params: {
   excludeIds: ReadonlySet<string>;
   excludeNames?: ReadonlySet<string>;
   count: number;
   requireGk: boolean;
+  requireEmergency76?: boolean;
   allowRareVeteran81?: boolean;
+  maxVeterans?: number;
   rng?: () => number;
 }): Player[] {
   const {
@@ -139,7 +205,9 @@ export function pickUnallocatedRealFaCandidates(params: {
     excludeNames,
     count,
     requireGk,
+    requireEmergency76 = false,
     allowRareVeteran81 = true,
+    maxVeterans = 1,
     rng = Math.random,
   } = params;
 
@@ -150,6 +218,7 @@ export function pickUnallocatedRealFaCandidates(params: {
   const available = ACTIVE_PLAYERS.filter(
     (p) =>
       !p.isLegend &&
+      p.ovr <= ALWAYS_FA_GENERAL_HARD_CAP_OVR &&
       !blocked.has(p.id) &&
       !(excludeNames && excludeNames.has(p.name.trim().toLowerCase())),
   );
@@ -158,9 +227,15 @@ export function pickUnallocatedRealFaCandidates(params: {
       p.ovr >= ALWAYS_FA_GENERAL_MIN_OVR &&
       p.ovr <= ALWAYS_FA_GENERAL_MAX_OVR,
   );
+  const emergencyBand = normalBand.filter(
+    (p) =>
+      p.ovr >= ALWAYS_FA_EMERGENCY_FREE_MIN_OVR &&
+      p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR,
+  );
   const rareVetBand = available.filter(
     (p) =>
-      p.ovr === ALWAYS_FA_RARE_VET_OVR &&
+      p.ovr >= ALWAYS_FA_VET_MIN_OVR &&
+      p.ovr <= ALWAYS_FA_VET_MAX_OVR &&
       getPlayerAge(p) >= ALWAYS_FA_RARE_VET_MIN_AGE,
   );
 
@@ -169,7 +244,7 @@ export function pickUnallocatedRealFaCandidates(params: {
     picked.push(preparePlayerForFreeAgent(raw));
   };
 
-  // 1) Guarantee at least 1 GK if required
+  // 1) Guarantee at least 1 GK if required (strictly <= 79, or 32+ <= 81)
   if (requireGk) {
     const gkCandidates = shuffleWithRng(
       normalBand.filter((p) => p.position === 'GK'),
@@ -178,7 +253,13 @@ export function pickUnallocatedRealFaCandidates(params: {
     const gkFallback =
       gkCandidates[0] ??
       shuffleWithRng(
-        available.filter((p) => p.position === 'GK' && p.ovr <= 81),
+        available.filter(
+          (p) =>
+            p.position === 'GK' &&
+            (p.ovr <= ALWAYS_FA_GENERAL_MAX_OVR ||
+              (p.ovr <= ALWAYS_FA_VET_MAX_OVR &&
+                getPlayerAge(p) >= ALWAYS_FA_RARE_VET_MIN_AGE)),
+        ),
         rng,
       )[0];
     if (gkFallback) {
@@ -186,27 +267,42 @@ export function pickUnallocatedRealFaCandidates(params: {
     }
   }
 
-  // 2) Rare (~28%) 32+ veteran with OVR 81 (at most 1)
+  // 2) Guarantee at least 1 emergency-free-eligible (OVR 72..76) player if needed
   if (
-    allowRareVeteran81 &&
+    requireEmergency76 &&
     picked.length < count &&
-    rareVetBand.length > 0 &&
-    rng() < 0.28
+    !picked.some((p) => p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR)
   ) {
+    const emergPool = shuffleWithRng(
+      emergencyBand.filter((p) => !blocked.has(p.id)),
+      rng,
+    );
+    if (emergPool[0]) {
+      pushPlayer(emergPool[0]);
+    }
+  }
+
+  // 3) Rare (~30%) 32+ veteran with OVR 80..81 (strictly capped at maxVeterans <= 2)
+  const allowedVets = allowRareVeteran81 ? Math.min(ALWAYS_FA_MAX_VETERANS, Math.max(0, maxVeterans)) : 0;
+  let vetsPicked = picked.filter((p) => p.ovr >= ALWAYS_FA_VET_MIN_OVR).length;
+  if (allowedVets > vetsPicked && picked.length < count && rareVetBand.length > 0 && rng() < 0.35) {
     const vetPool = shuffleWithRng(
       rareVetBand.filter((p) => !blocked.has(p.id)),
       rng,
     );
-    if (vetPool[0]) {
-      pushPlayer(vetPool[0]);
+    for (const vet of vetPool) {
+      if (vetsPicked >= allowedVets || picked.length >= count) break;
+      pushPlayer(vet);
+      vetsPicked += 1;
+      if (rng() >= 0.35) break; // Usually 1, occasionally 2
     }
   }
 
-  // 3) Fill remaining slots across balanced outfield positions (DF, MF, FW)
+  // 4) Fill remaining slots across balanced outfield positions (DF, MF, FW) strictly within OVR 72..79
   const posOrder: Position[] = shuffleWithRng(['DF', 'MF', 'FW'], rng);
   let cursor = 0;
   let guard = 0;
-  while (picked.length < count && guard < 30) {
+  while (picked.length < count && guard < 36) {
     guard += 1;
     const targetPos = posOrder[cursor % posOrder.length];
     cursor += 1;
@@ -227,7 +323,7 @@ export function pickUnallocatedRealFaCandidates(params: {
       continue;
     }
     const anyFallback = shuffleWithRng(
-      available.filter((p) => !blocked.has(p.id) && p.ovr <= 80),
+      available.filter((p) => !blocked.has(p.id) && p.ovr <= ALWAYS_FA_GENERAL_MAX_OVR),
       rng,
     );
     if (anyFallback[0]) {
@@ -241,14 +337,16 @@ export function pickUnallocatedRealFaCandidates(params: {
 }
 
 /**
- * Initializes, maintains, or rotates (every 5~6 rounds) the Always-On FA Market inside `season.freeAgentPool`.
- * - Preserves ALL user/club released players in `freeAgentPool` (never deletes them on rotation).
- * - Maintains 6..8 total visible listings (guaranteeing GK >= 1 & 1 €0 anti-bankruptcy emergency FA).
+ * Initializes, sanitizes, maintains, or rotates (every 5~6 rounds) the Always-On FA Market inside `season.freeAgentPool`.
+ * - PURGES any abnormal OVR 82+ (or age < 32 OVR 80..81) non-drama/non-released players (including legacy saves!).
+ * - Caps concurrent Drama Shock stars at max 1 (OVR 83..86, €16M..€26M).
+ * - Preserves user/club `[최근 방출]` players with canonical pricing (OVR 82+ => 35~45% MV, min €14M+).
+ * - Maintains 6..8 total visible listings (GK >= 1, 1~2 €0 emergency slots STRICTLY OVR 72..76).
  * - Guarantees 0 global duplicate IDs via `collectAllManagedPlayerIds` + `dedupeRosterPools`.
  */
 export function syncOrRotateAlwaysFaMarket(
   state: GameState,
-  options?: { forceRotate?: boolean; rng?: () => number },
+  options?: { forceRotate?: boolean; sanitizeOnly?: boolean; rng?: () => number },
 ): GameState {
   if (!state.season) return state;
   const rng = options?.rng ?? Math.random;
@@ -265,29 +363,69 @@ export function syncOrRotateAlwaysFaMarket(
   };
 
   const existingPool = season.freeAgentPool ?? [];
-  const dramaPlayers = existingPool.filter((p) => Boolean(prevDramaById[p.id]));
+  // Enforce max 1 concurrent drama-shock star in FA pool
+  const allDramaPlayers = existingPool.filter((p) => Boolean(prevDramaById[p.id]));
+  allDramaPlayers.sort((a, b) => {
+    const ea = prevDramaById[a.id]?.enteredRound ?? 0;
+    const eb = prevDramaById[b.id]?.enteredRound ?? 0;
+    return eb - ea || b.ovr - a.ovr;
+  });
+  const dramaPlayers = allDramaPlayers.slice(0, FA_DRAMA_MAX_CONCURRENT);
   const dramaIdSet = new Set(dramaPlayers.map((p) => p.id));
+
   const releasedPlayers = existingPool.filter(
-    (p) => !dramaIdSet.has(p.id) && releasedSet.has(p.id),
-  );
-  const existingGeneral = existingPool.filter(
-    (p) => !dramaIdSet.has(p.id) && !releasedSet.has(p.id),
+    (p) => !dramaIdSet.has(p.id) && !prevDramaById[p.id] && releasedSet.has(p.id),
   );
 
-  // Clean up any stale drama metadata whose player left the pool
+  // STRICT PURIFICATION: reject any non-drama, non-released player violating general FA OVR/age caps!
+  const rawExistingGeneral = existingPool.filter(
+    (p) => !dramaIdSet.has(p.id) && !prevDramaById[p.id] && !releasedSet.has(p.id),
+  );
+  const existingGeneral: Player[] = [];
+  let keptVetCount = 0;
+  let purgedAbnormalCount = 0;
+  for (const p of rawExistingGeneral) {
+    if (!isValidGeneralUnallocatedFa(p)) {
+      purgedAbnormalCount += 1;
+      continue;
+    }
+    if (p.ovr >= ALWAYS_FA_VET_MIN_OVR) {
+      if (keptVetCount >= ALWAYS_FA_MAX_VETERANS) {
+        purgedAbnormalCount += 1;
+        continue;
+      }
+      keptVetCount += 1;
+    }
+    existingGeneral.push(p);
+  }
+
+  // Clean up any stale drama metadata whose player left the pool and clamp bonus to €16M..€26M
   const activeDramaById: Record<string, FaDramaShockActiveMeta> = {};
   for (const dp of dramaPlayers) {
-    if (prevDramaById[dp.id]) {
-      activeDramaById[dp.id] = prevDramaById[dp.id];
+    const prevMeta = prevDramaById[dp.id];
+    if (prevMeta) {
+      activeDramaById[dp.id] = {
+        ...prevMeta,
+        signingBonusM: Math.max(
+          computeDramaShockSigningBonusM(dp.ovr),
+          prevMeta.signingBonusM,
+        ),
+      };
     }
   }
 
-  const needsInitialBuild = !prevMarket || existingPool.length < ALWAYS_FA_MIN_LISTINGS;
+  const sanitizedPoolCount =
+    dramaPlayers.length + releasedPlayers.length + existingGeneral.length;
+  const needsInitialBuild =
+    !prevMarket ||
+    sanitizedPoolCount < ALWAYS_FA_MIN_LISTINGS ||
+    purgedAbnormalCount > 0;
   const shouldRotate =
-    Boolean(options?.forceRotate) ||
-    (Boolean(prevMarket) &&
-      currentRound > 0 &&
-      currentRound >= (prevMarket?.nextRotationRound ?? 999));
+    !options?.sanitizeOnly &&
+    (Boolean(options?.forceRotate) ||
+      (Boolean(prevMarket) &&
+        currentRound > 0 &&
+        currentRound >= (prevMarket?.nextRotationRound ?? 999)));
 
   const targetTotal =
     ALWAYS_FA_MIN_LISTINGS +
@@ -325,7 +463,6 @@ export function syncOrRotateAlwaysFaMarket(
     }
   }
 
-  // Note: allow existingGeneral players we keep to stay, but exclude them from newly picked replacements
   let nextGeneral: Player[] = existingGeneral;
   let lastRotationRound = prevMarket?.lastRotationRound ?? currentRound;
   let nextRotationRound =
@@ -335,45 +472,60 @@ export function syncOrRotateAlwaysFaMarket(
         Math.floor(rng() * (ALWAYS_FA_ROTATION_MAX_ROUNDS - ALWAYS_FA_ROTATION_MIN_ROUNDS + 1)));
 
   if (needsInitialBuild) {
-    // Keep any valid existing general players and top up to desiredGeneralCount
     const hasGkAlready = [...dramaPlayers, ...releasedPlayers, ...existingGeneral].some(
       (p) => p.position === 'GK',
     );
+    const hasEmerg76Already = existingGeneral.some(
+      (p) => p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR,
+    );
+    const existingVets = existingGeneral.filter((p) => p.ovr >= ALWAYS_FA_VET_MIN_OVR).length;
     const needed = Math.max(0, desiredGeneralCount - existingGeneral.length);
+    const minNeeded = Math.max(
+      needed,
+      (hasGkAlready ? 0 : 1) + (hasEmerg76Already ? 0 : 1),
+    );
     const added = pickUnallocatedRealFaCandidates({
       excludeIds: blocked,
       excludeNames,
-      count: Math.max(needed, hasGkAlready ? 0 : 1),
+      count: minNeeded,
       requireGk: !hasGkAlready,
-      allowRareVeteran81: !existingGeneral.some((p) => p.ovr >= ALWAYS_FA_RARE_VET_OVR),
+      requireEmergency76: !hasEmerg76Already,
+      allowRareVeteran81: existingVets < ALWAYS_FA_MAX_VETERANS,
+      maxVeterans: Math.max(0, ALWAYS_FA_MAX_VETERANS - existingVets),
       rng,
     });
     nextGeneral = [...existingGeneral, ...added].slice(0, ALWAYS_FA_MAX_LISTINGS);
-    lastRotationRound = currentRound;
-    nextRotationRound =
-      currentRound +
-      (ALWAYS_FA_ROTATION_MIN_ROUNDS +
-        Math.floor(rng() * (ALWAYS_FA_ROTATION_MAX_ROUNDS - ALWAYS_FA_ROTATION_MIN_ROUNDS + 1)));
+    if (!prevMarket) {
+      lastRotationRound = currentRound;
+      nextRotationRound =
+        currentRound +
+        (ALWAYS_FA_ROTATION_MIN_ROUNDS +
+          Math.floor(rng() * (ALWAYS_FA_ROTATION_MAX_ROUNDS - ALWAYS_FA_ROTATION_MIN_ROUNDS + 1)));
+    }
   } else if (shouldRotate) {
-    // Keep ~half of existing general players and rotate out 3..4 uncontracted general FA listings
     const keepCount = Math.min(existingGeneral.length, Math.max(2, Math.floor(desiredGeneralCount / 2)));
     const shuffledExisting = shuffleWithRng(existingGeneral, rng);
     const keptGeneral = shuffledExisting.slice(0, keepCount);
     const rotatedOut = shuffledExisting.slice(keepCount);
-    // Prevent immediately re-picking the exact players we just rotated out
     for (const old of rotatedOut) blocked.add(old.id);
     for (const k of keptGeneral) blocked.add(k.id);
 
     const hasGkInKept = [...dramaPlayers, ...releasedPlayers, ...keptGeneral].some(
       (p) => p.position === 'GK',
     );
+    const hasEmerg76InKept = keptGeneral.some(
+      (p) => p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR,
+    );
+    const keptVets = keptGeneral.filter((p) => p.ovr >= ALWAYS_FA_VET_MIN_OVR).length;
     const freshCount = Math.max(1, desiredGeneralCount - keptGeneral.length);
     const fresh = pickUnallocatedRealFaCandidates({
       excludeIds: blocked,
       excludeNames,
       count: freshCount,
       requireGk: !hasGkInKept,
-      allowRareVeteran81: !keptGeneral.some((p) => p.ovr >= ALWAYS_FA_RARE_VET_OVR),
+      requireEmergency76: !hasEmerg76InKept,
+      allowRareVeteran81: keptVets < ALWAYS_FA_MAX_VETERANS,
+      maxVeterans: Math.max(0, ALWAYS_FA_MAX_VETERANS - keptVets),
       rng,
     });
     nextGeneral = [...keptGeneral, ...fresh].slice(0, ALWAYS_FA_MAX_LISTINGS);
@@ -397,10 +549,45 @@ export function syncOrRotateAlwaysFaMarket(
         rng,
       });
       if (gkAdded[0]) {
+        blocked.add(gkAdded[0].id);
         nextGeneral = [
           ...nextGeneral.slice(0, Math.max(0, ALWAYS_FA_MAX_LISTINGS - 1)),
           gkAdded[0],
         ];
+      }
+    }
+  }
+
+  // Guarantee at least 1 general player with OVR <= 76 exists for the €0 emergency free slot!
+  const hasAnyEmergency76 = [...releasedPlayers, ...nextGeneral].some(
+    (p) => !dramaIdSet.has(p.id) && p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR,
+  );
+  if (!hasAnyEmergency76) {
+    for (const p of nextGeneral) blocked.add(p.id);
+    const emergAdded = pickUnallocatedRealFaCandidates({
+      excludeIds: blocked,
+      excludeNames,
+      count: 1,
+      requireGk: false,
+      requireEmergency76: true,
+      allowRareVeteran81: false,
+      rng,
+    });
+    if (emergAdded[0] && emergAdded[0].ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR) {
+      // Replace highest-OVR non-GK general slot if already at max cap
+      if (nextGeneral.length >= ALWAYS_FA_MAX_LISTINGS) {
+        const dropIdx = nextGeneral.findIndex((p) => p.position !== 'GK');
+        if (dropIdx !== -1) {
+          nextGeneral = [
+            ...nextGeneral.slice(0, dropIdx),
+            ...nextGeneral.slice(dropIdx + 1),
+            emergAdded[0],
+          ];
+        } else {
+          nextGeneral = [...nextGeneral.slice(0, ALWAYS_FA_MAX_LISTINGS - 1), emergAdded[0]];
+        }
+      } else {
+        nextGeneral = [...nextGeneral, emergAdded[0]];
       }
     }
   }
@@ -414,31 +601,64 @@ export function syncOrRotateAlwaysFaMarket(
     mergedPool.push(p);
   }
 
-  // Pick / preserve guaranteed €0 anti-bankruptcy emergency resource (never pick a drama-shock star!)
-  let emergencyFreePlayerId = prevMarket?.emergencyFreePlayerId ?? null;
-  if (
-    !emergencyFreePlayerId ||
-    dramaIdSet.has(emergencyFreePlayerId) ||
-    !mergedPool.some((p) => p.id === emergencyFreePlayerId)
-  ) {
-    const emergencyPool =
-      nextGeneral.length > 0
-        ? nextGeneral
-        : mergedPool.filter((p) => !dramaIdSet.has(p.id));
-    const emergencyCandidates = emergencyPool
-      .slice()
-      .sort((a, b) => a.ovr - b.ovr);
-    emergencyFreePlayerId = emergencyCandidates[0]?.id ?? null;
+  // STRICT €0 EMERGENCY SLOTS (max 1~2): ONLY players with OVR <= 76 and NEVER drama shock!
+  const validEmergencyCandidates = nextGeneral
+    .filter((p) => !dramaIdSet.has(p.id) && p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR)
+    .sort((a, b) => a.ovr - b.ovr);
+  const fallbackEmergencyCandidates =
+    validEmergencyCandidates.length > 0
+      ? validEmergencyCandidates
+      : mergedPool
+          .filter((p) => !dramaIdSet.has(p.id) && p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR)
+          .sort((a, b) => a.ovr - b.ovr);
+
+  const prevEmergencyId = prevMarket?.emergencyFreePlayerId ?? null;
+  const prevEmergencyValid =
+    prevEmergencyId &&
+    fallbackEmergencyCandidates.some((p) => p.id === prevEmergencyId)
+      ? prevEmergencyId
+      : null;
+
+  const emergencyFreePlayerIds: string[] = [];
+  if (prevEmergencyValid) {
+    emergencyFreePlayerIds.push(prevEmergencyValid);
   }
+  for (const cand of fallbackEmergencyCandidates) {
+    if (emergencyFreePlayerIds.length >= 1) break;
+    if (!emergencyFreePlayerIds.includes(cand.id)) {
+      emergencyFreePlayerIds.push(cand.id);
+    }
+  }
+  // Optionally grant a 2nd €0 emergency slot when multiple <= 75 backups exist (max 2 total)
+  if (
+    emergencyFreePlayerIds.length < ALWAYS_FA_MAX_EMERGENCY_SLOTS &&
+    fallbackEmergencyCandidates.length >= 2
+  ) {
+    const second = fallbackEmergencyCandidates.find(
+      (c) => !emergencyFreePlayerIds.includes(c.id) && c.ovr <= 75,
+    );
+    if (second) {
+      emergencyFreePlayerIds.push(second.id);
+    }
+  }
+  const emergencyFreePlayerId = emergencyFreePlayerIds[0] ?? null;
+  const emergencyIdSet = new Set(emergencyFreePlayerIds);
 
   const signingBonusById: Record<string, number> = {};
   for (const p of mergedPool) {
     const dramaMeta = activeDramaById[p.id];
     if (dramaMeta) {
-      signingBonusById[p.id] = dramaMeta.signingBonusM;
+      signingBonusById[p.id] = Math.max(
+        computeDramaShockSigningBonusM(p.ovr),
+        dramaMeta.signingBonusM,
+      );
     } else {
-      const isEmerg = p.id === emergencyFreePlayerId;
-      signingBonusById[p.id] = computeAlwaysFaSigningBonusM(p, isEmerg);
+      const isEmerg =
+        emergencyIdSet.has(p.id) && p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR;
+      const isRel = releasedSet.has(p.id);
+      signingBonusById[p.id] = computeAlwaysFaSigningBonusM(p, isEmerg, {
+        isRecentlyReleased: isRel,
+      });
     }
   }
 
@@ -446,6 +666,7 @@ export function syncOrRotateAlwaysFaMarket(
     generalFeaturedIds: nextGeneral.map((p) => p.id),
     signingBonusById,
     emergencyFreePlayerId,
+    emergencyFreePlayerIds,
     lastRotationRound,
     nextRotationRound,
     ...(Object.keys(activeDramaById).length > 0
@@ -465,10 +686,11 @@ export function syncOrRotateAlwaysFaMarket(
 }
 
 /**
- * Returns the formatted, deduplicated Always-On FA Market listings for display:
- * - Big-Club Locker-Room Fallout Shock FA stars appear at the VERY TOP with `isDramaShock: true`.
- * - Recently released players (user & other clubs) follow with `isRecentlyReleased: true`.
- * - General unallocated real FA listings follow cleanly.
+ * Returns the formatted, deduplicated Always-On FA Market listings for display
+ * (SINGLE SOURCE OF TRUTH shared by both `FreeAgentMarketModal` and winter/summer `TransferMarketModal` FA 풀):
+ * - Big-Club Locker-Room Fallout Shock FA stars (max 1, OVR 83..86, €16M..€26M) appear at the VERY TOP.
+ * - Recently released players (user & other clubs; OVR 82+ strictly priced at 35~45% MV, min €14M+) follow.
+ * - General unallocated real FA listings (OVR 72..79 + max 1~2 age 32+ vets 80..81; €0 emergency strictly <= 76) follow cleanly.
  */
 export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[] {
   const pool = season.freeAgentPool ?? [];
@@ -482,6 +704,10 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     ...(season.userReleasedFaIds ?? []),
     ...(season.releasedToFaIds ?? []),
   ]);
+  const emergencySet = new Set<string>([
+    ...(market?.emergencyFreePlayerId ? [market.emergencyFreePlayerId] : []),
+    ...(market?.emergencyFreePlayerIds ?? []),
+  ]);
 
   const seen = new Set<string>();
   const dramaItems: AlwaysFaListing[] = [];
@@ -494,15 +720,37 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     const dramaMeta = dramaById[p.id];
     const isDramaShock = Boolean(dramaMeta);
     const isRecentlyReleased = !isDramaShock && releasedSet.has(p.id);
-    const isEmergencyFree = !isDramaShock && market?.emergencyFreePlayerId === p.id;
-    const signingBonusM = dramaMeta
+
+    // Defense-in-depth: hide any unsanitized legacy general OVR 82+ player even before save migration runs
+    if (!isDramaShock && !isRecentlyReleased && !isValidGeneralUnallocatedFa(p)) {
+      continue;
+    }
+
+    // STRICT €0 EMERGENCY CAP: OVR 77+ is NEVER €0 free!
+    const isEmergencyFree =
+      !isDramaShock &&
+      p.ovr <= ALWAYS_FA_EMERGENCY_FREE_MAX_OVR &&
+      emergencySet.has(p.id);
+
+    const canonicalBonus = computeAlwaysFaSigningBonusM(p, isEmergencyFree, {
+      isDramaShock,
+      isRecentlyReleased,
+    });
+    const storedBonus = dramaMeta
       ? dramaMeta.signingBonusM
-      : (market?.signingBonusById?.[p.id] ??
-        computeAlwaysFaSigningBonusM(p, isEmergencyFree));
+      : market?.signingBonusById?.[p.id];
+    // Never allow stale/legacy stored fee to undercut canonical floor (e.g. old €0 or €9M on OVR 82+)
+    const signingBonusM = isEmergencyFree
+      ? 0
+      : typeof storedBonus === 'number' && Number.isFinite(storedBonus)
+        ? Math.max(canonicalBonus, storedBonus)
+        : canonicalBonus;
+
     const isRareVeteran =
       !isDramaShock &&
       !isRecentlyReleased &&
-      p.ovr >= ALWAYS_FA_RARE_VET_OVR &&
+      p.ovr >= ALWAYS_FA_VET_MIN_OVR &&
+      p.ovr <= ALWAYS_FA_VET_MAX_OVR &&
       getPlayerAge(p) >= ALWAYS_FA_RARE_VET_MIN_AGE;
 
     const item: AlwaysFaListing = {
@@ -528,8 +776,9 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     else generalItems.push(item);
   }
 
-  // Sort drama shock stars by OVR desc
+  // Sort drama shock stars by OVR desc and enforce max 1 concurrent
   dramaItems.sort((a, b) => b.player.ovr - a.player.ovr);
+  const cappedDramaItems = dramaItems.slice(0, FA_DRAMA_MAX_CONCURRENT);
 
   // Sort recently released: most recently released first, then OVR desc
   releasedItems.sort((a, b) => {
@@ -545,7 +794,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
     return b.player.ovr - a.player.ovr;
   });
 
-  return [...dramaItems, ...releasedItems, ...generalItems];
+  return [...cappedDramaItems, ...releasedItems, ...generalItems];
 }
 
 /**

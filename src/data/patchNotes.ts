@@ -12,14 +12,53 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.6.1';
+export const CURRENT_APP_VERSION = 'v12.6.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.6.2',
+    codename: '긴급 4대 밸런스·버그 핫픽스: 유스 이름 중복 0건 & 18개국 풀 확장 · 유스 시너지(국적/구단/스타일) 전수 교정 · 성장 기록 시즌/구간 격리 · 겨울/상시 FA 80중반 남발 원천 차단',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '성골 유스와 이적시장·FA 밸런스의 4대 핵심 버그를 원천 수정했습니다. 18개국 4,000+ 조합의 현실 축구 이름 풀과 세이브 전 시즌 누적 중복 차단(`usedYouthNames`)을 적용했고, 잉글랜드(`GB`) 국적 코드 및 구단명 불일치로 누락되던 유스 시너지를 실존 선수 규격과 100% 통일했습니다. 모든 유스 성장 기록에 `season`/`phase` 스탬프를 강제해 지난 시즌·오프시즌 성장이 다음 시즌 중간결산에 재노출되는 오염을 0건으로 차단했으며, 겨울 이적시장 `FA 풀`의 무조건 `€0` 우회와 일반 FA OVR 82+ 유입을 원천 차단해 상시 FA와 동일 규격으로 일원화했습니다.',
+    sections: [
+      {
+        category: '1. 유스 이름 중복 원천 차단 & 18개국 이름 풀 대폭 확장 (`youthAcademyEngine`, `GameContext`, `dynastyReducerHelpers`)',
+        items: [
+          '**18개국 4,000+ 현실 축구 이름 조합 확장**: 기존 리그당 12개 고정 명단에서 유럽 주요국(잉글랜드·스페인·프랑스·독일·이탈리아·포르투갈·네덜란드·벨기에·크로아티아 등) + 남미(브라질·아르헨티나·우루과이·콜롬비아) + 아시아(한국·일본) 등 18개국 First × Last 조합 풀로 대폭 확장했습니다.',
+          '**세이브 전 시즌 누적 중복 차단 (`usedYouthNames`)**: 시즌 1부터 생성된 모든 유스(미콜업·콜업·방출·매각 포함)를 `usedYouthNames`에 영구 기록하고, 현재 스쿼드·5대 리그 96개 구단·FA 풀·전체 실존/레전드 선수 이름까지 정규화 대조해 한 게임 내 동명이인 0건을 강제합니다.',
+        ],
+      },
+      {
+        category: '2. 유스 시너지 오류 전수 교정 — 국적·구단·스타일 100% 일치 (`youthAcademyEngine`, `chemistryEngine`, `AcademyPanel`, `SeasonKickoffModal`)',
+        items: [
+          '**국적 코드(`GB` vs `GB-ENG`) & 국기 아이콘 100% 통일**: 실존 잉글랜드 선수 대부분이 사용하는 `GB` 규격과 유스의 `GB-ENG` 불일치로 국적 시너지가 누락되던 버그를 해결했습니다. `chemistryEngine`의 `resolveNationalitySynergyKey` 정규화와 유스 생성 규격 통일로 잉글랜드·한국 등 모든 국적 시너지와 국기 아이콘이 완벽하게 작동합니다.',
+          '**성골 유스 소속 구단명 통일 & 구버전 세이브 자동 보정**: 유스 소속 구단에 붙던 `아카데미` 접미사를 제거해 콜업 전 프리뷰와 콜업 후 모두 동일 구단 시너지가 정상 작동하며, 기존 세이브 로드·콜업 시에도 구버전 유스 필드를 자동 정규화합니다.',
+        ],
+      },
+      {
+        category: '3. 유스 성장 기록 시즌/구간 오염 원천 차단 (`youthAcademyEngine`, `midSeasonAnalytics`, `MidSeasonReviewModal`, `SeasonSummary`, `OffseasonWizard`, `AcademyPanel`)',
+        items: [
+          '**전 성장 로그 `season` · `phase` · `round` 스탬프 강제**: 아카데미 성장·실전 출전 성장 모두 발생 시점을 엄격히 기록하며, 시즌 사이 오프시즌 성장은 직전 시즌의 `phase: "offseason"`으로 분리합니다.',
+          '**결산 화면별 엄격 필터링 & 새 시즌 개막 리셋**: 전반기 중간결산은 당해 시즌 `first_half`만, 시즌 최종 결산은 당해 시즌 `first_half`/`second_half`만, 오프시즌 정산은 직전 시즌 `offseason`만 노출하며, 새 시즌 개막 시 직전 성장 델타·급부상 태그·개막 기준 OVR(`seasonStartOvr`)을 깨끗이 초기화합니다.',
+        ],
+      },
+      {
+        category: '4. 겨울 이적시장 & 상시 FA "80중반 남발" 원천 차단 (`alwaysFaMarketEngine`, `rosterIntegrity`, `TransferMarketModal`, `FreeAgentMarketModal`, `GameContext`)',
+        items: [
+          '**일반 FA 하드 캡 & `€0` 비상 슬롯 엄격 제한**: 일반 FA는 **OVR 72~79(`€2M~€8M`)**, 32세 이상 노장 베테랑(최대 1~2명)은 **OVR 80~81(`€6M~€12M`)**까지만 허용하며, `€0` 비상 무료 슬롯(최대 1~2명)은 **오직 OVR 72~76 이하**에만 적용됩니다(OVR 77+ `€0` 영입 전면 차단).',
+          '**유일한 OVR 82+ 예외 & 방출 고능력치 공정 가격**: OVR 82+ 신규 FA는 뉴스 사전 예고 기반 **라커룸 불화 · 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 `€16M~€26M` · 초기 사기 `-2`)**만 예외 허용되며, `[최근 방출]` OVR 82+ 선수도 시장가 35~45%(최소 `€14M+`) 계약금이 책정됩니다.',
+          '**겨울 `FA 풀` 탭 단일화 & 구버전 세이브 자동 정화**: 겨울 이적시장 `FA 풀` 탭의 무조건 `€0 영입` 우회를 폐지하고 상시 FA 엔진(`getAlwaysFaMarketListings`)과 100% 동일 규격으로 통합했으며, 기존 세이브에 남아 있던 비정상 OVR 82+ 일반 FA는 로드 시 자동 정화됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.6.1',
     codename: '실시간 배당 엔진 정밀 밸런싱(완전 대칭 평가 · 0R 분산 · 초반 과잉 반응 억제) & 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'BALANCE',
     summary:
       '실시간 리그 배당 엔진에서 우리 구단과 타 구단의 OVR 평가 비대칭을 완전히 제거해 모든 구단이 동일한 베스트 11 기준으로 공정하게 산출되도록 교정했습니다. 개막 전(0R) Softmax 온도·가중치 튜닝과 진행률 기반 블렌딩으로 유럽 북메이커 수준의 팽팽한 배당판과 안정적인 시즌 초반 등락을 구현했으며, 챔피언스리그(UCL) 우승 배당을 자국 5대 리그 최종 성적(34R/38R 경기당 승점·득실 정규화 + 순위 티어) 60% + 팀 전력 40% 기반으로 전면 개편하고 배당 카드에 자국 리그 성적 근거를 표시합니다.',
     sections: [

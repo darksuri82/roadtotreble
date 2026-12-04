@@ -502,8 +502,8 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
     expect(ev1.ovr).toBeGreaterThanOrEqual(FA_DRAMA_MIN_OVR);
     expect(ev1.ovr).toBeLessThanOrEqual(FA_DRAMA_MAX_OVR);
     expect(ev1.signingBonusM).toBe(computeDramaShockSigningBonusM(ev1.ovr));
-    expect(ev1.signingBonusM).toBeGreaterThanOrEqual(14);
-    expect(ev1.signingBonusM).toBeLessThanOrEqual(24);
+    expect(ev1.signingBonusM).toBeGreaterThanOrEqual(16);
+    expect(ev1.signingBonusM).toBeLessThanOrEqual(26);
     expect(ev1.releaseRound - ev1.rumorRound).toBeGreaterThanOrEqual(2);
     expect(ev1.releaseRound - ev1.rumorRound).toBeLessThanOrEqual(3);
 

@@ -22,6 +22,10 @@ import {
   type MidSeasonGrade,
 } from '../../engine/midSeasonAnalytics';
 import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
+import {
+  filterFirstHalfAcademyEvents,
+  filterFirstHalfYouthMatchEvents,
+} from '../../engine/youthAcademyEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import {
   useModalEscape,
@@ -154,10 +158,15 @@ export function MidSeasonReviewModal({
     .map((id) => squadPlayers.find((p) => p.id === id))
     .filter((p): p is Player => Boolean(p));
 
-  const midseasonAcademyEvents = (season.academyGrowthEvents ?? []).filter(
-    (e) =>
-      e.checkpoint === 'midseason' &&
-      e.seasonNumber === (season.seasonNumber ?? 1),
+  const currentSeasonNumber = season.seasonNumber ?? 1;
+  const midseasonAcademyEvents = filterFirstHalfAcademyEvents(
+    season.academyGrowthEvents,
+    currentSeasonNumber,
+  );
+  const firstHalfMatchYouthEvents = filterFirstHalfYouthMatchEvents(
+    season.youthMatchGrowthEvents,
+    currentSeasonNumber,
+    season.totalRounds,
   );
   const academyYouth = season.academyYouth ?? [];
 
@@ -594,8 +603,23 @@ export function MidSeasonReviewModal({
                     </span>
                     <span className="text-[10px] text-slate-500">€0 상시 콜업</span>
                   </div>
-                  {midseasonAcademyEvents.length > 0 ? (
+                  {midseasonAcademyEvents.length > 0 ||
+                  firstHalfMatchYouthEvents.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 tabular-nums">
+                      {firstHalfMatchYouthEvents.slice(0, 3).map((ev) => (
+                        <span
+                          key={`match-${ev.playerId}-${ev.round}-${ev.newOvr}`}
+                          className="inline-flex items-center gap-1 rounded border border-emerald-400/45 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-100"
+                        >
+                          <span className="text-[9.5px] text-emerald-300">
+                            실전 {ev.round}R
+                          </span>
+                          <span>{ev.playerName}</span>
+                          <span className="font-mono text-emerald-300">
+                            {ev.oldOvr}→{ev.newOvr} (+{ev.ovrDelta})
+                          </span>
+                        </span>
+                      ))}
                       {midseasonAcademyEvents.slice(0, 3).map((ev) => (
                         <span
                           key={ev.id}

@@ -43,6 +43,10 @@ import {
   collectSeasonTrophyItems,
 } from '../../engine/trophyCabinetEngine';
 import { didUserWinUcl, getUserUclResultLabel } from '../../engine/uclEngine';
+import {
+  filterInSeasonAcademyEvents,
+  filterInSeasonYouthMatchEvents,
+} from '../../engine/youthAcademyEngine';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   fetchGlobalTop15Rankings,
@@ -1828,45 +1832,107 @@ export function SeasonSummary() {
           isTitleDefense: Boolean(season.defendingChampionLeague),
         });
 
+        const inSeasonAcademyEvents = filterInSeasonAcademyEvents(
+          season.academyGrowthEvents,
+          currentSeasonNumber,
+        );
+        const inSeasonMatchYouthEvents = filterInSeasonYouthMatchEvents(
+          season.youthMatchGrowthEvents,
+          currentSeasonNumber,
+          season.totalRounds,
+        );
+
         return (
-          <TeamSeasonArchiveTab
-            milestoneLabel={
-              uclCompleted
-                ? 'UCL 포함 시즌 통합 최종 스쿼드'
-                : '정규리그 종료 시점 스쿼드'
-            }
-            club={state.userClub}
-            managerName={state.manager.name}
-            managerAvatar={state.manager.avatar}
-            managerTraitId={state.manager.traitId}
-            staffCoachId={season.staffCoach?.hiredCoachId ?? null}
-            budgetState={season.budgetState ?? null}
-            formation={state.formation}
-            tactic={season.defaultTactic}
-            starters={state.starters}
-            bench={state.bench}
-            leagueName={league.koreanName}
-            leagueRank={finalRank}
-            standingRow={userRow ?? null}
-            cupResultLabel={
-              season.cup ? getUserCupResultLabel(season.cup, USER_CLUB_ID) : null
-            }
-            uclResultLabel={
-              season.ucl ? getUserUclResultLabel(season.ucl, USER_CLUB_ID) : null
-            }
-            seasonScore={
-              score ? { totalScore: score.totalScore, grade: score.grade } : null
-            }
-            honors={honors}
-            teamStats={myTeamStats}
-            teamStory={soloTeamStory}
-            currentSeasonNumber={currentSeasonNumber}
-            thisSeasonAwakenedIds={thisSeasonAwakenedIds}
-            onInspectPlayer={(p) =>
-              openPlayerById(p.id, scopeStatsMap[p.id] ?? null)
-            }
-            onInspectStats={(st) => openPlayerById(st.playerId, st)}
-          />
+          <div className="space-y-4">
+            <TeamSeasonArchiveTab
+              milestoneLabel={
+                uclCompleted
+                  ? 'UCL 포함 시즌 통합 최종 스쿼드'
+                  : '정규리그 종료 시점 스쿼드'
+              }
+              club={state.userClub}
+              managerName={state.manager.name}
+              managerAvatar={state.manager.avatar}
+              managerTraitId={state.manager.traitId}
+              staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+              budgetState={season.budgetState ?? null}
+              formation={state.formation}
+              tactic={season.defaultTactic}
+              starters={state.starters}
+              bench={state.bench}
+              leagueName={league.koreanName}
+              leagueRank={finalRank}
+              standingRow={userRow ?? null}
+              cupResultLabel={
+                season.cup ? getUserCupResultLabel(season.cup, USER_CLUB_ID) : null
+              }
+              uclResultLabel={
+                season.ucl ? getUserUclResultLabel(season.ucl, USER_CLUB_ID) : null
+              }
+              seasonScore={
+                score ? { totalScore: score.totalScore, grade: score.grade } : null
+              }
+              honors={honors}
+              teamStats={myTeamStats}
+              teamStory={soloTeamStory}
+              currentSeasonNumber={currentSeasonNumber}
+              thisSeasonAwakenedIds={thisSeasonAwakenedIds}
+              onInspectPlayer={(p) =>
+                openPlayerById(p.id, scopeStatsMap[p.id] ?? null)
+              }
+              onInspectStats={(st) => openPlayerById(st.playerId, st)}
+            />
+
+            {(inSeasonAcademyEvents.length > 0 ||
+              inSeasonMatchYouthEvents.length > 0) && (
+              <section className="rounded-lg border border-line bg-panel p-3.5 sm:p-4 space-y-2.5 break-keep">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-white">
+                    시즌 {currentSeasonNumber} 성골 유스 성장 결산 (전·후반기)
+                  </h3>
+                  <span className="text-[10.5px] font-semibold text-slate-400">
+                    당해 시즌 정규 일정 기준 · 오프시즌 성장 별도 분리
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 tabular-nums">
+                  {inSeasonMatchYouthEvents.map((ev) => (
+                    <span
+                      key={`match-${ev.playerId}-${ev.round}-${ev.newOvr}`}
+                      className="inline-flex items-center gap-1.5 rounded border border-emerald-400/40 bg-emerald-500/[0.10] px-2 py-1 text-[11px] font-bold text-emerald-100"
+                    >
+                      <span className="text-[9.5px] font-black text-emerald-300">
+                        실전 {ev.round}R
+                      </span>
+                      <span>{ev.playerName}</span>
+                      <span className="font-mono text-emerald-300">
+                        {ev.oldOvr}→{ev.newOvr} (+{ev.ovrDelta})
+                      </span>
+                    </span>
+                  ))}
+                  {inSeasonAcademyEvents.map((ev) => (
+                    <span
+                      key={ev.id}
+                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-bold ${
+                        ev.isBreakthrough
+                          ? 'border-amber-400/50 bg-amber-500/[0.12] text-amber-100'
+                          : 'border-line bg-canvas text-slate-200'
+                      }`}
+                    >
+                      <span className="text-[9.5px] font-black text-amber-300">
+                        {ev.isBreakthrough
+                          ? `★ ${ev.breakthroughTag ?? '급부상'}`
+                          : '아카데미'}
+                      </span>
+                      <span>{ev.playerName}</span>
+                      <span className="font-mono text-emerald-300">
+                        {ev.oldOvr}→{ev.newOvr} (+{ev.ovrDelta})
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         );
       })()}
 

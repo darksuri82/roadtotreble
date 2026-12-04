@@ -22,6 +22,7 @@ import {
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { USER_CLUB_ID } from './matchEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
+import { computePlayerMarketValueM } from './transferEngine';
 
 export const FLUID_MIN_SQUAD_SIZE = 14;
 export const OFFSEASON_MIN_SQUAD_SIZE = 11;
@@ -1247,8 +1248,11 @@ export function executeUserAcquireFromAiClub(
 
 /**
  * Atomic Free Agent signing from `season.freeAgentPool` (including €0 emergency anti-softlock).
- * If `emergencyFree` is true and `freeAgentPool` has no matching player (e.g., user needs a GK
- * or FA pool is empty), pulls an unallocated real player from `ACTIVE_PLAYERS` safely.
+ * v12.6.2 STRICT BALANCE RULES:
+ * - `emergencyFree: true` (€0) is STRICTLY capped at OVR 72..76 (NEVER OVR 77+, NEVER drama-shock stars!).
+ * - Drama Shock stars (OVR 83..86) ALWAYS require €16M..€26M signing bonus + initial morale -2.
+ * - Released OVR 82+ players ALWAYS require 35~45% market value (min €14M+).
+ * - General FA OVR 77..79 (€6M..€8M) and 32+ Veteran OVR 80..81 (€8M..€11M) are NEVER €0 free.
  */
 export function executeUserSignFromFreeAgentPool(
   state: GameState,
@@ -1271,17 +1275,13 @@ export function executeUserSignFromFreeAgentPool(
     };
   }
 
-  const safeFee = params.emergencyFree ? 0 : Math.max(0, Math.round(params.feeM ?? 0));
-  const availableCash = state.season.budgetState?.transferCashM ?? 0;
-  if (availableCash < safeFee) {
-    return {
-      state,
-      signedPlayer: null,
-      error: `보유 예산(€${availableCash}M)이 부족합니다.`,
-    };
-  }
-
   const faPool = state.season.freeAgentPool ?? [];
+  const market = state.season.alwaysFaMarket;
+  const dramaById = market?.dramaShockById ?? {};
+  const emergencySlotIds = new Set<string>([
+    ...(market?.emergencyFreePlayerId ? [market.emergencyFreePlayerId] : []),
+    ...(market?.emergencyFreePlayerIds ?? []),
+  ]);
   const gkCount = countSquadGoalkeepers(state.starters, state.bench);
   const desiredPos: Position | undefined =
     params.preferredPosition ?? (gkCount < 1 ? 'GK' : undefined);
@@ -1289,31 +1289,93 @@ export function executeUserSignFromFreeAgentPool(
   let chosen: Player | null = null;
   if (params.playerId) {
     chosen = faPool.find((p) => p.id === params.playerId) ?? null;
+  } else if (params.emergencyFree) {
+    // STRICT: €0 emergency anti-softlock ONLY picks non-drama players with OVR 72..76!
+    const eligiblePool = faPool.filter(
+      (p) => !dramaById[p.id] && p.ovr <= 76 && (!desiredPos || p.position === desiredPos),
+    );
+    chosen =
+      [...eligiblePool].sort((a, b) => b.ovr - a.ovr)[0] ?? null;
   } else if (desiredPos) {
     chosen =
       [...faPool]
-        .filter((p) => p.position === desiredPos)
+        .filter((p) => !dramaById[p.id] && p.position === desiredPos && p.ovr <= 79)
         .sort((a, b) => b.ovr - a.ovr)[0] ?? null;
   }
-  if (!chosen && !params.playerId && faPool.length > 0 && !desiredPos) {
-    chosen = [...faPool].sort((a, b) => b.ovr - a.ovr)[0] ?? null;
+  if (!chosen && !params.playerId && !params.emergencyFree && faPool.length > 0 && !desiredPos) {
+    chosen =
+      [...faPool]
+        .filter((p) => !dramaById[p.id] && p.ovr <= 79)
+        .sort((a, b) => b.ovr - a.ovr)[0] ?? null;
   }
 
-  // Emergency fallback: if FA pool has no suitable player (e.g., empty pool or missing GK), draw an unallocated real player
+  // Emergency fallback: if FA pool has no suitable OVR <= 76 player, draw an unallocated real player strictly in OVR 72..76
   if (!chosen && params.emergencyFree) {
     const blocked = collectAllManagedPlayerIds(state);
     const targetPos: Position = desiredPos ?? 'MF';
     const candidates = ACTIVE_PLAYERS.filter(
-      (p) => !blocked.has(p.id) && p.position === targetPos && p.ovr <= 77,
+      (p) => !p.isLegend && !blocked.has(p.id) && p.position === targetPos && p.ovr >= 72 && p.ovr <= 76,
     ).sort((a, b) => b.ovr - a.ovr);
-    const fallbackAny = ACTIVE_PLAYERS.filter(
-      (p) => !blocked.has(p.id) && p.position === targetPos,
-    ).sort((a, b) => a.ovr - b.ovr);
-    chosen = candidates[0] ?? fallbackAny[0] ?? null;
+    const fallbackLow = ACTIVE_PLAYERS.filter(
+      (p) => !p.isLegend && !blocked.has(p.id) && p.position === targetPos && p.ovr <= 76,
+    ).sort((a, b) => b.ovr - a.ovr);
+    chosen = candidates[0] ?? fallbackLow[0] ?? null;
   }
 
   if (!chosen) {
     return { state, signedPlayer: null, error: '영입 가능한 자유계약 선수가 없습니다.' };
+  }
+
+  const dramaMeta = dramaById[chosen.id];
+  const isDramaShock = Boolean(dramaMeta);
+  const canBeZeroEmergency =
+    !isDramaShock &&
+    chosen.ovr <= 76 &&
+    (Boolean(params.emergencyFree) || emergencySlotIds.has(chosen.id));
+
+  // Compute canonical minimum signing bonus (prevents any €0 bypass on OVR 77+ / Drama / Released 82+)
+  let canonicalMinFeeM = 0;
+  if (isDramaShock) {
+    const dramaFloor =
+      chosen.ovr <= 83 ? 16 : chosen.ovr === 84 ? 19 : chosen.ovr === 85 ? 22 : 26;
+    canonicalMinFeeM = Math.max(dramaFloor, dramaMeta?.signingBonusM ?? dramaFloor);
+  } else if (canBeZeroEmergency) {
+    canonicalMinFeeM = 0;
+  } else if (chosen.ovr >= 82) {
+    const mv = computePlayerMarketValueM(chosen);
+    const ratio =
+      chosen.ovr <= 82 ? 0.38 : chosen.ovr === 83 ? 0.4 : chosen.ovr === 84 ? 0.41 : chosen.ovr === 85 ? 0.42 : 0.44;
+    canonicalMinFeeM = Math.max(14, Math.round(mv * ratio));
+  } else if (chosen.ovr === 81) {
+    canonicalMinFeeM = 11;
+  } else if (chosen.ovr === 80) {
+    canonicalMinFeeM = 8;
+  } else if (chosen.ovr === 79) {
+    canonicalMinFeeM = 8;
+  } else if (chosen.ovr === 78) {
+    canonicalMinFeeM = 7;
+  } else if (chosen.ovr === 77) {
+    canonicalMinFeeM = 6;
+  } else if (chosen.ovr === 76) {
+    canonicalMinFeeM = 5;
+  } else if (chosen.ovr >= 74) {
+    canonicalMinFeeM = 4;
+  } else if (chosen.ovr === 73) {
+    canonicalMinFeeM = 3;
+  } else {
+    canonicalMinFeeM = 2;
+  }
+
+  const requestedFee = Math.max(0, Math.round(params.feeM ?? 0));
+  const safeFee = canBeZeroEmergency ? 0 : Math.max(canonicalMinFeeM, requestedFee);
+
+  const availableCash = state.season.budgetState?.transferCashM ?? 0;
+  if (availableCash < safeFee) {
+    return {
+      state,
+      signedPlayer: null,
+      error: `보유 예산(€${availableCash}M)이 부족합니다. (필요 계약금: €${safeFee}M)`,
+    };
   }
 
   const signedPlayer: Player = {
@@ -1341,17 +1403,56 @@ export function executeUserSignFromFreeAgentPool(
     : undefined;
 
   const nextFa = faPool.filter((p) => p.id !== signedPlayer.id);
+  const nextUserReleased = (state.season.userReleasedFaIds ?? []).filter(
+    (id) => id !== signedPlayer.id,
+  );
   const prevDeparted = state.season.departedPlayerIds ?? [];
   const nextDeparted = prevDeparted.includes(signedPlayer.id)
     ? prevDeparted
     : [...prevDeparted, signedPlayer.id];
 
+  // Apply -2 initial morale penalty & clean up drama metadata when signing a locker-room fallout star
+  const nextConditions = { ...state.season.playerConditions };
+  if (isDramaShock) {
+    const existingCond = nextConditions[signedPlayer.id] ?? createDefaultCondition();
+    nextConditions[signedPlayer.id] = {
+      ...existingCond,
+      morale: clampMorale(existingCond.morale - 2),
+    };
+  }
+  const nextDramaHints = (state.season.faDramaShockHints ?? []).map((ev) =>
+    ev.playerId === signedPlayer.id && ev.status === 'released'
+      ? { ...ev, status: 'signed_by_user' as const }
+      : ev,
+  );
+  let nextAlwaysFaMarket = market;
+  if (market) {
+    const nextDramaMap = { ...market.dramaShockById };
+    delete nextDramaMap[signedPlayer.id];
+    const nextEmergIds = (market.emergencyFreePlayerIds ?? []).filter(
+      (id) => id !== signedPlayer.id,
+    );
+    nextAlwaysFaMarket = {
+      ...market,
+      emergencyFreePlayerId:
+        market.emergencyFreePlayerId === signedPlayer.id
+          ? (nextEmergIds[0] ?? null)
+          : market.emergencyFreePlayerId,
+      ...(market.emergencyFreePlayerIds ? { emergencyFreePlayerIds: nextEmergIds } : {}),
+      dramaShockById: nextDramaMap,
+    };
+  }
+
   const nextSeason = recordAcquiredInCurrentWindow(
     {
       ...state.season,
       ...(nextBudget ? { budgetState: nextBudget } : {}),
+      ...(nextAlwaysFaMarket ? { alwaysFaMarket: nextAlwaysFaMarket } : {}),
       freeAgentPool: nextFa,
+      userReleasedFaIds: nextUserReleased,
       departedPlayerIds: nextDeparted,
+      playerConditions: nextConditions,
+      ...(nextDramaHints.length > 0 ? { faDramaShockHints: nextDramaHints } : {}),
     },
     signedPlayer.id,
   );

@@ -559,7 +559,11 @@ export function SeasonKickoffModal({
                                 >
                                   {posText}
                                 </span>
-                                <CountryFlagSvg code={youth.nationalityCode} size="xs" />
+                                <CountryFlagSvg
+                                  code={youth.nationalityCode}
+                                  nationality={youth.nationality}
+                                  size="xs"
+                                />
                                 {mgrMatch && (
                                   <span className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap">
                                     ★ 감독 궁합

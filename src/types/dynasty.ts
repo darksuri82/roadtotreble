@@ -586,6 +586,8 @@ export interface DynastyCareerState {
   academyYouth?: Player[];
   /** Phase 2: Persistent academy growth & breakthrough events across Seasons 1..3 */
   academyGrowthEvents?: import('./game').AcademyGrowthEvent[];
+  /** v12.6.2: Cumulative list of every youth name ever generated across all seasons in this save */
+  usedYouthNames?: string[];
 }
 
 export type NewsItemCategory = 'media' | 'transfer_spoiler' | 'training' | 'tactics' | 'community';

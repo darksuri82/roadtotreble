@@ -2768,13 +2768,17 @@ export function generateRoundNewsFeed(
     }
   }
 
-  // Academy Supernova Breakthrough News (19R/17R & Offseason)
-  const freshBreakthrough = academyGrowthEvents.find(
-    (ev) =>
+  // Academy Supernova Breakthrough News (current season in-season only; never offseason/prior season)
+  const freshBreakthrough = academyGrowthEvents.find((ev) => {
+    const evSeason = ev.season ?? ev.seasonNumber;
+    const evPhase = ev.phase ?? (ev.checkpoint === 'offseason' ? 'offseason' : 'first_half');
+    return (
       ev.isBreakthrough &&
-      ev.seasonNumber === seasonNumber &&
-      !existingTopicKeys.has(`academy-bt-${ev.id}`),
-  );
+      evSeason === seasonNumber &&
+      (evPhase === 'first_half' || evPhase === 'second_half') &&
+      !existingTopicKeys.has(`academy-bt-${ev.id}`)
+    );
+  });
   if (freshBreakthrough) {
     const topicKey = `academy-bt-${freshBreakthrough.id}`;
     const [bh1, bh2, bh3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);

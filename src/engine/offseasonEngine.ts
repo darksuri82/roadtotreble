@@ -1000,7 +1000,7 @@ const YOUTH_NAMES_BY_LEAGUE: Record<
 > = {
   epl: {
     nationality: '잉글랜드',
-    code: 'GB-ENG',
+    code: 'GB',
     names: [
       '리암 오코너',
       '제이든 브룩스',

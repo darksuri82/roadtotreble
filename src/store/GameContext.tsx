@@ -204,10 +204,17 @@ import {
   syncOrRotateAlwaysFaMarket,
 } from '../engine/alwaysFaMarketEngine';
 import {
+  collectGlobalBlockedYouthNames,
   evaluateHomegrownYouthMatchExp,
   evaluateMidseasonAcademyGrowth,
   executeAcademyYouthCallUp,
+  filterInSeasonAcademyEvents,
   generateOpeningAcademyYouth,
+  isHomegrownYouthPlayer,
+  mergeUsedYouthNames,
+  normalizeAcademyGrowthEvent,
+  normalizeHomegrownYouthPlayer,
+  normalizeYouthMatchGrowthEvent,
 } from '../engine/youthAcademyEngine';
 import {
   computeUclNewsStep,
@@ -1469,6 +1476,9 @@ function applyPostUserMatchConditionAndEvents(params: {
     assistsByPlayerId,
     round: matchRound,
     competition,
+    seasonNumber: season.seasonNumber ?? 1,
+    midSeasonRound:
+      season.transferWindows?.[0] ?? Math.floor((season.totalRounds || 38) / 2),
   });
   let youthMatchUpdatedById: SeasonState['youthMatchUpdatedById'];
   if (youthRes.changed) {
@@ -4645,14 +4655,26 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         aiRosters,
       });
 
+      const openingBlockedNames = collectGlobalBlockedYouthNames({
+        usedYouthNames: state.usedYouthNames,
+        starters: filledStarters,
+        bench: filledBench,
+        aiRosters,
+      });
       const openingAcademyYouth = generateOpeningAcademyYouth({
         leagueId: league.id,
         userClubName: state.userClub.name,
         seasonNumber: 1,
         managerTraitId: state.manager.traitId,
         excludeIds: allocatedIds,
+        existingNames: openingBlockedNames,
+        usedYouthNames: state.usedYouthNames,
       });
       for (const y of openingAcademyYouth) allocatedIds.add(y.id);
+      const openingUsedYouthNames = mergeUsedYouthNames(
+        state.usedYouthNames,
+        openingAcademyYouth.map((y) => y.name),
+      );
 
       const season: SeasonState = {
         runId: generateSeasonRunId(),
@@ -4692,6 +4714,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         academyYouth: openingAcademyYouth,
         academyGrowthEvents: [],
         academyMidseasonCheckDone: false,
+        usedYouthNames: openingUsedYouthNames,
         faSigningsUsed: 0,
         draftBudgetCarryover: budgetState.draftBudgetCarryover ?? 0,
         playerConditions: {},
@@ -4738,6 +4761,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const startedState: GameState = {
         ...state,
         phase: 'season',
+        usedYouthNames: openingUsedYouthNames,
         season,
         phase2Handoff: null,
         dynasty: {
@@ -4747,6 +4771,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ]),
           academyYouth: openingAcademyYouth,
           academyGrowthEvents: [],
+          usedYouthNames: openingUsedYouthNames,
         },
       };
 
@@ -8388,7 +8413,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ['cup'],
       );
 
-      return {
+      const signedState: GameState = {
         ...res.state,
         season: {
           ...res.state.season,
@@ -8406,6 +8431,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           },
         },
       };
+      return syncOrRotateAlwaysFaMarket(signedState, { sanitizeOnly: true });
     }
 
     case 'CASH_RESOLVE_HIJACK': {
@@ -10651,6 +10677,26 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       // Phase 1: Single winter transfer window ([17] for 34R Bundesliga / [19] for 38R leagues)
       const transferWindows = getSingleWinterTransferWindows(totalRounds);
 
+      const storyBlocked = collectGlobalBlockedYouthNames({
+        usedYouthNames: state.usedYouthNames,
+        starters: filledStarters,
+        bench: filledBench,
+        aiRosters,
+        storyMode: hydrated.runtimeState,
+      });
+      const openingStoryYouth = generateOpeningAcademyYouth({
+        leagueId: meta.leagueId,
+        userClubName: state.userClub.name,
+        seasonNumber: 1,
+        managerTraitId: state.manager.traitId,
+        existingNames: storyBlocked,
+        usedYouthNames: state.usedYouthNames,
+      });
+      const storyUsedYouthNames = mergeUsedYouthNames(
+        state.usedYouthNames,
+        openingStoryYouth.map((y) => y.name),
+      );
+
       const season: SeasonState = {
         runId: `story_${meta.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         leagueId: meta.leagueId,
@@ -10686,12 +10732,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         releasedToFaIds: [],
         userReleasedFaIds: [],
         loanedIn: [],
-        academyYouth: generateOpeningAcademyYouth({
-          leagueId: meta.leagueId,
-          userClubName: state.userClub.name,
-          seasonNumber: 1,
-          managerTraitId: state.manager.traitId,
-        }),
+        academyYouth: openingStoryYouth,
+        usedYouthNames: storyUsedYouthNames,
         academyGrowthEvents: [],
         academyMidseasonCheckDone: false,
         faSigningsUsed: 0,
@@ -10731,6 +10773,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         phase: 'season',
         season,
+        usedYouthNames: storyUsedYouthNames,
         phase2Handoff: null,
         storyMode: {
           ...hydrated.runtimeState,
@@ -12207,20 +12250,132 @@ export function loadSavedStoryGameState(): GameState | null {
       parsed.season.uclPlayerStats,
     );
 
-    if (!parsed.season.alwaysFaMarket) {
-      const synced = syncOrRotateAlwaysFaMarket(parsed);
-      if (synced.season) parsed.season = synced.season;
-    }
-
-    if (parsed.season.liveHalftime) {
-      const committed = gameReducer(parsed, { type: 'COMMIT_LIVE_MATCH' });
+    const migratedStory = migrateYouthAndFaOnSaveLoad(parsed);
+    if (migratedStory.season?.liveHalftime) {
+      const committed = gameReducer(migratedStory, { type: 'COMMIT_LIVE_MATCH' });
       persistGameStateToStorage(committed);
       return committed;
     }
-    return parsed;
+    return migratedStory;
   } catch {
     return null;
   }
+}
+
+/**
+ * v12.6.2 Unified Save-Load Migration & Self-Heal:
+ * 1) Normalizes legacy Homegrown Youth synergy fields (`GB-ENG` -> `GB`, `club 아카데미` -> `userClub.name`, `leagueId`, `playstyles`, `attrs`).
+ * 2) Backfills cumulative `usedYouthNames` registry across `state`, `season`, and `dynasty`.
+ * 3) Normalizes `academyGrowthEvents` & `youthMatchGrowthEvents` with strict `season` & `phase` stamps,
+ *    isolating prior-season/offseason logs out of active in-season `season.academyGrowthEvents`.
+ * 4) Purifies `freeAgentPool` & `alwaysFaMarket` (auto-purging abnormal OVR 82+ general FA & invalid €0 OVR 77+ slots)
+ *    while preserving `assertGlobalRosterIntegrity` (0% duplicates).
+ */
+function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
+  if (!parsed.season) return parsed;
+  const userClubName = parsed.userClub?.name ?? '구단';
+  const leagueId = parsed.season.leagueId;
+  const currentSeason = parsed.season.seasonNumber ?? parsed.dynasty?.currentSeasonNumber ?? 1;
+  const midRound =
+    parsed.season.transferWindows?.[0] ?? Math.floor((parsed.season.totalRounds || 38) / 2);
+  const normCtx = { userClubName, leagueId };
+
+  const normStarters = parsed.starters.map((p) =>
+    p ? normalizeHomegrownYouthPlayer(p, normCtx) : null,
+  );
+  const normBench = parsed.bench.map((p) =>
+    p ? normalizeHomegrownYouthPlayer(p, normCtx) : null,
+  );
+  const normAcademy = (parsed.season.academyYouth ?? []).map((p) =>
+    normalizeHomegrownYouthPlayer(p, normCtx),
+  );
+
+  const normalizedAcademyEvents = (parsed.season.academyGrowthEvents ?? []).map(
+    normalizeAcademyGrowthEvent,
+  );
+  const isolatedSeasonAcademyEvents =
+    parsed.phase === 'offseason'
+      ? normalizedAcademyEvents
+      : filterInSeasonAcademyEvents(normalizedAcademyEvents, currentSeason);
+
+  const normalizedMatchEvents = (parsed.season.youthMatchGrowthEvents ?? [])
+    .map((ev) => normalizeYouthMatchGrowthEvent(ev, currentSeason, midRound))
+    .filter((ev) => ev.season === currentSeason);
+
+  const usedYouthNames = mergeUsedYouthNames(parsed.usedYouthNames, [
+    ...(parsed.season.usedYouthNames ?? []),
+    ...(parsed.dynasty?.usedYouthNames ?? []),
+    ...normAcademy.map((p) => p.name),
+    ...[...normStarters, ...normBench]
+      .filter((p): p is Player => Boolean(p && isHomegrownYouthPlayer(p)))
+      .map((p) => p.name),
+    ...(parsed.season.freeAgentPool ?? [])
+      .filter((p) => isHomegrownYouthPlayer(p))
+      .map((p) => p.name),
+  ]);
+
+  let nextDynasty = parsed.dynasty;
+  if (nextDynasty) {
+    const normDynAcademy = (nextDynasty.academyYouth ?? normAcademy).map((p) =>
+      normalizeHomegrownYouthPlayer(p, normCtx),
+    );
+    const normDynEvents = (
+      nextDynasty.academyGrowthEvents ?? normalizedAcademyEvents
+    ).map(normalizeAcademyGrowthEvent);
+    const nextOff = nextDynasty.offseason
+      ? {
+          ...nextDynasty.offseason,
+          youthCandidates: (nextDynasty.offseason.youthCandidates ?? []).map((c) => ({
+            ...c,
+            player: normalizeHomegrownYouthPlayer(c.player, normCtx),
+          })),
+          ...(nextDynasty.offseason.academyOffseasonEvents
+            ? {
+                academyOffseasonEvents: nextDynasty.offseason.academyOffseasonEvents.map(
+                  normalizeAcademyGrowthEvent,
+                ),
+              }
+            : {}),
+        }
+      : nextDynasty.offseason;
+
+    nextDynasty = {
+      ...nextDynasty,
+      academyYouth: normDynAcademy,
+      academyGrowthEvents: normDynEvents,
+      usedYouthNames,
+      offseason: nextOff,
+    };
+  }
+
+  const normalizedState: GameState = {
+    ...parsed,
+    usedYouthNames,
+    starters: normStarters,
+    bench: normBench,
+    season: {
+      ...parsed.season,
+      academyYouth: normAcademy,
+      academyGrowthEvents: isolatedSeasonAcademyEvents,
+      youthMatchGrowthEvents: normalizedMatchEvents,
+      usedYouthNames,
+    },
+    ...(nextDynasty !== undefined ? { dynasty: nextDynasty } : {}),
+  };
+
+  // Always run FA sanitization on load to auto-purge legacy abnormal OVR 82+ general FA & invalid €0 OVR 77+ slots
+  const sanitized = syncOrRotateAlwaysFaMarket(normalizedState, { sanitizeOnly: true });
+  return sanitized.dynasty && sanitized.season
+    ? {
+        ...sanitized,
+        dynasty: {
+          ...sanitized.dynasty,
+          freeAgentPool: sanitized.season.freeAgentPool ?? [],
+          releasedToFaIds: sanitized.season.releasedToFaIds ?? [],
+          userReleasedFaIds: sanitized.season.userReleasedFaIds ?? [],
+        },
+      }
+    : sanitized;
 }
 
 export function loadSavedGameState(): GameState {
@@ -12703,26 +12858,22 @@ export function loadSavedGameState(): GameState {
             retiredPlayerIds: parsed.dynasty?.retiredPlayerIds ?? [],
           });
           const healedStory = dedupeRosterPools(parsed);
-          const withStoryFa =
-            healedStory.season && !healedStory.season.alwaysFaMarket
-              ? syncOrRotateAlwaysFaMarket(healedStory)
-              : healedStory;
-          parsed.starters = withStoryFa.starters;
-          parsed.bench = withStoryFa.bench;
-          if (withStoryFa.season) parsed.season = withStoryFa.season;
+          const migratedStory = migrateYouthAndFaOnSaveLoad(healedStory);
+          parsed.starters = migratedStory.starters;
+          parsed.bench = migratedStory.bench;
+          parsed.usedYouthNames = migratedStory.usedYouthNames;
+          if (migratedStory.season) parsed.season = migratedStory.season;
         } else {
           // Canonical cross-pool uniqueness self-heal (user > clubs > FA > academy)
           const healedWorld = dedupeRosterPools(parsed, {
             forceUclLeagueSync: true,
           });
-          const withFaMarket =
-            healedWorld.season && !healedWorld.season.alwaysFaMarket
-              ? syncOrRotateAlwaysFaMarket(healedWorld)
-              : healedWorld;
-          parsed.starters = withFaMarket.starters;
-          parsed.bench = withFaMarket.bench;
-          if (withFaMarket.season) parsed.season = withFaMarket.season;
-          if (withFaMarket.dynasty) parsed.dynasty = withFaMarket.dynasty;
+          const migratedWorld = migrateYouthAndFaOnSaveLoad(healedWorld);
+          parsed.starters = migratedWorld.starters;
+          parsed.bench = migratedWorld.bench;
+          parsed.usedYouthNames = migratedWorld.usedYouthNames;
+          if (migratedWorld.season) parsed.season = migratedWorld.season;
+          if (migratedWorld.dynasty) parsed.dynasty = migratedWorld.dynasty;
         }
 
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream

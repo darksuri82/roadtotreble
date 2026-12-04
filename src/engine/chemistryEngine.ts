@@ -114,6 +114,58 @@ export interface PairLinkEval {
   clubContribution: number;
 }
 
+const KOREAN_NAT_TO_CANONICAL_CODE: Readonly<Record<string, string>> = {
+  잉글랜드: 'GB-ENG',
+  England: 'GB-ENG',
+  스코틀랜드: 'GB-SCT',
+  Scotland: 'GB-SCT',
+  웨일스: 'GB-WLS',
+  Wales: 'GB-WLS',
+  북아일랜드: 'GB-NIR',
+  'Northern Ireland': 'GB-NIR',
+  한국: 'KR',
+  대한민국: 'KR',
+  스페인: 'ES',
+  프랑스: 'FR',
+  독일: 'DE',
+  이탈리아: 'IT',
+  포르투갈: 'PT',
+  네덜란드: 'NL',
+  벨기에: 'BE',
+  크로아티아: 'HR',
+  덴마크: 'DK',
+  노르웨이: 'NO',
+  스웨덴: 'SE',
+  브라질: 'BR',
+  아르헨티나: 'AR',
+  우루과이: 'UY',
+  콜롬비아: 'CO',
+  일본: 'JP',
+};
+
+/**
+ * Resolves a canonical nationality key for Same Nationality synergy so that
+ * active players (`잉글랜드` + `GB`), legacy youth (`잉글랜드` + `GB-ENG`),
+ * and Korean active/legend players (`한국`/`대한민국` + `KR`) always match 100%.
+ */
+export function resolveNationalitySynergyKey(
+  player: Pick<Player, 'nationality' | 'nationalityCode'>,
+): string {
+  const nat = (player.nationality ?? '').trim();
+  const code = (player.nationalityCode ?? '').trim().toUpperCase();
+
+  if (nat && KOREAN_NAT_TO_CANONICAL_CODE[nat]) {
+    return KOREAN_NAT_TO_CANONICAL_CODE[nat];
+  }
+  if (code === 'GB-ENG' || code === 'ENG') return 'GB-ENG';
+  if (code === 'GB-SCT' || code === 'SCO') return 'GB-SCT';
+  if (code === 'GB-WLS' || code === 'WAL') return 'GB-WLS';
+  if (code === 'GB-NIR' || code === 'NIR') return 'GB-NIR';
+  if (code === 'KR' || code === 'KOR') return 'KR';
+  if (code.length > 0) return code;
+  return nat.toLowerCase();
+}
+
 /**
  * Evaluates adjacent player-to-player chemistry strictly by the 4 official synergy rules.
  * Every active line (club, nation, style, elite) counts equally as 1 point.
@@ -130,7 +182,9 @@ export function evaluatePairLink(
   const sameClub = clubHeritage.type === 'current';
   const isFormerClubLink = clubHeritage.type === 'former';
   const hasClubLink = sameClub || isFormerClubLink;
-  const hasNationLink = a.nationalityCode === b.nationalityCode;
+  const nationKeyA = resolveNationalitySynergyKey(a);
+  const nationKeyB = resolveNationalitySynergyKey(b);
+  const hasNationLink = nationKeyA.length > 0 && nationKeyA === nationKeyB;
   const hasStyleLink = hasComplementaryPlaystyles(a, b);
   const hasEliteLink = a.ovr >= ELITE_PAIR_MIN_OVR && b.ovr >= ELITE_PAIR_MIN_OVR;
 

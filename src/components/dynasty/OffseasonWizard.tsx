@@ -19,6 +19,7 @@ import {
   validateSquad16Integrity,
 } from '../../engine/offseasonEngine';
 import { getStaffCoachById } from '../../engine/staffCoachEngine';
+import { filterOffseasonAcademyEvents } from '../../engine/youthAcademyEngine';
 import { useGame } from '../../store/GameContext';
 import type {
   ExpiringContractReasonType,
@@ -1212,16 +1213,30 @@ export function OffseasonWizard() {
             </div>
 
             {/* Phase 2: Academy Offseason Residual Growth & New Recruits Settlement Summary */}
-            {((off.academyOffseasonEvents?.length ?? 0) > 0 ||
-              (off.academyNewRecruits?.length ?? 0) > 0) && (
+            {(() => {
+              const finishedSeasonNumber = Math.max(
+                1,
+                off.targetSeasonNumber - 1,
+              );
+              const offseasonAcademyEvents = filterOffseasonAcademyEvents(
+                off.academyOffseasonEvents,
+                finishedSeasonNumber,
+              );
+              if (
+                offseasonAcademyEvents.length === 0 &&
+                (off.academyNewRecruits?.length ?? 0) === 0
+              ) {
+                return null;
+              }
+              return (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-lg border border-line bg-canvas p-3 text-xs break-keep">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-extrabold text-emerald-300">
-                    잔류 유스 오프시즌 성장 정산
+                    잔류 유스 오프시즌 성장 정산 (시즌 {finishedSeasonNumber})
                   </div>
-                  {(off.academyOffseasonEvents?.length ?? 0) > 0 ? (
+                  {offseasonAcademyEvents.length > 0 ? (
                     <div className="space-y-1">
-                      {off.academyOffseasonEvents!.map((ev) => (
+                      {offseasonAcademyEvents.map((ev) => (
                         <div
                           key={ev.id}
                           className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-[11px] tabular-nums ${
@@ -1278,7 +1293,8 @@ export function OffseasonWizard() {
                   )}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* PC Split (7 cols PitchBoard + 5 cols Youth Cards) / Mobile Stacked */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

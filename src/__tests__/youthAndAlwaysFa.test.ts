@@ -532,19 +532,23 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
     expect(initialListings.some((l) => l.player.position === 'GK')).toBe(true);
     expect(initialListings.some((l) => l.isEmergencyFree && l.signingBonusM === 0)).toBe(true);
 
-    // Every initial general FA is a real player in the balanced OVR 73..80 band (or rare 32+ veteran 81)
+    // Every initial general FA is a real player in OVR 72..79 (€2~8M) or rare 32+ veteran 80..81 (€6~12M)
     const activeIds = new Set(ACTIVE_PLAYERS.map((p) => p.id));
     for (const item of initialListings) {
       expect(activeIds.has(item.player.id)).toBe(true);
-      if (item.player.ovr === ALWAYS_FA_RARE_VET_OVR) {
+      expect(item.player.ovr).toBeLessThanOrEqual(ALWAYS_FA_RARE_VET_OVR);
+      if (item.player.ovr > ALWAYS_FA_GENERAL_MAX_OVR) {
         expect(getPlayerAge(item.player)).toBeGreaterThanOrEqual(ALWAYS_FA_RARE_VET_MIN_AGE);
       } else {
         expect(item.player.ovr).toBeGreaterThanOrEqual(ALWAYS_FA_GENERAL_MIN_OVR);
         expect(item.player.ovr).toBeLessThanOrEqual(ALWAYS_FA_GENERAL_MAX_OVR);
       }
-      if (!item.isEmergencyFree) {
-        expect(item.signingBonusM).toBeGreaterThanOrEqual(3);
-        expect(item.signingBonusM).toBeLessThanOrEqual(9);
+      if (item.isEmergencyFree) {
+        expect(item.player.ovr).toBeLessThanOrEqual(76);
+        expect(item.signingBonusM).toBe(0);
+      } else {
+        expect(item.signingBonusM).toBeGreaterThanOrEqual(2);
+        expect(item.signingBonusM).toBeLessThanOrEqual(12);
       }
     }
 

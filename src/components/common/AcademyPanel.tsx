@@ -13,7 +13,10 @@ import {
 } from '../../data/managerTraits';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
-import { formatYouthAllPositions } from '../../engine/youthAcademyEngine';
+import {
+  filterInSeasonAcademyEvents,
+  formatYouthAllPositions,
+} from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
@@ -126,10 +129,15 @@ export function AcademyPanel({
   }, [starters, bench]);
 
   const latestReportEvent = useMemo(() => {
-    if (academyGrowthEvents.length === 0) return null;
-    const breakthrough = academyGrowthEvents.find((e) => e.isBreakthrough);
-    return breakthrough ?? academyGrowthEvents[0] ?? null;
-  }, [academyGrowthEvents]);
+    const currentSeasonNumber = state.season?.seasonNumber ?? 1;
+    const inSeasonEvents = filterInSeasonAcademyEvents(
+      academyGrowthEvents,
+      currentSeasonNumber,
+    );
+    if (inSeasonEvents.length === 0) return null;
+    const breakthrough = inSeasonEvents.find((e) => e.isBreakthrough);
+    return breakthrough ?? inSeasonEvents[0] ?? null;
+  }, [academyGrowthEvents, state.season?.seasonNumber]);
 
   const handleCallUpClick = (youth: Player) => {
     if (editLocked) return;
@@ -290,7 +298,11 @@ export function AcademyPanel({
                             >
                               {allPositionsLabel}
                             </span>
-                            <CountryFlagSvg code={youth.nationalityCode} size="xs" />
+                            <CountryFlagSvg
+                              code={youth.nationalityCode}
+                              nationality={youth.nationality}
+                              size="xs"
+                            />
                             <span className="text-[10.5px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                               {age}세
                             </span>

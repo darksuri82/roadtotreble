@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.3.0 ~ v12.6.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.4.0 ~ v12.6.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1261' | 'v1260' | 'v1250' | 'v1240' | 'v1230';
+type WhatsNewTabId = 'v1262' | 'v1261' | 'v1260' | 'v1250' | 'v1240';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
   { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
   { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
   { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
   { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
-  { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1261');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1262');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1262' && (
+            <UpdateSheet
+              version="v12.6.2"
+              isLatest
+              headline="유스 이름 중복 0건 & 18개국 확장 · 국적/구단 시너지 교정 · 성장 기간 격리 · FA 80중반 남발 원천 차단"
+              sections={[
+                {
+                  title: '유스 이름 중복 0건 & 18개국 풀 확장',
+                  body: (
+                    <>
+                      <p>
+                        • 유럽·남미·아시아 <strong className="text-emerald-300">18개국 4,000+ 조합</strong>으로 이름 풀을 대폭 확장해 3시즌 왕조를 반복해도 신선한 유망주가 등장합니다.
+                      </p>
+                      <p>
+                        • 세이브 전 시즌 누적 레지스트리(<strong className="text-slate-100">usedYouthNames</strong>)와 96개 구단·실존 선수 전체 대조로 동명이인 0건을 강제합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유스 국적·구단·스타일 시너지 전수 교정',
+                  body: (
+                    <>
+                      <p>
+                        • 잉글랜드(<strong className="text-sky-300">GB</strong>) 국적 코드 및 구단명 불일치를 실존 선수와 100% 통일해 국기 아이콘과 국적·구단·스타일 시너지가 정상 작동합니다.
+                      </p>
+                      <p>
+                        • 기존 세이브의 구버전 유스도 로드 및 콜업 시 자동으로 <strong className="text-slate-100">현행 시너지 규격</strong>으로 보정됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유스 성장 기록 시즌/구간 오염 차단',
+                  body: (
+                    <>
+                      <p>
+                        • 모든 성장 로그에 <strong className="text-emerald-300">시즌·구간(전반기/후반기/오프시즌)</strong> 스탬프를 강제해 지난 시즌·오프시즌 성장이 다음 시즌 중간결산에 재노출되지 않습니다.
+                      </p>
+                      <p>
+                        • 새 시즌 개막 시 직전 성장 델타와 기준 OVR을 초기화해 결산·아카데미 화면 기간을 100% 분리합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '겨울·상시 FA 80중반 남발 원천 차단',
+                  body: (
+                    <>
+                      <p>
+                        • 일반 FA <strong className="text-slate-100">OVR 72~79(€2~8M)</strong> · 32세+ 노장 최대 2명 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong> · <strong className="text-emerald-300">€0 비상 슬롯은 OVR 72~76</strong>만 허용합니다.
+                      </p>
+                      <p>
+                        • 겨울 `FA 풀`의 무조건 €0 우회를 폐지하고 단일 FA 엔진과 연동했으며, OVR 82+는 <strong className="text-rose-300">라커룸 불화(최대 1명 · €16~26M)</strong>와 <strong className="text-amber-300">최근 방출(시장가 35~45%)</strong>만 허용합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1261' && (
             <UpdateSheet
               version="v12.6.1"
-              isLatest
               headline="실시간 배당 엔진 완전 대칭 밸런싱 · 0R 현실 분산 · 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편"
               sections={[
                 {
@@ -448,67 +509,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 아카데미 초신성 급부상·성골 1군 데뷔·6개월 임대·대형 현금 매각 보도와 가이드북/튜토리얼 전수 동기화를 마쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1230' && (
-            <UpdateSheet
-              version="v12.3.0"
-              headline="이적·FA 고정 App-Shell & 실시간 스쿼드·케미 프리뷰 · UCL/스토리 모드 전면 동기화"
-              sections={[
-                {
-                  title: '이중 스크롤·지직거림 원천 제거 (고정 App-Shell)',
-                  body: (
-                    <>
-                      <p>
-                        • PC 모달 높이를 <strong className="text-slate-100">고정 App-Shell(`88dvh`)</strong>로 잠그고 상단 HUD·경고 배너·탭·필터 바를 완벽 고정해 예산과 탭이 밀리거나 잘리지 않습니다.
-                      </p>
-                      <p>
-                        • 좌측 목록과 우측 인스펙터만 <strong className="text-emerald-300">독립 스크롤</strong>되도록 분리해 이중 스크롤바를 0개로 제거했고, 모바일은 단일 스크롤 + 바텀시트를 유지합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실시간 [내 스쿼드 · 케미 프리뷰]',
-                  body: (
-                    <>
-                      <p>
-                        • 우측 인스펙터를 <strong className="text-sky-300">[선수 분석 · 1:1 비교] ↔ [내 스쿼드 · 케미 프리뷰]</strong> 2모드로 전환하며 예상 선발 OVR·팀 케미·감독 궁합 변화를 즉시 확인합니다.
-                      </p>
-                      <p>
-                        • 프리뷰 보드에서 교체할 선발·벤치 슬롯을 클릭하면 <strong className="text-emerald-300">새로 연결/상실되는 시너지</strong>를 영입 전에 실시간 시뮬레이션합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '스마트 퀵 필터 · 키보드 탐색 · 원클릭 이동',
-                  body: (
-                    <>
-                      <p>
-                        • 5대 리그 탐색·FA 시장에 <strong className="text-slate-100">[내 예산 내] · [★ 감독 궁합] · [케미 상승]</strong> 원클릭 토글과 행 내 <strong className="text-emerald-300">케미 +N</strong> 배지를 추가했습니다.
-                      </p>
-                      <p>
-                        • PC <strong className="text-slate-100">↑/↓ 화살표 탐색</strong>, 1:1 비교 대상 드롭다운/칩 전환, 인원 경고 배너 <strong className="text-amber-300">[매각/방출 탭 이동 →]</strong> 퀵 버튼을 지원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'UCL 특별 시장 완전 삭제 & UCL·스토리 아카데미/FA 동기화',
-                  body: (
-                    <>
-                      <p>
-                        • UCL 특별 이적시장 잔재를 완전 삭제하고(구버전 세이브는 본선 안전 전환 유지) <strong className="text-sky-300">UCL 대시보드에도 [아카데미] 탭과 [FA 영입]</strong>을 100% 연동했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">스토리 모드 7종 시나리오</strong>에서도 개막 성골 유스 3명·상시 €0 콜업·상시 FA 시장을 중복 0건으로 동일하게 이용할 수 있습니다.
                       </p>
                     </>
                   ),

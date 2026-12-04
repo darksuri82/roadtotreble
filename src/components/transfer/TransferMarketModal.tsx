@@ -20,6 +20,7 @@ import {
   evaluateManagerPlayerSynergy,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import { getAlwaysFaMarketListings } from '../../engine/alwaysFaMarketEngine';
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
@@ -651,7 +652,10 @@ function TransferMarketModalInner({
     acquiredWindowIds,
   ]);
 
-  const freeAgentPool = season.freeAgentPool ?? [];
+  const faListings = useMemo(
+    () => getAlwaysFaMarketListings(season),
+    [season],
+  );
   const needsEmergencyFa =
     gate.totalCount < gate.minRequired &&
     (availableCashM < 15 ||
@@ -686,8 +690,8 @@ function TransferMarketModalInner({
         { id: 'loan', label: '6개월 임대', count: loanList.length },
         { id: 'scout', label: '맞춤 추천', count: winterScoutList.length },
       ];
-      if (freeAgentPool.length > 0) {
-        items.push({ id: 'fa', label: 'FA 풀', count: freeAgentPool.length });
+      if (faListings.length > 0) {
+        items.push({ id: 'fa', label: 'FA 풀', count: faListings.length });
       }
       return items;
     }
@@ -697,8 +701,8 @@ function TransferMarketModalInner({
       { id: 'loan', label: '바이아웃', count: buyoutList.length },
       { id: 'scout', label: '맞춤 추천', count: summerScoutTargets.length },
     ];
-    if (freeAgentPool.length > 0) {
-      items.push({ id: 'fa', label: 'FA 풀', count: freeAgentPool.length });
+    if (faListings.length > 0) {
+      items.push({ id: 'fa', label: 'FA 풀', count: faListings.length });
     }
     return items;
   }, [
@@ -709,7 +713,7 @@ function TransferMarketModalInner({
     bosmanList.length,
     buyoutList.length,
     summerScoutTargets.length,
-    freeAgentPool.length,
+    faListings.length,
   ]);
 
   // Tab 1 (Featured) unified candidate registry for right-hand PitchBoard & synergy link preview
@@ -803,12 +807,25 @@ function TransferMarketModalInner({
         });
       }
     }
-    for (const fa of freeAgentPool.slice(0, 24)) {
+    for (const item of faListings.slice(0, 24)) {
+      const badgeLabel = item.isDramaShock
+        ? '라커룸 불화'
+        : item.isRecentlyReleased
+          ? '최근 방출'
+          : item.isEmergencyFree
+            ? '비상 €0'
+            : item.isRareVeteran
+              ? '베테랑 FA'
+              : 'FA 풀';
       pushUnique({
-        player: fa,
-        subtitle: '무소속 자유계약(FA)',
-        priceLabel: '€0 영입',
-        badgeLabel: 'FA 풀',
+        player: item.player,
+        subtitle: item.isDramaShock
+          ? `계약 해지 (${item.dramaOriginClubName ?? '자유계약'}) · 초기 사기 -2`
+          : '무소속 자유계약(FA)',
+        priceLabel: item.isEmergencyFree
+          ? '€0 비상 영입'
+          : `계약금 €${item.signingBonusM}M`,
+        badgeLabel,
       });
     }
     return out;
@@ -821,7 +838,7 @@ function TransferMarketModalInner({
     bosmanList,
     buyoutList,
     summerScoutTargets,
-    freeAgentPool,
+    faListings,
   ]);
 
   const activeFeaturedCandidate = useMemo(() => {
@@ -2809,33 +2826,36 @@ function TransferMarketModalInner({
               </>
             )}
 
-            {/* 4. Free Agent Pool (Released / Surplus FA players) */}
-            {freeAgentPool.length > 0 &&
+            {/* 4. Free Agent Pool (Unified Always-On FA Market Rules) */}
+            {faListings.length > 0 &&
               (featuredSubTab === 'all' || featuredSubTab === 'fa') && (
                 <section className="space-y-2.5 pt-0.5 scroll-mt-14">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="hud-title hud-title--mono text-sm font-extrabold text-white">
-                      자유계약(FA) 풀 ({freeAgentPool.length}명)
+                      자유계약(FA) 풀 ({faListings.length}명)
                     </h3>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                      <span>방출·만료 무소속 선수 · €0 즉시 합류</span>
-                      {featuredSubTab === 'all' && freeAgentPool.length > 6 && (
+                      <span>상시 FA 풀 동일 규격 · 비상 슬롯(OVR ≤76)만 €0</span>
+                      {featuredSubTab === 'all' && faListings.length > 6 && (
                         <button
                           type="button"
                           onClick={() => setFeaturedSubTab('fa')}
                           className="font-bold text-emerald-300 hover:text-emerald-200 whitespace-nowrap cursor-pointer"
                         >
-                          전체 {freeAgentPool.length}명 →
+                          전체 {faListings.length}명 →
                         </button>
                       )}
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(featuredSubTab === 'all'
-                      ? freeAgentPool.slice(0, 6)
-                      : freeAgentPool.slice(0, 24)
-                    ).map((fa) => {
-                      const disabled = gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                      ? faListings.slice(0, 6)
+                      : faListings.slice(0, 24)
+                    ).map((item) => {
+                      const fa = item.player;
+                      const canAfford = availableCashM >= item.signingBonusM;
+                      const squadFull = gate.totalCount >= FLUID_MAX_SQUAD_SIZE;
+                      const disabled = squadFull || !canAfford;
                       const comparison = compareWithUserStarter(
                         fa,
                         state.starters,
@@ -2849,7 +2869,9 @@ function TransferMarketModalInner({
                           className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                             isPreviewSelected
                               ? 'border-emerald-400/60 bg-[#131f30]'
-                              : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.15]'
+                              : item.isDramaShock
+                                ? 'border-rose-400/40 bg-[#18121f] hover:border-rose-300/60'
+                                : 'border-white/[0.08] bg-[#101723] hover:border-white/[0.15]'
                           }`}
                         >
                           <button
@@ -2860,17 +2882,43 @@ function TransferMarketModalInner({
                             }}
                             className="min-w-0 text-left cursor-pointer group"
                           >
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.isDramaShock && (
+                                <span className="inline-flex items-center gap-0.5 rounded border border-rose-400/55 bg-rose-500/[0.18] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                                  <Flame className="w-2.5 h-2.5 text-rose-300 shrink-0" />
+                                  라커룸 불화 · 계약 해지
+                                </span>
+                              )}
+                              {!item.isDramaShock && item.isRecentlyReleased && (
+                                <span className="rounded border border-amber-400/45 bg-amber-500/[0.15] px-1.5 py-px text-[9px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                                  최근 방출
+                                </span>
+                              )}
+                              {item.isEmergencyFree && (
+                                <span className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+                                  비상 €0
+                                </span>
+                              )}
+                              {item.isRareVeteran && (
+                                <span className="rounded border border-sky-400/40 bg-sky-500/[0.14] px-1.5 py-px text-[9px] font-black text-sky-200 whitespace-nowrap shrink-0">
+                                  베테랑 FA
+                                </span>
+                              )}
                               <span
                                 className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[fa.position]}`}
                               >
                                 {fa.mainPositions[0] ?? fa.position}
                               </span>
+                              <CountryFlagSvg
+                                code={fa.nationalityCode}
+                                nationality={fa.nationality}
+                                size="xs"
+                              />
                               <span className="text-xs font-extrabold text-white truncate group-hover:underline">
                                 {formatPlayerRecordName(fa)}
                               </span>
                             </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
                               <strong className="text-slate-200">OVR {fa.ovr}</strong>
                               <span>·</span>
                               <span>{getPlayerAge(fa)}세</span>
@@ -2884,6 +2932,11 @@ function TransferMarketModalInner({
                               >
                                 {comparison.deltaBadge}
                               </span>
+                              {item.isDramaShock && (
+                                <span className="text-[9.5px] font-bold text-rose-300">
+                                  · 사기 -2
+                                </span>
+                              )}
                             </div>
                           </button>
                           <button
@@ -2893,13 +2946,27 @@ function TransferMarketModalInner({
                               e.stopPropagation();
                               cashSignFreeAgent({
                                 playerId: fa.id,
-                                feeM: 0,
-                                emergencyFree: gate.totalCount < gate.minRequired,
+                                feeM: item.signingBonusM,
+                                emergencyFree: item.isEmergencyFree,
                               });
                             }}
-                            className="min-h-7 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2.5 py-1 text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/[0.2] whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
+                            className={`min-h-7 rounded-md border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                              disabled
+                                ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
+                                : item.isEmergencyFree
+                                  ? 'border-emerald-400/40 bg-emerald-500/[0.12] text-emerald-200 hover:bg-emerald-500/[0.2] cursor-pointer'
+                                  : item.isDramaShock
+                                    ? 'border-rose-400/50 bg-rose-500/[0.16] text-amber-100 hover:bg-rose-500/[0.24] cursor-pointer'
+                                    : 'border-sky-400/40 bg-sky-500/[0.14] text-sky-100 hover:bg-sky-500/[0.22] cursor-pointer'
+                            }`}
                           >
-                            €0 영입
+                            {squadFull
+                              ? '정원 마감'
+                              : !canAfford
+                                ? `€${item.signingBonusM}M 부족`
+                                : item.isEmergencyFree
+                                  ? '€0 영입'
+                                  : `€${item.signingBonusM}M 영입`}
                           </button>
                         </div>
                       );

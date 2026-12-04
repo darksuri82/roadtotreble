@@ -5,6 +5,26 @@
 
 ---
 
+## v12.6.2 — 긴급 4대 밸런스·버그 핫픽스: 유스 이름 중복 0건 & 18개국 풀 확장 · 유스 시너지 전수 교정 · 성장 기록 시즌/구간 격리 · 겨울/상시 FA 80중반 남발 원천 차단
+
+> `rosterIntegrity.ts` 전역 중복 0% · 성골 유스 3대 특전(`즉시 적응` · `훈련장 +30%` · `유지비/재계약 면제`) · 실전 출전 확정 성장(`youthMatchExp`) · 감독 궁합 ~70% / 멀티 포지션 ~75% · 피치 프리뷰 · 배당 엔진 · 멀티리그(`src/components/multiplayer/**`) 100% 보존. 기존 세이브 자동 마이그레이션(유스 시너지 필드 정규화 · 구버전 성장 로그 시즌/구간 격리 · 비정상 OVR 82+ 일반 FA 자동 정화) 완료. 롤백 태그 `stable-before-youth-fa-balance-fix` 생성 및 원격 푸시 완료.
+
+- **1. 유스 이름 중복 원천 차단 & 18개국 이름 풀 대폭 확장 (`youthAcademyEngine.ts`, `types/game.ts`, `types/dynasty.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - 기존 리그당 12개 고정 명단(`ACADEMY_NAMES_BY_LEAGUE`)을 폐지하고 유럽·남미·아시아 18개국 First × Last 조합(4,000+ 현실 축구 이름 풀, 자국 약 62% + 국제 약 38%, 개막 3인 중 자국 최소 1명 보장)으로 대폭 확장.
+  - 세이브 전역 누적 레지스트리 `usedYouthNames: string[]`(시즌 1~3 전 유스 누적: 미콜업·콜업·방출·매각 포함)를 영구 저장하고, 신규 생성 시 `usedYouthNames` + `academyYouth` + `userSquad` + 5대 리그 96개 구단 + `freeAgentPool` + 전체 실존/레전드 선수 이름을 정규화 대조해 한 게임 내 동명이인 0건 강제.
+- **2. 유스 시너지 오류 전수 교정 — 국적 포함 전 항목 일치 (`youthAcademyEngine.ts`, `chemistryEngine.ts`, `offseasonEngine.ts`, `AcademyPanel.tsx`, `SeasonKickoffModal.tsx`, `FreeAgentMarketModal.tsx`)**:
+  - **원인 감사 & 수정**: 실존 잉글랜드 선수의 98%(151/154명 + 전원 레전드)가 `nationality: "잉글랜드"`, `nationalityCode: "GB"` 규격을 쓰는 반면 기존 유스는 `nationalityCode: "GB-ENG"`를 부여하고 `chemistryEngine`이 단순 문자열 동등 비교를 수행해 국적 시너지가 누락되던 버그 수정(`resolveNationalitySynergyKey` 정규화 + 유스 생성 `GB` 통일 + `<CountryFlagSvg nationality={...} />` 연동).
+  - 유스 생성 시 `club`에 붙던 `' 아카데미'` 접미사를 제거해 콜업 전 프리뷰와 콜업 후 모두 동일 구단 시너지가 100% 작동하도록 교정. 구버전 세이브 로드·콜업 시 `normalizeHomegrownYouthPlayer` 자동 보정 적용.
+- **3. 유스 성장 기록 시즌/구간(Phase) 오염 완전 수정 (`types/player.ts`, `types/game.ts`, `youthAcademyEngine.ts`, `midSeasonAnalytics.ts`, `newsEngine.ts`, `dynastyReducerHelpers.ts`, `MidSeasonReviewModal.tsx`, `SeasonSummary.tsx`, `OffseasonWizard.tsx`, `AcademyPanel.tsx`)**:
+  - 모든 `AcademyGrowthEvent` 및 `YouthMatchGrowthEvent`에 `season` · `phase: 'first_half' | 'second_half' | 'offseason'` · `round` 스탬프 강제. 오프시즌 성장이 다음 시즌 번호로 잘못 기록되던 버그를 직전 시즌 `phase: 'offseason'`으로 교정(구버전 로그 자동 정규화 포함).
+  - 화면별 엄격 필터 적용(`MidSeasonReviewModal`: 당해 시즌 `first_half`만 / `SeasonSummary`: 당해 시즌 `first_half | second_half`만 / `OffseasonWizard`: 직전 시즌 `offseason`만 / `AcademyPanel`: 당해 시즌 정규 구간만) 및 새 시즌 개막 시 `resetYouthPlayerForNewSeason`으로 `seasonStartOvr` · `youthInSeasonOvrGain` · `academyLastGrowthDelta` · `academyBreakthroughTag` 완전 초기화.
+- **4. 겨울 이적시장 무료이적 & 상시 FA '80중반 남발' 원인 감사 및 밸런스 원천 교정 (`alwaysFaMarketEngine.ts`, `rosterIntegrity.ts`, `TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`, `GameContext.tsx`)**:
+  - **원인 감사**: ① `TransferMarketModal.tsx` 탭 1 `FA 풀`이 `alwaysFaMarketEngine`을 우회해 raw `season.freeAgentPool`을 무조건 **`€0 영입`**으로 노출, ② `rosterIntegrity.ts` `emergencyFree: true`가 `freeAgentPool`을 OVR 내림차순으로 정렬해 최고 OVR 선수를 `€0`로 지급, ③ 일반 FA 풀의 비노장 OVR 80 허용·비상 슬롯 OVR 상한 부재·고능력치 방출 선수 `€9M` 상한·구버전 세이브 미정화.
+  - **원천 교정**: 일반 FA **OVR 72~79(`€2M~€8M`)** 하드 캡, 32세+ 노장 베테랑(최대 1~2명) **OVR 80~81(`€6M~€12M`)**, `€0` 비상 슬롯(최대 1~2명) **오직 OVR 72~76 이하** 한정(OVR 77+ `€0` 전면 금지), 유일한 OVR 82+ 신규 예외는 사전 예고 **라커룸 불화 · 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 `€16M~€26M` · 초기 사기 `-2`)**, `[최근 방출]` OVR 82+ 선수는 **시장가 35~45%(최소 `€14M+`)** 강제. 겨울 `TransferMarketModal` `FA 풀`을 단일 `getAlwaysFaMarketListings(season)`으로 완전 통일하고 구버전 세이브 로드 시 비정상 OVR 82+ 일반 FA 자동 정화(`assertGlobalRosterIntegrity` 0% 중복 준수).
+- **5. 검증**: 신규 회귀 테스트 `src/__tests__/youthAndFaBalanceFix.test.ts`(4대 항목 전수 검증) 신설 + `npm run lint`(0 errors) · `npm run build` · 전체 Vitest 104개 파일 538개 테스트 100% 통과.
+
+---
+
 ## v12.6.1 — 실시간 배당 엔진 정밀 밸런싱(완전 대칭 평가 · 0R 분산 · 초반 과잉 반응 억제) & 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편
 
 > 코어 경기 시뮬레이션 · 이적시장 · `rosterIntegrity.ts` · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 유지. 기존 세이브(자국 성적 스냅샷 미보유 구버전 포함) 하위 호환 및 `NaN`/`Infinity`/`0배` 0건 검증 완료. 롤백 태그 `stable-before-odds-calibration-ucl-domestic` 생성 및 원격 푸시 완료.

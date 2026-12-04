@@ -14,6 +14,10 @@ import {
   round2,
 } from '../utils/numberFormat';
 import { USER_CLUB_ID } from './matchEngine';
+import {
+  filterFirstHalfAcademyEvents,
+  filterFirstHalfYouthMatchEvents,
+} from './youthAcademyEngine';
 
 export type MidSeasonGrade = 'S' | 'A' | 'B' | 'C' | 'D';
 
@@ -424,15 +428,27 @@ function resolveSpotlightYouth(
   const firstTeamYouth = squadPlayers.filter((p) => p.isHomegrownYouth);
   const myStats = season.allPlayerStats ?? {};
   const seasonNum = season.seasonNumber ?? 1;
-  const midEvents = (season.academyGrowthEvents ?? []).filter(
-    (e) => e.checkpoint === 'midseason' && e.seasonNumber === seasonNum,
+  const midRound = season.transferWindows?.[0] ?? Math.floor((season.totalRounds || 38) / 2);
+  const midEvents = filterFirstHalfAcademyEvents(season.academyGrowthEvents, seasonNum);
+  const firstHalfMatchEvents = filterFirstHalfYouthMatchEvents(
+    season.youthMatchGrowthEvents,
+    seasonNum,
+    midRound,
   );
+  const firstHalfGainByPlayerId = new Map<string, number>();
+  for (const ev of firstHalfMatchEvents) {
+    firstHalfGainByPlayerId.set(
+      ev.playerId,
+      (firstHalfGainByPlayerId.get(ev.playerId) ?? 0) + ev.ovrDelta,
+    );
+  }
   const academyYouth = season.academyYouth ?? [];
 
-  // 1) Prioritize academy breakthrough supernova or first-team youth with real match OVR growth
+  // 1) Prioritize first-team youth with current-season first-half match growth or active appearances
   const topFirstTeam = [...firstTeamYouth].sort((a, b) => {
-    const gainDiff = (b.youthInSeasonOvrGain ?? 0) - (a.youthInSeasonOvrGain ?? 0);
-    if (gainDiff !== 0) return gainDiff;
+    const gainA = firstHalfGainByPlayerId.get(a.id) ?? (a.youthInSeasonOvrGain ?? 0);
+    const gainB = firstHalfGainByPlayerId.get(b.id) ?? (b.youthInSeasonOvrGain ?? 0);
+    if (gainB !== gainA) return gainB - gainA;
     const expDiff = (b.youthMatchExp ?? 0) - (a.youthMatchExp ?? 0);
     if (Math.abs(expDiff) > 0.1) return expDiff;
     const ratingA = myStats[a.id]?.avgRating ?? 0;
@@ -447,9 +463,15 @@ function resolveSpotlightYouth(
       b.newOvr - a.newOvr,
   )[0];
 
-  if (topFirstTeam && ((topFirstTeam.youthInSeasonOvrGain ?? 0) > 0 || (myStats[topFirstTeam.id]?.appearances ?? 0) >= 3)) {
+  if (
+    topFirstTeam &&
+    ((firstHalfGainByPlayerId.get(topFirstTeam.id) ?? (topFirstTeam.youthInSeasonOvrGain ?? 0)) > 0 ||
+      (myStats[topFirstTeam.id]?.appearances ?? 0) >= 3)
+  ) {
     const st = myStats[topFirstTeam.id];
-    const gain = topFirstTeam.youthInSeasonOvrGain ?? 0;
+    const gain =
+      firstHalfGainByPlayerId.get(topFirstTeam.id) ??
+      (topFirstTeam.youthInSeasonOvrGain ?? 0);
     const apps = st?.appearances ?? 0;
     return {
       playerId: topFirstTeam.id,
@@ -493,7 +515,7 @@ function resolveSpotlightYouth(
       position: topFirstTeam.position,
       nationalityCode: topFirstTeam.nationalityCode,
       ovr: topFirstTeam.ovr,
-      ovrGain: topFirstTeam.youthInSeasonOvrGain ?? 0,
+      ovrGain: 0,
       isBreakthrough: false,
       isFirstTeam: true,
       badgeLabel: '1군 성골 유스',
@@ -503,6 +525,9 @@ function resolveSpotlightYouth(
 
   const bestAcademy = [...academyYouth].sort((a, b) => b.ovr - a.ovr)[0];
   if (bestAcademy) {
+    const hadCurrentMidBreakthrough = midEvents.some(
+      (e) => e.playerId === bestAcademy.id && e.isBreakthrough,
+    );
     return {
       playerId: bestAcademy.id,
       playerName: bestAcademy.name,
@@ -510,7 +535,7 @@ function resolveSpotlightYouth(
       nationalityCode: bestAcademy.nationalityCode,
       ovr: bestAcademy.ovr,
       ovrGain: 0,
-      isBreakthrough: Boolean(bestAcademy.academyBreakthroughTag),
+      isBreakthrough: hadCurrentMidBreakthrough,
       isFirstTeam: false,
       badgeLabel: '아카데미 주목 유망주',
       subtitle: `€0 상시 콜업 대기 · 현재 OVR ${bestAcademy.ovr}`,

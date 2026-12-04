@@ -442,12 +442,19 @@ export interface LoanedPlayerRecord {
   loanedRound: number;
 }
 
+export type YouthGrowthPhase = 'first_half' | 'second_half' | 'offseason';
+
 export interface AcademyGrowthEvent {
   id: string;
   playerId: string;
   playerName: string;
   position: Position;
+  /** v12.6.2: Exact season number (1..3) in which this growth occurred (offseason belongs to the just-finished season) */
+  season: number;
+  /** Legacy alias synchronized with `season` for backward compatibility */
   seasonNumber: number;
+  /** v12.6.2: Strict period stamp preventing cross-season/offseason contamination */
+  phase: YouthGrowthPhase;
   checkpoint: 'midseason' | 'offseason';
   round: number;
   oldOvr: number;
@@ -493,6 +500,10 @@ export interface YouthMatchGrowthEvent {
   playerId: string;
   playerName: string;
   position: Position;
+  /** v12.6.2: Exact season number (1..3) in which this match growth occurred */
+  season: number;
+  /** v12.6.2: Strict period stamp ('first_half' | 'second_half') */
+  phase: YouthGrowthPhase;
   round: number;
   competition: 'league' | 'cup' | 'ucl';
   oldOvr: number;
@@ -504,15 +515,17 @@ export interface YouthMatchGrowthEvent {
 export interface AlwaysFaMarketState {
   /** Player IDs currently featured in the general unallocated FA showcase (6..8 total incl. released) */
   generalFeaturedIds: string[];
-  /** Signing bonus (€M) per FA player ID (0 for emergency free resource, 3..9 for normal, 14..24 for drama shock) */
+  /** Signing bonus (€M) per FA player ID (0 for emergency free <=76, 2..8 normal, 6..12 vet 32+, 16..26 drama shock, 14+ high-OVR released) */
   signingBonusById: Record<string, number>;
-  /** Guaranteed €0 anti-bankruptcy emergency FA player ID */
+  /** Guaranteed €0 anti-bankruptcy emergency FA player ID (strictly OVR 72..76) */
   emergencyFreePlayerId: string | null;
+  /** v12.6.2: Up to 1~2 €0 emergency free slots (strictly OVR 72..76 only; OVR 77+ NEVER free) */
+  emergencyFreePlayerIds?: string[];
   /** Round when the general FA showcase last rotated */
   lastRotationRound: number;
   /** Next league round when uncontracted general FA listings auto-rotate (every 5..6R) */
   nextRotationRound: number;
-  /** v12.5.0: Active big-club locker-room fallout contract-termination FA stars */
+  /** v12.5.0: Active big-club locker-room fallout contract-termination FA stars (max 1 concurrent) */
   dramaShockById?: Record<string, FaDramaShockActiveMeta>;
 }
 
@@ -784,6 +797,8 @@ export interface SeasonState {
   academyGrowthEvents?: AcademyGrowthEvent[];
   /** Phase 2: True once the first-half midpoint (19R/17R) academy residual growth check has executed */
   academyMidseasonCheckDone?: boolean;
+  /** v12.6.2: Cumulative list of every youth name ever generated across all seasons in this save */
+  usedYouthNames?: string[];
   /** Phase 2: Number of Always-On FA Market signings used this season (max 2/season) */
   faSigningsUsed?: number;
   /** Phase 2: Always-On Free Agent Market state (curated 6..8 listings + 5..6R rotation schedule + signing bonuses) */
@@ -1035,4 +1050,6 @@ export interface GameState {
   storyMode?: import('./storyMode').StoryModeRuntimeState | null;
   /** v11.0.0: 3-Season Dynasty Career state (null/undefined for legacy or Story Mode runs) */
   dynasty?: import('./dynasty').DynastyCareerState | null;
+  /** v12.6.2: Save-wide cumulative registry of every generated youth name (zero duplicates across all seasons) */
+  usedYouthNames?: string[];
 }

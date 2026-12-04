@@ -262,6 +262,8 @@ export interface Player {
   youthMatchExp?: number;
   /** v12.5.0: In-season OVR gained via real-match experience this season (capped at +5/season) */
   youthInSeasonOvrGain?: number;
+  /** v12.6.2: OVR baseline at the start of the current season (reset on new season kickoff to prevent prior-season delta bleed) */
+  seasonStartOvr?: number;
   /** True when a veteran is scheduled to retire at the end of the current season (locked from transfer) */
   isRetiringThisSeason?: boolean;
   attrs?: PlayerAttributes;

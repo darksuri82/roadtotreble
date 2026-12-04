@@ -454,7 +454,11 @@ export function FreeAgentMarketModal({
               >
                 {player.mainPositions[0] ?? player.position}
               </span>
-              <CountryFlagSvg code={player.nationalityCode} size="xs" />
+              <CountryFlagSvg
+                code={player.nationalityCode}
+                nationality={player.nationality}
+                size="xs"
+              />
               <span className="text-xs sm:text-[13px] font-black text-white truncate">
                 {player.name}
               </span>
@@ -597,7 +601,11 @@ export function FreeAgentMarketModal({
               >
                 {player.mainPositions[0] ?? player.position}
               </span>
-              <CountryFlagSvg code={player.nationalityCode} size="xs" />
+              <CountryFlagSvg
+                code={player.nationalityCode}
+                nationality={player.nationality}
+                size="xs"
+              />
               <button
                 type="button"
                 onClick={() => setInspectedPlayer(player)}
