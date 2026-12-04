@@ -259,6 +259,7 @@ function TransferMarketModalInner({
   const [sellPosFilter, setSellPosFilter] = useState<PosFilter>('ALL');
   const [selectedSellPlayerId, setSelectedSellPlayerId] = useState<string | null>(null);
   const [sellInquiryNonce, setSellInquiryNonce] = useState(0);
+  const [sellSkipScan, setSellSkipScan] = useState(false);
   const [mobileSellSheetOpen, setMobileSellSheetOpen] = useState(false);
 
   // Never lock body scroll during embedded offseason page flow unless a mobile overlay bottom-sheet is open
@@ -752,9 +753,6 @@ function TransferMarketModalInner({
   }, [selectedSellEntry, season, state.storyMode, isWinter]);
   const selectedSellOffers = selectedSellEvaluation?.offers ?? [];
   const selectedSellNoBidReason = selectedSellEvaluation?.noBidReason ?? null;
-  const selectedSellAlreadyPitched = selectedSellEntry
-    ? activePitchedSaleIds.includes(selectedSellEntry.player.id)
-    : false;
   const selectedSellQuickSaleUsed = selectedSellEntry
     ? activeQuickSaleUsedIds.includes(selectedSellEntry.player.id)
     : false;
@@ -1146,6 +1144,7 @@ function TransferMarketModalInner({
   const handleTriggerLoveCallInquiry = (playerId: string) => {
     const wasAlreadyPitched = activePitchedSaleIds.includes(playerId);
     setSelectedSellPlayerId(playerId);
+    setSellSkipScan(wasAlreadyPitched);
     if (!wasAlreadyPitched) {
       recordPitchedSale(playerId);
       setSellInquiryNonce((n) => n + 1);
@@ -4628,7 +4627,7 @@ function TransferMarketModalInner({
                 }
                 offers={selectedSellOffers}
                 noBidReason={selectedSellNoBidReason}
-                alreadyPitched={selectedSellAlreadyPitched}
+                alreadyPitched={sellSkipScan}
                 quickSaleOffer={selectedQuickSaleOffer}
                 quickSaleUsed={selectedSellQuickSaleUsed}
                 availableCashM={availableCashM}
@@ -4705,7 +4704,7 @@ function TransferMarketModalInner({
               playerStats={season.allPlayerStats?.[selectedSellEntry.player.id]}
               offers={selectedSellOffers}
               noBidReason={selectedSellNoBidReason}
-              alreadyPitched={selectedSellAlreadyPitched}
+              alreadyPitched={sellSkipScan}
               quickSaleOffer={selectedQuickSaleOffer}
               quickSaleUsed={selectedSellQuickSaleUsed}
               availableCashM={availableCashM}
