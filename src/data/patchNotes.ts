@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.10.1';
+export const CURRENT_APP_VERSION = 'v12.10.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.10.2',
+    codename: '모바일 미니 축구장 일체형 휴대용 아케이드 컨트롤러 덱 리디자인(입체 썸스틱 · 원형 KICK 버튼 · GOAL TRACK 게이지)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '모바일 2페이지 미니 축구장의 분리된 터치 패드 박스를 배너 카드 하단에 일체형으로 통합하고, 입체 다크 스틸 썸스틱·중앙 100골 GOAL TRACK 게이지 & 스피커 그릴·대칭형 원형 아케이드 KICK 버튼으로 휴대용 콘솔 감성에 맞게 리디자인했습니다.',
+    sections: [
+      {
+        category: '1. 모바일 일체형 휴대용 아케이드 덱 (`TitleScreen.tsx`)',
+        items: [
+          '**배너 일체형 콘솔 레이아웃**: 별도 분리 박스와 설명 텍스트를 제거하고 스타디움 카드 하단에 하나로 결합해 360px 모바일 화면에서도 여백 낭비 없이 깔끔한 휴대용 게임기 실루엣을 완성했습니다.',
+          '**입체 썸스틱 · GOAL TRACK · 대칭 원형 KICK**: 정밀 십자 가이드와 방향 반응 하이라이트가 적용된 리세스 썸스틱, 누적 100골 진행 게이지(`GOAL TRACK`) & 스피커 그릴 디테일, 대칭 원형 베젤 `KICK / SHOOT` 액션 버튼으로 조작감과 비주얼 완성도를 끌어올렸습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.10.1',
     codename: '타이틀 배너 오버레이 최소화(무테 투명 전환) · 미니게임 하단 게임 HUD 스트립 통일 · 경기장 전광판/LED/GOAL! 한글 초선명 렌더링 개선',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '1페이지 도트 일러스트를 가리지 않도록 배너 전환 화살표·인디케이터·미니게임 힌트를 무테 투명 미니멀 스타일로 정제하고, 2페이지 하단 조작/누적 골/리셋 바를 본편 헤어라인 게임 HUD 스타일로 통일했습니다. 또한 경기장 내부 전광판·LED 광고판·GOAL! 득점 배너를 고해상도 네이티브 레이어로 분리해 한글과 점수 가독성을 선명하게 끌어올렸습니다.',
     sections: [

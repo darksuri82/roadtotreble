@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.8.0 ~ v12.10.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.9.0 ~ v12.10.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12101' | 'v12100' | 'v1291' | 'v1290' | 'v1280';
+type WhatsNewTabId = 'v12102' | 'v12101' | 'v12100' | 'v1291' | 'v1290';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
   { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
   { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
   { id: 'v1291', label: '각성 3박자 균형 · 매각 스캔 · 스크롤 수정', badge: '12.9.1' },
   { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
-  { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12101');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12102');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,39 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12102' && (
+            <UpdateSheet
+              version="v12.10.2"
+              isLatest
+              headline="모바일 미니 축구장 일체형 휴대용 아케이드 컨트롤러 덱 리디자인"
+              sections={[
+                {
+                  title: '배너 일체형 휴대용 콘솔 디자인',
+                  body: (
+                    <>
+                      <p>
+                        • 별도 분리 박스와 안내 문구를 없애고 스타디움 카드 하단에 하나로 결합해 <strong className="text-slate-100">휴대용 게임기 감성</strong>의 깔끔한 일체형 덱으로 정제했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '입체 썸스틱 · GOAL TRACK · 대칭 원형 KICK',
+                  body: (
+                    <>
+                      <p>
+                        • 방향 하이라이트가 반응하는 <strong className="text-emerald-300">입체 8방향 썸스틱</strong>, 중앙 <strong className="text-amber-300">100골 진행 게이지 &amp; 스피커 그릴</strong>, 대칭 원형 <strong className="text-emerald-200">KICK / SHOOT</strong> 액션 버튼을 배치했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12101' && (
             <UpdateSheet
               version="v12.10.1"
-              isLatest
               headline="타이틀 배너 오버레이 최소화 · 미니게임 게임 HUD 스트립 통일 · 경기장 한글/GOAL! 초선명 개선"
               sections={[
                 {
@@ -414,67 +443,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 역대 단일/왕조 랭킹 팀으로 1대1 드림 매치 도전 시 <strong className="text-amber-200">역대 TOP 30 · 역대 왕조 TOP 30</strong> 전용 배지를 표시하고 가이드·튜토리얼을 현행화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1280' && (
-            <UpdateSheet
-              version="v12.8.0"
-              headline="이적시장 리얼리즘 & 밸런스 고도화 — 현실적 매각 수요 · 구단 협상/역제안 · 인기 매물 하이재킹 · 유동 NFS"
-              sections={[
-                {
-                  title: '실제 수요 기반 매각 & OVR 77+ 1회 할인 급매(-30%)',
-                  body: (
-                    <>
-                      <p>
-                        • 타 5대 리그 구단의 포지션 수요·재정력·순위 경쟁을 평가해 현실적인 <strong className="text-amber-300">관심 구단 없음(0건)</strong>이 발생합니다(시장당 선수별 1회 타진).
-                      </p>
-                      <p>
-                        • 무응찰 시 <strong className="text-emerald-300">OVR 77 이상</strong> 선수는 딱 1회 <strong className="text-amber-200">[할인 급매 처분 (-30%)]</strong>로 빠르게 현금화할 수 있습니다(OVR 76↓는 잔류 또는 €0 FA 방출).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '구단 간 영입 협상 · 역제안(+8~20%) · 결렬',
-                  body: (
-                    <>
-                      <p>
-                        • 5대 리그 탐색 카드에 구단 태도(<strong className="text-emerald-300">협상 가능</strong> · <strong className="text-amber-300">까다로움</strong> · <strong className="text-rose-300">매우 완강</strong>)가 표시되며, 1~2클릭 인라인 제안으로 수락·역제안·결렬이 즉시 갈립니다.
-                      </p>
-                      <p>
-                        • 바겐세일·6개월 임대·바이아웃·상시 FA·유스 콜업은 기존처럼 빠른 템포로 유지됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '인기 매물 하이재킹 강화 & 이중 바가지 원천 차단',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">역제안 수락 시 하이재킹 확률 0%</strong>를 강제해 이중 바가지를 원천 차단했습니다.
-                      </p>
-                      <p>
-                        • 1차 수락·바겐세일 시 인기 매물(24세↓ 84+ · 86+ · 평점 7.3+ · 바겐세일)은 25~42% 확률로 라이벌 구단이 +8~15% 하이재킹을 걸어오며, 포기 시 속보 기사가 발행됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '프랜차이즈 핵심 유동 NFS (판매 불가) & [NFS 제외] 필터',
-                  body: (
-                    <>
-                      <p>
-                        • 각 구단 최상위 아이콘 1~2명에 상황별 <strong className="text-rose-300">🔒 NFS · 판매 불가</strong>가 적용됩니다(겨울 상위권 45~55% · 여름 20~30% · 부진 구단 5~10%).
-                      </p>
-                      <p>
-                        • 탐색 필터 바에 <strong className="text-slate-100">[NFS 제외]</strong> 원클릭 토글을 추가했습니다.
                       </p>
                     </>
                   ),

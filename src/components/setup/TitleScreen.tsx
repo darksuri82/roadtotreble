@@ -376,11 +376,12 @@ export function TitleScreen() {
                       <span className="text-emerald-300">킥</span>
                     </span>
 
-                    <span className="sm:hidden inline-flex items-center gap-1 whitespace-nowrap truncate">
-                      <span className="font-mono text-[8.5px] font-semibold text-slate-500">
-                        PAD
-                      </span>
-                      <span className="text-sky-300">터치 조작</span>
+                    <span className="sm:hidden inline-flex items-center gap-1.5 whitespace-nowrap truncate">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
+                      />
+                      <span className="text-slate-200">1v1 미니 축구장</span>
                     </span>
                   </div>
 
@@ -430,106 +431,156 @@ export function TitleScreen() {
                   </button>
                 </div>
               )}
-            </div>
 
-            {/* Mobile / Touch compact dark controller pad (shown right below banner only on Page 2) */}
-            {bannerPage === 2 && (
-              <div
-                aria-label="미니게임 터치 컨트롤러"
-                className="mx-auto mt-2 max-w-xl flex items-center justify-between gap-3 rounded-lg border border-line bg-raised px-3 py-2 lg:hidden [@media(pointer:coarse)]:flex select-none touch-none"
-              >
-                {/* Left 8-way draggable dark D-pad */}
+              {/* Integrated Handheld Arcade Controller Deck (mobile / touch only, seamlessly attached to Page 2 stadium card) */}
+              {bannerPage === 2 && (
                 <div
-                  role="application"
-                  aria-label="방향 이동 패드"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    dpadPointerIdRef.current = e.pointerId;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    updateDpadFromPointer(
-                      e.clientX,
-                      e.clientY,
-                      e.currentTarget.getBoundingClientRect(),
-                    );
-                  }}
-                  onPointerMove={(e) => {
-                    if (dpadPointerIdRef.current !== e.pointerId) return;
-                    e.preventDefault();
-                    updateDpadFromPointer(
-                      e.clientX,
-                      e.clientY,
-                      e.currentTarget.getBoundingClientRect(),
-                    );
-                  }}
-                  onPointerUp={(e) => {
-                    if (dpadPointerIdRef.current !== e.pointerId) return;
-                    clearDpad();
-                  }}
-                  onPointerCancel={(e) => {
-                    if (dpadPointerIdRef.current !== e.pointerId) return;
-                    clearDpad();
-                  }}
-                  className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-canvas touch-none select-none"
+                  aria-label="미니게임 터치 컨트롤러"
+                  className="flex items-center justify-between gap-2 border-t border-line bg-[#0a101b] px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] lg:hidden [@media(pointer:coarse)]:flex select-none touch-none"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1.5 text-[8px] font-bold text-slate-500"
-                  >
-                    ▲
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bottom-1.5 text-[8px] font-bold text-slate-500"
-                  >
-                    ▼
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-1.5 text-[8px] font-bold text-slate-500"
-                  >
-                    ◀
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-1.5 text-[8px] font-bold text-slate-500"
-                  >
-                    ▶
-                  </span>
+                  {/* Left: Sculpted Tactile 8-Way Thumbstick Well */}
                   <div
-                    aria-hidden="true"
-                    className="pointer-events-none h-7 w-7 rounded-full border border-emerald-400/50 bg-emerald-500/20"
-                    style={{
-                      transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
+                    role="application"
+                    aria-label="방향 이동 패드"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      dpadPointerIdRef.current = e.pointerId;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      updateDpadFromPointer(
+                        e.clientX,
+                        e.clientY,
+                        e.currentTarget.getBoundingClientRect(),
+                      );
                     }}
-                  />
-                </div>
-
-                {/* Center status */}
-                <div className="min-w-0 flex-1 text-center">
-                  <div className="text-[11px] font-extrabold text-slate-200 whitespace-nowrap">
-                    1v1 미니 축구장
+                    onPointerMove={(e) => {
+                      if (dpadPointerIdRef.current !== e.pointerId) return;
+                      e.preventDefault();
+                      updateDpadFromPointer(
+                        e.clientX,
+                        e.clientY,
+                        e.currentTarget.getBoundingClientRect(),
+                      );
+                    }}
+                    onPointerUp={(e) => {
+                      if (dpadPointerIdRef.current !== e.pointerId) return;
+                      clearDpad();
+                    }}
+                    onPointerCancel={(e) => {
+                      if (dpadPointerIdRef.current !== e.pointerId) return;
+                      clearDpad();
+                    }}
+                    className="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-[#060a12] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] touch-none select-none"
+                  >
+                    {/* Subtle precision crosshair lines */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-white/[0.06]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-white/[0.06]"
+                    />
+                    {/* Directional ticks with live tilt highlight */}
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-1 text-[7px] leading-none ${
+                        padThumb.y < -5 ? 'text-emerald-300' : 'text-slate-600'
+                      }`}
+                    >
+                      ▲
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute bottom-1 text-[7px] leading-none ${
+                        padThumb.y > 5 ? 'text-emerald-300' : 'text-slate-600'
+                      }`}
+                    >
+                      ▼
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-1 text-[7px] leading-none ${
+                        padThumb.x < -5 ? 'text-emerald-300' : 'text-slate-600'
+                      }`}
+                    >
+                      ◀
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute right-1 text-[7px] leading-none ${
+                        padThumb.x > 5 ? 'text-emerald-300' : 'text-slate-600'
+                      }`}
+                    >
+                      ▶
+                    </span>
+                    {/* Tactile dark-steel thumb cap */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/55 bg-gradient-to-b from-[#1a293d] to-[#0e1726] shadow-[0_2px_6px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      style={{
+                        transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
+                      }}
+                    >
+                      <span className="h-2 w-2 rounded-full bg-emerald-400/75" />
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 break-keep">
-                    왼쪽 패드 드래그 · 오른쪽 킥
+
+                  {/* Center: Handheld Console Goal Progress Gauge & Speaker Grille */}
+                  <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 px-1">
+                    <div className="flex items-center gap-1 font-mono text-[8.5px] font-bold tracking-[0.14em] text-slate-500 whitespace-nowrap">
+                      <span>GOAL TRACK</span>
+                      {totalMinigameGoals >= MINIGAME_100_GOALS_TARGET && (
+                        <span className="text-amber-300">★</span>
+                      )}
+                    </div>
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full border border-line bg-canvas">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ${
+                          totalMinigameGoals >= MINIGAME_100_GOALS_TARGET
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.round((totalMinigameGoals / MINIGAME_100_GOALS_TARGET) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    {/* Subtle handheld speaker-grille micro slits */}
+                    <div
+                      aria-hidden="true"
+                      className="mt-0.5 flex items-center gap-1"
+                    >
+                      <span className="h-[2px] w-2 rounded-full bg-slate-800" />
+                      <span className="h-[2px] w-3 rounded-full bg-slate-800" />
+                      <span className="h-[2px] w-3 rounded-full bg-slate-800" />
+                      <span className="h-[2px] w-2 rounded-full bg-slate-800" />
+                    </div>
+                  </div>
+
+                  {/* Right: Symmetrical Circular Tactile Arcade KICK Button */}
+                  <div className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border border-line bg-[#060a12] p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        touchInputRef.current.kickQueued = true;
+                      }}
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                      }}
+                      className="flex h-full w-full flex-col items-center justify-center rounded-full border border-emerald-400/60 bg-gradient-to-b from-emerald-500/28 to-emerald-700/18 shadow-[0_2px_6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(167,243,208,0.32)] active:translate-y-px active:from-emerald-500/45 active:to-emerald-600/35 cursor-pointer touch-none select-none whitespace-nowrap"
+                    >
+                      <span className="font-display text-[13px] font-bold leading-none tracking-[0.14em] text-emerald-200">
+                        KICK
+                      </span>
+                      <span className="mt-0.5 font-mono text-[7px] font-bold leading-none tracking-[0.16em] text-emerald-300/65">
+                        SHOOT
+                      </span>
+                    </button>
                   </div>
                 </div>
-
-                {/* Right KICK button */}
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    touchInputRef.current.kickQueued = true;
-                  }}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                  }}
-                  className="flex h-14 w-16 shrink-0 items-center justify-center rounded-lg border border-emerald-400/45 bg-emerald-500/15 font-mono text-xs font-extrabold tracking-wider text-emerald-200 active:bg-emerald-500/35 cursor-pointer touch-none select-none whitespace-nowrap"
-                >
-                  KICK
-                </button>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Slim 1-line compact manager & club profile bar (~50px height) */}
             <div className="mx-auto mt-2.5 sm:mt-3.5 max-w-xl">
