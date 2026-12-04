@@ -84,6 +84,7 @@ interface ActiveCardItem {
   isUser: boolean;
   color: string;
   recordText: string;
+  domesticSummary?: string;
   odds: number;
   probPct: number;
   isEliminated: boolean;
@@ -461,6 +462,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           isUser: entry.isUser,
           color: colorById.get(entry.teamId) ?? (entry.isUser ? '#10b981' : '#38bdf8'),
           recordText: formatTitleEntryRecordText(entry, snap.round),
+          domesticSummary: entry.domesticSummary,
           odds: entry.decimalOdds,
           probPct: entry.probabilityPct,
           isEliminated: Boolean(entry.isEliminated),
@@ -954,6 +956,14 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                       <div className="text-[9.5px] text-slate-400 truncate">
                         {item.recordText}
                       </div>
+                      {isUclMode &&
+                        category === 'title' &&
+                        item.domesticSummary &&
+                        item.domesticSummary !== item.recordText && (
+                          <div className="text-[9px] text-sky-300/80 truncate">
+                            자국 {item.domesticSummary}
+                          </div>
+                        )}
                     </div>
                   </div>
 

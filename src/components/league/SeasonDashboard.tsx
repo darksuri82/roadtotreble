@@ -2363,7 +2363,6 @@ export function SeasonDashboard() {
           season,
           userStarters: state.starters,
           userBench: state.bench,
-          userTeamOvrOverride: ratings.ovr,
         });
         return (
           <LiveOddsModal

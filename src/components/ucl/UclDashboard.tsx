@@ -757,9 +757,8 @@ export function UclDashboard() {
       season,
       userStarters: state.starters,
       userBench: state.bench,
-      userTeamOvrOverride: ratings.ovr,
     });
-  }, [season, ucl, state.starters, state.bench, ratings.ovr]);
+  }, [season, ucl, state.starters, state.bench]);
 
   if (!season || !ucl) return null;
 

@@ -122,9 +122,8 @@ export function MidSeasonReviewModal({
       season,
       userStarters: state.starters,
       userBench: state.bench,
-      userTeamOvrOverride: ratings.ovr,
     });
-  }, [season, state.starters, state.bench, ratings.ovr]);
+  }, [season, state.starters, state.bench]);
 
   const analytics = useMemo(
     () =>

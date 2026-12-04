@@ -13,12 +13,23 @@ export type UclPhaseStage =
 
 export type UclKnockoutStage = 'playoff' | 'r16' | 'qf' | 'sf' | 'final';
 
+export interface UclDomesticRecord {
+  leagueId: LeagueId | 'other';
+  domesticRank: number;
+  domesticPoints: number;
+  domesticPlayed: number;
+  domesticGoalDiff: number;
+  isDomesticChampion: boolean;
+}
+
 export interface UclTeamEntry {
   club: Club;
   pot: 1 | 2 | 3 | 4;
   originLabel: string; // e.g. "EPL 1위", "포르투갈"
   originLeagueId: LeagueId | 'other';
   isLeagueChampion: boolean;
+  /** Final domestic league standing snapshot used as the primary anchor for UCL title odds */
+  domesticRecord?: UclDomesticRecord;
 }
 
 export interface UclKnockoutTie {

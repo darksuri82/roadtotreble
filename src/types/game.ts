@@ -896,6 +896,8 @@ export interface TitleOddsEntry {
   isEliminated?: boolean;
   /** v12.6.0: Contextual stage/record summary (e.g. 'MD5 · 4승 1무 0패 · 2위', '8강 진출') */
   stageLabel?: string;
+  /** v12.6.1: Domestic league qualification basis summary for UCL odds cards (e.g. 'EPL 1위 · PPG 2.34 · +52') */
+  domesticSummary?: string;
   probabilityPct: number;
   decimalOdds: number;
   deltaProbPct: number;

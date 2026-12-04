@@ -9,13 +9,22 @@ import type {
 } from '../types/game';
 import type { Club, LeagueId, PlayerSeasonStats, StandingRow } from '../types/league';
 import type { Player } from '../types/player';
-import type { UclKnockoutStage, UclTournamentState } from '../types/ucl';
+import type { UclDomesticRecord, UclKnockoutStage, UclTournamentState } from '../types/ucl';
 import { formatDecimal2, round1, round2 } from '../utils/numberFormat';
 import { USER_CLUB_ID } from './matchEngine';
 
 const MAX_DECIMAL_ODDS = 500;
 const MIN_DECIMAL_ODDS = 1.01;
 const BOOKMAKER_OVERROUND = 1.05;
+const SYMMETRIC_MORALE_BOOST_CAP = 1.0;
+
+const UCL_DOMESTIC_LEAGUE_SHORT: Record<LeagueId, string> = {
+  epl: 'EPL',
+  laliga: '라리가',
+  seriea: '세리에',
+  bundesliga: '분데스',
+  ligue1: '리그1',
+};
 
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
@@ -48,10 +57,112 @@ function estimateClubOvr(club: Club): number {
   return (att + mid + def) / 3;
 }
 
-/** Expected points per game from club strength OVR (realistic Big-5 range ~0.85 .. 2.38 PPG) */
+/**
+ * 100% symmetric club strength evaluator for ALL clubs (user and non-user alike).
+ * Uses Best-11 raw player OVR average from the club's roster when available, falling back
+ * to static club (att+mid+def)/3 only when no roster is provided.
+ * Optional symmetric team synergy/morale adjustment is bounded identically [-1.0, +1.0] for every club.
+ */
+export function evaluateSymmetricClubOvr(
+  club: Club,
+  roster?: readonly (Player | null)[] | null,
+  symmetricBoost = 0,
+): number {
+  const validPlayers = roster
+    ? roster.filter((p): p is Player => Boolean(p && Number.isFinite(p.ovr)))
+    : [];
+
+  let baseOvr: number;
+  if (validPlayers.length > 0) {
+    const best11 = [...validPlayers]
+      .sort((a, b) => b.ovr - a.ovr)
+      .slice(0, 11);
+    baseOvr =
+      best11.reduce((acc, p) => acc + p.ovr, 0) / best11.length;
+  } else {
+    baseOvr = estimateClubOvr(club);
+  }
+
+  const boundedBoost = clamp(
+    Number.isFinite(symmetricBoost) ? symmetricBoost : 0,
+    -SYMMETRIC_MORALE_BOOST_CAP,
+    SYMMETRIC_MORALE_BOOST_CAP,
+  );
+  return clamp(baseOvr + boundedBoost, 55, 99);
+}
+
+/** Expected points per game from symmetric Best-11 club OVR (realistic Big-5 range ~0.72 .. 2.38 PPG) */
 function expectedPpgFromOvr(ovr: number): number {
   const safe = clamp(ovr, 65, 96);
-  return clamp(1.38 + (safe - 78) * 0.092, 0.72, 2.42);
+  return clamp(1.42 + (safe - 79) * 0.082, 0.72, 2.38);
+}
+
+/**
+ * Formats a UCL club's domestic league qualification summary for odds cards
+ * (e.g. 'EPL 1위 · PPG 2.34 · +52' or '분데스 3위 · PPG 1.94 · +20').
+ */
+export function formatUclDomesticRecordSummary(
+  record: UclDomesticRecord | undefined | null,
+): string | undefined {
+  if (!record || record.leagueId === 'other' || record.domesticPlayed <= 0) {
+    return undefined;
+  }
+  const leagueTag = UCL_DOMESTIC_LEAGUE_SHORT[record.leagueId];
+  if (!leagueTag) return undefined;
+  const ppg = record.domesticPoints / record.domesticPlayed;
+  const gd = Number.isFinite(record.domesticGoalDiff) ? Math.round(record.domesticGoalDiff) : 0;
+  const gdStr = gd > 0 ? `+${gd}` : `${gd}`;
+  return `${leagueTag} ${record.domesticRank}위 · PPG ${formatDecimal2(ppg)} · ${gdStr}`;
+}
+
+/**
+ * Builds a clubId -> UclDomesticRecord lookup map directly from SeasonState
+ * (user's league + other 4 Big-5 leagues). Provides seamless backward compatibility
+ * for pre-existing saves whose UclTeamEntry lacks persisted domesticRecord.
+ */
+export function buildDomesticRecordsFromSeason(
+  season: SeasonState,
+): Record<string, UclDomesticRecord> {
+  const map: Record<string, UclDomesticRecord> = {};
+
+  if (Array.isArray(season.standings)) {
+    season.standings.forEach((row, idx) => {
+      if (!row || row.played <= 0) return;
+      const played = row.played > 0 ? row.played : season.totalRounds;
+      const gd = Number.isFinite(row.goalDifference)
+        ? row.goalDifference
+        : (row.goalsFor ?? 0) - (row.goalsAgainst ?? 0);
+      map[row.teamId] = {
+        leagueId: season.leagueId,
+        domesticRank: idx + 1,
+        domesticPoints: row.points ?? 0,
+        domesticPlayed: played,
+        domesticGoalDiff: gd,
+        isDomesticChampion: idx === 0,
+      };
+    });
+  }
+
+  for (const bg of Object.values(season.otherLeagues ?? {})) {
+    if (!bg || !Array.isArray(bg.standings)) continue;
+    bg.standings.forEach((row, idx) => {
+      if (!row || row.played <= 0) return;
+      const played = row.played > 0 ? row.played : bg.totalRounds;
+      const gd = Number.isFinite(row.goalDifference)
+        ? row.goalDifference
+        : (row.goalsFor ?? 0) - (row.goalsAgainst ?? 0);
+      map[row.teamId] = {
+        leagueId: bg.leagueId,
+        domesticRank: idx + 1,
+        domesticPoints: row.points ?? 0,
+        domesticPlayed: played,
+        domesticGoalDiff: gd,
+        isDomesticChampion: idx === 0,
+      };
+    });
+  }
+
+  return map;
 }
 
 /**
@@ -122,7 +233,16 @@ export interface ComputeTitleOddsParams {
   clubs: readonly Club[];
   standings: readonly StandingRow[];
   userTeamId?: string;
-  /** Optional live effective OVR override for the user club (e.g. from chemistry ratings) */
+  /**
+   * Symmetric roster map for all clubs (including userTeamId).
+   * Every club is evaluated identically by its Best-11 raw OVR average.
+   */
+  clubRosters?: Record<string, readonly (Player | null)[]>;
+  /**
+   * Optional symmetric per-club synergy/morale adjustment (bounded identically [-1.0, +1.0] for every club).
+   */
+  teamMoraleBoostById?: Record<string, number>;
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
   prevSnapshot?: TitleOddsSnapshot | null;
   topCount?: number;
@@ -130,7 +250,9 @@ export interface ComputeTitleOddsParams {
 
 /**
  * Pure, reusable League Title Odds calculator (0R opening & every league round).
- * Combines current points, remaining matches, goal difference, last-5 form, and club OVR.
+ * Evaluates ALL clubs (user and non-user alike) with 100% symmetric Best-11 OVR,
+ * realistic European bookmaker 0R Softmax dispersion, and smooth progress-based
+ * blending from pre-season projection to live points/GD/form so early streaks do not overreact.
  * Stores exact round-of-snapshot record (rank, played, wins, draws, losses, points, goalDiff).
  * Always includes Top contenders (4~5) + user club (even if outside top 5).
  * Designed with generic props so Phase 4 Multiplayer League can reuse it directly.
@@ -144,7 +266,8 @@ export function computeTitleOddsSnapshot(
     clubs,
     standings,
     userTeamId = USER_CLUB_ID,
-    userTeamOvrOverride = null,
+    clubRosters,
+    teamMoraleBoostById,
     prevSnapshot = null,
     topCount = 5,
   } = params;
@@ -152,9 +275,12 @@ export function computeTitleOddsSnapshot(
   const safeRound = Math.max(0, Math.floor(round));
   const safeTotalRounds = Math.max(1, Math.floor(totalRounds));
   const remaining = Math.max(0, safeTotalRounds - safeRound);
+  const progress = clamp(safeRound / safeTotalRounds, 0, 1);
 
-  const clubById = new Map<string, Club>();
-  for (const c of clubs) clubById.set(c.id, c);
+  // Smooth season-progress evidence weight: dampens 1~10R small-sample streaks,
+  // reaches full weight by late season so actual points & remaining games dominate.
+  const evidenceWeight =
+    safeRound === 0 ? 0 : clamp(Math.pow(progress, 0.68) * 1.18, 0.16, 1.0);
 
   const rankById = new Map<string, number>();
   const rowById = new Map<string, StandingRow>();
@@ -170,7 +296,7 @@ export function computeTitleOddsSnapshot(
     prevByTeam.set(e.teamId, e);
   }
 
-  // Evaluate projected finish power for every club in the league
+  // Evaluate projected finish power symmetrically for every club in the league
   interface ClubPower {
     club: Club;
     rank: number;
@@ -198,21 +324,29 @@ export function computeTitleOddsSnapshot(
       safeRound === 0
         ? 0
         : (row?.goalDifference ?? ((row?.goalsFor ?? 0) - (row?.goalsAgainst ?? 0)));
-    const isUser = club.id === userTeamId;
-    const clubOvr =
-      isUser && typeof userTeamOvrOverride === 'number' && Number.isFinite(userTeamOvrOverride)
-        ? userTeamOvrOverride
-        : estimateClubOvr(club);
 
-    const formAdj = safeRound > 0 ? computeRecentFormScore(row?.form) : 0;
-    const expFuturePts = remaining * expectedPpgFromOvr(clubOvr);
-    const gdAdj = safeRound > 0 ? clamp(gd * 0.045, -2.5, 2.5) : 0;
+    const symmetricOvr = evaluateSymmetricClubOvr(
+      club,
+      clubRosters?.[club.id],
+      teamMoraleBoostById?.[club.id] ?? 0,
+    );
+    const expPpg = expectedPpgFromOvr(symmetricOvr);
+    const preSeasonProjPts = safeTotalRounds * expPpg;
 
-    // Pre-season (0R) emphasizes raw OVR; mid/late season smoothly transitions to actual points + remaining projection
+    const formAdj =
+      safeRound > 0
+        ? computeRecentFormScore(row?.form) * (0.3 + 0.7 * progress) * 0.55
+        : 0;
+    const gdAdj =
+      safeRound > 0
+        ? clamp(gd * 0.035, -2.0, 2.0) * (0.25 + 0.75 * progress)
+        : 0;
+    const rawLiveProjPts = points + remaining * expPpg + formAdj + gdAdj;
+
     const projectedPts =
       safeRound === 0
-        ? expFuturePts + (clubOvr - 78) * 0.65
-        : points + expFuturePts + formAdj + gdAdj;
+        ? preSeasonProjPts
+        : preSeasonProjPts * (1 - evidenceWeight) + rawLiveProjPts * evidenceWeight;
 
     const maxPossiblePts = points + remaining * 3;
     const mathematicallyOut = safeRound > 0 && maxPossiblePts < leaderPts;
@@ -230,7 +364,7 @@ export function computeTitleOddsSnapshot(
       losses,
       points,
       goalDiff: gd,
-      clubOvr: Math.round(clubOvr),
+      clubOvr: Math.round(symmetricOvr),
       projectedPts,
       mathematicallyOut,
       mathematicallyClinched,
@@ -242,13 +376,25 @@ export function computeTitleOddsSnapshot(
   }
 
   const clinchedClub = powers.find((p) => p.mathematicallyClinched);
-
-  // Softmax temperature narrows as season approaches final round
-  const temperature = Math.max(1.6, 2.4 + remaining * 0.16);
   const activePowers = powers.filter((p) => !p.mathematicallyOut);
-  const maxProj = Math.max(
-    ...(activePowers.length > 0 ? activePowers : powers).map((p) => p.projectedPts),
-  );
+  const poolForSpread = activePowers.length > 0 ? activePowers : powers;
+  const sortedProjs = [...poolForSpread]
+    .map((p) => p.projectedPts)
+    .sort((a, b) => b - a);
+  const maxProj = sortedProjs[0] ?? 0;
+
+  // Spread-adaptive pre-season temperature (100% permutation-invariant across clubs):
+  // Keeps 0R favorites in realistic European bookmaker range (~2.50x..4.20x / 22%..36%)
+  // and narrows smoothly into decisive late-season odds as remaining rounds drop.
+  const contendersSlice = sortedProjs.slice(1, 4);
+  const contendersAvg =
+    contendersSlice.length > 0
+      ? contendersSlice.reduce((acc, v) => acc + v, 0) / contendersSlice.length
+      : maxProj;
+  const topGap = Math.max(0, maxProj - contendersAvg);
+  const openingTemp = clamp(5.0 + topGap * 0.4, 5.0, 13.0);
+  const lateTemp = Math.max(1.5, 1.5 + remaining * 0.13);
+  const temperature = openingTemp * (1 - progress) + lateTemp * progress;
 
   const weights = powers.map((p) => {
     if (clinchedClub) {
@@ -386,15 +532,16 @@ export function computeMvpOddsSnapshot(
   const candidates: CandidateScore[] = [];
 
   if (safeRound === 0) {
-    // Pre-season 0R: score top players across all clubs by OVR + attacking prestige + club strength
+    // Pre-season 0R: symmetrically score Best-11 players across all clubs using Best-11 OVR
     const pushClubRoster = (clubId: string, roster: readonly (Player | null)[]) => {
       const club = clubById.get(clubId);
       if (!club) return;
-      const clubOvr = estimateClubOvr(club);
+      const valid = roster.filter((p): p is Player => Boolean(p && Number.isFinite(p.ovr)));
+      const best11 = [...valid].sort((a, b) => b.ovr - a.ovr).slice(0, 11);
+      const clubOvr = evaluateSymmetricClubOvr(club, best11);
       const isUserTeam = clubId === userTeamId;
       const teamRank = rankById.get(clubId) ?? Math.ceil(leagueSize / 2);
-      for (const p of roster) {
-        if (!p) continue;
+      for (const p of best11) {
         const posPrestige =
           p.position === 'FW' ? 2.4 : p.position === 'MF' ? 1.5 : p.position === 'DF' ? 0.4 : 0.2;
         const score = p.ovr * 1.15 + posPrestige + (clubOvr - 76) * 0.45;
@@ -423,7 +570,7 @@ export function computeMvpOddsSnapshot(
     pushClubRoster(userTeamId, [...userStarters, ...userBench]);
     for (const c of clubs) {
       if (c.id === userTeamId) continue;
-      pushClubRoster(c.id, (aiRosters[c.id] ?? []).slice(0, 11));
+      pushClubRoster(c.id, aiRosters[c.id] ?? []);
     }
   } else {
     const minApps = Math.max(1, Math.floor(safeRound * 0.35));
@@ -795,6 +942,12 @@ function resolveUclClubStatuses(
       const w = row?.won ?? 0;
       const d = row?.drawn ?? 0;
       const l = row?.lost ?? 0;
+      const teamEntry = ucl.teams?.find((t) => t.club.id === cid);
+      const md0Label =
+        formatUclDomesticRecordSummary(teamEntry?.domesticRecord) ??
+        (teamEntry?.originLabel
+          ? `${teamEntry.originLabel} · OVR ${ovr}`
+          : `개막 전 예상 · OVR ${ovr}`);
       result.set(cid, {
         alive: true,
         isChampion: false,
@@ -803,7 +956,7 @@ function resolveUclClubStatuses(
         leg1AggDiff: 0,
         stageLabel:
           md === 0
-            ? `개막 전 예상 · OVR ${ovr}`
+            ? md0Label
             : `MD${md} · ${w}승 ${d}무 ${l}패 · ${lpRank}위`,
         shortTag: md === 0 ? 'UCL 진출' : `UCL MD${md}`,
       });
@@ -956,16 +1109,63 @@ function resolveUclClubStatuses(
 export interface ComputeUclTitleOddsParams {
   ucl: UclTournamentState;
   userTeamId?: string;
+  /**
+   * Symmetric roster map for all UCL clubs (including userTeamId).
+   * Falls back to ucl.aiRosters[club.id] when omitted.
+   */
+  clubRosters?: Record<string, readonly (Player | null)[]>;
+  /**
+   * Optional domestic league final standing records keyed by clubId.
+   * Overrides or backfills UclTeamEntry.domesticRecord (34R/38R PPG & GD/G normalized).
+   */
+  domesticRecordsById?: Record<string, UclDomesticRecord>;
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
   prevSnapshot?: TitleOddsSnapshot | null;
   topCount?: number;
 }
 
+function computeUclDomesticPower(
+  record: UclDomesticRecord | undefined,
+  ovrPower: number,
+  isLeagueChampionFallback: boolean,
+  isExternalOther: boolean,
+): number {
+  if (record && record.leagueId !== 'other' && record.domesticPlayed > 0) {
+    const ppg = record.domesticPoints / record.domesticPlayed;
+    const gdPerGame = record.domesticGoalDiff / record.domesticPlayed;
+    const rankTierBonus =
+      record.isDomesticChampion || record.domesticRank === 1
+        ? 2.4
+        : record.domesticRank === 2
+          ? 1.2
+          : record.domesticRank === 3
+            ? 0.4
+            : record.domesticRank === 4
+              ? -0.3
+              : -0.9;
+    return (
+      (ppg - 1.35) * 9.5 +
+      clamp(gdPerGame, -1.5, 2.2) * 2.4 +
+      rankTierBonus
+    );
+  }
+  if (isLeagueChampionFallback) {
+    return ovrPower * 0.88 + 1.8;
+  }
+  if (isExternalOther) {
+    return ovrPower * 0.72;
+  }
+  return ovrPower * 0.85;
+}
+
 /**
  * Pure, reusable UEFA Champions League Title Odds calculator.
- * Evaluates League Phase points/GD, Knockout survival & 1st-leg momentum, and club OVR.
+ * Anchors opening (MD0) power on Domestic League final performance (60%: 34R/38R normalized PPG, GD/G, rank tier)
+ * + Symmetric Best-11 OVR (40%). During League Phase (MD1..MD8), smoothly increases live UCL weight
+ * (15% -> 55%) while retaining a solid 45% domestic+OVR anchor. In Knockouts (PO..Final), blends
+ * base anchor + UCL form + 1st-leg momentum + active draw opponent difficulty.
  * Eliminated clubs always receive probabilityPct = 0 (isEliminated = true) and finite decimalOdds (never 0/NaN/Infinity).
- * Always includes Top 5 contenders + our club (even if eliminated or outside top 5).
  */
 export function computeUclTitleOddsSnapshot(
   params: ComputeUclTitleOddsParams,
@@ -973,7 +1173,8 @@ export function computeUclTitleOddsSnapshot(
   const {
     ucl,
     userTeamId = USER_CLUB_ID,
-    userTeamOvrOverride = null,
+    clubRosters,
+    domesticRecordsById,
     prevSnapshot = null,
     topCount = 5,
   } = params;
@@ -990,14 +1191,16 @@ export function computeUclTitleOddsSnapshot(
     rowById.set(row.teamId, row);
   });
 
+  const teamEntryById = new Map<string, (typeof ucl.teams)[number]>();
+  for (const t of ucl.teams ?? []) {
+    teamEntryById.set(t.club.id, t);
+  }
+
+  // 100% symmetric Best-11 OVR across all 36 UCL clubs (including user club)
   const clubOvrById = new Map<string, number>();
   for (const club of ucl.clubs) {
-    const ovr =
-      club.id === userTeamId &&
-      typeof userTeamOvrOverride === 'number' &&
-      Number.isFinite(userTeamOvrOverride)
-        ? userTeamOvrOverride
-        : estimateClubOvr(club);
+    const roster = clubRosters?.[club.id] ?? ucl.aiRosters?.[club.id];
+    const ovr = evaluateSymmetricClubOvr(club, roster);
     clubOvrById.set(club.id, ovr);
   }
 
@@ -1008,21 +1211,30 @@ export function computeUclTitleOddsSnapshot(
   }
 
   const md = clamp(ucl.leaguePhaseRound, 0, 8);
-  const remainingLp = Math.max(0, 8 - md);
+  // MD0 = 0% UCL (60% domestic + 40% OVR), MD1 = 15% UCL -> MD8 = 55% UCL (45% base anchor retained)
+  const lpUclWeight = md === 0 ? 0 : 0.15 + ((md - 1) / 7) * 0.4;
 
-  interface UclPower {
+  // First pass: compute domestic+OVR basePower & UCL LP form power for every club
+  interface UclPrePower {
     club: Club;
     rank: number;
     row?: StandingRow;
     ovr: number;
     status: UclClubStatus;
-    power: number;
+    basePower: number;
+    uclLpPower: number;
+    domesticSummary?: string;
+    stageLabel: string;
   }
 
-  const powers: UclPower[] = ucl.clubs.map((club, idx) => {
+  const prePowers: UclPrePower[] = ucl.clubs.map((club, idx) => {
     const rank = rankById.get(club.id) ?? idx + 1;
     const row = rowById.get(club.id);
     const ovr = clubOvrById.get(club.id) ?? estimateClubOvr(club);
+    const teamEntry = teamEntryById.get(club.id);
+    const domesticRecord = domesticRecordsById?.[club.id] ?? teamEntry?.domesticRecord;
+    const domesticSummary = formatUclDomesticRecordSummary(domesticRecord);
+
     const status = statuses.get(club.id) ?? {
       alive: false,
       isChampion: false,
@@ -1033,27 +1245,40 @@ export function computeUclTitleOddsSnapshot(
       shortTag: 'UCL 탈락',
     };
 
-    let power = (ovr - 78) * 1.45;
-    if (ucl.stage === 'league_phase' || ucl.stage === 'special_transfer') {
-      const pts = row?.points ?? 0;
-      const gd = row?.goalDifference ?? 0;
-      const formAdj = md > 0 ? computeRecentFormScore(row?.form) * 0.9 : 0;
-      const projLp =
-        md === 0
-          ? (ovr - 78) * 1.65
-          : pts + remainingLp * expectedPpgFromOvr(ovr) + clamp(gd * 0.14, -2.5, 3.0) + formAdj;
-      power = (ovr - 78) * 1.1 + projLp * 0.52;
-    } else if (ucl.stage === 'playoff') {
-      // Top-8 direct R16 teams skip an entire knockout round!
-      const directBonus = status.stageDepth >= 2 ? 4.4 : 0;
-      const legMomentum = clamp(status.leg1AggDiff * 2.2, -7, 7);
-      const lpBonus = clamp((16 - rank) * 0.12, -1.5, 2.0);
-      power = (ovr - 78) * 1.35 + directBonus + legMomentum + lpBonus;
-    } else if (!ucl.completed && ucl.stage !== 'completed') {
-      const legMomentum = clamp(status.leg1AggDiff * 2.6, -8, 8);
-      const lpBonus = ucl.isDirectR16 ? 0 : clamp((16 - rank) * 0.08, -1.0, 1.5);
-      power = (ovr - 78) * 1.35 + legMomentum + lpBonus;
+    const ovrPower = (ovr - 78) * 1.65;
+    const domesticPower = computeUclDomesticPower(
+      domesticRecord,
+      ovrPower,
+      Boolean(teamEntry?.isLeagueChampion),
+      teamEntry?.originLeagueId === 'other',
+    );
+
+    // Core MD0 anchor: 60% Domestic League Final Record + 40% Symmetric Team OVR
+    const basePower = domesticPower * 0.6 + ovrPower * 0.4;
+
+    const playedLp = row?.played ?? 0;
+    let uclLpPower = basePower;
+    if (playedLp > 0) {
+      const uclPpg = (row?.points ?? 0) / playedLp;
+      const uclGd =
+        row?.goalDifference ?? ((row?.goalsFor ?? 0) - (row?.goalsAgainst ?? 0));
+      const uclGdPerGame = uclGd / playedLp;
+      const rankSignal = clamp((18 - rank) * 0.14, -2.2, 2.4);
+      const formSignal = computeRecentFormScore(row?.form) * 0.55;
+      uclLpPower =
+        (uclPpg - 1.0) * 6.8 +
+        clamp(uclGdPerGame, -2.0, 2.5) * 2.0 +
+        rankSignal +
+        formSignal;
     }
+
+    // Ensure MD0 stageLabel reflects explicit domesticRecordsById override too
+    const resolvedStageLabel =
+      (ucl.stage === 'league_phase' || ucl.stage === 'special_transfer') &&
+      md === 0 &&
+      domesticSummary
+        ? domesticSummary
+        : status.stageLabel;
 
     return {
       club,
@@ -1061,6 +1286,84 @@ export function computeUclTitleOddsSnapshot(
       row,
       ovr: Math.round(ovr),
       status,
+      basePower,
+      uclLpPower,
+      domesticSummary,
+      stageLabel: resolvedStageLabel,
+    };
+  });
+
+  // Lookup active knockout opponent difficulty for surviving clubs
+  const basePowerById = new Map<string, number>();
+  let aliveBaseSum = 0;
+  let aliveBaseCount = 0;
+  for (const p of prePowers) {
+    basePowerById.set(p.club.id, p.basePower);
+    if (p.status.alive) {
+      aliveBaseSum += p.basePower;
+      aliveBaseCount += 1;
+    }
+  }
+  const avgAliveBasePower = aliveBaseCount > 0 ? aliveBaseSum / aliveBaseCount : 8;
+
+  const activeOpponentById = new Map<string, string>();
+  if (
+    ucl.stage === 'playoff' ||
+    ucl.stage === 'r16' ||
+    ucl.stage === 'qf' ||
+    ucl.stage === 'sf' ||
+    ucl.stage === 'final'
+  ) {
+    for (const tie of ucl.ties[ucl.stage] ?? []) {
+      if (!tie.winnerId) {
+        activeOpponentById.set(tie.teamAId, tie.teamBId);
+        activeOpponentById.set(tie.teamBId, tie.teamAId);
+      }
+    }
+  }
+
+  interface UclPower extends UclPrePower {
+    power: number;
+  }
+
+  const powers: UclPower[] = prePowers.map((p) => {
+    let power = p.basePower;
+    if (ucl.stage === 'league_phase' || ucl.stage === 'special_transfer') {
+      power =
+        md === 0
+          ? p.basePower
+          : p.basePower * (1 - lpUclWeight) + p.uclLpPower * lpUclWeight;
+    } else if (ucl.stage === 'playoff') {
+      const directBonus = p.status.stageDepth >= 2 ? 4.2 : 0;
+      const legMomentum = clamp(p.status.leg1AggDiff * 2.1, -6.5, 6.5);
+      const oppId = activeOpponentById.get(p.club.id);
+      const oppBase = oppId ? (basePowerById.get(oppId) ?? avgAliveBasePower) : avgAliveBasePower;
+      const oppDifficultyAdj = oppId
+        ? clamp((avgAliveBasePower - oppBase) * 0.22, -2.2, 2.2)
+        : 0;
+      power =
+        p.basePower * 0.45 +
+        p.uclLpPower * 0.55 +
+        directBonus +
+        legMomentum +
+        oppDifficultyAdj;
+    } else if (!ucl.completed && ucl.stage !== 'completed') {
+      const uclFormPart = ucl.isDirectR16 ? p.basePower : p.uclLpPower;
+      const legMomentum = clamp(p.status.leg1AggDiff * 2.4, -7.5, 7.5);
+      const oppId = activeOpponentById.get(p.club.id);
+      const oppBase = oppId ? (basePowerById.get(oppId) ?? avgAliveBasePower) : avgAliveBasePower;
+      const oppDifficultyAdj = oppId
+        ? clamp((avgAliveBasePower - oppBase) * 0.24, -2.4, 2.4)
+        : 0;
+      power =
+        p.basePower * 0.45 +
+        uclFormPart * 0.55 +
+        legMomentum +
+        oppDifficultyAdj;
+    }
+
+    return {
+      ...p,
       power,
     };
   });
@@ -1077,14 +1380,16 @@ export function computeUclTitleOddsSnapshot(
 
   const temperature =
     ucl.stage === 'final'
-      ? 4.2
+      ? 3.8
       : ucl.stage === 'sf'
-        ? 4.6
+        ? 4.1
         : ucl.stage === 'qf'
-          ? 5.0
+          ? 4.4
           : ucl.stage === 'r16'
-            ? 5.2
-            : 5.5;
+            ? 4.6
+            : ucl.stage === 'playoff'
+              ? 4.8
+              : 4.6;
 
   const aliveWeightMap = new Map<string, number>();
   let aliveWeightSum = 0;
@@ -1137,7 +1442,8 @@ export function computeUclTitleOddsSnapshot(
       goalDiff: p.row?.goalDifference ?? 0,
       clubOvr: p.ovr,
       isEliminated: !isAlive,
-      stageLabel: p.status.stageLabel,
+      stageLabel: p.stageLabel,
+      ...(p.domesticSummary ? { domesticSummary: p.domesticSummary } : {}),
       probabilityPct: probPct,
       decimalOdds,
       deltaProbPct: prev ? round1(probPct - prev.probabilityPct) : 0,
@@ -1593,12 +1899,13 @@ export function appendSeasonOddsSnapshots(params: {
   season: SeasonState;
   userStarters: readonly (Player | null)[];
   userBench?: readonly (Player | null)[];
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
 }): {
   titleOddsHistory: TitleOddsSnapshot[];
   mvpOddsHistory: MvpOddsSnapshot[];
 } {
-  const { season, userStarters, userBench = [], userTeamOvrOverride = null } = params;
+  const { season, userStarters, userBench = [] } = params;
   const prevTitleHistory = season.titleOddsHistory ?? [];
   const prevMvpHistory = season.mvpOddsHistory ?? [];
 
@@ -1611,13 +1918,18 @@ export function appendSeasonOddsSnapshots(params: {
       .reverse()
       .find((s) => s.round < season.currentRound) ?? null;
 
+  const clubRosters: Record<string, readonly (Player | null)[]> = {
+    ...season.aiRosters,
+    [USER_CLUB_ID]: [...userStarters, ...userBench],
+  };
+
   const titleSnap = computeTitleOddsSnapshot({
     round: season.currentRound,
     totalRounds: season.totalRounds,
     clubs: season.clubs,
     standings: season.standings,
     userTeamId: USER_CLUB_ID,
-    userTeamOvrOverride,
+    clubRosters,
     prevSnapshot: prevTitle,
   });
 
@@ -1652,6 +1964,7 @@ export function appendUclAndBallonDorOddsSnapshots(params: {
   prevBallonHistory?: readonly MvpOddsSnapshot[];
   userStarters: readonly (Player | null)[];
   userBench?: readonly (Player | null)[];
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
 }): {
   uclTitleOddsHistory: TitleOddsSnapshot[];
@@ -1665,7 +1978,6 @@ export function appendUclAndBallonDorOddsSnapshots(params: {
     prevBallonHistory,
     userStarters,
     userBench = [],
-    userTeamOvrOverride = null,
   } = params;
 
   const ucl = uclOverride ?? season.ucl;
@@ -1684,10 +1996,30 @@ export function appendUclAndBallonDorOddsSnapshots(params: {
   const prevBallon =
     [...baseBallonHist].reverse().find((s) => s.round < step) ?? null;
 
+  const clubRosters: Record<string, readonly (Player | null)[]> = {
+    ...ucl.aiRosters,
+  };
+  const userFullSquad = [...userStarters, ...userBench].filter(
+    (p): p is Player => p !== null,
+  );
+  if (userFullSquad.length > 0) {
+    clubRosters[USER_CLUB_ID] = userFullSquad;
+  }
+
+  const domesticRecordsById: Record<string, UclDomesticRecord> = {
+    ...buildDomesticRecordsFromSeason(season),
+  };
+  for (const team of ucl.teams ?? []) {
+    if (team.domesticRecord) {
+      domesticRecordsById[team.club.id] = team.domesticRecord;
+    }
+  }
+
   const uclSnap = computeUclTitleOddsSnapshot({
     ucl,
     userTeamId: USER_CLUB_ID,
-    userTeamOvrOverride,
+    clubRosters,
+    domesticRecordsById,
     prevSnapshot: prevUcl,
   });
 
@@ -1720,12 +2052,13 @@ export function ensureSeasonOddsHistories(params: {
   season: SeasonState;
   userStarters: readonly (Player | null)[];
   userBench?: readonly (Player | null)[];
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
 }): {
   titleOddsHistory: TitleOddsSnapshot[];
   mvpOddsHistory: MvpOddsSnapshot[];
 } {
-  const { season, userStarters, userBench = [], userTeamOvrOverride = null } = params;
+  const { season, userStarters, userBench = [] } = params;
   if (
     season.titleOddsHistory &&
     season.titleOddsHistory.length > 0 &&
@@ -1741,7 +2074,6 @@ export function ensureSeasonOddsHistories(params: {
     season,
     userStarters,
     userBench,
-    userTeamOvrOverride,
   });
 }
 
@@ -1753,12 +2085,13 @@ export function ensureUclOddsHistories(params: {
   season: SeasonState;
   userStarters: readonly (Player | null)[];
   userBench?: readonly (Player | null)[];
+  /** @deprecated Ignored to guarantee 100% symmetric user vs non-user odds evaluation */
   userTeamOvrOverride?: number | null;
 }): {
   uclTitleOddsHistory: TitleOddsSnapshot[];
   ballonDorOddsHistory: MvpOddsSnapshot[];
 } {
-  const { season, userStarters, userBench = [], userTeamOvrOverride = null } = params;
+  const { season, userStarters, userBench = [] } = params;
   if (!season.ucl) {
     return { uclTitleOddsHistory: [], ballonDorOddsHistory: [] };
   }
@@ -1777,6 +2110,5 @@ export function ensureUclOddsHistories(params: {
     season,
     userStarters,
     userBench,
-    userTeamOvrOverride,
   });
 }

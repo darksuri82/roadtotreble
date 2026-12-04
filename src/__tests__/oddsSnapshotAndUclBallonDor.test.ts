@@ -5,11 +5,13 @@ import { USER_CLUB_ID } from '../engine/matchEngine';
 import { buildMidSeasonReviewAnalytics } from '../engine/midSeasonAnalytics';
 import {
   computeBallonDorOddsSnapshot,
+  computeTitleOddsSnapshot,
   computeUclTitleOddsSnapshot,
   ensureSeasonOddsHistories,
   ensureUclOddsHistories,
   formatMvpEntryRecordText,
   formatTitleEntryRecordText,
+  formatUclDomesticRecordSummary,
 } from '../engine/oddsEngine';
 import {
   compactGameStateForStorage,
@@ -17,8 +19,9 @@ import {
   gameReducer,
 } from '../store/GameContext';
 import type { GameState, MvpOddsEntry, TitleOddsEntry } from '../types/game';
-import type { LeagueId } from '../types/league';
+import type { Club, LeagueId, StandingRow } from '../types/league';
 import type { Player } from '../types/player';
+import type { UclDomesticRecord } from '../types/ucl';
 import { formatOddsMultiplier } from '../utils/numberFormat';
 
 function buildDraftedLeagueState(leagueId: LeagueId = 'epl'): GameState {
@@ -512,5 +515,290 @@ describe('v12.6.0 Patch B: Past-Round Odds Snapshots, UCL & Ballon dOr Odds, Mid
     const savedMvpRounds = (compacted.season?.mvpOddsHistory ?? []).map((s) => s.round);
     expect(savedTitleRounds.length).toBe(st.season!.totalRounds + 1);
     expect(savedMvpRounds.length).toBe(st.season!.totalRounds + 1);
+  }, 25000);
+
+  it('8) User vs other club 100% symmetry: identical squad OVR & standings yield identical probability and odds (0% user bias)', () => {
+    const st = buildDraftedLeagueState('epl');
+    const season = st.season!;
+    const rivalClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
+    const rivalRoster = season.aiRosters[rivalClub.id];
+    expect(rivalRoster.length).toBeGreaterThanOrEqual(11);
+
+    // Clone rival's exact squad for user, while artificially inflating user club's static att/mid/def
+    // and passing a huge deprecated userTeamOvrOverride to verify zero asymmetric leakage.
+    const identicalUserRoster: Player[] = rivalRoster.map((p, idx) => ({
+      ...p,
+      id: `sym-user-${idx}-${p.id}`,
+    }));
+    const inflatedClubs: Club[] = season.clubs.map((c) =>
+      c.id === USER_CLUB_ID
+        ? { ...c, att: 93, mid: 93, def: 93 }
+        : c,
+    );
+    const symmetricRosters: Record<string, Player[]> = {
+      ...season.aiRosters,
+      [USER_CLUB_ID]: identicalUserRoster,
+    };
+
+    // (a) 0R Opening Symmetry
+    const snap0 = computeTitleOddsSnapshot({
+      round: 0,
+      totalRounds: season.totalRounds,
+      clubs: inflatedClubs,
+      standings: season.standings,
+      userTeamId: USER_CLUB_ID,
+      clubRosters: symmetricRosters,
+      userTeamOvrOverride: 95,
+      topCount: 20,
+    });
+    const user0 = snap0.entries.find((e) => e.teamId === USER_CLUB_ID)!;
+    const rival0 = snap0.entries.find((e) => e.teamId === rivalClub.id)!;
+    expect(user0).toBeDefined();
+    expect(rival0).toBeDefined();
+    expect(user0.clubOvr).toBe(rival0.clubOvr);
+    expect(user0.probabilityPct).toBe(rival0.probabilityPct);
+    expect(user0.decimalOdds).toBe(rival0.decimalOdds);
+
+    // (b) In-season 12R Symmetry with identical points/GD/form
+    const twinForm: ('W' | 'D' | 'L')[] = ['W', 'W', 'D', 'W', 'L'];
+    const standings12: StandingRow[] = season.standings.map((row) =>
+      row.teamId === USER_CLUB_ID || row.teamId === rivalClub.id
+        ? {
+            ...row,
+            played: 12,
+            won: 8,
+            drawn: 2,
+            lost: 2,
+            goalsFor: 26,
+            goalsAgainst: 11,
+            goalDifference: 15,
+            points: 26,
+            form: twinForm,
+          }
+        : {
+            ...row,
+            played: 12,
+            won: 5,
+            drawn: 3,
+            lost: 4,
+            goalsFor: 16,
+            goalsAgainst: 15,
+            goalDifference: 1,
+            points: 18,
+            form: ['W', 'D', 'L', 'W', 'D'],
+          },
+    );
+    const snap12 = computeTitleOddsSnapshot({
+      round: 12,
+      totalRounds: season.totalRounds,
+      clubs: inflatedClubs,
+      standings: standings12,
+      userTeamId: USER_CLUB_ID,
+      clubRosters: symmetricRosters,
+      userTeamOvrOverride: 95,
+      topCount: 20,
+    });
+    const user12 = snap12.entries.find((e) => e.teamId === USER_CLUB_ID)!;
+    const rival12 = snap12.entries.find((e) => e.teamId === rivalClub.id)!;
+    expect(user12.clubOvr).toBe(rival12.clubOvr);
+    expect(user12.probabilityPct).toBe(rival12.probabilityPct);
+    expect(user12.decimalOdds).toBe(rival12.decimalOdds);
+  });
+
+  it('9) Realistic 0R opening odds dispersion (15%..42% for #1 favorite across Big-5) and early-season (3R) streak damping', () => {
+    const big5: LeagueId[] = ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'];
+    for (const leagueId of big5) {
+      const st = buildDraftedLeagueState(leagueId);
+      const snap0 = st.season!.titleOddsHistory?.[0];
+      expect(snap0).toBeDefined();
+      const favorite = snap0!.entries[0];
+      expect(favorite.probabilityPct).toBeGreaterThanOrEqual(15);
+      expect(favorite.probabilityPct).toBeLessThanOrEqual(42);
+      expect(favorite.decimalOdds).toBeGreaterThanOrEqual(2.2);
+      expect(Number.isFinite(favorite.decimalOdds)).toBe(true);
+    }
+
+    // Early-season 3-win streak damping check (EPL 3R: 9 pts vs 5 pts rivals must NOT crash to 1.3x)
+    const eplState = buildDraftedLeagueState('epl');
+    const season = eplState.season!;
+    const clubRosters: Record<string, readonly (Player | null)[]> = {
+      ...season.aiRosters,
+      [USER_CLUB_ID]: [...eplState.starters, ...eplState.bench],
+    };
+    const standings3R: StandingRow[] = season.standings.map((row) =>
+      row.teamId === USER_CLUB_ID
+        ? {
+            ...row,
+            played: 3,
+            won: 3,
+            drawn: 0,
+            lost: 0,
+            goalsFor: 9,
+            goalsAgainst: 2,
+            goalDifference: 7,
+            points: 9,
+            form: ['W', 'W', 'W'],
+          }
+        : {
+            ...row,
+            played: 3,
+            won: 1,
+            drawn: 2,
+            lost: 0,
+            goalsFor: 4,
+            goalsAgainst: 2,
+            goalDifference: 2,
+            points: 5,
+            form: ['W', 'D', 'D'],
+          },
+    );
+    const snap3R = computeTitleOddsSnapshot({
+      round: 3,
+      totalRounds: season.totalRounds,
+      clubs: season.clubs,
+      standings: standings3R,
+      userTeamId: USER_CLUB_ID,
+      clubRosters,
+      topCount: 5,
+    });
+    const user3R = snap3R.entries.find((e) => e.teamId === USER_CLUB_ID)!;
+    expect(user3R).toBeDefined();
+    expect(user3R.decimalOdds).toBeGreaterThanOrEqual(1.9);
+    expect(user3R.probabilityPct).toBeLessThan(50);
+  });
+
+  it('10) UCL MD0 odds prioritize domestic league record (60% domestic / 40% OVR), normalize 34R vs 38R PPG fairly, and safely fallback on legacy saves', () => {
+    let st = buildDraftedLeagueState('epl');
+    st = dismissTransientModals(st);
+    st = gameReducer(st, { type: 'SKIP_TO_SEASON_END' });
+
+    // Force user club into Top 4 so ENTER_UCL_MODE always builds a full 36-team UCL
+    const forcedStandings = [...st.season!.standings].sort((a, b) =>
+      a.teamId === USER_CLUB_ID ? -1 : b.teamId === USER_CLUB_ID ? 1 : b.points - a.points,
+    );
+    st = {
+      ...st,
+      season: {
+        ...st.season!,
+        standings: forcedStandings,
+        ucl: null,
+      },
+    };
+    st = gameReducer(st, { type: 'ENTER_UCL_MODE' });
+    const ucl = st.season!.ucl!;
+    expect(ucl.teams.filter((t) => t.originLeagueId !== 'other').every((t) => Boolean(t.domesticRecord))).toBe(true);
+
+    // Pick 4 UCL clubs and assign them IDENTICAL 85-OVR Best-11 rosters so ONLY domestic records differ
+    const [teamChamp38, teamFourth38, teamEq38, teamEq34] = ucl.clubs.slice(0, 4);
+    const templateRoster = ucl.aiRosters[teamFourth38.id] ?? st.starters.filter((p): p is Player => p !== null);
+    const makeFixedOvrRoster = (prefix: string, ovrVal: number): Player[] =>
+      templateRoster.slice(0, 11).map((p, idx) => ({
+        ...p,
+        id: `${prefix}-${idx}`,
+        ovr: ovrVal,
+        att: ovrVal,
+        mid: ovrVal,
+        def: ovrVal,
+      }));
+
+    const clubRosters: Record<string, Player[]> = {
+      ...ucl.aiRosters,
+      [teamChamp38.id]: makeFixedOvrRoster('c38', 85),
+      [teamFourth38.id]: makeFixedOvrRoster('f38', 85),
+      [teamEq38.id]: makeFixedOvrRoster('eq38', 85),
+      [teamEq34.id]: makeFixedOvrRoster('eq34', 85),
+    };
+
+    const domesticRecordsById: Record<string, UclDomesticRecord> = {
+      // Dominant domestic champion: PPG 2.40 (91.2 -> 91/38 = 2.3947), GD/G +1.40 (+53/38)
+      [teamChamp38.id]: {
+        leagueId: 'epl',
+        domesticRank: 1,
+        domesticPoints: 91,
+        domesticPlayed: 38,
+        domesticGoalDiff: 53,
+        isDomesticChampion: true,
+      },
+      // Same-OVR 4th-place scraper: PPG 1.74 (66/38), GD/G +0.39 (+15/38)
+      [teamFourth38.id]: {
+        leagueId: 'epl',
+        domesticRank: 4,
+        domesticPoints: 66,
+        domesticPlayed: 38,
+        domesticGoalDiff: 15,
+        isDomesticChampion: false,
+      },
+      // 38R vs 34R exact normalized PPG (2.00) & GD/G (+1.00) & Rank (2nd)
+      [teamEq38.id]: {
+        leagueId: 'laliga',
+        domesticRank: 2,
+        domesticPoints: 76,
+        domesticPlayed: 38,
+        domesticGoalDiff: 38,
+        isDomesticChampion: false,
+      },
+      [teamEq34.id]: {
+        leagueId: 'bundesliga',
+        domesticRank: 2,
+        domesticPoints: 68,
+        domesticPlayed: 34,
+        domesticGoalDiff: 34,
+        isDomesticChampion: false,
+      },
+    };
+
+    const md0Snap = computeUclTitleOddsSnapshot({
+      ucl,
+      userTeamId: USER_CLUB_ID,
+      clubRosters,
+      domesticRecordsById,
+      topCount: 36,
+    });
+
+    const champEntry = md0Snap.entries.find((e) => e.teamId === teamChamp38.id)!;
+    const fourthEntry = md0Snap.entries.find((e) => e.teamId === teamFourth38.id)!;
+    const eq38Entry = md0Snap.entries.find((e) => e.teamId === teamEq38.id)!;
+    const eq34Entry = md0Snap.entries.find((e) => e.teamId === teamEq34.id)!;
+
+    // Identical OVR: Domestic Champion MUST decisively beat 4th-place club in MD0 UCL odds
+    expect(champEntry.clubOvr).toBe(fourthEntry.clubOvr);
+    expect(champEntry.probabilityPct).toBeGreaterThan(fourthEntry.probabilityPct * 2);
+    expect(champEntry.decimalOdds).toBeLessThan(fourthEntry.decimalOdds);
+
+    // 34R vs 38R fair PPG & GD/G normalization: identical PPG/GD/G/Rank/OVR -> 100% identical odds!
+    expect(eq34Entry.probabilityPct).toBe(eq38Entry.probabilityPct);
+    expect(eq34Entry.decimalOdds).toBe(eq38Entry.decimalOdds);
+
+    // Domestic summary & MD0 stage label formatting check
+    expect(champEntry.domesticSummary).toBe('EPL 1위 · PPG 2.39 · +53');
+    expect(champEntry.stageLabel).toBe('EPL 1위 · PPG 2.39 · +53');
+    expect(formatUclDomesticRecordSummary(domesticRecordsById[teamEq34.id])).toBe(
+      '분데스 2위 · PPG 2.00 · +34',
+    );
+
+    // Legacy save fallback: UclTeamEntry without domesticRecord must NEVER crash or produce NaN/0배
+    const legacyUcl = {
+      ...ucl,
+      teams: ucl.teams.map((t) => ({
+        club: t.club,
+        pot: t.pot,
+        originLabel: t.originLabel,
+        originLeagueId: t.originLeagueId,
+        isLeagueChampion: t.isLeagueChampion,
+      })),
+    };
+    const legacySnap = computeUclTitleOddsSnapshot({
+      ucl: legacyUcl,
+      userTeamId: USER_CLUB_ID,
+      topCount: 36,
+    });
+    expect(legacySnap.entries.length).toBe(36);
+    for (const e of legacySnap.entries) {
+      expect(Number.isFinite(e.probabilityPct)).toBe(true);
+      expect(Number.isFinite(e.decimalOdds)).toBe(true);
+      expect(e.decimalOdds).toBeGreaterThanOrEqual(1.01);
+      expect(formatOddsMultiplier(e.decimalOdds)).not.toContain('NaN');
+      expect(formatOddsMultiplier(e.decimalOdds)).not.toBe('0.00배');
+    }
   }, 25000);
 });

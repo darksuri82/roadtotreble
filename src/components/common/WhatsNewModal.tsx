@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.2.0 ~ v12.6.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.3.0 ~ v12.6.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1260' | 'v1250' | 'v1240' | 'v1230' | 'v1220';
+type WhatsNewTabId = 'v1261' | 'v1260' | 'v1250' | 'v1240' | 'v1230';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
   { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
   { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
   { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
   { id: 'v1230', label: '케미 프리뷰 · UCL/스토리 동기화', badge: '12.3.0' },
-  { id: 'v1220', label: '이적·FA Apple UX 리디자인', badge: '12.2.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1260');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1261');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1261' && (
+            <UpdateSheet
+              version="v12.6.1"
+              isLatest
+              headline="실시간 배당 엔진 완전 대칭 밸런싱 · 0R 현실 분산 · 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편"
+              sections={[
+                {
+                  title: '우리 구단 vs 타 구단 100% 대칭 평가',
+                  body: (
+                    <>
+                      <p>
+                        • 우리 구단에만 케미·감독 궁합·전술 보정이 합산되던 OVR 비대칭을 완전 제거해 모든 구단이 동일한 <strong className="text-emerald-300">베스트 11 기준 OVR</strong>로 공정 평가됩니다.
+                      </p>
+                      <p>
+                        • 동일한 스쿼드·성적이라면 우리 구단과 타 구단의 우승 확률과 배당률이 <strong className="text-slate-100">소수점까지 100% 동일</strong>하게 산출됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '현실적 0R 배당 분산 & 초반 과잉 반응 억제',
+                  body: (
+                    <>
+                      <p>
+                        • 개막 전(0R) 1순위 우승 후보가 <strong className="text-emerald-300">약 2.50배 ~ 4.20배(22%~36%)</strong>, 경쟁팀 4.50배~10.00배 수준으로 팽팽하게 형성됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-100">진행률 기반 블렌딩</strong>으로 1~10R 연승만으로 배당이 1.3배대로 급락하지 않고 후반부 실제 승점 격차가 결정적으로 반영됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'UCL 우승 배당 — 자국 5대 리그 성적 기반 개편',
+                  body: (
+                    <>
+                      <p>
+                        • 34R(18팀)과 38R(20팀)을 <strong className="text-sky-300">경기당 승점(PPG) · 경기당 득실(GD/G) · 순위 티어</strong>로 공정 정규화해 MD0를 <strong className="text-slate-100">자국 성적 60% + 전력 40%</strong>로 산출합니다.
+                      </p>
+                      <p>
+                        • MD1~MD8에서는 UCL 성적 비중이 <strong className="text-emerald-300">15% → 55%</strong>로 자연 상승하고, 토너먼트에서는 <strong className="text-sky-300">대진 상대 난이도</strong>까지 반영합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '배당 카드 자국 성적 근거 표시 & 하위 호환',
+                  body: (
+                    <>
+                      <p>
+                        • UCL 배당 카드에 <strong className="text-sky-300">EPL 1위 · PPG 2.39 · +53</strong> 형식의 자국 리그 성적 요약이 표시되어 우승 후보 선정 근거를 한눈에 확인할 수 있습니다.
+                      </p>
+                      <p>
+                        • 기존 세이브에 자국 성적 스냅샷이 없더라도 크래시 없이 안전 폴백으로 동작합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1260' && (
             <UpdateSheet
               version="v12.6.0"
-              isLatest
               headline="실전 피드백 패치 B — 배당 과거 시점 타임머신 · 결산 배당 그래프 · UCL/발롱도르 배당 · 전반기 중간결산 4탭 풀 리뉴얼"
               sections={[
                 {
@@ -448,67 +509,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">스토리 모드 7종 시나리오</strong>에서도 개막 성골 유스 3명·상시 €0 콜업·상시 FA 시장을 중복 0건으로 동일하게 이용할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1220' && (
-            <UpdateSheet
-              version="v12.2.0"
-              headline="겨울·여름 이적시장 & 상시 FA 모달 Apple-Grade UX · Master-Detail · 러브콜 협상 연출 전면 리디자인"
-              sections={[
-                {
-                  title: '1줄 계기판 HUD & 상단 잘림 원천 수정',
-                  body: (
-                    <>
-                      <p>
-                        • 복잡한 알약 칩과 원색 버튼을 걷어내고 <strong className="text-slate-100">라이브 도트 + 1줄 미니멀 계기판 HUD + 세그먼트 컨트롤</strong>로 정돈했으며, 탭 아래 첫 제목 잘림 버그를 완전 해결했습니다.
-                      </p>
-                      <p>
-                        • 카드·버튼 호버/선택 시 <strong className="text-emerald-300">거래 후 예상 예산 변화(€52M → €242M)</strong>와 <strong className="text-sky-300">동포지션 주전 대비 OVR 비교</strong>를 실시간 표시합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '서브 세그먼트 & 5대 리그 Master-Detail',
-                  body: (
-                    <>
-                      <p>
-                        • 탭 1은 <strong className="text-slate-100">미니 서브 세그먼트</strong>로 바겐세일·임대·추천을 즉시 전환하고, 구단 유니폼·대형 OVR·4스탯 게이지를 담은 컴팩트 카드로 스크롤 피로를 없앴습니다.
-                      </p>
-                      <p>
-                        • 탭 2는 PC <strong className="text-emerald-300">좌우 분할(58%/42%) 라이브 스카우트 도시에</strong>(모바일 바텀시트)로 팝업 없이 주전 1:1 비교 후 바로 영입합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'VIP 오퍼 & 러브콜 수신 협상 연출',
-                  body: (
-                    <>
-                      <p>
-                        • VIP 빅클럽 거액 오퍼는 수락 시 예산 도약을 강조한 <strong className="text-amber-300">공식 브리핑 카드</strong>로 격상했습니다.
-                      </p>
-                      <p>
-                        • 스쿼드 퀵 필터([전체|선발|벤치]·포지션)와 겨울·여름 공통 <strong className="text-emerald-300">러브콜 수신 시퀀스</strong>(1.3초 스킵 가능 스캔 → 0.2초 순차 오퍼 도착)를 구현했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상시 FA 시장 Apple-Grade 계약 데스크',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">[최근 방출] 스포트라이트</strong>와 1줄 계기판 HUD(남은 기회·예산·로테이션 잔여 R)를 적용했습니다.
-                      </p>
-                      <p>
-                        • 우측(모바일 바텀시트) 계약 데스크에서 주전 1:1 비교·<strong className="text-slate-100">16명 교체 방출 인라인 선택</strong>·<strong className="text-emerald-300">[계약서 서명] 체결 피드백</strong>까지 한 흐름으로 처리합니다.
                       </p>
                     </>
                   ),

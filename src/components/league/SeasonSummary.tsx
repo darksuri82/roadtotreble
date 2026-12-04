@@ -734,9 +734,8 @@ export function SeasonSummary() {
       season,
       userStarters: state.starters,
       userBench: state.bench,
-      userTeamOvrOverride: ratings.ovr,
     });
-  }, [season, state.starters, state.bench, ratings.ovr]);
+  }, [season, state.starters, state.bench]);
 
   const uclOddsHistories = useMemo(() => {
     if (!season?.ucl) return { uclTitleOddsHistory: [], ballonDorOddsHistory: [] };
@@ -744,9 +743,8 @@ export function SeasonSummary() {
       season,
       userStarters: state.starters,
       userBench: state.bench,
-      userTeamOvrOverride: ratings.ovr,
     });
-  }, [season, state.starters, state.bench, ratings.ovr]);
+  }, [season, state.starters, state.bench]);
 
   if (!season || !combinedTeamAnalytics || !leagueTeamAnalytics) return null;
 

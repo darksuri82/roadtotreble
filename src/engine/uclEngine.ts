@@ -13,6 +13,7 @@ import type {
 } from '../types/league';
 import type { Player } from '../types/player';
 import type {
+  UclDomesticRecord,
   UclKnockoutStage,
   UclKnockoutTie,
   UclPhaseStage,
@@ -279,6 +280,7 @@ export function createUclTournamentState(params: {
     originLabel: string,
     isLeagueChampion: boolean,
     roster?: Player[],
+    domesticRecord?: UclDomesticRecord,
   ) => {
     if (addedClubIds.has(club.id)) return;
     addedClubIds.add(club.id);
@@ -287,6 +289,7 @@ export function createUclTournamentState(params: {
       originLabel,
       originLeagueId,
       isLeagueChampion,
+      ...(domesticRecord ? { domesticRecord } : {}),
     });
     if (club.id !== USER_CLUB_ID) {
       if (humanClubIds?.has(club.id) && userAiRosters[club.id]) {
@@ -324,7 +327,10 @@ export function createUclTournamentState(params: {
   };
 
   // 1) Top 4 from User's League
+  const userLeagueMeta = getLeagueById(userLeagueId);
   const userLeagueClubMap = new Map(userLeagueClubs.map((c) => [c.id, c]));
+  const userLeagueRankMap = new Map<string, number>();
+  userLeagueStandings.forEach((r, i) => userLeagueRankMap.set(r.teamId, i + 1));
   const eligibleUserLeagueRows = userParticipated
     ? userLeagueStandings.slice(0, 4)
     : userLeagueStandings
@@ -336,11 +342,29 @@ export function createUclTournamentState(params: {
         ? userClub
         : userLeagueClubMap.get(row.teamId);
     if (!club) return;
+    const actualRank = userLeagueRankMap.get(row.teamId) ?? idx + 1;
+    const played = row.played > 0 ? row.played : userLeagueMeta.totalRounds;
+    const goalDiff = Number.isFinite(row.goalDifference)
+      ? row.goalDifference
+      : row.goalsFor - row.goalsAgainst;
+    const domesticRecord: UclDomesticRecord | undefined =
+      row.played > 0
+        ? {
+            leagueId: userLeagueId,
+            domesticRank: actualRank,
+            domesticPoints: row.points,
+            domesticPlayed: played,
+            domesticGoalDiff: goalDiff,
+            isDomesticChampion: actualRank === 1,
+          }
+        : undefined;
     pushClub(
       club,
       userLeagueId,
-      `${LEAGUE_SHORT_LABEL[userLeagueId]} ${idx + 1}위`,
-      idx === 0,
+      `${LEAGUE_SHORT_LABEL[userLeagueId]} ${actualRank}위`,
+      actualRank === 1,
+      undefined,
+      domesticRecord,
     );
   });
 
@@ -352,22 +376,37 @@ export function createUclTournamentState(params: {
       (bg?.clubs ?? league.clubs).map((c) => [c.id, c]),
     );
 
-    const top4Ids = bg
-      ? bg.standings.slice(0, 4).map((r) => r.teamId)
+    const top4Rows: Array<{ teamId: string; row?: StandingRow }> = bg
+      ? bg.standings.slice(0, 4).map((row) => ({ teamId: row.teamId, row }))
       : [...league.clubs]
           .sort((a, b) => clubRatingScore(b) - clubRatingScore(a))
           .slice(0, 4)
-          .map((c) => c.id);
+          .map((c) => ({ teamId: c.id }));
 
-    top4Ids.forEach((cid, idx) => {
+    top4Rows.forEach(({ teamId: cid, row }, idx) => {
       const club = clubMap.get(cid);
       if (!club) return;
+      const domesticRank = idx + 1;
+      const domesticRecord: UclDomesticRecord | undefined =
+        row && row.played > 0
+          ? {
+              leagueId: league.id,
+              domesticRank,
+              domesticPoints: row.points,
+              domesticPlayed: row.played > 0 ? row.played : (bg?.totalRounds ?? league.totalRounds),
+              domesticGoalDiff: Number.isFinite(row.goalDifference)
+                ? row.goalDifference
+                : row.goalsFor - row.goalsAgainst,
+              isDomesticChampion: domesticRank === 1,
+            }
+          : undefined;
       pushClub(
         club,
         league.id,
-        `${LEAGUE_SHORT_LABEL[league.id]} ${idx + 1}위`,
-        idx === 0,
+        `${LEAGUE_SHORT_LABEL[league.id]} ${domesticRank}위`,
+        domesticRank === 1,
         bg?.aiRosters?.[club.id],
+        domesticRecord,
       );
     });
   }

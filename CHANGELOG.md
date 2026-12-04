@@ -5,6 +5,22 @@
 
 ---
 
+## v12.6.1 — 실시간 배당 엔진 정밀 밸런싱(완전 대칭 평가 · 0R 분산 · 초반 과잉 반응 억제) & 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편
+
+> 코어 경기 시뮬레이션 · 이적시장 · `rosterIntegrity.ts` · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 유지. 기존 세이브(자국 성적 스냅샷 미보유 구버전 포함) 하위 호환 및 `NaN`/`Infinity`/`0배` 0건 검증 완료. 롤백 태그 `stable-before-odds-calibration-ucl-domestic` 생성 및 원격 푸시 완료.
+
+- **1. 실시간 리그 배당 엔진 완전 대칭 교정 & 정밀 밸런싱 (`oddsEngine.ts`, `GameContext.tsx`, `SeasonDashboard.tsx`, `SeasonKickoffModal.tsx`, `MidSeasonReviewModal.tsx`, `SeasonSummary.tsx`, `UclDashboard.tsx`)**:
+  - **유저 고평가 원인 감사 및 대칭 교정**: 기존 `computeTitleOddsSnapshot`·`computeUclTitleOddsSnapshot`에서 유저 구단만 `ratings.ovr`/`ratings.att·mid·def`(케미·감독 궁합·전술·수석코치 보정 포함)로 평가되고 타 구단은 정적 `leagues.json` `att/mid/def`(실제 베스트 11 OVR 대비 -2.0~-2.6 낮음)로 평가되어 발생하던 **+4~+6 OVR 편향**을 완전히 제거. 모든 구단(유저 포함)이 동일한 `evaluateSymmetricClubOvr`(베스트 11 평균 OVR + 동일 상한 `[-1.0, +1.0]` 대칭 보정)으로 산출되도록 통일(0R MVP 배당도 동일 대칭화).
+  - **현실적인 개막 전(0R) 배당 분산**: 리그 상위권 격차 적응형 Softmax 온도(`5.0 ~ 13.0`)와 현실적 기대 PPG 기울기(`0.082`)로 5대 리그 0R 1순위 우승 후보가 약 `2.50배 ~ 4.20배`(22%~36%), 2~4위권 `4.50배 ~ 10.00배`, 중하위권 `20배 ~ 100배+` 범위로 안착.
+  - **시즌 초반(1~10R) 과잉 반응 억제**: `진행률(played / totalRounds)` 기반 `evidenceWeight`(`0.16 → 1.00`)로 개막 전력 투영과 실제 승점·득실·최근 폼을 부드럽게 블렌딩해 초반 2~3연승만으로 배당이 급락하는 현상을 차단하고 후반부 승점·잔여 경기 결정력을 강화.
+- **2. 챔스(UCL) 우승 배당 — '자국 리그 성적 기반' 전면 개편 (`types/ucl.ts`, `types/game.ts`, `uclEngine.ts`, `oddsEngine.ts`, `LiveOddsGraphPanel.tsx`)**:
+  - **자국 리그 성적 스냅샷(`UclDomesticRecord`) 연동 & 34R/38R PPG 정규화**: 정규 리그 종료 시점의 `leagueId`·`domesticRank`·`domesticPoints`·`domesticPlayed`·`domesticGoalDiff`·`isDomesticChampion`을 `UclTeamEntry.domesticRecord`에 저장(구버전 세이브는 `buildDomesticRecordsFromSeason` 및 OVR 폴백으로 무크래시 지원). 34R(18팀)과 38R(20팀)을 **경기당 승점(PPG)** + **경기당 득실(GD/G)** + **자국 순위 티어 가중치(`1위 +2.4 > 2위 +1.2 > 3위 +0.4 > 4위 -0.3`)**로 공정 정규화.
+  - **라운드별 가중치 자연 전환**: MD0(개막 전) **자국 성적 60% + 대칭 OVR 40%** → 리그 페이즈 MD1~MD8 **UCL 성적 15% → 55% 점진 상승(기준축 45% 유지)** → 토너먼트(PO~결승) **자국·전력 기준축 45% + UCL 현재 폼 55% + 1차전 모멘텀 + 대진 상대 난이도 보정** 적용(탈락 팀 `0.0%` 확정).
+  - **UI 배당 카드 자국 리그 근거 표시 (`LiveOddsGraphPanel.tsx`)**: UCL 배당 카드의 MD0 및 각 라운드 팀 기록에 `EPL 1위 · PPG 2.39 · +53` 형식의 자국 리그 성적 요약(`domesticSummary`)을 깔끔하게 표시.
+- **3. 검증**: `src/__tests__/oddsSnapshotAndUclBallonDor.test.ts`에 신규 3개 검증(유저 vs 타 구단 100% 대칭 · 5대 리그 0R 현실성 & 3R 초반 과잉 반응 억제 · UCL 자국 성적 60/40 및 34R/38R PPG 정규화 & 구버전 폴백) 추가, `npm run lint` · `npm run build` · 전체 Vitest 테스트 통과.
+
+---
+
 ## v12.6.0 — 실전 플레이 피드백 패치 B: 실시간 배당 과거 시점 기록 타임머신 · 리그 결산 배당 그래프 · UCL 우승 & 발롱도르 예측 배당 · 전반기 중간결산 4탭 브로드캐스트 스페셜 리뉴얼
 
 > 패치 A 및 1~3단계 코어 로직 · `rosterIntegrity.ts` · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존(UCL/발롱도르 배당 엔진과 타임머신 그래프는 4단계 멀티리그 재사용 가능한 순수/범용 인터페이스로 설계). 신규 필드(`wins`/`draws`/`losses`/`played`/`goalDiff`/`matches`/`teamRank`/`uclTitleOddsHistory`/`ballonDorOddsHistory`) 미보유 구버전 세이브 100% 하위 호환. 롤백 태그 `stable-before-feedback-patch-b` 생성 및 원격 푸시 완료.

@@ -9091,7 +9091,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           prevBallonHistory: lpBallonOddsHist,
           userStarters: state.starters,
           userBench: state.bench,
-          userTeamOvrOverride: ratings.ovr,
         });
         lpUclOddsHist = initOdds.uclTitleOddsHistory;
         lpBallonOddsHist = initOdds.ballonDorOddsHistory;
@@ -9131,7 +9130,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             prevBallonHistory: lpBallonOddsHist,
             userStarters: state.starters,
             userBench: state.bench,
-            userTeamOvrOverride: ratings.ovr,
           });
           lpUclOddsHist = stepOdds.uclTitleOddsHistory;
           lpBallonOddsHist = stepOdds.ballonDorOddsHistory;
@@ -9293,7 +9291,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           prevBallonHistory: endBallonOddsHist,
           userStarters: state.starters,
           userBench: state.bench,
-          userTeamOvrOverride: ratings.ovr,
         });
         endUclOddsHist = initOdds.uclTitleOddsHistory;
         endBallonOddsHist = initOdds.ballonDorOddsHistory;
@@ -9332,7 +9329,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             prevBallonHistory: endBallonOddsHist,
             userStarters: state.starters,
             userBench: state.bench,
-            userTeamOvrOverride: ratings.ovr,
           });
           endUclOddsHist = stepOdds.uclTitleOddsHistory;
           endBallonOddsHist = stepOdds.ballonDorOddsHistory;
@@ -9503,7 +9499,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           prevBallonHistory: skipBallonOddsHist,
           userStarters: state.starters,
           userBench: state.bench,
-          userTeamOvrOverride: ratings.ovr,
         });
         skipUclOddsHist = initOdds.uclTitleOddsHistory;
         skipBallonOddsHist = initOdds.ballonDorOddsHistory;
@@ -9544,7 +9539,6 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 prevBallonHistory: skipBallonOddsHist,
                 userStarters: state.starters,
                 userBench: state.bench,
-                userTeamOvrOverride: ratings.ovr,
               });
               skipUclOddsHist = stepOdds.uclTitleOddsHistory;
               skipBallonOddsHist = stepOdds.ballonDorOddsHistory;
@@ -11628,8 +11622,8 @@ function compactOtherLeaguesForLocalStorage(
 ): SeasonState['otherLeagues'] {
   if (!otherLeagues) return otherLeagues;
   const out: SeasonState['otherLeagues'] = {};
-  const leagueStatsCap = emergency ? 20 : aggressive ? 45 : 80;
-  const cupStatsCap = emergency ? 10 : aggressive ? 20 : 35;
+  const leagueStatsCap = emergency ? 20 : aggressive ? 40 : 60;
+  const cupStatsCap = emergency ? 10 : aggressive ? 15 : 25;
   for (const [lid, lg] of Object.entries(otherLeagues) as [
     LeagueId,
     SeasonState['otherLeagues'][LeagueId],
@@ -11692,7 +11686,7 @@ export function compactGameStateForStorage(
   }
 
   const compactUserHistory = (history: MatchResult[]) => {
-    const keepFullCount = emergency ? 0 : aggressive ? 2 : 6;
+    const keepFullCount = emergency ? 0 : aggressive ? 1 : 3;
     if (history.length <= keepFullCount) return history;
     const cutoff = history.length - keepFullCount;
     return history.map((m, idx) =>

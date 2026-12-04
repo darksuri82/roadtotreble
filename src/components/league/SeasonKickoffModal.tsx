@@ -134,10 +134,9 @@ export function SeasonKickoffModal({
       season,
       userStarters: state.starters,
       userBench: state.bench,
-      userTeamOvrOverride: ratings.ovr,
     });
     return titleOddsHistory[0] ?? null;
-  }, [season, state.starters, state.bench, ratings.ovr]);
+  }, [season, state.starters, state.bench]);
 
   if (!season) return null;
 
