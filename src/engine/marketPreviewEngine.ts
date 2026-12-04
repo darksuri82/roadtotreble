@@ -1,10 +1,11 @@
 import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
 import type {
-  ChemistryLineType,
   ChemistryResult,
   FormationId,
+  HomegrownBondReason,
   ManagerTraitId,
+  PitchChemistryLineType,
   StaffCoachId,
 } from '../types/game';
 import type { TacticId } from '../types/league';
@@ -15,6 +16,7 @@ import {
   calculateTeamRatings,
   ELITE_PAIR_MIN_OVR,
   evaluatePairLink,
+  getChemistryLinkDisplayLines,
   TEAM_CHEMISTRY_LINE_WEIGHTS,
 } from './chemistryEngine';
 import { evaluatePositionFit } from './positionEngine';
@@ -29,9 +31,9 @@ export interface MarketEdgeLinkDiff {
   edgeIndex: number;
   fromIndex: number;
   toIndex: number;
-  addedLines: ChemistryLineType[];
-  maintainedLines: ChemistryLineType[];
-  removedLines: ChemistryLineType[];
+  addedLines: PitchChemistryLineType[];
+  maintainedLines: PitchChemistryLineType[];
+  removedLines: PitchChemistryLineType[];
 }
 
 export interface MarketSynergyLinkChange {
@@ -39,7 +41,7 @@ export interface MarketSynergyLinkChange {
   partnerName: string;
   partnerPositionLabel: string;
   partnerOvr: number;
-  lineType: ChemistryLineType;
+  lineType: PitchChemistryLineType;
   label: string;
   kind: 'gained' | 'lost';
 }
@@ -104,6 +106,7 @@ export interface MarketSquadPreviewResult {
   candidateLineCount: number;
   breakdownDelta: {
     club: number;
+    homegrown: number;
     nation: number;
     style: number;
     elite: number;
@@ -219,13 +222,19 @@ export function pickDefaultPreviewSlot(
 }
 
 function buildLineLabel(
-  lineType: ChemistryLineType,
+  lineType: PitchChemistryLineType,
   player: Player,
   partner: Player,
   sharedClubName?: string,
   isFormerClub?: boolean,
+  homegrownReason?: HomegrownBondReason,
 ): string {
   switch (lineType) {
+    case 'homegrown':
+      if (homegrownReason === 'academy_peer') return '성골 유대(아카데미 동기)';
+      if (homegrownReason === 'manager_philosophy') return '성골 유대(감독 철학)';
+      if (homegrownReason === 'veteran_mentor') return '성골 유대(베테랑 멘토)';
+      return '성골 유대';
     case 'club':
       if (isFormerClub) {
         return sharedClubName ? `전 소속(${sharedClubName})` : '전 소속팀';
@@ -394,8 +403,12 @@ export function simulateTransferSquadPreview(
 
       const prevLink = beforeChem.links[eIdx];
       const nextLink = afterChem.links[eIdx];
-      const prevLines = new Set<ChemistryLineType>(prevLink?.activeLines ?? []);
-      const nextLines = new Set<ChemistryLineType>(nextLink?.activeLines ?? []);
+      const prevLines = new Set<PitchChemistryLineType>(
+        getChemistryLinkDisplayLines(prevLink),
+      );
+      const nextLines = new Set<PitchChemistryLineType>(
+        getChemistryLinkDisplayLines(nextLink),
+      );
       const partnerPosLabel = partner.mainPositions[0] ?? partner.position;
 
       for (const lt of nextLines) {
@@ -412,6 +425,7 @@ export function simulateTransferSquadPreview(
               partner,
               nextLink?.sharedClubName,
               nextLink?.isFormerClubLink,
+              nextLink?.homegrownReason,
             ),
             kind: 'gained',
           });
@@ -432,6 +446,7 @@ export function simulateTransferSquadPreview(
               partner,
               prevLink?.sharedClubName,
               prevLink?.isFormerClubLink,
+              prevLink?.homegrownReason,
             ),
             kind: 'lost',
           });
@@ -444,14 +459,14 @@ export function simulateTransferSquadPreview(
   const linkDiffs: MarketEdgeLinkDiff[] = formDef.links.map(([fromIndex, toIndex], edgeIndex) => {
     const prevLink = beforeChem.links[edgeIndex];
     const nextLink = afterChem.links[edgeIndex];
-    const prevLines = prevLink?.activeLines ?? [];
-    const nextLines = nextLink?.activeLines ?? [];
-    const prevSet = new Set<ChemistryLineType>(prevLines);
-    const nextSet = new Set<ChemistryLineType>(nextLines);
+    const prevLines = getChemistryLinkDisplayLines(prevLink);
+    const nextLines = getChemistryLinkDisplayLines(nextLink);
+    const prevSet = new Set<PitchChemistryLineType>(prevLines);
+    const nextSet = new Set<PitchChemistryLineType>(nextLines);
 
-    const addedLines: ChemistryLineType[] = [];
-    const maintainedLines: ChemistryLineType[] = [];
-    const removedLines: ChemistryLineType[] = [];
+    const addedLines: PitchChemistryLineType[] = [];
+    const maintainedLines: PitchChemistryLineType[] = [];
+    const removedLines: PitchChemistryLineType[] = [];
 
     for (const lt of nextLines) {
       if (prevSet.has(lt)) maintainedLines.push(lt);
@@ -552,6 +567,9 @@ export function simulateTransferSquadPreview(
     candidateLineCount: candidateSyn?.lineCount ?? 0,
     breakdownDelta: {
       club: afterChem.breakdown.club - beforeChem.breakdown.club,
+      homegrown:
+        (afterChem.breakdown.homegrown ?? 0) -
+        (beforeChem.breakdown.homegrown ?? 0),
       nation: afterChem.breakdown.nation - beforeChem.breakdown.nation,
       style: afterChem.breakdown.tacticStyle - beforeChem.breakdown.tacticStyle,
       elite: (afterChem.breakdown.elite ?? 0) - (beforeChem.breakdown.elite ?? 0),
@@ -613,6 +631,7 @@ export function createQuickChemEvaluator(params: {
   const staffChemBonus = evaluateStaffCoachEffect(staffCoachId, tactic).chemBonus;
 
   const baseClub = baseChem.breakdown.club;
+  const baseHomegrown = baseChem.breakdown.homegrown ?? 0;
   const baseNation = baseChem.breakdown.nation;
   const baseStyle = baseChem.breakdown.tacticStyle;
   const baseElite = baseChem.breakdown.elite ?? 0;
@@ -621,12 +640,14 @@ export function createQuickChemEvaluator(params: {
   const slotIncidence: Array<{
     neighbors: number[];
     oldClub: number;
+    oldHomegrown: number;
     oldNation: number;
     oldStyle: number;
     oldElite: number;
   }> = formDef.slots.map(() => ({
     neighbors: [],
     oldClub: 0,
+    oldHomegrown: 0,
     oldNation: 0,
     oldStyle: 0,
     oldElite: 0,
@@ -635,19 +656,22 @@ export function createQuickChemEvaluator(params: {
   for (let eIdx = 0; eIdx < formDef.links.length; eIdx += 1) {
     const [fromIdx, toIdx] = formDef.links[eIdx];
     const link = baseChem.links[eIdx];
-    const clubInc = link?.hasClubLink ? 1 : 0;
+    const homegrownInc = link?.hasHomegrownLink ? 1 : 0;
+    const clubInc = !homegrownInc && link?.hasClubLink ? 1 : 0;
     const nationInc = link?.hasNationLink ? 1 : 0;
     const styleInc = link?.hasStyleLink ? 1 : 0;
     const eliteInc = link?.hasEliteLink ? 1 : 0;
 
     slotIncidence[fromIdx].neighbors.push(toIdx);
     slotIncidence[fromIdx].oldClub += clubInc;
+    slotIncidence[fromIdx].oldHomegrown += homegrownInc;
     slotIncidence[fromIdx].oldNation += nationInc;
     slotIncidence[fromIdx].oldStyle += styleInc;
     slotIncidence[fromIdx].oldElite += eliteInc;
 
     slotIncidence[toIdx].neighbors.push(fromIdx);
     slotIncidence[toIdx].oldClub += clubInc;
+    slotIncidence[toIdx].oldHomegrown += homegrownInc;
     slotIncidence[toIdx].oldNation += nationInc;
     slotIncidence[toIdx].oldStyle += styleInc;
     slotIncidence[toIdx].oldElite += eliteInc;
@@ -666,6 +690,7 @@ export function createQuickChemEvaluator(params: {
     }
 
     let newClub = baseClub - inc.oldClub;
+    let newHomegrown = baseHomegrown - inc.oldHomegrown;
     let newNation = baseNation - inc.oldNation;
     let newStyle = baseStyle - inc.oldStyle;
     let newElite = baseElite - inc.oldElite;
@@ -673,16 +698,25 @@ export function createQuickChemEvaluator(params: {
     for (const neighborIdx of inc.neighbors) {
       const neighbor = starterCopy[neighborIdx];
       if (!neighbor) continue;
-      const ev = evaluatePairLink(candidate, neighbor, tactic, managerTraitId);
-      if (ev.hasClubLink) newClub += 1;
+      const ev = evaluatePairLink(
+        candidate,
+        neighbor,
+        tactic,
+        managerTraitId,
+        managerOvr,
+      );
+      if (ev.hasHomegrownLink) newHomegrown += 1;
+      else if (ev.hasClubLink) newClub += 1;
       if (ev.hasNationLink) newNation += 1;
       if (ev.hasStyleLink) newStyle += 1;
       if (ev.hasEliteLink) newElite += 1;
     }
 
-    const totalActiveLines = newClub + newNation + newStyle + newElite;
+    const totalActiveLines =
+      newClub + newHomegrown + newNation + newStyle + newElite;
     const weightedLines =
       newClub * TEAM_CHEMISTRY_LINE_WEIGHTS.club +
+      newHomegrown * TEAM_CHEMISTRY_LINE_WEIGHTS.homegrown +
       newNation * TEAM_CHEMISTRY_LINE_WEIGHTS.nation +
       newStyle * TEAM_CHEMISTRY_LINE_WEIGHTS.style +
       newElite * TEAM_CHEMISTRY_LINE_WEIGHTS.elite;

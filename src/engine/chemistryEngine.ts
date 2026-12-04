@@ -10,7 +10,9 @@ import type {
   ChemistryLinkStatus,
   ChemistryResult,
   FormationId,
+  HomegrownBondReason,
   ManagerTraitId,
+  PitchChemistryLineType,
   PlayerSlotSynergy,
   StaffCoachId,
   TeamRatings,
@@ -18,6 +20,7 @@ import type {
 import type { TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
 import { getPlayerAttributes } from './attributeEngine';
+import { getPlayerAge } from './dynastyAgingEngine';
 import { evaluatePositionFit } from './positionEngine';
 import {
   evaluateStaffCoachEffect,
@@ -26,11 +29,16 @@ import {
 import { round1 } from '../utils/numberFormat';
 
 /**
- * Unified 4-Pillar Player Synergy Engine:
+ * Unified Player Synergy Engine:
  *   1) Playstyle Synergy (`style`): Authentic complementary football role pairs
- *   2) Same Nationality (`nation`): Identical nationalityCode
+ *   2) Same Nationality (`nation`): Identical canonical nationality key
  *   3) Same Club incl. Verified Former Clubs (`club`): Current same club OR shared official career club
  *   4) Elite Pair (`elite`): Both adjacent players have base OVR >= 86
+ *   5) Homegrown Bond (`homegrown`, Platinum Line): At least 1 homegrown youth adjacent to:
+ *        (a) another homegrown youth (academy peer)
+ *        (b) a teammate who ALSO matches the current manager's philosophy (★)
+ *        (c) a world-class veteran mentor (age >= 29 AND OVR >= 86)
+ *      Mutually exclusive with green `club` line (never double-counted or double-rendered).
  *
  * Every active line counts equally as 1 point (1 line = 1 pt).
  * - Individual Player Link Synergy (`neighborBonus`): 2+ lines -> +1, 4+ lines -> +2, 8+ lines -> +3 (max +3)
@@ -38,15 +46,18 @@ import { round1 } from '../utils/numberFormat';
  * - Team Chemistry (0..100): Monotonic formation-normalized total line count (more lines = strictly higher chemistry)
  */
 export const ELITE_PAIR_MIN_OVR = 86;
+export const HOMEGROWN_MENTOR_MIN_AGE = 29;
+export const HOMEGROWN_MENTOR_MIN_OVR = 86;
 
 /**
  * Team Chemistry (0..100) line weights & OVR bonus constants.
- * Individual player synergy counts all 4 line types equally (1 line = 1 pt),
- * whereas Team Chemistry weights club cohesion highest and 88+ Elite pairs lowest
+ * Individual player synergy counts all line types equally (1 line = 1 pt),
+ * whereas Team Chemistry weights club & homegrown cohesion highest and Elite pairs lowest
  * so mismatched superstar rosters cannot freeload 95+ team chemistry.
  */
 export const TEAM_CHEMISTRY_LINE_WEIGHTS = {
   club: 1.25,
+  homegrown: 1.25,
   nation: 1.0,
   style: 1.0,
   elite: 0.45,
@@ -104,6 +115,8 @@ export interface PairLinkEval {
   score: number; // exact number of active lines (0..4)
   reason: string;
   hasClubLink: boolean;
+  hasHomegrownLink: boolean;
+  homegrownReason?: HomegrownBondReason;
   hasNationLink: boolean;
   hasStyleLink: boolean;
   hasEliteLink: boolean;
@@ -111,7 +124,53 @@ export interface PairLinkEval {
   sharedClubName?: string;
   isLegendWildcard: boolean;
   activeLines: ChemistryLineType[];
+  displayLines: PitchChemistryLineType[];
   clubContribution: number;
+}
+
+/**
+ * Returns true if the player qualifies as a Homegrown Youth for the Platinum Homegrown Bond.
+ * Respects explicit `isHomegrownYouth: false`, activates immediately on `isHomegrownYouth: true`,
+ * and falls back to `isYouthAcademy` for legacy saves.
+ */
+export function isHomegrownYouthLinkEligible(
+  player: Pick<Player, 'isHomegrownYouth' | 'isYouthAcademy'> | null | undefined,
+): boolean {
+  if (!player) return false;
+  if (player.isHomegrownYouth === true) return true;
+  if (player.isHomegrownYouth === false) return false;
+  return Boolean(player.isYouthAcademy);
+}
+
+/**
+ * Strict Veteran Mentor gate for Homegrown Bond Condition #3:
+ * Partner MUST be age >= 29 AND base OVR >= 86 (both required).
+ */
+export function isVeteranMentorForHomegrown(
+  player: Pick<Player, 'age' | 'ovr' | 'position'> | null | undefined,
+): boolean {
+  if (!player) return false;
+  return (
+    getPlayerAge(player) >= HOMEGROWN_MENTOR_MIN_AGE &&
+    player.ovr >= HOMEGROWN_MENTOR_MIN_OVR
+  );
+}
+
+/**
+ * Resolves the full pitch-renderable line list (including `'homegrown'`) from any ChemistryLink.
+ */
+export function getChemistryLinkDisplayLines(
+  link: Pick<ChemistryLink, 'activeLines' | 'displayLines' | 'hasHomegrownLink'> | null | undefined,
+): PitchChemistryLineType[] {
+  if (!link) return [];
+  if (link.displayLines) return link.displayLines;
+  if (link.hasHomegrownLink) {
+    return [
+      'homegrown',
+      ...link.activeLines.filter((lt) => lt !== 'club'),
+    ];
+  }
+  return link.activeLines;
 }
 
 const KOREAN_NAT_TO_CANONICAL_CODE: Readonly<Record<string, string>> = {
@@ -167,21 +226,53 @@ export function resolveNationalitySynergyKey(
 }
 
 /**
- * Evaluates adjacent player-to-player chemistry strictly by the 4 official synergy rules.
- * Every active line (club, nation, style, elite) counts equally as 1 point.
+ * Evaluates adjacent player-to-player chemistry strictly by official synergy rules,
+ * including the strategic Platinum Homegrown Bond (`homegrown`) which replaces green `club`
+ * without ever double-counting or double-rendering.
  */
 export function evaluatePairLink(
   a: Player,
   b: Player,
   _tactic: TacticId = 'balanced',
-  _managerTraitId: ManagerTraitId | null = null,
+  managerTraitId: ManagerTraitId | null = null,
+  managerOvr = 84,
 ): PairLinkEval {
   void _tactic;
-  void _managerTraitId;
+
+  const isHgA = isHomegrownYouthLinkEligible(a);
+  const isHgB = isHomegrownYouthLinkEligible(b);
+  let hasHomegrownLink = false;
+  let homegrownReason: HomegrownBondReason | undefined;
+
+  if (isHgA || isHgB) {
+    if (isHgA && isHgB) {
+      // Condition 1: Academy Peers (both homegrown youth)
+      hasHomegrownLink = true;
+      homegrownReason = 'academy_peer';
+    } else if (
+      managerTraitId &&
+      evaluateManagerPlayerSynergy(a, managerTraitId, managerOvr).isMatch &&
+      evaluateManagerPlayerSynergy(b, managerTraitId, managerOvr).isMatch
+    ) {
+      // Condition 2: Shared Manager Philosophy (both match active manager ★)
+      hasHomegrownLink = true;
+      homegrownReason = 'manager_philosophy';
+    } else if (
+      (isHgA && isVeteranMentorForHomegrown(b)) ||
+      (isHgB && isVeteranMentorForHomegrown(a))
+    ) {
+      // Condition 3: Strict World-Class Veteran Mentor (age >= 29 AND OVR >= 86)
+      hasHomegrownLink = true;
+      homegrownReason = 'veteran_mentor';
+    }
+  }
+
   const clubHeritage = evaluateSharedClubHeritage(a, b);
-  const sameClub = clubHeritage.type === 'current';
-  const isFormerClubLink = clubHeritage.type === 'former';
+  // Deduplication guard: when Platinum Homegrown Bond activates, NEVER also count/render green Club line
+  const sameClub = !hasHomegrownLink && clubHeritage.type === 'current';
+  const isFormerClubLink = !hasHomegrownLink && clubHeritage.type === 'former';
   const hasClubLink = sameClub || isFormerClubLink;
+
   const nationKeyA = resolveNationalitySynergyKey(a);
   const nationKeyB = resolveNationalitySynergyKey(b);
   const hasNationLink = nationKeyA.length > 0 && nationKeyA === nationKeyB;
@@ -189,13 +280,36 @@ export function evaluatePairLink(
   const hasEliteLink = a.ovr >= ELITE_PAIR_MIN_OVR && b.ovr >= ELITE_PAIR_MIN_OVR;
 
   const activeLines: ChemistryLineType[] = [];
-  if (hasClubLink) activeLines.push('club');
-  if (hasNationLink) activeLines.push('nation');
-  if (hasStyleLink) activeLines.push('style');
-  if (hasEliteLink) activeLines.push('elite');
+  const displayLines: PitchChemistryLineType[] = [];
+  if (hasHomegrownLink) {
+    displayLines.push('homegrown');
+  } else if (hasClubLink) {
+    activeLines.push('club');
+    displayLines.push('club');
+  }
+  if (hasNationLink) {
+    activeLines.push('nation');
+    displayLines.push('nation');
+  }
+  if (hasStyleLink) {
+    activeLines.push('style');
+    displayLines.push('style');
+  }
+  if (hasEliteLink) {
+    activeLines.push('elite');
+    displayLines.push('elite');
+  }
 
   const reasons: string[] = [];
-  if (sameClub) {
+  if (hasHomegrownLink) {
+    const hgLabel =
+      homegrownReason === 'academy_peer'
+        ? '성골 유대(아카데미 동기)'
+        : homegrownReason === 'manager_philosophy'
+          ? '성골 유대(감독 철학)'
+          : '성골 유대(베테랑 멘토)';
+    reasons.push(hgLabel);
+  } else if (sameClub) {
     reasons.push(`동일 구단(${clubHeritage.clubName})`);
   } else if (isFormerClubLink) {
     reasons.push(`전 소속팀(${clubHeritage.clubName})`);
@@ -204,8 +318,8 @@ export function evaluatePairLink(
   if (hasStyleLink) reasons.push('스타일 궁합');
   if (hasEliteLink) reasons.push(`엘리트 ${ELITE_PAIR_MIN_OVR}+`);
 
-  const lineCount = activeLines.length;
-  const clubContribution = hasClubLink ? 1 : 0;
+  const lineCount = displayLines.length;
+  const clubContribution = hasClubLink || hasHomegrownLink ? 1 : 0;
 
   let status: ChemistryLinkStatus = 'none';
   if (lineCount >= 3) status = 'legend';
@@ -217,13 +331,16 @@ export function evaluatePairLink(
     score: lineCount,
     reason: reasons.length > 0 ? reasons.join(' + ') : '연결 없음',
     hasClubLink,
+    hasHomegrownLink,
+    ...(homegrownReason ? { homegrownReason } : {}),
     hasNationLink,
     hasStyleLink,
     hasEliteLink,
     isFormerClubLink,
-    sharedClubName: clubHeritage.clubName,
+    sharedClubName: hasClubLink ? clubHeritage.clubName : undefined,
     isLegendWildcard: false,
     activeLines,
+    displayLines,
     clubContribution,
   };
 }
@@ -231,7 +348,6 @@ export function evaluatePairLink(
 /**
  * Computes:
  * 1) Team Chemistry (0..100): formation-normalized monotonic function of total active lines (1 line = 1 pt)
- *    Formula: totalActiveLines === 0 ? 0 : min(100, round(15 + (totalActiveLines / (edges * 1.9)) * 85))
  * 2) Per-slot Player Link Synergy (`neighborBonus`: 2+ lines -> +1, 4+ -> +2, 8+ -> +3)
  * 3) Decoupled Manager Compatibility (`managerBonus`: flat +1, no combined cap -> totalBonus up to +4)
  */
@@ -256,6 +372,7 @@ export function calculateChemistry(
       count: number;
       clubHits: number;
       formerClubHits: number;
+      homegrownHits: number;
       nationHits: number;
       styleHits: number;
       eliteHits: number;
@@ -268,6 +385,7 @@ export function calculateChemistry(
       count: 0,
       clubHits: 0,
       formerClubHits: 0,
+      homegrownHits: 0,
       nationHits: 0,
       styleHits: 0,
       eliteHits: 0,
@@ -275,6 +393,7 @@ export function calculateChemistry(
   }
 
   let clubLines = 0;
+  let homegrownLines = 0;
   let nationLines = 0;
   let styleLines = 0;
   let eliteLines = 0;
@@ -292,18 +411,21 @@ export function calculateChemistry(
         score: 0,
         reason: '미배치',
         hasClubLink: false,
+        hasHomegrownLink: false,
         hasNationLink: false,
         hasStyleLink: false,
         hasEliteLink: false,
         isFormerClubLink: false,
         isLegendWildcard: false,
         activeLines: [],
+        displayLines: [],
       });
       continue;
     }
 
-    const result = evaluatePairLink(a, b, tactic, managerTraitId);
-    if (result.hasClubLink) clubLines += 1;
+    const result = evaluatePairLink(a, b, tactic, managerTraitId, managerOvr);
+    if (result.hasHomegrownLink) homegrownLines += 1;
+    else if (result.hasClubLink) clubLines += 1;
     if (result.hasNationLink) nationLines += 1;
     if (result.hasStyleLink) styleLines += 1;
     if (result.hasEliteLink) eliteLines += 1;
@@ -315,6 +437,8 @@ export function calculateChemistry(
       score: result.score,
       reason: result.reason,
       hasClubLink: result.hasClubLink,
+      hasHomegrownLink: result.hasHomegrownLink,
+      ...(result.homegrownReason ? { homegrownReason: result.homegrownReason } : {}),
       hasNationLink: result.hasNationLink,
       hasStyleLink: result.hasStyleLink,
       hasEliteLink: result.hasEliteLink,
@@ -322,12 +446,15 @@ export function calculateChemistry(
       sharedClubName: result.sharedClubName,
       isLegendWildcard: false,
       activeLines: result.activeLines,
+      displayLines: result.displayLines,
     });
 
     for (const idx of [fromIndex, toIndex]) {
       slotScoreMap[idx].sum += result.score;
       slotScoreMap[idx].count += 1;
-      if (result.hasClubLink) {
+      if (result.hasHomegrownLink) {
+        slotScoreMap[idx].homegrownHits += 1;
+      } else if (result.hasClubLink) {
         if (result.isFormerClubLink) slotScoreMap[idx].formerClubHits += 1;
         else slotScoreMap[idx].clubHits += 1;
       }
@@ -337,13 +464,15 @@ export function calculateChemistry(
     }
   }
 
-  const totalActiveLines = clubLines + nationLines + styleLines + eliteLines;
+  const totalActiveLines =
+    clubLines + homegrownLines + nationLines + styleLines + eliteLines;
   const maxReferenceLines = Math.round(totalLinkCount * 1.65);
   // Strictly monotonic weighted line score: every added line raises chemistry,
-  // while club/nation/style cohesion outweighs raw 88+ Elite star power so
+  // while club/homegrown/nation/style cohesion outweighs raw Elite star power so
   // mismatched superstar rosters cannot freeload 95+ team chemistry.
   const weightedLines =
     clubLines * TEAM_CHEMISTRY_LINE_WEIGHTS.club +
+    homegrownLines * TEAM_CHEMISTRY_LINE_WEIGHTS.homegrown +
     nationLines * TEAM_CHEMISTRY_LINE_WEIGHTS.nation +
     styleLines * TEAM_CHEMISTRY_LINE_WEIGHTS.style +
     eliteLines * TEAM_CHEMISTRY_LINE_WEIGHTS.elite;
@@ -393,7 +522,7 @@ export function calculateChemistry(
     else if (lineCount >= 2) slotQuality[i] = 'weak';
     else slotQuality[i] = 'none';
 
-    const isHomegrownExempt = Boolean(p.isHomegrownYouth || p.isYouthAcademy);
+    const isHomegrownExempt = isHomegrownYouthLinkEligible(p);
     const adaptationRemaining = isHomegrownExempt
       ? 0
       : Math.max(0, Math.floor(options?.adaptationMatches?.[p.id] ?? 0));
@@ -418,6 +547,7 @@ export function calculateChemistry(
       const linkTags: string[] = [];
       if (entry.clubHits > 0) linkTags.push(`구단 ${entry.clubHits}`);
       if (entry.formerClubHits > 0) linkTags.push(`전소속 ${entry.formerClubHits}`);
+      if (entry.homegrownHits > 0) linkTags.push(`성골 ${entry.homegrownHits}`);
       if (entry.nationHits > 0) linkTags.push(`국적 ${entry.nationHits}`);
       if (entry.styleHits > 0) linkTags.push(`스타일 ${entry.styleHits}`);
       if (entry.eliteHits > 0) linkTags.push(`엘리트 ${entry.eliteHits}`);
@@ -469,6 +599,7 @@ export function calculateChemistry(
     total,
     breakdown: {
       club: clubLines,
+      homegrown: homegrownLines,
       nation: nationLines,
       tacticStyle: styleLines,
       roleBalance: eliteLines,
@@ -912,6 +1043,7 @@ export function computeTradeSwapPreview(params: {
   const totalLinesBefore =
     beforeChemistry.breakdown.totalLines ??
     beforeChemistry.breakdown.club +
+      (beforeChemistry.breakdown.homegrown ?? 0) +
       beforeChemistry.breakdown.nation +
       beforeChemistry.breakdown.tacticStyle +
       beforeChemistry.breakdown.roleBalance;
@@ -1103,6 +1235,7 @@ export function computeTradeSwapPreview(params: {
   const totalLinesAfter =
     afterChemistry.breakdown.totalLines ??
     afterChemistry.breakdown.club +
+      (afterChemistry.breakdown.homegrown ?? 0) +
       afterChemistry.breakdown.nation +
       afterChemistry.breakdown.tacticStyle +
       afterChemistry.breakdown.roleBalance;

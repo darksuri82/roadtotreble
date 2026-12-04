@@ -32,8 +32,16 @@ import {
 export const ACADEMY_MAX_SLOTS = 3;
 export const ACADEMY_MIN_OPENING_AGE = 17;
 export const ACADEMY_MAX_OPENING_AGE = 19;
-export const ACADEMY_MIN_OPENING_OVR = 70;
-export const ACADEMY_MAX_OPENING_OVR = 75;
+export const ACADEMY_MIN_OPENING_OVR = 75;
+export const ACADEMY_MAX_OPENING_OVR = 80;
+export const ACADEMY_STANDARD_MIN_OVR = 75;
+export const ACADEMY_STANDARD_MAX_OVR = 78;
+export const ACADEMY_STANDARD_MIN_POTENTIAL = 85;
+export const ACADEMY_STANDARD_MAX_POTENTIAL = 90;
+export const ACADEMY_CROWN_MIN_OVR = 78;
+export const ACADEMY_CROWN_MAX_OVR = 80;
+export const ACADEMY_CROWN_MIN_POTENTIAL = 88;
+export const ACADEMY_CROWN_MAX_POTENTIAL = 92;
 
 /** Homegrown Youth Perk #2: +30% training & potential cultivation speed */
 export const HOMEGROWN_TRAINING_SPEED_MULT = 1.3;
@@ -498,6 +506,100 @@ export function collectGlobalBlockedYouthNames(params: {
   return blocked;
 }
 
+const POOL_KEY_BY_NATIONALITY: Readonly<Record<string, string>> = Object.fromEntries(
+  YOUTH_NATIONALITY_POOLS.map((p) => [p.nationality, p.key]),
+);
+
+const POOL_KEY_BY_CODE: Readonly<Record<string, string>> = {
+  GB: 'england',
+  'GB-ENG': 'england',
+  ENG: 'england',
+  ES: 'spain',
+  FR: 'france',
+  DE: 'germany',
+  IT: 'italy',
+  PT: 'portugal',
+  NL: 'netherlands',
+  BE: 'belgium',
+  HR: 'croatia',
+  DK: 'denmark',
+  NO: 'norway',
+  SE: 'sweden',
+  BR: 'brazil',
+  AR: 'argentina',
+  UY: 'uruguay',
+  CO: 'colombia',
+  KR: 'korea',
+  KOR: 'korea',
+  JP: 'japan',
+};
+
+/**
+ * Resolves a player's nationality / nationalityCode to one of the 18 academy nationality pool keys.
+ */
+export function resolveYouthPoolKeyFromPlayer(
+  player: Pick<Player, 'nationality' | 'nationalityCode'> | null | undefined,
+): string | null {
+  if (!player) return null;
+  const nat = (player.nationality ?? '').trim();
+  const code = (player.nationalityCode ?? '').trim().toUpperCase();
+  if (nat === '대한민국' || nat === '한국') return 'korea';
+  if (nat === '잉글랜드' || nat === 'England') return 'england';
+  if (nat && POOL_KEY_BY_NATIONALITY[nat]) return POOL_KEY_BY_NATIONALITY[nat];
+  if (code && POOL_KEY_BY_CODE[code]) return POOL_KEY_BY_CODE[code];
+  return null;
+}
+
+export interface SquadNationalityWeight {
+  poolKey: string;
+  count: number;
+  weight: number;
+}
+
+/**
+ * Computes majority-prioritized nationality weights from the user's current squad (`userSquad`).
+ * Weight scales super-linearly (`count^1.35`) so the squad's core nationalities appear first.
+ */
+export function collectSquadNationalityWeights(
+  userSquad: readonly (Player | null)[] | undefined,
+): SquadNationalityWeight[] {
+  if (!userSquad || userSquad.length === 0) return [];
+  const counts = new Map<string, number>();
+  for (const p of userSquad) {
+    const key = resolveYouthPoolKeyFromPlayer(p);
+    if (!key || !POOL_BY_KEY[key]) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([poolKey, count]) => ({
+      poolKey,
+      count,
+      weight: Math.pow(count, 1.35),
+    }))
+    .sort((a, b) => b.count - a.count || a.poolKey.localeCompare(b.poolKey));
+}
+
+function pickWeightedSquadPoolKey(
+  weights: readonly SquadNationalityWeight[],
+  rng: () => number,
+  avoidKey?: string | null,
+): string | null {
+  if (weights.length === 0) return null;
+  const filtered =
+    avoidKey && weights.length > 1
+      ? weights.filter((w) => w.poolKey !== avoidKey)
+      : weights;
+  const list = filtered.length > 0 ? filtered : weights;
+  const totalWeight = list.reduce((sum, item) => sum + item.weight, 0);
+  if (totalWeight <= 0) return list[0]?.poolKey ?? null;
+  let roll = rng() * totalWeight;
+  for (const item of list) {
+    roll -= item.weight;
+    if (roll <= 0) return item.poolKey;
+  }
+  return list[list.length - 1]?.poolKey ?? null;
+}
+
 function formatNameFromPool(
   pool: YouthNationalityPool,
   firstName: string,
@@ -511,18 +613,46 @@ function formatNameFromPool(
 function pickUniqueYouthName(params: {
   leagueId: LeagueId;
   forceDomestic: boolean;
+  preferredPoolKey?: string | null;
+  avoidPoolKeys?: ReadonlySet<string>;
   blockedNormalizedNames: ReadonlySet<string>;
   rng: () => number;
-}): { name: string; nationality: string; code: string } {
-  const { leagueId, forceDomestic, blockedNormalizedNames, rng } = params;
+}): { name: string; nationality: string; code: string; poolKey: string } {
+  const {
+    leagueId,
+    forceDomestic,
+    preferredPoolKey,
+    avoidPoolKeys,
+    blockedNormalizedNames,
+    rng,
+  } = params;
   const domesticKey = DOMESTIC_POOL_KEY_BY_LEAGUE[leagueId] ?? 'england';
   const intlKeys = INTERNATIONAL_WEIGHTS_BY_LEAGUE[leagueId] ?? INTERNATIONAL_WEIGHTS_BY_LEAGUE.epl;
 
-  // ~62% domestic nationality, ~38% international academy scouting (100% domestic if forceDomestic)
-  const useDomestic = forceDomestic || rng() < 0.62;
-  const primaryKey = useDomestic
-    ? domesticKey
-    : intlKeys[Math.floor(rng() * intlKeys.length)] ?? domesticKey;
+  let primaryKey: string;
+  if (preferredPoolKey && POOL_BY_KEY[preferredPoolKey]) {
+    primaryKey = preferredPoolKey;
+  } else if (avoidPoolKeys && avoidPoolKeys.size > 0) {
+    // Global diversity pick: prioritize international/domestic pools not already used by squad-linked slots
+    const diverseIntl = intlKeys.filter((k) => !avoidPoolKeys.has(k));
+    const diverseAll = YOUTH_NATIONALITY_POOLS.map((p) => p.key).filter(
+      (k) => !avoidPoolKeys.has(k),
+    );
+    const poolChoices =
+      diverseIntl.length > 0
+        ? diverseIntl
+        : diverseAll.length > 0
+          ? diverseAll
+          : intlKeys;
+    primaryKey =
+      poolChoices[Math.floor(rng() * poolChoices.length)] ?? domesticKey;
+  } else {
+    // Fallback when userSquad is omitted: ~62% domestic, ~38% international (100% domestic if forceDomestic)
+    const useDomestic = forceDomestic || rng() < 0.62;
+    primaryKey = useDomestic
+      ? domesticKey
+      : intlKeys[Math.floor(rng() * intlKeys.length)] ?? domesticKey;
+  }
 
   const primaryPool = POOL_BY_KEY[primaryKey] ?? POOL_BY_KEY.england;
 
@@ -536,6 +666,7 @@ function pickUniqueYouthName(params: {
         name: candidate,
         nationality: primaryPool.nationality,
         code: primaryPool.code,
+        poolKey: primaryPool.key,
       };
     }
   }
@@ -558,6 +689,7 @@ function pickUniqueYouthName(params: {
             name: candidate,
             nationality: pool.nationality,
             code: pool.code,
+            poolKey: pool.key,
           };
         }
       }
@@ -573,6 +705,7 @@ function pickUniqueYouthName(params: {
     name: `아카데미 유망주 ${idx}`,
     nationality: primaryPool.nationality,
     code: primaryPool.code,
+    poolKey: primaryPool.key,
   };
 }
 
@@ -943,8 +1076,12 @@ function buildOffseasonReportLine(
   return `아카데미 정규 시즌 마무리(+${ovrDelta}) · 차근차근 1군 승격 준비 중`;
 }
 
+export type YouthProspectArchetype = 'standard' | 'crown';
+
 /**
- * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 70~75).
+ * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 75~80).
+ * - Standard prospect: OVR 75~78 (potential 85~90)
+ * - Crown jewel prospect (`crown`): OVR 78~80 (potential 88~92)
  * When `managerTraitId` is passed, aligns playstyle / versatility / stamina with the manager's
  * philosophy at ~70% probability (or 100% when `forceManagerFit` is true).
  * Natural multi-position (1~2 secondary positions) probability is ~75% (or 100% when `forceMultiPos` is true).
@@ -955,10 +1092,13 @@ export function generateHomegrownYouthPlayer(params: {
   position: Position;
   seasonNumber: number;
   slotIndex: number;
+  prospectArchetype?: YouthProspectArchetype;
   managerTraitId?: ManagerTraitId | null;
   forceManagerFit?: boolean;
   forceMultiPos?: boolean;
   forceDomesticNationality?: boolean;
+  preferredPoolKey?: string | null;
+  avoidPoolKeys?: ReadonlySet<string>;
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
   usedYouthNames?: readonly string[];
@@ -970,10 +1110,13 @@ export function generateHomegrownYouthPlayer(params: {
     position,
     seasonNumber,
     slotIndex,
+    prospectArchetype = 'standard',
     managerTraitId = null,
     forceManagerFit = false,
     forceMultiPos = false,
     forceDomesticNationality = false,
+    preferredPoolKey = null,
+    avoidPoolKeys,
     excludeIds,
     existingNames,
     usedYouthNames,
@@ -991,6 +1134,8 @@ export function generateHomegrownYouthPlayer(params: {
   const pickedIdentity = pickUniqueYouthName({
     leagueId,
     forceDomestic: forceDomesticNationality,
+    preferredPoolKey,
+    avoidPoolKeys,
     blockedNormalizedNames: blockedNormalized,
     rng,
   });
@@ -998,14 +1143,34 @@ export function generateHomegrownYouthPlayer(params: {
   const age =
     ACADEMY_MIN_OPENING_AGE +
     Math.floor(rng() * (ACADEMY_MAX_OPENING_AGE - ACADEMY_MIN_OPENING_AGE + 1)); // 17..19
-  const ovr =
-    ACADEMY_MIN_OPENING_OVR +
-    Math.floor(rng() * (ACADEMY_MAX_OPENING_OVR - ACADEMY_MIN_OPENING_OVR + 1)); // 70..75
-  const potentialCap = clamp(
-    Math.max(86, ovr + 12 + Math.floor(rng() * 6)),
-    86,
-    94,
-  );
+
+  const isCrown = prospectArchetype === 'crown';
+  const ovr = isCrown
+    ? ACADEMY_CROWN_MIN_OVR +
+      Math.floor(rng() * (ACADEMY_CROWN_MAX_OVR - ACADEMY_CROWN_MIN_OVR + 1)) // 78..80
+    : ACADEMY_STANDARD_MIN_OVR +
+      Math.floor(rng() * (ACADEMY_STANDARD_MAX_OVR - ACADEMY_STANDARD_MIN_OVR + 1)); // 75..78
+
+  const potentialCap = isCrown
+    ? clamp(
+        ACADEMY_CROWN_MIN_POTENTIAL +
+          Math.floor(
+            rng() * (ACADEMY_CROWN_MAX_POTENTIAL - ACADEMY_CROWN_MIN_POTENTIAL + 1),
+          ),
+        ACADEMY_CROWN_MIN_POTENTIAL,
+        ACADEMY_CROWN_MAX_POTENTIAL,
+      ) // 88..92
+    : clamp(
+        Math.max(
+          ACADEMY_STANDARD_MIN_POTENTIAL,
+          Math.min(
+            ACADEMY_STANDARD_MAX_POTENTIAL,
+            ovr + 9 + Math.floor(rng() * 5),
+          ),
+        ),
+        ACADEMY_STANDARD_MIN_POTENTIAL,
+        ACADEMY_STANDARD_MAX_POTENTIAL,
+      ); // 85..90
 
   const canFitManager = canPositionMatchManagerTrait(position, managerTraitId);
   const wantManagerFit =
@@ -1043,9 +1208,13 @@ export function generateHomegrownYouthPlayer(params: {
     primaryStyle = subAwareStyles[Math.floor(rng() * subAwareStyles.length)];
   }
 
-  let stamina = clamp(75 + Math.floor(rng() * 12), 74, 88);
+  let stamina = clamp(
+    Math.round(76 + (ovr - ACADEMY_MIN_OPENING_OVR) + Math.floor(rng() * 10)),
+    76,
+    90,
+  );
   if (wantManagerFit && managerTraitId === 'super_sub' && matchingStyles.length === 0) {
-    stamina = clamp(86 + Math.floor(rng() * 3), 86, 89);
+    stamina = clamp(86 + Math.floor(rng() * 4), 86, 90);
   }
 
   let id = `hg-youth-s${seasonNumber}-${slotIndex}-${Math.floor(rng() * 1e6)}`;
@@ -1057,6 +1226,27 @@ export function generateHomegrownYouthPlayer(params: {
 
   const lines = INITIAL_SCOUT_LINES[position];
   const reportLine = lines[Math.floor(rng() * lines.length)];
+
+  const att =
+    position === 'FW'
+      ? clamp(Math.round(ovr + 2), 40, 94)
+      : position === 'MF'
+        ? clamp(Math.round(ovr - 2), 40, 94)
+        : position === 'DF'
+          ? clamp(Math.round(ovr - 13), 46, 86)
+          : 32;
+  const mid =
+    position === 'MF'
+      ? clamp(Math.round(ovr + 2), 40, 94)
+      : position === 'GK'
+        ? clamp(Math.round(ovr - 21), 50, 72)
+        : clamp(Math.round(ovr - 3), 40, 94);
+  const def =
+    position === 'DF' || position === 'GK'
+      ? clamp(Math.round(ovr + 2), 40, 94)
+      : position === 'MF'
+        ? clamp(Math.round(ovr - 3), 40, 94)
+        : clamp(Math.round(ovr - 20), 42, 80);
 
   const base: Player = {
     id,
@@ -1079,26 +1269,9 @@ export function generateHomegrownYouthPlayer(params: {
     nationalityCode: pickedIdentity.code,
     leagueId,
     club: userClubName,
-    att:
-      position === 'FW'
-        ? ovr + 2
-        : position === 'MF'
-          ? ovr - 2
-          : position === 'DF'
-            ? Math.max(46, ovr - 13)
-            : 32,
-    mid:
-      position === 'MF'
-        ? ovr + 2
-        : position === 'GK'
-          ? 54
-          : ovr - 3,
-    def:
-      position === 'DF' || position === 'GK'
-        ? ovr + 2
-        : position === 'MF'
-          ? ovr - 3
-          : Math.max(42, ovr - 20),
+    att,
+    mid,
+    def,
     stamina,
     playstyles: [primaryStyle],
     scoutNote: `${userClubName} 성골 유스 (${age}세 · 잠재력 ~${potentialCap})`,
@@ -1113,18 +1286,23 @@ export function generateHomegrownYouthPlayer(params: {
 }
 
 /**
- * Generates the initial 3 Homegrown Youth Academy players for Season 1 opening.
- * Guarantees balanced FW / MF / DF position diversity (zero duplicate position lines),
- * at least 2 multi-position prospects, at least 1 domestic-nationality prospect,
- * zero duplicate names against real players & `usedYouthNames`, and
- * (when `managerTraitId` is supplied and matchable) at least 1~2 prospects guaranteed
- * to match the manager's philosophy!
+ * Generates the initial 3 Homegrown Youth Academy players for Season opening.
+ * Guarantees:
+ * - Balanced FW / MF / DF position diversity (zero duplicate position lines)
+ * - 2 standard prospects (OVR 75~78, potential 85~90) + 1 guaranteed crown jewel (OVR 78~80, potential 88~92)
+ * - At least 2 natural multi-position prospects
+ * - When `userSquad` is provided: 1~2 of 3 prospects share nationalities already held in `userSquad`
+ *   (majority nationality weighted first) while the remaining 1 preserves global diversity;
+ *   when `userSquad` is omitted, guarantees at least 1 domestic-nationality prospect.
+ * - Zero duplicate names against real players & `usedYouthNames`
+ * - At least 1~2 prospects matching the active manager's philosophy (when matchable)
  */
 export function generateOpeningAcademyYouth(params: {
   leagueId: LeagueId;
   userClubName: string;
   seasonNumber?: number;
   managerTraitId?: ManagerTraitId | null;
+  userSquad?: readonly (Player | null)[];
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
   usedYouthNames?: readonly string[];
@@ -1135,6 +1313,7 @@ export function generateOpeningAcademyYouth(params: {
     userClubName,
     seasonNumber = 1,
     managerTraitId = null,
+    userSquad,
     excludeIds,
     existingNames,
     usedYouthNames,
@@ -1150,13 +1329,59 @@ export function generateOpeningAcademyYouth(params: {
     positions[j] = tmp;
   }
 
+  // Guarantee at least 1 crown jewel (OVR 78~80, pot 88~92) + 2 standard (OVR 75~78, pot 85~90)
+  const crownIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+
   // Guarantee at least 2 of 3 opening youth have natural multi-positions
   const multiIndices = new Set<number>([0, 1, 2]);
   const nonForcedMultiIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
   multiIndices.delete(nonForcedMultiIdx);
 
-  // Guarantee at least 1 domestic-nationality youth so domestic nation synergy is immediately available
-  const forcedDomesticIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  // Nationality assignment: squad-linked (1~2 of 3 majority-weighted + 1 global diversity) when userSquad supplied
+  const squadNatWeights = collectSquadNationalityWeights(userSquad);
+  const slotPreferredPool: (string | null)[] = [null, null, null];
+  const diverseSlotIndices = new Set<number>();
+  const pickedSquadPoolKeys = new Set<string>();
+  let forcedDomesticIdx = -1;
+
+  if (squadNatWeights.length > 0) {
+    const slotOrder = [0, 1, 2];
+    for (let i = slotOrder.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [slotOrder[i], slotOrder[j]] = [slotOrder[j], slotOrder[i]];
+    }
+    const squadLinkedCount =
+      squadNatWeights.length >= 2
+        ? rng() < 0.78
+          ? 2
+          : 1
+        : rng() < 0.55
+          ? 2
+          : 1;
+    const firstPool =
+      rng() < 0.65
+        ? squadNatWeights[0].poolKey
+        : pickWeightedSquadPoolKey(squadNatWeights, rng);
+    slotPreferredPool[slotOrder[0]] = firstPool;
+    if (firstPool) pickedSquadPoolKeys.add(firstPool);
+
+    if (squadLinkedCount >= 2) {
+      const secondPool = pickWeightedSquadPoolKey(
+        squadNatWeights,
+        rng,
+        squadNatWeights.length >= 2 && rng() < 0.5 ? firstPool : null,
+      );
+      slotPreferredPool[slotOrder[1]] = secondPool;
+      if (secondPool) pickedSquadPoolKeys.add(secondPool);
+      diverseSlotIndices.add(slotOrder[2]);
+    } else {
+      diverseSlotIndices.add(slotOrder[1]);
+      diverseSlotIndices.add(slotOrder[2]);
+    }
+  } else {
+    // Fallback when userSquad is omitted: guarantee at least 1 domestic-nationality youth
+    forcedDomesticIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  }
 
   // Guarantee at least 1~2 opening youth match the active manager's philosophy (when matchable)
   const matchableIndices = positions
@@ -1196,10 +1421,13 @@ export function generateOpeningAcademyYouth(params: {
       position: positions[i],
       seasonNumber,
       slotIndex: i,
+      prospectArchetype: i === crownIdx ? 'crown' : 'standard',
       managerTraitId,
       forceManagerFit: forcedFitIndices.has(i),
       forceMultiPos: multiIndices.has(i),
       forceDomesticNationality: i === forcedDomesticIdx,
+      preferredPoolKey: slotPreferredPool[i],
+      avoidPoolKeys: diverseSlotIndices.has(i) ? pickedSquadPoolKeys : undefined,
       excludeIds: usedIds,
       existingNames: usedNames,
       rng,
@@ -1213,9 +1441,10 @@ export function generateOpeningAcademyYouth(params: {
 }
 
 /**
- * Refills empty academy slots up to 3 prospects while preserving all existing remaining youth
- * and minimizing position overlap (filling missing FW/MF/DF lines first), with strict global
- * name-uniqueness against `usedYouthNames`, `existingNames`, and all real players.
+ * Refills empty academy slots up to 3 prospects while preserving all existing remaining youth,
+ * guaranteeing at least 1 crown-tier prospect (OVR 78~80) in the resulting class,
+ * weighting nationalities toward `userSquad` (1~2 of 3 when full refill) while keeping diversity,
+ * and enforcing strict global name-uniqueness against `usedYouthNames`, `existingNames`, and all real players.
  */
 export function refillAcademyYouthToThree(params: {
   existingYouth: readonly Player[];
@@ -1223,6 +1452,7 @@ export function refillAcademyYouthToThree(params: {
   userClubName: string;
   seasonNumber: number;
   managerTraitId?: ManagerTraitId | null;
+  userSquad?: readonly (Player | null)[];
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
   usedYouthNames?: readonly string[];
@@ -1234,6 +1464,7 @@ export function refillAcademyYouthToThree(params: {
     userClubName,
     seasonNumber,
     managerTraitId = null,
+    userSquad,
     excludeIds,
     existingNames,
     usedYouthNames,
@@ -1261,6 +1492,65 @@ export function refillAcademyYouthToThree(params: {
     posCounts[p.position] += 1;
   }
 
+  const hasKeptCrown = kept.some(
+    (p) => (p.academyInitialOvr ?? p.ovr) >= ACADEMY_CROWN_MIN_OVR || p.ovr >= 80,
+  );
+  const crownRecruitIdx =
+    needed === ACADEMY_MAX_SLOTS || !hasKeptCrown
+      ? Math.floor(rng() * needed)
+      : -1;
+
+  const squadNatWeights = collectSquadNationalityWeights(userSquad);
+  const squadPoolSet = new Set(squadNatWeights.map((w) => w.poolKey));
+  const keptHasSquadNat = kept.some((p) => {
+    const k = resolveYouthPoolKeyFromPlayer(p);
+    return Boolean(k && squadPoolSet.has(k));
+  });
+  const recruitPreferredPool: (string | null)[] = Array(needed).fill(null);
+  const recruitDiverseSet = new Set<number>();
+  const pickedSquadPools = new Set<string>();
+
+  if (squadNatWeights.length > 0) {
+    if (needed === 3) {
+      const order = [0, 1, 2];
+      for (let i = order.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rng() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      const count = squadNatWeights.length >= 2 ? (rng() < 0.78 ? 2 : 1) : rng() < 0.55 ? 2 : 1;
+      const first =
+        rng() < 0.65
+          ? squadNatWeights[0].poolKey
+          : pickWeightedSquadPoolKey(squadNatWeights, rng);
+      recruitPreferredPool[order[0]] = first;
+      if (first) pickedSquadPools.add(first);
+      if (count >= 2) {
+        const second = pickWeightedSquadPoolKey(
+          squadNatWeights,
+          rng,
+          squadNatWeights.length >= 2 && rng() < 0.5 ? first : null,
+        );
+        recruitPreferredPool[order[1]] = second;
+        if (second) pickedSquadPools.add(second);
+        recruitDiverseSet.add(order[2]);
+      } else {
+        recruitDiverseSet.add(order[1]);
+        recruitDiverseSet.add(order[2]);
+      }
+    } else if (needed === 2) {
+      const squadIdx = Math.floor(rng() * 2);
+      const otherIdx = squadIdx === 0 ? 1 : 0;
+      const first = pickWeightedSquadPoolKey(squadNatWeights, rng);
+      recruitPreferredPool[squadIdx] = first;
+      if (first) pickedSquadPools.add(first);
+      recruitDiverseSet.add(otherIdx);
+    } else if (needed === 1 && (!keptHasSquadNat || rng() < 0.7)) {
+      const first = pickWeightedSquadPoolKey(squadNatWeights, rng);
+      recruitPreferredPool[0] = first;
+      if (first) pickedSquadPools.add(first);
+    }
+  }
+
   const coreLines: Position[] = ['FW', 'MF', 'DF'];
   const newRecruits: Player[] = [];
 
@@ -1280,7 +1570,10 @@ export function refillAcademyYouthToThree(params: {
       position: chosenPos,
       seasonNumber,
       slotIndex: kept.length + i,
+      prospectArchetype: i === crownRecruitIdx ? 'crown' : 'standard',
       managerTraitId,
+      preferredPoolKey: recruitPreferredPool[i],
+      avoidPoolKeys: recruitDiverseSet.has(i) ? pickedSquadPools : undefined,
       excludeIds: usedIds,
       existingNames: usedNames,
       rng,
@@ -1567,6 +1860,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
   userClubName: string;
   targetSeasonNumber: 2 | 3;
   managerTraitId?: ManagerTraitId | null;
+  userSquad?: readonly (Player | null)[];
   excludeIds?: ReadonlySet<string>;
   existingNames?: ReadonlySet<string>;
   usedYouthNames?: readonly string[];
@@ -1582,6 +1876,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     userClubName,
     targetSeasonNumber,
     managerTraitId = null,
+    userSquad,
     excludeIds,
     existingNames,
     usedYouthNames,
@@ -1655,6 +1950,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     userClubName,
     seasonNumber: targetSeasonNumber,
     managerTraitId,
+    userSquad,
     excludeIds,
     existingNames,
     usedYouthNames,

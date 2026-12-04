@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.5.0 ~ v12.6.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.0 ~ v12.7.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1263' | 'v1262' | 'v1261' | 'v1260' | 'v1250';
+type WhatsNewTabId = 'v1270' | 'v1263' | 'v1262' | 'v1261' | 'v1260';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
   { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
   { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
   { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
   { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
-  { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1263');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1270');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1270' && (
+            <UpdateSheet
+              version="v12.7.0"
+              isLatest
+              headline="성골 유스 실전 기용 완성 — 플래티넘 백금선 '성골 유대' · 초기 OVR 75~80 & 스쿼드 국적 연동 · ? 유스 가이드"
+              sections={[
+                {
+                  title: '신규 시너지 "성골 유대 (플래티넘 백금선)"',
+                  body: (
+                    <>
+                      <p>
+                        • 성골 유스가 ① <strong className="text-slate-100">아카데미 동기</strong> ② <strong className="text-amber-200">감독 철학(★) 동조</strong> ③ <strong className="text-sky-300">베테랑 멘토(29세+ &amp; OVR 86+)</strong> 중 1개 이상을 만족하는 옆 동료와 만나면 구단 시너지급 <strong className="text-white">백금색 실선</strong>이 연결됩니다.
+                      </p>
+                      <p>
+                        • 초록 구단선과 중복 없이 단독 적용되며, 국적·스타일·엘리트 시너지와 정상 중첩됩니다(진행 중인 세이브 즉시 적용).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유스 초기 OVR 75~80 현실화 & 스쿼드 국적 연동',
+                  body: (
+                    <>
+                      <p>
+                        • 매 기수 3명이 일반 2명 <strong className="text-slate-100">OVR 75~78</strong>(잠재 85~90) + 핵심 원석 1명 <strong className="text-emerald-300">OVR 78~80</strong>(잠재 88~92)으로 합류해 초반 로테이션 투입이 한결 수월해집니다.
+                      </p>
+                      <p>
+                        • 개막·오프시즌 생성 시 현재 우리 스쿼드의 다수 국적을 우선 반영해 <strong className="text-sky-300">3명 중 1~2명</strong>이 보유 국적으로 생성됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '아카데미 `? 유스 가이드` 신설 (빠른 각성 안내 포함)',
+                  body: (
+                    <>
+                      <p>
+                        • 아카데미 탭 상단에 <strong className="text-slate-100">[스카우트 보드] ↔ [? 유스 가이드]</strong> 전환 탭을 신설했습니다.
+                      </p>
+                      <p>
+                        • 무료 콜업 · 4대 특전 · 백금선 발동 조건 · 실전 확정 성장(`4.0 EXP → OVR +1`) &amp; <strong className="text-violet-300">훈련장 +30% 빠른 포텐 각성</strong> 조건을 4개 카드로 한눈에 확인할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '피치·이적시장 프리뷰·개막 브리핑 전수 통일',
+                  body: (
+                    <>
+                      <p>
+                        • 본편 <strong className="text-emerald-300">PitchBoard</strong>와 이적시장·FA 피치 프리뷰의 SVG 백금선·범례(<strong className="text-slate-100">● 성골</strong>)·툴팁을 완벽히 통일했습니다.
+                      </p>
+                      <p>
+                        • 개막 브리핑 탭 2와 아카데미 배너 특전 바에도 성골 유대 및 빠른 각성 안내를 일관 반영했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1263' && (
             <UpdateSheet
               version="v12.6.3"
-              isLatest
               headline="겨울·여름 이적시장 4탭 스크롤 완전 수정 · 우측 피치 벤치 상시 노출/방출·프리뷰 연동 · FA 커스텀 다크 방출 UI"
               sections={[
                 {
@@ -445,67 +506,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">탭 3 리그 판도·화제</strong>(우승/TOP 4/강등권·개인 타이틀 TOP 3·화제 스토리 3선) · <strong className="text-slate-100">탭 4 겨울 시장 프리뷰</strong>(포지션 진단 + 바겐세일/거액 오퍼/불화 FA 브리핑).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1250' && (
-            <UpdateSheet
-              version="v12.5.0"
-              headline="실전 피드백 패치 A — 피치 프리뷰 교정 · [스쿼드·전술] 탭 & 오프시즌 매각 · 유스 실전 성장 · 빅클럽 불화 FA"
-              sections={[
-                {
-                  title: '포메이션 프리뷰 3대 교정 (원본 기본 + 클릭 프리뷰)',
-                  body: (
-                    <>
-                      <p>
-                        • 프리뷰 시너지 연결선 굵기·간격을 본편 <strong className="text-slate-100">PitchBoard와 동일 규격</strong>으로 정돈했습니다.
-                      </p>
-                      <p>
-                        • 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 먼저 표시하고, 교체할 내 선수를 클릭하면 프리뷰가 열리며 <strong className="text-emerald-300">[원본 포메이션으로 돌아가기]</strong>로 즉시 복귀합니다. PC 모달 폭도 <strong className="text-slate-100">48:52</strong> 비율로 대폭 확장했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '당해 시장 되팔이 차단 · 겨울 마감 확인 · [스쿼드 · 전술] 탭',
-                  body: (
-                    <>
-                      <p>
-                        • 당해 이적시장·상시 FA에서 새로 영입한 선수의 즉시 현금 재매각을 차단(<strong className="text-amber-300">이번 시장 영입 · 재매각 불가</strong>)하되, 16명 정원용 €0 방출은 허용합니다.
-                      </p>
-                      <p>
-                        • 겨울 마감 시 <strong className="text-slate-100">2차 확인 모달</strong>을 추가했고, 겨울/오프시즌 공통 4번째 탭 <strong className="text-violet-300">[스쿼드 · 전술]</strong>과 <strong className="text-emerald-300">오프시즌 여름 현금 매각 전면 개방</strong>을 지원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '성골 유스 감독 궁합 · 멀티 포지션 · 실전 출전 확정 성장',
-                  body: (
-                    <>
-                      <p>
-                        • 유스 생성 시 <strong className="text-amber-200">감독 궁합(~70%)</strong>과 <strong className="text-emerald-300">자연 멀티 포지션(~75%)</strong> 확률을 대폭 상향해 개막 3명부터 즉시 로테이션에 투입할 수 있습니다.
-                      </p>
-                      <p>
-                        • 각성과 별개로 1군 경기 출전 경험치(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4)가 <strong className="text-emerald-300">4.0 쌓일 때마다 즉시 OVR +1</strong>(시즌 최대 +5) 확정 성장합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상시 FA 빅클럽 주전 라커룸 불화 계약 해지 + 뉴스 사전 예고',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 중 전반기·후반기 각 1회, 타 5대 리그 빅클럽 주전(OVR 83~87)의 <strong className="text-rose-300">라커룸 불화 계약 해지</strong>가 2~3R 전 뉴스·커뮤에 예고된 뒤 상시 FA 최상단에 등장합니다.
-                      </p>
-                      <p>
-                        • 이적료 <strong className="text-emerald-300">€0</strong> + 계약금 €14M~€24M · 초기 사기 -2 조건으로 4~5R 한정 영입 가능하며, 미영입 시 타 빅클럽이 채갑니다(전역 중복 0%).
                       </p>
                     </>
                   ),

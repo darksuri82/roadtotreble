@@ -1280,10 +1280,10 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 정산 &amp; 상시 €0 콜업</div>
+                  <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 정산 &amp; 상시 €0 콜업 (`? 유스 가이드` 탑재)</div>
                   <div className="text-slate-300">
-                    시즌 1 개막부터 현 감독 철학 궁합(약 70% · 개막 3명 중 1~2명+ 확정)과 자연 멀티 포지션(약 75% · 개막 3명 중 2명+ 확정)을 갖춘 17~19세 OVR 70~75 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30% · 유지비/재계약 100% 면제</strong> 3대 특전과 각성 독립 <strong className="text-emerald-200">실전 출전 확정 성장(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4 → 4.0 EXP마다 즉시 OVR +1, 시즌 최대 +5)</strong>을 받으며, 미콜업 잔류 유스도 19R/오프시즌마다 자체 성장 및 <strong className="text-amber-300">초신성 급부상(+3~+6)</strong>이 발동합니다.
+                    시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 75~80</strong>(일반 2명 75~78 · 핵심 원석 1명 78~80) 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(빠른 각성) · 유지비/재계약 100% 면제</strong>에 더해, 아카데미 동기·감독 궁합(★) 동조·베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong>가 연결됩니다(초록 구단선 중복 없음 · 국적/스타일 중첩). 각성 독립 <strong className="text-emerald-200">실전 출전 확정 성장(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4 → 4.0 EXP마다 즉시 OVR +1, 시즌 최대 +5)</strong>과 잔류 성장·<strong className="text-amber-300">초신성 급부상(+3~+6)</strong>까지 지원합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

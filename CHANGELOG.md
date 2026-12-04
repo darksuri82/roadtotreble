@@ -5,6 +5,24 @@
 
 ---
 
+## v12.7.0 — 성골 유스 실전 기용 완성 패치: 플래티넘 백금선 '성골 유대' 시너지 · 유스 초기 OVR 75~80 현실화 & 스쿼드 국적 연동 · 아카데미 `? 유스 가이드` 신설
+
+> 기존 `rosterIntegrity.ts` 전역 중복 0% · `usedYouthNames` 이름 중복 차단 · 성골 유스 기존 3대 특전(`즉시 적응` · `훈련장 +30%` · `유지비/재계약 면제`) · 실전 출전 확정 성장(`youthMatchExp`) · 감독 궁합 ~70% / 멀티 포지션 ~75% · 성장 기록 시즌/구간 격리 · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존. 진행 중인 세이브에도 `isHomegrownYouth === true` 기준 동적 계산으로 즉시 적용. 롤백 태그 `stable-before-youth-platinum-synergy` 생성 및 원격 푸시 완료.
+
+- **1. 신규 시너지 선 '성골 유대 (플래티넘 백금선)' 도입 & 전략적 발동 조건 (`types/game.ts`, `chemistryEngine.ts`, `marketPreviewEngine.ts`, `PitchBoard.tsx`, `MarketSharedWidgets.tsx`, `OpponentPitchView.tsx`)**:
+  - **전략적 3대 발동 조건 (1개 이상 충족 시 발동)**: 인접한 두 선수 중 1명 이상이 성골 유스일 때 ① **아카데미 동기**(둘 다 성골 유스), ② **감독 철학 동조**(둘 다 현재 유저 감독과 `★ 감독 궁합` 일치), ③ **베테랑 멘토링**(인접 선수가 **만 29세 이상 AND OVR 86 이상** 동시 충족) 중 1개 이상일 때만 `성골 유대(homegrown)` 발동(24세 OVR 88 · 30세 OVR 85 · 24세 OVR 82 등 미충족 시 차단, 국적·스타일 등 기존 시너지는 정상 작동).
+  - **구단 시너지급 가중치 & 초록 구단선 중복 금지**: `TEAM_CHEMISTRY_LINE_WEIGHTS.homegrown = 1.25`(구단선 동일) 적용 및 국적·스타일·엘리트 정상 중첩(상한 캡 유지). `성골 유대` 발동 시 초록 `구단` 선을 중복 카운트·중복 렌더링하지 않고 백금선 단독으로 깔끔하게 적용.
+  - **플래티넘 백금 실선 디자인 & 범례/툴팁 통일**: 민트/초록 계열을 배제한 은백색 플래티넘 이중 하이라이트(`#F1F5F9` 코어 + `#E2E8F0` 광택)로 `PitchBoard`와 이적시장/FA `FormationSynergyPreviewPitch`의 SVG 선·범례(`● 성골`)·상세 툴팁을 통일(기존 날렵한 선 굵기 비율 유지, `src/components/multiplayer/PreKickoffRevealModal.tsx` 무변경 유지).
+- **2. 유스 초기 OVR 현실화(75~80) & 스쿼드 보유 국적 연동 생성 (`youthAcademyEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - **초기 OVR 현실화 상향**: 개막/보충 유스 3명을 일반 유망주 2명 **OVR 75~78**(잠재 85~90) + 핵심 원석 1명 **OVR 78~80**(잠재 88~92)으로 상향하고, 세부 스탯(`ATT/MID/DEF/STA`)도 주 포지션과 OVR에 맞춰 자연스럽게 스케일링(정수 반올림·상한 캡 정합 유지).
+  - **스쿼드 보유 국적 연동 (`collectSquadNationalityWeights`)**: 개막·스토리·오프시즌 보충 시 `userSquad`의 국적 분포(다수 국적 우선 가중치 `count^1.35`)를 참조해 **3명 중 1~2명을 스쿼드 보유 국적**으로 생성하고 나머지 1명은 글로벌 다양성 유지(`usedYouthNames` 전역 중복 0건 유지).
+- **3. 아카데미 탭 내 `? 유스 가이드` 신설 & 개막 브리핑·가이드북 동기화 (`AcademyPanel.tsx`, `PixelAcademyBannerSvg.tsx`, `SeasonKickoffModal.tsx`, `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`)**:
+  - `AcademyPanel` 상단에 `[스카우트 보드]` ↔ `[? 유스 가이드]` 전환 탭을 신설하고, ① 입단 & `€0` 무료 콜업 ② 성골 4대 핵심 특전 ③ `성골 유대(백금선)` 미리보기 칩 & 3대 발동 조건 ④ 2트랙 성장(1군 실전 확정 성장 vs 아카데미 잔류) & **빠른 포텐 각성**(훈련 `+30%` · OVR 78↓ & 4선+ 추가 `+18%` · 육성 코치 `+20%`) 4카드 Apple-Grade 스캔 UI 구축(360px 모바일 대응).
+  - `SeasonKickoffModal` 탭 2와 `PixelAcademyBannerSvg` 특전 스트립에 `성골 유대(백금선)` 및 `빠른 포텐 각성` 요약 반영.
+- **4. 검증 (`src/__tests__/youthPlatinumSynergy.test.ts` 신설)**: 경계값 3종(24세 88 · 30세 85 · 24세 82) 차단, 3대 발동 조건 + 초록 구단선 중복 0건 + 프리뷰/빠른 케미 계산 일치, 초기 OVR 75~80(최소 1명 78~80) + 스쿼드 국적 연동 + `usedYouthNames` 중복 0건 + `AcademyPanel` 렌더 스모크 전수 통과 및 `npm run lint` · `npm run build` · 전체 Vitest 100% 통과.
+
+---
+
 ## v12.6.3 — 겨울·여름 이적시장 4탭 스크롤 먹통 전수 수정 · 우측 피치 벤치 상시 노출/방출 확정·선발 프리뷰 연동 · FA 커스텀 다크 방출 선택기
 
 > 코어 엔진(`src/engine/*`) · 스토어(`src/store/*`) · 서비스(`src/services/*`) 100% 무변경 유지. 유일 GK 방출 보호 · `rosterIntegrity` 전역 중복 0% · 16명 정원 게이트 · 당해 시장 되팔이 차단 · 겨울 마감 확인 모달 · 모바일 단일 스크롤 100% 보존. 롤백 태그 `stable-before-market-scroll-bench-fa-fix` 생성 및 원격 푸시 완료.

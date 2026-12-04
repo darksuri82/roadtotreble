@@ -142,6 +142,11 @@ export interface TeamRatings {
 export type ChemistryLinkStatus = 'none' | 'weak' | 'strong' | 'legend';
 
 export type ChemistryLineType = 'club' | 'nation' | 'style' | 'elite';
+export type PitchChemistryLineType = ChemistryLineType | 'homegrown';
+export type HomegrownBondReason =
+  | 'academy_peer'
+  | 'manager_philosophy'
+  | 'veteran_mentor';
 
 export interface ChemistryLink {
   fromIndex: number;
@@ -150,6 +155,8 @@ export interface ChemistryLink {
   score: number;
   reason: string;
   hasClubLink: boolean;
+  hasHomegrownLink?: boolean;
+  homegrownReason?: HomegrownBondReason;
   hasNationLink: boolean;
   hasStyleLink: boolean;
   hasEliteLink?: boolean;
@@ -157,15 +164,18 @@ export interface ChemistryLink {
   sharedClubName?: string;
   isLegendWildcard: boolean;
   activeLines: ChemistryLineType[];
+  /** Full 5-pillar lines including `'homegrown'` platinum bond for pitch & market preview rendering */
+  displayLines?: PitchChemistryLineType[];
 }
 
 export interface ChemistryBreakdown {
-  club: number; // active Same Club / Former Club lines count
+  club: number; // active Same Club / Former Club lines count (excludes homegrown)
+  homegrown?: number; // active Homegrown Bond (성골 유대) platinum lines count
   nation: number; // active Same Nationality lines count
   tacticStyle: number; // active Complementary Playstyle lines count
-  roleBalance: number; // active Elite 88+ Pair lines count
+  roleBalance: number; // active Elite 86+ Pair lines count
   elite?: number; // alias mirror of roleBalance
-  totalLines?: number; // total active lines across all formation edges
+  totalLines?: number; // total active lines across all formation edges (includes homegrown)
   maxReferenceLines?: number; // formation-normalized line count for 100 chemistry
 }
 

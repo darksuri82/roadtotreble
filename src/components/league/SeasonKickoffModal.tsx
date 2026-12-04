@@ -175,6 +175,7 @@ export function SeasonKickoffModal({
   const totalChemLines =
     chemistry.breakdown.totalLines ??
     chemistry.breakdown.club +
+      (chemistry.breakdown.homegrown ?? 0) +
       chemistry.breakdown.nation +
       chemistry.breakdown.tacticStyle +
       chemistry.breakdown.roleBalance;
@@ -480,34 +481,46 @@ export function SeasonKickoffModal({
           {/* ═══════════ TAB 2: 신입 성골 유스 입단 리포트 (전용 강조 탭) ═══════════ */}
           {activeTab === 'youth' && (
             <div className="space-y-3.5">
-              {/* 3 Core Homegrown Perks Banner */}
+              {/* 4 Core Homegrown Perks Banner */}
               <div className="rounded-lg border border-emerald-500/35 bg-canvas p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="hud-title text-xs sm:text-[13px]">
-                    성골 유스 아카데미 3대 특전
+                    성골 유스 아카데미 4대 핵심 특전
                   </h3>
                   <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-                    언제든 €0 무료 1군 콜업
+                    초기 OVR 75~80 · 언제든 €0 무료 콜업
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="rounded-md border border-line bg-panel p-2.5">
                     <div className="font-black text-emerald-300">① 즉시 적응 (0경기)</div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      외부 영입생에게 적용되는 3경기 적응기 페널티가 완전 면제됩니다.
+                      외부 영입 3경기 적응기 페널티가 완전 면제되며, 1군 출전 누적 4경기분마다 각성과 별개로 OVR +1이 확정 상승합니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-panel p-2.5">
-                    <div className="font-black text-sky-300">② 훈련장 가속 +30%</div>
+                    <div className="font-black text-sky-300">② 훈련 +30% · 빠른 포텐 각성</div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      집중 육성 슬롯 배치 시 포텐 꿈틀·각성 진행 속도가 30% 빨라집니다.
+                      훈련장 집중 육성 속도가 +30% 가속(OVR 78↓ &amp; 4선+ 시 추가 +18%)되어 빠르게 ⚡꿈틀 → 영구 각성(+2~+10)에 도달합니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-panel p-2.5">
-                    <div className="font-black text-amber-300">③ 유지비 · 재계약 면제</div>
+                    <div className="font-black text-amber-300">③ 유지비 · 재계약 100% 면제</div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      오프시즌 구단 유지비와 재계약 연봉 인상 요구에서 100% 면제됩니다.
+                      오프시즌 구단 유지비와 재계약 연봉 인상 요구에서 100% 면제되며, 우리 팀 보유 국적이 우선 반영됩니다.
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-slate-200/30 bg-panel p-2.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-black text-slate-100">④ 성골 유대 (백금선)</span>
+                      <span className="inline-flex items-center gap-1 rounded border border-slate-200/35 bg-canvas px-1.5 py-px text-[9px] font-black text-slate-100 whitespace-nowrap">
+                        <span className="h-[2px] w-3 rounded-full bg-[#F1F5F9]" />
+                        구단급
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
+                      아카데미 동기 · 감독 궁합(★) 동조 · 베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 백금선 연결(국적·스타일 중첩).
                     </p>
                   </div>
                 </div>
@@ -515,7 +528,7 @@ export function SeasonKickoffModal({
                 <div className="flex items-start gap-2 rounded-md border border-amber-400/25 bg-amber-500/[0.06] px-2.5 py-2 text-[11px] text-amber-100/95 leading-snug">
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                   <span>
-                    <strong>운용 팁:</strong> 시즌 중 언제든 €0 무료 콜업할 수 있으며, 아카데미에 잔류시켜도 반환점({winterRound}R)·오프시즌에 자체 성장하고 희박한 확률로 <strong>초신성 급부상(+3~+6 OVR)</strong>이 발동합니다.
+                    <strong>운용 팁:</strong> 아카데미 탭 우측 <strong>? 유스 가이드</strong>에서 상세 조건을 확인할 수 있으며, 잔류시켜도 반환점({winterRound}R)·오프시즌 자체 성장 및 <strong>초신성 급부상(+3~+6 OVR)</strong>이 발동합니다.
                   </span>
                 </div>
               </div>

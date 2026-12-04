@@ -7,7 +7,10 @@ import {
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
-import { calculateChemistry } from '../../engine/chemistryEngine';
+import {
+  calculateChemistry,
+  getChemistryLinkDisplayLines,
+} from '../../engine/chemistryEngine';
 import {
   getInjuryTooltip,
   getMoraleLabel,
@@ -21,9 +24,9 @@ import { evaluatePositionFit } from '../../engine/positionEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type {
-  ChemistryLineType,
   FormationId,
   ManagerTraitId,
+  PitchChemistryLineType,
   PlayerSlotSynergy,
 } from '../../types/game';
 import type { Club } from '../../types/league';
@@ -55,8 +58,9 @@ interface OpponentPitchViewProps {
   ) => void;
 }
 
-const LINE_COLORS: Record<ChemistryLineType, string> = {
+const LINE_COLORS: Record<PitchChemistryLineType, string> = {
   club: '#10b981', // Vivid Emerald
+  homegrown: '#F1F5F9', // Luminous Platinum Silver-White
   nation: '#38bdf8', // Vivid Sky Blue
   style: '#f59e0b', // Vivid Gold
   elite: '#c084fc', // Vivid Violet
@@ -356,7 +360,7 @@ export function OpponentPitchView({
               hasHover &&
               (link.fromIndex === hoveredIdx || link.toIndex === hoveredIdx);
 
-            const activeLines = link.activeLines;
+            const activeLines = getChemistryLinkDisplayLines(link);
             if (activeLines.length === 0) {
               return (
                 <line
@@ -405,13 +409,43 @@ export function OpponentPitchView({
 
             return activeLines.map((lineType, lineIdx) => {
               const offset = lineIdx * spacing - centerOffset;
+              const x1 = fromSlot.x + nx * offset;
+              const y1 = fromSlot.y + ny * offset;
+              const x2 = toSlot.x + nx * offset;
+              const y2 = toSlot.y + ny * offset;
+              if (lineType === 'homegrown') {
+                return (
+                  <g key={`opp-${link.fromIndex}-${link.toIndex}-homegrown`}>
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="#E2E8F0"
+                      strokeOpacity={hasHover ? (isLinkFocused ? 0.42 : 0.14) : 0.32}
+                      strokeWidth={strokeWidth + 0.44}
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={LINE_COLORS.homegrown}
+                      strokeOpacity={hasHover ? (isLinkFocused ? 1 : 0.48) : 0.96}
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              }
               return (
                 <line
                   key={`opp-${link.fromIndex}-${link.toIndex}-${lineType}`}
-                  x1={fromSlot.x + nx * offset}
-                  y1={fromSlot.y + ny * offset}
-                  x2={toSlot.x + nx * offset}
-                  y2={toSlot.y + ny * offset}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
                   stroke={LINE_COLORS[lineType]}
                   strokeOpacity={strokeOpacity}
                   strokeWidth={strokeWidth}

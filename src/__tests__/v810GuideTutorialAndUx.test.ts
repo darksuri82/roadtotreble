@@ -95,6 +95,7 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(ELITE_PAIR_MIN_OVR).toBe(86);
     expect(TEAM_CHEMISTRY_LINE_WEIGHTS).toEqual({
       club: 1.25,
+      homegrown: 1.25,
       nation: 1.0,
       style: 1.0,
       elite: 0.45,

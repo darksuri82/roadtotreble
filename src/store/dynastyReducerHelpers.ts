@@ -869,6 +869,7 @@ export function handleEnterDynastyOffseason(
     userClubName: state.userClub.name,
     targetSeasonNumber,
     managerTraitId: state.manager.traitId,
+    userSquad: postSquad,
     excludeIds: academyExcludeIds,
     existingNames: academyBlockedNames,
     usedYouthNames: prevUsedYouthNames,

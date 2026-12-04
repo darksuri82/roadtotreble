@@ -1229,10 +1229,17 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         {isShowingPreview ? (
           <div className="rounded-md border border-emerald-400/25 bg-[#0a131d] px-2 py-1.5 space-y-1 tabular-nums">
             <div className="flex items-center justify-between gap-1.5 text-[9.5px]">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
                   <span className="h-[2px] w-2.5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
                   신규{addedCount > 0 ? ` +${addedCount}` : ''}
+                </span>
+                <span
+                  title="성골 유대 (백금선): 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ & OVR 86+)"
+                  className="inline-flex items-center gap-1 font-bold text-slate-100 whitespace-nowrap"
+                >
+                  <span className="h-[2px] w-2.5 rounded-full bg-[#F1F5F9] ring-1 ring-slate-200/60" />
+                  성골
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-300 whitespace-nowrap">
                   <span className="h-[2px] w-2 rounded-full bg-sky-400/85" />
@@ -1300,14 +1307,21 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#0a1019] px-2 py-1 text-[9.5px] text-slate-400 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-white/[0.07] bg-[#0a1019] px-2 py-1 text-[9.5px] text-slate-400 tabular-nums">
             <span className="truncate text-[9.5px] text-slate-300">
               교체해 볼 내 선수를 피치에서 클릭하면 가상 투입 프리뷰
             </span>
-            <div className="hidden xl:flex items-center gap-1.5 shrink-0 text-[9px]">
+            <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[9px]">
               <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 구단
+              </span>
+              <span
+                title="성골 유대 (백금선): 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ & OVR 86+)"
+                className="inline-flex items-center gap-0.5 text-slate-100 whitespace-nowrap"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F1F5F9] ring-1 ring-slate-200/70" />
+                성골
               </span>
               <span className="inline-flex items-center gap-0.5 text-sky-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />

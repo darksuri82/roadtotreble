@@ -1,9 +1,15 @@
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Flame,
+  GraduationCap,
+  HelpCircle,
   Lock,
   Sparkles,
+  TrendingUp,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -14,6 +20,7 @@ import {
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
 import {
+  ACADEMY_MAX_SLOTS,
   filterInSeasonAcademyEvents,
   formatYouthAllPositions,
 } from '../../engine/youthAcademyEngine';
@@ -80,6 +87,8 @@ function CompactStatChip({
   );
 }
 
+type AcademySubView = 'board' | 'guide';
+
 export function AcademyPanel({
   clubName,
   academyYouth,
@@ -91,6 +100,7 @@ export function AcademyPanel({
   onInspectPlayer,
 }: AcademyPanelProps) {
   const { state } = useGame();
+  const [activeView, setActiveView] = useState<AcademySubView>('board');
   const [swapTargetYouth, setSwapTargetYouth] = useState<Player | null>(null);
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
@@ -103,6 +113,7 @@ export function AcademyPanel({
   const clubPrimaryColor = state.userClub?.primaryColor || '#10b981';
   const clubSecondaryColor = state.userClub?.secondaryColor || '#f8fafc';
   const managerAvatar = state.manager?.avatar;
+  const winterRound = state.season?.totalRounds === 34 ? 17 : 19;
 
   const totalSquadCount = useMemo(
     () => countSquadPlayers(starters, bench),
@@ -163,74 +174,352 @@ export function AcademyPanel({
 
   return (
     <div className="space-y-2.5 break-keep">
-      {/* 1px Crisp Pixel Youth Academy Campus Diorama + Slot & Perks Bar */}
-      <PixelAcademyBannerSvg
-        clubName={clubName}
-        clubPrimaryColor={clubPrimaryColor}
-        clubSecondaryColor={clubSecondaryColor}
-        managerAvatar={managerAvatar}
-        academyYouth={academyYouth}
-        totalSquadCount={totalSquadCount}
-        needsRelease={needsRelease}
-      />
-
-      {/* Latest Midseason / Offseason Growth & Breakthrough Report Strip */}
-      {latestReportEvent && (
-        <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-[11px] ${
-            latestReportEvent.isBreakthrough
-              ? 'border-amber-400/45 bg-amber-500/[0.08] text-amber-100'
-              : 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-100'
+      {/* Compact Sub-View Toggle: Scout Board vs ? Complete Youth Guide */}
+      <div
+        role="tablist"
+        aria-label="아카데미 보기 전환"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'board'}
+          onClick={() => setActiveView('board')}
+          className={`flex min-h-8 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+            activeView === 'board'
+              ? 'border-emerald-400/40 bg-raised text-white'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span
-              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${
-                latestReportEvent.isBreakthrough
-                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
-                  : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-              }`}
-            >
-              {latestReportEvent.isBreakthrough
-                ? `★ ${latestReportEvent.breakthroughTag ?? '초신성 급부상'}`
-                : '아카데미 성장 리포트'}
-            </span>
-            <span className="font-semibold truncate">
-              {latestReportEvent.headline}
-            </span>
-          </div>
-          <span className="font-mono text-[10.5px] font-black tabular-nums whitespace-nowrap shrink-0">
-            {latestReportEvent.oldOvr} → {latestReportEvent.newOvr}{' '}
-            <span
-              className={
-                latestReportEvent.isBreakthrough
-                  ? 'text-amber-300'
-                  : 'text-emerald-300'
-              }
-            >
-              ▲+{latestReportEvent.ovrDelta}
-            </span>
+          <GraduationCap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>스카우트 보드</span>
+          <span className="rounded bg-emerald-500/18 px-1 py-px text-[9.5px] font-black text-emerald-300 tabular-nums">
+            {academyYouth.length}/{ACADEMY_MAX_SLOTS}
           </span>
-        </div>
-      )}
+        </button>
 
-      {noticeText && (
-        <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200">
-          {noticeText}
-        </div>
-      )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'guide'}
+          onClick={() => setActiveView('guide')}
+          className={`flex min-h-8 items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+            activeView === 'guide'
+              ? 'border-slate-200/45 bg-raised text-white'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+          <span>? 유스 가이드</span>
+        </button>
+      </div>
 
-      {/* Youth Prospect Cards Grid (Container-Query Responsive: sleek dossiers in split panel, 2~3 cols when wide) */}
-      {academyYouth.length === 0 ? (
-        <div className="empty-state rounded-lg border border-line bg-canvas py-7 px-4 text-center">
-          <div className="text-xs font-extrabold text-slate-200">
-            현재 아카데미 대기 유망주를 모두 1군으로 콜업했습니다
+      {activeView === 'guide' ? (
+        <div className="space-y-2.5">
+          {/* Guide Top Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-[13px] font-black text-white">
+                성골 유스 시스템 완전 가이드
+              </h3>
+              <p className="mt-0.5 text-[10.5px] text-slate-400">
+                입단 · 특전 · 백금선 시너지 · 실전/빠른 각성 성장 규칙 요약
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveView('board')}
+              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              스카우트 보드
+            </button>
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            다음 오프시즌 진입 시 신규 17~19세 성골 유망주 3명이 자동으로 입단합니다.
-          </p>
+
+          {/* 4 Apple-Grade Scannable Guide Cards */}
+          <div className="@container">
+            <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-2.5">
+              {/* Card 1: 입단 & 무료 콜업 */}
+              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-emerald-400/75" />
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] font-black text-emerald-300 tabular-nums shrink-0">
+                      01
+                    </span>
+                    <h4 className="text-xs font-black text-white truncate">
+                      입단 &amp; 상시 무료 콜업
+                    </h4>
+                  </div>
+                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+                    €0 콜업
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 text-[11px] leading-snug text-slate-300 tabular-nums">
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
+                    <div className="font-extrabold text-slate-100">
+                      매 시즌 개막 3명 입단 (17~19세 · FW/MF/DF)
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-slate-400">
+                      일반 유망주 2명 <strong className="text-slate-200">OVR 75~78</strong>(잠재 85~90) + 핵심 원석 1명{' '}
+                      <strong className="text-emerald-300">OVR 78~80</strong>(잠재 88~92) 보장.
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
+                    <div className="font-extrabold text-slate-100">
+                      전술 맞춤 &amp; 우리 스쿼드 국적 연동
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-slate-400">
+                      감독 궁합 <strong className="text-amber-200">약 70%</strong>(1~2명+ 확정) · 멀티 포지션{' '}
+                      <strong className="text-sky-200">약 75%</strong>(2명+ 확정) · 우리 팀 다수 국적 1~2명 자동 반영.
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
+                    <div className="font-extrabold text-slate-100">
+                      언제든 €0 즉시 1군 콜업
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-slate-400">
+                      15명 이하면 무방출 즉시 합류, 16명 정원 시 1군 1명 교체 방출(FA 시장 이동 · 유일 GK/임대 보호). 오프시즌마다 빈 슬롯 자동 3명 보충.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Card 2: 성골 유스 핵심 특전 */}
+              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-sky-400/75" />
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] font-black text-sky-300 tabular-nums shrink-0">
+                      02
+                    </span>
+                    <h4 className="text-xs font-black text-white truncate">
+                      성골 유스 4대 핵심 특전
+                    </h4>
+                  </div>
+                  <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap shrink-0">
+                    상시 적용
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px] leading-snug">
+                  <div className="rounded-md border border-line bg-canvas p-2">
+                    <div className="font-black text-emerald-300">① 즉시 적응 (0경기)</div>
+                    <p className="mt-0.5 text-slate-400">
+                      외부 영입 3경기 적응기 페널티(-1 OVR · 시너지 절반) 100% 면제.
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-line bg-canvas p-2">
+                    <div className="font-black text-sky-300">② 훈련장 +30% · 빠른 각성</div>
+                    <p className="mt-0.5 text-slate-400">
+                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(OVR 78↓ &amp; 4선+ 시 추가 +18%, 코치 +20% 중첩).
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-line bg-canvas p-2">
+                    <div className="font-black text-amber-300">③ 유지비 · 재계약 면제</div>
+                    <p className="mt-0.5 text-slate-400">
+                      왕조 시즌 오프시즌 구단 유지비와 재계약 연봉 인상 요구 100% 면제.
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-slate-200/25 bg-canvas p-2">
+                    <div className="font-black text-slate-100">④ 전용 성골 유대 (백금선)</div>
+                    <p className="mt-0.5 text-slate-400">
+                      전략적 3조건 중 1개 충족 시 구단 시너지급 플래티넘 백금선 연결.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Card 3: 성골 유대 (백금선) 발동 조건 */}
+              <section className="relative overflow-hidden rounded-lg border border-slate-200/30 bg-panel p-3 space-y-2.5">
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-slate-300 via-white to-slate-300" />
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] font-black text-slate-200 tabular-nums shrink-0">
+                      03
+                    </span>
+                    <h4 className="text-xs font-black text-white truncate">
+                      성골 유대 (플래티넘 백금선)
+                    </h4>
+                  </div>
+                  {/* Platinum Line Live Preview Chip */}
+                  <span className="inline-flex items-center gap-1.5 rounded border border-slate-200/40 bg-[#141d2b] px-2 py-0.5 text-[9.5px] font-black text-slate-100 whitespace-nowrap shrink-0">
+                    <span className="relative inline-flex items-center">
+                      <span className="h-[4px] w-5 rounded-full bg-[#E2E8F0]/35" />
+                      <span className="absolute inset-x-0 h-[2px] rounded-full bg-[#F1F5F9]" />
+                    </span>
+                    ● 성골 · 구단급
+                  </span>
+                </div>
+
+                <p className="text-[10.5px] leading-relaxed text-slate-300">
+                  전 구단이 없는 대신, 아래 <strong className="text-white">3가지 중 1개 이상</strong>을 만족하는 옆 동료와 백금색{' '}
+                  <strong className="text-slate-100">성골 유대</strong> 선(구단 시너지급)이 연결됩니다.
+                </p>
+
+                <div className="space-y-1.5 text-[10.5px] leading-snug tabular-nums">
+                  <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
+                    <Users className="w-3.5 h-3.5 text-slate-100 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-black text-slate-100">① 아카데미 동기</span>
+                      <span className="text-slate-400">
+                        {' '}— 인접한 두 선수 모두 성골 유스 (초록 구단선과 중복 없이 백금선 단독 적용)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-black text-amber-200">② 감독 철학 동조</span>
+                      <span className="text-slate-400">
+                        {' '}— 유스와 인접 동료 <strong className="text-slate-200">둘 다</strong> 현재 감독과 <strong className="text-amber-200">★ 감독 궁합</strong> 일치
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2 rounded-md border border-line bg-canvas px-2.5 py-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-sky-300 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-black text-sky-200">③ 베테랑 멘토링</span>
+                      <span className="text-slate-400">
+                        {' '}— 인접 동료가 <strong className="text-white">만 29세 이상 &amp; OVR 86 이상</strong> 월드클래스 베테랑 (두 조건 모두 충족 필수)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded border border-slate-200/15 bg-canvas/80 px-2.5 py-1.5 text-[10px] text-slate-300">
+                  국적 · 스타일 · 엘리트 시너지와 별도로 중첩되어 고케미 배치가 가능합니다.
+                </div>
+              </section>
+
+              {/* Card 4: 2트랙 성장 & 빠른 각성 가이드 */}
+              <section className="relative overflow-hidden rounded-lg border border-line bg-panel p-3 space-y-2.5">
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-violet-400 to-cyan-400" />
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] font-black text-amber-300 tabular-nums shrink-0">
+                      04
+                    </span>
+                    <h4 className="text-xs font-black text-white truncate">
+                      2트랙 성장 &amp; 빠른 각성 가이드
+                    </h4>
+                  </div>
+                  <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-black text-violet-200 whitespace-nowrap shrink-0">
+                    실전 + 각성
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 text-[10.5px] leading-snug tabular-nums">
+                  <div className="rounded-md border border-emerald-500/25 bg-canvas px-2.5 py-2">
+                    <div className="font-black text-emerald-300">
+                      트랙 A · 1군 실전 확정 성장 (각성과 별개)
+                    </div>
+                    <p className="mt-0.5 text-slate-300">
+                      선발 <strong className="text-white">+1.0</strong> · 교체 <strong className="text-white">+0.6</strong> · 평점 7.2+/공격포인트{' '}
+                      <strong className="text-white">+0.4</strong> 누적{' '}
+                      <strong className="text-emerald-300">4.0(약 4경기분)마다 즉시 OVR +1</strong> (시즌 최대 +5) + 오프시즌 주전·훈련{' '}
+                      <strong className="text-emerald-200">+5~+8</strong>(로테이션 +3~+5 · 벤치 +2~+3).
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-violet-400/30 bg-canvas px-2.5 py-2">
+                    <div className="flex items-center gap-1 font-black text-violet-200">
+                      <Flame className="w-3 h-3 text-orange-400 shrink-0" />
+                      빠른 포텐 각성 (훈련장 &amp; 실전)
+                    </div>
+                    <p className="mt-0.5 text-slate-300">
+                      훈련장 배치 시 <strong className="text-sky-200">기본 +30% 가속</strong> + OVR 78↓ &amp; 4선+ 시너지 시{' '}
+                      <strong className="text-violet-200">추가 +18%</strong>(육성 코치 +20% 중첩).{' '}
+                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong>으로 빠르게{' '}
+                      <strong className="text-orange-300">⚡꿈틀 → 영구 각성(+2~+10)</strong> 폭발!
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-amber-400/25 bg-canvas px-2.5 py-2">
+                    <div className="font-black text-amber-200">
+                      트랙 B · 아카데미 잔류 자동 성장
+                    </div>
+                    <p className="mt-0.5 text-slate-300">
+                      1군 자리가 없어도 <strong className="text-white">{winterRound}R 반환점(+0~+1 · 9% 폭주 +3~+4)</strong> &amp;{' '}
+                      <strong className="text-white">오프시즌(+1~+2 · 11% 역대급 폭발 +4~+6)</strong> 자동 성장 및 초신성 급부상 발동.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
         </div>
       ) : (
+        <>
+          {/* 1px Crisp Pixel Youth Academy Campus Diorama + Slot & Perks Bar */}
+          <PixelAcademyBannerSvg
+            clubName={clubName}
+            clubPrimaryColor={clubPrimaryColor}
+            clubSecondaryColor={clubSecondaryColor}
+            managerAvatar={managerAvatar}
+            academyYouth={academyYouth}
+            totalSquadCount={totalSquadCount}
+            needsRelease={needsRelease}
+          />
+
+          {/* Latest Midseason / Offseason Growth & Breakthrough Report Strip */}
+          {latestReportEvent && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-[11px] ${
+                latestReportEvent.isBreakthrough
+                  ? 'border-amber-400/45 bg-amber-500/[0.08] text-amber-100'
+                  : 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-100'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap shrink-0 ${
+                    latestReportEvent.isBreakthrough
+                      ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                      : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                  }`}
+                >
+                  {latestReportEvent.isBreakthrough
+                    ? `★ ${latestReportEvent.breakthroughTag ?? '초신성 급부상'}`
+                    : '아카데미 성장 리포트'}
+                </span>
+                <span className="font-semibold truncate">
+                  {latestReportEvent.headline}
+                </span>
+              </div>
+              <span className="font-mono text-[10.5px] font-black tabular-nums whitespace-nowrap shrink-0">
+                {latestReportEvent.oldOvr} → {latestReportEvent.newOvr}{' '}
+                <span
+                  className={
+                    latestReportEvent.isBreakthrough
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                  }
+                >
+                  ▲+{latestReportEvent.ovrDelta}
+                </span>
+              </span>
+            </div>
+          )}
+
+          {noticeText && (
+            <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200">
+              {noticeText}
+            </div>
+          )}
+
+          {/* Youth Prospect Cards Grid (Container-Query Responsive: sleek dossiers in split panel, 2~3 cols when wide) */}
+          {academyYouth.length === 0 ? (
+            <div className="empty-state rounded-lg border border-line bg-canvas py-7 px-4 text-center">
+              <div className="text-xs font-extrabold text-slate-200">
+                현재 아카데미 대기 유망주를 모두 1군으로 콜업했습니다
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                다음 오프시즌 진입 시 신규 17~19세 성골 유망주 3명이 자동으로 입단합니다.
+              </p>
+            </div>
+          ) : (
         <div className="@container">
           <div className="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-2.5">
             {academyYouth.map((youth) => {
@@ -436,6 +725,8 @@ export function AcademyPanel({
             })}
           </div>
         </div>
+          )}
+        </>
       )}
 
       {/* Call-Up Swap Modal (Shown when squad is at 16 players) */}

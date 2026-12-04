@@ -2,6 +2,7 @@ import { Diamond, Flame, Info } from 'lucide-react';
 import { memo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
+import { getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -17,10 +18,10 @@ import {
 import { useGame } from '../../store/GameContext';
 import type { PlayerConditionMap } from '../../types/condition';
 import type {
-  ChemistryLineType,
   ChemistryResult,
   FormationId,
   ManagerTraitId,
+  PitchChemistryLineType,
 } from '../../types/game';
 import type { TacticId } from '../../types/league';
 import {
@@ -120,11 +121,12 @@ function getStaminaNumCls(pct: number): string {
   return 'text-rose-400';
 }
 
-const LINE_COLORS: Record<ChemistryLineType, string> = {
+const LINE_COLORS: Record<PitchChemistryLineType, string> = {
   club: '#10b981', // Vivid Emerald: Same Club / Former Clubs
+  homegrown: '#F1F5F9', // Luminous Platinum Silver-White: Homegrown Bond (성골 유대)
   nation: '#38bdf8', // Vivid Sky Blue: Same Nationality
   style: '#f59e0b', // Vivid Gold: Complementary Playstyle Synergy
-  elite: '#c084fc', // Vivid Violet: Elite Pair (88+ ↔ 88+)
+  elite: '#c084fc', // Vivid Violet: Elite Pair (86+ ↔ 86+)
 };
 
 const NAME_SUFFIX_KEEP_FIRST = new Set([
@@ -353,6 +355,7 @@ export const PitchBoard = memo(function PitchBoard({
   const totalChemLines =
     chemistry.breakdown.totalLines ??
     chemistry.breakdown.club +
+      (chemistry.breakdown.homegrown ?? 0) +
       chemistry.breakdown.nation +
       chemistry.breakdown.tacticStyle +
       chemistry.breakdown.roleBalance;
@@ -407,10 +410,16 @@ export const PitchBoard = memo(function PitchBoard({
             guideTab="squad"
           >
             <div className="space-y-2 text-[11px] text-slate-300 tabular-nums">
-              <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+              <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
                 <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-emerald-400">구단</div>
                   <div className="font-bold text-white">{chemistry.breakdown.club}선</div>
+                </div>
+                <div className="rounded bg-panel/90 py-1 px-1 border border-slate-200/20">
+                  <div className="text-slate-100">성골</div>
+                  <div className="font-bold text-white">
+                    {chemistry.breakdown.homegrown ?? 0}선
+                  </div>
                 </div>
                 <div className="rounded bg-panel/90 py-1 px-1">
                   <div className="text-sky-400">국적</div>
@@ -433,6 +442,9 @@ export const PitchBoard = memo(function PitchBoard({
                     {formatSignedDelta1(chemistry.chemistryOvrBonus, '0.0')}
                   </strong>
                   , 개별 시너지와 중복 차단 후 팀 조직력 최대 +0.8 추가)
+                </li>
+                <li>
+                  • <strong className="text-slate-100">성골 유대(백금선)</strong>: 구단선급 핵심 케미 · 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 발동
                 </li>
                 <li>
                   • 개인 보너스: 인접 <strong className="text-emerald-300">2/4/8선 → +1/+2/+3</strong> + 감독 궁합{' '}
@@ -660,7 +672,7 @@ export const PitchBoard = memo(function PitchBoard({
 
                 const segments: Array<{
                   kind: 'maintained' | 'added' | 'removed';
-                  lineType: ChemistryLineType;
+                  lineType: PitchChemistryLineType;
                 }> = [
                   ...diff.maintainedLines.map((lt) => ({
                     kind: 'maintained' as const,
@@ -731,10 +743,15 @@ export const PitchBoard = memo(function PitchBoard({
                   const y2 = toPos.y + ny * offset;
 
                   if (seg.kind === 'added') {
-                    const addedColor =
-                      seg.lineType === 'style' || seg.lineType === 'elite'
+                    const isPlatinum = seg.lineType === 'homegrown';
+                    const addedHaloColor = isPlatinum
+                      ? '#E2E8F0'
+                      : seg.lineType === 'style' || seg.lineType === 'elite'
                         ? '#fbbf24'
                         : '#34d399';
+                    const addedCoreColor = isPlatinum
+                      ? '#F8FAFC'
+                      : addedHaloColor;
                     return (
                       <g key={`diff-add-${diff.fromIndex}-${diff.toIndex}-${seg.lineType}`}>
                         <line
@@ -742,9 +759,13 @@ export const PitchBoard = memo(function PitchBoard({
                           y1={y1}
                           x2={x2}
                           y2={y2}
-                          stroke={addedColor}
-                          strokeOpacity={0.2}
-                          strokeWidth={fitToView ? baseWidth + 1.0 : baseWidth + 0.34}
+                          stroke={addedHaloColor}
+                          strokeOpacity={isPlatinum ? 0.36 : 0.2}
+                          strokeWidth={
+                            fitToView
+                              ? baseWidth + (isPlatinum ? 1.2 : 1.0)
+                              : baseWidth + (isPlatinum ? 0.48 : 0.34)
+                          }
                           strokeLinecap="round"
                           vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                         />
@@ -753,8 +774,8 @@ export const PitchBoard = memo(function PitchBoard({
                           y1={y1}
                           x2={x2}
                           y2={y2}
-                          stroke={addedColor}
-                          strokeOpacity={0.96}
+                          stroke={addedCoreColor}
+                          strokeOpacity={isPlatinum ? 0.98 : 0.96}
                           strokeWidth={fitToView ? baseWidth + 0.2 : baseWidth + 0.08}
                           strokeLinecap="round"
                           vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
@@ -781,6 +802,40 @@ export const PitchBoard = memo(function PitchBoard({
                     );
                   }
 
+                  const keptStrokeWidth = hasAnyFocus
+                    ? isLinkFocused
+                      ? baseWidth + (fitToView ? 0.3 : 0.14)
+                      : baseWidth * 0.82
+                    : baseWidth;
+                  if (seg.lineType === 'homegrown') {
+                    return (
+                      <g key={`diff-keep-${diff.fromIndex}-${diff.toIndex}-homegrown`}>
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#E2E8F0"
+                          strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.4 : 0.14) : 0.3}
+                          strokeWidth={keptStrokeWidth + (fitToView ? 1.05 : 0.42)}
+                          strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={LINE_COLORS.homegrown}
+                          strokeOpacity={hasAnyFocus ? (isLinkFocused ? 1 : 0.45) : 0.95}
+                          strokeWidth={keptStrokeWidth}
+                          strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
+                        />
+                      </g>
+                    );
+                  }
+
                   return (
                     <line
                       key={`diff-keep-${diff.fromIndex}-${diff.toIndex}-${seg.lineType}`}
@@ -790,13 +845,7 @@ export const PitchBoard = memo(function PitchBoard({
                       y2={y2}
                       stroke={LINE_COLORS[seg.lineType]}
                       strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.96 : 0.36) : 0.84}
-                      strokeWidth={
-                        hasAnyFocus
-                          ? isLinkFocused
-                            ? baseWidth + (fitToView ? 0.3 : 0.14)
-                            : baseWidth * 0.82
-                          : baseWidth
-                      }
+                      strokeWidth={keptStrokeWidth}
                       strokeLinecap="round"
                       vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                     />
@@ -816,7 +865,7 @@ export const PitchBoard = memo(function PitchBoard({
                     link.toIndex === focusedStarterIdx);
                 const hasAnyFocus = focusedStarterIdx !== null;
 
-                const activeLines = link.activeLines;
+                const activeLines = getChemistryLinkDisplayLines(link);
 
                 if (activeLines.length === 0) {
                   return (
@@ -878,13 +927,47 @@ export const PitchBoard = memo(function PitchBoard({
 
                 return activeLines.map((lineType, lineIdx) => {
                   const offset = lineIdx * spacing - centerOffset;
+                  const x1 = fromPos.x + nx * offset;
+                  const y1 = fromPos.y + ny * offset;
+                  const x2 = toPos.x + nx * offset;
+                  const y2 = toPos.y + ny * offset;
+
+                  if (lineType === 'homegrown') {
+                    return (
+                      <g key={`${link.fromIndex}-${link.toIndex}-homegrown`}>
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#E2E8F0"
+                          strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.44 : 0.14) : 0.32}
+                          strokeWidth={strokeWidth + (fitToView ? 1.1 : 0.44)}
+                          strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={LINE_COLORS.homegrown}
+                          strokeOpacity={hasAnyFocus ? (isLinkFocused ? 1 : 0.48) : 0.96}
+                          strokeWidth={strokeWidth}
+                          strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
+                        />
+                      </g>
+                    );
+                  }
+
                   return (
                     <line
                       key={`${link.fromIndex}-${link.toIndex}-${lineType}`}
-                      x1={fromPos.x + nx * offset}
-                      y1={fromPos.y + ny * offset}
-                      x2={toPos.x + nx * offset}
-                      y2={toPos.y + ny * offset}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
                       stroke={LINE_COLORS[lineType]}
                       strokeOpacity={strokeOpacity}
                       strokeWidth={strokeWidth}
@@ -1355,35 +1438,45 @@ export const PitchBoard = memo(function PitchBoard({
       {showChemLegend && (
         <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[10px] text-slate-400">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="h-0.5 w-2.5 rounded-full"
                 style={{ backgroundColor: LINE_COLORS.club }}
               />
               구단
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span
+              title="성골 유대 (백금선): 성골 유스 + 아카데미 동기 / 감독 궁합 동조 / 베테랑 멘토(29세+ & OVR 86+)"
+              className="inline-flex items-center gap-1 text-slate-100 font-semibold whitespace-nowrap"
+            >
+              <span
+                className="h-0.5 w-2.5 rounded-full ring-1 ring-slate-200/60"
+                style={{ backgroundColor: LINE_COLORS.homegrown }}
+              />
+              성골
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="h-0.5 w-2.5 rounded-full"
                 style={{ backgroundColor: LINE_COLORS.nation }}
               />
               국적
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="h-0.5 w-2.5 rounded-full"
                 style={{ backgroundColor: LINE_COLORS.style }}
               />
               스타일
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="h-0.5 w-2.5 rounded-full"
                 style={{ backgroundColor: LINE_COLORS.elite }}
               />
               88+
             </span>
-            <span className="inline-flex items-center gap-0.5 text-amber-300/90">
+            <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
               <span className="text-[10px] font-bold leading-none">★</span>
               감독(+1)
             </span>
@@ -1492,13 +1585,22 @@ export const PitchBoard = memo(function PitchBoard({
         </div>
       )}
 
-      {/* 4-Color Active Line Count Strip (1 line = 1 pt) */}
+      {/* 5-Pillar Active Line Count Strip (1 line = 1 pt) */}
       {showChemBreakdown && (
-        <div className="grid grid-cols-5 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[9.5px]">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg border border-line bg-raised p-1.5 text-center text-[9.5px]">
           <div className="rounded-lg bg-canvas/60 py-1 px-1">
             <div className="text-emerald-400/90">구단</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.club}선
+            </div>
+          </div>
+          <div
+            title="성골 유대 (백금선): 아카데미 동기 · 감독 궁합 동조 · 베테랑 멘토(29세+ & OVR 86+)"
+            className="rounded-lg bg-canvas/60 border border-slate-200/15 py-1 px-1"
+          >
+            <div className="text-slate-100">성골</div>
+            <div className="font-display text-[11px] font-bold text-white tabular-nums">
+              {chemistry.breakdown.homegrown ?? 0}선
             </div>
           </div>
           <div className="rounded-lg bg-canvas/60 py-1 px-1">
@@ -1524,6 +1626,7 @@ export const PitchBoard = memo(function PitchBoard({
             <div className="font-display text-[11px] font-bold text-emerald-200 tabular-nums">
               {chemistry.breakdown.totalLines ??
                 chemistry.breakdown.club +
+                  (chemistry.breakdown.homegrown ?? 0) +
                   chemistry.breakdown.nation +
                   chemistry.breakdown.tacticStyle +
                   chemistry.breakdown.roleBalance}

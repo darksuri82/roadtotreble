@@ -215,6 +215,8 @@ describe('v12.6.2 Urgent 4-Part Youth & FA Balance Hotfix Regression Suite', () 
         : complementaryPair![0];
     const matchingRealMate: Player = {
       ...realEnglish!,
+      age: 25,
+      ovr: 84,
       club: st.userClub.name,
       playstyles: [partnerStyle],
     };

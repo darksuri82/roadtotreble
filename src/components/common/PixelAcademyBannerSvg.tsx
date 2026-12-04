@@ -667,7 +667,7 @@ export function PixelAcademyBannerSvg({
           </span>
         </div>
 
-        {/* 3 Core Homegrown Perks Strip */}
+        {/* 4 Core Homegrown Perks Strip */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line/70 pt-1.5 text-[10px] sm:text-[10.5px]">
           <span className="font-bold text-slate-500 whitespace-nowrap">성골 특전</span>
           <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
@@ -675,14 +675,19 @@ export function PixelAcademyBannerSvg({
             적응기 0
           </span>
           <span className="text-slate-700">·</span>
-          <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 font-bold text-sky-300 whitespace-nowrap">
             <TrendingUp className="w-3 h-3 shrink-0" />
-            훈련 +30%
+            훈련 +30% · 빠른 각성
           </span>
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-amber-200 whitespace-nowrap">
             <Sparkles className="w-3 h-3 shrink-0" />
             재계약 면제
+          </span>
+          <span className="text-slate-700">·</span>
+          <span className="inline-flex items-center gap-1 font-bold text-slate-100 whitespace-nowrap">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F1F5F9] ring-1 ring-slate-200/70 shrink-0" />
+            성골 유대(백금선)
           </span>
         </div>
       </div>

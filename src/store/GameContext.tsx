@@ -4666,6 +4666,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         userClubName: state.userClub.name,
         seasonNumber: 1,
         managerTraitId: state.manager.traitId,
+        userSquad: [...filledStarters, ...filledBench],
         excludeIds: allocatedIds,
         existingNames: openingBlockedNames,
         usedYouthNames: state.usedYouthNames,
@@ -10689,6 +10690,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         userClubName: state.userClub.name,
         seasonNumber: 1,
         managerTraitId: state.manager.traitId,
+        userSquad: [...filledStarters, ...filledBench],
         existingNames: storyBlocked,
         usedYouthNames: state.usedYouthNames,
       });
@@ -12109,6 +12111,7 @@ export function loadSavedStoryGameState(): GameState | null {
         userClubName: parsed.userClub?.name ?? '구단',
         seasonNumber: parsed.season.seasonNumber ?? 1,
         managerTraitId: parsed.manager?.traitId ?? null,
+        userSquad: [...(parsed.starters ?? []), ...(parsed.bench ?? [])],
       });
     }
     if (!Array.isArray(parsed.season.academyGrowthEvents)) {
@@ -12793,6 +12796,7 @@ export function loadSavedGameState(): GameState {
             userClubName: parsed.userClub?.name ?? '구단',
             seasonNumber: parsed.season.seasonNumber ?? 1,
             managerTraitId: parsed.manager?.traitId ?? null,
+            userSquad: [...(parsed.starters ?? []), ...(parsed.bench ?? [])],
           });
         }
         if (!Array.isArray(parsed.season.academyGrowthEvents)) {
