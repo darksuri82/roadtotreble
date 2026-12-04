@@ -47,17 +47,57 @@ export function getDynastyStatusBadge(status: DynastyPlayerEndStatus) {
 }
 
 const SHORT_NAME_SUFFIX = new Set(['주니오르', '주니어', '필류', '네투', '시니어']);
+const SURNAME_PARTICLES = new Set([
+  '판',
+  '더',
+  '데',
+  '델',
+  '반',
+  '디',
+  '다',
+  '라',
+  '르',
+  '엘',
+  '알',
+  '산',
+  '도',
+  '로',
+  '맥',
+  '오',
+]);
+const ERA_SUFFIX_RE = /\s*\((60s|70s|80s|90s|00s|10s)\)\s*$/;
 
-function compactPitchName(name: string): string {
+export function formatPitchCardName(
+  name: string,
+  classicEra?: string,
+): { displayName: string; eraTag: string | null } {
   const trimmed = name.trim();
-  if (trimmed.length <= 7) return trimmed;
-  const parts = trimmed.split(/\s+/);
+  const eraMatch = trimmed.match(ERA_SUFFIX_RE);
+  const eraTag = classicEra ?? (eraMatch ? eraMatch[1] : null);
+  const baseName = trimmed.replace(ERA_SUFFIX_RE, '').trim();
+
+  if (baseName.length <= 7) {
+    return { displayName: baseName || trimmed, eraTag };
+  }
+
+  const parts = baseName.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     const last = parts[parts.length - 1];
-    if (SHORT_NAME_SUFFIX.has(last)) return parts[0];
-    if (last.length >= 2 && last.length <= 8) return last;
+    if (SHORT_NAME_SUFFIX.has(last)) {
+      return { displayName: parts[0], eraTag };
+    }
+    if (parts.length >= 3 && SURNAME_PARTICLES.has(parts[parts.length - 2])) {
+      const pair = `${parts[parts.length - 2]} ${last}`;
+      if (pair.length <= 8) {
+        return { displayName: pair, eraTag };
+      }
+    }
+    if (last.length >= 2 && last.length <= 8) {
+      return { displayName: last, eraTag };
+    }
   }
-  return trimmed;
+
+  return { displayName: baseName || trimmed, eraTag };
 }
 
 function normalizePitchCoord(x: number, y: number): { x: number; y: number } {
@@ -407,7 +447,11 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
               slot.record.position === 'GK' || slot.record.position === 'DF';
             const statLine = isKeeperOrDef
               ? `${slot.record.apps}G·${slot.record.cleanSheets}CS`
-              : `${slot.record.apps}G·${slot.record.goals}골${slot.record.assists}도움`;
+              : `${slot.record.apps}G·${slot.record.goals}골${slot.record.assists}도`;
+            const { displayName, eraTag } = formatPitchCardName(
+              slot.record.name,
+              slot.record.classicEra,
+            );
 
             return (
               <button
@@ -419,7 +463,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                 aria-pressed={isSelected}
               >
                 <div
-                  className={`flex flex-col items-center rounded-md px-1.5 sm:px-2 py-1 min-w-[68px] max-w-[88px] sm:min-w-[84px] sm:max-w-[104px] text-center shadow-lg transition-colors duration-150 ${
+                  className={`flex flex-col items-center rounded-md px-1.5 sm:px-2 py-1 min-w-[74px] max-w-[96px] sm:min-w-[90px] sm:max-w-[116px] text-center shadow-lg transition-colors duration-150 ${
                     isSelected
                       ? 'bg-[#171207] border-2 border-amber-300 ring-2 ring-amber-400/40'
                       : 'bg-[#0e141a]/95 border border-amber-400/70 hover:border-amber-200'
@@ -436,7 +480,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                   </div>
 
                   {/* Player name */}
-                  <div className="mt-0.5 flex w-full items-center justify-center gap-0.5">
+                  <div className="mt-0.5 flex w-full items-center justify-center gap-0.5 min-w-0">
                     {slot.score.isStrictFranchise && (
                       <PixelDynastyAwardIcon
                         kind="franchise_shield"
@@ -445,8 +489,13 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                       />
                     )}
                     <span className="truncate text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-tight">
-                      {compactPitchName(slot.record.name)}
+                      {displayName}
                     </span>
+                    {eraTag && (
+                      <span className="shrink-0 rounded bg-amber-500/20 px-0.5 text-[7.5px] font-black text-amber-200 leading-tight whitespace-nowrap">
+                        {eraTag}
+                      </span>
+                    )}
                   </div>
 
                   {/* Key 3-year cumulative stat */}

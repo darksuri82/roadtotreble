@@ -1493,7 +1493,7 @@ export function selectDynastyFranchiseStars(
   entries: readonly DynastyScoredPlayer[],
 ): DynastyScoredPlayer[] {
   const strictAll = entries
-    .filter((e) => isStrictFranchiseStar(e.record))
+    .filter((e) => e.record.apps > 0 && isStrictFranchiseStar(e.record))
     .sort((a, b) => {
       if (b.record.apps !== a.record.apps) return b.record.apps - a.record.apps;
       return compareScoredPlayers(a, b);
@@ -1511,8 +1511,11 @@ function evaluateSlotFit(
   slotSubPos: SubPosition,
   slotPos: Position,
 ): { fitLevel: 'main' | 'secondary' | 'line' | 'fallback'; fitBonus: number } {
+  if (record.primaryPosition === slotSubPos) {
+    return { fitLevel: 'main', fitBonus: 36 };
+  }
   if (record.mainPositions.includes(slotSubPos)) {
-    return { fitLevel: 'main', fitBonus: 28 };
+    return { fitLevel: 'main', fitBonus: 30 };
   }
   const secondary = record.secondaryPositions ?? [];
   if (
@@ -1520,28 +1523,141 @@ function evaluateSlotFit(
     record.mainPositions.some((mp) => isCompatibleSubPosition(mp, slotSubPos)) ||
     secondary.some((sp) => isCompatibleSubPosition(sp, slotSubPos))
   ) {
-    return { fitLevel: 'secondary', fitBonus: 16 };
+    return { fitLevel: 'secondary', fitBonus: 18 };
   }
   if (
     record.position === slotPos ||
     record.mainPositions.some((mp) => getLineForSubPosition(mp) === slotPos)
   ) {
-    return { fitLevel: 'line', fitBonus: 4 };
+    return { fitLevel: 'line', fitBonus: 6 };
   }
-  return { fitLevel: 'fallback', fitBonus: -80 };
+  return { fitLevel: 'fallback', fitBonus: -220 };
 }
 
-function getSlotPriorityWeight(subPos: SubPosition): number {
-  if (subPos === 'GK') return 0;
-  if (subPos === 'LB' || subPos === 'RB' || subPos === 'LWB' || subPos === 'RWB') {
-    return 1;
+/**
+ * Hungarian Algorithm (Kuhn-Munkres) for globally optimal 1:1 slot-to-player assignment.
+ * Prevents greedy slot cannibalization (e.g. an MF/CB hybrid stealing CB and starving CAM).
+ */
+function solveMaxWeightAssignment(weights: number[][]): number[] {
+  const rows = weights.length;
+  if (rows === 0) return [];
+  const cols = weights[0]?.length ?? 0;
+  if (cols === 0) return Array.from({ length: rows }, () => -1);
+
+  const transposed = rows > cols;
+  const n = transposed ? cols : rows;
+  const m = transposed ? rows : cols;
+
+  let maxVal = Number.NEGATIVE_INFINITY;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      if (weights[r][c] > maxVal) maxVal = weights[r][c];
+    }
   }
-  if (subPos === 'CB') return 2;
-  if (subPos === 'ST') return 3;
-  if (subPos === 'LW' || subPos === 'RW' || subPos === 'LM' || subPos === 'RM') {
-    return 4;
+
+  const cost: number[][] = Array.from({ length: n + 1 }, (_, i) =>
+    Array.from({ length: m + 1 }, (_, j) => {
+      if (i === 0 || j === 0) return 0;
+      const w = transposed ? weights[j - 1][i - 1] : weights[i - 1][j - 1];
+      return maxVal - w;
+    }),
+  );
+
+  const u = Array.from({ length: n + 1 }, () => 0);
+  const v = Array.from({ length: m + 1 }, () => 0);
+  const p = Array.from({ length: m + 1 }, () => 0);
+  const way = Array.from({ length: m + 1 }, () => 0);
+
+  for (let i = 1; i <= n; i += 1) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = Array.from({ length: m + 1 }, () => Number.POSITIVE_INFINITY);
+    const used = Array.from({ length: m + 1 }, () => false);
+
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Number.POSITIVE_INFINITY;
+      let j1 = 0;
+
+      for (let j = 1; j <= m; j += 1) {
+        if (used[j]) continue;
+        const cur = cost[i0][j] - u[i0] - v[j];
+        if (cur < minv[j]) {
+          minv[j] = cur;
+          way[j] = j0;
+        }
+        if (minv[j] < delta) {
+          delta = minv[j];
+          j1 = j;
+        }
+      }
+
+      for (let j = 0; j <= m; j += 1) {
+        if (used[j]) {
+          u[p[j]] += delta;
+          v[j] -= delta;
+        } else {
+          minv[j] -= delta;
+        }
+      }
+
+      j0 = j1;
+    } while (p[j0] !== 0);
+
+    do {
+      const j1 = way[j0];
+      p[j0] = p[j1];
+      j0 = j1;
+    } while (j0 !== 0);
   }
-  return 5;
+
+  const result = Array.from({ length: rows }, () => -1);
+  for (let j = 1; j <= m; j += 1) {
+    if (p[j] > 0) {
+      if (transposed) {
+        result[j - 1] = p[j] - 1;
+      } else {
+        result[p[j] - 1] = j - 1;
+      }
+    }
+  }
+  return result;
+}
+
+function computeBestXiEdgeWeight(
+  slotSubPos: SubPosition,
+  slotPos: Position,
+  entry: DynastyScoredPlayer,
+): { weight: number; fitLevel: 'main' | 'secondary' | 'line' | 'fallback' } {
+  const { record, score } = entry;
+  const fit = evaluateSlotFit(record, slotSubPos, slotPos);
+
+  // Strict GK isolation: never place a GK outfield or an outfielder in goal unless unavoidable
+  if (slotPos === 'GK' && record.position !== 'GK') {
+    return { weight: -20000 + score.finalScore, fitLevel: 'fallback' };
+  }
+  if (slotPos !== 'GK' && record.position === 'GK') {
+    return { weight: -20000 + score.finalScore, fitLevel: 'fallback' };
+  }
+
+  // Strictly block 0-appearance bench/unplayed players (only reachable if club has <11 played players)
+  if (record.apps <= 0) {
+    return { weight: -10000 + fit.fitBonus, fitLevel: fit.fitLevel };
+  }
+
+  // Honor 25-appearance Best XI minimum cut while allowing natural fallback only when necessary
+  const minAppsPenalty =
+    record.apps >= DYNASTY_BEST_XI_MIN_APPS
+      ? 0
+      : record.apps >= 10
+        ? -130
+        : -260;
+
+  return {
+    weight: round2(score.finalScore + fit.fitBonus + minAppsPenalty),
+    fitLevel: fit.fitLevel,
+  };
 }
 
 export function selectDynastyBestXI(
@@ -1561,6 +1677,9 @@ export function selectDynastyBestXI(
   pushFormation('4-4-2');
   pushFormation('3-4-3');
   pushFormation('3-5-2');
+  for (const fid of Object.keys(FORMATIONS) as FormationId[]) {
+    pushFormation(fid);
+  }
 
   if (entries.length === 0) {
     const fId = candidateFormations[0] ?? '4-3-3';
@@ -1572,74 +1691,67 @@ export function selectDynastyBestXI(
     };
   }
 
+  // Never consider 0-appearance players when at least 11 players actually played official matches
+  const activeEntries = entries
+    .filter((e) => e.record.apps > 0)
+    .sort(compareScoredPlayers);
+  const poolBase =
+    activeEntries.length >= 11 ? activeEntries : [...entries].sort(compareScoredPlayers);
+
+  // Keep all GKs plus top 45 outfielders so Hungarian matching stays exact and sub-millisecond
+  const gks = poolBase.filter((e) => e.record.position === 'GK');
+  const outfielders = poolBase.filter((e) => e.record.position !== 'GK').slice(0, 45);
+  const candidatePool = [...gks, ...outfielders];
+
   let bestResult: (DynastyBestXiResult & { _selectionRank: number }) | null = null;
 
   for (const fid of candidateFormations) {
     const config = FORMATIONS[fid];
-    const usedIds = new Set<string>();
-    const orderedSlots = [...config.slots].sort(
-      (a, b) => getSlotPriorityWeight(a.subPosition) - getSlotPriorityWeight(b.subPosition),
-    );
+    const slotCount = config.slots.length;
+    const weights: number[][] = [];
+    const fitGrid: Array<Array<'main' | 'secondary' | 'line' | 'fallback'>> = [];
+
+    for (let r = 0; r < slotCount; r += 1) {
+      const slot = config.slots[r];
+      const rowWeights: number[] = [];
+      const rowFits: Array<'main' | 'secondary' | 'line' | 'fallback'> = [];
+      for (let c = 0; c < candidatePool.length; c += 1) {
+        const edge = computeBestXiEdgeWeight(
+          slot.subPosition,
+          slot.position,
+          candidatePool[c],
+        );
+        rowWeights.push(edge.weight);
+        rowFits.push(edge.fitLevel);
+      }
+      weights.push(rowWeights);
+      fitGrid.push(rowFits);
+    }
+
+    const assignment = solveMaxWeightAssignment(weights);
     const chosenSlots: DynastyBestXiSelectionSlot[] = [];
     let formationEvalScore = 0;
 
-    for (const slot of orderedSlots) {
-      const remaining = entries.filter((e) => !usedIds.has(e.record.playerId));
-      if (remaining.length === 0) continue;
-
-      const isGkSlot = slot.position === 'GK';
-      const rolePool = isGkSlot
-        ? remaining.filter((e) => e.record.position === 'GK')
-        : remaining.filter((e) => e.record.position !== 'GK');
-      const basePool = rolePool.length > 0 ? rolePool : remaining;
-
-      // Enforce 25+ apps primary cut; drop to lower thresholds ONLY when no matching-line player qualifies
-      const cutoffs = [DYNASTY_BEST_XI_MIN_APPS, 10, 1, 0];
-      let pickedPool = basePool;
-      for (const minApps of cutoffs) {
-        const overCut = basePool.filter((e) => e.record.apps >= minApps);
-        if (overCut.length === 0) continue;
-        const withPositionMatch = overCut.filter(
-          (e) => evaluateSlotFit(e.record, slot.subPosition, slot.position).fitLevel !== 'fallback',
-        );
-        if (withPositionMatch.length > 0) {
-          pickedPool = withPositionMatch;
-          break;
-        }
-        if (minApps === 0) {
-          pickedPool = overCut;
-        }
-      }
-
-      const ranked = [...pickedPool].sort((a, b) => {
-        const fitA = evaluateSlotFit(a.record, slot.subPosition, slot.position);
-        const fitB = evaluateSlotFit(b.record, slot.subPosition, slot.position);
-        const scoreA = a.score.finalScore + fitA.fitBonus;
-        const scoreB = b.score.finalScore + fitB.fitBonus;
-        if (Math.abs(scoreB - scoreA) > 0.001) return scoreB - scoreA;
-        return compareScoredPlayers(a, b);
-      });
-
-      const pick = ranked[0];
+    for (let r = 0; r < slotCount; r += 1) {
+      const colIdx = assignment[r];
+      if (colIdx === undefined || colIdx < 0) continue;
+      const pick = candidatePool[colIdx];
       if (!pick) continue;
-
-      usedIds.add(pick.record.playerId);
-      const fit = evaluateSlotFit(pick.record, slot.subPosition, slot.position);
-      formationEvalScore += pick.score.finalScore + fit.fitBonus;
-
+      const slot = config.slots[r];
+      formationEvalScore += weights[r][colIdx];
       chosenSlots.push({
         slotIndex: slot.index,
         slotLabel: slot.subPosition,
         slotPosition: slot.position,
-        fitLevel: fit.fitLevel,
+        fitLevel: fitGrid[r][colIdx],
         record: pick.record,
         score: pick.score,
       });
     }
 
     chosenSlots.sort((a, b) => a.slotIndex - b.slotIndex);
-    const prefTie = fid === preferred ? 12 : fid === '4-3-3' ? 6 : 0;
-    const selectionRank = chosenSlots.length * 10000 + formationEvalScore + prefTie;
+    const prefTie = fid === preferred ? 18 : fid === '4-3-3' ? 6 : 0;
+    const selectionRank = chosenSlots.length * 100000 + formationEvalScore + prefTie;
 
     if (!bestResult || selectionRank > bestResult._selectionRank) {
       bestResult = {

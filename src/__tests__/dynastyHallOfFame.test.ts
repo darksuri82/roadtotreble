@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPitchCardName } from '../components/dynasty/DynastyBestXiPitch';
 import dynastyBestXiPitchSrc from '../components/dynasty/DynastyBestXiPitch.tsx?raw';
 import dynastyHallOfFameViewSrc from '../components/dynasty/DynastyHallOfFameView.tsx?raw';
 import pixelDynastyHallOfFameSvgSrc from '../components/dynasty/PixelDynastyHallOfFameSvg.tsx?raw';
@@ -972,11 +973,177 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.11.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.11.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.11.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.11.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.0 ~ v12.11.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.1 ~ v12.11.1');
+  });
+
+  it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {
+    // Reproduce the exact 4-4-2-diamond scenario:
+    // - 11 played players (including MF/CB hybrid classic (80s) + real 2nd CB)
+    // - 1 unplayed 0-appearance natural CAM ('알쿠에', 0G, ★0.00)
+    const records: DynastyPlayerCareerRecord[] = [
+      makeRecord({
+        playerId: 'gk-vicario',
+        name: '비카리오',
+        position: 'GK',
+        primaryPosition: 'GK',
+        apps: 74,
+        starts: 74,
+        cleanSheets: 36,
+        avgRating: 7.1,
+      }),
+      makeRecord({
+        playerId: 'df-maldini',
+        name: '파올로 말디니 (90s)',
+        classicEra: '90s',
+        position: 'DF',
+        primaryPosition: 'LB',
+        mainPositions: ['LB', 'CB'],
+        apps: 164,
+        cleanSheets: 91,
+        avgRating: 7.78,
+      }),
+      makeRecord({
+        playerId: 'df-vdv',
+        name: '미키 판 더 펜',
+        position: 'DF',
+        primaryPosition: 'CB',
+        apps: 110,
+        cleanSheets: 57,
+        avgRating: 7.56,
+      }),
+      makeRecord({
+        playerId: 'df-cb2',
+        name: '실전 주전 센터백',
+        position: 'DF',
+        primaryPosition: 'CB',
+        apps: 92,
+        cleanSheets: 44,
+        avgRating: 7.42,
+      }),
+      makeRecord({
+        playerId: 'df-hakimi',
+        name: '하키미',
+        position: 'DF',
+        primaryPosition: 'RB',
+        apps: 162,
+        cleanSheets: 91,
+        avgRating: 7.79,
+      }),
+      makeRecord({
+        playerId: 'mf-rijkaard',
+        name: '프랑크 레이카르트 (80s)',
+        classicEra: '80s',
+        position: 'MF',
+        primaryPosition: 'CDM',
+        mainPositions: ['CDM', 'CM'],
+        secondaryPositions: ['CB'],
+        apps: 164,
+        goals: 33,
+        assists: 30,
+        avgRating: 7.59,
+      }),
+      makeRecord({
+        playerId: 'mf-bruno',
+        name: '페르난데스',
+        position: 'MF',
+        primaryPosition: 'CAM',
+        mainPositions: ['CAM', 'CM', 'CDM'],
+        apps: 164,
+        goals: 38,
+        assists: 47,
+        avgRating: 7.67,
+      }),
+      makeRecord({
+        playerId: 'mf-gross',
+        name: '파스칼 그로스',
+        position: 'MF',
+        primaryPosition: 'CM',
+        apps: 144,
+        goals: 42,
+        assists: 31,
+        avgRating: 7.7,
+      }),
+      makeRecord({
+        playerId: 'mf-moreira',
+        name: '모레이라',
+        position: 'MF',
+        primaryPosition: 'CM',
+        apps: 53,
+        goals: 16,
+        assists: 8,
+        avgRating: 7.36,
+      }),
+      makeRecord({
+        playerId: 'fw-bianchi',
+        name: '시모네 비안키',
+        position: 'FW',
+        primaryPosition: 'ST',
+        apps: 164,
+        goals: 103,
+        assists: 43,
+        avgRating: 7.98,
+      }),
+      makeRecord({
+        playerId: 'fw-dembele',
+        name: '우스만 뎀벨레',
+        position: 'FW',
+        primaryPosition: 'ST',
+        mainPositions: ['ST', 'RW'],
+        apps: 111,
+        goals: 68,
+        assists: 39,
+        avgRating: 8.06,
+      }),
+      // 0-appearance natural CAM who MUST NEVER enter Best XI or Franchise Stars
+      makeRecord({
+        playerId: 'mf-zero-cam',
+        name: '알쿠에',
+        position: 'MF',
+        primaryPosition: 'CAM',
+        mainPositions: ['CAM'],
+        apps: 0,
+        starts: 0,
+        goals: 0,
+        assists: 0,
+        avgRating: 0,
+        seasonsPresent: [1, 2, 3],
+        leftBeforeEnd: false,
+      }),
+    ];
+
+    const ledger = Object.fromEntries(records.map((r) => [r.playerId, r]));
+    const report = evaluateDynastyHallOfFame(ledger, {
+      preferredFormation: '4-4-2-diamond',
+    });
+
+    const xiIds = report.bestXI.slots.map((s) => s.record.playerId);
+    expect(report.bestXI.slots).toHaveLength(11);
+    expect(xiIds).not.toContain('mf-zero-cam');
+    expect(xiIds).toContain('df-cb2');
+    expect(xiIds).toContain('mf-rijkaard');
+    for (const slot of report.bestXI.slots) {
+      expect(slot.record.apps).toBeGreaterThan(0);
+    }
+
+    // 0-app player must also never appear in Franchise Stars
+    expect(report.franchiseStars.map((f) => f.record.playerId)).not.toContain('mf-zero-cam');
+
+    // Era Classic names must display real player surname/name, NEVER '(90s)' or '(80s)'
+    const maldiniFmt = formatPitchCardName('파올로 말디니 (90s)', '90s');
+    expect(maldiniFmt.displayName).toBe('파올로 말디니');
+    expect(maldiniFmt.eraTag).toBe('90s');
+
+    const rijkaardFmt = formatPitchCardName('프랑크 레이카르트 (80s)', '80s');
+    expect(rijkaardFmt.displayName).toBe('레이카르트');
+    expect(rijkaardFmt.eraTag).toBe('80s');
+
+    const vdvFmt = formatPitchCardName('미키 판 더 펜');
+    expect(vdvFmt.displayName).toBe('더 펜');
+    expect(vdvFmt.eraTag).toBeNull();
   });
 });

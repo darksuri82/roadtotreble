@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.0 ~ v12.11.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.1 ~ v12.11.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12110' | 'v12103' | 'v12102' | 'v12101' | 'v12100';
+type WhatsNewTabId = 'v12111' | 'v12110' | 'v12103' | 'v12102' | 'v12101';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12111', label: '왕조 베스트 XI 최적 매칭 · 클래식 이름 수정', badge: '12.11.1' },
   { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
   { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
   { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
   { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
-  { id: 'v12100', label: '타이틀 1v1 미니 축구장 · 100골 이스터에그', badge: '12.10.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12110');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12111');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12111' && (
+            <UpdateSheet
+              version="v12.11.1"
+              isLatest
+              headline="왕조 베스트 XI 0경기 선수 혼입 차단(헝가리안 전역 최적 매칭) · 클래식 피치 이름 잘림 수정"
+              sections={[
+                {
+                  title: '0경기 선수 원천 차단 & 헝가리안 전역 최적 매칭',
+                  body: (
+                    <>
+                      <p>
+                        • 공식전 1경기 이상 출전 선수가 11명 이상일 때 <strong className="text-emerald-300">0경기(★0.00)</strong> 선수가 베스트 XI나 프랜차이즈 스타에 섞이는 현상을 원천 차단했습니다.
+                      </p>
+                      <p>
+                        • 멀티 포지션 선수가 타 라인 슬롯을 먼저 잠식하던 그리디 배정을 <strong className="text-amber-300">헝가리안 1:1 전역 최적 매칭</strong> + 전 포메이션 탐색으로 교체했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '클래식 선수 피치 이름 `(80s)/(90s)` 잘림 & 스탯 가독성 수정',
+                  body: (
+                    <>
+                      <p>
+                        • 피치 카드에서 시대별 클래식 선수가 <strong className="text-slate-100">(80s) · (90s)</strong>로만 표시되던 이름 축약 버그를 수정해 실제 선수명과 시대 마이크로 태그를 함께 표시합니다.
+                      </p>
+                      <p>
+                        • 카드 폭과 스탯 표기를 정제해 3자리 누적 득점·도움도 말줄임 없이 깔끔하게 보여줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12110' && (
             <UpdateSheet
               version="v12.11.0"
-              isLatest
               headline="3시즌 왕조 최종 결산 대개편 — '왕조 명예의 전당' (누적 장부 · 퍼포먼스 TOP 3 · 4대 기록상 · 프랜차이즈 · 금테 베스트 XI)"
               sections={[
                 {
@@ -356,61 +391,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 저해상도 캔버스 업스케일링으로 흐리던 감독 이름·<strong className="text-rose-300">라이벌</strong>·LED 티커·<strong className="text-amber-300">GOAL!</strong> 득점 배너를 고해상도 네이티브 레이어로 분리해 또렷하게 개선했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12100' && (
-            <UpdateSheet
-              version="v12.10.0"
-              headline="메인 배너 2페이지 확장: 야간 도트 스타디움 1v1 미니 축구장 & 누적 100골 이스터에그 도전과제"
-              sections={[
-                {
-                  title: '메인 상단 도트 배너 2페이지 전환 & 모바일 터치 패드',
-                  body: (
-                    <>
-                      <p>
-                        • 메인 배너 우측 하단 <strong className="text-emerald-300">⚽ 미니게임 →</strong> 또는 좌/우 화살표(<strong className="text-slate-100">&lt; / &gt;</strong>)로 야간 도트 미니 축구장을 바로 열 수 있습니다.
-                      </p>
-                      <p>
-                        • 데스크톱(<strong className="text-slate-100">방향키/WASD + Space</strong>)과 모바일 8방향 드래그 터치 패드·<strong className="text-emerald-300">KICK</strong> 버튼을 모두 지원하며, 1페이지 복귀 시 리소스를 100% 정리합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '야간 도트 스타디움 연출 & 골망 출렁임',
-                  body: (
-                    <>
-                      <p>
-                        • 별빛 밤하늘·야간 조명탑 라이트 빔·구단명 픽셀 <strong className="text-sky-300">LED 광고판</strong>·상단 전광판을 1페이지 배너와 같은 도트 세계관으로 완성했습니다.
-                      </p>
-                      <p>
-                        • 득점 시 관중석 도트 관중의 일제 점프·카메라 플래시·<strong className="text-amber-300">골망 출렁임(Mesh Ripple)</strong>과 폭죽 연출이 터집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '커스텀 감독 실시간 연동 · 찰진 이동 & 킥 물리',
-                  body: (
-                    <>
-                      <p>
-                        • 현재 설정한 <strong className="text-emerald-300">커스텀 감독 외형</strong>이 피치 위 캐릭터에 즉시 반영되며, 부드러운 관성 이동·드리블·킥 스윙 아크·25ms 히트스톱·2.5D 높이 바운스를 제공합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '누적 100골 이스터에그 도전과제 「터치라인의 전설」',
-                  body: (
-                    <>
-                      <p>
-                        • 라이벌 골대에 넣은 골이 영구 누적되며(<strong className="text-slate-100">[점수 리셋]</strong> 시에도 유지), 누적 <strong className="text-amber-300">100골</strong> 달성 시 히든 이스터에그 도전과제가 해금됩니다(본게임 밸런스·세이브 100% 무변경).
                       </p>
                     </>
                   ),
