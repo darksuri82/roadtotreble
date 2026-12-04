@@ -41,9 +41,11 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
+  fetchAllTimeHofRankings,
   fetchWeeklyDailyRankings,
   formatKstDateTabLabel,
   formatKstDisplayDate,
+  GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
   GLOBAL_PAST_DAY_ARCHIVE_LIMIT,
   GLOBAL_WEEKLY_TOP_LIMIT,
@@ -149,10 +151,14 @@ function LegacyHubModalContent({
     'all',
   );
 
-  // Weekly KST Daily Rankings state (Today TOP 10 / Past Days TOP 3 / Weekly Monday 00:00 KST Reset)
+  // Weekly KST Daily + Permanent All-Time TOP 30 Rankings state
   const [weeklyBoard, setWeeklyBoard] = useState<WeeklyDailyRankingsBoard>(() =>
     groupWeeklyDailyRankings([]),
   );
+  const [allTimeEntries, setAllTimeEntries] = useState<GlobalHofRankingEntry[]>(
+    [],
+  );
+  const [allTimeCutoff, setAllTimeCutoff] = useState<number | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(
     () => groupWeeklyDailyRankings([]).todayKey,
   );
@@ -173,16 +179,26 @@ function LegacyHubModalContent({
     }
     setGlobalLoading(true);
     setGlobalError(null);
-    const res = await fetchWeeklyDailyRankings();
+    const [res, allTimeRes] = await Promise.all([
+      fetchWeeklyDailyRankings(),
+      fetchAllTimeHofRankings(),
+    ]);
     if (res.ok && res.weekly) {
       setWeeklyBoard(res.weekly);
       setSelectedDateKey((prev) =>
-        prev === 'weekly' || res.weekly!.byDate[prev]
+        prev === 'all_time' || prev === 'weekly' || res.weekly!.byDate[prev]
           ? prev
           : res.weekly!.todayKey,
       );
-    } else {
-      setGlobalError(res.error ?? '랭킹을 불러오지 못했습니다.');
+    }
+    if (allTimeRes.ok) {
+      setAllTimeEntries(allTimeRes.entries);
+      setAllTimeCutoff(allTimeRes.cutoffScore);
+    }
+    if (!res.ok && !allTimeRes.ok) {
+      setGlobalError(
+        res.error ?? allTimeRes.error ?? '랭킹을 불러오지 못했습니다.',
+      );
     }
     setGlobalLoading(false);
   }, []);
@@ -190,18 +206,29 @@ function LegacyHubModalContent({
   useEffect(() => {
     let active = true;
     if (!isSupabaseConfigured) return;
-    void fetchWeeklyDailyRankings().then((res) => {
+    void Promise.all([
+      fetchWeeklyDailyRankings(),
+      fetchAllTimeHofRankings(),
+    ]).then(([res, allTimeRes]) => {
       if (!active) return;
       if (res.ok && res.weekly) {
         setWeeklyBoard(res.weekly);
         setSelectedDateKey((prev) =>
-          prev === 'weekly' || res.weekly!.byDate[prev]
+          prev === 'all_time' || prev === 'weekly' || res.weekly!.byDate[prev]
             ? prev
             : res.weekly!.todayKey,
         );
+      }
+      if (allTimeRes.ok) {
+        setAllTimeEntries(allTimeRes.entries);
+        setAllTimeCutoff(allTimeRes.cutoffScore);
+      }
+      if (res.ok || allTimeRes.ok) {
         setGlobalError(null);
       } else {
-        setGlobalError(res.error ?? '랭킹을 불러오지 못했습니다.');
+        setGlobalError(
+          res.error ?? allTimeRes.error ?? '랭킹을 불러오지 못했습니다.',
+        );
       }
       setGlobalLoading(false);
     });
@@ -210,21 +237,29 @@ function LegacyHubModalContent({
     };
   }, [globalRankingsVersion]);
 
+  const isAllTimeView = selectedDateKey === 'all_time';
   const isWeeklyView = selectedDateKey === 'weekly';
-  const activeDailyBucket = isWeeklyView
-    ? null
-    : (weeklyBoard.byDate[selectedDateKey] ??
-      weeklyBoard.byDate[weeklyBoard.todayKey] ??
-      weeklyBoard.buckets[0]);
-  const globalEntries = isWeeklyView
-    ? weeklyBoard.weeklyEntries
-    : (activeDailyBucket?.entries ?? []);
-  const globalCutoff = isWeeklyView
-    ? weeklyBoard.weeklyCutoffScore
-    : (activeDailyBucket?.cutoffScore ?? null);
-  const activeDailyLimit = isWeeklyView
-    ? GLOBAL_WEEKLY_TOP_LIMIT
-    : (activeDailyBucket?.limit ?? GLOBAL_DAILY_TOP_LIMIT);
+  const activeDailyBucket =
+    isAllTimeView || isWeeklyView
+      ? null
+      : (weeklyBoard.byDate[selectedDateKey] ??
+        weeklyBoard.byDate[weeklyBoard.todayKey] ??
+        weeklyBoard.buckets[0]);
+  const globalEntries = isAllTimeView
+    ? allTimeEntries
+    : isWeeklyView
+      ? weeklyBoard.weeklyEntries
+      : (activeDailyBucket?.entries ?? []);
+  const globalCutoff = isAllTimeView
+    ? allTimeCutoff
+    : isWeeklyView
+      ? weeklyBoard.weeklyCutoffScore
+      : (activeDailyBucket?.cutoffScore ?? null);
+  const activeDailyLimit = isAllTimeView
+    ? GLOBAL_ALL_TIME_TOP_LIMIT
+    : isWeeklyView
+      ? GLOBAL_WEEKLY_TOP_LIMIT
+      : (activeDailyBucket?.limit ?? GLOBAL_DAILY_TOP_LIMIT);
 
   const localRunIds = useMemo(
     () => new Set(legacyState.hallOfFame.map((e) => e.runId ?? e.id)),
@@ -273,14 +308,27 @@ function LegacyHubModalContent({
         }));
         return;
       }
+      const allTimeSuffix =
+        res.allTimeEntered && res.allTimeRank
+          ? ` · 역대 #${res.allTimeRank}위`
+          : '';
       if (res.entered && res.rank !== null) {
         setManualSubmitMsgByRunId((prev) => ({
           ...prev,
           [runId]: {
             ok: true,
             text: res.alreadyExists
-              ? `이미 오늘 #${res.rank}위 등록됨`
-              : `오늘의 랭킹 #${res.rank}위 등재 완료!`,
+              ? `이미 오늘 #${res.rank}위 등록됨${allTimeSuffix}`
+              : `오늘의 랭킹 #${res.rank}위${allTimeSuffix} 등재 완료!`,
+          },
+        }));
+        void loadGlobalRankings();
+      } else if (res.allTimeEntered && res.allTimeRank) {
+        setManualSubmitMsgByRunId((prev) => ({
+          ...prev,
+          [runId]: {
+            ok: true,
+            text: `역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} #${res.allTimeRank}위 등재 완료!`,
           },
         }));
         void loadGlobalRankings();
@@ -487,13 +535,13 @@ function LegacyHubModalContent({
                     Road To Treble 명예의 전당
                   </h2>
                   <InfoHelpButton
-                    title="명예의 전당 · 단일 vs 주간 왕조 랭킹 기준"
+                    title="명예의 전당 · 단일 vs 왕조 랭킹 기준"
                     align="left"
                     guideTab="legacy"
                     items={[
                       `단일 시즌 명전(시즌 1 전용): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ · UCL 우승 · 트레블 시 자동 등재 (미만도 수동 등록 가능)`,
-                      `단일 글로벌 랭킹(KST): 당일 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT} (오직 시즌 1 단판 기록만 등록)`,
-                      '👑 글로벌 주간 왕조 랭킹(TOP 30): 3시즌 왕조 완주 기록 전용 · 매주 월요일 00:00(KST) 초기화 · 단일 시즌 랭킹과 완전 격리',
+                      `단일 글로벌 랭킹(시즌 1 전용): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}(영구 누적) · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 당일 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
+                      '👑 글로벌 왕조 랭킹(3시즌 완주 전용): 주간 왕조 TOP 30(월 00:00 KST 초기화) · 역대 왕조 TOP 30(영구 누적) · 단일 시즌 랭킹과 완전 격리',
                       '공정성 기준: 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 정상 커리어만 글로벌 랭킹 제출 가능 (스토리 모드·부분 풀은 개인 보관 전용)',
                     ]}
                   />
@@ -553,7 +601,7 @@ function LegacyHubModalContent({
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🌍 일일·주간 랭킹
+                🌍 글로벌 랭킹
               </button>
               <button
                 id="legacy-tab-dynasty-ranking"
@@ -1981,35 +2029,62 @@ function LegacyHubModalContent({
 
           {tab === 'global_top15' && !selectedGlobal && (
             <div className="space-y-4">
-              {/* Weekly + Daily KST Ranking Policy Bar */}
+              {/* All-Time + Weekly + Daily KST Ranking Policy Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-400 break-keep">
                 <span>
-                  <strong className="text-sky-300">KST 일일·주간 랭킹</strong> · 당일{' '}
+                  <strong className="text-amber-300">
+                    역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT}
+                  </strong>{' '}
+                  영구 누적 ·{' '}
+                  <strong className="text-sky-300">주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}</strong>{' '}
+                  · 당일{' '}
                   <strong className="text-slate-200">
                     TOP {GLOBAL_DAILY_TOP_LIMIT}
                   </strong>{' '}
-                  · 주간(월~일){' '}
-                  <strong className="text-amber-300">
-                    TOP {GLOBAL_WEEKLY_TOP_LIMIT}
-                  </strong>{' '}
-                  유지 · 지난 날짜{' '}
+                  · 지난 날짜{' '}
                   <strong className="text-slate-300">
                     TOP {GLOBAL_PAST_DAY_ARCHIVE_LIMIT}
                   </strong>{' '}
-                  아카이브 · 매주 월요일 00:00 초기화
+                  (일일·주간 매주 월 00:00 초기화)
                 </span>
                 <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
-                  {weeklyBoard.weekStartKey.slice(5).replace('-', '.')} (월) ~{' '}
-                  {weeklyBoard.weekEndKey.slice(5).replace('-', '.')} (일)
+                  {isAllTimeView
+                    ? '영구 누적 · 리셋 없음'
+                    : `${weeklyBoard.weekStartKey.slice(5).replace('-', '.')} (월) ~ ${weeklyBoard.weekEndKey.slice(5).replace('-', '.')} (일)`}
                 </span>
               </div>
 
-              {/* Weekly TOP 10 + Daily Date Tabs (Weekly TOP 10 | Today -> Earlier Days of This Week) */}
+              {/* All-Time TOP 30 + Weekly TOP 10 + Daily Date Tabs */}
               <div
                 role="tablist"
-                aria-label="주간 및 이번 주 일일 랭킹 선택"
+                aria-label="역대, 주간 및 이번 주 일일 랭킹 선택"
                 className="flex items-center gap-4 overflow-x-auto border-b border-line"
               >
+                <button
+                  id="legacy-ranking-tab-all-time"
+                  type="button"
+                  role="tab"
+                  aria-selected={isAllTimeView}
+                  onClick={() => setSelectedDateKey('all_time')}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    isAllTimeView
+                      ? 'border-amber-400 text-amber-200'
+                      : 'border-transparent text-amber-300/75 hover:text-amber-200'
+                  }`}
+                >
+                  <Award className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
+                      isAllTimeView
+                        ? 'bg-amber-400/25 text-amber-100'
+                        : 'bg-raised text-amber-300/75'
+                    }`}
+                  >
+                    {allTimeEntries.length}/{GLOBAL_ALL_TIME_TOP_LIMIT}
+                  </span>
+                </button>
+
                 <button
                   id="legacy-ranking-tab-weekly"
                   type="button"
@@ -2018,17 +2093,17 @@ function LegacyHubModalContent({
                   onClick={() => setSelectedDateKey('weekly')}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     isWeeklyView
-                      ? 'border-amber-400 text-amber-200'
-                      : 'border-transparent text-amber-300/75 hover:text-amber-200'
+                      ? 'border-sky-400 text-sky-200'
+                      : 'border-transparent text-sky-300/75 hover:text-sky-200'
                   }`}
                 >
-                  <Trophy className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <Trophy className="h-3.5 w-3.5 text-sky-400 shrink-0" />
                   <span>주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}</span>
                   <span
                     className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
                       isWeeklyView
-                        ? 'bg-amber-400/25 text-amber-100'
-                        : 'bg-raised text-amber-300/75'
+                        ? 'bg-sky-400/25 text-sky-100'
+                        : 'bg-raised text-sky-300/75'
                     }`}
                   >
                     {weeklyBoard.weeklyEntries.length}/{GLOBAL_WEEKLY_TOP_LIMIT}
@@ -2042,6 +2117,7 @@ function LegacyHubModalContent({
 
                 {weeklyBoard.buckets.map((bucket) => {
                   const isActive =
+                    !isAllTimeView &&
                     !isWeeklyView &&
                     (activeDailyBucket?.dateKey ?? weeklyBoard.todayKey) ===
                       bucket.dateKey;
@@ -2081,30 +2157,38 @@ function LegacyHubModalContent({
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span
                     className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
-                      isWeeklyView
-                        ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                        : activeDailyBucket?.isToday ? 'border-sky-400/35 bg-sky-500/15 text-sky-300' : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
+                      isAllTimeView
+                        ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
+                        : isWeeklyView
+                          ? 'border-sky-400/40 bg-sky-500/12 text-sky-200'
+                          : activeDailyBucket?.isToday
+                            ? 'border-sky-400/35 bg-sky-500/15 text-sky-300'
+                            : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
                     }`}
                   >
-                    {isWeeklyView ? (
-                      <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                    {isAllTimeView ? (
+                      <Award className="h-3.5 w-3.5 text-amber-300" />
+                    ) : isWeeklyView ? (
+                      <Trophy className="h-3.5 w-3.5 text-sky-300" />
                     ) : (
                       <Globe className="h-3.5 w-3.5" />
                     )}
-                    {isWeeklyView
-                      ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} (월~일)`
-                      : activeDailyBucket?.isToday
-                        ? `오늘의 일일 랭킹 TOP ${activeDailyLimit}`
-                        : `${activeDailyBucket?.label ?? selectedDateKey} TOP ${activeDailyLimit} 아카이브`}
+                    {isAllTimeView
+                      ? `역대 단일 시즌 랭킹 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} (영구)`
+                      : isWeeklyView
+                        ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} (월~일)`
+                        : activeDailyBucket?.isToday
+                          ? `오늘의 일일 랭킹 TOP ${activeDailyLimit}`
+                          : `${activeDailyBucket?.label ?? selectedDateKey} TOP ${activeDailyLimit} 아카이브`}
                   </span>
                   <span className="font-mono text-[11px] text-slate-300 tabular-nums">
                     {globalEntries.length} / {activeDailyLimit}
                   </span>
-                  {(isWeeklyView || activeDailyBucket?.isToday) &&
+                  {(isAllTimeView || isWeeklyView || activeDailyBucket?.isToday) &&
                     globalEntries.length >= activeDailyLimit &&
                     globalCutoff !== null && (
                       <span className="rounded bg-panel border border-line px-2 py-0.5 font-mono text-[11px] text-amber-300 tabular-nums">
-                        {isWeeklyView ? '주간 ' : ''}
+                        {isAllTimeView ? '역대 ' : isWeeklyView ? '주간 ' : ''}
                         {activeDailyLimit}위 컷 {globalCutoff.toLocaleString()}{' '}
                         PTS
                       </span>
@@ -2147,7 +2231,7 @@ function LegacyHubModalContent({
                 <div className="empty-state py-10">
                   <Globe className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
-                    일일·주간 랭킹 서버가 연결되어 있지 않습니다.
+                    글로벌 랭킹 서버가 연결되어 있지 않습니다.
                   </p>
                   <p className="text-xs text-slate-500">
                     로컬 명예의 전당과 싱글플레이는 정상적으로 이용할 수 있습니다.
@@ -2184,18 +2268,22 @@ function LegacyHubModalContent({
                 <div className="empty-state py-10">
                   <Trophy className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
-                    {isWeeklyView
-                      ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 아직 기록이 없습니다.`
-                      : activeDailyBucket?.isToday
-                        ? `오늘의 일일 랭킹 TOP ${activeDailyLimit}에 아직 기록이 없습니다.`
-                        : `${activeDailyBucket?.label ?? selectedDateKey}에 보존된 TOP ${activeDailyLimit} 기록이 없습니다.`}
+                    {isAllTimeView
+                      ? `역대 단일 시즌 랭킹 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}에 아직 기록이 없습니다.`
+                      : isWeeklyView
+                        ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 아직 기록이 없습니다.`
+                        : activeDailyBucket?.isToday
+                          ? `오늘의 일일 랭킹 TOP ${activeDailyLimit}에 아직 기록이 없습니다.`
+                          : `${activeDailyBucket?.label ?? selectedDateKey}에 보존된 TOP ${activeDailyLimit} 기록이 없습니다.`}
                   </p>
                   <p className="text-xs text-slate-500 break-keep">
-                    {isWeeklyView
-                      ? `월요일 00:00 ~ 일요일 23:59(KST) 동안 5대 리그 전체 풀 싱글플레이 시즌을 완료하면 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 도전할 수 있습니다.`
-                      : activeDailyBucket?.isToday
-                        ? '싱글플레이 시즌을 완주해 명예의 전당에 등록하면 오늘의 첫 번째 랭커가 될 수 있습니다.'
-                        : `매주 월요일 00:00(KST) 주간 초기화 이후 일별 상위 ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}팀(주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} 포함)이 이 날짜에 아카이브됩니다.`}
+                    {isAllTimeView
+                      ? `5대 리그 전체 풀 싱글플레이 시즌 1을 완료하면 주간 초기화와 무관하게 영구 보존되는 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}에 등재됩니다.`
+                      : isWeeklyView
+                        ? `월요일 00:00 ~ 일요일 23:59(KST) 동안 5대 리그 전체 풀 싱글플레이 시즌을 완료하면 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 도전할 수 있습니다.`
+                        : activeDailyBucket?.isToday
+                          ? '싱글플레이 시즌을 완주해 명예의 전당에 등록하면 오늘의 첫 번째 랭커가 될 수 있습니다.'
+                          : `매주 월요일 00:00(KST) 주간 초기화 이후 일별 상위 ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}팀(주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} 포함)이 이 날짜에 아카이브됩니다.`}
                   </p>
                 </div>
               ) : (
@@ -2299,6 +2387,11 @@ function LegacyHubModalContent({
                                 <span className="text-[11px] font-semibold text-slate-300 truncate">
                                   {entry.managerName}
                                 </span>
+                                {isAllTimeView && formatShortDate(entry.achievedAt) && (
+                                  <span className="rounded bg-amber-500/12 border border-amber-400/30 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-200 whitespace-nowrap tabular-nums">
+                                    {formatShortDate(entry.achievedAt)}
+                                  </span>
+                                )}
                                 {isWeeklyView && entry.rankingDate && (
                                   <span className="rounded bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
                                     {formatKstDateTabLabel(
@@ -2402,7 +2495,7 @@ function LegacyHubModalContent({
             </div>
           )}
 
-          {/* DAILY RANKING TEAM DETAIL VIEW */}
+          {/* GLOBAL RANKING TEAM DETAIL VIEW */}
           {tab === 'global_top15' && selectedGlobal && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2415,9 +2508,11 @@ function LegacyHubModalContent({
                   }}
                   className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
                 >
-                  {selectedGlobal.boardSource === 'weekly'
-                    ? `← 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}으로 돌아가기`
-                    : '← 일일 랭킹으로 돌아가기'}
+                  {selectedGlobal.boardSource === 'all_time'
+                    ? `← 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}으로 돌아가기`
+                    : selectedGlobal.boardSource === 'weekly'
+                      ? `← 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}으로 돌아가기`
+                      : '← 일일 랭킹으로 돌아가기'}
                 </button>
                 <button
                   type="button"

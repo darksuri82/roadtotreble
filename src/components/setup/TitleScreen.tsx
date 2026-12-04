@@ -11,6 +11,7 @@ import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
 import {
+  GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
@@ -284,10 +285,10 @@ export function TitleScreen() {
           >
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-white sm:text-[13px] truncate">
-                일일·주간 랭킹
+                글로벌 랭킹
               </div>
               <div className="mt-0.5 text-[10px] text-slate-500 truncate tabular-nums sm:text-[11px]">
-                일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
+                역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT} · 일일 {GLOBAL_DAILY_TOP_LIMIT}
               </div>
             </div>
             <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />

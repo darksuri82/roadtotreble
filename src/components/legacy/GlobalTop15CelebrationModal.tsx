@@ -159,7 +159,7 @@ export function GlobalTop15CelebrationModal({
             onClick={onViewRankings}
             className="btn-primary w-full sm:w-auto px-5 py-2.5 text-xs sm:text-sm touch-manipulation"
           >
-            <span>일일·주간 랭킹 보기</span>
+            <span>글로벌 랭킹 보기</span>
           </button>
         </div>
       </div>

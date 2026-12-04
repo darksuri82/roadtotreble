@@ -339,10 +339,16 @@ export function DreamMatchArena() {
       const globalBundle = buildGlobalClubForMatch(activeGlobalOpponent);
       const traitId: ManagerTraitId =
         activeGlobalOpponent.managerTraitId ?? 'big_game_hunter';
-      const rankingBoardLabel =
-        activeGlobalOpponent.boardSource === 'weekly'
-          ? '주간 TOP 10'
-          : '일일 랭킹';
+      const isDynastyOpp = activeGlobalOpponent.id.startsWith('dynasty-');
+      const rankingBoardLabel = isDynastyOpp
+        ? activeGlobalOpponent.boardSource === 'all_time'
+          ? '역대 왕조 TOP 30'
+          : '주간 왕조 TOP 30'
+        : activeGlobalOpponent.boardSource === 'all_time'
+          ? '역대 TOP 30'
+          : activeGlobalOpponent.boardSource === 'weekly'
+            ? '주간 TOP 10'
+            : '일일 랭킹';
       return {
         isGlobalRanking: true as const,
         rankingBoardLabel,

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.1 ~ v12.8.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.6.2 ~ v12.9.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1280' | 'v1270' | 'v1263' | 'v1262' | 'v1261';
+type WhatsNewTabId = 'v1290' | 'v1280' | 'v1270' | 'v1263' | 'v1262';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1290', label: '단일·왕조 역대 랭킹 TOP 30 신설', badge: '12.9.0' },
   { id: 'v1280', label: '이적시장 리얼리즘 · 협상/역제안 · 급매 · NFS', badge: '12.8.0' },
   { id: 'v1270', label: '성골 유대 백금선 · 유스 75~80 · ? 가이드', badge: '12.7.0' },
   { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
   { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
-  { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1280');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1290');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,65 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1290' && (
+            <UpdateSheet
+              version="v12.9.0"
+              isLatest
+              headline="단일 시즌 & 3시즌 왕조 역대 랭킹 TOP 30 신설 — 기존 일일·주간 랭킹 100% 유지 + 기존 기록 무손실 이관"
+              sections={[
+                {
+                  title: '단일 시즌 역대 TOP 30 신설 (영구 누적)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">글로벌 랭킹</strong> 탭에 주간 초기화와 무관하게 영구 보존되는 <strong className="text-slate-100">역대 TOP 30</strong> 탭을 추가했습니다.
+                      </p>
+                      <p>
+                        • 기존 <strong className="text-sky-300">주간 TOP 10 · 오늘 TOP 20 · 지난 날짜 TOP 3</strong>는 그대로 유지되며, 역대 랭킹 팀도 스쿼드 열람 및 1대1 드림 매치 도전이 가능합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '3시즌 왕조 역대 TOP 30 신설',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">👑 왕조 랭킹</strong>에 기존 <strong className="text-sky-300">주간 왕조 TOP 30</strong>과 나란히 <strong className="text-amber-200">역대 왕조 TOP 30</strong> 탭을 신설했습니다.
+                      </p>
+                      <p>
+                        • 3시즌 왕조 완주·수동 제출 시 주간 왕조 랭킹과 역대 왕조 랭킹에 동시 반영되며 두 순위를 함께 안내합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '기존 기록 무손실 이관 & 영구 격리 보존',
+                  body: (
+                    <>
+                      <p>
+                        • 전용 영구 테이블에 현재 등록된 단일·왕조 기록을 손실 없이 이관하며, 매주 월요일 00:00(KST) 주간 리셋 시에도 역대 기록은 절대 초기화되지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '드림 매치 배지 & 가이드북 동기화',
+                  body: (
+                    <>
+                      <p>
+                        • 역대 단일/왕조 랭킹 팀으로 1대1 드림 매치 도전 시 <strong className="text-amber-200">역대 TOP 30 · 역대 왕조 TOP 30</strong> 전용 배지를 표시하고 가이드·튜토리얼을 현행화했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1280' && (
             <UpdateSheet
               version="v12.8.0"
-              isLatest
               headline="이적시장 리얼리즘 & 밸런스 고도화 — 현실적 매각 수요 · 구단 협상/역제안 · 인기 매물 하이재킹 · 유동 NFS"
               sections={[
                 {
@@ -445,67 +500,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 겨울 `FA 풀`의 무조건 €0 우회를 폐지하고 단일 FA 엔진과 연동했으며, OVR 82+는 <strong className="text-rose-300">라커룸 불화(최대 1명 · €16~26M)</strong>와 <strong className="text-amber-300">최근 방출(시장가 35~45%)</strong>만 허용합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1261' && (
-            <UpdateSheet
-              version="v12.6.1"
-              headline="실시간 배당 엔진 완전 대칭 밸런싱 · 0R 현실 분산 · 챔스(UCL) 우승 배당 자국 리그 성적 기반 전면 개편"
-              sections={[
-                {
-                  title: '우리 구단 vs 타 구단 100% 대칭 평가',
-                  body: (
-                    <>
-                      <p>
-                        • 우리 구단에만 케미·감독 궁합·전술 보정이 합산되던 OVR 비대칭을 완전 제거해 모든 구단이 동일한 <strong className="text-emerald-300">베스트 11 기준 OVR</strong>로 공정 평가됩니다.
-                      </p>
-                      <p>
-                        • 동일한 스쿼드·성적이라면 우리 구단과 타 구단의 우승 확률과 배당률이 <strong className="text-slate-100">소수점까지 100% 동일</strong>하게 산출됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '현실적 0R 배당 분산 & 초반 과잉 반응 억제',
-                  body: (
-                    <>
-                      <p>
-                        • 개막 전(0R) 1순위 우승 후보가 <strong className="text-emerald-300">약 2.50배 ~ 4.20배(22%~36%)</strong>, 경쟁팀 4.50배~10.00배 수준으로 팽팽하게 형성됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-100">진행률 기반 블렌딩</strong>으로 1~10R 연승만으로 배당이 1.3배대로 급락하지 않고 후반부 실제 승점 격차가 결정적으로 반영됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'UCL 우승 배당 — 자국 5대 리그 성적 기반 개편',
-                  body: (
-                    <>
-                      <p>
-                        • 34R(18팀)과 38R(20팀)을 <strong className="text-sky-300">경기당 승점(PPG) · 경기당 득실(GD/G) · 순위 티어</strong>로 공정 정규화해 MD0를 <strong className="text-slate-100">자국 성적 60% + 전력 40%</strong>로 산출합니다.
-                      </p>
-                      <p>
-                        • MD1~MD8에서는 UCL 성적 비중이 <strong className="text-emerald-300">15% → 55%</strong>로 자연 상승하고, 토너먼트에서는 <strong className="text-sky-300">대진 상대 난이도</strong>까지 반영합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '배당 카드 자국 성적 근거 표시 & 하위 호환',
-                  body: (
-                    <>
-                      <p>
-                        • UCL 배당 카드에 <strong className="text-sky-300">EPL 1위 · PPG 2.39 · +53</strong> 형식의 자국 리그 성적 요약이 표시되어 우승 후보 선정 근거를 한눈에 확인할 수 있습니다.
-                      </p>
-                      <p>
-                        • 기존 세이브에 자국 성적 스냅샷이 없더라도 크래시 없이 안전 폴백으로 동작합니다.
                       </p>
                     </>
                   ),

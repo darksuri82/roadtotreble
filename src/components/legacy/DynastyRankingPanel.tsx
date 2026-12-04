@@ -1,4 +1,5 @@
 import {
+  Award,
   RefreshCw,
   Swords,
   Trash2,
@@ -9,7 +10,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   adaptDynastyRankingToDreamOpponent,
+  fetchAllTimeDynastyRankings,
   fetchGlobalDynastyRankings,
+  formatKstDisplayDate,
+  GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT,
   GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT,
   reconstructSquadFromDynastyRanking,
 } from '../../services/globalRankingService';
@@ -52,8 +56,14 @@ export function DynastyRankingPanel() {
     setLegacyModalOpen,
   } = useGame();
 
-  const [subTab, setSubTab] = useState<'global' | 'local'>('global');
-  const [entries, setEntries] = useState<GlobalDynastyRankingEntry[]>([]);
+  const [subTab, setSubTab] = useState<'weekly' | 'all_time' | 'local'>('weekly');
+  const [weeklyEntries, setWeeklyEntries] = useState<GlobalDynastyRankingEntry[]>(
+    [],
+  );
+  const [allTimeEntries, setAllTimeEntries] = useState<
+    GlobalDynastyRankingEntry[]
+  >([]);
+  const [allTimeCutoff, setAllTimeCutoff] = useState<number | null>(null);
   const [weekStartKey, setWeekStartKey] = useState<string>('');
   const [weekEndKey, setWeekEndKey] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
@@ -76,13 +86,25 @@ export function DynastyRankingPanel() {
     }
     setLoading(true);
     setError(null);
-    const res = await fetchGlobalDynastyRankings();
-    setWeekStartKey(res.weekStartKey);
-    setWeekEndKey(res.weekEndKey);
-    if (res.ok) {
-      setEntries(res.entries);
-    } else {
-      setError(res.error ?? '왕조 랭킹을 불러오지 못했습니다.');
+    const [weeklyRes, allTimeRes] = await Promise.all([
+      fetchGlobalDynastyRankings(),
+      fetchAllTimeDynastyRankings(),
+    ]);
+    setWeekStartKey(weeklyRes.weekStartKey);
+    setWeekEndKey(weeklyRes.weekEndKey);
+    if (weeklyRes.ok) {
+      setWeeklyEntries(weeklyRes.entries);
+    }
+    if (allTimeRes.ok) {
+      setAllTimeEntries(allTimeRes.entries);
+      setAllTimeCutoff(allTimeRes.cutoffScore);
+    }
+    if (!weeklyRes.ok && !allTimeRes.ok) {
+      setError(
+        weeklyRes.error ??
+          allTimeRes.error ??
+          '왕조 랭킹을 불러오지 못했습니다.',
+      );
     }
     setLoading(false);
   }, []);
@@ -90,15 +112,28 @@ export function DynastyRankingPanel() {
   useEffect(() => {
     let active = true;
     if (!isSupabaseConfigured) return;
-    void fetchGlobalDynastyRankings().then((res) => {
+    void Promise.all([
+      fetchGlobalDynastyRankings(),
+      fetchAllTimeDynastyRankings(),
+    ]).then(([weeklyRes, allTimeRes]) => {
       if (!active) return;
-      setWeekStartKey(res.weekStartKey);
-      setWeekEndKey(res.weekEndKey);
-      if (res.ok) {
-        setEntries(res.entries);
+      setWeekStartKey(weeklyRes.weekStartKey);
+      setWeekEndKey(weeklyRes.weekEndKey);
+      if (weeklyRes.ok) {
+        setWeeklyEntries(weeklyRes.entries);
+      }
+      if (allTimeRes.ok) {
+        setAllTimeEntries(allTimeRes.entries);
+        setAllTimeCutoff(allTimeRes.cutoffScore);
+      }
+      if (weeklyRes.ok || allTimeRes.ok) {
         setError(null);
       } else {
-        setError(res.error ?? '왕조 랭킹을 불러오지 못했습니다.');
+        setError(
+          weeklyRes.error ??
+            allTimeRes.error ??
+            '왕조 랭킹을 불러오지 못했습니다.',
+        );
       }
       setLoading(false);
     });
@@ -108,6 +143,8 @@ export function DynastyRankingPanel() {
   }, [globalRankingsVersion]);
 
   const localArchive = legacyState.dynastyArchive ?? [];
+  const isAllTimeTab = subTab === 'all_time';
+  const activeGlobalEntries = isAllTimeTab ? allTimeEntries : weeklyEntries;
 
   // Detail View: Global Dynasty Entry
   if (selectedGlobal) {
@@ -152,7 +189,9 @@ export function DynastyRankingPanel() {
             onClick={() => setSelectedGlobal(null)}
             className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
           >
-            ← 주간 왕조 랭킹 목록
+            {selectedGlobal.boardSource === 'all_time'
+              ? '← 역대 왕조 랭킹 목록'
+              : '← 주간 왕조 랭킹 목록'}
           </button>
           <button
             type="button"
@@ -233,16 +272,27 @@ export function DynastyRankingPanel() {
                     ...selectedLocal,
                     managerAvatar: safeLocalAvatar,
                   });
+                  if (!res.ok) {
+                    setSubmitMsg(res.error ?? '왕조 랭킹 등록에 실패했습니다.');
+                    return;
+                  }
+                  const parts: string[] = [];
+                  if (res.entered && res.rank) {
+                    parts.push(`주간 #${res.rank}`);
+                  }
+                  if (res.allTimeEntered && res.allTimeRank) {
+                    parts.push(`역대 #${res.allTimeRank}`);
+                  }
                   setSubmitMsg(
-                    res.ok && res.entered && res.rank
-                      ? `✅ 주간 왕조 랭킹 #${res.rank} 등록 완료!`
-                      : res.error ?? '이번 주 30위 컷에 도달하지 못했습니다.',
+                    parts.length > 0
+                      ? `✅ 왕조 랭킹 ${parts.join(' · ')} 등록 완료!`
+                      : '이번 주·역대 TOP 30 커트라인에 도달하지 못했습니다.',
                   );
                 }}
                 className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
               >
                 <Upload className="w-3.5 h-3.5" />
-                주간 랭킹 제출
+                글로벌 랭킹 제출
               </button>
             )}
             <button
@@ -337,19 +387,52 @@ export function DynastyRankingPanel() {
 
   return (
     <div className="space-y-3.5">
-      {/* Sub-tabs: Global Weekly TOP 30 vs Local Dynasty Archive */}
+      {/* Sub-tabs: Global Weekly TOP 30 vs Global All-Time TOP 30 vs Local Dynasty Archive */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 basis-60 items-center gap-4 overflow-x-auto border-b border-line">
           <button
+            id="dynasty-ranking-tab-weekly"
             type="button"
-            onClick={() => setSubTab('global')}
-            className={`inline-flex min-h-[36px] shrink-0 items-center border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-              subTab === 'global'
-                ? 'border-amber-400 text-amber-200'
+            onClick={() => setSubTab('weekly')}
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              subTab === 'weekly'
+                ? 'border-sky-400 text-sky-200'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            글로벌 주간 왕조 TOP {GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}
+            <Trophy className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            <span>주간 왕조 TOP {GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}</span>
+            <span
+              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
+                subTab === 'weekly'
+                  ? 'bg-sky-400/20 text-sky-100'
+                  : 'bg-raised text-slate-500'
+              }`}
+            >
+              {weeklyEntries.length}/{GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}
+            </span>
+          </button>
+          <button
+            id="dynasty-ranking-tab-all-time"
+            type="button"
+            onClick={() => setSubTab('all_time')}
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              subTab === 'all_time'
+                ? 'border-amber-400 text-amber-200'
+                : 'border-transparent text-amber-300/75 hover:text-amber-200'
+            }`}
+          >
+            <Award className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <span>역대 왕조 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}</span>
+            <span
+              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
+                subTab === 'all_time'
+                  ? 'bg-amber-400/25 text-amber-100'
+                  : 'bg-raised text-amber-300/75'
+              }`}
+            >
+              {allTimeEntries.length}/{GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}
+            </span>
           </button>
           <button
             type="button"
@@ -364,18 +447,26 @@ export function DynastyRankingPanel() {
           </button>
         </div>
 
-        {subTab === 'global' && (
+        {subTab !== 'local' && (
           <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-400">
             <span className="min-w-0 break-keep tabular-nums">
-              KST 주간 리셋 ({weekStartKey || '월'} ~ {weekEndKey || '일'}) · 단판 랭킹 완전 분리
+              {isAllTimeTab
+                ? `영구 누적 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT} (리셋 없음)${
+                    allTimeEntries.length >= GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT &&
+                    allTimeCutoff !== null
+                      ? ` · 30위 컷 ${allTimeCutoff.toLocaleString()} PTS`
+                      : ''
+                  }`
+                : `KST 주간 리셋 (${weekStartKey || '월'} ~ ${weekEndKey || '일'}) · 단판 랭킹 완전 분리`}
             </span>
             <InfoHelpButton
-              title="글로벌 주간 왕조 랭킹 (TOP 30)"
+              title="글로벌 주간 · 역대 왕조 랭킹 (TOP 30)"
               align="right"
               guideTab="legacy"
               items={[
                 '3시즌 왕조를 완주한 커리어 전용 랭킹이며, 기존 단일 시즌(시즌 1) 랭킹과 완전히 분리됩니다.',
-                `매주 월요일 00:00(KST) 주간 리셋 · 상위 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}까지 실시간 등록됩니다.`,
+                `주간 왕조 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}: 매주 월요일 00:00(KST) 초기화 · 이번 주 최고 왕조 경쟁`,
+                `역대 왕조 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}: 주간 리셋 없이 영구 보존되는 역대 최고 왕조 명예 기록`,
                 '시즌 1부터 5대 리그 드래프트 풀을 모두 선택한 커리어만 등록 가능하며, 랭킹 팀을 클릭해 왕조 스토리·트로피 보관함·시즌 1~3 피치 및 1대1 드림 매치에 도전할 수 있습니다.',
               ]}
             />
@@ -391,10 +482,14 @@ export function DynastyRankingPanel() {
         )}
       </div>
 
-      {subTab === 'global' ? (
+      {subTab !== 'local' ? (
         loading ? (
           <div className="empty-state">
-            <span>글로벌 주간 왕조 랭킹을 불러오는 중...</span>
+            <span>
+              {isAllTimeTab
+                ? '글로벌 역대 왕조 랭킹을 불러오는 중...'
+                : '글로벌 주간 왕조 랭킹을 불러오는 중...'}
+            </span>
             <span className="skeleton-line w-40 max-w-full" />
             <span className="skeleton-line w-28 max-w-full" />
           </div>
@@ -405,78 +500,88 @@ export function DynastyRankingPanel() {
               3시즌 왕조를 완주하면 내 왕조 아카이브에 자동 보관됩니다.
             </div>
           </div>
-        ) : entries.length === 0 ? (
+        ) : activeGlobalEntries.length === 0 ? (
           <div className="empty-state">
-            이번 주 아직 등록된 3시즌 왕조 기록이 없습니다. 첫 번째 왕조의 주인공이 되어 보세요!
+            {isAllTimeTab
+              ? '아직 등록된 역대 3시즌 왕조 기록이 없습니다. 첫 번째 역대 왕조의 주인공이 되어 보세요!'
+              : '이번 주 아직 등록된 3시즌 왕조 기록이 없습니다. 첫 번째 왕조의 주인공이 되어 보세요!'}
           </div>
         ) : (
           <div className="space-y-2">
-            {entries.map((entry) => (
-              <div
-                key={entry.id}
-                onClick={() => setSelectedGlobal(entry)}
-                className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas hover:border-amber-400/45 hover:bg-raised px-3 py-2.5 cursor-pointer transition-colors duration-150"
-              >
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-md border border-amber-400/40 bg-amber-500/10 font-display text-xs font-black text-amber-200 shrink-0 tabular-nums">
-                    {entry.rank}
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-raised">
-                      <PixelManagerAvatar
-                        avatar={resolveDisplayAvatar(
-                          entry.managerAvatar,
-                          DEFAULT_MANAGER_AVATAR,
-                        )}
-                        clubPrimaryColor={entry.clubProfile.primaryColor}
-                        clubSecondaryColor={entry.clubProfile.secondaryColor}
+            {activeGlobalEntries.map((entry) => {
+              const achievedDate = formatKstDisplayDate(entry.achievedAt);
+              return (
+                <div
+                  key={entry.id}
+                  onClick={() => setSelectedGlobal(entry)}
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas hover:border-amber-400/45 hover:bg-raised px-3 py-2.5 cursor-pointer transition-colors duration-150"
+                >
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md border border-amber-400/40 bg-amber-500/10 font-display text-xs font-black text-amber-200 shrink-0 tabular-nums">
+                      {entry.rank}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-md bg-raised">
+                        <PixelManagerAvatar
+                          avatar={resolveDisplayAvatar(
+                            entry.managerAvatar,
+                            DEFAULT_MANAGER_AVATAR,
+                          )}
+                          clubPrimaryColor={entry.clubProfile.primaryColor}
+                          clubSecondaryColor={entry.clubProfile.secondaryColor}
+                          size={26}
+                        />
+                      </div>
+                      <JerseySvg
+                        primaryColor={entry.clubProfile.primaryColor}
+                        secondaryColor={entry.clubProfile.secondaryColor}
+                        pattern={entry.clubProfile.pattern}
+                        label={entry.clubProfile.shortName}
                         size={26}
                       />
                     </div>
-                    <JerseySvg
-                      primaryColor={entry.clubProfile.primaryColor}
-                      secondaryColor={entry.clubProfile.secondaryColor}
-                      pattern={entry.clubProfile.pattern}
-                      label={entry.clubProfile.shortName}
-                      size={26}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs sm:text-sm font-extrabold text-white truncate">
-                        {entry.clubName}
-                      </span>
-                      <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
-                        {entry.grade}
-                      </span>
-                      {entry.hasLeagueThreepeat && (
-                        <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
-                          리그 3연패
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs sm:text-sm font-extrabold text-white truncate">
+                          {entry.clubName}
                         </span>
-                      )}
-                      {entry.hasUclThreepeat && (
-                        <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
-                          UCL 3연패
+                        <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px text-[10px] font-black text-amber-200 whitespace-nowrap">
+                          {entry.grade}
                         </span>
-                      )}
+                        {isAllTimeTab && achievedDate && (
+                          <span className="rounded border border-amber-400/25 bg-amber-500/10 px-1.5 py-px font-mono text-[9.5px] font-bold text-amber-200/90 whitespace-nowrap tabular-nums">
+                            {achievedDate}
+                          </span>
+                        )}
+                        {entry.hasLeagueThreepeat && (
+                          <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
+                            리그 3연패
+                          </span>
+                        )}
+                        {entry.hasUclThreepeat && (
+                          <span className="rounded border border-violet-400/40 bg-violet-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
+                            UCL 3연패
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {entry.managerName} · {entry.leagueKoreanName} ·{' '}
+                        <Trophy className="inline w-3 h-3 text-amber-400 -mt-0.5" />{' '}
+                        {entry.totalTrophies}관왕 · 각성 {entry.awakenedCount}명
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate">
-                      {entry.managerName} · {entry.leagueKoreanName} ·{' '}
-                      <Trophy className="inline w-3 h-3 text-amber-400 -mt-0.5" />{' '}
-                      {entry.totalTrophies}관왕 · 각성 {entry.awakenedCount}명
+                  </div>
+                  <div className="text-right tabular-nums shrink-0 ml-auto">
+                    <div className="font-display text-base sm:text-lg font-black text-amber-300">
+                      {entry.dynastyScore.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      보관함 · 시즌 1~3 피치
                     </div>
                   </div>
                 </div>
-                <div className="text-right tabular-nums shrink-0 ml-auto">
-                  <div className="font-display text-base sm:text-lg font-black text-amber-300">
-                    {entry.dynastyScore.toLocaleString()}
-                  </div>
-                  <div className="text-[10px] text-slate-500">
-                    보관함 · 시즌 1~3 피치
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : localArchive.length === 0 ? (

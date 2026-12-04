@@ -1307,14 +1307,14 @@ export function SystemGuideContent({
               </div>
             </div>
 
-            {/* 6-3. Hall of Fame, Weekly Dynasty Top 30 & Self Dream Match */}
+            {/* 6-3. Hall of Fame, Global Single/Dynasty Top 30 & Self Dream Match */}
             <div
               id="guide-legacy-hof"
               className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="hud-title hud-title--gold text-[13px]">
-                  명예의 전당 ({historicalCount}팀) · 일일 TOP 20 · 주간 TOP 10 · 주간 왕조 TOP 30 · 년도별 XI ({eraBestXiCount}팀)
+                  명예의 전당 ({historicalCount}팀) · 단일(일일·주간·역대 TOP 30) · 왕조(주간·역대 TOP 30) · 년도별 XI ({eraBestXiCount}팀)
                 </div>
                 <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-200">
                   자동 등재 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ 7,200+
@@ -1331,7 +1331,7 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-sky-500/8 p-2.5 space-y-1">
                   <div className="font-bold text-sky-300">드림 매치 (셀프 매치 포함) &amp; 영구 커리어 프로필</div>
                   <div className="text-slate-300">
-                    역대 클럽 {historicalCount}팀·일일/주간 랭킹·주간 왕조 TOP 30·년도별 베스트 11 ({eraBestXiCount}팀)뿐 아니라{' '}
+                    역대 클럽 {historicalCount}팀·단일(일일/주간/역대) 랭킹·왕조(주간/역대 TOP 30)·년도별 베스트 11 ({eraBestXiCount}팀)뿐 아니라{' '}
                     <strong className="text-amber-300">🏆 내 명전 팀(셀프 드림 매치)</strong>으로 과거 내 명전/왕조 시즌 3 팀과 1대1 대결이 가능하며, 5대 리그 우승·UCL·트레블·왕조 기록이 영구 감독 커리어 프로필에 누적됩니다.
                   </div>
                 </div>
@@ -1344,7 +1344,7 @@ export function SystemGuideContent({
                   5대 리그 난이도별 리그 우승·순위 점수 보정 (기준 평균 {LEAGUE_STRENGTH_BASELINE.toFixed(1)})
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  개인 명전 · 역대 24팀 · 일일 랭킹 일괄 반영
+                  개인 명전 · 역대 24팀 · 일일·주간·역대 랭킹 일괄 반영
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center text-[10.5px] tabular-nums">
@@ -1369,31 +1369,31 @@ export function SystemGuideContent({
               </div>
               <div className="text-[10.5px] text-slate-400 leading-relaxed">
                 • 2026-27 현행 리그 평균 강도(전체 평균 60% + 상위 6팀 40%)에 따라 리그 순위 보너스(1위 기본 1,200)에 난이도 배율이 곱해집니다.
-                단, <strong className="text-amber-200">역대 명전 {historicalCount}팀은 현대가 아닌 해당 시즌 당시 리그의 평균 강도</strong>(예: 88-89 세리에 A 81.0 · 14-15 라리가 80.8 · 22-23 EPL 80.8 · 24-25 리그 1 75.8)로 공정 산출되며, 기존 개인 명전·일일 랭킹 기록에도 자동 보정됩니다.
+                단, <strong className="text-amber-200">역대 명전 {historicalCount}팀은 현대가 아닌 해당 시즌 당시 리그의 평균 강도</strong>(예: 88-89 세리에 A 81.0 · 14-15 라리가 80.8 · 22-23 EPL 80.8 · 24-25 리그 1 75.8)로 공정 산출되며, 기존 개인 명전·글로벌 랭킹 기록에도 자동 보정됩니다.
               </div>
             </div>
           </div>
 
-          {/* 6-4. Ranking Isolation & Weekly Reset Policy */}
+          {/* 6-4. Ranking Isolation & Weekly/All-Time Policy */}
           <div
             id="guide-legacy-reset"
             className="scroll-mt-2 border-t border-line pt-3.5 space-y-1.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--gold text-[13px]">
-                단일 시즌 vs 3시즌 왕조 랭킹 엄격 격리 &amp; 주간 초기화 기준
+                단일 시즌 vs 3시즌 왕조 랭킹 엄격 격리 &amp; 주간 초기화 · 역대 영구 누적
               </div>
               <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-200">
-                {HOF_RULE_ERA_V9}+ · 매주 월 00:00 KST
+                {HOF_RULE_ERA_V9}+ · 주간 월 00:00 KST · 역대 영구
               </span>
             </div>
             <p className="text-[11px] text-slate-300">{HOF_RESET_NOTICE_TEXT}</p>
             <div className="text-[10.5px] text-slate-400 space-y-1">
               <div>
-                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
+                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> <strong className="text-amber-200">역대 TOP 30(영구 누적)</strong>과 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
               </div>
               <div>
-                • <strong className="text-amber-200">글로벌 주간 왕조 랭킹 (TOP 30 · 3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">매주 월요일 00:00(KST) 초기화 · 주간 TOP 30</strong>으로 경쟁합니다.
+                • <strong className="text-amber-200">글로벌 왕조 랭킹 (3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">주간 왕조 TOP 30(매주 월 00:00 KST 초기화)</strong>과 <strong className="text-amber-200">역대 왕조 TOP 30(영구 누적)</strong>에 동시 도전합니다.
               </div>
               <div>
                 • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 정상 커리어만 글로벌 단일·왕조 랭킹에 제출할 수 있습니다(스토리 모드·부분 풀은 개인 아카이브 보관 전용).

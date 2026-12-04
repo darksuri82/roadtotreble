@@ -45,8 +45,10 @@ import type { Player, PlaystyleId, Position, SubPosition } from '../types/player
 
 export const GLOBAL_DAILY_TOP_LIMIT = 20;
 export const GLOBAL_WEEKLY_TOP_LIMIT = 10;
+export const GLOBAL_ALL_TIME_TOP_LIMIT = 30;
 export const GLOBAL_PAST_DAY_ARCHIVE_LIMIT = 3;
 export const GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT = 30;
+export const GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT = 30;
 export const GLOBAL_DYNASTY_RULE_ERA = 'v11.0';
 /** Backward-compatible alias now equal to GLOBAL_DAILY_TOP_LIMIT (20). */
 export const GLOBAL_TOP15_LIMIT = GLOBAL_DAILY_TOP_LIMIT;
@@ -1381,6 +1383,243 @@ export async function fetchGlobalTop15Rankings(): Promise<FetchGlobalTop15Result
   return fetchWeeklyDailyRankings();
 }
 
+/**
+ * Pure mirror of the permanent Single-Season All-Time TOP 30 ordering & dedupe rules.
+ * Never resets on Monday 00:00 KST; filters out pre-v9.0 and non-5-league records.
+ */
+export function rankAllTimeHofEntries(
+  entries: readonly GlobalHofRankingEntry[],
+): {
+  entries: GlobalHofRankingEntry[];
+  cutoffScore: number | null;
+} {
+  const dedupedByRunId = new Map<string, GlobalHofRankingEntry>();
+  for (const entry of entries) {
+    if (!isV9EraGlobalEntry(entry)) continue;
+    if (entry.squadSnapshot?.fullFiveLeaguePool === false) continue;
+    const prev = dedupedByRunId.get(entry.runId);
+    if (!prev || compareGlobalRankingEntries(entry, prev) < 0) {
+      dedupedByRunId.set(entry.runId, entry);
+    }
+  }
+  const ranked = [...dedupedByRunId.values()]
+    .sort(compareGlobalRankingEntries)
+    .slice(0, GLOBAL_ALL_TIME_TOP_LIMIT)
+    .map((entry, idx) => ({
+      ...entry,
+      rank: idx + 1,
+      boardSource: 'all_time' as const,
+    }));
+  const cutoffScore =
+    ranked.length >= GLOBAL_ALL_TIME_TOP_LIMIT
+      ? ranked[GLOBAL_ALL_TIME_TOP_LIMIT - 1].seasonScore
+      : ranked.length > 0
+        ? ranked[ranked.length - 1].seasonScore
+        : null;
+  return { entries: ranked, cutoffScore };
+}
+
+/**
+ * Pure mirror of the PostgreSQL `global_hof_all_time_rankings` TOP 30 upsert & prune rules.
+ */
+export function applyAllTimeHofTop30Logic(
+  existing: readonly GlobalHofRankingEntry[],
+  candidate: GlobalHofRankingEntry,
+): {
+  nextEntries: GlobalHofRankingEntry[];
+  result: GlobalRankingSubmitResult;
+} {
+  const { entries: orderedExisting, cutoffScore: existingCutoff } =
+    rankAllTimeHofEntries(existing);
+
+  if (!isV9EraGlobalEntry(candidate)) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: false,
+        allTimeRank: null,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+        error: 'v9.0 이전 구버전 기록은 역대 랭킹에 등록할 수 없습니다.',
+      },
+    };
+  }
+
+  if (candidate.squadSnapshot?.fullFiveLeaguePool === false) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: false,
+        allTimeRank: null,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+        error: '5대 리그 드래프트 풀을 모두 선택한 시즌만 역대 랭킹에 등록할 수 있습니다.',
+      },
+    };
+  }
+
+  const existingFound = orderedExisting.find((e) => e.runId === candidate.runId);
+  if (existingFound) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: true,
+        entered: existingFound.rank <= GLOBAL_ALL_TIME_TOP_LIMIT,
+        rank: existingFound.rank,
+        alreadyExists: true,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: existingFound.rank <= GLOBAL_ALL_TIME_TOP_LIMIT,
+        allTimeRank: existingFound.rank,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+      },
+    };
+  }
+
+  const combined = [...orderedExisting, candidate].sort(
+    compareGlobalRankingEntries,
+  );
+  const top30 = combined
+    .slice(0, GLOBAL_ALL_TIME_TOP_LIMIT)
+    .map((e, idx) => ({
+      ...e,
+      rank: idx + 1,
+      boardSource: 'all_time' as const,
+    }));
+  const placed = top30.find((e) => e.runId === candidate.runId);
+  const prunedCount = placed ? Math.max(0, combined.length - top30.length) : 0;
+  const cutoffScore =
+    top30.length > 0 ? top30[top30.length - 1].seasonScore : null;
+
+  return {
+    nextEntries: top30,
+    result: {
+      ok: true,
+      entered: Boolean(placed),
+      rank: placed ? placed.rank : null,
+      alreadyExists: false,
+      cutoffScore,
+      totalCount: top30.length,
+      prunedCount,
+      allTimeEntered: Boolean(placed),
+      allTimeRank: placed ? placed.rank : null,
+      allTimeCutoffScore: cutoffScore,
+      allTimeTotalCount: top30.length,
+    },
+  };
+}
+
+export interface FetchAllTimeHofResult {
+  ok: boolean;
+  configured: boolean;
+  entries: GlobalHofRankingEntry[];
+  cutoffScore: number | null;
+  fallbackFromWeekly?: boolean;
+  error?: string;
+}
+
+export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> {
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      configured: false,
+      entries: [],
+      cutoffScore: null,
+      error: 'Supabase 미연결 환경',
+    };
+  }
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      configured: false,
+      entries: [],
+      cutoffScore: null,
+      error: 'Supabase 클라이언트 초기화 불가',
+    };
+  }
+
+  try {
+    let rows: RawGlobalRankingRow[] = [];
+    let fallbackFromWeekly = false;
+
+    const primary = await client
+      .from('global_hof_all_time_rankings')
+      .select('*')
+      .order('season_score', { ascending: false })
+      .order('is_treble', { ascending: false })
+      .order('ucl_won', { ascending: false })
+      .order('achieved_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(60);
+
+    if (primary.error) {
+      // Graceful fallback if SQL migration hasn't created global_hof_all_time_rankings yet
+      const fallback = await client
+        .from('global_hof_rankings')
+        .select('*')
+        .order('season_score', { ascending: false })
+        .order('is_treble', { ascending: false })
+        .order('ucl_won', { ascending: false })
+        .order('achieved_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(120);
+
+      if (fallback.error) {
+        return {
+          ok: false,
+          configured: true,
+          entries: [],
+          cutoffScore: null,
+          error: fallback.error.message,
+        };
+      }
+      rows = (fallback.data ?? []) as RawGlobalRankingRow[];
+      fallbackFromWeekly = true;
+    } else {
+      rows = (primary.data ?? []) as RawGlobalRankingRow[];
+    }
+
+    const mappedValid = rows
+      .filter((row) => isV9PlusRuleEra(extractRawRowRuleEra(row)))
+      .map((row, idx) => mapRawRowToEntry(row, idx + 1));
+
+    const { entries, cutoffScore } = rankAllTimeHofEntries(mappedValid);
+
+    return {
+      ok: true,
+      configured: true,
+      entries,
+      cutoffScore,
+      ...(fallbackFromWeekly ? { fallbackFromWeekly: true } : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      configured: true,
+      entries: [],
+      cutoffScore: null,
+      error: err instanceof Error ? err.message : '네트워크 오류',
+    };
+  }
+}
+
 export const MAX_GLOBAL_HOF_STARTER_LEGENDS = 5;
 export const MAX_GLOBAL_HOF_TOTAL_LEGENDS = 6;
 export const MAX_GLOBAL_HOF_TEAM_AVG_OVR = 96.5;
@@ -1583,6 +1822,10 @@ export async function submitGlobalHofRanking(
       total_count?: number;
       pruned_count?: number;
       ranking_date?: string | null;
+      all_time_entered?: boolean;
+      all_time_rank?: number | null;
+      all_time_cutoff_score?: number | null;
+      all_time_total_count?: number;
     };
 
     return {
@@ -1597,6 +1840,19 @@ export async function submitGlobalHofRanking(
         typeof parsed.pruned_count === 'number' ? parsed.pruned_count : 0,
       ...(typeof parsed.ranking_date === 'string' && parsed.ranking_date.trim()
         ? { rankingDate: parsed.ranking_date.trim() }
+        : {}),
+      ...(typeof parsed.all_time_entered === 'boolean'
+        ? { allTimeEntered: parsed.all_time_entered }
+        : {}),
+      ...(typeof parsed.all_time_rank === 'number' || parsed.all_time_rank === null
+        ? { allTimeRank: parsed.all_time_rank }
+        : {}),
+      ...(typeof parsed.all_time_cutoff_score === 'number' ||
+      parsed.all_time_cutoff_score === null
+        ? { allTimeCutoffScore: parsed.all_time_cutoff_score }
+        : {}),
+      ...(typeof parsed.all_time_total_count === 'number'
+        ? { allTimeTotalCount: parsed.all_time_total_count }
         : {}),
     };
   } catch (err) {
@@ -2009,7 +2265,7 @@ export function adaptDynastyRankingToDreamOpponent(
     runId: entry.dynastyRunId,
     ruleEra: entry.ruleEra,
     rankingWeekStart: entry.rankingWeekStart,
-    boardSource: 'weekly',
+    boardSource: entry.boardSource === 'all_time' ? 'all_time' : 'weekly',
     rank: entry.rank,
     seasonScore: entry.dynastyScore,
     grade: entry.grade === 'S++' ? 'S+' : entry.grade,
@@ -2056,6 +2312,148 @@ export function adaptDynastyRankingToDreamOpponent(
     },
     squadSnapshot: entry.finalSquadSnapshot,
     achievedAt: entry.achievedAt,
+  };
+}
+
+/**
+ * Pure mirror of the permanent 3-Season Dynasty All-Time TOP 30 ordering & dedupe rules.
+ * Never resets on Monday 00:00 KST; requires 3 completed seasons and full 5-league draft pool.
+ */
+export function rankAllTimeDynastyEntries(
+  entries: readonly GlobalDynastyRankingEntry[],
+): {
+  entries: GlobalDynastyRankingEntry[];
+  cutoffScore: number | null;
+} {
+  const dedupedByRunId = new Map<string, GlobalDynastyRankingEntry>();
+  for (const entry of entries) {
+    if (entry.seasonSummaries.length !== 3) continue;
+    if (entry.finalSquadSnapshot.fullFiveLeaguePool !== true) continue;
+    const prev = dedupedByRunId.get(entry.dynastyRunId);
+    if (!prev || compareGlobalDynastyEntries(entry, prev) < 0) {
+      dedupedByRunId.set(entry.dynastyRunId, entry);
+    }
+  }
+  const ranked = [...dedupedByRunId.values()]
+    .sort(compareGlobalDynastyEntries)
+    .slice(0, GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT)
+    .map((entry, idx) => ({
+      ...entry,
+      rank: idx + 1,
+      boardSource: 'all_time' as const,
+    }));
+  const cutoffScore =
+    ranked.length >= GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT
+      ? ranked[GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT - 1].dynastyScore
+      : ranked.length > 0
+        ? ranked[ranked.length - 1].dynastyScore
+        : null;
+  return { entries: ranked, cutoffScore };
+}
+
+/**
+ * Pure mirror of the PostgreSQL `global_dynasty_all_time_rankings` TOP 30 upsert & prune rules.
+ */
+export function applyAllTimeDynastyTop30Logic(
+  existing: readonly GlobalDynastyRankingEntry[],
+  candidate: GlobalDynastyRankingEntry,
+): {
+  nextEntries: GlobalDynastyRankingEntry[];
+  result: GlobalDynastySubmitResult;
+} {
+  const { entries: orderedExisting, cutoffScore: existingCutoff } =
+    rankAllTimeDynastyEntries(existing);
+
+  if (candidate.seasonSummaries.length !== 3) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: false,
+        allTimeRank: null,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+        error: '3시즌 완주 기록만 역대 왕조 랭킹에 등록할 수 있습니다.',
+      },
+    };
+  }
+
+  if (candidate.finalSquadSnapshot.fullFiveLeaguePool !== true) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: false,
+        entered: false,
+        rank: null,
+        alreadyExists: false,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: false,
+        allTimeRank: null,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+        error: '시즌 1부터 5대 리그 전체 드래프트 풀을 활성화한 왕조만 등록 가능합니다.',
+      },
+    };
+  }
+
+  const dup = orderedExisting.find((e) => e.dynastyRunId === candidate.dynastyRunId);
+  if (dup) {
+    return {
+      nextEntries: orderedExisting,
+      result: {
+        ok: true,
+        entered: dup.rank <= GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT,
+        rank: dup.rank,
+        alreadyExists: true,
+        cutoffScore: existingCutoff,
+        totalCount: orderedExisting.length,
+        prunedCount: 0,
+        allTimeEntered: dup.rank <= GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT,
+        allTimeRank: dup.rank,
+        allTimeCutoffScore: existingCutoff,
+        allTimeTotalCount: orderedExisting.length,
+      },
+    };
+  }
+
+  const combined = [...orderedExisting, candidate].sort(
+    compareGlobalDynastyEntries,
+  );
+  const top30 = combined
+    .slice(0, GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT)
+    .map((e, idx) => ({
+      ...e,
+      rank: idx + 1,
+      boardSource: 'all_time' as const,
+    }));
+  const placed = top30.find((e) => e.dynastyRunId === candidate.dynastyRunId);
+  const prunedCount = placed ? Math.max(0, combined.length - top30.length) : 0;
+  const cutoffScore =
+    top30.length > 0 ? top30[top30.length - 1].dynastyScore : null;
+
+  return {
+    nextEntries: top30,
+    result: {
+      ok: true,
+      entered: Boolean(placed),
+      rank: placed ? placed.rank : null,
+      alreadyExists: false,
+      cutoffScore,
+      totalCount: top30.length,
+      prunedCount,
+      allTimeEntered: Boolean(placed),
+      allTimeRank: placed ? placed.rank : null,
+      allTimeCutoffScore: cutoffScore,
+      allTimeTotalCount: top30.length,
+    },
   };
 }
 
@@ -2127,7 +2525,11 @@ export async function fetchGlobalDynastyRankings(): Promise<{
       .map((row, idx) => mapRawDynastyRow(row, idx + 1))
       .sort(compareGlobalDynastyEntries)
       .slice(0, GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT)
-      .map((e, idx) => ({ ...e, rank: idx + 1 }));
+      .map((e, idx) => ({
+        ...e,
+        rank: idx + 1,
+        boardSource: 'weekly' as const,
+      }));
 
     return {
       ok: true,
@@ -2142,6 +2544,91 @@ export async function fetchGlobalDynastyRankings(): Promise<{
       entries: [],
       weekStartKey,
       weekEndKey,
+      cutoffScore: null,
+      error: err instanceof Error ? err.message : '네트워크 오류',
+    };
+  }
+}
+
+export async function fetchAllTimeDynastyRankings(): Promise<{
+  ok: boolean;
+  entries: GlobalDynastyRankingEntry[];
+  cutoffScore: number | null;
+  fallbackFromWeekly?: boolean;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      entries: [],
+      cutoffScore: null,
+      error: '오프라인 환경(Supabase 미연결)입니다.',
+    };
+  }
+
+  try {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        entries: [],
+        cutoffScore: null,
+        error: 'Supabase 클라이언트 초기화 실패',
+      };
+    }
+
+    let rows: RawGlobalDynastyRow[] = [];
+    let fallbackFromWeekly = false;
+
+    const primary = await supabase
+      .from('global_dynasty_all_time_rankings')
+      .select('*')
+      .order('dynasty_score', { ascending: false })
+      .order('treble_count', { ascending: false })
+      .order('ucl_titles', { ascending: false })
+      .order('total_trophies', { ascending: false })
+      .order('achieved_at', { ascending: true })
+      .limit(60);
+
+    if (primary.error) {
+      // Graceful fallback if SQL migration hasn't created global_dynasty_all_time_rankings yet
+      const fallback = await supabase
+        .from('global_dynasty_rankings')
+        .select('*')
+        .order('dynasty_score', { ascending: false })
+        .order('treble_count', { ascending: false })
+        .order('ucl_titles', { ascending: false })
+        .order('total_trophies', { ascending: false })
+        .order('achieved_at', { ascending: true })
+        .limit(60);
+
+      if (fallback.error) {
+        return {
+          ok: false,
+          entries: [],
+          cutoffScore: null,
+          error: fallback.error.message,
+        };
+      }
+      rows = (fallback.data ?? []) as RawGlobalDynastyRow[];
+      fallbackFromWeekly = true;
+    } else {
+      rows = (primary.data ?? []) as RawGlobalDynastyRow[];
+    }
+
+    const mapped = rows.map((row, idx) => mapRawDynastyRow(row, idx + 1));
+    const { entries, cutoffScore } = rankAllTimeDynastyEntries(mapped);
+
+    return {
+      ok: true,
+      entries,
+      cutoffScore,
+      ...(fallbackFromWeekly ? { fallbackFromWeekly: true } : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      entries: [],
       cutoffScore: null,
       error: err instanceof Error ? err.message : '네트워크 오류',
     };
@@ -2229,6 +2716,10 @@ export async function submitGlobalDynastyRanking(
       total_count?: number;
       pruned_count?: number;
       week_start_kst?: string | null;
+      all_time_entered?: boolean;
+      all_time_rank?: number | null;
+      all_time_cutoff_score?: number | null;
+      all_time_total_count?: number;
     };
 
     return {
@@ -2242,6 +2733,19 @@ export async function submitGlobalDynastyRanking(
       prunedCount: typeof parsed.pruned_count === 'number' ? parsed.pruned_count : 0,
       ...(typeof parsed.week_start_kst === 'string' && parsed.week_start_kst.trim()
         ? { weekStartKey: parsed.week_start_kst.trim() }
+        : {}),
+      ...(typeof parsed.all_time_entered === 'boolean'
+        ? { allTimeEntered: parsed.all_time_entered }
+        : {}),
+      ...(typeof parsed.all_time_rank === 'number' || parsed.all_time_rank === null
+        ? { allTimeRank: parsed.all_time_rank }
+        : {}),
+      ...(typeof parsed.all_time_cutoff_score === 'number' ||
+      parsed.all_time_cutoff_score === null
+        ? { allTimeCutoffScore: parsed.all_time_cutoff_score }
+        : {}),
+      ...(typeof parsed.all_time_total_count === 'number'
+        ? { allTimeTotalCount: parsed.all_time_total_count }
         : {}),
     };
   } catch (err) {

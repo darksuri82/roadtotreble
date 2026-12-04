@@ -206,10 +206,10 @@ export function HeaderNav() {
               type="button"
               onClick={() => openLegacyModal('global_top15')}
               className={NAV_LINK_CLS}
-              title="일일·주간 랭킹 (당일 TOP 20 · 주간 월~일 TOP 10 · 지난 날짜 TOP 3) 열기"
+              title="글로벌 랭킹 (역대 TOP 30 · 주간 TOP 10 · 당일 TOP 20 · 지난 날짜 TOP 3) 열기"
             >
               <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span className="hidden lg:inline">일일·주간 랭킹</span>
+              <span className="hidden lg:inline">글로벌 랭킹</span>
             </button>
 
             {!isTitle && (

@@ -50,6 +50,7 @@ import {
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import {
   fetchGlobalTop15Rankings,
+  GLOBAL_ALL_TIME_TOP_LIMIT,
   GLOBAL_DAILY_TOP_LIMIT,
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
@@ -1042,7 +1043,7 @@ export function SeasonSummary() {
                       guideTab="legacy"
                       items={[
                         '지금의 스쿼드와 자금을 이끌고 에이징·재정 정산·성골 유스·여름 이적시장 4단계 오프시즌을 거쳐 딱 3시즌 완결형 왕조에 도전합니다.',
-                        '시즌 1 기록은 단일 명예의 전당(일일 TOP 20·주간 TOP 10)에 안전히 보존되며, 3시즌 완주 시 별도 글로벌 주간 왕조 랭킹(TOP 30)에 등록됩니다.',
+                        '시즌 1 기록은 단일 명예의 전당(역대 TOP 30·주간 TOP 10·일일 TOP 20)에 안전히 보존되며, 3시즌 완주 시 별도 글로벌 주간·역대 왕조 랭킹(각 TOP 30)에 등록됩니다.',
                         '오프시즌에는 노화·은퇴·유지비 압박으로 전력이 약해질 수 있어 현명한 세대교체와 육성이 중요합니다.',
                       ]}
                     />
@@ -1206,17 +1207,30 @@ export function SeasonSummary() {
                 autoOpenEpilogue={activeBlockingModal === null}
                 headerActions={
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {submitRes?.ok && submitRes.entered && submitRes.rank && (
-                      <span className="rounded-md border border-amber-400/40 bg-amber-500/12 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap">
-                        🌍 글로벌 왕조 랭킹 #{submitRes.rank} 등재!
-                      </span>
-                    )}
+                    {submitRes?.ok &&
+                      ((submitRes.entered && submitRes.rank) ||
+                        (submitRes.allTimeEntered && submitRes.allTimeRank)) && (
+                        <span className="rounded-md border border-amber-400/40 bg-amber-500/12 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap">
+                          🌍 왕조 랭킹{' '}
+                          {[
+                            submitRes.entered && submitRes.rank
+                              ? `주간 #${submitRes.rank}`
+                              : null,
+                            submitRes.allTimeEntered && submitRes.allTimeRank
+                              ? `역대 #${submitRes.allTimeRank}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}{' '}
+                          등재!
+                        </span>
+                      )}
                     <button
                       type="button"
                       onClick={() => openLegacyModal('dynasty_ranking')}
                       className="btn-ghost border-amber-400/45 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-500/10"
                     >
-                      👑 주간 왕조 랭킹 TOP 30 →
+                      👑 주간·역대 왕조 랭킹 →
                     </button>
                   </div>
                 }
@@ -1487,6 +1501,10 @@ export function SeasonSummary() {
               submitOk && runSubmit?.entered && runSubmit.rank
                 ? runSubmit.rank
                 : null;
+            const enteredAllTimeRank =
+              submitOk && runSubmit?.allTimeEntered && runSubmit.allTimeRank
+                ? runSubmit.allTimeRank
+                : null;
             const cutoffScore =
               (submitOk ? runSubmit?.cutoffScore : null) ??
               globalCutoffInfo?.cutoffScore ??
@@ -1496,7 +1514,12 @@ export function SeasonSummary() {
               globalCutoffInfo?.totalCount ??
               null;
 
-            if (enteredRank === null && totalCount === null && !submitError) {
+            if (
+              enteredRank === null &&
+              enteredAllTimeRank === null &&
+              totalCount === null &&
+              !submitError
+            ) {
               return null;
             }
 
@@ -1504,11 +1527,19 @@ export function SeasonSummary() {
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2 text-slate-300">
                   <span className="hud-chip border-sky-400/30 bg-sky-500/15 text-sky-300">
-                    🌍 일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}
+                    🌍 역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT} · 일일 {GLOBAL_DAILY_TOP_LIMIT}
                   </span>
-                  {enteredRank !== null ? (
+                  {enteredRank !== null || enteredAllTimeRank !== null ? (
                     <span className="font-bold text-emerald-300 tabular-nums">
-                      오늘의 랭킹 #{enteredRank}위 등재 완료
+                      {[
+                        enteredRank !== null ? `오늘 #${enteredRank}위` : null,
+                        enteredAllTimeRank !== null
+                          ? `역대 #${enteredAllTimeRank}위`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}{' '}
+                      등재 완료
                     </span>
                   ) : submitError ? (
                     <span className="font-semibold text-rose-300 break-keep">
@@ -1535,7 +1566,7 @@ export function SeasonSummary() {
                   onClick={() => openLegacyModal('global_top15')}
                   className="shrink-0 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  일일·주간 랭킹 보기 →
+                  글로벌 랭킹 보기 →
                 </button>
               </div>
             );

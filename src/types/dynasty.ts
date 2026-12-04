@@ -795,6 +795,7 @@ export interface GlobalDynastyRankingEntry {
   dynastyRunId: string;
   ruleEra: string;
   rankingWeekStart: string;
+  boardSource?: 'weekly' | 'all_time';
   rank: number;
   dynastyScore: number;
   grade: DynastyGrade;
@@ -839,6 +840,10 @@ export interface GlobalDynastySubmitResult {
   totalCount: number;
   prunedCount: number;
   weekStartKey?: string;
+  allTimeEntered?: boolean;
+  allTimeRank?: number | null;
+  allTimeCutoffScore?: number | null;
+  allTimeTotalCount?: number;
   error?: string;
 }
 

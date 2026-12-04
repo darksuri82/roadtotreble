@@ -235,9 +235,9 @@ export interface GlobalHofRankingEntry {
   rankingDate?: string;
   /** KST Monday YYYY-MM-DD weekly cycle bucket */
   rankingWeekStart?: string;
-  /** Source leaderboard context when opened from Weekly TOP 10 vs Daily TOP 20 vs Past-Day Archive */
-  boardSource?: 'weekly' | 'daily' | 'archive';
-  rank: number; // 1..20 (today), 1..10 (weekly), or 1..3 (past days archive)
+  /** Source leaderboard context when opened from All-Time TOP 30 vs Weekly TOP 10 vs Daily TOP 20 vs Past-Day Archive */
+  boardSource?: 'all_time' | 'weekly' | 'daily' | 'archive';
+  rank: number; // 1..30 (all-time), 1..20 (today), 1..10 (weekly), or 1..3 (past days archive)
   seasonScore: number;
   grade: SeasonScoreBreakdown['grade'];
   clubName: string;
@@ -283,6 +283,10 @@ export interface GlobalRankingSubmitResult {
   totalCount: number;
   prunedCount: number;
   rankingDate?: string;
+  allTimeEntered?: boolean;
+  allTimeRank?: number | null;
+  allTimeCutoffScore?: number | null;
+  allTimeTotalCount?: number;
   error?: string;
 }
 

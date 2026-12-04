@@ -5,6 +5,22 @@
 
 ---
 
+## v12.9.0 — 단일 시즌 & 3시즌 왕조 영구 역대 랭킹(TOP 30) 신설 · 기존 기록 무손실 이관 · 일일/주간 랭킹 100% 병행 유지
+
+> 기존 일일(TOP 20 · 지난 날짜 TOP 3)·주간(TOP 10) 단일 시즌 랭킹 및 주간 왕조 랭킹(TOP 30 · 월 00:00 KST 초기화) 100% 보존. 멀티리그(`src/components/multiplayer/**`)·스토리 모드 완전 격리 유지. 롤백 태그 `stable-before-all-time-rankings` 생성 및 원격 푸시 완료.
+
+- **1. Supabase 영구 역대 테이블 & 기존 기록 무손실 이관 (`supabase/schema.sql`)**:
+  - **전용 영구 테이블 신설**: 주간 리셋 대상에서 완전히 격리된 `public.global_hof_all_time_rankings`(단일 시즌 역대 TOP 30) 및 `public.global_dynasty_all_time_rankings`(3시즌 왕조 역대 TOP 30) 테이블·복합 정렬 인덱스·공개 조회 전용 RLS 정책 추가.
+  - **기존 기록 일괄 이관 & 주간 정리 전 안전 백필**: 현재 `global_hof_rankings`·`global_dynasty_rankings`의 유효 기록을 `ON CONFLICT DO NOTHING`으로 영구 역대 테이블에 무손실 복사하는 멱등 마이그레이션 SQL 추가, `prune_global_daily_rankings()`/`prune_global_dynasty_rankings()`도 주간 삭제 전 자동 백필 수행.
+  - **듀얼 라이트 RPC (`submit_global_hof_ranking`, `submit_global_dynasty_ranking`)**: 기존 일일/주간 컷 판정과 독립적으로 영구 역대 TOP 30을 원자적(advisory lock)으로 판정·갱신하고 응답 JSONB에 `all_time_entered`·`all_time_rank`·`all_time_cutoff_score`·`all_time_total_count`를 추가 반환.
+- **2. 서비스 & UI 통합 (`types/legacy.ts`, `types/dynasty.ts`, `globalRankingService.ts`, `LegacyHubModal.tsx`, `DynastyRankingPanel.tsx`, `DreamMatchArena.tsx`, `SeasonSummary.tsx`, `GlobalTop15CelebrationModal.tsx`, `HeaderNav.tsx`, `TitleScreen.tsx`)**:
+  - **단일 시즌 `역대 TOP 30` 탭**: `LegacyHubModal` `글로벌 랭킹` 탭에 `역대 TOP 30` 탭을 신설(기존 `주간 TOP 10`·`오늘 TOP 20`·지난 날짜 `TOP 3` 탭 병행 유지), 달성 날짜 배지·30위 커트라인·스쿼드 열람·1대1 드림 매치 지원(SQL 미적용 시 `global_hof_rankings` 안전 폴백).
+  - **3시즌 왕조 `역대 왕조 TOP 30` 탭**: `DynastyRankingPanel`에 `주간 왕조 TOP 30` · `역대 왕조 TOP 30` · `내 왕조 아카이브` 3탭 구성, 수동/자동 제출 시 주간·역대 순위 동시 표시, 드림 매치 전용 배지(`역대 TOP 30` · `역대 왕조 TOP 30`) 연동.
+- **3. 문서·가이드 동기화 & 검증 (`SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`, `patchNotes.ts`, `WhatsNewModal.tsx`, `v129AllTimeRankings.test.ts` 신설)**:
+  - `WhatsNewModal` 최신 5개 롤링(`v12.6.2 ~ v12.9.0`, `v1261` 정리), 가이드북·튜토리얼 현행화, `v129AllTimeRankings.test.ts` 신설 및 `npm run lint` · `npm run build` · 전체 Vitest 100% 통과.
+
+---
+
 ## v12.8.0 — 이적시장 리얼리즘 & 밸런스 고도화: 실제 구단 수요 매각(+OVR 77+ 1회 할인 급매) · 구단 간 협상/역제안/결렬 · 인기 매물 하이재킹(이중 바가지 원천 차단) · 프랜차이즈 유동 NFS
 
 > `rosterIntegrity.ts` 전역 중복 0% · 16명 마감 게이트 · 당해 시장 영입 재매각 차단(`acquiredInCurrentWindowIds`) · 유일 GK 보호 · 성골 유스(초기 75~80 · 백금선 · `?` 가이드) · 상시 FA · 피치 프리뷰 & 벤치 `OUT` 분리 · 멀티리그(`src/components/multiplayer/**`) 100% 무변경 보존. 구버전 세이브 하위 호환 완료. 롤백 태그 `stable-before-transfer-realism` 생성 및 원격 푸시 완료.

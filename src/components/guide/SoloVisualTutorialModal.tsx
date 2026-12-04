@@ -467,7 +467,7 @@ function Step6Visual() {
             시즌 1 완료 후 → 3시즌 왕조(Dynasty) 도전!
           </span>
           <span className="hud-chip font-mono border-amber-400/40 bg-amber-500/15 text-amber-200">
-            주간 왕조 TOP 30 (단판과 분리)
+            주간·역대 왕조 TOP 30 (단판과 분리)
           </span>
         </div>
         <div className="grid grid-cols-4 gap-1.5 text-center text-[9.5px]">
@@ -481,7 +481,7 @@ function Step6Visual() {
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
             <div className="font-black text-cyan-300">3. 유스 콜업</div>
-            <div className="text-[8.5px] text-slate-400">OVR 66~82</div>
+            <div className="text-[8.5px] text-slate-400">OVR 75~80</div>
           </div>
           <div className="rounded-md bg-raised px-1.5 py-1.5">
             <div className="font-black text-sky-300">4. 여름 이적</div>
@@ -517,7 +517,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '드래프트부터 트레블, 그리고 3시즌 왕조(Dynasty)까지',
     bullets: [
       '나만의 16인 스쿼드로 5대 리그 · 자국 컵 · 36팀 챔피언스리그 3관왕(트레블)에 도전하고, 시즌 1 결산 후 [다음 시즌 왕조 이어가기]로 딱 3시즌 왕조를 완성할 수 있습니다.',
-      `시즌 1은 단일 글로벌 랭킹(일일 TOP 20 · 주간 TOP 10), 3시즌 완주는 별도 주간 글로벌 왕조 TOP 30으로 격리 집계되며, 드림 매치에서 역대 24팀·년도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
+      `시즌 1은 단일 글로벌 랭킹(역대 TOP 30 · 주간 TOP 10 · 일일 TOP 20), 3시즌 완주는 별도 글로벌 왕조 랭킹(주간·역대 각 TOP 30)으로 격리 집계되며, 드림 매치에서 역대 24팀·년도별 베스트 11(${ERA_BEST_XI_DREAM_TEAMS.length}팀)·내 명전 팀(셀프 매치)과 겨룰 수 있습니다.`,
     ],
     visual: <Step1Visual />,
   },

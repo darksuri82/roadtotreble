@@ -12,14 +12,45 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.8.0';
+export const CURRENT_APP_VERSION = 'v12.9.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.9.0',
+    codename: '단일 시즌 & 3시즌 왕조 영구 역대 랭킹(TOP 30) 신설 · 기존 기록 무손실 이관 · 일일/주간 랭킹 100% 병행 유지',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '기존 일일·주간 랭킹(매주 월요일 00:00 KST 초기화)을 그대로 유지하면서, 주간 초기화와 무관하게 영구 보존되는 단일 시즌 역대 TOP 30 및 3시즌 왕조 역대 TOP 30 랭킹을 신설했습니다. 전용 Supabase 영구 테이블과 멱등 이관 SQL로 기존 등록 기록을 손실 없이 옮기며, 신규 시즌 1 및 3시즌 왕조 완주 기록은 일일/주간 랭킹과 역대 랭킹에 동시에 반영됩니다.',
+    sections: [
+      {
+        category: '1. 단일 시즌 역대 TOP 30 신설 & 기존 일일·주간 랭킹 100% 유지 (`schema.sql`, `globalRankingService.ts`, `LegacyHubModal.tsx`)',
+        items: [
+          '**영구 역대 테이블(`global_hof_all_time_rankings`) 신설**: 매주 월요일 00:00(KST) 초기화 대상에서 완전히 분리된 영구 테이블에 역대 상위 TOP 30 단일 시즌(시즌 1 · 5대 리그 전체 풀) 기록을 보존합니다.',
+          '**일일·주간·역대 통합 탭 구성**: `글로벌 랭킹` 탭에 `역대 TOP 30`을 추가하고 기존 `주간 TOP 10` · `오늘 TOP 20` · 지난 날짜 `TOP 3` 아카이브 탭을 모두 유지했으며, 역대 기록 카드에 달성 날짜와 1대1 드림 매치 도전을 지원합니다.',
+        ],
+      },
+      {
+        category: '2. 3시즌 왕조 역대 TOP 30 신설 & 주간 왕조 랭킹 병행 (`schema.sql`, `globalRankingService.ts`, `DynastyRankingPanel.tsx`)',
+        items: [
+          '**영구 역대 왕조 테이블(`global_dynasty_all_time_rankings`) 신설**: 3시즌 완주 왕조 기록을 주간 리셋과 무관하게 영구 보관하는 `역대 왕조 TOP 30` 탭을 기존 `주간 왕조 TOP 30` · `내 왕조 아카이브` 옆에 추가했습니다.',
+          '**동시 반영 & 듀얼 순위 피드백**: 시즌 1 및 3시즌 왕조 완료·수동 제출 시 기존 주간/일일 RPC(`submit_global_hof_ranking`, `submit_global_dynasty_ranking`)가 일일/주간 컷과 독립적으로 역대 TOP 30도 자동 판정·갱신하며, 결산 배지와 제출 메시지에 주간·역대 순위를 함께 표시합니다.',
+        ],
+      },
+      {
+        category: '3. 기존 기록 무손실 이관 & 안전 백필 가드 (`supabase/schema.sql`, `DreamMatchArena.tsx`)',
+        items: [
+          '**기존 기록 일괄 이관 SQL**: 현재 `global_hof_rankings`와 `global_dynasty_rankings`에 남아 있는 유효 기록을 `ON CONFLICT DO NOTHING`으로 영구 역대 테이블에 안전 복사하며, 주간 정리 RPC(`prune_global_daily_rankings`, `prune_global_dynasty_rankings`) 실행 전에도 미이관 기록을 먼저 백필해 월요일 초기화 시 기록 유실을 원천 차단합니다.',
+          '**드림 매치 & 가이드 동기화**: 역대 단일/왕조 랭킹 팀으로 1대1 드림 매치 도전 시 `역대 TOP 30` · `역대 왕조 TOP 30` 전용 배지를 표시하고, 시스템 가이드북·입문 튜토리얼·업데이트 안내를 동기화했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.8.0',
     codename: '이적시장 리얼리즘 & 밸런스 고도화: 실제 구단 수요 매각(+OVR 77+ 1회 할인 급매) · 구단 간 협상/역제안/결렬 · 인기 매물 하이재킹(이중 바가지 원천 차단) · 프랜차이즈 NFS(판매 불가)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '단순 돈찍누와 무조건 매각을 없애고, 억까나 스쿼드 동맥경화 없이 쫄깃한 이적시장 협상의 재미를 완성했습니다. 매각 시 5대 리그 구단의 실제 포지션 수요·재정력·순위 경쟁을 평가해 현실적인 무응찰(0건)이 발생하며, OVR 77+ 선수 무응찰 시 1회 할인 급매(-30%) 탈출구를 제공합니다. 5대 리그 직접 영입에는 구단 성향 배지(협상 가능·까다로움·매우 완강)와 1~2클릭 인라인 협상·역제안(+8~20% 상한)·협상 결렬이 도입됐으며, 역제안 수락 시 하이재킹 0% 상호 배타 가드로 이중 바가지를 원천 차단했습니다. 우승·챔스 경쟁 구단의 핵심 아이콘에는 상황별 유동 NFS(판매 불가)를 도입하고 [NFS 제외] 퀵 필터를 추가했습니다.',
     sections: [
