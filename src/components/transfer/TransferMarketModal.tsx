@@ -262,13 +262,44 @@ function TransferMarketModalInner({
   const [sellSkipScan, setSellSkipScan] = useState(false);
   const [mobileSellSheetOpen, setMobileSellSheetOpen] = useState(false);
 
-  // Never lock body scroll during embedded offseason page flow unless a mobile overlay bottom-sheet is open
-  useBodyScrollLock(
-    !embedded ||
-      mobileFeaturedSheetOpen ||
-      mobileExploreSheetOpen ||
-      mobileSellSheetOpen,
+  // Track Tailwind `lg:` (1024px) breakpoint so `lg:hidden` mobile bottom-sheets
+  // NEVER stay invisibly open or lock document.body scroll on desktop viewports.
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => {
+      const desktop = mq.matches;
+      setIsDesktopViewport(desktop);
+      if (desktop) {
+        setMobileFeaturedSheetOpen(false);
+        setMobileExploreSheetOpen(false);
+        setMobileSellSheetOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  // Always dismiss any mobile overlay sheet when switching tabs
+  useEffect(() => {
+    setMobileFeaturedSheetOpen(false);
+    setMobileExploreSheetOpen(false);
+    setMobileSellSheetOpen(false);
+  }, [activeTab]);
+
+  // Never lock body scroll during embedded offseason page flow unless a visible mobile bottom-sheet (<1024px) is open
+  const hasVisibleMobileSheet =
+    !isDesktopViewport &&
+    ((mobileFeaturedSheetOpen && activeTab === 'featured') ||
+      (mobileExploreSheetOpen && activeTab === 'explore') ||
+      (mobileSellSheetOpen && activeTab === 'sell'));
+  useBodyScrollLock(!embedded || hasVisibleMobileSheet);
 
   // Reset scroll containers to top when switching Featured sub-tabs or Explorer pages
   useEffect(() => {
@@ -1050,7 +1081,7 @@ function TransferMarketModalInner({
 
   const handleSelectFeaturedPreview = (playerId: string, openMobileSheet = false) => {
     setSelectedFeaturedPlayerId(playerId);
-    if (openMobileSheet) {
+    if (openMobileSheet && !isDesktopViewport) {
       setMobileFeaturedSheetOpen(true);
     }
   };
@@ -1149,7 +1180,9 @@ function TransferMarketModalInner({
       recordPitchedSale(playerId);
       setSellInquiryNonce((n) => n + 1);
     }
-    setMobileSellSheetOpen(true);
+    if (!isDesktopViewport) {
+      setMobileSellSheetOpen(true);
+    }
   };
 
   const handleSelectExploreSlot = (slot: MarketPreviewSlotRef) => {
@@ -4040,7 +4073,9 @@ function TransferMarketModalInner({
                       type="button"
                       onClick={() => {
                         setSelectedExploreKey(rowKey);
-                        setMobileExploreSheetOpen(true);
+                        if (!isDesktopViewport) {
+                          setMobileExploreSheetOpen(true);
+                        }
                       }}
                       onMouseEnter={() =>
                         setBudgetPreview({

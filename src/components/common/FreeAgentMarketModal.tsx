@@ -407,7 +407,9 @@ export function FreeAgentMarketModal({
     setSelectedFaId(item.player.id);
     setSelectedReleaseId(null);
     setReleasePickerOpen(false);
-    setMobileSheetOpen(true);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetOpen(true);
+    }
   };
 
   const handleSelectPreviewSlot = (
