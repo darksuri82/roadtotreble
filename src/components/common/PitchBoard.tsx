@@ -100,6 +100,8 @@ interface PitchBoardProps {
   showChemBreakdown?: boolean;
   showChemLegend?: boolean;
   compact?: boolean;
+  /** Fit-to-View market preview mode: normalizes ST~GK safe-zone coordinates, slims nodes & sleek 1.5~2px synergy lines */
+  fitToView?: boolean;
   headerLabel?: string;
   headerRight?: React.ReactNode;
 }
@@ -188,6 +190,7 @@ export const PitchBoard = memo(function PitchBoard({
   showChemBreakdown = true,
   showChemLegend = true,
   compact = false,
+  fitToView = false,
   headerLabel,
   headerRight,
 }: PitchBoardProps) {
@@ -361,8 +364,27 @@ export const PitchBoard = memo(function PitchBoard({
         ? '3-5-2 DM'
         : formation;
 
+  // In fitToView mode, normalize formation coordinates into a guaranteed ST~GK safe zone
+  // (y: 13%~87%, x: 13.5%~86.5%) so top ST badges and bottom GK labels never clip by even 1px.
+  const resolveSlotCoords = (slot: { x: number; y: number }) => {
+    if (!fitToView) return { x: slot.x, y: slot.y };
+    const clampedY = Math.max(14, Math.min(90, slot.y));
+    const clampedX = Math.max(12, Math.min(88, slot.x));
+    return {
+      x: 13.5 + ((clampedX - 12) / 76) * 73,
+      y: 13 + ((clampedY - 14) / 76) * 74,
+    };
+  };
+
   return (
-    <div className="flex flex-col gap-1.5" data-no-swipe="true">
+    <div
+      className={
+        fitToView
+          ? 'w-full lg:h-full flex items-center justify-center'
+          : 'flex flex-col gap-1.5'
+      }
+      data-no-swipe="true"
+    >
       {/* Dedicated Top Info Header (outside pitch so ST card & crown NEVER overlap formation/chemistry badges) */}
       {!hideTopHeader && (
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-[11px] min-h-[22px]">
@@ -557,10 +579,12 @@ export const PitchBoard = memo(function PitchBoard({
             }
           }
         }}
-        className={`pitch-surface relative w-full overflow-hidden rounded-lg border border-line touch-pan-y ${
-          compact
-            ? 'aspect-[4/3.15] sm:aspect-[4/3.3]'
-            : 'aspect-[4/3.35] sm:aspect-[4/3.45]'
+        className={`pitch-surface relative overflow-hidden rounded-lg border border-line touch-pan-y ${
+          fitToView
+            ? 'w-full max-w-[388px] aspect-[4/4.1] lg:aspect-auto lg:h-full lg:max-h-[470px]'
+            : compact
+              ? 'w-full aspect-[4/3.15] sm:aspect-[4/3.3]'
+              : 'w-full aspect-[4/3.35] sm:aspect-[4/3.45]'
         }`}
       >
         {/* SVG Pitch Markings + Vivid Multi-Line Parallel Chemistry Links */}
@@ -578,7 +602,8 @@ export const PitchBoard = memo(function PitchBoard({
             rx="1.5"
             fill="none"
             stroke="rgba(255,255,255,0.11)"
-            strokeWidth="0.5"
+            strokeWidth={fitToView ? 1.0 : 0.5}
+            vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
           />
           <line
             x1="4"
@@ -586,7 +611,8 @@ export const PitchBoard = memo(function PitchBoard({
             x2="96"
             y2="50"
             stroke="rgba(255,255,255,0.10)"
-            strokeWidth="0.42"
+            strokeWidth={fitToView ? 0.9 : 0.42}
+            vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
           />
           <circle
             cx="50"
@@ -594,7 +620,8 @@ export const PitchBoard = memo(function PitchBoard({
             r="11"
             fill="none"
             stroke="rgba(255,255,255,0.10)"
-            strokeWidth="0.42"
+            strokeWidth={fitToView ? 0.9 : 0.42}
+            vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
           />
           <rect
             x="24"
@@ -603,7 +630,8 @@ export const PitchBoard = memo(function PitchBoard({
             height="15"
             fill="none"
             stroke="rgba(255,255,255,0.09)"
-            strokeWidth="0.42"
+            strokeWidth={fitToView ? 0.9 : 0.42}
+            vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
           />
           <rect
             x="24"
@@ -612,7 +640,8 @@ export const PitchBoard = memo(function PitchBoard({
             height="15"
             fill="none"
             stroke="rgba(255,255,255,0.09)"
-            strokeWidth="0.42"
+            strokeWidth={fitToView ? 0.9 : 0.42}
+            vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
           />
 
           {previewLinkDiffs
@@ -620,6 +649,8 @@ export const PitchBoard = memo(function PitchBoard({
                 const fromSlot = config.slots[diff.fromIndex];
                 const toSlot = config.slots[diff.toIndex];
                 if (!fromSlot || !toSlot) return null;
+                const fromPos = resolveSlotCoords(fromSlot);
+                const toPos = resolveSlotCoords(toSlot);
 
                 const isLinkFocused =
                   focusedStarterIdx !== null &&
@@ -649,33 +680,44 @@ export const PitchBoard = memo(function PitchBoard({
                   return (
                     <line
                       key={`diff-${diff.fromIndex}-${diff.toIndex}-none`}
-                      x1={fromSlot.x}
-                      y1={fromSlot.y}
-                      x2={toSlot.x}
-                      y2={toSlot.y}
+                      x1={fromPos.x}
+                      y1={fromPos.y}
+                      x2={toPos.x}
+                      y2={toPos.y}
                       stroke="rgba(148, 163, 184, 0.14)"
                       strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.32 : 0.08) : 0.14}
-                      strokeWidth="0.42"
-                      strokeDasharray="2 3"
+                      strokeWidth={fitToView ? 1.0 : 0.42}
+                      strokeDasharray={fitToView ? '3 4' : '2 3'}
                       strokeLinecap="round"
+                      vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                     />
                   );
                 }
 
-                const dx = toSlot.x - fromSlot.x;
-                const dy = toSlot.y - fromSlot.y;
+                const dx = toPos.x - fromPos.x;
+                const dy = toPos.y - fromPos.y;
                 const len = Math.hypot(dx, dy) || 1;
                 const nx = -dy / len;
                 const ny = dx / len;
-                const spacing =
-                  segments.length >= 4
+                const spacing = fitToView
+                  ? segments.length >= 4
+                    ? 0.62
+                    : segments.length === 3
+                      ? 0.76
+                      : 0.9
+                  : segments.length >= 4
                     ? 0.8
                     : segments.length === 3
                       ? 1.0
                       : 1.12;
                 const centerOffset = ((segments.length - 1) * spacing) / 2;
-                const baseWidth =
-                  segments.length >= 4
+                const baseWidth = fitToView
+                  ? segments.length >= 4
+                    ? 1.3
+                    : segments.length === 3
+                      ? 1.5
+                      : 1.7
+                  : segments.length >= 4
                     ? 0.6
                     : segments.length === 3
                       ? 0.7
@@ -683,10 +725,10 @@ export const PitchBoard = memo(function PitchBoard({
 
                 return segments.map((seg, segIdx) => {
                   const offset = segIdx * spacing - centerOffset;
-                  const x1 = fromSlot.x + nx * offset;
-                  const y1 = fromSlot.y + ny * offset;
-                  const x2 = toSlot.x + nx * offset;
-                  const y2 = toSlot.y + ny * offset;
+                  const x1 = fromPos.x + nx * offset;
+                  const y1 = fromPos.y + ny * offset;
+                  const x2 = toPos.x + nx * offset;
+                  const y2 = toPos.y + ny * offset;
 
                   if (seg.kind === 'added') {
                     const addedColor =
@@ -701,9 +743,10 @@ export const PitchBoard = memo(function PitchBoard({
                           x2={x2}
                           y2={y2}
                           stroke={addedColor}
-                          strokeOpacity={0.22}
-                          strokeWidth={baseWidth + 0.34}
+                          strokeOpacity={0.2}
+                          strokeWidth={fitToView ? baseWidth + 1.0 : baseWidth + 0.34}
                           strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                         />
                         <line
                           x1={x1}
@@ -712,8 +755,9 @@ export const PitchBoard = memo(function PitchBoard({
                           y2={y2}
                           stroke={addedColor}
                           strokeOpacity={0.96}
-                          strokeWidth={baseWidth + 0.08}
+                          strokeWidth={fitToView ? baseWidth + 0.2 : baseWidth + 0.08}
                           strokeLinecap="round"
+                          vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                         />
                       </g>
                     );
@@ -729,9 +773,10 @@ export const PitchBoard = memo(function PitchBoard({
                         y2={y2}
                         stroke="#fb7185"
                         strokeOpacity={0.86}
-                        strokeWidth={baseWidth * 0.92}
-                        strokeDasharray="2.0 2.1"
+                        strokeWidth={baseWidth * 0.9}
+                        strokeDasharray={fitToView ? '4 4' : '2.0 2.1'}
                         strokeLinecap="round"
+                        vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                       />
                     );
                   }
@@ -748,11 +793,12 @@ export const PitchBoard = memo(function PitchBoard({
                       strokeWidth={
                         hasAnyFocus
                           ? isLinkFocused
-                            ? baseWidth + 0.14
-                            : baseWidth * 0.85
+                            ? baseWidth + (fitToView ? 0.3 : 0.14)
+                            : baseWidth * 0.82
                           : baseWidth
                       }
                       strokeLinecap="round"
+                      vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                     />
                   );
                 });
@@ -761,6 +807,8 @@ export const PitchBoard = memo(function PitchBoard({
                 const fromSlot = config.slots[link.fromIndex];
                 const toSlot = config.slots[link.toIndex];
                 if (!fromSlot || !toSlot) return null;
+                const fromPos = resolveSlotCoords(fromSlot);
+                const toPos = resolveSlotCoords(toSlot);
 
                 const isLinkFocused =
                   focusedStarterIdx !== null &&
@@ -774,34 +822,45 @@ export const PitchBoard = memo(function PitchBoard({
                   return (
                     <line
                       key={`${link.fromIndex}-${link.toIndex}-none`}
-                      x1={fromSlot.x}
-                      y1={fromSlot.y}
-                      x2={toSlot.x}
-                      y2={toSlot.y}
+                      x1={fromPos.x}
+                      y1={fromPos.y}
+                      x2={toPos.x}
+                      y2={toPos.y}
                       stroke="rgba(148, 163, 184, 0.16)"
                       strokeOpacity={hasAnyFocus ? (isLinkFocused ? 0.35 : 0.08) : 0.16}
-                      strokeWidth="0.45"
-                      strokeDasharray="2 3"
+                      strokeWidth={fitToView ? 1.0 : 0.45}
+                      strokeDasharray={fitToView ? '3 4' : '2 3'}
                       strokeLinecap="round"
+                      vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                     />
                   );
                 }
 
                 // Compute perpendicular unit normal vector for crisp parallel offset lines
-                const dx = toSlot.x - fromSlot.x;
-                const dy = toSlot.y - fromSlot.y;
+                const dx = toPos.x - fromPos.x;
+                const dy = toPos.y - fromPos.y;
                 const len = Math.hypot(dx, dy) || 1;
                 const nx = -dy / len;
                 const ny = dx / len;
-                const spacing =
-                  activeLines.length >= 4
+                const spacing = fitToView
+                  ? activeLines.length >= 4
+                    ? 0.62
+                    : activeLines.length === 3
+                      ? 0.76
+                      : 0.9
+                  : activeLines.length >= 4
                     ? 0.8
                     : activeLines.length === 3
                       ? 1.0
                       : 1.12;
                 const centerOffset = ((activeLines.length - 1) * spacing) / 2;
-                const baseWidth =
-                  activeLines.length >= 4
+                const baseWidth = fitToView
+                  ? activeLines.length >= 4
+                    ? 1.3
+                    : activeLines.length === 3
+                      ? 1.5
+                      : 1.7
+                  : activeLines.length >= 4
                     ? 0.6
                     : activeLines.length === 3
                       ? 0.7
@@ -813,8 +872,8 @@ export const PitchBoard = memo(function PitchBoard({
                   : 0.88;
                 const strokeWidth = hasAnyFocus
                   ? isLinkFocused
-                    ? baseWidth + 0.16
-                    : baseWidth * 0.85
+                    ? baseWidth + (fitToView ? 0.3 : 0.16)
+                    : baseWidth * 0.82
                   : baseWidth;
 
                 return activeLines.map((lineType, lineIdx) => {
@@ -822,14 +881,15 @@ export const PitchBoard = memo(function PitchBoard({
                   return (
                     <line
                       key={`${link.fromIndex}-${link.toIndex}-${lineType}`}
-                      x1={fromSlot.x + nx * offset}
-                      y1={fromSlot.y + ny * offset}
-                      x2={toSlot.x + nx * offset}
-                      y2={toSlot.y + ny * offset}
+                      x1={fromPos.x + nx * offset}
+                      y1={fromPos.y + ny * offset}
+                      x2={toPos.x + nx * offset}
+                      y2={toPos.y + ny * offset}
                       stroke={LINE_COLORS[lineType]}
                       strokeOpacity={strokeOpacity}
                       strokeWidth={strokeWidth}
                       strokeLinecap="round"
+                      vectorEffect={fitToView ? 'non-scaling-stroke' : undefined}
                     />
                   );
                 });
@@ -838,6 +898,7 @@ export const PitchBoard = memo(function PitchBoard({
 
         {/* 11 Starter Nodes */}
         {config.slots.map((slot) => {
+          const slotPos = resolveSlotCoords(slot);
           const player = starters[slot.index];
           const isActive =
             activeSlot?.area === 'starter' && activeSlot.index === slot.index;
@@ -945,7 +1006,7 @@ export const PitchBoard = memo(function PitchBoard({
                   onInspectPlayer(player, slot.subPosition);
                 }
               }}
-              style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+              style={{ left: `${slotPos.x}%`, top: `${slotPos.y}%` }}
               title={
                 player && starterOvrBr
                   ? `${formatPlayerRecordName(player)} (${formatMainPositions(player)}) · ${player.club}\n[${starterOvrBr.summaryLine}]${synTooltipText}${staminaPct !== null ? ` · 체력 ${staminaPct}%` : ''} (우클릭/ⓘ 상세)`
@@ -957,9 +1018,11 @@ export const PitchBoard = memo(function PitchBoard({
             >
               <div
                 className={`relative flex flex-col items-center justify-center text-center shadow-md transition-colors ${
-                  compact
-                    ? 'rounded-lg px-1 py-0.5 min-w-[50px] sm:min-w-[62px] max-w-[80px] sm:max-w-[90px]'
-                    : 'rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[70px] max-w-[86px] sm:max-w-[96px]'
+                  fitToView
+                    ? 'rounded-md px-1 py-[2px] min-w-[46px] max-w-[66px]'
+                    : compact
+                      ? 'rounded-lg px-1 py-0.5 min-w-[50px] sm:min-w-[62px] max-w-[80px] sm:max-w-[90px]'
+                      : 'rounded-lg px-1.5 py-0.5 min-w-[56px] sm:min-w-[70px] max-w-[86px] sm:max-w-[96px]'
                 } ${
                   isHighlightedInjury && player
                     ? 'bg-[#261117]/95 border-2 border-rose-500 ring-2 ring-rose-400/60'
@@ -1136,9 +1199,11 @@ export const PitchBoard = memo(function PitchBoard({
                           <div className="flex items-center justify-center gap-0.5 leading-none tabular-nums">
                             <span
                               className={`font-display font-bold ${
-                                compact
-                                  ? 'text-[11px] sm:text-xs'
-                                  : 'text-xs sm:text-sm'
+                                fitToView
+                                  ? 'text-[11px] leading-none'
+                                  : compact
+                                    ? 'text-[11px] sm:text-xs'
+                                    : 'text-xs sm:text-sm'
                               } ${
                                 starterOvrBr.injuryPenalty < 0
                                   ? 'text-rose-300'
@@ -1169,7 +1234,11 @@ export const PitchBoard = memo(function PitchBoard({
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')}
-                                className="rounded bg-emerald-950/80 border border-emerald-500/30 px-0.5 py-px text-[7.5px] sm:text-[8px] font-bold text-emerald-300/95 leading-none"
+                                className={`rounded bg-emerald-950/80 border border-emerald-500/30 px-0.5 font-bold text-emerald-300/95 leading-none ${
+                                  fitToView
+                                    ? 'py-0 text-[7px]'
+                                    : 'py-px text-[7.5px] sm:text-[8px]'
+                                }`}
                               >
                                 +{slotSyn.totalBonus}
                               </span>
@@ -1177,7 +1246,11 @@ export const PitchBoard = memo(function PitchBoard({
                             {slotSyn && slotSyn.managerBonus > 0 && (
                               <span
                                 title={slotSyn.managerReason ?? '감독 궁합 (+1)'}
-                                className="text-[8.5px] sm:text-[9px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                                className={`font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)] ${
+                                  fitToView
+                                    ? 'text-[8px]'
+                                    : 'text-[8.5px] sm:text-[9px]'
+                                }`}
                               >
                                 ★
                               </span>
@@ -1185,7 +1258,11 @@ export const PitchBoard = memo(function PitchBoard({
                             {starterOvrBr.moraleBonus !== 0 && (
                               <span
                                 title={`사기 ${cond ? getMoraleLabel(cond.morale) : ''} (${starterOvrBr.moraleBonus > 0 ? `+${starterOvrBr.moraleBonus}` : starterOvrBr.moraleBonus} OVR)`}
-                                className={`rounded px-0.5 py-px text-[7.5px] sm:text-[8px] font-bold leading-none ${
+                                className={`rounded px-0.5 py-px font-bold leading-none ${
+                                  fitToView
+                                    ? 'text-[7px]'
+                                    : 'text-[7.5px] sm:text-[8px]'
+                                } ${
                                   starterOvrBr.moraleBonus > 0
                                     ? 'bg-amber-950/80 border border-amber-400/35 text-amber-200'
                                     : 'bg-sky-950/80 border border-sky-400/35 text-sky-200'
@@ -1203,7 +1280,11 @@ export const PitchBoard = memo(function PitchBoard({
                                     ? getInjuryTooltip(cond.injury)
                                     : `부상 페널티 ${starterOvrBr.injuryPenalty} OVR`
                                 }
-                                className="rounded bg-rose-950/85 border border-rose-400/40 px-0.5 py-px text-[7.5px] sm:text-[8px] font-bold text-rose-200 leading-none"
+                                className={`rounded bg-rose-950/85 border border-rose-400/40 px-0.5 py-px font-bold text-rose-200 leading-none ${
+                                  fitToView
+                                    ? 'text-[7px]'
+                                    : 'text-[7.5px] sm:text-[8px]'
+                                }`}
                               >
                                 {starterOvrBr.isUnavailableInjured
                                   ? '결장'
@@ -1217,13 +1298,15 @@ export const PitchBoard = memo(function PitchBoard({
                             />
                           </div>
                           <span
-                            className={`mt-0.5 truncate font-semibold text-slate-200 leading-tight ${
-                              compact
-                                ? 'max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[9.5px]'
-                                : 'max-w-[78px] sm:max-w-[94px] text-[9px] sm:text-[10px]'
+                            className={`truncate font-semibold text-slate-200 leading-tight ${
+                              fitToView
+                                ? 'mt-px max-w-[60px] text-[8.5px]'
+                                : compact
+                                  ? 'mt-0.5 max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[9.5px]'
+                                  : 'mt-0.5 max-w-[78px] sm:max-w-[94px] text-[9px] sm:text-[10px]'
                             }`}
                           >
-                            {formatPitchDisplayName(player.name, compact)}
+                            {formatPitchDisplayName(player.name, compact || fitToView)}
                           </span>
                           {slotExtraMeta?.('starter', slot.index, player)}
                           {staminaPct !== null ? (
@@ -1256,7 +1339,11 @@ export const PitchBoard = memo(function PitchBoard({
                   </>
                 )}
               </div>
-              <span className="mt-0.5 rounded bg-canvas/80 px-1 text-[8px] font-medium text-slate-400">
+              <span
+                className={`rounded bg-canvas/80 px-1 font-medium text-slate-400 leading-tight ${
+                  fitToView ? 'mt-px text-[7.5px]' : 'mt-0.5 text-[8px]'
+                }`}
+              >
                 {slot.label}
               </span>
             </div>

@@ -524,14 +524,17 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
   });
 
   it('4) Fixed App-Shell layout, zero backdrop-blur/zoom, and full Academy/FA exposure in UCL & Story UIs', () => {
-    // Fixed App-Shell invariants (independent dual scroll on lg:, zero nested scroll jitter)
+    // Fixed App-Shell invariants (independent dual scroll on lg:, zero nested scroll jitter, Fit-to-View pitch pane)
     for (const src of [transferModalSrc, freeAgentModalSrc]) {
-      expect(src).toContain('lg:h-[88dvh]');
+      expect(src).toContain('lg:h-[92dvh]');
+      expect(src).toContain('max-w-[1440px]');
+      expect(src).toContain('lg:w-[400px] xl:w-[430px]');
       expect(src).toContain('lg:overflow-hidden');
       expect(src).toContain('overscroll-contain');
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toMatch(/\bzoom\s*:/);
     }
+    expect(widgetsSrc).toContain('fitToView');
     expect(widgetsSrc).not.toContain('backdrop-blur');
     expect(widgetsSrc).not.toMatch(/\bzoom\s*:/);
 

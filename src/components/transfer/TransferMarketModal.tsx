@@ -967,7 +967,7 @@ function TransferMarketModalInner({
     setMobileSellSheetOpen(true);
   };
 
-  // Reusable Explorer Live Scout Dossier renderer (used in PC independent right pane & Mobile bottom sheet)
+  // Reusable Explorer Live Scout Dossier renderer (used in PC Fit-to-View right pane & Mobile bottom sheet)
   const renderExploreDossier = (row: ExplorerRow, isMobileSheet = false) => {
     const canAfford = availableCashM >= row.askingPriceM;
     const disabled =
@@ -985,61 +985,60 @@ function TransferMarketModalInner({
     );
 
     return (
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+      <div
+        className={`relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100 ${
+          isMobileSheet ? '' : 'lg:flex lg:flex-col lg:h-full lg:min-h-0'
+        }`}
+      >
         {/* Club-toned 2px accent bar */}
         <div
-          className="h-[2.5px] w-full"
+          className="h-[2px] w-full shrink-0"
           style={{
             background: `linear-gradient(90deg, ${row.club.primaryColor || '#10b981'} 0%, ${row.club.secondaryColor || '#38bdf8'} 100%)`,
           }}
         />
 
-        {/* Dossier Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#0d1420] px-4 py-3">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Slim Candidate Header (shrink-0) */}
+        <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d1420] px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0">
             <JerseySvg
               primaryColor={row.club.primaryColor}
               secondaryColor={row.club.secondaryColor}
               pattern={row.club.pattern}
               label={row.club.shortName}
-              size={42}
+              size={30}
             />
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
                 <span
-                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
+                  className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[row.player.position]}`}
                 >
                   {row.player.mainPositions[0] ?? row.player.position}
                 </span>
                 <CountryFlagSvg code={row.player.nationalityCode} size="xs" />
-                <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
-                  {getPlayerAge(row.player)}세
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedPlayer(row.player)}
+                  className="text-left text-[13px] font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                >
+                  {formatPlayerRecordName(row.player)}
+                </button>
                 {renderManagerFitTag(row.player)}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setInspectedPlayer(row.player)}
-                className="block max-w-full text-left text-base font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
-              >
-                {formatPlayerRecordName(row.player)}
-              </button>
-
-              <div className="text-[11px] text-slate-400 truncate">
-                {row.club.name} · {row.leagueLabel} {row.clubRank}위
+              <div className="mt-0.5 text-[10px] text-slate-400 truncate tabular-nums">
+                {row.club.name} · {row.leagueLabel} {row.clubRank}위 · {getPlayerAge(row.player)}세
               </div>
             </div>
           </div>
 
-          <div className="flex items-start gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div className="text-right tabular-nums">
               <div
-                className={`font-display text-3xl font-black leading-none ${getHeroOvrColor(row.player.ovr)}`}
+                className={`font-display text-xl font-black leading-none ${getHeroOvrColor(row.player.ovr)}`}
               >
                 {row.player.ovr}
               </div>
-              <div className="mt-0.5 text-[9.5px] font-bold tracking-wider text-slate-500">
+              <div className="text-[8.5px] font-bold tracking-wider text-slate-500">
                 OVR
               </div>
             </div>
@@ -1056,18 +1055,9 @@ function TransferMarketModalInner({
           </div>
         </div>
 
-        {/* Always-Visible Real-Time Team Impact Summary Strip */}
+        {/* Mode Switch (shrink-0) */}
         {activeExplorePreview && (
-          <MarketPreviewSummaryStrip
-            preview={activeExplorePreview}
-            managerTraitId={state.manager.traitId}
-            previewActive={customPreviewSlot !== null}
-          />
-        )}
-
-        {/* Dossier Mode Switch + Body */}
-        <div className="p-3.5 sm:p-4 space-y-3">
-          {activeExplorePreview && (
+          <div className="shrink-0 px-2.5 pt-1.5 pb-1">
             <MarketInspectorModeSwitch
               mode={exploreInspectorMode}
               onChange={setExploreInspectorMode}
@@ -1075,9 +1065,18 @@ function TransferMarketModalInner({
                 customPreviewSlot !== null ? activeExplorePreview.chemDelta : 0
               }
             />
-          )}
+          </div>
+        )}
 
-          {exploreInspectorMode === 'preview' && activeExplorePreview ? (
+        {/* Center Body: Fit-to-View Pitch (zero scroll on lg:) OR Scrollable Analysis */}
+        {exploreInspectorMode === 'preview' && activeExplorePreview ? (
+          <div
+            className={`px-2.5 pb-1.5 ${
+              isMobileSheet
+                ? 'space-y-1.5'
+                : 'lg:flex-1 lg:min-h-0 lg:flex lg:flex-col lg:overflow-hidden'
+            }`}
+          >
             <FormationSynergyPreviewPitch
               candidate={row.player}
               formation={state.formation}
@@ -1093,45 +1092,53 @@ function TransferMarketModalInner({
               onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
               onResetSlot={() => setCustomPreviewSlot(null)}
               onInspectPlayer={setInspectedPlayer}
+              fitToView
             />
-          ) : (
-            <>
-              <CompactFourStats player={row.player} />
-
-              <StarterHeadToHeadCard
-                target={row.player}
-                comparison={comparison}
-                squadOptions={compareSquadOptions}
-                selectedComparePlayerId={compareOverrideId}
-                onSelectComparePlayerId={setCompareOverrideId}
+          </div>
+        ) : (
+          <div
+            className={`px-2.5 pb-2 space-y-2.5 ${
+              isMobileSheet
+                ? ''
+                : 'lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain'
+            }`}
+          >
+            {activeExplorePreview && (
+              <MarketPreviewSummaryStrip
+                preview={activeExplorePreview}
+                managerTraitId={state.manager.traitId}
+                previewActive={customPreviewSlot !== null}
               />
-            </>
-          )}
+            )}
+            <CompactFourStats player={row.player} />
+            <StarterHeadToHeadCard
+              target={row.player}
+              comparison={comparison}
+              squadOptions={compareSquadOptions}
+              selectedComparePlayerId={compareOverrideId}
+              onSelectComparePlayerId={setCompareOverrideId}
+            />
+          </div>
+        )}
 
-          {/* Pricing & Projected Budget Breakdown */}
-          <div className="rounded-lg border border-white/[0.07] bg-[#0a1019] p-3 space-y-1.5 text-xs tabular-nums">
-            <div className="flex items-center justify-between text-slate-400">
-              <span>기준 시장가</span>
-              <span className="font-bold text-slate-200">€{row.marketValueM}M</span>
-            </div>
-            <div className="flex items-center justify-between text-slate-400">
-              <span>시즌 시세 조정</span>
+        {/* Compact Bottom Pricing & Action CTA Footer (shrink-0) */}
+        <div className="shrink-0 border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
+            <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
+              <span>
+                시장가 <strong className="text-slate-200">€{row.marketValueM}M</strong>
+              </span>
+              <span className="text-slate-600">·</span>
               {row.premiumPct > 0 ? (
                 <span className="font-bold text-amber-300">
-                  겨울 프리미엄 +{row.premiumPct}%
+                  겨울 +{row.premiumPct}%
                 </span>
               ) : (
-                <span className="font-bold text-emerald-300">여름 정가 (0%)</span>
+                <span className="font-bold text-emerald-300">여름 정가</span>
               )}
             </div>
-            <div className="flex items-center justify-between border-t border-white/[0.07] pt-2">
-              <span className="font-bold text-slate-200">최종 영입가</span>
-              <span className="font-display text-lg font-black text-white">
-                €{row.askingPriceM}M
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">영입 후 예상 예산</span>
+            <div className="whitespace-nowrap text-slate-400">
+              예산{' '}
               <span
                 className={`font-extrabold ${
                   canAfford ? 'text-emerald-300' : 'text-rose-300'
@@ -1143,19 +1150,18 @@ function TransferMarketModalInner({
           </div>
 
           {isWinter && row.player.ovr >= 84 && !isStoryMode && (
-            <div className="rounded-md border border-amber-400/25 bg-amber-500/[0.07] px-2.5 py-1.5 text-[10.5px] font-semibold text-amber-200/90 break-keep">
-              OVR 84+ 핵심 선수 영입 시 경쟁 빅클럽 하이재킹(+€6~12M)이 발생할 수 있습니다.
+            <div className="truncate rounded border border-amber-400/25 bg-amber-500/[0.07] px-2 py-0.5 text-[9.5px] font-semibold text-amber-200/90">
+              ⚠ OVR 84+ 영입 시 경쟁 빅클럽 하이재킹(+€6~12M) 가능
             </div>
           )}
 
-          {/* Action CTA */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setInspectedPlayer(row.player)}
-              className="btn-ghost min-h-10 px-3 text-xs whitespace-nowrap"
+              className="btn-ghost min-h-8 px-2.5 text-[11px] whitespace-nowrap"
             >
-              상세 프로필
+              상세
             </button>
             <button
               type="button"
@@ -1174,7 +1180,7 @@ function TransferMarketModalInner({
                 });
                 if (isMobileSheet) setMobileExploreSheetOpen(false);
               }}
-              className={`flex-1 min-h-10 rounded-lg border px-4 text-xs font-extrabold whitespace-nowrap transition-colors tabular-nums ${
+              className={`flex-1 min-h-8 rounded-lg border px-3 text-[11.5px] font-extrabold whitespace-nowrap transition-colors tabular-nums ${
                 disabled
                   ? 'border-white/[0.08] bg-white/[0.03] text-slate-500 cursor-not-allowed'
                   : 'border-emerald-400/45 bg-emerald-500/[0.15] text-emerald-100 hover:border-emerald-300/75 hover:bg-emerald-500/[0.24] hover:text-white cursor-pointer'
@@ -1182,7 +1188,7 @@ function TransferMarketModalInner({
             >
               {row.isSoleGk ? (
                 <span className="inline-flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5" />
+                  <Lock className="w-3 h-3" />
                   상대 구단 유일 GK 잠금
                 </span>
               ) : row.isRetiring ? (
@@ -1205,7 +1211,7 @@ function TransferMarketModalInner({
     );
   };
 
-  // Tab 1 (Featured) Live PitchBoard & Synergy Preview Dossier
+  // Tab 1 (Featured) Live PitchBoard & Synergy Preview Dossier (Fit-to-View on PC)
   const renderFeaturedPreviewDossier = (isMobileSheet = false) => {
     if (!activeFeaturedCandidate || !activeFeaturedPreview) {
       return (
@@ -1224,9 +1230,13 @@ function TransferMarketModalInner({
     );
 
     return (
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+      <div
+        className={`relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100 ${
+          isMobileSheet ? '' : 'lg:flex lg:flex-col lg:h-full lg:min-h-0'
+        }`}
+      >
         <div
-          className="h-[2.5px] w-full"
+          className="h-[2px] w-full shrink-0"
           style={{
             background: club
               ? `linear-gradient(90deg, ${club.primaryColor || '#10b981'} 0%, ${club.secondaryColor || '#38bdf8'} 100%)`
@@ -1234,49 +1244,50 @@ function TransferMarketModalInner({
           }}
         />
 
-        <div className="flex items-start justify-between gap-2.5 border-b border-white/[0.07] bg-[#0d1420] px-3.5 py-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Slim Candidate Header (shrink-0) */}
+        <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0d1420] px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0">
             {club && (
               <JerseySvg
                 primaryColor={club.primaryColor}
                 secondaryColor={club.secondaryColor}
                 pattern={club.pattern}
                 label={club.shortName}
-                size={36}
+                size={30}
               />
             )}
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[9px] font-black text-emerald-200 whitespace-nowrap">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
                   {badgeLabel}
                 </span>
                 <span
-                  className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${MARKET_POS_CHIP_CLASS[player.position]}`}
+                  className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[player.position]}`}
                 >
                   {player.mainPositions[0] ?? player.position}
                 </span>
                 <CountryFlagSvg code={player.nationalityCode} size="xs" />
+                <button
+                  type="button"
+                  onClick={() => setInspectedPlayer(player)}
+                  className="text-left text-[13px] font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
+                >
+                  {formatPlayerRecordName(player)}
+                </button>
                 {renderManagerFitTag(player)}
               </div>
-              <button
-                type="button"
-                onClick={() => setInspectedPlayer(player)}
-                className="block max-w-full text-left text-sm font-black text-white truncate hover:underline underline-offset-2 cursor-pointer"
-              >
-                {formatPlayerRecordName(player)}
-              </button>
-              <div className="text-[10.5px] text-slate-400 truncate tabular-nums">
+              <div className="mt-0.5 text-[10px] text-slate-400 truncate tabular-nums">
                 {subtitle} · <strong className="text-slate-200">{priceLabel}</strong>
               </div>
             </div>
           </div>
 
-          <div className="flex items-start gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div className="text-right tabular-nums">
-              <div className={`font-display text-2xl font-black leading-none ${getHeroOvrColor(player.ovr)}`}>
+              <div className={`font-display text-xl font-black leading-none ${getHeroOvrColor(player.ovr)}`}>
                 {player.ovr}
               </div>
-              <div className="mt-0.5 text-[9px] font-bold text-slate-500">OVR</div>
+              <div className="text-[8.5px] font-bold text-slate-500">OVR</div>
             </div>
             {isMobileSheet && (
               <button
@@ -1291,13 +1302,8 @@ function TransferMarketModalInner({
           </div>
         </div>
 
-        <MarketPreviewSummaryStrip
-          preview={activeFeaturedPreview}
-          managerTraitId={state.manager.traitId}
-          previewActive={featuredCustomSlot !== null}
-        />
-
-        <div className="p-3 sm:p-3.5 space-y-2.5">
+        {/* Mode Switch (shrink-0) */}
+        <div className="shrink-0 px-2.5 pt-1.5 pb-1">
           <MarketInspectorModeSwitch
             mode={featuredInspectorMode}
             onChange={setFeaturedInspectorMode}
@@ -1305,8 +1311,17 @@ function TransferMarketModalInner({
               featuredCustomSlot !== null ? activeFeaturedPreview.chemDelta : 0
             }
           />
+        </div>
 
-          {featuredInspectorMode === 'preview' ? (
+        {/* Center Body: Fit-to-View Pitch (zero scroll on lg:) OR Scrollable Analysis */}
+        {featuredInspectorMode === 'preview' ? (
+          <div
+            className={`px-2.5 pb-2 ${
+              isMobileSheet
+                ? 'space-y-1.5'
+                : 'lg:flex-1 lg:min-h-0 lg:flex lg:flex-col lg:overflow-hidden'
+            }`}
+          >
             <FormationSynergyPreviewPitch
               candidate={player}
               formation={state.formation}
@@ -1322,20 +1337,32 @@ function TransferMarketModalInner({
               onSelectSlot={(slot) => setFeaturedCustomSlot(slot)}
               onResetSlot={() => setFeaturedCustomSlot(null)}
               onInspectPlayer={setInspectedPlayer}
+              fitToView
             />
-          ) : (
-            <>
-              <CompactFourStats player={player} />
-              <StarterHeadToHeadCard
-                target={player}
-                comparison={comparison}
-                squadOptions={compareSquadOptions}
-                selectedComparePlayerId={compareOverrideId}
-                onSelectComparePlayerId={setCompareOverrideId}
-              />
-            </>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div
+            className={`px-2.5 pb-2.5 space-y-2.5 ${
+              isMobileSheet
+                ? ''
+                : 'lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain'
+            }`}
+          >
+            <MarketPreviewSummaryStrip
+              preview={activeFeaturedPreview}
+              managerTraitId={state.manager.traitId}
+              previewActive={featuredCustomSlot !== null}
+            />
+            <CompactFourStats player={player} />
+            <StarterHeadToHeadCard
+              target={player}
+              comparison={comparison}
+              squadOptions={compareSquadOptions}
+              selectedComparePlayerId={compareOverrideId}
+              onSelectComparePlayerId={setCompareOverrideId}
+            />
+          </div>
+        )}
       </div>
     );
   };
@@ -1344,21 +1371,21 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[84dvh] lg:max-h-[88dvh] lg:overflow-hidden'
-          : 'modal-panel relative flex h-[90dvh] max-h-[92dvh] lg:h-[88dvh] lg:max-h-[90dvh] w-[96vw] max-w-[1380px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
+          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[88dvh] lg:max-h-[92dvh] lg:overflow-hidden'
+          : 'modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
-      {/* ═══════════ APPLE-GRADE HEADER + 1-LINE INSTRUMENT HUD (shrink-0) ═══════════ */}
+      {/* ═══════════ SLIM 1-LINE PC BROADCAST HEADER HUD (Mobile keeps clean 2-row stack) ═══════════ */}
       <div className="shrink-0 rounded-t-xl border-b border-white/[0.08] bg-[#0e1522]">
-        {/* Top Title & Close Row */}
-        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3">
+        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
+          {/* Left: Title + Help + Integrated PC Center HUD */}
           <div className="flex min-w-0 items-center gap-2">
             <span
               className="h-2 w-2 rounded-full bg-emerald-400 ring-4 ring-emerald-400/15 shrink-0"
               aria-hidden="true"
             />
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
+            <h2 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-white truncate whitespace-nowrap">
               {isWinter
                 ? `겨울 이적시장 · ${tm.triggerRound}R`
                 : `여름 이적시장 · 시즌 ${off?.targetSeasonNumber ?? 2}`}
@@ -1387,15 +1414,83 @@ function TransferMarketModalInner({
                     ]
               }
             />
+
+            {/* PC (lg+) Center Broadcast Metrics Strip integrated into same 1-line header */}
+            <div className="hidden lg:flex items-center divide-x divide-white/[0.08] border-l border-white/[0.12] pl-2.5 ml-1 text-[11.5px] tabular-nums min-w-0">
+              <div className="flex items-center gap-1.5 pr-2.5 whitespace-nowrap">
+                <span className="text-slate-500 font-semibold">예산</span>
+                <span className="font-extrabold text-white">€{availableCashM}M</span>
+                {effectiveBudgetPreview ? (
+                  <span
+                    className={`inline-flex items-center gap-0.5 font-extrabold ${
+                      effectiveBudgetPreview.deltaM >= 0
+                        ? 'text-emerald-300'
+                        : availableCashM + effectiveBudgetPreview.deltaM >= 0
+                          ? 'text-sky-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    <ArrowRight className="w-3 h-3 opacity-70" />€
+                    {availableCashM + effectiveBudgetPreview.deltaM}M
+                  </span>
+                ) : carryoverM > 0 ? (
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    (이월 +€{carryoverM}M)
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-1 px-2.5 whitespace-nowrap">
+                <span className="text-slate-500 font-semibold">스쿼드</span>
+                <span
+                  className={`font-extrabold ${
+                    gate.canClose ? 'text-slate-100' : 'text-rose-300'
+                  }`}
+                >
+                  {gate.totalCount}/{gate.maxAllowed}
+                </span>
+                <span
+                  className={`text-[10.5px] font-bold ${
+                    gate.gkCount >= 1 ? 'text-slate-400' : 'text-rose-300'
+                  }`}
+                >
+                  (GK {gate.gkCount})
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 pl-2.5 whitespace-nowrap">
+                {isWinter ? (
+                  <>
+                    <span className="text-slate-500 font-semibold">영입</span>
+                    <span className="font-extrabold text-slate-100">
+                      {winterUsedAcquisitions}/{tm.maxAttempts}
+                    </span>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-slate-500 font-semibold">임대</span>
+                    <span className="font-extrabold text-sky-300">
+                      {loansSignedCount}/{ffpPolicy.maxLoans}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-slate-500 font-semibold">시세</span>
+                    <span className="font-bold text-emerald-300">
+                      여름 정가 · 프리미엄 0%
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
             {season.budgetState && season.budgetState.ffpTier >= 1 && (
               <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0">
                 <ShieldAlert className="w-3 h-3 shrink-0" />
-                <span className="hidden sm:inline">
+                <span className="hidden xl:inline">
                   {formatFfpBadgeSummary(season.budgetState.ffpTier, {
                     isEmbargo: !ffpPolicy.cashBuyAllowed,
                   })}
                 </span>
-                <span className="sm:hidden">FFP {season.budgetState.ffpTier}단계</span>
+                <span className="xl:hidden">FFP {season.budgetState.ffpTier}단계</span>
                 <InfoHelpButton title="FFP 적용 상세" items={ffpHelpItems} />
               </span>
             )}
@@ -1407,7 +1502,7 @@ function TransferMarketModalInner({
                 type="button"
                 disabled={!gate.canClose || Boolean(pendingHijack)}
                 onClick={handleCloseMarket}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                className={`inline-flex min-h-7 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11.5px] font-extrabold whitespace-nowrap transition-colors ${
                   gate.canClose && !pendingHijack
                     ? 'border-white/[0.16] bg-[#162030] text-slate-100 hover:border-emerald-400/45 hover:bg-[#1b293d] hover:text-white cursor-pointer'
                     : 'border-rose-500/35 bg-rose-950/25 text-rose-200/80 opacity-75 cursor-not-allowed'
@@ -1429,7 +1524,7 @@ function TransferMarketModalInner({
                 disabled={!gate.canClose || Boolean(pendingHijack)}
                 onClick={handleCloseMarket}
                 aria-label="이적시장 닫기"
-                className="modal-close disabled:opacity-40 disabled:cursor-not-allowed"
+                className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1437,9 +1532,8 @@ function TransferMarketModalInner({
           )}
         </div>
 
-        {/* Minimal 1-Line Apple Instrument HUD */}
-        <div className="flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs tabular-nums">
-          {/* Budget + Live Projected Transition */}
+        {/* Mobile/Tablet (< lg) 2nd-row Instrument HUD (360px safe) */}
+        <div className="lg:hidden flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1 text-[11px] sm:text-xs tabular-nums">
           <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
             <span className="text-slate-500 font-semibold">예산</span>
             <span className="font-extrabold text-white">€{availableCashM}M</span>
@@ -1463,7 +1557,6 @@ function TransferMarketModalInner({
             ) : null}
           </div>
 
-          {/* Squad Count & GK Gate */}
           <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
             <span className="text-slate-500 font-semibold">스쿼드</span>
             <span
@@ -1482,7 +1575,6 @@ function TransferMarketModalInner({
             </span>
           </div>
 
-          {/* Window Limits */}
           <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
             {isWinter ? (
               <>
@@ -1511,7 +1603,7 @@ function TransferMarketModalInner({
       {/* ═══════════ SLIM GATE / ACTION FEEDBACK BANNER WITH 1-CLICK JUMP (shrink-0) ═══════════ */}
       {(!gate.canClose || lastMessage) && (
         <div
-          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-b px-3.5 sm:px-5 py-2 text-[11.5px] ${
+          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-b px-3.5 sm:px-4 py-1.5 text-[11px] ${
             !gate.canClose
               ? 'border-rose-500/30 bg-rose-950/30 text-rose-100'
               : 'border-emerald-500/25 bg-emerald-950/20 text-emerald-100'
@@ -1538,7 +1630,7 @@ function TransferMarketModalInner({
                     setActiveTab('sell');
                     setBudgetPreview(null);
                   }}
-                  className="inline-flex min-h-7 items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/[0.16] px-2.5 py-1 text-[11px] font-extrabold text-amber-100 hover:bg-amber-500/[0.26] whitespace-nowrap cursor-pointer"
+                  className="inline-flex min-h-6 items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/[0.16] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-100 hover:bg-amber-500/[0.26] whitespace-nowrap cursor-pointer"
                 >
                   매각/방출 탭으로 이동 →
                 </button>
@@ -1558,7 +1650,7 @@ function TransferMarketModalInner({
                     }
                     setBudgetPreview(null);
                   }}
-                  className="inline-flex min-h-7 items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/[0.16] px-2.5 py-1 text-[11px] font-extrabold text-sky-100 hover:bg-sky-500/[0.26] whitespace-nowrap cursor-pointer"
+                  className="inline-flex min-h-6 items-center gap-1 rounded-md border border-sky-400/50 bg-sky-500/[0.16] px-2 py-0.5 text-[10.5px] font-extrabold text-sky-100 hover:bg-sky-500/[0.26] whitespace-nowrap cursor-pointer"
                 >
                   영입/임대 탐색 →
                 </button>
@@ -1568,7 +1660,7 @@ function TransferMarketModalInner({
               <button
                 type="button"
                 onClick={() => cashSignFreeAgent({ emergencyFree: true })}
-                className="inline-flex min-h-7 items-center rounded-md border border-emerald-400/50 bg-emerald-500/[0.18] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.26] whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-6 items-center rounded-md border border-emerald-400/50 bg-emerald-500/[0.18] px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.26] whitespace-nowrap cursor-pointer"
               >
                 €0 긴급 자유계약(FA) 영입
               </button>
@@ -1577,12 +1669,12 @@ function TransferMarketModalInner({
         </div>
       )}
 
-      {/* ═══════════ APPLE SEGMENTED CONTROL 4-TAB BAR (shrink-0) ═══════════ */}
-      <div className="shrink-0 border-b border-white/[0.08] bg-[#0c131f] px-3 sm:px-5 py-2">
+      {/* ═══════════ SLIM SEGMENTED CONTROL 4-TAB BAR (shrink-0) ═══════════ */}
+      <div className="shrink-0 border-b border-white/[0.08] bg-[#0c131f] px-3 sm:px-4 py-1.5">
         <div
           role="tablist"
           aria-label="이적시장 탭"
-          className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-1"
+          className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.08] bg-[#070b12] p-0.5"
         >
           <button
             type="button"
@@ -1592,13 +1684,13 @@ function TransferMarketModalInner({
               setActiveTab('featured');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1 text-[10.5px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'featured'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0 text-emerald-400/90 hidden sm:block" />
+            <Sparkles className="w-3 h-3 shrink-0 text-emerald-400/90 hidden sm:block" />
             <span className="sm:hidden">특집</span>
             <span className="hidden sm:inline">마켓 특집</span>
           </button>
@@ -1611,13 +1703,13 @@ function TransferMarketModalInner({
               setActiveTab('explore');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1 text-[10.5px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'explore'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Search className="w-3.5 h-3.5 shrink-0 text-sky-400/90 hidden sm:block" />
+            <Search className="w-3 h-3 shrink-0 text-sky-400/90 hidden sm:block" />
             <span className="sm:hidden">리그 탐색</span>
             <span className="hidden sm:inline">5대 리그 탐색</span>
             <span className="hidden md:inline text-[10px] font-bold text-slate-400 tabular-nums">
@@ -1633,17 +1725,17 @@ function TransferMarketModalInner({
               setActiveTab('sell');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1 text-[10.5px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'sell'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Tag className="w-3.5 h-3.5 shrink-0 text-amber-400/90 hidden sm:block" />
+            <Tag className="w-3 h-3 shrink-0 text-amber-400/90 hidden sm:block" />
             <span className="sm:hidden">매각</span>
             <span className="hidden sm:inline">매각 · 오퍼</span>
             {sellTabAlertCount > 0 && (
-              <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1 py-px text-[9.5px] font-black text-amber-200 tabular-nums leading-none">
+              <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1 py-px text-[9px] font-black text-amber-200 tabular-nums leading-none">
                 {sellTabAlertCount}
               </span>
             )}
@@ -1657,24 +1749,24 @@ function TransferMarketModalInner({
               setActiveTab('squad');
               setBudgetPreview(null);
             }}
-            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1.5 text-[10.5px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-md border px-1 sm:px-2 py-1 text-[10.5px] sm:text-[11.5px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'squad'
                 ? 'border-white/[0.12] bg-[#182334] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-violet-400/90 hidden sm:block" />
+            <SlidersHorizontal className="w-3 h-3 shrink-0 text-violet-400/90 hidden sm:block" />
             <span className="sm:hidden">스쿼드</span>
             <span className="hidden sm:inline">스쿼드 · 전술</span>
           </button>
         </div>
       </div>
 
-      {/* ═══════════ TAB 1: FEATURED & RECOMMENDATIONS (Fixed Sub-Bar + Single Scroll Body) ═══════════ */}
+      {/* ═══════════ TAB 1: FEATURED & RECOMMENDATIONS (Slim Sub-Bar + Rebalanced 60/40 Split) ═══════════ */}
       {activeTab === 'featured' && (
         <>
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0b121e] px-3.5 sm:px-5 py-2">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0b121e] px-3.5 sm:px-4 py-1.5">
+            <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
               {featuredSubTabs.map((st) => {
                 const active = featuredSubTab === st.id;
                 return (
@@ -1682,7 +1774,7 @@ function TransferMarketModalInner({
                     key={st.id}
                     type="button"
                     onClick={() => setFeaturedSubTab(st.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
                       active
                         ? 'bg-[#1a2638] text-white border border-white/[0.12]'
                         : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -1702,13 +1794,13 @@ function TransferMarketModalInner({
                 <button
                   type="button"
                   onClick={() => setMobileFeaturedSheetOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2 py-1 text-[10.5px] font-extrabold text-emerald-200 whitespace-nowrap cursor-pointer"
+                  className="lg:hidden inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-200 whitespace-nowrap cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3 shrink-0" />
                   피치 프리뷰
                 </button>
               )}
-              <span className="text-[11px] font-semibold text-emerald-300/85 break-keep">
+              <span className="text-[10.5px] font-semibold text-emerald-300/85 break-keep">
                 {weakAnalysis.summary}
               </span>
             </div>
@@ -1718,11 +1810,11 @@ function TransferMarketModalInner({
             ref={featuredScrollRef}
             className={
               embedded
-                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
-                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
+                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
             }
           >
-          <div className="px-3.5 sm:px-5 pt-4 pb-6 space-y-5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+          <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-4 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
 
             {isWinter ? (
               <>
@@ -2847,8 +2939,8 @@ function TransferMarketModalInner({
               )}
           </div>
 
-          {/* PC Right Independent PitchBoard & Synergy Preview Pane */}
-          <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain p-4 bg-[#0b111c]">
+          {/* PC Right Fixed-Width (400~430px) Fit-to-View PitchBoard & Synergy Preview Pane */}
+          <div className="hidden lg:flex lg:flex-col lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-hidden p-2.5 bg-[#0b111c]">
             {renderFeaturedPreviewDossier(false)}
           </div>
           </div>
@@ -2897,7 +2989,7 @@ function TransferMarketModalInner({
         return (
         <>
           {/* Mobile (< lg): Razor-slim 1-row Search + Filter Toggle + Pagination bar so player list gets 2.5x more viewport */}
-          <div className="shrink-0 border-b border-white/[0.08] bg-[#0d1421] px-3 sm:px-5 py-2 lg:py-2.5">
+          <div className="shrink-0 border-b border-white/[0.08] bg-[#0d1421] px-3 sm:px-4 py-1.5">
             <div className="lg:hidden space-y-2">
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1 min-w-0">
@@ -3143,8 +3235,8 @@ function TransferMarketModalInner({
               )}
             </div>
 
-            {/* PC (lg:+): Full Fixed Compact Filter & Smart Quick-Filter Bar */}
-            <div className="hidden lg:block space-y-2">
+            {/* PC (lg:+): Slim Fixed Compact Filter & Smart Quick-Filter Bar */}
+            <div className="hidden lg:block space-y-1.5">
               {/* Row 1: League Segmented Bar + 3 Smart Quick Toggles + Results & Pagination */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -3158,7 +3250,7 @@ function TransferMarketModalInner({
                           setClubFilterId('ALL');
                           setExplorePage(1);
                         }}
-                        className={`rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                           leagueFilter === lg.id
                             ? 'bg-[#1a2638] text-white border border-white/[0.12]'
                             : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -3179,7 +3271,7 @@ function TransferMarketModalInner({
                         );
                         setExplorePage(1);
                       }}
-                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                         budgetFilter === 'AFFORDABLE'
                           ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
@@ -3193,7 +3285,7 @@ function TransferMarketModalInner({
                         setOnlyManagerFit((v) => !v);
                         setExplorePage(1);
                       }}
-                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                         onlyManagerFit
                           ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
@@ -3207,7 +3299,7 @@ function TransferMarketModalInner({
                         setOnlyChemBoost((v) => !v);
                         setExplorePage(1);
                       }}
-                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                         onlyChemBoost
                           ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
@@ -3218,7 +3310,7 @@ function TransferMarketModalInner({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                <div className="flex items-center gap-2 text-[10.5px] text-slate-400 tabular-nums">
                   <span className="hidden xl:inline text-[10px] text-slate-500">
                     ↑/↓ 키 탐색
                   </span>
@@ -3232,7 +3324,7 @@ function TransferMarketModalInner({
                         disabled={safePage <= 1}
                         onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
                         aria-label="이전 페이지"
-                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                        className="btn-ghost h-6 w-6 p-0 disabled:opacity-35"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </button>
@@ -3246,7 +3338,7 @@ function TransferMarketModalInner({
                           setExplorePage((p) => Math.min(totalPages, p + 1))
                         }
                         aria-label="다음 페이지"
-                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                        className="btn-ghost h-6 w-6 p-0 disabled:opacity-35"
                       >
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
@@ -3256,7 +3348,7 @@ function TransferMarketModalInner({
               </div>
 
               {/* Row 2: Club + Position + OVR + Budget + Search */}
-              <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
+              <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-1.5">
                 <select
                   aria-label="구단 선택"
                   value={clubFilterId}
@@ -3264,7 +3356,7 @@ function TransferMarketModalInner({
                     setClubFilterId(e.target.value);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">
                     전체 구단 ({filteredClubsForDropdown.length})
@@ -3285,7 +3377,7 @@ function TransferMarketModalInner({
                         setPosFilter(pf.id);
                         setExplorePage(1);
                       }}
-                      className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`rounded-md py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                         posFilter === pf.id
                           ? 'bg-[#1a2638] text-emerald-200'
                           : 'text-slate-400 hover:text-slate-200'
@@ -3303,7 +3395,7 @@ function TransferMarketModalInner({
                     setOvrFilter(e.target.value as OvrFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">OVR 전체</option>
                   <option value="75">OVR 75+</option>
@@ -3319,7 +3411,7 @@ function TransferMarketModalInner({
                     setBudgetFilter(e.target.value as BudgetFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
                 >
                   <option value="ALL">가격 전체</option>
                   <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
@@ -3337,14 +3429,14 @@ function TransferMarketModalInner({
                       setExplorePage(1);
                     }}
                     placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1 text-[11.5px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Independent Master-Detail Split (Desktop 48%/52% independent scroll; Mobile embedded page-flow or modal single scroll + bottom sheet) */}
+          {/* Rebalanced Master-Detail Split (Desktop flex-1 list + fixed 400~430px Fit-to-View pitch; Mobile single scroll + sheet) */}
           {pagedExplorerRows.length === 0 ? (
             <div
               className={
@@ -3361,12 +3453,12 @@ function TransferMarketModalInner({
             <div
               className={
                 embedded
-                  ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
-                  : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,48%)_minmax(0,52%)] lg:divide-x lg:divide-white/[0.08]'
+                  ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
+                  : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
               }
             >
-              {/* Left (48%): Dense Scannable Player List */}
-              <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-1.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+              {/* Left (flex-1 ~60%): Spacious Scannable Player List */}
+              <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-1.5 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
                 {pagedExplorerRows.map((row) => {
                   const rowKey = `${row.club.id}-${row.player.id}`;
                   const isSelected =
@@ -3508,8 +3600,8 @@ function TransferMarketModalInner({
                 })}
               </div>
 
-              {/* Right (45% Desktop): Independent Scroll Live Scout Dossier & Squad Chem Preview */}
-              <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain px-4 py-3 bg-[#0a1019]/50">
+              {/* Right (Fixed 400~430px Desktop): Fit-to-View Live Scout Dossier & Squad Chem Preview */}
+              <div className="hidden lg:flex lg:flex-col lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-hidden p-2.5 bg-[#0a1019]/50">
                 {activeExploreRow && renderExploreDossier(activeExploreRow, false)}
               </div>
             </div>
@@ -3518,17 +3610,17 @@ function TransferMarketModalInner({
         );
       })()}
 
-      {/* ═══════════ TAB 3: SELL & INCOMING LOVE CALLS (Fixed Filter Strip + Independent Split) ═══════════ */}
+      {/* ═══════════ TAB 3: SELL & INCOMING LOVE CALLS (Slim Filter Strip + Independent Split) ═══════════ */}
       {activeTab === 'sell' && (
         <>
           {/* Fixed Squad Role & Position Filter Strip (shrink-0) */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0d1421] px-3.5 sm:px-5 py-2">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0d1421] px-3.5 sm:px-4 py-1.5">
             <h3 className="hud-title text-xs sm:text-sm font-extrabold text-white">
               내 스쿼드 매각 · 러브콜 타진 ({squadEntries.length}명)
             </h3>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[11px] font-bold tabular-nums">
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10.5px] font-bold tabular-nums">
                 {(
                   [
                     { id: 'ALL', label: `전체 ${squadEntries.length}` },
@@ -3540,7 +3632,7 @@ function TransferMarketModalInner({
                     key={rf.id}
                     type="button"
                     onClick={() => setSellRoleFilter(rf.id)}
-                    className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`rounded-md px-2 py-0.5 whitespace-nowrap transition-colors cursor-pointer ${
                       sellRoleFilter === rf.id
                         ? 'bg-[#1a2638] text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -3551,13 +3643,13 @@ function TransferMarketModalInner({
                 ))}
               </div>
 
-              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10.5px] font-bold">
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#080d16] p-0.5 text-[10px] font-bold">
                 {POS_FILTERS.map((pf) => (
                   <button
                     key={pf.id}
                     type="button"
                     onClick={() => setSellPosFilter(pf.id)}
-                    className={`rounded-md px-2 py-1 whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`rounded-md px-2 py-0.5 whitespace-nowrap transition-colors cursor-pointer ${
                       sellPosFilter === pf.id
                         ? 'bg-[#1a2638] text-emerald-200'
                         : 'text-slate-400 hover:text-slate-200'
@@ -3573,12 +3665,12 @@ function TransferMarketModalInner({
           <div
             className={
               embedded
-                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]'
-                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:divide-x lg:divide-white/[0.08]'
+                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
+                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
             }
           >
-            {/* Left (52%): VIP Offers + Compact Squad List */}
-            <div className="px-3.5 sm:px-5 pt-4 pb-5 space-y-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            {/* Left (flex-1 ~60%): VIP Offers + Compact Squad List */}
+            <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-4 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {/* VIP Big-Club Surprise Mega Offer (Winter) */}
               {pendingMegaOffer && (
                 <section
@@ -3925,8 +4017,8 @@ function TransferMarketModalInner({
               </div>
             </div>
 
-            {/* Right (48% Desktop): Independent Scroll Incoming Love Calls Negotiation Desk */}
-            <div className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain px-4 py-3.5 bg-[#0a1019]/50">
+            {/* Right (Fixed 400~430px Desktop): Independent Scroll Incoming Love Calls Negotiation Desk */}
+            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-3 bg-[#0a1019]/50">
               <MarketSellNegotiationDesk
                 player={selectedSellEntry?.player ?? null}
                 roleLabel={selectedSellEntry?.role}

@@ -262,13 +262,15 @@ export function OffseasonWizard() {
 
   return (
     <div
-      className={`mx-auto px-2.5 sm:px-4 pt-3.5 pb-6 sm:py-5 space-y-4 ${
-        off.step === 4 ? 'max-w-[1380px]' : 'max-w-6xl'
+      className={`mx-auto px-2.5 sm:px-4 ${
+        off.step === 4
+          ? 'max-w-[1440px] pt-2.5 pb-5 sm:py-3 space-y-3'
+          : 'max-w-6xl pt-3.5 pb-6 sm:py-5 space-y-4'
       }`}
     >
       {/* Top Dynasty Offseason HUD + Refined 4-Step Progress Bar */}
       <section className="relative overflow-hidden rounded-lg border border-amber-500/25 bg-panel">
-        <div className="p-3.5 sm:p-5">
+        <div className={off.step === 4 ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-5'}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 shrink-0">
@@ -1608,11 +1610,11 @@ export function OffseasonWizard() {
 
       {/* ═══════════════ STEP 4: UNIFIED TRANSFER MARKET + NEW SEASON KICKOFF ═══════════════ */}
       {off.step === 4 && (
-        <div className="space-y-4 pt-1 scroll-mt-14">
+        <div className="space-y-3 pt-0.5 scroll-mt-14">
           <TransferMarketModal embedded mode="offseason" />
 
           {/* Kickoff Footer with Strict 16-Man + 1 GK Validation */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-panel p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-amber-500/30 bg-panel px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2 text-xs break-keep">
               {integrity.valid ? (
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-300">
