@@ -6948,6 +6948,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           currentSeason.awakenedPlayers,
         );
 
+        const stepOdds = appendSeasonOddsSnapshots({
+          season: currentSeason,
+          userStarters: workingStartersSlots,
+          userBench: workingBenchSlots,
+        });
+        currentSeason = {
+          ...currentSeason,
+          titleOddsHistory: stepOdds.titleOddsHistory,
+          mvpOddsHistory: stepOdds.mvpOddsHistory,
+        };
+
         const trigger = checkTransferWindowTrigger(
           currentSeason.currentRound,
           currentSeason.transferWindows,
@@ -7059,6 +7070,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           workingBenchSlots,
           currentSeason.awakenedPlayers,
         );
+
+        const stepOdds = appendSeasonOddsSnapshots({
+          season: currentSeason,
+          userStarters: workingStartersSlots,
+          userBench: workingBenchSlots,
+        });
+        currentSeason = {
+          ...currentSeason,
+          titleOddsHistory: stepOdds.titleOddsHistory,
+          mvpOddsHistory: stepOdds.mvpOddsHistory,
+        };
       }
 
       return finalizeSeasonIfEnded({
@@ -11701,7 +11723,7 @@ export function compactGameStateForStorage(
     if (emergency) {
       return [history[0], history[history.length - 1]];
     }
-    if (!aggressive && history.length <= 20) {
+    if (!aggressive && history.length <= 45) {
       return history;
     }
     const midRound = Math.floor(season.totalRounds / 2);

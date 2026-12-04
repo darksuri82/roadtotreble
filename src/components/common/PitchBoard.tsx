@@ -244,7 +244,11 @@ export const PitchBoard = memo(function PitchBoard({
     activeHoveredStarterIdx ??
     (selectedSlot?.area === 'starter' ? selectedSlot.index : null);
 
-  const canDrag = Boolean(onSlotSwap);
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const canDrag = Boolean(onSlotSwap && !isCoarsePointer);
 
   const handleSlotActivate = (area: 'starter' | 'bench', index: number) => {
     const isDeselectingSameStarter =
@@ -553,7 +557,7 @@ export const PitchBoard = memo(function PitchBoard({
             }
           }
         }}
-        className={`pitch-surface relative w-full overflow-hidden rounded-lg border border-line ${
+        className={`pitch-surface relative w-full overflow-hidden rounded-lg border border-line touch-pan-y ${
           compact
             ? 'aspect-[4/3.15] sm:aspect-[4/3.3]'
             : 'aspect-[4/3.35] sm:aspect-[4/3.45]'

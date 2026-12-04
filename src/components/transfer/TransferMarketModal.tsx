@@ -205,6 +205,7 @@ function TransferMarketModalInner({
   const [explorePage, setExplorePage] = useState(1);
   const [selectedExploreKey, setSelectedExploreKey] = useState<string | null>(null);
   const [mobileExploreSheetOpen, setMobileExploreSheetOpen] = useState(false);
+  const [mobileExploreFiltersOpen, setMobileExploreFiltersOpen] = useState(false);
 
   // Right Inspector 2-Mode Switch (default: PitchBoard synergy preview) + interactive preview slot + quick 1:1 compare override
   const [exploreInspectorMode, setExploreInspectorMode] =
@@ -2871,204 +2872,474 @@ function TransferMarketModalInner({
       )}
 
       {/* ═══════════ TAB 2: 5-LEAGUE EXPLORER — FIXED APP-SHELL MASTER-DETAIL DESK ═══════════ */}
-      {activeTab === 'explore' && (
+      {activeTab === 'explore' && (() => {
+        const activeExploreFilterCount =
+          (leagueFilter !== 'ALL' ? 1 : 0) +
+          (clubFilterId !== 'ALL' ? 1 : 0) +
+          (posFilter !== 'ALL' ? 1 : 0) +
+          (ovrFilter !== 'ALL' ? 1 : 0) +
+          (budgetFilter !== 'ALL' ? 1 : 0) +
+          (onlyManagerFit ? 1 : 0) +
+          (onlyChemBoost ? 1 : 0);
+
+        const resetExploreFilters = () => {
+          setLeagueFilter('ALL');
+          setClubFilterId('ALL');
+          setPosFilter('ALL');
+          setOvrFilter('ALL');
+          setBudgetFilter('ALL');
+          setOnlyManagerFit(false);
+          setOnlyChemBoost(false);
+          setSearchQuery('');
+          setExplorePage(1);
+        };
+
+        return (
         <>
-          {/* Fixed Compact Filter & Smart Quick-Filter Bar (shrink-0) */}
-          <div className="shrink-0 border-b border-white/[0.08] bg-[#0d1421] px-3.5 sm:px-5 py-2.5 space-y-2">
-            {/* Row 1: League Segmented Bar + 3 Smart Quick Toggles + Results & Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
-                  {LEAGUE_FILTER_LIST.map((lg) => (
+          {/* Mobile (< lg): Razor-slim 1-row Search + Filter Toggle + Pagination bar so player list gets 2.5x more viewport */}
+          <div className="shrink-0 border-b border-white/[0.08] bg-[#0d1421] px-3 sm:px-5 py-2 lg:py-2.5">
+            <div className="lg:hidden space-y-2">
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setExplorePage(1);
+                    }}
+                    placeholder="선수·구단 검색..."
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileExploreFiltersOpen((v) => !v)}
+                  aria-expanded={mobileExploreFiltersOpen}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                    mobileExploreFiltersOpen || activeExploreFilterCount > 0
+                      ? 'border-emerald-400/50 bg-emerald-500/[0.14] text-emerald-100'
+                      : 'border-white/[0.1] bg-[#090e17] text-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>필터</span>
+                  {activeExploreFilterCount > 0 && (
+                    <span className="rounded bg-emerald-400/25 px-1 py-px text-[9.5px] font-black text-emerald-100 tabular-nums leading-none">
+                      {activeExploreFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0 text-[10.5px] text-slate-400 tabular-nums">
+                  <span className="hidden sm:inline">
+                    <strong className="text-slate-200">{explorerRows.length}</strong>명
+                  </span>
+                  {totalPages > 1 ? (
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
+                        aria-label="이전 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-0.5 font-bold text-slate-200 whitespace-nowrap">
+                        {safePage}/{totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() =>
+                          setExplorePage((p) => Math.min(totalPages, p + 1))
+                        }
+                        aria-label="다음 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="sm:hidden font-bold text-slate-200">
+                      {explorerRows.length}명
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {mobileExploreFiltersOpen && (
+                <div className="space-y-2 border-t border-white/[0.06] pt-2">
+                  {/* League Pills */}
+                  <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+                    {LEAGUE_FILTER_LIST.map((lg) => (
+                      <button
+                        key={lg.id}
+                        type="button"
+                        onClick={() => {
+                          setLeagueFilter(lg.id);
+                          setClubFilterId('ALL');
+                          setExplorePage(1);
+                        }}
+                        className={`rounded-md px-2 py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          leagueFilter === lg.id
+                            ? 'bg-[#1a2638] text-white border border-white/[0.12]'
+                            : 'border border-transparent text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {lg.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Quick Toggles + Position Pills */}
+                  <div className="flex flex-wrap items-center gap-1">
                     <button
-                      key={lg.id}
                       type="button"
                       onClick={() => {
-                        setLeagueFilter(lg.id);
-                        setClubFilterId('ALL');
+                        setBudgetFilter((prev) =>
+                          prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
+                        );
                         setExplorePage(1);
                       }}
-                      className={`rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                        leagueFilter === lg.id
-                          ? 'bg-[#1a2638] text-white border border-white/[0.12]'
-                          : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        budgetFilter === 'AFFORDABLE'
+                          ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400'
                       }`}
                     >
-                      {lg.label}
+                      내 예산 내
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlyManagerFit((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        onlyManagerFit
+                          ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400'
+                      }`}
+                    >
+                      ★ 감독 궁합
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlyChemBoost((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        onlyChemBoost
+                          ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400'
+                      }`}
+                    >
+                      케미 상승
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
+                    {POS_FILTERS.map((pf) => (
+                      <button
+                        key={pf.id}
+                        type="button"
+                        onClick={() => {
+                          setPosFilter(pf.id);
+                          setExplorePage(1);
+                        }}
+                        className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          posFilter === pf.id
+                            ? 'bg-[#1a2638] text-emerald-200'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {pf.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Compact 2-col Selects */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      aria-label="구단 선택"
+                      value={clubFilterId}
+                      onChange={(e) => {
+                        setClubFilterId(e.target.value);
+                        setExplorePage(1);
+                      }}
+                      className="col-span-2 rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                    >
+                      <option value="ALL">
+                        전체 구단 ({filteredClubsForDropdown.length})
+                      </option>
+                      {filteredClubsForDropdown.map((c) => (
+                        <option key={c.club.id} value={c.club.id}>
+                          {c.club.name} ({c.leagueLabel} {c.clubRank}위)
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="최소 OVR 필터"
+                      value={ovrFilter}
+                      onChange={(e) => {
+                        setOvrFilter(e.target.value as OvrFilter);
+                        setExplorePage(1);
+                      }}
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                    >
+                      <option value="ALL">OVR 전체</option>
+                      <option value="75">OVR 75+</option>
+                      <option value="80">OVR 80+</option>
+                      <option value="84">OVR 84+</option>
+                      <option value="87">OVR 87+</option>
+                    </select>
+
+                    <select
+                      aria-label="예산 필터"
+                      value={budgetFilter}
+                      onChange={(e) => {
+                        setBudgetFilter(e.target.value as BudgetFilter);
+                        setExplorePage(1);
+                      }}
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                    >
+                      <option value="ALL">가격 전체</option>
+                      <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                      <option value="30">€30M 이하</option>
+                      <option value="60">€60M 이하</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] tabular-nums">
+                    <span className="text-slate-400">
+                      검색 결과 <strong className="text-white">{explorerRows.length}</strong>명
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {activeExploreFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={resetExploreFilters}
+                          className="rounded-md border border-white/[0.1] bg-[#090e17] px-2.5 py-1 text-[10.5px] font-bold text-slate-300 cursor-pointer"
+                        >
+                          필터 초기화
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMobileExploreFiltersOpen(false)}
+                        className="rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-100 cursor-pointer"
+                      >
+                        목록 보기
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* PC (lg:+): Full Fixed Compact Filter & Smart Quick-Filter Bar */}
+            <div className="hidden lg:block space-y-2">
+              {/* Row 1: League Segmented Bar + 3 Smart Quick Toggles + Results & Pagination */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
+                    {LEAGUE_FILTER_LIST.map((lg) => (
+                      <button
+                        key={lg.id}
+                        type="button"
+                        onClick={() => {
+                          setLeagueFilter(lg.id);
+                          setClubFilterId('ALL');
+                          setExplorePage(1);
+                        }}
+                        className={`rounded-md px-2 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          leagueFilter === lg.id
+                            ? 'bg-[#1a2638] text-white border border-white/[0.12]'
+                            : 'border border-transparent text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {lg.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 3 One-Click Smart Quick Filters */}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBudgetFilter((prev) =>
+                          prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
+                        );
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        budgetFilter === 'AFFORDABLE'
+                          ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                      }`}
+                    >
+                      내 예산 내
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlyManagerFit((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        onlyManagerFit
+                          ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                      }`}
+                    >
+                      ★ 감독 궁합
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnlyChemBoost((v) => !v);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                        onlyChemBoost
+                          ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
+                          : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
+                      }`}
+                    >
+                      케미 상승
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                  <span className="hidden xl:inline text-[10px] text-slate-500">
+                    ↑/↓ 키 탐색
+                  </span>
+                  <span>
+                    <strong className="text-slate-200">{explorerRows.length}</strong>명
+                  </span>
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
+                        aria-label="이전 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-1 font-bold text-slate-200">
+                        {safePage}/{totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() =>
+                          setExplorePage((p) => Math.min(totalPages, p + 1))
+                        }
+                        aria-label="다음 페이지"
+                        className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 2: Club + Position + OVR + Budget + Search */}
+              <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
+                <select
+                  aria-label="구단 선택"
+                  value={clubFilterId}
+                  onChange={(e) => {
+                    setClubFilterId(e.target.value);
+                    setExplorePage(1);
+                  }}
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                >
+                  <option value="ALL">
+                    전체 구단 ({filteredClubsForDropdown.length})
+                  </option>
+                  {filteredClubsForDropdown.map((c) => (
+                    <option key={c.club.id} value={c.club.id}>
+                      {c.club.name} ({c.leagueLabel} {c.clubRank}위)
+                    </option>
+                  ))}
+                </select>
+
+                <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
+                  {POS_FILTERS.map((pf) => (
+                    <button
+                      key={pf.id}
+                      type="button"
+                      onClick={() => {
+                        setPosFilter(pf.id);
+                        setExplorePage(1);
+                      }}
+                      className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        posFilter === pf.id
+                          ? 'bg-[#1a2638] text-emerald-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {pf.label}
                     </button>
                   ))}
                 </div>
 
-                {/* 3 One-Click Smart Quick Filters */}
-                <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBudgetFilter((prev) =>
-                        prev === 'AFFORDABLE' ? 'ALL' : 'AFFORDABLE',
-                      );
-                      setExplorePage(1);
-                    }}
-                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                      budgetFilter === 'AFFORDABLE'
-                        ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
-                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
-                    }`}
-                  >
-                    내 예산 내
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlyManagerFit((v) => !v);
-                      setExplorePage(1);
-                    }}
-                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                      onlyManagerFit
-                        ? 'border-amber-400/50 bg-amber-500/[0.16] text-amber-100'
-                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
-                    }`}
-                  >
-                    ★ 감독 궁합
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlyChemBoost((v) => !v);
-                      setExplorePage(1);
-                    }}
-                    className={`rounded-md border px-2 py-1 text-[10.5px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
-                      onlyChemBoost
-                        ? 'border-emerald-400/50 bg-emerald-500/[0.16] text-emerald-100'
-                        : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
-                    }`}
-                  >
-                    케미 상승
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
-                <span className="hidden xl:inline text-[10px] text-slate-500">
-                  ↑/↓ 키 탐색
-                </span>
-                <span>
-                  <strong className="text-slate-200">{explorerRows.length}</strong>명
-                </span>
-                {totalPages > 1 && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={safePage <= 1}
-                      onClick={() => setExplorePage((p) => Math.max(1, p - 1))}
-                      aria-label="이전 페이지"
-                      className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="px-1 font-bold text-slate-200">
-                      {safePage}/{totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={safePage >= totalPages}
-                      onClick={() =>
-                        setExplorePage((p) => Math.min(totalPages, p + 1))
-                      }
-                      aria-label="다음 페이지"
-                      className="btn-ghost h-7 w-7 p-0 disabled:opacity-35"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Row 2: Club + Position + OVR + Budget + Search */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.1fr_0.75fr_0.85fr_1.25fr] gap-2">
-              <select
-                aria-label="구단 선택"
-                value={clubFilterId}
-                onChange={(e) => {
-                  setClubFilterId(e.target.value);
-                  setExplorePage(1);
-                }}
-                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-              >
-                <option value="ALL">
-                  전체 구단 ({filteredClubsForDropdown.length})
-                </option>
-                {filteredClubsForDropdown.map((c) => (
-                  <option key={c.club.id} value={c.club.id}>
-                    {c.club.name} ({c.leagueLabel} {c.clubRank}위)
-                  </option>
-                ))}
-              </select>
-
-              <div className="grid grid-cols-5 gap-0.5 rounded-lg border border-white/[0.08] bg-[#090e17] p-0.5">
-                {POS_FILTERS.map((pf) => (
-                  <button
-                    key={pf.id}
-                    type="button"
-                    onClick={() => {
-                      setPosFilter(pf.id);
-                      setExplorePage(1);
-                    }}
-                    className={`rounded-md py-1 text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                      posFilter === pf.id
-                        ? 'bg-[#1a2638] text-emerald-200'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {pf.label}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                aria-label="최소 OVR 필터"
-                value={ovrFilter}
-                onChange={(e) => {
-                  setOvrFilter(e.target.value as OvrFilter);
-                  setExplorePage(1);
-                }}
-                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-              >
-                <option value="ALL">OVR 전체</option>
-                <option value="75">OVR 75+</option>
-                <option value="80">OVR 80+</option>
-                <option value="84">OVR 84+</option>
-                <option value="87">OVR 87+</option>
-              </select>
-
-              <select
-                aria-label="예산 필터"
-                value={budgetFilter}
-                onChange={(e) => {
-                  setBudgetFilter(e.target.value as BudgetFilter);
-                  setExplorePage(1);
-                }}
-                className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-              >
-                <option value="ALL">가격 전체</option>
-                <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
-                <option value="30">€30M 이하</option>
-                <option value="60">€60M 이하</option>
-              </select>
-
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
+                <select
+                  aria-label="최소 OVR 필터"
+                  value={ovrFilter}
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
+                    setOvrFilter(e.target.value as OvrFilter);
                     setExplorePage(1);
                   }}
-                  placeholder="선수·구단 검색..."
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
-                />
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                >
+                  <option value="ALL">OVR 전체</option>
+                  <option value="75">OVR 75+</option>
+                  <option value="80">OVR 80+</option>
+                  <option value="84">OVR 84+</option>
+                  <option value="87">OVR 87+</option>
+                </select>
+
+                <select
+                  aria-label="예산 필터"
+                  value={budgetFilter}
+                  onChange={(e) => {
+                    setBudgetFilter(e.target.value as BudgetFilter);
+                    setExplorePage(1);
+                  }}
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                >
+                  <option value="ALL">가격 전체</option>
+                  <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                  <option value="30">€30M 이하</option>
+                  <option value="60">€60M 이하</option>
+                </select>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setExplorePage(1);
+                    }}
+                    placeholder="선수·구단 검색..."
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -3244,7 +3515,8 @@ function TransferMarketModalInner({
             </div>
           )}
         </>
-      )}
+        );
+      })()}
 
       {/* ═══════════ TAB 3: SELL & INCOMING LOVE CALLS (Fixed Filter Strip + Independent Split) ═══════════ */}
       {activeTab === 'sell' && (

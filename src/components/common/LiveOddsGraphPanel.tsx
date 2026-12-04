@@ -312,8 +312,16 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
 
   const { xForSnapIndex, yForPoint, yTicks, xTickIndices } = useMemo(() => {
     const count = activeSnaps.length;
+    const minRound = count > 0 ? activeSnaps[0].round : 0;
+    const maxRound = count > 0 ? activeSnaps[count - 1].round : 0;
+    const roundSpan = Math.max(1, maxRound - minRound);
+
     const xFn = (snapIdx: number) => {
       if (count <= 1) return PAD_L + plotW * 0.5;
+      if (!isUclMode && maxRound > minRound) {
+        const r = activeSnaps[snapIdx]?.round ?? minRound;
+        return PAD_L + ((r - minRound) / roundSpan) * plotW;
+      }
       return PAD_L + (snapIdx / (count - 1)) * plotW;
     };
 
@@ -350,21 +358,37 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
             { y: yFn(maxOddsScale, 0), label: `${maxOddsScale}배` },
           ];
 
-    // Auto-optimize X-axis ticks so 34R / 38R / 18-stage UCL never collide on 360px mobile
+    // Predictable, clean X-axis ticks (5R / 10R multiples for league, crisp stages for UCL)
     const ticks: number[] = [];
     if (count <= 1) {
       if (count === 1) ticks.push(0);
-    } else if (count <= 7) {
+    } else if (count <= 8) {
       for (let i = 0; i < count; i += 1) ticks.push(i);
+    } else if (!isUclMode) {
+      const lastIdx = count - 1;
+      const interval = maxRound <= 22 ? 5 : 10;
+      ticks.push(0);
+      for (let r = interval; r < maxRound; r += interval) {
+        const idx = activeSnaps.findIndex((s) => s.round === r);
+        if (idx > 0 && idx < lastIdx) {
+          ticks.push(idx);
+        }
+      }
+      if (ticks[ticks.length - 1] !== lastIdx) {
+        if (ticks.length >= 2 && xFn(lastIdx) - xFn(ticks[ticks.length - 1]) < 44) {
+          ticks[ticks.length - 1] = lastIdx;
+        } else {
+          ticks.push(lastIdx);
+        }
+      }
     } else {
-      const targetTickCount = isUclMode ? 6 : 6;
+      const targetTickCount = 6;
       const step = Math.max(1, Math.round((count - 1) / (targetTickCount - 1)));
       for (let i = 0; i < count; i += step) {
         ticks.push(i);
       }
       const lastIdx = count - 1;
       if (ticks[ticks.length - 1] !== lastIdx) {
-        // Avoid crowding the final tick too close to the second-to-last tick
         if (ticks.length >= 2 && xFn(lastIdx) - xFn(ticks[ticks.length - 1]) < 48) {
           ticks[ticks.length - 1] = lastIdx;
         } else {
@@ -379,9 +403,9 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       yTicks: yTickValues,
       xTickIndices: ticks,
     };
-  }, [activeSnaps.length, viewMode, maxOddsScale, plotW, plotH, isUclMode]);
+  }, [activeSnaps, viewMode, maxOddsScale, plotW, plotH, isUclMode]);
 
-  // Quick milestone chips for 1-click timeline jumps
+  // Quick milestone chips for 1-click timeline jumps (predictable 5R/10R/halfway milestones)
   const quickMilestoneIndices = useMemo(() => {
     const count = activeSnaps.length;
     if (count <= 1) return [] as number[];
@@ -394,16 +418,18 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         }
       });
     } else {
+      const maxRound = activeSnaps[count - 1]?.round ?? 0;
       const halfRound = Math.floor(totalRounds / 2);
-      const halfIdx = activeSnaps.findIndex((s) => s.round === halfRound);
-      if (halfIdx > 0 && halfIdx < count - 1) {
-        picked.add(halfIdx);
-      } else if (count >= 5) {
-        picked.add(Math.floor((count - 1) / 2));
-      }
-      if (count >= 12) {
-        picked.add(Math.floor((count - 1) * 0.25));
-        picked.add(Math.floor((count - 1) * 0.75));
+      const targets =
+        maxRound <= 22
+          ? [5, 10, 15, halfRound]
+          : [10, halfRound, 30];
+      for (const targetR of targets) {
+        if (targetR <= 0 || targetR >= maxRound) continue;
+        const idx = activeSnaps.findIndex((s) => s.round === targetR);
+        if (idx > 0 && idx < count - 1) {
+          picked.add(idx);
+        }
       }
     }
     return Array.from(picked)
@@ -656,6 +682,23 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                 </text>
               </g>
             ))}
+
+            {/* Baseline tick notch for EVERY recorded round so full-round coverage is visually clear */}
+            {activeSnaps.map((snap, idx) => {
+              const x = xForSnapIndex(idx);
+              const isAct = idx === activeSnapIndex;
+              return (
+                <line
+                  key={`notch-${snap.round}-${idx}`}
+                  x1={x}
+                  y1={PAD_T + plotH}
+                  x2={x}
+                  y2={PAD_T + plotH + (isAct ? 5 : 3)}
+                  stroke={isAct ? '#10b981' : 'rgba(148,163,184,0.38)'}
+                  strokeWidth={isAct ? '1.6' : '1'}
+                />
+              );
+            })}
 
             {/* X-axis round/stage ticks */}
             {xTickIndices.map((idx) => {

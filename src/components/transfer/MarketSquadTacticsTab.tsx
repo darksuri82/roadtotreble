@@ -79,8 +79,8 @@ export function MarketSquadTacticsTab({
     <div
       className={
         embedded
-          ? 'h-auto max-h-none overflow-visible touch-pan-y grid grid-cols-1 lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:flex-1 lg:min-h-0 lg:overflow-hidden'
-          : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y grid grid-cols-1 lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:overflow-hidden'
+          ? 'block h-auto max-h-none overflow-visible touch-pan-y lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:flex-1 lg:min-h-0 lg:overflow-hidden'
+          : 'modal-scroll block flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:overflow-hidden'
       }
     >
       {/* Left: Interactive PitchBoard (formation + starters + bench + live synergy lines) */}

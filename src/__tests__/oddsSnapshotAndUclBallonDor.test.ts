@@ -473,4 +473,44 @@ describe('v12.6.0 Patch B: Past-Round Odds Snapshots, UCL & Ballon dOr Odds, Mid
       expect(analytics!.winterStrategy.priorityPosition).not.toBeNull();
     }
   }, 25000);
+
+  it('7) Bulk sims (SIMULATE_TO_NEXT_TRANSFER & SKIP_TO_SEASON_END) record EVERY round 0R..38R and normal save keeps all rounds lossless', () => {
+    let st = buildDraftedLeagueState('epl');
+    st = dismissTransientModals(st);
+
+    // Play 1R manually, then bulk-sim directly to Winter Transfer Window (19R)
+    st = gameReducer(st, {
+      type: 'SIMULATE_ONE_FAST_ROUND',
+      payload: { stopAtTransfer: false },
+    });
+    st = dismissTransientModals(st);
+    st = gameReducer(st, { type: 'SIMULATE_TO_NEXT_TRANSFER' });
+
+    const midRound = st.season!.currentRound;
+    expect(midRound).toBeGreaterThanOrEqual(2);
+    const midTitleRounds = (st.season!.titleOddsHistory ?? []).map((s) => s.round);
+    const midMvpRounds = (st.season!.mvpOddsHistory ?? []).map((s) => s.round);
+    for (let r = 0; r <= midRound; r += 1) {
+      expect(midTitleRounds).toContain(r);
+      expect(midMvpRounds).toContain(r);
+    }
+
+    // Clear blocking modals (including winter transfer) and skip to season end (38R)
+    st = dismissTransientModals(st);
+    st = gameReducer(st, { type: 'SKIP_TO_SEASON_END' });
+
+    const finalTitleRounds = (st.season!.titleOddsHistory ?? []).map((s) => s.round);
+    const finalMvpRounds = (st.season!.mvpOddsHistory ?? []).map((s) => s.round);
+    for (let r = 0; r <= st.season!.totalRounds; r += 1) {
+      expect(finalTitleRounds).toContain(r);
+      expect(finalMvpRounds).toContain(r);
+    }
+
+    // Normal storage compaction preserves every single round 0R..38R without dropping odd rounds
+    const compacted = compactGameStateForStorage(st);
+    const savedTitleRounds = (compacted.season?.titleOddsHistory ?? []).map((s) => s.round);
+    const savedMvpRounds = (compacted.season?.mvpOddsHistory ?? []).map((s) => s.round);
+    expect(savedTitleRounds.length).toBe(st.season!.totalRounds + 1);
+    expect(savedMvpRounds.length).toBe(st.season!.totalRounds + 1);
+  }, 25000);
 });
