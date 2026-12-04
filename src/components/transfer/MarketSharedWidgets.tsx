@@ -926,6 +926,8 @@ export interface FormationSynergyPreviewPitchProps {
   onResetSlot: () => void;
   onPickReleasePlayerId?: (playerId: string) => void;
   selectedReleasePlayerId?: string | null;
+  activeBenchIndex?: number | null;
+  isReleaseBlocked?: (player: Player) => boolean;
   onInspectPlayer?: (player: Player) => void;
   fitToView?: boolean;
 }
@@ -934,10 +936,10 @@ export interface FormationSynergyPreviewPitchProps {
  * Unified PitchBoard-based Formation & Synergy Link Diff Preview for Transfer Market (Tab 1 & Tab 2)
  * and Always-On Free Agent Market.
  * - Default mode (`previewActive === false`): shows the user's actual current 11 starters & live synergy lines
- *   plus a compact 1-row 5-player bench strip.
- * - Click-to-preview mode (`previewActive === true`): activates virtual candidate swap in the clicked slot
- *   with sleek 1.5~2px added/maintained/removed synergy lines, 1-row stat delta strip, and 1-click return button.
- * - Fit-to-View (`fitToView === true`): guarantees ST~GK 11 players fit in 1 screen with zero vertical scroll or clipping on PC.
+ *   plus the always-visible 5-player bench strip.
+ * - Click-to-preview mode (`previewActive === true`): activates virtual candidate swap in the clicked (or best-fit)
+ *   starter slot with sleek 1.5~2px added/maintained/removed synergy lines, a slim stat delta + legend bar,
+ *   always-visible 5-player bench strip with OUT highlighting, and 1-click return button.
  */
 export const FormationSynergyPreviewPitch = memo(function FormationSynergyPreviewPitch({
   candidate,
@@ -955,6 +957,8 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
   onResetSlot,
   onPickReleasePlayerId,
   selectedReleasePlayerId,
+  activeBenchIndex = null,
+  isReleaseBlocked,
   onInspectPlayer,
   fitToView = true,
 }: FormationSynergyPreviewPitchProps) {
@@ -983,9 +987,9 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
     0,
   );
 
-  const displayBench = isShowingPreview
-    ? preview.previewBench
-    : (originalBench ?? preview.previewBench);
+  // Always show the user's real 5 bench players so bench strip never disappears or swaps into candidate
+  const realBench = originalBench ?? preview.previewBench;
+  const benchCount = realBench.filter(Boolean).length;
 
   const statDeltaTiles = [
     {
@@ -1010,6 +1014,12 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
 
   const ovrDeltaText = formatSignedInt(preview.ovrDelta, '');
   const chemDeltaText = formatSignedInt(preview.chemDelta, '');
+
+  const replacedStarterReleaseBlocked = Boolean(
+    preview.replacedPlayer &&
+      (preview.replacedPlayer.isLoanedIn ||
+        isReleaseBlocked?.(preview.replacedPlayer)),
+  );
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -1109,9 +1119,12 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         {isShowingPreview && (
           <div className="mt-1 pt-1 border-t border-white/[0.06] flex items-center justify-between gap-1.5 text-[10px]">
             <div className="flex items-center gap-1 min-w-0 truncate">
+              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.15] px-1 py-px text-[8.5px] font-black text-emerald-200 shrink-0 whitespace-nowrap">
+                IN
+              </span>
               {preview.replacedPlayer ? (
                 <>
-                  <span className="text-slate-400 line-through truncate max-w-[82px]">
+                  <span className="text-slate-400 line-through truncate max-w-[78px]">
                     {preview.replacedPlayer.name}
                   </span>
                   <ArrowRight className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
@@ -1139,7 +1152,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               )}
               {onPickReleasePlayerId &&
                 preview.replacedPlayer &&
-                !preview.replacedPlayer.isLoanedIn && (
+                !replacedStarterReleaseBlocked && (
                   <button
                     type="button"
                     onClick={() =>
@@ -1152,8 +1165,10 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     }`}
                   >
                     {selectedReleasePlayerId === preview.replacedPlayer.id
-                      ? '방출 지정됨'
-                      : '방출 지정'}
+                      ? '방출 OUT'
+                      : selectedReleasePlayerId
+                        ? '방출 변경'
+                        : '방출 지정'}
                   </button>
                 )}
             </div>
@@ -1166,7 +1181,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         <PitchBoard
           formation={formation}
           starters={isShowingPreview ? preview.previewStarters : originalStarters!}
-          bench={displayBench}
+          bench={realBench}
           chemistry={
             isShowingPreview ? preview.afterChemistry : preview.beforeChemistry
           }
@@ -1190,62 +1205,135 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         />
       </div>
 
-      {/* Bottom Compact Summary Strip (shrink-0) */}
-      <div className="shrink-0 space-y-1">
-        {/* 1-Line Guide / Diff Legend */}
-        <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#0a1019] px-2 py-1 text-[9.5px] text-slate-400 tabular-nums">
-          {isShowingPreview ? (
-            <>
+      {/* Bottom Compact Summary Strip + Always-Visible 5-Player Bench Strip (shrink-0) */}
+      <div className="shrink-0 space-y-1.5">
+        {/* Slim Guide OR Active Preview Legend + Stat Delta Bar */}
+        {isShowingPreview ? (
+          <div className="rounded-md border border-emerald-400/25 bg-[#0a131d] px-2 py-1.5 space-y-1 tabular-nums">
+            <div className="flex items-center justify-between gap-1.5 text-[9.5px]">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-300 whitespace-nowrap">
-                  <span className="h-[2px] w-3 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+                  <span className="h-[2px] w-2.5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
                   신규{addedCount > 0 ? ` +${addedCount}` : ''}
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-300 whitespace-nowrap">
-                  <span className="h-[2px] w-2.5 rounded-full bg-sky-400/85" />
+                  <span className="h-[2px] w-2 rounded-full bg-sky-400/85" />
                   유지
                 </span>
                 <span className="inline-flex items-center gap-1 font-bold text-rose-300 whitespace-nowrap">
-                  <span className="w-2.5 border-t border-dashed border-rose-400" />
+                  <span className="w-2 border-t border-dashed border-rose-400" />
                   해제{removedCount > 0 ? ` -${removedCount}` : ''}
                 </span>
               </div>
-              <span className="text-[9px] text-slate-500 whitespace-nowrap shrink-0">
-                다른 슬롯 클릭 전환
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="truncate text-[9.5px] text-slate-300">
-                교체해 볼 내 선수를 피치에서 클릭하면 가상 투입 프리뷰
-              </span>
-              <div className="hidden xl:flex items-center gap-1.5 shrink-0 text-[9px]">
-                <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  구단
-                </span>
-                <span className="inline-flex items-center gap-0.5 text-sky-300 whitespace-nowrap">
-                  <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                  국적
-                </span>
-                <span className="inline-flex items-center gap-0.5 text-amber-300 whitespace-nowrap">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  스타일
-                </span>
-                <span className="inline-flex items-center gap-0.5 text-purple-300 whitespace-nowrap">
-                  <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                  88+
+              <button
+                type="button"
+                onClick={onResetSlot}
+                className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-500/[0.12] px-1.5 py-px text-[9px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.24] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                원본 포메이션으로 돌아가기
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1 text-center border-t border-white/[0.06] pt-1">
+              {statDeltaTiles.map((tile) => (
+                <div
+                  key={tile.label}
+                  className="min-w-0 overflow-hidden rounded border border-white/[0.06] bg-[#0a1019] px-1 py-0.5 flex items-baseline justify-center gap-1"
+                >
+                  <span className="text-[8.5px] font-bold text-slate-500">
+                    {tile.label}
+                  </span>
+                  <span className="text-[10px] font-black text-white">
+                    {tile.value}
+                  </span>
+                  <span
+                    className={`text-[8.5px] font-extrabold ${
+                      tile.deltaNum > 0
+                        ? 'text-emerald-300'
+                        : tile.deltaNum < 0
+                          ? 'text-rose-300'
+                          : 'text-slate-500'
+                    }`}
+                  >
+                    {tile.deltaText}
+                  </span>
+                </div>
+              ))}
+              <div
+                title={traitName ? `우리 감독 특성: ${traitName}` : undefined}
+                className={`min-w-0 overflow-hidden rounded border px-1 py-0.5 flex items-baseline justify-center gap-0.5 ${
+                  preview.candidateManagerMatch
+                    ? 'border-amber-400/35 bg-amber-500/[0.10]'
+                    : 'border-white/[0.06] bg-[#0a1019]'
+                }`}
+              >
+                <span className="text-[8.5px] font-bold text-slate-500">궁합</span>
+                <span
+                  className={`truncate text-[9.5px] font-black ${
+                    preview.candidateManagerMatch
+                      ? 'text-amber-200'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {preview.candidateManagerMatch ? '★일치' : '일반'}
                 </span>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-[#0a1019] px-2 py-1 text-[9.5px] text-slate-400 tabular-nums">
+            <span className="truncate text-[9.5px] text-slate-300">
+              교체해 볼 내 선수를 피치에서 클릭하면 가상 투입 프리뷰
+            </span>
+            <div className="hidden xl:flex items-center gap-1.5 shrink-0 text-[9px]">
+              <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                구단
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-sky-300 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                국적
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-amber-300 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                스타일
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-purple-300 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
+                88+
+              </span>
+            </div>
+          </div>
+        )}
 
-        {/* Default: Compact 1-Row 5-Player Mini Bench Chips | Preview: Compact 1-Row Stat Delta Strip */}
-        {!isShowingPreview ? (
+        {/* Always-Visible 5-Player Bench Strip (NEVER hidden when preview is active) */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-1.5 px-0.5 text-[9.5px] tabular-nums">
+            <span className="font-extrabold text-slate-300 whitespace-nowrap">
+              벤치 ({benchCount}/5)
+            </span>
+            <span className="text-[9px] text-slate-400 truncate">
+              {onPickReleasePlayerId
+                ? '벤치 클릭 시 방출(OUT) 지정 + 선발 투입 프리뷰'
+                : '벤치 클릭 시 추천 선발 투입 프리뷰 (재클릭 해제)'}
+            </span>
+          </div>
+
           <div className="grid grid-cols-5 gap-1 tabular-nums">
             {Array.from({ length: 5 }, (_, idx) => {
-              const bp = displayBench[idx] ?? null;
+              const bp = realBench[idx] ?? null;
+              const isReleaseOut = Boolean(
+                bp && selectedReleasePlayerId && bp.id === selectedReleasePlayerId,
+              );
+              const isBenchPreviewActive =
+                isShowingPreview && activeBenchIndex === idx;
+              const isLockedBench = Boolean(
+                bp &&
+                  onPickReleasePlayerId &&
+                  (bp.isLoanedIn || isReleaseBlocked?.(bp)),
+              );
+
               return (
                 <button
                   key={idx}
@@ -1259,22 +1347,51 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                   }}
                   title={
                     bp
-                      ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 벤치 교체 프리뷰`
+                      ? isLockedBench
+                        ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출 보호(유일 GK/임대) · 클릭 시 후보 선발 프리뷰`
+                        : onPickReleasePlayerId
+                          ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 방출(OUT) 지정 + 후보 선발 프리뷰`
+                          : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 후보 선발 투입 프리뷰`
                       : `벤치 #${idx + 1} 빈 슬롯`
                   }
-                  className="min-w-0 rounded border border-white/[0.07] bg-[#0a1019] px-1 py-1 text-center hover:border-emerald-400/45 hover:bg-[#111b2a] transition-colors cursor-pointer"
+                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors cursor-pointer ${
+                    isReleaseOut
+                      ? 'border-rose-400/85 bg-rose-500/[0.18] ring-1 ring-rose-400/45'
+                      : isBenchPreviewActive
+                        ? 'border-emerald-400/70 bg-emerald-500/[0.14]'
+                        : 'border-white/[0.08] bg-[#0a1019] hover:border-emerald-400/45 hover:bg-[#111b2a]'
+                  }`}
                 >
+                  {isReleaseOut && (
+                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/80 bg-rose-600 px-1 py-px text-[7.5px] font-black leading-none text-white shadow-sm">
+                      OUT
+                    </span>
+                  )}
+                  {!isReleaseOut && isLockedBench && (
+                    <span className="absolute -top-1 -right-0.5 text-[8px] leading-none text-amber-300/90">
+                      🔒
+                    </span>
+                  )}
+
                   {bp ? (
                     <>
                       <div className="flex items-center justify-center gap-0.5 leading-none">
-                        <span className="text-[8px] font-bold text-slate-400">
+                        <span
+                          className={`text-[8px] font-bold ${
+                            isReleaseOut ? 'text-rose-200' : 'text-slate-400'
+                          }`}
+                        >
                           {bp.mainPositions[0] ?? bp.position}
                         </span>
                         <span className="font-display text-[10px] font-black text-white">
                           {bp.ovr}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate text-[8.5px] font-semibold text-slate-300 leading-tight">
+                      <div
+                        className={`mt-0.5 truncate text-[8.5px] font-semibold leading-tight ${
+                          isReleaseOut ? 'text-rose-100' : 'text-slate-300'
+                        }`}
+                      >
                         {bp.name}
                       </div>
                     </>
@@ -1287,57 +1404,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               );
             })}
           </div>
-        ) : (
-          <div className="grid grid-cols-4 gap-1 text-center tabular-nums">
-            {statDeltaTiles.map((tile) => (
-              <div
-                key={tile.label}
-                className="min-w-0 overflow-hidden rounded border border-white/[0.07] bg-[#0a1019] px-1 py-1"
-              >
-                <div className="text-[8.5px] font-bold text-slate-500 leading-none">
-                  {tile.label}
-                </div>
-                <div className="mt-0.5 flex items-baseline justify-center gap-1 leading-none">
-                  <span className="text-[11px] font-black text-white">
-                    {tile.value}
-                  </span>
-                  <span
-                    className={`text-[9px] font-extrabold ${
-                      tile.deltaNum > 0
-                        ? 'text-emerald-300'
-                        : tile.deltaNum < 0
-                          ? 'text-rose-300'
-                          : 'text-slate-500'
-                    }`}
-                  >
-                    {tile.deltaText}
-                  </span>
-                </div>
-              </div>
-            ))}
-            <div
-              title={traitName ? `우리 감독 특성: ${traitName}` : undefined}
-              className={`min-w-0 overflow-hidden rounded border px-1 py-1 ${
-                preview.candidateManagerMatch
-                  ? 'border-amber-400/35 bg-amber-500/[0.10]'
-                  : 'border-white/[0.07] bg-[#0a1019]'
-              }`}
-            >
-              <div className="text-[8.5px] font-bold text-slate-500 leading-none">
-                감독궁합
-              </div>
-              <div
-                className={`mt-0.5 truncate text-[10px] font-black leading-none ${
-                  preview.candidateManagerMatch
-                    ? 'text-amber-200'
-                    : 'text-slate-400'
-                }`}
-              >
-                {preview.candidateManagerMatch ? '★ 일치' : '일반'}
-              </div>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

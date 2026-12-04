@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.4.0 ~ v12.6.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.5.0 ~ v12.6.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v1262' | 'v1261' | 'v1260' | 'v1250' | 'v1240';
+type WhatsNewTabId = 'v1263' | 'v1262' | 'v1261' | 'v1260' | 'v1250';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v1263', label: '시장 4탭 스크롤 · 벤치 프리뷰 · FA 커스텀 UI', badge: '12.6.3' },
   { id: 'v1262', label: '유스 중복/시너지/기간 교정 · FA 밸런스', badge: '12.6.2' },
   { id: 'v1261', label: '배당 대칭 밸런싱 · UCL 자국 성적 개편', badge: '12.6.1' },
   { id: 'v1260', label: '배당 타임머신 · UCL/발롱도르 · 중간결산', badge: '12.6.0' },
   { id: 'v1250', label: '피치 교정 · 스쿼드탭 · 유스/불화FA', badge: '12.5.0' },
-  { id: 'v1240', label: '피치 프리뷰 · 배당 · 브리핑', badge: '12.4.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1262');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v1263');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,68 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v1263' && (
+            <UpdateSheet
+              version="v12.6.3"
+              isLatest
+              headline="겨울·여름 이적시장 4탭 스크롤 완전 수정 · 우측 피치 벤치 상시 노출/방출·프리뷰 연동 · FA 커스텀 다크 방출 UI"
+              sections={[
+                {
+                  title: '겨울·여름 이적시장 4탭 & FA 스크롤 트랩 전수 제거',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">탭 4 [스쿼드·전술]</strong> PC 스크롤 잠김과 <strong className="text-sky-300">탭 3 [매각·오퍼]</strong> 빈 영역 스크롤 멈춤을 단일 본문 스크롤(<strong className="text-slate-100">flex-1 min-h-0</strong>)로 전면 교정했습니다.
+                      </p>
+                      <p>
+                        • 탭 1·2 및 FA 좌/우 독립 스크롤과 오프시즌 임베디드 스크롤 체이닝·하단 여백을 보강해 720px~1080px+ 전 해상도에서 쾌적하게 움직입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '벤치 5인 스트립 상시 노출 & 클릭 방출·선발 프리뷰 동시 연동',
+                  body: (
+                    <>
+                      <p>
+                        • 프리뷰를 켜도 <strong className="text-emerald-300">벤치 5인 스트립</strong>이 사라지지 않고 항상 표시되며, 방출 지정 벤치 칩은 로즈 테두리 + <strong className="text-rose-300">OUT</strong> 배지로 선명히 강조됩니다.
+                      </p>
+                      <p>
+                        • 벤치 선수 클릭 즉시 방출 대상이 확정되는 동시에 상단 피치에 최적 동포지션 선발 투입 시너지·스탯 프리뷰가 표시되고, 재클릭이나 <strong className="text-slate-100">[원본 포메이션으로 돌아가기]</strong>로 바로 복귀합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상시 FA 커스텀 다크 방출 선택기 — 기본 드롭다운 퇴출',
+                  body: (
+                    <>
+                      <p>
+                        • 브라우저 기본 선택 창을 완전히 제거하고 <strong className="text-amber-300">다크 스포츠 방출 바 + 위로 열리는 그룹형 팝오버</strong>(벤치 추천 방출 / 선발 분리 · 성골 배지 · 유일 GK 잠금)로 교체했습니다.
+                      </p>
+                      <p>
+                        • 벤치 방출(OUT)을 찍어둔 상태에서 피치 선발을 눌러 프리뷰를 옮겨도 기존 벤치 방출이 풀리지 않으며, 원클릭 <strong className="text-slate-100">[이 선수로 방출 변경]</strong>으로 안전하게 전환할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '코어 밸런스 · 전역 무결성 100% 보존',
+                  body: (
+                    <>
+                      <p>
+                        • 경기 엔진·이적 밸런스·유일 GK 보호·16명 정원 게이트·당해 시장 되팔이 차단·전역 중복 0% 무결성은 <strong className="text-emerald-300">100% 무변경</strong>으로 유지됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v1262' && (
             <UpdateSheet
               version="v12.6.2"
-              isLatest
               headline="유스 이름 중복 0건 & 18개국 확장 · 국적/구단 시너지 교정 · 성장 기간 격리 · FA 80중반 남발 원천 차단"
               sections={[
                 {
@@ -448,67 +506,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 이적료 <strong className="text-emerald-300">€0</strong> + 계약금 €14M~€24M · 초기 사기 -2 조건으로 4~5R 한정 영입 가능하며, 미영입 시 타 빅클럽이 채갑니다(전역 중복 0%).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v1240' && (
-            <UpdateSheet
-              version="v12.4.0"
-              headline="포메이션 피치 시너지선 프리뷰 · 실시간 우승/MVP 배당 · 개막/중간점검 브리핑 & 이적 떡밥 뉴스 연동"
-              sections={[
-                {
-                  title: '본편 PitchBoard 양식 피치 & 실시간 시너지 연결선 프리뷰',
-                  body: (
-                    <>
-                      <p>
-                        • 이적시장(탭1·탭2)과 상시 FA 시장 우측에서 <strong className="text-emerald-300">선발 11명 피치 + 벤치 5인 스트립</strong>과 신규(에메랄드/골드 실선)·유지·해제(붉은 점선) 시너지 연결선을 실시간 확인합니다.
-                      </p>
-                      <p>
-                        • 피치·벤치 슬롯을 클릭해 가상 교체 대상을 즉시 바꿀 수 있으며, 전역 <strong className="text-slate-100">부동소수점 표시 오류</strong>(`+2.29999…`, `-0.0`)를 완전 근절했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실시간 라운드별 리그 우승 · MVP 배당 그래프',
-                  body: (
-                    <>
-                      <p>
-                        • 0R 개막부터 매 라운드 종료 시 승점·잔여 경기·폼·평점·공격포인트를 반영한 <strong className="text-amber-300">우승 배당 &amp; 리그 MVP 배당</strong>이 누적됩니다.
-                      </p>
-                      <p>
-                        • 대시보드 <strong className="text-slate-100">[실시간 배당]</strong>과 중간점검에서 커스텀 SVG 추이 그래프(배당률/확률 토글 · 라운드 툴팁 · 스와이프/키 전환)를 확인하세요.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드래프트 직후 3탭 개막 브리핑 & 전반기 중간점검',
-                  body: (
-                    <>
-                      <p>
-                        • 드래프트 완료 직후 최우선으로 열리는 <strong className="text-emerald-300">3탭 개막 브리핑</strong>에서 구단·이월 예산(`기본 €20M + 드래프트 이월`)·0R 배당과 <strong className="text-slate-100">신입 성골 유스 3명</strong>을 바로 확인합니다.
-                      </p>
-                      <p>
-                        • 반환점(19R/17R) <strong className="text-sky-300">전반기 중간점검</strong>에서 S~D 성적표·배당 추이·아카데미 잔류 유스 급부상 리포트·겨울 이적 프리뷰를 한눈에 점검합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '사전 시드 이적시장 떡밥 뉴스 100% 일치 연동',
-                  body: (
-                    <>
-                      <p>
-                        • 겨울 개장 전(14~18R / 12~16R)과 시즌 막판(33~37R / 29~33R)에 실제 <strong className="text-amber-200">바겐세일 후보 &amp; 빅클럽 거액 오퍼 대상</strong>이 📰 뉴스·해축 커뮤에 사전 보도되며 실제 시장 매물과 100% 일치합니다.
-                      </p>
-                      <p>
-                        • 아카데미 초신성 급부상·성골 1군 데뷔·6개월 임대·대형 현금 매각 보도와 가이드북/튜토리얼 전수 동기화를 마쳤습니다.
                       </p>
                     </>
                   ),

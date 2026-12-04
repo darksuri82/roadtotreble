@@ -79,12 +79,13 @@ export function MarketSquadTacticsTab({
     <div
       className={
         embedded
-          ? 'block h-auto max-h-none overflow-visible touch-pan-y lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:flex-1 lg:min-h-0 lg:overflow-hidden'
-          : 'modal-scroll block flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:grid lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] gap-0 lg:overflow-hidden'
+          ? 'block h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-y-auto'
+          : 'modal-scroll block flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y'
       }
     >
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,52%)_minmax(0,48%)] lg:items-start gap-0">
       {/* Left: Interactive PitchBoard (formation + starters + bench + live synergy lines) */}
-      <div className="p-3.5 sm:p-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:border-r border-white/[0.07] space-y-2.5">
+      <div className="p-3.5 sm:p-4 pb-6 lg:border-r border-white/[0.07] space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3 py-2 text-[11px]">
           <div className="flex items-center gap-2 min-w-0">
             <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -136,7 +137,7 @@ export function MarketSquadTacticsTab({
       </div>
 
       {/* Right: Real-Time Team Ratings, Formation Picker, Tactic Selector & Quick Actions */}
-      <div className="p-3.5 sm:p-4 lg:h-full lg:overflow-y-auto lg:overscroll-contain bg-[#0c131f] space-y-3.5 border-t lg:border-t-0 border-white/[0.07]">
+      <div className="p-3.5 sm:p-4 pb-6 bg-[#0c131f] space-y-3.5 border-t lg:border-t-0 border-white/[0.07] min-w-0">
         {/* Live Team Strength Strip */}
         <div className="rounded-lg border border-white/[0.08] bg-[#0a1019] p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,6 +314,7 @@ export function MarketSquadTacticsTab({
             })}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -36,6 +36,7 @@ import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingE
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
+  pickDefaultPreviewSlot,
   simulateTransferSquadPreview,
 } from '../../engine/marketPreviewEngine';
 import {
@@ -191,6 +192,9 @@ function TransferMarketModalInner({
     useState<MarketInspectorMode>('preview');
   const [featuredCustomSlot, setFeaturedCustomSlot] =
     useState<MarketPreviewSlotRef | null>(null);
+  const [featuredActiveBenchIdx, setFeaturedActiveBenchIdx] = useState<number | null>(
+    null,
+  );
   const [mobileFeaturedSheetOpen, setMobileFeaturedSheetOpen] = useState(false);
 
   // Explorer filters & Master-Detail selection
@@ -213,9 +217,14 @@ function TransferMarketModalInner({
     useState<MarketInspectorMode>('preview');
   const [customPreviewSlot, setCustomPreviewSlot] =
     useState<MarketPreviewSlotRef | null>(null);
+  const [exploreActiveBenchIdx, setExploreActiveBenchIdx] = useState<number | null>(
+    null,
+  );
   const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
   const exploreRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const featuredScrollRef = useRef<HTMLDivElement | null>(null);
+  const featuredLeftScrollRef = useRef<HTMLDivElement | null>(null);
+  const exploreLeftScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Sell tab filters & Incoming Love Calls desk
   const [sellRoleFilter, setSellRoleFilter] = useState<SellRoleFilter>('ALL');
@@ -232,12 +241,21 @@ function TransferMarketModalInner({
       mobileSellSheetOpen,
   );
 
-  // Reset modal scroll container to top when switching Featured sub-tabs so top headings are never clipped
+  // Reset scroll containers to top when switching Featured sub-tabs or Explorer pages
   useEffect(() => {
     if (!embedded && featuredScrollRef.current) {
       featuredScrollRef.current.scrollTop = 0;
     }
+    if (featuredLeftScrollRef.current) {
+      featuredLeftScrollRef.current.scrollTop = 0;
+    }
   }, [embedded, featuredSubTab]);
+
+  useEffect(() => {
+    if (exploreLeftScrollRef.current) {
+      exploreLeftScrollRef.current.scrollTop = 0;
+    }
+  }, [explorePage]);
 
   // Live HUD budget preview + player detail modal + winter close confirmation + inline release confirm
   const [budgetPreview, setBudgetPreview] = useState<BudgetPreviewState | null>(null);
@@ -470,6 +488,7 @@ function TransferMarketModalInner({
   // Reset per-player custom preview slot & 1:1 compare override on target change
   useEffect(() => {
     setCustomPreviewSlot(null);
+    setExploreActiveBenchIdx(null);
     setCompareOverrideId(null);
   }, [activeExploreKey]);
 
@@ -856,6 +875,7 @@ function TransferMarketModalInner({
 
   useEffect(() => {
     setFeaturedCustomSlot(null);
+    setFeaturedActiveBenchIdx(null);
   }, [activeFeaturedPlayerId]);
 
   const activeFeaturedPreview = useMemo(() => {
@@ -984,6 +1004,68 @@ function TransferMarketModalInner({
     setMobileSellSheetOpen(true);
   };
 
+  const handleSelectExploreSlot = (
+    candidatePlayer: Player,
+    slot: MarketPreviewSlotRef,
+  ) => {
+    if (slot.area === 'bench') {
+      if (exploreActiveBenchIdx === slot.index && customPreviewSlot !== null) {
+        setCustomPreviewSlot(null);
+        setExploreActiveBenchIdx(null);
+        return;
+      }
+      const bestStarter = pickDefaultPreviewSlot(
+        candidatePlayer,
+        state.formation,
+        state.starters,
+      );
+      setCustomPreviewSlot(bestStarter);
+      setExploreActiveBenchIdx(slot.index);
+      return;
+    }
+    if (
+      customPreviewSlot?.area === 'starter' &&
+      customPreviewSlot.index === slot.index
+    ) {
+      setCustomPreviewSlot(null);
+      setExploreActiveBenchIdx(null);
+      return;
+    }
+    setCustomPreviewSlot(slot);
+    setExploreActiveBenchIdx(null);
+  };
+
+  const handleSelectFeaturedSlot = (
+    candidatePlayer: Player,
+    slot: MarketPreviewSlotRef,
+  ) => {
+    if (slot.area === 'bench') {
+      if (featuredActiveBenchIdx === slot.index && featuredCustomSlot !== null) {
+        setFeaturedCustomSlot(null);
+        setFeaturedActiveBenchIdx(null);
+        return;
+      }
+      const bestStarter = pickDefaultPreviewSlot(
+        candidatePlayer,
+        state.formation,
+        state.starters,
+      );
+      setFeaturedCustomSlot(bestStarter);
+      setFeaturedActiveBenchIdx(slot.index);
+      return;
+    }
+    if (
+      featuredCustomSlot?.area === 'starter' &&
+      featuredCustomSlot.index === slot.index
+    ) {
+      setFeaturedCustomSlot(null);
+      setFeaturedActiveBenchIdx(null);
+      return;
+    }
+    setFeaturedCustomSlot(slot);
+    setFeaturedActiveBenchIdx(null);
+  };
+
   // Reusable Explorer Live Scout Dossier renderer (used in PC Fit-to-View right pane & Mobile bottom sheet)
   const renderExploreDossier = (row: ExplorerRow, isMobileSheet = false) => {
     const canAfford = availableCashM >= row.askingPriceM;
@@ -1002,8 +1084,9 @@ function TransferMarketModalInner({
     );
 
     return (
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
-        {/* Club-toned 2px accent bar */}
+      <div className="relative overflow-visible rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        {/* Club-toned 2px accent bar + Slim Candidate Header */}
+        <div className="overflow-hidden rounded-t-xl">
         <div
           className="h-[2px] w-full"
           style={{
@@ -1067,6 +1150,7 @@ function TransferMarketModalInner({
             )}
           </div>
         </div>
+        </div>
 
         {/* Mode Switch */}
         {activeExplorePreview && (
@@ -1096,8 +1180,12 @@ function TransferMarketModalInner({
               staffCoachId={staffCoachId}
               adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
-              onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
-              onResetSlot={() => setCustomPreviewSlot(null)}
+              activeBenchIndex={exploreActiveBenchIdx}
+              onSelectSlot={(slot) => handleSelectExploreSlot(row.player, slot)}
+              onResetSlot={() => {
+                setCustomPreviewSlot(null);
+                setExploreActiveBenchIdx(null);
+              }}
               onInspectPlayer={setInspectedPlayer}
               fitToView
             />
@@ -1123,7 +1211,7 @@ function TransferMarketModalInner({
         )}
 
         {/* Compact Bottom Pricing & Action CTA Footer */}
-        <div className="border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
+        <div className="rounded-b-xl border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
             <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
               <span>
@@ -1233,7 +1321,8 @@ function TransferMarketModalInner({
     );
 
     return (
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+      <div className="relative overflow-visible rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        <div className="overflow-hidden rounded-t-xl">
         <div
           className="h-[2px] w-full"
           style={{
@@ -1300,6 +1389,7 @@ function TransferMarketModalInner({
             )}
           </div>
         </div>
+        </div>
 
         {/* Mode Switch */}
         <div className="px-2.5 pt-1.5 pb-1">
@@ -1327,8 +1417,12 @@ function TransferMarketModalInner({
               staffCoachId={staffCoachId}
               adaptationMatches={adaptationMatches}
               hasCustomSlot={featuredCustomSlot !== null}
-              onSelectSlot={(slot) => setFeaturedCustomSlot(slot)}
-              onResetSlot={() => setFeaturedCustomSlot(null)}
+              activeBenchIndex={featuredActiveBenchIdx}
+              onSelectSlot={(slot) => handleSelectFeaturedSlot(player, slot)}
+              onResetSlot={() => {
+                setFeaturedCustomSlot(null);
+                setFeaturedActiveBenchIdx(null);
+              }}
               onInspectPlayer={setInspectedPlayer}
               fitToView
             />
@@ -1358,8 +1452,8 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[88dvh] lg:max-h-[92dvh] lg:overflow-hidden'
-          : 'modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
+          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[88dvh] lg:max-h-[92dvh] lg:min-h-0 lg:overflow-hidden'
+          : 'modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] min-h-0 w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
     >
@@ -1801,7 +1895,12 @@ function TransferMarketModalInner({
                 : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
             }
           >
-          <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-4 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+          <div
+            ref={featuredLeftScrollRef}
+            className={`px-3.5 sm:px-4 pt-3 pb-6 space-y-4 lg:flex-1 lg:min-w-0 lg:min-h-0 lg:h-full lg:overflow-y-auto ${
+              embedded ? '' : 'lg:overscroll-contain'
+            }`}
+          >
 
             {isWinter ? (
               <>
@@ -2977,7 +3076,11 @@ function TransferMarketModalInner({
           </div>
 
           {/* PC Right Fixed-Width (400~430px) Independent Scroll PitchBoard & Synergy Preview Pane */}
-          <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 bg-[#0b111c]">
+          <div
+            className={`hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:min-h-0 lg:h-full lg:overflow-y-auto p-2.5 pb-6 bg-[#0b111c] ${
+              embedded ? '' : 'lg:overscroll-contain'
+            }`}
+          >
             {renderFeaturedPreviewDossier(false)}
           </div>
           </div>
@@ -3101,7 +3204,7 @@ function TransferMarketModalInner({
               </div>
 
               {mobileExploreFiltersOpen && (
-                <div className="space-y-2 border-t border-white/[0.06] pt-2">
+                <div className="space-y-2 border-t border-white/[0.06] pt-2 max-h-[46dvh] overflow-y-auto overscroll-contain">
                   {/* League Pills */}
                   <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#080d16] p-0.5">
                     {LEAGUE_FILTER_LIST.map((lg) => (
@@ -3495,7 +3598,12 @@ function TransferMarketModalInner({
               }
             >
               {/* Left (flex-1 ~60%): 2-Column Scannable Player Grid on PC, 1-Column on Mobile */}
-              <div className="px-3.5 sm:px-4 pt-3 pb-5 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+              <div
+                ref={exploreLeftScrollRef}
+                className={`px-3.5 sm:px-4 pt-3 pb-6 lg:flex-1 lg:min-w-0 lg:min-h-0 lg:h-full lg:overflow-y-auto ${
+                  embedded ? '' : 'lg:overscroll-contain'
+                }`}
+              >
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
                 {pagedExplorerRows.map((row) => {
                   const rowKey = `${row.club.id}-${row.player.id}`;
@@ -3640,7 +3748,11 @@ function TransferMarketModalInner({
               </div>
 
               {/* Right (Fixed 400~430px Desktop): Independent Vertical Scroll Live Scout Dossier & Squad Chem Preview */}
-              <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 bg-[#0a1019]/50">
+              <div
+                className={`hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:min-h-0 lg:h-full lg:overflow-y-auto p-2.5 pb-6 bg-[#0a1019]/50 ${
+                  embedded ? '' : 'lg:overscroll-contain'
+                }`}
+              >
                 {activeExploreRow && renderExploreDossier(activeExploreRow, false)}
               </div>
             </div>
@@ -3704,12 +3816,13 @@ function TransferMarketModalInner({
           <div
             className={
               embedded
-                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
-                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]'
+                ? 'h-auto max-h-none overflow-visible touch-pan-y lg:flex-1 lg:min-h-0 lg:overflow-y-auto'
+                : 'modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y'
             }
           >
+            <div className="lg:flex lg:flex-row lg:items-start lg:divide-x lg:divide-white/[0.08]">
             {/* Left (flex-1 ~60%): VIP Offers + Compact Squad List */}
-            <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-4 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            <div className="px-3.5 sm:px-4 pt-3 pb-6 space-y-4 lg:flex-1 lg:min-w-0">
               {/* VIP Big-Club Surprise Mega Offer (Winter) */}
               {pendingMegaOffer && (
                 <section
@@ -4056,8 +4169,8 @@ function TransferMarketModalInner({
               </div>
             </div>
 
-            {/* Right (Fixed 400~430px Desktop): Independent Scroll Incoming Love Calls Negotiation Desk */}
-            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-3 bg-[#0a1019]/50">
+            {/* Right (Fixed 400~430px Desktop): Sticky Incoming Love Calls Negotiation Desk inside unified Tab 3 scroll */}
+            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:sticky lg:top-0 p-3 pb-6 bg-[#0a1019]/50">
               <MarketSellNegotiationDesk
                 player={selectedSellEntry?.player ?? null}
                 roleLabel={selectedSellEntry?.role}
@@ -4102,6 +4215,7 @@ function TransferMarketModalInner({
                 onInspectPlayer={setInspectedPlayer}
                 onPreviewBudget={setBudgetPreview}
               />
+            </div>
             </div>
           </div>
         </>

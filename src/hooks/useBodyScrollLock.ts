@@ -23,16 +23,26 @@ function acquireBodyScrollLock(): void {
   savedScrollY = window.scrollY || window.pageYOffset || 0;
   const scrollbarWidth = Math.max(0, window.innerWidth - documentElement.clientWidth);
 
+  const wasAlreadyFixed = body.style.position === 'fixed';
   prevStyles = {
-    bodyPosition: body.style.position,
-    bodyTop: body.style.top,
-    bodyLeft: body.style.left,
-    bodyRight: body.style.right,
-    bodyWidth: body.style.width,
-    bodyOverflow: body.style.overflow,
-    bodyPaddingRight: body.style.paddingRight,
-    bodyOverscroll: body.style.overscrollBehavior,
-    htmlOverscroll: documentElement.style.overscrollBehavior,
+    bodyPosition: wasAlreadyFixed ? '' : body.style.position,
+    bodyTop: wasAlreadyFixed ? '' : body.style.top,
+    bodyLeft: wasAlreadyFixed ? '' : body.style.left,
+    bodyRight: wasAlreadyFixed ? '' : body.style.right,
+    bodyWidth: wasAlreadyFixed ? '' : body.style.width,
+    bodyOverflow:
+      wasAlreadyFixed && body.style.overflow === 'hidden'
+        ? ''
+        : body.style.overflow,
+    bodyPaddingRight: wasAlreadyFixed ? '' : body.style.paddingRight,
+    bodyOverscroll:
+      wasAlreadyFixed && body.style.overscrollBehavior === 'none'
+        ? ''
+        : body.style.overscrollBehavior,
+    htmlOverscroll:
+      wasAlreadyFixed && documentElement.style.overscrollBehavior === 'none'
+        ? ''
+        : documentElement.style.overscrollBehavior,
   };
 
   documentElement.style.overscrollBehavior = 'none';

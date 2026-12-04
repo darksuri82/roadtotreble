@@ -2,8 +2,11 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileSignature,
   Flame,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -24,6 +27,7 @@ import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
+  pickDefaultPreviewSlot,
   simulateTransferSquadPreview,
 } from '../../engine/marketPreviewEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
@@ -88,10 +92,12 @@ export function FreeAgentMarketModal({
 
   const [selectedFaId, setSelectedFaId] = useState<string | null>(null);
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(null);
+  const [releasePickerOpen, setReleasePickerOpen] = useState(false);
   const [inspectorMode, setInspectorMode] =
     useState<MarketInspectorMode>('preview');
   const [customPreviewSlot, setCustomPreviewSlot] =
     useState<MarketPreviewSlotRef | null>(null);
+  const [activeBenchIdx, setActiveBenchIdx] = useState<number | null>(null);
   const [compareOverrideId, setCompareOverrideId] = useState<string | null>(null);
 
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -110,8 +116,28 @@ export function FreeAgentMarketModal({
     };
   }, []);
 
+  // Close only the custom release picker popover when clicking outside of it
+  useEffect(() => {
+    if (!releasePickerOpen) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest('[data-fa-release-picker]')) {
+        return;
+      }
+      setReleasePickerOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [releasePickerOpen]);
+
   useModalEscape(() => {
-    if (mobileSheetOpen) {
+    if (releasePickerOpen) {
+      setReleasePickerOpen(false);
+    } else if (mobileSheetOpen) {
       setMobileSheetOpen(false);
     } else {
       onClose();
@@ -211,15 +237,22 @@ export function FreeAgentMarketModal({
 
   const activePlayerId = activeListing?.player.id ?? null;
 
-  // Reset per-player preview slot & compare target override when switching target player
+  // Reset per-player preview slot, bench trigger, popover & compare target override when switching target player
   useEffect(() => {
     setCustomPreviewSlot(null);
+    setActiveBenchIdx(null);
+    setReleasePickerOpen(false);
     setCompareOverrideId(null);
   }, [activePlayerId]);
 
   // PC Keyboard ↑ / ↓ list navigation (auto-updates dossier & chemistry preview)
   useEffect(() => {
-    if (inspectedPlayer || mobileSheetOpen || orderedVisibleListings.length <= 1) {
+    if (
+      inspectedPlayer ||
+      mobileSheetOpen ||
+      releasePickerOpen ||
+      orderedVisibleListings.length <= 1
+    ) {
       return;
     }
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -251,7 +284,13 @@ export function FreeAgentMarketModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [inspectedPlayer, mobileSheetOpen, orderedVisibleListings, activePlayerId]);
+  }, [
+    inspectedPlayer,
+    mobileSheetOpen,
+    releasePickerOpen,
+    orderedVisibleListings,
+    activePlayerId,
+  ]);
 
   const totalSquadCount = useMemo(
     () => countSquadPlayers(state.starters, state.bench),
@@ -263,19 +302,46 @@ export function FreeAgentMarketModal({
   );
 
   const squadList = useMemo(() => {
-    const items: Array<{ player: Player; roleLabel: string; isStarter: boolean }> =
-      [];
+    const items: Array<{
+      player: Player;
+      roleLabel: string;
+      isStarter: boolean;
+      slotIndex: number;
+    }> = [];
     state.starters.forEach((p, idx) => {
-      if (p) items.push({ player: p, roleLabel: `선발 #${idx + 1}`, isStarter: true });
+      if (p) {
+        items.push({
+          player: p,
+          roleLabel: `선발 #${idx + 1}`,
+          isStarter: true,
+          slotIndex: idx,
+        });
+      }
     });
     state.bench.forEach((p, idx) => {
-      if (p) items.push({ player: p, roleLabel: `벤치 #${idx + 1}`, isStarter: false });
+      if (p) {
+        items.push({
+          player: p,
+          roleLabel: `벤치 #${idx + 1}`,
+          isStarter: false,
+          slotIndex: idx,
+        });
+      }
     });
     return items.sort((a, b) => {
       if (a.isStarter !== b.isStarter) return a.isStarter ? 1 : -1;
       return a.player.ovr - b.player.ovr;
     });
   }, [state.starters, state.bench]);
+
+  const benchReleaseOptions = useMemo(
+    () => squadList.filter((x) => !x.isStarter),
+    [squadList],
+  );
+  const starterReleaseOptions = useMemo(
+    () => squadList.filter((x) => x.isStarter),
+    [squadList],
+  );
 
   const compareSquadOptions = useMemo<CompareSquadOption[]>(() => {
     const items: CompareSquadOption[] = [];
@@ -332,10 +398,95 @@ export function FreeAgentMarketModal({
       ? Math.max(1, nextRotRound - season.currentRound)
       : null;
 
+  const isSoleGkLockedForCandidate = (sqPlayer: Player, candidate: Player) =>
+    sqPlayer.position === 'GK' && gkCount <= 1 && candidate.position !== 'GK';
+
+  const isReleaseBlockedForCandidate = (sqPlayer: Player, candidate: Player) =>
+    isSoleGkLockedForCandidate(sqPlayer, candidate) || Boolean(sqPlayer.isLoanedIn);
+
   const handleSelectFaCard = (item: EnrichedFaListing) => {
     setSelectedFaId(item.player.id);
     setSelectedReleaseId(null);
+    setReleasePickerOpen(false);
     setMobileSheetOpen(true);
+  };
+
+  const handleSelectPreviewSlot = (
+    candidate: Player,
+    slot: MarketPreviewSlotRef,
+  ) => {
+    const canPickRelease = needsRelease && remainingSignings > 0 && !editLocked;
+
+    if (slot.area === 'bench') {
+      if (activeBenchIdx === slot.index && customPreviewSlot !== null) {
+        setCustomPreviewSlot(null);
+        setActiveBenchIdx(null);
+        return;
+      }
+      const bestStarter = pickDefaultPreviewSlot(
+        candidate,
+        state.formation,
+        state.starters,
+      );
+      setCustomPreviewSlot(bestStarter);
+      setActiveBenchIdx(slot.index);
+
+      if (canPickRelease) {
+        const bp = state.bench[slot.index] ?? null;
+        if (bp && !isReleaseBlockedForCandidate(bp, candidate)) {
+          setSelectedReleaseId(bp.id);
+        }
+      }
+      return;
+    }
+
+    // Starter slot clicked on pitch
+    if (
+      customPreviewSlot?.area === 'starter' &&
+      customPreviewSlot.index === slot.index
+    ) {
+      setCustomPreviewSlot(null);
+      setActiveBenchIdx(null);
+      return;
+    }
+
+    setCustomPreviewSlot(slot);
+    setActiveBenchIdx(null);
+
+    if (canPickRelease) {
+      const currentReleaseIsBench = Boolean(
+        selectedReleaseId &&
+          state.bench.some((p) => p?.id === selectedReleaseId),
+      );
+      // Only auto-link clicked starter as release target when a bench player is NOT already locked in as OUT
+      if (!currentReleaseIsBench) {
+        const sp = state.starters[slot.index] ?? null;
+        if (sp && !isReleaseBlockedForCandidate(sp, candidate)) {
+          setSelectedReleaseId(sp.id);
+        }
+      }
+    }
+  };
+
+  const handlePickReleaseFromPopover = (
+    entry: { player: Player; isStarter: boolean; slotIndex: number },
+    candidate: Player,
+  ) => {
+    if (isReleaseBlockedForCandidate(entry.player, candidate)) return;
+    setSelectedReleaseId(entry.player.id);
+    setReleasePickerOpen(false);
+    if (entry.isStarter) {
+      setCustomPreviewSlot({ area: 'starter', index: entry.slotIndex });
+      setActiveBenchIdx(null);
+    } else {
+      const bestStarter = pickDefaultPreviewSlot(
+        candidate,
+        state.formation,
+        state.starters,
+      );
+      setCustomPreviewSlot(bestStarter);
+      setActiveBenchIdx(entry.slotIndex);
+    }
   };
 
   const handleSignContract = (item: EnrichedFaListing) => {
@@ -362,7 +513,10 @@ export function FreeAgentMarketModal({
     });
     setIsJustSignedPulse(true);
     setSelectedReleaseId(null);
+    setReleasePickerOpen(false);
     setSelectedFaId(null);
+    setCustomPreviewSlot(null);
+    setActiveBenchIdx(null);
     setMobileSheetOpen(false);
 
     if (signTimerRef.current !== null) {
@@ -577,9 +731,100 @@ export function FreeAgentMarketModal({
       ? (MANAGER_TRAITS[state.manager.traitId]?.name ?? '감독 궁합')
       : null;
 
+    const selectedReleaseEntry = selectedReleaseId
+      ? (squadList.find((x) => x.player.id === selectedReleaseId) ?? null)
+      : null;
+
+    // When a bench player is already locked in as OUT and the user clicks a pitch starter to preview,
+    // offer a 1-click button to switch release to that previewed starter without losing the bench selection by mistake.
+    const previewedStarterCandidate =
+      customPreviewSlot?.area === 'starter' && activeBenchIdx === null
+        ? (state.starters[customPreviewSlot.index] ?? null)
+        : null;
+    const canOfferSwitchReleaseToPreviewedStarter = Boolean(
+      selectedReleaseEntry &&
+        !selectedReleaseEntry.isStarter &&
+        previewedStarterCandidate &&
+        previewedStarterCandidate.id !== selectedReleaseEntry.player.id &&
+        !isReleaseBlockedForCandidate(previewedStarterCandidate, player),
+    );
+
+    const renderReleaseOptionRow = (entry: {
+      player: Player;
+      roleLabel: string;
+      isStarter: boolean;
+      slotIndex: number;
+    }) => {
+      const sq = entry.player;
+      const soleGkLocked = isSoleGkLockedForCandidate(sq, player);
+      const loanLocked = Boolean(sq.isLoanedIn);
+      const disabledRow = soleGkLocked || loanLocked;
+      const isPicked = selectedReleaseId === sq.id;
+
+      return (
+        <button
+          key={sq.id}
+          type="button"
+          disabled={disabledRow}
+          onClick={() => handlePickReleaseFromPopover(entry, player)}
+          className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+            disabledRow
+              ? 'border-white/[0.04] bg-[#080d16]/70 text-slate-500 opacity-65 cursor-not-allowed'
+              : isPicked
+                ? 'border-rose-400/65 bg-rose-500/[0.16] text-white cursor-pointer'
+                : 'border-white/[0.06] bg-[#0e1624] text-slate-200 hover:border-emerald-400/45 hover:bg-[#142033] cursor-pointer'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <span
+              className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[sq.position]}`}
+            >
+              {sq.mainPositions[0] ?? sq.position}
+            </span>
+            <span className="text-[11.5px] font-bold truncate">
+              {sq.name}
+            </span>
+            {sq.isHomegrownYouth && (
+              <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+                성골
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+            {soleGkLocked ? (
+              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-amber-300/90 whitespace-nowrap">
+                <Lock className="w-2.5 h-2.5 shrink-0" />
+                유일 GK · 방출 불가
+              </span>
+            ) : loanLocked ? (
+              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
+                <Lock className="w-2.5 h-2.5 shrink-0" />
+                임대 · 방출 불가
+              </span>
+            ) : (
+              <>
+                {isPicked && (
+                  <span className="rounded border border-rose-300/60 bg-rose-500/25 px-1 py-px text-[8.5px] font-black text-rose-100 whitespace-nowrap">
+                    OUT
+                  </span>
+                )}
+                <span
+                  className={`font-display text-sm font-black w-6 text-right ${getHeroOvrColor(sq.ovr)}`}
+                >
+                  {sq.ovr}
+                </span>
+              </>
+            )}
+          </div>
+        </button>
+      );
+    };
+
     return (
-      <div className="relative overflow-hidden rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
-        {/* Top Accent */}
+      <div className="relative overflow-visible rounded-xl border border-white/[0.1] bg-[#101723] text-slate-100">
+        {/* Top Accent + Slim Free Agent Header */}
+        <div className="overflow-hidden rounded-t-xl">
         <div
           className={`h-[2px] w-full ${
             isDramaShock
@@ -668,7 +913,10 @@ export function FreeAgentMarketModal({
             {isMobileSheet && (
               <button
                 type="button"
-                onClick={() => setMobileSheetOpen(false)}
+                onClick={() => {
+                  setReleasePickerOpen(false);
+                  setMobileSheetOpen(false);
+                }}
                 aria-label="계약 데스크 닫기"
                 className="modal-close"
               >
@@ -676,6 +924,7 @@ export function FreeAgentMarketModal({
               </button>
             )}
           </div>
+        </div>
         </div>
 
         {/* Mode Switch */}
@@ -706,23 +955,27 @@ export function FreeAgentMarketModal({
               staffCoachId={staffCoachId}
               adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
-              onSelectSlot={(slot) => setCustomPreviewSlot(slot)}
-              onResetSlot={() => setCustomPreviewSlot(null)}
+              activeBenchIndex={activeBenchIdx}
+              onSelectSlot={(slot) => handleSelectPreviewSlot(player, slot)}
+              onResetSlot={() => {
+                setCustomPreviewSlot(null);
+                setActiveBenchIdx(null);
+              }}
               onInspectPlayer={setInspectedPlayer}
               onPickReleasePlayerId={
                 needsRelease && remainingSignings > 0 && !editLocked
                   ? (pid) => {
-                      const isSoleGkLocked =
-                        squadList.find((x) => x.player.id === pid)?.player
-                          .position === 'GK' &&
-                        gkCount <= 1 &&
-                        player.position !== 'GK';
-                      if (!isSoleGkLocked) {
+                      const entry = squadList.find((x) => x.player.id === pid);
+                      if (
+                        entry &&
+                        !isReleaseBlockedForCandidate(entry.player, player)
+                      ) {
                         setSelectedReleaseId(pid);
                       }
                     }
                   : undefined
               }
+              isReleaseBlocked={(sq) => isReleaseBlockedForCandidate(sq, player)}
               selectedReleasePlayerId={selectedReleaseId}
               fitToView
             />
@@ -747,8 +1000,8 @@ export function FreeAgentMarketModal({
           </div>
         )}
 
-        {/* Compact Contract Terms + 16/16 Release Picker + Sign CTA Footer */}
-        <div className="border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-1.5">
+        {/* Compact Contract Terms + Custom Dark 16/16 Release Selector + Sign CTA Footer */}
+        <div className="rounded-b-xl border-t border-white/[0.07] bg-[#0d1420] px-2.5 py-2 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
             <div className="flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
               <span>
@@ -790,46 +1043,165 @@ export function FreeAgentMarketModal({
             </div>
           </div>
 
-          {/* Compact 1-Line 16-Man Swap Release Selector (synced with pitch-click release picker) */}
+          {/* Custom Dark Sports 16/16 Release Target Bar + Upward Dark Navy Popover */}
           {needsRelease && remainingSignings > 0 && !editLocked && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold text-amber-300/90 whitespace-nowrap shrink-0">
-                교체 방출(16/16)
-              </span>
-              <select
-                aria-label="교체 방출할 1군 선수 선택"
-                value={selectedReleaseId ?? ''}
-                onChange={(e) =>
-                  setSelectedReleaseId(e.target.value ? e.target.value : null)
-                }
-                className="flex-1 min-w-0 rounded-md border border-white/[0.1] bg-[#090e17] px-2 py-1 text-[11px] font-semibold text-slate-100 focus:border-emerald-400/60 focus:outline-none"
-              >
-                <option value="">방출할 선수 선택 (피치 클릭 지정 가능)</option>
-                {squadList.map(({ player: sqPlayer, isStarter }) => {
-                  const isSoleGkLocked =
-                    sqPlayer.position === 'GK' &&
-                    gkCount <= 1 &&
-                    player.position !== 'GK';
-                  const isLoanLocked = Boolean(sqPlayer.isLoanedIn);
-                  const disabled = isSoleGkLocked || isLoanLocked;
-                  return (
-                    <option
-                      key={sqPlayer.id}
-                      value={sqPlayer.id}
-                      disabled={disabled}
+            <div className="relative space-y-1" data-fa-release-picker="true">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-extrabold text-amber-300/95 whitespace-nowrap">
+                  교체 방출 (16/16)
+                </span>
+                {canOfferSwitchReleaseToPreviewedStarter &&
+                  previewedStarterCandidate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedReleaseId(previewedStarterCandidate.id)
+                      }
+                      className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 hover:border-amber-300/70 hover:bg-amber-500/[0.24] whitespace-nowrap cursor-pointer"
                     >
-                      [{isStarter ? '선발' : '벤치'}]{' '}
-                      {sqPlayer.mainPositions[0] ?? sqPlayer.position}{' '}
-                      {sqPlayer.name} (OVR {sqPlayer.ovr})
-                      {isSoleGkLocked
-                        ? ' 🔒유일 GK'
-                        : isLoanLocked
-                          ? ' 🔒임대'
-                          : ''}
-                    </option>
-                  );
-                })}
-              </select>
+                      {previewedStarterCandidate.name} · 이 선수로 방출 변경
+                    </button>
+                  )}
+              </div>
+
+              {selectedReleaseEntry ? (
+                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-rose-400/50 bg-[#18101a] px-2 py-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={releasePickerOpen}
+                    onClick={() => setReleasePickerOpen((v) => !v)}
+                    className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <span className="rounded border border-rose-400/60 bg-rose-500/25 px-1 py-px text-[8.5px] font-black text-rose-100 whitespace-nowrap shrink-0">
+                      OUT
+                    </span>
+                    <span
+                      className={`rounded border px-1 py-px text-[9px] font-black whitespace-nowrap shrink-0 ${MARKET_POS_CHIP_CLASS[selectedReleaseEntry.player.position]}`}
+                    >
+                      {selectedReleaseEntry.player.mainPositions[0] ??
+                        selectedReleaseEntry.player.position}
+                    </span>
+                    <span
+                      className={`rounded border px-1 py-px text-[8.5px] font-bold whitespace-nowrap shrink-0 ${
+                        selectedReleaseEntry.isStarter
+                          ? 'border-emerald-400/35 bg-emerald-500/[0.10] text-emerald-200'
+                          : 'border-white/[0.12] bg-white/[0.04] text-slate-300'
+                      }`}
+                    >
+                      {selectedReleaseEntry.isStarter ? '선발' : '벤치'}
+                    </span>
+                    <span className="text-[11.5px] font-extrabold text-white truncate">
+                      {selectedReleaseEntry.player.name}
+                    </span>
+                    <span
+                      className={`font-display text-sm font-black tabular-nums shrink-0 ${getHeroOvrColor(selectedReleaseEntry.player.ovr)}`}
+                    >
+                      {selectedReleaseEntry.player.ovr}
+                    </span>
+                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setReleasePickerOpen((v) => !v)}
+                      className="rounded border border-white/[0.14] bg-[#131d2d] px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:border-emerald-400/50 hover:text-white whitespace-nowrap cursor-pointer"
+                    >
+                      변경
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="방출 대상 해제"
+                      onClick={() => {
+                        setSelectedReleaseId(null);
+                        setReleasePickerOpen(false);
+                      }}
+                      className="inline-flex items-center gap-0.5 rounded border border-rose-400/40 bg-rose-500/[0.12] px-1.5 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/[0.24] whitespace-nowrap cursor-pointer"
+                    >
+                      해제
+                      <X className="w-2.5 h-2.5 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={releasePickerOpen}
+                  aria-label="교체 방출할 1군 선수 선택"
+                  onClick={() => setReleasePickerOpen((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-400/45 bg-[#080d16] px-2.5 py-2 text-left text-[11px] font-semibold text-slate-300 hover:border-amber-300/70 hover:bg-[#0e1624] transition-colors cursor-pointer"
+                >
+                  <span className="truncate">
+                    위 피치·벤치에서 방출할 선수 클릭 또는 여기서 선택
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
+                    선택
+                    {releasePickerOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    )}
+                  </span>
+                </button>
+              )}
+
+              {/* Custom Dark Navy Upward Popover Menu */}
+              {releasePickerOpen && (
+                <div
+                  role="listbox"
+                  aria-label="교체 방출 선수 목록"
+                  className="absolute bottom-full left-0 right-0 mb-1.5 z-40 rounded-xl border border-white/[0.16] bg-[#0b121e] shadow-[0_18px_44px_-8px_rgba(0,0,0,0.9)] overflow-hidden"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0f1829] px-2.5 py-1.5">
+                    <span className="text-[10.5px] font-extrabold text-white whitespace-nowrap">
+                      교체 방출 선수 선택 ({totalSquadCount}/16)
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="방출 목록 닫기"
+                      onClick={() => setReleasePickerOpen(false)}
+                      className="rounded p-0.5 text-slate-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="max-h-[256px] overflow-y-auto overscroll-contain p-1.5 space-y-2">
+                    {/* Group 1: Bench (Recommended) */}
+                    {benchReleaseOptions.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between px-1 text-[9.5px] font-extrabold text-amber-300/95">
+                          <span>벤치 ({benchReleaseOptions.length}명) · 추천 방출</span>
+                          <span className="text-[9px] font-semibold text-slate-500">
+                            OVR 낮은 순
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {benchReleaseOptions.map((entry) =>
+                            renderReleaseOptionRow(entry),
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Group 2: Starters */}
+                    {starterReleaseOptions.length > 0 && (
+                      <div className="space-y-1 pt-1 border-t border-white/[0.07]">
+                        <div className="flex items-center justify-between px-1 text-[9.5px] font-extrabold text-slate-300">
+                          <span>선발 ({starterReleaseOptions.length}명)</span>
+                          <span className="text-[9px] font-semibold text-slate-500">
+                            OVR 낮은 순
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {starterReleaseOptions.map((entry) =>
+                            renderReleaseOptionRow(entry),
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -888,7 +1260,7 @@ export function FreeAgentMarketModal({
     >
       <ModalBodyLock active />
       {/* FIXED APP-SHELL CONTAINER: 92dvh x 1440px max, zero outer scroll jitter */}
-      <div className="modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
+      <div className="modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] min-h-0 w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100 break-keep">
         {/* ═══════════ SLIM 1-LINE PC BROADCAST HEADER HUD (Mobile keeps clean 2-row stack) ═══════════ */}
         <div className="shrink-0 border-b border-white/[0.08] bg-[#0e1522]">
           <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
@@ -1136,7 +1508,7 @@ export function FreeAgentMarketModal({
         ) : (
           <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y lg:overflow-hidden lg:flex lg:flex-row lg:divide-x lg:divide-white/[0.08]">
             {/* Left (flex-1 ~60%): 2-Column FA Grid on Desktop, 1-Column on Mobile */}
-            <div className="px-3.5 sm:px-4 pt-3 pb-5 space-y-3.5 lg:flex-1 lg:min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
+            <div className="px-3.5 sm:px-4 pt-3 pb-6 space-y-3.5 lg:flex-1 lg:min-w-0 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain">
               {dramaShockListings.length > 0 && (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -1191,7 +1563,7 @@ export function FreeAgentMarketModal({
             </div>
 
             {/* Right (Fixed 400~430px Desktop): Independent Vertical Scroll Contract Desk & Squad Chem Preview */}
-            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 bg-[#0a1019]/50">
+            <div className="hidden lg:block lg:w-[400px] xl:w-[430px] lg:shrink-0 lg:min-h-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain p-2.5 pb-6 bg-[#0a1019]/50">
               {activeListing ? (
                 renderContractDesk(activeListing, false)
               ) : (
@@ -1228,10 +1600,13 @@ export function FreeAgentMarketModal({
           <div
             className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
             onClick={(e) => {
-              if (e.target === e.currentTarget) setMobileSheetOpen(false);
+              if (e.target === e.currentTarget) {
+                setReleasePickerOpen(false);
+                setMobileSheetOpen(false);
+              }
             }}
           >
-            <div className="modal-scroll w-full max-w-lg max-h-[86dvh] overflow-y-auto overscroll-contain touch-pan-y">
+            <div className="modal-scroll w-full max-w-lg max-h-[86dvh] overflow-y-auto overscroll-contain touch-pan-y pb-2">
               {renderContractDesk(activeListing, true)}
             </div>
           </div>

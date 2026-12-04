@@ -5,6 +5,26 @@
 
 ---
 
+## v12.6.3 — 겨울·여름 이적시장 4탭 스크롤 먹통 전수 수정 · 우측 피치 벤치 상시 노출/방출 확정·선발 프리뷰 연동 · FA 커스텀 다크 방출 선택기
+
+> 코어 엔진(`src/engine/*`) · 스토어(`src/store/*`) · 서비스(`src/services/*`) 100% 무변경 유지. 유일 GK 방출 보호 · `rosterIntegrity` 전역 중복 0% · 16명 정원 게이트 · 당해 시장 되팔이 차단 · 겨울 마감 확인 모달 · 모바일 단일 스크롤 100% 보존. 롤백 태그 `stable-before-market-scroll-bench-fa-fix` 생성 및 원격 푸시 완료.
+
+- **1. 겨울·여름 이적시장 4탭 & 상시 FA 모달 스크롤 먹통 전수 감사 및 수정 (`TransferMarketModal.tsx`, `MarketSquadTacticsTab.tsx`, `FreeAgentMarketModal.tsx`, `useBodyScrollLock.ts`)**:
+  - **탭 4 `[스쿼드 · 전술]` PC 스크롤 완전 잠김 수정 (`MarketSquadTacticsTab.tsx`)**: 기존 `lg:grid`에 `grid-rows` 제약 없이 `lg:overflow-hidden`이 적용되어 내부 `lg:h-full` 컬럼이 암묵적 `auto` 행 높이에 맞춰져 스크롤 자체가 불가능하던 버그를 제거하고, 본문 전체 단일 스크롤(`flex-1 min-h-0 overflow-y-auto`) + 내부 2열 반응형 그리드로 전면 교정.
+  - **탭 3 `[매각 · 오퍼]` 단일 본문 스크롤 & 스티키 협상 데스크 (`TransferMarketModal.tsx`)**: 우측 대기 영역에서 휠 스크롤이 멈추던 분할 구조를 단일 본문 스크롤(`flex-1 min-h-0 overflow-y-auto`) + 우측 `lg:sticky lg:top-0` 협상 데스크로 전환.
+  - **탭 1·2 & FA 모달 `min-h-0` 전수 보강 · 임베디드 스크롤 체이닝 개선 (`TransferMarketModal.tsx`, `FreeAgentMarketModal.tsx`)**: 모달 패널부터 좌/우 독립 스크롤 패널까지 누락된 `min-h-0` · 하단 여백(`pb-6`)을 보강하고, 서브탭/페이지 전환 시 PC 좌측 스크롤 리셋, 오프시즌 Step 4 임베디드 모드에서 바깥 페이지 스크롤을 가로막던 `lg:overscroll-contain` 제거, 모바일 탐색 필터 펼침 높이 상한(`max-h-[46dvh] overflow-y-auto`) 적용.
+  - **`useBodyScrollLock.ts` 방어 강화**: 이미 고정된 `body` 상태에서 잠금이 재획득될 때 `'fixed'`/`'hidden'`을 복원 원본으로 잘못 저장하지 않도록 가드 보강.
+- **2. 우측 피치 '벤치 스트립 사라짐 · 복귀 불가' 버그 수정 & 벤치 클릭 방출 확정·선발 프리뷰 동시 연동 (`MarketSharedWidgets.tsx`, `FreeAgentMarketModal.tsx`, `TransferMarketModal.tsx`)**:
+  - **벤치 5인 스트립 상시 노출**: 프리뷰가 켜져도 벤치 5인 스트립을 숨기거나 스탯 박스로 대체하지 않고, 피치 → 슬림 2줄 범례/스탯 바(`신규/유지/해제` + `[원본 포메이션으로 돌아가기]` + 1줄 `ATT·MID·DEF·궁합`) → 벤치 5인 스트립 순으로 상시 노출(방출 대상 벤치 칩 로즈 테두리 + `OUT` 배지 강조).
+  - **벤치 클릭 시 방출 확정 + 최적 동포지션 선발 프리뷰 연동**: 벤치 선수 클릭 시 `selectedReleaseId` 즉시 확정(유일 GK/임대 보호 준수)과 동시에 상단 피치에 `pickDefaultPreviewSlot` 기반 최적 선발 슬롯 가상 투입 프리뷰를 표시해 실제 `ATT/MID/DEF/OVR/팀 케미` 변동을 즉시 확인(기존 벤치 투입 `—` 무의미 표시 폐지).
+  - **재클릭 토글 해제 & 상시 복귀 버튼**: 활성 벤치 칩 또는 피치 `IN` 슬롯을 다시 클릭하거나 상단·요약 바의 `[원본 포메이션으로 돌아가기]` 버튼으로 언제든 즉시 원본 포메이션으로 복귀.
+- **3. 상시 FA 방출 선수 선택기 전면 리디자인 — 네이티브 `<select>` 0개 완전 퇴출 (`FreeAgentMarketModal.tsx`)**:
+  - **커스텀 다크 스포츠 방출 바 + 위로 열리는 커스텀 다크 네이비 팝오버**: 미선택 시 점선 다크 안내 바, 선택 시 `OUT` 배지 + 포지션 칩 + `[벤치]`/`[선발]` 태그 + 이름 + 굵은 OVR + `[변경]`/`[해제 X]` 미니 버튼 한 줄 표시. 팝오버는 **`벤치 · 추천 방출`**(상단) / **`선발`**(하단) 그룹 분리, 성골 유스 배지 및 `🔒 유일 GK · 방출 불가` / `🔒 임대 · 방출 불가` 비활성 처리, 바깥 클릭 및 `ESC` 시 팝오버만 닫힘.
+  - **피치 선발 클릭 방출 보호 연동**: 벤치 방출 미지정 시 피치 선발 클릭으로 방출까지 연동되며, 이미 벤치 방출(`OUT`) 지정 상태에서 피치 선발을 클릭할 때는 프리뷰 위치만 옮기고 하단 바에 `[이 선수로 방출 변경]` 원클릭 옵션 제공.
+- **4. 검증**: `FreeAgentMarketModal.tsx` `<select>` 0건 grep 확인 + `npm run lint`(0 errors) · `npm run build` · `youthAndAlwaysFa.test.ts` · `marketPreviewAndUclStorySync.test.ts` · `feedbackPatchA.test.ts` 및 전체 회귀 테스트 통과.
+
+---
+
 ## v12.6.2 — 긴급 4대 밸런스·버그 핫픽스: 유스 이름 중복 0건 & 18개국 풀 확장 · 유스 시너지 전수 교정 · 성장 기록 시즌/구간 격리 · 겨울/상시 FA 80중반 남발 원천 차단
 
 > `rosterIntegrity.ts` 전역 중복 0% · 성골 유스 3대 특전(`즉시 적응` · `훈련장 +30%` · `유지비/재계약 면제`) · 실전 출전 확정 성장(`youthMatchExp`) · 감독 궁합 ~70% / 멀티 포지션 ~75% · 피치 프리뷰 · 배당 엔진 · 멀티리그(`src/components/multiplayer/**`) 100% 보존. 기존 세이브 자동 마이그레이션(유스 시너지 필드 정규화 · 구버전 성장 로그 시즌/구간 격리 · 비정상 OVR 82+ 일반 FA 자동 정화) 완료. 롤백 태그 `stable-before-youth-fa-balance-fix` 생성 및 원격 푸시 완료.
