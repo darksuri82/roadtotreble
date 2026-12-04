@@ -937,9 +937,11 @@ export interface FormationSynergyPreviewPitchProps {
  * and Always-On Free Agent Market.
  * - Default mode (`previewActive === false`): shows the user's actual current 11 starters & live synergy lines
  *   plus the always-visible 5-player bench strip.
- * - Click-to-preview mode (`previewActive === true`): activates virtual candidate swap in the clicked (or best-fit)
- *   starter slot with sleek 1.5~2px added/maintained/removed synergy lines, a slim stat delta + legend bar,
- *   always-visible 5-player bench strip with OUT highlighting, and 1-click return button.
+ * - Starter click-to-preview mode (`previewActive === true`): activates virtual candidate swap (`IN`, emerald)
+ *   ONLY in the exact clicked starter slot with sleek 1.5~2px added/maintained/removed synergy lines, a slim stat
+ *   delta + legend bar, and 1-click return button.
+ * - Bench strip clicks NEVER overwrite the 11 starters above: in FA 16/16 release mode they toggle `OUT` (rose)
+ *   independently of any starter preview; in standard transfer/open-slot mode they highlight/compare the bench slot only.
  */
 export const FormationSynergyPreviewPitch = memo(function FormationSynergyPreviewPitch({
   candidate,
@@ -990,6 +992,21 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
   // Always show the user's real 5 bench players so bench strip never disappears or swaps into candidate
   const realBench = originalBench ?? preview.previewBench;
   const benchCount = realBench.filter(Boolean).length;
+  const displayedStarters = isShowingPreview
+    ? preview.previewStarters
+    : originalStarters!;
+
+  // Highlight a starter designated as OUT in rose on the pitch (never colliding with the emerald IN preview slot)
+  const releaseStarterKeySet = (() => {
+    if (!selectedReleasePlayerId) return undefined;
+    const keys = new Set<string>();
+    displayedStarters.forEach((p, idx) => {
+      if (p && p.id === selectedReleasePlayerId) {
+        keys.add(`starter:${idx}`);
+      }
+    });
+    return keys.size > 0 ? keys : undefined;
+  })();
 
   const statDeltaTiles = [
     {
@@ -1020,6 +1037,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
       (preview.replacedPlayer.isLoanedIn ||
         isReleaseBlocked?.(preview.replacedPlayer)),
   );
+  const isReleaseMode = Boolean(onPickReleasePlayerId);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -1115,7 +1133,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           </div>
         </div>
 
-        {/* Active Swap Target Detail Line (shown only during preview) */}
+        {/* Active Swap Target Detail Line (shown only during starter preview) */}
         {isShowingPreview && (
           <div className="mt-1 pt-1 border-t border-white/[0.06] flex items-center justify-between gap-1.5 text-[10px]">
             <div className="flex items-center gap-1 min-w-0 truncate">
@@ -1160,15 +1178,13 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                     }
                     className={`rounded border px-1.5 py-px text-[9px] font-extrabold whitespace-nowrap cursor-pointer ${
                       selectedReleasePlayerId === preview.replacedPlayer.id
-                        ? 'border-rose-400/55 bg-rose-500/20 text-rose-200'
-                        : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-rose-400/45 hover:text-rose-200'
+                        ? 'border-rose-400/65 bg-rose-500/25 text-rose-100'
+                        : 'border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-rose-400/50 hover:text-rose-200'
                     }`}
                   >
                     {selectedReleasePlayerId === preview.replacedPlayer.id
                       ? '방출 OUT'
-                      : selectedReleasePlayerId
-                        ? '방출 변경'
-                        : '방출 지정'}
+                      : '이 선발 선수 방출 지정'}
                   </button>
                 )}
             </div>
@@ -1180,7 +1196,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
       <div className="w-full flex items-center justify-center">
         <PitchBoard
           formation={formation}
-          starters={isShowingPreview ? preview.previewStarters : originalStarters!}
+          starters={displayedStarters}
           bench={realBench}
           chemistry={
             isShowingPreview ? preview.afterChemistry : preview.beforeChemistry
@@ -1189,6 +1205,8 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           tactic={tactic}
           staffCoachId={staffCoachId}
           adaptationMatches={adaptationMatches ?? undefined}
+          selectedSlotKeys={releaseStarterKeySet}
+          selectedTone="rose"
           previewSlot={isShowingPreview ? preview.targetSlot : null}
           previewBadgeLabel="IN"
           previewLinkDiffs={isShowingPreview ? preview.linkDiffs : undefined}
@@ -1307,16 +1325,16 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           </div>
         )}
 
-        {/* Always-Visible 5-Player Bench Strip (NEVER hidden when preview is active) */}
+        {/* Always-Visible 5-Player Bench Strip (NEVER alters starters above) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-1.5 px-0.5 text-[9.5px] tabular-nums">
             <span className="font-extrabold text-slate-300 whitespace-nowrap">
               벤치 ({benchCount}/5)
             </span>
             <span className="text-[9px] text-slate-400 truncate">
-              {onPickReleasePlayerId
-                ? '벤치 클릭 시 방출(OUT) 지정 + 선발 투입 프리뷰'
-                : '벤치 클릭 시 추천 선발 투입 프리뷰 (재클릭 해제)'}
+              {isReleaseMode
+                ? '벤치 클릭: 방출(OUT) 지정 · 피치 클릭: 선발 시너지 프리뷰'
+                : '피치 선수 클릭: 해당 자리 선발 프리뷰 · 재클릭 해제'}
             </span>
           </div>
 
@@ -1324,21 +1342,28 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             {Array.from({ length: 5 }, (_, idx) => {
               const bp = realBench[idx] ?? null;
               const isReleaseOut = Boolean(
-                bp && selectedReleasePlayerId && bp.id === selectedReleasePlayerId,
+                isReleaseMode &&
+                  bp &&
+                  selectedReleasePlayerId &&
+                  bp.id === selectedReleasePlayerId,
               );
-              const isBenchPreviewActive =
-                isShowingPreview && activeBenchIndex === idx;
+              const isBenchCompareActive =
+                !isReleaseMode && activeBenchIndex === idx;
               const isLockedBench = Boolean(
-                bp &&
-                  onPickReleasePlayerId &&
+                isReleaseMode &&
+                  bp &&
                   (bp.isLoanedIn || isReleaseBlocked?.(bp)),
               );
+              const isEmptyInReleaseMode = isReleaseMode && !bp;
 
               return (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => onSelectSlot({ area: 'bench', index: idx })}
+                  onClick={() => {
+                    if (isLockedBench || isEmptyInReleaseMode) return;
+                    onSelectSlot({ area: 'bench', index: idx });
+                  }}
                   onContextMenu={(e) => {
                     if (bp && onInspectPlayer) {
                       e.preventDefault();
@@ -1348,22 +1373,32 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                   title={
                     bp
                       ? isLockedBench
-                        ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출 보호(유일 GK/임대) · 클릭 시 후보 선발 프리뷰`
-                        : onPickReleasePlayerId
-                          ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 방출(OUT) 지정 + 후보 선발 프리뷰`
-                          : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 후보 선발 투입 프리뷰`
-                      : `벤치 #${idx + 1} 빈 슬롯`
+                        ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출 불가(유일 GK/임대)`
+                        : isReleaseMode
+                          ? isReleaseOut
+                            ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출(OUT) 지정됨 · 재클릭 해제`
+                            : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 방출(OUT) 지정`
+                          : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 벤치 자원 비교 (재클릭 해제)`
+                      : isReleaseMode
+                        ? `벤치 #${idx + 1} 빈 슬롯`
+                        : `벤치 #${idx + 1} 빈 슬롯 — 클릭 시 벤치 합류 비교 (재클릭 해제)`
                   }
-                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors cursor-pointer ${
+                  className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors ${
                     isReleaseOut
-                      ? 'border-rose-400/85 bg-rose-500/[0.18] ring-1 ring-rose-400/45'
-                      : isBenchPreviewActive
-                        ? 'border-emerald-400/70 bg-emerald-500/[0.14]'
-                        : 'border-white/[0.08] bg-[#0a1019] hover:border-emerald-400/45 hover:bg-[#111b2a]'
+                      ? 'border-rose-400/90 bg-rose-500/[0.20] ring-1 ring-rose-400/55 cursor-pointer'
+                      : isLockedBench
+                        ? 'border-white/[0.06] bg-[#080d16]/80 opacity-65 cursor-not-allowed'
+                        : isEmptyInReleaseMode
+                          ? 'border-white/[0.05] bg-[#080d16]/60 opacity-60 cursor-default'
+                          : isBenchCompareActive
+                            ? 'border-sky-400/80 bg-sky-500/[0.16] ring-1 ring-sky-400/45 cursor-pointer'
+                            : isReleaseMode
+                              ? 'border-white/[0.08] bg-[#0a1019] hover:border-rose-400/55 hover:bg-rose-500/[0.10] cursor-pointer'
+                              : 'border-white/[0.08] bg-[#0a1019] hover:border-sky-400/45 hover:bg-[#111b2a] cursor-pointer'
                   }`}
                 >
                   {isReleaseOut && (
-                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/80 bg-rose-600 px-1 py-px text-[7.5px] font-black leading-none text-white shadow-sm">
+                    <span className="absolute -top-1.5 -right-1 rounded border border-rose-300/85 bg-rose-600 px-1 py-px text-[7.5px] font-black leading-none text-white shadow-sm">
                       OUT
                     </span>
                   )}
@@ -1372,13 +1407,22 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                       🔒
                     </span>
                   )}
+                  {!isReleaseMode && isBenchCompareActive && (
+                    <span className="absolute -top-1.5 -right-1 rounded border border-sky-300/80 bg-sky-500 px-1 py-px text-[7.5px] font-black leading-none text-slate-950 shadow-sm">
+                      벤치
+                    </span>
+                  )}
 
                   {bp ? (
                     <>
                       <div className="flex items-center justify-center gap-0.5 leading-none">
                         <span
                           className={`text-[8px] font-bold ${
-                            isReleaseOut ? 'text-rose-200' : 'text-slate-400'
+                            isReleaseOut
+                              ? 'text-rose-200'
+                              : isBenchCompareActive
+                                ? 'text-sky-200'
+                                : 'text-slate-400'
                           }`}
                         >
                           {bp.mainPositions[0] ?? bp.position}
@@ -1389,7 +1433,11 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                       </div>
                       <div
                         className={`mt-0.5 truncate text-[8.5px] font-semibold leading-tight ${
-                          isReleaseOut ? 'text-rose-100' : 'text-slate-300'
+                          isReleaseOut
+                            ? 'text-rose-100'
+                            : isBenchCompareActive
+                              ? 'text-sky-100'
+                              : 'text-slate-300'
                         }`}
                       >
                         {bp.name}
@@ -1404,6 +1452,70 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               );
             })}
           </div>
+
+          {/* Non-release mode: Bench-only resource comparison strip (starters above stay 100% untouched) */}
+          {!isReleaseMode &&
+            activeBenchIndex !== null &&
+            activeBenchIndex >= 0 &&
+            activeBenchIndex < 5 &&
+            (() => {
+              const targetBench = realBench[activeBenchIndex] ?? null;
+              const benchOvrDelta = targetBench
+                ? candidate.ovr - targetBench.ovr
+                : null;
+              return (
+                <div className="flex items-center justify-between gap-1.5 rounded-md border border-sky-400/30 bg-sky-500/[0.08] px-2 py-1 text-[9.5px] tabular-nums">
+                  <div className="flex items-center gap-1 min-w-0 truncate">
+                    <span className="rounded border border-sky-400/45 bg-sky-500/[0.18] px-1 py-px text-[8.5px] font-black text-sky-200 shrink-0 whitespace-nowrap">
+                      벤치 비교
+                    </span>
+                    {targetBench ? (
+                      <>
+                        <span className="text-slate-400 truncate max-w-[74px]">
+                          {targetBench.name} ({targetBench.ovr})
+                        </span>
+                        <ArrowRight className="w-2.5 h-2.5 text-sky-300 shrink-0" />
+                        <span className="font-extrabold text-sky-100 truncate">
+                          {candidate.name} ({candidate.ovr})
+                        </span>
+                        {benchOvrDelta !== null && (
+                          <span
+                            className={`font-black shrink-0 ${
+                              benchOvrDelta > 0
+                                ? 'text-emerald-300'
+                                : benchOvrDelta < 0
+                                  ? 'text-rose-300'
+                                  : 'text-slate-300'
+                            }`}
+                          >
+                            {benchOvrDelta > 0
+                              ? `+${benchOvrDelta}`
+                              : benchOvrDelta === 0
+                                ? '±0'
+                                : benchOvrDelta}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="font-extrabold text-sky-100 truncate">
+                        벤치 #{activeBenchIndex + 1} 빈 슬롯 → {candidate.name} (OVR{' '}
+                        {candidate.ovr})
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectSlot({ area: 'bench', index: activeBenchIndex })
+                    }
+                    className="inline-flex items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/[0.12] px-1.5 py-px text-[8.5px] font-bold text-sky-200 hover:bg-sky-500/[0.22] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    해제
+                    <X className="w-2.5 h-2.5 shrink-0" />
+                  </button>
+                </div>
+              );
+            })()}
         </div>
       </div>
     </div>

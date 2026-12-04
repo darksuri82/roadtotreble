@@ -36,7 +36,6 @@ import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingE
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
-  pickDefaultPreviewSlot,
   simulateTransferSquadPreview,
 } from '../../engine/marketPreviewEngine';
 import {
@@ -1004,23 +1003,12 @@ function TransferMarketModalInner({
     setMobileSellSheetOpen(true);
   };
 
-  const handleSelectExploreSlot = (
-    candidatePlayer: Player,
-    slot: MarketPreviewSlotRef,
-  ) => {
+  const handleSelectExploreSlot = (slot: MarketPreviewSlotRef) => {
     if (slot.area === 'bench') {
-      if (exploreActiveBenchIdx === slot.index && customPreviewSlot !== null) {
-        setCustomPreviewSlot(null);
-        setExploreActiveBenchIdx(null);
-        return;
-      }
-      const bestStarter = pickDefaultPreviewSlot(
-        candidatePlayer,
-        state.formation,
-        state.starters,
+      // Bench click NEVER alters the 11 starters on the pitch above.
+      setExploreActiveBenchIdx((prev) =>
+        prev === slot.index ? null : slot.index,
       );
-      setCustomPreviewSlot(bestStarter);
-      setExploreActiveBenchIdx(slot.index);
       return;
     }
     if (
@@ -1028,30 +1016,17 @@ function TransferMarketModalInner({
       customPreviewSlot.index === slot.index
     ) {
       setCustomPreviewSlot(null);
-      setExploreActiveBenchIdx(null);
       return;
     }
     setCustomPreviewSlot(slot);
-    setExploreActiveBenchIdx(null);
   };
 
-  const handleSelectFeaturedSlot = (
-    candidatePlayer: Player,
-    slot: MarketPreviewSlotRef,
-  ) => {
+  const handleSelectFeaturedSlot = (slot: MarketPreviewSlotRef) => {
     if (slot.area === 'bench') {
-      if (featuredActiveBenchIdx === slot.index && featuredCustomSlot !== null) {
-        setFeaturedCustomSlot(null);
-        setFeaturedActiveBenchIdx(null);
-        return;
-      }
-      const bestStarter = pickDefaultPreviewSlot(
-        candidatePlayer,
-        state.formation,
-        state.starters,
+      // Bench click NEVER alters the 11 starters on the pitch above.
+      setFeaturedActiveBenchIdx((prev) =>
+        prev === slot.index ? null : slot.index,
       );
-      setFeaturedCustomSlot(bestStarter);
-      setFeaturedActiveBenchIdx(slot.index);
       return;
     }
     if (
@@ -1059,11 +1034,9 @@ function TransferMarketModalInner({
       featuredCustomSlot.index === slot.index
     ) {
       setFeaturedCustomSlot(null);
-      setFeaturedActiveBenchIdx(null);
       return;
     }
     setFeaturedCustomSlot(slot);
-    setFeaturedActiveBenchIdx(null);
   };
 
   // Reusable Explorer Live Scout Dossier renderer (used in PC Fit-to-View right pane & Mobile bottom sheet)
@@ -1181,10 +1154,9 @@ function TransferMarketModalInner({
               adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
               activeBenchIndex={exploreActiveBenchIdx}
-              onSelectSlot={(slot) => handleSelectExploreSlot(row.player, slot)}
+              onSelectSlot={handleSelectExploreSlot}
               onResetSlot={() => {
                 setCustomPreviewSlot(null);
-                setExploreActiveBenchIdx(null);
               }}
               onInspectPlayer={setInspectedPlayer}
               fitToView
@@ -1418,10 +1390,9 @@ function TransferMarketModalInner({
               adaptationMatches={adaptationMatches}
               hasCustomSlot={featuredCustomSlot !== null}
               activeBenchIndex={featuredActiveBenchIdx}
-              onSelectSlot={(slot) => handleSelectFeaturedSlot(player, slot)}
+              onSelectSlot={handleSelectFeaturedSlot}
               onResetSlot={() => {
                 setFeaturedCustomSlot(null);
-                setFeaturedActiveBenchIdx(null);
               }}
               onInspectPlayer={setInspectedPlayer}
               fitToView

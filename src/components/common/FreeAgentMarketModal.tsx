@@ -27,7 +27,6 @@ import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
-  pickDefaultPreviewSlot,
   simulateTransferSquadPreview,
 } from '../../engine/marketPreviewEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from '../../engine/offseasonEngine';
@@ -418,52 +417,36 @@ export function FreeAgentMarketModal({
     const canPickRelease = needsRelease && remainingSignings > 0 && !editLocked;
 
     if (slot.area === 'bench') {
-      if (activeBenchIdx === slot.index && customPreviewSlot !== null) {
-        setCustomPreviewSlot(null);
-        setActiveBenchIdx(null);
-        return;
-      }
-      const bestStarter = pickDefaultPreviewSlot(
-        candidate,
-        state.formation,
-        state.starters,
-      );
-      setCustomPreviewSlot(bestStarter);
-      setActiveBenchIdx(slot.index);
-
+      // Bench click NEVER alters the 11 starters on the pitch above.
       if (canPickRelease) {
         const bp = state.bench[slot.index] ?? null;
         if (bp && !isReleaseBlockedForCandidate(bp, candidate)) {
-          setSelectedReleaseId(bp.id);
+          setSelectedReleaseId((prev) => (prev === bp.id ? null : bp.id));
         }
+        return;
       }
+      // Open-slot (<16) FA mode: highlight/compare bench slot only without touching starters
+      setActiveBenchIdx((prev) => (prev === slot.index ? null : slot.index));
       return;
     }
 
-    // Starter slot clicked on pitch
+    // Starter slot clicked on pitch: toggle/preview ONLY this exact starter slot
     if (
       customPreviewSlot?.area === 'starter' &&
       customPreviewSlot.index === slot.index
     ) {
       setCustomPreviewSlot(null);
-      setActiveBenchIdx(null);
       return;
     }
 
     setCustomPreviewSlot(slot);
-    setActiveBenchIdx(null);
 
-    if (canPickRelease) {
-      const currentReleaseIsBench = Boolean(
-        selectedReleaseId &&
-          state.bench.some((p) => p?.id === selectedReleaseId),
-      );
-      // Only auto-link clicked starter as release target when a bench player is NOT already locked in as OUT
-      if (!currentReleaseIsBench) {
-        const sp = state.starters[slot.index] ?? null;
-        if (sp && !isReleaseBlockedForCandidate(sp, candidate)) {
-          setSelectedReleaseId(sp.id);
-        }
+    // Keep any already-designated OUT (e.g. bench OUT) untouched so OUT & starter IN preview coexist independently.
+    // Only auto-link clicked starter when release target is still empty.
+    if (canPickRelease && selectedReleaseId === null) {
+      const sp = state.starters[slot.index] ?? null;
+      if (sp && !isReleaseBlockedForCandidate(sp, candidate)) {
+        setSelectedReleaseId(sp.id);
       }
     }
   };
@@ -475,17 +458,9 @@ export function FreeAgentMarketModal({
     if (isReleaseBlockedForCandidate(entry.player, candidate)) return;
     setSelectedReleaseId(entry.player.id);
     setReleasePickerOpen(false);
+    // Picking a bench player as OUT must never overwrite starter slots on the pitch above.
     if (entry.isStarter) {
       setCustomPreviewSlot({ area: 'starter', index: entry.slotIndex });
-      setActiveBenchIdx(null);
-    } else {
-      const bestStarter = pickDefaultPreviewSlot(
-        candidate,
-        state.formation,
-        state.starters,
-      );
-      setCustomPreviewSlot(bestStarter);
-      setActiveBenchIdx(entry.slotIndex);
     }
   };
 
@@ -735,17 +710,15 @@ export function FreeAgentMarketModal({
       ? (squadList.find((x) => x.player.id === selectedReleaseId) ?? null)
       : null;
 
-    // When a bench player is already locked in as OUT and the user clicks a pitch starter to preview,
-    // offer a 1-click button to switch release to that previewed starter without losing the bench selection by mistake.
+    // When previewing a pitch starter while another player (e.g. a bench player) is locked as OUT,
+    // offer a 1-click button to assign release to that previewed starter without overwriting bench OUT automatically.
     const previewedStarterCandidate =
-      customPreviewSlot?.area === 'starter' && activeBenchIdx === null
+      customPreviewSlot?.area === 'starter'
         ? (state.starters[customPreviewSlot.index] ?? null)
         : null;
     const canOfferSwitchReleaseToPreviewedStarter = Boolean(
-      selectedReleaseEntry &&
-        !selectedReleaseEntry.isStarter &&
-        previewedStarterCandidate &&
-        previewedStarterCandidate.id !== selectedReleaseEntry.player.id &&
+      previewedStarterCandidate &&
+        previewedStarterCandidate.id !== selectedReleaseId &&
         !isReleaseBlockedForCandidate(previewedStarterCandidate, player),
     );
 
@@ -955,11 +928,10 @@ export function FreeAgentMarketModal({
               staffCoachId={staffCoachId}
               adaptationMatches={adaptationMatches}
               hasCustomSlot={customPreviewSlot !== null}
-              activeBenchIndex={activeBenchIdx}
+              activeBenchIndex={needsRelease ? null : activeBenchIdx}
               onSelectSlot={(slot) => handleSelectPreviewSlot(player, slot)}
               onResetSlot={() => {
                 setCustomPreviewSlot(null);
-                setActiveBenchIdx(null);
               }}
               onInspectPlayer={setInspectedPlayer}
               onPickReleasePlayerId={
@@ -970,7 +942,9 @@ export function FreeAgentMarketModal({
                         entry &&
                         !isReleaseBlockedForCandidate(entry.player, player)
                       ) {
-                        setSelectedReleaseId(pid);
+                        setSelectedReleaseId((prev) =>
+                          prev === pid ? null : pid,
+                        );
                       }
                     }
                   : undefined
@@ -1059,7 +1033,7 @@ export function FreeAgentMarketModal({
                       }
                       className="rounded border border-amber-400/45 bg-amber-500/[0.14] px-1.5 py-px text-[9.5px] font-extrabold text-amber-200 hover:border-amber-300/70 hover:bg-amber-500/[0.24] whitespace-nowrap cursor-pointer"
                     >
-                      {previewedStarterCandidate.name} · 이 선수로 방출 변경
+                      {previewedStarterCandidate.name} · 이 선발 선수 방출 지정
                     </button>
                   )}
               </div>

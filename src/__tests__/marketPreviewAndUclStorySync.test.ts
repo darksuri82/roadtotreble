@@ -547,6 +547,18 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
     expect(transferModalSrc).toContain('FormationSynergyPreviewPitch');
     expect(freeAgentModalSrc).toContain('FormationSynergyPreviewPitch');
 
+    // Bench click must NEVER auto-overwrite starters via pickDefaultPreviewSlot (OUT vs IN strictly separated)
+    expect(freeAgentModalSrc).not.toContain('pickDefaultPreviewSlot');
+    expect(transferModalSrc).not.toContain('pickDefaultPreviewSlot');
+    expect(freeAgentModalSrc).not.toContain('<select');
+    expect(widgetsSrc).not.toContain('벤치 클릭 시 추천 선발 투입 프리뷰');
+    expect(widgetsSrc).toContain(
+      '벤치 클릭: 방출(OUT) 지정 · 피치 클릭: 선발 시너지 프리뷰',
+    );
+    expect(widgetsSrc).toContain(
+      '피치 선수 클릭: 해당 자리 선발 프리뷰 · 재클릭 해제',
+    );
+
     // UCL Dashboard mounts both AcademyPanel and FreeAgentMarketModal
     expect(uclDashSrc).toContain('AcademyPanel');
     expect(uclDashSrc).toContain('FreeAgentMarketModal');
