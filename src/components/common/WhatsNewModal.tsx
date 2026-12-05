@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.1 ~ v12.11.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.2 ~ v12.11.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12111' | 'v12110' | 'v12103' | 'v12102' | 'v12101';
+type WhatsNewTabId = 'v12112' | 'v12111' | 'v12110' | 'v12103' | 'v12102';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12112', label: '주간→역대 랭킹 동기화 · 왕조 S1 기록 보존', badge: '12.11.2' },
   { id: 'v12111', label: '왕조 베스트 XI 최적 매칭 · 클래식 이름 수정', badge: '12.11.1' },
   { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
   { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
   { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
-  { id: 'v12101', label: '미니게임 HUD · 무테 배너 · 한글 선명화', badge: '12.10.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12111');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12112');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,42 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12112' && (
+            <UpdateSheet
+              version="v12.11.2"
+              isLatest
+              headline="주간 → 역대 TOP 30 자동 반영(단일·왕조 병합) · 왕조 첫 시즌 기록 소실 방지 및 자동 자가 복구"
+              sections={[
+                {
+                  title: '주간 → 역대 TOP 30 즉시 동기화 & 경쟁 상태 제거',
+                  body: (
+                    <>
+                      <p>
+                        • 역대 TOP 30 조회 전 주간 정리·백필을 선(先)실행하고, 영구 테이블과 주간 테이블을 <strong className="text-amber-300">중복 제거 · 통합 정렬</strong>해 신규 주간 고득점이 역대 TOP 30에 즉시 반영되도록 보강했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '왕조 시즌 1 기록 보존 & 기존 세이브 자동 복구',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌 1→2 오프시즌 재접속 시 <strong className="text-emerald-300">시즌 1 누적 기록이 0경기로 초기화</strong>되던 백필 버그와 시작 나이 +1 오차를 근본 수정했습니다.
+                      </p>
+                      <p>
+                        • 이미 시즌 1이 0으로 찍힌 진행 중 왕조 세이브도 기존 누적 기록에서 <strong className="text-sky-300">자동 자가 복구</strong>됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12111' && (
             <UpdateSheet
               version="v12.11.1"
-              isLatest
               headline="왕조 베스트 XI 0경기 선수 혼입 차단(헝가리안 전역 최적 매칭) · 클래식 피치 이름 잘림 수정"
               sections={[
                 {
@@ -352,45 +384,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 방향 하이라이트가 반응하는 <strong className="text-emerald-300">입체 8방향 썸스틱</strong>, 중앙 <strong className="text-amber-300">100골 진행 게이지 &amp; 스피커 그릴</strong>, 대칭 원형 <strong className="text-emerald-200">KICK / SHOOT</strong> 액션 버튼을 배치했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12101' && (
-            <UpdateSheet
-              version="v12.10.1"
-              headline="타이틀 배너 오버레이 최소화 · 미니게임 게임 HUD 스트립 통일 · 경기장 한글/GOAL! 초선명 개선"
-              sections={[
-                {
-                  title: '배너 전환 UI 무테·반투명 미니멀화',
-                  body: (
-                    <>
-                      <p>
-                        • 배너 좌/우 화살표(<strong className="text-slate-100">&lt; / &gt;</strong>), 하단 페이지 점, <strong className="text-emerald-300">⚽ 미니게임 ›</strong> 힌트에서 검은 테두리 박스를 제거해 기존 도트 배너 일러스트를 가리지 않도록 다듬었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2페이지 하단 조작·누적 골·리셋 게임 HUD 통일',
-                  body: (
-                    <>
-                      <p>
-                        • 1페이지 스테이지 바와 같은 <strong className="text-slate-100">헤어라인 분할 게임 HUD</strong>로 키캡(<strong className="text-sky-300">WASD/↑↓←→</strong> · <strong className="text-emerald-300">SPACE</strong>), <strong className="text-emerald-300">누적 n/100</strong>, 플랫 리셋 셀을 자연스럽게 통합했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기장 내 전광판 · LED 광고판 · GOAL! 배너 초선명화',
-                  body: (
-                    <>
-                      <p>
-                        • 저해상도 캔버스 업스케일링으로 흐리던 감독 이름·<strong className="text-rose-300">라이벌</strong>·LED 티커·<strong className="text-amber-300">GOAL!</strong> 득점 배너를 고해상도 네이티브 레이어로 분리해 또렷하게 개선했습니다.
                       </p>
                     </>
                   ),

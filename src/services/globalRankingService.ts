@@ -1314,6 +1314,13 @@ export async function fetchWeeklyDailyRankings(
   }
 
   try {
+    // Best-effort weekly prune & All-Time backfill before read (safe if RPC not yet deployed)
+    try {
+      await client.rpc('prune_global_daily_rankings');
+    } catch {
+      // Ignore prune errors gracefully
+    }
+
     const weekStartKey = getKstWeekStartKey(referenceDate);
     // Prefer week-filtered query; gracefully fall back if DB migration hasn't added ranking_week_start yet
     let rows: RawGlobalRankingRow[] = [];
@@ -1417,6 +1424,20 @@ export function rankAllTimeHofEntries(
         ? ranked[ranked.length - 1].seasonScore
         : null;
   return { entries: ranked, cutoffScore };
+}
+
+/**
+ * Defensively merges active daily/weekly entries into permanent All-Time Single-Season TOP 30
+ * so newly submitted weekly high scores are immediately reflected even if DB backfill lags.
+ */
+export function mergeWeeklyIntoAllTimeHofEntries(
+  allTimeEntries: readonly GlobalHofRankingEntry[],
+  weeklyEntries: readonly GlobalHofRankingEntry[],
+): {
+  entries: GlobalHofRankingEntry[];
+  cutoffScore: number | null;
+} {
+  return rankAllTimeHofEntries([...allTimeEntries, ...weeklyEntries]);
 }
 
 /**
@@ -1556,22 +1577,24 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
   }
 
   try {
-    let rows: RawGlobalRankingRow[] = [];
-    let fallbackFromWeekly = false;
+    // Serialize server-side All-Time backfill before reading permanent + weekly tables
+    try {
+      await client.rpc('prune_global_daily_rankings');
+    } catch {
+      // Ignore prune errors gracefully
+    }
 
-    const primary = await client
-      .from('global_hof_all_time_rankings')
-      .select('*')
-      .order('season_score', { ascending: false })
-      .order('is_treble', { ascending: false })
-      .order('ucl_won', { ascending: false })
-      .order('achieved_at', { ascending: true })
-      .order('id', { ascending: true })
-      .limit(60);
-
-    if (primary.error) {
-      // Graceful fallback if SQL migration hasn't created global_hof_all_time_rankings yet
-      const fallback = await client
+    const [primary, weekly] = await Promise.all([
+      client
+        .from('global_hof_all_time_rankings')
+        .select('*')
+        .order('season_score', { ascending: false })
+        .order('is_treble', { ascending: false })
+        .order('ucl_won', { ascending: false })
+        .order('achieved_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(60),
+      client
         .from('global_hof_rankings')
         .select('*')
         .order('season_score', { ascending: false })
@@ -1579,28 +1602,38 @@ export async function fetchAllTimeHofRankings(): Promise<FetchAllTimeHofResult> 
         .order('ucl_won', { ascending: false })
         .order('achieved_at', { ascending: true })
         .order('id', { ascending: true })
-        .limit(120);
+        .limit(120),
+    ]);
 
-      if (fallback.error) {
-        return {
-          ok: false,
-          configured: true,
-          entries: [],
-          cutoffScore: null,
-          error: fallback.error.message,
-        };
-      }
-      rows = (fallback.data ?? []) as RawGlobalRankingRow[];
-      fallbackFromWeekly = true;
-    } else {
-      rows = (primary.data ?? []) as RawGlobalRankingRow[];
+    if (primary.error && weekly.error) {
+      return {
+        ok: false,
+        configured: true,
+        entries: [],
+        cutoffScore: null,
+        error: primary.error.message || weekly.error.message,
+      };
     }
 
-    const mappedValid = rows
+    const fallbackFromWeekly = Boolean(primary.error);
+    const allTimeRows = primary.error
+      ? []
+      : ((primary.data ?? []) as RawGlobalRankingRow[]);
+    const weeklyRows = weekly.error
+      ? []
+      : ((weekly.data ?? []) as RawGlobalRankingRow[]);
+
+    const mappedAllTime = allTimeRows
+      .filter((row) => isV9PlusRuleEra(extractRawRowRuleEra(row)))
+      .map((row, idx) => mapRawRowToEntry(row, idx + 1));
+    const mappedWeekly = weeklyRows
       .filter((row) => isV9PlusRuleEra(extractRawRowRuleEra(row)))
       .map((row, idx) => mapRawRowToEntry(row, idx + 1));
 
-    const { entries, cutoffScore } = rankAllTimeHofEntries(mappedValid);
+    const { entries, cutoffScore } = mergeWeeklyIntoAllTimeHofEntries(
+      mappedAllTime,
+      mappedWeekly,
+    );
 
     return {
       ok: true,
@@ -2363,6 +2396,20 @@ export function rankAllTimeDynastyEntries(
 }
 
 /**
+ * Defensively merges active weekly Dynasty entries into permanent All-Time Dynasty TOP 30
+ * so newly submitted weekly high scores immediately appear even if DB RPC backfill lags.
+ */
+export function mergeWeeklyIntoAllTimeDynastyEntries(
+  allTimeEntries: readonly GlobalDynastyRankingEntry[],
+  weeklyEntries: readonly GlobalDynastyRankingEntry[],
+): {
+  entries: GlobalDynastyRankingEntry[];
+  cutoffScore: number | null;
+} {
+  return rankAllTimeDynastyEntries([...allTimeEntries, ...weeklyEntries]);
+}
+
+/**
  * Pure mirror of the PostgreSQL `global_dynasty_all_time_rankings` TOP 30 upsert & prune rules.
  */
 export function applyAllTimeDynastyTop30Logic(
@@ -2588,22 +2635,24 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
       };
     }
 
-    let rows: RawGlobalDynastyRow[] = [];
-    let fallbackFromWeekly = false;
+    // Serialize server-side All-Time backfill before reading permanent + weekly tables
+    try {
+      await supabase.rpc('prune_global_dynasty_rankings');
+    } catch {
+      // Ignore prune errors gracefully
+    }
 
-    const primary = await supabase
-      .from('global_dynasty_all_time_rankings')
-      .select('*')
-      .order('dynasty_score', { ascending: false })
-      .order('treble_count', { ascending: false })
-      .order('ucl_titles', { ascending: false })
-      .order('total_trophies', { ascending: false })
-      .order('achieved_at', { ascending: true })
-      .limit(60);
-
-    if (primary.error) {
-      // Graceful fallback if SQL migration hasn't created global_dynasty_all_time_rankings yet
-      const fallback = await supabase
+    const [primary, weekly] = await Promise.all([
+      supabase
+        .from('global_dynasty_all_time_rankings')
+        .select('*')
+        .order('dynasty_score', { ascending: false })
+        .order('treble_count', { ascending: false })
+        .order('ucl_titles', { ascending: false })
+        .order('total_trophies', { ascending: false })
+        .order('achieved_at', { ascending: true })
+        .limit(60),
+      supabase
         .from('global_dynasty_rankings')
         .select('*')
         .order('dynasty_score', { ascending: false })
@@ -2611,24 +2660,32 @@ export async function fetchAllTimeDynastyRankings(): Promise<{
         .order('ucl_titles', { ascending: false })
         .order('total_trophies', { ascending: false })
         .order('achieved_at', { ascending: true })
-        .limit(60);
+        .limit(60),
+    ]);
 
-      if (fallback.error) {
-        return {
-          ok: false,
-          entries: [],
-          cutoffScore: null,
-          error: fallback.error.message,
-        };
-      }
-      rows = (fallback.data ?? []) as RawGlobalDynastyRow[];
-      fallbackFromWeekly = true;
-    } else {
-      rows = (primary.data ?? []) as RawGlobalDynastyRow[];
+    if (primary.error && weekly.error) {
+      return {
+        ok: false,
+        entries: [],
+        cutoffScore: null,
+        error: primary.error.message || weekly.error.message,
+      };
     }
 
-    const mapped = rows.map((row, idx) => mapRawDynastyRow(row, idx + 1));
-    const { entries, cutoffScore } = rankAllTimeDynastyEntries(mapped);
+    const fallbackFromWeekly = Boolean(primary.error);
+    const allTimeRows = primary.error
+      ? []
+      : ((primary.data ?? []) as RawGlobalDynastyRow[]);
+    const weeklyRows = weekly.error
+      ? []
+      : ((weekly.data ?? []) as RawGlobalDynastyRow[]);
+
+    const mappedAllTime = allTimeRows.map((row, idx) => mapRawDynastyRow(row, idx + 1));
+    const mappedWeekly = weeklyRows.map((row, idx) => mapRawDynastyRow(row, idx + 1));
+    const { entries, cutoffScore } = mergeWeeklyIntoAllTimeDynastyEntries(
+      mappedAllTime,
+      mappedWeekly,
+    );
 
     return {
       ok: true,

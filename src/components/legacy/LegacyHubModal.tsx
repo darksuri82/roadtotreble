@@ -55,6 +55,7 @@ import {
   GLOBAL_WEEKLY_TOP_LIMIT,
   groupWeeklyDailyRankings,
   isHofEntryFromTodayKst,
+  mergeWeeklyIntoAllTimeHofEntries,
   reconstructSquadFromGlobalRanking,
   validateDailyRankingEligibility,
   type WeeklyDailyRankingsBoard,
@@ -195,9 +196,15 @@ function LegacyHubModalContent({
           : res.weekly!.todayKey,
       );
     }
-    if (allTimeRes.ok) {
-      setAllTimeEntries(allTimeRes.entries);
-      setAllTimeCutoff(allTimeRes.cutoffScore);
+    if (allTimeRes.ok || (res.ok && res.weekly)) {
+      const mergedAllTime = mergeWeeklyIntoAllTimeHofEntries(
+        allTimeRes.ok ? allTimeRes.entries : [],
+        res.ok && res.weekly
+          ? [...res.weekly.weeklyEntries, ...res.weekly.todayEntries]
+          : [],
+      );
+      setAllTimeEntries(mergedAllTime.entries);
+      setAllTimeCutoff(mergedAllTime.cutoffScore);
     }
     if (!res.ok && !allTimeRes.ok) {
       setGlobalError(
@@ -223,11 +230,15 @@ function LegacyHubModalContent({
             : res.weekly!.todayKey,
         );
       }
-      if (allTimeRes.ok) {
-        setAllTimeEntries(allTimeRes.entries);
-        setAllTimeCutoff(allTimeRes.cutoffScore);
-      }
-      if (res.ok || allTimeRes.ok) {
+      if (allTimeRes.ok || (res.ok && res.weekly)) {
+        const mergedAllTime = mergeWeeklyIntoAllTimeHofEntries(
+          allTimeRes.ok ? allTimeRes.entries : [],
+          res.ok && res.weekly
+            ? [...res.weekly.weeklyEntries, ...res.weekly.todayEntries]
+            : [],
+        );
+        setAllTimeEntries(mergedAllTime.entries);
+        setAllTimeCutoff(mergedAllTime.cutoffScore);
         setGlobalError(null);
       } else {
         setGlobalError(

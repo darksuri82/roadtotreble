@@ -12,15 +12,41 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.11.1';
+export const CURRENT_APP_VERSION = 'v12.11.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.11.2',
+    codename:
+      '주간 → 역대 TOP 30 자동 반영(단일·왕조 랭킹 병합·경쟁 상태 제거) · 왕조 첫 시즌 기록 소실 방지 및 기존 세이브 자동 자가 복구',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '주간 랭킹(왕조/단일) 상위 기록이 역대 TOP 30에 즉시 반영되지 않던 조회 경쟁 상태와 미동기화 누락을 차단하고, 왕조 시즌 1→2 오프시즌 재접속 시 시즌 1 누적 기록이 0경기로 초기화되던 버그 수정 및 기존 세이브 자동 자가 복구를 적용했습니다.',
+    sections: [
+      {
+        category: '1. 주간 → 역대 TOP 30 즉시 동기화 & 조회 경쟁 상태 해소 (`globalRankingService.ts`, `DynastyRankingPanel.tsx`, `LegacyHubModal.tsx`)',
+        items: [
+          '**선(先) 백필 후(後) 조회 직렬화**: `fetchAllTimeDynastyRankings`·`fetchAllTimeHofRankings`가 영구 테이블 조회 전 `prune_global_dynasty_rankings()`·`prune_global_daily_rankings()`를 먼저 완료해 병렬 조회 경쟁 상태를 제거했습니다.',
+          '**주간→역대 방어 병합 (`mergeWeeklyIntoAllTimeDynastyEntries` / `mergeWeeklyIntoAllTimeHofEntries`)**: 영구 테이블과 활성 주간 테이블을 `runId`/`dynastyRunId` 기준으로 중복 제거·통합 정렬해 신규 주간 고득점이 역대 TOP 30에 즉시 반영되도록 보강했습니다.',
+        ],
+      },
+      {
+        category: '2. 왕조 첫 시즌 기록 보존 & 자동 자가 복구 (`dynastyHallOfFameEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)',
+        items: [
+          '**오프시즌 재접속 백필 수정 (`offseasonTargetSeason`)**: 시즌 1→2 오프시즌 세이브 로드 시 시즌 1 완료 기록(`cumulativeUserClubStats`)을 누락하고 `bySeason[1]`을 0경기로 덮어쓰던 버그와 시작 나이 +1 오차를 근본 해결했습니다.',
+          '**기존 세이브 자동 자가 복구 (`reconcileDynastyLedgerWithCumulativeStats`)**: 이미 시즌 1 기록이 0으로 찍힌 진행 중 왕조 세이브도 `cumulativeUserClubStats`와 시즌 스냅샷에서 시즌 1 실제 출전·골·도움·평점과 시작 나이를 자동 복원합니다(정상 세이브는 무변경 멱등 보장).',
+          '**빈 장부(`{}`) 방어 가드**: `createInitialDynastyState`·`syncDynastyLedgerOnStateTransition`·오프시즌/다음 시즌/최종 결산 핸들러 전반에서 빈 객체 장부를 누락으로 정확히 판별하도록 보강했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.11.1',
     codename:
       '왕조 베스트 XI 0경기 선수 혼입 차단(헝가리안 전역 최적 매칭 전환) · 클래식 선수 피치 이름 `(80s)/(90s)` 잘림 수정',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '왕조 베스트 XI 선정 시 멀티 포지션 주역이 타 라인 슬롯을 선점하면서 미출전(0경기 · ★0.00) 선수가 빈 슬롯에 들어가던 그리디 배정 버그를 헝가리안 전역 최적 매칭과 0경기 원천 차단으로 해결하고, 시대별 클래식 선수가 피치 카드에서 `(80s)`·`(90s)`로만 표시되던 이름 축약 버그를 수정했습니다.',
     sections: [

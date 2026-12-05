@@ -15,6 +15,7 @@ import {
   formatKstDisplayDate,
   GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT,
   GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT,
+  mergeWeeklyIntoAllTimeDynastyEntries,
   reconstructSquadFromDynastyRanking,
 } from '../../services/globalRankingService';
 import { useGame } from '../../store/GameContext';
@@ -95,9 +96,13 @@ export function DynastyRankingPanel() {
     if (weeklyRes.ok) {
       setWeeklyEntries(weeklyRes.entries);
     }
-    if (allTimeRes.ok) {
-      setAllTimeEntries(allTimeRes.entries);
-      setAllTimeCutoff(allTimeRes.cutoffScore);
+    if (allTimeRes.ok || weeklyRes.ok) {
+      const mergedAllTime = mergeWeeklyIntoAllTimeDynastyEntries(
+        allTimeRes.ok ? allTimeRes.entries : [],
+        weeklyRes.ok ? weeklyRes.entries : [],
+      );
+      setAllTimeEntries(mergedAllTime.entries);
+      setAllTimeCutoff(mergedAllTime.cutoffScore);
     }
     if (!weeklyRes.ok && !allTimeRes.ok) {
       setError(
@@ -122,11 +127,13 @@ export function DynastyRankingPanel() {
       if (weeklyRes.ok) {
         setWeeklyEntries(weeklyRes.entries);
       }
-      if (allTimeRes.ok) {
-        setAllTimeEntries(allTimeRes.entries);
-        setAllTimeCutoff(allTimeRes.cutoffScore);
-      }
-      if (weeklyRes.ok || allTimeRes.ok) {
+      if (allTimeRes.ok || weeklyRes.ok) {
+        const mergedAllTime = mergeWeeklyIntoAllTimeDynastyEntries(
+          allTimeRes.ok ? allTimeRes.entries : [],
+          weeklyRes.ok ? weeklyRes.entries : [],
+        );
+        setAllTimeEntries(mergedAllTime.entries);
+        setAllTimeCutoff(mergedAllTime.cutoffScore);
         setError(null);
       } else {
         setError(

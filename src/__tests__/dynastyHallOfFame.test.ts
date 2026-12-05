@@ -19,17 +19,36 @@ import {
   markRetiredPlayersInDynastyLedger,
   mergeSeasonStatsIntoDynastyLedger,
   recomputeCareerRecordTotals,
+  reconcileDynastyLedgerWithCumulativeStats,
   selectDynastyAwards,
   selectDynastyBestXI,
   selectDynastyFranchiseStars,
   selectDynastyTop3,
 } from '../engine/dynastyHallOfFameEngine';
+import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
+import {
+  GLOBAL_DYNASTY_RULE_ERA,
+  GLOBAL_RANKING_RULE_ERA,
+  mergeWeeklyIntoAllTimeDynastyEntries,
+  mergeWeeklyIntoAllTimeHofEntries,
+} from '../services/globalRankingService';
+import { buildDynastyHallOfFameEntryFromState } from '../store/dynastyReducerHelpers';
+import {
+  compactGameStateForStorage,
+  createInitialState,
+  gameReducer,
+  loadSavedGameState,
+} from '../store/GameContext';
 import type {
   DynastyPlayerCareerRecord,
   DynastySeasonSnapshot,
+  GlobalDynastyRankingEntry,
 } from '../types/dynasty';
+import { DEFAULT_MANAGER_AVATAR, type GameState } from '../types/game';
 import type { PlayerSeasonStats } from '../types/league';
+import type { GlobalHofRankingEntry } from '../types/legacy';
 import type { Player, Position, SubPosition } from '../types/player';
 
 function makePlayer(overrides: Partial<Player> = {}): Player {
@@ -973,12 +992,12 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.11.1');
-    expect(PATCH_NOTES[0].version).toBe('v12.11.1');
+    expect(CURRENT_APP_VERSION).toBe('v12.11.2');
+    expect(PATCH_NOTES[0].version).toBe('v12.11.2');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.1 ~ v12.11.1');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.2 ~ v12.11.2');
   });
 
   it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {
@@ -1145,5 +1164,612 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     const vdvFmt = formatPitchCardName('미키 판 더 펜');
     expect(vdvFmt.displayName).toBe('더 펜');
     expect(vdvFmt.eraTag).toBeNull();
+  });
+
+  it('8) v12.11.2 offseason reload backfill preserves Season 1 stats (never zeros S1) and self-heals affected S3 saves from cumulativeUserClubStats', () => {
+    const yamalOffseason = makePlayer({
+      id: 'act-004',
+      name: '라민 야말',
+      position: 'FW',
+      mainPositions: ['RW'],
+      ovr: 95,
+      age: 20,
+    });
+    const summerSigning = makePlayer({
+      id: 'p-summer-s2',
+      name: '여름 영입생',
+      position: 'MF',
+      mainPositions: ['CM'],
+      ovr: 85,
+      age: 23,
+    });
+    const s1Snapshot: DynastySeasonSnapshot = {
+      seasonNumber: 1,
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      finalLeagueRank: 1,
+      leaguePoints: 94,
+      leagueTotalRounds: 38,
+      leagueRecord: '30승 4무 4패',
+      cupName: 'FA컵',
+      cupResultLabel: '우승',
+      cupWon: true,
+      uclResultLabel: '우승',
+      uclWon: true,
+      isLeagueChampion: true,
+      isTreble: true,
+      trophies: ['프리미어리그 우승', 'FA컵 우승', 'UCL 우승'],
+      teamAvgOvr: 88,
+      chemistry: 96,
+      seasonScore: {
+        leagueConvertedScore: 3000,
+        leagueRankBonus: 1490,
+        cupBonus: 850,
+        uclBonus: 2500,
+        honorsBonus: 1600,
+        underdogBonus: 0,
+        totalScore: 12000,
+        grade: 'S+',
+      },
+      awakenedCountThisSeason: 1,
+      topScorerSummary: '라민 야말 28G',
+      completedAt: '2026-11-10T05:00:00.000Z',
+      startersSnapshot: [
+        {
+          id: 'act-004',
+          name: '라민 야말',
+          ovr: 92,
+          position: 'FW',
+          mainPositions: ['RW'],
+          isLegend: false,
+          age: 19,
+        },
+      ],
+    };
+
+    // Case A: Offseason reload (between S1 and S2) on a save without `dynastyPlayerLedger`
+    const backfilledOffseason = backfillDynastyPlayerLedger({
+      seasonSnapshots: [s1Snapshot],
+      cumulativeUserClubStats: {
+        'act-004': {
+          playerId: 'act-004',
+          playerName: '라민 야말',
+          position: 'FW',
+          mainPositions: ['RW'],
+          latestOvr: 95,
+          isLegend: false,
+          seasonsPlayed: 1,
+          appearances: 56,
+          starts: 56,
+          goals: 29,
+          assists: 25,
+          cleanSheets: 0,
+          momCount: 14,
+          ratingSum: 451.36,
+          avgRating: 8.06,
+        },
+      },
+      originalCoreMetaById: {
+        'act-004': { name: '라민 야말', position: 'FW', ovr: 92 },
+      },
+      currentSquad: [yamalOffseason, summerSigning],
+      currentSeasonNumber: 2,
+      offseasonTargetSeason: 2,
+      completed: false,
+    });
+
+    const recYamal = backfilledOffseason['act-004'];
+    expect(recYamal).toBeDefined();
+    expect(recYamal.bySeason[1]?.apps).toBe(56);
+    expect(recYamal.bySeason[1]?.goals).toBe(29);
+    expect(recYamal.bySeason[1]?.assists).toBe(25);
+    expect(recYamal.bySeason[1]?.avgRating).toBeCloseTo(8.06, 2);
+    expect(recYamal.ageAtStart).toBe(19);
+    expect(recYamal.ageAtEnd).toBe(20);
+    expect(recYamal.initialOvr).toBe(92);
+    expect(recYamal.finalOvr).toBe(95);
+    // Newly signed summer player belongs strictly to targetSeason 2, NOT Season 1
+    expect(backfilledOffseason['p-summer-s2']?.seasonsPresent).toEqual([2]);
+
+    // Case B: Already-affected S3 save (exact screenshot scenario: S1=0, S2=57, S3=58, age 20->21)
+    // while `cumulativeUserClubStats` still holds S1(56) + S2(57) = 113 apps
+    const brokenYamal = recomputeCareerRecordTotals({
+      ...makeRecord({
+        playerId: 'act-004',
+        name: '라민 야말',
+        position: 'FW',
+        primaryPosition: 'RW',
+        mainPositions: ['RW'],
+        initialOvr: 92,
+        peakOvr: 95,
+        finalOvr: 95,
+        seasonsPresent: [1, 2, 3],
+        joinedSeason: 1,
+        leftBeforeEnd: false,
+      }),
+      ageAtStart: 20,
+      ageAtEnd: 21,
+      bySeason: {
+        1: {
+          season: 1,
+          apps: 0,
+          starts: 0,
+          goals: 0,
+          assists: 0,
+          cleanSheets: 0,
+          ratingSum: 0,
+          ratedApps: 0,
+          avgRating: 0,
+          motm: 0,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+        2: {
+          season: 2,
+          apps: 57,
+          starts: 57,
+          goals: 31,
+          assists: 33,
+          cleanSheets: 0,
+          ratingSum: 460.56,
+          ratedApps: 57,
+          avgRating: 8.08,
+          motm: 16,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+        3: {
+          season: 3,
+          apps: 58,
+          starts: 58,
+          goals: 35,
+          assists: 34,
+          cleanSheets: 0,
+          ratingSum: 470.96,
+          ratedApps: 58,
+          avgRating: 8.12,
+          motm: 18,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+      },
+    });
+
+    const healed = reconcileDynastyLedgerWithCumulativeStats({
+      ledger: { 'act-004': brokenYamal },
+      seasonSnapshots: [
+        s1Snapshot,
+        { ...s1Snapshot, seasonNumber: 2 },
+      ],
+      cumulativeUserClubStats: {
+        'act-004': {
+          playerId: 'act-004',
+          playerName: '라민 야말',
+          position: 'FW',
+          mainPositions: ['RW'],
+          latestOvr: 95,
+          isLegend: false,
+          seasonsPlayed: 2,
+          appearances: 113, // S1 (56) + S2 (57)
+          starts: 113,
+          goals: 60, // S1 (29) + S2 (31)
+          assists: 58, // S1 (25) + S2 (33)
+          cleanSheets: 0,
+          momCount: 30,
+          ratingSum: 911.92, // S1 (451.36) + S2 (460.56)
+          avgRating: 8.07,
+        },
+      },
+      originalCoreMetaById: {
+        'act-004': { name: '라민 야말', position: 'FW', ovr: 92 },
+      },
+      currentSeasonNumber: 3,
+      isOffseason: false,
+      completed: false,
+    });
+
+    expect(healed['act-004'].bySeason[1]?.apps).toBe(56);
+    expect(healed['act-004'].bySeason[1]?.goals).toBe(29);
+    expect(healed['act-004'].bySeason[1]?.assists).toBe(25);
+    expect(healed['act-004'].bySeason[1]?.avgRating).toBeCloseTo(8.06, 2);
+    expect(healed['act-004'].bySeason[2]?.apps).toBe(57);
+    expect(healed['act-004'].bySeason[3]?.apps).toBe(58);
+    expect(healed['act-004'].apps).toBe(171);
+    expect(healed['act-004'].ageAtStart).toBe(19);
+    expect(healed['act-004'].ageAtEnd).toBe(21);
+
+    // Strictly idempotent: running reconciliation again returns the exact same reference
+    const secondPass = reconcileDynastyLedgerWithCumulativeStats({
+      ledger: healed,
+      seasonSnapshots: [
+        s1Snapshot,
+        { ...s1Snapshot, seasonNumber: 2 },
+      ],
+      cumulativeUserClubStats: {
+        'act-004': {
+          playerId: 'act-004',
+          playerName: '라민 야말',
+          position: 'FW',
+          mainPositions: ['RW'],
+          latestOvr: 95,
+          isLegend: false,
+          seasonsPlayed: 2,
+          appearances: 113,
+          starts: 113,
+          goals: 60,
+          assists: 58,
+          cleanSheets: 0,
+          momCount: 30,
+          ratingSum: 911.92,
+          avgRating: 8.07,
+        },
+      },
+      originalCoreMetaById: {
+        'act-004': { name: '라민 야말', position: 'FW', ovr: 92 },
+      },
+      currentSeasonNumber: 3,
+      isOffseason: false,
+      completed: false,
+    });
+    expect(secondPass).toBe(healed);
+  });
+
+  it('9) v12.11.2 full real-reducer S1 -> offseason reload -> S2 -> S3 lifecycle preserves Season 1, 2, and 3 stats', () => {
+    // Pick young active players (age <= 26) so core starters survive all 3 seasons cleanly
+    const youngActive = [...ACTIVE_PLAYERS]
+      .filter((p) => (p.age ?? 24) <= 26)
+      .sort((a, b) => b.ovr - a.ovr);
+    const gks = youngActive.filter((p) => p.position === 'GK').slice(0, 2);
+    const dfs = youngActive.filter((p) => p.position === 'DF').slice(0, 6);
+    const mfs = youngActive.filter((p) => p.position === 'MF').slice(0, 5);
+    const fws = youngActive.filter((p) => p.position === 'FW').slice(0, 3);
+    const starters: Player[] = [
+      gks[0],
+      dfs[0],
+      dfs[1],
+      dfs[2],
+      dfs[3],
+      mfs[0],
+      mfs[1],
+      mfs[2],
+      fws[0],
+      fws[1],
+      fws[2],
+    ];
+    const bench: Player[] = [gks[1], dfs[4], dfs[5], mfs[3], mfs[4]];
+    const anchorStarterId = starters[8].id;
+
+    let st: GameState = {
+      ...createInitialState(),
+      phase: 'league_select',
+      formation: '4-3-3',
+      starters,
+      bench,
+    };
+    st = gameReducer(st, { type: 'SELECT_LEAGUE', payload: { leagueId: 'epl' } });
+    expect(st.dynasty?.dynastyPlayerLedger?.[anchorStarterId]).toBeDefined();
+
+    // Finish Season 1
+    st = gameReducer(st, { type: 'SKIP_TO_SEASON_END' });
+    if (st.phase !== 'season_end') {
+      st = gameReducer(st, { type: 'SKIP_UCL_TO_FINAL_SUMMARY' });
+    }
+    const s1AppsBeforeOffseason =
+      st.dynasty?.dynastyPlayerLedger?.[anchorStarterId]?.bySeason[1]?.apps ?? 0;
+    expect(s1AppsBeforeOffseason).toBeGreaterThan(0);
+
+    // Enter S1 -> S2 Offseason
+    st = gameReducer(st, { type: 'ENTER_DYNASTY_OFFSEASON' });
+    expect(st.phase).toBe('offseason');
+    expect(
+      st.dynasty?.dynastyPlayerLedger?.[anchorStarterId]?.bySeason[1]?.apps,
+    ).toBe(s1AppsBeforeOffseason);
+
+    // Simulate reloading a pre-v12.11.0 offseason save (dynastyPlayerLedger stripped!)
+    const strippedOffseason: GameState = {
+      ...st,
+      dynasty: {
+        ...st.dynasty!,
+        dynastyPlayerLedger: undefined,
+      },
+    };
+    const compactedRaw = JSON.stringify(
+      compactGameStateForStorage(strippedOffseason),
+    );
+    const store = new Map<string, string>();
+    store.set('football_draft_game_state_v5', compactedRaw);
+    const prevWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, String(v)),
+          removeItem: (k: string) => store.delete(k),
+          clear: () => store.clear(),
+          key: (i: number) => Array.from(store.keys())[i] ?? null,
+          get length() {
+            return store.size;
+          },
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    try {
+      st = loadSavedGameState();
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: prevWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
+
+    // Season 1 stats MUST survive offseason save reload with zero loss!
+    expect(
+      st.dynasty?.dynastyPlayerLedger?.[anchorStarterId]?.bySeason[1]?.apps,
+    ).toBe(s1AppsBeforeOffseason);
+
+    // Start Season 2 & finish Season 2
+    if ([...st.starters, ...st.bench].filter(Boolean).length < 16) {
+      st = gameReducer(st, { type: 'OFFSEASON_EMERGENCY_FILL' });
+    }
+    st = gameReducer(st, { type: 'START_NEXT_DYNASTY_SEASON' });
+    expect(st.phase).toBe('season');
+    expect(st.season?.seasonNumber).toBe(2);
+    st = gameReducer(st, { type: 'SKIP_TO_SEASON_END' });
+    if (st.phase !== 'season_end') {
+      st = gameReducer(st, { type: 'SKIP_UCL_TO_FINAL_SUMMARY' });
+    }
+    st = gameReducer(st, { type: 'ENTER_DYNASTY_OFFSEASON' });
+    if ([...st.starters, ...st.bench].filter(Boolean).length < 16) {
+      st = gameReducer(st, { type: 'OFFSEASON_EMERGENCY_FILL' });
+    }
+
+    // Start Season 3 & finish Season 3
+    st = gameReducer(st, { type: 'START_NEXT_DYNASTY_SEASON' });
+    expect(st.phase).toBe('season');
+    expect(st.season?.seasonNumber).toBe(3);
+    st = gameReducer(st, { type: 'SKIP_TO_SEASON_END' });
+    if (st.phase !== 'season_end') {
+      st = gameReducer(st, { type: 'SKIP_UCL_TO_FINAL_SUMMARY' });
+    }
+
+    const validStarters = st.starters.filter((p): p is Player => p !== null);
+    const chem = calculateChemistry(
+      st.formation,
+      validStarters,
+      st.season!.defaultTactic,
+      st.manager.traitId,
+    );
+    const ratings = calculateTeamRatings(
+      st.formation,
+      validStarters,
+      chem.total,
+      st.manager.traitId,
+      chem.slotSynergies,
+      st.season!.defaultTactic,
+    );
+    const hofEntry = buildDynastyHallOfFameEntryFromState({
+      state: st,
+      ratings,
+      chemistry: chem,
+    });
+    expect(hofEntry).not.toBeNull();
+    const finalAnchor = hofEntry!.dynastyPlayerLedger?.[anchorStarterId];
+    expect(finalAnchor).toBeDefined();
+    expect(finalAnchor!.bySeason[1]?.apps ?? 0).toBe(s1AppsBeforeOffseason);
+    expect(finalAnchor!.bySeason[2]?.apps ?? 0).toBeGreaterThan(0);
+    expect(finalAnchor!.bySeason[3]?.apps ?? 0).toBeGreaterThan(0);
+    expect(finalAnchor!.apps).toBe(
+      (finalAnchor!.bySeason[1]?.apps ?? 0) +
+        (finalAnchor!.bySeason[2]?.apps ?? 0) +
+        (finalAnchor!.bySeason[3]?.apps ?? 0),
+    );
+  }, 45_000);
+
+  it('10) v12.11.2 weekly -> All-Time ranking merge helpers immediately surface new weekly Dynasty & Single-Season high scores in All-Time TOP 30', () => {
+    const makeDynSnap = (seasonNumber: 1 | 2 | 3): DynastySeasonSnapshot => ({
+      seasonNumber,
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      finalLeagueRank: 1,
+      leaguePoints: 92,
+      leagueTotalRounds: 38,
+      leagueRecord: '29승 5무 4패',
+      cupName: 'FA컵',
+      cupResultLabel: '우승',
+      cupWon: true,
+      uclResultLabel: '우승',
+      uclWon: true,
+      isLeagueChampion: true,
+      isTreble: true,
+      trophies: ['프리미어리그 우승', 'FA컵 우승', 'UCL 우승'],
+      teamAvgOvr: 88,
+      chemistry: 96,
+      seasonScore: {
+        leagueConvertedScore: 2900,
+        leagueRankBonus: 1490,
+        cupBonus: 850,
+        uclBonus: 2500,
+        honorsBonus: 1600,
+        underdogBonus: 0,
+        totalScore: 11000,
+        grade: 'S+',
+      },
+      awakenedCountThisSeason: 2,
+      topScorerSummary: '에이스 26G',
+      completedAt: '2026-11-10T05:00:00.000Z',
+    });
+    const makeDynRow = (
+      runId: string,
+      clubName: string,
+      score: number,
+      boardSource: 'weekly' | 'all_time',
+    ): GlobalDynastyRankingEntry => ({
+      id: `id-${runId}`,
+      dynastyRunId: runId,
+      ruleEra: GLOBAL_DYNASTY_RULE_ERA,
+      rankingWeekStart: '2026-11-30',
+      boardSource,
+      rank: 1,
+      dynastyScore: score,
+      grade: 'S++',
+      clubName,
+      managerName: '감독',
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      totalTrophies: 9,
+      leagueTitles: 3,
+      cupTitles: 3,
+      uclTitles: 3,
+      trebleCount: 3,
+      hasLeagueThreepeat: true,
+      hasUclThreepeat: true,
+      awakenedCount: 5,
+      youthAwakenedCount: 2,
+      formation: '4-3-3',
+      defaultTactic: 'possession',
+      managerTraitId: 'tiki_taka',
+      managerRating: 95,
+      teamAvgOvr: 88,
+      chemistry: 97,
+      clubProfile: {
+        name: clubName,
+        shortName: 'CLB',
+        primaryColor: '#10b981',
+        secondaryColor: '#0f172a',
+        pattern: 'solid',
+      },
+      managerAvatar: DEFAULT_MANAGER_AVATAR,
+      seasonSummaries: [makeDynSnap(1), makeDynSnap(2), makeDynSnap(3)],
+      dynastyBestXi: [],
+      scoreBreakdown: {
+        season1Score: 11000,
+        season2Score: 11000,
+        season3Score: 11000,
+        seasonsTotal: 33000,
+        leagueStreakBonus: 1500,
+        uclStreakBonus: 2000,
+        trebleStreakBonus: 2500,
+        trophiesBonus: 1200,
+        developmentBonus: 800,
+        bonusDetails: [],
+        totalScore: score,
+        grade: 'S++',
+      },
+      finalSquadSnapshot: {
+        ruleEra: GLOBAL_DYNASTY_RULE_ERA,
+        fullFiveLeaguePool: true,
+        starters: [],
+        bench: [],
+      },
+      achievedAt: '2026-12-03T05:00:00.000Z',
+    });
+
+    const existingAllTime26 = Array.from({ length: 26 }, (_, i) =>
+      makeDynRow(`at-${i + 1}`, `FC 기존${i + 1}`, 41098 - i * 300, 'all_time'),
+    );
+    const weeklyRows = [
+      makeDynRow('sonaji-42192', '손아지', 42192, 'weekly'),
+      makeDynRow('at-1', 'FC 기존1', 41098, 'weekly'), // duplicate runId
+      makeDynRow('daksuri-35939', 'FC 닭수리', 35939, 'weekly'),
+    ];
+
+    const mergedDynasty = mergeWeeklyIntoAllTimeDynastyEntries(
+      existingAllTime26,
+      weeklyRows,
+    );
+    expect(mergedDynasty.entries).toHaveLength(28);
+    expect(mergedDynasty.entries[0].dynastyRunId).toBe('sonaji-42192');
+    expect(mergedDynasty.entries[0].dynastyScore).toBe(42192);
+    expect(mergedDynasty.entries[0].rank).toBe(1);
+    expect(mergedDynasty.entries[0].boardSource).toBe('all_time');
+    expect(
+      mergedDynasty.entries.filter((e) => e.dynastyRunId === 'at-1'),
+    ).toHaveLength(1);
+    expect(
+      mergedDynasty.entries.some((e) => e.dynastyRunId === 'daksuri-35939'),
+    ).toBe(true);
+
+    // Single-Season All-Time merge check
+    const makeHofRow = (
+      runId: string,
+      score: number,
+      boardSource: 'weekly' | 'all_time',
+    ): GlobalHofRankingEntry => ({
+      id: `hof-${runId}`,
+      runId,
+      ruleEra: GLOBAL_RANKING_RULE_ERA,
+      rankingDate: '2026-12-03',
+      rankingWeekStart: '2026-11-30',
+      boardSource,
+      rank: 1,
+      seasonScore: score,
+      grade: 'S+',
+      clubName: `FC ${runId}`,
+      managerName: '감독',
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      finalLeagueRank: 1,
+      leaguePoints: 95,
+      leagueTotalRounds: 38,
+      leagueRecord: '30승 5무 3패',
+      cupName: 'FA컵',
+      cupResultLabel: '우승',
+      cupWon: true,
+      uclResultLabel: '우승',
+      uclWon: true,
+      isLeagueChampion: true,
+      isTreble: true,
+      trophies: ['프리미어리그 우승', 'FA컵 우승', 'UCL 우승'],
+      formation: '4-3-3',
+      defaultTactic: 'possession',
+      managerTraitId: 'tiki_taka',
+      managerRating: 94,
+      teamAvgOvr: 87.5,
+      chemistry: 96,
+      avgSynergyOvrBonus: 2.5,
+      managerSynergyCount: 8,
+      topScorerSummary: '에이스 28G',
+      clubProfile: {
+        name: `FC ${runId}`,
+        shortName: 'FCR',
+        primaryColor: '#10b981',
+        secondaryColor: '#0f172a',
+        pattern: 'solid',
+      },
+      managerAvatar: DEFAULT_MANAGER_AVATAR,
+      scoreBreakdown: {
+        ruleEra: GLOBAL_RANKING_RULE_ERA,
+        leagueConvertedScore: 3000,
+        leagueRankBonus: 1490,
+        cupBonus: 850,
+        uclBonus: 2500,
+        honorsBonus: 1600,
+        underdogBonus: 0,
+        totalScore: score,
+        grade: 'S+',
+      },
+      squadSnapshot: {
+        ruleEra: GLOBAL_RANKING_RULE_ERA,
+        fullFiveLeaguePool: true,
+        starters: [],
+        bench: [],
+      },
+      achievedAt: '2026-12-03T05:00:00.000Z',
+    });
+
+    const mergedHof = mergeWeeklyIntoAllTimeHofEntries(
+      [makeHofRow('old-top', 15000, 'all_time')],
+      [
+        makeHofRow('new-weekly-record', 16200, 'weekly'),
+        makeHofRow('old-top', 15000, 'weekly'),
+      ],
+    );
+    expect(mergedHof.entries).toHaveLength(2);
+    expect(mergedHof.entries[0].runId).toBe('new-weekly-record');
+    expect(mergedHof.entries[0].rank).toBe(1);
+    expect(mergedHof.entries[0].boardSource).toBe('all_time');
   });
 });

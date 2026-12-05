@@ -269,6 +269,7 @@ import {
 } from './dynastyReducerHelpers';
 import {
   backfillDynastyPlayerLedger,
+  reconcileDynastyLedgerWithCumulativeStats,
   syncDynastyLedgerOnStateTransition,
 } from '../engine/dynastyHallOfFameEngine';
 import {
@@ -3887,7 +3888,12 @@ function executeBidirectionalTrade(params: {
   ];
   if (!state.storyMode && userSentPlayers.length > 0) {
     const curSeasonNum = (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) as DynastySeasonNumber;
-    const baseDyn = state.dynasty ?? createInitialDynastyState(state.draftLeaguePool);
+    const baseDyn =
+      state.dynasty ??
+      createInitialDynastyState(state.draftLeaguePool, [
+        ...state.starters,
+        ...state.bench,
+      ]);
     const originalIdSet = new Set<string>([
       ...(baseDyn.originalSquadIds ?? []),
       ...(season.seasonOriginalSquadIds ?? []),
@@ -13128,36 +13134,58 @@ export function loadSavedGameState(): GameState {
           parsed.usedYouthNames = migratedWorld.usedYouthNames;
           if (migratedWorld.season) parsed.season = migratedWorld.season;
           if (migratedWorld.dynasty) parsed.dynasty = migratedWorld.dynasty;
-          if (
-            parsed.dynasty &&
-            (!parsed.dynasty.dynastyPlayerLedger ||
-              Object.keys(parsed.dynasty.dynastyPlayerLedger).length === 0)
-          ) {
+          if (parsed.dynasty) {
             const curSeasonNum = (parsed.season.seasonNumber ??
               parsed.dynasty.currentSeasonNumber ??
               1) as import('../types/dynasty').DynastySeasonNumber;
+            const isOffseasonLoad = parsed.phase === 'offseason';
+            const offseasonTargetSeason = isOffseasonLoad
+              ? ((parsed.dynasty.offseason?.targetSeasonNumber ??
+                  Math.min(3, curSeasonNum + 1)) as 2 | 3)
+              : undefined;
             const combinedCur = mergePlayerStatsMaps(
               parsed.season.allPlayerStats,
               parsed.season.cupPlayerStats,
               parsed.season.uclPlayerStats,
             );
-            parsed.dynasty = {
-              ...parsed.dynasty,
-              dynastyPlayerLedger: backfillDynastyPlayerLedger({
-                existingLedger: parsed.dynasty.dynastyPlayerLedger,
-                seasonSnapshots: parsed.dynasty.seasonSnapshots,
-                cumulativeUserClubStats: parsed.dynasty.cumulativeUserClubStats,
-                formerUserPlayers: parsed.dynasty.formerUserPlayers,
-                originalCoreMetaById: parsed.dynasty.originalCoreMetaById,
-                retiredPlayerIds: parsed.dynasty.retiredPlayerIds,
-                youthGraduateIds: parsed.dynasty.youthGraduateIds,
-                currentSquad: [...parsed.starters, ...parsed.bench],
-                currentSeasonNumber: curSeasonNum,
-                currentSeasonCombinedStats:
-                  parsed.phase === 'offseason' ? undefined : combinedCur,
-                completed: false,
-              }),
-            };
+            const hasExistingLedger =
+              Boolean(parsed.dynasty.dynastyPlayerLedger) &&
+              Object.keys(parsed.dynasty.dynastyPlayerLedger ?? {}).length > 0;
+            const syncedLedger = hasExistingLedger
+              ? reconcileDynastyLedgerWithCumulativeStats({
+                  ledger: parsed.dynasty.dynastyPlayerLedger!,
+                  seasonSnapshots: parsed.dynasty.seasonSnapshots,
+                  cumulativeUserClubStats: parsed.dynasty.cumulativeUserClubStats,
+                  formerUserPlayers: parsed.dynasty.formerUserPlayers,
+                  originalCoreMetaById: parsed.dynasty.originalCoreMetaById,
+                  retiredPlayerIds: parsed.dynasty.retiredPlayerIds,
+                  youthGraduateIds: parsed.dynasty.youthGraduateIds,
+                  currentSquad: [...parsed.starters, ...parsed.bench],
+                  currentSeasonNumber: offseasonTargetSeason ?? curSeasonNum,
+                  isOffseason: isOffseasonLoad,
+                  offseasonTargetSeason,
+                  completed: false,
+                })
+              : backfillDynastyPlayerLedger({
+                  existingLedger: parsed.dynasty.dynastyPlayerLedger,
+                  seasonSnapshots: parsed.dynasty.seasonSnapshots,
+                  cumulativeUserClubStats: parsed.dynasty.cumulativeUserClubStats,
+                  formerUserPlayers: parsed.dynasty.formerUserPlayers,
+                  originalCoreMetaById: parsed.dynasty.originalCoreMetaById,
+                  retiredPlayerIds: parsed.dynasty.retiredPlayerIds,
+                  youthGraduateIds: parsed.dynasty.youthGraduateIds,
+                  currentSquad: [...parsed.starters, ...parsed.bench],
+                  currentSeasonNumber: offseasonTargetSeason ?? curSeasonNum,
+                  offseasonTargetSeason,
+                  currentSeasonCombinedStats: isOffseasonLoad ? undefined : combinedCur,
+                  completed: false,
+                });
+            if (syncedLedger !== parsed.dynasty.dynastyPlayerLedger) {
+              parsed.dynasty = {
+                ...parsed.dynasty,
+                dynastyPlayerLedger: syncedLedger,
+              };
+            }
           }
         }
 

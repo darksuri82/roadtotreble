@@ -5,6 +5,18 @@
 
 ---
 
+## v12.11.2 — 주간 → 역대 TOP 30 자동 반영(단일·왕조 병합) · 왕조 첫 시즌 기록 소실 방지 및 자동 자가 복구
+
+> 랭킹 동기화 & 왕조 1시즌 누적 기록 무결성 핫픽스(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).
+
+- **1. 주간 → 역대 TOP 30 즉시 동기화 & 조회 경쟁 상태 해소 (`globalRankingService.ts`, `DynastyRankingPanel.tsx`, `LegacyHubModal.tsx`)**:
+  - `fetchAllTimeDynastyRankings`·`fetchAllTimeHofRankings`가 영구 테이블을 읽기 전에 `prune_global_dynasty_rankings()`·`prune_global_daily_rankings()`를 선실행하고, 영구 테이블과 주간 테이블을 `mergeWeeklyIntoAllTimeDynastyEntries` / `mergeWeeklyIntoAllTimeHofEntries`로 중복 제거·통합 정렬해 신규 주간 고득점이 역대 TOP 30에 즉시 반영되도록 개선.
+- **2. 왕조 첫 시즌 기록 보존 & 기존 세이브 자동 자가 복구 (`dynastyHallOfFameEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`)**:
+  - 오프시즌 세이브 로드 시 `offseasonTargetSeason` 기준으로 시즌 1 완료 기록(`cumulativeUserClubStats`)과 시작 나이를 정확히 복원하도록 `backfillDynastyPlayerLedger` 및 `loadSavedGameState` 수정.
+  - 이미 시즌 1 기록이 0으로 저장된 진행 중 왕조 세이브도 `reconcileDynastyLedgerWithCumulativeStats`로 자동 자가 복구(정상 세이브는 멱등 무변경)하며, 빈 장부(`{}`) 판별 가드를 전 핸들러로 확대.
+
+---
+
 ## v12.11.1 — 왕조 베스트 XI 0경기 선수 혼입 차단(헝가리안 최적 매칭) · 클래식 피치 이름 잘림 수정
 
 > 왕조 명예의 전당 선정 엔진 & 피치 카드 핫픽스(코어 경기·이적·멀티리그·세이브 스키마 100% 무변경).

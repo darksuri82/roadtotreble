@@ -153,6 +153,7 @@ import {
   evaluateDynastyHallOfFame,
   markRetiredPlayersInDynastyLedger,
   mergeSeasonStatsIntoDynastyLedger,
+  reconcileDynastyLedgerWithCumulativeStats,
 } from '../engine/dynastyHallOfFameEngine';
 import {
   buildEpilogueBetrayalFacts,
@@ -204,7 +205,9 @@ export function createInitialDynastyState(
     season1FullFiveLeaguePool: isFullFiveLeagueDraftPool(draftLeaguePool),
     seasonSnapshots: [],
     cumulativeUserClubStats: {},
-    dynastyPlayerLedger: createInitialDynastyPlayerLedger(initialSquad ?? [], 1),
+    ...(validInitial.length > 0
+      ? { dynastyPlayerLedger: createInitialDynastyPlayerLedger(validInitial, 1) }
+      : {}),
     lifetimeAwakenedPlayerIds: [],
     youthGraduateIds: [],
     retiredPlayerIds: [],
@@ -741,18 +744,34 @@ export function handleEnterDynastyOffseason(
     .map((l) => rawSquadAll.find((p) => p?.id === l.playerId))
     .filter((p): p is Player => Boolean(p))
     .map((player) => ({ player, status: 'loan_ended' as const }));
-  const preLedger =
-    rawBaseDynasty.dynastyPlayerLedger ??
-    backfillDynastyPlayerLedger({
-      seasonSnapshots: rawBaseDynasty.seasonSnapshots,
-      cumulativeUserClubStats: rawBaseDynasty.cumulativeUserClubStats,
-      formerUserPlayers: rawBaseDynasty.formerUserPlayers,
-      originalCoreMetaById: rawBaseDynasty.originalCoreMetaById,
-      retiredPlayerIds: rawBaseDynasty.retiredPlayerIds,
-      youthGraduateIds: rawBaseDynasty.youthGraduateIds,
-      currentSquad: rawSquadAll,
-      currentSeasonNumber: curSeasonNum as DynastySeasonNumber,
-    });
+  const hasPreLedger =
+    Boolean(rawBaseDynasty.dynastyPlayerLedger) &&
+    Object.keys(rawBaseDynasty.dynastyPlayerLedger ?? {}).length > 0;
+  const rawPreLedger = hasPreLedger
+    ? rawBaseDynasty.dynastyPlayerLedger!
+    : backfillDynastyPlayerLedger({
+        seasonSnapshots: rawBaseDynasty.seasonSnapshots,
+        cumulativeUserClubStats: rawBaseDynasty.cumulativeUserClubStats,
+        formerUserPlayers: rawBaseDynasty.formerUserPlayers,
+        originalCoreMetaById: rawBaseDynasty.originalCoreMetaById,
+        retiredPlayerIds: rawBaseDynasty.retiredPlayerIds,
+        youthGraduateIds: rawBaseDynasty.youthGraduateIds,
+        currentSquad: rawSquadAll,
+        currentSeasonNumber: curSeasonNum as DynastySeasonNumber,
+      });
+  const preLedger = reconcileDynastyLedgerWithCumulativeStats({
+    ledger: rawPreLedger,
+    seasonSnapshots: rawBaseDynasty.seasonSnapshots,
+    cumulativeUserClubStats: rawBaseDynasty.cumulativeUserClubStats,
+    formerUserPlayers: rawBaseDynasty.formerUserPlayers,
+    originalCoreMetaById: rawBaseDynasty.originalCoreMetaById,
+    retiredPlayerIds: rawBaseDynasty.retiredPlayerIds,
+    youthGraduateIds: rawBaseDynasty.youthGraduateIds,
+    currentSquad: rawSquadAll,
+    currentSeasonNumber: curSeasonNum as DynastySeasonNumber,
+    isOffseason: false,
+    completed: false,
+  });
   const ledgerAfterSeason = mergeSeasonStatsIntoDynastyLedger({
     existingLedger: preLedger,
     seasonNumber: curSeasonNum as DynastySeasonNumber,
@@ -3584,18 +3603,36 @@ export function handleStartNextDynastySeason(
     .map(normalizeAcademyGrowthEvent)
     .slice(0, 32);
 
-  const baseLedgerForNext =
-    state.dynasty.dynastyPlayerLedger ??
-    backfillDynastyPlayerLedger({
-      seasonSnapshots: state.dynasty.seasonSnapshots,
-      cumulativeUserClubStats: state.dynasty.cumulativeUserClubStats,
-      formerUserPlayers: state.dynasty.formerUserPlayers,
-      originalCoreMetaById: state.dynasty.originalCoreMetaById,
-      retiredPlayerIds: state.dynasty.retiredPlayerIds,
-      youthGraduateIds: state.dynasty.youthGraduateIds,
-      currentSquad: [...nextStarters, ...nextBench],
-      currentSeasonNumber: off.targetSeasonNumber,
-    });
+  const hasLedgerForNext =
+    Boolean(state.dynasty.dynastyPlayerLedger) &&
+    Object.keys(state.dynasty.dynastyPlayerLedger ?? {}).length > 0;
+  const rawBaseLedgerForNext = hasLedgerForNext
+    ? state.dynasty.dynastyPlayerLedger!
+    : backfillDynastyPlayerLedger({
+        seasonSnapshots: state.dynasty.seasonSnapshots,
+        cumulativeUserClubStats: state.dynasty.cumulativeUserClubStats,
+        formerUserPlayers: state.dynasty.formerUserPlayers,
+        originalCoreMetaById: state.dynasty.originalCoreMetaById,
+        retiredPlayerIds: state.dynasty.retiredPlayerIds,
+        youthGraduateIds: state.dynasty.youthGraduateIds,
+        currentSquad: [...nextStarters, ...nextBench],
+        currentSeasonNumber: off.targetSeasonNumber,
+        offseasonTargetSeason: off.targetSeasonNumber,
+      });
+  const baseLedgerForNext = reconcileDynastyLedgerWithCumulativeStats({
+    ledger: rawBaseLedgerForNext,
+    seasonSnapshots: state.dynasty.seasonSnapshots,
+    cumulativeUserClubStats: state.dynasty.cumulativeUserClubStats,
+    formerUserPlayers: state.dynasty.formerUserPlayers,
+    originalCoreMetaById: state.dynasty.originalCoreMetaById,
+    retiredPlayerIds: state.dynasty.retiredPlayerIds,
+    youthGraduateIds: state.dynasty.youthGraduateIds,
+    currentSquad: [...nextStarters, ...nextBench],
+    currentSeasonNumber: off.targetSeasonNumber,
+    isOffseason: true,
+    offseasonTargetSeason: off.targetSeasonNumber,
+    completed: false,
+  });
   const nextSeasonLedger = mergeSeasonStatsIntoDynastyLedger({
     existingLedger: baseLedgerForNext,
     seasonNumber: off.targetSeasonNumber,
@@ -3671,18 +3708,34 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     currentSquad: [...state.starters, ...state.bench],
   });
 
-  const baseLedger =
-    dynasty.dynastyPlayerLedger ??
-    backfillDynastyPlayerLedger({
-      seasonSnapshots: dynasty.seasonSnapshots,
-      cumulativeUserClubStats: dynasty.cumulativeUserClubStats,
-      formerUserPlayers: dynasty.formerUserPlayers,
-      originalCoreMetaById: dynasty.originalCoreMetaById,
-      retiredPlayerIds: dynasty.retiredPlayerIds,
-      youthGraduateIds: dynasty.youthGraduateIds,
-      currentSquad: [...state.starters, ...state.bench],
-      currentSeasonNumber: 3,
-    });
+  const hasFinalBaseLedger =
+    Boolean(dynasty.dynastyPlayerLedger) &&
+    Object.keys(dynasty.dynastyPlayerLedger ?? {}).length > 0;
+  const rawBaseLedger = hasFinalBaseLedger
+    ? dynasty.dynastyPlayerLedger!
+    : backfillDynastyPlayerLedger({
+        seasonSnapshots: dynasty.seasonSnapshots,
+        cumulativeUserClubStats: dynasty.cumulativeUserClubStats,
+        formerUserPlayers: dynasty.formerUserPlayers,
+        originalCoreMetaById: dynasty.originalCoreMetaById,
+        retiredPlayerIds: dynasty.retiredPlayerIds,
+        youthGraduateIds: dynasty.youthGraduateIds,
+        currentSquad: [...state.starters, ...state.bench],
+        currentSeasonNumber: 3,
+      });
+  const baseLedger = reconcileDynastyLedgerWithCumulativeStats({
+    ledger: rawBaseLedger,
+    seasonSnapshots: dynasty.seasonSnapshots,
+    cumulativeUserClubStats: dynasty.cumulativeUserClubStats,
+    formerUserPlayers: dynasty.formerUserPlayers,
+    originalCoreMetaById: dynasty.originalCoreMetaById,
+    retiredPlayerIds: dynasty.retiredPlayerIds,
+    youthGraduateIds: dynasty.youthGraduateIds,
+    currentSquad: [...state.starters, ...state.bench],
+    currentSeasonNumber: 3,
+    isOffseason: false,
+    completed: false,
+  });
   const finalLedger = mergeSeasonStatsIntoDynastyLedger({
     existingLedger: baseLedger,
     seasonNumber: 3,

@@ -668,7 +668,9 @@ export function syncDynastyLedgerOnStateTransition(
     (next.season.ucl?.leaguePhaseRound ?? 0) !==
       (prev.season?.ucl?.leaguePhaseRound ?? 0);
   const phaseChanged = next.phase !== prev.phase;
-  const ledgerMissing = !next.dynasty.dynastyPlayerLedger;
+  const ledgerMissing =
+    !next.dynasty.dynastyPlayerLedger ||
+    Object.keys(next.dynasty.dynastyPlayerLedger).length === 0;
 
   let playerProgressed = false;
   if (!ledgerMissing && !roundChanged && !matchesChanged && departed.length === 0 && joined.length === 0) {
@@ -698,13 +700,42 @@ export function syncDynastyLedgerOnStateTransition(
     return next;
   }
 
-  const baseLedger =
-    next.dynasty.dynastyPlayerLedger ??
-    prev.dynasty?.dynastyPlayerLedger ??
-    createInitialDynastyPlayerLedger(
-      [...prev.starters, ...prev.bench],
-      (prev.season?.seasonNumber ?? prev.dynasty?.currentSeasonNumber ?? 1) as DynastySeasonNumber,
-    );
+  const nextHasLedger =
+    Boolean(next.dynasty.dynastyPlayerLedger) &&
+    Object.keys(next.dynasty.dynastyPlayerLedger ?? {}).length > 0;
+  const prevHasLedger =
+    Boolean(prev.dynasty?.dynastyPlayerLedger) &&
+    Object.keys(prev.dynasty?.dynastyPlayerLedger ?? {}).length > 0;
+  const hasPriorDynastyData =
+    (next.dynasty.seasonSnapshots?.length ?? 0) > 0 ||
+    Object.keys(next.dynasty.cumulativeUserClubStats ?? {}).length > 0;
+
+  const baseLedger = nextHasLedger
+    ? next.dynasty.dynastyPlayerLedger!
+    : prevHasLedger
+      ? prev.dynasty!.dynastyPlayerLedger!
+      : hasPriorDynastyData
+        ? backfillDynastyPlayerLedger({
+            seasonSnapshots: next.dynasty.seasonSnapshots,
+            cumulativeUserClubStats: next.dynasty.cumulativeUserClubStats,
+            formerUserPlayers: next.dynasty.formerUserPlayers,
+            originalCoreMetaById: next.dynasty.originalCoreMetaById,
+            retiredPlayerIds: next.dynasty.retiredPlayerIds,
+            youthGraduateIds: next.dynasty.youthGraduateIds,
+            currentSquad: [...prev.starters, ...prev.bench],
+            currentSeasonNumber: (next.phase === 'offseason' && next.dynasty.offseason
+              ? next.dynasty.offseason.targetSeasonNumber
+              : (prev.season?.seasonNumber ?? prev.dynasty?.currentSeasonNumber ?? 1)) as DynastySeasonNumber,
+            offseasonTargetSeason:
+              next.phase === 'offseason' && next.dynasty.offseason
+                ? next.dynasty.offseason.targetSeasonNumber
+                : undefined,
+            completed: false,
+          })
+        : createInitialDynastyPlayerLedger(
+            [...prev.starters, ...prev.bench],
+            (prev.season?.seasonNumber ?? prev.dynasty?.currentSeasonNumber ?? 1) as DynastySeasonNumber,
+          );
 
   // During offseason wizard (between seasons), S1/S2 stats are already frozen in bySeason[prevSeason].
   // Newly acquired summer players belong to `offseason.targetSeasonNumber` (S2 or S3).
@@ -780,7 +811,7 @@ export function syncDynastyLedgerOnStateTransition(
 
 /**
  * Safely reconstructs/backfills `dynastyPlayerLedger` for legacy saves (including active S2/S3 saves
- * created before v12.11.0 and historical archived Dynasty entries without `dynastyPlayerLedger`).
+ * created before v12.11.0, offseason saves between seasons, and historical archived Dynasty entries).
  */
 export function backfillDynastyPlayerLedger(params: {
   existingLedger?: Record<string, DynastyPlayerCareerRecord>;
@@ -796,6 +827,7 @@ export function backfillDynastyPlayerLedger(params: {
   dynastyBestXi?: readonly DynastyBestXiSlot[];
   currentSquad?: readonly (Player | null)[];
   currentSeasonNumber?: DynastySeasonNumber;
+  offseasonTargetSeason?: 2 | 3;
   currentSeasonCombinedStats?: Record<string, PlayerSeasonStats>;
   completed?: boolean;
 }): Record<string, DynastyPlayerCareerRecord> {
@@ -810,6 +842,7 @@ export function backfillDynastyPlayerLedger(params: {
     dynastyBestXi = [],
     currentSquad = [],
     currentSeasonNumber = 1,
+    offseasonTargetSeason,
     currentSeasonCombinedStats,
     completed = false,
   } = params;
@@ -822,6 +855,7 @@ export function backfillDynastyPlayerLedger(params: {
     return normalized;
   }
 
+  const isOffseasonBackfill = Boolean(offseasonTargetSeason && !completed);
   const ledger: Record<string, DynastyPlayerCareerRecord> = {};
   const retiredSet = new Set(retiredPlayerIds);
   const youthSet = new Set(youthGraduateIds);
@@ -872,9 +906,10 @@ export function backfillDynastyPlayerLedger(params: {
     ...currentSquadMap.keys(),
   ]);
 
-  const currentSeasonStatsOnly = currentSeasonCombinedStats
-    ? projectStatsMapForClub(currentSeasonCombinedStats, USER_CLUB_ID)
-    : {};
+  const currentSeasonStatsOnly =
+    !isOffseasonBackfill && currentSeasonCombinedStats
+      ? projectStatsMapForClub(currentSeasonCombinedStats, USER_CLUB_ID)
+      : {};
   for (const pid of Object.keys(currentSeasonStatsOnly)) {
     allPlayerIds.add(pid);
   }
@@ -895,11 +930,27 @@ export function backfillDynastyPlayerLedger(params: {
       ? (Array.from(snapMap.keys()).sort((a, b) => a - b) as DynastySeasonNumber[])
       : [];
     const curStat = currentSeasonStatsOnly[pid];
+    const hasPriorEvidence = Boolean(
+      seasonNumsFromSnaps.length > 0 ||
+        orig ||
+        (cum && cum.appearances > 0) ||
+        former,
+    );
 
     const seasonsPresentSet = new Set<DynastySeasonNumber>(seasonNumsFromSnaps);
     if (orig) seasonsPresentSet.add(1);
-    if (live) seasonsPresentSet.add(currentSeasonNumber);
-    if (curStat && curStat.appearances > 0) seasonsPresentSet.add(currentSeasonNumber);
+    if (live) {
+      if (isOffseasonBackfill && offseasonTargetSeason) {
+        if (!hasPriorEvidence) {
+          seasonsPresentSet.add(offseasonTargetSeason);
+        }
+      } else {
+        seasonsPresentSet.add(currentSeasonNumber);
+      }
+    }
+    if (!isOffseasonBackfill && curStat && curStat.appearances > 0) {
+      seasonsPresentSet.add(currentSeasonNumber);
+    }
     if (former?.departedSeason) seasonsPresentSet.add(former.departedSeason);
 
     if (seasonsPresentSet.size === 0 && cum) {
@@ -913,12 +964,22 @@ export function backfillDynastyPlayerLedger(params: {
           seasonsPresentSet.add(sortedSnapshots[i].seasonNumber);
         }
       } else {
-        for (let s = 1; s <= spCount; s += 1) {
+        const maxPrior =
+          isOffseasonBackfill && offseasonTargetSeason
+            ? offseasonTargetSeason - 1
+            : spCount;
+        for (let s = 1; s <= Math.min(spCount, Math.max(1, maxPrior)); s += 1) {
           seasonsPresentSet.add(s as DynastySeasonNumber);
         }
       }
     }
-    if (seasonsPresentSet.size === 0) seasonsPresentSet.add(1);
+    if (seasonsPresentSet.size === 0) {
+      seasonsPresentSet.add(
+        isOffseasonBackfill && offseasonTargetSeason && !hasPriorEvidence
+          ? offseasonTargetSeason
+          : 1,
+      );
+    }
 
     const seasonsPresent = Array.from(seasonsPresentSet).sort((a, b) => a - b);
     const joinedSeason = seasonsPresent[0] ?? 1;
@@ -987,11 +1048,13 @@ export function backfillDynastyPlayerLedger(params: {
     const bySeason: Partial<Record<DynastySeasonNumber, DynastyPlayerSeasonBreakdown>> = {};
 
     // When backfilling an in-progress live save (not yet completed), `cumulativeUserClubStats`
-    // holds completed prior seasons (`< currentSeasonNumber`), while `currentSeasonCombinedStats`
-    // holds the active season (`currentSeasonNumber`).
+    // holds completed prior seasons (`< currentSeasonNumber`, or `< offseasonTargetSeason` during offseason),
+    // while `currentSeasonCombinedStats` holds the active season (`currentSeasonNumber`).
     const priorSeasons = completed
       ? seasonsPresent
-      : seasonsPresent.filter((s) => s < currentSeasonNumber);
+      : isOffseasonBackfill && offseasonTargetSeason
+        ? seasonsPresent.filter((s) => s < offseasonTargetSeason)
+        : seasonsPresent.filter((s) => s < currentSeasonNumber);
 
     if (cum && cum.appearances > 0 && priorSeasons.length > 0) {
       const n = priorSeasons.length;
@@ -1059,7 +1122,11 @@ export function backfillDynastyPlayerLedger(params: {
       };
     }
 
-    if (!completed && (live || (curStat && curStat.appearances > 0))) {
+    if (
+      !completed &&
+      !isOffseasonBackfill &&
+      (live || (curStat && curStat.appearances > 0))
+    ) {
       const sApps = curStat?.appearances ?? 0;
       const sRatingSum = round2(curStat?.ratingSum ?? 0);
       bySeason[currentSeasonNumber] = {
@@ -1089,9 +1156,17 @@ export function backfillDynastyPlayerLedger(params: {
       live
         ? getPlayerAge(live)
         : lastSnapPlayer?.age ?? catalog?.age ?? 25;
+    const firstSnapAge = firstSnapPlayer?.age;
     const span = Math.max(0, seasonsPresent.length - 1);
     const ageAtEnd = baseAge;
-    const ageAtStart = Math.max(16, ageAtEnd - span);
+    const ageAtStart =
+      isOffseasonBackfill && live && hasPriorEvidence
+        ? typeof firstSnapAge === 'number'
+          ? Math.max(16, firstSnapAge)
+          : Math.max(16, baseAge - Math.max(1, priorSeasons.length))
+        : typeof firstSnapAge === 'number' && firstSnapAge <= baseAge
+          ? Math.max(16, firstSnapAge)
+          : Math.max(16, ageAtEnd - span);
 
     ledger[pid] = recomputeCareerRecordTotals({
       playerId: pid,
@@ -1161,6 +1236,266 @@ export function backfillDynastyPlayerLedger(params: {
   }
 
   return ledger;
+}
+
+/**
+ * Pure, idempotent self-heal for saves whose `dynastyPlayerLedger` already exists
+ * but has a completed prior season (most commonly Season 1 after an offseason reload)
+ * zeroed out while `dynasty.cumulativeUserClubStats` still holds the real stats.
+ * Strictly a no-op when prior-season ledger totals already match or exceed cumulative stats.
+ */
+export function reconcileDynastyLedgerWithCumulativeStats(params: {
+  ledger: Record<string, DynastyPlayerCareerRecord>;
+  seasonSnapshots?: readonly DynastySeasonSnapshot[];
+  cumulativeUserClubStats?: Record<string, DynastyCareerPlayerStats>;
+  formerUserPlayers?: Record<string, FormerUserPlayerRecord>;
+  originalCoreMetaById?: Record<
+    string,
+    { name: string; position: Position; ovr: number }
+  >;
+  retiredPlayerIds?: readonly string[];
+  youthGraduateIds?: readonly string[];
+  currentSquad?: readonly (Player | null)[];
+  currentSeasonNumber: DynastySeasonNumber;
+  isOffseason?: boolean;
+  offseasonTargetSeason?: 2 | 3;
+  completed?: boolean;
+}): Record<string, DynastyPlayerCareerRecord> {
+  const {
+    ledger,
+    seasonSnapshots = [],
+    cumulativeUserClubStats = {},
+    formerUserPlayers = {},
+    originalCoreMetaById = {},
+    retiredPlayerIds = [],
+    youthGraduateIds = [],
+    currentSquad = [],
+    currentSeasonNumber,
+    isOffseason = false,
+    offseasonTargetSeason,
+    completed = false,
+  } = params;
+
+  const cumEntries = Object.entries(cumulativeUserClubStats);
+  if (cumEntries.length === 0) return ledger;
+
+  const upperBoundSeason = completed
+    ? 4
+    : isOffseason
+      ? (offseasonTargetSeason ?? Math.min(3, currentSeasonNumber + 1))
+      : currentSeasonNumber;
+
+  const completedPriorSet = new Set<DynastySeasonNumber>();
+  for (const snap of seasonSnapshots) {
+    if (snap.seasonNumber < upperBoundSeason) {
+      completedPriorSet.add(snap.seasonNumber);
+    }
+  }
+  if (completedPriorSet.size === 0) {
+    for (let s = 1; s < upperBoundSeason && s <= 3; s += 1) {
+      completedPriorSet.add(s as DynastySeasonNumber);
+    }
+  }
+  const completedPriorSeasons = Array.from(completedPriorSet).sort(
+    (a, b) => a - b,
+  );
+  if (completedPriorSeasons.length === 0) return ledger;
+
+  const snapPlayerMetaBySeason = new Map<
+    string,
+    Map<DynastySeasonNumber, GlobalSquadSnapshotPlayer>
+  >();
+  for (const snap of seasonSnapshots) {
+    const list = [
+      ...(snap.startersSnapshot ?? []),
+      ...(snap.benchSnapshot ?? []),
+    ];
+    for (const sp of list) {
+      let byS = snapPlayerMetaBySeason.get(sp.id);
+      if (!byS) {
+        byS = new Map();
+        snapPlayerMetaBySeason.set(sp.id, byS);
+      }
+      byS.set(snap.seasonNumber, sp);
+    }
+  }
+
+  let changed = false;
+  const next: Record<string, DynastyPlayerCareerRecord> = { ...ledger };
+  let fallbackBackfillCache: Record<string, DynastyPlayerCareerRecord> | null = null;
+
+  for (const [pid, cum] of cumEntries) {
+    if (!cum || cum.appearances <= 0) continue;
+
+    const existing = next[pid];
+    if (!existing) {
+      if (!fallbackBackfillCache) {
+        fallbackBackfillCache = backfillDynastyPlayerLedger({
+          seasonSnapshots,
+          cumulativeUserClubStats,
+          formerUserPlayers,
+          originalCoreMetaById,
+          retiredPlayerIds,
+          youthGraduateIds,
+          currentSquad,
+          currentSeasonNumber: isOffseason && offseasonTargetSeason
+            ? offseasonTargetSeason
+            : currentSeasonNumber,
+          offseasonTargetSeason: isOffseason ? offseasonTargetSeason : undefined,
+          completed,
+        });
+      }
+      if (fallbackBackfillCache[pid]) {
+        next[pid] = fallbackBackfillCache[pid];
+        changed = true;
+      }
+      continue;
+    }
+
+    let recordedPriorApps = 0;
+    let recordedPriorStarts = 0;
+    let recordedPriorGoals = 0;
+    let recordedPriorAssists = 0;
+    let recordedPriorCs = 0;
+    let recordedPriorMom = 0;
+    let recordedPriorRatingSum = 0;
+
+    for (const sNum of completedPriorSeasons) {
+      const sb = existing.bySeason[sNum];
+      if (!sb) continue;
+      recordedPriorApps += sb.apps;
+      recordedPriorStarts += sb.starts;
+      recordedPriorGoals += sb.goals;
+      recordedPriorAssists += sb.assists;
+      recordedPriorCs += sb.cleanSheets;
+      recordedPriorMom += sb.motm;
+      recordedPriorRatingSum += sb.ratingSum;
+    }
+
+    if (cum.appearances <= recordedPriorApps) {
+      continue;
+    }
+
+    const snapMap = snapPlayerMetaBySeason.get(pid);
+    const orig = originalCoreMetaById[pid];
+    let missingSeasons = completedPriorSeasons.filter((sNum) => {
+      const sb = existing.bySeason[sNum];
+      if (sb && sb.apps > 0) return false;
+      return (
+        existing.seasonsPresent.includes(sNum) ||
+        Boolean(snapMap?.has(sNum)) ||
+        (sNum === 1 && Boolean(orig))
+      );
+    });
+    if (missingSeasons.length === 0) {
+      missingSeasons = completedPriorSeasons.filter(
+        (sNum) => (existing.bySeason[sNum]?.apps ?? 0) === 0,
+      );
+    }
+    if (missingSeasons.length === 0) continue;
+
+    const deltaApps = Math.max(0, Math.round(cum.appearances - recordedPriorApps));
+    if (deltaApps <= 0) continue;
+    const deltaStarts = Math.max(
+      0,
+      Math.min(deltaApps, Math.round(cum.starts - recordedPriorStarts)),
+    );
+    const deltaGoals = Math.max(0, Math.round(cum.goals - recordedPriorGoals));
+    const deltaAssists = Math.max(0, Math.round(cum.assists - recordedPriorAssists));
+    const deltaCs = Math.max(0, Math.round(cum.cleanSheets - recordedPriorCs));
+    const deltaMom = Math.max(0, Math.round(cum.momCount - recordedPriorMom));
+    let deltaRatingSum = round2(Math.max(0, cum.ratingSum - recordedPriorRatingSum));
+    if (deltaRatingSum <= 0 && cum.avgRating > 0) {
+      deltaRatingSum = round2(cum.avgRating * deltaApps);
+    }
+
+    const nextBySeason: Partial<
+      Record<DynastySeasonNumber, DynastyPlayerSeasonBreakdown>
+    > = { ...existing.bySeason };
+
+    const n = missingSeasons.length;
+    let remApps = deltaApps;
+    let remStarts = deltaStarts;
+    let remGoals = deltaGoals;
+    let remAssists = deltaAssists;
+    let remCs = deltaCs;
+    let remMom = deltaMom;
+    let remRatingSum = deltaRatingSum;
+
+    missingSeasons.forEach((sNum, idx) => {
+      const isLast = idx === n - 1;
+      const sApps = isLast ? remApps : Math.floor(deltaApps / n);
+      const sStarts = isLast ? remStarts : Math.floor(deltaStarts / n);
+      const sGoals = isLast ? remGoals : Math.floor(deltaGoals / n);
+      const sAssists = isLast ? remAssists : Math.floor(deltaAssists / n);
+      const sCs = isLast ? remCs : Math.floor(deltaCs / n);
+      const sMom = isLast ? remMom : Math.floor(deltaMom / n);
+      const sRatingSum = isLast
+        ? round2(remRatingSum)
+        : round2((deltaRatingSum / Math.max(1, deltaApps)) * sApps);
+
+      remApps = Math.max(0, remApps - sApps);
+      remStarts = Math.max(0, remStarts - sStarts);
+      remGoals = Math.max(0, remGoals - sGoals);
+      remAssists = Math.max(0, remAssists - sAssists);
+      remCs = Math.max(0, remCs - sCs);
+      remMom = Math.max(0, remMom - sMom);
+      remRatingSum = round2(Math.max(0, remRatingSum - sRatingSum));
+
+      const sSnap = snapMap?.get(sNum);
+      const sOvrStart =
+        sNum === 1
+          ? (orig?.ovr ?? existing.initialOvr)
+          : (nextBySeason[(sNum - 1) as DynastySeasonNumber]?.ovrEnd ??
+            existing.initialOvr);
+      const sOvrEnd =
+        sSnap?.ovr ??
+        (sNum === 1 ? (orig?.ovr ?? existing.initialOvr) : existing.finalOvr);
+
+      nextBySeason[sNum] = {
+        season: sNum,
+        apps: sApps,
+        starts: Math.min(sApps, sStarts),
+        goals: sGoals,
+        assists: sAssists,
+        cleanSheets: sCs,
+        ratingSum: sRatingSum,
+        ratedApps: sApps,
+        avgRating: sApps > 0 ? round2(sRatingSum / sApps) : 0,
+        motm: sMom,
+        ovrStart: sOvrStart,
+        ovrEnd: sOvrEnd,
+      };
+    });
+
+    const nextSeasonsPresent = Array.from(
+      new Set<DynastySeasonNumber>([
+        ...existing.seasonsPresent,
+        ...missingSeasons,
+      ]),
+    ).sort((a, b) => a - b);
+    const nextJoinedSeason = nextSeasonsPresent[0] ?? existing.joinedSeason;
+    const firstSnapAge = snapMap?.get(nextJoinedSeason)?.age;
+    const expectedMinStartAge = Math.max(
+      16,
+      existing.ageAtEnd - Math.max(0, nextSeasonsPresent.length - 1),
+    );
+    const repairedAgeAtStart =
+      typeof firstSnapAge === 'number' && firstSnapAge < existing.ageAtStart
+        ? Math.max(16, firstSnapAge)
+        : Math.min(existing.ageAtStart, expectedMinStartAge);
+
+    next[pid] = recomputeCareerRecordTotals({
+      ...existing,
+      ageAtStart: repairedAgeAtStart,
+      seasonsPresent: nextSeasonsPresent,
+      joinedSeason: nextJoinedSeason,
+      bySeason: nextBySeason,
+    });
+    changed = true;
+  }
+
+  return changed ? next : ledger;
 }
 
 /**
