@@ -82,12 +82,12 @@ describe('v11.2.0 FA · Market · News · Trophy — Core Invariants', () => {
     expect(unhappy.renewalCostM).toBeGreaterThan(starCost.renewalCostM);
   });
 
-  it('1) expiring list respects exemptions (youth grad, U21, OVR<=80, sole GK)', () => {
+  it('1) expiring list respects exemptions (youth grad <=84 free · 85+ 50% discount, U21, OVR<=80, sole GK)', () => {
     const squad: Player[] = [
       makePlayer({ id: 'gk1', position: 'GK', mainPositions: ['GK'], ovr: 88, age: 29 }),
       makePlayer({ id: 'ace', ovr: 88, age: 27 }),
       makePlayer({ id: 'signing', ovr: 84, age: 25 }),
-      makePlayer({ id: 'youth', ovr: 86, age: 23 }),
+      makePlayer({ id: 'youth', ovr: 83, age: 23 }),
       makePlayer({ id: 'kid', ovr: 87, age: 20 }),
       makePlayer({ id: 'low', ovr: 79, age: 27 }),
       makePlayer({ id: 'bench', ovr: 82, age: 28 }),

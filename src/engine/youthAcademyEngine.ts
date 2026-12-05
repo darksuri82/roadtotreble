@@ -52,12 +52,12 @@ export const ACADEMY_MANAGER_FIT_PROB = 0.7;
 /** v12.5.0: High probability (~75%) that newly generated academy youth hold 1~2 natural secondary positions */
 export const ACADEMY_MULTI_POS_PROB = 0.75;
 
-/** v12.5.0: Real-time in-season match experience growth constants (independent of Awakening) */
-export const YOUTH_MATCH_EXP_THRESHOLD = 4.0;
+/** v12.12.0: Real-time in-season match experience growth constants (paced harmoniously with slower awakening) */
+export const YOUTH_MATCH_EXP_THRESHOLD = 5.5;
 export const YOUTH_MATCH_EXP_STARTER = 1.0;
 export const YOUTH_MATCH_EXP_SUB = 0.6;
 export const YOUTH_MATCH_EXP_PERF_BONUS = 0.4;
-export const YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN = 5;
+export const YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN = 4;
 
 /** Midseason (19R/17R) residual academy breakthrough chance (9% — within 8~10%) */
 export const ACADEMY_MIDSEASON_BREAKTHROUGH_PROB = 0.09;

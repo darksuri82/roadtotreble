@@ -133,6 +133,7 @@ import {
 } from '../engine/rosterIntegrity';
 import {
   analyzeClubPositionNeeds,
+  computeSaleNetProceeds,
   createClosedTransferState,
   evaluateOffseasonCashSigning,
   evaluateTradePackage,
@@ -1428,9 +1429,10 @@ export function handleOffseasonDecideBigClubBid(
   });
 
   const prevCash = nextSeasonWithAi.budgetState?.transferCashM ?? 0;
+  const bidProceeds = computeSaleNetProceeds(bid.offerCashM);
   const nextBudget: SeasonBudgetState = {
     ...(nextSeasonWithAi.budgetState ?? createDefaultSeasonBudgetState()),
-    transferCashM: prevCash + bid.offerCashM,
+    transferCashM: prevCash + bidProceeds.netProceedsM,
   };
 
   // Auto-remove any overlapping contract renewal entry for the sold player
@@ -1588,9 +1590,10 @@ export function handleOffseasonSellListedPlayer(
   });
 
   const prevCash = nextSeasonWithAi.budgetState?.transferCashM ?? 0;
+  const listedProceeds = computeSaleNetProceeds(offerCashM);
   const nextBudget: SeasonBudgetState = {
     ...(nextSeasonWithAi.budgetState ?? createDefaultSeasonBudgetState()),
-    transferCashM: prevCash + Math.max(0, Math.round(offerCashM)),
+    transferCashM: prevCash + listedProceeds.netProceedsM,
   };
 
   // Clean up any overlapping contract renewal or big-club bid entries for this sold player
@@ -2397,6 +2400,8 @@ export function handleOffseasonSignBosman(
     club: state.userClub.name,
     leagueId: state.season.leagueId,
     formerClubs: appendFormerClubOnTransfer(target.player, state.userClub.name),
+    acquiredSeasonNumber: off.targetSeasonNumber,
+    acquiredVia: 'bosman',
   };
 
   if (totalCount < 16) {
@@ -2557,6 +2562,8 @@ export function handleOffseasonTriggerBuyout(
     club: state.userClub.name,
     leagueId: state.season.leagueId,
     formerClubs: appendFormerClubOnTransfer(target.player, state.userClub.name),
+    acquiredSeasonNumber: off.targetSeasonNumber,
+    acquiredVia: 'buyout',
   };
 
   if (totalCount < 16) {
@@ -2702,6 +2709,12 @@ export function handleOffseasonResolveHijack(
       club: state.userClub.name,
       leagueId: state.season.leagueId,
       formerClubs: appendFormerClubOnTransfer(hijack.targetPlayer, state.userClub.name),
+      acquiredSeasonNumber: off.targetSeasonNumber,
+      acquiredVia: hijack.isBosmanAuction
+        ? 'bosman'
+        : hijack.isBuyoutDeal
+          ? 'buyout'
+          : 'transfer',
     };
 
     if (hijack.isOffseasonCashOnly && countSquadPlayers(nextStarters, nextBench) < 16) {
@@ -2908,13 +2921,17 @@ export function handleOffseasonEmergencyFill(
   const gkCount = countSquadGoalkeepers(state.starters, state.bench);
   if (totalCount >= 16 && gkCount >= 1) return state;
 
-  const backup = generateEmergencyBackupPlayer({
-    leagueId: state.season.leagueId,
-    userClubName: state.userClub.name,
-    squad: [...state.starters, ...state.bench],
-    index: off.emergencyFillCount + 1,
-    rng,
-  });
+  const backup: Player = {
+    ...generateEmergencyBackupPlayer({
+      leagueId: state.season.leagueId,
+      userClubName: state.userClub.name,
+      squad: [...state.starters, ...state.bench],
+      index: off.emergencyFillCount + 1,
+      rng,
+    }),
+    acquiredSeasonNumber: off.targetSeasonNumber,
+    acquiredVia: 'fa',
+  };
 
   let nextStarters = [...state.starters];
   let nextBench = [...state.bench];
@@ -3058,6 +3075,7 @@ export function handleOffseasonDirectCashBuy(
     feeM: params.feeM,
     isLoan: false,
     initialMoralePenalty: params.initialMoralePenalty,
+    isBargainDeal: params.isBargainDeal,
   });
   if (!res.acquiredPlayer) {
     return {
@@ -3166,8 +3184,8 @@ export function handleOffseasonDirectCashSell(
         quickSaleUsedPlayerIds: nextQuickUsed,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== params.playerId),
         summerLastMessage: params.isQuickSale
-          ? `할인 급매(-30%) 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (+€${Math.round(params.cashM)}M)`
-          : `현금 매각 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (+€${Math.round(params.cashM)}M)`,
+          ? `할인 급매(-30%) 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`
+          : `현금 매각 완료! ${res.soldPlayer.name} → ${params.buyingClub.name} (합의 €${res.grossCashM}M · 수수료(-15%) -€${res.commissionFeeM}M → 실수령 +€${res.netCashM}M)`,
       },
     },
   };

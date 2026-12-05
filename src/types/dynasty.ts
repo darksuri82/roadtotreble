@@ -283,6 +283,9 @@ export interface OffseasonListingValuation {
   demandTier: 'high' | 'medium' | 'low';
   demandLabel: string;
   offerChancePct: number;
+  /** v12.12.0: Short-term resale depreciation percentage (0, 15, or 20) */
+  depreciationPct?: number;
+  depreciationReason?: string | null;
 }
 
 export interface OffseasonListingOffer {
@@ -294,6 +297,8 @@ export interface OffseasonListingOffer {
   offerCashM: number;
   marketValueM: number;
   pitch: string;
+  depreciationPct?: number;
+  depreciationReason?: string | null;
 }
 
 export type YouthProspectTier = 'raw' | 'rotation' | 'prospect' | 'elite' | 'generational';

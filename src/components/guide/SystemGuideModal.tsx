@@ -904,9 +904,9 @@ export function SystemGuideContent({
                 <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
                 리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미]</strong> 탭을 전환해
                 좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보내고, 성골 유스 아카데미를 상시 관리할 수 있습니다.
-                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 모두 충족 시 약 13~18경기(성골 유스 +30% 가속)</strong>,{' '}
-                <strong className="text-sky-200">3가지 중 어느 2가지만 충족해도 약 22~32경기</strong> 내외에서{' '}
-                <strong className="text-violet-300">⚡ 잠재력 꿈틀(100%)</strong> 전조를 거쳐 각성에 도달합니다. (1박자 이하는 95% 대기 · 장기 육성, 85~89 고OVR은 난육성)
+                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 풀충족 시 일반 약 22~28경기 · 성골 유스 약 16~21경기</strong>,{' '}
+                <strong className="text-sky-200">2박자 충족 시 일반 약 48~65경기 · 성골 유스 약 34~45경기</strong>(3박자 대비 2배+ 느림) 내외에서{' '}
+                <strong className="text-violet-300">⚡ 잠재력 꿈틀(100%)</strong> 전조를 거쳐 각성에 도달합니다. (1박자 이하는 120~150경기+ 극미량 · 95% 대기, 85~89 고OVR은 난육성)
               </div>
               <div>
                 <strong className="text-cyan-300">전조 → 영구 각성 폭발 &amp; 미지정 선수 규칙:</strong>{' '}
@@ -1273,18 +1273,19 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 2 · 3대 구단 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
                   <div className="text-slate-300">
-                    <strong className="text-emerald-300">① 상향된 대회 상금</strong>(리그 우승 €218M · 컵 우승 €48M · UCL 리그 페이즈 승/무/순위 보너스 + 우승 €105M) +{' '}
-                    <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€10~40M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동, 단 한 시즌 5명+ 과도한 이적 회전이나 원년·핵심 라인 해체 시 팬 이탈 감액) +{' '}
-                    <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 유지비(18%, <strong className="text-emerald-300">각성 상승분 50% 감면</strong>)를 정산합니다(적자 시 최종 자금 €0M 하한 보호).
-                    클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 시장가치 50~65%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(유스·U21·OVR 80 이하·유일 GK 면제). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면(몸값·예상 판매가 표 확인) <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
+                    <strong className="text-emerald-300">① 현실화된 대회 상금</strong>(리그 우승 €172M · 컵 우승 €36M · UCL 리그 페이즈 보너스 + 우승 €82M) +{' '}
+                    <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€8~30M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동) +{' '}
+                    <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 <strong className="text-rose-200">OVR 누진 유지비(16~38% · OVR 85+ 급증, 각성 상승분 50% 감면)</strong>를 정산합니다(이월 상한 €320M · 적자 €0M 하한 보호).
+                    클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 OVR 누진 시장가치 48~90%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
+                    모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다.
+                    FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(성골 유스 OVR 84↓ 무료 · 85+ 50% 우대, U21·OVR 80↓·유일 GK 보호). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면 <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 정산 &amp; 상시 €0 콜업 (`? 유스 가이드` 탑재)</div>
                   <div className="text-slate-300">
                     시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 75~80</strong>(일반 2명 75~78 · 핵심 원석 1명 78~80) 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(16명 만석 시 방출 선수는 즉시 FA 시장 이동 · <strong className="text-rose-300">유일 GK 방출 금지</strong>).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(빠른 각성) · 유지비/재계약 100% 면제</strong>에 더해, 아카데미 동기·감독 궁합(★) 동조·베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong>가 연결됩니다(초록 구단선 중복 없음 · 국적/스타일 중첩). 각성 독립 <strong className="text-emerald-200">실전 출전 확정 성장(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4 → 4.0 EXP마다 즉시 OVR +1, 시즌 최대 +5)</strong>과 잔류 성장·<strong className="text-amber-300">초신성 급부상(+3~+6)</strong>까지 지원합니다.
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 16~21경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong>에 더해, 아카데미 동기·감독 궁합(★) 동조·베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong>가 연결됩니다(초록 구단선 중복 없음 · 국적/스타일 중첩). 각성 독립 <strong className="text-emerald-200">실전 출전 확정 성장(선발 +1.0 · 교체 +0.6 · 맹활약 +0.4 → 5.5 EXP마다 즉시 OVR +1, 시즌 최대 +4)</strong>과 잔류 성장·<strong className="text-amber-300">초신성 급부상(+3~+6)</strong>까지 지원합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

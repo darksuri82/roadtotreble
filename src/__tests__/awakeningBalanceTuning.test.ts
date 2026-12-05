@@ -220,11 +220,13 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
     const twoPairs = [pairSynOvr, pairSynMgr, pairOvrMgr3, pairOvrMgr2];
     const minPair = Math.min(...twoPairs);
     const maxPair = Math.max(...twoPairs);
-    expect(minPair).toBeGreaterThanOrEqual(4);
+    expect(minPair).toBeGreaterThanOrEqual(1.8);
     expect(maxPair / minPair).toBeLessThanOrEqual(1.35);
+    // 3-of-3 must be at least 2x faster than 2-of-3 pairs
+    expect(full3 / maxPair).toBeGreaterThanOrEqual(2.0);
 
     // 1-of-3 must be significantly slower than every 2-of-3 pair
-    expect(single1).toBeLessThan(minPair * 0.65);
+    expect(single1).toBeLessThan(minPair * 0.4);
 
     // All 3 two-condition pairs must be able to unlock Premonition (never artificially capped at 95%)
     const condSynOvr = evaluateFocusedDevConditionStatus({
@@ -256,7 +258,7 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
     expect(condOvrMgr.canReachPremonition).toBe(true);
   });
 
-  it('2) prevents <10-match early awakening for 3-of-3 normal players and hits ~13-18G (3/3) & ~22-32G (2/3) tempo', () => {
+  it('2) prevents <10-match early awakening for 3-of-3 normal players and hits ~22-28G (3/3), ~16-21G (Youth 3/3) & ~48-65G (2/3) tempo', () => {
     const normal3Player = makePlayer({ id: 'norm-3', ovr: 82 });
 
     // Deterministic 9-match strong run check: must NOT reach 100% premonition or awaken within 9 matches
@@ -329,14 +331,14 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
       };
     };
 
-    const res3of3_82 = avgAwakeningMatch(82, 4, 'midfield_maestro');
-    const res3of3_80 = avgAwakeningMatch(80, 4, 'midfield_maestro');
-    const resYouth3of3 = avgAwakeningMatch(78, 4, 'midfield_maestro', true);
-    const res2SynOvr = avgAwakeningMatch(82, 4, 'catenaccio');
-    const res2SynMgr = avgAwakeningMatch(86, 4, 'midfield_maestro');
-    const res2OvrMgr3 = avgAwakeningMatch(82, 3, 'midfield_maestro');
-    const res2OvrMgr2 = avgAwakeningMatch(82, 2, 'midfield_maestro');
-    const res1Only = avgAwakeningMatch(82, 2, 'catenaccio');
+    const res3of3_82 = avgAwakeningMatch(82, 4, 'midfield_maestro', false, 45);
+    const res3of3_80 = avgAwakeningMatch(80, 4, 'midfield_maestro', false, 45);
+    const resYouth3of3 = avgAwakeningMatch(78, 4, 'midfield_maestro', true, 45);
+    const res2SynOvr = avgAwakeningMatch(82, 4, 'catenaccio', false, 90);
+    const res2SynMgr = avgAwakeningMatch(86, 4, 'midfield_maestro', false, 90);
+    const res2OvrMgr3 = avgAwakeningMatch(82, 3, 'midfield_maestro', false, 90);
+    const res2OvrMgr2 = avgAwakeningMatch(82, 2, 'midfield_maestro', false, 90);
+    const res1Only = avgAwakeningMatch(82, 2, 'catenaccio', false, 38);
 
     console.log(
       '[Awakening Tuning 120-Season Sim]',
@@ -354,20 +356,24 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
 
     const res3of3 = res3of3_82;
 
-    // 3-of-3 normal: reliably awakens inside 13..18 matches
+    // 3-of-3 normal: reliably awakens inside 22..28 matches
     expect(res3of3.rate).toBeGreaterThanOrEqual(0.95);
-    expect(res3of3.avg).toBeGreaterThanOrEqual(13);
-    expect(res3of3.avg).toBeLessThanOrEqual(18.5);
+    expect(res3of3.avg).toBeGreaterThanOrEqual(21.5);
+    expect(res3of3.avg).toBeLessThanOrEqual(29);
 
-    // Homegrown youth keeps clear speed advantage over normal 3-of-3 without sub-10 avg over-rush
+    // Homegrown youth keeps clear speed advantage over normal 3-of-3 (~16..21 matches)
     expect(resYouth3of3.avg).toBeLessThan(res3of3.avg);
-    expect(resYouth3of3.avg).toBeGreaterThanOrEqual(10);
+    expect(resYouth3of3.avg).toBeGreaterThanOrEqual(15.5);
+    expect(resYouth3of3.avg).toBeLessThanOrEqual(22);
 
-    // All three 2-of-3 pairs land in ~22..33 match window
+    // All three 2-of-3 pairs land in ~48..65 match window (>2x slower than 3-of-3)
     for (const r of [res2SynOvr, res2SynMgr, res2OvrMgr3, res2OvrMgr2]) {
-      expect(r.avg).toBeGreaterThanOrEqual(21);
-      expect(r.avg).toBeLessThanOrEqual(34);
+      expect(r.avg).toBeGreaterThanOrEqual(46);
+      expect(r.avg).toBeLessThanOrEqual(66);
+      expect(r.avg / res3of3.avg).toBeGreaterThanOrEqual(1.85);
     }
+    // 1-of-3 rarely ever pops inside a 38-match season
+    expect(res1Only.rate).toBeLessThanOrEqual(0.05);
   });
 
   it('3) continues safely from existing in-progress save gauges without NaN or negative values', () => {

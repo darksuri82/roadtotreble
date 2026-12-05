@@ -25,12 +25,12 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '티키타카 마스터',
     tagline: '완벽한 삼각 패스와 점유율 축구',
     effectSummary:
-      '궁합 1~11명 MID +3.0 · 점유율 +6% | 점유율 전술 시 ATT +0.9 · MID +0.9 추가 | 궁합 선수 OVR +1',
+      '궁합 1~9명 MID +3.2 · 점유율 +6.5% | 점유율 전술 시 ATT +1.0 · MID +1.0 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '딥라잉·플레이메이커·빌드업 CB·인버티드 윙어를 모을수록 중원과 점유율이 극대화됩니다.',
+      '딥라잉·플레이메이커·빌드업 CB·인버티드 윙어를 9명까지 모으면 중원과 점유율이 극대화됩니다.',
     badgeColor: '#38bdf8',
     category: 'builder',
-    philosophyTarget: 11,
+    philosophyTarget: 9,
     synergyTactic: 'possession',
     synergyPlaystyles: [
       'deep_playmaker',
@@ -45,12 +45,12 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '게겐프레싱 전도사',
     tagline: '전방 압박이 최고의 플레이메이커',
     effectSummary:
-      '궁합 1~11명 ATT +2.0 · MID +1.6 | 압박 전술 시 ATT/DEF +0.7 · 체력 소모 완화(1.35→1.15배) | 궁합 +1',
+      '궁합 1~9명 ATT +2.2 · MID +1.8 | 압박 전술 시 ATT/DEF +0.8 · 체력 소모 완화(1.35→1.15배) | 궁합 +1',
     draftGuideTip:
-      '박스투박스·볼위너·라인브레이커·공격형 윙백을 모으면 90분 내내 지치지 않는 전방 압박이 완성됩니다.',
+      '박스투박스·볼위너·라인브레이커·공격형 윙백을 9명까지 모으면 90분 내내 지치지 않는 전방 압박이 완성됩니다.',
     badgeColor: '#f97316',
     category: 'builder',
-    philosophyTarget: 11,
+    philosophyTarget: 9,
     synergyTactic: 'gegenpressing',
     synergyPlaystyles: [
       'box_to_box',
@@ -64,12 +64,12 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '카테나치오',
     tagline: '질식 수비와 치명적 한 방의 역습',
     effectSummary:
-      '궁합 1~11명 DEF +3.0 | 역습 전술 시 DEF +1.1 · 상대 xG -0.12 추가 | 궁합 선수 OVR +1',
+      '궁합 1~9명 DEF +3.3 | 역습 전술 시 DEF +1.2 · 상대 xG -0.14 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '파이터 CB·선방형 GK·볼위너·라인브레이커를 모으고 역습 전술을 쓰면 극단적 빗장수비가 완성됩니다.',
+      '파이터 CB·선방형 GK·볼위너·라인브레이커를 9명까지 모으고 역습 전술을 쓰면 극단적 빗장수비가 완성됩니다.',
     badgeColor: '#94a3b8',
     category: 'builder',
-    philosophyTarget: 11,
+    philosophyTarget: 9,
     synergyTactic: 'counter',
     synergyPlaystyles: [
       'stopper_cb',
@@ -83,7 +83,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '측면 폭격기',
     tagline: '하프스페이스와 터치라인을 가르는 폭격',
     effectSummary:
-      '궁합 1~6명 ATT +2.4 | 측면 전술 시 ATT +1.1 · xG +0.12 추가 | 궁합 선수 OVR +1',
+      '궁합 1~6명 ATT +2.6 | 측면 전술 시 ATT +1.2 · xG +0.15 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
       '윙어·공격형 윙백·포처 6명만 모아도 최대 효과가 발동하며 측면 공략 시 화력이 폭발합니다.',
     badgeColor: '#22c55e',
@@ -120,7 +120,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '빅게임 승부사',
     tagline: '강팀일수록 불타오르는 큰 경기 전문 감독',
     effectSummary:
-      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 A·M·D +2.6 · xG +0.14 | 궁합 선수 OVR +1',
+      '상위 6팀 · OVR 84+ 강팀 · 컵 4강/결승 · UCL 토너먼트 시 A·M·D +2.5 · xG +0.14 | 궁합 선수 OVR +1',
     draftGuideTip:
       '큰 경기를 결정짓는 완성형 FW·선방형 GK·파이터 CB·플레이메이커로 중심축을 세우세요.',
     badgeColor: '#ef4444',
@@ -138,9 +138,9 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '세트피스 장인',
     tagline: '코너킥과 프리킥으로 승점을 수확하는 디테일',
     effectSummary:
-      '궁합 1~6명 세트피스 xG +0.14~+0.28 · 코너/프리킥 2.8배 · 상대 xG -0.06 | 궁합 +1',
+      '궁합 1~6명 ATT/DEF +0.9 · 세트피스 xG +0.15~+0.30 · 코너/프리킥 2.8배 · 상대 xG -0.07 | 궁합 +1',
     draftGuideTip:
-      '파이터 CB·완성형 FW·포처·후방조율 6명만 모아도 세트피스 화력이 최대치에 도달합니다.',
+      '파이터 CB·완성형 FW·포처·후방조율 6명을 모으면 공수 경합과 세트피스 화력이 최대치에 도달합니다.',
     badgeColor: '#14b8a6',
     category: 'specialist',
     philosophyTarget: 6,
@@ -174,12 +174,12 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '토탈 풋볼',
     tagline: '포지션의 경계를 허무는 유연한 스위칭 전술',
     effectSummary:
-      '전술 노출 누적 -38% · 파훼 피해 -40% | 부포지션 0 · 동일라인 -1 · 타라인 -4 | 3포지션+ 멀티 1~5명 A·M·D +0.65/명 (최대 +3.25) · 개인 OVR +1',
+      '전술 노출 누적 -38% · 파훼 피해 -40% | 부포지션 0 · 동일라인 -1 · 타라인 -4 | 3포지션+ 멀티 1~6명 A·M·D +0.35/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
-      '포지션 3개 이상 소화 가능한 멀티 선수를 최대 5명까지 모으면 개인 +1과 팀 A·M·D가 함께 오르고, 같은 전술을 반복해도 상대 감독의 분석에 잘 읽히지 않습니다.',
+      '포지션 3개 이상 소화 가능한 멀티 선수를 최대 6명까지 모으면 개인 +1과 팀 A·M·D(+2.1)가 함께 오르고, 같은 전술을 반복해도 상대 감독의 분석에 잘 읽히지 않습니다.',
     badgeColor: '#06b6d4',
     category: 'specialist',
-    philosophyTarget: 5,
+    philosophyTarget: 6,
     synergyPlaystyles: [],
   },
   galactico_manager: {
@@ -187,12 +187,12 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     name: '갈락티코 매니저',
     tagline: '월드클래스 스타 군단을 하나로 묶는 카리스마',
     effectSummary:
-      '선발 OVR 87+ · 클래식 1~4명 A·M·D +0.80/명 (최대 +3.2) · 개인 OVR +1',
+      '선발 OVR 88+ · 클래식 1~5명 A·M·D +0.42/명 (최대 +2.1) · 개인 OVR +1',
     draftGuideTip:
-      'OVR 87+ 월드클래스·슈퍼스타와 시대별 클래식을 최대 4명까지 모으면 예산 내에서 개인 +1과 팀 A·M·D가 함께 폭발합니다.',
+      'OVR 88+ 최상급 스타와 시대별 클래식을 최대 5명까지 모으면 개인 +1과 팀 A·M·D(+2.1)가 균형 있게 상승합니다.',
     badgeColor: '#fbbf24',
     category: 'builder',
-    philosophyTarget: 4,
+    philosophyTarget: 5,
     synergyPlaystyles: [],
   },
   direct_football: {
@@ -271,8 +271,11 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
   },
 };
 
-/** v11.5: Total Football max A·M·D lift at 5 multi-position starters (+0.65 / player) */
-export const TOTAL_FOOTBALL_MAX_LINE_LIFT = 3.25;
+/** v12.12.0: Total Football max A·M·D lift at 6 multi-position starters (+0.35 / player, nerfed from 3.25) */
+export const TOTAL_FOOTBALL_MAX_LINE_LIFT = 2.1;
+/** v12.12.0: Galactico Manager max A·M·D lift at 5 OVR 88+ / Classic starters (+0.42 / player, nerfed from 3.20) */
+export const GALACTICO_MAX_LINE_LIFT = 2.1;
+export const GALACTICO_MIN_OVR = 88;
 /** v11.5: Underdog Killer also fires in near-even matches (our OVR up to 1.5 above the opponent) */
 export const UNDERDOG_NEAR_EVEN_OVR_MARGIN = 1.5;
 /** Fresh-substitute scorer / assister selection weights (default vs super_sub manager) */
@@ -329,7 +332,7 @@ export function evaluateManagerPlayerSynergy(
   // Special trait-specific criteria beyond playstyles
   if (
     managerTraitId === 'galactico_manager' &&
-    (player.isLegend || player.ovr >= 87)
+    (player.isLegend || player.ovr >= GALACTICO_MIN_OVR)
   ) {
     return {
       isMatch: true,
@@ -532,39 +535,39 @@ export function evaluateManagerTeamEffect(
   let situationalBadge: string | undefined;
 
   switch (traitId) {
-    // ── Group A: Tactic + 1..11 Builder Managers ───────────────────────────
+    // ── Group A: Tactic + 1..9 Builder Managers ────────────────────────────
     case 'tiki_taka':
-      baseMidDelta += 3.0 * progressRatio;
-      possessionBonus += 6 * progressRatio;
+      baseMidDelta += 3.2 * progressRatio;
+      possessionBonus += 6.5 * progressRatio;
       if (isTacticSynergyActive) {
-        baseAttDelta += 0.9;
-        baseMidDelta += 0.9;
+        baseAttDelta += 1.0;
+        baseMidDelta += 1.0;
       }
       break;
 
     case 'gegenpress_guru':
-      baseAttDelta += 2.0 * progressRatio;
-      baseMidDelta += 1.6 * progressRatio;
+      baseAttDelta += 2.2 * progressRatio;
+      baseMidDelta += 1.8 * progressRatio;
       if (isTacticSynergyActive) {
-        baseAttDelta += 0.7;
-        baseDefDelta += 0.7;
+        baseAttDelta += 0.8;
+        baseDefDelta += 0.8;
         staminaDrainMult = 1.15 / 1.35; // mitigates gegenpressing stamina drain 1.35 -> 1.15
       }
       break;
 
     case 'catenaccio':
-      baseDefDelta += 3.0 * progressRatio;
+      baseDefDelta += 3.3 * progressRatio;
       if (isTacticSynergyActive) {
-        baseDefDelta += 1.1;
-        oppXgPenalty += 0.12;
+        baseDefDelta += 1.2;
+        oppXgPenalty += 0.14;
       }
       break;
 
     case 'wing_bomber':
-      baseAttDelta += 2.4 * progressRatio;
+      baseAttDelta += 2.6 * progressRatio;
       if (isTacticSynergyActive) {
-        baseAttDelta += 1.1;
-        xgBonus += 0.12;
+        baseAttDelta += 1.2;
+        xgBonus += 0.15;
       }
       break;
 
@@ -588,8 +591,8 @@ export function evaluateManagerTeamEffect(
       break;
 
     case 'galactico_manager': {
-      // OVR 89+ / Legend 1..4 players (+0.80/player, max +3.20 A·M·D)
-      const lift = 3.2 * progressRatio;
+      // v12.12.0: OVR 88+ / Classic 1..5 players (+0.42/player, max +2.10 A·M·D)
+      const lift = GALACTICO_MAX_LINE_LIFT * progressRatio;
       baseAttDelta += lift;
       baseMidDelta += lift;
       baseDefDelta += lift;
@@ -598,7 +601,7 @@ export function evaluateManagerTeamEffect(
 
     // ── Group C: Signature Specialists ─────────────────────────────────────
     case 'total_football': {
-      // Position penalty 0/-1/-4 in positionEngine + 3+ position multi-player bonus (1..5 players, +0.65/player, max +3.25 A·M·D)
+      // v12.12.0: Position penalty 0/-1/-4 in positionEngine + 3+ position multi-player bonus (1..6 players, +0.35/player, max +2.10 A·M·D)
       // Tactical exposure -38% / counter damage -40% lives in tacticalAdaptationEngine
       const lift = TOTAL_FOOTBALL_MAX_LINE_LIFT * progressRatio;
       baseAttDelta += lift;
@@ -608,9 +611,11 @@ export function evaluateManagerTeamEffect(
     }
 
     case 'set_piece_master':
-      // Scales set-piece xG cleanly from +0.14 up to +0.28 across 1..6 aerial/set-piece specialists
-      xgBonus += 0.14 + 0.14 * progressRatio;
-      oppXgPenalty += 0.06;
+      // v12.12.0: Adds visible aerial/set-piece A·D (+0.9 at 6 players) + xG +0.15..+0.30 + oppXg -0.07
+      baseAttDelta += 0.9 * progressRatio;
+      baseDefDelta += 0.9 * progressRatio;
+      xgBonus += 0.15 + 0.15 * progressRatio;
+      oppXgPenalty += 0.07;
       break;
 
     case 'big_game_hunter': {
@@ -620,11 +625,11 @@ export function evaluateManagerTeamEffect(
         (oppAvgOvr !== undefined && oppAvgOvr >= 84);
       if (isBig) {
         isSituationalActive = true;
-        situationalAttDelta += 2.6;
-        situationalMidDelta += 2.6;
-        situationalDefDelta += 2.6;
+        situationalAttDelta += 2.5;
+        situationalMidDelta += 2.5;
+        situationalDefDelta += 2.5;
         xgBonus += 0.14;
-        situationalBadge = '빅게임 A·M·D +2.6';
+        situationalBadge = '빅게임 A·M·D +2.5';
       }
       break;
     }
@@ -728,7 +733,7 @@ export function evaluateManagerTeamEffect(
     if (traitId === 'set_piece_master') {
       compactSummary = `세트피스 xG +${xgBonus.toFixed(2)}`;
     } else if (traitId === 'big_game_hunter') {
-      compactSummary = situationalBadge ?? '강팀·토너먼트 A·M·D +2.6';
+      compactSummary = situationalBadge ?? '강팀·토너먼트 A·M·D +2.5';
     } else if (traitId === 'underdog_killer') {
       compactSummary = situationalBadge ?? '동급↑ 상대 A·M·D +1.2~3.5';
     } else if (traitId === 'halftime_wizard') {
@@ -855,32 +860,32 @@ const SYNERGY_TACTIC_LABELS: Record<TacticId, string> = {
 };
 
 const TACTIC_SYNERGY_BONUS_LABELS: Partial<Record<ManagerTraitId, string>> = {
-  tiki_taka: '점유율 전술 시 ATT +0.9 · MID +0.9 추가',
-  gegenpress_guru: '압박 전술 시 ATT +0.7 · DEF +0.7 · 체력 소모 완화',
-  catenaccio: '역습 전술 시 DEF +1.1 · 상대 xG -0.12 추가',
-  wing_bomber: '측면 전술 시 ATT +1.1 · xG +0.12 추가',
+  tiki_taka: '점유율 전술 시 ATT +1.0 · MID +1.0 추가',
+  gegenpress_guru: '압박 전술 시 ATT +0.8 · DEF +0.8 · 체력 소모 완화',
+  catenaccio: '역습 전술 시 DEF +1.2 · 상대 xG -0.14 추가',
+  wing_bomber: '측면 전술 시 ATT +1.2 · xG +0.15 추가',
 };
 
 const PER_PLAYER_STEP_LABELS: Partial<Record<ManagerTraitId, string>> = {
-  tiki_taka: '+1명당 MID +0.27 · 점유율 +0.5%',
-  gegenpress_guru: '+1명당 ATT +0.18 · MID +0.15',
-  catenaccio: '+1명당 DEF +0.27',
-  wing_bomber: '+1명당 ATT +0.40 (최대 6명)',
+  tiki_taka: '+1명당 MID +0.36 · 점유율 +0.7% (최대 9명)',
+  gegenpress_guru: '+1명당 ATT +0.24 · MID +0.20 (최대 9명)',
+  catenaccio: '+1명당 DEF +0.37 (최대 9명)',
+  wing_bomber: '+1명당 ATT +0.43 (최대 6명)',
   direct_football: '+1명당 ATT +0.50 · xG +0.027 (최대 6명)',
   defensive_architect: '+1명당 DEF +0.50 · 상대 xG -0.025 (최대 6명)',
   midfield_maestro: '+1명당 MID +0.50 · 점유율 +1.0% · xG +0.013 · 상대 xG -0.01 (최대 6명)',
-  galactico_manager: '+1명당 A·M·D +0.80 (최대 4명)',
-  total_football: '+1명당 A·M·D +0.65 (최대 5명)',
-  set_piece_master: '기본 xG +0.14 + 1명당 +0.023 (최대 6명 · +0.28)',
+  galactico_manager: '+1명당 A·M·D +0.42 (최대 5명)',
+  total_football: '+1명당 A·M·D +0.35 (최대 6명)',
+  set_piece_master: '+1명당 A·D +0.15 · 세트피스 xG +0.025 (최대 6명 · +0.30)',
 };
 
 const SITUATIONAL_RULES: Partial<
   Record<ManagerTraitId, ManagerFitSituationalRule>
 > = {
   big_game_hunter: {
-    shortTrigger: '강팀·빅매치 +2.6',
+    shortTrigger: '강팀·빅매치 +2.5',
     triggerLabel: '상위 6팀 · OVR 84+ · 컵 4강/결승 · UCL 토너먼트',
-    effectLabel: 'A·M·D +2.6 · xG +0.14',
+    effectLabel: 'A·M·D +2.5 · xG +0.14',
     note: '팀 특수 효과는 궁합 인원(n/11)과 무관하게 조건 충족 시 100% 발동합니다. 궁합이 맞는 선발 선수에게는 개인 ★+1 OVR만 별도 적용됩니다.',
   },
   underdog_killer: {
@@ -917,18 +922,18 @@ function buildMilestoneAtCount(
 
   switch (traitId) {
     case 'tiki_taka':
-      mid = 3.0 * ratio;
-      extra = `점유 +${(6 * ratio).toFixed(1)}%`;
+      mid = 3.2 * ratio;
+      extra = `점유 +${(6.5 * ratio).toFixed(1)}%`;
       break;
     case 'gegenpress_guru':
-      att = 2.0 * ratio;
-      mid = 1.6 * ratio;
+      att = 2.2 * ratio;
+      mid = 1.8 * ratio;
       break;
     case 'catenaccio':
-      def = 3.0 * ratio;
+      def = 3.3 * ratio;
       break;
     case 'wing_bomber':
-      att = 2.4 * ratio;
+      att = 2.6 * ratio;
       break;
     case 'defensive_architect':
       def = 3.0 * ratio;
@@ -943,7 +948,7 @@ function buildMilestoneAtCount(
       extra = `xG +${(0.16 * ratio).toFixed(2)}`;
       break;
     case 'galactico_manager': {
-      const lift = 3.2 * ratio;
+      const lift = GALACTICO_MAX_LINE_LIFT * ratio;
       att = lift;
       mid = lift;
       def = lift;
@@ -957,7 +962,9 @@ function buildMilestoneAtCount(
       break;
     }
     case 'set_piece_master':
-      extra = `세트피스 xG +${(0.14 + 0.14 * ratio).toFixed(2)}`;
+      att = 0.9 * ratio;
+      def = 0.9 * ratio;
+      extra = `세트피스 xG +${(0.15 + 0.15 * ratio).toFixed(2)}`;
       break;
     default:
       break;
@@ -985,7 +992,7 @@ function getCriteriaLabels(traitId: ManagerTraitId): string[] {
   const cfg = MANAGER_TRAITS[traitId];
   if (!cfg) return [];
   if (traitId === 'galactico_manager') {
-    return ['OVR 87+ · 클래식'];
+    return [`OVR ${GALACTICO_MIN_OVR}+ · 클래식`];
   }
   if (traitId === 'total_football') {
     return ['3포지션+ 멀티'];
@@ -1099,7 +1106,9 @@ export function evaluateManagerFitDetail(params: {
         ? [1, 3, 5]
         : totalSlots === 6
           ? [2, 4, 6]
-          : [3, 6, 9, 11];
+          : totalSlots === 9
+            ? [3, 6, 9]
+            : [3, 6, 9, 11];
   const milestones: ManagerFitMilestone[] =
     scalingMode === 'progressive'
       ? milestoneCounts.map((c) =>

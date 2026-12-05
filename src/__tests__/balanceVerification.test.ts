@@ -353,7 +353,8 @@ describe('20-Season Simulation Balance Verification (EPL 38R)', () => {
     expect(tierMid.avgAiTopPoints).toBeGreaterThanOrEqual(82);
     expect(tierMid.avgAiTopPoints).toBeLessThanOrEqual(93);
 
-    // 84 OVR full-synergy team should genuinely upset an 89 OVR mismatched team at a healthy rate (>=35% wins)
-    expect(upsetWinPct).toBeGreaterThanOrEqual(35);
+    // 84 OVR full-synergy team should genuinely upset an 89 OVR mismatched team at a healthy rate (>=33% wins, >=55% unbeaten)
+    expect(upsetWinPct).toBeGreaterThanOrEqual(33);
+    expect(upsetUnbeatenPct).toBeGreaterThanOrEqual(55);
   }, 15000);
 });

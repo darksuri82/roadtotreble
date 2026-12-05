@@ -115,11 +115,11 @@ describe('v11.4.0 Club Economy · Matchday Revenue · Commercial Events · Fan E
       matchdayRevenueM: 15,
       commercialRevenueM: 8,
     });
-    expect(caseA.leaguePrizeM).toBe(154);
-    expect(caseA.cupPrizeM).toBe(4);
-    expect(caseA.netOffseasonCashM).toBeGreaterThanOrEqual(30);
-    expect(caseA.totalCashAfterM).toBeGreaterThanOrEqual(45);
-    expect(caseA.totalCashAfterM).toBeLessThan(90);
+    expect(caseA.leaguePrizeM).toBe(112);
+    expect(caseA.cupPrizeM).toBe(3);
+    expect(caseA.netOffseasonCashM).toBeGreaterThanOrEqual(5);
+    expect(caseA.totalCashAfterM).toBeGreaterThanOrEqual(20);
+    expect(caseA.totalCashAfterM).toBeLessThan(70);
 
     // Case B: League 1st + Cup SF + UCL QF (5W 2D 1L Top-8)
     const cupSf: DomesticCupState = { ...cupR16, userEliminatedAt: 'sf' };
@@ -174,14 +174,14 @@ describe('v11.4.0 Club Economy · Matchday Revenue · Commercial Events · Fan E
       ucl: uclQf,
       squad: champSquad,
       carryOverCashM: 15,
-      matchdayRevenueM: 31,
+      matchdayRevenueM: 24,
       commercialRevenueM: 14,
     });
-    expect(caseB.uclLeaguePhaseBonusM).toBe(17); // 5*2 + 2*1 + 5
-    expect(caseB.uclKnockoutPrizeM).toBe(34);
-    expect(caseB.uclPrizeM).toBe(51);
-    expect(caseB.netOffseasonCashM).toBeGreaterThanOrEqual(150);
-    expect(caseB.netOffseasonCashM).toBeLessThanOrEqual(195);
+    expect(caseB.uclLeaguePhaseBonusM).toBe(13); // 5*1.5 + 2*0.75 + 4
+    expect(caseB.uclKnockoutPrizeM).toBe(26);
+    expect(caseB.uclPrizeM).toBe(39);
+    expect(caseB.netOffseasonCashM).toBeGreaterThanOrEqual(45);
+    expect(caseB.netOffseasonCashM).toBeLessThanOrEqual(135);
 
     // Case C: Treble (League 1st + Cup Winner + UCL Winner 7W 1D 0L Top-8)
     const cupWin: DomesticCupState = {
@@ -220,13 +220,13 @@ describe('v11.4.0 Club Economy · Matchday Revenue · Commercial Events · Fan E
       ucl: uclWin,
       squad: champSquad,
       carryOverCashM: 15,
-      matchdayRevenueM: 40,
+      matchdayRevenueM: 30,
       commercialRevenueM: 26,
     });
-    expect(caseC.cupPrizeM).toBe(48);
-    expect(caseC.uclPrizeM).toBe(125); // 20 + 105
-    expect(caseC.totalCashAfterM).toBeGreaterThanOrEqual(270);
-    expect(caseC.totalCashAfterM).toBeLessThanOrEqual(340);
+    expect(caseC.cupPrizeM).toBe(36);
+    expect(caseC.uclPrizeM).toBe(97); // 15 (7*1.5+1*0.75+4) + 82
+    expect(caseC.totalCashAfterM).toBeGreaterThanOrEqual(150);
+    expect(caseC.totalCashAfterM).toBeLessThanOrEqual(260);
   });
 
   it('2) deducts commercial losses from settlement & carry-over while strictly clamping final cash >= €0M', () => {

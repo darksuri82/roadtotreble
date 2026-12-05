@@ -908,7 +908,7 @@ export function TrainingGroundTab({
             </span>
             {staffCoachId === 'sys_potential_dev' && (
               <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-px text-[10px] font-extrabold text-orange-200 tabular-nums whitespace-nowrap">
-                코치 가속 ×1.20
+                코치 가속 ×1.15
               </span>
             )}
             {onOpenAcademyTab && typeof academyYouthCount === 'number' && (
@@ -994,10 +994,10 @@ export function TrainingGroundTab({
 
           {/* Balanced 3-Condition Awakening Callout */}
           <div className="rounded-md border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
-            <span className="font-extrabold text-sky-300">각성 3박자 균형 기준 (시너지 4선+ · OVR 84↓ · 감독 궁합):</span>{' '}
-            주포지션 선발 기준으로 <strong className="text-white">3박자 충족 시 약 13~18경기(쾌속)</strong>,{' '}
-            <strong className="text-sky-200">3가지 중 2가지 충족 시 약 22~32경기(표준)</strong> 내외로 각성에 도달합니다.{' '}
-            <span className="text-slate-400">시너지 2~3선도 감독 궁합이 맞으면 정상 육성되며, 1박자 이하는 95% 대기·장기 육성입니다.</span>
+            <span className="font-extrabold text-sky-300">각성 3박자 계단식 속도 기준 (시너지 4선+ · OVR 84↓ · 감독 궁합):</span>{' '}
+            주포지션 선발 기준으로 <strong className="text-white">3박자 풀충족 시 일반 약 22~28경기 · 성골 유스 약 16~21경기</strong>,{' '}
+            <strong className="text-sky-200">2박자 충족 시 일반 약 48~65경기 · 성골 유스 약 34~45경기</strong>(3박자 대비 2배+ 느림) 소요됩니다.{' '}
+            <span className="text-slate-400">1박자 이하는 120~150경기+ 극미량 축적(95% 대기)으로 사실상 각성이 불가합니다.</span>
           </div>
 
           {/* Compact OVR Tier Reference Grid */}
@@ -1045,7 +1045,7 @@ export function TrainingGroundTab({
                 <span>• 시즌 평균 0~3명 각성 (시대별 클래식 0% · 평생 1회)</span>
                 <span>• 미지정 선수도 리그 MVP급 활약 시 자력 각성 가능</span>
                 <span>• 슬롯 교체 시 숙련도(%) 보존 · ⚡꿈틀 미각성 시 왕조 오프시즌 OVR +2~+3 보장</span>
-                <span>• 성골 유스 아카데미 콜업 선수는 훈련 숙련도 축적 +30% 가속 및 유지비·재계약 면제</span>
+                <span>• 성골 유스 콜업 선수는 훈련 숙련도 +30% 가속 및 유지비·재계약 우대(OVR 84↓ 무료 · 85+ 50% 할인)</span>
                 <span>• 각성으로 오른 OVR은 오프시즌 스쿼드 유지비 50% 감면</span>
               </>
             )}
@@ -1194,7 +1194,7 @@ export function TrainingGroundTab({
                         : '훈련 숙련도'}
                   </span>
                   <span className="font-display font-black text-white tabular-nums">
-                    {isPrem ? '100%' : `${progress}%`}
+                    {isPrem ? '100%' : `${Math.floor(progress)}%`}
                   </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/14">
@@ -1206,7 +1206,7 @@ export function TrainingGroundTab({
                           ? 'bg-amber-400'
                           : 'bg-emerald-400'
                     }`}
-                    style={{ width: `${isPrem ? 100 : progress}%` }}
+                    style={{ width: `${isPrem ? 100 : Math.min(100, Math.floor(progress))}%` }}
                   />
                 </div>
               </div>

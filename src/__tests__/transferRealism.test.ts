@@ -18,7 +18,10 @@ import {
 } from '../engine/cashTransferEngine';
 import { generateRoundNewsFeed } from '../engine/newsEngine';
 import { assertGlobalRosterIntegrity, isSoleClubGoalkeeper } from '../engine/rosterIntegrity';
-import { computePlayerMarketValueM } from '../engine/transferEngine';
+import {
+  computePlayerMarketValueM,
+  computeSaleNetProceeds,
+} from '../engine/transferEngine';
 import {
   handleEnterDynastyOffseason,
   handleOffseasonDirectCashBuy,
@@ -256,7 +259,7 @@ describe('v12.8.0 Transfer Market Realism & Balance Patch', () => {
       },
     });
     expect(winter.season!.budgetState!.transferCashM).toBe(
-      cashBefore + qsOffer.offerCashM,
+      cashBefore + computeSaleNetProceeds(qsOffer.offerCashM).netProceedsM,
     );
     expect(winter.season!.transferMarket.quickSaleUsedPlayerIds).toContain(
       sellTarget.id,

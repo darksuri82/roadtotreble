@@ -281,6 +281,9 @@ export interface Player {
   loanOriginClubName?: string;
   loanOriginLeagueId?: Exclude<PlayerLeagueId, 'LEGEND'>;
   loanFeeM?: number;
+  /** v12.12.0: Acquisition origin tracked for short-term resale (flipping) depreciation */
+  acquiredSeasonNumber?: number;
+  acquiredVia?: 'draft' | 'fa' | 'bargain' | 'transfer' | 'bosman' | 'buyout' | 'youth';
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

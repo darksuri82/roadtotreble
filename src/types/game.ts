@@ -590,6 +590,9 @@ export interface WinterSellOffer {
   isQuickSale?: boolean;
   /** v12.8.0: Compact club need/context badge (e.g. '우승 경쟁', '강등권 보강', '급매 인수') */
   demandTag?: string;
+  /** v12.12.0: Short-term resale (flipping) depreciation percentage applied (0, 15, or 20) */
+  depreciationPct?: number;
+  depreciationReason?: string | null;
 }
 
 export interface TransferMarketState {

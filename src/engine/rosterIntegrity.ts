@@ -22,7 +22,7 @@ import {
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { USER_CLUB_ID } from './matchEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
-import { computePlayerMarketValueM } from './transferEngine';
+import { computePlayerMarketValueM, computeSaleNetProceeds } from './transferEngine';
 
 export const FLUID_MIN_SQUAD_SIZE = 14;
 export const OFFSEASON_MIN_SQUAD_SIZE = 11;
@@ -897,6 +897,9 @@ export function executeUserSellToAiClub(
   state: GameState;
   soldPlayer: Player | null;
   evictedToFa: Player[];
+  grossCashM?: number;
+  commissionFeeM?: number;
+  netCashM?: number;
   error?: string;
 } {
   if (!state.season) {
@@ -1000,12 +1003,12 @@ export function executeUserSellToAiClub(
     }
   }
 
-  // Credit cash
-  const safeCash = Math.max(0, Math.round(params.cashM));
+  // v12.12.0: Credit net cash proceeds after 15% transfer commission (agent/solidarity/settlement)
+  const proceeds = computeSaleNetProceeds(params.cashM);
   const nextBudget = nextSeason.budgetState
     ? {
         ...nextSeason.budgetState,
-        transferCashM: nextSeason.budgetState.transferCashM + safeCash,
+        transferCashM: nextSeason.budgetState.transferCashM + proceeds.netProceedsM,
       }
     : undefined;
 
@@ -1031,6 +1034,9 @@ export function executeUserSellToAiClub(
     state: nextState,
     soldPlayer: removed.removed,
     evictedToFa,
+    grossCashM: proceeds.grossFeeM,
+    commissionFeeM: proceeds.commissionFeeM,
+    netCashM: proceeds.netProceedsM,
   };
 }
 
@@ -1050,6 +1056,7 @@ export function executeUserAcquireFromAiClub(
     feeM: number;
     isLoan?: boolean;
     initialMoralePenalty?: -1 | -2;
+    isBargainDeal?: boolean;
   },
 ): {
   state: GameState;
@@ -1147,11 +1154,16 @@ export function executeUserAcquireFromAiClub(
   }
 
   const basePlayer = stripLoanMetadata(params.targetPlayer);
+  const acquiredSeasonNumber =
+    state.dynasty?.offseason?.targetSeasonNumber ?? nextSeason.seasonNumber ?? 1;
   const acquiredPlayer: Player = {
     ...basePlayer,
     club: state.userClub.name,
     leagueId: nextSeason.leagueId,
     formerClubs: appendFormerClub(basePlayer, state.userClub.name),
+    acquiredSeasonNumber,
+    acquiredVia:
+      params.isBargainDeal || params.initialMoralePenalty ? 'bargain' : 'transfer',
     ...(params.isLoan
       ? {
           isLoanedIn: true,
@@ -1383,6 +1395,9 @@ export function executeUserSignFromFreeAgentPool(
     club: state.userClub.name,
     leagueId: state.season.leagueId,
     formerClubs: appendFormerClub(chosen, state.userClub.name),
+    acquiredSeasonNumber:
+      state.dynasty?.offseason?.targetSeasonNumber ?? state.season.seasonNumber ?? 1,
+    acquiredVia: 'fa',
   };
 
   const inserted = insertPlayerIntoFluidSquad(

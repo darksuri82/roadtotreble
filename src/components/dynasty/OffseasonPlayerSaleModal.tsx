@@ -14,6 +14,7 @@ import {
   estimateOffseasonListingValuation,
   generateOffseasonListingCashOffers,
 } from '../../engine/offseasonEngine';
+import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type { OffseasonListingOffer } from '../../types/dynasty';
@@ -31,6 +32,7 @@ interface OffseasonPlayerSaleModalProps {
   starters: (Player | null)[];
   bench: (Player | null)[];
   cashM: number;
+  currentSeasonNumber?: number;
   combinedStats: Record<string, PlayerSeasonStats>;
   userLeagueId: LeagueId;
   userLeagueClubs: Club[];
@@ -55,6 +57,7 @@ export function OffseasonPlayerSaleModal({
   starters,
   bench,
   cashM,
+  currentSeasonNumber = 2,
   combinedStats,
   userLeagueId,
   userLeagueClubs,
@@ -121,6 +124,7 @@ export function OffseasonPlayerSaleModal({
       const valuation = estimateOffseasonListingValuation(
         player,
         combinedStats[player.id],
+        currentSeasonNumber,
       );
       let disabledReason: string | null = null;
       if (soldSet.has(player.id)) {
@@ -144,7 +148,7 @@ export function OffseasonPlayerSaleModal({
         b.valuation.marketValueM - a.valuation.marketValueM ||
         b.player.ovr - a.player.ovr,
     );
-  }, [starters, bench, combinedStats, attemptedSet, soldSet, gkCount]);
+  }, [starters, bench, combinedStats, currentSeasonNumber, attemptedSet, soldSet, gkCount]);
 
   if (!open) return null;
 
@@ -175,6 +179,7 @@ export function OffseasonPlayerSaleModal({
           userLeagueId,
           userLeagueClubs,
           otherLeagues,
+          currentSeasonNumber,
         });
         onMarkListed(player.id);
         setOffers(generated);
@@ -184,6 +189,7 @@ export function OffseasonPlayerSaleModal({
   };
 
   const handleAcceptOffer = (offer: OffseasonListingOffer) => {
+    const proceeds = computeSaleNetProceeds(offer.offerCashM);
     onConfirmSale({
       playerId: offer.player.id,
       buyingClub: offer.buyingClub,
@@ -191,7 +197,7 @@ export function OffseasonPlayerSaleModal({
       offerCashM: offer.offerCashM,
     });
     setSaleBanner(
-      `${offer.player.name} → ${offer.buyingClub.name} (+€${offer.offerCashM}M) 매각 확정`,
+      `${offer.player.name} → ${offer.buyingClub.name} (합의 €${proceeds.grossFeeM}M · 수수료(-15%) -€${proceeds.commissionFeeM}M → 실수령 +€${proceeds.netProceedsM}M) 매각 확정`,
     );
     setActivePlayer(null);
     setOffers([]);
@@ -213,7 +219,11 @@ export function OffseasonPlayerSaleModal({
         : '도착한 공식 현금 러브콜을 취합하고 있습니다...';
 
   const activeValuation = activePlayer
-    ? estimateOffseasonListingValuation(activePlayer, combinedStats[activePlayer.id])
+    ? estimateOffseasonListingValuation(
+        activePlayer,
+        combinedStats[activePlayer.id],
+        currentSeasonNumber,
+      )
     : null;
 
   return (
@@ -427,6 +437,7 @@ export function OffseasonPlayerSaleModal({
                     공식 현금 오퍼 {offers.length}건 도착 (1곳 선택 시 즉시 매각)
                   </div>
                   {offers.map((offer) => {
+                    const proceeds = computeSaleNetProceeds(offer.offerCashM);
                     const diffPct = Math.round(
                       ((offer.offerCashM - offer.marketValueM) /
                         Math.max(1, offer.marketValueM)) *
@@ -435,7 +446,7 @@ export function OffseasonPlayerSaleModal({
                     return (
                       <div
                         key={offer.id}
-                        className="border-b border-line py-3 last:border-b-0 last:pb-0"
+                        className="border-b border-line py-3 last:border-b-0 last:pb-0 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -447,13 +458,18 @@ export function OffseasonPlayerSaleModal({
                               size={32}
                             />
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 <span className="text-sm font-black text-white truncate">
                                   {offer.buyingClub.name}
                                 </span>
                                 <span className="hud-chip shrink-0">
                                   {offer.leagueLabel}
                                 </span>
+                                {offer.depreciationReason && (
+                                  <span className="rounded border border-rose-400/35 bg-rose-500/12 px-1.5 py-px text-[9.5px] font-bold text-rose-200 whitespace-nowrap">
+                                    {offer.depreciationReason}
+                                  </span>
+                                )}
                               </div>
                               <p className="text-[11px] text-slate-400 mt-0.5 break-keep">
                                 {offer.pitch}
@@ -464,7 +480,7 @@ export function OffseasonPlayerSaleModal({
                           <div className="ml-auto flex items-center gap-2.5 shrink-0">
                             <div className="text-right tabular-nums whitespace-nowrap">
                               <div className="text-base font-black text-emerald-300">
-                                +€{offer.offerCashM}M
+                                +€{proceeds.netProceedsM}M
                               </div>
                               <div
                                 className={`text-[10px] font-bold ${
@@ -482,6 +498,11 @@ export function OffseasonPlayerSaleModal({
                               매각 수락
                             </button>
                           </div>
+                        </div>
+                        <div className="rounded border border-line bg-canvas px-2.5 py-1 text-[10.5px] text-slate-300 tabular-nums break-keep">
+                          합의 이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                          <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
+                          <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
                         </div>
                       </div>
                     );

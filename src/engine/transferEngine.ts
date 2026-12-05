@@ -236,6 +236,124 @@ export function computePlayerMarketValueM(
   return Math.max(3, Math.round(base * mult));
 }
 
+// =============================================================================
+// v12.12.0 Transfer Sale Commission (15%) & Short-Term Flipping Depreciation
+// =============================================================================
+
+export const TRANSFER_SALE_COMMISSION_RATE = 0.15;
+export const TRANSFER_SALE_COMMISSION_PCT = 15;
+export const SHORT_TERM_FA_BARGAIN_DEPRECIATION_PCT = 20;
+export const SHORT_TERM_TRANSFER_DEPRECIATION_PCT = 15;
+
+export interface SaleProceedsBreakdown {
+  grossFeeM: number;
+  commissionFeeM: number;
+  netProceedsM: number;
+  commissionPct: number;
+}
+
+/**
+ * Single Source of Truth for player sale settlement:
+ * Deducts 15% transfer commission (agent fees, solidarity contribution, club settlement)
+ * so the selling club receives 85% net cash proceeds.
+ */
+export function computeSaleNetProceeds(grossFeeM: number): SaleProceedsBreakdown {
+  const safeGross =
+    typeof grossFeeM === 'number' && Number.isFinite(grossFeeM)
+      ? Math.max(0, Math.round(grossFeeM))
+      : 0;
+  if (safeGross <= 0) {
+    return {
+      grossFeeM: 0,
+      commissionFeeM: 0,
+      netProceedsM: 0,
+      commissionPct: TRANSFER_SALE_COMMISSION_PCT,
+    };
+  }
+  const commissionFeeM = Math.round(safeGross * TRANSFER_SALE_COMMISSION_RATE);
+  const netProceedsM = Math.max(1, safeGross - commissionFeeM);
+  return {
+    grossFeeM: safeGross,
+    commissionFeeM,
+    netProceedsM,
+    commissionPct: TRANSFER_SALE_COMMISSION_PCT,
+  };
+}
+
+export interface ResaleValuationResult {
+  baseMarketValueM: number;
+  effectiveMarketValueM: number;
+  depreciationPct: number;
+  depreciationReason: string | null;
+}
+
+/**
+ * Evaluates a player's effective resale valuation, applying short-term flipping depreciation
+ * when a stopgap FA / Bosman / Bargain / Buyout (-20%) or short-term regular signing (-15%)
+ * is resold within 1 season of joining the club. Original draftees and Homegrown Youth have 0% depreciation.
+ */
+export function computeResaleValuationM(
+  player: Player,
+  currentSeasonNumber = 1,
+): ResaleValuationResult {
+  const baseMarketValueM = computePlayerMarketValueM(player);
+  const via = player.acquiredVia;
+  const acqSeason = player.acquiredSeasonNumber;
+
+  if (
+    !via ||
+    via === 'draft' ||
+    via === 'youth' ||
+    player.isHomegrownYouth ||
+    player.isYouthAcademy ||
+    typeof acqSeason !== 'number' ||
+    !Number.isFinite(acqSeason)
+  ) {
+    return {
+      baseMarketValueM,
+      effectiveMarketValueM: baseMarketValueM,
+      depreciationPct: 0,
+      depreciationReason: null,
+    };
+  }
+
+  const seasonsHeld = Math.max(0, currentSeasonNumber - acqSeason);
+  if (seasonsHeld > 1) {
+    return {
+      baseMarketValueM,
+      effectiveMarketValueM: baseMarketValueM,
+      depreciationPct: 0,
+      depreciationReason: null,
+    };
+  }
+
+  if (via === 'fa' || via === 'bosman' || via === 'bargain' || via === 'buyout') {
+    const depreciationPct = SHORT_TERM_FA_BARGAIN_DEPRECIATION_PCT;
+    const effectiveMarketValueM = Math.max(
+      2,
+      Math.round(baseMarketValueM * (1 - depreciationPct / 100)),
+    );
+    return {
+      baseMarketValueM,
+      effectiveMarketValueM,
+      depreciationPct,
+      depreciationReason: `단기 FA·할인 영입 재매각 감가 (-${depreciationPct}%)`,
+    };
+  }
+
+  const depreciationPct = SHORT_TERM_TRANSFER_DEPRECIATION_PCT;
+  const effectiveMarketValueM = Math.max(
+    2,
+    Math.round(baseMarketValueM * (1 - depreciationPct / 100)),
+  );
+  return {
+    baseMarketValueM,
+    effectiveMarketValueM,
+    depreciationPct,
+    depreciationReason: `단기 합류 선수 재매각 감가 (-${depreciationPct}%)`,
+  };
+}
+
 /**
  * Base signing probability before form, selling club rank, and user prestige adjustments.
  * Tuned for the compressed active OVR scale (max 92):

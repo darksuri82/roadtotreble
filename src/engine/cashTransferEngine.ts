@@ -14,7 +14,29 @@ import type { StoryModeRuntimeState } from '../types/storyMode';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { isSoleClubGoalkeeper } from './rosterIntegrity';
-import { computePlayerMarketValueM, evaluateTransferTarget } from './transferEngine';
+import {
+  computePlayerMarketValueM,
+  computeResaleValuationM,
+  computeSaleNetProceeds,
+  evaluateTransferTarget,
+  SHORT_TERM_FA_BARGAIN_DEPRECIATION_PCT,
+  SHORT_TERM_TRANSFER_DEPRECIATION_PCT,
+  TRANSFER_SALE_COMMISSION_PCT,
+  TRANSFER_SALE_COMMISSION_RATE,
+  type ResaleValuationResult,
+  type SaleProceedsBreakdown,
+} from './transferEngine';
+
+export {
+  computeResaleValuationM,
+  computeSaleNetProceeds,
+  SHORT_TERM_FA_BARGAIN_DEPRECIATION_PCT,
+  SHORT_TERM_TRANSFER_DEPRECIATION_PCT,
+  TRANSFER_SALE_COMMISSION_PCT,
+  TRANSFER_SALE_COMMISSION_RATE,
+  type ResaleValuationResult,
+  type SaleProceedsBreakdown,
+};
 
 export interface ExplorableClubEntry {
   club: Club;
@@ -553,7 +575,8 @@ export function generateWinterMegaOffer(params: {
   }
   if (!chosenBuyer) return null;
 
-  const marketValueM = computePlayerMarketValueM(chosenPlayer);
+  const resaleVal = computeResaleValuationM(chosenPlayer, season.seasonNumber ?? 1);
+  const marketValueM = resaleVal.effectiveMarketValueM;
   const premiumPct = chosenPremiumPct ?? 25 + Math.floor(rng() * 16); // 25..40%
   const offerCashM = Math.max(
     marketValueM + 5,
@@ -794,7 +817,8 @@ export function evaluateRealisticCashSellOffers(params: {
     };
   }
 
-  const marketValueM = computePlayerMarketValueM(player);
+  const resaleVal = computeResaleValuationM(player, season.seasonNumber ?? 1);
+  const marketValueM = resaleVal.effectiveMarketValueM;
   const st = season.allPlayerStats?.[player.id];
   const isHotForm =
     Boolean(st) &&
@@ -944,6 +968,12 @@ export function evaluateRealisticCashSellOffers(params: {
       deltaPct,
       pitch,
       demandTag: context.label,
+      ...(resaleVal.depreciationPct > 0
+        ? {
+            depreciationPct: resaleVal.depreciationPct,
+            depreciationReason: resaleVal.depreciationReason,
+          }
+        : {}),
     });
   }
 
@@ -974,7 +1004,8 @@ export function generateQuickSaleDiscountOffer(params: {
   const worldClubs = getAllExplorableWorldClubs(season, storyMode);
   if (worldClubs.length === 0) return null;
 
-  const marketValueM = computePlayerMarketValueM(player);
+  const resaleVal = computeResaleValuationM(player, season.seasonNumber ?? 1);
+  const marketValueM = resaleVal.effectiveMarketValueM;
   const quickCashM = Math.max(
     3,
     Math.round(marketValueM * ((100 - QUICK_SALE_DISCOUNT_PCT) / 100)),
@@ -1022,6 +1053,12 @@ export function generateQuickSaleDiscountOffer(params: {
     pitch: `시장가 대비 ${QUICK_SALE_DISCOUNT_PCT}% 할인 급매(€${quickCashM}M) 조건에 즉각 반응해 현금 인수를 확정했습니다.`,
     isQuickSale: true,
     demandTag: '할인 급매 (-30%)',
+    ...(resaleVal.depreciationPct > 0
+      ? {
+          depreciationPct: resaleVal.depreciationPct,
+          depreciationReason: resaleVal.depreciationReason,
+        }
+      : {}),
   };
 }
 

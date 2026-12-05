@@ -13,6 +13,7 @@ import {
 } from '../engine/budgetEngine';
 import {
   computeClubDirectBuyPriceM,
+  computeSaleNetProceeds,
   generateInstantCashSellOffers,
   generateWinterMarketSpecials,
   getAllExplorableWorldClubs,
@@ -133,12 +134,14 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
     );
 
     const st = buildDraftedCareerState('epl', valueSquad);
-    expect(st.season?.budgetState?.openingGrantM).toBe(20);
+    expect(st.season?.budgetState?.openingGrantM).toBe(SEASON1_BASE_OPENING_GRANT_M);
     expect(st.season?.budgetState?.draftBudgetCarryover).toBe(evalBudget.remainingM);
     expect(st.season?.draftBudgetCarryover).toBe(evalBudget.remainingM);
-    expect(st.season?.budgetState?.transferCashM).toBe(20 + evalBudget.remainingM);
+    expect(st.season?.budgetState?.transferCashM).toBe(
+      SEASON1_BASE_OPENING_GRANT_M + evalBudget.remainingM,
+    );
 
-    // First-half (19R) average accumulation simulation: 9W 4D 6L (10 home) + 1 cup win => €35M (within €25M~€45M)
+    // First-half (19R) average accumulation simulation: 9W 4D 6L (10 home) + 1 cup win => €22M (tightened ~30% in v12.12)
     let firstHalfCash = 0;
     for (let r = 1; r <= 19; r += 1) {
       const won = r <= 9;
@@ -161,8 +164,8 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
       round: 14,
       totalRounds: 38,
     });
-    expect(firstHalfCash).toBeGreaterThanOrEqual(25);
-    expect(firstHalfCash).toBeLessThanOrEqual(45);
+    expect(firstHalfCash).toBeGreaterThanOrEqual(18);
+    expect(firstHalfCash).toBeLessThanOrEqual(35);
   });
 
   it('2) Single winter transfer window only (19R for 20-team, 17R for 18-team) + staff coach timing + simplified FFP', () => {
@@ -376,7 +379,7 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
       },
     });
     expect(st.season!.budgetState!.transferCashM).toBe(
-      cashBeforeSell + bestSellOffer.offerCashM,
+      cashBeforeSell + computeSaleNetProceeds(bestSellOffer.offerCashM).netProceedsM,
     );
     expect([...st.starters, ...st.bench].filter(Boolean).length).toBe(17);
     expect(assertGlobalRosterIntegrity(st).ok).toBe(true);

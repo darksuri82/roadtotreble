@@ -233,11 +233,11 @@ describe('v8.8 Unified 1-Pt 2/4/8 Line Synergy, Decoupled +1 Manager Fit & 14 Ma
   it('activates all 6 specialist manager traits with distinct mechanics (no generic forced 1..8)', () => {
     const baseXI = makeCustomXI({ ovr: 84, mainPosExtra: true });
 
-    // 1) total_football: versatile players lift all lines (5+ multi players -> +3.25, v11.5)
+    // 1) total_football: versatile players lift all lines (6+ multi players -> +2.1, v12.12)
     const tf = evaluateManagerTeamEffect({ traitId: 'total_football', starters: baseXI, tactic: 'balanced' });
-    expect(tf.baseAttDelta).toBeCloseTo(3.25, 2);
-    expect(tf.baseMidDelta).toBeCloseTo(3.25, 2);
-    expect(tf.baseDefDelta).toBeCloseTo(3.25, 2);
+    expect(tf.baseAttDelta).toBeCloseTo(2.1, 2);
+    expect(tf.baseMidDelta).toBeCloseTo(2.1, 2);
+    expect(tf.baseDefDelta).toBeCloseTo(2.1, 2);
 
     // 2) halftime_wizard: 2nd half adjustment + trailing comeback boost
     const hw = evaluateManagerTeamEffect({
@@ -288,7 +288,7 @@ describe('v8.8 Unified 1-Pt 2/4/8 Line Synergy, Decoupled +1 Manager Fit & 14 Ma
       tactic: 'balanced',
       isBigKnockout: true,
     });
-    expect(bgh.situationalAttDelta).toBe(2.6);
+    expect(bgh.situationalAttDelta).toBe(2.5);
     expect(bgh.xgBonus).toBe(0.14);
 
     // 5) underdog_killer: scales with OVR gap (0..1 / 2..4 / 5+)
@@ -317,7 +317,7 @@ describe('v8.8 Unified 1-Pt 2/4/8 Line Synergy, Decoupled +1 Manager Fit & 14 Ma
       tactic: 'balanced',
     });
     expect(spm.xgBonus).toBeGreaterThanOrEqual(0.26);
-    expect(spm.oppXgPenalty).toBe(0.06);
+    expect(spm.oppXgPenalty).toBe(0.07);
 
     // Quick-sim / auto-sim averaging for halftime_wizard & super_sub
     const hwQuick = evaluateManagerTeamEffect({

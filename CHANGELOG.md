@@ -5,6 +5,25 @@
 
 ---
 
+## v12.12.0 — 3대 코어 밸런스 통합 패치 (각성 계단식 감속 · 14인 감독 전수 재조정 · 경제 인플레이션/플리핑/유스 공짜 구조 차단)
+
+> 롤백 태그 `stable-before-core-balance-overhaul` 원격 푸시 완료 · 코어 무결성(`rosterIntegrity.ts` 0% 중복 · 16인 마감 · 당해 시장 되팔이 차단 · 성골 백금선 · 왕조 명전 · 타이틀 미니게임 · 멀티리그) 및 구버전 세이브 100% 하위 호환 보존.
+
+- **1. 각성 육성 속도 전반 감속 & 3/2/1박자 계단식 격차 극대화 (`awakeningEngine.ts`, `youthAcademyEngine.ts`, `TrainingGroundTab.tsx`)**:
+  - 각성 점화 확률은 그대로 유지하고 경기당 숙련도 축적 공식을 대칭 3조건(`시너지 4선+` · `OVR 84↓` · `감독 궁합`) 계단식으로 재설계: **3박자 일반 약 22~28경기 / 성골 유스 약 16~21경기** · **2박자 3조합 균형 유지 & 일반 약 48~65경기 / 유스 약 34~45경기**(3박자 대비 2배+ 격차) · **1박자 이하 120~150경기+** 극미량(사실상 불가).
+  - 성골 유스 실전 확정 성장 `youthMatchExp`를 `4.0 → 5.5 EXP`(시즌 최대 `+5 → +4`), 잠재력 코치 가속을 `×1.20 → ×1.15`로 동반 조율.
+- **2. 토탈풋볼·갈락티코 최대 상승폭 하향 & 전체 14인 감독 전수 균형화 (`managerTraits.ts`)**:
+  - `total_football`: `5명 → 6명`, 최대 상승폭 `A·M·D +3.25(+0.65/명) → +2.1(+0.35/명)` (`-35.4%`).
+  - `galactico_manager`: `OVR 87+ × 4명 → OVR 88+ × 5명`, 최대 상승폭 `A·M·D +3.20(+0.80/명) → +2.1(+0.42/명)` (`-34.4%`).
+  - `tiki_taka`·`gegenpress_guru`·`catenaccio` 최대 조건 `11명 → 9명` 완화 및 보너스 미세 보강, `wing_bomber`(`ATT +2.6`)·`set_piece_master`(`ATT/DEF +0.9` 신설) 상향, `big_game_hunter`(`+2.6 → +2.5`) 미세 조율 및 전 감독 UI 설명·마일스톤 100% 동기화.
+- **3. 경제 인플레이션 & 돈 복사 루프 전면 차단 (`budgetEngine.ts`, `transferEngine.ts`, `cashTransferEngine.ts`, `offseasonEngine.ts`, `rosterIntegrity.ts`, `alwaysFaMarketEngine.ts`, `GameContext.tsx`, `dynastyReducerHelpers.ts`, `MarketSharedWidgets.tsx`, `TransferMarketModal.tsx`, `OffseasonWizard.tsx`, `OffseasonPlayerSaleModal.tsx`, `AcademyPanel.tsx`, `SeasonKickoffModal.tsx`)**:
+  - 시즌 1 개막 자금 `€20M → €14M`, 인시즌 승리/컵 수당 `-30%`, 오프시즌 리그·컵·UCL 상금 및 티켓 수익 `-20~28%`, 이월 상한 `€400M → €320M`으로 현실화.
+  - **이적 매각 수수료 15% (실수령 85%)** 도입(`computeSaleNetProceeds`) 및 매각 UI에 `합의 이적료 €X · 수수료(-15%) -€Y → 실수령 €Z` 투명 표시.
+  - **단기 플리핑 감가**(`computeResaleValuationM`): FA·보스만·바겐세일·바이아웃(`-20%`) 및 일반 이적(`-15%`) 합류 1시즌 내 재매각 감가 적용(드래프트 원년·성골 유스·2시즌+ 보유 시 `0%`).
+  - **OVR 85+ 누진 유지비/재계약비 강화**(`16% → 20% → 25% → 30% → 35% → 38%`, 재계약 `48~90%`) 및 **성골 유스 특전 현실화**: `OVR 84 이하` 유지비·재계약 `€0` 무료 유지, `OVR 85+` 월드클래스 도약 시 **성골 50% 우대 할인** 전환(`AcademyPanel` `? 유스 가이드`·`SeasonKickoffModal`·가이드북·튜토리얼 100% 동기화).
+
+---
+
 ## v12.11.5 — 왕조 TOP 3 단상 대강화 (도트 개인 수상 트로피 진열대 & 14종 맞춤 서사 한 줄 헌사)
 
 > 왕조 명예의 전당 TOP 3 포디움 도트 수상 배지 & 커리어 맞춤 헌사 고도화(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).

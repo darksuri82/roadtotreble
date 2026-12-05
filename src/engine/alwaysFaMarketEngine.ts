@@ -960,6 +960,8 @@ export function executeAlwaysFaSigning(
     ...target.player,
     club: state.userClub.name,
     leagueId: nextSeason.leagueId,
+    acquiredSeasonNumber: nextSeason.seasonNumber ?? 1,
+    acquiredVia: 'fa',
   };
 
   if (releaseSlotArea === 'starter' && releaseSlotIdx >= 0 && nextStarters[releaseSlotIdx] === null) {

@@ -28,6 +28,7 @@ import {
 } from '../../engine/budgetEngine';
 import {
   computeClubDirectBuyPriceM,
+  computeSaleNetProceeds,
   detectWeakSquadPositions,
   evaluateRealisticCashSellOffers,
   evaluateSellingClubStance,
@@ -4290,12 +4291,14 @@ function TransferMarketModalInner({
             {/* Left (flex-1 ~60%): VIP Offers + Compact Squad List */}
             <div className="px-3.5 sm:px-4 pt-3 pb-6 space-y-4 lg:flex-1 lg:min-w-0">
               {/* VIP Big-Club Surprise Mega Offer (Winter) */}
-              {pendingMegaOffer && (
+              {pendingMegaOffer && (() => {
+                const megaProceeds = computeSaleNetProceeds(pendingMegaOffer.offerCashM);
+                return (
                 <section
                   onMouseEnter={() =>
                     setBudgetPreview({
-                      deltaM: pendingMegaOffer.offerCashM,
-                      label: `${pendingMegaOffer.player.name} 거액 오퍼`,
+                      deltaM: megaProceeds.netProceedsM,
+                      label: `${pendingMegaOffer.player.name} 거액 오퍼 (실수령)`,
                     })
                   }
                   onMouseLeave={() => setBudgetPreview(null)}
@@ -4336,19 +4339,25 @@ function TransferMarketModalInner({
                       </div>
                     </div>
 
+                    <div className="rounded-lg border border-white/[0.07] bg-[#070d16] px-3 py-1.5 text-[11px] text-slate-300 tabular-nums break-keep">
+                      합의 이적료 <strong className="text-white">€{megaProceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                      <strong className="text-rose-300">-€{megaProceeds.commissionFeeM}M</strong> → 실수령{' '}
+                      <strong className="text-emerald-300">€{megaProceeds.netProceedsM}M</strong>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#0a1019] px-3 py-2">
                       <div className="space-y-0.5 tabular-nums">
                         <div className="text-[10px] font-bold text-slate-500">
-                          수락 시 구단 예산 변화
+                          수락 시 구단 예산 변화 (수수료 15% 차감 실수령)
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-sm font-black">
                           <span className="text-slate-300">€{availableCashM}M</span>
                           <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
                           <span className="font-display text-base text-emerald-300">
-                            €{availableCashM + pendingMegaOffer.offerCashM}M
+                            €{availableCashM + megaProceeds.netProceedsM}M
                           </span>
                           <span className="rounded border border-emerald-400/35 bg-emerald-500/[0.12] px-1.5 py-px text-[10px] font-extrabold text-emerald-200">
-                            +€{pendingMegaOffer.offerCashM}M
+                            +€{megaProceeds.netProceedsM}M
                           </span>
                         </div>
                       </div>
@@ -4373,13 +4382,14 @@ function TransferMarketModalInner({
                           }}
                           className="min-h-8 rounded-lg border border-amber-400/50 bg-amber-500/[0.18] px-3 text-xs font-extrabold text-amber-100 hover:border-amber-300/75 hover:bg-amber-500/[0.26] hover:text-white whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
                         >
-                          매각 수락 (+€{pendingMegaOffer.offerCashM}M)
+                          매각 수락 (실수령 +€{megaProceeds.netProceedsM}M)
                         </button>
                       </div>
                     </div>
                   </div>
                 </section>
-              )}
+                );
+              })()}
 
               {/* Summer Big-Club Bids */}
               {pendingSummerBids.length > 0 && (
@@ -4388,13 +4398,15 @@ function TransferMarketModalInner({
                     빅클럽 공식 영입 제안 ({pendingSummerBids.length}건)
                   </h4>
                   <div className="space-y-2">
-                    {pendingSummerBids.map((bid) => (
+                    {pendingSummerBids.map((bid) => {
+                      const bidProceeds = computeSaleNetProceeds(bid.offerCashM);
+                      return (
                       <div
                         key={bid.id}
                         onMouseEnter={() =>
                           setBudgetPreview({
-                            deltaM: bid.offerCashM,
-                            label: `${bid.player.name} 오퍼`,
+                            deltaM: bidProceeds.netProceedsM,
+                            label: `${bid.player.name} 오퍼 (실수령)`,
                           })
                         }
                         onMouseLeave={() => setBudgetPreview(null)}
@@ -4418,11 +4430,12 @@ function TransferMarketModalInner({
                               <div className="text-[11px] text-slate-400 break-keep">
                                 {bid.pitch}
                               </div>
-                              <div className="text-[11px] font-bold text-slate-300 tabular-nums">
-                                예산 €{availableCashM}M →{' '}
-                                <span className="text-emerald-300">
-                                  €{availableCashM + bid.offerCashM}M (+€{bid.offerCashM}M)
-                                </span>
+                              <div className="text-[10.5px] text-slate-300 tabular-nums break-keep">
+                                합의 €{bidProceeds.grossFeeM}M · 수수료(-15%) -€{bidProceeds.commissionFeeM}M →{' '}
+                                <span className="font-bold text-emerald-300">
+                                  실수령 €{bidProceeds.netProceedsM}M
+                                </span>{' '}
+                                (예산 €{availableCashM}M → €{availableCashM + bidProceeds.netProceedsM}M)
                               </div>
                             </div>
                           </div>
@@ -4447,12 +4460,13 @@ function TransferMarketModalInner({
                               }}
                               className="min-h-8 rounded-md border border-amber-400/45 bg-amber-500/[0.16] px-3 text-xs font-extrabold text-amber-100 hover:bg-amber-500/[0.24] whitespace-nowrap disabled:opacity-45 cursor-pointer tabular-nums"
                             >
-                              수락 (+€{bid.offerCashM}M)
+                              수락 (실수령 +€{bidProceeds.netProceedsM}M)
                             </button>
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
               )}

@@ -40,8 +40,8 @@ export const FFP_TIER2_SCORE_PENALTY_PCT = 12;
 /** UCL Special Transfer Window (legacy/multiplayer) */
 export const FFP_UCL_SPECIAL_MAX_ATTEMPTS = 3;
 
-/** Phase 1 Cash Transfer Economy & Simplified Winter FFP Constants */
-export const SEASON1_BASE_OPENING_GRANT_M = 20;
+/** Phase 1 Cash Transfer Economy & Simplified Winter FFP Constants (v12.12.0 tightened ~30%) */
+export const SEASON1_BASE_OPENING_GRANT_M = 14;
 export const WINTER_MAX_ACQUISITIONS = 4;
 export const WINTER_MAX_LOANS = 2;
 export const FFP_TIER1_WINTER_MAX_ACQUISITIONS = 2;
@@ -366,7 +366,8 @@ export function getWinterFfpPolicy(
 
 /**
  * Computes in-season matchday / win / cup cash revenue (€M) credited to transferCashM.
- * Tuned so 1~19R (or 1~17R in 18-team leagues) naturally accumulates ~€25M~€45M by the winter window.
+ * v12.12.0: Tightened ~30% so 1~19R naturally accumulates ~€18M~€30M by the winter window
+ * (meaningful win rewards without free home-loss cash inflation).
  */
 export function computeInSeasonMatchCashBonusM(params: {
   competition: 'league' | 'cup' | 'ucl';
@@ -379,22 +380,20 @@ export function computeInSeasonMatchCashBonusM(params: {
   const { competition, won, drew, isHome, round, totalRounds } = params;
   const winterRound = totalRounds <= 34 ? 17 : 19;
   if (competition === 'cup') {
-    return won ? 3 : 0;
+    return won ? 2 : 0;
   }
   if (competition === 'ucl') {
     // UCL prize is settled in offseason Step 2; no double-dipping in UCL phase
     return 0;
   }
-  // League match: full revenue rate in first half (1..winterRound) so winter budget reaches €25M~€45M
+  // League 1st half: Win +2, Home Draw +1 (no free cash on losses or away draws)
   if (round <= winterRound) {
-    const resultBonus = won ? 2 : drew ? 1 : 0;
-    const homeGate = isHome ? 1 : 0;
-    return resultBonus + homeGate;
+    if (won) return 2;
+    if (drew && isHome) return 1;
+    return 0;
   }
-  // Second half: lighter pulse to avoid excessive late inflation before offseason settlement
-  const resultBonus = won ? 1 : 0;
-  const homeGate = isHome ? 1 : 0;
-  return resultBonus + homeGate;
+  // League 2nd half: Win +1 only (tighter pulse before offseason settlement)
+  return won ? 1 : 0;
 }
 
 /** Safe fallback for legacy saves without `budgetState`. */

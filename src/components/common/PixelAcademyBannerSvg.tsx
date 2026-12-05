@@ -682,7 +682,7 @@ export function PixelAcademyBannerSvg({
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-amber-200 whitespace-nowrap">
             <Sparkles className="w-3 h-3 shrink-0" />
-            재계약 면제
+            유지·재계약 우대(84↓무료·85+50%)
           </span>
           <span className="text-slate-700">·</span>
           <span className="inline-flex items-center gap-1 font-bold text-slate-100 whitespace-nowrap">

@@ -47,15 +47,97 @@ import { ACTIVE_PLAYERS, getLeagueById } from './dataLoader';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
 import { projectStatsMapForClub } from './standingsEngine';
-import { computePlayerMarketValueM } from './transferEngine';
+import { computePlayerMarketValueM, computeResaleValuationM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
 
-export const OFFSEASON_CASH_CARRY_CAP_M = 400;
-export const OFFSEASON_UPKEEP_RATE = 0.18; // ~€153M upkeep on an €850M squad
+export const OFFSEASON_CASH_CARRY_CAP_M = 320;
+export const OFFSEASON_UPKEEP_RATE = 0.16; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 38% for OVR 91+)
 export const OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE = 0.5; // 50% discount on awakened OVR gain cost
+export const HOMEGROWN_FREE_UPKEEP_MAX_OVR = 84; // Homegrown Youth <= 84: 100% free; >= 85: 50% discount
+export const HOMEGROWN_ELITE_DISCOUNT_RATE = 0.5;
 export const OFFSEASON_SUMMER_MAX_ATTEMPTS = 4;
 export const PRESEASON_ADAPTATION_MATCHES = 1;
 export const POSITION_SCOUT_COST_M = 8;
+
+/**
+ * v12.12.0 Progressive Superstar Wage/Upkeep Rate:
+ * Keeps <= 84 squads sustainable (16%) while imposing steep progressive wage pressure on
+ * OVR 85+ stars and 90+ Galactico hoarding (20% -> 25% -> 30% -> 35% -> 38%).
+ */
+export function getProgressiveUpkeepRate(ovr: number, isLegend = false): number {
+  if (isLegend) return 0.32;
+  if (ovr >= 91) return 0.38;
+  if (ovr === 90) return 0.35;
+  if (ovr === 89) return 0.3;
+  if (ovr >= 87) return 0.25;
+  if (ovr >= 85) return 0.2;
+  return OFFSEASON_UPKEEP_RATE; // 0.16 for <= 84
+}
+
+export interface PlayerUpkeepBreakdown {
+  grossUpkeepM: number;
+  awakeningDiscountM: number;
+  homegrownSavedM: number;
+  finalUpkeepM: number;
+  effectiveRate: number;
+}
+
+/**
+ * Computes a single player's progressive offseason upkeep (€M):
+ * - Homegrown Youth OVR <= 84: 100% exempt (€0)
+ * - Homegrown Youth OVR >= 85: exact 50% Homegrown Elite Discount
+ * - Non-youth directly awakened player: 50% discount on the OVR-gain portion of upkeep
+ */
+export function computePlayerOffseasonUpkeepBreakdown(
+  player: Pick<Player, 'ovr' | 'isLegend' | 'isHomegrownYouth' | 'isYouthAcademy' | 'awakening'>,
+): PlayerUpkeepBreakdown {
+  const currentCost = computePlayerDraftCostM(player);
+  const effectiveRate = getProgressiveUpkeepRate(player.ovr, Boolean(player.isLegend));
+  const fullUpkeep = currentCost * effectiveRate;
+  const isHomegrown = Boolean(player.isHomegrownYouth || player.isYouthAcademy);
+
+  if (isHomegrown) {
+    if (player.ovr <= HOMEGROWN_FREE_UPKEEP_MAX_OVR) {
+      return {
+        grossUpkeepM: 0,
+        awakeningDiscountM: 0,
+        homegrownSavedM: fullUpkeep,
+        finalUpkeepM: 0,
+        effectiveRate,
+      };
+    }
+    const discounted = fullUpkeep * (1 - HOMEGROWN_ELITE_DISCOUNT_RATE);
+    return {
+      grossUpkeepM: discounted,
+      awakeningDiscountM: 0,
+      homegrownSavedM: fullUpkeep - discounted,
+      finalUpkeepM: discounted,
+      effectiveRate,
+    };
+  }
+
+  let awakeningDiscountM = 0;
+  if (
+    !player.isLegend &&
+    player.awakening &&
+    player.awakening.ovrGain > 0 &&
+    !isForeignAwakeningRecord(player.awakening)
+  ) {
+    const baseOvr = player.awakening.originalOvr;
+    const baseCost = computePlayerDraftCostM({ ovr: baseOvr, isLegend: false });
+    const baseUpkeep = baseCost * getProgressiveUpkeepRate(baseOvr, false);
+    const gainUpkeep = Math.max(0, fullUpkeep - baseUpkeep);
+    awakeningDiscountM = gainUpkeep * OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE;
+  }
+
+  return {
+    grossUpkeepM: fullUpkeep,
+    awakeningDiscountM,
+    homegrownSavedM: 0,
+    finalUpkeepM: Math.max(0, fullUpkeep - awakeningDiscountM),
+    effectiveRate,
+  };
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -207,9 +289,9 @@ export function computeSeasonMatchdayRevenue(params: {
   });
 
   const allMatches = [...leagueMatches, ...cupMatches, ...uclMatches];
-  const baseHomeGateM = 10;
+  const baseHomeGateM = 8;
 
-  // 1) Big Match Wins & Cup / UCL Home Gate (0 .. +10M)
+  // 1) Big Match Wins & Cup / UCL Home Gate (0 .. +8M)
   let bigMatchFloat = 0;
   let homeMatchesPlayed = 0;
   let selloutCount = 0;
@@ -249,8 +331,8 @@ export function computeSeasonMatchdayRevenue(params: {
 
     const comp = m.competition ?? 'league';
     if (comp === 'league' && isHome && isBigOpponent) {
-      if (won) bigMatchFloat += 1.5;
-      else if (drew) bigMatchFloat += 0.5;
+      if (won) bigMatchFloat += 1.25;
+      else if (drew) bigMatchFloat += 0.4;
     } else if (comp === 'ucl') {
       const isKnockout = Boolean(
         m.competitionLabel?.includes('플레이오프') ||
@@ -260,8 +342,8 @@ export function computeSeasonMatchdayRevenue(params: {
           m.competitionLabel?.includes('결승'),
       );
       if (isHome) {
-        if (isKnockout) bigMatchFloat += won ? 2.0 : 1.4;
-        else bigMatchFloat += won ? 1.3 : 0.8;
+        if (isKnockout) bigMatchFloat += won ? 1.6 : 1.1;
+        else bigMatchFloat += won ? 1.0 : 0.6;
       }
     }
 
@@ -297,37 +379,37 @@ export function computeSeasonMatchdayRevenue(params: {
 
   // Cup deep-run gate bonus
   if (cup) {
-    if (didUserWinCup(cup, USER_CLUB_ID)) bigMatchFloat += 2.5;
-    else if (cup.userEliminatedAt === 'final') bigMatchFloat += 2.0;
-    else if (cup.userEliminatedAt === 'sf') bigMatchFloat += 1.2;
-    else if (cup.userEliminatedAt === 'qf') bigMatchFloat += 0.6;
+    if (didUserWinCup(cup, USER_CLUB_ID)) bigMatchFloat += 2.0;
+    else if (cup.userEliminatedAt === 'final') bigMatchFloat += 1.5;
+    else if (cup.userEliminatedAt === 'sf') bigMatchFloat += 1.0;
+    else if (cup.userEliminatedAt === 'qf') bigMatchFloat += 0.5;
   }
   if (ucl && ucl.userParticipated) {
     if (didUserWinUcl(ucl, USER_CLUB_ID) || ucl.userEliminatedAt === 'final') {
-      bigMatchFloat += 2.0;
+      bigMatchFloat += 1.5;
     }
   }
 
-  const bigMatchBonusM = clamp(Math.round(bigMatchFloat), 0, 10);
+  const bigMatchBonusM = clamp(Math.round(bigMatchFloat), 0, 8);
 
-  // 2) Fiery Attack Entertainment Bonus (-1 .. +8M)
+  // 2) Fiery Attack Entertainment Bonus (-1 .. +6M)
   const totalMatches = Math.max(1, allMatches.length);
   const goalsPerMatch = Math.round((totalGoalsFor / totalMatches) * 100) / 100;
   let attackBase = 0;
   if (allMatches.length >= 4) {
-    if (goalsPerMatch >= 2.5) attackBase = 4;
-    else if (goalsPerMatch >= 2.1) attackBase = 3;
-    else if (goalsPerMatch >= 1.7) attackBase = 1.5;
+    if (goalsPerMatch >= 2.5) attackBase = 3;
+    else if (goalsPerMatch >= 2.1) attackBase = 2;
+    else if (goalsPerMatch >= 1.7) attackBase = 1;
     else if (goalsPerMatch < 1.1) attackBase = -1;
   }
-  const thrillerBonus = Math.min(4, bigWinOrThrillerCount * 0.6);
+  const thrillerBonus = Math.min(3, bigWinOrThrillerCount * 0.5);
   const attackEntertainmentBonusM = clamp(
     Math.round(attackBase + thrillerBonus),
     -1,
-    8,
+    6,
   );
 
-  // 3) Star Power & Ticket Power Bonus (0 .. +8M)
+  // 3) Star Power & Ticket Power Bonus (0 .. +6M)
   const superstars = validSquad.filter((p) => !p.isLegend && p.ovr >= 88).length;
   const classics = validSquad.filter((p) => p.isLegend).length;
   const awakenedThisSeason = validSquad.filter(
@@ -335,9 +417,9 @@ export function computeSeasonMatchdayRevenue(params: {
   ).length;
 
   let starFloat =
-    Math.min(4.5, superstars * 1.5) +
-    Math.min(4, classics * 2.5) +
-    Math.min(4, awakenedThisSeason * 2.0);
+    Math.min(3.5, superstars * 1.2) +
+    Math.min(3, classics * 2.0) +
+    Math.min(3, awakenedThisSeason * 1.5);
 
   // Top-3 league scorer or assister on user squad
   const statsList = Object.values(allPlayerStats).filter((s) => s.appearances >= 4);
@@ -351,10 +433,10 @@ export function computeSeasonMatchdayRevenue(params: {
     const hasTopLeader =
       top3Scorers.some((s) => s.isUserTeam && s.goals >= 8) ||
       top3Assisters.some((s) => s.isUserTeam && s.assists >= 6);
-    if (hasTopLeader) starFloat += 1.5;
+    if (hasTopLeader) starFloat += 1.2;
   }
 
-  const starPowerBonusM = clamp(Math.round(starFloat), 0, 8);
+  const starPowerBonusM = clamp(Math.round(starFloat), 0, 6);
   const starPowerCount = superstars + classics + awakenedThisSeason;
 
   // 4) Severe-only Squad Identity / Core Dismantling Penalty (0 .. -5M)
@@ -410,9 +492,9 @@ export function computeSeasonMatchdayRevenue(params: {
     safeCommercialTicketDelta +
     squadIdentityPenaltyM;
 
-  // Standard range €10M..€40M; extreme boycott/exodus floor €8M, VIP skybox cap €42M
-  const minFloor = safeCommercialTicketDelta < 0 || squadIdentityPenaltyM < 0 ? 8 : 10;
-  const maxCap = safeCommercialTicketDelta >= 4 ? 42 : 40;
+  // Standard range €8M..€30M; extreme boycott/exodus floor €6M, VIP skybox cap €32M
+  const minFloor = safeCommercialTicketDelta < 0 || squadIdentityPenaltyM < 0 ? 6 : 8;
+  const maxCap = safeCommercialTicketDelta >= 4 ? 32 : 30;
   const totalMatchdayRevenueM = clamp(Math.round(rawTotal), minFloor, maxCap);
 
   // Derive average attendance percentage adjusted by star power & identity penalty
@@ -460,11 +542,12 @@ export function computeSeasonMatchdayRevenue(params: {
 }
 
 /**
- * Computes Offseason Step 2 full club finance settlement (v11.4.0 Club Economy):
- * 1) Upgraded Competition Prizes: League TV/rank distribution + Domestic Cup + UCL (League Phase performance + Knockout).
- * 2) Matchday & Ticket Revenue (`matchdayRevenueM`, €10~40M standard).
- * 3) Deferred Commercial / Sponsor / Investment P&L (`commercialRevenueM`, signed; losses genuinely bite while clamping final cash >= €0M).
- * 4) Squad Upkeep (`18%`, with 50% awakening gain discount).
+ * Computes Offseason Step 2 full club finance settlement (v12.12.0 Tightened Progressive Economy):
+ * 1) Competition Prizes (~22~28% tightened vs v11.4 so mid-table cannot casually superstar-shop).
+ * 2) Matchday & Ticket Revenue (`matchdayRevenueM`, €8~30M standard).
+ * 3) Deferred Commercial / Sponsor / Investment P&L (`commercialRevenueM`, signed).
+ * 4) Progressive Squad Upkeep (16% <=84 · 20% 85-86 · 25% 87-88 · 30% 89 · 35% 90 · 38% 91+ · 32% Classic;
+ *    Homegrown Youth <=84 100% exempt, >=85 50% discount; direct awakening 50% gain discount).
  */
 export function computeOffseasonFinanceSummary(params: {
   leagueRank: number;
@@ -491,27 +574,27 @@ export function computeOffseasonFinanceSummary(params: {
     commercialDecisionLogs,
   } = params;
 
-  // 1) League TV distribution + rank prize
-  let leaguePrizeM = 122;
-  if (leagueRank === 1) leaguePrizeM = 218;
-  else if (leagueRank === 2) leaguePrizeM = 200;
-  else if (leagueRank === 3) leaguePrizeM = 188;
-  else if (leagueRank === 4) leaguePrizeM = 178;
-  else if (leagueRank <= 6) leaguePrizeM = 165;
-  else if (leagueRank <= 10) leaguePrizeM = 154;
-  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 138;
+  // 1) League TV distribution + rank prize (~21~28% tighter)
+  let leaguePrizeM = 88;
+  if (leagueRank === 1) leaguePrizeM = 172;
+  else if (leagueRank === 2) leaguePrizeM = 156;
+  else if (leagueRank === 3) leaguePrizeM = 144;
+  else if (leagueRank === 4) leaguePrizeM = 134;
+  else if (leagueRank <= 6) leaguePrizeM = 122;
+  else if (leagueRank <= 10) leaguePrizeM = 112;
+  else if (leagueRank <= Math.max(14, leagueSize - 3)) leaguePrizeM = 100;
 
-  // 2) Domestic Cup prize (R16 participation bonus added)
+  // 2) Domestic Cup prize (~23~33% tighter)
   let cupPrizeM = 0;
   if (cup) {
-    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 48;
-    else if (cup.userEliminatedAt === 'final') cupPrizeM = 26;
-    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 15;
-    else if (cup.userEliminatedAt === 'qf') cupPrizeM = 9;
-    else if (cup.userEliminatedAt === 'r16' || cup.completed) cupPrizeM = 4;
+    if (didUserWinCup(cup, USER_CLUB_ID)) cupPrizeM = 36;
+    else if (cup.userEliminatedAt === 'final') cupPrizeM = 20;
+    else if (cup.userEliminatedAt === 'sf') cupPrizeM = 11;
+    else if (cup.userEliminatedAt === 'qf') cupPrizeM = 6;
+    else if (cup.userEliminatedAt === 'r16' || cup.completed) cupPrizeM = 3;
   }
 
-  // 3) UCL prize = League Phase Performance (wins/draws/Top-8/PO) + Knockout Round
+  // 3) UCL prize = League Phase Performance + Knockout Round (~22~25% tighter)
   let uclLeaguePhaseBonusM = 0;
   let uclKnockoutPrizeM = 0;
   if (ucl && ucl.userParticipated) {
@@ -528,19 +611,22 @@ export function computeOffseasonFinanceSummary(params: {
         : null);
     const lpRankBonus =
       lpRank !== null && lpRank <= 8
-        ? 5
+        ? 4
         : lpRank !== null && lpRank <= 24
-          ? 2
+          ? 1
           : 0;
-    uclLeaguePhaseBonusM = Math.min(21, lpWins * 2 + lpDraws * 1 + lpRankBonus);
+    uclLeaguePhaseBonusM = Math.min(
+      16,
+      Math.round(lpWins * 1.5 + lpDraws * 0.5 + lpRankBonus),
+    );
 
-    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclKnockoutPrizeM = 105;
-    else if (ucl.userEliminatedAt === 'final') uclKnockoutPrizeM = 72;
-    else if (ucl.userEliminatedAt === 'sf') uclKnockoutPrizeM = 50;
-    else if (ucl.userEliminatedAt === 'qf') uclKnockoutPrizeM = 34;
-    else if (ucl.userEliminatedAt === 'r16') uclKnockoutPrizeM = 20;
-    else if (ucl.userEliminatedAt === 'playoff') uclKnockoutPrizeM = 14;
-    else uclKnockoutPrizeM = 12;
+    if (didUserWinUcl(ucl, USER_CLUB_ID)) uclKnockoutPrizeM = 82;
+    else if (ucl.userEliminatedAt === 'final') uclKnockoutPrizeM = 56;
+    else if (ucl.userEliminatedAt === 'sf') uclKnockoutPrizeM = 38;
+    else if (ucl.userEliminatedAt === 'qf') uclKnockoutPrizeM = 26;
+    else if (ucl.userEliminatedAt === 'r16') uclKnockoutPrizeM = 15;
+    else if (ucl.userEliminatedAt === 'playoff') uclKnockoutPrizeM = 10;
+    else uclKnockoutPrizeM = 9;
   }
   const uclPrizeM = uclLeaguePhaseBonusM + uclKnockoutPrizeM;
 
@@ -548,33 +634,17 @@ export function computeOffseasonFinanceSummary(params: {
   const safeMatchdayM = Math.max(0, Math.round(matchdayRevenueM));
   const safeCommercialM = Math.round(commercialRevenueM);
 
-  // 4) Squad Upkeep (18% on finished-season squad, 50% awakening discount, Homegrown Youth 100% exempt)
+  // 4) Progressive Squad Upkeep (OVR <= 84: 16%, 85-86: 20%, 87-88: 25%, 89: 30%, 90: 35%, 91+: 38%, Classic: 32%)
+  //    Homegrown Youth: <= 84 100% exempt (€0), >= 85 exact 50% discount!
   let rawUpkeepFloat = 0;
   let discountFloat = 0;
   let homegrownSavedFloat = 0;
   for (const p of squad) {
     if (!p) continue;
-    const currentCost = computePlayerDraftCostM(p);
-    if (p.isHomegrownYouth || p.isYouthAcademy) {
-      homegrownSavedFloat += currentCost * OFFSEASON_UPKEEP_RATE;
-      continue;
-    }
-    rawUpkeepFloat += currentCost * OFFSEASON_UPKEEP_RATE;
-
-    if (
-      !p.isLegend &&
-      p.awakening &&
-      p.awakening.ovrGain > 0 &&
-      !isForeignAwakeningRecord(p.awakening)
-    ) {
-      const baseCost = computePlayerDraftCostM({
-        ovr: p.awakening.originalOvr,
-        isLegend: false,
-      });
-      const gainCost = Math.max(0, currentCost - baseCost);
-      discountFloat +=
-        gainCost * OFFSEASON_UPKEEP_RATE * OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE;
-    }
+    const u = computePlayerOffseasonUpkeepBreakdown(p);
+    rawUpkeepFloat += u.grossUpkeepM;
+    discountFloat += u.awakeningDiscountM;
+    homegrownSavedFloat += u.homegrownSavedM;
   }
 
   const rawSquadUpkeepM = Math.round(rawUpkeepFloat);
@@ -655,7 +725,7 @@ export function buildClassicContractsList(
   const items: OffseasonClassicContractItem[] = [];
   for (const p of squad) {
     if (!p || !p.isLegend) continue;
-    const renewalCostM = p.ovr >= 95 ? 85 : p.ovr >= 92 ? 75 : 65;
+    const renewalCostM = p.ovr >= 95 ? 105 : p.ovr >= 92 ? 92 : 78;
     items.push({
       player: p,
       renewalCostM,
@@ -756,7 +826,7 @@ export function generateBigClubCashBids(params: {
     if (seededPlayer && seededBuyer) {
       usedBuyerIds.add(seededBuyer.club.id);
       usedPlayerIds.add(seededPlayer.id);
-      const mv = computePlayerMarketValueM(seededPlayer);
+      const mv = computeResaleValuationM(seededPlayer, 2).effectiveMarketValueM;
       const offerCashM = Math.max(
         25,
         Math.round(mv * (1 + Math.max(15, seeded.premiumPct) / 100)),
@@ -787,7 +857,7 @@ export function generateBigClubCashBids(params: {
     usedBuyerIds.add(picked.club.id);
     usedPlayerIds.add(target.id);
 
-    const mv = computePlayerMarketValueM(target);
+    const mv = computeResaleValuationM(target, 2).effectiveMarketValueM;
     const mult = 1.15 + rng() * 0.2; // 1.15x .. 1.35x cash offer
     const offerCashM = Math.max(25, Math.round(mv * mult));
     const st = params.combinedStats[target.id];
@@ -828,9 +898,11 @@ const LEAGUE_KOREAN_SHORT: Record<LeagueId, string> = {
 export function estimateOffseasonListingValuation(
   player: Player,
   stats?: PlayerSeasonStats | null,
+  currentSeasonNumber = 2,
 ): OffseasonListingValuation {
   const age = getPlayerAge(player);
-  const marketValueM = computePlayerMarketValueM(player);
+  const resaleVal = computeResaleValuationM(player, currentSeasonNumber);
+  const marketValueM = resaleVal.effectiveMarketValueM;
 
   // Demand & pricing adjustment by OVR, age, awakening, and recent form
   let demandScore = (player.ovr - 74) * 3.4;
@@ -869,6 +941,12 @@ export function estimateOffseasonListingValuation(
     demandTier,
     demandLabel,
     offerChancePct,
+    ...(resaleVal.depreciationPct > 0
+      ? {
+          depreciationPct: resaleVal.depreciationPct,
+          depreciationReason: resaleVal.depreciationReason,
+        }
+      : {}),
   };
 }
 
@@ -883,15 +961,23 @@ export function generateOffseasonListingCashOffers(params: {
   userLeagueId: LeagueId;
   userLeagueClubs: Club[];
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
+  currentSeasonNumber?: number;
   rng?: () => number;
 }): OffseasonListingOffer[] {
-  const { player, combinedStats, userLeagueId, userLeagueClubs, otherLeagues } = params;
+  const {
+    player,
+    combinedStats,
+    userLeagueId,
+    userLeagueClubs,
+    otherLeagues,
+    currentSeasonNumber = 2,
+  } = params;
   const rng = params.rng ?? Math.random;
 
   if (player.isRetiringThisSeason) return [];
 
   const stats = combinedStats[player.id];
-  const val = estimateOffseasonListingValuation(player, stats);
+  const val = estimateOffseasonListingValuation(player, stats, currentSeasonNumber);
 
   // Genuine possibility of zero incoming offers!
   if (rng() * 100 > val.offerChancePct) {
@@ -986,6 +1072,12 @@ export function generateOffseasonListingCashOffers(params: {
       offerCashM,
       marketValueM: val.marketValueM,
       pitch,
+      ...(val.depreciationPct
+        ? {
+            depreciationPct: val.depreciationPct,
+            depreciationReason: val.depreciationReason,
+          }
+        : {}),
     };
   });
 
@@ -1567,8 +1659,11 @@ function computeMaxStreak(flags: boolean[]): number {
 // =============================================================================
 
 /**
- * Computes active player contract renewal fee (50~65% of market value, steeper for OVR 88+ superstars).
- * - Loyalty Discount (-30%): applied to players directly awakened/developed by the user.
+ * Computes active player contract renewal fee with a steep progressive superstar curve (v12.12.0):
+ * - OVR <= 82: 48% MV | 83..84: 52% | 85..86: 60% | 87..88: 72% | 89: 82% | 90+: 90%
+ * - Homegrown Youth OVR <= 84: 100% exempt (€0)
+ * - Homegrown Youth OVR >= 85: exact 50% Homegrown Elite Discount (vs equivalent regular star)
+ * - Loyalty Discount (-30%): applied to non-youth players directly awakened by the user.
  * - Unhappy Backup Surcharge (+20%): applied to OVR 81+ players dissatisfied with low playing time.
  */
 export function computeActiveRenewalCostM(params: {
@@ -1579,21 +1674,40 @@ export function computeActiveRenewalCostM(params: {
   const { player, loyaltyDiscountPct = 0, surchargePct = 0 } = params;
   const mv = computePlayerMarketValueM(player);
   if (player.isLegend) {
-    const cost = player.ovr >= 95 ? 85 : player.ovr >= 92 ? 75 : 65;
+    const cost = player.ovr >= 95 ? 105 : player.ovr >= 92 ? 92 : 78;
     return { baseMarketValueM: mv, renewalCostM: cost };
   }
 
-  let ratio = 0.52;
-  if (player.ovr >= 90) ratio = 0.72;
-  else if (player.ovr >= 88) ratio = 0.66;
-  else if (player.ovr >= 85) ratio = 0.58;
-  else if (player.ovr >= 83) ratio = 0.54;
+  const isHomegrown = Boolean(player.isHomegrownYouth || player.isYouthAcademy);
+  if (isHomegrown && player.ovr <= HOMEGROWN_FREE_UPKEEP_MAX_OVR) {
+    return { baseMarketValueM: mv, renewalCostM: 0 };
+  }
+
+  let ratio = 0.48;
+  if (player.ovr >= 90) ratio = 0.9;
+  else if (player.ovr === 89) ratio = 0.82;
+  else if (player.ovr >= 87) ratio = 0.72;
+  else if (player.ovr >= 85) ratio = 0.6;
+  else if (player.ovr >= 83) ratio = 0.52;
+
+  const baseRawCost = Math.max(12, Math.round(mv * ratio));
+  if (isHomegrown) {
+    // Worldclass Homegrown Youth (OVR 85+): exact 50% discount of equivalent regular superstar renewal cost
+    const effectiveSurcharge = 1 + surchargePct / 100;
+    const discounted = Math.round(
+      baseRawCost * (1 - HOMEGROWN_ELITE_DISCOUNT_RATE) * effectiveSurcharge,
+    );
+    return {
+      baseMarketValueM: mv,
+      renewalCostM: Math.max(8, discounted),
+    };
+  }
 
   const mult = (1 - loyaltyDiscountPct / 100) * (1 + surchargePct / 100);
-  const rawCost = Math.round(mv * ratio * mult);
+  const rawCost = Math.round(baseRawCost * mult);
   return {
     baseMarketValueM: mv,
-    renewalCostM: Math.max(14, rawCost),
+    renewalCostM: Math.max(12, rawCost),
   };
 }
 
@@ -1601,12 +1715,13 @@ export function computeActiveRenewalCostM(params: {
  * Builds the Offseason Step 2 Expiring Contracts list (3~5 active players + all Era Classics):
  * 1) Era Classics (60s~10s): all owned classics (1-season special contract).
  * 2) Mid-season immediate-impact signings (up to 2): signed in prior season, OVR >= 83 & age >= 22.
- * 3) Core Aces (1~2): highest OVR (86+) or individual award winner or awakened star (Loyalty -30% if awakened by user).
+ * 3) Core Aces (1~2): highest OVR (86+) or individual award winner or awakened star
+ *    (Homegrown Youth OVR 85+ receives 50% Homegrown Discount; awakened regular receives -30% loyalty).
  * 4) Unhappy Backup (OVR 81+, low appearances -> +20%) or Veteran Starter (31~33yo, OVR 82+).
  *
  * Strict Exemptions (NEVER asked to renew):
- * - Youth Academy graduates (protected all 3 seasons)
- * - Age <= 21 or OVR <= 80 active prospects
+ * - Homegrown Youth at OVR <= 84 (100% exempt; at OVR 85+ they enter renewal with 50% Homegrown Discount)
+ * - Non-homegrown Age <= 21 or OVR <= 80 active prospects
  * - Sole Goalkeeper on the squad (softlock prevention)
  * - Retiring veterans
  */
@@ -1636,11 +1751,16 @@ export function buildExpiringContractsList(params: {
   const items: OffseasonExpiringContractItem[] = [];
   const usedIds = new Set<string>();
 
+  const isHomegrownPlayer = (p: Player): boolean =>
+    Boolean(p.isHomegrownYouth || p.isYouthAcademy || youthSet.has(p.id));
+
   const isExempt = (p: Player): boolean => {
     if (p.position === 'GK' && gkCount <= 1) return true;
     if (p.isLegend) return false;
-    if (p.isHomegrownYouth || p.isYouthAcademy || youthSet.has(p.id)) return true;
     if (p.isRetiringThisSeason || isPlayerRetiringLocked(p)) return true;
+    if (isHomegrownPlayer(p)) {
+      return p.ovr <= HOMEGROWN_FREE_UPKEEP_MAX_OVR;
+    }
     const age = getPlayerAge(p);
     if (age <= 21 || p.ovr <= 80) return true;
     return false;
@@ -1655,16 +1775,19 @@ export function buildExpiringContractsList(params: {
   ) => {
     if (usedIds.has(p.id)) return;
     usedIds.add(p.id);
+    const isHgElite = isHomegrownPlayer(p) && p.ovr > HOMEGROWN_FREE_UPKEEP_MAX_OVR;
+    const effectiveLoyalty = isHgElite ? 50 : loyaltyDiscountPct;
+    const effectiveBadge = isHgElite ? '성골 월클 · 성골 우대 -50%' : reasonBadge;
     const { baseMarketValueM, renewalCostM } = computeActiveRenewalCostM({
-      player: p,
-      loyaltyDiscountPct,
+      player: isHgElite && !p.isHomegrownYouth ? { ...p, isHomegrownYouth: true } : p,
+      loyaltyDiscountPct: effectiveLoyalty,
       surchargePct,
     });
     items.push({
       player: p,
       reasonType,
-      reasonBadge,
-      loyaltyDiscountPct,
+      reasonBadge: effectiveBadge,
+      loyaltyDiscountPct: effectiveLoyalty,
       surchargePct,
       baseMarketValueM,
       renewalCostM,
@@ -1701,10 +1824,16 @@ export function buildExpiringContractsList(params: {
     activeAdded += 1;
   }
 
-  // ③ Core Aces (1~2): OVR 86+ or award winner or awakened star (Loyalty -30% if awakened by user)
+  // ③ Core Aces (1~2): OVR 85+ Homegrown / OVR 86+ / award winner / awakened star
   const aceCandidates = eligibleActive
     .filter((p) => !usedIds.has(p.id))
-    .filter((p) => p.ovr >= 86 || awardSet.has(p.id) || Boolean(p.awakening))
+    .filter(
+      (p) =>
+        p.ovr >= 86 ||
+        (isHomegrownPlayer(p) && p.ovr > HOMEGROWN_FREE_UPKEEP_MAX_OVR) ||
+        awardSet.has(p.id) ||
+        Boolean(p.awakening),
+    )
     .sort((a, b) => {
       const aScore =
         a.ovr * 2 +

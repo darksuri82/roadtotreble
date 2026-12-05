@@ -18,6 +18,7 @@ import {
   countSquadPlayers,
   validateSquad16Integrity,
 } from '../../engine/offseasonEngine';
+import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import { getStaffCoachById } from '../../engine/staffCoachEngine';
 import { filterOffseasonAcademyEvents } from '../../engine/youthAcademyEngine';
 import { useGame } from '../../store/GameContext';
@@ -609,7 +610,7 @@ export function OffseasonWizard() {
                   items={[
                     '대회 상금(리그·컵·UCL 리그 페이즈+토너먼트) + 홈 구장 티켓·관중 흥행 수익 + 시즌 중 경영·스폰서 이연 손익이 한 번에 정산됩니다.',
                     '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
-                    '매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 성골 유스·21세 이하/OVR 80 이하·유일 GK는 면제 보호됩니다.',
+                    '매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 성골 유스(OVR 84↓ 무료 · 85+ 성골 50% 우대)·21세 이하/OVR 80 이하·유일 GK는 보호됩니다.',
                     '직접 키워 각성시킨 선수는 유지비 50% 감면 + 재계약 충성도 -30% 할인을 받습니다.',
                   ]}
                 />
@@ -768,7 +769,7 @@ export function OffseasonWizard() {
 
                 <div className="border-t border-line my-1.5" />
                 <div className="flex justify-between gap-2 text-slate-300">
-                  <span>16인 스쿼드 유지비 (직전 시즌 기준 18%)</span>
+                  <span>16인 스쿼드 유지비 (OVR 누진제 16~38%)</span>
                   <strong className="text-rose-300">
                     -€{off.finance.rawSquadUpkeepM}M
                   </strong>
@@ -783,7 +784,7 @@ export function OffseasonWizard() {
                 )}
                 {(off.finance.homegrownUpkeepSavedM ?? 0) > 0 && (
                   <div className="flex justify-between gap-2 text-emerald-200">
-                    <span>성골 유스 아카데미 유지비 100% 면제</span>
+                    <span>성골 유스 유지비 우대 (OVR 84↓ 무료 · 85+ 50% 할인)</span>
                     <strong className="shrink-0 text-emerald-300">
                       +€{off.finance.homegrownUpkeepSavedM}M 절감
                     </strong>
@@ -824,7 +825,7 @@ export function OffseasonWizard() {
                   </div>
                 )}
                 <div className="flex justify-between text-xs text-slate-400">
-                  <span>정산 직후 시작 자금 (이월 상한 €400M)</span>
+                  <span>정산 직후 시작 자금 (이월 상한 €320M)</span>
                   <strong className="text-slate-200">
                     €{off.finance.totalCashAfterM}M
                   </strong>
@@ -873,7 +874,7 @@ export function OffseasonWizard() {
                 <div className="space-y-2">
                   <p className="text-[11px] text-slate-400 break-keep">
                     재계약을 포기해 FA로 보낸 선수는 유럽 5대 리그 경쟁 구단에 실제 입단해 다음 시즌 적으로 돌아옵니다.
-                    (성골 유스 · 21세 이하/OVR 80 이하 · 유일 GK는 면제 보호)
+                    (성골 유스 OVR 84↓ 무료 · 85+ 성골 50% 우대 · 21세 이하/OVR 80 이하 · 유일 GK 보호)
                   </p>
                   {expiringList.map((item) => {
                     const age = getPlayerAge(item.player);
@@ -1003,12 +1004,19 @@ export function OffseasonWizard() {
                   <div className="text-[11px] font-bold text-sky-300">
                     빅클럽 에이스 현금 매각 오퍼 (수락 시 해당 구단으로 이적)
                   </div>
-                  {visibleBigClubBids.map((bid) => (
+                  {visibleBigClubBids.map((bid) => {
+                    const proceeds = computeSaleNetProceeds(bid.offerCashM);
+                    return (
                     <div
                       key={bid.id}
                       className="rounded-md bg-sky-500/8 p-2.5 space-y-2 text-xs"
                     >
                       <p className="text-slate-200 break-keep">{bid.pitch}</p>
+                      <div className="rounded border border-white/[0.06] bg-canvas/70 px-2 py-1 text-[10.5px] text-slate-300 tabular-nums break-keep">
+                        합의 이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                        <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
+                        <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                      </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] text-slate-400 tabular-nums break-keep">
                           {bid.player.name} (OVR {bid.player.ovr}) · 시장가 €
@@ -1023,7 +1031,7 @@ export function OffseasonWizard() {
                               }
                               className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 min-h-8 px-2.5 py-1 text-[11px] tabular-nums whitespace-nowrap"
                             >
-                              매각 수락 (+€{bid.offerCashM}M)
+                              매각 수락 (실수령 +€{proceeds.netProceedsM}M)
                             </button>
                             <button
                               type="button"
@@ -1042,13 +1050,14 @@ export function OffseasonWizard() {
                             }`}
                           >
                             {bid.status === 'accepted'
-                              ? `✓ €${bid.offerCashM}M 매각 완료`
+                              ? `✓ 실수령 €${proceeds.netProceedsM}M 매각 완료`
                               : '오퍼 거절'}
                           </span>
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="empty-state py-4">
@@ -1185,7 +1194,7 @@ export function OffseasonWizard() {
                     items={[
                       '아카데미 잔류 유망주는 오프시즌마다 자체 성장(+1~+2 OVR, 희박하게 +4~+6 역대급 폭발)하며 빈 슬롯은 신규 17~19세 유망주로 자동 보충되어 항상 3명이 유지됩니다.',
                       '지금 바로 무료(€0)로 1명을 승격하거나, 건너뛰고 새 시즌 중 스쿼드/아카데미 탭에서 언제든 콜업할 수 있습니다.',
-                      '성골 유스는 적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제 3대 특전을 받습니다. 16명 만석 상태에서는 방출 대상 1명 선택 시 FA 시장으로 즉시 이동합니다.',
+                      '성골 유스는 적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대) 3대 특전을 받습니다. 16명 만석 상태에서는 방출 대상 1명 선택 시 FA 시장으로 즉시 이동합니다.',
                     ]}
                   />
                 </div>
@@ -1681,6 +1690,7 @@ export function OffseasonWizard() {
         starters={state.starters}
         bench={state.bench}
         cashM={cashM}
+        currentSeasonNumber={off.targetSeasonNumber}
         combinedStats={season.allPlayerStats}
         userLeagueId={season.leagueId}
         userLeagueClubs={season.clubs}

@@ -215,7 +215,8 @@ describe('Offseason overlapping contract renewal & big-club sale offer synchroni
     expect(off.classicContracts.map((c) => c.player.id)).toEqual([]);
     const acceptedBid = off.bigClubBids.find((b) => b.id === 'bid-yildiz');
     expect(acceptedBid?.status).toBe('accepted');
-    expect(next.season!.budgetState!.transferCashM).toBe(200 + 194);
+    // €194M gross - 15% commission (€29M) = €165M net proceeds
+    expect(next.season!.budgetState!.transferCashM).toBe(200 + 165);
     expect(next.starters.some((p) => p?.id === overlapPlayer.id)).toBe(false);
   });
 

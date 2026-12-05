@@ -14,6 +14,7 @@ import {
 import { memo, useEffect, useRef, useState } from 'react';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
+import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import type {
   MarketPreviewSlotRef,
   MarketSquadPreviewResult,
@@ -627,12 +628,14 @@ export function MarketSellNegotiationDesk({
                 </div>
 
                 {/* OVR 77+ Safety Valve: 1-Time -30% Quick-Sale Escape Hatch */}
-                {quickSaleOffer && !quickSaleUsed ? (
+                {quickSaleOffer && !quickSaleUsed ? (() => {
+                  const quickProceeds = computeSaleNetProceeds(quickSaleOffer.offerCashM);
+                  return (
                   <div
                     onMouseEnter={() =>
                       onPreviewBudget({
-                        deltaM: quickSaleOffer.offerCashM,
-                        label: `${player.name} 할인 급매`,
+                        deltaM: quickProceeds.netProceedsM,
+                        label: `${player.name} 할인 급매 (실수령)`,
                       })
                     }
                     onMouseLeave={() => onPreviewBudget(null)}
@@ -659,6 +662,11 @@ export function MarketSellNegotiationDesk({
                             <span className="text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
                               {quickSaleOffer.leagueLabel}
                             </span>
+                            {quickSaleOffer.depreciationReason && (
+                              <span className="rounded border border-rose-400/35 bg-rose-500/[0.12] px-1.5 py-px text-[9px] font-bold text-rose-200 whitespace-nowrap">
+                                {quickSaleOffer.depreciationReason}
+                              </span>
+                            )}
                           </div>
                           <p className="mt-1 text-[11px] text-slate-300 leading-snug break-keep">
                             {quickSaleOffer.pitch}
@@ -667,12 +675,17 @@ export function MarketSellNegotiationDesk({
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
                         <div className="font-display text-lg font-black text-amber-300 leading-none">
-                          +€{quickSaleOffer.offerCashM}M
+                          +€{quickProceeds.netProceedsM}M
                         </div>
                         <div className="mt-1 text-[9.5px] font-extrabold text-amber-200/85 whitespace-nowrap">
-                          시장가 -30%
+                          합의 €{quickProceeds.grossFeeM}M · 실수령
                         </div>
                       </div>
+                    </div>
+                    <div className="rounded border border-white/[0.06] bg-[#0a1019] px-2.5 py-1.5 text-[10.5px] text-slate-300 tabular-nums break-keep">
+                      합의 이적료 <strong className="text-white">€{quickProceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                      <strong className="text-rose-300">-€{quickProceeds.commissionFeeM}M</strong> → 실수령{' '}
+                      <strong className="text-amber-300">€{quickProceeds.netProceedsM}M</strong>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2">
                       <div className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
@@ -680,7 +693,7 @@ export function MarketSellNegotiationDesk({
                         <span className="text-slate-300">€{availableCashM}M</span>{' '}
                         <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
                         <strong className="text-amber-300">
-                          €{availableCashM + quickSaleOffer.offerCashM}M
+                          €{availableCashM + quickProceeds.netProceedsM}M
                         </strong>
                       </div>
                       <button
@@ -697,11 +710,12 @@ export function MarketSellNegotiationDesk({
                         }}
                         className="inline-flex min-h-8 items-center justify-center rounded-md border border-amber-400/55 bg-amber-500/[0.18] px-3 py-1 text-[11.5px] font-extrabold text-amber-100 hover:border-amber-300/80 hover:bg-amber-500/[0.28] hover:text-white whitespace-nowrap cursor-pointer tabular-nums"
                       >
-                        할인 급매 처분 (-30% · +€{quickSaleOffer.offerCashM}M)
+                        할인 급매 처분 (실수령 +€{quickProceeds.netProceedsM}M)
                       </button>
                     </div>
                   </div>
-                ) : player.ovr < 77 ? (
+                  );
+                })() : player.ovr < 77 ? (
                   <div className="rounded-lg border border-white/[0.06] bg-[#0b111b] px-3 py-2 text-[11px] text-slate-400 break-keep leading-relaxed">
                     <strong className="text-slate-300">OVR 76 이하</strong> 선수는 할인 급매(-30%) 대상이 아닙니다. 잔류시키거나 아래 <strong className="text-rose-200">자유계약(FA) 즉시 방출(€0)</strong>로 스쿼드 자리를 확보할 수 있습니다.
                   </div>
@@ -710,7 +724,8 @@ export function MarketSellNegotiationDesk({
             ) : (
               <div className="space-y-2.5">
                 {offers.slice(0, revealedCount).map((offer) => {
-                  const afterCashM = availableCashM + offer.offerCashM;
+                  const proceeds = computeSaleNetProceeds(offer.offerCashM);
+                  const afterCashM = availableCashM + proceeds.netProceedsM;
                   const isPremium = offer.deltaPct >= 0;
 
                   return (
@@ -718,8 +733,8 @@ export function MarketSellNegotiationDesk({
                       key={offer.id}
                       onMouseEnter={() =>
                         onPreviewBudget({
-                          deltaM: offer.offerCashM,
-                          label: `${player.name} 매각`,
+                          deltaM: proceeds.netProceedsM,
+                          label: `${player.name} 매각 (실수령)`,
                         })
                       }
                       onMouseLeave={() => onPreviewBudget(null)}
@@ -757,6 +772,11 @@ export function MarketSellNegotiationDesk({
                                   {offer.demandTag}
                                 </span>
                               )}
+                              {offer.depreciationReason && (
+                                <span className="rounded border border-rose-400/35 bg-rose-500/[0.12] px-1.5 py-px text-[9px] font-bold text-rose-200 whitespace-nowrap">
+                                  {offer.depreciationReason}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-0.5 text-[11px] text-slate-400 leading-snug break-keep">
                               &ldquo;{offer.pitch}&rdquo;
@@ -766,7 +786,7 @@ export function MarketSellNegotiationDesk({
 
                         <div className="text-right shrink-0 tabular-nums">
                           <div className="font-display text-lg font-black text-emerald-300 leading-none">
-                            +€{offer.offerCashM}M
+                            +€{proceeds.netProceedsM}M
                           </div>
                           <div
                             className={`mt-1 inline-block rounded border px-1.5 py-px text-[9.5px] font-extrabold whitespace-nowrap ${
@@ -782,6 +802,12 @@ export function MarketSellNegotiationDesk({
                         </div>
                       </div>
 
+                      <div className="rounded border border-white/[0.06] bg-[#070d16] px-2.5 py-1.5 text-[10.5px] text-slate-300 tabular-nums break-keep">
+                        합의 이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                        <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
+                        <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
+                      </div>
+
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
                         <div className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
                           예산 변화{' '}
@@ -793,8 +819,8 @@ export function MarketSellNegotiationDesk({
                           type="button"
                           onFocus={() =>
                             onPreviewBudget({
-                              deltaM: offer.offerCashM,
-                              label: `${player.name} 매각`,
+                              deltaM: proceeds.netProceedsM,
+                              label: `${player.name} 매각 (실수령)`,
                             })
                           }
                           onBlur={() => onPreviewBudget(null)}
@@ -809,7 +835,7 @@ export function MarketSellNegotiationDesk({
                           }}
                           className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-500/[0.14] px-3 py-1 text-[11.5px] font-extrabold text-emerald-200 hover:border-emerald-300/75 hover:bg-emerald-500/[0.22] hover:text-white whitespace-nowrap cursor-pointer tabular-nums"
                         >
-                          매각 수락 (+€{offer.offerCashM}M)
+                          매각 수락 (실수령 +€{proceeds.netProceedsM}M)
                         </button>
                       </div>
                     </div>

@@ -17,7 +17,10 @@ import {
   getAlwaysFaMarketListings,
   processFaDramaShockRoundEvents,
 } from '../engine/alwaysFaMarketEngine';
-import { getAllExplorableWorldClubs } from '../engine/cashTransferEngine';
+import {
+  computeSaleNetProceeds,
+  getAllExplorableWorldClubs,
+} from '../engine/cashTransferEngine';
 import { generateRoundNewsFeed } from '../engine/newsEngine';
 import {
   assertGlobalRosterIntegrity,
@@ -276,7 +279,9 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
       cashM: 22,
     });
     expect(countNow()).toBe(12);
-    expect(offState.season!.budgetState!.transferCashM).toBe(cashBefore + 22);
+    expect(offState.season!.budgetState!.transferCashM).toBe(
+      cashBefore + computeSaleNetProceeds(22).netProceedsM,
+    );
 
     // Buy a new summer player & verify immediate summer resale is blocked
     const seller = worldClubs[1];
@@ -458,22 +463,28 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
     expect(curYouth.youthMatchExp).toBeCloseTo(3.8, 2);
     expect(curYouth.ovr).toBe(72);
 
-    // Match 4: sub (+0.6) -> 4.4 exp >= 4.0 threshold -> IMMEDIATE OVR +1 (72 -> 73), remainder 0.4!
-    expect(YOUTH_MATCH_EXP_THRESHOLD).toBe(4.0);
-    const attBefore = curYouth.att;
+    // Match 4: sub (+0.6) -> 4.4 exp < 5.5 threshold (no OVR jump yet)
+    expect(YOUTH_MATCH_EXP_THRESHOLD).toBe(5.5);
     res = runOneMatch(curYouth, { isStarter: false, rating: 6.6, goals: 0, round: 4 });
+    curYouth = res.updatedPlayersById[curYouth.id];
+    expect(curYouth.ovr).toBe(72);
+    expect(curYouth.youthMatchExp).toBeCloseTo(4.4, 2);
+
+    // Match 5: starter (+1.0) + high rating (+0.4) = +1.4 -> 5.8 exp >= 5.5 threshold -> IMMEDIATE OVR +1 (72 -> 73), remainder 0.3!
+    const attBefore = curYouth.att;
+    res = runOneMatch(curYouth, { isStarter: true, rating: 7.5, goals: 0, round: 5 });
     curYouth = res.updatedPlayersById[curYouth.id];
     expect(curYouth.ovr).toBe(73);
     expect(curYouth.att).toBeGreaterThan(attBefore);
     expect(curYouth.awakening).toBeUndefined(); // Completely independent of Awakening!
-    expect(curYouth.youthMatchExp).toBeCloseTo(0.4, 2);
+    expect(curYouth.youthMatchExp).toBeCloseTo(0.3, 2);
     expect(curYouth.youthInSeasonOvrGain).toBe(1);
     expect(res.growthEvents.length).toBe(1);
     expect(res.growthEvents[0].oldOvr).toBe(72);
     expect(res.growthEvents[0].newOvr).toBe(73);
 
-    // Simulate 20 more strong starter matches and confirm per-season cap (+5 OVR max: 72 -> 77)
-    for (let r = 5; r <= 24; r += 1) {
+    // Simulate 20 more strong starter matches and confirm per-season cap (+4 OVR max: 72 -> 76)
+    for (let r = 6; r <= 25; r += 1) {
       res = runOneMatch(curYouth, { isStarter: true, rating: 7.8, goals: 1, round: r });
       curYouth = res.updatedPlayersById[curYouth.id] ?? curYouth;
     }

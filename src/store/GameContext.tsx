@@ -8092,6 +8092,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         feeM,
         isLoan: false,
         initialMoralePenalty,
+        isBargainDeal: Boolean(isBargainDeal || bargainId),
       });
       if (!res.acquiredPlayer || !res.state.season) {
         return {
@@ -8325,6 +8326,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ? Array.from(new Set([...(tm.quickSaleUsedPlayerIds ?? []), sold.id]))
         : tm.quickSaleUsedPlayerIds ?? [];
 
+      const grossFeeM = res.grossCashM ?? Math.round(cashM);
+      const commissionFeeM = res.commissionFeeM ?? 0;
+      const netCashM = res.netCashM ?? grossFeeM;
+
       return {
         ...res.state,
         season: {
@@ -8337,8 +8342,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
             quickSaleUsedPlayerIds: nextQuickUsed,
             lastActionMessage: isQuickSale
-              ? `할인 급매(-30%) 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`
-              : `현금 매각 완료! ${sold.name} → ${buyingClub.name} (+€${Math.round(cashM)}M)`,
+              ? `할인 급매(-30%) 완료! ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`
+              : `현금 매각 완료! ${sold.name} → ${buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
           },
         },
       };
@@ -8470,6 +8475,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             )
           : res.state.season.allPlayerStats;
 
+      const grossFeeM = res.grossCashM ?? mega.offerCashM;
+      const commissionFeeM = res.commissionFeeM ?? 0;
+      const netCashM = res.netCashM ?? grossFeeM;
+
       return {
         ...res.state,
         season: {
@@ -8480,7 +8489,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...res.state.season.transferMarket,
             winterMegaOffer: { ...mega, status: 'accepted' },
             soldPlayerIds: [...(tm.soldPlayerIds ?? []), sold.id],
-            lastActionMessage: `거액 오퍼 수락! ${sold.name} → ${mega.buyingClub.name} (+€${mega.offerCashM}M, +${mega.premiumPct}% 프리미엄)`,
+            lastActionMessage: `거액 오퍼 수락! ${sold.name} → ${mega.buyingClub.name} (합의 €${grossFeeM}M · 수수료(-15%) -€${commissionFeeM}M → 실수령 +€${netCashM}M)`,
           },
         },
       };

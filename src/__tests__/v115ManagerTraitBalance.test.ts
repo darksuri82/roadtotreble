@@ -323,36 +323,36 @@ describe('v11.5 manager trait rebalance', () => {
   });
 
   describe('total_football: multi-position bonus & position penalties', () => {
-    it('gives +0.65 A·M·D per 3+-position starter up to +3.25 at 5 players', () => {
-      expect(TOTAL_FOOTBALL_MAX_LINE_LIFT).toBe(3.25);
+    it('gives +0.35 A·M·D per 3+-position starter up to +2.1 at 6 players', () => {
+      expect(TOTAL_FOOTBALL_MAX_LINE_LIFT).toBe(2.1);
       const one = evaluateManagerTeamEffect({
         traitId: 'total_football',
         starters: makeXI({ multiCount: 1 }),
       });
       expect(one.matchedCount).toBe(1);
-      expect(one.baseAttDelta).toBeCloseTo(0.65, 2);
-      expect(one.baseMidDelta).toBeCloseTo(0.65, 2);
-      expect(one.baseDefDelta).toBeCloseTo(0.65, 2);
+      expect(one.baseAttDelta).toBeCloseTo(0.35, 2);
+      expect(one.baseMidDelta).toBeCloseTo(0.35, 2);
+      expect(one.baseDefDelta).toBeCloseTo(0.35, 2);
 
-      const five = evaluateManagerTeamEffect({
+      const six = evaluateManagerTeamEffect({
         traitId: 'total_football',
-        starters: makeXI({ multiCount: 5 }),
+        starters: makeXI({ multiCount: 6 }),
       });
-      expect(five.baseAttDelta).toBeCloseTo(3.25, 2);
+      expect(six.baseAttDelta).toBeCloseTo(2.1, 2);
 
       const eight = evaluateManagerTeamEffect({
         traitId: 'total_football',
         starters: makeXI({ multiCount: 8 }),
       });
-      expect(eight.baseDefDelta).toBeCloseTo(3.25, 2);
+      expect(eight.baseDefDelta).toBeCloseTo(2.1, 2);
 
       const detail = evaluateManagerFitDetail({
         traitId: 'total_football',
-        starters: makeXI({ multiCount: 5 }),
+        starters: makeXI({ multiCount: 6 }),
       });
-      expect(detail?.perPlayerStepLabel).toContain('+0.65');
-      expect(detail?.milestones.at(-1)?.attDelta).toBeCloseTo(3.25, 2);
-      expect(MANAGER_TRAITS.total_football.effectSummary).toContain('+0.65/명');
+      expect(detail?.perPlayerStepLabel).toContain('+0.35');
+      expect(detail?.milestones.at(-1)?.attDelta).toBeCloseTo(2.1, 2);
+      expect(MANAGER_TRAITS.total_football.effectSummary).toContain('+0.35/명');
       expect(MANAGER_TRAITS.total_football.effectSummary).toContain('-38%');
     });
 

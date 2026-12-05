@@ -700,7 +700,7 @@ describe('v10.3.0 Pillar 2: Focused Development (max 2) & Premonition -> Awakeni
       existingAwakenedPlayers: {},
       focusedPlayerIds: ['p-prospect'],
       existingPremonitions: {},
-      awakeningProgressByPlayerId: { 'p-prospect': PREMONITION_PROGRESS_THRESHOLD - 8 },
+      awakeningProgressByPlayerId: { 'p-prospect': PREMONITION_PROGRESS_THRESHOLD - 4 },
       rng: () => 0.99,
     });
 

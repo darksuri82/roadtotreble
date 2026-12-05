@@ -1128,105 +1128,120 @@ export function evaluatePostMatchAwakening(
       const cond = conditionMap?.[p.id];
       const st = allPlayerStats[p.id];
 
-      // Balanced cultivation pace:
-      // - Three core conditions (Synergy 4+, OVR <= 84, Manager Fit) carry symmetric weight
-      // - Under 4 synergy lines taper smoothly without collapsing; Manager Fit mismatch carries equal weight
-      // - Overall tempo slightly slowed (~28%) so 3-of-3 standard players awaken in ~13-18 matches (never <10)
-      let delta = mins >= 65 ? 2.0 : 0.8;
-      if (posPen === 0) delta += 1.1;
-      else if (posPen >= -3) delta += 0;
-      else delta -= 1.6;
+      // v12.12.0 Core Balance Overhaul — Tiered 3-Condition Cultivation Pace:
+      // - Three core conditions carry strictly symmetric weight:
+      //   ① Synergy 4+ lines  ② OVR <= 84  ③ Manager Fit
+      // - 3-of-3 Full Resonance unlocks a clear synergy multiplier (>2.2x faster than 2-of-3):
+      //   Normal ~22~28 matches | Homegrown Youth (+30%) ~16~21 matches (never <12G early pop)
+      // - 2-of-3 Balanced Pairs (all 3 pairs tightly balanced, >2x slower than 3-of-3):
+      //   Normal ~48~65 matches | Homegrown Youth (+30%) ~34~45 matches
+      // - 1-of-3 or 0-of-3: Near-impossible trickle (~125~170+ matches; 38G stays well under 50%)
+      // - Post-premonition ignition odds stay intact (no RNG nerf).
+      let perfBase = mins >= 65 ? 1.8 : 0.75;
+      if (posPen === 0) perfBase += 0.9;
+      else if (posPen >= -3) perfBase += 0;
+      else perfBase -= 1.2;
 
-      const isStoryFocusPlayer = Boolean(storyFocusSet?.has(p.id));
-      const synLines = getEffectiveSynergyLineCount(syn);
-      const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
-      if (synLines >= 8) delta += 2.2;
-      else if (hasFullSynergy) delta += 1.5;
-      else if (synLines === 3) delta += isStoryFocusPlayer ? 1.4 : 0.75;
-      else if (synLines === 2) delta += isStoryFocusPlayer ? 1.0 : 0.4;
-
-      if (mgrFit.isMatch) delta += 1.5;
-      if (rating >= 8.0) delta += 3.3;
-      else if (rating >= 7.6) delta += 2.2;
-      else if (rating >= 7.3) delta += 1.4;
-      else if (rating >= 7.0) delta += 0.6;
-      else if (rating < 6.5) delta -= 0.8;
+      if (rating >= 8.0) perfBase += 2.4;
+      else if (rating >= 7.6) perfBase += 1.6;
+      else if (rating >= 7.3) perfBase += 1.0;
+      else if (rating >= 7.0) perfBase += 0.45;
+      else if (rating < 6.5) perfBase -= 0.6;
 
       if (
         goals + assists >= 1 ||
         (cleanSheet && (p.position === 'GK' || p.position === 'DF'))
       ) {
-        delta += 1.4;
+        perfBase += 0.9;
       }
+      perfBase = Math.max(0.4, perfBase);
 
-      // Condition ①: Synergy < 4 lines damping (softened cliff; Story focus stars ease down to 2+ lines)
+      const isStoryFocusPlayer = Boolean(storyFocusSet?.has(p.id));
+      const synLines = getEffectiveSynergyLineCount(syn);
+      const hasFullSynergy = synLines >= AWAKENING_FULL_SYNERGY_MIN_LINES;
+      const isUnderStandardOvr = p.ovr <= FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
+      const hasManagerFit = managerTraitId === null ? true : mgrFit.isMatch;
+      const isHighOvrHardMode = !isStoryFocusPlayer && !isUnderStandardOvr;
+
+      let delta: number;
       if (isStoryFocusPlayer) {
-        if (synLines < 2) {
-          delta *= 0.48;
-        } else if (!hasFullSynergy) {
-          delta *= synLines === 3 ? 0.9 : 0.8;
+        // Story Mode narrative focus stars keep reliable single-season resonance
+        const storySynMult =
+          synLines >= 4
+            ? 1.85
+            : synLines === 3
+              ? 1.7
+              : synLines === 2
+                ? 1.6
+                : 0.75;
+        const storyOvrMult =
+          p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+            ? 0.9
+            : p.ovr >= 85
+              ? 0.96
+              : 1.08;
+        delta = perfBase * storySynMult * storyOvrMult;
+      } else {
+        const metCoreConditions =
+          (hasFullSynergy ? 1 : 0) +
+          (isUnderStandardOvr ? 1 : 0) +
+          (hasManagerFit ? 1 : 0);
+
+        let tierMult: number;
+        if (metCoreConditions === 3) {
+          // 3-of-3 Full Resonance: clear synergy bonus (>2.2x vs 2-of-3)
+          tierMult = 1.18;
+          if (synLines >= 8) tierMult *= 1.08;
+          if (p.ovr <= 78) tierMult *= 1.05;
+          else if (p.ovr <= 81) tierMult *= 1.02;
+        } else if (metCoreConditions === 2) {
+          // 2-of-3 Balanced Pairs: all 3 combinations stay tightly balanced
+          if (!hasFullSynergy) {
+            // Pair C: OVR <= 84 + Manager Fit (Synergy < 4)
+            tierMult =
+              synLines === 3
+                ? 0.54
+                : synLines === 2
+                  ? 0.5
+                  : synLines === 1
+                    ? 0.42
+                    : 0.36;
+          } else if (!isUnderStandardOvr) {
+            // Pair B: Synergy 4+ + Manager Fit (OVR 85..89)
+            tierMult =
+              p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
+                ? 0.22
+                : p.ovr === 87
+                  ? 0.38
+                  : 0.52;
+          } else {
+            // Pair A: Synergy 4+ + OVR <= 84 (Manager Mismatch)
+            tierMult = 0.52;
+          }
+          if (synLines >= 8) tierMult *= 1.06;
+        } else if (metCoreConditions === 1) {
+          // 1-of-3: Near-impossible trickle (~125~170+ matches)
+          tierMult = !hasFullSynergy && synLines === 0 ? 0.12 : 0.15;
+          if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) tierMult *= 0.45;
+          else if (p.ovr === 87) tierMult *= 0.75;
+        } else {
+          // 0-of-3: Virtually frozen (~250+ matches)
+          tierMult = 0.09;
         }
-      } else if (synLines < 2) {
-        delta *= synLines === 1 ? 0.44 : 0.36;
-      } else if (synLines === 2) {
-        delta *= 0.6;
-      } else if (!hasFullSynergy) {
-        delta *= 0.66;
-      }
-
-      // Condition ③: Manager compatibility damping (equal weight with Synergy 4+ & OVR <= 84)
-      if (!isStoryFocusPlayer && !mgrFit.isMatch && managerTraitId !== null) {
-        delta *= 0.68;
-      }
-
-      const hasTacticalSupport = isStoryFocusPlayer
-        ? synLines >= 2 || mgrFit.isMatch
-        : hasFullSynergy || mgrFit.isMatch;
-      if (!hasTacticalSupport) {
-        delta *= synLines >= 3 ? 0.68 : synLines >= 2 ? 0.58 : 0.45;
-        delta = Math.min(
-          delta,
-          rating >= 8.0
-            ? synLines >= 3
-              ? 3.2
-              : synLines >= 2
-                ? 2.5
-                : 1.8
-            : synLines >= 3
-              ? 2.4
-              : synLines >= 2
-                ? 1.8
-                : 1.3,
-        );
+        delta = perfBase * tierMult;
       }
 
       if (cond?.injury) delta *= 0.4;
       if (staffCoachId === 'sys_potential_dev') {
-        delta *= 1.2;
+        delta *= 1.15;
       }
       // Phase 2 Homegrown Youth Perk #2: +30% training & potential cultivation acceleration
       if (p.isHomegrownYouth || p.isYouthAcademy) {
         delta *= 1.3;
       }
-      // Condition ②: OVR-tier cultivation speed scaling (Story focus stars preserve healthy single-season pace even at OVR 85-89)
-      const isHighOvrHardMode =
-        !isStoryFocusPlayer && p.ovr > FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR;
-      if (isStoryFocusPlayer) {
-        delta *= 1.45;
-        if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.68;
-        else if (p.ovr >= 85) delta *= 0.8;
-      } else if (hasTacticalSupport && p.ovr <= 78) delta *= 1.16;
-      else if (hasTacticalSupport && p.ovr <= 81) delta *= 1.1;
-      else if (p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD) delta *= 0.18;
-      else if (p.ovr === 87) delta *= 0.36;
-      else if (p.ovr >= 85) delta *= 0.56;
 
       const safeDelta = Number.isFinite(delta) ? Math.max(0, delta) : 0;
-      const roundedDelta = isHighOvrHardMode
-        ? safeDelta < 0.75
-          ? 0
-          : Math.round(safeDelta)
-        : Math.max(1, Math.round(safeDelta));
+      const roundedDelta = Math.round(safeDelta * 100) / 100;
       const ovrOffset =
         p.ovr <= 77 ? 0.45 : p.ovr <= 80 ? 0.3 : p.ovr <= 83 ? 0.15 : 0;
       const seasonAdjAvg =
@@ -1247,7 +1262,7 @@ export function evaluatePostMatchAwakening(
       const maxCap = meetsPremonitionSupportGate
         ? PREMONITION_PROGRESS_THRESHOLD
         : PREMONITION_PROGRESS_THRESHOLD - 5; // Hold at 95% until real tactical/form condition is met
-      const updatedProg = clamp(prevProg + roundedDelta, 0, maxCap);
+      const updatedProg = Math.round(clamp(prevProg + roundedDelta, 0, maxCap) * 100) / 100;
       nextProgressByPlayerId[p.id] = updatedProg;
 
       const playerApps = st?.appearances ?? matchPlayedNumber;
