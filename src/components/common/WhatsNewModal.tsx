@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.3 ~ v12.12.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.4 ~ v12.12.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12121' | 'v12120' | 'v12115' | 'v12114' | 'v12113';
+type WhatsNewTabId = 'v12122' | 'v12121' | 'v12120' | 'v12115' | 'v12114';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
   { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
   { id: 'v12120', label: '3대 코어 밸런스: 각성 감속 · 감독 14인 · 경제 개편', badge: '12.12.0' },
   { id: 'v12115', label: 'TOP 3 도트 수상 배지 · 14종 레전드 헌사', badge: '12.11.5' },
   { id: 'v12114', label: '베스트 XI 선발·포지션 교정 · 빅매치 클러치', badge: '12.11.4' },
-  { id: 'v12113', label: '왕조 기록·유스 OVR 복구 · 토탈풋볼 베스트 XI', badge: '12.11.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12121');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12122');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,39 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12122' && (
+            <UpdateSheet
+              version="v12.12.2"
+              isLatest
+              headline="오프시즌 스쿼드 누진 유지비 구간 조정 (12~30% → 16~30%)"
+              sections={[
+                {
+                  title: '구간별 누진 유지비 16~30% 균일화',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">OVR 84 이하 16%</strong> · 85~86 <strong className="text-white">19%</strong> · 87~88 <strong className="text-white">22%</strong> · 89 <strong className="text-amber-300">25%</strong> · 90 <strong className="text-amber-300">28%</strong> · 91+ <strong className="text-rose-300">30%</strong> · 클래식 <strong className="text-amber-200">25%</strong>로 조정했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '하한 긴장감 & 상한 억제 균형',
+                  body: (
+                    <>
+                      <p>
+                        • 일반 구단의 적정 유지비 긴장감(16%)을 유지하면서도 90+ 슈퍼스타 구간의 급등을 30% 상한으로 제어하며, 성골 유스 우대(84↓ 무료 · 85+ 50%) 및 직접 각성 50% 감면은 그대로 유지됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12121' && (
             <UpdateSheet
               version="v12.12.1"
-              isLatest
               headline="오프시즌 스쿼드 누진 유지비 부담 완화 (16~38% → 12~30%)"
               sections={[
                 {
@@ -359,45 +388,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-sky-300">UCL 토너먼트·컵 결승 역전 멀티골/극장 결승골/무실점</strong> 활약을 자동 기록해 접전에 가산(최대 +18점·9% 상한)하고 선수 카드에 하이라이트 태그를 표시합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12113' && (
-            <UpdateSheet
-              version="v12.11.3"
-              headline="왕조 명예의 전당 종합 점검: 아카이브 전 선수 기록 복구 · 성골/시즌 간 OVR 성장 정밀화 · 실기용 & 토탈풋볼 베스트 XI"
-              sections={[
-                {
-                  title: '아카이브 전 선수 기록 복구 & 이탈 선수 스탯 보호',
-                  body: (
-                    <>
-                      <p>
-                        • 기존 아카이브에서 베스트 XI 외 스쿼드 선수가 <strong className="text-emerald-300">0경기</strong>로 나오던 누락을 스냅샷 선발·벤치 기록 복구로 해소하고, 도중 이적·방출 선수 스탯이 압축 시 삭제되지 않도록 보호했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '성골 유스 70대 출발 & 시즌 간 오프시즌 OVR 성장 반영',
-                  body: (
-                    <>
-                      <p>
-                        • 성골 유스 출발 OVR(<strong className="text-amber-300">70대</strong>) · 시즌 1 카탈로그 OVR · 각성 전 OVR을 기준선으로 삼고, <strong className="text-sky-300">시즌 간 오프시즌 성장</strong>과 인시즌 성장을 모두 궤적에 반영합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '주력·최고 포메이션 & 실기용 포지션 · 토탈풋볼 베스트 XI',
-                  body: (
-                    <>
-                      <p>
-                        • 가장 많이 쓰고 가장 잘 나갔던 <strong className="text-emerald-300">시그니처 포메이션</strong>과 실제 기용 슬롯(예: 토탈풋볼 <strong className="text-amber-200">하키미 RW</strong>) · 멀티포지션 호환을 반영해 진짜 주역 11명을 선정합니다.
                       </p>
                     </>
                   ),

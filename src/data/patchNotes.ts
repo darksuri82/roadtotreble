@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.12.1';
+export const CURRENT_APP_VERSION = 'v12.12.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.12.2',
+    codename: '오프시즌 스쿼드 누진 유지비 구간 조정 (12~30% → 16~30% · 클래식 25%)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '오프시즌 스쿼드 유지비 하한을 16%로 조정하고 상한 30%까지 매끄럽게 이어지는 누진 곡선(16→19→22→25→28→30% · 시대별 클래식 25%)으로 다듬었습니다. 일반·중위권 스쿼드의 적정 운영 긴장감을 유지하면서도 90+ 슈퍼스타 구간의 과도한 급등은 억제한 균형 구간입니다.',
+    sections: [
+      {
+        category: '1. 오프시즌 누진 유지비 곡선 조정 (`offseasonEngine.ts`, `OffseasonWizard.tsx`, `SystemGuideModal.tsx`)',
+        items: [
+          '**구간별 유지비율 조정 (`16~30%`)**: `OVR ≤84: 16%` · `OVR 85~86: 19%` · `OVR 87~88: 22%` · `OVR 89: 25%` · `OVR 90: 28%` · `OVR 91+: 30%` · `시대별 클래식: 25%`로 조정해 하한과 상한 사이의 계단 간격을 균일하게 정비했습니다.',
+          '**성골 유스·직접 각성 우대 유지**: 성골 유스(`OVR 84↓ €0` · `OVR 85+ 50% 할인`) 및 직접 각성 상승분 `50%` 유지비 감면 규칙은 그대로 유지됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.12.1',
     codename: '오프시즌 스쿼드 누진 유지비 부담 완화 (16~38% → 12~30% · 클래식 32% → 24%)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'BALANCE',
     summary:
       'v12.12.0 상금·수당 현실화와 겹쳐 체감 부담이 컸던 오프시즌 스쿼드 유지비 누진 곡선을 전반적으로 완화했습니다. 일반·중위권 스쿼드(OVR 84 이하) 유지비를 12%로 낮추어 구단 운영 숨통을 틔우면서도, OVR 90+ 슈퍼스타 다수 보유 시의 누진 압박은 유지했습니다.',
     sections: [

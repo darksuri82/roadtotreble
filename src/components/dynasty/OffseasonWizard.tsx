@@ -769,7 +769,7 @@ export function OffseasonWizard() {
 
                 <div className="border-t border-line my-1.5" />
                 <div className="flex justify-between gap-2 text-slate-300">
-                  <span>16인 스쿼드 유지비 (OVR 누진제 12~30%)</span>
+                  <span>16인 스쿼드 유지비 (OVR 누진제 16~30%)</span>
                   <strong className="text-rose-300">
                     -€{off.finance.rawSquadUpkeepM}M
                   </strong>
