@@ -284,6 +284,7 @@ export function DynastyArchiveDetailView({
       clubProfile: data.clubProfile,
       managerName: data.managerName,
       managerAvatar: safeAvatar,
+      managerTraitId: data.managerTraitId,
       leagueId: data.leagueId,
       leagueKoreanName: data.leagueKoreanName,
       formation: data.formation,

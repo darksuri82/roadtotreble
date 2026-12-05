@@ -623,6 +623,8 @@ export interface DynastyPlayerCareerRecord {
   avgRating: number;
   motm: number;
   seasonBreakdown: DynastyPlayerSeasonBreakdown[];
+  /** v12.11.3: Matches played per actual formation slot sub-position (e.g. Hakimi at RW under Total Football) */
+  positionApps?: Partial<Record<SubPosition, number>>;
 }
 
 export interface DynastyCareerState {
@@ -637,6 +639,8 @@ export interface DynastyCareerState {
   cumulativeUserClubStats: Record<string, DynastyCareerPlayerStats>;
   /** v12.11.0: Complete 3-season idempotent player career ledger (active + departed/sold/retired/loaned) */
   dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
+  /** v12.11.3: Official match count per formation across Seasons 1..3 for Best XI formation selection */
+  formationUsage?: Partial<Record<FormationId, number>>;
   /** All player IDs awakened across the entire 3-season dynasty (enforces lifetime once-per-player rule) */
   lifetimeAwakenedPlayerIds: string[];
   /** Player IDs recruited through Youth Academy across Seasons 2..3 */

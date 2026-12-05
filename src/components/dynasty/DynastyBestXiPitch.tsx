@@ -180,13 +180,24 @@ export function DynastyPlayerBreakdownCard({
 
       {/* Special Badges + OVR Trajectory */}
       <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] tabular-nums">
-        <span className="rounded border border-line bg-panel px-2 py-0.5 font-bold text-slate-200 whitespace-nowrap">
-          OVR {record.initialOvr} → {record.finalOvr}
-          {record.peakOvr > record.finalOvr ? ` (최고 ${record.peakOvr})` : ''}
-          {record.ovrGrowth > 0 && (
-            <strong className="ml-1 text-emerald-300">+{record.ovrGrowth}</strong>
-          )}
-        </span>
+        {(() => {
+          const netDelta = record.finalOvr - record.initialOvr;
+          return (
+            <span className="rounded border border-line bg-panel px-2 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+              OVR {record.initialOvr} → {record.finalOvr}
+              {record.peakOvr > record.finalOvr ? ` (최고 ${record.peakOvr})` : ''}
+              {netDelta !== 0 && (
+                <strong
+                  className={`ml-1 ${
+                    netDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {netDelta > 0 ? `+${netDelta}` : netDelta}
+                </strong>
+              )}
+            </span>
+          );
+        })()}
         {isFranchise && (
           <span className="inline-flex items-center gap-1 rounded border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-extrabold text-emerald-200 whitespace-nowrap">
             <PixelDynastyAwardIcon kind="franchise_shield" size={12} />
@@ -265,7 +276,12 @@ export function DynastyPlayerBreakdownCard({
                   </tr>
                 );
               }
-              const delta = sb.ovrEnd - sb.ovrStart;
+              const prevSb =
+                sNum > 1
+                  ? record.seasonBreakdown.find((b) => b.season === sNum - 1)
+                  : undefined;
+              const baselineOvr = prevSb ? prevSb.ovrEnd : sb.ovrStart;
+              const delta = sb.ovrEnd - baselineOvr;
               return (
                 <tr key={sNum} className="text-slate-200">
                   <td className="px-2.5 py-1.5 font-extrabold text-amber-200 whitespace-nowrap">

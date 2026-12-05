@@ -147,6 +147,7 @@ import {
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
 import {
+  applyOffseasonEvolutionOvrToLedger,
   backfillDynastyPlayerLedger,
   convertBestXiToLegacySlots,
   createInitialDynastyPlayerLedger,
@@ -267,14 +268,34 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     const st = userClubStatsMap[p.id];
     return serializePlayerForSnapshot(
       p,
-      st ? { goals: st.goals, assists: st.assists, avgRating: st.avgRating } : undefined,
+      st
+        ? {
+            apps: st.appearances,
+            starts: st.starts,
+            goals: st.goals,
+            assists: st.assists,
+            cleanSheets: st.cleanSheets,
+            motm: st.momCount,
+            avgRating: st.avgRating,
+          }
+        : undefined,
     );
   });
   const benchSnapshot = bench.slice(0, 5).map((p) => {
     const st = userClubStatsMap[p.id];
     return serializePlayerForSnapshot(
       p,
-      st ? { goals: st.goals, assists: st.assists, avgRating: st.avgRating } : undefined,
+      st
+        ? {
+            apps: st.appearances,
+            starts: st.starts,
+            goals: st.goals,
+            assists: st.assists,
+            cleanSheets: st.cleanSheets,
+            motm: st.momCount,
+            avgRating: st.avgRating,
+          }
+        : undefined,
     );
   });
   const trophyItems = collectSeasonTrophyItems(state);
@@ -852,9 +873,9 @@ export function handleEnterDynastyOffseason(
   });
 
   const retiredAfterIds = evolution.report.userRetirements.map((r) => r.playerId);
-  const ledgerAfterRetirees = markRetiredPlayersInDynastyLedger(
-    ledgerAfterSeason,
-    retiredAfterIds,
+  const ledgerAfterRetirees = applyOffseasonEvolutionOvrToLedger(
+    markRetiredPlayersInDynastyLedger(ledgerAfterSeason, retiredAfterIds),
+    [...evolution.nextUserStarters, ...evolution.nextUserBench],
   );
   const snapshotsWithRetirees =
     snapshot && retiredAfterIds.length > 0
@@ -3746,6 +3767,9 @@ export function buildDynastyHallOfFameEntryFromState(params: {
   });
   const hofReport = evaluateDynastyHallOfFame(finalLedger, {
     preferredFormation: state.formation,
+    seasonSnapshots: snapshots,
+    formationUsage: dynasty.formationUsage,
+    managerTraitId: state.manager.traitId,
   });
   const perfBestXi = convertBestXiToLegacySlots(hofReport.bestXI);
   const dynastyBestXi =

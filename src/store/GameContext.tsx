@@ -11701,7 +11701,7 @@ function compactPlayerStatsMapForStorage(
   const out: Record<string, PlayerSeasonStats> = {};
   const aiCandidates: [string, PlayerSeasonStats, number][] = [];
   for (const [id, st] of Object.entries(map)) {
-    if (st.isUserTeam) {
+    if (st.isUserTeam || (st.clubStints?.[USER_CLUB_ID]?.appearances ?? 0) > 0) {
       out[id] = st;
       continue;
     }

@@ -5,6 +5,21 @@
 
 ---
 
+## v12.11.3 — 왕조 명예의 전당 종합 점검 (아카이브 전 선수 기록 복구 · 성골 유스/시즌 간 OVR 성장 정밀화 · 주력 포메이션 & 멀티포지션/토탈풋볼 베스트 XI)
+
+> 왕조 명예의 전당 데이터 정합성 & 베스트 XI 선정 고도화(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).
+
+- **1. 아카이브 전 선수 기록 복구 & 이탈 선수 보호 (`dynastyHallOfFameEngine.ts`, `globalRankingService.ts`, `dynastyReducerHelpers.ts`, `GameContext.tsx`)**:
+  - `dynastyPlayerLedger`가 없던 구버전 아카이브에서 베스트 XI(11명) 외 스쿼드 선수가 `0 (0)`으로 표시되던 버그를 `seasonSnapshots.startersSnapshot`/`benchSnapshot`의 실제 골·도움·평점·출전 복원으로 해결.
+  - 신규 시즌 스냅샷 저장 시 `apps`·`starts`·`cleanSheets`·`motm`·`academyInitialOvr`·`seasonStartOvr`를 함께 직렬화하고, 도중 이적·방출된 우리 구단 선수의 스탯을 `compactPlayerStatsMapForStorage`에서 보호.
+- **2. 성골 유스 70대 출발 OVR & 시즌 간 오프시즌 성장 정밀화 (`dynastyHallOfFameEngine.ts`, `dynastyReducerHelpers.ts`, `DynastyBestXiPitch.tsx`, `DynastyHallOfFameView.tsx`)**:
+  - 출발 OVR 산정 시 시즌 1 종료 스냅샷 OVR 대신 `academyInitialOvr` · 시즌 1 카탈로그 OVR · 각성 전 `originalOvr`를 최우선 반영해 시즌 1 성장폭 누락을 해소.
+  - `applyOffseasonEvolutionOvrToLedger`로 오프시즌 진화 OVR을 즉시 장부에 기록하고, 시즌별 궤적 표가 전 시즌 종료 OVR 대비 변동(오프시즌 성장 + 인시즌 각성/유스 성장)을 일관되게 표시.
+- **3. 주력·최고 포메이션 & 실기용 포지션(`positionApps`) · 토탈풋볼 베스트 XI (`dynastyHallOfFameEngine.ts`, `DynastyArchiveDetailView.tsx`, `DynastyHallOfFameView.tsx`)**:
+  - 경기별 `formationUsage`와 시즌별 스냅샷 성적을 바탕으로 가장 많이 쓰고 가장 잘 나간 시그니처 포메이션을 우선 반영하고, 선수별 실제 출전 슬롯(`positionApps`)·윙백↔윙어·부포지션·토탈풋볼(`total_football`) 유연성을 반영해 실제 활약 포지션(예: 하키미 RW)으로 최강의 11인을 배치.
+
+---
+
 ## v12.11.2 — 주간 → 역대 TOP 30 자동 반영(단일·왕조 병합) · 왕조 첫 시즌 기록 소실 방지 및 자동 자가 복구
 
 > 랭킹 동기화 & 왕조 1시즌 누적 기록 무결성 핫픽스(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).

@@ -12,15 +12,47 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.11.2';
+export const CURRENT_APP_VERSION = 'v12.11.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.11.3',
+    codename:
+      '왕조 명예의 전당 종합 점검: 스냅샷 전 선수 기록 복구 · 성골 유스/시즌 간 OVR 성장 정밀 추적 · 실사용 포메이션 & 멀티포지션/토탈풋볼 베스트 XI 고도화',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '구버전 아카이브에서 베스트 XI 외 스쿼드 선수가 0경기로 표시되던 백필 누락을 스냅샷 기록 복구로 해결하고, 성골 유스 70대 출발 OVR·시즌 간 오프시즌 성장·실제 기용 포지션(`positionApps`)과 주력/최고 포메이션·토탈풋볼 유연성을 왕조 명예의 전당과 베스트 XI에 반영했습니다.',
+    sections: [
+      {
+        category: '1. 아카이브 전 선수 기록 복구 & 이탈 선수 스탯 보호 (`dynastyHallOfFameEngine.ts`, `globalRankingService.ts`, `GameContext.tsx`)',
+        items: [
+          '**베스트 XI 외 선수 `0경기` 표시 해소**: `dynastyPlayerLedger`가 없던 구버전 아카이브에서도 `seasonSnapshots`의 선발/벤치 스냅샷(`goals`·`assists`·`avgRating`·`apps`)을 읽어 첫 시즌부터 활약한 모든 선수의 기록을 복원합니다.',
+          '**스냅샷 풀 스탯 직렬화 & 이탈 선수 보호**: 시즌 스냅샷 저장 시 `apps`·`starts`·`cleanSheets`·`motm`·`academyInitialOvr`·`seasonStartOvr`를 함께 기록하고, 도중 이적·방출된 우리 구단 선수의 스탯이 스토리지 압축에서 제거되지 않도록 보호했습니다.',
+        ],
+      },
+      {
+        category: '2. 성골 유스·시즌 간 OVR 성장 궤적 정밀화 (`dynastyHallOfFameEngine.ts`, `dynastyReducerHelpers.ts`, `DynastyBestXiPitch.tsx`)',
+        items: [
+          '**출발 OVR 기준선 정상화**: 시즌 1 종료 시점 스냅샷 OVR 대신 `academyInitialOvr`(성골 유스 70대 출발) · 시즌 1 카탈로그 OVR · 각성 전 `originalOvr`를 최우선 기준으로 반영해 시즌 1 성장폭이 누락되지 않습니다.',
+          '**시즌 간 오프시즌 성장 반영**: `applyOffseasonEvolutionOvrToLedger`로 오프시즌 진화 OVR을 즉시 장부에 기록하고, 시즌별 궤적 표가 전 시즌 종료 OVR 대비 변동(시즌 간 성장 + 인시즌 각성/유스 성장 합산)을 표시하도록 수정했습니다.',
+        ],
+      },
+      {
+        category: '3. 주력·최고 포메이션 & 실기용 포지션·토탈풋볼 베스트 XI (`dynastyHallOfFameEngine.ts`, `DynastyHallOfFameView.tsx`)',
+        items: [
+          '**최다 사용 · 최고 성적 포메이션 우선 매칭**: 3시즌 경기별 `formationUsage`와 시즌별 성적 스냅샷을 기반으로 감독이 가장 많이 쓰고 가장 잘 나갔던 시그니처 포메이션을 우선 반영합니다.',
+          '**실제 기용 포지션(`positionApps`) & 토탈풋볼 멀티포지션 반영**: 예를 들어 토탈풋볼 전술로 아슈라프 하키미를 RW로 주로 기용한 경우 실제 출전 슬롯 기록과 윙백↔윙어·부포지션 호환을 최우선 반영해 진짜 잘한 11명이 제자리에 선정됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.11.2',
     codename:
       '주간 → 역대 TOP 30 자동 반영(단일·왕조 랭킹 병합·경쟁 상태 제거) · 왕조 첫 시즌 기록 소실 방지 및 기존 세이브 자동 자가 복구',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '주간 랭킹(왕조/단일) 상위 기록이 역대 TOP 30에 즉시 반영되지 않던 조회 경쟁 상태와 미동기화 누락을 차단하고, 왕조 시즌 1→2 오프시즌 재접속 시 시즌 1 누적 기록이 0경기로 초기화되던 버그 수정 및 기존 세이브 자동 자가 복구를 적용했습니다.',
     sections: [

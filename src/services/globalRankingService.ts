@@ -406,7 +406,15 @@ export function applyTop15RankingLogic(
 
 export function serializePlayerForSnapshot(
   player: Player,
-  stats?: { goals: number; assists: number; avgRating: number },
+  stats?: {
+    apps?: number;
+    starts?: number;
+    goals: number;
+    assists: number;
+    cleanSheets?: number;
+    motm?: number;
+    avgRating: number;
+  },
 ): GlobalSquadSnapshotPlayer {
   const isKnownStatic = REAL_PLAYERS_BY_ID.has(player.id) && !player.isGenerated;
   const base: GlobalSquadSnapshotPlayer = {
@@ -417,11 +425,32 @@ export function serializePlayerForSnapshot(
     mainPositions: [...player.mainPositions],
     isLegend: Boolean(player.isLegend),
     ...(typeof player.age === 'number' ? { age: player.age } : {}),
-    ...(player.isYouthAcademy ? { isYouthAcademy: true } : {}),
+    ...(player.isYouthAcademy || player.isHomegrownYouth
+      ? { isYouthAcademy: true }
+      : {}),
+    ...(typeof player.academyInitialOvr === 'number' &&
+    player.academyInitialOvr > 0
+      ? { academyInitialOvr: Math.round(player.academyInitialOvr) }
+      : {}),
+    ...(typeof player.seasonStartOvr === 'number' && player.seasonStartOvr > 0
+      ? { seasonStartOvr: Math.round(player.seasonStartOvr) }
+      : {}),
     ...(player.classicEra ? { classicEra: player.classicEra } : {}),
     ...(player.awakening ? { awakening: player.awakening } : {}),
+    ...(stats && typeof stats.apps === 'number' && stats.apps > 0
+      ? { apps: Math.round(stats.apps) }
+      : {}),
+    ...(stats && typeof stats.starts === 'number' && stats.starts > 0
+      ? { starts: Math.round(stats.starts) }
+      : {}),
     ...(stats && stats.goals > 0 ? { goals: stats.goals } : {}),
     ...(stats && stats.assists > 0 ? { assists: stats.assists } : {}),
+    ...(stats && typeof stats.cleanSheets === 'number' && stats.cleanSheets > 0
+      ? { cleanSheets: Math.round(stats.cleanSheets) }
+      : {}),
+    ...(stats && typeof stats.motm === 'number' && stats.motm > 0
+      ? { motm: Math.round(stats.motm) }
+      : {}),
     ...(stats && stats.avgRating > 0
       ? { avgRating: Math.round(stats.avgRating * 100) / 100 }
       : {}),
@@ -506,7 +535,15 @@ export function rebuildPlayerFromSnapshot(
           }
         : {}),
       ...(typeof snap.age === 'number' ? { age: snap.age } : {}),
-      ...(snap.isYouthAcademy ? { isYouthAcademy: true } : {}),
+      ...(snap.isYouthAcademy
+        ? { isYouthAcademy: true, isHomegrownYouth: true }
+        : {}),
+      ...(typeof snap.academyInitialOvr === 'number' && snap.academyInitialOvr > 0
+        ? { academyInitialOvr: snap.academyInitialOvr }
+        : {}),
+      ...(typeof snap.seasonStartOvr === 'number' && snap.seasonStartOvr > 0
+        ? { seasonStartOvr: snap.seasonStartOvr }
+        : {}),
     };
   };
 
@@ -592,7 +629,15 @@ export function rebuildPlayerFromSnapshot(
     isLegend: Boolean(snap.isLegend),
     ...(snap.isGenerated ? { isGenerated: true } : {}),
     ...(typeof snap.age === 'number' ? { age: snap.age } : {}),
-    ...(snap.isYouthAcademy ? { isYouthAcademy: true } : {}),
+    ...(snap.isYouthAcademy
+      ? { isYouthAcademy: true, isHomegrownYouth: true }
+      : {}),
+    ...(typeof snap.academyInitialOvr === 'number' && snap.academyInitialOvr > 0
+      ? { academyInitialOvr: snap.academyInitialOvr }
+      : {}),
+    ...(typeof snap.seasonStartOvr === 'number' && snap.seasonStartOvr > 0
+      ? { seasonStartOvr: snap.seasonStartOvr }
+      : {}),
     ...(snap.awakening ? { awakening: snap.awakening } : {}),
   };
 

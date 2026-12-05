@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.2 ~ v12.11.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.3 ~ v12.11.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12112' | 'v12111' | 'v12110' | 'v12103' | 'v12102';
+type WhatsNewTabId = 'v12113' | 'v12112' | 'v12111' | 'v12110' | 'v12103';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12113', label: '왕조 기록·유스 OVR 복구 · 토탈풋볼 베스트 XI', badge: '12.11.3' },
   { id: 'v12112', label: '주간→역대 랭킹 동기화 · 왕조 S1 기록 보존', badge: '12.11.2' },
   { id: 'v12111', label: '왕조 베스트 XI 최적 매칭 · 클래식 이름 수정', badge: '12.11.1' },
   { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
   { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
-  { id: 'v12102', label: '모바일 미니게임 휴대용 아케이드 패드', badge: '12.10.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12112');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12113');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,49 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12113' && (
+            <UpdateSheet
+              version="v12.11.3"
+              isLatest
+              headline="왕조 명예의 전당 종합 점검: 아카이브 전 선수 기록 복구 · 성골/시즌 간 OVR 성장 정밀화 · 실기용 & 토탈풋볼 베스트 XI"
+              sections={[
+                {
+                  title: '아카이브 전 선수 기록 복구 & 이탈 선수 스탯 보호',
+                  body: (
+                    <>
+                      <p>
+                        • 기존 아카이브에서 베스트 XI 외 스쿼드 선수가 <strong className="text-emerald-300">0경기</strong>로 나오던 누락을 스냅샷 선발·벤치 기록 복구로 해소하고, 도중 이적·방출 선수 스탯이 압축 시 삭제되지 않도록 보호했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '성골 유스 70대 출발 & 시즌 간 오프시즌 OVR 성장 반영',
+                  body: (
+                    <>
+                      <p>
+                        • 성골 유스 출발 OVR(<strong className="text-amber-300">70대</strong>) · 시즌 1 카탈로그 OVR · 각성 전 OVR을 기준선으로 삼고, <strong className="text-sky-300">시즌 간 오프시즌 성장</strong>과 인시즌 성장을 모두 궤적에 반영합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '주력·최고 포메이션 & 실기용 포지션 · 토탈풋볼 베스트 XI',
+                  body: (
+                    <>
+                      <p>
+                        • 가장 많이 쓰고 가장 잘 나갔던 <strong className="text-emerald-300">시그니처 포메이션</strong>과 실제 기용 슬롯(예: 토탈풋볼 <strong className="text-amber-200">하키미 RW</strong>) · 멀티포지션 호환을 반영해 진짜 주역 11명을 선정합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12112' && (
             <UpdateSheet
               version="v12.11.2"
-              isLatest
               headline="주간 → 역대 TOP 30 자동 반영(단일·왕조 병합) · 왕조 첫 시즌 기록 소실 방지 및 자동 자가 복구"
               sections={[
                 {
@@ -355,35 +394,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 2페이지 진입 및 <strong className="text-slate-100">[점수 리셋]</strong>마다 새로운 명전 감독으로 자동 교체됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12102' && (
-            <UpdateSheet
-              version="v12.10.2"
-              headline="모바일 미니 축구장 일체형 휴대용 아케이드 컨트롤러 덱 리디자인"
-              sections={[
-                {
-                  title: '배너 일체형 휴대용 콘솔 디자인',
-                  body: (
-                    <>
-                      <p>
-                        • 별도 분리 박스와 안내 문구를 없애고 스타디움 카드 하단에 하나로 결합해 <strong className="text-slate-100">휴대용 게임기 감성</strong>의 깔끔한 일체형 덱으로 정제했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '입체 썸스틱 · GOAL TRACK · 대칭 원형 KICK',
-                  body: (
-                    <>
-                      <p>
-                        • 방향 하이라이트가 반응하는 <strong className="text-emerald-300">입체 8방향 썸스틱</strong>, 중앙 <strong className="text-amber-300">100골 진행 게이지 &amp; 스피커 그릴</strong>, 대칭 원형 <strong className="text-emerald-200">KICK / SHOOT</strong> 액션 버튼을 배치했습니다.
                       </p>
                     </>
                   ),

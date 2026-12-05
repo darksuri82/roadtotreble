@@ -198,8 +198,12 @@ export interface GlobalSquadSnapshotPlayer {
   mainPositions: string[];
   isLegend: boolean;
   classicEra?: import('./player').ClassicEra;
+  apps?: number;
+  starts?: number;
   goals?: number;
   assists?: number;
+  cleanSheets?: number;
+  motm?: number;
   avgRating?: number;
   /** Optional fallback fields persisted only when player is generated or not in static DB */
   isGenerated?: boolean;
@@ -212,9 +216,11 @@ export interface GlobalSquadSnapshotPlayer {
   def?: number;
   stamina?: number;
   playstyles?: string[];
-  /** Optional age & youth flag for Dynasty season-by-season snapshot & diff accuracy */
+  /** Optional age, youth flag & OVR baselines for Dynasty season-by-season snapshot & diff accuracy */
   age?: number;
   isYouthAcademy?: boolean;
+  academyInitialOvr?: number;
+  seasonStartOvr?: number;
   awakening?: import('./player').PlayerAwakeningRecord;
 }
 

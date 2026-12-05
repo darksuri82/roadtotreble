@@ -10,7 +10,7 @@ import type {
   DynastySeasonSnapshot,
   FormerUserPlayerRecord,
 } from '../types/dynasty';
-import type { FormationId, GameState } from '../types/game';
+import type { FormationId, GameState, ManagerTraitId } from '../types/game';
 import type { PlayerSeasonStats } from '../types/league';
 import type { GlobalSquadSnapshotPlayer } from '../types/legacy';
 import type { Player, Position, SubPosition } from '../types/player';
@@ -277,6 +277,30 @@ export function recomputeCareerRecordTotals(
   };
 }
 
+function resolvePlayerInitialOvrBaseline(
+  player: Player | undefined,
+  fallbackOvr: number,
+): number {
+  const candidates: number[] = [];
+  const pushValid = (val: unknown) => {
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 40 && val <= 99) {
+      candidates.push(Math.round(val));
+    }
+  };
+  pushValid(fallbackOvr);
+  if (player) {
+    pushValid(player.ovr);
+    pushValid(player.seasonStartOvr);
+    if (player.isHomegrownYouth || player.isYouthAcademy) {
+      pushValid(player.academyInitialOvr);
+    }
+    if (player.awakening?.originalOvr) {
+      pushValid(player.awakening.originalOvr);
+    }
+  }
+  return candidates.length > 0 ? Math.min(...candidates) : Math.max(40, Math.round(fallbackOvr || 75));
+}
+
 function createRecordFromPlayer(
   player: Player,
   seasonNumber: DynastySeasonNumber,
@@ -293,12 +317,7 @@ function createRecordFromPlayer(
     : [];
   const age = getPlayerAge(player);
   const baseOvr = Math.max(40, Math.round(player.ovr || 75));
-  const initOvr =
-    typeof player.academyInitialOvr === 'number' &&
-    player.academyInitialOvr > 0 &&
-    (player.isHomegrownYouth || player.isYouthAcademy)
-      ? Math.min(baseOvr, Math.round(player.academyInitialOvr))
-      : baseOvr;
+  const initOvr = resolvePlayerInitialOvrBaseline(player, baseOvr);
 
   return recomputeCareerRecordTotals({
     playerId: player.id,
@@ -320,14 +339,14 @@ function createRecordFromPlayer(
     leftBeforeEnd,
     statusAtEnd,
     initialOvr: initOvr,
-    peakOvr: baseOvr,
+    peakOvr: Math.max(baseOvr, initOvr),
     finalOvr: baseOvr,
     ovrGrowth: Math.max(0, baseOvr - initOvr),
     ...(player.awakening
       ? { wasAwakened: true, awakenedOvrGain: player.awakening.ovrGain }
       : {}),
     bySeason: {
-      [seasonNumber]: emptySeasonBreakdown(seasonNumber, baseOvr, baseOvr),
+      [seasonNumber]: emptySeasonBreakdown(seasonNumber, initOvr, baseOvr),
     },
     apps: 0,
     starts: 0,
@@ -505,13 +524,26 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
     const resolvedAge = sourcePlayer
       ? getPlayerAge(sourcePlayer)
       : (prev?.ageAtEnd ?? 25);
-    const initialOvr = prev?.initialOvr ?? (
-      typeof sourcePlayer?.academyInitialOvr === 'number' &&
-      sourcePlayer.academyInitialOvr > 0 &&
-      (sourcePlayer.isHomegrownYouth || sourcePlayer.isYouthAcademy)
-        ? Math.min(ovrStart, Math.round(sourcePlayer.academyInitialOvr))
-        : ovrStart
-    );
+    const resolvedJoinedSeason = prev?.joinedSeason ?? nextSeasonsPresent[0] ?? seasonNumber;
+    const candidateInit = resolvePlayerInitialOvrBaseline(sourcePlayer, ovrStart);
+    let initialOvr = prev?.initialOvr ?? candidateInit;
+    if (prev && sourcePlayer) {
+      if (
+        (sourcePlayer.isHomegrownYouth || sourcePlayer.isYouthAcademy) &&
+        typeof sourcePlayer.academyInitialOvr === 'number' &&
+        sourcePlayer.academyInitialOvr > 0
+      ) {
+        initialOvr = Math.min(initialOvr, Math.round(sourcePlayer.academyInitialOvr));
+      }
+      if (
+        sourcePlayer.awakening &&
+        typeof sourcePlayer.awakening.originalOvr === 'number' &&
+        sourcePlayer.awakening.originalOvr > 0 &&
+        (sourcePlayer.awakening.awakenedSeasonNumber ?? seasonNumber) === resolvedJoinedSeason
+      ) {
+        initialOvr = Math.min(initialOvr, Math.round(sourcePlayer.awakening.originalOvr));
+      }
+    }
     const wasAwakened = Boolean(
       prev?.wasAwakened || sourcePlayer?.awakening,
     );
@@ -559,7 +591,7 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
       ageAtStart: prev?.ageAtStart ?? resolvedAge,
       ageAtEnd: Math.max(prev?.ageAtEnd ?? resolvedAge, resolvedAge),
       seasonsPresent: nextSeasonsPresent,
-      joinedSeason: prev?.joinedSeason ?? nextSeasonsPresent[0] ?? seasonNumber,
+      joinedSeason: resolvedJoinedSeason,
       leftBeforeEnd: nextLeftBeforeEnd,
       statusAtEnd: nextStatusAtEnd,
       initialOvr,
@@ -579,6 +611,7 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
       avgRating: 0,
       motm: 0,
       seasonBreakdown: [],
+      ...(prev?.positionApps ? { positionApps: { ...prev.positionApps } } : {}),
     });
   }
 
@@ -607,9 +640,46 @@ export function markRetiredPlayersInDynastyLedger(
 }
 
 /**
+ * Records post-evolution between-season OVR growth & age onto surviving ledger entries
+ * immediately after offseason aging/growth runs (before any summer sales/releases),
+ * preserving `bySeason[prevSeason].ovrEnd` as the season-end value while capturing offseason gains.
+ */
+export function applyOffseasonEvolutionOvrToLedger(
+  ledger: Record<string, DynastyPlayerCareerRecord>,
+  evolvedSquad: readonly (Player | null)[],
+): Record<string, DynastyPlayerCareerRecord> {
+  let changed = false;
+  const next: Record<string, DynastyPlayerCareerRecord> = { ...ledger };
+  for (const p of evolvedSquad) {
+    if (!p) continue;
+    const prev = next[p.id];
+    if (!prev) continue;
+    const evolvedOvr = Math.max(40, Math.round(p.ovr || prev.finalOvr));
+    const evolvedAge = getPlayerAge(p);
+    const nextPeak = Math.max(prev.peakOvr, evolvedOvr);
+    const nextAgeEnd = Math.max(prev.ageAtEnd, evolvedAge);
+    if (
+      evolvedOvr !== prev.finalOvr ||
+      nextPeak !== prev.peakOvr ||
+      nextAgeEnd !== prev.ageAtEnd
+    ) {
+      next[p.id] = recomputeCareerRecordTotals({
+        ...prev,
+        finalOvr: evolvedOvr,
+        peakOvr: nextPeak,
+        ageAtEnd: nextAgeEnd,
+      });
+      changed = true;
+    }
+  }
+  return changed ? next : ledger;
+}
+
+/**
  * Synchronizes `dynasty.dynastyPlayerLedger` atomically across mid-season / offseason
  * squad departures, incoming transfers/call-ups, match completions, and OVR growths.
- * Never alters core match, transfer, or multiplayer logic.
+ * Also tracks per-formation usage and per-player played slot sub-positions (`positionApps`)
+ * without modifying core match, transfer, or multiplayer logic.
  */
 export function syncDynastyLedgerOnStateTransition(
   prev: GameState,
@@ -654,9 +724,20 @@ export function syncDynastyLedgerOnStateTransition(
     }
   }
 
+  const prevMatchCount =
+    (prev.season?.userMatchHistory?.length ?? 0) +
+    (prev.season?.userCupMatchHistory?.length ?? 0) +
+    (prev.season?.userUclMatchHistory?.length ?? 0);
+  const nextMatchCount =
+    (next.season.userMatchHistory?.length ?? 0) +
+    (next.season.userCupMatchHistory?.length ?? 0) +
+    (next.season.userUclMatchHistory?.length ?? 0);
+  const deltaMatches = Math.max(0, nextMatchCount - prevMatchCount);
+
   const roundChanged =
     (next.season.currentRound ?? 0) !== (prev.season?.currentRound ?? 0);
   const matchesChanged =
+    deltaMatches > 0 ||
     (next.season.userMatchHistory?.length ?? 0) !==
       (prev.season?.userMatchHistory?.length ?? 0) ||
     (next.season.userCupMatchHistory?.length ?? 0) !==
@@ -800,11 +881,36 @@ export function syncDynastyLedgerOnStateTransition(
     markActiveSeasonPresence: true,
   });
 
+  let nextFormationUsage = next.dynasty.formationUsage;
+  if (deltaMatches > 0 && next.formation in FORMATIONS) {
+    nextFormationUsage = {
+      ...next.dynasty.formationUsage,
+      [next.formation]:
+        (next.dynasty.formationUsage?.[next.formation] ?? 0) + deltaMatches,
+    };
+    const slots = FORMATIONS[next.formation].slots;
+    for (let i = 0; i < slots.length; i += 1) {
+      const starter = next.starters[i];
+      if (!starter) continue;
+      const rec = updatedLedger[starter.id];
+      if (!rec) continue;
+      const slotSub = slots[i].subPosition;
+      updatedLedger[starter.id] = {
+        ...rec,
+        positionApps: {
+          ...rec.positionApps,
+          [slotSub]: (rec.positionApps?.[slotSub] ?? 0) + deltaMatches,
+        },
+      };
+    }
+  }
+
   return {
     ...next,
     dynasty: {
       ...next.dynasty,
       dynastyPlayerLedger: updatedLedger,
+      ...(nextFormationUsage ? { formationUsage: nextFormationUsage } : {}),
     },
   };
 }
@@ -874,18 +980,72 @@ export function backfillDynastyPlayerLedger(params: {
     string,
     Map<DynastySeasonNumber, GlobalSquadSnapshotPlayer>
   >();
+  const snapRoleBySeason = new Map<
+    string,
+    Map<DynastySeasonNumber, 'starter' | 'bench'>
+  >();
+  const snapPositionAppsByPlayer = new Map<
+    string,
+    Partial<Record<SubPosition, number>>
+  >();
+  const snapPlayedBySeason = new Map<DynastySeasonNumber, number>();
+
   for (const snap of seasonSnapshots) {
-    const list = [
-      ...(snap.startersSnapshot ?? []),
-      ...(snap.benchSnapshot ?? []),
-    ];
-    for (const sp of list) {
+    const seasonPlayed = Math.max(
+      1,
+      snap.allCompRecord?.played ??
+        Math.round((snap.leagueTotalRounds || 38) * 1.2),
+    );
+    snapPlayedBySeason.set(snap.seasonNumber, seasonPlayed);
+
+    const snapFormation =
+      snap.formation && snap.formation in FORMATIONS ? snap.formation : undefined;
+    const snapSlots = snapFormation ? FORMATIONS[snapFormation].slots : undefined;
+
+    (snap.startersSnapshot ?? []).forEach((sp, idx) => {
       let byS = snapPlayerMetaBySeason.get(sp.id);
       if (!byS) {
         byS = new Map();
         snapPlayerMetaBySeason.set(sp.id, byS);
       }
       byS.set(snap.seasonNumber, sp);
+
+      let roleMap = snapRoleBySeason.get(sp.id);
+      if (!roleMap) {
+        roleMap = new Map();
+        snapRoleBySeason.set(sp.id, roleMap);
+      }
+      roleMap.set(snap.seasonNumber, 'starter');
+
+      const slotSub = snapSlots?.[idx]?.subPosition;
+      if (slotSub) {
+        const posRec = snapPositionAppsByPlayer.get(sp.id) ?? {};
+        const weight =
+          typeof sp.apps === 'number' && sp.apps > 0
+            ? sp.apps
+            : Math.round(seasonPlayed * 0.85);
+        posRec[slotSub] = (posRec[slotSub] ?? 0) + weight;
+        snapPositionAppsByPlayer.set(sp.id, posRec);
+      }
+    });
+
+    for (const sp of snap.benchSnapshot ?? []) {
+      let byS = snapPlayerMetaBySeason.get(sp.id);
+      if (!byS) {
+        byS = new Map();
+        snapPlayerMetaBySeason.set(sp.id, byS);
+      }
+      if (!byS.has(snap.seasonNumber)) {
+        byS.set(snap.seasonNumber, sp);
+      }
+      let roleMap = snapRoleBySeason.get(sp.id);
+      if (!roleMap) {
+        roleMap = new Map();
+        snapRoleBySeason.set(sp.id, roleMap);
+      }
+      if (!roleMap.has(snap.seasonNumber)) {
+        roleMap.set(snap.seasonNumber, 'bench');
+      }
     }
   }
 
@@ -925,6 +1085,7 @@ export function backfillDynastyPlayerLedger(params: {
     const former = formerUserPlayers[pid];
     const orig = originalCoreMetaById[pid];
     const snapMap = snapPlayerMetaBySeason.get(pid);
+    const roleMap = snapRoleBySeason.get(pid);
 
     const seasonNumsFromSnaps = snapMap
       ? (Array.from(snapMap.keys()).sort((a, b) => a - b) as DynastySeasonNumber[])
@@ -1008,18 +1169,108 @@ export function backfillDynastyPlayerLedger(params: {
     const secondaryPositions =
       live?.secondaryPositions ?? catalog?.secondaryPositions;
 
+    const isHomegrownYouth = Boolean(
+      live?.isHomegrownYouth ||
+        live?.isYouthAcademy ||
+        cum?.isYouthAcademy ||
+        former?.wasYouthGraduate ||
+        youthSet.has(pid) ||
+        lastSnapPlayer?.isYouthAcademy ||
+        firstSnapPlayer?.isYouthAcademy,
+    );
+    const isGeneratedPlayer = Boolean(
+      live?.isGenerated ||
+        firstSnapPlayer?.isGenerated ||
+        lastSnapPlayer?.isGenerated ||
+        isHomegrownYouth,
+    );
+
+    const academyInitialCandidates: number[] = [];
+    if (
+      typeof live?.academyInitialOvr === 'number' &&
+      live.academyInitialOvr >= 40
+    ) {
+      academyInitialCandidates.push(Math.round(live.academyInitialOvr));
+    }
+    if (snapMap) {
+      for (const sp of snapMap.values()) {
+        if (typeof sp.academyInitialOvr === 'number' && sp.academyInitialOvr >= 40) {
+          academyInitialCandidates.push(Math.round(sp.academyInitialOvr));
+        }
+      }
+    }
+    const earliestAcademyOvr =
+      academyInitialCandidates.length > 0
+        ? Math.min(...academyInitialCandidates)
+        : undefined;
+
+    const awakeningOrigCandidates: number[] = [];
+    const pushAwkOrig = (
+      awk: { originalOvr?: number; seasonNumber?: number } | undefined,
+    ) => {
+      if (
+        awk &&
+        typeof awk.originalOvr === 'number' &&
+        awk.originalOvr >= 40 &&
+        (awk.seasonNumber === undefined || awk.seasonNumber <= joinedSeason)
+      ) {
+        awakeningOrigCandidates.push(Math.round(awk.originalOvr));
+      }
+    };
+    pushAwkOrig(firstSnapPlayer?.awakening);
+    pushAwkOrig(live?.awakening);
+    const earliestAwakeningOrigOvr =
+      awakeningOrigCandidates.length > 0
+        ? Math.min(...awakeningOrigCandidates)
+        : undefined;
+
+    const catalogS1Ovr =
+      joinedSeason === 1 && !isGeneratedPlayer && typeof catalog?.ovr === 'number'
+        ? Math.round(catalog.ovr)
+        : undefined;
+
+    const earlyBaselineCandidates: number[] = [];
+    const pushEarly = (v: unknown) => {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 40 && v <= 99) {
+        earlyBaselineCandidates.push(Math.round(v));
+      }
+    };
+    if (orig?.ovr) {
+      pushEarly(orig.ovr);
+      if (isHomegrownYouth && earliestAcademyOvr) {
+        pushEarly(earliestAcademyOvr);
+      }
+    } else {
+      if (isHomegrownYouth && earliestAcademyOvr) {
+        pushEarly(earliestAcademyOvr);
+      }
+      if (catalogS1Ovr !== undefined) {
+        pushEarly(catalogS1Ovr);
+      }
+      pushEarly(firstSnapPlayer?.seasonStartOvr);
+      pushEarly(earliestAwakeningOrigOvr);
+      if (earlyBaselineCandidates.length === 0) {
+        pushEarly(firstSnapPlayer?.ovr);
+        pushEarly(live?.seasonStartOvr);
+        pushEarly(live?.ovr);
+        pushEarly(cum?.latestOvr);
+        pushEarly(former?.ovrAtDeparture);
+        pushEarly(catalog?.ovr);
+      } else if (
+        typeof firstSnapPlayer?.ovr === 'number' &&
+        firstSnapPlayer.ovr >= 40
+      ) {
+        // Never report an initial OVR higher than the earliest observed snapshot OVR unless catalog declined
+        if (catalogS1Ovr === undefined) {
+          pushEarly(firstSnapPlayer.ovr);
+        }
+      }
+    }
+
     const initialOvr =
-      orig?.ovr ??
-      firstSnapPlayer?.ovr ??
-      (live?.academyInitialOvr && (live.isHomegrownYouth || live.isYouthAcademy)
-        ? Math.min(live.ovr, live.academyInitialOvr)
-        : undefined) ??
-      live?.awakening?.originalOvr ??
-      live?.ovr ??
-      cum?.latestOvr ??
-      former?.ovrAtDeparture ??
-      catalog?.ovr ??
-      75;
+      earlyBaselineCandidates.length > 0
+        ? Math.min(...earlyBaselineCandidates)
+        : 75;
     const finalOvr =
       live?.ovr ??
       lastSnapPlayer?.ovr ??
@@ -1058,6 +1309,16 @@ export function backfillDynastyPlayerLedger(params: {
 
     if (cum && cum.appearances > 0 && priorSeasons.length > 0) {
       const n = priorSeasons.length;
+      const snapHasSeasonGoals = priorSeasons.some(
+        (sNum) => (snapMap?.get(sNum)?.goals ?? 0) > 0,
+      );
+      const snapHasSeasonAssists = priorSeasons.some(
+        (sNum) => (snapMap?.get(sNum)?.assists ?? 0) > 0,
+      );
+      const snapHasSeasonApps = priorSeasons.every(
+        (sNum) => (snapMap?.get(sNum)?.apps ?? 0) > 0,
+      );
+
       let remApps = cum.appearances;
       let remStarts = cum.starts;
       let remGoals = cum.goals;
@@ -1068,15 +1329,44 @@ export function backfillDynastyPlayerLedger(params: {
 
       priorSeasons.forEach((sNum, idx) => {
         const isLast = idx === n - 1;
-        const sApps = isLast ? remApps : Math.floor(cum.appearances / n);
-        const sStarts = isLast ? remStarts : Math.floor(cum.starts / n);
-        const sGoals = isLast ? remGoals : Math.floor(cum.goals / n);
-        const sAssists = isLast ? remAssists : Math.floor(cum.assists / n);
-        const sCs = isLast ? remCs : Math.floor(cum.cleanSheets / n);
-        const sMom = isLast ? remMom : Math.floor(cum.momCount / n);
+        const sSnap = snapMap?.get(sNum);
+        const sApps = isLast
+          ? remApps
+          : snapHasSeasonApps && sSnap?.apps
+            ? Math.min(remApps, Math.round(sSnap.apps))
+            : Math.floor(cum.appearances / n);
+        const sStarts = isLast
+          ? remStarts
+          : snapHasSeasonApps && sSnap?.starts !== undefined
+            ? Math.min(remStarts, Math.round(sSnap.starts))
+            : Math.floor(cum.starts / n);
+        const sGoals = isLast
+          ? remGoals
+          : snapHasSeasonGoals && sSnap?.goals !== undefined
+            ? Math.min(remGoals, Math.round(sSnap.goals))
+            : Math.floor(cum.goals / n);
+        const sAssists = isLast
+          ? remAssists
+          : snapHasSeasonAssists && sSnap?.assists !== undefined
+            ? Math.min(remAssists, Math.round(sSnap.assists))
+            : Math.floor(cum.assists / n);
+        const sCs = isLast
+          ? remCs
+          : sSnap?.cleanSheets !== undefined
+            ? Math.min(remCs, Math.round(sSnap.cleanSheets))
+            : Math.floor(cum.cleanSheets / n);
+        const sMom = isLast
+          ? remMom
+          : sSnap?.motm !== undefined
+            ? Math.min(remMom, Math.round(sSnap.motm))
+            : Math.floor(cum.momCount / n);
+        const seasonRatingHint =
+          sSnap && typeof sSnap.avgRating === 'number' && sSnap.avgRating > 0
+            ? sSnap.avgRating
+            : cum.avgRating;
         const sRatingSum = isLast
           ? round2(remRatingSum)
-          : round2(cum.avgRating * sApps);
+          : round2(Math.min(remRatingSum, seasonRatingHint * sApps));
 
         remApps = Math.max(0, remApps - sApps);
         remStarts = Math.max(0, remStarts - sStarts);
@@ -1086,9 +1376,13 @@ export function backfillDynastyPlayerLedger(params: {
         remMom = Math.max(0, remMom - sMom);
         remRatingSum = round2(Math.max(0, remRatingSum - sRatingSum));
 
-        const sSnap = snapMap?.get(sNum);
         const sOvrEnd = sSnap?.ovr ?? (isLast ? finalOvr : initialOvr);
-        const sOvrStart = idx === 0 ? initialOvr : (bySeason[priorSeasons[idx - 1]]?.ovrEnd ?? initialOvr);
+        const sOvrStart =
+          idx === 0
+            ? initialOvr
+            : (sSnap?.seasonStartOvr ??
+              bySeason[priorSeasons[idx - 1]]?.ovrEnd ??
+              initialOvr);
         bySeason[sNum] = {
           season: sNum,
           apps: sApps,
@@ -1099,6 +1393,78 @@ export function backfillDynastyPlayerLedger(params: {
           ratingSum: sRatingSum,
           ratedApps: sApps,
           avgRating: sApps > 0 ? round2(sRatingSum / sApps) : 0,
+          motm: sMom,
+          ovrStart: sOvrStart,
+          ovrEnd: sOvrEnd,
+        };
+      });
+    } else if (priorSeasons.length > 0 && snapMap && snapMap.size > 0) {
+      // Recover per-season stats from `seasonSnapshots` for non-Best-XI players in archived dynasties
+      priorSeasons.forEach((sNum, idx) => {
+        const sSnap = snapMap.get(sNum);
+        const sOvrEnd = sSnap?.ovr ?? (idx === priorSeasons.length - 1 ? finalOvr : initialOvr);
+        const sOvrStart =
+          idx === 0
+            ? initialOvr
+            : (sSnap?.seasonStartOvr ??
+              bySeason[priorSeasons[idx - 1]]?.ovrEnd ??
+              initialOvr);
+        if (!sSnap) {
+          bySeason[sNum] = emptySeasonBreakdown(sNum, sOvrStart, sOvrEnd);
+          return;
+        }
+        const sGoals = Math.max(0, Math.round(sSnap.goals ?? 0));
+        const sAssists = Math.max(0, Math.round(sSnap.assists ?? 0));
+        const sCs = Math.max(0, Math.round(sSnap.cleanSheets ?? 0));
+        const sMom = Math.max(0, Math.round(sSnap.motm ?? 0));
+        const sAvg =
+          typeof sSnap.avgRating === 'number' && sSnap.avgRating > 0
+            ? round2(sSnap.avgRating)
+            : 0;
+        const playedInSnap =
+          (sSnap.apps ?? 0) > 0 || sAvg > 0 || sGoals > 0 || sAssists > 0 || sCs > 0;
+
+        if (!playedInSnap) {
+          bySeason[sNum] = emptySeasonBreakdown(sNum, sOvrStart, sOvrEnd);
+          return;
+        }
+
+        const seasonPlayed = snapPlayedBySeason.get(sNum) ?? 46;
+        const role = roleMap?.get(sNum) ?? 'bench';
+        const exactApps =
+          typeof sSnap.apps === 'number' && sSnap.apps > 0
+            ? Math.round(sSnap.apps)
+            : null;
+        const inferredApps =
+          exactApps ??
+          (role === 'starter'
+            ? Math.max(1, Math.min(seasonPlayed, Math.round(seasonPlayed * 0.85)))
+            : Math.max(
+                1,
+                Math.min(
+                  seasonPlayed,
+                  Math.max(Math.round(seasonPlayed * 0.3), sGoals + sAssists + 4),
+                ),
+              ));
+        const inferredStarts =
+          typeof sSnap.starts === 'number' && sSnap.starts >= 0
+            ? Math.min(inferredApps, Math.round(sSnap.starts))
+            : role === 'starter'
+              ? inferredApps
+              : Math.min(inferredApps, Math.round(inferredApps * 0.35));
+        const effectiveAvg = sAvg > 0 ? sAvg : 6.8;
+        const sRatingSum = round2(effectiveAvg * inferredApps);
+
+        bySeason[sNum] = {
+          season: sNum,
+          apps: inferredApps,
+          starts: inferredStarts,
+          goals: sGoals,
+          assists: sAssists,
+          cleanSheets: sCs,
+          ratingSum: sRatingSum,
+          ratedApps: inferredApps,
+          avgRating: effectiveAvg,
           motm: sMom,
           ovrStart: sOvrStart,
           ovrEnd: sOvrEnd,
@@ -1168,6 +1534,8 @@ export function backfillDynastyPlayerLedger(params: {
           ? Math.max(16, firstSnapAge)
           : Math.max(16, ageAtEnd - span);
 
+    const inferredPosApps = snapPositionAppsByPlayer.get(pid);
+
     ledger[pid] = recomputeCareerRecordTotals({
       playerId: pid,
       name:
@@ -1185,16 +1553,17 @@ export function backfillDynastyPlayerLedger(params: {
       ...(secondaryPositions && secondaryPositions.length > 0
         ? { secondaryPositions }
         : {}),
-      nationality: live?.nationality ?? catalog?.nationality ?? '',
-      nationalityCode: live?.nationalityCode ?? catalog?.nationalityCode ?? 'UN',
-      isHomegrownYouth: Boolean(
-        live?.isHomegrownYouth ||
-          live?.isYouthAcademy ||
-          cum?.isYouthAcademy ||
-          former?.wasYouthGraduate ||
-          youthSet.has(pid) ||
-          lastSnapPlayer?.isYouthAcademy,
-      ),
+      nationality:
+        live?.nationality ??
+        catalog?.nationality ??
+        lastSnapPlayer?.nationality ??
+        '',
+      nationalityCode:
+        live?.nationalityCode ??
+        catalog?.nationalityCode ??
+        lastSnapPlayer?.nationalityCode ??
+        'UN',
+      isHomegrownYouth,
       ...(live?.isLegend || cum?.isLegend || lastSnapPlayer?.isLegend
         ? { isLegend: true }
         : {}),
@@ -1214,11 +1583,19 @@ export function backfillDynastyPlayerLedger(params: {
       peakOvr,
       finalOvr,
       ovrGrowth: Math.max(0, peakOvr - initialOvr),
-      ...(live?.awakening || cum?.awakenedOvrGain || former?.wasAwakenedByUser
+      ...(live?.awakening ||
+      firstSnapPlayer?.awakening ||
+      lastSnapPlayer?.awakening ||
+      cum?.awakenedOvrGain ||
+      former?.wasAwakenedByUser
         ? {
             wasAwakened: true,
             awakenedOvrGain:
-              live?.awakening?.ovrGain ?? cum?.awakenedOvrGain ?? undefined,
+              live?.awakening?.ovrGain ??
+              lastSnapPlayer?.awakening?.ovrGain ??
+              firstSnapPlayer?.awakening?.ovrGain ??
+              cum?.awakenedOvrGain ??
+              undefined,
           }
         : {}),
       bySeason,
@@ -1232,6 +1609,9 @@ export function backfillDynastyPlayerLedger(params: {
       avgRating: 0,
       motm: 0,
       seasonBreakdown: [],
+      ...(inferredPosApps && Object.keys(inferredPosApps).length > 0
+        ? { positionApps: inferredPosApps }
+        : {}),
     });
   }
 
@@ -1841,30 +2221,312 @@ export function selectDynastyFranchiseStars(
   return strictAll;
 }
 
+export interface DynastyBestXiOptions {
+  preferredFormation?: FormationId;
+  seasonSnapshots?: readonly DynastySeasonSnapshot[];
+  formationUsage?: Partial<Record<FormationId, number>>;
+  managerTraitId?: ManagerTraitId | null;
+}
+
+function isWingFlankCrossPair(a: SubPosition, b: SubPosition): boolean {
+  const rightFlank =
+    (a === 'RB' || a === 'RWB') && (b === 'RM' || b === 'RW');
+  const rightFlankRev =
+    (b === 'RB' || b === 'RWB') && (a === 'RM' || a === 'RW');
+  const leftFlank =
+    (a === 'LB' || a === 'LWB') && (b === 'LM' || b === 'LW');
+  const leftFlankRev =
+    (b === 'LB' || b === 'LWB') && (a === 'LM' || a === 'LW');
+  return rightFlank || rightFlankRev || leftFlank || leftFlankRev;
+}
+
+/**
+ * Pure, idempotent enrichment for already-persisted ledgers when rendered in Hall of Fame:
+ * - Backfills missing `positionApps` from `seasonSnapshots` & `finalStarters` so Best XI honors
+ *   where each player was actually deployed (e.g. Hakimi at RW under Total Football).
+ * - Heals `initialOvr` if `finalSquad` / `seasonSnapshots` / `catalog` proves a strictly lower
+ *   starting OVR (e.g. homegrown youth `academyInitialOvr` or S1 catalog opening OVR).
+ */
+export function enrichDynastyLedgerForDisplay(params: {
+  ledger: Record<string, DynastyPlayerCareerRecord>;
+  seasonSnapshots?: readonly DynastySeasonSnapshot[];
+  finalStarters?: readonly (Player | null)[];
+  finalBench?: readonly (Player | null)[];
+  finalFormation?: FormationId;
+}): Record<string, DynastyPlayerCareerRecord> {
+  const {
+    ledger,
+    seasonSnapshots = [],
+    finalStarters = [],
+    finalBench = [],
+    finalFormation,
+  } = params;
+
+  const snapPosApps = new Map<string, Partial<Record<SubPosition, number>>>();
+  const snapAcademyInitial = new Map<string, number>();
+  const snapAwakeningS1Orig = new Map<string, number>();
+
+  for (const snap of seasonSnapshots) {
+    const seasonPlayed = Math.max(
+      1,
+      snap.allCompRecord?.played ??
+        Math.round((snap.leagueTotalRounds || 38) * 1.2),
+    );
+    const snapForm =
+      snap.formation && snap.formation in FORMATIONS ? snap.formation : undefined;
+    const snapSlots = snapForm ? FORMATIONS[snapForm].slots : undefined;
+
+    (snap.startersSnapshot ?? []).forEach((sp, idx) => {
+      const slotSub = snapSlots?.[idx]?.subPosition;
+      if (slotSub) {
+        const rec = snapPosApps.get(sp.id) ?? {};
+        const weight =
+          typeof sp.apps === 'number' && sp.apps > 0
+            ? sp.apps
+            : Math.round(seasonPlayed * 0.85);
+        rec[slotSub] = (rec[slotSub] ?? 0) + weight;
+        snapPosApps.set(sp.id, rec);
+      }
+      if (typeof sp.academyInitialOvr === 'number' && sp.academyInitialOvr >= 40) {
+        const prev = snapAcademyInitial.get(sp.id);
+        snapAcademyInitial.set(
+          sp.id,
+          prev ? Math.min(prev, Math.round(sp.academyInitialOvr)) : Math.round(sp.academyInitialOvr),
+        );
+      }
+      if (
+        snap.seasonNumber === 1 &&
+        sp.awakening &&
+        typeof sp.awakening.originalOvr === 'number' &&
+        sp.awakening.originalOvr >= 40
+      ) {
+        const prev = snapAwakeningS1Orig.get(sp.id);
+        snapAwakeningS1Orig.set(
+          sp.id,
+          prev
+            ? Math.min(prev, Math.round(sp.awakening.originalOvr))
+            : Math.round(sp.awakening.originalOvr),
+        );
+      }
+    });
+    for (const sp of snap.benchSnapshot ?? []) {
+      if (typeof sp.academyInitialOvr === 'number' && sp.academyInitialOvr >= 40) {
+        const prev = snapAcademyInitial.get(sp.id);
+        snapAcademyInitial.set(
+          sp.id,
+          prev ? Math.min(prev, Math.round(sp.academyInitialOvr)) : Math.round(sp.academyInitialOvr),
+        );
+      }
+    }
+  }
+
+  if (finalFormation && finalFormation in FORMATIONS) {
+    const slots = FORMATIONS[finalFormation].slots;
+    finalStarters.forEach((p, idx) => {
+      if (!p) return;
+      const slotSub = slots[idx]?.subPosition;
+      if (slotSub && !snapPosApps.has(p.id)) {
+        snapPosApps.set(p.id, { [slotSub]: 30 });
+      }
+    });
+  }
+
+  const finalPlayerMap = new Map<string, Player>();
+  for (const p of [...finalStarters, ...finalBench]) {
+    if (p) finalPlayerMap.set(p.id, p);
+  }
+
+  let changed = false;
+  const next: Record<string, DynastyPlayerCareerRecord> = { ...ledger };
+
+  for (const [pid, rec] of Object.entries(ledger)) {
+    const finalP = finalPlayerMap.get(pid);
+    const catalog = PLAYER_BY_ID_MAP.get(pid);
+    const hasPosApps =
+      Boolean(rec.positionApps) &&
+      Object.values(rec.positionApps ?? {}).some((v) => (v ?? 0) > 0);
+    const inferredPos = !hasPosApps ? snapPosApps.get(pid) : undefined;
+
+    let repairedInitOvr = rec.initialOvr;
+    if (rec.isHomegrownYouth) {
+      if (
+        typeof finalP?.academyInitialOvr === 'number' &&
+        finalP.academyInitialOvr >= 40
+      ) {
+        repairedInitOvr = Math.min(
+          repairedInitOvr,
+          Math.round(finalP.academyInitialOvr),
+        );
+      }
+      const snapAcad = snapAcademyInitial.get(pid);
+      if (snapAcad !== undefined) {
+        repairedInitOvr = Math.min(repairedInitOvr, snapAcad);
+      }
+    }
+    if (
+      rec.joinedSeason === 1 &&
+      !rec.isHomegrownYouth &&
+      !finalP?.isGenerated &&
+      typeof catalog?.ovr === 'number' &&
+      catalog.ovr >= 40 &&
+      catalog.ovr < repairedInitOvr
+    ) {
+      repairedInitOvr = Math.round(catalog.ovr);
+    }
+    const s1AwkOrig = snapAwakeningS1Orig.get(pid);
+    if (rec.joinedSeason === 1 && s1AwkOrig !== undefined && s1AwkOrig < repairedInitOvr) {
+      repairedInitOvr = s1AwkOrig;
+    }
+
+    const needsUpdate =
+      Boolean(inferredPos && Object.keys(inferredPos).length > 0) ||
+      repairedInitOvr !== rec.initialOvr;
+    if (!needsUpdate) continue;
+
+    const nextBySeason = { ...rec.bySeason };
+    if (repairedInitOvr !== rec.initialOvr && nextBySeason[rec.joinedSeason]) {
+      nextBySeason[rec.joinedSeason] = {
+        ...nextBySeason[rec.joinedSeason]!,
+        ovrStart: Math.min(
+          nextBySeason[rec.joinedSeason]!.ovrStart,
+          repairedInitOvr,
+        ),
+      };
+    }
+
+    next[pid] = recomputeCareerRecordTotals({
+      ...rec,
+      initialOvr: repairedInitOvr,
+      bySeason: nextBySeason,
+      ...(inferredPos ? { positionApps: inferredPos } : {}),
+    });
+    changed = true;
+  }
+
+  return changed ? next : ledger;
+}
+
+function resolveDynastySignatureFormations(
+  options?: DynastyBestXiOptions,
+): {
+  mostUsed?: FormationId;
+  bestSeason?: FormationId;
+  preferred?: FormationId;
+} {
+  const preferred =
+    options?.preferredFormation && options.preferredFormation in FORMATIONS
+      ? options.preferredFormation
+      : undefined;
+
+  let mostUsed: FormationId | undefined;
+  const usageEntries = Object.entries(options?.formationUsage ?? {}).filter(
+    ([fid, count]) => fid in FORMATIONS && typeof count === 'number' && count > 0,
+  ) as Array<[FormationId, number]>;
+  if (usageEntries.length > 0) {
+    usageEntries.sort((a, b) => b[1] - a[1]);
+    mostUsed = usageEntries[0][0];
+  } else if (options?.seasonSnapshots && options.seasonSnapshots.length > 0) {
+    const counts = new Map<FormationId, { count: number; maxScore: number }>();
+    for (const snap of options.seasonSnapshots) {
+      const f = snap.formation;
+      if (!f || !(f in FORMATIONS)) continue;
+      const prev = counts.get(f) ?? { count: 0, maxScore: 0 };
+      counts.set(f, {
+        count: prev.count + 1,
+        maxScore: Math.max(prev.maxScore, snap.seasonScore?.totalScore ?? 0),
+      });
+    }
+    const ranked = Array.from(counts.entries()).sort(
+      (a, b) => b[1].count - a[1].count || b[1].maxScore - a[1].maxScore,
+    );
+    mostUsed = ranked[0]?.[0];
+  }
+
+  let bestSeason: FormationId | undefined;
+  if (options?.seasonSnapshots && options.seasonSnapshots.length > 0) {
+    const sortedSnaps = [...options.seasonSnapshots]
+      .filter((s) => Boolean(s.formation && s.formation in FORMATIONS))
+      .sort((a, b) => {
+        const scoreA =
+          (a.seasonScore?.totalScore ?? 0) +
+          (a.isTreble ? 1200 : 0) +
+          (a.uclWon ? 450 : 0);
+        const scoreB =
+          (b.seasonScore?.totalScore ?? 0) +
+          (b.isTreble ? 1200 : 0) +
+          (b.uclWon ? 450 : 0);
+        return scoreB - scoreA || b.seasonNumber - a.seasonNumber;
+      });
+    bestSeason = sortedSnaps[0]?.formation;
+  }
+
+  return { mostUsed, bestSeason, preferred };
+}
+
 function evaluateSlotFit(
   record: DynastyPlayerCareerRecord,
   slotSubPos: SubPosition,
   slotPos: Position,
+  managerTraitId?: ManagerTraitId | null,
 ): { fitLevel: 'main' | 'secondary' | 'line' | 'fallback'; fitBonus: number } {
+  const isTotalFootball = managerTraitId === 'total_football';
+
+  // 1) Actual match deployment history (`positionApps`) takes top priority when substantial:
+  // e.g. Hakimi deployed at RW all dynasty under Total Football naturally claims RW!
+  const posApps = record.positionApps;
+  if (posApps && (posApps[slotSubPos] ?? 0) > 0) {
+    const playedAtSlot = posApps[slotSubPos] ?? 0;
+    const totalPosApps = Object.values(posApps).reduce(
+      (sum, v) => sum + (v ?? 0),
+      0,
+    );
+    const share = totalPosApps > 0 ? playedAtSlot / totalPosApps : 0;
+    if (playedAtSlot >= 20 || share >= 0.35) {
+      return { fitLevel: 'main', fitBonus: 44 };
+    }
+    if (playedAtSlot >= 8 || share >= 0.15) {
+      return { fitLevel: 'secondary', fitBonus: 28 };
+    }
+  }
+
   if (record.primaryPosition === slotSubPos) {
     return { fitLevel: 'main', fitBonus: 36 };
   }
   if (record.mainPositions.includes(slotSubPos)) {
-    return { fitLevel: 'main', fitBonus: 30 };
+    return { fitLevel: 'main', fitBonus: 32 };
   }
   const secondary = record.secondaryPositions ?? [];
-  if (
+  const isSecondaryOrCompat =
     secondary.includes(slotSubPos) ||
     record.mainPositions.some((mp) => isCompatibleSubPosition(mp, slotSubPos)) ||
-    secondary.some((sp) => isCompatibleSubPosition(sp, slotSubPos))
-  ) {
-    return { fitLevel: 'secondary', fitBonus: 18 };
+    secondary.some((sp) => isCompatibleSubPosition(sp, slotSubPos));
+  if (isSecondaryOrCompat) {
+    return isTotalFootball
+      ? { fitLevel: 'main', fitBonus: 32 }
+      : { fitLevel: 'secondary', fitBonus: 22 };
   }
+
+  // Wingback <-> Winger flank versatility (RB/RWB <-> RM/RW, LB/LWB <-> LM/LW)
+  const isWingFlankVersatile =
+    record.mainPositions.some((mp) => isWingFlankCrossPair(mp, slotSubPos)) ||
+    secondary.some((sp) => isWingFlankCrossPair(sp, slotSubPos));
+  if (isWingFlankVersatile) {
+    return isTotalFootball
+      ? { fitLevel: 'main', fitBonus: 30 }
+      : { fitLevel: 'secondary', fitBonus: 16 };
+  }
+
   if (
     record.position === slotPos ||
     record.mainPositions.some((mp) => getLineForSubPosition(mp) === slotPos)
   ) {
-    return { fitLevel: 'line', fitBonus: 6 };
+    return isTotalFootball
+      ? { fitLevel: 'secondary', fitBonus: 18 }
+      : { fitLevel: 'line', fitBonus: 8 };
+  }
+
+  if (isTotalFootball && slotPos !== 'GK' && record.position !== 'GK') {
+    return { fitLevel: 'line', fitBonus: -18 };
   }
   return { fitLevel: 'fallback', fitBonus: -220 };
 }
@@ -1964,9 +2626,10 @@ function computeBestXiEdgeWeight(
   slotSubPos: SubPosition,
   slotPos: Position,
   entry: DynastyScoredPlayer,
+  managerTraitId?: ManagerTraitId | null,
 ): { weight: number; fitLevel: 'main' | 'secondary' | 'line' | 'fallback' } {
   const { record, score } = entry;
-  const fit = evaluateSlotFit(record, slotSubPos, slotPos);
+  const fit = evaluateSlotFit(record, slotSubPos, slotPos, managerTraitId);
 
   // Strict GK isolation: never place a GK outfield or an outfielder in goal unless unavoidable
   if (slotPos === 'GK' && record.position !== 'GK') {
@@ -1997,15 +2660,20 @@ function computeBestXiEdgeWeight(
 
 export function selectDynastyBestXI(
   entries: readonly DynastyScoredPlayer[],
-  options?: { preferredFormation?: FormationId },
+  options?: DynastyBestXiOptions,
 ): DynastyBestXiResult {
-  const preferred = options?.preferredFormation;
+  const { mostUsed, bestSeason, preferred } =
+    resolveDynastySignatureFormations(options);
+  const managerTraitId = options?.managerTraitId ?? null;
+
   const candidateFormations: FormationId[] = [];
   const pushFormation = (fid: FormationId | undefined) => {
     if (fid && fid in FORMATIONS && !candidateFormations.includes(fid)) {
       candidateFormations.push(fid);
     }
   };
+  pushFormation(mostUsed);
+  pushFormation(bestSeason);
   pushFormation(preferred);
   pushFormation('4-3-3');
   pushFormation('4-2-3-1');
@@ -2055,6 +2723,7 @@ export function selectDynastyBestXI(
           slot.subPosition,
           slot.position,
           candidatePool[c],
+          managerTraitId,
         );
         rowWeights.push(edge.weight);
         rowFits.push(edge.fitLevel);
@@ -2085,8 +2754,21 @@ export function selectDynastyBestXI(
     }
 
     chosenSlots.sort((a, b) => a.slotIndex - b.slotIndex);
-    const prefTie = fid === preferred ? 18 : fid === '4-3-3' ? 6 : 0;
-    const selectionRank = chosenSlots.length * 100000 + formationEvalScore + prefTie;
+    // Favor the user's most-used & peak-season formations while still letting a clearly superior XI win
+    let formationAffinityBonus = 0;
+    if (mostUsed && fid === mostUsed && bestSeason && fid === bestSeason) {
+      formationAffinityBonus = 75;
+    } else if (mostUsed && fid === mostUsed) {
+      formationAffinityBonus = 55;
+    } else if (bestSeason && fid === bestSeason) {
+      formationAffinityBonus = 40;
+    } else if (preferred && fid === preferred) {
+      formationAffinityBonus = 22;
+    } else if (fid === '4-3-3') {
+      formationAffinityBonus = 4;
+    }
+    const selectionRank =
+      chosenSlots.length * 100000 + formationEvalScore + formationAffinityBonus;
 
     if (!bestResult || selectionRank > bestResult._selectionRank) {
       bestResult = {
@@ -2149,7 +2831,7 @@ export function convertBestXiToLegacySlots(
 
 export function evaluateDynastyHallOfFame(
   ledger: Record<string, DynastyPlayerCareerRecord>,
-  options?: { preferredFormation?: FormationId },
+  options?: DynastyBestXiOptions,
 ): DynastyHallOfFameReport {
   const scored: DynastyScoredPlayer[] = Object.values(ledger)
     .map((raw) => {

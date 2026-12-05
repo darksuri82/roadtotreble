@@ -11,9 +11,11 @@ import {
 } from '../components/common/WhatsNewModal';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
+  applyOffseasonEvolutionOvrToLedger,
   backfillDynastyPlayerLedger,
   computeDynastyPerformanceScore,
   createInitialDynastyPlayerLedger,
+  enrichDynastyLedgerForDisplay,
   evaluateDynastyHallOfFame,
   isStrictFranchiseStar,
   markRetiredPlayersInDynastyLedger,
@@ -992,12 +994,12 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.11.2');
-    expect(PATCH_NOTES[0].version).toBe('v12.11.2');
+    expect(CURRENT_APP_VERSION).toBe('v12.11.3');
+    expect(PATCH_NOTES[0].version).toBe('v12.11.3');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.2 ~ v12.11.2');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.3 ~ v12.11.3');
   });
 
   it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {
@@ -1771,5 +1773,424 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(mergedHof.entries[0].runId).toBe('new-weekly-record');
     expect(mergedHof.entries[0].rank).toBe(1);
     expect(mergedHof.entries[0].boardSource).toBe('all_time');
+  });
+
+  it('11) v12.11.3 archived backfill recovers non-Best-XI player stats from seasonSnapshots and restores homegrown youth (74->90), catalog (84->87) initialOvr & between-season growth', () => {
+    const makeSnap = (
+      seasonNumber: 1 | 2 | 3,
+      timberOvr: number,
+      timberRating: number,
+      bianchiOvr: number,
+      fernandesOvr: number,
+    ): DynastySeasonSnapshot => ({
+      seasonNumber,
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      finalLeagueRank: 1,
+      leaguePoints: 95,
+      leagueTotalRounds: 38,
+      leagueRecord: '30승 5무 3패',
+      cupName: 'FA컵',
+      cupResultLabel: '우승',
+      cupWon: true,
+      uclResultLabel: '우승',
+      uclWon: true,
+      isLeagueChampion: true,
+      isTreble: true,
+      trophies: ['프리미어리그 우승', 'FA컵 우승', 'UCL 우승'],
+      teamAvgOvr: 88,
+      chemistry: 96,
+      formation: '4-3-3',
+      seasonScore: {
+        leagueConvertedScore: 3000,
+        leagueRankBonus: 1490,
+        cupBonus: 850,
+        uclBonus: 2500,
+        honorsBonus: 1600,
+        underdogBonus: 0,
+        totalScore: 12000,
+        grade: 'S+',
+      },
+      awakenedCountThisSeason: 1,
+      topScorerSummary: '시모네 비안키 34G',
+      completedAt: '2026-11-10T05:00:00.000Z',
+      allCompRecord: {
+        played: 54,
+        won: 46,
+        drawn: 5,
+        lost: 3,
+        goalsFor: 130,
+        goalsAgainst: 32,
+      },
+      startersSnapshot: [
+        {
+          id: 'act-114', // 위리엔 팀버 — NOT in dynastyBestXi!
+          name: '위리엔 팀버',
+          ovr: timberOvr,
+          position: 'DF',
+          mainPositions: ['RB', 'LB', 'LWB', 'RWB'],
+          isLegend: false,
+          goals: 2,
+          assists: 5,
+          avgRating: timberRating,
+        },
+        {
+          id: 'act-0035', // 마테우스 페르난데스 (catalog OVR = 84)
+          name: '마테우스 페르난데스',
+          ovr: fernandesOvr,
+          position: 'MF',
+          mainPositions: ['CM', 'CDM'],
+          isLegend: false,
+          goals: 12,
+          assists: 16,
+          avgRating: 7.67,
+        },
+        {
+          id: 'youth-bianchi',
+          name: '시모네 비안키',
+          ovr: bianchiOvr,
+          position: 'FW',
+          mainPositions: ['LW', 'ST'],
+          isLegend: false,
+          isGenerated: true,
+          isYouthAcademy: true,
+          academyInitialOvr: 74,
+          goals: 34,
+          assists: 14,
+          avgRating: 7.98,
+        },
+      ],
+    });
+
+    const snapshots = [
+      makeSnap(1, 86, 7.42, 85, 87),
+      makeSnap(2, 88, 7.51, 88, 87),
+      makeSnap(3, 89, 7.6, 90, 87),
+    ];
+
+    // Archived Dynasty where `dynastyBestXi` only has Bianchi & Fernandes, NOT Timber!
+    const archivedLedger = backfillDynastyPlayerLedger({
+      seasonSnapshots: snapshots,
+      dynastyBestXi: [
+        {
+          slotIndex: 8,
+          slotLabel: 'LW',
+          stats: {
+            playerId: 'youth-bianchi',
+            playerName: '시모네 비안키',
+            position: 'FW',
+            mainPositions: ['LW', 'ST'],
+            latestOvr: 90,
+            isLegend: false,
+            isYouthAcademy: true,
+            seasonsPlayed: 3,
+            appearances: 164,
+            starts: 164,
+            goals: 103,
+            assists: 43,
+            cleanSheets: 0,
+            momCount: 30,
+            ratingSum: 1308.72,
+            avgRating: 7.98,
+          },
+        },
+        {
+          slotIndex: 6,
+          slotLabel: 'CM',
+          stats: {
+            playerId: 'act-0035',
+            playerName: '마테우스 페르난데스',
+            position: 'MF',
+            mainPositions: ['CM', 'CDM'],
+            latestOvr: 87,
+            isLegend: false,
+            seasonsPlayed: 3,
+            appearances: 164,
+            starts: 164,
+            goals: 38,
+            assists: 47,
+            cleanSheets: 0,
+            momCount: 15,
+            ratingSum: 1257.88,
+            avgRating: 7.67,
+          },
+        },
+      ],
+      currentSeasonNumber: 3,
+      completed: true,
+    });
+
+    // Timber (non-Best-XI!) MUST NEVER show 0 (0) — goals/assists/avgRating/apps recovered from snapshots!
+    const timber = archivedLedger['act-114'];
+    expect(timber).toBeDefined();
+    expect(timber.apps).toBeGreaterThan(100);
+    expect(timber.goals).toBe(6);
+    expect(timber.assists).toBe(15);
+    expect(timber.avgRating).toBeGreaterThan(7.4);
+
+    // Homegrown youth Simone Bianchi preserves true 74 -> 90 (+16), NOT 85 -> 90 (+5)!
+    const bianchi = archivedLedger['youth-bianchi'];
+    expect(bianchi.initialOvr).toBe(74);
+    expect(bianchi.finalOvr).toBe(90);
+    expect(bianchi.ovrGrowth).toBe(16);
+
+    // Real catalog player Matheus Fernandes preserves S1 catalog OVR 84 -> 87 (+3), NOT 87 -> 87!
+    const fernandes = archivedLedger['act-0035'];
+    expect(fernandes.initialOvr).toBe(84);
+    expect(fernandes.finalOvr).toBe(87);
+    expect(fernandes.ovrGrowth).toBe(3);
+
+    // Between-season offseason OVR growth helper captures evolved OVR immediately
+    const preEvo = createInitialDynastyPlayerLedger(
+      [makePlayer({ id: 'p-off', name: '성장주', ovr: 82, age: 21 })],
+      1,
+    );
+    const postEvo = applyOffseasonEvolutionOvrToLedger(preEvo, [
+      makePlayer({ id: 'p-off', name: '성장주', ovr: 86, age: 22 }),
+    ]);
+    expect(postEvo['p-off'].initialOvr).toBe(82);
+    expect(postEvo['p-off'].finalOvr).toBe(86);
+    expect(postEvo['p-off'].peakOvr).toBe(86);
+    expect(postEvo['p-off'].ovrGrowth).toBe(4);
+    expect(postEvo['p-off'].ageAtEnd).toBe(22);
+  });
+
+  it('12) v12.11.3 Best XI favors most-used/peak formation and places Total Football / multi-position stars in their actual played slots (Hakimi at RW)', () => {
+    const records: DynastyPlayerCareerRecord[] = [
+      makeRecord({
+        playerId: 'gk-1',
+        name: '다비드 라야',
+        position: 'GK',
+        primaryPosition: 'GK',
+        mainPositions: ['GK'],
+        apps: 160,
+        starts: 160,
+        cleanSheets: 88,
+        avgRating: 7.48,
+        positionApps: { GK: 160 },
+      }),
+      makeRecord({
+        playerId: 'lb-carlos',
+        name: '호베르투 카를루스 (90s)',
+        position: 'DF',
+        primaryPosition: 'LB',
+        mainPositions: ['LB', 'LWB'],
+        apps: 164,
+        starts: 164,
+        goals: 31,
+        assists: 24,
+        cleanSheets: 91,
+        avgRating: 7.78,
+        positionApps: { LB: 164 },
+      }),
+      makeRecord({
+        playerId: 'cb-1',
+        name: '살리바',
+        position: 'DF',
+        primaryPosition: 'CB',
+        mainPositions: ['CB'],
+        apps: 160,
+        starts: 160,
+        cleanSheets: 90,
+        avgRating: 7.55,
+        positionApps: { CB: 160 },
+      }),
+      makeRecord({
+        playerId: 'cb-2',
+        name: '바스토니',
+        position: 'DF',
+        primaryPosition: 'CB',
+        mainPositions: ['CB'],
+        apps: 158,
+        starts: 158,
+        cleanSheets: 89,
+        avgRating: 7.52,
+        positionApps: { CB: 158 },
+      }),
+      makeRecord({
+        playerId: 'rb-timber',
+        name: '위리엔 팀버',
+        position: 'DF',
+        primaryPosition: 'RB',
+        mainPositions: ['RB', 'LB', 'LWB', 'RWB'],
+        secondaryPositions: ['CB'],
+        apps: 156,
+        starts: 156,
+        goals: 8,
+        assists: 19,
+        cleanSheets: 86,
+        avgRating: 7.62,
+        positionApps: { RB: 156 },
+      }),
+      makeRecord({
+        playerId: 'mf-matthaus',
+        name: '로타어 마테우스 (80s)',
+        position: 'MF',
+        primaryPosition: 'CDM',
+        mainPositions: ['CDM', 'CM'],
+        apps: 164,
+        starts: 164,
+        goals: 33,
+        assists: 30,
+        avgRating: 7.59,
+        positionApps: { CDM: 164 },
+      }),
+      makeRecord({
+        playerId: 'mf-fernandes',
+        name: '마테우스 페르난데스',
+        position: 'MF',
+        primaryPosition: 'CM',
+        mainPositions: ['CM', 'CDM'],
+        secondaryPositions: ['CAM', 'LW'],
+        apps: 164,
+        starts: 164,
+        goals: 38,
+        assists: 47,
+        avgRating: 7.67,
+        positionApps: { CM: 164 },
+      }),
+      makeRecord({
+        playerId: 'mf-gross',
+        name: '파스칼 그로스',
+        position: 'MF',
+        primaryPosition: 'CM',
+        mainPositions: ['CM', 'CDM'],
+        secondaryPositions: ['CAM', 'RB'],
+        apps: 144,
+        starts: 144,
+        goals: 42,
+        assists: 31,
+        avgRating: 7.7,
+        positionApps: { CM: 144 },
+      }),
+      makeRecord({
+        playerId: 'fw-bianchi',
+        name: '시모네 비안키',
+        position: 'FW',
+        primaryPosition: 'LW',
+        mainPositions: ['LW'],
+        secondaryPositions: ['ST'],
+        isHomegrownYouth: true,
+        initialOvr: 74,
+        peakOvr: 90,
+        finalOvr: 90,
+        apps: 164,
+        starts: 164,
+        goals: 103,
+        assists: 43,
+        avgRating: 7.98,
+        positionApps: { LW: 164 },
+      }),
+      makeRecord({
+        playerId: 'fw-st',
+        name: '에이스 스트라이커',
+        position: 'FW',
+        primaryPosition: 'ST',
+        mainPositions: ['ST'],
+        apps: 155,
+        starts: 155,
+        goals: 95,
+        assists: 25,
+        avgRating: 7.92,
+        positionApps: { ST: 155 },
+      }),
+      // Hakimi (DF, RWB/RB, secondary RM) deployed at RW under Total Football!
+      makeRecord({
+        playerId: 'act-012',
+        name: '아슈라프 하키미',
+        position: 'DF',
+        primaryPosition: 'RWB',
+        mainPositions: ['RWB', 'RB'],
+        secondaryPositions: ['RM'],
+        apps: 162,
+        starts: 162,
+        goals: 27,
+        assists: 38,
+        cleanSheets: 91,
+        avgRating: 7.79,
+        positionApps: { RW: 132, RWB: 30 },
+      }),
+      // Lower-impact natural RW bench player who MUST NOT displace Hakimi!
+      makeRecord({
+        playerId: 'fw-bench-rw',
+        name: '백업 우윙',
+        position: 'FW',
+        primaryPosition: 'RW',
+        mainPositions: ['RW'],
+        apps: 28,
+        starts: 6,
+        goals: 4,
+        assists: 3,
+        avgRating: 6.95,
+      }),
+    ];
+
+    const ledger = Object.fromEntries(records.map((r) => [r.playerId, r]));
+    const report = evaluateDynastyHallOfFame(ledger, {
+      preferredFormation: '4-3-3',
+      formationUsage: { '4-3-3': 142, '4-2-3-1': 22 },
+      managerTraitId: 'total_football',
+    });
+
+    expect(report.bestXI.formationId).toBe('4-3-3');
+    expect(report.bestXI.slots).toHaveLength(11);
+    const rwSlot = report.bestXI.slots.find((s) => s.slotLabel === 'RW');
+    const rbSlot = report.bestXI.slots.find((s) => s.slotLabel === 'RB');
+    expect(rwSlot?.record.playerId).toBe('act-012');
+    expect(rwSlot?.fitLevel).toBe('main');
+    expect(rbSlot?.record.playerId).toBe('rb-timber');
+
+    // Also verify `enrichDynastyLedgerForDisplay` infers Hakimi's RW slot from seasonSnapshots when `positionApps` was absent
+    const withoutPosApps: Record<string, DynastyPlayerCareerRecord> = {
+      'act-012': { ...ledger['act-012'], positionApps: undefined },
+    };
+    const enriched = enrichDynastyLedgerForDisplay({
+      ledger: withoutPosApps,
+      seasonSnapshots: [
+        {
+          seasonNumber: 1,
+          leagueId: 'epl',
+          leagueKoreanName: '프리미어리그',
+          finalLeagueRank: 1,
+          leaguePoints: 95,
+          leagueTotalRounds: 38,
+          leagueRecord: '30승 5무 3패',
+          cupName: 'FA컵',
+          cupResultLabel: '우승',
+          cupWon: true,
+          uclResultLabel: '우승',
+          uclWon: true,
+          isLeagueChampion: true,
+          isTreble: true,
+          trophies: [],
+          teamAvgOvr: 88,
+          chemistry: 96,
+          formation: '4-3-3',
+          seasonScore: {
+            leagueConvertedScore: 3000,
+            leagueRankBonus: 1490,
+            cupBonus: 850,
+            uclBonus: 2500,
+            honorsBonus: 1600,
+            underdogBonus: 0,
+            totalScore: 12000,
+            grade: 'S+',
+          },
+          awakenedCountThisSeason: 0,
+          topScorerSummary: '-',
+          completedAt: '2026-11-10T05:00:00.000Z',
+          // 4-3-3 slot index 10 is RW
+          startersSnapshot: Array.from({ length: 11 }, (_, idx) => ({
+            id: idx === 10 ? 'act-012' : `dummy-${idx}`,
+            name: idx === 10 ? '아슈라프 하키미' : `Dummy ${idx}`,
+            ovr: 89,
+            position: idx === 0 ? 'GK' : 'DF',
+            mainPositions: [idx === 0 ? 'GK' : 'RWB'],
+            isLegend: false,
+          })),
+        },
+      ],
+    });
+    expect(enriched['act-012'].positionApps?.RW).toBeGreaterThan(20);
   });
 });

@@ -2,6 +2,7 @@ import { Maximize2, ShieldCheck, X } from 'lucide-react';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   backfillDynastyPlayerLedger,
+  enrichDynastyLedgerForDisplay,
   evaluateDynastyHallOfFame,
   type DynastyAwardWinner,
   type DynastyScoredPlayer,
@@ -22,6 +23,7 @@ import {
   DEFAULT_MANAGER_AVATAR,
   type FormationId,
   type ManagerAvatarConfig,
+  type ManagerTraitId,
   type UserClubProfile,
 } from '../../types/game';
 import type { LeagueId } from '../../types/league';
@@ -58,6 +60,7 @@ export interface DynastyHallOfFameViewProps {
   clubProfile: UserClubProfile;
   managerName: string;
   managerAvatar?: ManagerAvatarConfig | null;
+  managerTraitId?: ManagerTraitId | null;
   leagueId: LeagueId;
   leagueKoreanName: string;
   formation: FormationId;
@@ -199,14 +202,23 @@ function PodiumCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1 text-[10.5px] tabular-nums">
-            <span className="rounded bg-canvas px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
-              OVR {record.initialOvr} → {record.finalOvr}
-              {record.ovrGrowth > 0 && (
-                <strong className="ml-1 text-emerald-300">
-                  {formatSignedInt(record.ovrGrowth)}
-                </strong>
-              )}
-            </span>
+            {(() => {
+              const netDelta = record.finalOvr - record.initialOvr;
+              return (
+                <span className="rounded bg-canvas px-1.5 py-0.5 font-bold text-slate-200 whitespace-nowrap">
+                  OVR {record.initialOvr} → {record.finalOvr}
+                  {netDelta !== 0 && (
+                    <strong
+                      className={`ml-1 ${
+                        netDelta > 0 ? 'text-emerald-300' : 'text-rose-300'
+                      }`}
+                    >
+                      {formatSignedInt(netDelta)}
+                    </strong>
+                  )}
+                </span>
+              );
+            })()}
             {score.isStrictFranchise && (
               <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 font-extrabold text-emerald-200 whitespace-nowrap">
                 <PixelDynastyAwardIcon kind="franchise_shield" size={11} />
@@ -370,7 +382,13 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
       props.dynastyPlayerLedger &&
       Object.keys(props.dynastyPlayerLedger).length > 0
     ) {
-      return props.dynastyPlayerLedger;
+      return enrichDynastyLedgerForDisplay({
+        ledger: props.dynastyPlayerLedger,
+        seasonSnapshots: props.seasonSnapshots,
+        finalStarters: props.finalStarters,
+        finalBench: props.finalBench,
+        finalFormation: props.formation,
+      });
     }
     return backfillDynastyPlayerLedger({
       seasonSnapshots: props.seasonSnapshots,
@@ -385,14 +403,17 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
     props.dynastyBestXi,
     props.finalStarters,
     props.finalBench,
+    props.formation,
   ]);
 
   const report = useMemo(
     () =>
       evaluateDynastyHallOfFame(resolvedLedger, {
         preferredFormation: props.formation,
+        seasonSnapshots: props.seasonSnapshots,
+        managerTraitId: props.managerTraitId,
       }),
-    [resolvedLedger, props.formation],
+    [resolvedLedger, props.formation, props.seasonSnapshots, props.managerTraitId],
   );
 
   const aggRecord = useMemo(
@@ -973,14 +994,27 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                             {record.apps > 0 ? formatDecimal2(record.avgRating) : '—'}
                           </td>
                           <td className="px-2.5 py-2 text-right whitespace-nowrap">
-                            <span className="text-slate-200 font-bold">
-                              {record.initialOvr}→{record.finalOvr}
-                            </span>
-                            {record.ovrGrowth > 0 && (
-                              <span className="ml-1 text-[10px] font-black text-emerald-300">
-                                +{record.ovrGrowth}
-                              </span>
-                            )}
+                            {(() => {
+                              const netDelta = record.finalOvr - record.initialOvr;
+                              return (
+                                <>
+                                  <span className="text-slate-200 font-bold">
+                                    {record.initialOvr}→{record.finalOvr}
+                                  </span>
+                                  {netDelta !== 0 && (
+                                    <span
+                                      className={`ml-1 text-[10px] font-black ${
+                                        netDelta > 0
+                                          ? 'text-emerald-300'
+                                          : 'text-rose-300'
+                                      }`}
+                                    >
+                                      {formatSignedInt(netDelta)}
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </td>
                         </tr>
                         {expanded && (
