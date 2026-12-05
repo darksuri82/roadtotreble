@@ -151,6 +151,7 @@ import {
   backfillDynastyPlayerLedger,
   convertBestXiToLegacySlots,
   createInitialDynastyPlayerLedger,
+  enrichDynastyLedgerForDisplay,
   evaluateDynastyHallOfFame,
   markRetiredPlayersInDynastyLedger,
   mergeSeasonStatsIntoDynastyLedger,
@@ -3757,13 +3758,20 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     isOffseason: false,
     completed: false,
   });
-  const finalLedger = mergeSeasonStatsIntoDynastyLedger({
+  const mergedFinalLedger = mergeSeasonStatsIntoDynastyLedger({
     existingLedger: baseLedger,
     seasonNumber: 3,
     combinedSeasonStats: combinedS3,
     currentSquad: [...state.starters, ...state.bench],
     markActiveSeasonPresence: true,
     markLoanedAtSeasonEnd: true,
+  });
+  const finalLedger = enrichDynastyLedgerForDisplay({
+    ledger: mergedFinalLedger,
+    seasonSnapshots: snapshots,
+    finalStarters: state.starters,
+    finalBench: state.bench,
+    finalFormation: state.formation,
   });
   const hofReport = evaluateDynastyHallOfFame(finalLedger, {
     preferredFormation: state.formation,

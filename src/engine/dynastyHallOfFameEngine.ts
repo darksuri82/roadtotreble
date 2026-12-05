@@ -2246,10 +2246,15 @@ function isWingFlankCrossPair(a: SubPosition, b: SubPosition): boolean {
  *   where each player was actually deployed (e.g. Hakimi at RW under Total Football).
  * - Heals `initialOvr` if `finalSquad` / `seasonSnapshots` / `catalog` proves a strictly lower
  *   starting OVR (e.g. homegrown youth `academyInitialOvr` or S1 catalog opening OVR).
+ * - Heals zeroed-out prior seasons (e.g. Season 1 wiped to 0 apps/goals/assists + age +1 by the
+ *   pre-v12.11.2 S1->S2 offseason reload bug) on ALREADY-COMPLETED archived dynasties directly
+ *   from `seasonSnapshots` (and `dynastyBestXi` when available), plus restores any snapshot player
+ *   who departed after S1 and was dropped from the ledger.
  */
 export function enrichDynastyLedgerForDisplay(params: {
   ledger: Record<string, DynastyPlayerCareerRecord>;
   seasonSnapshots?: readonly DynastySeasonSnapshot[];
+  dynastyBestXi?: readonly DynastyBestXiSlot[];
   finalStarters?: readonly (Player | null)[];
   finalBench?: readonly (Player | null)[];
   finalFormation?: FormationId;
@@ -2257,6 +2262,7 @@ export function enrichDynastyLedgerForDisplay(params: {
   const {
     ledger,
     seasonSnapshots = [],
+    dynastyBestXi = [],
     finalStarters = [],
     finalBench = [],
     finalFormation,
@@ -2265,18 +2271,32 @@ export function enrichDynastyLedgerForDisplay(params: {
   const snapPosApps = new Map<string, Partial<Record<SubPosition, number>>>();
   const snapAcademyInitial = new Map<string, number>();
   const snapAwakeningS1Orig = new Map<string, number>();
-
+  const snapMetaByPlayer = new Map<
+    string,
+    Map<
+      DynastySeasonNumber,
+      { sp: GlobalSquadSnapshotPlayer; role: 'starter' | 'bench'; seasonPlayed: number }
+    >
+  >();
   for (const snap of seasonSnapshots) {
     const seasonPlayed = Math.max(
       1,
       snap.allCompRecord?.played ??
         Math.round((snap.leagueTotalRounds || 38) * 1.2),
     );
+
     const snapForm =
       snap.formation && snap.formation in FORMATIONS ? snap.formation : undefined;
     const snapSlots = snapForm ? FORMATIONS[snapForm].slots : undefined;
 
     (snap.startersSnapshot ?? []).forEach((sp, idx) => {
+      let byS = snapMetaByPlayer.get(sp.id);
+      if (!byS) {
+        byS = new Map();
+        snapMetaByPlayer.set(sp.id, byS);
+      }
+      byS.set(snap.seasonNumber, { sp, role: 'starter', seasonPlayed });
+
       const slotSub = snapSlots?.[idx]?.subPosition;
       if (slotSub) {
         const rec = snapPosApps.get(sp.id) ?? {};
@@ -2310,6 +2330,14 @@ export function enrichDynastyLedgerForDisplay(params: {
       }
     });
     for (const sp of snap.benchSnapshot ?? []) {
+      let byS = snapMetaByPlayer.get(sp.id);
+      if (!byS) {
+        byS = new Map();
+        snapMetaByPlayer.set(sp.id, byS);
+      }
+      if (!byS.has(snap.seasonNumber)) {
+        byS.set(snap.seasonNumber, { sp, role: 'bench', seasonPlayed });
+      }
       if (typeof sp.academyInitialOvr === 'number' && sp.academyInitialOvr >= 40) {
         const prev = snapAcademyInitial.get(sp.id);
         snapAcademyInitial.set(
@@ -2317,6 +2345,13 @@ export function enrichDynastyLedgerForDisplay(params: {
           prev ? Math.min(prev, Math.round(sp.academyInitialOvr)) : Math.round(sp.academyInitialOvr),
         );
       }
+    }
+  }
+
+  const bestXiByPlayer = new Map<string, DynastyBestXiSlot>();
+  for (const slot of dynastyBestXi) {
+    if (slot?.stats?.playerId) {
+      bestXiByPlayer.set(slot.stats.playerId, slot);
     }
   }
 
@@ -2342,10 +2377,21 @@ export function enrichDynastyLedgerForDisplay(params: {
   for (const [pid, rec] of Object.entries(ledger)) {
     const finalP = finalPlayerMap.get(pid);
     const catalog = PLAYER_BY_ID_MAP.get(pid);
+    const snapMap = snapMetaByPlayer.get(pid);
     const hasPosApps =
       Boolean(rec.positionApps) &&
       Object.values(rec.positionApps ?? {}).some((v) => (v ?? 0) > 0);
     const inferredPos = !hasPosApps ? snapPosApps.get(pid) : undefined;
+
+    const mergedSeasonsSet = new Set<DynastySeasonNumber>(rec.seasonsPresent);
+    if (snapMap) {
+      for (const sNum of snapMap.keys()) {
+        mergedSeasonsSet.add(sNum);
+      }
+    }
+    const mergedSeasonsPresent = Array.from(mergedSeasonsSet).sort((a, b) => a - b);
+    const resolvedJoinedSeason: DynastySeasonNumber =
+      mergedSeasonsPresent[0] ?? rec.joinedSeason;
 
     let repairedInitOvr = rec.initialOvr;
     if (rec.isHomegrownYouth) {
@@ -2364,7 +2410,7 @@ export function enrichDynastyLedgerForDisplay(params: {
       }
     }
     if (
-      rec.joinedSeason === 1 &&
+      resolvedJoinedSeason === 1 &&
       !rec.isHomegrownYouth &&
       !finalP?.isGenerated &&
       typeof catalog?.ovr === 'number' &&
@@ -2374,21 +2420,207 @@ export function enrichDynastyLedgerForDisplay(params: {
       repairedInitOvr = Math.round(catalog.ovr);
     }
     const s1AwkOrig = snapAwakeningS1Orig.get(pid);
-    if (rec.joinedSeason === 1 && s1AwkOrig !== undefined && s1AwkOrig < repairedInitOvr) {
+    if (
+      resolvedJoinedSeason === 1 &&
+      s1AwkOrig !== undefined &&
+      s1AwkOrig < repairedInitOvr
+    ) {
       repairedInitOvr = s1AwkOrig;
     }
 
+    // Check if any season in `seasonSnapshots` was wiped to 0 in the saved ledger
+    // (e.g. pre-v12.11.2 S1->S2 offseason reload wiped `bySeason[1]` to 0 apps/goals/assists).
+    let repairedAnySeason = false;
+    const nextBySeason: Partial<
+      Record<DynastySeasonNumber, DynastyPlayerSeasonBreakdown>
+    > = { ...rec.bySeason };
+
+    if (snapMap && snapMap.size > 0) {
+      const zeroActiveSeasons: DynastySeasonNumber[] = [];
+      let nonZeroApps = 0;
+      let nonZeroStarts = 0;
+      let nonZeroCs = 0;
+      let nonZeroMom = 0;
+      let starterRatioSum = 0;
+      let starterRatioCount = 0;
+
+      for (const sNum of mergedSeasonsPresent) {
+        const sb = rec.bySeason[sNum];
+        const snapEntry = snapMap.get(sNum);
+        const isZeroSeason =
+          !sb ||
+          (sb.apps === 0 &&
+            sb.goals === 0 &&
+            sb.assists === 0 &&
+            sb.ratedApps === 0);
+        if (!isZeroSeason && sb) {
+          nonZeroApps += sb.apps;
+          nonZeroStarts += sb.starts;
+          nonZeroCs += sb.cleanSheets;
+          nonZeroMom += sb.motm;
+          if (snapEntry?.role === 'starter') {
+            const denom = Math.max(1, snapEntry.seasonPlayed);
+            starterRatioSum += Math.min(1, sb.apps / denom);
+            starterRatioCount += 1;
+          }
+        } else if (snapEntry) {
+          const sp = snapEntry.sp;
+          const playedInSnap =
+            (sp.apps ?? 0) > 0 ||
+            (typeof sp.avgRating === 'number' && sp.avgRating > 0) ||
+            (sp.goals ?? 0) > 0 ||
+            (sp.assists ?? 0) > 0 ||
+            (sp.cleanSheets ?? 0) > 0;
+          if (playedInSnap) {
+            zeroActiveSeasons.push(sNum);
+          } else if (
+            sb &&
+            sb.apps === 0 &&
+            typeof sp.ovr === 'number' &&
+            sp.ovr > 0 &&
+            sp.ovr < sb.ovrEnd
+          ) {
+            // Even for a 0-minute S1 backup, repair S1 ovrEnd if overwritten by S2's OVR
+            nextBySeason[sNum] = {
+              ...sb,
+              ovrStart:
+                sNum === resolvedJoinedSeason
+                  ? Math.min(sb.ovrStart, repairedInitOvr, sp.ovr)
+                  : sb.ovrStart,
+              ovrEnd: Math.round(sp.ovr),
+            };
+            repairedAnySeason = true;
+          }
+        }
+      }
+
+      if (zeroActiveSeasons.length > 0) {
+        const xiStats = bestXiByPlayer.get(pid)?.stats;
+        const canUseXiDelta =
+          zeroActiveSeasons.length === 1 &&
+          Boolean(xiStats && xiStats.appearances > nonZeroApps);
+        const avgStarterRatio =
+          starterRatioCount > 0
+            ? Math.max(0.78, Math.min(1, starterRatioSum / starterRatioCount))
+            : 0.9;
+
+        for (const sNum of zeroActiveSeasons) {
+          const snapEntry = snapMap.get(sNum)!;
+          const { sp, role, seasonPlayed } = snapEntry;
+          const sGoals = Math.max(0, Math.round(sp.goals ?? 0));
+          const sAssists = Math.max(0, Math.round(sp.assists ?? 0));
+
+          const exactApps =
+            typeof sp.apps === 'number' && sp.apps > 0
+              ? Math.round(sp.apps)
+              : null;
+          const xiAppsDelta =
+            canUseXiDelta && xiStats
+              ? Math.max(1, Math.min(seasonPlayed, xiStats.appearances - nonZeroApps))
+              : null;
+          const inferredApps =
+            exactApps ??
+            xiAppsDelta ??
+            (role === 'starter'
+              ? Math.max(1, Math.min(seasonPlayed, Math.round(seasonPlayed * avgStarterRatio)))
+              : Math.max(
+                  1,
+                  Math.min(
+                    seasonPlayed,
+                    Math.max(Math.round(seasonPlayed * 0.3), sGoals + sAssists + 4),
+                  ),
+                ));
+
+          const xiStartsDelta =
+            canUseXiDelta && xiStats && xiStats.starts > nonZeroStarts
+              ? Math.min(inferredApps, xiStats.starts - nonZeroStarts)
+              : null;
+          const inferredStarts =
+            typeof sp.starts === 'number' && sp.starts >= 0
+              ? Math.min(inferredApps, Math.round(sp.starts))
+              : xiStartsDelta ??
+                (role === 'starter'
+                  ? inferredApps
+                  : Math.min(inferredApps, Math.round(inferredApps * 0.35)));
+
+          const sCs =
+            typeof sp.cleanSheets === 'number'
+              ? Math.max(0, Math.round(sp.cleanSheets))
+              : canUseXiDelta && xiStats && xiStats.cleanSheets > nonZeroCs
+                ? xiStats.cleanSheets - nonZeroCs
+                : 0;
+          const sMom =
+            typeof sp.motm === 'number'
+              ? Math.max(0, Math.round(sp.motm))
+              : canUseXiDelta && xiStats && xiStats.momCount > nonZeroMom
+                ? xiStats.momCount - nonZeroMom
+                : 0;
+
+          const sAvg =
+            typeof sp.avgRating === 'number' && sp.avgRating > 0
+              ? round2(sp.avgRating)
+              : 6.8;
+          const sRatingSum = round2(sAvg * inferredApps);
+
+          const prevSeasonNum = (sNum - 1) as DynastySeasonNumber;
+          const prevSeasonEndOvr =
+            sNum > 1 ? nextBySeason[prevSeasonNum]?.ovrEnd : undefined;
+          const sOvrEnd =
+            typeof sp.ovr === 'number' && sp.ovr > 0
+              ? Math.round(sp.ovr)
+              : (nextBySeason[sNum]?.ovrEnd ?? rec.finalOvr);
+          const sOvrStart =
+            sNum === resolvedJoinedSeason
+              ? Math.min(repairedInitOvr, sOvrEnd)
+              : Math.round(sp.seasonStartOvr ?? prevSeasonEndOvr ?? sOvrEnd);
+
+          nextBySeason[sNum] = {
+            season: sNum,
+            apps: inferredApps,
+            starts: inferredStarts,
+            goals: sGoals,
+            assists: sAssists,
+            cleanSheets: sCs,
+            ratingSum: sRatingSum,
+            ratedApps: inferredApps,
+            avgRating: sAvg,
+            motm: sMom,
+            ovrStart: sOvrStart,
+            ovrEnd: sOvrEnd,
+          };
+          repairedAnySeason = true;
+        }
+      }
+    }
+
+    // Repair `ageAtStart` when pre-v12.11.2 S1->S2 offseason reload bumped it by +1
+    // (e.g. Lamine Yamal showing 20->21 over S1-S3 when S1 snapshot recorded age 19).
+    let repairedAgeAtStart = rec.ageAtStart;
+    const firstSnapAge = snapMap?.get(resolvedJoinedSeason)?.sp.age;
+    if (
+      typeof firstSnapAge === 'number' &&
+      firstSnapAge >= 15 &&
+      firstSnapAge < repairedAgeAtStart
+    ) {
+      repairedAgeAtStart = Math.round(firstSnapAge);
+    }
+
+    const seasonsChanged =
+      mergedSeasonsPresent.length !== rec.seasonsPresent.length ||
+      resolvedJoinedSeason !== rec.joinedSeason;
     const needsUpdate =
       Boolean(inferredPos && Object.keys(inferredPos).length > 0) ||
-      repairedInitOvr !== rec.initialOvr;
+      repairedInitOvr !== rec.initialOvr ||
+      repairedAnySeason ||
+      repairedAgeAtStart !== rec.ageAtStart ||
+      seasonsChanged;
     if (!needsUpdate) continue;
 
-    const nextBySeason = { ...rec.bySeason };
-    if (repairedInitOvr !== rec.initialOvr && nextBySeason[rec.joinedSeason]) {
-      nextBySeason[rec.joinedSeason] = {
-        ...nextBySeason[rec.joinedSeason]!,
+    if (repairedInitOvr !== rec.initialOvr && nextBySeason[resolvedJoinedSeason]) {
+      nextBySeason[resolvedJoinedSeason] = {
+        ...nextBySeason[resolvedJoinedSeason]!,
         ovrStart: Math.min(
-          nextBySeason[rec.joinedSeason]!.ovrStart,
+          nextBySeason[resolvedJoinedSeason]!.ovrStart,
           repairedInitOvr,
         ),
       };
@@ -2396,11 +2628,38 @@ export function enrichDynastyLedgerForDisplay(params: {
 
     next[pid] = recomputeCareerRecordTotals({
       ...rec,
+      seasonsPresent: mergedSeasonsPresent,
+      joinedSeason: resolvedJoinedSeason,
+      ageAtStart: repairedAgeAtStart,
       initialOvr: repairedInitOvr,
       bySeason: nextBySeason,
       ...(inferredPos ? { positionApps: inferredPos } : {}),
     });
     changed = true;
+  }
+
+  // Restore any snapshot player completely dropped from the ledger (e.g. departed after S1
+  // and omitted when pre-v12.11.2 S1->S2 offseason reload rebuilt the ledger from S2 squad).
+  const missingSnapIds: string[] = [];
+  for (const pid of snapMetaByPlayer.keys()) {
+    if (!next[pid]) {
+      missingSnapIds.push(pid);
+    }
+  }
+  if (missingSnapIds.length > 0 && seasonSnapshots.length > 0) {
+    const backfilled = backfillDynastyPlayerLedger({
+      seasonSnapshots,
+      dynastyBestXi,
+      currentSquad: [...finalStarters, ...finalBench],
+      currentSeasonNumber: 3,
+      completed: true,
+    });
+    for (const pid of missingSnapIds) {
+      if (backfilled[pid]) {
+        next[pid] = backfilled[pid];
+        changed = true;
+      }
+    }
   }
 
   return changed ? next : ledger;

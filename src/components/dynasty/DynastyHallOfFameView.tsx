@@ -385,6 +385,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
       return enrichDynastyLedgerForDisplay({
         ledger: props.dynastyPlayerLedger,
         seasonSnapshots: props.seasonSnapshots,
+        dynastyBestXi: props.dynastyBestXi,
         finalStarters: props.finalStarters,
         finalBench: props.finalBench,
         finalFormation: props.formation,

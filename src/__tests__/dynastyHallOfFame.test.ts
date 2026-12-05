@@ -2193,4 +2193,250 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     });
     expect(enriched['act-012'].positionApps?.RW).toBeGreaterThan(20);
   });
+
+  it('13) v12.11.3 hotfix: already-completed v12.11.0/1 archives with S1 wiped to 0 in ledger (e.g. Lamine Yamal 0/57/58) heal S1 stats, OVR, ageAtStart, and S1-departed players directly from seasonSnapshots', () => {
+    const corruptedYamal: DynastyPlayerCareerRecord = {
+      playerId: 'yamal-s1-wiped',
+      name: '라민 야말',
+      position: 'FW',
+      primaryPosition: 'RW',
+      positions: ['RW'],
+      mainPositions: ['RW'],
+      nationality: '스페인',
+      nationalityCode: 'ES',
+      isHomegrownYouth: false,
+      ageAtStart: 20,
+      ageAtEnd: 21,
+      seasonsPresent: [1, 2, 3],
+      joinedSeason: 1,
+      leftBeforeEnd: false,
+      statusAtEnd: 'active',
+      initialOvr: 92,
+      peakOvr: 95,
+      finalOvr: 95,
+      ovrGrowth: 3,
+      apps: 115,
+      starts: 115,
+      goals: 66,
+      assists: 67,
+      cleanSheets: 0,
+      ratingSum: 931.52,
+      ratedApps: 115,
+      avgRating: 8.1,
+      motm: 19,
+      bySeason: {
+        1: {
+          season: 1,
+          apps: 0,
+          starts: 0,
+          goals: 0,
+          assists: 0,
+          cleanSheets: 0,
+          ratingSum: 0,
+          ratedApps: 0,
+          avgRating: 0,
+          motm: 0,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+        2: {
+          season: 2,
+          apps: 57,
+          starts: 57,
+          goals: 31,
+          assists: 33,
+          cleanSheets: 0,
+          ratingSum: 460.56,
+          ratedApps: 57,
+          avgRating: 8.08,
+          motm: 9,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+        3: {
+          season: 3,
+          apps: 58,
+          starts: 58,
+          goals: 35,
+          assists: 34,
+          cleanSheets: 0,
+          ratingSum: 470.96,
+          ratedApps: 58,
+          avgRating: 8.12,
+          motm: 10,
+          ovrStart: 95,
+          ovrEnd: 95,
+        },
+      },
+      seasonBreakdown: [],
+    };
+
+    const backupGk: DynastyPlayerCareerRecord = {
+      playerId: 'backup-gk-0min',
+      name: '써드 골키퍼',
+      position: 'GK',
+      primaryPosition: 'GK',
+      positions: ['GK'],
+      mainPositions: ['GK'],
+      nationality: '잉글랜드',
+      nationalityCode: 'GB-ENG',
+      isHomegrownYouth: false,
+      ageAtStart: 24,
+      ageAtEnd: 26,
+      seasonsPresent: [1, 2, 3],
+      joinedSeason: 1,
+      leftBeforeEnd: false,
+      statusAtEnd: 'active',
+      initialOvr: 78,
+      peakOvr: 78,
+      finalOvr: 78,
+      ovrGrowth: 0,
+      apps: 0,
+      starts: 0,
+      goals: 0,
+      assists: 0,
+      cleanSheets: 0,
+      ratingSum: 0,
+      ratedApps: 0,
+      avgRating: 0,
+      motm: 0,
+      bySeason: {
+        1: {
+          season: 1,
+          apps: 0,
+          starts: 0,
+          goals: 0,
+          assists: 0,
+          cleanSheets: 0,
+          ratingSum: 0,
+          ratedApps: 0,
+          avgRating: 0,
+          motm: 0,
+          ovrStart: 78,
+          ovrEnd: 78,
+        },
+      },
+      seasonBreakdown: [],
+    };
+
+    const makeSnap = (
+      seasonNumber: 1 | 2 | 3,
+      yamalStats: { goals: number; assists: number; avgRating: number; ovr: number; age: number },
+      includeSoldS1: boolean,
+    ): DynastySeasonSnapshot => ({
+      seasonNumber,
+      leagueId: 'epl',
+      leagueKoreanName: '프리미어리그',
+      finalLeagueRank: 1,
+      leaguePoints: 96,
+      leagueTotalRounds: 38,
+      leagueRecord: '30승 6무 2패',
+      allCompRecord: { played: 58, won: 49, drawn: 6, lost: 3, goalsFor: 138, goalsAgainst: 32 },
+      cupName: 'FA컵',
+      cupResultLabel: '우승',
+      cupWon: true,
+      uclResultLabel: '우승',
+      uclWon: true,
+      isLeagueChampion: true,
+      isTreble: true,
+      trophies: ['프리미어리그 우승', 'FA컵 우승', 'UEFA 챔피언스리그 우승'],
+      teamAvgOvr: 90,
+      chemistry: 98,
+      formation: '4-3-3',
+      seasonScore: {
+        leagueConvertedScore: 3100,
+        leagueRankBonus: 1490,
+        cupBonus: 850,
+        uclBonus: 2500,
+        honorsBonus: 1600,
+        underdogBonus: 0,
+        totalScore: 12000,
+        grade: 'S+',
+      },
+      awakenedCountThisSeason: 0,
+      topScorerSummary: '라민 야말',
+      completedAt: `2026-11-0${seasonNumber}T05:00:00.000Z`,
+      startersSnapshot: [
+        {
+          id: 'yamal-s1-wiped',
+          name: '라민 야말',
+          ovr: yamalStats.ovr,
+          age: yamalStats.age,
+          position: 'FW',
+          mainPositions: ['RW'],
+          isLegend: false,
+          goals: yamalStats.goals,
+          assists: yamalStats.assists,
+          avgRating: yamalStats.avgRating,
+        },
+        ...(includeSoldS1
+          ? [
+              {
+                id: 'sold-s1-cm',
+                name: '시즌1 이탈 미드필더',
+                ovr: 86,
+                age: 25,
+                position: 'MF' as const,
+                mainPositions: ['CM' as const],
+                isLegend: false,
+                goals: 9,
+                assists: 14,
+                avgRating: 7.55,
+              },
+            ]
+          : []),
+      ],
+      benchSnapshot: [
+        {
+          id: 'backup-gk-0min',
+          name: '써드 골키퍼',
+          ovr: 78,
+          age: 23 + seasonNumber,
+          position: 'GK',
+          mainPositions: ['GK'],
+          isLegend: false,
+          goals: 0,
+          assists: 0,
+          avgRating: 0,
+        },
+      ],
+    });
+
+    const healed = enrichDynastyLedgerForDisplay({
+      ledger: {
+        'yamal-s1-wiped': corruptedYamal,
+        'backup-gk-0min': backupGk,
+      },
+      seasonSnapshots: [
+        makeSnap(1, { goals: 29, assists: 24, avgRating: 8.05, ovr: 93, age: 19 }, true),
+        makeSnap(2, { goals: 31, assists: 33, avgRating: 8.08, ovr: 95, age: 20 }, false),
+        makeSnap(3, { goals: 35, assists: 34, avgRating: 8.12, ovr: 95, age: 21 }, false),
+      ],
+    });
+
+    // 1) Lamine Yamal's wiped Season 1 stats, OVR, and ageAtStart are restored!
+    const yamal = healed['yamal-s1-wiped'];
+    expect(yamal.bySeason[1]?.goals).toBe(29);
+    expect(yamal.bySeason[1]?.assists).toBe(24);
+    expect(yamal.bySeason[1]?.avgRating).toBe(8.05);
+    expect(yamal.bySeason[1]?.ovrEnd).toBe(93);
+    expect(yamal.bySeason[1]?.apps).toBeGreaterThanOrEqual(55);
+    expect(yamal.bySeason[1]?.starts).toBe(yamal.bySeason[1]?.apps);
+    expect(yamal.ageAtStart).toBe(19);
+    expect(yamal.ageAtEnd).toBe(21);
+    expect(yamal.goals).toBe(29 + 31 + 35);
+    expect(yamal.assists).toBe(24 + 33 + 34);
+    expect(yamal.apps).toBeGreaterThanOrEqual(170);
+
+    // 2) Truly 0-minute backup GK stays at 0 apps (no fabricated stats)
+    expect(healed['backup-gk-0min'].apps).toBe(0);
+    expect(healed['backup-gk-0min'].bySeason[1]?.apps).toBe(0);
+
+    // 3) Departed S1 player omitted by the old reload bug is recovered from S1 snapshot
+    expect(healed['sold-s1-cm']).toBeDefined();
+    expect(healed['sold-s1-cm'].goals).toBe(9);
+    expect(healed['sold-s1-cm'].assists).toBe(14);
+    expect(healed['sold-s1-cm'].apps).toBeGreaterThan(20);
+    expect(healed['sold-s1-cm'].leftBeforeEnd).toBe(true);
+  });
 });
