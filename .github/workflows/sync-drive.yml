@@ -27,12 +27,12 @@ jobs:
 
       - name: Configure rclone
         env:
-          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_RCLONE_TOKEN: ${{ secrets.GDRIVE_RCLONE_TOKEN }}
           GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
         run: |
           set -euo pipefail
-          if [ -z "$GDRIVE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::error::GDRIVE_SERVICE_ACCOUNT_JSON secret is empty."
+          if [ -z "$GDRIVE_RCLONE_TOKEN" ]; then
+            echo "::error::GDRIVE_RCLONE_TOKEN secret is empty."
             exit 1
           fi
           FOLDER_ID="$(printf '%s' "$GDRIVE_FOLDER_ID" | tr -d '[:space:]')"
@@ -41,17 +41,14 @@ jobs:
             exit 1
           fi
 
-          SA_FILE="${RUNNER_TEMP}/gdrive-sa.json"
+          TOKEN_JSON="$(printf '%s' "$GDRIVE_RCLONE_TOKEN" | jq -c .)"
           CONF_FILE="${RUNNER_TEMP}/rclone.conf"
-
-          printf '%s' "$GDRIVE_SERVICE_ACCOUNT_JSON" > "$SA_FILE"
-          chmod 600 "$SA_FILE"
 
           cat > "$CONF_FILE" <<EOF
           [gdrive]
           type = drive
           scope = drive
-          service_account_file = ${SA_FILE}
+          token = ${TOKEN_JSON}
           root_folder_id = ${FOLDER_ID}
           EOF
           chmod 600 "$CONF_FILE"
@@ -75,4 +72,4 @@ jobs:
       - name: Clean up credentials
         if: always()
         run: |
-          rm -f "${RUNNER_TEMP}/gdrive-sa.json" "${RUNNER_TEMP}/rclone.conf"
+          rm -f "${RUNNER_TEMP}/rclone.conf"
