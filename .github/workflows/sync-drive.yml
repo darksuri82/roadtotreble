@@ -1,0 +1,78 @@
+name: Sync Repository to Google Drive
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 'sync-drive'
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install rclone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          rclone version
+
+      - name: Configure rclone
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GDRIVE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::GDRIVE_SERVICE_ACCOUNT_JSON secret is empty."
+            exit 1
+          fi
+          FOLDER_ID="$(printf '%s' "$GDRIVE_FOLDER_ID" | tr -d '[:space:]')"
+          if [ -z "$FOLDER_ID" ]; then
+            echo "::error::GDRIVE_FOLDER_ID secret is empty."
+            exit 1
+          fi
+
+          SA_FILE="${RUNNER_TEMP}/gdrive-sa.json"
+          CONF_FILE="${RUNNER_TEMP}/rclone.conf"
+
+          printf '%s' "$GDRIVE_SERVICE_ACCOUNT_JSON" > "$SA_FILE"
+          chmod 600 "$SA_FILE"
+
+          cat > "$CONF_FILE" <<EOF
+          [gdrive]
+          type = drive
+          scope = drive
+          service_account_file = ${SA_FILE}
+          root_folder_id = ${FOLDER_ID}
+          EOF
+          chmod 600 "$CONF_FILE"
+
+      - name: Sync repository to Google Drive
+        run: |
+          set -euo pipefail
+          rclone sync . gdrive: \
+            --config "${RUNNER_TEMP}/rclone.conf" \
+            --exclude ".git/**" \
+            --exclude "node_modules/**" \
+            --exclude "dist/**" \
+            --exclude "dist-ssr/**" \
+            --exclude ".env*" \
+            --exclude "*.log" \
+            --exclude ".DS_Store" \
+            --delete-after \
+            --fast-list \
+            --verbose
+
+      - name: Clean up credentials
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/gdrive-sa.json" "${RUNNER_TEMP}/rclone.conf"
