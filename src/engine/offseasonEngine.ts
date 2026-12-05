@@ -51,7 +51,7 @@ import { computePlayerMarketValueM, computeResaleValuationM } from './transferEn
 import { didUserWinUcl } from './uclEngine';
 
 export const OFFSEASON_CASH_CARRY_CAP_M = 320;
-export const OFFSEASON_UPKEEP_RATE = 0.16; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 38% for OVR 91+)
+export const OFFSEASON_UPKEEP_RATE = 0.12; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 30% for OVR 91+)
 export const OFFSEASON_AWAKENING_UPKEEP_DISCOUNT_RATE = 0.5; // 50% discount on awakened OVR gain cost
 export const HOMEGROWN_FREE_UPKEEP_MAX_OVR = 84; // Homegrown Youth <= 84: 100% free; >= 85: 50% discount
 export const HOMEGROWN_ELITE_DISCOUNT_RATE = 0.5;
@@ -60,18 +60,18 @@ export const PRESEASON_ADAPTATION_MATCHES = 1;
 export const POSITION_SCOUT_COST_M = 8;
 
 /**
- * v12.12.0 Progressive Superstar Wage/Upkeep Rate:
- * Keeps <= 84 squads sustainable (16%) while imposing steep progressive wage pressure on
- * OVR 85+ stars and 90+ Galactico hoarding (20% -> 25% -> 30% -> 35% -> 38%).
+ * v12.12.1 Progressive Superstar Wage/Upkeep Rate:
+ * Keeps <= 84 squads comfortable (12%) while preserving progressive wage pressure on
+ * OVR 85+ stars and 90+ Galactico hoarding (15% -> 19% -> 23% -> 27% -> 30%, Legend 24%).
  */
 export function getProgressiveUpkeepRate(ovr: number, isLegend = false): number {
-  if (isLegend) return 0.32;
-  if (ovr >= 91) return 0.38;
-  if (ovr === 90) return 0.35;
-  if (ovr === 89) return 0.3;
-  if (ovr >= 87) return 0.25;
-  if (ovr >= 85) return 0.2;
-  return OFFSEASON_UPKEEP_RATE; // 0.16 for <= 84
+  if (isLegend) return 0.24;
+  if (ovr >= 91) return 0.3;
+  if (ovr === 90) return 0.27;
+  if (ovr === 89) return 0.23;
+  if (ovr >= 87) return 0.19;
+  if (ovr >= 85) return 0.15;
+  return OFFSEASON_UPKEEP_RATE; // 0.12 for <= 84
 }
 
 export interface PlayerUpkeepBreakdown {

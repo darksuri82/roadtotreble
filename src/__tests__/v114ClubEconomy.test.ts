@@ -117,9 +117,9 @@ describe('v11.4.0 Club Economy · Matchday Revenue · Commercial Events · Fan E
     });
     expect(caseA.leaguePrizeM).toBe(112);
     expect(caseA.cupPrizeM).toBe(3);
-    expect(caseA.netOffseasonCashM).toBeGreaterThanOrEqual(5);
-    expect(caseA.totalCashAfterM).toBeGreaterThanOrEqual(20);
-    expect(caseA.totalCashAfterM).toBeLessThan(70);
+    expect(caseA.netOffseasonCashM).toBeGreaterThanOrEqual(25);
+    expect(caseA.totalCashAfterM).toBeGreaterThanOrEqual(40);
+    expect(caseA.totalCashAfterM).toBeLessThan(110);
 
     // Case B: League 1st + Cup SF + UCL QF (5W 2D 1L Top-8)
     const cupSf: DomesticCupState = { ...cupR16, userEliminatedAt: 'sf' };

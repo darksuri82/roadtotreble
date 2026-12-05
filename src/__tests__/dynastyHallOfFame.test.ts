@@ -1003,12 +1003,12 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.12.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.12.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.12.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.12.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.11.2 ~ v12.12.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.11.3 ~ v12.12.1');
   });
 
   it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {

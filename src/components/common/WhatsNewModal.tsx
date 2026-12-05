@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.2 ~ v12.12.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.3 ~ v12.12.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12120' | 'v12115' | 'v12114' | 'v12113' | 'v12112';
+type WhatsNewTabId = 'v12121' | 'v12120' | 'v12115' | 'v12114' | 'v12113';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
   { id: 'v12120', label: '3대 코어 밸런스: 각성 감속 · 감독 14인 · 경제 개편', badge: '12.12.0' },
   { id: 'v12115', label: 'TOP 3 도트 수상 배지 · 14종 레전드 헌사', badge: '12.11.5' },
   { id: 'v12114', label: '베스트 XI 선발·포지션 교정 · 빅매치 클러치', badge: '12.11.4' },
   { id: 'v12113', label: '왕조 기록·유스 OVR 복구 · 토탈풋볼 베스트 XI', badge: '12.11.3' },
-  { id: 'v12112', label: '주간→역대 랭킹 동기화 · 왕조 S1 기록 보존', badge: '12.11.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12120');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12121');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,39 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12121' && (
+            <UpdateSheet
+              version="v12.12.1"
+              isLatest
+              headline="오프시즌 스쿼드 누진 유지비 부담 완화 (16~38% → 12~30%)"
+              sections={[
+                {
+                  title: '구간별 누진 유지비 전반 경감',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">OVR 84 이하 12%</strong> · 85~86 <strong className="text-white">15%</strong> · 87~88 <strong className="text-white">19%</strong> · 89 <strong className="text-amber-300">23%</strong> · 90 <strong className="text-amber-300">27%</strong> · 91+ <strong className="text-rose-300">30%</strong> · 클래식 <strong className="text-amber-200">24%</strong>로 완화했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '우승·육성 구단 숨통 확보 & 슈퍼스타 누진 유지',
+                  body: (
+                    <>
+                      <p>
+                        • 상금 현실화 이후 일반·우승 스쿼드의 오프시즌 현금 여력을 확보하면서도, 90+ 슈퍼스타 대거 보유 시의 연봉 압박과 성골 유스 우대(84↓ 무료 · 85+ 50%)는 그대로 유지됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12120' && (
             <UpdateSheet
               version="v12.12.0"
-              isLatest
               headline="3대 코어 밸런스 통합 패치: 각성 계단식 감속 · 14인 감독 전수 재조정 · 경제 인플레이션 차단"
               sections={[
                 {
@@ -258,7 +287,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 개막 자금(€14M)·상금·이월 상한(€320M)을 타이트하게 조이고, <strong className="text-rose-200">OVR 85+ 슈퍼스타 누진 유지비(16~38%)·재계약(48~90%)</strong>을 강화했습니다.
+                        • 개막 자금(€14M)·상금·이월 상한(€320M)을 타이트하게 조이고, <strong className="text-rose-200">OVR 85+ 슈퍼스타 누진 유지비·재계약(48~90%)</strong>을 강화했습니다.
                       </p>
                       <p>
                         • 성골 유스는 <strong className="text-emerald-300">OVR 84↓ 완전 무료(€0) · OVR 85+ 성골 50% 우대</strong>로 현실화했습니다.
@@ -369,38 +398,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 가장 많이 쓰고 가장 잘 나갔던 <strong className="text-emerald-300">시그니처 포메이션</strong>과 실제 기용 슬롯(예: 토탈풋볼 <strong className="text-amber-200">하키미 RW</strong>) · 멀티포지션 호환을 반영해 진짜 주역 11명을 선정합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12112' && (
-            <UpdateSheet
-              version="v12.11.2"
-              headline="주간 → 역대 TOP 30 자동 반영(단일·왕조 병합) · 왕조 첫 시즌 기록 소실 방지 및 자동 자가 복구"
-              sections={[
-                {
-                  title: '주간 → 역대 TOP 30 즉시 동기화 & 경쟁 상태 제거',
-                  body: (
-                    <>
-                      <p>
-                        • 역대 TOP 30 조회 전 주간 정리·백필을 선(先)실행하고, 영구 테이블과 주간 테이블을 <strong className="text-amber-300">중복 제거 · 통합 정렬</strong>해 신규 주간 고득점이 역대 TOP 30에 즉시 반영되도록 보강했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '왕조 시즌 1 기록 보존 & 기존 세이브 자동 복구',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 1→2 오프시즌 재접속 시 <strong className="text-emerald-300">시즌 1 누적 기록이 0경기로 초기화</strong>되던 백필 버그와 시작 나이 +1 오차를 근본 수정했습니다.
-                      </p>
-                      <p>
-                        • 이미 시즌 1이 0으로 찍힌 진행 중 왕조 세이브도 기존 누적 기록에서 <strong className="text-sky-300">자동 자가 복구</strong>됩니다.
                       </p>
                     </>
                   ),

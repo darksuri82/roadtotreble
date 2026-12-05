@@ -676,13 +676,14 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
     });
 
     it('enforces progressive superstar upkeep & renewal curve for OVR 85+ vs OVR <= 84', () => {
-      expect(getProgressiveUpkeepRate(81)).toBe(0.16);
-      expect(getProgressiveUpkeepRate(84)).toBe(0.16);
-      expect(getProgressiveUpkeepRate(85)).toBe(0.20);
-      expect(getProgressiveUpkeepRate(87)).toBe(0.25);
-      expect(getProgressiveUpkeepRate(89)).toBe(0.30);
-      expect(getProgressiveUpkeepRate(90)).toBe(0.35);
-      expect(getProgressiveUpkeepRate(92)).toBe(0.38);
+      expect(getProgressiveUpkeepRate(81)).toBe(0.12);
+      expect(getProgressiveUpkeepRate(84)).toBe(0.12);
+      expect(getProgressiveUpkeepRate(85)).toBe(0.15);
+      expect(getProgressiveUpkeepRate(87)).toBe(0.19);
+      expect(getProgressiveUpkeepRate(89)).toBe(0.23);
+      expect(getProgressiveUpkeepRate(90)).toBe(0.27);
+      expect(getProgressiveUpkeepRate(92)).toBe(0.3);
+      expect(getProgressiveUpkeepRate(92, true)).toBe(0.24);
 
       const p81 = makePlayer({ id: 'u-81', ovr: 81, age: 25 });
       const p86 = makePlayer({ id: 'u-86', ovr: 86, age: 25 });
@@ -699,7 +700,7 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       const renew90 = computeActiveRenewalCostM({ player: p90 }).renewalCostM;
       expect(renew90).toBeGreaterThan(renew81 * 5);
 
-      // Hoarding 6 OVR 90 superstars generates heavy squad upkeep pressure (> €150M)
+      // Hoarding 6 OVR 90 superstars still generates heavy squad upkeep pressure (> €150M)
       const galacticoSquad = Array.from({ length: 6 }, (_, i) =>
         makePlayer({ id: `gal-${i}`, ovr: 90, age: 26 }),
       );
