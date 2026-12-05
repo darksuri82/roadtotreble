@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.10.3 ~ v12.11.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.0 ~ v12.11.4';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12113' | 'v12112' | 'v12111' | 'v12110' | 'v12103';
+type WhatsNewTabId = 'v12114' | 'v12113' | 'v12112' | 'v12111' | 'v12110';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12114', label: '베스트 XI 선발·포지션 교정 · 빅매치 클러치', badge: '12.11.4' },
   { id: 'v12113', label: '왕조 기록·유스 OVR 복구 · 토탈풋볼 베스트 XI', badge: '12.11.3' },
   { id: 'v12112', label: '주간→역대 랭킹 동기화 · 왕조 S1 기록 보존', badge: '12.11.2' },
   { id: 'v12111', label: '왕조 베스트 XI 최적 매칭 · 클래식 이름 수정', badge: '12.11.1' },
   { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
-  { id: 'v12103', label: '배너 스와이프 · 명전 감독 랜덤 출전', badge: '12.10.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12113');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12114');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,49 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12114' && (
+            <UpdateSheet
+              version="v12.11.4"
+              isLatest
+              headline="왕조 베스트 XI 선발·포지션 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트"
+              sections={[
+                {
+                  title: '선발 중심 평가 & 2시즌 주전 vs 3시즌 벤치 공정화',
+                  body: (
+                    <>
+                      <p>
+                        • 시즌별 <strong className="text-emerald-300">선발 비율 가중 클린시트</strong>와 유효 출전 체감 곡선을 적용해 2년간 벤치 교체로 뛴 선수가 2년 주전 미드필더를 밀어내던 왜곡을 제거했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '주포지션·실기용 슬롯 고정 & 타 라인 밀어내기 차단',
+                  body: (
+                    <>
+                      <p>
+                        • 토탈풋볼에서도 실제 선발 슬롯(<strong className="text-amber-300">LW·CDM 등</strong>)을 강력 고정하고 타 라인 강제 이동을 차단해 주력 윙어가 중원으로 밀리지 않도록 교정했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '빅매치 클러치 임팩트 가산 (딸깍 역전 차단 상한선)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">UCL 토너먼트·컵 결승 역전 멀티골/극장 결승골/무실점</strong> 활약을 자동 기록해 접전에 가산(최대 +18점·9% 상한)하고 선수 카드에 하이라이트 태그를 표시합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12113' && (
             <UpdateSheet
               version="v12.11.3"
-              isLatest
               headline="왕조 명예의 전당 종합 점검: 아카이브 전 선수 기록 복구 · 성골/시즌 간 OVR 성장 정밀화 · 실기용 & 토탈풋볼 베스트 XI"
               sections={[
                 {
@@ -362,38 +401,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 커스텀 감독·트로피 진열대 배너, 픽셀 TOP 3 포디움, 클릭형 S1~S3 궤적을 지원하는 <strong className="text-amber-300">금테 베스트 XI</strong>, <strong className="text-slate-100">전체 누적 기록실</strong>로 3년 대서사를 완성합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12103' && (
-            <UpdateSheet
-              version="v12.10.3"
-              headline="타이틀 배너 좌우 스와이프 전환 지원 · 미니 축구장 명예의 전당(HOF) 전설 감독 랜덤 출전"
-              sections={[
-                {
-                  title: '배너 좌우 스와이프 전환',
-                  body: (
-                    <>
-                      <p>
-                        • 메인 배너를 손가락이나 마우스로 <strong className="text-emerald-300">좌우 스와이프</strong>해 1페이지와 2페이지 미니 축구장을 자연스럽게 넘길 수 있습니다(세로 스크롤 · 하단 썸스틱 간섭 차단).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '명예의 전당(HOF) 감독 랜덤 매치업',
-                  body: (
-                    <>
-                      <p>
-                        • 고정 라이벌 대신 <strong className="text-amber-300">알렉스 퍼거슨 · 펩 과르디올라 · 조제 무리뉴 · 위르겐 클롭 · 지네딘 지단</strong> 등 명예의 전당 감독들이 실제 도트 외형과 구단 컬러로 랜덤 출전합니다.
-                      </p>
-                      <p>
-                        • 2페이지 진입 및 <strong className="text-slate-100">[점수 리셋]</strong>마다 새로운 명전 감독으로 자동 교체됩니다.
                       </p>
                     </>
                   ),

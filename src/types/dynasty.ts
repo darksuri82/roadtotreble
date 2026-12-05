@@ -582,6 +582,10 @@ export interface DynastyPlayerSeasonBreakdown {
   motm: number;
   ovrStart: number;
   ovrEnd: number;
+  /** v12.11.4: Big-match / knockout clutch impact points earned in this season (UCL KO & Cup SF/Final) */
+  clutchPoints?: number;
+  /** v12.11.4: Iconic big-match highlight tags from this season (e.g. 'S2 UCL 4강 역전 멀티골') */
+  clutchHighlights?: string[];
 }
 
 export interface DynastyPlayerCareerRecord {
@@ -625,6 +629,10 @@ export interface DynastyPlayerCareerRecord {
   seasonBreakdown: DynastyPlayerSeasonBreakdown[];
   /** v12.11.3: Matches played per actual formation slot sub-position (e.g. Hakimi at RW under Total Football) */
   positionApps?: Partial<Record<SubPosition, number>>;
+  /** v12.11.4: Derived 3-season cumulative big-match clutch impact points */
+  clutchPoints?: number;
+  /** v12.11.4: Top iconic big-match highlight moments across the 3 seasons */
+  clutchHighlights?: string[];
 }
 
 export interface DynastyCareerState {

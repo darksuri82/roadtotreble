@@ -153,6 +153,7 @@ import {
   createInitialDynastyPlayerLedger,
   enrichDynastyLedgerForDisplay,
   evaluateDynastyHallOfFame,
+  extractSeasonClutchImpactsFromSeason,
   markRetiredPlayersInDynastyLedger,
   mergeSeasonStatsIntoDynastyLedger,
   reconcileDynastyLedgerWithCumulativeStats,
@@ -800,6 +801,10 @@ export function handleEnterDynastyOffseason(
     combinedSeasonStats: rawCombinedStats,
     currentSquad: rawSquadAll,
     departedPlayers: loanedOutDepartures,
+    seasonClutchImpacts: extractSeasonClutchImpactsFromSeason(
+      rawSeason,
+      curSeasonNum as DynastySeasonNumber,
+    ),
     markActiveSeasonPresence: true,
     markLoanedAtSeasonEnd: true,
   });
@@ -3763,6 +3768,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     seasonNumber: 3,
     combinedSeasonStats: combinedS3,
     currentSquad: [...state.starters, ...state.bench],
+    seasonClutchImpacts: extractSeasonClutchImpactsFromSeason(season, 3),
     markActiveSeasonPresence: true,
     markLoanedAtSeasonEnd: true,
   });

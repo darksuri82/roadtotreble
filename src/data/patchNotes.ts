@@ -12,15 +12,46 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.11.3';
+export const CURRENT_APP_VERSION = 'v12.11.4';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.11.4',
+    codename:
+      '왕조 베스트 XI 포지션·선발 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트 가산(상한 가드)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '2년 벤치 교체 수비수가 팀 클린시트·출전 수 뻥튀기로 2년 주전 미드필더를 밀어내고 주력 윙어를 중원(CDM)으로 밀어넣던 베스트 XI 왜곡을 근본 교정하고, UCL 토너먼트·컵 결승 역전 멀티골 등 빅매치 활약을 상한 가드(최대 +18점 / +9%)로 반영했습니다.',
+    sections: [
+      {
+        category: '1. 선발 중심 퍼포먼스 평가 & 2시즌 주전 vs 3시즌 벤치 공정화 (`dynastyHallOfFameEngine.ts`)',
+        items: [
+          '**시즌별 선발 비율 가중 클린시트**: 교체 출전만으로 팀 클린시트 30개를 그대로 챙기던 왜곡을 차단하고, 시즌별 선발 비중(`starts / apps`)에 비례해 클린시트 기여도를 정산합니다.',
+          '**선발 비중·2시즌 체감 구간 도입**: 유효 출전(`starts + sub * 0.35`)과 2시즌(95경기) 이후 완만한 체감 곡선, 홀딩 미드필더(`CDM`/`CM`) 수비 기여 보정, 장기 벤치 감쇠로 2년 주전 미드필더가 3년 벤치 교체 선수에게 밀리지 않습니다.',
+        ],
+      },
+      {
+        category: '2. 실기용 포지션 우선 배치 & 타 라인 밀어내기 차단 (`dynastyHallOfFameEngine.ts`)',
+        items: [
+          '**실제 선발 포지션(`positionApps`) 강력 고정 & 타 라인 강제 이동 차단**: 주력 좌윙(LW)이 중원(CDM)으로 밀려나거나 미출전 2단계 호환(LWB→LM→LW)으로 윙 자리를 차지하는 현상을 차단했습니다(토탈풋볼 실기용 슬롯인 하키미 RW 등은 그대로 존중).',
+        ],
+      },
+      {
+        category: '3. 빅매치 클러치 임팩트 보너스 & 상한 가드 (`dynastyHallOfFameEngine.ts`, `dynastyReducerHelpers.ts`, `DynastyBestXiPitch.tsx`)',
+        items: [
+          '**UCL 토너먼트 · 컵 결승 활약 자동 추출**: UCL 16강~결승·컵 4강~결승의 역전 멀티골·극장 결승골·결승 무실점·MOM 활약을 `extractSeasonClutchImpactsFromSeason`으로 자동 기록하고, 선수 상세 카드에 빅매치 활약 태그로 표시합니다.',
+          '**딸깍 역전 원천 차단 상한선**: 클러치 가산점은 `20경기 이상(또는 12선발+)` 선수에게만 적용되며 최대 `+18점` 및 기본 점수의 `9%`로 엄격 제한해, 접전에서는 의미 있는 변별력을 주되 반짝 출전 선수가 주전 에이스를 제치지 못하도록 설계했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.11.3',
     codename:
       '왕조 명예의 전당 종합 점검: 스냅샷 전 선수 기록 복구 · 성골 유스/시즌 간 OVR 성장 정밀 추적 · 실사용 포메이션 & 멀티포지션/토탈풋볼 베스트 XI 고도화',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '구버전 아카이브에서 베스트 XI 외 스쿼드 선수가 0경기로 표시되던 백필 누락을 스냅샷 기록 복구로 해결하고, 성골 유스 70대 출발 OVR·시즌 간 오프시즌 성장·실제 기용 포지션(`positionApps`)과 주력/최고 포메이션·토탈풋볼 유연성을 왕조 명예의 전당과 베스트 XI에 반영했습니다.',
     sections: [

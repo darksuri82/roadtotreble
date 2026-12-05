@@ -17,6 +17,7 @@ import {
   createInitialDynastyPlayerLedger,
   enrichDynastyLedgerForDisplay,
   evaluateDynastyHallOfFame,
+  extractSeasonClutchImpactsFromSeason,
   isStrictFranchiseStar,
   markRetiredPlayersInDynastyLedger,
   mergeSeasonStatsIntoDynastyLedger,
@@ -188,6 +189,13 @@ function makeRecord(
     avgRating,
     motm: overrides.motm ?? 0,
     seasonBreakdown: overrides.seasonBreakdown ?? [],
+    ...(overrides.positionApps ? { positionApps: overrides.positionApps } : {}),
+    ...(overrides.clutchPoints !== undefined
+      ? { clutchPoints: overrides.clutchPoints }
+      : {}),
+    ...(overrides.clutchHighlights
+      ? { clutchHighlights: overrides.clutchHighlights }
+      : {}),
   };
 
   return recomputeCareerRecordTotals(base);
@@ -994,12 +1002,12 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.11.3');
-    expect(PATCH_NOTES[0].version).toBe('v12.11.3');
+    expect(CURRENT_APP_VERSION).toBe('v12.11.4');
+    expect(PATCH_NOTES[0].version).toBe('v12.11.4');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.10.3 ~ v12.11.3');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.11.0 ~ v12.11.4');
   });
 
   it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {
@@ -2438,5 +2446,403 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(healed['sold-s1-cm'].assists).toBe(14);
     expect(healed['sold-s1-cm'].apps).toBeGreaterThan(20);
     expect(healed['sold-s1-cm'].leftBeforeEnd).toBe(true);
+  });
+
+  it('14) v12.11.4 Best XI: 2-year bench sub DF (Grimaldo 42 starts / 60 team CS) never displaces a 2-year starting MF (De Jong) or shoves primary LW star (Nusa) into CDM under Total Football', () => {
+    // Reproduce exact user screenshot (`4-2-3-1` Total Football):
+    // - Antonio Nusa: 161G (161 starts), 114G 57A, ★8.01, LW
+    // - Alejandro Grimaldo: 145G (42 starts: S1 41/41 0CS, S2 55/0 30CS, S3 49/1 30CS), 8G 21A, 60CS, ★7.07, LWB/LB/LM
+    // - Frenkie de Jong: 2 seasons (S2-S3), 110G (108 starts), 12G 24A, 45CS, ★7.55, CDM/CM
+    // - Josko Gvardiol: 2 seasons, 115G (115 starts), 66CS, ★7.76, LB/CB
+    const grimaldo: DynastyPlayerCareerRecord = recomputeCareerRecordTotals({
+      ...makeRecord({
+        playerId: 'df-grimaldo',
+        name: '알레한드로 그리말도',
+        position: 'DF',
+        primaryPosition: 'LWB',
+        mainPositions: ['LWB', 'LB'],
+        secondaryPositions: ['LM'],
+        seasonsPresent: [1, 2, 3],
+        joinedSeason: 1,
+        initialOvr: 85,
+        peakOvr: 85,
+        finalOvr: 84,
+        positionApps: { LB: 41 },
+      }),
+      bySeason: {
+        1: {
+          season: 1,
+          apps: 41,
+          starts: 41,
+          goals: 6,
+          assists: 12,
+          cleanSheets: 0,
+          ratingSum: 303.81,
+          ratedApps: 41,
+          avgRating: 7.41,
+          motm: 0,
+          ovrStart: 85,
+          ovrEnd: 85,
+        },
+        2: {
+          season: 2,
+          apps: 55,
+          starts: 0,
+          goals: 0,
+          assists: 8,
+          cleanSheets: 30,
+          ratingSum: 381.7,
+          ratedApps: 55,
+          avgRating: 6.94,
+          motm: 0,
+          ovrStart: 85,
+          ovrEnd: 85,
+        },
+        3: {
+          season: 3,
+          apps: 49,
+          starts: 1,
+          goals: 2,
+          assists: 1,
+          cleanSheets: 30,
+          ratingSum: 340.06,
+          ratedApps: 49,
+          avgRating: 6.94,
+          motm: 0,
+          ovrStart: 85,
+          ovrEnd: 84,
+        },
+      },
+    });
+
+    const deJong = makeRecord({
+      playerId: 'mf-dejong',
+      name: '프렝키 더용',
+      position: 'MF',
+      primaryPosition: 'CDM',
+      mainPositions: ['CDM', 'CM'],
+      seasonsPresent: [2, 3],
+      joinedSeason: 2,
+      apps: 110,
+      starts: 108,
+      goals: 12,
+      assists: 24,
+      cleanSheets: 45,
+      avgRating: 7.55,
+      motm: 6,
+      positionApps: { CDM: 108 },
+    });
+
+    const nusa = makeRecord({
+      playerId: 'fw-nusa',
+      name: '안토니오 누사',
+      position: 'FW',
+      primaryPosition: 'LW',
+      mainPositions: ['LW'],
+      secondaryPositions: ['LM', 'RW'],
+      seasonsPresent: [1, 2, 3],
+      joinedSeason: 1,
+      apps: 161,
+      starts: 161,
+      goals: 114,
+      assists: 57,
+      avgRating: 8.01,
+      motm: 22,
+      positionApps: { LW: 161 },
+    });
+
+    const records: DynastyPlayerCareerRecord[] = [
+      makeRecord({
+        playerId: 'gk-alisson',
+        name: '알리송 베케르',
+        position: 'GK',
+        primaryPosition: 'GK',
+        mainPositions: ['GK'],
+        seasonsPresent: [2, 3],
+        joinedSeason: 2,
+        apps: 103,
+        starts: 103,
+        cleanSheets: 32,
+        avgRating: 7.33,
+        positionApps: { GK: 103 },
+      }),
+      makeRecord({
+        playerId: 'df-gvardiol',
+        name: '그바르디올',
+        position: 'DF',
+        primaryPosition: 'LB',
+        mainPositions: ['LB', 'CB'],
+        seasonsPresent: [2, 3],
+        joinedSeason: 2,
+        apps: 115,
+        starts: 115,
+        cleanSheets: 66,
+        avgRating: 7.76,
+        positionApps: { LB: 115 },
+      }),
+      makeRecord({
+        playerId: 'df-karlsen',
+        name: '헨리크 카를센',
+        position: 'DF',
+        primaryPosition: 'CB',
+        mainPositions: ['CB'],
+        apps: 161,
+        starts: 161,
+        cleanSheets: 66,
+        avgRating: 7.54,
+        positionApps: { CB: 161 },
+      }),
+      makeRecord({
+        playerId: 'df-cubarsi',
+        name: '파우 쿠바르시',
+        position: 'DF',
+        primaryPosition: 'CB',
+        mainPositions: ['CB'],
+        apps: 161,
+        starts: 161,
+        cleanSheets: 66,
+        avgRating: 7.68,
+        positionApps: { CB: 161 },
+      }),
+      makeRecord({
+        playerId: 'df-timber',
+        name: '위리엔 팀버',
+        position: 'DF',
+        primaryPosition: 'RB',
+        mainPositions: ['RB', 'CB'],
+        apps: 148,
+        starts: 145,
+        cleanSheets: 62,
+        avgRating: 7.63,
+        positionApps: { RB: 145 },
+      }),
+      makeRecord({
+        playerId: 'mf-hendricks',
+        name: '루벤 헨드릭스',
+        position: 'MF',
+        primaryPosition: 'CDM',
+        mainPositions: ['CDM', 'CM'],
+        apps: 161,
+        starts: 158,
+        goals: 12,
+        assists: 29,
+        cleanSheets: 60,
+        avgRating: 7.39,
+        positionApps: { CDM: 158 },
+      }),
+      makeRecord({
+        playerId: 'mf-sarr',
+        name: '사르',
+        position: 'MF',
+        primaryPosition: 'CAM',
+        mainPositions: ['CAM', 'CM'],
+        apps: 155,
+        starts: 150,
+        goals: 39,
+        assists: 59,
+        avgRating: 7.65,
+        positionApps: { CAM: 150 },
+      }),
+      makeRecord({
+        playerId: 'fw-yamal',
+        name: '라민 야말',
+        position: 'FW',
+        primaryPosition: 'RW',
+        mainPositions: ['RW'],
+        apps: 161,
+        starts: 161,
+        goals: 96,
+        assists: 89,
+        avgRating: 8.05,
+        positionApps: { RW: 161 },
+      }),
+      makeRecord({
+        playerId: 'fw-haaland',
+        name: '엘링 홀란',
+        position: 'FW',
+        primaryPosition: 'ST',
+        mainPositions: ['ST'],
+        seasonsPresent: [2, 3],
+        joinedSeason: 2,
+        apps: 115,
+        starts: 115,
+        goals: 101,
+        assists: 7,
+        avgRating: 8.11,
+        positionApps: { ST: 115 },
+      }),
+      grimaldo,
+      deJong,
+      nusa,
+    ];
+
+    // Verify 2-year starting De Jong scores strictly higher than 2-year bench sub Grimaldo!
+    const deJongScore = computeDynastyPerformanceScore(deJong);
+    const grimaldoScore = computeDynastyPerformanceScore(grimaldo);
+    expect(deJongScore.finalScore).toBeGreaterThan(grimaldoScore.finalScore + 40);
+
+    const ledger = Object.fromEntries(records.map((r) => [r.playerId, r]));
+    const report = evaluateDynastyHallOfFame(ledger, {
+      preferredFormation: '4-2-3-1',
+      formationUsage: { '4-2-3-1': 160 },
+      managerTraitId: 'total_football',
+    });
+
+    expect(report.bestXI.formationId).toBe('4-2-3-1');
+    const lwSlot = report.bestXI.slots.find((s) => s.slotLabel === 'LW');
+    const cdmIds = report.bestXI.slots
+      .filter((s) => s.slotLabel === 'CDM')
+      .map((s) => s.record.playerId);
+    const xiIds = report.bestXI.slots.map((s) => s.record.playerId);
+
+    // Nusa MUST be at LW (never CDM!), De Jong MUST be at CDM, and bench Grimaldo is OUT!
+    expect(lwSlot?.record.playerId).toBe('fw-nusa');
+    expect(cdmIds).toContain('mf-dejong');
+    expect(cdmIds).not.toContain('fw-nusa');
+    expect(xiIds).not.toContain('df-grimaldo');
+  });
+
+  it('15) v12.11.4 Big-match clutch impact bonus rewards UCL comeback braces (strictly capped so cameos cannot sweep starters)', () => {
+    const fakeSeason = {
+      ucl: {
+        ties: {
+          playoff: [],
+          r16: [],
+          qf: [],
+          sf: [
+            {
+              id: 'ucl-sf-1',
+              stage: 'sf' as const,
+              tieIndex: 0,
+              teamAId: USER_CLUB_ID,
+              teamBId: 'opp-rm',
+              aggTeamA: 3,
+              aggTeamB: 2,
+              winnerId: USER_CLUB_ID,
+              leg2: {
+                fixtureId: 'ucl-sf-leg2',
+                round: 2,
+                competition: 'ucl' as const,
+                homeTeamId: USER_CLUB_ID,
+                awayTeamId: 'opp-rm',
+                homeGoals: 3,
+                awayGoals: 2,
+                halftimeHomeGoals: 0,
+                halftimeAwayGoals: 2,
+                homeXg: 2.6,
+                awayXg: 1.5,
+                homePossession: 55,
+                homeShots: 16,
+                awayShots: 10,
+                homeShotsOnTarget: 8,
+                awayShotsOnTarget: 4,
+                homeTactic: 'possession' as const,
+                awayTactic: 'counter' as const,
+                homeFormation: '4-3-3' as const,
+                awayFormation: '4-3-3' as const,
+                homeTacticBonus: 0,
+                awayTacticBonus: 0,
+                events: [
+                  {
+                    minute: 84,
+                    half: 2 as const,
+                    type: 'goal' as const,
+                    teamId: USER_CLUB_ID,
+                    scorerId: 'clutch-star',
+                    description: '84분 역전 결승골',
+                  },
+                ],
+                playerRatings: [
+                  {
+                    playerId: 'clutch-star',
+                    playerName: '빅매치 에이스',
+                    teamId: USER_CLUB_ID,
+                    position: 'FW' as const,
+                    subPosition: 'ST' as const,
+                    rating: 9.1,
+                    goals: 2,
+                    assists: 0,
+                    xg: 1.4,
+                    minutesPlayed: 90,
+                  },
+                ],
+                momPlayerId: 'clutch-star',
+                momPlayerName: '빅매치 에이스',
+                momRating: 9.1,
+              },
+            },
+          ],
+          final: [],
+        },
+      },
+      cup: null,
+    } as unknown as GameState['season'];
+
+    const impacts = extractSeasonClutchImpactsFromSeason(fakeSeason, 2);
+    expect(impacts['clutch-star']).toBeDefined();
+    expect(impacts['clutch-star'].points).toBeGreaterThan(15);
+    expect(impacts['clutch-star'].highlights[0]).toContain('S2 UCL 4강');
+    expect(impacts['clutch-star'].highlights[0]).toContain('역전 멀티골');
+
+    // Close race: 2-season starter WITH UCL comeback brace edges out identical-base player without clutch heroics
+    const clutchTwoSeasonStar = makeRecord({
+      playerId: 'clutch-star',
+      name: '빅매치 에이스',
+      position: 'FW',
+      primaryPosition: 'ST',
+      seasonsPresent: [2, 3],
+      joinedSeason: 2,
+      apps: 96,
+      starts: 92,
+      goals: 52,
+      assists: 18,
+      avgRating: 7.62,
+      motm: 10,
+      clutchPoints: impacts['clutch-star'].points,
+      clutchHighlights: impacts['clutch-star'].highlights,
+    });
+    const steadyWithoutClutch = makeRecord({
+      playerId: 'steady-no-clutch',
+      name: '꾸준한 스트라이커',
+      position: 'FW',
+      primaryPosition: 'ST',
+      seasonsPresent: [2, 3],
+      joinedSeason: 2,
+      apps: 96,
+      starts: 92,
+      goals: 52,
+      assists: 18,
+      avgRating: 7.62,
+      motm: 10,
+    });
+    const clutchScore = computeDynastyPerformanceScore(clutchTwoSeasonStar);
+    const steadyScore = computeDynastyPerformanceScore(steadyWithoutClutch);
+    expect(clutchScore.clutchBonus).toBeGreaterThan(0);
+    expect(clutchScore.clutchBonus).toBeLessThanOrEqual(18);
+    expect(clutchScore.clutchBonus).toBeLessThanOrEqual(
+      Number((clutchScore.rawBaseScore * 0.09 + 0.01).toFixed(2)),
+    );
+    expect(clutchScore.finalScore).toBeGreaterThan(steadyScore.finalScore);
+
+    // Anti-cheese guard: 15-game cameo with huge clutchPoints gets 0 bonus and cannot beat full-time star
+    const luckyCameo = makeRecord({
+      playerId: 'lucky-cameo',
+      name: '반짝 조커',
+      position: 'FW',
+      primaryPosition: 'ST',
+      seasonsPresent: [3],
+      joinedSeason: 3,
+      apps: 15,
+      starts: 4,
+      goals: 6,
+      assists: 1,
+      avgRating: 7.5,
+      motm: 2,
+      clutchPoints: 40,
+      clutchHighlights: ['S3 UCL 결승 역전 멀티골·MOM'],
+    });
+    const cameoScore = computeDynastyPerformanceScore(luckyCameo);
+    expect(cameoScore.clutchBonus).toBe(0);
+    expect(cameoScore.finalScore).toBeLessThan(steadyScore.finalScore * 0.5);
   });
 });

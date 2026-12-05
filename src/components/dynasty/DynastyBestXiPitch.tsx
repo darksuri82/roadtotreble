@@ -320,6 +320,22 @@ export function DynastyPlayerBreakdownCard({
           </tbody>
         </table>
       </div>
+
+      {record.clutchHighlights && record.clutchHighlights.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
+            빅매치 활약
+          </span>
+          {record.clutchHighlights.map((tag) => (
+            <span
+              key={tag}
+              className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

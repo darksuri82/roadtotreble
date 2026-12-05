@@ -11,7 +11,7 @@ import type {
   FormerUserPlayerRecord,
 } from '../types/dynasty';
 import type { FormationId, GameState, ManagerTraitId } from '../types/game';
-import type { PlayerSeasonStats } from '../types/league';
+import type { MatchResult, PlayerSeasonStats } from '../types/league';
 import type { GlobalSquadSnapshotPlayer } from '../types/legacy';
 import type { Player, Position, SubPosition } from '../types/player';
 import { formatPlayerRecordName } from '../types/player';
@@ -35,6 +35,7 @@ export interface DynastyPerformanceScoreBreakdown {
   ratingComponent: number;
   volumeComponent: number;
   productivityComponent: number;
+  clutchBonus: number;
   rawBaseScore: number;
   growthNarrativeMultiplier: number;
   franchiseLoyaltyMultiplier: number;
@@ -202,6 +203,8 @@ export function recomputeCareerRecordTotals(
   let ratingSum = 0;
   let ratedApps = 0;
   let motm = 0;
+  let clutchPoints = 0;
+  const clutchHighlightSet = new Set<string>();
   let maxSeasonOvr = rec.initialOvr;
 
   for (const sNum of seasonsOrder) {
@@ -220,6 +223,8 @@ export function recomputeCareerRecordTotals(
     const sMotm = Math.max(0, Math.round(entry.motm || 0));
     const sOvrStart = Math.max(40, Math.round(entry.ovrStart || rec.initialOvr));
     const sOvrEnd = Math.max(40, Math.round(entry.ovrEnd || sOvrStart));
+    const sClutch = round2(Math.max(0, entry.clutchPoints ?? 0));
+    const sHighlights = (entry.clutchHighlights ?? []).filter(Boolean);
 
     seasonBreakdown.push({
       season: sNum,
@@ -234,6 +239,8 @@ export function recomputeCareerRecordTotals(
       motm: sMotm,
       ovrStart: sOvrStart,
       ovrEnd: sOvrEnd,
+      ...(sClutch > 0 ? { clutchPoints: sClutch } : {}),
+      ...(sHighlights.length > 0 ? { clutchHighlights: sHighlights } : {}),
     });
 
     apps += sApps;
@@ -244,8 +251,23 @@ export function recomputeCareerRecordTotals(
     ratingSum = round2(ratingSum + sRatingSum);
     ratedApps += sRatedApps;
     motm += sMotm;
+    clutchPoints = round2(clutchPoints + sClutch);
+    for (const h of sHighlights) {
+      if (clutchHighlightSet.size < 3) clutchHighlightSet.add(h);
+    }
     maxSeasonOvr = Math.max(maxSeasonOvr, sOvrStart, sOvrEnd);
   }
+
+  // Preserve top-level clutch fields if record had no per-season clutch data (e.g. direct/manual records)
+  if (clutchPoints === 0 && (rec.clutchPoints ?? 0) > 0) {
+    clutchPoints = round2(rec.clutchPoints ?? 0);
+  }
+  if (clutchHighlightSet.size === 0 && (rec.clutchHighlights?.length ?? 0) > 0) {
+    for (const h of rec.clutchHighlights ?? []) {
+      if (h && clutchHighlightSet.size < 3) clutchHighlightSet.add(h);
+    }
+  }
+  const clutchHighlights = Array.from(clutchHighlightSet);
 
   const seasonsPresent = Array.from(seasonSet).sort((a, b) => a - b);
   const joinedSeason = (seasonsPresent[0] ?? rec.joinedSeason ?? 1) as DynastySeasonNumber;
@@ -274,6 +296,8 @@ export function recomputeCareerRecordTotals(
     avgRating,
     motm,
     seasonBreakdown,
+    ...(clutchPoints > 0 ? { clutchPoints } : {}),
+    ...(clutchHighlights.length > 0 ? { clutchHighlights } : {}),
   };
 }
 
@@ -373,6 +397,246 @@ export function createInitialDynastyPlayerLedger(
   return ledger;
 }
 
+export type SeasonClutchImpactMap = Record<
+  string,
+  { points: number; highlights: string[] }
+>;
+
+const UCL_STAGE_CLUTCH_META: Record<
+  'r16' | 'qf' | 'sf' | 'final',
+  { weight: number; label: string }
+> = {
+  r16: { weight: 1.0, label: 'UCL 16강' },
+  qf: { weight: 1.25, label: 'UCL 8강' },
+  sf: { weight: 1.55, label: 'UCL 4강' },
+  final: { weight: 2.0, label: 'UCL 결승' },
+};
+
+const CUP_STAGE_CLUTCH_META: Record<'sf' | 'final', { weight: number; label: string }> = {
+  sf: { weight: 1.0, label: '컵 4강' },
+  final: { weight: 1.35, label: '컵 결승' },
+};
+
+function accumulateMatchClutchImpacts(params: {
+  match: MatchResult;
+  seasonNumber: DynastySeasonNumber;
+  stageWeight: number;
+  stageLabel: string;
+  isFinalOrSemi: boolean;
+  wasTieComebackWin?: boolean;
+  tieWinnerId?: string | null;
+  target: Map<string, { points: number; items: Array<{ pts: number; label: string }> }>;
+}): void {
+  const {
+    match,
+    seasonNumber,
+    stageWeight,
+    stageLabel,
+    isFinalOrSemi,
+    wasTieComebackWin = false,
+    tieWinnerId,
+    target,
+  } = params;
+
+  const isUserHome = match.homeTeamId === USER_CLUB_ID;
+  const isUserAway = match.awayTeamId === USER_CLUB_ID;
+  if (!isUserHome && !isUserAway) return;
+
+  const userGoals = isUserHome ? match.homeGoals : match.awayGoals;
+  const oppGoals = isUserHome ? match.awayGoals : match.homeGoals;
+  const userHtGoals = isUserHome ? match.halftimeHomeGoals : match.halftimeAwayGoals;
+  const oppHtGoals = isUserHome ? match.halftimeAwayGoals : match.halftimeHomeGoals;
+  const etWinner = match.extraTime?.winnerTeamId;
+  const userWonMatch =
+    userGoals > oppGoals ||
+    etWinner === USER_CLUB_ID ||
+    (tieWinnerId === USER_CLUB_ID && userGoals >= oppGoals);
+  const isHtComeback =
+    userWonMatch &&
+    typeof userHtGoals === 'number' &&
+    typeof oppHtGoals === 'number' &&
+    userHtGoals < oppHtGoals;
+  const isComebackWin = isHtComeback || (wasTieComebackWin && userWonMatch);
+
+  // Detect late decisive goals (75'+ or ET) by user players in winning/advancing matches
+  const lateHeroScorerIds = new Set<string>();
+  const allEvents = [
+    ...(match.events ?? []),
+    ...(match.extraTime?.etEvents ?? []),
+  ];
+  if (userWonMatch) {
+    for (const ev of allEvents) {
+      if (
+        ev.type === 'goal' &&
+        ev.teamId === USER_CLUB_ID &&
+        ev.scorerId &&
+        ev.minute >= 75
+      ) {
+        lateHeroScorerIds.add(ev.scorerId);
+      }
+    }
+  }
+
+  for (const pr of match.playerRatings ?? []) {
+    if (pr.teamId !== USER_CLUB_ID || pr.minutesPlayed <= 0) continue;
+
+    let rawPts = 0;
+    let momentTag = '';
+
+    if (pr.goals >= 3) {
+      rawPts += isComebackWin ? 13 : 9.5;
+      momentTag = isComebackWin ? '역전 해트트릭' : '해트트릭';
+    } else if (pr.goals === 2) {
+      rawPts += isComebackWin ? 10 : 6.5;
+      momentTag = isComebackWin ? '역전 멀티골' : '멀티골';
+    } else if (pr.goals === 1) {
+      const isLate = lateHeroScorerIds.has(pr.playerId);
+      rawPts += isComebackWin ? 5.5 : isLate ? 5 : 3;
+      if (isComebackWin) momentTag = '역전골';
+      else if (isLate) momentTag = '극장 결승골';
+      else if (isFinalOrSemi && userWonMatch) momentTag = '결승포';
+    }
+
+    if (pr.assists >= 1) {
+      rawPts += Math.min(4, pr.assists * 2);
+      if (!momentTag && pr.assists >= 2) {
+        momentTag = `${pr.assists}도움 맹활약`;
+      }
+    }
+
+    const isMom = match.momPlayerId === pr.playerId && userWonMatch;
+    if (isMom) {
+      rawPts += 3.5;
+      if (!momentTag && isFinalOrSemi) momentTag = 'MOM 지배';
+    }
+
+    if (
+      oppGoals === 0 &&
+      !pr.isSub &&
+      (pr.position === 'GK' || pr.position === 'DF') &&
+      isFinalOrSemi
+    ) {
+      rawPts += pr.rating >= 7.8 ? 4.5 : 3;
+      if (!momentTag && pr.position === 'GK') momentTag = '무실점 선방';
+      else if (!momentTag) momentTag = '무실점 수호';
+    }
+
+    if (pr.rating >= 8.6 && isFinalOrSemi) {
+      rawPts += 2.5;
+      if (!momentTag) momentTag = `평점 ${pr.rating.toFixed(1)} 지배`;
+    }
+
+    if (rawPts <= 0) continue;
+    // Slight dampening if the club lost the match (individual heroics still noted, not inflated)
+    const winFactor = userWonMatch ? 1 : 0.45;
+    const weightedPts = round2(rawPts * stageWeight * winFactor);
+    if (weightedPts < 2) continue;
+
+    const bucket = target.get(pr.playerId) ?? { points: 0, items: [] };
+    bucket.points = round2(bucket.points + weightedPts);
+    if (momentTag && weightedPts >= 4.5) {
+      const fullLabel = `S${seasonNumber} ${stageLabel} ${momentTag}${
+        isMom && !momentTag.includes('MOM') ? '·MOM' : ''
+      }`;
+      bucket.items.push({ pts: weightedPts, label: fullLabel });
+    }
+    target.set(pr.playerId, bucket);
+  }
+}
+
+/**
+ * Pure, idempotent extractor of big-match / knockout clutch impacts for a single season
+ * from `season.ucl.ties` (R16/QF/SF/Final) and `season.cup.rounds` (SF/Final).
+ */
+export function extractSeasonClutchImpactsFromSeason(
+  season: GameState['season'],
+  seasonNumber: DynastySeasonNumber,
+): SeasonClutchImpactMap {
+  if (!season) return {};
+  const acc = new Map<
+    string,
+    { points: number; items: Array<{ pts: number; label: string }> }
+  >();
+
+  const ucl = season.ucl;
+  if (ucl?.ties) {
+    const stages: Array<'r16' | 'qf' | 'sf' | 'final'> = ['r16', 'qf', 'sf', 'final'];
+    for (const stage of stages) {
+      const meta = UCL_STAGE_CLUTCH_META[stage];
+      const isFinalOrSemi = stage === 'final' || stage === 'sf';
+      for (const tie of ucl.ties[stage] ?? []) {
+        if (tie.teamAId !== USER_CLUB_ID && tie.teamBId !== USER_CLUB_ID) continue;
+        if (tie.leg1) {
+          accumulateMatchClutchImpacts({
+            match: tie.leg1,
+            seasonNumber,
+            stageWeight: meta.weight,
+            stageLabel: meta.label,
+            isFinalOrSemi,
+            tieWinnerId: tie.winnerId,
+            target: acc,
+          });
+        }
+        if (tie.leg2) {
+          const userTrailedAfterLeg1 = Boolean(
+            tie.leg1 &&
+              ((tie.leg1.homeTeamId === USER_CLUB_ID &&
+                tie.leg1.homeGoals < tie.leg1.awayGoals) ||
+                (tie.leg1.awayTeamId === USER_CLUB_ID &&
+                  tie.leg1.awayGoals < tie.leg1.homeGoals)),
+          );
+          accumulateMatchClutchImpacts({
+            match: tie.leg2,
+            seasonNumber,
+            stageWeight: meta.weight,
+            stageLabel: meta.label,
+            isFinalOrSemi,
+            wasTieComebackWin:
+              userTrailedAfterLeg1 && tie.winnerId === USER_CLUB_ID,
+            tieWinnerId: tie.winnerId,
+            target: acc,
+          });
+        }
+      }
+    }
+  }
+
+  const cup = season.cup;
+  if (cup?.rounds) {
+    const stages: Array<'sf' | 'final'> = ['sf', 'final'];
+    for (const stage of stages) {
+      const meta = CUP_STAGE_CLUTCH_META[stage];
+      for (const node of cup.rounds[stage] ?? []) {
+        if (!node.played || !node.result) continue;
+        if (node.homeTeamId !== USER_CLUB_ID && node.awayTeamId !== USER_CLUB_ID) continue;
+        accumulateMatchClutchImpacts({
+          match: node.result,
+          seasonNumber,
+          stageWeight: meta.weight,
+          stageLabel: meta.label,
+          isFinalOrSemi: stage === 'final',
+          tieWinnerId: node.winnerId ?? null,
+          target: acc,
+        });
+      }
+    }
+  }
+
+  const out: SeasonClutchImpactMap = {};
+  for (const [pid, data] of acc.entries()) {
+    const topHighlights = [...data.items]
+      .sort((a, b) => b.pts - a.pts)
+      .map((i) => i.label)
+      .filter((lbl, idx, arr) => arr.indexOf(lbl) === idx)
+      .slice(0, 2);
+    out[pid] = {
+      points: round2(data.points),
+      highlights: topHighlights,
+    };
+  }
+  return out;
+}
+
 export function mergeSeasonStatsIntoDynastyLedger(params: {
   existingLedger?: Record<string, DynastyPlayerCareerRecord>;
   seasonNumber: DynastySeasonNumber;
@@ -382,6 +646,7 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
     player: Player;
     status: Exclude<DynastyPlayerEndStatus, 'active'>;
   }>;
+  seasonClutchImpacts?: SeasonClutchImpactMap;
   markActiveSeasonPresence?: boolean;
   markLoanedAtSeasonEnd?: boolean;
 }): Record<string, DynastyPlayerCareerRecord> {
@@ -391,6 +656,7 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
     combinedSeasonStats,
     currentSquad,
     departedPlayers = [],
+    seasonClutchImpacts,
     markActiveSeasonPresence = true,
     markLoanedAtSeasonEnd = false,
   } = params;
@@ -466,8 +732,26 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
       ),
     );
 
+    const incomingClutch = seasonClutchImpacts?.[pid];
+    const resolvedClutchPoints = Math.max(
+      prevSeasonEntry?.clutchPoints ?? 0,
+      incomingClutch?.points ?? 0,
+    );
+    const resolvedClutchHighlights =
+      incomingClutch && incomingClutch.highlights.length > 0
+        ? incomingClutch.highlights
+        : (prevSeasonEntry?.clutchHighlights ?? []);
+
     let seasonBreakdownEntry: DynastyPlayerSeasonBreakdown | undefined = prevSeasonEntry
-      ? { ...prevSeasonEntry, ovrStart, ovrEnd }
+      ? {
+          ...prevSeasonEntry,
+          ovrStart,
+          ovrEnd,
+          ...(resolvedClutchPoints > 0 ? { clutchPoints: resolvedClutchPoints } : {}),
+          ...(resolvedClutchHighlights.length > 0
+            ? { clutchHighlights: resolvedClutchHighlights }
+            : {}),
+        }
       : undefined;
 
     if (statEntry && statEntry.appearances > 0) {
@@ -488,6 +772,10 @@ export function mergeSeasonStatsIntoDynastyLedger(params: {
           motm: Math.max(0, Math.round(statEntry.momCount)),
           ovrStart,
           ovrEnd,
+          ...(resolvedClutchPoints > 0 ? { clutchPoints: resolvedClutchPoints } : {}),
+          ...(resolvedClutchHighlights.length > 0
+            ? { clutchHighlights: resolvedClutchHighlights }
+            : {}),
         };
       }
     } else if (!seasonBreakdownEntry && (livePlayer || departedInfo)) {
@@ -872,12 +1160,17 @@ export function syncDynastyLedgerOnStateTransition(
     next.season.cupPlayerStats,
     next.season.uclPlayerStats,
   );
+  const seasonClutchImpacts = extractSeasonClutchImpactsFromSeason(
+    next.season,
+    curSeasonNum,
+  );
   const updatedLedger = mergeSeasonStatsIntoDynastyLedger({
     existingLedger: baseLedger,
     seasonNumber: curSeasonNum,
     combinedSeasonStats: combinedNow,
     currentSquad: [...next.starters, ...next.bench],
     departedPlayers: departed,
+    seasonClutchImpacts,
     markActiveSeasonPresence: true,
   });
 
@@ -1890,48 +2183,129 @@ export function isStrictFranchiseStar(
   return set.has(1) && set.has(2) && set.has(3);
 }
 
+function computeStartWeightedCleanSheets(record: DynastyPlayerCareerRecord): number {
+  const seasons = Object.values(record.bySeason ?? {}).filter(
+    (sb): sb is DynastyPlayerSeasonBreakdown => Boolean(sb),
+  );
+  if (seasons.length > 0) {
+    let weighted = 0;
+    for (const sb of seasons) {
+      const sApps = Math.max(0, sb.apps);
+      const sStarts = Math.max(0, Math.min(sApps, sb.starts));
+      const sSub = Math.max(0, sApps - sStarts);
+      if (sApps <= 0 || sb.cleanSheets <= 0) continue;
+      // Bench cameos do not earn full clean-sheet credit (prevents a 0-start sub racking up 30 CS)
+      const startWeight = Math.min(1, (sStarts + sSub * 0.12) / sApps);
+      weighted += sb.cleanSheets * startWeight;
+    }
+    return round2(weighted);
+  }
+  const apps = Math.max(0, record.apps);
+  const starts = Math.max(0, Math.min(apps, record.starts));
+  const sub = Math.max(0, apps - starts);
+  if (apps <= 0 || record.cleanSheets <= 0) return 0;
+  return round2(record.cleanSheets * Math.min(1, (starts + sub * 0.12) / apps));
+}
+
 /**
  * Computes pure match-performance Dynasty Score with:
  * - 0% direct OVR weight (raw OVR numbers never grant base points)
- * - Volume confidence guard (`volumeFactor = Math.min(1, apps / 55)`) suppressing small-sample spikes
- * - Position-fair attack/defense productivity weights
+ * - Starter-weighted effective appearances & per-season start-weighted clean sheets
+ *   (blocks 2-year bench subs from beating 2-year starters via team CS / cameo inflation)
+ * - Diminishing volume returns above 2 full seasons (~95 effective matches) + per-match rate blend
+ *   so dominant 2-season starters compete fairly with 3-season players
+ * - Strictly capped Big-Match / Clutch & Peak-Impact bonus (max +18 pts or +9% of base; requires 20+ apps or 12+ starts)
  * - Underdog / Homegrown growth narrative multiplier (+8% .. +15%)
- * - 3-season strict Franchise loyalty multiplier (+5%)
+ * - 3-season strict Franchise loyalty multiplier (+5% for core starters, +1% for bench-only)
  */
 export function computeDynastyPerformanceScore(
   record: DynastyPlayerCareerRecord,
 ): DynastyPerformanceScoreBreakdown {
   const apps = Math.max(0, record.apps);
-  const starts = Math.max(0, record.starts);
-  const volumeFactor = Math.min(1, apps / DYNASTY_VOLUME_REF_APPS);
+  const starts = Math.max(0, Math.min(apps, record.starts));
+  const subApps = Math.max(0, apps - starts);
+  const startRate = apps > 0 ? Math.min(1, starts / apps) : 0;
+  const effectiveApps = round2(starts + subApps * 0.35);
+  const effectiveCs = computeStartWeightedCleanSheets(record);
+
+  const volumeFactor = Math.min(1, effectiveApps / 50);
   const ratingComponent = round2(
-    Math.max(0, record.avgRating - 6.0) * 45 * volumeFactor,
+    Math.max(0, record.avgRating - 6.0) * 62 * volumeFactor,
   );
+  // Diminishing returns above ~2 full seasons (95 effective apps / 100 starts)
   const volumeComponent = round2(
-    Math.min(apps, 165) * 0.45 +
-      Math.min(starts, 165) * 0.25 +
-      record.motm * 1.6,
+    Math.min(effectiveApps, 95) * 0.55 +
+      Math.max(0, Math.min(effectiveApps, 170) - 95) * 0.22 +
+      Math.min(starts, 100) * 0.18 +
+      Math.max(0, Math.min(starts, 170) - 100) * 0.08 +
+      record.motm * 1.8,
   );
+
+  const rateScale = Math.min(1, effectiveApps / DYNASTY_VOLUME_REF_APPS);
+  const rateDenom = Math.max(40, effectiveApps);
 
   let productivityComponent = 0;
   if (record.position === 'FW') {
-    productivityComponent = record.goals * 1.45 + record.assists * 1.05;
+    const core = record.goals * 1.15 + record.assists * 0.85;
+    productivityComponent = core + (core / rateDenom) * 38 * rateScale;
   } else if (record.position === 'MF') {
-    productivityComponent =
-      record.assists * 1.65 + record.goals * 1.35 + record.cleanSheets * 0.15;
+    const isHoldingMf =
+      record.primaryPosition === 'CDM' ||
+      record.primaryPosition === 'CM' ||
+      record.mainPositions.includes('CDM') ||
+      record.mainPositions.includes('CM');
+    const csWeight = isHoldingMf ? 0.65 : 0.35;
+    const attackCore = record.assists * 1.35 + record.goals * 1.15;
+    const attackRate =
+      ((record.assists * 1.4 + record.goals * 1.2) / rateDenom) * 35 * rateScale;
+    productivityComponent = attackCore + effectiveCs * csWeight + attackRate;
   } else if (record.position === 'DF') {
-    productivityComponent =
-      record.cleanSheets * 1.55 + record.goals * 2.1 + record.assists * 1.55;
+    const core = effectiveCs * 1.05 + record.goals * 1.8 + record.assists * 1.35;
+    const rateCore = effectiveCs * 0.9 + record.goals * 1.8 + record.assists * 1.35;
+    productivityComponent = core + (rateCore / rateDenom) * 28 * rateScale;
   } else {
     // GK
+    const core = effectiveCs * 1.45 + record.assists * 2.0 + record.goals * 3.0;
     productivityComponent =
-      record.cleanSheets * 1.8 + record.assists * 2.0 + record.goals * 3.0;
+      core + ((effectiveCs * 1.2) / Math.max(35, effectiveApps)) * 30 * rateScale;
   }
   productivityComponent = round2(productivityComponent);
 
+  // Dampen career bench subs (spent >58% of apps off the bench across 30+ matches)
+  const benchRoleFactor =
+    apps >= 30 && startRate < 0.42
+      ? round2(0.76 + (startRate / 0.42) * 0.24)
+      : 1;
+
   const rawBaseScore = round2(
-    ratingComponent + volumeComponent + productivityComponent,
+    (ratingComponent + volumeComponent + productivityComponent) * benchRoleFactor,
   );
+
+  // Strictly capped big-match clutch & short-stint peak impact bonus:
+  // Meaningful in close races, never enough for a lucky cameo to sweep full-time stars.
+  let clutchBonus = 0;
+  if (apps >= 20 || starts >= 12) {
+    const rawClutchPts = Math.max(0, record.clutchPoints ?? 0);
+    const explicitClutch = Math.min(18, rawBaseScore * 0.09, rawClutchPts * 0.75);
+    const hasHighPeakShortStint =
+      record.seasonsPresent.length <= 2 &&
+      starts >= 28 &&
+      record.avgRating >= 7.55;
+    const peakImpact = hasHighPeakShortStint
+      ? Math.min(
+          10,
+          rawBaseScore * 0.045,
+          Math.max(0, record.avgRating - 7.45) * 14 + Math.min(4, record.motm * 0.5),
+        )
+      : 0;
+    clutchBonus = round2(
+      Math.min(
+        18,
+        rawBaseScore * 0.09,
+        explicitClutch + (explicitClutch < 10 ? peakImpact * 0.6 : 0),
+      ),
+    );
+  }
 
   let growthNarrativeMultiplier = 1;
   let growthBadge: DynastyGrowthBadge | null = null;
@@ -1958,10 +2332,17 @@ export function computeDynastyPerformanceScore(
   }
 
   const isStrictFranchise = isStrictFranchiseStar(record);
-  const franchiseLoyaltyMultiplier = isStrictFranchise ? 1.05 : 1;
+  const isCoreStarter = starts >= 55 || startRate >= 0.45;
+  const franchiseLoyaltyMultiplier = isStrictFranchise
+    ? isCoreStarter
+      ? 1.05
+      : 1.01
+    : 1;
 
   const finalScore = round2(
-    rawBaseScore * growthNarrativeMultiplier * franchiseLoyaltyMultiplier,
+    (rawBaseScore + clutchBonus) *
+      growthNarrativeMultiplier *
+      franchiseLoyaltyMultiplier,
   );
 
   return {
@@ -1969,6 +2350,7 @@ export function computeDynastyPerformanceScore(
     ratingComponent,
     volumeComponent,
     productivityComponent,
+    clutchBonus,
     rawBaseScore,
     growthNarrativeMultiplier,
     franchiseLoyaltyMultiplier,
@@ -1990,8 +2372,12 @@ function buildTop3HeadlineReason(
         ? `${record.apps}경기 ${record.cleanSheets}클린시트 · ${record.goals}골 ${record.assists}도움`
         : `${record.apps}경기 ${record.goals}골 ${record.assists}도움`;
 
+  const topHighlight = record.clutchHighlights?.[0];
   if (score.growthBadge && record.ovrGrowth >= 4) {
     return `${record.joinedSeason}시즌 OVR ${record.initialOvr}→${record.finalOvr} 폭풍 성장 · ${statCore}`;
+  }
+  if (topHighlight && score.clutchBonus >= 6) {
+    return `${topHighlight} · ${statCore} · 평점 ${record.avgRating.toFixed(2)}`;
   }
   if (score.isStrictFranchise) {
     return `${statCore} · 평점 ${record.avgRating.toFixed(2)} · 3시즌 원클럽맨`;
@@ -2731,48 +3117,70 @@ function evaluateSlotFit(
   const isTotalFootball = managerTraitId === 'total_football';
 
   // 1) Actual match deployment history (`positionApps`) takes top priority when substantial:
-  // e.g. Hakimi deployed at RW all dynasty under Total Football naturally claims RW!
+  // e.g. Hakimi deployed at RW under Total Football, or Nusa deployed at LW all 3 seasons!
   const posApps = record.positionApps;
-  if (posApps && (posApps[slotSubPos] ?? 0) > 0) {
-    const playedAtSlot = posApps[slotSubPos] ?? 0;
-    const totalPosApps = Object.values(posApps).reduce(
-      (sum, v) => sum + (v ?? 0),
-      0,
-    );
+  const totalPosApps = posApps
+    ? Object.values(posApps).reduce((sum, v) => sum + (v ?? 0), 0)
+    : 0;
+  const playedAtSlot = posApps?.[slotSubPos] ?? 0;
+
+  if (playedAtSlot > 0) {
     const share = totalPosApps > 0 ? playedAtSlot / totalPosApps : 0;
+    if (playedAtSlot >= 35 && share >= 0.55) {
+      return { fitLevel: 'main', fitBonus: 76 };
+    }
     if (playedAtSlot >= 20 || share >= 0.35) {
-      return { fitLevel: 'main', fitBonus: 44 };
+      return { fitLevel: 'main', fitBonus: 62 };
     }
     if (playedAtSlot >= 8 || share >= 0.15) {
-      return { fitLevel: 'secondary', fitBonus: 28 };
+      return { fitLevel: 'secondary', fitBonus: 34 };
     }
   }
 
+  // Player has strong starter deployment history strictly in OTHER slots (0 starts here)
+  const hasStrongOtherPosApps = totalPosApps >= 25 && playedAtSlot === 0;
+
   if (record.primaryPosition === slotSubPos) {
-    return { fitLevel: 'main', fitBonus: 36 };
+    return { fitLevel: 'main', fitBonus: hasStrongOtherPosApps ? 36 : 48 };
   }
   if (record.mainPositions.includes(slotSubPos)) {
-    return { fitLevel: 'main', fitBonus: 32 };
-  }
-  const secondary = record.secondaryPositions ?? [];
-  const isSecondaryOrCompat =
-    secondary.includes(slotSubPos) ||
-    record.mainPositions.some((mp) => isCompatibleSubPosition(mp, slotSubPos)) ||
-    secondary.some((sp) => isCompatibleSubPosition(sp, slotSubPos));
-  if (isSecondaryOrCompat) {
-    return isTotalFootball
-      ? { fitLevel: 'main', fitBonus: 32 }
-      : { fitLevel: 'secondary', fitBonus: 22 };
+    return { fitLevel: 'main', fitBonus: hasStrongOtherPosApps ? 28 : 40 };
   }
 
-  // Wingback <-> Winger flank versatility (RB/RWB <-> RM/RW, LB/LWB <-> LM/LW)
+  const secondary = record.secondaryPositions ?? [];
+  const isDirectSecondary = secondary.includes(slotSubPos);
+  const isMainCompat = record.mainPositions.some((mp) =>
+    isCompatibleSubPosition(mp, slotSubPos),
+  );
+  if (isDirectSecondary || isMainCompat) {
+    if (isTotalFootball) {
+      return {
+        fitLevel: hasStrongOtherPosApps ? 'secondary' : 'main',
+        fitBonus: hasStrongOtherPosApps ? 20 : 30,
+      };
+    }
+    return {
+      fitLevel: 'secondary',
+      fitBonus: hasStrongOtherPosApps ? 14 : 22,
+    };
+  }
+
+  // 2-hop secondary compatibility (e.g. DF LWB -> secondary LM -> compat LW) or unplayed
+  // wingback <-> winger flank shift: ONLY modest flexibility when NOT already anchored elsewhere!
+  // (Players who ACTUALLY played there, like Hakimi at RW, already matched Step 1 with +62..+76.)
+  const isSecondaryCompat = secondary.some((sp) =>
+    isCompatibleSubPosition(sp, slotSubPos),
+  );
   const isWingFlankVersatile =
     record.mainPositions.some((mp) => isWingFlankCrossPair(mp, slotSubPos)) ||
     secondary.some((sp) => isWingFlankCrossPair(sp, slotSubPos));
-  if (isWingFlankVersatile) {
+  if (isSecondaryCompat || isWingFlankVersatile) {
+    if (hasStrongOtherPosApps) {
+      return { fitLevel: 'line', fitBonus: isTotalFootball ? -20 : -45 };
+    }
     return isTotalFootball
-      ? { fitLevel: 'main', fitBonus: 30 }
-      : { fitLevel: 'secondary', fitBonus: 16 };
+      ? { fitLevel: 'secondary', fitBonus: 10 }
+      : { fitLevel: 'line', fitBonus: -20 };
   }
 
   if (
@@ -2780,14 +3188,16 @@ function evaluateSlotFit(
     record.mainPositions.some((mp) => getLineForSubPosition(mp) === slotPos)
   ) {
     return isTotalFootball
-      ? { fitLevel: 'secondary', fitBonus: 18 }
-      : { fitLevel: 'line', fitBonus: 8 };
+      ? { fitLevel: 'secondary', fitBonus: hasStrongOtherPosApps ? 2 : 14 }
+      : { fitLevel: 'line', fitBonus: hasStrongOtherPosApps ? -8 : 6 };
   }
 
+  // Cross-line mismatch with 0 actual starts here (e.g. FW LW Antonio Nusa pushed to MF CDM):
+  // Heavily blocked even under Total Football so stars stay in their true tactical line!
   if (isTotalFootball && slotPos !== 'GK' && record.position !== 'GK') {
-    return { fitLevel: 'line', fitBonus: -18 };
+    return { fitLevel: 'fallback', fitBonus: -180 };
   }
-  return { fitLevel: 'fallback', fitBonus: -220 };
+  return { fitLevel: 'fallback', fitBonus: -260 };
 }
 
 /**
@@ -2911,8 +3321,18 @@ function computeBestXiEdgeWeight(
         ? -130
         : -260;
 
+  // Starter-commitment guard: career bench subs (e.g. 2 seasons off the bench, <35% start rate)
+  // should not displace genuine starting XI regulars unless the position has no starter candidate.
+  const startRate = record.apps > 0 ? record.starts / record.apps : 0;
+  const benchSubPenalty =
+    record.apps >= DYNASTY_BEST_XI_MIN_APPS &&
+    record.starts < 50 &&
+    startRate < 0.35
+      ? -35
+      : 0;
+
   return {
-    weight: round2(score.finalScore + fit.fitBonus + minAppsPenalty),
+    weight: round2(score.finalScore + fit.fitBonus + minAppsPenalty + benchSubPenalty),
     fitLevel: fit.fitLevel,
   };
 }
