@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.0 ~ v12.11.4';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.1 ~ v12.11.5';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12114' | 'v12113' | 'v12112' | 'v12111' | 'v12110';
+type WhatsNewTabId = 'v12115' | 'v12114' | 'v12113' | 'v12112' | 'v12111';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12115', label: 'TOP 3 도트 수상 배지 · 14종 레전드 헌사', badge: '12.11.5' },
   { id: 'v12114', label: '베스트 XI 선발·포지션 교정 · 빅매치 클러치', badge: '12.11.4' },
   { id: 'v12113', label: '왕조 기록·유스 OVR 복구 · 토탈풋볼 베스트 XI', badge: '12.11.3' },
   { id: 'v12112', label: '주간→역대 랭킹 동기화 · 왕조 S1 기록 보존', badge: '12.11.2' },
   { id: 'v12111', label: '왕조 베스트 XI 최적 매칭 · 클래식 이름 수정', badge: '12.11.1' },
-  { id: 'v12110', label: '3시즌 왕조 명예의 전당 대개편', badge: '12.11.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12114');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12115');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,39 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12115' && (
+            <UpdateSheet
+              version="v12.11.5"
+              isLatest
+              headline="왕조 TOP 3 단상 대강화: 도트 개인 수상 트로피 진열대 & 14종 레전드 한 줄 헌사"
+              sections={[
+                {
+                  title: 'TOP 3 도트 개인 수상 트로피 배지 진열',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">발롱도르 · 리그 MVP · 올해의 수비수 · 결승의 사나이</strong> 전용 16×16 도트 아이콘 4종을 신설해 득점왕 연패·도움왕·골든 글러브·왕조 최고 평점과 함께 1·2·3위 단상에 깔끔하게 진열합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '커리어 맞춤형 14종 뽕차는 한 줄 헌사',
+                  body: (
+                    <>
+                      <p>
+                        • 성골 발롱도르 신화, 득점왕 3연패 괴물, UCL 결승 역전 멀티골 해결사, 언더독 폭풍 성장, 천재 플레이메이커 등 <strong className="text-emerald-300">14가지 서사 아키타입</strong>으로 1·2·3위 각각에 중복 없는 헌사를 자동 생성합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12114' && (
             <UpdateSheet
               version="v12.11.4"
-              isLatest
               headline="왕조 베스트 XI 선발·포지션 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트"
               sections={[
                 {
@@ -349,58 +378,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 카드 폭과 스탯 표기를 정제해 3자리 누적 득점·도움도 말줄임 없이 깔끔하게 보여줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12110' && (
-            <UpdateSheet
-              version="v12.11.0"
-              headline="3시즌 왕조 최종 결산 대개편 — '왕조 명예의 전당' (누적 장부 · 퍼포먼스 TOP 3 · 4대 기록상 · 프랜차이즈 · 금테 베스트 XI)"
-              sections={[
-                {
-                  title: '전 선수 3년 공식전 누적 기록 장부 (이탈 선수 보존)',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌 1~3 동안 구단을 거쳐 간 <strong className="text-emerald-300">현역 + 도중 이적·방출·임대 종료·은퇴</strong> 선수 전원의 공식전(리그+컵+UCL) 누적 스탯을 멱등 구조(`bySeason`)로 기록합니다.
-                      </p>
-                      <p>
-                        • 구버전 세이브도 크래시 없이 기존 기록에서 안전하게 백필 복원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'OVR 가점 0% · 실전 퍼포먼스 TOP 3 & 언더독 서사',
-                  body: (
-                    <>
-                      <p>
-                        • 소표본 차단(`volumeFactor` + 최소 출전 컷)으로 반짝 출전 역전을 막고, <strong className="text-amber-300">OVR 81↓ · 성골 유스 폭풍 성장(+4 이상 · 40경기+)</strong> 주역에게 서사 보너스(+8~15%)와 배지를 부여합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '4대 개인 기록상 & 엄격 프랜차이즈 스타',
-                  body: (
-                    <>
-                      <p>
-                        • 3년 최다 득점 · 최고 평점(<strong className="text-sky-300">50경기+ 기준</strong>) · 최다 어시스트 · 최다 클린시트(GK 우선)와 <strong className="text-amber-200">3시즌 개근 + 무이탈</strong> 프랜차이즈 스타를 선정합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '도트 아트 피날레 & 금테 왕조 베스트 XI 피치',
-                  body: (
-                    <>
-                      <p>
-                        • 커스텀 감독·트로피 진열대 배너, 픽셀 TOP 3 포디움, 클릭형 S1~S3 궤적을 지원하는 <strong className="text-amber-300">금테 베스트 XI</strong>, <strong className="text-slate-100">전체 누적 기록실</strong>로 3년 대서사를 완성합니다.
                       </p>
                     </>
                   ),

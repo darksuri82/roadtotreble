@@ -5,6 +5,17 @@
 
 ---
 
+## v12.11.5 — 왕조 TOP 3 단상 대강화 (도트 개인 수상 트로피 진열대 & 14종 맞춤 서사 한 줄 헌사)
+
+> 왕조 명예의 전당 TOP 3 포디움 도트 수상 배지 & 커리어 맞춤 헌사 고도화(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).
+
+- **1. TOP 3 개인 수상 도트 아이콘 진열대 (`PixelDynastyHallOfFameSvg.tsx`, `DynastyHallOfFameView.tsx`, `DynastyArchiveDetailView.tsx`)**:
+  - `ballon_dor` · `league_mvp` · `best_defender` · `clutch_flame` 16×16 `crispEdges` 도트 아이콘 4종을 신설하고, 트로피 진열대(`trophyCabinet`)와 왕조 4대 기록상·빅매치 클러치를 통합해 `발롱도르`, `득점왕 3연패`, `리그 MVP`, `결승의 사나이` 등 개인 수상을 1·2·3위 단상 카드에 진열.
+- **2. 14종 맞춤 서사 한 줄 헌사 (`dynastyHallOfFameEngine.ts`)**:
+  - 성골 유스 발롱도르·득점왕 연패·UCL 결승 해결사·언더독 폭풍 성장·천재 플레이메이커·2시즌 파괴적 임팩트·3시즌 원클럽맨 등 14가지 아키타입과 중복 방지 선택으로 1·2·3위 각각에 풍성하고 몰입감 있는 한 줄 헌사를 부여.
+
+---
+
 ## v12.11.4 — 왕조 베스트 XI 포지션·선발 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트 가산(상한 가드)
 
 > 왕조 퍼포먼스 수식·베스트 XI 슬롯 적합도·빅매치 클러치 기록 확장(코어 경기·이적·배당·`rosterIntegrity.ts`·멀티리그 100% 무변경).

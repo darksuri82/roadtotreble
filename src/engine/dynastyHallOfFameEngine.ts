@@ -9,6 +9,7 @@ import type {
   DynastySeasonNumber,
   DynastySeasonSnapshot,
   FormerUserPlayerRecord,
+  TrophyCabinetItem,
 } from '../types/dynasty';
 import type { FormationId, GameState, ManagerTraitId } from '../types/game';
 import type { MatchResult, PlayerSeasonStats } from '../types/league';
@@ -49,9 +50,28 @@ export interface DynastyScoredPlayer {
   score: DynastyPerformanceScoreBreakdown;
 }
 
+export type DynastyTop3HonorIconKind =
+  | 'ballon_dor'
+  | 'league_mvp'
+  | 'best_defender'
+  | 'golden_boot'
+  | 'playmaker_king'
+  | 'golden_glove'
+  | 'rating_king'
+  | 'clutch_flame';
+
+export interface DynastyTop3HonorBadge {
+  key: string;
+  iconKind: DynastyTop3HonorIconKind;
+  label: string;
+  count: number;
+  tone: 'gold' | 'emerald' | 'sky' | 'crimson';
+}
+
 export interface DynastyTop3Entry extends DynastyScoredPlayer {
   rank: 1 | 2 | 3;
   headlineReason: string;
+  honors: DynastyTop3HonorBadge[];
 }
 
 export interface DynastyAwardWinner {
@@ -2360,35 +2380,447 @@ export function computeDynastyPerformanceScore(
   };
 }
 
+function normalizeHonorRecipientName(name: string): string {
+  return name
+    .replace(/\s*\((60s|70s|80s|90s|00s|10s)\)\s*$/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function isConsecutiveSeasons(seasons: number[]): boolean {
+  if (seasons.length < 2) return false;
+  const sorted = [...seasons].sort((a, b) => a - b);
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i] - sorted[i - 1] !== 1) return false;
+  }
+  return true;
+}
+
+function formatRepeatAwardLabel(base: string, seasons: number[]): string {
+  const unique = Array.from(new Set(seasons)).sort((a, b) => a - b);
+  if (unique.length >= 3) return `${base} 3연패`;
+  if (unique.length === 2) {
+    return isConsecutiveSeasons(unique) ? `${base} 2연패` : `${base} ×2`;
+  }
+  return base;
+}
+
+interface Top3AwardProfile {
+  honors: DynastyTop3HonorBadge[];
+  ballonSeasons: number[];
+  mvpSeasons: number[];
+  bootSeasons: number[];
+  playmakerSeasons: number[];
+  defenderSeasons: number[];
+  gloveSeasons: number[];
+  isDynastyBoot: boolean;
+  isDynastyRating: boolean;
+  isDynastyPlaymaker: boolean;
+  isDynastyGlove: boolean;
+  topClutchHighlight?: string;
+}
+
+function collectPlayerTop3AwardProfile(
+  scored: DynastyScoredPlayer,
+  context?: {
+    dynastyAwards?: DynastyAwardsCollection;
+    trophyCabinet?: readonly TrophyCabinetItem[];
+  },
+): Top3AwardProfile {
+  const { record, score } = scored;
+  const pid = record.playerId;
+  const normPlayerName = normalizeHonorRecipientName(record.name);
+  const rawPlayerName = record.name.trim().toLowerCase();
+
+  const ballonSeasons: number[] = [];
+  const mvpSeasons: number[] = [];
+  const bootSeasons: number[] = [];
+  const playmakerSeasons: number[] = [];
+  const defenderSeasons: number[] = [];
+  const gloveSeasons: number[] = [];
+
+  for (const item of context?.trophyCabinet ?? []) {
+    if (item.category !== 'individual' || !item.recipientName) continue;
+    const rawRecip = item.recipientName.trim().toLowerCase();
+    const normRecip = normalizeHonorRecipientName(item.recipientName);
+    if (rawRecip !== rawPlayerName && normRecip !== normPlayerName) continue;
+
+    switch (item.variant) {
+      case 'ballon_dor':
+        ballonSeasons.push(item.seasonNumber);
+        break;
+      case 'league_mvp':
+        mvpSeasons.push(item.seasonNumber);
+        break;
+      case 'golden_boot':
+        bootSeasons.push(item.seasonNumber);
+        break;
+      case 'playmaker':
+        playmakerSeasons.push(item.seasonNumber);
+        break;
+      case 'best_defender':
+        defenderSeasons.push(item.seasonNumber);
+        break;
+      case 'golden_glove':
+        gloveSeasons.push(item.seasonNumber);
+        break;
+      default:
+        break;
+    }
+  }
+
+  const awards = context?.dynastyAwards;
+  const isDynastyBoot = awards?.goldenBoot?.record.playerId === pid;
+  const isDynastyRating = awards?.ratingKing?.record.playerId === pid;
+  const isDynastyPlaymaker = awards?.playmakerKing?.record.playerId === pid;
+  const isDynastyGlove = awards?.goldenGlove?.record.playerId === pid;
+  const topClutchHighlight = record.clutchHighlights?.[0];
+
+  const honors: DynastyTop3HonorBadge[] = [];
+
+  if (ballonSeasons.length > 0) {
+    honors.push({
+      key: 'ballon_dor',
+      iconKind: 'ballon_dor',
+      label: formatRepeatAwardLabel('발롱도르', ballonSeasons),
+      count: new Set(ballonSeasons).size,
+      tone: 'gold',
+    });
+  }
+  if (mvpSeasons.length > 0) {
+    honors.push({
+      key: 'league_mvp',
+      iconKind: 'league_mvp',
+      label: formatRepeatAwardLabel('리그 MVP', mvpSeasons),
+      count: new Set(mvpSeasons).size,
+      tone: 'gold',
+    });
+  }
+  if (bootSeasons.length > 0) {
+    honors.push({
+      key: 'season_boot',
+      iconKind: 'golden_boot',
+      label: formatRepeatAwardLabel('득점왕', bootSeasons),
+      count: new Set(bootSeasons).size,
+      tone: 'gold',
+    });
+  } else if (isDynastyBoot) {
+    honors.push({
+      key: 'dynasty_boot',
+      iconKind: 'golden_boot',
+      label: '왕조 득점왕',
+      count: 1,
+      tone: 'gold',
+    });
+  }
+  if (playmakerSeasons.length > 0) {
+    honors.push({
+      key: 'season_playmaker',
+      iconKind: 'playmaker_king',
+      label: formatRepeatAwardLabel('도움왕', playmakerSeasons),
+      count: new Set(playmakerSeasons).size,
+      tone: 'sky',
+    });
+  } else if (isDynastyPlaymaker) {
+    honors.push({
+      key: 'dynasty_playmaker',
+      iconKind: 'playmaker_king',
+      label: '왕조 도움왕',
+      count: 1,
+      tone: 'sky',
+    });
+  }
+  if (defenderSeasons.length > 0) {
+    honors.push({
+      key: 'best_defender',
+      iconKind: 'best_defender',
+      label: formatRepeatAwardLabel('올해의 수비수', defenderSeasons),
+      count: new Set(defenderSeasons).size,
+      tone: 'sky',
+    });
+  }
+  if (gloveSeasons.length > 0) {
+    honors.push({
+      key: 'season_glove',
+      iconKind: 'golden_glove',
+      label: formatRepeatAwardLabel('골든 글러브', gloveSeasons),
+      count: new Set(gloveSeasons).size,
+      tone: 'emerald',
+    });
+  } else if (isDynastyGlove) {
+    honors.push({
+      key: 'dynasty_glove',
+      iconKind: 'golden_glove',
+      label: '왕조 골든 글러브',
+      count: 1,
+      tone: 'emerald',
+    });
+  }
+  if (isDynastyRating) {
+    honors.push({
+      key: 'dynasty_rating',
+      iconKind: 'rating_king',
+      label: '왕조 최고 평점',
+      count: 1,
+      tone: 'gold',
+    });
+  }
+  if (
+    topClutchHighlight &&
+    (score.clutchBonus >= 5 || (record.clutchPoints ?? 0) >= 10)
+  ) {
+    honors.push({
+      key: 'clutch_flame',
+      iconKind: 'clutch_flame',
+      label: topClutchHighlight.includes('결승')
+        ? '결승의 사나이'
+        : topClutchHighlight.includes('역전')
+          ? '역전 클러치'
+          : '빅매치 해결사',
+      count: 1,
+      tone: 'crimson',
+    });
+  }
+
+  return {
+    honors: honors.slice(0, 4),
+    ballonSeasons,
+    mvpSeasons,
+    bootSeasons,
+    playmakerSeasons,
+    defenderSeasons,
+    gloveSeasons,
+    isDynastyBoot,
+    isDynastyRating,
+    isDynastyPlaymaker,
+    isDynastyGlove,
+    topClutchHighlight,
+  };
+}
+
+function pickVariant(seedStr: string, variants: readonly string[]): string {
+  let hash = 0;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+  }
+  return variants[hash % variants.length] ?? variants[0];
+}
+
 function buildTop3HeadlineReason(
   scored: DynastyScoredPlayer,
   rank: 1 | 2 | 3,
+  profile: Top3AwardProfile,
+  usedArchetypes: Set<string>,
 ): string {
   const { record, score } = scored;
-  const statCore =
-    record.position === 'GK'
-      ? `${record.apps}경기 ${record.cleanSheets}클린시트`
-      : record.position === 'DF'
-        ? `${record.apps}경기 ${record.cleanSheets}클린시트 · ${record.goals}골 ${record.assists}도움`
-        : `${record.apps}경기 ${record.goals}골 ${record.assists}도움`;
+  const ratingStr = record.avgRating.toFixed(2);
+  const seed = `${record.playerId}:${rank}:${record.apps}:${record.goals}:${record.assists}`;
+  const ballonCount = new Set(profile.ballonSeasons).size;
+  const bootCount = new Set(profile.bootSeasons).size;
+  const mvpCount = new Set(profile.mvpSeasons).size;
+  const playmakerCount = new Set(profile.playmakerSeasons).size;
+  const seasonsLen = Math.max(1, record.seasonsPresent.length);
 
-  const topHighlight = record.clutchHighlights?.[0];
+  const candidates: Array<{ archetype: string; text: string }> = [];
+
+  // 1) 성골 유스 + 발롱도르 (최고의 로망 서사)
+  if (record.isHomegrownYouth && ballonCount > 0) {
+    candidates.push({
+      archetype: 'homegrown_ballon',
+      text: pickVariant(seed, [
+        `어린 시절 OVR ${record.initialOvr}의 유스로 첫 발을 떼어, 마침내 발롱도르를 품에 안고 왕조의 역사를 새로 쓴 구단 최고의 성골 전설.`,
+        `아카데미 훈련장에서부터 함께 자라 ${record.apps}경기의 땀방울 끝에 발롱도르까지 거머쥔, 구단이 영원히 노래할 살아있는 성골 신화.`,
+      ]),
+    });
+  }
+
+  // 2) 발롱도르 다관왕 / 수상자
+  if (ballonCount >= 2) {
+    const ballonTitle = formatRepeatAwardLabel('발롱도르', profile.ballonSeasons);
+    candidates.push({
+      archetype: 'ballon_multi',
+      text: pickVariant(seed, [
+        `${ballonTitle}에 빛나는 통산 ${record.goals}골 ${record.assists}도움 — 이 시대의 축구 그 자체를 지배하며 황금기를 연 왕조의 절대 황제.`,
+        `세계 정상의 왕좌를 ${ballonCount}번이나 지켜낸 불세출의 에이스, 이름 하나만으로 상대 수비진을 얼어붙게 만든 시대의 지배자.`,
+      ]),
+    });
+  } else if (ballonCount === 1) {
+    candidates.push({
+      archetype: 'ballon_single',
+      text: pickVariant(seed, [
+        `왕조의 정점에서 발롱도르를 들어 올리며 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}으로 유럽 전역을 평정한 황금빛 아이콘.`,
+        `매 시즌 결정적인 무대마다 클래스를 증명하며 마침내 발롱도르까지 거머쥔, 이 왕조를 상징하는 대체 불가의 슈퍼스타.`,
+      ]),
+    });
+  }
+
+  // 3) 빅매치 결승 / UCL 역전 클러치 해결사
+  if (
+    profile.topClutchHighlight &&
+    (score.clutchBonus >= 5 || (record.clutchPoints ?? 0) >= 10)
+  ) {
+    candidates.push({
+      archetype: 'clutch_hero',
+      text: pickVariant(seed, [
+        `가장 큰 무대일수록 더 차갑게 빛났다 — ${profile.topClutchHighlight}으로 왕조의 운명을 뒤집어놓은 빅매치의 절대 해결사.`,
+        `벼랑 끝 승부처에서 ${profile.topClutchHighlight}을 터뜨리며 팬들의 심장을 멎게 만든 강심장, 평생 회자될 큰 경기의 사나이.`,
+      ]),
+    });
+  }
+
+  // 4) 득점왕 연패 / 90골+ 골 폭격기
+  if (bootCount >= 3) {
+    candidates.push({
+      archetype: 'boot_threepeat',
+      text: pickVariant(seed, [
+        `득점왕 3연패에 빛나는 통산 ${record.goals}골의 괴물 폭격기 — 골문 앞에서는 자비조차 허용하지 않은 왕조 최강의 포식자.`,
+        `세 시즌 연속 득점왕을 독식하며 ${record.goals}번이나 골망을 흔든 파괴자, 왕조의 모든 우승은 그의 발끝에서 완성됐다.`,
+      ]),
+    });
+  } else if (bootCount >= 2 || record.goals >= 90 || (profile.isDynastyBoot && record.goals >= 65)) {
+    const bootPhrase =
+      bootCount >= 2
+        ? formatRepeatAwardLabel('득점왕', profile.bootSeasons)
+        : `통산 ${record.goals}골`;
+    candidates.push({
+      archetype: 'goal_monster',
+      text: pickVariant(seed, [
+        `${bootPhrase}으로 상대 골문을 폭격하며 ${record.apps}경기 동안 쉼 없이 골망을 찢어놓은, 상대에겐 재앙이었던 왕조의 득점 기계.`,
+        `${record.goals}골 ${record.assists}도움·평점 ${ratingStr}의 압도적 결정력으로 매 시즌 승점을 쓸어 담은, 왕조 최전방의 무자비한 사냥꾼.`,
+      ]),
+    });
+  }
+
+  // 5) 성골 유스 폭풍 성장
+  if (record.isHomegrownYouth && record.ovrGrowth >= 4) {
+    candidates.push({
+      archetype: 'homegrown_rise',
+      text: pickVariant(seed, [
+        `유스 시절 OVR ${record.initialOvr}에서 OVR ${record.finalOvr}까지 폭풍 성장, ${record.apps}경기 내내 구단의 자부심을 온몸으로 증명한 성골 에이스.`,
+        `어릴 때부터 감독과 호흡을 맞추며 ${record.goals}골 ${record.assists}도움을 새긴, 어떤 이적료로도 살 수 없는 우리 구단의 심장.`,
+      ]),
+    });
+  }
+
+  // 6) 언더독 반란 / 폭풍 성장
   if (score.growthBadge && record.ovrGrowth >= 4) {
-    return `${record.joinedSeason}시즌 OVR ${record.initialOvr}→${record.finalOvr} 폭풍 성장 · ${statCore}`;
+    candidates.push({
+      archetype: 'underdog_growth',
+      text: pickVariant(seed, [
+        `OVR ${record.initialOvr}의 숨은 원석에서 OVR ${record.finalOvr}의 특급 주역으로 대반전, ${record.apps}경기 내내 편견을 실력으로 박살 낸 언더독 신화.`,
+        `누구도 주목하지 않던 OVR ${record.initialOvr} 출발에서 +${record.ovrGrowth} 폭풍 성장을 이뤄내며 왕조의 핵심 기둥으로 우뚝 선 기적의 주인공.`,
+      ]),
+    });
   }
-  if (topHighlight && score.clutchBonus >= 6) {
-    return `${topHighlight} · ${statCore} · 평점 ${record.avgRating.toFixed(2)}`;
+
+  // 7) 도움왕 / 50도움+ 천재 플레이메이커
+  if (
+    playmakerCount >= 1 ||
+    (profile.isDynastyPlaymaker && record.assists >= 35) ||
+    record.assists >= 50
+  ) {
+    const pmTitle =
+      playmakerCount >= 2
+        ? `${formatRepeatAwardLabel('도움왕', profile.playmakerSeasons)}과 `
+        : playmakerCount === 1
+          ? '도움왕 타이틀과 '
+          : '';
+    candidates.push({
+      archetype: 'playmaker_maestro',
+      text: pickVariant(seed, [
+        `${pmTitle}통산 ${record.assists}개의 킬패스로 그라운드를 설계한 천재 마에스트로, 동료의 발끝에 우승 트로피를 배달한 왕조의 두뇌.`,
+        `${record.goals}골 ${record.assists}도움·평점 ${ratingStr}으로 공격의 모든 길을 열어젖히며 팀의 축구를 예술로 승화시킨 지휘자.`,
+      ]),
+    });
   }
+
+  // 8) 리그 MVP 수상자
+  if (mvpCount >= 1) {
+    const mvpTitle = formatRepeatAwardLabel('리그 MVP', profile.mvpSeasons);
+    candidates.push({
+      archetype: 'league_mvp_ruler',
+      text: pickVariant(seed, [
+        `${mvpTitle}에 빛나는 압도적 클래스를 ${record.apps}경기 평점 ${ratingStr}으로 증명하며 매 라운드 경기의 차원을 바꾼 지배자.`,
+        `리그 최고의 선수에게 주어지는 ${mvpTitle}을 품고 ${record.goals}골 ${record.assists}도움으로 왕조의 격을 한 단계 끌어올린 핵심 에이스.`,
+      ]),
+    });
+  }
+
+  // 9) 철벽 수비수 / 골키퍼
+  if (record.position === 'GK') {
+    candidates.push({
+      archetype: 'gk_guardian',
+      text: pickVariant(seed, [
+        `통산 ${record.cleanSheets}번의 무실점과 눈부신 슈퍼세이브로 위기마다 팀을 구해낸 최후의 보루, 골문을 지키는 것만으로 우승을 부른 수호신.`,
+        `${record.apps}경기 평점 ${ratingStr}·${record.cleanSheets}클린시트로 상대 공격수들에게 절망을 안긴, 왕조 최후방을 잠근 철벽 골키퍼.`,
+      ]),
+    });
+  } else if (record.position === 'DF') {
+    candidates.push({
+      archetype: 'df_fortress',
+      text: pickVariant(seed, [
+        `${record.cleanSheets}번의 무실점과 평점 ${ratingStr}으로 상대 에이스를 통째로 지워버린 수비의 사령관, 왕조 우승을 떠받친 철의 방패.`,
+        `${record.apps}경기 ${record.cleanSheets}클린시트에 ${record.goals}골 ${record.assists}도움까지 더해 공수 양면에서 상대를 압도한 완벽한 수비 지휘관.`,
+      ]),
+    });
+  }
+
+  // 10) 2시즌 합류 파괴적 임팩트
+  if (seasonsLen <= 2 && (record.goals >= 50 || record.avgRating >= 7.7)) {
+    candidates.push({
+      archetype: 'short_stint_impact',
+      text: pickVariant(seed, [
+        `단 ${seasonsLen}시즌 만에 ${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr} — 합류와 동시에 팀의 체급을 바꾼 파괴적 임팩트.`,
+        `늦게 합류했어도 존재감만큼은 3년 그 이상, ${record.apps}경기 동안 폭풍 같은 활약으로 왕조의 마지막 퍼즐을 완성한 특급 승부사.`,
+      ]),
+    });
+  }
+
+  // 11) 왕조 최고 평점자
+  if (profile.isDynastyRating && record.avgRating >= 7.6) {
+    candidates.push({
+      archetype: 'rating_perfectionist',
+      text: pickVariant(seed, [
+        `3시즌 통산 평점 ${ratingStr}이라는 경이로운 기복 제로의 완성도 — 매 경기 팀의 기준점을 끌어올린 왕조 최고의 퍼포머.`,
+        `${record.apps}경기 평균 평점 ${ratingStr}으로 흔들림 없는 지배력을 과시하며 왕조의 전성기를 견인한 완벽주의 에이스.`,
+      ]),
+    });
+  }
+
+  // 12) 3시즌 원클럽맨 프랜차이즈 스타
   if (score.isStrictFranchise) {
-    return `${statCore} · 평점 ${record.avgRating.toFixed(2)} · 3시즌 원클럽맨`;
+    candidates.push({
+      archetype: 'franchise_soul',
+      text: pickVariant(seed, [
+        `왕조의 첫 휘슬부터 마지막 트로피 세리머니까지 ${record.apps}경기를 묵묵히 지킨 원클럽맨, 평점 ${ratingStr}으로 시대를 관통한 구단의 영혼.`,
+        `3시즌 단 한 번의 흔들림도 없이 ${record.apps}경기 ${record.goals}골 ${record.assists}도움을 바치며 황금기를 온몸으로 써 내려간 프랜차이즈 레전드.`,
+      ]),
+    });
   }
-  const roleTag =
+
+  // 13) 포지션·순위별 폴백
+  const fallbackPool =
     rank === 1
-      ? '왕조 최우수 에이스'
+      ? [
+          `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr} — 화려함과 꾸준함을 모두 쥐고 3시즌 왕조의 정점에 선 절대적 MVP.`,
+        ]
       : rank === 2
-        ? '왕조의 핵심 기둥'
-        : '왕조 승부처의 주역';
-  return `${statCore} · 평점 ${record.avgRating.toFixed(2)} · ${roleTag}`;
+        ? [
+            `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}, 팀이 흔들릴 때마다 가장 먼저 해답을 꺼내 보인 왕조의 핵심 기둥.`,
+          ]
+        : [
+            `${record.apps}경기 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}, 빛나는 순간마다 어김없이 이름을 새긴 왕조 승부처의 주역.`,
+          ];
+  candidates.push({
+    archetype: `fallback_${rank}`,
+    text: pickVariant(seed, fallbackPool),
+  });
+
+  // Pick the highest-priority archetype not already used by a higher podium rank (keeps 1st/2nd/3rd diverse!)
+  const fresh = candidates.find((c) => !usedArchetypes.has(c.archetype));
+  const selected = fresh ?? candidates[0];
+  usedArchetypes.add(selected.archetype);
+  return selected.text;
 }
 
 function compareScoredPlayers(a: DynastyScoredPlayer, b: DynastyScoredPlayer): number {
@@ -2407,6 +2839,10 @@ function compareScoredPlayers(a: DynastyScoredPlayer, b: DynastyScoredPlayer): n
 
 export function selectDynastyTop3(
   entries: readonly DynastyScoredPlayer[],
+  context?: {
+    dynastyAwards?: DynastyAwardsCollection;
+    trophyCabinet?: readonly TrophyCabinetItem[];
+  },
 ): DynastyTop3Entry[] {
   const active = entries.filter((e) => e.record.apps > 0);
   if (active.length === 0) return [];
@@ -2427,12 +2863,15 @@ export function selectDynastyTop3(
     }
   }
 
+  const usedArchetypes = new Set<string>();
   return chosen.map((item, idx) => {
     const rank = (idx + 1) as 1 | 2 | 3;
+    const profile = collectPlayerTop3AwardProfile(item, context);
     return {
       ...item,
       rank,
-      headlineReason: buildTop3HeadlineReason(item, rank),
+      honors: profile.honors,
+      headlineReason: buildTop3HeadlineReason(item, rank, profile, usedArchetypes),
     };
   });
 }
@@ -2612,6 +3051,7 @@ export interface DynastyBestXiOptions {
   seasonSnapshots?: readonly DynastySeasonSnapshot[];
   formationUsage?: Partial<Record<FormationId, number>>;
   managerTraitId?: ManagerTraitId | null;
+  trophyCabinet?: readonly TrophyCabinetItem[];
 }
 
 function isWingFlankCrossPair(a: SubPosition, b: SubPosition): boolean {
@@ -3530,10 +3970,15 @@ export function evaluateDynastyHallOfFame(
     for (const num of s.record.seasonsPresent) seasonSet.add(num);
   }
 
+  const dynastyAwards = selectDynastyAwards(scored);
+
   return {
     allRecords: scored,
-    top3Players: selectDynastyTop3(scored),
-    dynastyAwards: selectDynastyAwards(scored),
+    top3Players: selectDynastyTop3(scored, {
+      dynastyAwards,
+      trophyCabinet: options?.trophyCabinet,
+    }),
+    dynastyAwards,
     franchiseStars: selectDynastyFranchiseStars(scored),
     bestXI: selectDynastyBestXI(scored, options),
     seasonsCount: Math.max(1, seasonSet.size),

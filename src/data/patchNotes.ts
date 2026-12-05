@@ -12,15 +12,39 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.11.4';
+export const CURRENT_APP_VERSION = 'v12.11.5';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.11.5',
+    codename:
+      '왕조 TOP 3 단상 대강화: 도트 개인 수상 트로피 진열대(발롱도르·득점왕 연패·MVP·클러치) & 14종 맞춤 서사 한 줄 헌사',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '왕조 최고의 선수 1·2·3위 포디움 카드에 실제 수상한 개인상(발롱도르·리그 MVP·득점왕/도움왕 연패·올해의 수비수·골든 글러브·왕조 4대 기록상·결승의 사나이)을 전용 도트 아이콘으로 진열하고, 선수별 커리어에 맞춘 풍성하고 뽕차는 한 줄 헌사를 자동 생성합니다.',
+    sections: [
+      {
+        category: '1. TOP 3 개인 수상 도트 트로피 배지 (`PixelDynastyHallOfFameSvg.tsx`, `DynastyHallOfFameView.tsx`)',
+        items: [
+          '**4종 전용 픽셀 트로피 아이콘 신설**: `발롱도르` · `리그 MVP` · `올해의 수비수` · `결승/빅매치 클러치` 전용 16×16 도트 SVG 아이콘을 추가해 기존 `골든 부트`·`도움왕`·`골든 글러브`·`최고 평점`과 함께 단상 카드에 깔끔하게 진열합니다.',
+          '**연패·다관왕 자동 집계**: 트로피 진열대와 왕조 4대 기록상을 통합해 `발롱도르 2연패`, `득점왕 3연패`, `결승의 사나이` 등 실제 커리어 수상을 과거 완료 기록에서도 즉시 표시합니다.',
+        ],
+      },
+      {
+        category: '2. 14종 맞춤 서사 한 줄 헌사 (`dynastyHallOfFameEngine.ts`, `DynastyArchiveDetailView.tsx`)',
+        items: [
+          '**풍성하고 중복 없는 레전드 헌사**: 성골 발롱도르 신화, 발롱도르 다관왕 황제, UCL 결승·역전 멀티골 해결사, 득점왕 3연패 괴물, 언더독 폭풍 성장, 천재 플레이메이커, 철벽 수비수·수호신, 2시즌 임팩트 폭격기 등 14가지 서사 아키타입으로 1·2·3위가 서로 다른 문구로 빛납니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.11.4',
     codename:
       '왕조 베스트 XI 포지션·선발 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트 가산(상한 가드)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '2년 벤치 교체 수비수가 팀 클린시트·출전 수 뻥튀기로 2년 주전 미드필더를 밀어내고 주력 윙어를 중원(CDM)으로 밀어넣던 베스트 XI 왜곡을 근본 교정하고, UCL 토너먼트·컵 결승 역전 멀티골 등 빅매치 활약을 상한 가드(최대 +18점 / +9%)로 반영했습니다.',
     sections: [

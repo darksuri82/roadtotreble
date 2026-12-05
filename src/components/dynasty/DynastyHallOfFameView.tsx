@@ -18,6 +18,7 @@ import type {
   DynastyGrade,
   DynastyPlayerCareerRecord,
   DynastySeasonSnapshot,
+  TrophyCabinetItem,
 } from '../../types/dynasty';
 import {
   DEFAULT_MANAGER_AVATAR,
@@ -76,6 +77,7 @@ export interface DynastyHallOfFameViewProps {
   finalStarters: Player[];
   finalBench: Player[];
   dynastyPlayerLedger?: Record<string, DynastyPlayerCareerRecord>;
+  trophyCabinet?: TrophyCabinetItem[];
   headerActions?: React.ReactNode;
   onExpandModal?: () => void;
   isModal?: boolean;
@@ -125,7 +127,7 @@ function PodiumCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { record, score, rank, headlineReason } = entry;
+  const { record, score, rank, headlineReason, honors } = entry;
   const isFirst = rank === 1;
   const isSecond = rank === 2;
 
@@ -146,6 +148,12 @@ function PodiumCard({
     : isSecond
       ? 'bg-slate-200 text-slate-950'
       : 'bg-orange-400 text-slate-950';
+
+  const quoteAccentClass = isFirst
+    ? 'border-l-amber-300 bg-amber-500/8 text-amber-50'
+    : isSecond
+      ? 'border-l-slate-300 bg-slate-300/6 text-slate-100'
+      : 'border-l-orange-400 bg-orange-500/8 text-orange-50';
 
   // Desktop Olympic order: 2nd (left) | 1st (center, taller) | 3rd (right)
   // Mobile stack order: 1st -> 2nd -> 3rd
@@ -233,8 +241,39 @@ function PodiumCard({
           </div>
         </div>
 
-        {/* 1-Line Reason */}
-        <p className="text-[11px] font-semibold text-amber-100/90 leading-snug">
+        {/* Pixel-Art Individual Honors Showcase */}
+        {honors.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {honors.map((honor) => {
+              const toneCls =
+                honor.tone === 'gold'
+                  ? 'border-amber-400/45 bg-canvas text-amber-200'
+                  : honor.tone === 'emerald'
+                    ? 'border-emerald-400/40 bg-canvas text-emerald-200'
+                    : honor.tone === 'crimson'
+                      ? 'border-rose-400/45 bg-canvas text-rose-200'
+                      : 'border-sky-400/40 bg-canvas text-sky-200';
+              return (
+                <span
+                  key={honor.key}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${toneCls}`}
+                >
+                  <PixelDynastyAwardIcon
+                    kind={honor.iconKind}
+                    size={15}
+                    title={honor.label}
+                  />
+                  <span>{honor.label}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Hype Narrative One-Liner */}
+        <p
+          className={`rounded-r border-l-2 px-2.5 py-1.5 text-[11px] font-semibold leading-relaxed ${quoteAccentClass}`}
+        >
           {headlineReason}
         </p>
 
@@ -413,8 +452,15 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
         preferredFormation: props.formation,
         seasonSnapshots: props.seasonSnapshots,
         managerTraitId: props.managerTraitId,
+        trophyCabinet: props.trophyCabinet,
       }),
-    [resolvedLedger, props.formation, props.seasonSnapshots, props.managerTraitId],
+    [
+      resolvedLedger,
+      props.formation,
+      props.seasonSnapshots,
+      props.managerTraitId,
+      props.trophyCabinet,
+    ],
   );
 
   const aggRecord = useMemo(

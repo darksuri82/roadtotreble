@@ -48,6 +48,7 @@ import type {
   DynastyPlayerCareerRecord,
   DynastySeasonSnapshot,
   GlobalDynastyRankingEntry,
+  TrophyCabinetItem,
 } from '../types/dynasty';
 import { DEFAULT_MANAGER_AVATAR, type GameState } from '../types/game';
 import type { PlayerSeasonStats } from '../types/league';
@@ -1002,12 +1003,12 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     expect(pixelDynastyHallOfFameSvgSrc).toContain('shapeRendering="crispEdges"');
     expect(pixelDynastyHallOfFameSvgSrc).not.toContain('<text');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.11.4');
-    expect(PATCH_NOTES[0].version).toBe('v12.11.4');
+    expect(CURRENT_APP_VERSION).toBe('v12.11.5');
+    expect(PATCH_NOTES[0].version).toBe('v12.11.5');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.11.0 ~ v12.11.4');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.11.1 ~ v12.11.5');
   });
 
   it('6) v12.11.1 핫픽스: 0경기 후보 혼입·멀티 포지션 그리디 잠식을 헝가리안 매칭으로 차단하고 클래식 피치 이름을 정상 표시한다', () => {
@@ -2844,5 +2845,141 @@ describe('v12.11.0 3시즌 왕조 명예의 전당 엔진 & UI 검증', () => {
     const cameoScore = computeDynastyPerformanceScore(luckyCameo);
     expect(cameoScore.clutchBonus).toBe(0);
     expect(cameoScore.finalScore).toBeLessThan(steadyScore.finalScore * 0.5);
+  });
+
+  it('16) v12.11.5 TOP 3 podium renders pixel-art individual honor badges (Ballon dOr / Golden Boot 3-peat / UCL Final clutch) and diverse hype epitaphs', () => {
+    const hgBallon = makeRecord({
+      playerId: 'hg-ballon',
+      name: '시모네 비안키',
+      position: 'FW',
+      primaryPosition: 'LW',
+      mainPositions: ['LW'],
+      isHomegrownYouth: true,
+      initialOvr: 74,
+      peakOvr: 92,
+      finalOvr: 92,
+      apps: 162,
+      starts: 160,
+      goals: 108,
+      assists: 56,
+      avgRating: 8.08,
+      motm: 24,
+    });
+    const bootThreepeat = makeRecord({
+      playerId: 'st-monster',
+      name: '엘링 홀란',
+      position: 'FW',
+      primaryPosition: 'ST',
+      mainPositions: ['ST'],
+      apps: 158,
+      starts: 156,
+      goals: 124,
+      assists: 18,
+      avgRating: 8.02,
+      motm: 22,
+    });
+    const clutchFinalHero = makeRecord({
+      playerId: 'rw-clutch',
+      name: '라민 야말',
+      position: 'FW',
+      primaryPosition: 'RW',
+      mainPositions: ['RW'],
+      apps: 154,
+      starts: 150,
+      goals: 62,
+      assists: 78,
+      avgRating: 7.95,
+      motm: 18,
+      clutchPoints: 26,
+      clutchHighlights: ['S3 UCL 결승 역전 멀티골·MOM'],
+    });
+
+    const trophyCabinet: TrophyCabinetItem[] = [
+      {
+        id: 't-bd-3',
+        seasonNumber: 3,
+        category: 'individual',
+        variant: 'ballon_dor',
+        title: '발롱도르 수상',
+        recipientName: '시모네 비안키',
+        recordSummary: '40골 20도움',
+        competitionLabel: '발롱도르',
+      },
+      {
+        id: 't-gb-1',
+        seasonNumber: 1,
+        category: 'individual',
+        variant: 'golden_boot',
+        title: '득점왕',
+        recipientName: '엘링 홀란',
+        recordSummary: '42골',
+        competitionLabel: '득점왕',
+      },
+      {
+        id: 't-gb-2',
+        seasonNumber: 2,
+        category: 'individual',
+        variant: 'golden_boot',
+        title: '득점왕',
+        recipientName: '엘링 홀란',
+        recordSummary: '41골',
+        competitionLabel: '득점왕',
+      },
+      {
+        id: 't-gb-3',
+        seasonNumber: 3,
+        category: 'individual',
+        variant: 'golden_boot',
+        title: '득점왕',
+        recipientName: '엘링 홀란',
+        recordSummary: '41골',
+        competitionLabel: '득점왕',
+      },
+      {
+        id: 't-pm-2',
+        seasonNumber: 2,
+        category: 'individual',
+        variant: 'playmaker',
+        title: '도움왕',
+        recipientName: '라민 야말',
+        recordSummary: '28도움',
+        competitionLabel: '도움왕',
+      },
+    ];
+
+    const report = evaluateDynastyHallOfFame(
+      {
+        [hgBallon.playerId]: hgBallon,
+        [bootThreepeat.playerId]: bootThreepeat,
+        [clutchFinalHero.playerId]: clutchFinalHero,
+      },
+      { trophyCabinet },
+    );
+
+    expect(report.top3Players).toHaveLength(3);
+    const byId = new Map(report.top3Players.map((p) => [p.record.playerId, p]));
+
+    const bianchi = byId.get('hg-ballon')!;
+    const haaland = byId.get('st-monster')!;
+    const yamal = byId.get('rw-clutch')!;
+
+    // 1) Pixel honor badges accurately reflect Ballon d'Or, Golden Boot 3-peat, Playmaker & UCL Final clutch
+    expect(bianchi.honors.some((h) => h.iconKind === 'ballon_dor' && h.label === '발롱도르')).toBe(true);
+    expect(haaland.honors.some((h) => h.iconKind === 'golden_boot' && h.label === '득점왕 3연패')).toBe(true);
+    expect(yamal.honors.some((h) => h.iconKind === 'clutch_flame' && h.label === '결승의 사나이')).toBe(true);
+    expect(yamal.honors.some((h) => h.iconKind === 'playmaker_king')).toBe(true);
+
+    // 2) Hype epitaphs are tailored, slightly longer (~35+ chars), distinct across all 3, and clean
+    expect(bianchi.headlineReason).toContain('발롱도르');
+    expect(bianchi.headlineReason).toContain('성골');
+    expect(haaland.headlineReason).toContain('득점왕');
+    expect(yamal.headlineReason).toContain('S3 UCL 결승 역전 멀티골·MOM');
+
+    const reasons = report.top3Players.map((p) => p.headlineReason);
+    expect(new Set(reasons).size).toBe(3);
+    for (const r of reasons) {
+      expect(r.length).toBeGreaterThanOrEqual(35);
+      expect(r).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    }
   });
 });

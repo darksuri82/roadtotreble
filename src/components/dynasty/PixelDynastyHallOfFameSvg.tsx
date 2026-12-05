@@ -17,6 +17,10 @@ export type DynastyPixelIconKind =
   | 'rating_king'
   | 'playmaker_king'
   | 'golden_glove'
+  | 'ballon_dor'
+  | 'league_mvp'
+  | 'best_defender'
+  | 'clutch_flame'
   | 'crown_gold'
   | 'crown_silver'
   | 'crown_bronze'
@@ -119,6 +123,74 @@ const GOLDEN_GLOVE_GRID: readonly string[] = [
   '....OOOOOOOOOO..',
 ];
 
+const BALLON_DOR_GRID: readonly string[] = [
+  '....W.OOOO.W....',
+  '.....OHWWHO.....',
+  '...OOHWMMHHOO...',
+  '..OHWWMDMMHHSO..',
+  '..OHWMMMMMMSDO..',
+  '..OHMDMMMMDSDO..',
+  '..OHMMMMMMSSDO..',
+  '...OHMMMSSSDDO..',
+  '....OOHMMHHOO...',
+  '....OOBBBBOO....',
+  '...OBPBBBBPBO...',
+  '..OBBBBBBBBBBO..',
+  '..OBDDDDDDDDBO..',
+  '...OOOOOOOOOO...',
+];
+
+const LEAGUE_MVP_GRID: readonly string[] = [
+  '....OOOOOOOO....',
+  '..OOHWWWWWWHOO..',
+  '.OHMHHMMMMHHMHO.',
+  '.OHM.OHWWHO.MHO.',
+  '.OHM.OHRRHO.MHO.',
+  '..OO.OHMMHO.OO..',
+  '.....OHMSDO.....',
+  '......OHDO......',
+  '......OHDO......',
+  '.....OHMMDO.....',
+  '....OHWMMMDO....',
+  '...OHDDDDDDDO...',
+  '...OOOOOOOOOO...',
+  '................',
+];
+
+const BEST_DEFENDER_GRID: readonly string[] = [
+  '..OOOOOOOOOOOO..',
+  '.OHWWWWWWWWWWHO.',
+  '.OHCCWWWWWWCCDO.',
+  '.OHCCWCCCCWCCDO.',
+  '.OHCWCWWWWCWCSO.',
+  '.OHCWCWCCWCWCSO.',
+  '..OHCWCCCCWCSO..',
+  '..OHCCWWWWCCSO..',
+  '...OHCCCCCCSO...',
+  '....OHCCCCSO....',
+  '.....OHCCDO.....',
+  '......OHDO......',
+  '.......OO.......',
+  '................',
+];
+
+const CLUTCH_FLAME_GRID: readonly string[] = [
+  '.......OO.......',
+  '......ORRO......',
+  '.....ORRRO......',
+  '....ORRHRRO.....',
+  '...ORRHWHRRO....',
+  '..ORRHHWWHRRO...',
+  '..ORHHWWWWYRO...',
+  '..ORHWWYYWWRO...',
+  '..ORRWYYYYWRO...',
+  '...ORRYMMYRO....',
+  '....OOMMMMOO....',
+  '.....OODDDO.....',
+  '......OOOO......',
+  '................',
+];
+
 const CROWN_GRID: readonly string[] = [
   '......OOOO......',
   '.OO...OHWO...OO.',
@@ -184,6 +256,42 @@ const ICON_PALETTES: Record<DynastyPixelIconKind, Record<string, string>> = {
     W: '#f8fafc',
     C: '#38bdf8',
   },
+  ballon_dor: {
+    O: '#141016',
+    W: '#fffbeb',
+    H: '#fef08a',
+    M: '#facc15',
+    S: '#d97706',
+    D: '#92400e',
+    B: '#334155',
+    P: '#64748b',
+  },
+  league_mvp: {
+    O: '#141016',
+    W: '#ffffff',
+    H: '#fef08a',
+    M: '#f59e0b',
+    S: '#d97706',
+    D: '#78350f',
+    R: '#f43f5e',
+  },
+  best_defender: {
+    O: '#141016',
+    W: '#f8fafc',
+    H: '#bae6fd',
+    C: '#38bdf8',
+    S: '#0284c7',
+    D: '#0369a1',
+  },
+  clutch_flame: {
+    O: '#141016',
+    W: '#ffffff',
+    H: '#fef08a',
+    Y: '#facc15',
+    M: '#f97316',
+    R: '#f43f5e',
+    D: '#9f1239',
+  },
   crown_gold: {
     O: '#141016',
     H: '#fef08a',
@@ -235,6 +343,14 @@ function getIconGrid(kind: DynastyPixelIconKind): readonly string[] {
       return PLAYMAKER_BADGE_GRID;
     case 'golden_glove':
       return GOLDEN_GLOVE_GRID;
+    case 'ballon_dor':
+      return BALLON_DOR_GRID;
+    case 'league_mvp':
+      return LEAGUE_MVP_GRID;
+    case 'best_defender':
+      return BEST_DEFENDER_GRID;
+    case 'clutch_flame':
+      return CLUTCH_FLAME_GRID;
     case 'crown_gold':
     case 'crown_silver':
     case 'crown_bronze':

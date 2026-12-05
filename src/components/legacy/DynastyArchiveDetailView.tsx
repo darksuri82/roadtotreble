@@ -275,6 +275,17 @@ export function DynastyArchiveDetailView({
 
   const safeAvatar = resolveSafeAvatar(data.managerAvatar, fallbackAvatar);
 
+  const trophyItems = useMemo<TrophyCabinetItem[]>(() => {
+    if (data.trophyCabinet && data.trophyCabinet.length > 0) {
+      return data.trophyCabinet;
+    }
+    return buildTrophyCabinetFromDynastyEntry({
+      trophyCabinet: data.trophyCabinet,
+      seasonSnapshots: data.seasonSnapshots,
+      userClub: data.clubProfile,
+    });
+  }, [data]);
+
   const hofProps = useMemo(
     () => ({
       id: data.id,
@@ -300,8 +311,9 @@ export function DynastyArchiveDetailView({
       finalStarters: data.finalStarters,
       finalBench: data.finalBench,
       dynastyPlayerLedger: data.dynastyPlayerLedger,
+      trophyCabinet: trophyItems,
     }),
-    [data, safeAvatar],
+    [data, safeAvatar, trophyItems],
   );
 
   const story = useMemo<DynastyChronicleStory>(() => {
@@ -328,17 +340,6 @@ export function DynastyArchiveDetailView({
         ? `${topXi.seasonsPlayed}시즌 ${topXi.appearances}경기`
         : undefined,
       seedKey: data.id,
-    });
-  }, [data]);
-
-  const trophyItems = useMemo<TrophyCabinetItem[]>(() => {
-    if (data.trophyCabinet && data.trophyCabinet.length > 0) {
-      return data.trophyCabinet;
-    }
-    return buildTrophyCabinetFromDynastyEntry({
-      trophyCabinet: data.trophyCabinet,
-      seasonSnapshots: data.seasonSnapshots,
-      userClub: data.clubProfile,
     });
   }, [data]);
 
