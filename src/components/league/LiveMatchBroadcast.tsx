@@ -7,9 +7,11 @@ import {
   Pause,
   Play,
   Radio,
+  SlidersHorizontal,
   Star,
   Target,
   UserCheck,
+  UserCog,
   Wand2,
   X,
 } from 'lucide-react';
@@ -69,6 +71,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
+import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { ClubTag } from '../common/ClubTag';
 import { JerseySvg } from '../common/JerseySvg';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
@@ -78,6 +81,7 @@ import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
+import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { PitchMatch2D } from './PitchMatch2D';
 
 export interface LiveMatchBroadcastOverride {
@@ -273,6 +277,10 @@ export function LiveMatchBroadcast({
     slotLabel: string;
   } | null>(null);
   const [htNotice, setHtNotice] = useState<string | null>(null);
+  const [lockerTab, setLockerTab] = useState<'team' | 'player'>('team');
+  const [htRolePickerPlayerId, setHtRolePickerPlayerId] = useState<
+    string | null
+  >(null);
   const [showTacticsGuide, setShowTacticsGuide] = useState(false);
   const [inspected, setInspected] = useState<{
     player: Player;
@@ -866,6 +874,10 @@ export function LiveMatchBroadcast({
     ? rawOppRoster
     : rawOppRoster.filter((p) => !ownedPlayerIds.has(p.id));
 
+  const soloPlayerTactics = !override
+    ? (gameCtx.state.playerTactics ?? null)
+    : null;
+
   const htUnifiedMatchup = evaluateUnifiedTacticalMatchup(
     {
       starters: state.starters,
@@ -873,6 +885,7 @@ export function LiveMatchBroadcast({
       tactic: selectedTactic,
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     },
     {
       starters: oppRoster.slice(0, 11),
@@ -890,6 +903,7 @@ export function LiveMatchBroadcast({
       tactic: 'possession',
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     }).tacticalFit,
     gegenpressing: evaluateTeamTacticalProfile({
       starters: state.starters,
@@ -897,6 +911,7 @@ export function LiveMatchBroadcast({
       tactic: 'gegenpressing',
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     }).tacticalFit,
     counter: evaluateTeamTacticalProfile({
       starters: state.starters,
@@ -904,6 +919,7 @@ export function LiveMatchBroadcast({
       tactic: 'counter',
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     }).tacticalFit,
     wingplay: evaluateTeamTacticalProfile({
       starters: state.starters,
@@ -911,6 +927,7 @@ export function LiveMatchBroadcast({
       tactic: 'wingplay',
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     }).tacticalFit,
     balanced: evaluateTeamTacticalProfile({
       starters: state.starters,
@@ -918,6 +935,7 @@ export function LiveMatchBroadcast({
       tactic: 'balanced',
       managerTraitId: state.manager.traitId,
       managerOvr: 86,
+      playerTactics: soloPlayerTactics,
     }).tacticalFit,
   };
 
@@ -2787,6 +2805,72 @@ export function LiveMatchBroadcast({
 
                 {touchlineBarNode}
 
+                {/* Halftime Locker Room Sub-Tab Switcher (Solo mode: Team Tactics & Coach vs Player-Centric Tactics) */}
+                {!override && soloPlayerTactics && (
+                  <div className="grid grid-cols-2 gap-1 rounded-md border border-line bg-canvas p-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setLockerTab('team')}
+                      className={`inline-flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded px-2 py-1.5 font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        lockerTab === 'team'
+                          ? 'bg-hover text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
+                      <span className="truncate">팀 전술 · 수석코치</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLockerTab('player')}
+                      className={`inline-flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded px-2 py-1.5 font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        lockerTab === 'player'
+                          ? 'bg-hover text-sky-100'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <UserCog className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                      <span className="truncate">선수 전술</span>
+                      <span className="rounded bg-sky-500/20 px-1.5 py-px font-mono text-[9.5px] font-black text-sky-200 tabular-nums">
+                        {soloPlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {!override && soloPlayerTactics && lockerTab === 'player' ? (
+                  <PlayerTacticsPanel
+                    playerTactics={soloPlayerTactics}
+                    starters={state.starters}
+                    bench={state.bench}
+                    formation={state.formation}
+                    activeTactic={selectedTactic}
+                    managerTraitId={state.manager.traitId}
+                    locked={isLockerLocked}
+                    nextOpponent={{
+                      opponent: {
+                        ...oppClub,
+                        formation: oppFormation,
+                        defaultTactic: oppTactic,
+                      },
+                      opponentRoster: oppRoster,
+                      opponentManagerOverride: oppManager,
+                      isHome: halftime.isUserHome,
+                    }}
+                    defaultSection={
+                      isEtBreakPhase ? 'focal_setpiece' : 'roles'
+                    }
+                    externalPickerPlayerId={htRolePickerPlayerId}
+                    onClearExternalPicker={() => setHtRolePickerPlayerId(null)}
+                    focusedPlayerIds={gameCtx.state.season?.focusedDevelopmentPlayerIds}
+                    onSetPlayerIndividualRole={gameCtx.setPlayerIndividualRole}
+                    onSetFocalPoint={gameCtx.setFocalPoint}
+                    onSetSetPieceTaker={gameCtx.setSetPieceTaker}
+                    onSetSubstitutionPolicy={gameCtx.setSubstitutionPolicy}
+                    onResetPlayerTactics={gameCtx.resetPlayerTactics}
+                  />
+                ) : (
+                <>
                 {/* Assistant Coach Tactical Analysis + Recommended Subs (HT or ET Briefing) */}
                 <div className="rounded-lg border border-amber-500/30 bg-amber-950/15 p-3 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3057,6 +3141,8 @@ export function LiveMatchBroadcast({
                     </div>
                   </div>
                 </div>
+                </>
+                )}
 
                 {htNotice && (
                   <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200">
@@ -3132,7 +3218,8 @@ export function LiveMatchBroadcast({
                   bench={state.bench}
                   chemistry={chemistry}
                   managerTraitId={state.manager.traitId}
-                  tactic={override ? state.defaultTactic : undefined}
+                  tactic={override ? state.defaultTactic : selectedTactic}
+                  playerTactics={soloPlayerTactics}
                   staffCoachId={override ? (state.season?.staffCoach?.hiredCoachId ?? null) : undefined}
                   conditionByPlayerId={override ? state.season?.playerConditions : undefined}
                   isolateFromGameContext={Boolean(override)}
@@ -3149,6 +3236,15 @@ export function LiveMatchBroadcast({
                   }
                   onSlotSwap={
                     override?.waitingForOpponentLabel ? undefined : performHalftimeSwap
+                  }
+                  onStarterRoleChipClick={
+                    override || isLockerLocked
+                      ? undefined
+                      : (player) => {
+                          setSwapPick(null);
+                          setLockerTab('player');
+                          setHtRolePickerPlayerId(player.id);
+                        }
                   }
                   onInspectPlayer={(player, slotSubPosition) =>
                     setInspected({ player, slotSubPosition })

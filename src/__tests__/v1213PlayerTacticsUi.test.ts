@@ -7,6 +7,7 @@ import {
   WHATS_NEW_TAB_COUNT,
 } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
+import liveMatchBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import matchDayRoomSrc from '../components/league/MatchDayTacticsRoom.tsx?raw';
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import playerTacticsPanelSrc from '../components/tactics/PlayerTacticsPanel.tsx?raw';
@@ -288,13 +289,14 @@ describe('v12.13.0 Player-Centric Tactics Phase 2 UI & Direct Matchup Briefing',
     expect(wbFacing.actionHint).toBeTruthy();
   });
 
-  it('4) enforces UI tech constraints, MP isolation, 2D focal ring, and guidebook sync', () => {
+  it('4) enforces UI tech constraints, MP isolation, 2D focal ring, halftime locker room tab, and guidebook sync', () => {
     const newUiSources: [string, string][] = [
       ['PlayerTacticsPanel.tsx', playerTacticsPanelSrc],
       ['RolePickerModal.tsx', rolePickerModalSrc],
       ['MatchDayTacticsRoom.tsx', matchDayRoomSrc],
       ['PitchBoard.tsx', pitchBoardSrc],
       ['PitchMatch2D.tsx', pitchMatch2dSrc],
+      ['LiveMatchBroadcast.tsx', liveMatchBroadcastSrc],
     ];
 
     for (const [name, src] of newUiSources) {
@@ -315,6 +317,11 @@ describe('v12.13.0 Player-Centric Tactics Phase 2 UI & Direct Matchup Briefing',
     expect(pitchBoardSrc).toContain('effectivePlayerTactics');
     expect(pitchBoardSrc).toContain('isolateFromGameContext');
 
+    // LiveMatchBroadcast integrates PlayerTacticsPanel in Halftime/ET locker room with MP isolation
+    expect(liveMatchBroadcastSrc).toContain('PlayerTacticsPanel');
+    expect(liveMatchBroadcastSrc).toContain('lockerTab');
+    expect(liveMatchBroadcastSrc).toContain('soloPlayerTactics');
+
     // PitchMatch2D draws subtle focal point gold ring and resolves role-based phase labels
     expect(pitchMatch2dSrc).toContain('agent.profile.isFocalPoint');
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
@@ -324,8 +331,8 @@ describe('v12.13.0 Player-Centric Tactics Phase 2 UI & Direct Matchup Briefing',
     expect(systemGuideSrc).toContain('guide-tactics-player-roles');
   });
 
-  it('5) keeps v12.13.0 patchNotes and WhatsNewModal (strict 5-tab rolling cap) synchronized', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.13.0');
+  it('5) keeps v12.13.1 patchNotes and WhatsNewModal (strict 5-tab rolling cap) synchronized', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.13.1');
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);

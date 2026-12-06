@@ -77,6 +77,8 @@ export interface NextOpponentMatchupContext {
 export interface PlayerTacticsPanelProps {
   playerTactics: PlayerTacticsConfig | null | undefined;
   starters: readonly (Player | null)[];
+  /** Optional bench list (used at halftime so subbed-out role/focal holders remain visible and clearable) */
+  bench?: readonly (Player | null)[];
   formation: FormationId;
   activeTactic: TacticId;
   managerTraitId: ManagerTraitId | null;
@@ -133,6 +135,7 @@ function getVerdictMeta(verdict: 'advantage' | 'even' | 'risk') {
 export function PlayerTacticsPanel({
   playerTactics: rawConfig,
   starters,
+  bench = [],
   formation,
   activeTactic,
   managerTraitId,
@@ -422,8 +425,40 @@ export function PlayerTacticsPanel({
           <div className="space-y-2">
             {config.individualRoles.map((assign) => {
               const info = outfieldById.get(assign.playerId);
-              if (!info) return null;
               const def = PLAYER_ROLE_DEFINITIONS[assign.roleId];
+              if (!info) {
+                const benched = bench.find((b) => b?.id === assign.playerId) ?? null;
+                if (!benched) return null;
+                return (
+                  <div
+                    key={assign.playerId}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas/70 px-2.5 py-2 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="rounded border border-slate-600/50 bg-panel px-1.5 py-px text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
+                        교체 아웃 · 벤치
+                      </span>
+                      <span className="font-bold text-slate-300 truncate">
+                        {benched.name}
+                      </span>
+                      <span className="rounded border border-line bg-panel px-1.5 py-px text-[9.5px] font-bold text-slate-400 whitespace-nowrap">
+                        {def.name}
+                      </span>
+                    </div>
+                    {!locked && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSetPlayerIndividualRole(assign.playerId, null)
+                        }
+                        className="btn-ghost min-h-7 px-2 py-0.5 text-[10px] text-rose-200 border-rose-500/40 whitespace-nowrap"
+                      >
+                        슬롯 해제
+                      </button>
+                    )}
+                  </div>
+                );
+              }
               const suit = evaluatePlayerRoleSuitability(
                 info.player,
                 info.subPosition,
@@ -767,7 +802,25 @@ export function PlayerTacticsPanel({
                   체력 소모 +{focalExtraStaminaPct}%(역할 중첩 시 최대 +32%) · 상대 명장(OVR 85+)은 집중 마크·더블팀 견제를 가동할 수 있습니다.
                 </div>
               </div>
-            ) : (
+            ) : config.focalPoint ? (() => {
+              const benchedFocal = bench.find((b) => b?.id === config.focalPoint?.playerId) ?? null;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/35 bg-amber-950/15 px-3 py-2 text-[11px]">
+                  <span className="text-amber-200/90">
+                    <strong className="text-white">{benchedFocal?.name ?? '기존 중심축'}</strong> 선수가 교체 아웃(벤치) 상태입니다.
+                  </span>
+                  {!locked && (
+                    <button
+                      type="button"
+                      onClick={() => setFocalPickerOpen((prev) => !prev)}
+                      className="btn-ghost min-h-7 gap-1 px-2.5 py-1 text-[10.5px] border-amber-400/45 text-amber-200 hover:bg-amber-500/10 whitespace-nowrap"
+                    >
+                      선수 변경
+                    </button>
+                  )}
+                </div>
+              );
+            })() : (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-line-strong bg-panel px-3 py-2 text-[11px]">
                 <span className="text-slate-400">
                   지정 안 함 (팀 전체 균등 공격 배분)
@@ -1396,6 +1449,7 @@ export function PlayerTacticsPanel({
         open={pickerOpen}
         initialPlayerId={pickerInitialPlayerId}
         starters={starters}
+        bench={bench}
         formation={formation}
         managerTraitId={managerTraitId}
         individualRoles={config.individualRoles}

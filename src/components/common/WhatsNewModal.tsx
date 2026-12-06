@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.0 ~ v12.13.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.1 ~ v12.13.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12130' | 'v12123' | 'v12122' | 'v12121' | 'v12120';
+type WhatsNewTabId = 'v12131' | 'v12130' | 'v12123' | 'v12122' | 'v12121';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
   { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
   { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
   { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
   { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
-  { id: 'v12120', label: '3대 코어 밸런스: 각성 감속 · 감독 14인 · 경제 개편', badge: '12.12.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12130');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12131');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12131' && (
+            <UpdateSheet
+              version="v12.13.1"
+              isLatest
+              headline="하프타임 · 연장전 라커룸 [선수 전술] 탭 추가: 후반·연장 승부처 개별 역할·중심축·PK 키커 실시간 조정"
+              sections={[
+                {
+                  title: '하프타임 · 연장전(90\'/105\') 라커룸 2탭 전환',
+                  body: (
+                    <>
+                      <p>
+                        • 라커룸 좌측 전술 영역에 <strong className="text-emerald-300">[팀 전술 · 수석코치] ↔ [선수 전술 n/3]</strong> 탭을 추가해 경기 중에도 개별 역할·공격 중심축·세트피스·교체 정책·대면 매치업을 즉시 변경할 수 있습니다.
+                      </p>
+                      <p>
+                        • 연장전(90&apos;/105&apos;) 브레이크에서는 승부차기 대비 <strong className="text-amber-300">[중심축·세트피스]</strong> 섹션을 우선 열어 PK 키커 교체가 빠릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '피치 역할 칩 원클릭 & 벤치 교체 아웃 슬롯 정리',
+                  body: (
+                    <>
+                      <p>
+                        • 하프타임 피치 위 역할 칩(<strong className="text-sky-300">조율 · 오버랩 · 타겟</strong> 등)을 클릭하면 즉시 해당 선수의 역할 피커가 열립니다.
+                      </p>
+                      <p>
+                        • 교체 아웃으로 벤치에 내려간 기존 역할·중심축 보유 선수를 <strong className="text-white">[교체 아웃 · 벤치] + [슬롯 해제]</strong>로 표시해 후반 전술 재편이 매끄럽게 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12130' && (
             <UpdateSheet
               version="v12.13.0"
-              isLatest
               headline="선수 중심 전술 시스템 완전 개편: 개별 역할 3명 · 공격 중심축 · 세트피스 키커 · 교체 정책 · 대면 매치업"
               sections={[
                 {
@@ -349,64 +384,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 상금 현실화 이후 일반·우승 스쿼드의 오프시즌 현금 여력을 확보하면서도, 90+ 슈퍼스타 대거 보유 시의 연봉 압박과 성골 유스 우대(84↓ 무료 · 85+ 50%)는 그대로 유지됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12120' && (
-            <UpdateSheet
-              version="v12.12.0"
-              headline="3대 코어 밸런스 통합 패치: 각성 계단식 감속 · 14인 감독 전수 재조정 · 경제 인플레이션 차단"
-              sections={[
-                {
-                  title: '각성 육성 속도 감속 & 3/2/1박자 2배+ 계단식 격차',
-                  body: (
-                    <>
-                      <p>
-                        • 각성 확률은 유지한 채 숙련도 축적을 감속해 <strong className="text-emerald-300">3박자 일반 약 22~28G(성골 유스 약 16~21G)</strong>, <strong className="text-sky-300">2박자 일반 약 48~65G(유스 약 34~45G)</strong>, 1박자 이하는 120G+로 격차를 극대화했습니다.
-                      </p>
-                      <p>
-                        • 유스 실전 확정 성장도 <strong className="text-white">5.5 EXP마다 OVR +1(시즌 최대 +4)</strong>로 조율했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '토탈풋볼·갈락티코 하향 & 14인 감독 전수 균형화',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">토탈풋볼</strong>(6명 기준 최대 <strong className="text-white">+2.1</strong>)과 <strong className="text-amber-300">갈락티코</strong>(OVR 88+ × 5명 최대 <strong className="text-white">+2.1</strong>) 최대 상승폭을 약 35% 하향했습니다.
-                      </p>
-                      <p>
-                        • 티키타카·게겐프레싱·카테나치오 최대 인원을 9명으로 완화하고, 측면 폭격·세트피스 장인을 상향했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '매각 수수료 15%(실수령 85%) & 단기 플리핑 감가',
-                  body: (
-                    <>
-                      <p>
-                        • 모든 현금 매각에 <strong className="text-rose-300">이적 수수료 15%</strong>를 투명 정산(합의가·수수료·실수령 표시)하며, FA/할인 영입 1시즌 내 재매각 시 <strong className="text-amber-200">단기 감가(-15~20%)</strong>가 적용됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상금 현실화 · OVR 85+ 누진 유지비 · 성골 유스 50% 우대',
-                  body: (
-                    <>
-                      <p>
-                        • 개막 자금(€14M)·상금·이월 상한(€320M)을 타이트하게 조이고, <strong className="text-rose-200">OVR 85+ 슈퍼스타 누진 유지비·재계약(48~90%)</strong>을 강화했습니다.
-                      </p>
-                      <p>
-                        • 성골 유스는 <strong className="text-emerald-300">OVR 84↓ 완전 무료(€0) · OVR 85+ 성골 50% 우대</strong>로 현실화했습니다.
                       </p>
                     </>
                   ),

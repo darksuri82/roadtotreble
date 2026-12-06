@@ -35,6 +35,7 @@ interface RolePickerModalProps {
   open: boolean;
   initialPlayerId?: string | null;
   starters: readonly (Player | null)[];
+  bench?: readonly (Player | null)[];
   formation: FormationId;
   managerTraitId: ManagerTraitId | null;
   individualRoles: readonly PlayerIndividualRoleAssignment[];
@@ -199,6 +200,7 @@ function RoleCandidateCard({
 function RolePickerModalInner({
   initialPlayerId,
   starters,
+  bench = [],
   formation,
   managerTraitId,
   individualRoles,
@@ -381,7 +383,11 @@ function RolePickerModalInner({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {individualRoles.map((r) => {
-                      const p = starters.find((s) => s?.id === r.playerId);
+                      const starterMatch = starters.find((s) => s?.id === r.playerId);
+                      const benchMatch = !starterMatch
+                        ? bench.find((b) => b?.id === r.playerId)
+                        : null;
+                      const p = starterMatch ?? benchMatch;
                       const def = PLAYER_ROLE_DEFINITIONS[r.roleId];
                       if (!p || !def) return null;
                       return (
@@ -392,6 +398,7 @@ function RolePickerModalInner({
                           className="inline-flex items-center gap-1 rounded border border-rose-400/40 bg-rose-500/12 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/22 cursor-pointer whitespace-nowrap"
                         >
                           <span>
+                            {benchMatch ? '[벤치] ' : ''}
                             {p.name} ({ROLE_CHIP_SHORT_LABELS[def.id]})
                           </span>
                           <X className="w-2.5 h-2.5" />
@@ -514,6 +521,7 @@ export function RolePickerModal(props: RolePickerModalProps) {
       key={props.initialPlayerId ?? 'default'}
       initialPlayerId={props.initialPlayerId}
       starters={props.starters}
+      bench={props.bench}
       formation={props.formation}
       managerTraitId={props.managerTraitId}
       individualRoles={props.individualRoles}
