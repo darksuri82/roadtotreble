@@ -39,6 +39,7 @@ import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
 import type {
   PlayerTacticsConfig,
+  RoleFamiliarityMap,
   SetPieceTakersConfig,
 } from '../types/tactics';
 import {
@@ -58,6 +59,7 @@ import {
 } from './chemistryEngine';
 import {
   buildRoleStaminaMultMap,
+  evaluateHighPressureRoleContext,
   type PlayerShareModifier,
   type SetPieceKind,
 } from './playerRoleTacticsEngine';
@@ -119,6 +121,8 @@ export interface UserMatchContext {
   staminaSnapshotMinute?: number;
   /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
   playerTactics?: PlayerTacticsConfig | null;
+  /** v12.14.0 Role/focal tactical familiarity map (0..100%) */
+  roleFamiliarity?: RoleFamiliarityMap | null;
   /** Optional focused development player IDs used by `youth_dev` substitution priority */
   focusedDevelopmentPlayerIds?: string[];
 }
@@ -1113,6 +1117,7 @@ function resolveMatchStrengths(params: {
           managerTraitId: homeUserCtx ? (homeUserCtx.managerTraitId ?? null) : (homeManager?.traitId ?? null),
           managerOvr: homeIsHuman ? 86 : (homeManager?.ovr ?? 80),
           playerTactics: homeUserCtx?.playerTactics ?? null,
+          roleFamiliarity: homeUserCtx?.roleFamiliarity ?? null,
         },
         {
           starters: effectiveAwayRoster.slice(0, 11),
@@ -1121,6 +1126,7 @@ function resolveMatchStrengths(params: {
           managerTraitId: awayUserCtx ? (awayUserCtx.managerTraitId ?? null) : (awayManager?.traitId ?? null),
           managerOvr: awayIsHuman ? 86 : (awayManager?.ovr ?? 80),
           playerTactics: awayUserCtx?.playerTactics ?? null,
+          roleFamiliarity: awayUserCtx?.roleFamiliarity ?? null,
         },
       )
     : null;
@@ -1598,6 +1604,57 @@ function resolveMatchStrengths(params: {
     }
   }
 
+  const applyPressureVolatilityToShares = (
+    rawShares: Record<string, PlayerShareModifier> | undefined,
+    ctx: UserMatchContext | undefined,
+    starters: Player[],
+    oppAvgOvrVal: number,
+    matchupItems: import('./playerRoleTacticsEngine').PlayerRoleMatchupItem[] | undefined,
+  ): Record<string, PlayerShareModifier> | undefined => {
+    if (!rawShares || !ctx?.playerTactics || !matchupItems || matchupItems.length === 0) {
+      return rawShares;
+    }
+    const next: Record<string, PlayerShareModifier> = { ...rawShares };
+    const seen = new Set<string>();
+    for (const item of matchupItems) {
+      if (seen.has(item.playerId)) continue;
+      seen.add(item.playerId);
+      const p = starters.find((s) => s.id === item.playerId);
+      if (!p) continue;
+      const pressure = evaluateHighPressureRoleContext({
+        player: p,
+        suitabilityScore: item.suitability.score,
+        starters,
+        playerTactics: ctx.playerTactics,
+        opponentAvgOvr: oppAvgOvrVal,
+        opponentRank: ctx.opponentRank,
+        competition: ctx.competition,
+      });
+      if (pressure.isHighPressureTest && next[item.playerId]) {
+        next[item.playerId] = {
+          ...next[item.playerId],
+          ratingMod: Math.round((next[item.playerId].ratingMod - pressure.volatilityPenalty) * 100) / 100,
+        };
+      }
+    }
+    return next;
+  };
+
+  const homeShareModifiers = applyPressureVolatilityToShares(
+    unifiedMatchup?.myRoleMatchup?.shareModifiers,
+    homeUserCtx,
+    effectiveHomeRoster.slice(0, 11),
+    awayAvgOvr,
+    unifiedMatchup?.myRoleMatchup?.playerMatchups,
+  );
+  const awayShareModifiers = applyPressureVolatilityToShares(
+    unifiedMatchup?.oppRoleMatchup?.shareModifiers,
+    awayUserCtx,
+    effectiveAwayRoster.slice(0, 11),
+    homeAvgOvr,
+    unifiedMatchup?.oppRoleMatchup?.playerMatchups,
+  );
+
   return {
     home,
     away,
@@ -1613,8 +1670,8 @@ function resolveMatchStrengths(params: {
     awayMarkedTargetMult: homeTouchline.markedTargetMult,
     homeMarkedTargetId: awayTouchline.markedTargetId,
     homeMarkedTargetMult: awayTouchline.markedTargetMult,
-    homeShareModifiers: unifiedMatchup?.myRoleMatchup?.shareModifiers,
-    awayShareModifiers: unifiedMatchup?.oppRoleMatchup?.shareModifiers,
+    homeShareModifiers,
+    awayShareModifiers,
     homeSetPieceTakers: homeUserCtx?.playerTactics?.setPieceTakers ?? null,
     awaySetPieceTakers: awayUserCtx?.playerTactics?.setPieceTakers ?? null,
   };

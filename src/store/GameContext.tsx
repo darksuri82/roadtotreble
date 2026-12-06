@@ -144,6 +144,10 @@ import {
   savePhase2Handoff,
 } from '../engine/phase2Bridge';
 import { evaluatePositionFit } from '../engine/positionEngine';
+import {
+  computePostMatchRoleGrowth,
+  getPlayerAssignedRoleKeyStats,
+} from '../engine/roleDevelopmentEngine';
 import { generateDoubleRoundRobin } from '../engine/scheduleEngine';
 import {
   createInitialStaffCoachState,
@@ -814,6 +818,47 @@ function applyYouthMatchGrowthToSlots(
   return changed ? next : slots;
 }
 
+function applyRoleDevUpdatesToSlots(
+  slots: (Player | null)[],
+  roleDevMap: SeasonState['roleDevUpdatedById'],
+): (Player | null)[] {
+  if (!roleDevMap || Object.keys(roleDevMap).length === 0) return slots;
+  let changed = false;
+  const next = slots.map((p) => {
+    if (!p) return null;
+    const patch = roleDevMap[p.id];
+    if (!patch) return p;
+    const sameRoleDev = p.roleDev === patch.roleDev;
+    const sameAttrs = p.attrs === patch.attrs;
+    const samePlaystyles =
+      p.playstyles.length === patch.playstyles.length &&
+      p.playstyles.every((ps, i) => ps === patch.playstyles[i]);
+    if (
+      sameRoleDev &&
+      sameAttrs &&
+      samePlaystyles &&
+      p.ovr === patch.ovr &&
+      p.att === patch.att &&
+      p.mid === patch.mid &&
+      p.def === patch.def
+    ) {
+      return p;
+    }
+    changed = true;
+    return {
+      ...p,
+      ovr: Math.max(p.ovr, patch.ovr),
+      att: Math.max(p.att, patch.att),
+      mid: Math.max(p.mid, patch.mid),
+      def: Math.max(p.def, patch.def),
+      attrs: patch.attrs ? { ...patch.attrs } : p.attrs,
+      playstyles: [...patch.playstyles],
+      roleDev: patch.roleDev,
+    };
+  });
+  return changed ? next : slots;
+}
+
 interface PostUserMatchUpdateResult {
   playerConditions: PlayerConditionMap;
   managerEvents: ManagerEventsState;
@@ -832,6 +877,11 @@ interface PostUserMatchUpdateResult {
   matchCashBonusM?: number;
   youthMatchGrowthEvents?: import('../types/game').YouthMatchGrowthEvent[];
   youthMatchUpdatedById?: SeasonState['youthMatchUpdatedById'];
+  roleFamiliarity?: import('../types/tactics').RoleFamiliarityMap;
+  roleDevUpdatedById?: SeasonState['roleDevUpdatedById'];
+  lastPostMatchTacticsReport?: import('../types/tactics').PostMatchTacticsGrowthReport | null;
+  newRolePlaystyleUnlocks?: import('../types/tactics').PostMatchPlaystyleUnlockItem[];
+  rolePlaystyleUnlockNewsCues?: import('../types/game').RecentMarketNewsCue[];
 }
 
 function mergePostMatchUpdatesToSeason(
@@ -873,10 +923,14 @@ function mergePostMatchUpdatesToSeason(
       ovr: ev.newOvr,
       oldOvr: ev.oldOvr,
     }));
+  const incomingCues = [
+    ...(postCond.rolePlaystyleUnlockNewsCues ?? []),
+    ...youthNewsCues,
+  ];
   const mergedCues =
-    youthNewsCues.length > 0
+    incomingCues.length > 0
       ? [
-          ...youthNewsCues.filter((c) => !prevCues.some((p) => p.id === c.id)),
+          ...incomingCues.filter((c) => !prevCues.some((p) => p.id === c.id)),
           ...prevCues,
         ].slice(0, 12)
       : prevCues;
@@ -888,9 +942,63 @@ function mergePostMatchUpdatesToSeason(
       }
     : season.youthMatchUpdatedById;
 
+  const mergedRoleDevUpdatedById = postCond.roleDevUpdatedById
+    ? {
+        ...season.roleDevUpdatedById,
+        ...postCond.roleDevUpdatedById,
+      }
+    : season.roleDevUpdatedById;
+
+  const prevPlaystyleToasts = season.pendingRolePlaystyleToasts ?? [];
+  const incomingUnlocks = postCond.newRolePlaystyleUnlocks ?? [];
+  const mergedPlaystyleToasts =
+    incomingUnlocks.length > 0
+      ? [
+          ...incomingUnlocks.filter(
+            (u) => !prevPlaystyleToasts.some((p) => p.id === u.id),
+          ),
+          ...prevPlaystyleToasts,
+        ].slice(0, 6)
+      : prevPlaystyleToasts;
+
+  const tacticsReport = postCond.lastPostMatchTacticsReport ?? null;
+  const attachReportToMatch = (m: MatchResult | null): MatchResult | null => {
+    if (!m || !tacticsReport) return m;
+    if (
+      m.round === tacticsReport.round &&
+      (m.competition ?? 'league') === tacticsReport.competition
+    ) {
+      return { ...m, tacticsGrowthReport: tacticsReport };
+    }
+    return m;
+  };
+  const nextLastUserMatch = attachReportToMatch(season.lastUserMatch);
+  const attachToHistory = (list: MatchResult[]): MatchResult[] => {
+    if (!tacticsReport || list.length === 0) return list;
+    const lastIdx = list.length - 1;
+    const updated = attachReportToMatch(list[lastIdx]);
+    if (updated === list[lastIdx] || !updated) return list;
+    const copy = [...list];
+    copy[lastIdx] = updated;
+    return copy;
+  };
+
   return {
     ...season,
     ...(nextBudget ? { budgetState: nextBudget } : {}),
+    lastUserMatch: nextLastUserMatch,
+    userMatchHistory:
+      tacticsReport?.competition === 'league'
+        ? attachToHistory(season.userMatchHistory)
+        : season.userMatchHistory,
+    userCupMatchHistory:
+      tacticsReport?.competition === 'cup'
+        ? attachToHistory(season.userCupMatchHistory)
+        : season.userCupMatchHistory,
+    userUclMatchHistory:
+      tacticsReport?.competition === 'ucl'
+        ? attachToHistory(season.userUclMatchHistory)
+        : season.userUclMatchHistory,
     playerConditions: postCond.playerConditions,
     managerEvents: postCond.managerEvents,
     pendingInjuryAlerts: postCond.pendingInjuryAlerts,
@@ -907,6 +1015,12 @@ function mergePostMatchUpdatesToSeason(
     matchesSinceLastCommercialEvent: postCond.matchesSinceLastCommercialEvent,
     ...(mergedYouthEvents.length > 0 ? { youthMatchGrowthEvents: mergedYouthEvents } : {}),
     ...(mergedYouthUpdatedById ? { youthMatchUpdatedById: mergedYouthUpdatedById } : {}),
+    ...(postCond.roleFamiliarity ? { roleFamiliarity: postCond.roleFamiliarity } : {}),
+    ...(mergedRoleDevUpdatedById ? { roleDevUpdatedById: mergedRoleDevUpdatedById } : {}),
+    ...(tacticsReport !== null ? { lastPostMatchTacticsReport: tacticsReport } : {}),
+    ...(mergedPlaystyleToasts.length > 0
+      ? { pendingRolePlaystyleToasts: mergedPlaystyleToasts }
+      : {}),
     ...(mergedCues !== prevCues ? { recentMarketNewsCues: mergedCues } : {}),
   };
 }
@@ -930,6 +1044,7 @@ function applyPostUserMatchConditionAndEvents(params: {
   dynastyUsedCommercialIds?: string[];
   liveSubs?: LiveSubRecord[];
   halftimeSubIds?: string[];
+  playerTactics?: PlayerTacticsConfig | null;
 }): PostUserMatchUpdateResult {
   const {
     season,
@@ -950,6 +1065,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     dynastyUsedCommercialIds = [],
     liveSubs = [],
     halftimeSubIds = [],
+    playerTactics = null,
   } = params;
 
   const prevEvents = season.managerEvents ?? createDefaultManagerEventsState();
@@ -1332,6 +1448,24 @@ function applyPostUserMatchConditionAndEvents(params: {
       combinedAwakeningStats[p.id] = parts[0];
     }
   }
+  const roleActivePlayerIds = new Set<string>();
+  const roleKeyStatsByPlayerId: Record<
+    string,
+    readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[]
+  > = {};
+  if (playerTactics) {
+    for (const r of playerTactics.individualRoles) {
+      if (starterIds.has(r.playerId)) roleActivePlayerIds.add(r.playerId);
+    }
+    if (playerTactics.focalPoint && starterIds.has(playerTactics.focalPoint.playerId)) {
+      roleActivePlayerIds.add(playerTactics.focalPoint.playerId);
+    }
+    for (const pid of roleActivePlayerIds) {
+      const ks = getPlayerAssignedRoleKeyStats(playerTactics, pid);
+      if (ks.length > 0) roleKeyStatsByPlayerId[pid] = ks;
+    }
+  }
+
   const awakeningResult = evaluatePostMatchAwakening({
     starters,
     bench,
@@ -1358,6 +1492,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     focusedPlayerIds: prevFocusedIds,
     existingPremonitions: prevPremonitions,
     awakeningProgressByPlayerId: prevAwakeningProgress,
+    ...(roleActivePlayerIds.size > 0 ? { roleActivePlayerIds } : {}),
   });
 
   const nextAwakeningProgress = {
@@ -1420,6 +1555,13 @@ function applyPostUserMatchConditionAndEvents(params: {
     (season.budgetState?.capM ?? 0) >= 9000 ||
     Boolean(season.runId?.startsWith('story_') || season.runId?.startsWith('story-'));
 
+  const lastOppId = isUserHome
+    ? userMatchResult.awayTeamId
+    : userMatchResult.homeTeamId;
+  const lastOppClub =
+    season.clubs.find((c) => c.id === lastOppId) ??
+    season.ucl?.clubs.find((c) => c.id === lastOppId);
+
   // Trigger a non-repeating press conference / locker room / commercial event if allowed & no higher-priority alert blocks it
   if (
     allowEventTrigger &&
@@ -1431,12 +1573,6 @@ function applyPostUserMatchConditionAndEvents(params: {
   ) {
     const nextOpp = findNextOpponentInfo(season, competition);
     const userRank = getUserRank(season.standings, USER_CLUB_ID);
-    const lastOppId = isUserHome
-      ? userMatchResult.awayTeamId
-      : userMatchResult.homeTeamId;
-    const lastOppClub =
-      season.clubs.find((c) => c.id === lastOppId) ??
-      season.ucl?.clubs.find((c) => c.id === lastOppId);
     const picked = pickNextManagerEvent({
       eventsState: nextEventsState,
       starters,
@@ -1485,9 +1621,17 @@ function applyPostUserMatchConditionAndEvents(params: {
   });
 
   // v12.5.0: Guaranteed in-season real-match experience growth for 1st-team homegrown youth (independent of Awakening)
+  const syncedStartersBase = applyRoleDevUpdatesToSlots(
+    applyYouthMatchGrowthToSlots(starters, season.youthMatchUpdatedById),
+    season.roleDevUpdatedById,
+  );
+  const syncedBenchBase = applyRoleDevUpdatesToSlots(
+    applyYouthMatchGrowthToSlots(bench, season.youthMatchUpdatedById),
+    season.roleDevUpdatedById,
+  );
   const youthRes = evaluateHomegrownYouthMatchExp({
-    starters: applyYouthMatchGrowthToSlots(starters, season.youthMatchUpdatedById),
-    bench: applyYouthMatchGrowthToSlots(bench, season.youthMatchUpdatedById),
+    starters: syncedStartersBase,
+    bench: syncedBenchBase,
     starterIds,
     minutesByPlayerId,
     ratingsByPlayerId,
@@ -1498,6 +1642,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     seasonNumber: season.seasonNumber ?? 1,
     midSeasonRound:
       season.transferWindows?.[0] ?? Math.floor((season.totalRounds || 38) / 2),
+    roleKeyStatsByPlayerId,
   });
   let youthMatchUpdatedById: SeasonState['youthMatchUpdatedById'];
   if (youthRes.changed) {
@@ -1517,8 +1662,88 @@ function applyPostUserMatchConditionAndEvents(params: {
     youthMatchUpdatedById = map;
   }
 
+  // v12.14.0: Tactical role familiarity + age-open role-specialized growth + performance-gated playstyle unlocks
+  const oppAvgOvr = lastOppClub
+    ? (lastOppClub.att + lastOppClub.mid + lastOppClub.def) / 3
+    : 80;
+  const oppLeagueRank =
+    competition === 'league'
+      ? getUserRank(season.standings, lastOppId)
+      : undefined;
+  const roleGrowthRes = computePostMatchRoleGrowth({
+    starters: youthRes.starters,
+    bench: youthRes.bench,
+    formation,
+    tactic,
+    managerTraitId,
+    playerTactics,
+    roleFamiliarity: season.roleFamiliarity,
+    starterIds,
+    minutesByPlayerId,
+    ratingsByPlayerId,
+    goalsByPlayerId,
+    assistsByPlayerId,
+    momPlayerId,
+    cleanSheet: oppGoals === 0,
+    round: matchRound,
+    competition,
+    opponentAvgOvr: oppAvgOvr,
+    opponentRank: oppLeagueRank,
+  });
+
+  // Apply any high-pressure strain morale delta (-1) cleanly onto mergedConditions
+  let finalConditions = mergedConditions;
+  const moraleDeltas = Object.entries(roleGrowthRes.moraleDeltaByPlayerId);
+  if (moraleDeltas.length > 0) {
+    finalConditions = { ...mergedConditions };
+    for (const [pid, delta] of moraleDeltas) {
+      if (!delta) continue;
+      const cur = finalConditions[pid];
+      if (cur) {
+        finalConditions[pid] = {
+          ...cur,
+          morale: Math.max(-2, Math.min(2, cur.morale + delta)),
+        };
+      }
+    }
+  }
+
+  let roleDevUpdatedById: SeasonState['roleDevUpdatedById'];
+  if (roleGrowthRes.changed) {
+    const rMap: NonNullable<SeasonState['roleDevUpdatedById']> = {};
+    for (const [pid, up] of Object.entries(roleGrowthRes.updatedPlayersById)) {
+      rMap[pid] = {
+        ovr: up.ovr,
+        att: up.att,
+        mid: up.mid,
+        def: up.def,
+        attrs: up.attrs,
+        playstyles: up.playstyles,
+        roleDev: up.roleDev,
+      };
+    }
+    roleDevUpdatedById = rMap;
+  }
+
+  const rolePlaystyleUnlockNewsCues: import('../types/game').RecentMarketNewsCue[] =
+    roleGrowthRes.playstyleUnlocks.map((u) => {
+      const targetP =
+        roleGrowthRes.updatedPlayersById[u.playerId] ??
+        fullSquad.find((p) => p.id === u.playerId);
+      return {
+        id: u.id,
+        kind: 'role_playstyle_unlock' as const,
+        round: matchRound,
+        playerId: u.playerId,
+        playerName: u.playerName,
+        position: targetP?.position ?? 'MF',
+        ovr: targetP?.ovr ?? 82,
+        reason: u.playstyleName,
+      };
+    });
+
   return {
-    playerConditions: mergedConditions,
+    playerConditions: finalConditions,
     managerEvents: nextEventsState,
     pendingInjuryAlerts: nextPendingAlerts,
     tacticalAdaptation: nextTacticalAdaptation,
@@ -1537,6 +1762,17 @@ function applyPostUserMatchConditionAndEvents(params: {
       ? { youthMatchGrowthEvents: youthRes.growthEvents }
       : {}),
     ...(youthMatchUpdatedById ? { youthMatchUpdatedById } : {}),
+    roleFamiliarity: roleGrowthRes.nextRoleFamiliarity,
+    ...(roleDevUpdatedById ? { roleDevUpdatedById } : {}),
+    ...(roleGrowthRes.report
+      ? { lastPostMatchTacticsReport: roleGrowthRes.report }
+      : {}),
+    ...(roleGrowthRes.playstyleUnlocks.length > 0
+      ? { newRolePlaystyleUnlocks: roleGrowthRes.playstyleUnlocks }
+      : {}),
+    ...(rolePlaystyleUnlockNewsCues.length > 0
+      ? { rolePlaystyleUnlockNewsCues }
+      : {}),
   };
 }
 
@@ -1671,6 +1907,7 @@ function simulateFullSingleRound(
             opponentRank: oppRank,
             allowAutoSubs: true,
             playerTactics: options?.playerTactics,
+            roleFamiliarity: season.roleFamiliarity,
             focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
           }
         : undefined,
@@ -1786,6 +2023,7 @@ function simulateFullSingleRound(
     allowEventTrigger: options?.allowEventTrigger ?? false,
     isStoryMode: options?.isStoryMode,
     dynastyUsedCommercialIds: options?.dynastyUsedCommercialIds,
+    playerTactics: options?.playerTactics,
   });
 
   return mergePostMatchUpdatesToSeason(interimSeason, postCond);
@@ -1958,6 +2196,7 @@ function syncCupAfterRound(params: {
             competition: 'cup',
             allowAutoSubs: true,
             playerTactics,
+            roleFamiliarity: current.roleFamiliarity,
             focusedDevelopmentPlayerIds: current.focusedDevelopmentPlayerIds,
           }
         : undefined,
@@ -1995,6 +2234,7 @@ function syncCupAfterRound(params: {
         allowEventTrigger,
         isStoryMode,
         dynastyUsedCommercialIds,
+        playerTactics,
       });
       current = mergePostMatchUpdatesToSeason(interimCupSeason, postCond);
     } else {
@@ -2559,6 +2799,7 @@ type GameAction =
       payload: { starterSlotIndex: number; benchIndex: number; playerId: string };
     }
   | { type: 'DISMISS_INJURY_RETURN_TOAST'; payload?: { id?: string } }
+  | { type: 'DISMISS_ROLE_PLAYSTYLE_TOAST'; payload?: { id?: string } }
   | { type: 'MARK_LEGACY_ARCHIVED' }
   | { type: 'ENTER_DYNASTY_OFFSEASON' }
   | { type: 'OFFSEASON_SET_STEP'; payload: { step: OffseasonStep } }
@@ -2857,6 +3098,7 @@ function commitLiveMatchResult(
       isStoryMode: Boolean(state.storyMode),
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
+      playerTactics: state.playerTactics,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
       interimCupSeason,
@@ -2939,6 +3181,7 @@ function commitLiveMatchResult(
       isStoryMode: Boolean(state.storyMode),
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
+      playerTactics: state.playerTactics,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
       interimUclSeason,
@@ -3112,6 +3355,7 @@ function commitLiveMatchResult(
     isStoryMode: Boolean(state.storyMode),
     dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
     liveSubs: halftime.liveSubs,
+    playerTactics: state.playerTactics,
   });
 
   nextSeason = mergePostMatchUpdatesToSeason(nextSeason, postCond);
@@ -5039,6 +5283,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             (competition === 'cup' && /(준결승|결승)/.test(competitionLabel)) ||
             (competition === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(competitionLabel)),
           playerTactics: state.playerTactics,
+          roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
       });
@@ -5235,6 +5480,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotByPlayerId: frozen45,
           staminaSnapshotMinute: 45,
           playerTactics: state.playerTactics,
+          roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
@@ -5449,6 +5695,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
           staminaSnapshotMinute: halftime.staminaSnapshotMinute,
           playerTactics: state.playerTactics,
+          roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
@@ -5614,7 +5861,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
         staminaSnapshotMinute: halftime.staminaSnapshotMinute,
         playerTactics: state.playerTactics,
-        focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
+        roleFamiliarity: season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
       };
 
       const homeClub = clubsById[halftime.homeTeamId];
@@ -5915,6 +6163,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotByPlayerId: frozen90,
           staminaSnapshotMinute: 90,
           playerTactics: state.playerTactics,
+          roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         extraTimeSubIds: extraSubIds,
@@ -6109,6 +6358,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotByPlayerId: frozen105,
           staminaSnapshotMinute: 105,
           playerTactics: state.playerTactics,
+          roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
@@ -6260,7 +6510,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               competition: halftime.competition,
               liveSubs: allSubsSoFar,
               playerTactics: state.playerTactics,
-              focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
+              roleFamiliarity: season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6311,7 +6562,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 competition: halftime.competition,
                 liveSubs: halftime.liveSubs ?? [],
                 playerTactics: state.playerTactics,
-                focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
+                roleFamiliarity: season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
               },
               aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
               aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6367,6 +6619,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           liveSubs: halftime.liveSubs ?? [],
           allowAutoSubs: true,
           playerTactics: state.playerTactics,
+          roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
@@ -6395,7 +6648,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               managerTraitId: state.manager.traitId,
               liveSubs: halftime.liveSubs ?? [],
               playerTactics: state.playerTactics,
-              focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
+              roleFamiliarity: season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6686,6 +6940,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           competition: 'ucl' as const,
           allowAutoSubs: true,
           playerTactics: state.playerTactics,
+          roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         };
 
@@ -6744,6 +6999,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               allowEventTrigger: true,
               isStoryMode: Boolean(state.storyMode),
               dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
+              playerTactics: state.playerTactics,
             })
           : null;
 
@@ -9443,6 +9699,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           competition: 'ucl',
           allowAutoSubs: true,
           playerTactics: state.playerTactics,
+          roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
         onStepComplete: (stepUcl, stepStats) => {
@@ -9494,6 +9751,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          playerTactics: state.playerTactics,
         });
         rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
       }
@@ -9644,6 +9902,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           competition: 'ucl',
           allowAutoSubs: true,
           playerTactics: state.playerTactics,
+          roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
         onStepComplete: (stepUcl, stepStats) => {
@@ -9697,6 +9956,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          playerTactics: state.playerTactics,
         });
         rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
         rollingStarters = applyAwakenedPlayersToSlots(
@@ -9855,7 +10115,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   staffCoachId,
                   allowAutoSubs: true,
                   playerTactics: state.playerTactics,
-                  focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
+                  roleFamiliarity: state.season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
                 }
               : undefined,
             onStepComplete: (stepUcl, stepStats) => {
@@ -9909,6 +10170,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          playerTactics: state.playerTactics,
         });
         workingConditions = post.playerConditions;
         rollingSeason = mergePostMatchUpdatesToSeason(rollingSeason, post);
@@ -10013,7 +10275,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   managerTraitId: state.manager.traitId,
                   allowAutoSubs: true,
                   playerTactics: state.playerTactics,
-                  focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
+                  roleFamiliarity: state.season.roleFamiliarity,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
                 }
               : undefined,
         });
@@ -10266,6 +10529,21 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         season: {
           ...state.season,
           injuryReturnToasts: nextToasts,
+        },
+      };
+    }
+
+    case 'DISMISS_ROLE_PLAYSTYLE_TOAST': {
+      if (!state.season) return state;
+      const targetId = action.payload?.id;
+      const nextToasts = targetId
+        ? (state.season.pendingRolePlaystyleToasts ?? []).filter((t) => t.id !== targetId)
+        : [];
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          pendingRolePlaystyleToasts: nextToasts,
         },
       };
     }
@@ -11533,6 +11811,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
   }
+  if (next.season?.roleDevUpdatedById) {
+    const syncedRoleStarters = applyRoleDevUpdatesToSlots(
+      next.starters,
+      next.season.roleDevUpdatedById,
+    );
+    const syncedRoleBench = applyRoleDevUpdatesToSlots(
+      next.bench,
+      next.season.roleDevUpdatedById,
+    );
+    if (syncedRoleStarters !== next.starters || syncedRoleBench !== next.bench) {
+      next = {
+        ...next,
+        starters: syncedRoleStarters,
+        bench: syncedRoleBench,
+      };
+    }
+  }
   next = syncDynastyLedgerOnStateTransition(state, next, action.type);
   next = attachPostMatchModalNotices(state, next);
   if (
@@ -11983,6 +12278,7 @@ function compactMatchResultForStorage(
       ? result.events.filter((e) => e.type === 'goal')
       : [],
     playerRatings: keepPlayerRatings ? result.playerRatings : [],
+    tacticsGrowthReport: undefined,
     extraTime: result.extraTime
       ? {
           ...result.extraTime,
@@ -12254,6 +12550,7 @@ export function compactGameStateForStorage(
     ...season,
     transferMarket: compactedTransferMarket,
     youthMatchUpdatedById: undefined,
+    roleDevUpdatedById: undefined,
     ...(emergency
       ? {
           titleOddsHistory: undefined,
@@ -12263,6 +12560,8 @@ export function compactGameStateForStorage(
           alwaysFaMarket: undefined,
           upcomingTransferHints: null,
           recentMarketNewsCues: [],
+          lastPostMatchTacticsReport: null,
+          pendingRolePlaystyleToasts: [],
         }
       : {
           ...(season.titleOddsHistory
@@ -13619,6 +13918,7 @@ interface GameContextValue {
     playerId: string,
   ) => void;
   dismissInjuryReturnToast: (id?: string) => void;
+  dismissRolePlaystyleToast: (id?: string) => void;
   resetGame: () => void;
   // Story Mode state & actions (fully isolated from normal career & global ranking)
   storyCodex: StoryCodexStorage;
@@ -14756,6 +15056,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
       dismissInjuryReturnToast: (id) =>
         dispatch({
           type: 'DISMISS_INJURY_RETURN_TOAST',
+          payload: id ? { id } : undefined,
+        }),
+      dismissRolePlaystyleToast: (id) =>
+        dispatch({
+          type: 'DISMISS_ROLE_PLAYSTYLE_TOAST',
           payload: id ? { id } : undefined,
         }),
       resetGame: () => {

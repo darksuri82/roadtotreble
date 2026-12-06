@@ -79,6 +79,66 @@ export const MAX_INDIVIDUAL_ROLES = 3;
 export const MAX_PROTECTED_PLAYERS = 2;
 export const PROTECTED_STAMINA_OVERRIDE_THRESHOLD = 42;
 
+/** Starting familiarity (%) when a player is newly assigned a role or focal point */
+export const ROLE_FAMILIARITY_INITIAL = 75;
+export const ROLE_FAMILIARITY_MAX = 100;
+
+/** Maps `role:<playerId>:<roleId>` or `focal:<playerId>:<mode>` -> familiarity (0..100) */
+export type RoleFamiliarityMap = Record<string, number>;
+
+export function getRoleFamiliarityKey(playerId: string, roleId: PlayerRoleId): string {
+  return `role:${playerId}:${roleId}`;
+}
+
+export function getFocalFamiliarityKey(playerId: string, mode: FocalPointMode): string {
+  return `focal:${playerId}:${mode}`;
+}
+
+export interface PostMatchRoleStatGainItem {
+  playerId: string;
+  playerName: string;
+  roleLabel: string;
+  statKey: 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy';
+  statLabel: string;
+  before: number;
+  after: number;
+  ovrBefore?: number;
+  ovrAfter?: number;
+}
+
+export interface PostMatchPressureEventItem {
+  playerId: string;
+  playerName: string;
+  roleLabel: string;
+  outcome: 'breakthrough' | 'strain';
+  rating: number;
+  summary: string;
+}
+
+export interface PostMatchPlaystyleUnlockItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  roleId: PlayerRoleId;
+  roleLabel: string;
+  playstyleId: PlaystyleId;
+  playstyleName: string;
+  avgRating: number;
+  matches: number;
+  headline: string;
+}
+
+export interface PostMatchTacticsGrowthReport {
+  round: number;
+  competition: 'league' | 'cup' | 'ucl';
+  resonanceTone: 'resonance' | 'dissonance' | 'neutral';
+  resonanceSummary: string;
+  resonanceXgDelta: number;
+  statGains: PostMatchRoleStatGainItem[];
+  pressureEvents: PostMatchPressureEventItem[];
+  playstyleUnlocks: PostMatchPlaystyleUnlockItem[];
+}
+
 export type RoleAttributeKey =
   | 'sho'
   | 'pas'

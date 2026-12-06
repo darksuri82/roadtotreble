@@ -381,6 +381,23 @@ function TacticsGuideModalInner({
                       <strong className="text-emerald-300">보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)</strong>을 지원합니다.
                     </p>
                   </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      전술 · 포메이션 · 역할 3중 공명 &amp; 역할 호흡
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      팀 전술·포메이션 구조와 역할이 맞물리면 <strong className="text-emerald-300">공명 보너스</strong>가, 어긋나면(예: 측면 공략에 인버티드 FB+인사이드 FW, 3백 단독 WB 인버티드) 대칭 <strong className="text-rose-300">불협화음 페널티</strong>가 적용됩니다. 새 역할은 <strong className="text-sky-300">호흡 75%</strong>로 시작해 선발 3경기 만에 100%에 도달합니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      연령 개방형 역할 성장 &amp; 실전 스타일 해금
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓)이 역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+ 제외).{' '}
+                      <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 역할 고유 플레이스타일 1개를 해금합니다.
+                    </p>
+                  </div>
                 </div>
               </section>
             </>

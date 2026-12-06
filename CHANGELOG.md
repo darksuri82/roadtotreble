@@ -5,6 +5,23 @@
 
 ---
 
+## v12.14.0 — 선수 중심 전술 심화 패치: 포메이션·팀 전술 × 역할 3중 공명/불협화음 · 역할 호흡 · 연령 개방형 역할 특화 성장 · 실전 경기력 3중 게이트 스타일 해금
+
+> 롤백 태그 `stable-before-tactics-resonance-role-growth` 원격 푸시 완료 · 4중 인플레 차단 가드 적용 · 정적 선수 DB 무변조(클론 인스턴스 전용) · 구버전 세이브 100% 하위 호환 · `rosterIntegrity.ts`/드래프트 캡(`€800M`)/각성 3박자/이적시장/멀티리그(`src/components/multiplayer/**`)/스토리 모드 무손상 보존.
+
+- **1. 포메이션 · 팀 전술 × 역할/중심축 3중 공명 & 불협화음 + 역할 호흡 (`playerRoleTacticsEngine.ts`, `unifiedTacticsEngine.ts`, `matchEngine.ts`, `GameContext.tsx`)**:
+  - `evaluateTacticFormationRoleFit` 신설: 점유(`possession`)·측면(`wingplay`)·역습(`counter`)·게겐프레싱(`gegenpressing`)·밸런스(`balanced`)와 3백(`LWB/RWB` 인버티드 붕괴 vs 3백 커버/오버랩)·2미들(앵커 부재 공백)·3미들(삼각 분업 공명)·투톱(빅앤스몰 콤보)/고립 원톱 구조 궁합을 대칭 캘리브레이션(`[-0.22, +0.22]` xG / 실점 억제).
+  - 전술 역할 호흡(`roleFamiliarity`, 0~100%): 새 선수-역할/중심축 지정 시 `75%` 시작, 선발 출전마다 `+8~10%` 상승해 3경기 만에 `100%` 도달(클래식·30세+ 포함 전 선수 적용).
+- **2. 연령 개방형 역할 특화 성장 · 중압감 성장통 · 실전 경기력 3중 게이트 플레이스타일 해금 (`src/engine/roleDevelopmentEngine.ts` 신설, `youthAcademyEngine.ts`, `awakeningEngine.ts`, `newsEngine.ts`, `dynastyReducerHelpers.ts`)**:
+  - 연령·OVR 차등 계수: 유망주(`21↓` `1.0x`, 성골 `1.2x` + `youthMatchExp` 자연 연동) · 전성기 도약(`22~26세 OVR 86↓` `0.72x`, `85~86` `0.45x`) · 늦게 핀 꽃(`27~29세 OVR 84↓` `0.45x`, 평점 `7.2+`/공격포인트/수비 무실점 시 `'만개 폼'` `0.68x`). `OVR 88+` · `30세+` · 클래식(`isLegend`) · 은퇴 시즌(`isRetiringThisSeason`) 추가 성장 및 해금 0%.
+  - 4중 인플레 차단 가드: ① 시즌 세부능력치 `+3`(단일 `+2`) ② 왕조 통산 `+6`(개별 스탯 `min(96, potentialCap + 4)`) ③ 비유스 OVR 시즌 `+1` & 잠재력 상한 이하 & `OVR 88+` 정지(성골 유스는 기존 `youthMatchExp` 시즌 상한 공유로 이중 OVR 폭주 차단) ④ 각성 게이지는 역할/중심축 선발 + 평점 `7.4+` 한정 `+8%` 보수 가산.
+  - 중압감 성장통: 적합도 `70` 미만 또는 `OVR 80↓` 선수가 강팀(평균 OVR `85+`/UCL/상위 4팀) 상대 핵심 역할 수행 시 베테랑(`28+`)·앵커/커버링 CB 동반으로 기복 리스크 50% 완화, 평점 `7.0+` 돌파 시 경험치 `+45%`, `6.0 미만` 부진 시 사기 `-1`.
+  - 3중 게이트 플레이스타일 해금(노가다 차단): ① 최소 10경기 + 품질 숙련 `12.0`(유망주 `10.0`, `6.3↓ -0.5` 차감) ② 해당 역할 평균 평점 `7.10+` ③ 역할군 임팩트 미션 모두 충족 시 통산 최대 1개(스타일 3개 미만) 영구 해금 + `role_playstyle_unlock` 뉴스/커뮤 발행.
+- **3. UI · 경기 후 성적표 · 가이드/패치노트 동기화 (`PostMatchTacticsReportCard.tsx` · `RolePlaystyleUnlockToast.tsx` 신설, `PlayerTacticsPanel.tsx`, `MatchDayTacticsRoom.tsx`, `MatchReportPanel.tsx`, `MatchDetailModal.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `LiveMatchBroadcast.tsx`, `App.tsx`, `TacticsGuideModal.tsx`, `SystemGuideModal.tsx`, `patchNotes.ts`, `WhatsNewModal.tsx`)**:
+  - 스쿼드 전술 탭·전술실에 3중 공명/불협화음 진단 배너, 역할 호흡 %, 성장 구간 배지, 다음 핵심 스탯 진행 바, 3중 게이트 스타일 해금 현황 통합.
+  - 경기 결과 요약 모달·매치 리포트·상세 모달에 3~4줄 컴팩트 `'전술 역할 & 육성 리포트'` 카드 및 글로벌 스타일 해금 축하 토스트 탑재.
+  - 신규 단위 테스트 `src/__tests__/tacticsResonanceAndRoleGrowth.test.ts`(12개 스위트) 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.12.2 ~ v12.14.0`, `v12121` 정리).
+
 ## v12.13.1 — 하프타임 · 연장전 라커룸 [선수 전술] 탭 추가 (개별 역할 · 공격 중심축 · 세트피스 · 교체 정책 · 대면 매치업 실시간 조정)
 
 > 1차·2차 코어 엔진 무변경 보존 · 멀티플레이(`override`) 완전 격리 유지 · 교체 아웃된 기존 역할/중심축 선수 원클릭 슬롯 해제 지원.

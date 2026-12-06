@@ -214,6 +214,44 @@ export interface PlayerAwakeningRecord {
   statDeltas: { key: string; label: string; before: number; after: number }[];
 }
 
+export type RoleGrowthBracket = 'youth' | 'prime_entry' | 'late_bloomer' | 'complete';
+
+export type RoleGrowableStatKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy';
+
+export interface PlayerRoleMasteryEntry {
+  matches: number;
+  qualityPoints: number;
+  ratingSum: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  momCount: number;
+  highRating75Count: number;
+  highRating74Count: number;
+  highRating73Count: number;
+}
+
+export interface PlayerRoleDevelopmentState {
+  /** Accumulated role growth progress toward next +1 key stat (threshold: 4.5) */
+  progress: number;
+  /** Sub-stat increments gained this season via role growth (hard cap: 3) */
+  seasonStatGains: number;
+  /** Per-stat increments gained this season via role growth (hard cap: 2 per stat) */
+  seasonStatGainsByKey: Partial<Record<RoleGrowableStatKey, number>>;
+  /** Dynasty cumulative sub-stat increments via role growth (hard cap: 6) */
+  careerStatGains: number;
+  /** Non-youth OVR gain via role growth this season (hard cap: 1) */
+  seasonOvrGain: number;
+  /** Playstyles permanently unlocked via role mastery across dynasty (hard cap: 1) */
+  unlockedPlaystylesCount: number;
+  /** Playstyle IDs permanently unlocked via role mastery */
+  unlockedPlaystyles?: PlaystyleId[];
+  /** Performance-gated playstyle mastery progress per PlayerRoleId */
+  masteryByRole: Partial<Record<import('./tactics').PlayerRoleId, PlayerRoleMasteryEntry>>;
+  /** Count of high-pressure big-match breakthroughs achieved */
+  pressureBreakthroughs?: number;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -284,6 +322,8 @@ export interface Player {
   /** v12.12.0: Acquisition origin tracked for short-term resale (flipping) depreciation */
   acquiredSeasonNumber?: number;
   acquiredVia?: 'draft' | 'fa' | 'bargain' | 'transfer' | 'bosman' | 'buyout' | 'youth';
+  /** v12.14.0: Age-open role-specialized sub-stat development & playstyle mastery state (cloned roster only) */
+  roleDev?: PlayerRoleDevelopmentState;
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

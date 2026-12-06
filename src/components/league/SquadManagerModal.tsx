@@ -617,6 +617,7 @@ export function SquadManagerModal({
             formation={state.formation}
             activeTactic={activeTactic}
             managerTraitId={state.manager.traitId}
+            roleFamiliarity={state.season?.roleFamiliarity}
             locked={editLocked}
             nextOpponent={nextOpponent}
             externalPickerPlayerId={externalPickerPlayerId}

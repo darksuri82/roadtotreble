@@ -107,6 +107,7 @@ import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
 import { UclLeaguePhaseFastSimModal } from './UclLeaguePhaseFastSimModal';
 import { UclLeaguePhaseStandingsModal } from './UclLeaguePhaseStandingsModal';
@@ -2298,6 +2299,7 @@ export function UclDashboard() {
                         : undefined
                     }
                     playerTactics={state.playerTactics}
+                    roleFamiliarity={season.roleFamiliarity}
                     focusedPlayerIds={season.focusedDevelopmentPlayerIds}
                     onSetPlayerIndividualRole={setPlayerIndividualRole}
                     onSetFocalPoint={setFocalPoint}
@@ -2532,6 +2534,12 @@ export function UclDashboard() {
                   <span className="min-w-0 flex-1 truncate text-right">{clubsById[ucl.lastUserMatch.awayTeamId]?.name}</span>
                 </div>
               </button>
+            )}
+            {ucl.lastUserMatch?.tacticsGrowthReport && (
+              <PostMatchTacticsReportCard
+                report={ucl.lastUserMatch.tacticsGrowthReport}
+                compact
+              />
             )}
 
             {/* Shared Live Knockout Bracket automatically replaces League Phase standings once knockout starts */}
@@ -3085,6 +3093,7 @@ export function UclDashboard() {
                       externalPickerPlayerId={uclRolePickerPlayerId}
                       onClearExternalPicker={() => setUclRolePickerPlayerId(null)}
                       focusedPlayerIds={focusedIds}
+                      roleFamiliarity={season.roleFamiliarity}
                       onSetPlayerIndividualRole={setPlayerIndividualRole}
                       onSetFocalPoint={setFocalPoint}
                       onSetSetPieceTaker={setSetPieceTaker}

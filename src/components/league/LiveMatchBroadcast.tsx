@@ -2863,6 +2863,7 @@ export function LiveMatchBroadcast({
                     externalPickerPlayerId={htRolePickerPlayerId}
                     onClearExternalPicker={() => setHtRolePickerPlayerId(null)}
                     focusedPlayerIds={gameCtx.state.season?.focusedDevelopmentPlayerIds}
+                    roleFamiliarity={gameCtx.state.season?.roleFamiliarity}
                     onSetPlayerIndividualRole={gameCtx.setPlayerIndividualRole}
                     onSetFocalPoint={gameCtx.setFocalPoint}
                     onSetSetPieceTaker={gameCtx.setSetPieceTaker}

@@ -917,6 +917,20 @@ export interface SeasonState {
       'ovr' | 'att' | 'mid' | 'def' | 'stamina' | 'attrs' | 'youthMatchExp' | 'youthInSeasonOvrGain'
     >
   >;
+  /** v12.14.0: Tactical role familiarity (0..100%) per player-role/focal pair (defaults to 75% when newly assigned) */
+  roleFamiliarity?: import('./tactics').RoleFamiliarityMap;
+  /** v12.14.0: Sync map of role-specialized sub-stat/playstyle/roleDev progressions to apply onto cloned starter/bench slots */
+  roleDevUpdatedById?: Record<
+    string,
+    Pick<
+      Player,
+      'ovr' | 'att' | 'mid' | 'def' | 'attrs' | 'playstyles' | 'roleDev'
+    >
+  >;
+  /** v12.14.0: Most recent post-match tactics resonance & role growth summary report */
+  lastPostMatchTacticsReport?: import('./tactics').PostMatchTacticsGrowthReport | null;
+  /** v12.14.0: Celebration toast queue for newly unlocked performance-gated playstyles */
+  pendingRolePlaystyleToasts?: import('./tactics').PostMatchPlaystyleUnlockItem[];
 }
 
 export interface TitleOddsEntry {
@@ -1028,7 +1042,8 @@ export interface RecentMarketNewsCue {
     | 'big_cash_sale'
     | 'youth_match_growth'
     | 'fa_drama_released'
-    | 'hijack_stolen';
+    | 'hijack_stolen'
+    | 'role_playstyle_unlock';
   round: number;
   playerId: string;
   playerName: string;

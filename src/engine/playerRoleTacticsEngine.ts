@@ -3,13 +3,18 @@ import type { FormationId, ManagerTraitId } from '../types/game';
 import type { AttackRouteId, TacticId } from '../types/league';
 import type { Player, PlaystyleId, SubPosition } from '../types/player';
 import {
+  getFocalFamiliarityKey,
+  getRoleFamiliarityKey,
   hasActiveOnPitchTactics,
   PLAYER_ROLE_DEFINITIONS,
+  ROLE_FAMILIARITY_INITIAL,
+  ROLE_FAMILIARITY_MAX,
   type FocalPointMode,
   type PlayerIndividualRoleAssignment,
   type PlayerRoleId,
   type PlayerTacticsConfig,
   type RoleAttributeKey,
+  type RoleFamiliarityMap,
 } from '../types/tactics';
 import { getPlayerAttributes } from './attributeEngine';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
@@ -109,6 +114,36 @@ export interface RoleCombinationSynergyResult {
   overlapCoverMitigation: number;
 }
 
+export interface TacticFormationRoleFitItem {
+  id: string;
+  kind: 'resonance' | 'dissonance';
+  scope: 'tactic' | 'formation';
+  severity?: 'warn' | 'danger';
+  label: string;
+  detail: string;
+  involvedPlayerIds?: string[];
+}
+
+export interface TacticFormationRoleFitResult {
+  items: TacticFormationRoleFitItem[];
+  resonances: TacticFormationRoleFitItem[];
+  dissonances: TacticFormationRoleFitItem[];
+  /** Net resonance balance (-1 .. +1) */
+  netScore: number;
+  /** Symmetric tactical fit delta (-6 .. +5) */
+  tacticalFitDelta: number;
+  /** Symmetric offensive xG delta (-0.14 .. +0.14) */
+  xgDelta: number;
+  /** Symmetric defensive suppression delta (-0.14 .. +0.14; negative increases opponent chances/turnovers) */
+  oppXgPenaltyDelta: number;
+  zoneModifiers: RoleZoneModifiers;
+  routeModifiers: RoleRouteModifiers;
+  /** Average familiarity (%) across active roles & focal point */
+  avgFamiliarityPct: number;
+  tone: 'resonance' | 'dissonance' | 'neutral';
+  summaryLine: string;
+}
+
 export type PlayerMatchupVerdict = 'advantage' | 'even' | 'risk';
 
 export interface PlayerRoleMatchupItem {
@@ -138,6 +173,8 @@ export interface PlayerShareModifier {
 export interface PlayerRoleMatchupReport {
   playerMatchups: PlayerRoleMatchupItem[];
   synergyReport: RoleCombinationSynergyResult;
+  /** v12.14.0: Team Tactic × Formation × Role/Focal triple resonance & dissonance evaluation */
+  tripleFit: TacticFormationRoleFitResult;
   zoneModifiers: RoleZoneModifiers;
   routeModifiers: RoleRouteModifiers;
   shareModifiers: Record<string, PlayerShareModifier>;
@@ -154,6 +191,7 @@ export interface RoleMatchupTeamInput {
   managerTraitId: ManagerTraitId | null;
   managerOvr?: number;
   playerTactics?: PlayerTacticsConfig | null;
+  roleFamiliarity?: RoleFamiliarityMap | null;
 }
 
 export interface OpponentTacticalSnapshot {
@@ -742,6 +780,861 @@ export function evaluateRoleCombinationSynergy(
 }
 
 // ============================================================================
+// 2B. ROLE FAMILIARITY & TRIPLE RESONANCE / DISSONANCE ENGINE
+//     (Team Tactic × Formation Structure × Individual Roles / Focal Point)
+// ============================================================================
+
+export function getRoleFamiliarityPct(
+  familiarityMap: RoleFamiliarityMap | null | undefined,
+  playerId: string,
+  roleId: PlayerRoleId,
+): number {
+  const raw = familiarityMap?.[getRoleFamiliarityKey(playerId, roleId)];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return ROLE_FAMILIARITY_INITIAL;
+  }
+  return Math.round(clamp(raw, 0, ROLE_FAMILIARITY_MAX));
+}
+
+export function getFocalFamiliarityPct(
+  familiarityMap: RoleFamiliarityMap | null | undefined,
+  playerId: string,
+  mode: FocalPointMode,
+): number {
+  const raw = familiarityMap?.[getFocalFamiliarityKey(playerId, mode)];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return ROLE_FAMILIARITY_INITIAL;
+  }
+  return Math.round(clamp(raw, 0, ROLE_FAMILIARITY_MAX));
+}
+
+/**
+ * Scales positive role/resonance output by familiarity (75% -> 0.85x, 100% -> 1.00x).
+ * Dissonance & mismatch penalties are never softened by low familiarity.
+ */
+export function getFamiliarityExecutionScale(familiarityPct: number): number {
+  const f = clamp(familiarityPct, 0, 100);
+  if (f >= ROLE_FAMILIARITY_INITIAL) {
+    return round3(
+      0.85 + ((f - ROLE_FAMILIARITY_INITIAL) / (100 - ROLE_FAMILIARITY_INITIAL)) * 0.15,
+    );
+  }
+  return round3(0.65 + (f / ROLE_FAMILIARITY_INITIAL) * 0.2);
+}
+
+/**
+ * Evaluates 3-way alignment across:
+ *   1) Team Tactic × Assigned Individual Roles / Focal Point (Resonance & Dissonance)
+ *   2) Formation Structure (3-back, 2-mid vs 3-mid, 1-ST vs 2-ST) × Assigned Roles
+ * Symmetric design: strong alignment yields real xG/control bonuses, while structural
+ * contradictions trigger equivalent xG suppression and conceding/turnover exposure.
+ */
+export function evaluateTacticFormationRoleFit(params: {
+  starters: readonly (Player | null)[];
+  formation: FormationId;
+  tactic: TacticId;
+  playerTactics?: PlayerTacticsConfig | null;
+  roleFamiliarity?: RoleFamiliarityMap | null;
+}): TacticFormationRoleFitResult {
+  const { starters, formation, tactic, playerTactics, roleFamiliarity } = params;
+  const zeroZones = createZeroZoneModifiers();
+  const zeroRoutes = createZeroRouteModifiers();
+
+  if (!hasActiveOnPitchTactics(playerTactics) || !playerTactics) {
+    return {
+      items: [],
+      resonances: [],
+      dissonances: [],
+      netScore: 0,
+      tacticalFitDelta: 0,
+      xgDelta: 0,
+      oppXgPenaltyDelta: 0,
+      zoneModifiers: zeroZones,
+      routeModifiers: zeroRoutes,
+      avgFamiliarityPct: ROLE_FAMILIARITY_INITIAL,
+      tone: 'neutral',
+      summaryLine: '개별 역할·중심축 미지정 (팀 기본 전술 운용)',
+    };
+  }
+
+  const formCfg = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
+  const slotByPlayerId = new Map<
+    string,
+    { slotIndex: number; side: FlankSide; sub: SubPosition }
+  >();
+  let cbCount = 0;
+  let wingbackSlotCount = 0;
+  let centralMidCount = 0;
+  let strikerCount = 0;
+  let wideAttSlotCount = 0;
+
+  for (let i = 0; i < formCfg.slots.length; i += 1) {
+    const slot = formCfg.slots[i];
+    const sub = slot.subPosition;
+    if (sub === 'CB') cbCount += 1;
+    else if (sub === 'LWB' || sub === 'RWB') wingbackSlotCount += 1;
+    else if (sub === 'CDM' || sub === 'CM' || sub === 'CAM') centralMidCount += 1;
+    else if (sub === 'ST') strikerCount += 1;
+    else if (sub === 'LW' || sub === 'RW' || sub === 'LM' || sub === 'RM') wideAttSlotCount += 1;
+
+    const p = starters[i];
+    if (p) {
+      slotByPlayerId.set(p.id, {
+        slotIndex: i,
+        side: getSlotSide(slot.x),
+        sub,
+      });
+    }
+  }
+
+  const activeRoles = playerTactics.individualRoles
+    .filter((r) => slotByPlayerId.has(r.playerId))
+    .map((r) => ({
+      ...r,
+      ...slotByPlayerId.get(r.playerId)!,
+    }));
+
+  const activeFocal =
+    playerTactics.focalPoint && slotByPlayerId.has(playerTactics.focalPoint.playerId)
+      ? {
+          ...playerTactics.focalPoint,
+          ...slotByPlayerId.get(playerTactics.focalPoint.playerId)!,
+        }
+      : null;
+
+  if (activeRoles.length === 0 && !activeFocal) {
+    return {
+      items: [],
+      resonances: [],
+      dissonances: [],
+      netScore: 0,
+      tacticalFitDelta: 0,
+      xgDelta: 0,
+      oppXgPenaltyDelta: 0,
+      zoneModifiers: zeroZones,
+      routeModifiers: zeroRoutes,
+      avgFamiliarityPct: ROLE_FAMILIARITY_INITIAL,
+      tone: 'neutral',
+      summaryLine: '선발 라인업에 활성 역할·중심축 없음',
+    };
+  }
+
+  // Average familiarity across active assignments
+  const famValues: number[] = [];
+  for (const r of activeRoles) {
+    famValues.push(getRoleFamiliarityPct(roleFamiliarity, r.playerId, r.roleId));
+  }
+  if (activeFocal) {
+    famValues.push(
+      getFocalFamiliarityPct(roleFamiliarity, activeFocal.playerId, activeFocal.mode),
+    );
+  }
+  const avgFamiliarityPct =
+    famValues.length > 0
+      ? Math.round(famValues.reduce((s, v) => s + v, 0) / famValues.length)
+      : ROLE_FAMILIARITY_INITIAL;
+  const posFamScale = getFamiliarityExecutionScale(avgFamiliarityPct);
+
+  const byRole = (id: PlayerRoleId) => activeRoles.filter((r) => r.roleId === id);
+  const registas = byRole('regista');
+  const anchors = byRole('ball_winner_anchor');
+  const mezzalas = byRole('mezzala');
+  const freeRoams = byRole('free_roam_10');
+  const overlappingWbs = byRole('overlapping_wb');
+  const invertedFbs = byRole('inverted_fb');
+  const bpCbs = byRole('ball_playing_cb');
+  const stoppers = byRole('covering_stopper');
+  const touchlineWingers = byRole('touchline_winger');
+  const insideForwards = byRole('inside_forward');
+  const targetMen = byRole('target_man');
+  const lineBreakers = byRole('line_breaker_st');
+
+  const focalMode = activeFocal?.mode ?? null;
+  const hasCoverRole = anchors.length > 0 || stoppers.length > 0;
+
+  const items: TacticFormationRoleFitItem[] = [];
+  const zoneModifiers = createZeroZoneModifiers();
+  const routeModifiers = createZeroRouteModifiers();
+  let xgDelta = 0;
+  let oppXgPenaltyDelta = 0;
+  let tacticalFitDelta = 0;
+  let netRaw = 0;
+
+  const pushResonance = (
+    item: Omit<TacticFormationRoleFitItem, 'kind'>,
+    effect: {
+      xg?: number;
+      oppPen?: number;
+      fit?: number;
+      score?: number;
+      zones?: Partial<RoleZoneModifiers>;
+      routes?: Partial<RoleRouteModifiers>;
+    },
+  ) => {
+    items.push({ ...item, kind: 'resonance' });
+    if (effect.xg) xgDelta += effect.xg * posFamScale;
+    if (effect.oppPen) oppXgPenaltyDelta += effect.oppPen * posFamScale;
+    if (effect.fit) tacticalFitDelta += effect.fit * posFamScale;
+    if (effect.score) netRaw += effect.score * posFamScale;
+    if (effect.zones) {
+      const scaled: Partial<RoleZoneModifiers> = {};
+      for (const [k, v] of Object.entries(effect.zones) as [keyof RoleZoneModifiers, number][]) {
+        scaled[k] = v * posFamScale;
+      }
+      addZoneModifiers(zoneModifiers, scaled);
+    }
+    if (effect.routes) addRouteModifiers(routeModifiers, effect.routes);
+  };
+
+  const pushDissonance = (
+    item: Omit<TacticFormationRoleFitItem, 'kind'>,
+    effect: {
+      xg?: number;
+      oppPen?: number;
+      fit?: number;
+      score?: number;
+      zones?: Partial<RoleZoneModifiers>;
+      routes?: Partial<RoleRouteModifiers>;
+    },
+  ) => {
+    items.push({ ...item, kind: 'dissonance' });
+    if (effect.xg) xgDelta += effect.xg;
+    if (effect.oppPen) oppXgPenaltyDelta += effect.oppPen;
+    if (effect.fit) tacticalFitDelta += effect.fit;
+    if (effect.score) netRaw += effect.score;
+    if (effect.zones) addZoneModifiers(zoneModifiers, effect.zones);
+    if (effect.routes) addRouteModifiers(routeModifiers, effect.routes);
+  };
+
+  // ── LAYER A: Team Tactic × Roles / Focal Point ──────────────────────────
+  if (tactic === 'possession') {
+    const posResRoles = [
+      ...registas,
+      ...invertedFbs,
+      ...bpCbs,
+      ...freeRoams,
+    ];
+    const posFocalHit = focalMode === 'playmaking';
+    const posHitCount = posResRoles.length + (posFocalHit ? 1 : 0);
+
+    if (posHitCount >= 2) {
+      const names = [
+        ...posResRoles.slice(0, 2).map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName),
+        ...(posFocalHit ? ['전개 중심축'] : []),
+      ].slice(0, 3);
+      pushResonance(
+        {
+          id: 'tactic_pos_strong_res',
+          scope: 'tactic',
+          label: `점유율 × ${names.join(' + ')} 공명`,
+          detail: '후방·중원 빌드업 축이 점유율 전술과 완벽히 맞물려 중원 지배·탈압박 효율이 크게 상승합니다.',
+          involvedPlayerIds: [
+            ...posResRoles.map((r) => r.playerId),
+            ...(posFocalHit && activeFocal ? [activeFocal.playerId] : []),
+          ],
+        },
+        {
+          xg: 0.085,
+          oppPen: 0.065,
+          fit: 3.5,
+          score: 0.55,
+          zones: { midfieldControl: 3.8, pressResistance: 4.0 },
+          routes: { centralMult: 0.1 },
+        },
+      );
+    } else if (posHitCount === 1) {
+      const tag =
+        posResRoles.length > 0
+          ? PLAYER_ROLE_DEFINITIONS[posResRoles[0].roleId].shortName
+          : '전개 중심축';
+      pushResonance(
+        {
+          id: 'tactic_pos_mild_res',
+          scope: 'tactic',
+          label: `점유율 × ${tag} 공명`,
+          detail: '빌드업 핵심 자원이 점유율 전술의 볼 순환과 탈압박을 안정적으로 뒷받침합니다.',
+        },
+        {
+          xg: 0.045,
+          oppPen: 0.035,
+          fit: 1.8,
+          score: 0.28,
+          zones: { midfieldControl: 2.0, pressResistance: 2.2 },
+          routes: { centralMult: 0.05 },
+        },
+      );
+    }
+
+    const hasAnyBuildup =
+      posHitCount > 0 || mezzalas.length > 0;
+    const directOnlyCount =
+      targetMen.length + lineBreakers.length + stoppers.length;
+    if (
+      !hasAnyBuildup &&
+      ((targetMen.length > 0 && lineBreakers.length > 0) || directOnlyCount >= 2)
+    ) {
+      pushDissonance(
+        {
+          id: 'tactic_pos_direct_dissonance',
+          scope: 'tactic',
+          severity: 'danger',
+          label: '점유율 전술 × 직선 역할 편중 불협화음',
+          detail:
+            '빌드업 역할(레지스타·인버티드 FB·빌드업 CB) 없이 타겟맨·배후 침투·스토퍼 위주로 편중되어 점유 전개가 단절됩니다.',
+        },
+        {
+          xg: -0.09,
+          oppPen: -0.075,
+          fit: -4.2,
+          score: -0.58,
+          zones: { midfieldControl: -4.2, pressResistance: -4.0 },
+          routes: { centralMult: -0.1, oppPressStealDelta: 0.1 },
+        },
+      );
+    }
+  } else if (tactic === 'wingplay') {
+    const wideResRoles = [
+      ...overlappingWbs,
+      ...touchlineWingers,
+      ...targetMen,
+    ];
+    const wingFocalHit = focalMode === 'iso_crack';
+    const wideHitCount = wideResRoles.length + (wingFocalHit ? 1 : 0);
+
+    if (wideHitCount >= 2) {
+      const names = [
+        ...wideResRoles.slice(0, 2).map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName),
+        ...(wingFocalHit ? ['측면 크랙 중심축'] : []),
+      ].slice(0, 3);
+      pushResonance(
+        {
+          id: 'tactic_wing_strong_res',
+          scope: 'tactic',
+          label: `측면 공략 × ${names.join(' + ')} 공명`,
+          detail: '측면 폭 확보·크로스 공급·박스 장악력이 측면 공략 전술과 폭발적으로 결합합니다.',
+          involvedPlayerIds: [
+            ...wideResRoles.map((r) => r.playerId),
+            ...(wingFocalHit && activeFocal ? [activeFocal.playerId] : []),
+          ],
+        },
+        {
+          xg: 0.095,
+          oppPen: 0.035,
+          fit: 3.5,
+          score: 0.58,
+          zones: { flankAttack: 4.5, boxPresence: 3.4 },
+          routes: { flankMult: 0.13, aerialMult: 0.09 },
+        },
+      );
+    } else if (wideHitCount === 1) {
+      const tag =
+        wideResRoles.length > 0
+          ? PLAYER_ROLE_DEFINITIONS[wideResRoles[0].roleId].shortName
+          : '측면 크랙 중심축';
+      pushResonance(
+        {
+          id: 'tactic_wing_mild_res',
+          scope: 'tactic',
+          label: `측면 공략 × ${tag} 공명`,
+          detail: '측면 루트와 박스 공급 효율이 자연스럽게 강화됩니다.',
+        },
+        {
+          xg: 0.048,
+          oppPen: 0.02,
+          fit: 1.8,
+          score: 0.28,
+          zones: { flankAttack: 2.4, boxPresence: 1.5 },
+          routes: { flankMult: 0.06 },
+        },
+      );
+    }
+
+    const narrowWidthCollapse =
+      (invertedFbs.length > 0 && insideForwards.length > 0) ||
+      (invertedFbs.length >= 2 &&
+        touchlineWingers.length === 0 &&
+        overlappingWbs.length === 0);
+    if (narrowWidthCollapse) {
+      pushDissonance(
+        {
+          id: 'tactic_wing_width_dissonance',
+          scope: 'tactic',
+          severity: 'danger',
+          label: '측면 공략인데 측면 폭 부족 (불협화음)',
+          detail:
+            '인버티드 풀백과 인사이드 포워드 조합이 측면 터치라인 폭을 스스로 지워 측면 공략 효율이 크게 하락합니다.',
+          involvedPlayerIds: [
+            ...invertedFbs.map((r) => r.playerId),
+            ...insideForwards.map((r) => r.playerId),
+          ],
+        },
+        {
+          xg: -0.105,
+          oppPen: -0.055,
+          fit: -4.8,
+          score: -0.65,
+          zones: { flankAttack: -5.2, boxPresence: -2.6 },
+          routes: { flankMult: -0.14 },
+        },
+      );
+    }
+  } else if (tactic === 'counter') {
+    const counterResRoles = [
+      ...stoppers,
+      ...anchors,
+      ...lineBreakers,
+    ];
+    const counterFocalHit = focalMode === 'iso_crack' || focalMode === 'finish';
+    const counterHitCount = counterResRoles.length + (counterFocalHit ? 1 : 0);
+
+    if (counterHitCount >= 2) {
+      const names = [
+        ...counterResRoles.slice(0, 2).map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName),
+        ...(counterFocalHit ? [focalMode === 'iso_crack' ? '측면 크랙 축' : '마무리 축'] : []),
+      ].slice(0, 3);
+      pushResonance(
+        {
+          id: 'tactic_counter_strong_res',
+          scope: 'tactic',
+          label: `선수비 후역습 × ${names.join(' + ')} 공명`,
+          detail: '견고한 수비 블록과 고속 배후 전환이 완벽히 맞물려 역습 파괴력이 극대화됩니다.',
+        },
+        {
+          xg: 0.085,
+          oppPen: 0.085,
+          fit: 3.5,
+          score: 0.58,
+          zones: { boxCompactness: 3.6, transitionThreat: 4.0, highLineExposure: -2.8 },
+          routes: { counterMult: 0.13 },
+        },
+      );
+    } else if (counterHitCount === 1) {
+      const tag =
+        counterResRoles.length > 0
+          ? PLAYER_ROLE_DEFINITIONS[counterResRoles[0].roleId].shortName
+          : '역습 중심축';
+      pushResonance(
+        {
+          id: 'tactic_counter_mild_res',
+          scope: 'tactic',
+          label: `선수비 후역습 × ${tag} 공명`,
+          detail: '역습 전술의 수비 견고도 또는 전환 속도가 한층 날카로워집니다.',
+        },
+        {
+          xg: 0.045,
+          oppPen: 0.045,
+          fit: 1.8,
+          score: 0.28,
+          zones: { boxCompactness: 1.8, transitionThreat: 2.0 },
+          routes: { counterMult: 0.06 },
+        },
+      );
+    }
+
+    const blockCollapse =
+      (freeRoams.length > 0 && registas.length > 0) ||
+      overlappingWbs.length >= 2 ||
+      (freeRoams.length > 0 && overlappingWbs.length > 0 && !hasCoverRole);
+    if (blockCollapse) {
+      pushDissonance(
+        {
+          id: 'tactic_counter_block_dissonance',
+          scope: 'tactic',
+          severity: 'danger',
+          label: '선수비 후역습 × 수비 블록 붕괴 불협화음',
+          detail:
+            '수비 가담이 낮은 프리롤 10번·레지스타·양측 오버래핑 WB 남발로 역습용 저블록이 무너져 실점 노출이 급증합니다.',
+        },
+        {
+          xg: -0.07,
+          oppPen: -0.105,
+          fit: -4.8,
+          score: -0.65,
+          zones: { boxCompactness: -4.6, flankDefense: -4.0, highLineExposure: 4.5 },
+          routes: { oppPressStealDelta: 0.08 },
+        },
+      );
+    }
+  } else if (tactic === 'gegenpressing') {
+    const pressResRoles = [
+      ...anchors,
+      ...mezzalas,
+      ...lineBreakers,
+      ...(anchors.length > 0 ? overlappingWbs : []),
+    ];
+    if (pressResRoles.length >= 2) {
+      const names = pressResRoles
+        .slice(0, 3)
+        .map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName);
+      pushResonance(
+        {
+          id: 'tactic_gegen_strong_res',
+          scope: 'tactic',
+          label: `게겐프레싱 × ${names.join(' + ')} 공명`,
+          detail: '전방 압박 탈취와 세컨볼 지배력이 극대화되어 상대 빌드업을 질식시킵니다.',
+        },
+        {
+          xg: 0.09,
+          oppPen: 0.07,
+          fit: 3.5,
+          score: 0.56,
+          zones: { pressIntensity: 4.2, transitionThreat: 3.2, midfieldControl: 2.0 },
+          routes: { pressStealMult: 0.13 },
+        },
+      );
+    } else if (pressResRoles.length === 1) {
+      const tag = PLAYER_ROLE_DEFINITIONS[pressResRoles[0].roleId].shortName;
+      pushResonance(
+        {
+          id: 'tactic_gegen_mild_res',
+          scope: 'tactic',
+          label: `게겐프레싱 × ${tag} 공명`,
+          detail: '높은 활동량과 압박 기동력이 게겐프레싱 효율을 끌어올립니다.',
+        },
+        {
+          xg: 0.045,
+          oppPen: 0.035,
+          fit: 1.8,
+          score: 0.28,
+          zones: { pressIntensity: 2.2, transitionThreat: 1.6 },
+          routes: { pressStealMult: 0.06 },
+        },
+      );
+    }
+
+    const pressVacancy =
+      (freeRoams.length > 0 && targetMen.length > 0) ||
+      (freeRoams.length > 0 && registas.length > 0 && anchors.length === 0) ||
+      (freeRoams.length > 0 && stoppers.length > 0 && anchors.length === 0 && mezzalas.length === 0);
+    if (pressVacancy) {
+      pushDissonance(
+        {
+          id: 'tactic_gegen_press_dissonance',
+          scope: 'tactic',
+          severity: 'danger',
+          label: '게겐프레싱 × 1차 압박 붕괴 불협화음',
+          detail:
+            '전방 압박 가담이 낮은 프리롤 10번·타겟맨 동시 기용 등으로 1차 압박망에 구멍이 뚫려 뒷공간 역습에 취약해집니다.',
+        },
+        {
+          xg: -0.08,
+          oppPen: -0.095,
+          fit: -4.5,
+          score: -0.62,
+          zones: { pressIntensity: -4.8, highLineExposure: 4.8, boxCompactness: -2.8 },
+          routes: { pressStealMult: -0.1 },
+        },
+      );
+    }
+  } else {
+    // balanced: no extreme tactic dissonance; reward coherent internal role synergy smoothly
+    const syn = evaluateRoleCombinationSynergy(
+      playerTactics.individualRoles,
+      starters,
+      formation,
+    );
+    if (syn.synergies.length > 0) {
+      const mult = Math.min(2, syn.synergies.length);
+      pushResonance(
+        {
+          id: 'tactic_balanced_cohesion',
+          scope: 'tactic',
+          label: `밸런스 × 역할 시너지 조화 (${syn.synergies.length}종)`,
+          detail: '극단적 편중 없이 역할 간 내부 시너지가 공수 전 구역에 고르게 작동합니다.',
+        },
+        {
+          xg: 0.035 * mult,
+          oppPen: 0.03 * mult,
+          fit: 1.5 * mult,
+          score: 0.24 * mult,
+          zones: { midfieldControl: 1.4 * mult, boxCompactness: 1.2 * mult },
+        },
+      );
+    }
+  }
+
+  // ── LAYER B: Formation Structure × Role Structural Compatibility ────────
+  const isThreeBack = cbCount >= 3;
+  const invertedOnWingback = invertedFbs.filter(
+    (r) => r.sub === 'LWB' || r.sub === 'RWB',
+  );
+  const overlapOnWingback = overlappingWbs.filter(
+    (r) => r.sub === 'LWB' || r.sub === 'RWB',
+  );
+
+  // 1) 3-back structure
+  if (isThreeBack && wingbackSlotCount > 0) {
+    if (invertedOnWingback.length > 0) {
+      pushDissonance(
+        {
+          id: 'form_3back_inverted_wb',
+          scope: 'formation',
+          severity: 'danger',
+          label: '3백 윙백에 인버티드 배치: 측면 폭 붕괴 경고',
+          detail:
+            '3백의 단독 측면 자원(LWB/RWB)이 안쪽으로 좁히면 공격 폭과 측면 수비 커버가 동시에 붕괴됩니다.',
+          involvedPlayerIds: invertedOnWingback.map((r) => r.playerId),
+        },
+        {
+          xg: -0.085,
+          oppPen: -0.09,
+          fit: -4.2,
+          score: -0.6,
+          zones: { flankAttack: -5.0, flankDefense: -5.0, highLineExposure: 4.0 },
+          routes: { flankMult: -0.1 },
+        },
+      );
+    } else if (
+      (stoppers.length > 0 && bpCbs.length > 0) ||
+      overlapOnWingback.length > 0
+    ) {
+      pushResonance(
+        {
+          id: 'form_3back_structure_res',
+          scope: 'formation',
+          label: '3백 구조 최적화 공명',
+          detail:
+            stoppers.length > 0 && bpCbs.length > 0
+              ? '3백 커버링 스토퍼·빌드업 CB 분업으로 후방 안정성과 전개력이 동시에 상승합니다.'
+              : '3백 단독 윙백의 오버래핑이 스리백 커버 위에서 측면 폭을 극대화합니다.',
+        },
+        {
+          xg: 0.055,
+          oppPen: 0.05,
+          fit: 2.2,
+          score: 0.36,
+          zones: {
+            flankAttack: overlapOnWingback.length > 0 ? 2.8 : 1.0,
+            boxCompactness: stoppers.length > 0 ? 2.6 : 1.2,
+            pressResistance: bpCbs.length > 0 ? 2.0 : 0,
+          },
+        },
+      );
+    }
+  }
+
+  // 2) 2-midfield structure (4-4-2, 3-4-3, etc.)
+  if (centralMidCount <= 2) {
+    const roamingMids = [...freeRoams, ...mezzalas];
+    if (roamingMids.length > 0 && anchors.length === 0) {
+      pushDissonance(
+        {
+          id: 'form_2mid_no_anchor',
+          scope: 'formation',
+          severity: 'danger',
+          label: '2미들 중원 수적 공백 경고 (앵커 부재)',
+          detail:
+            '중앙 미드필더 2명 구조에서 홀딩 앵커 없이 프리롤·메찰라를 배치하면 중원 중앙이 텅 비어 역습에 노출됩니다.',
+          involvedPlayerIds: roamingMids.map((r) => r.playerId),
+        },
+        {
+          xg: -0.06,
+          oppPen: -0.095,
+          fit: -4.0,
+          score: -0.58,
+          zones: { midfieldControl: -4.6, boxCompactness: -4.2, highLineExposure: 3.4 },
+          routes: { centralMult: -0.08, oppPressStealDelta: 0.08 },
+        },
+      );
+    }
+  }
+
+  // 3) 3-midfield structure (4-3-3, 4-2-3-1, 3-5-2, etc.)
+  if (centralMidCount >= 3) {
+    const hasThirdRunner = mezzalas.length > 0 || freeRoams.length > 0;
+    if (anchors.length > 0 && registas.length > 0 && hasThirdRunner) {
+      const third = mezzalas[0] ?? freeRoams[0];
+      pushResonance(
+        {
+          id: 'form_3mid_triangle_res',
+          scope: 'formation',
+          label: '3미들 삼각 분업 완성 공명',
+          detail:
+            '홀딩 앵커(차단) · 레지스타(조율) · 메찰라/프리롤(침투) 삼각 편대가 중원을 완전히 장악합니다.',
+          involvedPlayerIds: [anchors[0].playerId, registas[0].playerId, third.playerId],
+        },
+        {
+          xg: 0.08,
+          oppPen: 0.075,
+          fit: 3.5,
+          score: 0.56,
+          zones: { midfieldControl: 4.4, pressResistance: 3.4, boxCompactness: 2.6 },
+          routes: { centralMult: 0.1 },
+        },
+      );
+    }
+  }
+
+  // 4) Lone ST vs Twin ST
+  if (strikerCount >= 2 && targetMen.length > 0 && lineBreakers.length > 0) {
+    pushResonance(
+      {
+        id: 'form_2st_big_small_res',
+        scope: 'formation',
+        label: '투톱 빅앤스몰 콤보 공명',
+        detail:
+          '타겟맨이 등지고 떨어뜨린 볼을 배후 침투 스트라이커가 마무리하는 정통 투톱 시너지가 발동합니다.',
+        involvedPlayerIds: [targetMen[0].playerId, lineBreakers[0].playerId],
+      },
+      {
+        xg: 0.085,
+        oppPen: 0.02,
+        fit: 2.8,
+        score: 0.48,
+        zones: { boxPresence: 3.8, transitionThreat: 3.4 },
+        routes: { aerialMult: 0.08, counterMult: 0.08 },
+      },
+    );
+  } else if (strikerCount === 1 && targetMen.length > 0) {
+    const hasSupportRunner =
+      insideForwards.length > 0 ||
+      touchlineWingers.length > 0 ||
+      overlappingWbs.length > 0 ||
+      mezzalas.length > 0 ||
+      freeRoams.length > 0 ||
+      focalMode === 'iso_crack' ||
+      focalMode === 'playmaking';
+    if (!hasSupportRunner || (wideAttSlotCount === 0 && !hasSupportRunner)) {
+      pushDissonance(
+        {
+          id: 'form_1st_target_isolated',
+          scope: 'formation',
+          severity: 'warn',
+          label: '원톱 타겟맨 고립 경고',
+          detail:
+            '원톱 타겟맨 주변에 침투·크로스 지원 역할(인사이드 FW·터치라인 윙·오버래핑 WB·메찰라)이 없어 전방에서 고립됩니다.',
+          involvedPlayerIds: [targetMen[0].playerId],
+        },
+        {
+          xg: -0.065,
+          oppPen: -0.025,
+          fit: -2.5,
+          score: -0.36,
+          zones: { boxPresence: -3.4, flankAttack: -1.6 },
+        },
+      );
+    }
+  }
+
+  // Clamp symmetric bounds cleanly
+  xgDelta = round3(clamp(xgDelta, -0.14, 0.14));
+  oppXgPenaltyDelta = round3(clamp(oppXgPenaltyDelta, -0.14, 0.14));
+  tacticalFitDelta = Math.round(clamp(tacticalFitDelta, -6, 5));
+  const netScore = round2(clamp(netRaw, -1, 1));
+
+  zoneModifiers.midfieldControl = round1(clamp(zoneModifiers.midfieldControl, -7, 7));
+  zoneModifiers.flankAttack = round1(clamp(zoneModifiers.flankAttack, -7, 7));
+  zoneModifiers.flankDefense = round1(clamp(zoneModifiers.flankDefense, -7, 7));
+  zoneModifiers.highLineExposure = round1(clamp(zoneModifiers.highLineExposure, -6, 8));
+  zoneModifiers.transitionThreat = round1(clamp(zoneModifiers.transitionThreat, -7, 7));
+  zoneModifiers.boxPresence = round1(clamp(zoneModifiers.boxPresence, -7, 7));
+  zoneModifiers.boxCompactness = round1(clamp(zoneModifiers.boxCompactness, -7, 7));
+  zoneModifiers.pressIntensity = round1(clamp(zoneModifiers.pressIntensity, -6, 6));
+  zoneModifiers.pressResistance = round1(clamp(zoneModifiers.pressResistance, -7, 7));
+
+  const resonances = items.filter((i) => i.kind === 'resonance');
+  const dissonances = items.filter((i) => i.kind === 'dissonance');
+
+  const tone: TacticFormationRoleFitResult['tone'] =
+    dissonances.length > 0 && netScore < -0.05
+      ? 'dissonance'
+      : resonances.length > 0 && netScore > 0.05
+        ? 'resonance'
+        : dissonances.length > 0 && resonances.length === 0
+          ? 'dissonance'
+          : resonances.length > 0 && dissonances.length === 0
+            ? 'resonance'
+            : 'neutral';
+
+  const summaryLine =
+    tone === 'dissonance'
+      ? `🔴 ${dissonances[0].label}`
+      : tone === 'resonance'
+        ? `🟢 ${resonances[0].label}`
+        : items.length > 0
+          ? `⚖️ 공명 ${resonances.length} · 경고 ${dissonances.length} (상쇄)`
+          : '전술·포메이션·역할 무난한 균형 배치';
+
+  return {
+    items,
+    resonances,
+    dissonances,
+    netScore,
+    tacticalFitDelta,
+    xgDelta,
+    oppXgPenaltyDelta,
+    zoneModifiers,
+    routeModifiers,
+    avgFamiliarityPct,
+    tone,
+    summaryLine,
+  };
+}
+
+/**
+ * Evaluates whether an active role/focal player faces high-pressure volatility against a strong opponent
+ * (suitability < 70 or OVR <= 80 vs opponent avg OVR 85+ / UCL / Top-4), and whether a 28+ veteran
+ * or anchor/stopper cover mitigates 50% of the volatility risk.
+ */
+export function evaluateHighPressureRoleContext(params: {
+  player: Player;
+  suitabilityScore: number;
+  starters: readonly (Player | null)[];
+  playerTactics?: PlayerTacticsConfig | null;
+  opponentAvgOvr?: number;
+  opponentRank?: number;
+  competition?: 'league' | 'cup' | 'ucl';
+}): {
+  isHighPressureTest: boolean;
+  hasShieldMitigation: boolean;
+  volatilityPenalty: number;
+} {
+  const {
+    player,
+    suitabilityScore,
+    starters,
+    playerTactics,
+    opponentAvgOvr = 80,
+    opponentRank,
+    competition = 'league',
+  } = params;
+
+  const isUnderdogHolder = suitabilityScore < 70 || player.ovr <= 80;
+  const isStrongOpponent =
+    opponentAvgOvr >= 85 ||
+    competition === 'ucl' ||
+    (typeof opponentRank === 'number' && opponentRank > 0 && opponentRank <= 4);
+
+  if (!isUnderdogHolder || !isStrongOpponent) {
+    return {
+      isHighPressureTest: false,
+      hasShieldMitigation: false,
+      volatilityPenalty: 0,
+    };
+  }
+
+  const hasVeteranTeammate = starters.some(
+    (s) => s && s.id !== player.id && typeof s.age === 'number' && s.age >= 28,
+  );
+  const hasCoverRole = Boolean(
+    playerTactics?.individualRoles.some(
+      (r) =>
+        r.playerId !== player.id &&
+        (r.roleId === 'ball_winner_anchor' || r.roleId === 'covering_stopper'),
+    ),
+  );
+  const hasShieldMitigation = hasVeteranTeammate || hasCoverRole;
+  const basePenalty = 0.24;
+  const volatilityPenalty = round2(hasShieldMitigation ? basePenalty * 0.5 : basePenalty);
+
+  return {
+    isHighPressureTest: true,
+    hasShieldMitigation,
+    volatilityPenalty,
+  };
+}
+
+// ============================================================================
 // 3. STAMINA MULTIPLIER MAP HELPER
 // ============================================================================
 
@@ -894,19 +1787,37 @@ function verdictFromEdge(edge: number, suitScore: number): PlayerMatchupVerdict 
 export function evaluateInternalPlayerTacticsOverlay(params: {
   starters: readonly (Player | null)[];
   formation: FormationId;
+  tactic?: TacticId;
   managerTraitId: ManagerTraitId | null;
   playerTactics?: PlayerTacticsConfig | null;
+  roleFamiliarity?: RoleFamiliarityMap | null;
 }): {
   zoneModifiers: RoleZoneModifiers;
   synergyReport: RoleCombinationSynergyResult;
+  tripleFit: TacticFormationRoleFitResult;
   avgSuitability: number;
 } {
   const zero = createZeroZoneModifiers();
-  const { starters, formation, managerTraitId, playerTactics } = params;
+  const {
+    starters,
+    formation,
+    tactic = 'balanced',
+    managerTraitId,
+    playerTactics,
+    roleFamiliarity,
+  } = params;
+  const tripleFit = evaluateTacticFormationRoleFit({
+    starters,
+    formation,
+    tactic,
+    playerTactics,
+    roleFamiliarity,
+  });
   if (!hasActiveOnPitchTactics(playerTactics) || !playerTactics) {
     return {
       zoneModifiers: zero,
       synergyReport: evaluateRoleCombinationSynergy([], starters, formation),
+      tripleFit,
       avgSuitability: 78,
     };
   }
@@ -918,6 +1829,17 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
     formation,
   );
   addZoneModifiers(zoneModifiersFrom(zero, synergyReport.zoneModifiers), {});
+  addZoneModifiers(zero, {
+    midfieldControl: tripleFit.zoneModifiers.midfieldControl * 0.55,
+    flankAttack: tripleFit.zoneModifiers.flankAttack * 0.55,
+    flankDefense: tripleFit.zoneModifiers.flankDefense * 0.55,
+    highLineExposure: tripleFit.zoneModifiers.highLineExposure * 0.55,
+    transitionThreat: tripleFit.zoneModifiers.transitionThreat * 0.55,
+    boxPresence: tripleFit.zoneModifiers.boxPresence * 0.55,
+    boxCompactness: tripleFit.zoneModifiers.boxCompactness * 0.55,
+    pressIntensity: tripleFit.zoneModifiers.pressIntensity * 0.55,
+    pressResistance: tripleFit.zoneModifiers.pressResistance * 0.55,
+  });
 
   const coverMit = synergyReport.overlapCoverMitigation;
   let suitSum = 0;
@@ -934,8 +1856,11 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
     suitCount += 1;
 
     // Positive gain above 68, genuine backfire below 68 (zero free stat buffs!)
+    const famScale = getFamiliarityExecutionScale(
+      getRoleFamiliarityPct(roleFamiliarity, player.id, assign.roleId),
+    );
     const f = clamp((suit.score - 68) / 22, -1.25, 1.0);
-    const posF = Math.max(0, f);
+    const posF = Math.max(0, f) * famScale;
     const negF = Math.min(0, f);
 
     switch (assign.roleId) {
@@ -1036,7 +1961,11 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
       const suit = evaluateFocalPointSuitability(player, sub, fp.mode, managerTraitId);
       suitSum += suit.score;
       suitCount += 1;
-      const f = clamp((suit.score - 70) / 22, -1.2, 1.0);
+      const famScale = getFamiliarityExecutionScale(
+        getFocalFamiliarityPct(roleFamiliarity, player.id, fp.mode),
+      );
+      const rawF = clamp((suit.score - 70) / 22, -1.2, 1.0);
+      const f = rawF > 0 ? rawF * famScale : rawF;
       if (fp.mode === 'finish') {
         addZoneModifiers(zero, {
           boxPresence: f * 2.6,
@@ -1059,19 +1988,20 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
   }
 
   // Clamp aggregate internal zone deltas cleanly
-  zero.midfieldControl = round1(clamp(zero.midfieldControl, -10, 10));
-  zero.flankAttack = round1(clamp(zero.flankAttack, -10, 10));
-  zero.flankDefense = round1(clamp(zero.flankDefense, -10, 10));
+  zero.midfieldControl = round1(clamp(zero.midfieldControl, -11, 11));
+  zero.flankAttack = round1(clamp(zero.flankAttack, -11, 11));
+  zero.flankDefense = round1(clamp(zero.flankDefense, -11, 11));
   zero.highLineExposure = round1(clamp(zero.highLineExposure, -10, 12));
-  zero.transitionThreat = round1(clamp(zero.transitionThreat, -10, 10));
-  zero.boxPresence = round1(clamp(zero.boxPresence, -10, 10));
-  zero.boxCompactness = round1(clamp(zero.boxCompactness, -10, 10));
-  zero.pressIntensity = round1(clamp(zero.pressIntensity, -8, 8));
-  zero.pressResistance = round1(clamp(zero.pressResistance, -10, 10));
+  zero.transitionThreat = round1(clamp(zero.transitionThreat, -11, 11));
+  zero.boxPresence = round1(clamp(zero.boxPresence, -11, 11));
+  zero.boxCompactness = round1(clamp(zero.boxCompactness, -11, 11));
+  zero.pressIntensity = round1(clamp(zero.pressIntensity, -9, 9));
+  zero.pressResistance = round1(clamp(zero.pressResistance, -11, 11));
 
   return {
     zoneModifiers: zero,
     synergyReport,
+    tripleFit,
     avgSuitability: suitCount > 0 ? Math.round(suitSum / suitCount) : 78,
   };
 }
@@ -1087,7 +2017,8 @@ function zoneModifiersFrom(
 /**
  * Direct Opponent Tactic + Direct Opposing Starter Sub-Attribute Matchup Engine.
  * Evaluates every assigned individual role (max 3) and focal point (max 1) directly
- * against the opponent's tactical shape AND actual opposing starters in the facing zone.
+ * against the opponent's tactical shape AND actual opposing starters in the facing zone,
+ * combined symmetrically with Tactic × Formation × Role triple resonance & dissonance.
  */
 export function evaluatePlayerRoleMatchups(
   myInput: RoleMatchupTeamInput,
@@ -1098,11 +2029,19 @@ export function evaluatePlayerRoleMatchups(
   const zeroZones = createZeroZoneModifiers();
   const zeroRoutes = createZeroRouteModifiers();
   const emptySynergy = evaluateRoleCombinationSynergy([], myInput.starters, myInput.formation);
+  const tripleFit = evaluateTacticFormationRoleFit({
+    starters: myInput.starters,
+    formation: myInput.formation,
+    tactic: myInput.tactic,
+    playerTactics,
+    roleFamiliarity: myInput.roleFamiliarity,
+  });
 
   if (!hasActiveOnPitchTactics(playerTactics) || !playerTactics) {
     return {
       playerMatchups: [],
       synergyReport: emptySynergy,
+      tripleFit,
       zoneModifiers: zeroZones,
       routeModifiers: zeroRoutes,
       shareModifiers: {},
@@ -1126,7 +2065,19 @@ export function evaluatePlayerRoleMatchups(
   const coverMit = synergyReport.overlapCoverMitigation;
   const zoneModifiers = createZeroZoneModifiers();
   const routeModifiers = createZeroRouteModifiers();
+  addZoneModifiers(zoneModifiers, {
+    midfieldControl: tripleFit.zoneModifiers.midfieldControl * 0.7,
+    flankAttack: tripleFit.zoneModifiers.flankAttack * 0.7,
+    flankDefense: tripleFit.zoneModifiers.flankDefense * 0.7,
+    highLineExposure: tripleFit.zoneModifiers.highLineExposure * 0.7,
+    transitionThreat: tripleFit.zoneModifiers.transitionThreat * 0.7,
+    boxPresence: tripleFit.zoneModifiers.boxPresence * 0.7,
+    boxCompactness: tripleFit.zoneModifiers.boxCompactness * 0.7,
+    pressIntensity: tripleFit.zoneModifiers.pressIntensity * 0.7,
+    pressResistance: tripleFit.zoneModifiers.pressResistance * 0.7,
+  });
   addRouteModifiers(routeModifiers, synergyReport.routeModifiers);
+  addRouteModifiers(routeModifiers, tripleFit.routeModifiers);
 
   // Partition opposing starters into facing zones
   const oppFrontMid: Player[] = []; // ST, CAM, CM, CDM (pressers against regista)
@@ -1813,23 +2764,31 @@ export function evaluatePlayerRoleMatchups(
     }
   }
 
-  // Clamp aggregate matchup deltas so player tactics complement (never overwhelm) team tactics & OVR
-  zoneModifiers.midfieldControl = round1(clamp(zoneModifiers.midfieldControl, -8, 8));
-  zoneModifiers.flankAttack = round1(clamp(zoneModifiers.flankAttack, -8, 8));
-  zoneModifiers.flankDefense = round1(clamp(zoneModifiers.flankDefense, -8, 8));
-  zoneModifiers.highLineExposure = round1(clamp(zoneModifiers.highLineExposure, -8, 10));
-  zoneModifiers.transitionThreat = round1(clamp(zoneModifiers.transitionThreat, -8, 8));
-  zoneModifiers.boxPresence = round1(clamp(zoneModifiers.boxPresence, -8, 8));
-  zoneModifiers.boxCompactness = round1(clamp(zoneModifiers.boxCompactness, -8, 8));
-  zoneModifiers.pressIntensity = round1(clamp(zoneModifiers.pressIntensity, -6, 6));
-  zoneModifiers.pressResistance = round1(clamp(zoneModifiers.pressResistance, -8, 8));
+  // Fold Tactic × Formation × Role triple resonance / dissonance symmetrically with familiarity scaling
+  const famScale = getFamiliarityExecutionScale(tripleFit.avgFamiliarityPct);
+  const scaledDirectXg = xgBonusDelta > 0 ? xgBonusDelta * famScale : xgBonusDelta;
+  const scaledDirectDef =
+    oppXgPenaltyDelta > 0 ? oppXgPenaltyDelta * famScale : oppXgPenaltyDelta;
+  const combinedXgDelta = scaledDirectXg + tripleFit.xgDelta;
+  const combinedOppPenaltyDelta = scaledDirectDef + tripleFit.oppXgPenaltyDelta;
 
-  routeModifiers.flankMult = round3(clamp(routeModifiers.flankMult, -0.18, 0.25));
-  routeModifiers.centralMult = round3(clamp(routeModifiers.centralMult, -0.18, 0.25));
-  routeModifiers.counterMult = round3(clamp(routeModifiers.counterMult, -0.18, 0.25));
-  routeModifiers.pressStealMult = round3(clamp(routeModifiers.pressStealMult, -0.15, 0.22));
-  routeModifiers.aerialMult = round3(clamp(routeModifiers.aerialMult, -0.15, 0.25));
-  routeModifiers.oppPressStealDelta = round3(clamp(routeModifiers.oppPressStealDelta, 0, 0.30));
+  // Clamp aggregate matchup deltas so player tactics complement (never overwhelm) team tactics & OVR
+  zoneModifiers.midfieldControl = round1(clamp(zoneModifiers.midfieldControl, -10, 10));
+  zoneModifiers.flankAttack = round1(clamp(zoneModifiers.flankAttack, -10, 10));
+  zoneModifiers.flankDefense = round1(clamp(zoneModifiers.flankDefense, -10, 10));
+  zoneModifiers.highLineExposure = round1(clamp(zoneModifiers.highLineExposure, -10, 12));
+  zoneModifiers.transitionThreat = round1(clamp(zoneModifiers.transitionThreat, -10, 10));
+  zoneModifiers.boxPresence = round1(clamp(zoneModifiers.boxPresence, -10, 10));
+  zoneModifiers.boxCompactness = round1(clamp(zoneModifiers.boxCompactness, -10, 10));
+  zoneModifiers.pressIntensity = round1(clamp(zoneModifiers.pressIntensity, -8, 8));
+  zoneModifiers.pressResistance = round1(clamp(zoneModifiers.pressResistance, -10, 10));
+
+  routeModifiers.flankMult = round3(clamp(routeModifiers.flankMult, -0.22, 0.28));
+  routeModifiers.centralMult = round3(clamp(routeModifiers.centralMult, -0.22, 0.28));
+  routeModifiers.counterMult = round3(clamp(routeModifiers.counterMult, -0.22, 0.28));
+  routeModifiers.pressStealMult = round3(clamp(routeModifiers.pressStealMult, -0.18, 0.25));
+  routeModifiers.aerialMult = round3(clamp(routeModifiers.aerialMult, -0.18, 0.28));
+  routeModifiers.oppPressStealDelta = round3(clamp(routeModifiers.oppPressStealDelta, 0, 0.35));
 
   for (const mod of Object.values(shareModifiers)) {
     mod.goalMult = round3(clamp(mod.goalMult, 0.68, 1.55));
@@ -1840,12 +2799,13 @@ export function evaluatePlayerRoleMatchups(
   return {
     playerMatchups,
     synergyReport,
+    tripleFit,
     zoneModifiers,
     routeModifiers,
     shareModifiers,
     staminaMultByPlayerId,
     roleEdgeByPlayerId,
-    xgBonusDelta: round3(clamp(xgBonusDelta, -0.12, 0.14)),
-    oppXgPenaltyDelta: round3(clamp(oppXgPenaltyDelta, -0.14, 0.12)),
+    xgBonusDelta: round3(clamp(combinedXgDelta, -0.22, 0.22)),
+    oppXgPenaltyDelta: round3(clamp(combinedOppPenaltyDelta, -0.22, 0.22)),
   };
 }

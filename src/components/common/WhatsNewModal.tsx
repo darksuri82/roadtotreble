@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.1 ~ v12.13.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.2 ~ v12.14.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12131' | 'v12130' | 'v12123' | 'v12122' | 'v12121';
+type WhatsNewTabId = 'v12140' | 'v12131' | 'v12130' | 'v12123' | 'v12122';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
   { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
   { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
   { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
   { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
-  { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12131');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12140');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,68 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12140' && (
+            <UpdateSheet
+              version="v12.14.0"
+              isLatest
+              headline="선수 중심 전술 심화: 3중 공명/불협화음 · 역할 호흡 · 연령 개방형 역할 성장 · 실전 스타일 해금"
+              sections={[
+                {
+                  title: '포메이션·팀 전술 × 역할 3중 공명 & 역할 호흡',
+                  body: (
+                    <>
+                      <p>
+                        • 팀 전술(점유/측면/역습/압박)·포메이션 구조(3백/2미들/3미들/투톱)와 역할이 맞물리면 <strong className="text-emerald-300">공명 우위</strong>가, 어긋나면 대칭 <strong className="text-rose-300">불협화음 페널티</strong>가 작동합니다.
+                      </p>
+                      <p>
+                        • 새 역할·중심축은 <strong className="text-sky-300">호흡 75%</strong>로 시작해 선발 3경기 만에 100%에 도달합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '연령 개방형 역할 성장 & 4중 인플레 차단',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">유망주(21↓)</strong> · <strong className="text-sky-300">전성기 도약(22~26세)</strong> · <strong className="text-amber-300">늦게 핀 꽃(27~29세 OVR 84↓, 만개 폼 가속)</strong>의 역할 핵심 세부능력치가 실전으로 성장합니다.
+                      </p>
+                      <p>
+                        • 시즌 +3(단일 +2)·왕조 통산 +6·비유스 OVR 시즌 +1 상한 및 <strong className="text-white">OVR 88+/30세+ 제외</strong>로 인플레를 원천 차단했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '중압감 성장통 & 3중 게이트 스타일 해금',
+                  body: (
+                    <>
+                      <p>
+                        • 강팀전 핵심 역할 돌파(평점 7.0+) 시 <strong className="text-emerald-300">경험치 +45%</strong>, 부진(6.0↓) 시 사기 -1(베테랑/앵커 동반 시 리스크 50% 완화).
+                      </p>
+                      <p>
+                        • <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 스타일 1개를 영구 해금합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전술 진단 배너 & 경기 후 전술·육성 성적표',
+                  body: (
+                    <>
+                      <p>
+                        • 전술 탭·전술실에서 3중 공명 진단·호흡 %·성장 구간·스타일 해금 현황을 확인하고, 경기 결과 모달에서 <strong className="text-white">전술 역할 &amp; 육성 리포트</strong>를 바로 확인합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12131' && (
             <UpdateSheet
               version="v12.13.1"
-              isLatest
               headline="하프타임 · 연장전 라커룸 [선수 전술] 탭 추가: 후반·연장 승부처 개별 역할·중심축·PK 키커 실시간 조정"
               sections={[
                 {
@@ -355,35 +413,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 일반 구단의 적정 유지비 긴장감(16%)을 유지하면서도 90+ 슈퍼스타 구간의 급등을 30% 상한으로 제어하며, 성골 유스 우대(84↓ 무료 · 85+ 50%) 및 직접 각성 50% 감면은 그대로 유지됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12121' && (
-            <UpdateSheet
-              version="v12.12.1"
-              headline="오프시즌 스쿼드 누진 유지비 부담 완화 (16~38% → 12~30%)"
-              sections={[
-                {
-                  title: '구간별 누진 유지비 전반 경감',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">OVR 84 이하 12%</strong> · 85~86 <strong className="text-white">15%</strong> · 87~88 <strong className="text-white">19%</strong> · 89 <strong className="text-amber-300">23%</strong> · 90 <strong className="text-amber-300">27%</strong> · 91+ <strong className="text-rose-300">30%</strong> · 클래식 <strong className="text-amber-200">24%</strong>로 완화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '우승·육성 구단 숨통 확보 & 슈퍼스타 누진 유지',
-                  body: (
-                    <>
-                      <p>
-                        • 상금 현실화 이후 일반·우승 스쿼드의 오프시즌 현금 여력을 확보하면서도, 90+ 슈퍼스타 대거 보유 시의 연봉 압박과 성골 유스 우대(84↓ 무료 · 85+ 50%)는 그대로 유지됩니다.
                       </p>
                     </>
                   ),

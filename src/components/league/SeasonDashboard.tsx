@@ -101,6 +101,7 @@ import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { MatchReportPanel } from './MatchReportPanel';
 import { SquadManagerModal } from './SquadManagerModal';
 import { StandingsTable } from './StandingsTable';
+import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'standings' | 'transfer';
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
@@ -1328,6 +1329,7 @@ export function SeasonDashboard() {
                     : undefined
                 }
                 playerTactics={state.playerTactics}
+                roleFamiliarity={season.roleFamiliarity}
                 focusedPlayerIds={season.focusedDevelopmentPlayerIds}
                 onSetPlayerIndividualRole={(playerId, roleId) => {
                   setPlayerIndividualRole(playerId, roleId);
@@ -2065,6 +2067,12 @@ export function SeasonDashboard() {
                   </div>
                 </div>
 
+                {(m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport) && (
+                  <PostMatchTacticsReportCard
+                    report={m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport}
+                    compact
+                  />
+                )}
               </div>
 
               {/* MOM + Confirm CTA */}

@@ -7,6 +7,7 @@ import type { Club, MatchResult } from '../../types/league';
 import { ClubTag } from '../common/ClubTag';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerNameButton } from '../common/PlayerNameButton';
+import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 
 interface MatchReportPanelProps {
   match: MatchResult;
@@ -182,6 +183,11 @@ export function MatchReportPanel({
             </div>
           ))}
         </div>
+      )}
+
+      {/* v12.14.0: Post-Match Tactical Role Resonance & Growth Report */}
+      {match.tacticsGrowthReport && (
+        <PostMatchTacticsReportCard report={match.tacticsGrowthReport} compact />
       )}
 
       {/* Metrics Bar */}

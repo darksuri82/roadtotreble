@@ -8,6 +8,7 @@ import type { UclKnockoutTie } from '../../types/ucl';
 import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
 import { PlayerNameButton } from './PlayerNameButton';
+import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 
 export interface MatchDetailModalProps {
   match?: MatchResult | null;
@@ -266,6 +267,14 @@ export function MatchDetailModal({
               </span>
             </div>
           </div>
+
+          {/* v12.14.0: Post-Match Tactical Role Resonance & Growth Report */}
+          {activeMatch.tacticsGrowthReport && (
+            <PostMatchTacticsReportCard
+              report={activeMatch.tacticsGrowthReport}
+              compact
+            />
+          )}
 
           {/* Scorers + Assists */}
           {(homeGoalsList.length > 0 || awayGoalsList.length > 0) && (

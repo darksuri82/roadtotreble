@@ -332,7 +332,7 @@ describe('v12.13.0 Player-Centric Tactics Phase 2 UI & Direct Matchup Briefing',
   });
 
   it('5) keeps v12.13.1 patchNotes and WhatsNewModal (strict 5-tab rolling cap) synchronized', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.13.1');
+    expect(PATCH_NOTES.some((e) => e.version === 'v12.13.1')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);

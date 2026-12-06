@@ -6,6 +6,7 @@ import { HeaderNav } from './components/common/HeaderNav';
 import { InjuryAlertModal } from './components/common/InjuryAlertModal';
 import { InjuryReturnToast } from './components/common/InjuryReturnToast';
 import { ManagerEventModal } from './components/common/ManagerEventModal';
+import { RolePlaystyleUnlockToast } from './components/common/RolePlaystyleUnlockToast';
 import { StaffCoachHireModal } from './components/common/StaffCoachHireModal';
 import { TacticalAdaptationModal } from './components/common/TacticalAdaptationModal';
 import { DraftScreen } from './components/draft/DraftScreen';
@@ -43,6 +44,7 @@ function GameRouter() {
     dismissManagerEventResolution,
     dismissInjuryAlerts,
     dismissInjuryReturnToast,
+    dismissRolePlaystyleToast,
     hireStaffCoach,
     skipStaffCoach,
     dismissFfpOpeningNotice,
@@ -67,6 +69,8 @@ function GameRouter() {
 
   const injuryReturnToasts =
     isPlayableSeason ? (state.season?.injuryReturnToasts ?? []) : [];
+  const rolePlaystyleToasts =
+    isPlayableSeason ? (state.season?.pendingRolePlaystyleToasts ?? []) : [];
 
   // Single Active Blocking Modal Gate (resolved synchronously via resolveActiveBlockingModal in GameContext)
   // Priority: 1) Match/Trophy/Finale/UCL -> 1.5) Season Kickoff -> 2) FFP -> 3) Awakening -> Premonition -> 4) Injury -> 5) Manager Event -> 6) Adaptation -> 6.5) Mid-Season Review -> 7) Staff Coach -> 8) Transfer -> 9) Resume
@@ -142,6 +146,10 @@ function GameRouter() {
       <InjuryReturnToast
         toasts={injuryReturnToasts}
         onDismiss={dismissInjuryReturnToast}
+      />
+      <RolePlaystyleUnlockToast
+        toasts={rolePlaystyleToasts}
+        onDismiss={dismissRolePlaystyleToast}
       />
       {hasPendingKickoffBriefing && state.season && (
         <SeasonKickoffModal

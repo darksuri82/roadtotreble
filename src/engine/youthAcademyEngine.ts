@@ -1594,7 +1594,10 @@ export function refillAcademyYouthToThree(params: {
  * Applies a single guaranteed in-season real-match OVR +1 step-up with position-core sub-stat
  * boosts (+1..+2) for a 1st-team homegrown youth player.
  */
-function applyYouthMatchOvrStepUp(player: Player): Player {
+function applyYouthMatchOvrStepUp(
+  player: Player,
+  preferredRoleStats?: readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[],
+): Player {
   const nextOvr = clamp(player.ovr + 1, 58, 94);
   const actualDelta = nextOvr - player.ovr;
   if (actualDelta <= 0) return player;
@@ -1605,15 +1608,19 @@ function applyYouthMatchOvrStepUp(player: Player): Player {
   const isMf = player.position === 'MF';
   const isDf = player.position === 'DF';
   const isGk = player.position === 'GK';
+  const roleSet =
+    preferredRoleStats && preferredRoleStats.length > 0
+      ? new Set(preferredRoleStats)
+      : null;
 
   const nextAttrs: PlayerAttributes = {
-    sho: bump(baseAttrs.sho, isFw ? 2 : isMf ? 1 : 0),
-    pas: bump(baseAttrs.pas, isMf ? 2 : 1),
-    cro: bump(baseAttrs.cro, isMf || isFw ? 1 : 0),
-    dri: bump(baseAttrs.dri, isFw || isMf ? 2 : 1),
-    aer: bump(baseAttrs.aer, isDf || isFw ? 1 : 0),
-    def: bump(baseAttrs.def, isDf ? 2 : isMf ? 1 : 0),
-    phy: bump(baseAttrs.phy, 1),
+    sho: bump(baseAttrs.sho, roleSet?.has('sho') ? 2 : isFw ? 2 : isMf ? 1 : 0),
+    pas: bump(baseAttrs.pas, roleSet?.has('pas') ? 2 : isMf ? 2 : 1),
+    cro: bump(baseAttrs.cro, roleSet?.has('cro') ? 2 : isMf || isFw ? 1 : 0),
+    dri: bump(baseAttrs.dri, roleSet?.has('dri') ? 2 : isFw || isMf ? 2 : 1),
+    aer: bump(baseAttrs.aer, roleSet?.has('aer') ? 2 : isDf || isFw ? 1 : 0),
+    def: bump(baseAttrs.def, roleSet?.has('def') ? 2 : isDf ? 2 : isMf ? 1 : 0),
+    phy: bump(baseAttrs.phy, roleSet?.has('phy') ? 2 : 1),
     ...(baseAttrs.gk
       ? {
           gk: {
@@ -1644,8 +1651,8 @@ function applyYouthMatchOvrStepUp(player: Player): Player {
  * - Starter appearance: +1.0 exp
  * - Substitute appearance: +0.6 exp
  * - High rating (7.2+) or Goal/Assist recorded: +0.4 bonus exp
- * - Every 4.0 accumulated exp -> immediate guaranteed OVR +1 & core sub-stats (+1..+2),
- *   capped at +5 OVR per season and the player's potential ceiling.
+ * - Assigned individual role / focal point starter: +0.35 bonus exp & role-tailored sub-stat distribution
+ *   (strictly shares the existing season OVR cap to prevent double OVR inflation)
  */
 export function evaluateHomegrownYouthMatchExp(params: {
   starters: readonly (Player | null)[];
@@ -1659,6 +1666,11 @@ export function evaluateHomegrownYouthMatchExp(params: {
   competition: 'league' | 'cup' | 'ucl';
   seasonNumber?: number;
   midSeasonRound?: number;
+  /** v12.14.0: Assigned role/focal key sub-stats per player for role-guided youth OVR growth */
+  roleKeyStatsByPlayerId?: Record<
+    string,
+    readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[]
+  >;
 }): {
   starters: (Player | null)[];
   bench: (Player | null)[];
@@ -1678,6 +1690,7 @@ export function evaluateHomegrownYouthMatchExp(params: {
     competition,
     seasonNumber = 1,
     midSeasonRound = 19,
+    roleKeyStatsByPlayerId,
   } = params;
 
   const eventPhase: YouthGrowthPhase =
@@ -1699,8 +1712,11 @@ export function evaluateHomegrownYouthMatchExp(params: {
     const matchRating = ratingsByPlayerId[player.id] ?? 0;
     const ga = (goalsByPlayerId[player.id] ?? 0) + (assistsByPlayerId[player.id] ?? 0);
     const perfBonus = matchRating >= 7.2 || ga >= 1 ? YOUTH_MATCH_EXP_PERF_BONUS : 0;
+    const roleKeyStats = roleKeyStatsByPlayerId?.[player.id];
+    const roleBonus =
+      isStarter && roleKeyStats && roleKeyStats.length > 0 ? 0.35 : 0;
 
-    let exp = round1((player.youthMatchExp ?? 0) + baseExp + perfBonus);
+    let exp = round1((player.youthMatchExp ?? 0) + baseExp + perfBonus + roleBonus);
     let seasonGain = player.youthInSeasonOvrGain ?? 0;
     const ceiling = clamp(Math.max(player.potentialCap ?? 89, 86), 86, 94);
 
@@ -1714,7 +1730,7 @@ export function evaluateHomegrownYouthMatchExp(params: {
     ) {
       exp = round1(exp - YOUTH_MATCH_EXP_THRESHOLD);
       seasonGain += 1;
-      nextPlayer = applyYouthMatchOvrStepUp(nextPlayer);
+      nextPlayer = applyYouthMatchOvrStepUp(nextPlayer, roleKeyStats);
     }
 
     // Clamp excess exp when season cap or OVR ceiling is reached

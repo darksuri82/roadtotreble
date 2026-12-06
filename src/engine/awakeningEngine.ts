@@ -737,6 +737,8 @@ export interface CheckPostMatchAwakeningParams {
   isStrongOpponent?: boolean;
   /** Optional map of playerIds who recorded G/A in the immediately preceding match */
   hadPreviousMatchGaByPlayerId?: Record<string, boolean>;
+  /** v12.14.0: Optional set of starters holding an individual role or focal point (conservative +8% gauge ONLY on rating 7.4+) */
+  roleActivePlayerIds?: ReadonlySet<string>;
   rng?: () => number;
 }
 
@@ -1054,6 +1056,7 @@ export function evaluatePostMatchAwakening(
     momPlayerId = null,
     isStrongOpponent = false,
     hadPreviousMatchGaByPlayerId = {},
+    roleActivePlayerIds,
     rng = Math.random,
   } = params;
 
@@ -1238,6 +1241,10 @@ export function evaluatePostMatchAwakening(
       // Phase 2 Homegrown Youth Perk #2: +30% training & potential cultivation acceleration
       if (p.isHomegrownYouth || p.isYouthAcademy) {
         delta *= 1.3;
+      }
+      // v12.14.0 Guard #4: Conservative +8% (<= 10%) bonus ONLY when active role/focal starter delivers rating 7.4+
+      if (roleActivePlayerIds?.has(p.id) && rating >= 7.4) {
+        delta *= 1.08;
       }
 
       const safeDelta = Number.isFinite(delta) ? Math.max(0, delta) : 0;

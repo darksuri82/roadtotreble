@@ -92,6 +92,7 @@ import {
   ensureFaDramaShockSchedule,
   syncOrRotateAlwaysFaMarket,
 } from '../engine/alwaysFaMarketEngine';
+import { resetRoleDevForNewSeason } from '../engine/roleDevelopmentEngine';
 import {
   buildYouthAcademyCandidatesFromPool,
   collectGlobalBlockedYouthNames,
@@ -3338,10 +3339,18 @@ export function handleStartNextDynastySeason(
     leagueId: prevSeason.leagueId,
   };
   nextStarters = nextStarters.map((p) =>
-    p ? resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)) : null,
+    p
+      ? resetRoleDevForNewSeason(
+          resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)),
+        )
+      : null,
   );
   nextBench = nextBench.map((p) =>
-    p ? resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)) : null,
+    p
+      ? resetRoleDevForNewSeason(
+          resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)),
+        )
+      : null,
   );
 
   // Clean Season 2/3 budget: FFP penalties RESET (ffpTier = 0), carry over remaining transferCashM
@@ -3637,6 +3646,10 @@ export function handleStartNextDynastySeason(
     faDramaShockHints: [],
     youthMatchGrowthEvents: [],
     youthMatchUpdatedById: undefined,
+    roleFamiliarity: prevSeason.roleFamiliarity ? { ...prevSeason.roleFamiliarity } : {},
+    roleDevUpdatedById: undefined,
+    lastPostMatchTacticsReport: null,
+    pendingRolePlaystyleToasts: [],
   };
 
   const nextUsedYouthNames = nextSeasonWithOdds.usedYouthNames ?? [];

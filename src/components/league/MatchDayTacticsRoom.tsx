@@ -51,6 +51,7 @@ import {
   type FocalPointMode,
   type PlayerRoleId,
   type PlayerTacticsConfig,
+  type RoleFamiliarityMap,
   type SubstitutionPolicy,
 } from '../../types/tactics';
 import { InfoHelpButton } from '../common/InfoHelpButton';
@@ -123,6 +124,8 @@ interface MatchDayTacticsRoomProps {
   isolateFromGameContext?: boolean;
   /** Optional v12.13.0 Player-Centric Tactics config & setters (solo league/cup/UCL) */
   playerTactics?: PlayerTacticsConfig | null;
+  /** Optional v12.14.0 tactical role familiarity map (0..100%) */
+  roleFamiliarity?: RoleFamiliarityMap | null;
   focusedPlayerIds?: readonly string[];
   onSetPlayerIndividualRole?: (playerId: string, roleId: PlayerRoleId | null) => void;
   onSetFocalPoint?: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
@@ -202,6 +205,7 @@ export function MatchDayTacticsRoom({
   conditionByPlayerId,
   isolateFromGameContext = false,
   playerTactics = null,
+  roleFamiliarity = null,
   focusedPlayerIds,
   onSetPlayerIndividualRole,
   onSetFocalPoint,
@@ -374,6 +378,8 @@ export function MatchDayTacticsRoom({
     return starters.map((p) => (p ? (lifted[idx++] ?? p) : null));
   }, [starters, filledStarters, chemistry.slotSynergies, staffCoachId]);
 
+  const effectiveRoleFamiliarity = isolateFromGameContext ? null : roleFamiliarity;
+
   const unifiedMatchup = useMemo(
     () =>
       evaluateUnifiedTacticalMatchup(
@@ -384,6 +390,7 @@ export function MatchDayTacticsRoom({
           managerTraitId,
           managerOvr: 86,
           playerTactics: effectivePlayerTactics,
+          roleFamiliarity: effectiveRoleFamiliarity,
         },
         {
           starters: opponentRoster.slice(0, 11),
@@ -399,6 +406,7 @@ export function MatchDayTacticsRoom({
       activeTactic,
       managerTraitId,
       effectivePlayerTactics,
+      effectiveRoleFamiliarity,
       opponentRoster,
       opponent.formation,
       opponent.defaultTactic,
@@ -416,6 +424,7 @@ export function MatchDayTacticsRoom({
         managerTraitId,
         managerOvr: 86,
         playerTactics: effectivePlayerTactics,
+        roleFamiliarity: effectiveRoleFamiliarity,
       },
       {
         starters: opponentRoster.slice(0, 11),
@@ -428,6 +437,7 @@ export function MatchDayTacticsRoom({
   }, [
     blindOpponentStatus,
     effectivePlayerTactics,
+    effectiveRoleFamiliarity,
     synergyStarters,
     formation,
     activeTactic,
@@ -1139,6 +1149,38 @@ export function MatchDayTacticsRoom({
             </button>
           </div>
 
+          {/* v12.14.0: Compact Tactic × Formation × Role Triple Resonance / Dissonance Strip */}
+          {!playerTacticsOpen &&
+            !blindOpponentStatus &&
+            directRoleMatchup &&
+            directRoleMatchup.tripleFit.items.length > 0 && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] font-bold break-keep ${
+                  directRoleMatchup.tripleFit.tone === 'dissonance'
+                    ? 'border-rose-500/45 bg-rose-950/30 text-rose-200'
+                    : directRoleMatchup.tripleFit.tone === 'resonance'
+                      ? 'border-emerald-500/35 bg-emerald-950/25 text-emerald-200'
+                      : 'border-line bg-panel text-slate-300'
+                }`}
+              >
+                <span className="min-w-0 truncate">
+                  {directRoleMatchup.tripleFit.summaryLine}
+                </span>
+                <div className="flex items-center gap-1 tabular-nums shrink-0">
+                  <span className="rounded border border-line bg-canvas px-1.5 py-px text-[9.5px] text-slate-300 whitespace-nowrap">
+                    호흡 {directRoleMatchup.tripleFit.avgFamiliarityPct}%
+                  </span>
+                  {directRoleMatchup.tripleFit.xgDelta !== 0 && (
+                    <span className="rounded border border-current/35 px-1.5 py-px font-mono text-[9.5px] whitespace-nowrap">
+                      {directRoleMatchup.tripleFit.xgDelta > 0
+                        ? `+${directRoleMatchup.tripleFit.xgDelta.toFixed(2)} xG`
+                        : `${directRoleMatchup.tripleFit.xgDelta.toFixed(2)} xG`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
           {/* Compact Always-Visible Direct Matchup Cards when collapsed and roles/focal are active */}
           {!playerTacticsOpen &&
             !blindOpponentStatus &&
@@ -1283,6 +1325,7 @@ export function MatchDayTacticsRoom({
               formation={formation}
               activeTactic={activeTactic}
               managerTraitId={managerTraitId}
+              roleFamiliarity={effectiveRoleFamiliarity}
               locked={locked}
               nextOpponent={
                 blindOpponentStatus

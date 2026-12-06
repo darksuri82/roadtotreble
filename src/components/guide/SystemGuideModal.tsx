@@ -656,6 +656,23 @@ export function SystemGuideContent({
                   <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 1클릭 지정합니다. 교체 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스)·보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)으로 경기 후반 운영을 설계합니다.
                 </div>
               </div>
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  전술 · 포메이션 · 역할 3중 공명 &amp; 역할 호흡
+                </div>
+                <div className="text-slate-400">
+                  팀 전술(점유/측면/역습/압박)·포메이션 구조(3백/2미들/3미들/투톱)와 역할이 맞물리면 <strong className="text-emerald-300">공명 우위</strong>가, 어긋나면 대칭 <strong className="text-rose-300">불협화음 페널티</strong>가 작동합니다. 새 역할은 <strong className="text-sky-300">호흡 75% → 3경기 100%</strong>로 숙련되며, 빅매치 중압감을 평점 7.0+로 돌파하면 경험치 +45%를 얻습니다.
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  연령 개방형 역할 성장 &amp; 3중 게이트 스타일 해금
+                </div>
+                <div className="text-slate-400">
+                  유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓, 만개 폼 가속)의 역할 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+/클래식 제외).{' '}
+                  <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0, 6.3↓ -0.5) · 평균 7.10+ · 역할군 임팩트</strong>를 모두 통과해야 스타일 1개(최대 3개 미만)가 해금됩니다.
+                </div>
+              </div>
             </div>
           </div>
 

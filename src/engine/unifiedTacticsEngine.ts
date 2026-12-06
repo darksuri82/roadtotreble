@@ -8,8 +8,12 @@ import type {
 import type { AiHalftimeAdjustment, TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
 import {
+  getFocalFamiliarityKey,
+  getRoleFamiliarityKey,
   hasActiveOnPitchTactics,
+  ROLE_FAMILIARITY_INITIAL,
   type PlayerTacticsConfig,
+  type RoleFamiliarityMap,
 } from '../types/tactics';
 import { getPlayerAttributes } from './attributeEngine';
 import { optimizeCurrentStartersForFormation } from './lineupOptimizer';
@@ -213,6 +217,7 @@ export interface TeamTacticalInput {
   managerTraitId: ManagerTraitId | null;
   managerOvr?: number; // 70..99 (default 84 for user if unspecified)
   playerTactics?: PlayerTacticsConfig | null;
+  roleFamiliarity?: RoleFamiliarityMap | null;
 }
 
 export interface TeamTacticalProfile {
@@ -256,13 +261,23 @@ const MAX_TACTICAL_PROFILE_CACHE = 512;
 
 function buildPlayerTacticsCacheSig(
   pt: PlayerTacticsConfig | null | undefined,
+  roleFamiliarity?: RoleFamiliarityMap | null,
 ): string {
   if (!hasActiveOnPitchTactics(pt) || !pt) return '';
   const roles = pt.individualRoles
-    .map((r) => `${r.playerId}:${r.roleId}`)
+    .map((r) => {
+      const fam =
+        roleFamiliarity?.[getRoleFamiliarityKey(r.playerId, r.roleId)] ??
+        ROLE_FAMILIARITY_INITIAL;
+      return `${r.playerId}:${r.roleId}@${Math.round(fam)}`;
+    })
     .join(';');
   const fp = pt.focalPoint
-    ? `${pt.focalPoint.playerId}:${pt.focalPoint.mode}`
+    ? `${pt.focalPoint.playerId}:${pt.focalPoint.mode}@${Math.round(
+        roleFamiliarity?.[
+          getFocalFamiliarityKey(pt.focalPoint.playerId, pt.focalPoint.mode)
+        ] ?? ROLE_FAMILIARITY_INITIAL,
+      )}`
     : '';
   return `|pt=${roles}|fp=${fp}`;
 }
@@ -281,11 +296,12 @@ export function evaluateTeamTacticalProfile(
     managerTraitId,
     managerOvr = 84,
     playerTactics,
+    roleFamiliarity,
   } = input;
 
   const cacheKey = `${formation}|${tactic}|${managerTraitId ?? ''}|${managerOvr}|${starters
     .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${p.playstyles.join('.')}` : '_'))
-    .join(',')}${buildPlayerTacticsCacheSig(playerTactics)}`;
+    .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}`;
   const cached = tacticalProfileCache.get(cacheKey);
   if (cached) return cached;
 
@@ -636,11 +652,15 @@ export function evaluateTeamTacticalProfile(
     const overlay = evaluateInternalPlayerTacticsOverlay({
       starters,
       formation,
+      tactic,
       managerTraitId,
       playerTactics,
+      roleFamiliarity,
     });
     const zm = overlay.zoneModifiers;
-    const fitNudge = Math.round(clamp((overlay.avgSuitability - 74) * 0.14, -4, 3));
+    const fitNudge =
+      Math.round(clamp((overlay.avgSuitability - 74) * 0.14, -4, 3)) +
+      overlay.tripleFit.tacticalFitDelta;
     result = {
       ...result,
       tacticalFit: clamp(result.tacticalFit + fitNudge, 45, 99),
@@ -868,7 +888,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, attSignal - 6) * 0.022 + Math.max(0, myRoleXg) + Math.max(0, -oppRoleDef),
         0,
-        0.34,
+        0.38,
       ) * 100,
     ) / 100;
   const oppXgPenalty =
@@ -876,7 +896,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, defSignal - 6) * 0.015 + Math.max(0, myRoleDef) + Math.max(0, -oppRoleXg),
         0,
-        0.24,
+        0.28,
       ) * 100,
     ) / 100;
   const awayXgBonus =
@@ -884,7 +904,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, -attSignal - 6) * 0.022 + Math.max(0, oppRoleXg) + Math.max(0, -myRoleDef),
         0,
-        0.34,
+        0.38,
       ) * 100,
     ) / 100;
   const awayOppXgPenalty =
@@ -892,7 +912,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, -defSignal - 6) * 0.015 + Math.max(0, oppRoleDef) + Math.max(0, -myRoleXg),
         0,
-        0.24,
+        0.28,
       ) * 100,
     ) / 100;
 

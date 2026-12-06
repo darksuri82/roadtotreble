@@ -2973,6 +2973,34 @@ export function generateRoundNewsFeed(
           },
         ],
       });
+    } else if (cue.kind === 'role_playstyle_unlock') {
+      const styleLabel = cue.reason ?? '신규 플레이스타일';
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'training',
+        sourceLabel: leagueMedia[0] ?? 'Tactics Weekly',
+        headline: `✨ ${cue.playerName}, 실전 전술 역할 완벽 소화로 「${styleLabel}」 스타일 영구 해금!`,
+        body: `${userClubName}의 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})가 감독이 부여한 전술 역할을 꾸준히 고평점으로 수행한 끝에 「${styleLabel}」 플레이스타일을 영구 습득했습니다. 향후 역할 적합도와 팀 전술 완성도가 한 단계 도약할 전망입니다.`,
+        priority: 94,
+        topicKey,
+        visualMeta: {
+          kind: 'wonderkid_rising',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: userClubName,
+          badgeText: `${styleLabel} 해금`,
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `${cue.playerName} 진짜 역할 딱 맞게 굴리니까 ${styleLabel} 스타일을 새로 뚫어버리네 ㄷㄷ 감독 육성력 미쳤다`,
+            likes: 192 + (stableHash(`${genKey}-rps1`) % 95),
+          },
+        ],
+      });
     } else if (cue.kind === 'fa_drama_released') {
       newItems.push({
         id: `${genKey}-${topicKey}`,

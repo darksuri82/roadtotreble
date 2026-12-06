@@ -24,15 +24,22 @@ import {
   evaluatePlayerRoleSuitability,
   evaluateRoleCombinationSynergy,
   evaluateSetPieceSuitability,
+  evaluateTacticFormationRoleFit,
   FOCAL_POINT_STAMINA_MULT,
+  getFocalFamiliarityPct,
+  getRoleFamiliarityPct,
   type PlayerRoleMatchupReport,
   type SetPieceKind,
 } from '../../engine/playerRoleTacticsEngine';
 import { getPrimaryPosition } from '../../engine/positionEngine';
+import {
+  evaluateRoleMasteryProgress,
+  getRoleStatProgressSummary,
+} from '../../engine/roleDevelopmentEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import type { FormationId, ManagerTraitId } from '../../types/game';
 import type { Club, TacticId } from '../../types/league';
-import type { Player, SubPosition } from '../../types/player';
+import type { Player, RoleGrowthBracket, SubPosition } from '../../types/player';
 import {
   createDefaultPlayerTacticsConfig,
   isPlayerTacticsCustomized,
@@ -43,6 +50,7 @@ import {
   type FocalPointMode,
   type PlayerRoleId,
   type PlayerTacticsConfig,
+  type RoleFamiliarityMap,
   type SubstitutionPolicy,
 } from '../../types/tactics';
 import {
@@ -82,6 +90,8 @@ export interface PlayerTacticsPanelProps {
   formation: FormationId;
   activeTactic: TacticId;
   managerTraitId: ManagerTraitId | null;
+  /** Optional v12.14.0 tactical role familiarity map (0..100%) */
+  roleFamiliarity?: RoleFamiliarityMap | null;
   locked?: boolean;
   /** Optional upcoming match opponent for Section 4 real-time direct matchup briefing */
   nextOpponent?: NextOpponentMatchupContext | null;
@@ -105,6 +115,25 @@ interface OutfieldSlotInfo {
   slotLabel: string;
   subPosition: SubPosition;
   x: number;
+}
+
+function getGrowthBracketBadgeCls(bracket: RoleGrowthBracket): string {
+  if (bracket === 'youth') {
+    return 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200';
+  }
+  if (bracket === 'prime_entry') {
+    return 'border-sky-400/40 bg-sky-500/12 text-sky-200';
+  }
+  if (bracket === 'late_bloomer') {
+    return 'border-violet-400/40 bg-violet-500/12 text-violet-200';
+  }
+  return 'border-line bg-panel text-slate-400';
+}
+
+function getFamiliarityBadgeCls(pct: number): string {
+  if (pct >= 100) return 'border-emerald-400/45 bg-emerald-500/14 text-emerald-200';
+  if (pct >= 84) return 'border-sky-400/35 bg-sky-500/12 text-sky-200';
+  return 'border-amber-400/35 bg-amber-500/10 text-amber-200';
 }
 
 function getVerdictMeta(verdict: 'advantage' | 'even' | 'risk') {
@@ -139,6 +168,7 @@ export function PlayerTacticsPanel({
   formation,
   activeTactic,
   managerTraitId,
+  roleFamiliarity = null,
   locked = false,
   nextOpponent = null,
   externalPickerPlayerId = null,
@@ -211,6 +241,18 @@ export function PlayerTacticsPanel({
     [config.individualRoles, starters, formation],
   );
 
+  const tripleFit = useMemo(
+    () =>
+      evaluateTacticFormationRoleFit({
+        starters,
+        formation,
+        tactic: activeTactic,
+        playerTactics: config,
+        roleFamiliarity,
+      }),
+    [starters, formation, activeTactic, config, roleFamiliarity],
+  );
+
   const oppManager = useMemo(() => {
     if (!nextOpponent) return null;
     return (
@@ -229,6 +271,7 @@ export function PlayerTacticsPanel({
         managerTraitId,
         managerOvr: 86,
         playerTactics: config,
+        roleFamiliarity,
       },
       {
         starters: nextOpponent.opponentRoster.slice(0, 11),
@@ -246,6 +289,7 @@ export function PlayerTacticsPanel({
     activeTactic,
     managerTraitId,
     config,
+    roleFamiliarity,
   ]);
 
   const hasCoverRole = useMemo(
@@ -469,6 +513,19 @@ export function PlayerTacticsPanel({
               const matchedAffinity = info.player.playstyles.find((ps) =>
                 def.affinityPlaystyles.includes(ps),
               );
+              const famPct = getRoleFamiliarityPct(
+                roleFamiliarity,
+                info.player.id,
+                assign.roleId,
+              );
+              const statProg = getRoleStatProgressSummary(
+                info.player,
+                assign.roleId,
+                config.focalPoint?.playerId === info.player.id
+                  ? config.focalPoint.mode
+                  : null,
+              );
+              const mastery = evaluateRoleMasteryProgress(info.player, assign.roleId);
 
               return (
                 <div
@@ -493,6 +550,16 @@ export function PlayerTacticsPanel({
                           className={`rounded border px-1.5 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(suit.grade)}`}
                         >
                           {suit.grade} · {suit.score}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-px text-[9.5px] font-bold tabular-nums whitespace-nowrap ${getFamiliarityBadgeCls(famPct)}`}
+                        >
+                          호흡 {famPct}%
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${getGrowthBracketBadgeCls(statProg.bracket.bracket)}`}
+                        >
+                          {statProg.bracket.badgeLabel}
                         </span>
                       </div>
 
@@ -561,6 +628,57 @@ export function PlayerTacticsPanel({
                         </button>
                       </div>
                     )}
+                  </div>
+
+                  {/* Role-Specialized Growth & 3-Gate Playstyle Mastery Strip */}
+                  <div className="rounded-md border border-line bg-panel/70 px-2 py-1.5 space-y-1 text-[10px] tabular-nums">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-300 truncate">
+                        {statProg.cappedReason
+                          ? statProg.cappedReason
+                          : `${statProg.targetStatsLabel} +1까지 ${statProg.progressPct}%`}
+                      </span>
+                      <span className="text-[9.5px] text-slate-500 whitespace-nowrap shrink-0">
+                        시즌 {statProg.seasonStatGains}/3 · 누적 {statProg.careerStatGains}/6
+                      </span>
+                    </div>
+                    {!statProg.cappedReason && (
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
+                        <div
+                          className="h-full rounded-full bg-sky-400 transition-all"
+                          style={{ width: `${Math.max(4, statProg.progressPct)}%` }}
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[9.5px] text-slate-400">
+                      <span className="font-semibold text-slate-300 whitespace-nowrap">
+                        {mastery.targetPlaystyleName} 해금
+                      </span>
+                      {mastery.eligible ? (
+                        <span className="truncate">
+                          숙련{' '}
+                          <strong className={mastery.gateAPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                            {mastery.qualityPoints.toFixed(1)}/{mastery.qualityTarget}
+                          </strong>
+                          {' · '}
+                          평점{' '}
+                          <strong className={mastery.gateBPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                            {mastery.matches > 0 ? mastery.avgRating.toFixed(2) : '-'}
+                          </strong>
+                          {' · '}
+                          <strong className={mastery.gateCPassed ? 'text-emerald-300' : 'text-slate-200'}>
+                            {mastery.impactLabel}
+                          </strong>
+                          {mastery.matches < mastery.minMatches
+                            ? ` (${mastery.matches}/${mastery.minMatches}G)`
+                            : ''}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 whitespace-nowrap">
+                          {mastery.alreadyOwned ? '✓ 보유 중' : mastery.blockedReason}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* 2-line IP / OOP summary */}
@@ -643,6 +761,74 @@ export function PlayerTacticsPanel({
             </div>
           )}
 
+          {/* v12.14.0: Team Tactic × Formation × Role Triple Resonance / Dissonance Banner */}
+          {(config.individualRoles.length > 0 || config.focalPoint !== null) && (
+            <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[10.5px] font-extrabold text-slate-200 whitespace-nowrap">
+                  {TACTICS[activeTactic]?.shortName ?? activeTactic} × {formation} × 역할 3중 공명 진단
+                </span>
+                <div className="flex items-center gap-1 tabular-nums">
+                  <span className="rounded border border-line bg-panel px-1.5 py-px text-[9.5px] font-bold text-slate-300 whitespace-nowrap">
+                    평균 호흡 {tripleFit.avgFamiliarityPct}%
+                  </span>
+                  {tripleFit.xgDelta !== 0 && (
+                    <span
+                      className={`rounded border px-1.5 py-px font-mono text-[9.5px] font-bold whitespace-nowrap ${
+                        tripleFit.xgDelta > 0
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
+                          : 'border-rose-500/45 bg-rose-500/12 text-rose-200'
+                      }`}
+                    >
+                      {tripleFit.xgDelta > 0
+                        ? `+${tripleFit.xgDelta.toFixed(2)} xG`
+                        : `${tripleFit.xgDelta.toFixed(2)} xG`}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {tripleFit.items.length === 0 ? (
+                <div className="text-[10.5px] text-slate-400">
+                  {tripleFit.summaryLine} — 팀 전술({TACTICS[activeTactic]?.shortName})과 호응하는 역할을 조합하면 공명 보너스가 발동합니다.
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {tripleFit.resonances.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-950/25 px-2.5 py-1.5 text-[10.5px]"
+                    >
+                      <CheckCircle2 className="mt-0.5 w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                      <div className="min-w-0">
+                        <span className="font-extrabold text-emerald-200">
+                          {item.label}:
+                        </span>{' '}
+                        <span className="text-slate-300">{item.detail}</span>
+                      </div>
+                    </div>
+                  ))}
+                  {tripleFit.dissonances.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] ${
+                        item.severity === 'danger'
+                          ? 'border-rose-500/45 bg-rose-950/30 text-rose-200'
+                          : 'border-amber-400/40 bg-amber-950/25 text-amber-200'
+                      }`}
+                    >
+                      <AlertTriangle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+                      <div className="min-w-0">
+                        <span className="font-extrabold">{item.label}:</span>{' '}
+                        <span className="opacity-90">{item.detail}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Real-Time Combination Synergy & Space Vacancy Diagnostic Banner */}
           {config.individualRoles.length > 0 && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
@@ -719,7 +905,19 @@ export function PlayerTacticsPanel({
             </div>
 
             {/* Active Focal Point Card or Picker Trigger */}
-            {config.focalPoint && focalSlotInfo && focalSuitability ? (
+            {config.focalPoint && focalSlotInfo && focalSuitability ? (() => {
+              const focalFamPct = getFocalFamiliarityPct(
+                roleFamiliarity,
+                focalSlotInfo.player.id,
+                config.focalPoint.mode,
+              );
+              const focalStatProg = getRoleStatProgressSummary(
+                focalSlotInfo.player,
+                config.individualRoles.find((r) => r.playerId === focalSlotInfo.player.id)
+                  ?.roleId ?? null,
+                config.focalPoint.mode,
+              );
+              return (
               <div className="rounded-md border border-amber-400/40 bg-amber-950/15 p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -733,6 +931,16 @@ export function PlayerTacticsPanel({
                       className={`rounded border px-1.5 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(focalSuitability.grade)}`}
                     >
                       {focalSuitability.grade} · {focalSuitability.score}
+                    </span>
+                    <span
+                      className={`rounded border px-1.5 py-px text-[9.5px] font-bold tabular-nums whitespace-nowrap ${getFamiliarityBadgeCls(focalFamPct)}`}
+                    >
+                      호흡 {focalFamPct}%
+                    </span>
+                    <span
+                      className={`rounded border px-1.5 py-px text-[9.5px] font-bold whitespace-nowrap ${getGrowthBracketBadgeCls(focalStatProg.bracket.bracket)}`}
+                    >
+                      {focalStatProg.bracket.badgeLabel}
                     </span>
                   </div>
                   {!locked && (
@@ -763,6 +971,28 @@ export function PlayerTacticsPanel({
                   <span className="rounded border border-amber-400/30 bg-amber-500/10 px-1.5 py-px text-[9.5px] font-bold text-amber-200 tabular-nums whitespace-nowrap">
                     체력 소모 +{focalExtraStaminaPct}%
                   </span>
+                </div>
+
+                {/* Focal Stat Progress */}
+                <div className="rounded border border-line bg-panel/70 px-2 py-1 text-[10px] tabular-nums space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-300 truncate">
+                      {focalStatProg.cappedReason
+                        ? focalStatProg.cappedReason
+                        : `${focalStatProg.targetStatsLabel} +1까지 ${focalStatProg.progressPct}%`}
+                    </span>
+                    <span className="text-[9.5px] text-slate-500 whitespace-nowrap">
+                      시즌 {focalStatProg.seasonStatGains}/3 · 누적 {focalStatProg.careerStatGains}/6
+                    </span>
+                  </div>
+                  {!focalStatProg.cappedReason && (
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
+                      <div
+                        className="h-full rounded-full bg-amber-400 transition-all"
+                        style={{ width: `${Math.max(4, focalStatProg.progressPct)}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* 3-Mode Toggle */}
@@ -802,7 +1032,8 @@ export function PlayerTacticsPanel({
                   체력 소모 +{focalExtraStaminaPct}%(역할 중첩 시 최대 +32%) · 상대 명장(OVR 85+)은 집중 마크·더블팀 견제를 가동할 수 있습니다.
                 </div>
               </div>
-            ) : config.focalPoint ? (() => {
+              );
+            })() : config.focalPoint ? (() => {
               const benchedFocal = bench.find((b) => b?.id === config.focalPoint?.playerId) ?? null;
               return (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/35 bg-amber-950/15 px-3 py-2 text-[11px]">

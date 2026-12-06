@@ -253,6 +253,8 @@ export interface MatchResult {
   momPlayerId: string;
   momPlayerName: string;
   momRating: number;
+  /** v12.14.0: Post-match tactics resonance & age-open role growth report (optional for legacy saves) */
+  tacticsGrowthReport?: import('./tactics').PostMatchTacticsGrowthReport;
 }
 
 export interface LiveSubRecord {
