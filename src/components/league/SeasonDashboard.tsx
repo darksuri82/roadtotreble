@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Award,
+  Building2,
   Check,
   FastForward,
   Newspaper,
@@ -99,13 +100,18 @@ import {
 } from './LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { MatchReportPanel } from './MatchReportPanel';
-import { SquadManagerModal } from './SquadManagerModal';
+import {
+  SquadManagerModal,
+  type SquadRightPanelTab,
+} from './SquadManagerModal';
+import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
+import { canEncourageThisRound } from '../../engine/clubhouseMapEngine';
 import { evaluateBigMatchSpotlight } from '../../engine/bigMatchSpotlightEngine';
 import { StandingsTable } from './StandingsTable';
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 
-type SeasonTab = 'match' | 'cup' | 'squad' | 'standings' | 'transfer';
+type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
 type SkipFlowState = 'idle' | 'running' | 'paused_for_transfer' | 'prompt_resume';
 type LiveAutoResumeReason = 'cup' | 'live_match' | 'transfer' | 'injury';
@@ -163,12 +169,21 @@ export function SeasonDashboard() {
   } = useGame();
 
   const [activeTab, setActiveTabRaw] = useState<SeasonTab>('match');
+  const [squadInitialTab, setSquadInitialTab] =
+    useState<SquadRightPanelTab>('tactics');
   const setActiveTab = useCallback(
     (next: SeasonTab) => {
       setActiveTabRaw(next);
       setBlockingModalFlags({ leagueTransferTabActive: next === 'transfer' });
     },
     [setBlockingModalFlags],
+  );
+  const openSquadAtRightTab = useCallback(
+    (tab: SquadRightPanelTab) => {
+      setSquadInitialTab(tab);
+      setActiveTab('squad');
+    },
+    [setActiveTab],
   );
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
@@ -799,6 +814,11 @@ export function SeasonDashboard() {
   const activePremonitionCount = Object.keys(
     season.awakeningPremonitions ?? {},
   ).length;
+  const showClubhouseTab = !state.storyMode;
+  const clubhouseEncourageReady = canEncourageThisRound(
+    season.clubhouseState,
+    season.currentRound,
+  );
 
   const navTabs: {
     id: SeasonTab;
@@ -828,6 +848,17 @@ export function SeasonDashboard() {
       icon: <Users className="w-3.5 h-3.5" />,
       badge: activePremonitionCount > 0 ? '⚡' : undefined,
     },
+    ...(showClubhouseTab
+      ? [
+          {
+            id: 'clubhouse' as const,
+            label: '클럽하우스',
+            mobileLabel: '캠퍼스',
+            icon: <Building2 className="w-3.5 h-3.5" />,
+            badge: clubhouseEncourageReady ? '!' : undefined,
+          },
+        ]
+      : []),
     {
       id: 'standings',
       label: '순위/기록',
@@ -1031,7 +1062,11 @@ export function SeasonDashboard() {
           const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
           return (
             <div className="space-y-1.5">
-              <nav className="grid grid-cols-5 border-b border-line">
+              <nav
+                className={`grid border-b border-line ${
+                  navTabs.length === 6 ? 'grid-cols-6' : 'grid-cols-5'
+                }`}
+              >
                 {navTabs.map((t) => {
                   const active = activeTab === t.id;
                   return (
@@ -1039,7 +1074,7 @@ export function SeasonDashboard() {
                       key={t.id}
                       type="button"
                       onClick={() => setActiveTab(t.id)}
-                      className={`-mb-px inline-flex min-h-10 items-center justify-center gap-1 border-b-2 px-1 sm:px-2 py-2 text-xs sm:text-[13px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      className={`-mb-px inline-flex min-h-10 items-center justify-center gap-0.5 sm:gap-1 border-b-2 px-0.5 sm:px-2 py-2 text-[11px] sm:text-[13px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                         active
                           ? 'border-emerald-400 text-white'
                           : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1590,7 +1625,9 @@ export function SeasonDashboard() {
       {/* TAB 2: 스쿼드/전술 (좌측 포메이션 · 우측 선수 전술/훈련장/아카데미/기록 전환) */}
       {activeTab === 'squad' && (
         <SquadManagerModal
+          key={`squad-${squadInitialTab}`}
           embedded
+          initialRightTab={squadInitialTab}
           nextOpponent={
             nextOpponent
               ? {
@@ -1609,6 +1646,42 @@ export function SeasonDashboard() {
                 }
               : undefined
           }
+        />
+      )}
+
+      {/* TAB 2.5: 클럽하우스 & 훈련장 캠퍼스 RPG (솔로 커리어/왕조 전용) */}
+      {activeTab === 'clubhouse' && showClubhouseTab && (
+        <ClubhouseCampusView
+          paused={
+            newsModalOpen ||
+            trophyCabinetOpen ||
+            alwaysFaOpen ||
+            liveOddsOpen ||
+            Boolean(inspectedPlayer) ||
+            Boolean(inspectedMatch) ||
+            Boolean(inspectedClub) ||
+            activeBlockingModal !== null
+          }
+          nextMatchSummary={
+            nextOpponent
+              ? {
+                  opponentName: nextOpponent.name,
+                  isHome: isNextHome,
+                  competitionLabel: isNextCupMatch
+                    ? (season.cup?.meta.koreanName ?? '자국 컵')
+                    : league.koreanName,
+                  roundLabel: isNextCupMatch
+                    ? (pendingCupStage ? CUP_STAGE_LABELS[pendingCupStage] : '컵')
+                    : `${displayRound}R`,
+                }
+              : null
+          }
+          onOpenTacticsTab={() => openSquadAtRightTab('tactics')}
+          onOpenTrainingTab={() => openSquadAtRightTab('training')}
+          onOpenAcademyTab={() => openSquadAtRightTab('academy')}
+          onOpenMatchTab={() => setActiveTab('match')}
+          onOpenTrophyCabinet={handleOpenTrophyCabinet}
+          onInspectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         />
       )}
 

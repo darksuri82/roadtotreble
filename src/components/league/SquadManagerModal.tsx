@@ -66,6 +66,8 @@ export interface SquadLiveAutoEditProps {
   onConfirmEdit: () => void;
 }
 
+export type SquadRightPanelTab = 'tactics' | 'training' | 'academy' | 'stats';
+
 interface SquadManagerModalProps {
   onClose?: () => void;
   embedded?: boolean;
@@ -73,16 +75,19 @@ interface SquadManagerModalProps {
   liveAutoEdit?: SquadLiveAutoEditProps;
   /** Optional upcoming match opponent for Section 4 real-time direct matchup briefing */
   nextOpponent?: NextOpponentMatchupContext | null;
+  /** Optional initial right panel tab (e.g. direct jump from Clubhouse Campus) */
+  initialRightTab?: SquadRightPanelTab;
 }
 
 type SortKey = 'ovr' | 'apps' | 'goals' | 'assists' | 'xg' | 'cs' | 'mom' | 'rating';
-type RightPanelTab = 'tactics' | 'training' | 'academy' | 'stats';
+type RightPanelTab = SquadRightPanelTab;
 
 export function SquadManagerModal({
   onClose,
   embedded = false,
   liveAutoEdit,
   nextOpponent = null,
+  initialRightTab = 'tactics',
 }: SquadManagerModalProps) {
   const {
     state,
@@ -105,7 +110,7 @@ export function SquadManagerModal({
   const [pitchClickMode, setPitchClickMode] = useState<'swap' | 'role'>('swap');
   const [externalPickerPlayerId, setExternalPickerPlayerId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
-  const [rightTab, setRightTab] = useState<RightPanelTab>('tactics');
+  const [rightTab, setRightTab] = useState<RightPanelTab>(initialRightTab);
   const [faModalOpen, setFaModalOpen] = useState(false);
   const [inspected, setInspected] = useState<{
     player: Player;

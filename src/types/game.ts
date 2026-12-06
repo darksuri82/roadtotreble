@@ -945,6 +945,8 @@ export interface SeasonState {
   hijackedOutPlayerIds?: string[];
   /** v12.15.0: Every-6-round Monthly POTM/MOTM award state, interval snapshots, history & 3-match hot streaks */
   monthlyAwards?: MonthlyAwardsState;
+  /** v12.16.0: Clubhouse & Training Campus RPG state (1:1 encouragement cap per round, backward compatible) */
+  clubhouseState?: import('./clubhouse').ClubhouseState;
 }
 
 export type BigMatchSpotlightTag =

@@ -5,6 +5,23 @@
 
 ---
 
+## v12.16.0 — 구단 클럽하우스 & 훈련장 캠퍼스 RPG 시스템 (Phase 1): 심리스 4구역 도트 캠퍼스 · A* 길찾기 · 실제 스쿼드 NPC 루틴 · 라운드당 1회 격려
+
+> 롤백 태그 `stable-before-clubhouse-rpg-p1` 원격 푸시 완료 · 기존 상단 메뉴·즉시 경기 진행 100% 공존 · 5레이어 맵 스키마 & 외부 PNG 타일셋 어댑터 호환 · 구버전 세이브(`clubhouseState` 미보유) 100% 하위 호환 · `rosterIntegrity.ts`/멀티리그(`src/components/multiplayer/**`)/스토리 모드/경기·각성 엔진 무손상 보존.
+
+- **1. 16×16 3톤 명암 픽셀 아틀라스 & 16×24 4방향 레이어드 캐릭터 (`src/types/clubhouse.ts`, `src/engine/clubhousePixelAtlas.ts`, `src/engine/clubhouseCharacterSprites.ts`)**:
+  - `ground / props / overhead / collision / triggers` 5레이어 JSON-친화 맵 구조 + `ClubhouseTilesetAdapter`(`ProceduralClubhouseAtlas` + `createExternalPngTilesetAdapter`) 구현. `imageSmoothingEnabled = false` + 정수 픽셀 스냅 및 Vitest/Node 무의존 가드 적용.
+  - 3톤 명암 오크 바닥·스톤 복도·라커룸 고무 매트·메디컬 타일·2톤 잔디/백선·자갈 산책로·구단 컬러 벽체/사물함·전술 화이트보드(포메이션 자석 점)·유리 트로피 진열장(실제 획득 트로피 수 연동)·미니 골대·코치 콘·스카우트 데스크·오버헤드 아치/나무/조명탑 베이킹.
+  - 유저 실제 `managerAvatar` + 구단 컬러 4방향 4프레임 시트(야외 훈련/유스 구장 진입 시 구단 컬러 트레이닝복 자동 전환) 및 실제 스쿼드 선수·아카데미 유스 NPC 결정적 외형 매핑 + 머리 위 상태 아이콘(`!`/`⚡`/`🏥`/`★`) + 근접 도트 이름표.
+- **2. 심리스 36×24 캠퍼스 맵 · A* 길찾기 · 실제 스쿼드 NPC 루틴 & 라운드당 1회 격려 (`src/engine/clubhouseMapEngine.ts`, `src/store/GameContext.tsx`)**:
+  - 4개 구역(감독 오피스/전술실 · 라커룸/메디컬 룸 · 야외 훈련 잔디 구장 · 유스 아카데미 구장) 심리스 연결 + 상단 4구역 1클릭 워프 숏컷(이동 피로도 0).
+  - 부상 선수 메디컬 베드 아이싱 휴식, 집중 육성/개별 역할 선수 야외 잔디 2인 패스·드리블 루틴, 아카데미 유스 연습 배치(전 캠퍼스 중복 ID 0건).
+  - PC `WASD`/방향키 + `E`/`Space` 상호작용 및 마우스·모바일 탭 `findGridPath` A* 길찾기 자동 상호작용 + Y-Sorting.
+  - 매 라운드 실제 상태(부상 잔여 경기·역할 호흡 %·집중 육성·벤치 대기·POTM·유스 스카우트)를 반영한 2~3명 `!` 대화 및 라운드당 최대 1회 1:1 격려(`CLUBHOUSE_ENCOURAGE_PLAYER`: 사기 `+1`, 최고 사기 시 연전 피로/복귀 컨디션 완화, 다음 라운드 자동 초기화).
+- **3. 분위기 조명·날씨 · Web Audio 도트 SFX · 반응형 360px RPG UI (`src/components/clubhouse/ClubhouseCampusView.tsx`, `src/engine/clubhouseSfx.ts`, `src/components/league/SeasonDashboard.tsx`, `src/components/league/SquadManagerModal.tsx`)**:
+  - 오전 햇살 / 컵·UCL 야간전 딥 네이비 서치라이트 / 야외 전용 우중 파티클 연출 + 무에셋 Web Audio 도트 SFX(실내/잔디/자갈 발소리, 말풍선, 격려 팡파르, 워프) + 음소거 토글 + 모바일 선택형 방향 패드.
+  - 신규 단위 테스트 `src/__tests__/clubhouseCampus.test.ts` 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.14.0 ~ v12.16.0`, `v12131` 정리).
+
 ## v12.15.2 — 성골 유스 초신성 출현율 미세 조정 (각성 한계 돌파 분리에 맞춘 24% / 9% 절제)
 
 - **성골 유스 자연 초신성(88~95) 출현율 미세 조정 (`src/engine/youthAcademyEngine.ts`, `SystemGuideModal.tsx`, `spotlightPotmAndYouthScout.test.ts`, `patchNotes.ts`, `WhatsNewModal.tsx`)**:

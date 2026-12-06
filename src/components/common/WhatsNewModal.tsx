@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.13.1 ~ v12.15.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.14.0 ~ v12.16.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12152' | 'v12151' | 'v12150' | 'v12140' | 'v12131';
+type WhatsNewTabId = 'v12160' | 'v12152' | 'v12151' | 'v12150' | 'v12140';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
   { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
   { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
   { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
   { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
-  { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12152');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12160');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12160' && (
+            <UpdateSheet
+              version="v12.16.0"
+              isLatest
+              headline="구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1) — 심리스 4구역 도트 캠퍼스 · A* 길찾기 · 실제 스쿼드 NPC 생활 루틴"
+              sections={[
+                {
+                  title: '4구역 심리스 도트 캠퍼스 & 1클릭 워프(이동 피로도 0)',
+                  body: (
+                    <>
+                      <p>
+                        • 솔로 커리어·왕조 대시보드에 전용 <strong className="text-emerald-300">[클럽하우스]</strong> 탭을 추가했습니다. <strong className="text-white">감독실 · 라커룸/메디컬 · 야외 훈련장 · 유스 구장</strong> 4구역을 직접 걷거나 상단 1클릭 워프로 즉시 오갈 수 있으며, 기존 상단 메뉴·즉시 경기 진행은 그대로 유지됩니다.
+                      </p>
+                      <p>
+                        • 유저 커스텀 감독 아바타가 야외 구장 진입 시 <strong className="text-sky-300">구단 컬러 트레이닝복</strong>으로 자동 전환되며, 유리 트로피 진열장에 실제 획득한 황금 트로피가 진열됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실제 스쿼드 NPC 루틴 · A* 클릭 이동 · 라운드당 1회 격려',
+                  body: (
+                    <>
+                      <p>
+                        • 부상 선수는 <strong className="text-rose-300">메디컬 베드 아이싱</strong>, 집중 육성·역할 선수는 <strong className="text-emerald-300">야외 잔디 패스·드리블 훈련</strong>, 성골 유스는 유스 구장에 실시간 배치됩니다.
+                      </p>
+                      <p>
+                        • PC <strong className="text-white">WASD/방향키 + E</strong> 및 마우스·모바일 탭 <strong className="text-white">A* 길찾기</strong>와 경량 도트 SFX를 지원하며, 라운드당 최대 1회 <strong className="text-amber-300">1:1 격려(사기 +1 / 최고 사기 시 피로 완화)</strong>로 교감할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12152' && (
             <UpdateSheet
               version="v12.15.2"
-              isLatest
               headline="성골 유스 자연 초신성(88~95) 출현율 미세 조정 — 각성 한계 돌파 분리에 맞춘 희소성 정교화"
               sections={[
                 {
@@ -387,41 +422,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 전술 탭·전술실에서 3중 공명 진단·호흡 %·성장 구간·스타일 해금 현황을 확인하고, 경기 결과 모달에서 <strong className="text-white">전술 역할 &amp; 육성 리포트</strong>를 바로 확인합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12131' && (
-            <UpdateSheet
-              version="v12.13.1"
-              headline="하프타임 · 연장전 라커룸 [선수 전술] 탭 추가: 후반·연장 승부처 개별 역할·중심축·PK 키커 실시간 조정"
-              sections={[
-                {
-                  title: '하프타임 · 연장전(90\'/105\') 라커룸 2탭 전환',
-                  body: (
-                    <>
-                      <p>
-                        • 라커룸 좌측 전술 영역에 <strong className="text-emerald-300">[팀 전술 · 수석코치] ↔ [선수 전술 n/3]</strong> 탭을 추가해 경기 중에도 개별 역할·공격 중심축·세트피스·교체 정책·대면 매치업을 즉시 변경할 수 있습니다.
-                      </p>
-                      <p>
-                        • 연장전(90&apos;/105&apos;) 브레이크에서는 승부차기 대비 <strong className="text-amber-300">[중심축·세트피스]</strong> 섹션을 우선 열어 PK 키커 교체가 빠릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '피치 역할 칩 원클릭 & 벤치 교체 아웃 슬롯 정리',
-                  body: (
-                    <>
-                      <p>
-                        • 하프타임 피치 위 역할 칩(<strong className="text-sky-300">조율 · 오버랩 · 타겟</strong> 등)을 클릭하면 즉시 해당 선수의 역할 피커가 열립니다.
-                      </p>
-                      <p>
-                        • 교체 아웃으로 벤치에 내려간 기존 역할·중심축 보유 선수를 <strong className="text-white">[교체 아웃 · 벤치] + [슬롯 해제]</strong>로 표시해 후반 전술 재편이 매끄럽게 이어집니다.
                       </p>
                     </>
                   ),

@@ -53,6 +53,10 @@ import {
 } from '../engine/chemistryEngine';
 import { generateSoloSeasonTeamStory } from '../engine/teamStoryEngine';
 import {
+  applyClubhouseEncouragement,
+  normalizeClubhouseState,
+} from '../engine/clubhouseMapEngine';
+import {
   applyConditionToPlayers,
   clampMorale,
   commitAiClubPostMatchConditions,
@@ -3038,6 +3042,7 @@ type GameAction =
     }
   | { type: 'SET_SUBSTITUTION_POLICY'; payload: Partial<SubstitutionPolicy> }
   | { type: 'RESET_PLAYER_TACTICS' }
+  | { type: 'CLUBHOUSE_ENCOURAGE_PLAYER'; payload: { playerId: string } }
   | { type: 'RESET_GAME' };
 
 function buildUserExclusionSets(
@@ -11736,6 +11741,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'CLUBHOUSE_ENCOURAGE_PLAYER': {
+      return applyClubhouseEncouragement(state, action.payload.playerId).nextState;
+    }
+
     case 'RESET_GAME': {
       if (state.storyMode) {
         clearActiveStorySave();
@@ -13351,6 +13360,7 @@ function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
       academyGrowthEvents: isolatedSeasonAcademyEvents,
       youthMatchGrowthEvents: normalizedMatchEvents,
       usedYouthNames,
+      clubhouseState: normalizeClubhouseState(parsed.season.clubhouseState),
     },
     ...(nextDynasty !== undefined ? { dynasty: nextDynasty } : {}),
   };
@@ -14285,6 +14295,8 @@ interface GameContextValue {
   ) => void;
   setSubstitutionPolicy: (patch: Partial<SubstitutionPolicy>) => void;
   resetPlayerTactics: () => void;
+  // v12.16.0 Clubhouse & Training Campus RPG Phase 1
+  encourageClubhousePlayer: (playerId: string) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -15472,6 +15484,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setSubstitutionPolicy: (patch) =>
         dispatch({ type: 'SET_SUBSTITUTION_POLICY', payload: patch }),
       resetPlayerTactics: () => dispatch({ type: 'RESET_PLAYER_TACTICS' }),
+      encourageClubhousePlayer: (playerId) =>
+        dispatch({ type: 'CLUBHOUSE_ENCOURAGE_PLAYER', payload: { playerId } }),
     }),
     [
       state,
