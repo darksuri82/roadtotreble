@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.5 ~ v12.12.3';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.0 ~ v12.13.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12123' | 'v12122' | 'v12121' | 'v12120' | 'v12115';
+type WhatsNewTabId = 'v12130' | 'v12123' | 'v12122' | 'v12121' | 'v12120';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
   { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
   { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
   { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
   { id: 'v12120', label: '3대 코어 밸런스: 각성 감속 · 감독 14인 · 경제 개편', badge: '12.12.0' },
-  { id: 'v12115', label: 'TOP 3 도트 수상 배지 · 14종 레전드 헌사', badge: '12.11.5' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12123');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12130');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,65 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12130' && (
+            <UpdateSheet
+              version="v12.13.0"
+              isLatest
+              headline="선수 중심 전술 시스템 완전 개편: 개별 역할 3명 · 공격 중심축 · 세트피스 키커 · 교체 정책 · 대면 매치업"
+              sections={[
+                {
+                  title: '개별 역할 지시 (최대 3명) & 피치 역할 칩',
+                  body: (
+                    <>
+                      <p>
+                        • 스쿼드 전술 탭·전술실에서 12종 개별 역할을 <strong className="text-emerald-300">S~D 적합도 순</strong>으로 배정하고, 핵심 능력치 결함 경고·스타일 친화·IP/OOP 트레이드오프·조합 시너지 진단을 실시간 확인합니다.
+                      </p>
+                      <p>
+                        • 피치 보드 선발 노드 옆에 <strong className="text-sky-300">조율 · 오버랩 · 타겟</strong> 등 컴팩트 역할 칩을 표시합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '공격 중심축 · 세트피스 TOP 3 · 교체 정책',
+                  body: (
+                    <>
+                      <p>
+                        • 선발 1명 <strong className="text-amber-300">공격 중심축</strong>(피니시/플레이메이킹/측면 크랙) 및 <strong className="text-white">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커 1클릭 지정을 지원합니다.
+                      </p>
+                      <p>
+                        • 교체 빈도 3단·우선순위 3단·<strong className="text-emerald-300">교체 보호 잠금(최대 2명 · 42%↓ 해제)</strong>을 설정할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상대 대면 매치업 실시간 브리핑',
+                  body: (
+                    <>
+                      <p>
+                        • 다음 경기 <strong className="text-white">실제 상대 선발 11명·전술</strong>과 내 역할·중심축을 실시간 대조해 우세/호각/경계 판정과 즉각적인 변경·해제 버튼을 제공합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2D 중계 시각화 & 도감 동기화',
+                  body: (
+                    <>
+                      <p>
+                        • 2D 캔버스에서 공격 중심축 발밑 은은한 골드 링과 <strong className="text-amber-200">조율사 반대전환 · 오버래핑 크로스</strong> 등 역할 페이즈 라벨을 자연스럽게 반영했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12123' && (
             <UpdateSheet
               version="v12.12.3"
-              isLatest
               headline="시즌 1 드래프트 출발 전력 1차 미세 조정: 드래프트 예산 소프트 캡 €850M → €800M"
               sections={[
                 {
@@ -352,35 +407,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 성골 유스는 <strong className="text-emerald-300">OVR 84↓ 완전 무료(€0) · OVR 85+ 성골 50% 우대</strong>로 현실화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12115' && (
-            <UpdateSheet
-              version="v12.11.5"
-              headline="왕조 TOP 3 단상 대강화: 도트 개인 수상 트로피 진열대 & 14종 레전드 한 줄 헌사"
-              sections={[
-                {
-                  title: 'TOP 3 도트 개인 수상 트로피 배지 진열',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">발롱도르 · 리그 MVP · 올해의 수비수 · 결승의 사나이</strong> 전용 16×16 도트 아이콘 4종을 신설해 득점왕 연패·도움왕·골든 글러브·왕조 최고 평점과 함께 1·2·3위 단상에 깔끔하게 진열합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '커리어 맞춤형 14종 뽕차는 한 줄 헌사',
-                  body: (
-                    <>
-                      <p>
-                        • 성골 발롱도르 신화, 득점왕 3연패 괴물, UCL 결승 역전 멀티골 해결사, 언더독 폭풍 성장, 천재 플레이메이커 등 <strong className="text-emerald-300">14가지 서사 아키타입</strong>으로 1·2·3위 각각에 중복 없는 헌사를 자동 생성합니다.
                       </p>
                     </>
                   ),

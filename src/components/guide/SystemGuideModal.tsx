@@ -107,6 +107,11 @@ import {
   EXPOSURE_WARNING_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
 import {
+  BOTTLENECK_THRESHOLD,
+  PLAYSTYLE_AFFINITY_BONUS,
+  PLAYSTYLE_CONFLICT_PENALTY,
+} from '../../engine/playerRoleTacticsEngine';
+import {
   ATTEMPTS_PER_WINDOW,
   TRANSFER_ROULETTE_LEGEND_RATE,
 } from '../../engine/transferEngine';
@@ -116,6 +121,12 @@ import {
   useModalEscape,
   useTabSwipeAndKeys,
 } from '../../hooks/useTabSwipeAndKeys';
+import {
+  MAX_INDIVIDUAL_ROLES,
+  MAX_PROTECTED_PLAYERS,
+  PLAYER_ROLE_IDS,
+  PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
+} from '../../types/tactics';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { AttributeRoutesGuideContent } from './AttributeRoutesGuideContent';
 import {
@@ -144,6 +155,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   tactics: [
     { id: 'guide-tactics-5zone', label: '5대 전술·5구역 상성' },
     { id: 'guide-tactics-formations', label: '10종 포메이션' },
+    { id: 'guide-tactics-player-roles', label: '선수 중심 전술' },
     { id: 'guide-tactics-exposure', label: '8경기 노출도·경고' },
     { id: 'guide-tactics-impact', label: '감독 등급별 파훼 타격' },
   ],
@@ -591,6 +603,59 @@ export function SystemGuideContent({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* 2-2B. Player-Centric Tactics (Roles, Focal Point, Matchup, Set-Piece, Subs) */}
+          <div
+            id="guide-tactics-player-roles"
+            className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="hud-title hud-title--sky text-[13px] tabular-nums">
+                선수 중심 전술 ({PLAYER_ROLE_IDS.length}종 개별 역할 · 중심축 · 세트피스 · 교체 정책)
+              </div>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300 whitespace-nowrap">
+                개별 역할 최대 {MAX_INDIVIDUAL_ROLES}명 · 중심축 1명
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  2단계 역할 적합도 (S~D) &amp; 결함 페널티
+                </div>
+                <div className="text-slate-400">
+                  핵심 능력치(65%) + 보조 능력치(35%) + 스타일 친화(
+                  <strong className="text-emerald-300">+{PLAYSTYLE_AFFINITY_BONUS}</strong>)·상충(
+                  <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>)으로 평가합니다. 핵심 스탯이{' '}
+                  <strong className="text-rose-300">{BOTTLENECK_THRESHOLD} 미만</strong>이면 결함 감점이 적용되어 억지 기용 시 역효과가 납니다.
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  IP/OOP 트레이드오프 &amp; 조합 시너지
+                </div>
+                <div className="text-slate-400">
+                  오버래핑 WB(체력 ×1.20)는 측면 화력을 올리지만 뒷공간이 열립니다.{' '}
+                  <strong className="text-emerald-300">홀딩 앵커·커버링 CB</strong>를 함께 두면 뒷공간 노출을 60% 상쇄하며, 커버 없는 양측 오버래핑 시 공백 경고가 발생합니다.
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  상대 대면 매치업 &amp; 공격 중심축 (3모드)
+                </div>
+                <div className="text-slate-400">
+                  경기 전 <strong className="text-slate-200">실제 상대 선발 11명·전술</strong>과 내 개별 역할·공격 중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모 +15% 및 상대 명장 집중 견제 리스크를 동반합니다.
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5 space-y-1">
+                <div className="font-bold text-slate-100">
+                  세트피스 전담 키커 &amp; 교체 운용 정책
+                </div>
+                <div className="text-slate-400">
+                  <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 1클릭 지정합니다. 교체 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스)·보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)으로 경기 후반 운영을 설계합니다.
+                </div>
+              </div>
             </div>
           </div>
 

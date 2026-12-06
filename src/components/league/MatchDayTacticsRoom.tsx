@@ -1,15 +1,20 @@
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Columns2,
   Eye,
+  Swords,
+  UserCog,
   Users,
   Wand2,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATION_LIST } from '../../data/formations';
+import { FORMATIONS, FORMATION_LIST } from '../../data/formations';
 import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
@@ -18,6 +23,10 @@ import {
   applySlotSynergiesToStarters,
   calculateTeamRatings,
 } from '../../engine/chemistryEngine';
+import {
+  evaluatePlayerRoleMatchups,
+  type SetPieceKind,
+} from '../../engine/playerRoleTacticsEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import {
   evaluateTacticalExposure,
@@ -37,6 +46,13 @@ import type {
 } from '../../types/game';
 import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
+import {
+  MAX_INDIVIDUAL_ROLES,
+  type FocalPointMode,
+  type PlayerRoleId,
+  type PlayerTacticsConfig,
+  type SubstitutionPolicy,
+} from '../../types/tactics';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -44,6 +60,11 @@ import type { SlotRef } from '../common/PitchBoard';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
+import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import {
+  buildMatchupFacingDetail,
+  getGradeBadgeClasses,
+} from '../tactics/playerTacticsUiMeta';
 import {
   OpponentPitchView,
   type OpponentPlayerInspectContext,
@@ -100,6 +121,14 @@ interface MatchDayTacticsRoomProps {
   conditionByPlayerId?: import('../../types/condition').PlayerConditionMap;
   /** When true (e.g. multiplayer), isolate inner PitchBoard from single-player GameContext */
   isolateFromGameContext?: boolean;
+  /** Optional v12.13.0 Player-Centric Tactics config & setters (solo league/cup/UCL) */
+  playerTactics?: PlayerTacticsConfig | null;
+  focusedPlayerIds?: readonly string[];
+  onSetPlayerIndividualRole?: (playerId: string, roleId: PlayerRoleId | null) => void;
+  onSetFocalPoint?: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
+  onSetSetPieceTaker?: (kind: SetPieceKind, playerId: string | null) => void;
+  onSetSubstitutionPolicy?: (patch: Partial<SubstitutionPolicy>) => void;
+  onResetPlayerTactics?: () => void;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -172,6 +201,13 @@ export function MatchDayTacticsRoom({
   missionHighlightPlayerIds,
   conditionByPlayerId,
   isolateFromGameContext = false,
+  playerTactics = null,
+  focusedPlayerIds,
+  onSetPlayerIndividualRole,
+  onSetFocalPoint,
+  onSetSetPieceTaker,
+  onSetSubstitutionPolicy,
+  onResetPlayerTactics,
   children,
 }: MatchDayTacticsRoomProps) {
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -181,7 +217,22 @@ export function MatchDayTacticsRoom({
   );
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [playerTacticsOpen, setPlayerTacticsOpen] = useState(false);
+  const [rolePickerPlayerId, setRolePickerPlayerId] = useState<string | null>(
+    null,
+  );
   const pitchSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const hasPlayerTacticsControls = Boolean(
+    !isolateFromGameContext &&
+      playerTactics &&
+      onSetPlayerIndividualRole &&
+      onSetFocalPoint &&
+      onSetSetPieceTaker &&
+      onSetSubstitutionPolicy &&
+      onResetPlayerTactics,
+  );
+  const effectivePlayerTactics = isolateFromGameContext ? null : playerTactics;
 
   const pitchTabOrder = useMemo<readonly PitchTabMode[]>(
     () => ['split', 'opponent', 'our_squad'],
@@ -192,7 +243,7 @@ export function MatchDayTacticsRoom({
     tabs: pitchTabOrder,
     activeTab: pitchTab,
     onChangeTab: setPitchTab,
-    enabled: !guideOpen,
+    enabled: !guideOpen && !rolePickerPlayerId,
     containerRef: pitchSectionRef,
   });
 
@@ -332,6 +383,7 @@ export function MatchDayTacticsRoom({
           tactic: activeTactic,
           managerTraitId,
           managerOvr: 86,
+          playerTactics: effectivePlayerTactics,
         },
         {
           starters: opponentRoster.slice(0, 11),
@@ -346,12 +398,45 @@ export function MatchDayTacticsRoom({
       formation,
       activeTactic,
       managerTraitId,
+      effectivePlayerTactics,
       opponentRoster,
       opponent.formation,
       opponent.defaultTactic,
       oppManager,
     ],
   );
+
+  const directRoleMatchup = useMemo(() => {
+    if (blindOpponentStatus || !effectivePlayerTactics) return null;
+    return evaluatePlayerRoleMatchups(
+      {
+        starters: synergyStarters,
+        formation,
+        tactic: activeTactic,
+        managerTraitId,
+        managerOvr: 86,
+        playerTactics: effectivePlayerTactics,
+      },
+      {
+        starters: opponentRoster.slice(0, 11),
+        formation: opponent.formation,
+        tactic: opponent.defaultTactic,
+        managerTraitId: oppManager.traitId,
+        managerOvr: oppManager.ovr,
+      },
+    );
+  }, [
+    blindOpponentStatus,
+    effectivePlayerTactics,
+    synergyStarters,
+    formation,
+    activeTactic,
+    managerTraitId,
+    opponentRoster,
+    opponent.formation,
+    opponent.defaultTactic,
+    oppManager,
+  ]);
 
   const tacticFits = useMemo(() => {
     const map: Record<TacticId, number> = {
@@ -368,10 +453,11 @@ export function MatchDayTacticsRoom({
         tactic: t.id,
         managerTraitId,
         managerOvr: 86,
+        playerTactics: effectivePlayerTactics,
       }).tacticalFit;
     }
     return map;
-  }, [synergyStarters, formation, managerTraitId]);
+  }, [synergyStarters, formation, managerTraitId, effectivePlayerTactics]);
 
   const tacticCompareRows = useMemo(() => {
     if (blindOpponentStatus) return [];
@@ -384,6 +470,7 @@ export function MatchDayTacticsRoom({
           tactic: t.id,
           managerTraitId,
           managerOvr: 86,
+          playerTactics: effectivePlayerTactics,
         },
         {
           starters: oppStarters,
@@ -408,9 +495,10 @@ export function MatchDayTacticsRoom({
   }, [
     blindOpponentStatus,
     opponentRoster,
-    starters,
+    synergyStarters,
     formation,
     managerTraitId,
+    effectivePlayerTactics,
     opponent.formation,
     opponent.defaultTactic,
     oppManager,
@@ -996,6 +1084,236 @@ export function MatchDayTacticsRoom({
         )}
       </div>
 
+      {/* 3.5) Player-Centric Tactics & Live Direct Opponent Matchup Briefing */}
+      {hasPlayerTacticsControls && effectivePlayerTactics && (
+        <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2.5 break-keep">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <UserCog className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+              <span className="text-xs font-extrabold text-white whitespace-nowrap">
+                선수 전술 · 대면 매치업
+              </span>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200 tabular-nums whitespace-nowrap">
+                역할 {effectivePlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+              </span>
+              {effectivePlayerTactics.focalPoint && (
+                <span className="hud-chip border-amber-400/35 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+                  중심축
+                </span>
+              )}
+              {directRoleMatchup && directRoleMatchup.playerMatchups.length > 0 && (() => {
+                const adv = directRoleMatchup.playerMatchups.filter(
+                  (m) => m.verdict === 'advantage',
+                ).length;
+                const risk = directRoleMatchup.playerMatchups.filter(
+                  (m) => m.verdict === 'risk',
+                ).length;
+                return (
+                  <>
+                    {adv > 0 && (
+                      <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-200 tabular-nums whitespace-nowrap">
+                        우세 {adv}
+                      </span>
+                    )}
+                    {risk > 0 && (
+                      <span className="hud-chip border-rose-500/45 bg-rose-500/15 text-rose-200 tabular-nums whitespace-nowrap">
+                        경계 {risk}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPlayerTacticsOpen((prev) => !prev)}
+              className="btn-ghost min-h-7 gap-1 px-2.5 py-1 text-[10.5px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
+            >
+              <span>{playerTacticsOpen ? '접기' : '역할·키커·교체 설정'}</span>
+              {playerTacticsOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {/* Compact Always-Visible Direct Matchup Cards when collapsed and roles/focal are active */}
+          {!playerTacticsOpen &&
+            !blindOpponentStatus &&
+            directRoleMatchup &&
+            directRoleMatchup.playerMatchups.length > 0 && (() => {
+              const myForm = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
+              const hasCover = effectivePlayerTactics.individualRoles.some(
+                (r) =>
+                  r.roleId === 'ball_winner_anchor' ||
+                  r.roleId === 'covering_stopper',
+              );
+              return (
+                <div className="space-y-1.5">
+                  {directRoleMatchup.playerMatchups.map((item) => {
+                    const slotIdx = starters.findIndex(
+                      (p) => p?.id === item.playerId,
+                    );
+                    const myPlayer = slotIdx >= 0 ? starters[slotIdx] : null;
+                    if (!myPlayer) return null;
+                    const slotCfg = myForm.slots[slotIdx];
+                    const facing = buildMatchupFacingDetail({
+                      item,
+                      myPlayer,
+                      mySlotSub: slotCfg?.subPosition ?? 'CM',
+                      mySlotX: slotCfg?.x ?? 50,
+                      oppStarters: opponentRoster,
+                      oppFormation: opponent.formation,
+                      oppTactic: opponent.defaultTactic,
+                      oppManagerOvr: oppManager.ovr,
+                      hasCoverRole: hasCover,
+                    });
+                    const dotCls =
+                      item.verdict === 'advantage'
+                        ? 'bg-emerald-400'
+                        : item.verdict === 'risk'
+                          ? 'bg-rose-400'
+                          : 'bg-amber-400';
+                    const rowBorder =
+                      item.verdict === 'advantage'
+                        ? 'border-emerald-500/30 bg-emerald-950/15'
+                        : item.verdict === 'risk'
+                          ? 'border-rose-500/35 bg-rose-950/20'
+                          : 'border-line bg-panel';
+
+                    return (
+                      <div
+                        key={`room-mu-${item.kind}-${item.playerId}`}
+                        className={`rounded-md border px-2.5 py-2 text-[10.5px] space-y-1 ${rowBorder}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            <span
+                              className={`inline-block h-2 w-2 rounded-full shrink-0 ${dotCls}`}
+                            />
+                            <span className="font-extrabold text-white">
+                              {item.label} {item.playerName}
+                            </span>
+                            <span className="font-mono text-[9.5px] font-bold text-slate-300 tabular-nums whitespace-nowrap">
+                              ({facing.myStatSummary})
+                            </span>
+                            <span
+                              className={`rounded border px-1 py-px text-[8.5px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.suitability.grade)}`}
+                            >
+                              {item.suitability.grade}
+                            </span>
+                            <span className="text-slate-500 font-bold">vs</span>
+                            <span className="text-slate-300 font-semibold">
+                              {facing.oppFacingSummary}
+                            </span>
+                          </div>
+
+                          {!locked && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPlayerTacticsOpen(true);
+                                  if (item.kind === 'role') {
+                                    setRolePickerPlayerId(item.playerId);
+                                  }
+                                }}
+                                className="rounded border border-sky-400/35 bg-sky-500/10 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
+                              >
+                                변경
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (item.kind === 'role') {
+                                    onSetPlayerIndividualRole?.(item.playerId, null);
+                                  } else {
+                                    onSetFocalPoint?.(null);
+                                  }
+                                }}
+                                className="rounded border border-line bg-canvas px-1.5 py-0.5 text-[9.5px] font-bold text-slate-400 hover:text-rose-200 hover:border-rose-400/45 cursor-pointer whitespace-nowrap"
+                              >
+                                해제
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-slate-300 leading-snug">
+                          → {item.comment}
+                          {facing.actionHint ? (
+                            <span className="ml-1.5 font-bold text-amber-300/95">
+                              ({facing.actionHint})
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {directRoleMatchup.synergyReport.warnings.map((w) => (
+                    <div
+                      key={`room-warn-${w.id}`}
+                      className="flex items-start gap-1.5 rounded-md border border-rose-500/40 bg-rose-950/25 px-2.5 py-1.5 text-[10px] font-semibold text-rose-200"
+                    >
+                      <AlertTriangle className="mt-0.5 w-3 h-3 shrink-0" />
+                      <span>{w.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
+          {!playerTacticsOpen &&
+            (!directRoleMatchup || directRoleMatchup.playerMatchups.length === 0) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Swords className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                  개별 역할(최대 3명)·공격 중심축을 지정하면 {opponent.name} 선발 11명과의 실시간 대면 매치업이 표시됩니다.
+                </span>
+              </div>
+            )}
+
+          {/* Full 4-Section Player Tactics Panel when expanded */}
+          {playerTacticsOpen && (
+            <PlayerTacticsPanel
+              playerTactics={effectivePlayerTactics}
+              starters={starters}
+              formation={formation}
+              activeTactic={activeTactic}
+              managerTraitId={managerTraitId}
+              locked={locked}
+              nextOpponent={
+                blindOpponentStatus
+                  ? null
+                  : {
+                      opponent,
+                      opponentRoster,
+                      opponentManagerOverride: oppManager,
+                      isHome,
+                    }
+              }
+              defaultSection={
+                !blindOpponentStatus &&
+                (effectivePlayerTactics.individualRoles.length > 0 ||
+                  effectivePlayerTactics.focalPoint !== null)
+                  ? 'matchup'
+                  : 'roles'
+              }
+              externalPickerPlayerId={rolePickerPlayerId}
+              onClearExternalPicker={() => setRolePickerPlayerId(null)}
+              focusedPlayerIds={focusedPlayerIds}
+              onSetPlayerIndividualRole={onSetPlayerIndividualRole!}
+              onSetFocalPoint={onSetFocalPoint!}
+              onSetSetPieceTaker={onSetSetPieceTaker!}
+              onSetSubstitutionPolicy={onSetSubstitutionPolicy!}
+              onResetPlayerTactics={onResetPlayerTactics!}
+            />
+          )}
+        </div>
+      )}
+
       {/* 4) Formation Pitch Visualizer (Opponent Pitch vs Our Lineup Editor) */}
       <div
         ref={pitchSectionRef}
@@ -1088,6 +1406,7 @@ export function MatchDayTacticsRoom({
               staffCoachId={staffCoachId}
               showStaffCoachBadge={false}
               tactic={activeTactic}
+              playerTactics={effectivePlayerTactics}
               conditionByPlayerId={conditionByPlayerId}
               isolateFromGameContext={isolateFromGameContext}
               selectedSlot={locked ? null : selectedSlot}
@@ -1099,6 +1418,14 @@ export function MatchDayTacticsRoom({
                   : (from, to) => {
                       onSwapSquad(from, to);
                       setSelectedSlot(null);
+                    }
+              }
+              onStarterRoleChipClick={
+                locked || !hasPlayerTacticsControls
+                  ? undefined
+                  : (player) => {
+                      setPlayerTacticsOpen(true);
+                      setRolePickerPlayerId(player.id);
                     }
               }
               onInspectPlayer={onInspectPlayer}
@@ -1121,6 +1448,7 @@ export function MatchDayTacticsRoom({
                 staffCoachId={staffCoachId}
                 showStaffCoachBadge={false}
                 tactic={activeTactic}
+                playerTactics={effectivePlayerTactics}
                 conditionByPlayerId={conditionByPlayerId}
                 isolateFromGameContext={isolateFromGameContext}
                 selectedSlot={locked ? null : selectedSlot}
@@ -1132,6 +1460,14 @@ export function MatchDayTacticsRoom({
                     : (from, to) => {
                         onSwapSquad(from, to);
                         setSelectedSlot(null);
+                      }
+                }
+                onStarterRoleChipClick={
+                  locked || !hasPlayerTacticsControls
+                    ? undefined
+                    : (player) => {
+                        setPlayerTacticsOpen(true);
+                        setRolePickerPlayerId(player.id);
                       }
                 }
                 onInspectPlayer={onInspectPlayer}

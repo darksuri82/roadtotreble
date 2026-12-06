@@ -5,6 +5,22 @@
 
 ---
 
+## v12.13.0 (2차 UI 완성 · 정식 배포) — 선수 중심 전술 시스템 UI 대확장: 4섹션 스쿼드 전술 탭 · 매치데이 대면 매치업 실시간 브리핑 · 피치 역할 칩 · 2D 중계 시각화 · 도감 동기화
+
+> 롤백 태그 `stable-before-player-tactics-ui` 원격 푸시 완료 · 1차 코어 엔진(`playerRoleTacticsEngine.ts`, `matchEngine.ts`, `pitchSimEngine.ts`, `staminaEngine.ts`) 100% 무손상 바인딩 · 멀티플레이 `isolateFromGameContext` 완전 격리 · 360px 모바일 레이아웃 검증 완료.
+
+- **1. 4섹션 선수 중심 전술 패널 & 적합도 역할 피커 (`src/components/tactics/PlayerTacticsPanel.tsx` · `RolePickerModal.tsx` · `playerTacticsUiMeta.ts` 신설)**:
+  - **섹션 1 · 개별 역할 지시 (최대 3명)**: 피치 위 선발 클릭(`선발 교체` ↔ `역할 지정` 모드 및 피치 역할 칩 클릭) 또는 `[+ 역할 배정 (n/3)]`으로 배치 포지션 권장 역할을 `S~D` 적합도 점수순 정렬 표시. 핵심 능력치 초록/빨강 하이라이트(`74` 미만 결함 경고), 플레이스타일 친화(`+5`)/상충(`-3`), 공격(IP) 이득 & 수비/체력(OOP) 트레이드오프, 실시간 조합 시너지·공간 공백 경고 진단 배너 제공.
+  - **섹션 2 · 공격 중심축 (최대 1명) & 세트피스 전담 키커 3종**: 3모드(`피니시 중심` · `플레이메이킹 중심` · `측면 크랙 중심`) 토글 + 적합도·체력(`+15%`)·명장 집중 견제 안내 + `PK`/`직접 FK`/`코너킥` 선발 적합도 TOP 3 추천 배지(`SHO 91`, `CRO 90` 등) 1클릭 지정·자동 전환.
+  - **섹션 3 · 교체 운용 정책**: 교체 빈도 3단(`보수적 70'~84' 2~3명` / `밸런스 60'~82' 3~4명` / `적극 로테이션 52'~76' 4~5명`), 우선순위 3단(`체력 우선` / `상황별 승부수` / `유스·육성 우선`), 교체 보호 잠금(최대 2명 · `🛡️ 보호 중 · 42%↓ 시 해제`).
+  - **섹션 4 · 상대 대면 매치업 실시간 브리핑**: 다음 경기 실제 상대 선발 11명·전술과 내 개별 역할 3명 + 공격 중심축을 실시간 대조해 `우세/호각/경계` 판정, 내 핵심 스탯 vs 대면 상대 스탯 요약, `[변경]`/`[해제]` 즉각 반응 버튼 제공.
+- **2. 전술 화면 전역 통합 & 피치 역할 칩 (`PitchBoard.tsx`, `SquadManagerModal.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`, `MatchDayTacticsRoom.tsx`, `MarketSquadTacticsTab.tsx`)**:
+  - `PitchBoard` 선발 노드 옆 컴팩트 역할 약어 칩(`조율`/`앵커`/`오버랩`/`타겟` 등) 및 `★축` 공격 중심축 배지 표시(`isolateFromGameContext` 준수).
+  - 리그·UCL 스쿼드 탭에 `[선수 전술]` 1순위 우측 탭 신설, 매치데이 전술실(`MatchDayTacticsRoom.tsx`)에 상시 대면 매치업 프리뷰 카드 + 접이식 4섹션 패널 통합, 이적시장 `[스쿼드 · 전술]` 탭(`MarketSquadTacticsTab.tsx`)에도 접이식 패널 연동.
+- **3. 2D 중계 시각화 · 도감/패치노트 동기화 (`PitchMatch2D.tsx`, `TacticsGuideModal.tsx`, `SystemGuideModal.tsx`, `patchNotes.ts`, `WhatsNewModal.tsx`)**:
+  - `PitchMatch2D` 캔버스에 공격 중심축 발밑 은은한 골드 링 마커와 역할 기반 전술 페이즈 라벨(`조율사 반대전환`, `조율사 리턴 전개`, `오버래핑 크로스`, `타겟맨 연계`, `배후 라인 침투`, `인사이드 컷인`, `메찰라 침투`, `프리롤 포켓 전개`) 반영.
+  - `TacticsGuideModal`·`SystemGuideModal`·`patchNotes.ts`(`v12.13.0`)·`WhatsNewModal`(최신 5개 롤링 `v12.12.0 ~ v12.13.0`) 동기화 완료.
+
 ## v12.13.0 (1차 코어) — 선수 중심 전술 시스템 1차: 세부능력치 2단계 적합도 · 상대 대면 상성 엔진 · 2D 피치 실전 움직임 · 세트피스 전담 키커 · 교체 정책 코어
 
 > 롤백 태그 `stable-before-player-tactics-engine` 원격 푸시 완료 · 기존 세이브(`playerTactics` 미존재) 100% 하위 호환 & 미지정 시 기존 밸런스·테스트 100% 동일 · `rosterIntegrity.ts`/멀티리그/스토리/이적/각성 무변경 보존. (스쿼드 전술 탭 풀 UI 및 유저용 패치노트 통합 노출은 2차 UI 패치에서 연동)

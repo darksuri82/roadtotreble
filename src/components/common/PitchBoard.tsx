@@ -31,7 +31,16 @@ import {
   getClassicEraMeta,
 } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import {
+  PLAYER_ROLE_DEFINITIONS,
+  type PlayerRoleId,
+  type PlayerTacticsConfig,
+} from '../../types/tactics';
 import { formatSignedDelta1 } from '../../utils/numberFormat';
+import {
+  ROLE_CHIP_SHORT_LABELS,
+  ROLE_PITCH_CHIP_CLS,
+} from '../tactics/playerTacticsUiMeta';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
@@ -89,6 +98,14 @@ interface PitchBoardProps {
   focusedPlayerIds?: string[];
   premonitionPlayerIds?: string[];
   adaptationMatches?: Record<string, number>;
+  /** Optional player-centric tactics config override (isolated from GameContext when isolateFromGameContext is true) */
+  playerTactics?: PlayerTacticsConfig | null;
+  /** Optional click handler when a starter's compact role chip on the pitch is clicked */
+  onStarterRoleChipClick?: (
+    player: Player,
+    slotIndex: number,
+    subPosition: SubPosition,
+  ) => void;
   /** When true (e.g. multiplayer / opponent view), never fall back to single-player GameContext season state */
   isolateFromGameContext?: boolean;
   disabledBenchIds?: Set<string>;
@@ -182,6 +199,8 @@ export const PitchBoard = memo(function PitchBoard({
   focusedPlayerIds: focusedProp,
   premonitionPlayerIds: premonitionProp,
   adaptationMatches: adaptationProp,
+  playerTactics: playerTacticsProp,
+  onStarterRoleChipClick,
   isolateFromGameContext = false,
   disabledBenchIds,
   onSlotClick,
@@ -230,6 +249,19 @@ export const PitchBoard = memo(function PitchBoard({
     (isolateFromGameContext
       ? {}
       : (gameState.season?.playerAdaptationMatches ?? {}));
+  const effectivePlayerTactics =
+    playerTacticsProp !== undefined
+      ? playerTacticsProp
+      : isolateFromGameContext
+        ? null
+        : (gameState.playerTactics ?? null);
+  const roleByPlayerId = new Map<string, PlayerRoleId>(
+    (effectivePlayerTactics?.individualRoles ?? []).map((r) => [
+      r.playerId,
+      r.roleId,
+    ]),
+  );
+  const focalPlayerId = effectivePlayerTactics?.focalPoint?.playerId ?? null;
   const config = FORMATIONS[formation];
   const [draggingFrom, setDraggingFrom] = useState<SlotRef | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotRef | null>(null);
@@ -1422,13 +1454,61 @@ export const PitchBoard = memo(function PitchBoard({
                   </>
                 )}
               </div>
-              <span
-                className={`rounded bg-canvas/80 px-1 font-medium text-slate-400 leading-tight ${
-                  fitToView ? 'mt-px text-[7.5px]' : 'mt-0.5 text-[8px]'
-                }`}
-              >
-                {slot.label}
-              </span>
+              {(() => {
+                const assignedRoleId =
+                  !fitToView && player ? (roleByPlayerId.get(player.id) ?? null) : null;
+                const roleDef = assignedRoleId
+                  ? PLAYER_ROLE_DEFINITIONS[assignedRoleId]
+                  : null;
+                const isFocal =
+                  !fitToView && Boolean(player && focalPlayerId === player.id);
+
+                return (
+                  <div
+                    className={`flex items-center justify-center gap-0.5 leading-tight ${
+                      fitToView ? 'mt-px' : 'mt-0.5'
+                    }`}
+                  >
+                    <span
+                      className={`rounded bg-canvas/80 px-1 font-medium text-slate-400 whitespace-nowrap ${
+                        fitToView ? 'text-[7.5px]' : 'text-[8px]'
+                      }`}
+                    >
+                      {slot.label}
+                    </span>
+                    {roleDef && player && (
+                      <span
+                        title={`개별 역할: ${roleDef.name}${onStarterRoleChipClick ? ' (클릭하여 변경)' : ''}`}
+                        onClick={
+                          onStarterRoleChipClick
+                            ? (e) => {
+                                e.stopPropagation();
+                                onStarterRoleChipClick(
+                                  player,
+                                  slot.index,
+                                  slot.subPosition,
+                                );
+                              }
+                            : undefined
+                        }
+                        className={`rounded border px-1 py-px text-[7px] sm:text-[7.5px] font-extrabold whitespace-nowrap shadow-sm ${
+                          ROLE_PITCH_CHIP_CLS[roleDef.lineGroup]
+                        } ${onStarterRoleChipClick ? 'cursor-pointer hover:brightness-110' : ''}`}
+                      >
+                        {ROLE_CHIP_SHORT_LABELS[roleDef.id]}
+                      </span>
+                    )}
+                    {isFocal && (
+                      <span
+                        title="공격 중심축 지정 선수"
+                        className="rounded border border-amber-400/65 bg-amber-950/95 px-1 py-px text-[7px] sm:text-[7.5px] font-black text-amber-200 whitespace-nowrap shadow-sm"
+                      >
+                        ★축
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

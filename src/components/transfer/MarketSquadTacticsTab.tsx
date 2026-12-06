@@ -1,13 +1,23 @@
-import { ArrowLeftRight, Check, SlidersHorizontal, Wand2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  UserCog,
+  Wand2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type { Player, SubPosition } from '../../types/player';
+import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { ManagerTraitBadgeCard } from '../common/ManagerTraitBadgeCard';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
+import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 
 interface MarketSquadTacticsTabProps {
   embedded?: boolean;
@@ -32,9 +42,18 @@ export function MarketSquadTacticsTab({
     autoOptimizeLineup,
     setDefaultTactic,
     swapSquadPositions,
+    setPlayerIndividualRole,
+    setFocalPoint,
+    setSetPieceTaker,
+    setSubstitutionPolicy,
+    resetPlayerTactics,
   } = useGame();
 
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
+  const [playerTacticsOpen, setPlayerTacticsOpen] = useState(false);
+  const [rolePickerPlayerId, setRolePickerPlayerId] = useState<string | null>(
+    null,
+  );
 
   const activeTactic = state.season?.defaultTactic ?? state.defaultTactic;
   const staffCoachId =
@@ -117,6 +136,7 @@ export function MarketSquadTacticsTab({
           chemistry={chemistry}
           managerTraitId={state.manager.traitId}
           tactic={activeTactic}
+          playerTactics={state.playerTactics}
           staffCoachId={staffCoachId}
           adaptationMatches={adaptationMatches}
           selectedSlot={selectedSlot}
@@ -124,6 +144,10 @@ export function MarketSquadTacticsTab({
           onSlotSwap={(from, to) => {
             swapSquadPositions(from, to);
             setSelectedSlot(null);
+          }}
+          onStarterRoleChipClick={(player) => {
+            setPlayerTacticsOpen(true);
+            setRolePickerPlayerId(player.id);
           }}
           onInspectPlayer={onInspectPlayer}
           compact={false}
@@ -269,6 +293,50 @@ export function MarketSquadTacticsTab({
               );
             })}
           </div>
+        </div>
+
+        {/* Collapsible Player-Centric Tactics (Roles · Focal Point · Set-Piece · Subs) */}
+        <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <UserCog className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              <span className="text-[11.5px] font-extrabold text-slate-200 whitespace-nowrap">
+                선수 중심 전술
+              </span>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200 tabular-nums whitespace-nowrap">
+                역할 {state.playerTactics?.individualRoles.length ?? 0}/{MAX_INDIVIDUAL_ROLES}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPlayerTacticsOpen((prev) => !prev)}
+              className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
+            >
+              <span>{playerTacticsOpen ? '접기' : '역할·키커·교체 설정'}</span>
+              {playerTacticsOpen ? (
+                <ChevronUp className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
+              )}
+            </button>
+          </div>
+          {playerTacticsOpen && (
+            <PlayerTacticsPanel
+              playerTactics={state.playerTactics}
+              starters={state.starters}
+              formation={state.formation}
+              activeTactic={activeTactic}
+              managerTraitId={state.manager.traitId}
+              externalPickerPlayerId={rolePickerPlayerId}
+              onClearExternalPicker={() => setRolePickerPlayerId(null)}
+              focusedPlayerIds={state.season?.focusedDevelopmentPlayerIds}
+              onSetPlayerIndividualRole={setPlayerIndividualRole}
+              onSetFocalPoint={setFocalPoint}
+              onSetSetPieceTaker={setSetPieceTaker}
+              onSetSubstitutionPolicy={setSubstitutionPolicy}
+              onResetPlayerTactics={resetPlayerTactics}
+            />
+          )}
         </div>
 
         {/* Manager Trait Card */}

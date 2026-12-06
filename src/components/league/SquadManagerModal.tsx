@@ -9,6 +9,7 @@ import {
   ListOrdered,
   SlidersHorizontal,
   UserCheck,
+  UserCog,
   Wand2,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
+import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { buildPlayerCompetitionBreakdown } from '../../utils/playerLookup';
 import { AcademyPanel } from '../common/AcademyPanel';
@@ -51,6 +53,10 @@ import type { SlotRef } from '../common/PitchBoard';
 import { PixelStatusIcon } from '../common/PixelStatusIcon';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { PlayerNameButton } from '../common/PlayerNameButton';
+import {
+  PlayerTacticsPanel,
+  type NextOpponentMatchupContext,
+} from '../tactics/PlayerTacticsPanel';
 import { TrainingGroundTab } from './TrainingGroundTab';
 
 export interface SquadLiveAutoEditProps {
@@ -65,18 +71,22 @@ interface SquadManagerModalProps {
   embedded?: boolean;
   /** Provided while solo live auto-advance is active: [전술 수정] pauses and [수정 확정] resumes */
   liveAutoEdit?: SquadLiveAutoEditProps;
+  /** Optional upcoming match opponent for Section 4 real-time direct matchup briefing */
+  nextOpponent?: NextOpponentMatchupContext | null;
 }
 
 type SortKey = 'ovr' | 'apps' | 'goals' | 'assists' | 'xg' | 'cs' | 'mom' | 'rating';
-type RightPanelTab = 'stats' | 'training' | 'academy';
+type RightPanelTab = 'tactics' | 'training' | 'academy' | 'stats';
 
 export function SquadManagerModal({
   onClose,
   embedded = false,
   liveAutoEdit,
+  nextOpponent = null,
 }: SquadManagerModalProps) {
   const {
     state,
+    activeTactic,
     chemistry,
     ratings,
     changeFormation,
@@ -85,12 +95,17 @@ export function SquadManagerModal({
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
     callUpAcademyYouth,
+    setPlayerIndividualRole,
+    setFocalPoint,
+    setSetPieceTaker,
+    setSubstitutionPolicy,
+    resetPlayerTactics,
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
+  const [pitchClickMode, setPitchClickMode] = useState<'swap' | 'role'>('swap');
+  const [externalPickerPlayerId, setExternalPickerPlayerId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
-  const [rightTab, setRightTab] = useState<RightPanelTab>(() =>
-    state.season ? 'training' : 'stats',
-  );
+  const [rightTab, setRightTab] = useState<RightPanelTab>('tactics');
   const [faModalOpen, setFaModalOpen] = useState(false);
   const [inspected, setInspected] = useState<{
     player: Player;
@@ -109,15 +124,15 @@ export function SquadManagerModal({
   );
   const squadRightTabs: readonly RightPanelTab[] = state.season
     ? showAcademyAndFa
-      ? ['training', 'academy', 'stats']
-      : ['training', 'stats']
-    : ['stats'];
+      ? ['tactics', 'training', 'academy', 'stats']
+      : ['tactics', 'training', 'stats']
+    : ['tactics', 'stats'];
 
   const rightSwipeHandlers = useTabSwipeAndKeys({
     tabs: squadRightTabs,
     activeTab: rightTab,
     onChangeTab: setRightTab,
-    enabled: Boolean(state.season) && !inspected && !faModalOpen,
+    enabled: !inspected && !faModalOpen && !externalPickerPlayerId,
     isModal: !embedded,
     containerRef: rightPanelRef,
     onEscape: !embedded ? onClose : undefined,
@@ -130,12 +145,20 @@ export function SquadManagerModal({
   const premonitionCount = Object.keys(premonitions).length;
   const adaptationMatches = state.season?.playerAdaptationMatches ?? {};
   const formationSlots = FORMATIONS[state.formation].slots;
+  const activeRoleCount = state.playerTactics?.individualRoles.length ?? 0;
 
   const handleSlotClick = (area: 'starter' | 'bench', index: number) => {
     if (editLocked) return;
     const clicked =
       area === 'starter' ? state.starters[index] : state.bench[index];
     if (!clicked) return;
+
+    if (pitchClickMode === 'role' && area === 'starter' && clicked.position !== 'GK') {
+      setSelectedSlot(null);
+      setRightTab('tactics');
+      setExternalPickerPlayerId(clicked.id);
+      return;
+    }
 
     if (!selectedSlot) {
       setSelectedSlot({ area, index });
@@ -359,19 +382,64 @@ export function SquadManagerModal({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-          <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-slate-300 break-keep">
-            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-            {editLocked
-              ? '[전술 수정]을 눌러 선수를 교체하세요'
-              : selectedSlot
-                ? '교체할 선수를 클릭하세요'
-                : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
-          </span>
-          <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums whitespace-nowrap">
-            A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
-            {formatDecimal1(ratings.effectiveDef)}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 text-[10.5px]">
+            <button
+              type="button"
+              disabled={editLocked}
+              onClick={() => setPitchClickMode('swap')}
+              className={`inline-flex min-h-7 items-center gap-1 rounded px-2 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                pitchClickMode === 'swap'
+                  ? 'bg-hover text-emerald-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ArrowLeftRight className="w-3 h-3 shrink-0" />
+              선발 교체
+            </button>
+            <button
+              type="button"
+              disabled={editLocked}
+              onClick={() => {
+                setSelectedSlot(null);
+                setPitchClickMode('role');
+              }}
+              className={`inline-flex min-h-7 items-center gap-1 rounded px-2 py-0.5 font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                pitchClickMode === 'role'
+                  ? 'bg-hover text-sky-200'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <UserCog className="w-3 h-3 shrink-0" />
+              역할 지정
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {selectedSlot?.area === 'starter' &&
+              state.starters[selectedSlot.index] &&
+              state.starters[selectedSlot.index]?.position !== 'GK' &&
+              !editLocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = state.starters[selectedSlot.index];
+                    if (!p) return;
+                    setSelectedSlot(null);
+                    setRightTab('tactics');
+                    setExternalPickerPlayerId(p.id);
+                  }}
+                  className="btn-ghost min-h-7 gap-1 border-sky-400/45 px-2 py-0.5 text-[10.5px] text-sky-200 hover:bg-sky-500/12 whitespace-nowrap"
+                >
+                  <UserCog className="w-3 h-3" />
+                  역할 배정
+                </button>
+              )}
+            <span className="inline-flex items-center gap-1 text-slate-400 tabular-nums whitespace-nowrap">
+              A {formatDecimal1(ratings.effectiveAtt)} / M {formatDecimal1(ratings.effectiveMid)} / D{' '}
+              {formatDecimal1(ratings.effectiveDef)}
+            </span>
+          </div>
         </div>
 
         <PitchBoard
@@ -381,6 +449,7 @@ export function SquadManagerModal({
           chemistry={chemistry}
           managerTraitId={state.manager.traitId}
           tactic={state.defaultTactic}
+          playerTactics={state.playerTactics}
           selectedSlot={editLocked ? null : selectedSlot}
           missionHighlightPlayerIds={
             state.storyMode?.missionKeyPlayerIds?.length
@@ -396,6 +465,15 @@ export function SquadManagerModal({
                   setSelectedSlot(null);
                 }
           }
+          onStarterRoleChipClick={
+            editLocked
+              ? undefined
+              : (player) => {
+                  setSelectedSlot(null);
+                  setRightTab('tactics');
+                  setExternalPickerPlayerId(player.id);
+                }
+          }
           onInspectPlayer={(player, slotSubPosition) =>
             setInspected({ player, slotSubPosition })
           }
@@ -405,28 +483,43 @@ export function SquadManagerModal({
         />
       </div>
 
-      {/* Right: Switchable Squad Stats Table & Training Ground beside Live Formation */}
+      {/* Right: Switchable Player Tactics, Training Ground, Academy & Squad Stats beside Live Formation */}
       <div
         ref={rightPanelRef}
         {...rightSwipeHandlers}
         className="lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5">
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setRightTab('tactics')}
+              className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                rightTab === 'tactics'
+                  ? 'border-sky-400/40 bg-hover text-sky-100'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <UserCog className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+              선수 전술
+              <span className="rounded bg-sky-500/20 px-1.5 py-px text-[9.5px] font-black text-sky-200 tabular-nums">
+                {activeRoleCount}/{MAX_INDIVIDUAL_ROLES}
+              </span>
+            </button>
             {state.season && (
               <button
                 type="button"
                 onClick={() => setRightTab('training')}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   rightTab === 'training'
                     ? premonitionCount > 0
-                      ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100 shadow-[0_0_12px_-3px_rgba(139,92,246,0.65)]'
+                      ? 'border-violet-400/60 bg-violet-950/70 text-cyan-100'
                       : 'border-transparent bg-hover text-teal-200'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Dumbbell
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-3.5 h-3.5 shrink-0 ${
                     premonitionCount > 0 ? 'text-cyan-300' : 'text-teal-300'
                   }`}
                 />
@@ -448,7 +541,7 @@ export function SquadManagerModal({
               <button
                 type="button"
                 onClick={() => setRightTab('academy')}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   rightTab === 'academy'
                     ? hasAcademyBreakthrough
                       ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
@@ -457,7 +550,7 @@ export function SquadManagerModal({
                 }`}
               >
                 <GraduationCap
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-3.5 h-3.5 shrink-0 ${
                     hasAcademyBreakthrough ? 'text-amber-300' : 'text-emerald-300'
                   }`}
                 />
@@ -478,13 +571,13 @@ export function SquadManagerModal({
             <button
               type="button"
               onClick={() => setRightTab('stats')}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+              className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                 rightTab === 'stats'
                   ? 'border-transparent bg-hover text-white'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ListOrdered className="w-3.5 h-3.5 text-emerald-400" />
+              <ListOrdered className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
               목록 / 기록
               <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
                 ({rows.length})
@@ -517,7 +610,25 @@ export function SquadManagerModal({
           </div>
         </div>
 
-        {rightTab === 'academy' && showAcademyAndFa ? (
+        {rightTab === 'tactics' ? (
+          <PlayerTacticsPanel
+            playerTactics={state.playerTactics}
+            starters={state.starters}
+            formation={state.formation}
+            activeTactic={activeTactic}
+            managerTraitId={state.manager.traitId}
+            locked={editLocked}
+            nextOpponent={nextOpponent}
+            externalPickerPlayerId={externalPickerPlayerId}
+            onClearExternalPicker={() => setExternalPickerPlayerId(null)}
+            focusedPlayerIds={focusedIds}
+            onSetPlayerIndividualRole={setPlayerIndividualRole}
+            onSetFocalPoint={setFocalPoint}
+            onSetSetPieceTaker={setSetPieceTaker}
+            onSetSubstitutionPolicy={setSubstitutionPolicy}
+            onResetPlayerTactics={resetPlayerTactics}
+          />
+        ) : rightTab === 'academy' && showAcademyAndFa ? (
           <AcademyPanel
             clubName={state.userClub.name}
             academyYouth={academyYouth}

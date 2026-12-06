@@ -8,9 +8,20 @@ import {
   ELITE_PAIR_MIN_OVR,
 } from '../../engine/chemistryEngine';
 import { ALL_CLUBS_WITH_LEAGUE } from '../../engine/dataLoader';
+import {
+  BOTTLENECK_THRESHOLD,
+  PLAYSTYLE_AFFINITY_BONUS,
+  PLAYSTYLE_CONFLICT_PENALTY,
+} from '../../engine/playerRoleTacticsEngine';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
+import {
+  MAX_INDIVIDUAL_ROLES,
+  MAX_PROTECTED_PLAYERS,
+  PLAYER_ROLE_IDS,
+  PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
+} from '../../types/tactics';
 import { AttributeRoutesGuideContent } from '../guide/AttributeRoutesGuideContent';
 import { InjuryMoraleGuideContent } from '../guide/InjuryMoraleGuideContent';
 
@@ -324,6 +335,52 @@ function TacticsGuideModalInner({
                     이며, 상대 감독이 후반에 역으로 전술을 비틀 수 있으므로 100%
                     확정 정답이 아닙니다.
                   </p>
+                </div>
+              </section>
+
+              {/* Section 5: Player-Centric Tactics */}
+              <section className="space-y-2.5">
+                <div className="hud-title hud-title--sky text-[13px] tabular-nums">
+                  5. 선수 중심 전술 ({PLAYER_ROLE_IDS.length}종 개별 역할 · 중심축 · 세트피스 · 교체 정책)
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      개별 역할 (최대 {MAX_INDIVIDUAL_ROLES}명) &amp; 2단계 적합도
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      핵심 능력치(65%) + 보조 능력치(35%)로 <strong className="text-slate-200">S~D 등급</strong>을 산출하며, 핵심 스탯이{' '}
+                      <strong className="text-rose-300">{BOTTLENECK_THRESHOLD} 미만</strong>이면 결함 페널티가 적용됩니다. 플레이스타일 친화(
+                      <strong className="text-emerald-300">+{PLAYSTYLE_AFFINITY_BONUS}</strong>)·상충(
+                      <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>)과 포지션 적합도가 함께 반영됩니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      IP/OOP 트레이드오프 &amp; 조합 시너지
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      모든 역할은 공격(IP) 이득과 수비·체력(OOP) 부담이 공존합니다.{' '}
+                      <strong className="text-emerald-300">오버래핑 WB + 홀딩 앵커/커버링 CB</strong>는 뒷공간 노출을 60% 상쇄하지만, 커버 없이 양쪽 오버래핑을 동시에 쓰면 역습 경고가 발동합니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      상대 대면 매치업 &amp; 공격 중심축 (최대 1명)
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      경기 전 <strong className="text-slate-200">실제 상대 선발 11명</strong>과 내 역할·중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모가 +15% 늘어나며 상대 명장(OVR 85+)의 집중 마크 대상이 될 수 있습니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      세트피스 전담 키커 &amp; 교체 운용 정책
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 1클릭 지정할 수 있습니다. 교체 정책은 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스) 및{' '}
+                      <strong className="text-emerald-300">보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)</strong>을 지원합니다.
+                    </p>
+                  </div>
                 </div>
               </section>
             </>

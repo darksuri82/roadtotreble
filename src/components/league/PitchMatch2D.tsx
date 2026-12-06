@@ -13,7 +13,6 @@ import type {
   PitchSimState,
   PitchSimTeamInput,
   SimVec2,
-  TacticalPhaseLabel,
 } from '../../engine/pitchSimTypes';
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../../types/game';
 import type {
@@ -145,6 +144,73 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+function resolveDisplayPhaseLabel(sim: PitchSimState): {
+  label: string;
+  isRoleHighlight: boolean;
+} {
+  const isHome = sim.tacticalLabelTeamIsHome;
+  const teamAgents = isHome ? sim.homeAgents : sim.awayAgents;
+  const activeAgent =
+    sim.ball.ownerTeamIsHome === isHome && sim.ball.ownerIdx !== null
+      ? teamAgents[sim.ball.ownerIdx]
+      : sim.lastPasserIsHome === isHome && sim.lastPasserIdx !== null
+        ? teamAgents[sim.lastPasserIdx]
+        : sim.ball.lastTouchTeamIsHome === isHome && sim.ball.lastTouchIdx !== null
+          ? teamAgents[sim.ball.lastTouchIdx]
+          : null;
+
+  const dir = sim.director;
+  if (dir && dir.isHomeAttack === isHome) {
+    const hasRole = (role: string) =>
+      teamAgents.some((a) => a.profile.assignedRole === role);
+    if (
+      (dir.pattern === 'wing_cross_header' || dir.pattern === 'cutback_finish') &&
+      hasRole('overlapping_wb')
+    ) {
+      return { label: '오버래핑 크로스', isRoleHighlight: true };
+    }
+    if (dir.pattern === 'u_buildup_switch' && hasRole('regista')) {
+      return { label: '조율사 반대전환', isRoleHighlight: true };
+    }
+    if (dir.pattern === 'cut_inside_curler' && hasRole('inside_forward')) {
+      return { label: '인사이드 컷인', isRoleHighlight: true };
+    }
+    if (dir.pattern === 'through_ball_1v1' && hasRole('line_breaker_st')) {
+      return { label: '배후 라인 침투', isRoleHighlight: true };
+    }
+  }
+
+  const role = activeAgent?.profile.assignedRole ?? null;
+  if (role === 'regista') {
+    if (sim.ball.flightType === 'long_switch' || sim.tacticalLabel === '측면 전환') {
+      return { label: '조율사 반대전환', isRoleHighlight: true };
+    }
+    if (sim.tacticalLabel === '삼자 연계' || sim.tacticalLabel === '후방 빌드업') {
+      return { label: '조율사 리턴 전개', isRoleHighlight: true };
+    }
+  } else if (role === 'overlapping_wb') {
+    if (sim.ball.flightType === 'cross' || sim.tacticalLabel === '측면 전환') {
+      return { label: '오버래핑 크로스', isRoleHighlight: true };
+    }
+  } else if (role === 'target_man') {
+    if (sim.tacticalLabel === '삼자 연계' || sim.tacticalLabel === '문전 혼전') {
+      return { label: '타겟맨 연계', isRoleHighlight: true };
+    }
+  } else if (role === 'line_breaker_st') {
+    if (sim.ball.flightType === 'through_ball' || sim.tacticalLabel === '역습 전환') {
+      return { label: '배후 라인 침투', isRoleHighlight: true };
+    }
+  } else if (role === 'inside_forward' && sim.tacticalLabel === '하프스페이스 침투') {
+    return { label: '인사이드 컷인', isRoleHighlight: true };
+  } else if (role === 'mezzala' && sim.tacticalLabel === '하프스페이스 침투') {
+    return { label: '메찰라 침투', isRoleHighlight: true };
+  } else if (role === 'free_roam_10' && sim.tacticalLabel === '삼자 연계') {
+    return { label: '프리롤 포켓 전개', isRoleHighlight: true };
+  }
+
+  return { label: sim.tacticalLabel, isRoleHighlight: false };
+}
+
 export const PitchMatch2D = memo(function PitchMatch2D({
   simSessionKey,
   simSeed,
@@ -209,9 +275,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const accumulatorRef = useRef<number>(0);
 
   const [phaseBadge, setPhaseBadge] = useState<{
-    label: TacticalPhaseLabel;
+    label: string;
     isHome: boolean;
-  }>({ label: '후방 빌드업', isHome: true });
+    isRoleHighlight: boolean;
+  }>({ label: '후방 빌드업', isHome: true, isRoleHighlight: false });
 
   const callbacksRef = useRef({
     onMinuteChange,
@@ -494,7 +561,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let lastNotifiedHighlight = false;
     let lastNotifiedHighlightMin: number | null = null;
     let lastCompletedSession: string | null = null;
-    let lastBadgeLabel: TacticalPhaseLabel = '후방 빌드업';
+    let lastBadgeLabel = '후방 빌드업';
     let lastBadgeHome = true;
     let lastMetricsSig = '';
     let lastMetricsEmitMs = 0;
@@ -849,13 +916,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         callbacksRef.current.onLiveMetricsChange?.({ ...lm });
       }
 
+      const resolvedPhase = resolveDisplayPhaseLabel(sim);
       if (
-        sim.tacticalLabel !== lastBadgeLabel ||
+        resolvedPhase.label !== lastBadgeLabel ||
         sim.tacticalLabelTeamIsHome !== lastBadgeHome
       ) {
-        lastBadgeLabel = sim.tacticalLabel;
+        lastBadgeLabel = resolvedPhase.label;
         lastBadgeHome = sim.tacticalLabelTeamIsHome;
-        setPhaseBadge({ label: sim.tacticalLabel, isHome: sim.tacticalLabelTeamIsHome });
+        setPhaseBadge({
+          label: resolvedPhase.label,
+          isHome: sim.tacticalLabelTeamIsHome,
+          isRoleHighlight: resolvedPhase.isRoleHighlight,
+        });
       }
 
       if (sim.completed && lastCompletedSession !== sessionKeyRef.current) {
@@ -1066,6 +1138,27 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           Math.PI * 2,
         );
         ctx.fill();
+
+        // Subtle gold ground ring under the offensive focal point's feet
+        if (!isGk && agent.profile.isFocalPoint) {
+          ctx.save();
+          ctx.strokeStyle = isCarrier
+            ? 'rgba(251, 191, 36, 0.88)'
+            : 'rgba(251, 191, 36, 0.54)';
+          ctx.lineWidth = isCarrier ? 1.8 : 1.3;
+          ctx.beginPath();
+          ctx.ellipse(
+            px.x,
+            px.y + markerR * 0.72,
+            markerR * 1.18,
+            markerR * 0.56,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Subtle carrier highlight ring
         if (isCarrier) {
@@ -1437,7 +1530,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         </div>
 
         {/* Restrained Live Tactical Phase Pill */}
-        <div className="flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
+        <div
+          className={`flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
+            phaseBadge.isRoleHighlight
+              ? 'border-amber-400/45 bg-amber-950/35 text-amber-100'
+              : 'border-line-strong bg-panel text-slate-200'
+          }`}
+        >
           <span
             className="inline-block h-1.5 w-1.5 rounded-full"
             style={{

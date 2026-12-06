@@ -151,6 +151,11 @@ export function SeasonDashboard() {
     simulateSingleMatchInstant,
     markCupCelebrated,
     markNewsRead,
+    setPlayerIndividualRole,
+    setFocalPoint,
+    setSetPieceTaker,
+    setSubstitutionPolicy,
+    resetPlayerTactics,
   } = useGame();
 
   const [activeTab, setActiveTabRaw] = useState<SeasonTab>('match');
@@ -1322,6 +1327,28 @@ export function SeasonDashboard() {
                     ? new Set(state.storyMode.missionKeyPlayerIds)
                     : undefined
                 }
+                playerTactics={state.playerTactics}
+                focusedPlayerIds={season.focusedDevelopmentPlayerIds}
+                onSetPlayerIndividualRole={(playerId, roleId) => {
+                  setPlayerIndividualRole(playerId, roleId);
+                  handleIntermissionTacticTouch();
+                }}
+                onSetFocalPoint={(fp) => {
+                  setFocalPoint(fp);
+                  handleIntermissionTacticTouch();
+                }}
+                onSetSetPieceTaker={(kind, playerId) => {
+                  setSetPieceTaker(kind, playerId);
+                  handleIntermissionTacticTouch();
+                }}
+                onSetSubstitutionPolicy={(patch) => {
+                  setSubstitutionPolicy(patch);
+                  handleIntermissionTacticTouch();
+                }}
+                onResetPlayerTactics={() => {
+                  resetPlayerTactics();
+                  handleIntermissionTacticTouch();
+                }}
                 onSelectTactic={(tId) => {
                   setNextMatchTactic(tId === season.defaultTactic ? null : tId);
                   handleIntermissionTacticTouch();
@@ -1535,10 +1562,19 @@ export function SeasonDashboard() {
         </div>
       )}
 
-      {/* TAB 2: 스쿼드/전술 (좌측 포메이션 · 우측 목록/기록 & 훈련장 전환) */}
+      {/* TAB 2: 스쿼드/전술 (좌측 포메이션 · 우측 선수 전술/훈련장/아카데미/기록 전환) */}
       {activeTab === 'squad' && (
         <SquadManagerModal
           embedded
+          nextOpponent={
+            nextOpponent
+              ? {
+                  opponent: nextOpponent,
+                  opponentRoster: nextOpponentRoster,
+                  isHome: isNextHome,
+                }
+              : null
+          }
           liveAutoEdit={
             liveAutoActive
               ? {

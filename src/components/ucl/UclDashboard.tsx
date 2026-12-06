@@ -11,6 +11,7 @@ import {
   Trophy,
   Tv,
   UserCheck,
+  UserCog,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -56,6 +57,7 @@ import type {
 } from '../../types/league';
 import type { MpCastLive, MpCastMatch } from '../../types/mpLeague';
 import type { Player, SubPosition } from '../../types/player';
+import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import type {
   UclKnockoutStage,
   UclKnockoutTie,
@@ -104,6 +106,7 @@ import {
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
+import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
 import { UclLeaguePhaseFastSimModal } from './UclLeaguePhaseFastSimModal';
 import { UclLeaguePhaseStandingsModal } from './UclLeaguePhaseStandingsModal';
@@ -205,6 +208,11 @@ export function UclDashboard() {
     simulateUclToEnd,
     finishUclToSummary,
     markNewsRead,
+    setPlayerIndividualRole,
+    setFocalPoint,
+    setSetPieceTaker,
+    setSubstitutionPolicy,
+    resetPlayerTactics,
   } = useGame();
 
   const [tab, setTab] = useState<UclTab>('match');
@@ -224,8 +232,11 @@ export function UclDashboard() {
     setTrophyCabinetOpen(true);
   };
   const [squadRightTab, setSquadRightTab] = useState<
-    'training' | 'academy' | 'stats'
-  >('training');
+    'tactics' | 'training' | 'academy' | 'stats'
+  >('tactics');
+  const [uclRolePickerPlayerId, setUclRolePickerPlayerId] = useState<string | null>(
+    null,
+  );
   const squadRightRef = useRef<HTMLDivElement | null>(null);
   const [lpSummaryDismissed, setLpSummaryDismissed] = useState(false);
   const lpFastSimOpen = Boolean(blockingModalFlags.uclLpFastSimOpen);
@@ -263,10 +274,9 @@ export function UclDashboard() {
   const [inspectedTie, setInspectedTie] = useState<UclKnockoutTie | null>(null);
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
-  const squadRightTabs = useMemo<readonly ('training' | 'academy' | 'stats')[]>(
-    () => ['training', 'academy', 'stats'],
-    [],
-  );
+  const squadRightTabs = useMemo<
+    readonly ('tactics' | 'training' | 'academy' | 'stats')[]
+  >(() => ['tactics', 'training', 'academy', 'stats'], []);
   const squadRightSwipeHandlers = useTabSwipeAndKeys({
     tabs: squadRightTabs,
     activeTab: squadRightTab,
@@ -281,7 +291,8 @@ export function UclDashboard() {
       !inspected &&
       !inspectedMatch &&
       !inspectedTie &&
-      !inspectedClub,
+      !inspectedClub &&
+      !uclRolePickerPlayerId,
     containerRef: squadRightRef,
   });
 
@@ -2286,6 +2297,13 @@ export function UclDashboard() {
                         ? new Set(state.storyMode.missionKeyPlayerIds)
                         : undefined
                     }
+                    playerTactics={state.playerTactics}
+                    focusedPlayerIds={season.focusedDevelopmentPlayerIds}
+                    onSetPlayerIndividualRole={setPlayerIndividualRole}
+                    onSetFocalPoint={setFocalPoint}
+                    onSetSetPieceTaker={setSetPieceTaker}
+                    onSetSubstitutionPolicy={setSubstitutionPolicy}
+                    onResetPlayerTactics={resetPlayerTactics}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
@@ -2865,6 +2883,7 @@ export function UclDashboard() {
                     chemistry={chemistry}
                     managerTraitId={state.manager.traitId}
                     tactic={season.defaultTactic}
+                    playerTactics={state.playerTactics}
                     conditionByPlayerId={season.playerConditions}
                     selectedSlot={uclEditLocked ? null : swapPick}
                     missionHighlightPlayerIds={
@@ -2874,6 +2893,15 @@ export function UclDashboard() {
                     }
                     onSlotClick={uclEditLocked ? undefined : handleSquadSlotClick}
                     onSlotSwap={uclEditLocked ? undefined : swapSquadPositions}
+                    onStarterRoleChipClick={
+                      uclEditLocked
+                        ? undefined
+                        : (player) => {
+                            setSwapPick(null);
+                            setSquadRightTab('tactics');
+                            setUclRolePickerPlayerId(player.id);
+                          }
+                    }
                     onInspectPlayer={(player, slotSubPosition) =>
                       setInspected({ player, slotSubPosition })
                     }
@@ -2900,14 +2928,29 @@ export function UclDashboard() {
                 </div>
               </div>
 
-              {/* Right: Switchable [훈련장 | 아카데미 | 목록 / 기록] Panel beside Live Formation (7 cols) */}
+              {/* Right: Switchable [선수 전술 | 훈련장 | 아카데미 | 목록 / 기록] Panel beside Live Formation (7 cols) */}
               <div
                 ref={squadRightRef}
                 {...squadRightSwipeHandlers}
                 className="lg:col-span-7 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center border-b border-line">
+                  <div className="flex flex-wrap items-center border-b border-line w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setSquadRightTab('tactics')}
+                      className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'tactics'
+                          ? 'border-sky-400 text-sky-100'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <UserCog className="w-3.5 h-3.5 text-sky-300" />
+                      선수 전술
+                      <span className="rounded bg-sky-500/20 px-1.5 py-px text-[9.5px] font-black text-sky-200 tabular-nums">
+                        {(state.playerTactics?.individualRoles.length ?? 0)}/{MAX_INDIVIDUAL_ROLES}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setSquadRightTab('training')}
@@ -3006,7 +3049,50 @@ export function UclDashboard() {
                   </div>
                 </div>
 
-                {squadRightTab === 'academy' ? (
+                {squadRightTab === 'tactics' ? (() => {
+                  const uclNextOpp =
+                    isUserNextMatch && nextHome && nextAway
+                      ? nextHome.id === USER_CLUB_ID
+                        ? nextAway
+                        : nextHome
+                      : null;
+                  const uclNextOppRoster = uclNextOpp
+                    ? resolveClubRoster({
+                        clubId: uclNextOpp.id,
+                        club: uclNextOpp,
+                        season,
+                        userStarters: state.starters,
+                        userBench: state.bench,
+                      })
+                    : [];
+                  return (
+                    <PlayerTacticsPanel
+                      playerTactics={state.playerTactics}
+                      starters={state.starters}
+                      formation={state.formation}
+                      activeTactic={activeTactic}
+                      managerTraitId={state.manager.traitId}
+                      locked={uclEditLocked}
+                      nextOpponent={
+                        uclNextOpp
+                          ? {
+                              opponent: uclNextOpp,
+                              opponentRoster: uclNextOppRoster,
+                              isHome: nextHome?.id === USER_CLUB_ID,
+                            }
+                          : null
+                      }
+                      externalPickerPlayerId={uclRolePickerPlayerId}
+                      onClearExternalPicker={() => setUclRolePickerPlayerId(null)}
+                      focusedPlayerIds={focusedIds}
+                      onSetPlayerIndividualRole={setPlayerIndividualRole}
+                      onSetFocalPoint={setFocalPoint}
+                      onSetSetPieceTaker={setSetPieceTaker}
+                      onSetSubstitutionPolicy={setSubstitutionPolicy}
+                      onResetPlayerTactics={resetPlayerTactics}
+                    />
+                  );
+                })() : squadRightTab === 'academy' ? (
                   <AcademyPanel
                     clubName={state.userClub.name}
                     academyYouth={academyYouth}
