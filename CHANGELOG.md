@@ -5,6 +5,16 @@
 
 ---
 
+## v12.19.0 — 클럽하우스 뒷모습·옆모습 도트 아트워크 고급화 & 대화 선택지 풀 키보드 조작(W/S·↑↓·Space)
+
+> 롤백 태그 `stable-before-clubhouse-rpg-v1219` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.
+
+- **1. 뒷모습·옆모습 치비 픽셀 아트워크 전면 고급화 (`src/engine/clubhouseCharacterSprites.ts`)**:
+  - `PixelGrid` 스팬 조각 + 4방향 자동 1px 외곽선(`applyOuterOutline`) 렌더러를 도입해 각진 사각 블록감을 제거하고, 정면 `PixelManagerAvatar`와 동일한 두상 비율·둥근 치비 볼/턱선·표정 눈동자·헤어 광택을 측면(`drawChibiSideView`)과 후면(`drawChibiBackView`) 전부에 적용.
+  - 웨이브 롱헤어 3가닥 레이어드 음영·포니테일 새틴 리본·트윈테일·올림머리·모히칸 언더컷 페이드 등 17종 헤어와 여성 플리츠 스커트(`isSkirtOrDress`)·스카프·의상 포인트를 앞·뒤·좌·우 전 방향에서 보존하고, 정면 보행 발걸음 정렬까지 정교화.
+- **2. 선수 대화 선택지 풀 키보드 조작 (`src/components/clubhouse/ClubhouseCampusView.tsx`, `src/__tests__/clubhouseCampus.test.ts`)**:
+  - 대화 선택 시 `W`/`S` 또는 `↑`/`↓`로 선택지 포커스(`▶` 커서 하이라이트, 마우스 호버 동기화), `Space`/`Enter`/`E`(또는 `1`/`2`/`3`)로 확정, 반응 확인 후 `Space`/`Enter`/`E`로 즉시 닫기까지 키보드 단독 플레이 완비(`WhatsNewModal` 최신 5개 롤링 `v12.15.2 ~ v12.19.0`, `v12151` 정리).
+
 ## v12.18.0 — 클럽하우스 모션·출입구 정합성 & 인터랙티브 분기 대화 엔진: 측면 4프레임 보행 · 출입구 겹침 해결 · 티어/성장 정직 대사 · 감독 응답 선택지
 
 > 롤백 태그 `stable-before-clubhouse-rpg-v1218` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.

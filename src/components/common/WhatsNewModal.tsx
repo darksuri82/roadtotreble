@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.1 ~ v12.18.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.2 ~ v12.19.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12180' | 'v12170' | 'v12160' | 'v12152' | 'v12151';
+type WhatsNewTabId = 'v12190' | 'v12180' | 'v12170' | 'v12160' | 'v12152';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
   { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
   { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
   { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
   { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
-  { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12180');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12190');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12190' && (
+            <UpdateSheet
+              version="v12.19.0"
+              isLatest
+              headline="클럽하우스 뒷모습·옆모습 도트 아트워크 고급화 & 대화 선택지 풀 키보드 조작"
+              sections={[
+                {
+                  title: '정면과 1:1 통일된 둥근 치비 뒷모습·옆모습 아트워크',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">1px 자동 외곽선 & 곡선 치비 스팬 조각</strong>으로 각진 느낌을 없애고, 정면과 동일한 두상 비율·눈동자·볼터치·헤어 광택을 측면과 후면에 구현했습니다.
+                      </p>
+                      <p>
+                        • 웨이브 롱헤어 3가닥 음영·포니테일 리본·모히칸 페이드 등 <strong className="text-white">17종 헤어와 여성 플리츠 스커트·머플러 디테일</strong>을 모든 방향에서 유지합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '마우스 없이 즐기는 대화 선택지 풀 키보드 조작',
+                  body: (
+                    <>
+                      <p>
+                        • 선수 대화 중 <strong className="text-sky-300">W/S 또는 ↑/↓</strong>로 대답 선택지(<strong className="text-white">▶ 커서</strong>)를 이동하고 <strong className="text-amber-300">Space/Enter</strong>(또는 <strong className="text-white">1·2·3</strong>)로 바로 확정할 수 있습니다.
+                      </p>
+                      <p>
+                        • 선수 반응을 읽은 뒤 다시 <strong className="text-emerald-300">Space</strong>를 누르면 대화창이 즉시 닫혀 키보드만으로 쾌적하게 캠퍼스를 탐험합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12180' && (
             <UpdateSheet
               version="v12.18.0"
-              isLatest
               headline="클럽하우스 측면 4프레임 보행 · 출입구 겹침 해결 · 인터랙티브 분기 선택지 대화"
               sections={[
                 {
@@ -338,41 +373,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 초신성 내부 <strong className="text-white">88~95 가중 분포(야말급 95 포함)</strong>, 오프시즌 잔류 초신성 보유 시 0% 규칙, 비초신성 60/40 비율은 그대로 보존됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12151' && (
-            <UpdateSheet
-              version="v12.15.1"
-              headline="성골 유스 세대 천재(최대 95 · 야말급) 확장 & 영구 각성 한계 돌파(포텐 한계치 제외)"
-              sections={[
-                {
-                  title: '성골 유스 초신성 잠재력 88~95 세대 천재 피라미드',
-                  body: (
-                    <>
-                      <p>
-                        • 초신성(개막 기수 최대 1명) 내부 분포를 <strong className="text-amber-300">88~95</strong>로 확장했습니다(<strong className="text-white">88:32% · 89:26% · 90:18% · 91:10% · 92:6% · 93:4% · 94:2.5% · 95:1.5%</strong>).
-                      </p>
-                      <p>
-                        • 야말급 <strong className="text-amber-200">92~95 극희귀 세대 천재</strong> 출현 시 스카우트 리포트에서 <strong className="text-white">★★★★★ 세대급 천재 원석</strong>으로 평가됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '영구 각성 = 진정한 한계 돌파 (포텐 한계치 제외)',
-                  body: (
-                    <>
-                      <p>
-                        • 영구 각성으로 오른 OVR(<strong className="text-rose-300">awakening</strong>)은 자연 잠재력 한계치(<strong className="text-white">potentialCap</strong>) 계산에서 완전히 제외됩니다.
-                      </p>
-                      <p>
-                        • 각성 후에도 본래 잔여 잠재력만큼 <strong className="text-emerald-300">실전 경기 EXP · 왕조 오프시즌 · 역할 성장</strong>이 그대로 누적되어 본래 한계를 뚫고 최대 99까지 도약합니다.
                       </p>
                     </>
                   ),

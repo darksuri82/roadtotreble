@@ -361,6 +361,35 @@ describe('v12.18.0: Clubhouse & Training Campus RPG System — Side-View Walking
     });
     expect(mgrOutdoor.avatarConfig.outfit).toMatch(/tracksuit/);
     expect(mgrIndoor.isPlayerKit).toBe(false);
+
+    // Female skirt outfit preserves skirt silhouette indoors & switches to fitted tracksuit outdoors
+    const femaleIndoor = resolveManagerAppearance({
+      avatar: {
+        gender: 'female',
+        skinTone: 'light',
+        hairStyle: 'long_wave',
+        hairColor: 'silver',
+        outfit: 'female_knit_skirt',
+      },
+      clubPrimary: '#dc2626',
+      clubSecondary: '#ffffff',
+      isOutdoorTracksuit: false,
+    });
+    const femaleOutdoor = resolveManagerAppearance({
+      avatar: {
+        gender: 'female',
+        skinTone: 'light',
+        hairStyle: 'long_wave',
+        hairColor: 'silver',
+        outfit: 'female_knit_skirt',
+      },
+      clubPrimary: '#dc2626',
+      clubSecondary: '#ffffff',
+      isOutdoorTracksuit: true,
+    });
+    expect(femaleIndoor.isSkirtOrDress).toBe(true);
+    expect(femaleOutdoor.isSkirtOrDress).toBe(false);
+
     const plyApp = resolvePlayerNpcAppearance({
       player: roleTarget,
       clubPrimary: '#dc2626',

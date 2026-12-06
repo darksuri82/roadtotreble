@@ -110,6 +110,7 @@ type ActiveModalState =
       kind: 'npc';
       npcId: string;
       script: ClubhouseConversationScript;
+      focusedChoiceIndex: number;
       selectedChoiceId: string | null;
       justEncouraged: boolean;
       rewardText?: string;
@@ -418,15 +419,18 @@ export function ClubhouseCampusView({
           ...recentScriptIdsRef.current.filter((id) => id !== script.id),
           script.id,
         ].slice(-8);
+        keysRef.current.clear();
         setActiveModal({
           kind: 'npc',
           npcId: interaction.npcId,
           script,
+          focusedChoiceIndex: 0,
           selectedChoiceId: null,
           justEncouraged: false,
           showProfile: false,
         });
       } else {
+        keysRef.current.clear();
         clubhouseSfx.playInteract();
         setActiveModal({ kind: 'trigger', triggerId: interaction.triggerId });
       }
@@ -473,7 +477,7 @@ export function ClubhouseCampusView({
     }
   }, [openInteraction]);
 
-  // Keyboard listener (WASD / Arrows / E / Space / Enter / Escape)
+  // Keyboard listener (WASD / Arrows / E / Space / Enter / Escape + Full RPG Dialogue Choice Controls)
   useEffect(() => {
     const isInputFocused = () => {
       const el = document.activeElement;
@@ -490,12 +494,106 @@ export function ClubhouseCampusView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || isInputFocused()) return;
       const key = e.key.toLowerCase();
-      if (key === 'escape' && activeModal) {
-        e.preventDefault();
-        setActiveModal(null);
+
+      if (activeModal) {
+        if (key === 'escape') {
+          e.preventDefault();
+          setActiveModal(null);
+          return;
+        }
+
+        if (activeModal.kind === 'npc') {
+          const choices = activeModal.script.choices;
+          const isChoosing =
+            !activeModal.justEncouraged &&
+            activeModal.selectedChoiceId === null &&
+            choices.length > 0;
+
+          if (isChoosing) {
+            if (key === 's' || key === 'arrowdown') {
+              e.preventDefault();
+              clubhouseSfx.playStep('indoor');
+              setActiveModal((prev) =>
+                prev && prev.kind === 'npc'
+                  ? {
+                      ...prev,
+                      focusedChoiceIndex:
+                        (prev.focusedChoiceIndex + 1) % prev.script.choices.length,
+                    }
+                  : prev,
+              );
+              return;
+            }
+            if (key === 'w' || key === 'arrowup') {
+              e.preventDefault();
+              clubhouseSfx.playStep('indoor');
+              setActiveModal((prev) =>
+                prev && prev.kind === 'npc'
+                  ? {
+                      ...prev,
+                      focusedChoiceIndex:
+                        (prev.focusedChoiceIndex - 1 + prev.script.choices.length) %
+                        prev.script.choices.length,
+                    }
+                  : prev,
+              );
+              return;
+            }
+            if (key === ' ' || key === 'enter' || key === 'e') {
+              e.preventDefault();
+              if (e.repeat) return;
+              const picked =
+                choices[activeModal.focusedChoiceIndex] ?? choices[0];
+              if (picked) {
+                clubhouseSfx.playInteract();
+                setActiveModal((prev) =>
+                  prev && prev.kind === 'npc'
+                    ? { ...prev, selectedChoiceId: picked.id, justEncouraged: false }
+                    : prev,
+                );
+              }
+              return;
+            }
+            if (key === '1' || key === '2' || key === '3') {
+              const numIdx = Number(key) - 1;
+              const picked = choices[numIdx];
+              if (picked) {
+                e.preventDefault();
+                clubhouseSfx.playInteract();
+                setActiveModal((prev) =>
+                  prev && prev.kind === 'npc'
+                    ? {
+                        ...prev,
+                        focusedChoiceIndex: numIdx,
+                        selectedChoiceId: picked.id,
+                        justEncouraged: false,
+                      }
+                    : prev,
+                );
+              }
+              return;
+            }
+            return;
+          }
+
+          // After reading the player's reaction or encouragement reply, Space/Enter/E closes cleanly!
+          if (key === ' ' || key === 'enter' || key === 'e') {
+            e.preventDefault();
+            if (e.repeat) return;
+            setActiveModal(null);
+            return;
+          }
+          return;
+        }
+
+        // Facility trigger popup: Space/Enter/E closes cleanly
+        if (key === ' ' || key === 'enter' || key === 'e') {
+          e.preventDefault();
+          if (e.repeat) return;
+          setActiveModal(null);
+        }
         return;
       }
-      if (activeModal) return;
 
       if (
         key === 'arrowup' ||
@@ -512,6 +610,7 @@ export function ClubhouseCampusView({
         return;
       }
       if (key === 'e' || key === ' ' || key === 'enter') {
+        if (e.repeat) return;
         const world = worldRef.current;
         if (!world) return;
         const nearest = findNearestInteractable(world, 38);
@@ -1581,26 +1680,57 @@ export function ClubhouseCampusView({
                     {/* Interactive Manager Reply Choices & Branching Player Reaction */}
                     {!activeModal.justEncouraged && !selectedChoice && script.choices.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
-                          <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>감독의 대답 선택</span>
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-emerald-300">
+                          <span className="inline-flex items-center gap-1.5">
+                            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>감독의 대답 선택</span>
+                          </span>
+                          <span className="hidden sm:inline font-mono text-[10px] font-semibold text-slate-400">
+                            W/S · ↑↓ 이동 · Space 확인
+                          </span>
                         </div>
                         <div className="flex flex-col gap-1.5">
-                          {script.choices.map((choice) => (
-                            <button
-                              key={choice.id}
-                              type="button"
-                              onClick={() => handleSelectDialogueChoice(choice.id)}
-                              className="w-full text-left rounded-md border border-line-strong bg-raised/70 hover:border-emerald-400/70 hover:bg-emerald-500/12 px-3 py-2 transition-colors cursor-pointer touch-manipulation flex items-start gap-2"
-                            >
-                              <span className="shrink-0 mt-0.5 rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
-                                {choice.toneTag}
-                              </span>
-                              <span className="text-xs sm:text-[12.5px] leading-snug text-slate-100 font-medium">
-                                “{choice.label}”
-                              </span>
-                            </button>
-                          ))}
+                          {script.choices.map((choice, idx) => {
+                            const isFocused = idx === activeModal.focusedChoiceIndex;
+                            return (
+                              <button
+                                key={choice.id}
+                                type="button"
+                                onMouseEnter={() =>
+                                  setActiveModal((prev) =>
+                                    prev && prev.kind === 'npc'
+                                      ? { ...prev, focusedChoiceIndex: idx }
+                                      : prev,
+                                  )
+                                }
+                                onClick={() => handleSelectDialogueChoice(choice.id)}
+                                className={`w-full text-left rounded-md border px-3 py-2 transition-colors cursor-pointer touch-manipulation flex items-start gap-2 ${
+                                  isFocused
+                                    ? 'border-emerald-400/85 bg-emerald-500/16'
+                                    : 'border-line-strong bg-raised/70 hover:border-emerald-400/60 hover:bg-emerald-500/10'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`shrink-0 mt-0.5 w-3 text-[11px] font-black leading-none ${
+                                    isFocused ? 'text-emerald-300' : 'text-transparent'
+                                  }`}
+                                >
+                                  ▶
+                                </span>
+                                <span className="shrink-0 mt-0.5 rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                                  {choice.toneTag}
+                                </span>
+                                <span
+                                  className={`text-xs sm:text-[12.5px] leading-snug font-medium ${
+                                    isFocused ? 'text-white' : 'text-slate-200'
+                                  }`}
+                                >
+                                  “{choice.label}”
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -1758,6 +1888,11 @@ export function ClubhouseCampusView({
                       className="btn-ghost min-h-8 px-3 py-1 text-xs font-bold whitespace-nowrap"
                     >
                       닫기
+                      {(selectedChoice || activeModal.justEncouraged) && (
+                        <span className="hidden sm:inline ml-1 font-mono text-[10px] text-slate-400">
+                          (Space)
+                        </span>
+                      )}
                     </button>
                   </div>
                 </>
