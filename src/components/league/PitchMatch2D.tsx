@@ -25,6 +25,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player } from '../../types/player';
+import type { PlayerTacticsConfig } from '../../types/tactics';
 
 export interface DramaticHighlightPayload {
   key: string;
@@ -61,6 +62,8 @@ export interface PitchMatch2DProps {
   awayTacticalCounterSeverity?: number;
   homeTouchlineDirectives?: LiveTouchlineDirectives;
   awayTouchlineDirectives?: LiveTouchlineDirectives;
+  homePlayerTactics?: PlayerTacticsConfig | null;
+  awayPlayerTactics?: PlayerTacticsConfig | null;
   startMinute: number;
   endMinute: number;
   half: 1 | 2;
@@ -167,6 +170,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayTacticalCounterSeverity = 0,
   homeTouchlineDirectives,
   awayTouchlineDirectives,
+  homePlayerTactics,
+  awayPlayerTactics,
   startMinute,
   endMinute,
   half,
@@ -321,6 +326,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       halftimeAdjusted: homeHalftimeAdjusted,
       tacticalCounterSeverity: homeTacticalCounterSeverity,
       touchlineDirectives: homeTouchlineDirectives,
+      playerTactics: homePlayerTactics,
     };
     const awayTeamInput: PitchSimTeamInput = {
       formation: awayFormation,
@@ -333,6 +339,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       halftimeAdjusted: awayHalftimeAdjusted,
       tacticalCounterSeverity: awayTacticalCounterSeverity,
       touchlineDirectives: awayTouchlineDirectives,
+      playerTactics: awayPlayerTactics,
     };
     const t = targetsRef.current;
 
@@ -407,6 +414,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayTouchlineSig,
     homeTouchlineDirectives,
     awayTouchlineDirectives,
+    homePlayerTactics,
+    awayPlayerTactics,
     startMinute,
     endMinute,
     half,

@@ -8,7 +8,9 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, SubPosition } from '../types/player';
+import type { SetPieceTakersConfig } from '../types/tactics';
 import { getPlayerAttributes, getPrimarySubPosition } from './attributeEngine';
+import type { PlayerShareModifier } from './playerRoleTacticsEngine';
 
 export interface AttackChainResult {
   pattern: HighlightPatternId;
@@ -209,6 +211,8 @@ export function pickChainScorer(params: {
   defendingRoster?: Player[];
   markedTargetId?: string | null;
   markedTargetMult?: number;
+  playerShareModifiers?: Record<string, PlayerShareModifier>;
+  setPieceTakers?: SetPieceTakersConfig | null;
   rng: () => number;
 }): Player {
   const {
@@ -219,10 +223,22 @@ export function pickChainScorer(params: {
     defendingRoster,
     markedTargetId = null,
     markedTargetMult = 1.0,
+    playerShareModifiers,
+    setPieceTakers,
     rng,
   } = params;
   const outfield = roster.filter((p) => p.position !== 'GK');
   const pool = outfield.length > 0 ? outfield : roster;
+
+  // Designated set-piece takers step up directly when currently on the pitch
+  if (route === 'penalty_kick' && setPieceTakers?.penaltyPlayerId) {
+    const designated = pool.find((p) => p.id === setPieceTakers.penaltyPlayerId);
+    if (designated) return designated;
+  }
+  if (route === 'direct_fk' && setPieceTakers?.directFkPlayerId) {
+    const designated = pool.find((p) => p.id === setPieceTakers.directFkPlayerId);
+    if (designated) return designated;
+  }
 
   // Defensive line average attributes for contest scaling
   const defLine =
@@ -334,10 +350,14 @@ export function pickChainScorer(params: {
 
     const markMod =
       markedTargetId && p.id === markedTargetId ? markedTargetMult : 1.0;
+    const shareMod = playerShareModifiers?.[p.id];
+    const roleGoalMod = shareMod
+      ? shareMod.goalMult * (shareMod.routeGoalBonus[route] ?? 1.0)
+      : 1.0;
 
     return {
       item: p,
-      weight: Math.max(0.01, boxMult * attrScore * jokerBoost * markMod),
+      weight: Math.max(0.01, boxMult * attrScore * jokerBoost * markMod * roleGoalMod),
     };
   });
 
@@ -410,6 +430,8 @@ export function pickChainAssister(params: {
   freshSubBoost?: number;
   markedTargetId?: string | null;
   markedTargetMult?: number;
+  playerShareModifiers?: Record<string, PlayerShareModifier>;
+  setPieceTakers?: SetPieceTakersConfig | null;
   rng: () => number;
 }): Player | null {
   const {
@@ -420,6 +442,8 @@ export function pickChainAssister(params: {
     freshSubBoost = 1.0,
     markedTargetId = null,
     markedTargetMult = 1.0,
+    playerShareModifiers,
+    setPieceTakers,
     rng,
   } = params;
 
@@ -452,6 +476,14 @@ export function pickChainAssister(params: {
     (p) => p.id !== scorerId && p.position !== 'GK',
   );
   if (candidates.length === 0) return null;
+
+  // Designated corner taker delivers corner kicks when on pitch and not the header scorer
+  if (route === 'corner_header' && setPieceTakers?.cornerFkPlayerId) {
+    const designatedCorner = candidates.find(
+      (p) => p.id === setPieceTakers.cornerFkPlayerId,
+    );
+    if (designatedCorner) return designatedCorner;
+  }
 
   const weighted = candidates.map((p) => {
     const attrs = getPlayerAttributes(p);
@@ -518,10 +550,14 @@ export function pickChainAssister(params: {
       markedTargetId && p.id === markedTargetId ? markedTargetMult : 1.0;
 
     const jokerMod = freshSubIds?.has(p.id) ? freshSubBoost : 1.0;
+    const shareMod = playerShareModifiers?.[p.id];
+    const roleAssistMod = shareMod
+      ? shareMod.assistMult * (shareMod.routeAssistBonus[route] ?? 1.0)
+      : 1.0;
 
     return {
       item: p,
-      weight: Math.max(0.01, roleMult * skillScore * markMod * jokerMod),
+      weight: Math.max(0.01, roleMult * skillScore * markMod * jokerMod * roleAssistMod),
     };
   });
 

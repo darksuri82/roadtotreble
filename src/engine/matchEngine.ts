@@ -37,6 +37,10 @@ import type {
 } from '../types/league';
 import { formatPlayerRecordName } from '../types/player';
 import type { Player, SubPosition } from '../types/player';
+import type {
+  PlayerTacticsConfig,
+  SetPieceTakersConfig,
+} from '../types/tactics';
 import {
   computeTeamSubAttributeModifier,
   formatAttackChainDescription,
@@ -52,6 +56,11 @@ import {
   applySlotSynergiesToStarters,
   calculateChemistry,
 } from './chemistryEngine';
+import {
+  buildRoleStaminaMultMap,
+  type PlayerShareModifier,
+  type SetPieceKind,
+} from './playerRoleTacticsEngine';
 import { getPrimaryPosition } from './positionEngine';
 import {
   getDevCoachPlayerBonus,
@@ -108,6 +117,122 @@ export interface UserMatchContext {
   staminaSnapshotByPlayerId?: Record<string, number>;
   /** Match minute at which `staminaSnapshotByPlayerId` was frozen */
   staminaSnapshotMinute?: number;
+  /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
+  playerTactics?: PlayerTacticsConfig | null;
+  /** Optional focused development player IDs used by `youth_dev` substitution priority */
+  focusedDevelopmentPlayerIds?: string[];
+}
+
+export interface SetPieceKickEvaluation {
+  kind: SetPieceKind;
+  kickerId: string;
+  kickerName: string;
+  successProbability: number; // 0..1
+  converted: boolean;
+}
+
+/**
+ * Evaluates a real set-piece kick (PK / Direct FK / Corner delivery) directly from
+ * the designated kicker's sub-attributes (`sho`, `cro`, `pas`) against the defending GK.
+ * Assigning a low-`sho` player to PK dramatically reduces conversion rate (zero free buffs).
+ */
+export function evaluateSetPieceKickOutcome(params: {
+  kind: SetPieceKind;
+  kicker: Player;
+  defendingGk?: Player | null;
+  rng?: () => number;
+}): SetPieceKickEvaluation {
+  const { kind, kicker, defendingGk = null, rng = Math.random } = params;
+  const attrs = getPlayerAttributes(kicker);
+  const gkAttrs = defendingGk ? getPlayerAttributes(defendingGk).gk : undefined;
+  const gkSkill = gkAttrs
+    ? gkAttrs.div * 0.4 + gkAttrs.ref * 0.4 + gkAttrs.pos * 0.2
+    : (defendingGk?.ovr ?? 80);
+
+  let prob: number;
+  if (kind === 'penalty') {
+    // SHO drives PK accuracy heavily: SHO 92 -> ~86%, SHO 80 -> ~76%, SHO 55 -> ~55%, SHO 45 -> ~46%
+    prob = clamp(
+      0.76 + (attrs.sho - 80) * 0.0085 - (gkSkill - 80) * 0.003,
+      0.34,
+      0.92,
+    );
+  } else if (kind === 'directFk') {
+    const fkSkill = attrs.sho * 0.50 + attrs.cro * 0.42 + attrs.pas * 0.08;
+    prob = clamp(
+      0.11 + (fkSkill - 78) * 0.0045 - (gkSkill - 80) * 0.002,
+      0.025,
+      0.24,
+    );
+  } else {
+    const ckSkill = attrs.cro * 0.65 + attrs.pas * 0.35;
+    prob = clamp(0.18 + (ckSkill - 78) * 0.0055, 0.05, 0.36);
+  }
+
+  const successProbability = Math.round(prob * 1000) / 1000;
+  return {
+    kind,
+    kickerId: kicker.id,
+    kickerName: kicker.name,
+    successProbability,
+    converted: rng() < successProbability,
+  };
+}
+
+/**
+ * Computes net set-piece xG efficiency adjustment from designated set-piece takers
+ * relative to the lineup's natural best takers (strictly penalizing poor assignments).
+ */
+export function computeSetPieceTakerXgDelta(
+  roster: Player[],
+  setPieceTakers?: SetPieceTakersConfig | null,
+): number {
+  if (!setPieceTakers || roster.length === 0) return 0;
+  const outfield = roster.filter((p) => p.position !== 'GK');
+  if (outfield.length === 0) return 0;
+
+  let delta = 0;
+
+  if (setPieceTakers.penaltyPlayerId) {
+    const designated = outfield.find((p) => p.id === setPieceTakers.penaltyPlayerId);
+    if (designated) {
+      const bestSho = Math.max(...outfield.map((p) => getPlayerAttributes(p).sho));
+      const dSho = getPlayerAttributes(designated).sho;
+      const diff = dSho - bestSho;
+      // Poor PK taker (e.g. CB with SHO 50 vs ST SHO 90) lowers set-piece xG; optimal specialist gives slight +0.015
+      delta += diff < -4 ? clamp(diff * 0.0022, -0.09, 0) : dSho >= 88 ? 0.015 : 0;
+    }
+  }
+
+  if (setPieceTakers.directFkPlayerId) {
+    const designated = outfield.find((p) => p.id === setPieceTakers.directFkPlayerId);
+    if (designated) {
+      const fkOf = (p: Player) => {
+        const a = getPlayerAttributes(p);
+        return a.sho * 0.5 + a.cro * 0.5;
+      };
+      const bestFk = Math.max(...outfield.map(fkOf));
+      const dFk = fkOf(designated);
+      const diff = dFk - bestFk;
+      delta += diff < -4 ? clamp(diff * 0.0014, -0.05, 0) : dFk >= 87 ? 0.012 : 0;
+    }
+  }
+
+  if (setPieceTakers.cornerFkPlayerId) {
+    const designated = outfield.find((p) => p.id === setPieceTakers.cornerFkPlayerId);
+    if (designated) {
+      const ckOf = (p: Player) => {
+        const a = getPlayerAttributes(p);
+        return a.cro * 0.65 + a.pas * 0.35;
+      };
+      const bestCk = Math.max(...outfield.map(ckOf));
+      const dCk = ckOf(designated);
+      const diff = dCk - bestCk;
+      delta += diff < -4 ? clamp(diff * 0.0016, -0.06, 0) : dCk >= 87 ? 0.015 : 0;
+    }
+  }
+
+  return Math.round(clamp(delta, -0.15, 0.045) * 1000) / 1000;
 }
 
 export interface ManMarkSuitabilityResult {
@@ -662,6 +787,11 @@ function resolveMatchStrengths(params: {
   /** Opponent player on home team being man-marked by away manager */
   homeMarkedTargetId: string | null;
   homeMarkedTargetMult: number;
+  /** v12.13.0 Player-role goal/assist/rating share modifiers */
+  homeShareModifiers?: Record<string, PlayerShareModifier>;
+  awayShareModifiers?: Record<string, PlayerShareModifier>;
+  homeSetPieceTakers?: SetPieceTakersConfig | null;
+  awaySetPieceTakers?: SetPieceTakersConfig | null;
 } {
   const {
     homeClub,
@@ -972,7 +1102,7 @@ function resolveMatchStrengths(params: {
       (awayBase.def - awayBakedMgrDef - awayBakedStaffDef)) /
     3;
 
-  // Unified v5.0 Tactical Matchup Engine (Manager + Formation + Tactic + Full XI Sub-Attributes & Styles)
+  // Unified v5.0 Tactical Matchup Engine (Manager + Formation + Tactic + Full XI Sub-Attributes & Styles + v12.13 Player Roles)
   const hasFullRosters = effectiveHomeRoster.length >= 11 && effectiveAwayRoster.length >= 11;
   const unifiedMatchup: UnifiedTacticalMatchup | null = hasFullRosters
     ? evaluateUnifiedTacticalMatchup(
@@ -982,6 +1112,7 @@ function resolveMatchStrengths(params: {
           tactic: homeTactic,
           managerTraitId: homeUserCtx ? (homeUserCtx.managerTraitId ?? null) : (homeManager?.traitId ?? null),
           managerOvr: homeIsHuman ? 86 : (homeManager?.ovr ?? 80),
+          playerTactics: homeUserCtx?.playerTactics ?? null,
         },
         {
           starters: effectiveAwayRoster.slice(0, 11),
@@ -989,6 +1120,7 @@ function resolveMatchStrengths(params: {
           tactic: awayTactic,
           managerTraitId: awayUserCtx ? (awayUserCtx.managerTraitId ?? null) : (awayManager?.traitId ?? null),
           managerOvr: awayIsHuman ? 86 : (awayManager?.ovr ?? 80),
+          playerTactics: awayUserCtx?.playerTactics ?? null,
         },
       )
     : null;
@@ -1089,6 +1221,9 @@ function resolveMatchStrengths(params: {
   ) => {
     if (!ctx || ctx.starters.length === 0) return null;
     const oppRawAvg = (oppClubForBaseline.att + oppClubForBaseline.mid + oppClubForBaseline.def) / 3;
+    const roleStaminaMults = ctx.playerTactics
+      ? buildRoleStaminaMultMap(ctx.playerTactics)
+      : undefined;
     const impact = computeLineupStaminaImpact({
       starters: ctx.starters,
       formation: ctx.formation,
@@ -1102,6 +1237,7 @@ function resolveMatchStrengths(params: {
       touchlineTimeline: ctx.touchlineTimeline,
       staminaSnapshotByPlayerId: ctx.staminaSnapshotByPlayerId,
       staminaSnapshotMinute: ctx.staminaSnapshotMinute,
+      roleStaminaMultByPlayerId: roleStaminaMults,
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;
@@ -1312,6 +1448,10 @@ function resolveMatchStrengths(params: {
       (awayStaminaMod ? awayStaminaMod.oppXgFatigueLeak : 0) +
       (unifiedMatchup ? unifiedMatchup.xgBonus : 0) +
       homeSubMod.xgDelta +
+      computeSetPieceTakerXgDelta(
+        effectiveHomeRoster,
+        homeUserCtx?.playerTactics?.setPieceTakers,
+      ) +
       (homePreMatchCounter ? homePreMatchCounter.aiXgBonus : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
       homeTouchline.xgBonus,
@@ -1374,6 +1514,10 @@ function resolveMatchStrengths(params: {
       (homeStaminaMod ? homeStaminaMod.oppXgFatigueLeak : 0) +
       (unifiedMatchup ? unifiedMatchup.awayXgBonus : 0) +
       awaySubMod.xgDelta +
+      computeSetPieceTakerXgDelta(
+        effectiveAwayRoster,
+        awayUserCtx?.playerTactics?.setPieceTakers,
+      ) +
       (awayPreMatchCounter ? awayPreMatchCounter.aiXgBonus : 0) -
       (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
       awayTouchline.xgBonus,
@@ -1469,6 +1613,10 @@ function resolveMatchStrengths(params: {
     awayMarkedTargetMult: homeTouchline.markedTargetMult,
     homeMarkedTargetId: awayTouchline.markedTargetId,
     homeMarkedTargetMult: awayTouchline.markedTargetMult,
+    homeShareModifiers: unifiedMatchup?.myRoleMatchup?.shareModifiers,
+    awayShareModifiers: unifiedMatchup?.oppRoleMatchup?.shareModifiers,
+    homeSetPieceTakers: homeUserCtx?.playerTactics?.setPieceTakers ?? null,
+    awaySetPieceTakers: awayUserCtx?.playerTactics?.setPieceTakers ?? null,
   };
 }
 
@@ -1712,6 +1860,8 @@ function generateHalfGoalEvents(params: {
   rosterAtMinute?: (minute: number) => Player[];
   markedTargetId?: string | null;
   markedTargetMult?: number;
+  playerShareModifiers?: Record<string, PlayerShareModifier>;
+  setPieceTakers?: SetPieceTakersConfig | null;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -1729,6 +1879,8 @@ function generateHalfGoalEvents(params: {
     rosterAtMinute,
     markedTargetId = null,
     markedTargetMult = 1.0,
+    playerShareModifiers,
+    setPieceTakers,
     rng,
   } = params;
   const span = Math.max(1, maxMinute - minStart + 1);
@@ -1770,6 +1922,8 @@ function generateHalfGoalEvents(params: {
       defendingRoster,
       markedTargetId,
       markedTargetMult,
+      playerShareModifiers,
+      setPieceTakers,
       rng,
     });
     const assister = pickChainAssister({
@@ -1780,6 +1934,8 @@ function generateHalfGoalEvents(params: {
       freshSubBoost: isSuperSubSide ? JOKER_ASSIST_BOOST_SUPER_SUB : 1.0,
       markedTargetId,
       markedTargetMult,
+      playerShareModifiers,
+      setPieceTakers,
       rng,
     });
     const finishType = pickFinishType({
@@ -1899,6 +2055,10 @@ function generateHalfFlavorEvents(params: {
   homeMarkedTargetMult?: number;
   awayMarkedTargetId?: string | null;
   awayMarkedTargetMult?: number;
+  homeShareModifiers?: Record<string, PlayerShareModifier>;
+  awayShareModifiers?: Record<string, PlayerShareModifier>;
+  homeSetPieceTakers?: SetPieceTakersConfig | null;
+  awaySetPieceTakers?: SetPieceTakersConfig | null;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -1926,6 +2086,10 @@ function generateHalfFlavorEvents(params: {
     homeMarkedTargetMult = 1.0,
     awayMarkedTargetId = null,
     awayMarkedTargetMult = 1.0,
+    homeShareModifiers,
+    awayShareModifiers,
+    homeSetPieceTakers,
+    awaySetPieceTakers,
     rng,
   } = params;
   const span = Math.max(4, maxMinute - minStart);
@@ -1996,6 +2160,8 @@ function generateHalfFlavorEvents(params: {
       defendingRoster: oppRoster,
       markedTargetId: chanceIsHome ? homeMarkedTargetId : awayMarkedTargetId,
       markedTargetMult: chanceIsHome ? homeMarkedTargetMult : awayMarkedTargetMult,
+      playerShareModifiers: chanceIsHome ? homeShareModifiers : awayShareModifiers,
+      setPieceTakers: chanceIsHome ? homeSetPieceTakers : awaySetPieceTakers,
       rng,
     });
     const finishType = pickFinishType({
@@ -2110,6 +2276,8 @@ function generateHalfFlavorEvents(params: {
         defendingRoster: defRoster,
         markedTargetId: defIsHome ? awayMarkedTargetId : homeMarkedTargetId,
         markedTargetMult: defIsHome ? awayMarkedTargetMult : homeMarkedTargetMult,
+        playerShareModifiers: defIsHome ? awayShareModifiers : homeShareModifiers,
+        setPieceTakers: defIsHome ? awaySetPieceTakers : homeSetPieceTakers,
         rng,
       });
       const finishType = pickFinishType({
@@ -2196,6 +2364,8 @@ function generateHalfFlavorEvents(params: {
       defendingRoster: vDefRoster,
       markedTargetId: varIsHome ? homeMarkedTargetId : awayMarkedTargetId,
       markedTargetMult: varIsHome ? homeMarkedTargetMult : awayMarkedTargetMult,
+      playerShareModifiers: varIsHome ? homeShareModifiers : awayShareModifiers,
+      setPieceTakers: varIsHome ? homeSetPieceTakers : awaySetPieceTakers,
       rng,
     });
     const minute = clamp(
@@ -2296,6 +2466,8 @@ function buildPlayerRatings(params: {
   firstHalfUserStarters?: Player[];
   userLiveSubs?: LiveSubRecord[];
   userBench?: Player[];
+  homeShareModifiers?: Record<string, PlayerShareModifier>;
+  awayShareModifiers?: Record<string, PlayerShareModifier>;
   rng: () => number;
 }): {
   playerRatings: MatchPlayerRating[];
@@ -2322,6 +2494,8 @@ function buildPlayerRatings(params: {
     firstHalfUserStarters = [],
     userLiveSubs = [],
     userBench = [],
+    homeShareModifiers,
+    awayShareModifiers,
     rng,
   } = params;
 
@@ -2369,6 +2543,7 @@ function buildPlayerRatings(params: {
     gf: number,
     ga: number,
     teamXg: number,
+    shareMods?: Record<string, PlayerShareModifier>,
   ): MatchPlayerRating[] => {
     const teamResultMod = gf > ga ? 0.45 : gf < ga ? -0.4 : 0.05;
     const cleanSheet = ga === 0;
@@ -2455,7 +2630,7 @@ function buildPlayerRatings(params: {
       }
     }
 
-    // Distribute team xG across outfield participants scaled by minutes played
+    // Distribute team xG across outfield participants scaled by minutes played & role share
     const xgWeights = allParticipants.map(({ player, minutesPlayed }) => {
       if (player.position === 'GK') return 0;
       const goals = goalCounts.get(`${teamId}:${player.id}`) ?? 0;
@@ -2466,7 +2641,8 @@ function buildPlayerRatings(params: {
       const effAtt = Math.min(99, player.att + synBonus);
       const attFactor = Math.max(0.5, (effAtt - 55) / 25);
       const minScale = Math.max(0.25, minutesPlayed / 90);
-      return basePos * attFactor * minScale + goals * 2.4;
+      const roleGoalShare = shareMods?.[player.id]?.goalMult ?? 1.0;
+      return basePos * attFactor * minScale * roleGoalShare + goals * 2.4;
     });
     const totalWeight = xgWeights.reduce((a, b) => a + b, 0) || 1;
 
@@ -2519,11 +2695,12 @@ function buildPlayerRatings(params: {
                   ? -0.45
                   : 0;
         const jokerEnergyBonus = isSub && goals + assists > 0 ? 0.25 : 0;
+        const roleRatingMod = shareMods?.[p.id]?.ratingMod ?? 0;
         const noise = (rng() - 0.5) * 0.7;
         const rating =
           Math.round(
             clamp(
-              base + contrib + defBonus + jokerEnergyBonus + noise,
+              base + contrib + defBonus + jokerEnergyBonus + roleRatingMod + noise,
               4.2,
               10.0,
             ) * 10,
@@ -2556,6 +2733,7 @@ function buildPlayerRatings(params: {
       homeGoals,
       awayGoals,
       homeXg,
+      homeShareModifiers,
     ),
     ...scoreTeam(
       awayRoster,
@@ -2564,6 +2742,7 @@ function buildPlayerRatings(params: {
       awayGoals,
       homeGoals,
       awayXg,
+      awayShareModifiers,
     ),
   ];
 
@@ -2713,6 +2892,8 @@ export function simulateFirstHalf(params: {
       isUser: isHomeUser,
       markedTargetId: resolved.homeMarkedTargetId,
       markedTargetMult: resolved.homeMarkedTargetMult,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -2726,6 +2907,8 @@ export function simulateFirstHalf(params: {
       isUser: isAwayUser,
       markedTargetId: resolved.awayMarkedTargetId,
       markedTargetMult: resolved.awayMarkedTargetMult,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
     ...generateHalfFlavorEvents({
@@ -2751,6 +2934,10 @@ export function simulateFirstHalf(params: {
       homeMarkedTargetMult: resolved.homeMarkedTargetMult,
       awayMarkedTargetId: resolved.awayMarkedTargetId,
       awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+      homeShareModifiers: resolved.homeShareModifiers,
+      awayShareModifiers: resolved.awayShareModifiers,
+      homeSetPieceTakers: resolved.homeSetPieceTakers,
+      awaySetPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
     {
@@ -2938,6 +3125,9 @@ export function simulateSecondHalf(params: {
     userContext.bench.length > 0 &&
     halftime.halftimeSubsMade < 3
   ) {
+    const userScoreDiffHt = isHomeUser
+      ? halftime.homeGoals - halftime.awayGoals
+      : halftime.awayGoals - halftime.homeGoals;
     const planned = planAutoSubstitutions({
       starters: userContext.starters,
       bench: userContext.bench,
@@ -2945,6 +3135,12 @@ export function simulateSecondHalf(params: {
       tactic: userContext.tactic,
       managerTraitId: userContext.managerTraitId,
       existingSubsCount: halftime.halftimeSubsMade,
+      substitutionPolicy: userContext.playerTactics?.substitutionPolicy ?? null,
+      focusedDevelopmentPlayerIds: userContext.focusedDevelopmentPlayerIds,
+      roleStaminaMultByPlayerId: userContext.playerTactics
+        ? buildRoleStaminaMultMap(userContext.playerTactics)
+        : undefined,
+      scoreDiff: userScoreDiffHt,
       rng,
     });
     autoSubs = planned.subs;
@@ -2963,6 +3159,9 @@ export function simulateSecondHalf(params: {
     opponentUserContext.bench.length > 0 &&
     (opponentUserContext.halftimeSubsMade ?? 0) < 3
   ) {
+    const oppScoreDiffHt = isHomeUser
+      ? halftime.awayGoals - halftime.homeGoals
+      : halftime.homeGoals - halftime.awayGoals;
     const plannedOpp = planAutoSubstitutions({
       starters: opponentUserContext.starters,
       bench: opponentUserContext.bench,
@@ -2970,6 +3169,12 @@ export function simulateSecondHalf(params: {
       tactic: opponentUserContext.tactic,
       managerTraitId: opponentUserContext.managerTraitId,
       existingSubsCount: opponentUserContext.halftimeSubsMade ?? 0,
+      substitutionPolicy: opponentUserContext.playerTactics?.substitutionPolicy ?? null,
+      focusedDevelopmentPlayerIds: opponentUserContext.focusedDevelopmentPlayerIds,
+      roleStaminaMultByPlayerId: opponentUserContext.playerTactics
+        ? buildRoleStaminaMultMap(opponentUserContext.playerTactics)
+        : undefined,
+      scoreDiff: oppScoreDiffHt,
       rng,
     });
     oppAutoSubs = plannedOpp.subs;
@@ -3228,6 +3433,8 @@ export function simulateSecondHalf(params: {
       rosterAtMinute: isHomeUser ? userRosterAtMin : oppRosterAtMin,
       markedTargetId: resolved.homeMarkedTargetId,
       markedTargetMult: resolved.homeMarkedTargetMult,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -3249,6 +3456,8 @@ export function simulateSecondHalf(params: {
       rosterAtMinute: isAwayUser ? userRosterAtMin : oppRosterAtMin,
       markedTargetId: resolved.awayMarkedTargetId,
       markedTargetMult: resolved.awayMarkedTargetMult,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
     ...generateHalfFlavorEvents({
@@ -3274,6 +3483,10 @@ export function simulateSecondHalf(params: {
       homeMarkedTargetMult: resolved.homeMarkedTargetMult,
       awayMarkedTargetId: resolved.awayMarkedTargetId,
       awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+      homeShareModifiers: resolved.homeShareModifiers,
+      awayShareModifiers: resolved.awayShareModifiers,
+      homeSetPieceTakers: resolved.homeSetPieceTakers,
+      awaySetPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
     {
@@ -3316,6 +3529,8 @@ export function simulateSecondHalf(params: {
       userContext.firstHalfStarters ?? userContext.starters,
     userLiveSubs: allSubs,
     userBench: userContext.bench,
+    homeShareModifiers: resolved.homeShareModifiers,
+    awayShareModifiers: resolved.awayShareModifiers,
     rng,
   });
 
@@ -3494,6 +3709,8 @@ export function resimulateRemainingSecondHalf(params: {
             freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
             markedTargetId: resolved.homeMarkedTargetId,
             markedTargetMult: resolved.homeMarkedTargetMult,
+            playerShareModifiers: resolved.homeShareModifiers,
+            setPieceTakers: resolved.homeSetPieceTakers,
             rng,
           }),
           ...generateHalfGoalEvents({
@@ -3510,6 +3727,8 @@ export function resimulateRemainingSecondHalf(params: {
             freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
             markedTargetId: resolved.awayMarkedTargetId,
             markedTargetMult: resolved.awayMarkedTargetMult,
+            playerShareModifiers: resolved.awayShareModifiers,
+            setPieceTakers: resolved.awaySetPieceTakers,
             rng,
           }),
           ...(remainingMinutes >= 10
@@ -3530,6 +3749,10 @@ export function resimulateRemainingSecondHalf(params: {
                 homeMarkedTargetMult: resolved.homeMarkedTargetMult,
                 awayMarkedTargetId: resolved.awayMarkedTargetId,
                 awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+                homeShareModifiers: resolved.homeShareModifiers,
+                awayShareModifiers: resolved.awayShareModifiers,
+                homeSetPieceTakers: resolved.homeSetPieceTakers,
+                awaySetPieceTakers: resolved.awaySetPieceTakers,
                 rng,
               })
             : []),
@@ -3599,6 +3822,8 @@ export function resimulateRemainingSecondHalf(params: {
       userContext.firstHalfStarters ?? userContext.starters,
     userLiveSubs: allSubsSoFar,
     userBench: userContext.bench,
+    homeShareModifiers: resolved.homeShareModifiers,
+    awayShareModifiers: resolved.awayShareModifiers,
     rng,
   });
 
@@ -3736,6 +3961,8 @@ export function resimulateRemainingFirstHalf(params: {
             maxMinute: 44,
             markedTargetId: resolved.homeMarkedTargetId,
             markedTargetMult: resolved.homeMarkedTargetMult,
+            playerShareModifiers: resolved.homeShareModifiers,
+            setPieceTakers: resolved.homeSetPieceTakers,
             rng,
           }),
           ...generateHalfGoalEvents({
@@ -3751,6 +3978,8 @@ export function resimulateRemainingFirstHalf(params: {
             maxMinute: 44,
             markedTargetId: resolved.awayMarkedTargetId,
             markedTargetMult: resolved.awayMarkedTargetMult,
+            playerShareModifiers: resolved.awayShareModifiers,
+            setPieceTakers: resolved.awaySetPieceTakers,
             rng,
           }),
           ...(remainingMinutes >= 10
@@ -3771,6 +4000,8 @@ export function resimulateRemainingFirstHalf(params: {
                 homeMarkedTargetMult: resolved.homeMarkedTargetMult,
                 awayMarkedTargetId: resolved.awayMarkedTargetId,
                 awayMarkedTargetMult: resolved.awayMarkedTargetMult,
+                homeSetPieceTakers: resolved.homeSetPieceTakers,
+                awaySetPieceTakers: resolved.awaySetPieceTakers,
                 rng,
               })
             : []),
@@ -3941,6 +4172,8 @@ export function resimulateRemainingExtraTime(params: {
             maxMinute: endMinute - 1,
             markedTargetId: resolved.homeMarkedTargetId,
             markedTargetMult: resolved.homeMarkedTargetMult,
+            playerShareModifiers: resolved.homeShareModifiers,
+            setPieceTakers: resolved.homeSetPieceTakers,
             rng,
           }),
           ...generateHalfGoalEvents({
@@ -3956,6 +4189,8 @@ export function resimulateRemainingExtraTime(params: {
             maxMinute: endMinute - 1,
             markedTargetId: resolved.awayMarkedTargetId,
             markedTargetMult: resolved.awayMarkedTargetMult,
+            playerShareModifiers: resolved.awayShareModifiers,
+            setPieceTakers: resolved.awaySetPieceTakers,
             rng,
           }),
         ]
@@ -3989,6 +4224,8 @@ export function resimulateRemainingExtraTime(params: {
         awayClub,
         homeRoster,
         awayRoster,
+        homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
+        awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
         rng,
       });
       penalties = pkRes;
@@ -4061,6 +4298,11 @@ export function simulateMatch(
       formation: userContext.formation,
       tactic: userContext.tactic,
       managerTraitId: userContext.managerTraitId,
+      substitutionPolicy: userContext.playerTactics?.substitutionPolicy ?? null,
+      focusedDevelopmentPlayerIds: userContext.focusedDevelopmentPlayerIds,
+      roleStaminaMultByPlayerId: userContext.playerTactics
+        ? buildRoleStaminaMultMap(userContext.playerTactics)
+        : undefined,
       rng,
     });
     autoSubs = planned.subs;
@@ -4160,6 +4402,8 @@ export function simulateMatch(
       tactic: resolved.homeTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isHomeUser,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -4173,6 +4417,8 @@ export function simulateMatch(
       isUser: isHomeUser,
       freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
       rosterAtMinute: isHomeUser ? userRosterAtMinute : undefined,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -4184,6 +4430,8 @@ export function simulateMatch(
       tactic: resolved.awayTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isAwayUser,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -4197,6 +4445,8 @@ export function simulateMatch(
       isUser: isAwayUser,
       freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
       rosterAtMinute: isAwayUser ? userRosterAtMinute : undefined,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
   ];
@@ -4299,6 +4549,8 @@ export function simulateMatch(
     firstHalfUserStarters: userContext?.starters,
     userLiveSubs: autoSubs,
     userBench: userContext?.bench,
+    homeShareModifiers: resolved.homeShareModifiers,
+    awayShareModifiers: resolved.awayShareModifiers,
     rng,
   });
 
@@ -4411,7 +4663,10 @@ export function simulateBackgroundClubMatch(
   };
 }
 
-function orderPenaltyKickers(roster: Player[]): Player[] {
+function orderPenaltyKickers(
+  roster: Player[],
+  designatedTakerId?: string | null,
+): Player[] {
   const outfield = roster.filter((p) => p.position !== 'GK');
   const gk = roster.filter((p) => p.position === 'GK');
   const sorted = [...outfield].sort((a, b) => {
@@ -4419,25 +4674,41 @@ function orderPenaltyKickers(roster: Player[]): Player[] {
     const bb = getPlayerAttributes(b);
     return bb.sho * 0.7 + b.ovr * 0.3 - (aa.sho * 0.7 + a.ovr * 0.3);
   });
+  if (designatedTakerId) {
+    const idx = sorted.findIndex((p) => p.id === designatedTakerId);
+    if (idx > 0) {
+      const [chosen] = sorted.splice(idx, 1);
+      sorted.unshift(chosen);
+    }
+  }
   return [...sorted, ...gk];
 }
 
 /**
  * Simulates a realistic football Penalty Shootout (5 regular rounds with early-clinch detection
- * + sudden death until a winner emerges), weighted by kicker finishing vs goalkeeper ability.
+ * + sudden death until a winner emerges), weighted by kicker finishing (`sho`) vs goalkeeper ability.
  */
 export function simulatePenaltyShootoutOnly(params: {
   homeClub: Club;
   awayClub: Club;
   homeRoster: Player[];
   awayRoster: Player[];
+  homePenaltyTakerId?: string | null;
+  awayPenaltyTakerId?: string | null;
   rng?: () => number;
 }): NonNullable<ExtraTimeInfo['penalties']> {
-  const { homeClub, awayClub, homeRoster, awayRoster, rng = Math.random } =
-    params;
+  const {
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    homePenaltyTakerId = null,
+    awayPenaltyTakerId = null,
+    rng = Math.random,
+  } = params;
 
-  const homeKickers = orderPenaltyKickers(homeRoster);
-  const awayKickers = orderPenaltyKickers(awayRoster);
+  const homeKickers = orderPenaltyKickers(homeRoster, homePenaltyTakerId);
+  const awayKickers = orderPenaltyKickers(awayRoster, awayPenaltyTakerId);
   const homeGk = homeRoster.find((p) => p.position === 'GK');
   const awayGk = awayRoster.find((p) => p.position === 'GK');
   const homeGkAttrs = homeGk ? getPlayerAttributes(homeGk).gk : undefined;
@@ -4457,13 +4728,23 @@ export function simulatePenaltyShootoutOnly(params: {
     kicker: Player | undefined,
     fallbackName: string,
     gkOvr: number,
+    defendingGk: Player | undefined,
   ): { name: string; scored: boolean } => {
-    const kickerSkill = kicker
-      ? getPlayerAttributes(kicker).sho * 0.65 + kicker.ovr * 0.35
-      : 78;
-    const prob = clamp(0.79 + (kickerSkill - gkOvr) * 0.0055, 0.66, 0.90);
+    if (kicker) {
+      const evalRes = evaluateSetPieceKickOutcome({
+        kind: 'penalty',
+        kicker,
+        defendingGk,
+        rng,
+      });
+      return {
+        name: kicker.name,
+        scored: evalRes.converted,
+      };
+    }
+    const prob = clamp(0.79 + (78 - gkOvr) * 0.0055, 0.66, 0.90);
     return {
-      name: kicker?.name ?? fallbackName,
+      name: fallbackName,
       scored: rng() < prob,
     };
   };
@@ -4471,7 +4752,12 @@ export function simulatePenaltyShootoutOnly(params: {
   // Standard 5 rounds with authentic mathematical early-clinch check
   for (let round = 1; round <= 5; round += 1) {
     const hKicker = homeKickers[(round - 1) % Math.max(1, homeKickers.length)];
-    const hAttempt = takeKick(hKicker, `${homeClub.shortName} 키커 ${round}`, awayGkOvr);
+    const hAttempt = takeKick(
+      hKicker,
+      `${homeClub.shortName} 키커 ${round}`,
+      awayGkOvr,
+      awayGk,
+    );
     if (hAttempt.scored) homeScore += 1;
     kicks.push({
       round,
@@ -4493,7 +4779,7 @@ export function simulatePenaltyShootoutOnly(params: {
     }
 
     const aKicker = awayKickers[(round - 1) % Math.max(1, awayKickers.length)];
-    const aAttempt = takeKick(aKicker, `${awayClub.shortName} 키커 ${round}`, homeGkOvr);
+    const aAttempt = takeKick(aKicker, `${awayClub.shortName} 키커 ${round}`, homeGkOvr, homeGk);
     if (aAttempt.scored) awayScore += 1;
     kicks.push({
       round,
@@ -4523,6 +4809,7 @@ export function simulatePenaltyShootoutOnly(params: {
       hKicker,
       `${homeClub.shortName} 키커 ${sdRound}`,
       awayGkOvr,
+      awayGk,
     );
     if (hAttempt.scored) homeScore += 1;
     kicks.push({
@@ -4541,6 +4828,7 @@ export function simulatePenaltyShootoutOnly(params: {
       aKicker,
       `${awayClub.shortName} 키커 ${sdRound}`,
       homeGkOvr,
+      homeGk,
     );
     if (aAttempt.scored) awayScore += 1;
     kicks.push({
@@ -4685,6 +4973,8 @@ export function simulateExtraTimeAndPenalties(params: {
       minStart: 92,
       maxMinute: 119,
       freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -4699,6 +4989,8 @@ export function simulateExtraTimeAndPenalties(params: {
       minStart: 92,
       maxMinute: 119,
       freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
   ];
@@ -4717,6 +5009,8 @@ export function simulateExtraTimeAndPenalties(params: {
     managerTraitId: userContext?.managerTraitId,
     minStart: 94,
     maxMinute: 118,
+    homeSetPieceTakers: resolved.homeSetPieceTakers,
+    awaySetPieceTakers: resolved.awaySetPieceTakers,
     rng,
   }).slice(0, 2);
   etEvents.push(...flavorPool);
@@ -4746,6 +5040,8 @@ export function simulateExtraTimeAndPenalties(params: {
       awayClub,
       homeRoster,
       awayRoster,
+      homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
+      awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
       rng,
     });
     winnerTeamId = penalties.winnerTeamId;
@@ -4974,6 +5270,8 @@ export function simulateExtraTimeFirstHalf(params: {
       minStart: 92,
       maxMinute: 104,
       freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -4988,6 +5286,8 @@ export function simulateExtraTimeFirstHalf(params: {
       minStart: 92,
       maxMinute: 104,
       freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
   ];
@@ -5005,6 +5305,8 @@ export function simulateExtraTimeFirstHalf(params: {
     managerTraitId: userContext?.managerTraitId,
     minStart: 93,
     maxMinute: 104,
+    homeSetPieceTakers: resolved.homeSetPieceTakers,
+    awaySetPieceTakers: resolved.awaySetPieceTakers,
     rng,
   }).slice(0, 1);
   et1Events.push(...flavor1);
@@ -5184,6 +5486,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       minStart: 107,
       maxMinute: 119,
       freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.homeShareModifiers,
+      setPieceTakers: resolved.homeSetPieceTakers,
       rng,
     }),
     ...generateHalfGoalEvents({
@@ -5198,6 +5502,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       minStart: 107,
       maxMinute: 119,
       freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+      playerShareModifiers: resolved.awayShareModifiers,
+      setPieceTakers: resolved.awaySetPieceTakers,
       rng,
     }),
   ];
@@ -5215,6 +5521,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     managerTraitId: userContext?.managerTraitId,
     minStart: 108,
     maxMinute: 119,
+    homeSetPieceTakers: resolved.homeSetPieceTakers,
+    awaySetPieceTakers: resolved.awaySetPieceTakers,
     rng,
   }).slice(0, 1);
   et2Events.push(...flavor2);
@@ -5247,6 +5555,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       awayClub,
       homeRoster,
       awayRoster,
+      homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
+      awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
       rng,
     });
     winnerTeamId = penalties.winnerTeamId;

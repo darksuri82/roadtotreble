@@ -1,0 +1,472 @@
+import type { Player, PlaystyleId, SubPosition } from './player';
+
+export const PLAYER_ROLE_IDS = [
+  // Midfielders
+  'regista',
+  'ball_winner_anchor',
+  'mezzala',
+  'free_roam_10',
+  // Defenders
+  'overlapping_wb',
+  'inverted_fb',
+  'ball_playing_cb',
+  'covering_stopper',
+  // Forwards
+  'touchline_winger',
+  'inside_forward',
+  'target_man',
+  'line_breaker_st',
+] as const;
+
+export type PlayerRoleId = (typeof PLAYER_ROLE_IDS)[number];
+
+export type PlayerRoleLineGroup = 'MF' | 'DF' | 'FW';
+
+export interface PlayerIndividualRoleAssignment {
+  playerId: string;
+  roleId: PlayerRoleId;
+}
+
+export const FOCAL_POINT_MODES = ['finish', 'playmaking', 'iso_crack'] as const;
+
+export type FocalPointMode = (typeof FOCAL_POINT_MODES)[number];
+
+export interface PlayerFocalPointConfig {
+  playerId: string;
+  mode: FocalPointMode;
+}
+
+export interface SetPieceTakersConfig {
+  penaltyPlayerId: string | null;
+  directFkPlayerId: string | null;
+  cornerFkPlayerId: string | null;
+}
+
+export const SUBSTITUTION_FREQUENCIES = [
+  'conservative',
+  'balanced',
+  'aggressive',
+] as const;
+
+export type SubstitutionFrequency = (typeof SUBSTITUTION_FREQUENCIES)[number];
+
+export const SUBSTITUTION_PRIORITIES = [
+  'stamina',
+  'tactical',
+  'youth_dev',
+] as const;
+
+export type SubstitutionPriority = (typeof SUBSTITUTION_PRIORITIES)[number];
+
+export interface SubstitutionPolicy {
+  frequency: SubstitutionFrequency;
+  priority: SubstitutionPriority;
+  protectedPlayerIds: string[];
+}
+
+export interface PlayerTacticsConfig {
+  /** Max 3 individual role instructions */
+  individualRoles: PlayerIndividualRoleAssignment[];
+  /** Max 1 offensive focal point */
+  focalPoint: PlayerFocalPointConfig | null;
+  /** Designated set-piece takers (PK / Direct FK / Corner) */
+  setPieceTakers: SetPieceTakersConfig;
+  /** Automatic substitution cadence, priority, and protected players */
+  substitutionPolicy: SubstitutionPolicy;
+}
+
+export const MAX_INDIVIDUAL_ROLES = 3;
+export const MAX_PROTECTED_PLAYERS = 2;
+export const PROTECTED_STAMINA_OVERRIDE_THRESHOLD = 42;
+
+export type RoleAttributeKey =
+  | 'sho'
+  | 'pas'
+  | 'cro'
+  | 'dri'
+  | 'aer'
+  | 'def'
+  | 'phy'
+  | 'stamina';
+
+export interface PlayerRoleDefinition {
+  id: PlayerRoleId;
+  name: string;
+  shortName: string;
+  lineGroup: PlayerRoleLineGroup;
+  allowedSubPositions: readonly SubPosition[];
+  keyStats: readonly RoleAttributeKey[];
+  prefStats: readonly RoleAttributeKey[];
+  affinityPlaystyles: readonly PlaystyleId[];
+  conflictPlaystyles: readonly PlaystyleId[];
+  staminaMult: number;
+  ipSummary: string;
+  oopTradeoff: string;
+}
+
+export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition> = {
+  // ── Midfielders ──
+  regista: {
+    id: 'regista',
+    name: '딥라잉 조율사',
+    shortName: '레지스타',
+    lineGroup: 'MF',
+    allowedSubPositions: ['CDM', 'CM'],
+    keyStats: ['pas', 'dri'],
+    prefStats: ['cro', 'def'],
+    affinityPlaystyles: ['deep_playmaker', 'playmaker_10'],
+    conflictPlaystyles: ['poacher', 'stopper_cb'],
+    staminaMult: 0.98,
+    ipSummary: '후방 전개·탈압박 템포 조율·대각선 반대전환 및 킬패스 주도',
+    oopTradeoff: '강한 전방 압박에 드리블·탈압박 열세 시 위험 지역 턴오버 실점 리스크',
+  },
+  ball_winner_anchor: {
+    id: 'ball_winner_anchor',
+    name: '홀딩 앵커',
+    shortName: '홀딩 앵커',
+    lineGroup: 'MF',
+    allowedSubPositions: ['CDM', 'CM'],
+    keyStats: ['def', 'phy'],
+    prefStats: ['aer', 'stamina'],
+    affinityPlaystyles: ['ball_winner', 'stopper_cb'],
+    conflictPlaystyles: ['playmaker_10', 'poacher'],
+    staminaMult: 0.90,
+    ipSummary: '포백 앞 차단·역습 저지 및 오버래핑 풀백 뒷공간 커버',
+    oopTradeoff: '공격 가담 최소화(전진 패스·박스 침투 볼륨 감소)',
+  },
+  mezzala: {
+    id: 'mezzala',
+    name: '하프스페이스 침투 8번',
+    shortName: '메찰라',
+    lineGroup: 'MF',
+    allowedSubPositions: ['CM', 'CAM', 'LM', 'RM'],
+    keyStats: ['pas', 'dri', 'phy'],
+    prefStats: ['sho', 'stamina'],
+    affinityPlaystyles: ['box_to_box', 'playmaker_10'],
+    conflictPlaystyles: ['stopper_cb', 'shot_stopper'],
+    staminaMult: 1.14,
+    ipSummary: '측면-중앙 하프스페이스 침투·늦은 박스 쇄도 및 삼자 연계 강화',
+    oopTradeoff: '전진 성향으로 측면·중원 전환 수비 공백 및 체력 소모 ×1.14',
+  },
+  free_roam_10: {
+    id: 'free_roam_10',
+    name: '프리롤 플레이메이커',
+    shortName: '프리롤 10번',
+    lineGroup: 'MF',
+    allowedSubPositions: ['CAM', 'CM', 'LW', 'RW'],
+    keyStats: ['pas', 'dri'],
+    prefStats: ['sho', 'cro'],
+    affinityPlaystyles: ['playmaker_10', 'inverted_winger'],
+    conflictPlaystyles: ['ball_winner', 'stopper_cb'],
+    staminaMult: 1.04,
+    ipSummary: '볼 사이드 포켓 자유 이동·볼 매그넷·창의적 최종 패스 집중',
+    oopTradeoff: '수비 복귀·전방 압박 가담 감소로 중앙 수비 밀도 저하',
+  },
+
+  // ── Defenders ──
+  overlapping_wb: {
+    id: 'overlapping_wb',
+    name: '오버래핑 윙백',
+    shortName: '오버래핑 WB',
+    lineGroup: 'DF',
+    allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
+    keyStats: ['cro', 'phy', 'stamina'],
+    prefStats: ['dri', 'def'],
+    affinityPlaystyles: ['attacking_wingback', 'classic_winger'],
+    conflictPlaystyles: ['stopper_cb', 'poacher'],
+    staminaMult: 1.20,
+    ipSummary: '터치라인 깊숙한 오버래핑·얼리/바이라인 크로스 및 측면 수적 우위',
+    oopTradeoff: '전환 순간 측면 뒷공간 노출 및 체력 소모 ×1.20 (커버 앵커 미배치 시 역습 취약)',
+  },
+  inverted_fb: {
+    id: 'inverted_fb',
+    name: '인버티드 풀백',
+    shortName: '인버티드 FB',
+    lineGroup: 'DF',
+    allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
+    keyStats: ['pas', 'def'],
+    prefStats: ['dri', 'phy'],
+    affinityPlaystyles: ['deep_playmaker', 'ball_playing_cb'],
+    conflictPlaystyles: ['classic_winger', 'poacher'],
+    staminaMult: 1.05,
+    ipSummary: '공격 시 중앙 하프스페이스 가담·중원 빌드업 삼각형 및 전환 수비 안정',
+    oopTradeoff: '터치라인 오버래핑 폭 축소(측면 크로스 화력 감소)',
+  },
+  ball_playing_cb: {
+    id: 'ball_playing_cb',
+    name: '볼플레잉 CB',
+    shortName: '빌드업 CB',
+    lineGroup: 'DF',
+    allowedSubPositions: ['CB'],
+    keyStats: ['pas', 'def'],
+    prefStats: ['dri', 'aer'],
+    affinityPlaystyles: ['ball_playing_cb', 'deep_playmaker'],
+    conflictPlaystyles: ['poacher', 'classic_winger'],
+    staminaMult: 0.96,
+    ipSummary: '후방 전진 패스·라인 브레이킹 전개 및 상대 압박 회피력 강화',
+    oopTradeoff: '고압박 상대 시 후방 볼 소유·패스 미스 치명적 실점 리스크',
+  },
+  covering_stopper: {
+    id: 'covering_stopper',
+    name: '커버링 스토퍼',
+    shortName: '커버링 CB',
+    lineGroup: 'DF',
+    allowedSubPositions: ['CB'],
+    keyStats: ['def', 'aer', 'phy'],
+    prefStats: ['stamina', 'pas'],
+    affinityPlaystyles: ['stopper_cb', 'ball_winner'],
+    conflictPlaystyles: ['playmaker_10', 'inverted_winger'],
+    staminaMult: 0.90,
+    ipSummary: '수비 뒷공간 커버·공중볼 장악 및 오버래핑 풀백 배후 보호',
+    oopTradeoff: '후방 빌드업 전진 패스 기여 축소 및 볼 순환 둔화',
+  },
+
+  // ── Forwards ──
+  touchline_winger: {
+    id: 'touchline_winger',
+    name: '터치라인 윙어',
+    shortName: '터치라인 윙',
+    lineGroup: 'FW',
+    allowedSubPositions: ['LW', 'RW', 'LM', 'RM'],
+    keyStats: ['cro', 'dri', 'phy'],
+    prefStats: ['pas', 'stamina'],
+    affinityPlaystyles: ['classic_winger', 'attacking_wingback'],
+    conflictPlaystyles: ['poacher', 'stopper_cb'],
+    staminaMult: 1.12,
+    ipSummary: '측면 끝까지 벌린 1v1 돌파·바이라인 크로스 및 컷백 공급 극대화',
+    oopTradeoff: '직접 슈팅 각도 축소 및 중앙 연계 가담 감소(체력 소모 ×1.12)',
+  },
+  inside_forward: {
+    id: 'inside_forward',
+    name: '인사이드 포워드',
+    shortName: '인사이드 FW',
+    lineGroup: 'FW',
+    allowedSubPositions: ['LW', 'RW', 'LM', 'RM', 'CAM'],
+    keyStats: ['sho', 'dri'],
+    prefStats: ['phy', 'pas'],
+    affinityPlaystyles: ['inverted_winger', 'line_breaker'],
+    conflictPlaystyles: ['classic_winger', 'ball_winner'],
+    staminaMult: 1.08,
+    ipSummary: '하프스페이스 대각선 컷인 슈팅·감아차기 및 바깥 오버래핑 공간 개방',
+    oopTradeoff: '측면 수비 복귀 감소 및 밀집 박스 상대 시 슈팅 각도 봉쇄 리스크',
+  },
+  target_man: {
+    id: 'target_man',
+    name: '타겟맨',
+    shortName: '타겟맨',
+    lineGroup: 'FW',
+    allowedSubPositions: ['ST'],
+    keyStats: ['aer', 'phy', 'sho'],
+    prefStats: ['pas', 'dri'],
+    affinityPlaystyles: ['complete_forward', 'poacher'],
+    conflictPlaystyles: ['classic_winger', 'deep_playmaker'],
+    staminaMult: 0.97,
+    ipSummary: '등지고 버티는 볼 홀딩·2선 리턴패스 벽 연계 및 문전 공중볼 헤더 집중',
+    oopTradeoff: '전방 뒷공간 스프린트 역습 속도 둔화(강력한 공중볼 CB 상대 시 고립 리스크)',
+  },
+  line_breaker_st: {
+    id: 'line_breaker_st',
+    name: '배후 침투 스트라이커',
+    shortName: '라인 브레이커',
+    lineGroup: 'FW',
+    allowedSubPositions: ['ST', 'LW', 'RW'],
+    keyStats: ['phy', 'sho'],
+    prefStats: ['dri', 'stamina'],
+    affinityPlaystyles: ['line_breaker', 'poacher'],
+    conflictPlaystyles: ['deep_playmaker', 'stopper_cb'],
+    staminaMult: 1.12,
+    ipSummary: '수비 최종 라인 뒷공간 직선 침투·스루패스 1대1 및 고속 역습 마무리',
+    oopTradeoff: '후방 연계 참여 감소 및 로우블록 밀집 수비 상대 시 공간 부족(체력 ×1.12)',
+  },
+};
+
+export function createDefaultPlayerTacticsConfig(): PlayerTacticsConfig {
+  return {
+    individualRoles: [],
+    focalPoint: null,
+    setPieceTakers: {
+      penaltyPlayerId: null,
+      directFkPlayerId: null,
+      cornerFkPlayerId: null,
+    },
+    substitutionPolicy: {
+      frequency: 'balanced',
+      priority: 'stamina',
+      protectedPlayerIds: [],
+    },
+  };
+}
+
+export function isValidPlayerRoleId(val: unknown): val is PlayerRoleId {
+  return (
+    typeof val === 'string' &&
+    (PLAYER_ROLE_IDS as readonly string[]).includes(val)
+  );
+}
+
+export function isValidFocalPointMode(val: unknown): val is FocalPointMode {
+  return (
+    typeof val === 'string' &&
+    (FOCAL_POINT_MODES as readonly string[]).includes(val)
+  );
+}
+
+export function isValidSubFrequency(val: unknown): val is SubstitutionFrequency {
+  return (
+    typeof val === 'string' &&
+    (SUBSTITUTION_FREQUENCIES as readonly string[]).includes(val)
+  );
+}
+
+export function isValidSubPriority(val: unknown): val is SubstitutionPriority {
+  return (
+    typeof val === 'string' &&
+    (SUBSTITUTION_PRIORITIES as readonly string[]).includes(val)
+  );
+}
+
+/**
+ * Returns true if any individual role or offensive focal point is configured.
+ * Used as a zero-overhead guard so untouched/legacy saves produce 100% identical results.
+ */
+export function hasActiveOnPitchTactics(
+  config: PlayerTacticsConfig | null | undefined,
+): boolean {
+  if (!config) return false;
+  return config.individualRoles.length > 0 || config.focalPoint !== null;
+}
+
+/**
+ * Returns true if any part of PlayerTacticsConfig differs from legacy neutral defaults.
+ */
+export function isPlayerTacticsCustomized(
+  config: PlayerTacticsConfig | null | undefined,
+): boolean {
+  if (!config) return false;
+  if (config.individualRoles.length > 0) return true;
+  if (config.focalPoint !== null) return true;
+  if (
+    config.setPieceTakers.penaltyPlayerId ||
+    config.setPieceTakers.directFkPlayerId ||
+    config.setPieceTakers.cornerFkPlayerId
+  ) {
+    return true;
+  }
+  const sp = config.substitutionPolicy;
+  return (
+    sp.frequency !== 'balanced' ||
+    sp.priority !== 'stamina' ||
+    sp.protectedPlayerIds.length > 0
+  );
+}
+
+/**
+ * Defensively cleans up PlayerTacticsConfig whenever players are sold, released,
+ * or moved between starters and bench so stale IDs or GK assignments can never break engines.
+ *
+ * - `individualRoles`, `focalPoint`, `setPieceTakers`, and `protectedPlayerIds` only keep
+ *   active non-GK starters (pass `includeBench: true` during temporary mid-match live-sub swaps
+ *   so pre-match tactics aren't wiped while a player is temporarily subbed off).
+ */
+export function sanitizePlayerTactics(
+  config: PlayerTacticsConfig | null | undefined,
+  starters: readonly (Player | null)[],
+  bench: readonly (Player | null)[],
+  options?: { includeBench?: boolean },
+): PlayerTacticsConfig {
+  const defaults = createDefaultPlayerTacticsConfig();
+  if (!config) return defaults;
+
+  const includeBench = Boolean(options?.includeBench);
+  const eligibleOutfieldIds = new Set<string>();
+  for (const p of starters) {
+    if (p && p.position !== 'GK') eligibleOutfieldIds.add(p.id);
+  }
+  if (includeBench) {
+    for (const p of bench) {
+      if (p && p.position !== 'GK') eligibleOutfieldIds.add(p.id);
+    }
+  }
+
+  const seenRolePlayers = new Set<string>();
+  const individualRoles: PlayerIndividualRoleAssignment[] = [];
+  if (Array.isArray(config.individualRoles)) {
+    for (const entry of config.individualRoles) {
+      if (individualRoles.length >= MAX_INDIVIDUAL_ROLES) break;
+      if (
+        !entry ||
+        typeof entry.playerId !== 'string' ||
+        !isValidPlayerRoleId(entry.roleId)
+      ) {
+        continue;
+      }
+      if (!eligibleOutfieldIds.has(entry.playerId)) continue;
+      if (seenRolePlayers.has(entry.playerId)) continue;
+      seenRolePlayers.add(entry.playerId);
+      individualRoles.push({
+        playerId: entry.playerId,
+        roleId: entry.roleId,
+      });
+    }
+  }
+
+  let focalPoint: PlayerFocalPointConfig | null = null;
+  if (
+    config.focalPoint &&
+    typeof config.focalPoint.playerId === 'string' &&
+    eligibleOutfieldIds.has(config.focalPoint.playerId) &&
+    isValidFocalPointMode(config.focalPoint.mode)
+  ) {
+    focalPoint = {
+      playerId: config.focalPoint.playerId,
+      mode: config.focalPoint.mode,
+    };
+  }
+
+  const rawSp = config.setPieceTakers;
+  const setPieceTakers: SetPieceTakersConfig = {
+    penaltyPlayerId:
+      rawSp?.penaltyPlayerId && eligibleOutfieldIds.has(rawSp.penaltyPlayerId)
+        ? rawSp.penaltyPlayerId
+        : null,
+    directFkPlayerId:
+      rawSp?.directFkPlayerId && eligibleOutfieldIds.has(rawSp.directFkPlayerId)
+        ? rawSp.directFkPlayerId
+        : null,
+    cornerFkPlayerId:
+      rawSp?.cornerFkPlayerId && eligibleOutfieldIds.has(rawSp.cornerFkPlayerId)
+        ? rawSp.cornerFkPlayerId
+        : null,
+  };
+
+  const rawSub = config.substitutionPolicy;
+  const seenProtected = new Set<string>();
+  const protectedPlayerIds: string[] = [];
+  if (Array.isArray(rawSub?.protectedPlayerIds)) {
+    for (const id of rawSub.protectedPlayerIds) {
+      if (protectedPlayerIds.length >= MAX_PROTECTED_PLAYERS) break;
+      if (typeof id !== 'string') continue;
+      if (!eligibleOutfieldIds.has(id)) continue;
+      if (seenProtected.has(id)) continue;
+      seenProtected.add(id);
+      protectedPlayerIds.push(id);
+    }
+  }
+
+  const substitutionPolicy: SubstitutionPolicy = {
+    frequency: isValidSubFrequency(rawSub?.frequency)
+      ? rawSub.frequency
+      : 'balanced',
+    priority: isValidSubPriority(rawSub?.priority)
+      ? rawSub.priority
+      : 'stamina',
+    protectedPlayerIds,
+  };
+
+  return {
+    individualRoles,
+    focalPoint,
+    setPieceTakers,
+    substitutionPolicy,
+  };
+}

@@ -1080,4 +1080,6 @@ export interface GameState {
   dynasty?: import('./dynasty').DynastyCareerState | null;
   /** v12.6.2: Save-wide cumulative registry of every generated youth name (zero duplicates across all seasons) */
   usedYouthNames?: string[];
+  /** v12.13.0: Player-centric individual role, focal point, set-piece takers & substitution policy config */
+  playerTactics?: import('./tactics').PlayerTacticsConfig;
 }

@@ -12,10 +12,17 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { computePlayerStaminaPct, getPlayerStaminaStat } from './staminaEngine';
+import { evaluatePlayerRoleMatchups } from './playerRoleTacticsEngine';
 import {
   evaluateUnifiedTacticalMatchup,
   FORMATION_PROFILES,
 } from './unifiedTacticsEngine';
+import {
+  hasActiveOnPitchTactics,
+  PLAYER_ROLE_DEFINITIONS,
+  type FocalPointMode,
+  type PlayerRoleId,
+} from '../types/tactics';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -327,6 +334,7 @@ export function buildTeamTacticalDoctrine(params: {
             tactic: my.tactic,
             managerTraitId: my.managerTraitId,
             managerOvr: my.managerOvr,
+            playerTactics: my.playerTactics,
           },
           {
             starters: oppFilled.slice(0, 11),
@@ -334,6 +342,7 @@ export function buildTeamTacticalDoctrine(params: {
             tactic: opp.tactic,
             managerTraitId: opp.managerTraitId,
             managerOvr: opp.managerOvr,
+            playerTactics: opp.playerTactics,
           },
         )
       : null;
@@ -623,6 +632,7 @@ export function buildTeamTacticalDoctrine(params: {
     cbBoxJoin: false,
     tempoMode,
     manMark,
+    setPieceTakers: my.playerTactics?.setPieceTakers ?? null,
   };
 
   if (!applyUrgency) {
@@ -643,6 +653,7 @@ export function buildTeamTacticalDoctrine(params: {
 export function buildTeamAgentProfiles(
   team: PitchSimTeamInput,
   minute: number,
+  oppTeam?: PitchSimTeamInput,
 ): PlayerAgentProfile[] {
   const formCfg = FORMATIONS[team.formation] ?? FORMATIONS['4-3-3'];
   const chem =
@@ -669,6 +680,50 @@ export function buildTeamAgentProfiles(
     ) {
       synergyMatrix[link.fromIndex][link.toIndex] = link.score;
       synergyMatrix[link.toIndex][link.fromIndex] = link.score;
+    }
+  }
+
+  // v12.13.0 Evaluate player-centric individual roles & focal point once per team when active
+  const roleByPlayerId = new Map<string, PlayerRoleId>();
+  const focalPoint = team.playerTactics?.focalPoint ?? null;
+  const matchupByPlayerId = new Map<
+    string,
+    { suitability: number; edge: number }
+  >();
+  let roleStaminaMap: Record<string, number> = {};
+
+  if (hasActiveOnPitchTactics(team.playerTactics)) {
+    for (const r of team.playerTactics?.individualRoles ?? []) {
+      roleByPlayerId.set(r.playerId, r.roleId);
+    }
+    const myFilled = team.starters.filter((p): p is Player => p !== null);
+    const oppFilled = (oppTeam?.starters ?? []).filter(
+      (p): p is Player => p !== null,
+    );
+    const evalRes = evaluatePlayerRoleMatchups(
+      {
+        starters: myFilled,
+        formation: team.formation,
+        tactic: team.tactic,
+        managerTraitId: team.managerTraitId,
+        managerOvr: team.managerOvr,
+        playerTactics: team.playerTactics,
+      },
+      {
+        starters: oppFilled,
+        formation: oppTeam?.formation ?? '4-3-3',
+        tactic: oppTeam?.tactic ?? 'balanced',
+        managerTraitId: oppTeam?.managerTraitId ?? null,
+        managerOvr: oppTeam?.managerOvr ?? 78,
+        playerTactics: oppTeam?.playerTactics ?? null,
+      },
+    );
+    roleStaminaMap = evalRes.staminaMultByPlayerId;
+    for (const [pid, info] of Object.entries(evalRes.roleEdgeByPlayerId)) {
+      matchupByPlayerId.set(pid, {
+        suitability: clamp(info.suitability, 0.25, 1.0),
+        edge: clamp(info.edge, -1, 1),
+      });
     }
   }
 
@@ -714,7 +769,7 @@ export function buildTeamAgentProfiles(
     const isWide = sub === 'LW' || sub === 'RW' || sub === 'LM' || sub === 'RM';
     const isFb = sub === 'LB' || sub === 'RB' || sub === 'LWB' || sub === 'RWB';
 
-    const runBehindBias = clamp(
+    let runBehindBias = clamp(
       (sub === 'ST' ? 0.50 : isWide ? 0.42 : 0.18) +
         (ps.has('line_breaker') ? 0.46 : 0) +
         (ps.has('poacher') ? 0.14 : 0) +
@@ -724,7 +779,7 @@ export function buildTeamAgentProfiles(
       0.05,
       1.0,
     );
-    const dropToLinkBias = clamp(
+    let dropToLinkBias = clamp(
       (sub === 'CAM' || sub === 'CM' ? 0.52 : sub === 'CDM' ? 0.65 : 0.20) +
         (ps.has('deep_playmaker') ? 0.44 : 0) +
         (ps.has('playmaker_10') ? 0.36 : 0) +
@@ -735,7 +790,7 @@ export function buildTeamAgentProfiles(
       0.04,
       1.0,
     );
-    const boxCrashBias = clamp(
+    let boxCrashBias = clamp(
       (sub === 'ST' ? 0.62 : sub === 'CAM' ? 0.38 : isWide ? 0.42 : 0.15) +
         (ps.has('poacher') ? 0.44 : 0) +
         (ps.has('complete_forward') ? 0.30 : 0) +
@@ -745,7 +800,7 @@ export function buildTeamAgentProfiles(
       0.05,
       1.0,
     );
-    const cutInsideBias = clamp(
+    let cutInsideBias = clamp(
       (isWide ? 0.35 : 0.10) +
         (ps.has('inverted_winger') ? 0.55 : 0) +
         (ps.has('playmaker_10') ? 0.22 : 0) -
@@ -753,7 +808,7 @@ export function buildTeamAgentProfiles(
       0.0,
       1.0,
     );
-    const hugTouchlineBias = clamp(
+    let hugTouchlineBias = clamp(
       (isWide ? 0.38 : isFb ? 0.42 : 0.05) +
         (ps.has('classic_winger') ? 0.52 : 0) +
         (ps.has('attacking_wingback') ? 0.40 : 0) -
@@ -761,7 +816,7 @@ export function buildTeamAgentProfiles(
       0.0,
       1.0,
     );
-    const overlapBias = clamp(
+    let overlapBias = clamp(
       (isFb ? 0.44 : 0.05) +
         (ps.has('attacking_wingback') ? 0.48 : 0) +
         (ps.has('box_to_box') ? 0.18 : 0) +
@@ -769,7 +824,7 @@ export function buildTeamAgentProfiles(
       0.0,
       1.0,
     );
-    const pressEagerness = clamp(
+    let pressEagerness = clamp(
       (sub === 'CDM' || sub === 'CM' ? 0.46 : sub === 'ST' || isWide ? 0.38 : 0.28) +
         (ps.has('ball_winner') ? 0.44 : 0) +
         (ps.has('box_to_box') ? 0.34 : 0) +
@@ -780,7 +835,7 @@ export function buildTeamAgentProfiles(
       0.08,
       1.0,
     );
-    const holdPositionBias = clamp(
+    let holdPositionBias = clamp(
       (sub === 'CB' ? 0.65 : sub === 'CDM' ? 0.52 : 0.22) +
         (ps.has('stopper_cb') ? 0.34 : 0) +
         (ps.has('shot_stopper') ? 0.42 : 0) +
@@ -790,7 +845,7 @@ export function buildTeamAgentProfiles(
       0.05,
       1.0,
     );
-    const longSwitchBias = clamp(
+    let longSwitchBias = clamp(
       0.20 +
         (attrs.pas - 75) * 0.011 +
         (attrs.cro - 75) * 0.008 +
@@ -801,7 +856,7 @@ export function buildTeamAgentProfiles(
       0.05,
       1.0,
     );
-    const dribbleBias = clamp(
+    let dribbleBias = clamp(
       0.16 +
         (attrs.dri - 75) * 0.014 +
         (ps.has('inverted_winger') ? 0.34 : 0) +
@@ -812,7 +867,7 @@ export function buildTeamAgentProfiles(
       0.04,
       1.0,
     );
-    const shootBias = clamp(
+    let shootBias = clamp(
       0.18 +
         (attrs.sho - 75) * 0.015 +
         (ps.has('poacher') ? 0.32 : 0) +
@@ -830,6 +885,129 @@ export function buildTeamAgentProfiles(
       0.04,
       0.98,
     );
+
+    // v12.13.0 Apply player-centric individual role & focal point overrides
+    const assignedRole: PlayerRoleId | null = p ? (roleByPlayerId.get(p.id) ?? null) : null;
+    const isFocalPoint = Boolean(p && focalPoint && focalPoint.playerId === p.id);
+    const focalMode: FocalPointMode | null = isFocalPoint ? (focalPoint?.mode ?? null) : null;
+    const matchupInfo = p ? matchupByPlayerId.get(p.id) : undefined;
+    const roleSuitability = matchupInfo?.suitability ?? 0.78;
+    const roleMatchupEdge = matchupInfo?.edge ?? 0;
+    const roleStaminaMult =
+      (p ? roleStaminaMap[p.id] : undefined) ??
+      (assignedRole ? PLAYER_ROLE_DEFINITIONS[assignedRole].staminaMult : 1.0);
+
+    let ballMagnetBias = 0;
+    let carrierHoldMult = 1.0;
+    let returnPassBias = 0;
+    let crossBias = 0;
+
+    // Suitability scales positive behavioral expression (low suitability still attempts the role,
+    // so press-steal / turnover risks apply genuinely, while crisp execution scales with suitability)
+    const suitScale = clamp(0.62 + roleSuitability * 0.45, 0.72, 1.08);
+
+    switch (assignedRole) {
+      case 'regista':
+        dropToLinkBias = Math.max(dropToLinkBias, 0.92);
+        ballMagnetBias += 0.64 * suitScale;
+        carrierHoldMult = clamp(1.32 + (roleSuitability - 0.5) * 0.26, 1.24, 1.46);
+        returnPassBias += 0.56 * suitScale;
+        longSwitchBias = clamp(longSwitchBias + 0.36 * suitScale, 0.05, 1.0);
+        holdPositionBias = clamp(holdPositionBias + 0.18, 0.05, 1.0);
+        break;
+      case 'ball_winner_anchor':
+        holdPositionBias = clamp(holdPositionBias + 0.36, 0.05, 1.0);
+        pressEagerness = clamp(pressEagerness + 0.32 * suitScale, 0.08, 1.0);
+        dropToLinkBias = clamp(dropToLinkBias + 0.14, 0.04, 1.0);
+        boxCrashBias = clamp(boxCrashBias - 0.28, 0.05, 1.0);
+        break;
+      case 'mezzala':
+        boxCrashBias = clamp(boxCrashBias + 0.34 * suitScale, 0.05, 1.0);
+        runBehindBias = clamp(runBehindBias + 0.28 * suitScale, 0.05, 1.0);
+        dribbleBias = clamp(dribbleBias + 0.16 * suitScale, 0.04, 1.0);
+        ballMagnetBias += 0.22 * suitScale;
+        break;
+      case 'free_roam_10':
+        dropToLinkBias = clamp(dropToLinkBias + 0.28 * suitScale, 0.04, 1.0);
+        ballMagnetBias += 0.48 * suitScale;
+        returnPassBias += 0.36 * suitScale;
+        dribbleBias = clamp(dribbleBias + 0.24 * suitScale, 0.04, 1.0);
+        carrierHoldMult = clamp(1.16 + (roleSuitability - 0.5) * 0.20, 1.06, 1.28);
+        break;
+      case 'overlapping_wb':
+        overlapBias = Math.max(overlapBias, 0.92);
+        hugTouchlineBias = Math.max(hugTouchlineBias, 0.88);
+        crossBias += 0.68 * suitScale;
+        holdPositionBias = clamp(holdPositionBias - 0.24, 0.05, 1.0);
+        ballMagnetBias += 0.24 * suitScale;
+        break;
+      case 'inverted_fb':
+        overlapBias = clamp(overlapBias - 0.34, 0.0, 1.0);
+        hugTouchlineBias = clamp(hugTouchlineBias - 0.36, 0.0, 1.0);
+        dropToLinkBias = clamp(dropToLinkBias + 0.30 * suitScale, 0.04, 1.0);
+        holdPositionBias = clamp(holdPositionBias + 0.18, 0.05, 1.0);
+        ballMagnetBias += 0.24 * suitScale;
+        break;
+      case 'ball_playing_cb':
+        longSwitchBias = clamp(longSwitchBias + 0.32 * suitScale, 0.05, 1.0);
+        dropToLinkBias = clamp(dropToLinkBias + 0.18, 0.04, 1.0);
+        ballMagnetBias += 0.20 * suitScale;
+        carrierHoldMult = clamp(1.12 + (roleSuitability - 0.5) * 0.16, 1.04, 1.22);
+        break;
+      case 'covering_stopper':
+        holdPositionBias = clamp(holdPositionBias + 0.40, 0.05, 1.0);
+        pressEagerness = clamp(pressEagerness + 0.18, 0.08, 1.0);
+        dribbleBias = clamp(dribbleBias - 0.18, 0.04, 1.0);
+        break;
+      case 'touchline_winger':
+        hugTouchlineBias = Math.max(hugTouchlineBias, 0.92);
+        cutInsideBias = clamp(cutInsideBias - 0.42, 0.0, 1.0);
+        crossBias += 0.62 * suitScale;
+        dribbleBias = clamp(dribbleBias + 0.22 * suitScale, 0.04, 1.0);
+        ballMagnetBias += 0.26 * suitScale;
+        break;
+      case 'inside_forward':
+        cutInsideBias = Math.max(cutInsideBias, 0.88);
+        hugTouchlineBias = clamp(hugTouchlineBias - 0.38, 0.0, 1.0);
+        boxCrashBias = clamp(boxCrashBias + 0.28 * suitScale, 0.05, 1.0);
+        shootBias = clamp(shootBias + 0.26 * suitScale, 0.04, 1.0);
+        dribbleBias = clamp(dribbleBias + 0.18 * suitScale, 0.04, 1.0);
+        break;
+      case 'target_man':
+        boxCrashBias = Math.max(boxCrashBias, 0.88);
+        carrierHoldMult = clamp(1.26 + (roleSuitability - 0.5) * 0.22, 1.16, 1.38);
+        returnPassBias += 0.40 * suitScale;
+        ballMagnetBias += 0.34 * suitScale;
+        runBehindBias = clamp(runBehindBias - 0.16, 0.05, 1.0);
+        break;
+      case 'line_breaker_st':
+        runBehindBias = Math.max(runBehindBias, 0.94);
+        boxCrashBias = clamp(boxCrashBias + 0.22 * suitScale, 0.05, 1.0);
+        shootBias = clamp(shootBias + 0.18 * suitScale, 0.04, 1.0);
+        dropToLinkBias = clamp(dropToLinkBias - 0.26, 0.04, 1.0);
+        break;
+      default:
+        break;
+    }
+
+    if (isFocalPoint && focalMode) {
+      if (focalMode === 'finish') {
+        ballMagnetBias += 0.36;
+        shootBias = clamp(shootBias + 0.24, 0.04, 1.0);
+        boxCrashBias = clamp(boxCrashBias + 0.20, 0.05, 1.0);
+        runBehindBias = clamp(runBehindBias + 0.14, 0.05, 1.0);
+      } else if (focalMode === 'playmaking') {
+        ballMagnetBias += 0.52;
+        returnPassBias += 0.34;
+        carrierHoldMult = Math.max(carrierHoldMult, 1.24);
+        longSwitchBias = clamp(longSwitchBias + 0.18, 0.05, 1.0);
+      } else if (focalMode === 'iso_crack') {
+        ballMagnetBias += 0.44;
+        dribbleBias = clamp(dribbleBias + 0.32, 0.04, 1.0);
+        cutInsideBias = clamp(cutInsideBias + 0.16, 0.0, 1.0);
+        carrierHoldMult = Math.max(carrierHoldMult, 1.20);
+      }
+    }
 
     return {
       slotIndex,
@@ -861,6 +1039,16 @@ export function buildTeamAgentProfiles(
       dribbleBias,
       shootBias,
       sweeperGkBias,
+      assignedRole,
+      roleSuitability,
+      isFocalPoint,
+      focalMode,
+      ballMagnetBias: clamp(ballMagnetBias, 0, 1.0),
+      carrierHoldMult: clamp(carrierHoldMult, 0.85, 1.5),
+      returnPassBias: clamp(returnPassBias, 0, 1.0),
+      crossBias: clamp(crossBias, 0, 1.0),
+      roleMatchupEdge,
+      roleStaminaMult,
     };
   });
 }
@@ -885,6 +1073,7 @@ export function computeAgentLiveStamina(
     managerTraitId: doctrine.managerTraitId,
     tempoMode: doctrine.tempoMode ?? 'balanced',
     isManMarking,
+    roleStaminaMult: profile.roleStaminaMult,
   });
 }
 
@@ -1145,6 +1334,70 @@ export function computeDynamicFormationTarget(params: {
       x += -dir * 0.03;
     }
 
+    // Layer 6 (v12.13.0): Explicit 12-Role In-Possession Spatial Geometry
+    if (profile.assignedRole) {
+      switch (profile.assignedRole) {
+        case 'regista':
+          // Deep-lying playmaker drops into central pocket ahead of CBs to dictate buildup & tempo
+          x += -dir * (isDeep ? 0.058 : 0.032);
+          y += (0.5 - y) * 0.36 + (ball.y - 0.5) * 0.14;
+          break;
+        case 'ball_winner_anchor':
+          // Rest-defense anchor holds central screening position behind ball
+          x += -dir * (isDeep ? 0.045 : 0.052);
+          y += (0.5 - y) * 0.38;
+          break;
+        case 'mezzala':
+          // Half-space 8 attacks the wide channel between opp FB and CB
+          x += dir * (isDeep ? 0.025 : 0.095);
+          y += (sideSign !== 0 ? sideSign : y < 0.5 ? -1 : 1) * 0.045;
+          break;
+        case 'free_roam_10':
+          // Free-roam 10 floats into ball-side half-space pocket between lines
+          x += dir * (isDeep ? 0.015 : 0.042);
+          y += (ball.y - y) * 0.30;
+          break;
+        case 'overlapping_wb':
+          // Overlapping wingback surges past winger along outer touchline (x += dir * 0.11 in progression)
+          x += dir * (isDeep ? 0.045 : 0.112);
+          y += (sideSign !== 0 ? sideSign : base.y < 0.5 ? -1 : 1) * 0.068;
+          break;
+        case 'inverted_fb':
+          // Inverted fullback steps inside into central pivot half-space during buildup/progression
+          x += dir * (isDeep ? 0.015 : 0.035);
+          y += -(sideSign !== 0 ? sideSign : base.y < 0.5 ? -1 : 1) * 0.135;
+          break;
+        case 'ball_playing_cb':
+          // Ball-playing CB steps slightly higher into buildup line to open passing angles
+          x += dir * (isDeep ? 0.032 : 0.046);
+          break;
+        case 'covering_stopper':
+          // Covering stopper stays deeper as safety sweeper behind high line / overlapping WBs
+          x += -dir * 0.048;
+          y += (0.5 - y) * 0.22;
+          break;
+        case 'touchline_winger':
+          // Pure touchline winger pins opposing FB wide to stretch pitch width
+          x += dir * (isDeep ? 0.025 : 0.055);
+          y += (sideSign !== 0 ? sideSign : base.y < 0.5 ? -1 : 1) * 0.082;
+          break;
+        case 'inside_forward':
+          // Inside forward cuts sharply into central half-space / box channel, vacating outer lane
+          x += dir * (isDeep ? 0.02 : 0.062);
+          y += -(sideSign !== 0 ? sideSign : base.y < 0.5 ? -1 : 1) * 0.112;
+          break;
+        case 'target_man':
+          // Target man pins central CBs on edge of box / penalty spot as aerial & wall anchor
+          x += dir * (isDeep ? 0.015 : 0.072);
+          y += (0.5 - y) * 0.45;
+          break;
+        case 'line_breaker_st':
+          // Line-breaker pushes relentlessly onto shoulder of opponent backline
+          x += dir * (isDeep ? 0.048 : 0.105);
+          break;
+      }
+    }
+
     // Total Football fluid positional interchange
     if (doctrine.positionSwitching > 0.45 && !isCB) {
       x += dir * Math.sin(simTime * 0.75 + slotIndex * 1.4) * 0.032 * doctrine.positionSwitching;
@@ -1223,6 +1476,32 @@ export function computeDynamicFormationTarget(params: {
       x += dir * 0.055;
     } else {
       x += -dir * (isTransDef ? 0.04 : 0.025);
+    }
+
+    // Layer 6 (v12.13.0): Out-of-Possession Role Tradeoffs & Rest Defense
+    if (profile.assignedRole) {
+      if (profile.assignedRole === 'overlapping_wb' && isTransDef) {
+        // Caught high up the flank immediately after turnover -> authentic rear-space recovery lag
+        x += dir * 0.075;
+      } else if (
+        (profile.assignedRole === 'free_roam_10' ||
+          profile.assignedRole === 'inside_forward' ||
+          profile.assignedRole === 'line_breaker_st') &&
+        isTransDef
+      ) {
+        // Attack-oriented roles recover slower on defensive transition
+        x += dir * 0.045;
+      } else if (
+        profile.assignedRole === 'ball_winner_anchor' ||
+        profile.assignedRole === 'covering_stopper'
+      ) {
+        // Deep protective shield drops faster to plug central & rear-flank transitions
+        x += -dir * 0.042;
+        y += (0.5 - y) * 0.25;
+      } else if (profile.assignedRole === 'inverted_fb' && isTransDef) {
+        // Tucked inside: shields central transition lanes first
+        y += (0.5 - y) * 0.20;
+      }
     }
 
     // Late-game trailing: high urgent press block; Late-game leading: compact protective block

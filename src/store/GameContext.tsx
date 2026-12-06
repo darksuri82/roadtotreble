@@ -363,6 +363,16 @@ import type {
   TacticId,
 } from '../types/league';
 import {
+  createDefaultPlayerTacticsConfig,
+  MAX_INDIVIDUAL_ROLES,
+  MAX_PROTECTED_PLAYERS,
+  sanitizePlayerTactics,
+  type FocalPointMode,
+  type PlayerRoleId,
+  type PlayerTacticsConfig,
+  type SubstitutionPolicy,
+} from '../types/tactics';
+import {
   createInitialTrackers,
   type GlobalHofRankingEntry,
   type GlobalRankingSubmitResult,
@@ -450,6 +460,7 @@ export function createInitialState(): GameState {
     draftLeaguePool: [...ALL_LEAGUE_IDS],
     formation: '4-3-3',
     defaultTactic: 'possession',
+    playerTactics: createDefaultPlayerTacticsConfig(),
     starters: createEmptyStarters(),
     bench: createEmptyBench(),
     draft: {
@@ -1544,6 +1555,7 @@ function simulateFullSingleRound(
     allowEventTrigger?: boolean;
     isStoryMode?: boolean;
     dynastyUsedCommercialIds?: string[];
+    playerTactics?: PlayerTacticsConfig;
   },
 ): SeasonState {
   const nextRound = season.currentRound + 1;
@@ -1658,6 +1670,8 @@ function simulateFullSingleRound(
             competition: 'league' as const,
             opponentRank: oppRank,
             allowAutoSubs: true,
+            playerTactics: options?.playerTactics,
+            focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
           }
         : undefined,
     );
@@ -1834,6 +1848,7 @@ function syncCupAfterRound(params: {
   allowEventTrigger?: boolean;
   isStoryMode?: boolean;
   dynastyUsedCommercialIds?: string[];
+  playerTactics?: PlayerTacticsConfig;
 }): SeasonState {
   const {
     season,
@@ -1850,6 +1865,7 @@ function syncCupAfterRound(params: {
     allowEventTrigger = false,
     isStoryMode = false,
     dynastyUsedCommercialIds = [],
+    playerTactics,
   } = params;
   if (!season.cup || season.cup.completed) return season;
 
@@ -1941,6 +1957,8 @@ function syncCupAfterRound(params: {
             tacticalHistory: current.tacticalAdaptation?.history,
             competition: 'cup',
             allowAutoSubs: true,
+            playerTactics,
+            focusedDevelopmentPlayerIds: current.focusedDevelopmentPlayerIds,
           }
         : undefined,
     });
@@ -2117,6 +2135,7 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
       starters: filledStarters,
       bench: filledBench,
       autoResolveUserMatches: true,
+      playerTactics: state.playerTactics,
     });
   }
 
@@ -2609,6 +2628,21 @@ type GameAction =
   | { type: 'TRANSFER_RESOLVE_HIJACK'; payload: { matchBid: boolean } }
   | { type: 'MARK_NEWS_READ' }
   | { type: 'REFRESH_ROUND_NEWS' }
+  | { type: 'SET_PLAYER_TACTICS'; payload: { config: PlayerTacticsConfig } }
+  | {
+      type: 'SET_PLAYER_INDIVIDUAL_ROLE';
+      payload: { playerId: string; roleId: PlayerRoleId | null };
+    }
+  | {
+      type: 'SET_FOCAL_POINT';
+      payload: { playerId: string; mode: FocalPointMode } | null;
+    }
+  | {
+      type: 'SET_SET_PIECE_TAKER';
+      payload: { kind: 'penalty' | 'directFk' | 'cornerFk'; playerId: string | null };
+    }
+  | { type: 'SET_SUBSTITUTION_POLICY'; payload: Partial<SubstitutionPolicy> }
+  | { type: 'RESET_PLAYER_TACTICS' }
   | { type: 'RESET_GAME' };
 
 function buildUserExclusionSets(
@@ -3095,6 +3129,7 @@ function commitLiveMatchResult(
     teamName: state.userClub.name,
     managerName: state.manager.name,
     allowEventTrigger: false,
+    playerTactics: state.playerTactics,
   });
 
   const trigger = checkTransferWindowTrigger(
@@ -5003,6 +5038,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           isBigKnockout:
             (competition === 'cup' && /(준결승|결승)/.test(competitionLabel)) ||
             (competition === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(competitionLabel)),
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
       });
 
@@ -5197,6 +5234,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           touchlineTimeline: nextTimeline,
           staminaSnapshotByPlayerId: frozen45,
           staminaSnapshotMinute: 45,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
 
@@ -5409,6 +5448,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           touchlineTimeline: halftime.touchlineTimeline,
           staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
           staminaSnapshotMinute: halftime.staminaSnapshotMinute,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
 
@@ -5572,6 +5613,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         touchlineTimeline: nextTimeline,
         staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
         staminaSnapshotMinute: halftime.staminaSnapshotMinute,
+        playerTactics: state.playerTactics,
+        focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
       };
 
       const homeClub = clubsById[halftime.homeTeamId];
@@ -5871,6 +5914,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           touchlineTimeline: nextTimeline,
           staminaSnapshotByPlayerId: frozen90,
           staminaSnapshotMinute: 90,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         extraTimeSubIds: extraSubIds,
       });
@@ -6063,6 +6108,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           touchlineTimeline: nextTimeline,
           staminaSnapshotByPlayerId: frozen105,
           staminaSnapshotMinute: 105,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6212,6 +6259,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               managerTraitId: state.manager.traitId,
               competition: halftime.competition,
               liveSubs: allSubsSoFar,
+              playerTactics: state.playerTactics,
+              focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6261,6 +6310,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 managerTraitId: state.manager.traitId,
                 competition: halftime.competition,
                 liveSubs: halftime.liveSubs ?? [],
+                playerTactics: state.playerTactics,
+                focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
               },
               aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
               aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6315,6 +6366,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             (halftime.competition === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(halftime.competitionLabel ?? '')),
           liveSubs: halftime.liveSubs ?? [],
           allowAutoSubs: true,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
 
@@ -6341,6 +6394,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ratings,
               managerTraitId: state.manager.traitId,
               liveSubs: halftime.liveSubs ?? [],
+              playerTactics: state.playerTactics,
+              focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
@@ -6630,6 +6685,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           tacticalHistory: state.season.tacticalAdaptation?.history,
           competition: 'ucl' as const,
           allowAutoSubs: true,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         };
 
         const res =
@@ -6718,6 +6775,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
+          playerTactics: state.playerTactics,
         });
         return {
           ...state,
@@ -6747,6 +6805,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
+          playerTactics: state.playerTactics,
         },
       );
 
@@ -6763,6 +6822,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         teamName: state.userClub.name,
         managerName: state.manager.name,
         allowEventTrigger: false,
+        playerTactics: state.playerTactics,
       });
 
       const trigger = checkTransferWindowTrigger(
@@ -6838,6 +6898,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          playerTactics: state.playerTactics,
         });
       }
 
@@ -6854,6 +6915,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          playerTactics: state.playerTactics,
         },
       );
 
@@ -6870,6 +6932,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         teamName: state.userClub.name,
         managerName: state.manager.name,
         allowEventTrigger: false,
+        playerTactics: state.playerTactics,
       });
 
       const trigger = checkTransferWindowTrigger(
@@ -6953,6 +7016,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -6989,6 +7053,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           state.manager.traitId,
           loopStarters,
           loopBench,
+          { playerTactics: state.playerTactics },
         );
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7007,6 +7072,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7094,6 +7160,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7113,6 +7180,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           state.manager.traitId,
           workingStartersSlots.filter((p): p is Player => p !== null),
           workingBenchSlots.filter((p): p is Player => p !== null),
+          { playerTactics: state.playerTactics },
         );
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7130,6 +7198,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -9373,6 +9442,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           tacticalHistory: state.season.tacticalAdaptation?.history,
           competition: 'ucl',
           allowAutoSubs: true,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
         onStepComplete: (stepUcl, stepStats) => {
           const stepOdds = appendUclAndBallonDorOddsSnapshots({
@@ -9572,6 +9643,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staffCoachId,
           competition: 'ucl',
           allowAutoSubs: true,
+          playerTactics: state.playerTactics,
+          focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
         },
         onStepComplete: (stepUcl, stepStats) => {
           const stepOdds = appendUclAndBallonDorOddsSnapshots({
@@ -9781,6 +9854,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   managerTraitId: state.manager.traitId,
                   staffCoachId,
                   allowAutoSubs: true,
+                  playerTactics: state.playerTactics,
+                  focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
                 }
               : undefined,
             onStepComplete: (stepUcl, stepStats) => {
@@ -9937,6 +10012,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   ratings,
                   managerTraitId: state.manager.traitId,
                   allowAutoSubs: true,
+                  playerTactics: state.playerTactics,
+                  focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
                 }
               : undefined,
         });
@@ -11038,6 +11115,110 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'SET_PLAYER_TACTICS': {
+      const sanitized = sanitizePlayerTactics(
+        action.payload.config,
+        state.starters,
+        state.bench,
+        { includeBench: Boolean(state.season?.liveHalftime) },
+      );
+      return {
+        ...state,
+        playerTactics: sanitized,
+      };
+    }
+
+    case 'SET_PLAYER_INDIVIDUAL_ROLE': {
+      const current = state.playerTactics ?? createDefaultPlayerTacticsConfig();
+      const { playerId, roleId } = action.payload;
+      const filtered = current.individualRoles.filter(
+        (r) => r.playerId !== playerId,
+      );
+      let nextRoles = filtered;
+      if (roleId !== null) {
+        if (filtered.length >= MAX_INDIVIDUAL_ROLES) {
+          // Keep max 3 cap; ignore adding 4th until one is cleared
+          return state;
+        }
+        nextRoles = [...filtered, { playerId, roleId }];
+      }
+      const sanitized = sanitizePlayerTactics(
+        { ...current, individualRoles: nextRoles },
+        state.starters,
+        state.bench,
+        { includeBench: Boolean(state.season?.liveHalftime) },
+      );
+      return {
+        ...state,
+        playerTactics: sanitized,
+      };
+    }
+
+    case 'SET_FOCAL_POINT': {
+      const current = state.playerTactics ?? createDefaultPlayerTacticsConfig();
+      const sanitized = sanitizePlayerTactics(
+        { ...current, focalPoint: action.payload },
+        state.starters,
+        state.bench,
+        { includeBench: Boolean(state.season?.liveHalftime) },
+      );
+      return {
+        ...state,
+        playerTactics: sanitized,
+      };
+    }
+
+    case 'SET_SET_PIECE_TAKER': {
+      const current = state.playerTactics ?? createDefaultPlayerTacticsConfig();
+      const { kind, playerId } = action.payload;
+      const nextTakers = { ...current.setPieceTakers };
+      if (kind === 'penalty') nextTakers.penaltyPlayerId = playerId;
+      else if (kind === 'directFk') nextTakers.directFkPlayerId = playerId;
+      else if (kind === 'cornerFk') nextTakers.cornerFkPlayerId = playerId;
+      const sanitized = sanitizePlayerTactics(
+        { ...current, setPieceTakers: nextTakers },
+        state.starters,
+        state.bench,
+        { includeBench: Boolean(state.season?.liveHalftime) },
+      );
+      return {
+        ...state,
+        playerTactics: sanitized,
+      };
+    }
+
+    case 'SET_SUBSTITUTION_POLICY': {
+      const current = state.playerTactics ?? createDefaultPlayerTacticsConfig();
+      const mergedPolicy: SubstitutionPolicy = {
+        ...current.substitutionPolicy,
+        ...action.payload,
+        ...(action.payload.protectedPlayerIds
+          ? {
+              protectedPlayerIds: Array.from(
+                new Set(action.payload.protectedPlayerIds),
+              ).slice(0, MAX_PROTECTED_PLAYERS),
+            }
+          : {}),
+      };
+      const sanitized = sanitizePlayerTactics(
+        { ...current, substitutionPolicy: mergedPolicy },
+        state.starters,
+        state.bench,
+        { includeBench: Boolean(state.season?.liveHalftime) },
+      );
+      return {
+        ...state,
+        playerTactics: sanitized,
+      };
+    }
+
+    case 'RESET_PLAYER_TACTICS': {
+      return {
+        ...state,
+        playerTactics: createDefaultPlayerTacticsConfig(),
+      };
+    }
+
     case 'RESET_GAME': {
       if (state.storyMode) {
         clearActiveStorySave();
@@ -11355,46 +11536,61 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   next = syncDynastyLedgerOnStateTransition(state, next, action.type);
   next = attachPostMatchModalNotices(state, next);
   if (
-    !next.season ||
-    next.season.liveHalftime ||
-    !next.season.injuryAutoReturns ||
-    next.season.injuryAutoReturns.length === 0 ||
-    !next.season.playerConditions
+    next.season &&
+    !next.season.liveHalftime &&
+    next.season.injuryAutoReturns &&
+    next.season.injuryAutoReturns.length > 0 &&
+    next.season.playerConditions
   ) {
-    return next;
+    const res = resolveAutoReturnInjuredStarters({
+      starters: next.starters,
+      bench: next.bench,
+      conditionMap: next.season.playerConditions,
+      autoReturns: next.season.injuryAutoReturns,
+      formation: next.formation,
+    });
+
+    if (
+      res.returnedNotifications.length > 0 ||
+      res.remainingAutoReturns.length !== next.season.injuryAutoReturns.length
+    ) {
+      next = {
+        ...next,
+        starters: res.starters,
+        bench: res.bench,
+        season: {
+          ...next.season,
+          injuryAutoReturns: res.remainingAutoReturns,
+          injuryReturnToasts:
+            res.returnedNotifications.length > 0
+              ? [
+                  ...(next.season.injuryReturnToasts ?? []),
+                  ...res.returnedNotifications,
+                ]
+              : next.season.injuryReturnToasts,
+        },
+      };
+    }
   }
 
-  const res = resolveAutoReturnInjuredStarters({
-    starters: next.starters,
-    bench: next.bench,
-    conditionMap: next.season.playerConditions,
-    autoReturns: next.season.injuryAutoReturns,
-    formation: next.formation,
-  });
-
-  if (
-    res.returnedNotifications.length === 0 &&
-    res.remainingAutoReturns.length === next.season.injuryAutoReturns.length
-  ) {
-    return next;
+  const rostersOrLiveChanged =
+    next.starters !== state.starters ||
+    next.bench !== state.bench ||
+    Boolean(next.season?.liveHalftime) !== Boolean(state.season?.liveHalftime);
+  if (next.playerTactics && rostersOrLiveChanged) {
+    const cleanedTactics = sanitizePlayerTactics(
+      next.playerTactics,
+      next.starters,
+      next.bench,
+      { includeBench: Boolean(next.season?.liveHalftime) },
+    );
+    next = {
+      ...next,
+      playerTactics: cleanedTactics,
+    };
   }
 
-  return {
-    ...next,
-    starters: res.starters,
-    bench: res.bench,
-    season: {
-      ...next.season,
-      injuryAutoReturns: res.remainingAutoReturns,
-      injuryReturnToasts:
-        res.returnedNotifications.length > 0
-          ? [
-              ...(next.season.injuryReturnToasts ?? []),
-              ...res.returnedNotifications,
-            ]
-          : next.season.injuryReturnToasts,
-    },
-  };
+  return next;
 }
 
 const CANONICAL_PLAYERS_BY_ID: Map<string, Player> = (() => {
@@ -12481,6 +12677,12 @@ export function loadSavedStoryGameState(): GameState | null {
     );
 
     const migratedStory = migrateYouthAndFaOnSaveLoad(parsed);
+    migratedStory.playerTactics = sanitizePlayerTactics(
+      migratedStory.playerTactics,
+      migratedStory.starters,
+      migratedStory.bench,
+      { includeBench: Boolean(migratedStory.season?.liveHalftime) },
+    );
     if (migratedStory.season?.liveHalftime) {
       const committed = gameReducer(migratedStory, { type: 'COMMIT_LIVE_MATCH' });
       persistGameStateToStorage(committed);
@@ -13198,6 +13400,14 @@ export function loadSavedGameState(): GameState {
           }
         }
 
+        // Backfill v12.13.0 player-centric tactics for legacy saves (zero-breakage fallback)
+        parsed.playerTactics = sanitizePlayerTactics(
+          parsed.playerTactics,
+          parsed.starters,
+          parsed.bench,
+          { includeBench: Boolean(parsed.season.liveHalftime) },
+        );
+
         // Anti-save-scum: if user refreshed or exited mid-match (whether auto-sim stream
         // OR 2D live broadcast), immediately simulate remaining time and commit the result!
         if (parsed.season.liveHalftime) {
@@ -13205,6 +13415,12 @@ export function loadSavedGameState(): GameState {
           persistGameStateToStorage(committed);
           return committed;
         }
+      } else {
+        parsed.playerTactics = sanitizePlayerTactics(
+          parsed.playerTactics,
+          parsed.starters,
+          parsed.bench,
+        );
       }
       if (parsed.phase === 'title' && hasSavedActiveUserProfile()) {
         return hydrateWithPersistedProfile(parsed);
@@ -13496,6 +13712,16 @@ interface GameContextValue {
     dynastyRunId: string;
     result: GlobalDynastySubmitResult;
   } | null;
+  // v12.13.0 Player-Centric Tactics Phase 1
+  setPlayerTactics: (config: PlayerTacticsConfig) => void;
+  setPlayerIndividualRole: (playerId: string, roleId: PlayerRoleId | null) => void;
+  setFocalPoint: (focalPoint: { playerId: string; mode: FocalPointMode } | null) => void;
+  setSetPieceTaker: (
+    kind: 'penalty' | 'directFk' | 'cornerFk',
+    playerId: string | null,
+  ) => void;
+  setSubstitutionPolicy: (patch: Partial<SubstitutionPolicy>) => void;
+  resetPlayerTactics: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -14657,6 +14883,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
       removeDynastyArchiveEntry,
       submitDynastyEntryToGlobal,
       lastDynastySubmitResult,
+      setPlayerTactics: (config) =>
+        dispatch({ type: 'SET_PLAYER_TACTICS', payload: { config } }),
+      setPlayerIndividualRole: (playerId, roleId) =>
+        dispatch({
+          type: 'SET_PLAYER_INDIVIDUAL_ROLE',
+          payload: { playerId, roleId },
+        }),
+      setFocalPoint: (focalPoint) =>
+        dispatch({ type: 'SET_FOCAL_POINT', payload: focalPoint }),
+      setSetPieceTaker: (kind, playerId) =>
+        dispatch({
+          type: 'SET_SET_PIECE_TAKER',
+          payload: { kind, playerId },
+        }),
+      setSubstitutionPolicy: (patch) =>
+        dispatch({ type: 'SET_SUBSTITUTION_POLICY', payload: patch }),
+      resetPlayerTactics: () => dispatch({ type: 'RESET_PLAYER_TACTICS' }),
     }),
     [
       state,

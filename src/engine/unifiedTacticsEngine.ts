@@ -7,8 +7,17 @@ import type {
 } from '../types/game';
 import type { AiHalftimeAdjustment, TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
+import {
+  hasActiveOnPitchTactics,
+  type PlayerTacticsConfig,
+} from '../types/tactics';
 import { getPlayerAttributes } from './attributeEngine';
 import { optimizeCurrentStartersForFormation } from './lineupOptimizer';
+import {
+  evaluateInternalPlayerTacticsOverlay,
+  evaluatePlayerRoleMatchups,
+  type PlayerRoleMatchupReport,
+} from './playerRoleTacticsEngine';
 import { evaluatePositionFit } from './positionEngine';
 
 function clamp(v: number, min: number, max: number): number {
@@ -203,6 +212,7 @@ export interface TeamTacticalInput {
   tactic: TacticId;
   managerTraitId: ManagerTraitId | null;
   managerOvr?: number; // 70..99 (default 84 for user if unspecified)
+  playerTactics?: PlayerTacticsConfig | null;
 }
 
 export interface TeamTacticalProfile {
@@ -244,6 +254,19 @@ function countStyles(list: Player[], styles: PlaystyleId[]): number {
 const tacticalProfileCache = new Map<string, TeamTacticalProfile>();
 const MAX_TACTICAL_PROFILE_CACHE = 512;
 
+function buildPlayerTacticsCacheSig(
+  pt: PlayerTacticsConfig | null | undefined,
+): string {
+  if (!hasActiveOnPitchTactics(pt) || !pt) return '';
+  const roles = pt.individualRoles
+    .map((r) => `${r.playerId}:${r.roleId}`)
+    .join(';');
+  const fp = pt.focalPoint
+    ? `${pt.focalPoint.playerId}:${pt.focalPoint.mode}`
+    : '';
+  return `|pt=${roles}|fp=${fp}`;
+}
+
 /**
  * Evaluates a lineup holistically (Formation + Tactic + Starter Sub-Attributes/Playstyles + Manager Style/OVR)
  * into a single Internal Tactical Fit score and 5 football zone ratings.
@@ -257,11 +280,12 @@ export function evaluateTeamTacticalProfile(
     tactic,
     managerTraitId,
     managerOvr = 84,
+    playerTactics,
   } = input;
 
   const cacheKey = `${formation}|${tactic}|${managerTraitId ?? ''}|${managerOvr}|${starters
     .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${p.playstyles.join('.')}` : '_'))
-    .join(',')}`;
+    .join(',')}${buildPlayerTacticsCacheSig(playerTactics)}`;
   const cached = tacticalProfileCache.get(cacheKey);
   if (cached) return cached;
 
@@ -590,7 +614,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const result: TeamTacticalProfile = {
+  let result: TeamTacticalProfile = {
     formation,
     tactic,
     tacticalFit,
@@ -607,6 +631,31 @@ export function evaluateTeamTacticalProfile(
     pressIntensity,
     pressResistance,
   };
+
+  if (hasActiveOnPitchTactics(playerTactics)) {
+    const overlay = evaluateInternalPlayerTacticsOverlay({
+      starters,
+      formation,
+      managerTraitId,
+      playerTactics,
+    });
+    const zm = overlay.zoneModifiers;
+    const fitNudge = Math.round(clamp((overlay.avgSuitability - 74) * 0.14, -4, 3));
+    result = {
+      ...result,
+      tacticalFit: clamp(result.tacticalFit + fitNudge, 45, 99),
+      midfieldControl: clamp(Math.round(result.midfieldControl + zm.midfieldControl), 30, 99),
+      flankAttack: clamp(Math.round(result.flankAttack + zm.flankAttack), 30, 99),
+      flankDefense: clamp(Math.round(result.flankDefense + zm.flankDefense), 30, 99),
+      highLineExposure: clamp(Math.round(result.highLineExposure + zm.highLineExposure), 15, 98),
+      transitionThreat: clamp(Math.round(result.transitionThreat + zm.transitionThreat), 30, 99),
+      boxPresence: clamp(Math.round(result.boxPresence + zm.boxPresence), 30, 99),
+      boxCompactness: clamp(Math.round(result.boxCompactness + zm.boxCompactness), 30, 99),
+      pressIntensity: clamp(Math.round(result.pressIntensity + zm.pressIntensity), 25, 99),
+      pressResistance: clamp(Math.round(result.pressResistance + zm.pressResistance), 30, 99),
+    };
+  }
+
   if (tacticalProfileCache.size >= MAX_TACTICAL_PROFILE_CACHE) {
     tacticalProfileCache.clear();
   }
@@ -653,6 +702,9 @@ export interface UnifiedTacticalMatchup {
   netOvrEquivalent: number; // -3.5 .. +3.5 summary metric
   verdict: 'advantage' | 'slight_advantage' | 'neutral' | 'slight_disadvantage' | 'disadvantage';
   routeWeightMods: RouteWeightModifiers;
+  /** v12.13.0: Optional direct role-vs-opponent matchup reports (null when unassigned) */
+  myRoleMatchup?: PlayerRoleMatchupReport | null;
+  oppRoleMatchup?: PlayerRoleMatchupReport | null;
 }
 
 function zoneStatus(delta: number): 'up' | 'even' | 'down' {
@@ -669,8 +721,38 @@ export function evaluateUnifiedTacticalMatchup(
   myInput: TeamTacticalInput,
   oppInput: TeamTacticalInput,
 ): UnifiedTacticalMatchup {
-  const my = evaluateTeamTacticalProfile(myInput);
-  const opp = evaluateTeamTacticalProfile(oppInput);
+  const myBase = evaluateTeamTacticalProfile(myInput);
+  const oppBase = evaluateTeamTacticalProfile(oppInput);
+
+  const myRoleMatchup = hasActiveOnPitchTactics(myInput.playerTactics)
+    ? evaluatePlayerRoleMatchups(myInput, oppInput, oppBase)
+    : null;
+  const oppRoleMatchup = hasActiveOnPitchTactics(oppInput.playerTactics)
+    ? evaluatePlayerRoleMatchups(oppInput, myInput, myBase)
+    : null;
+
+  const applyMatchupZones = (
+    base: TeamTacticalProfile,
+    report: PlayerRoleMatchupReport | null,
+  ): TeamTacticalProfile => {
+    if (!report) return base;
+    const zm = report.zoneModifiers;
+    return {
+      ...base,
+      midfieldControl: clamp(Math.round(base.midfieldControl + zm.midfieldControl * 0.65), 30, 99),
+      flankAttack: clamp(Math.round(base.flankAttack + zm.flankAttack * 0.65), 30, 99),
+      flankDefense: clamp(Math.round(base.flankDefense + zm.flankDefense * 0.65), 30, 99),
+      highLineExposure: clamp(Math.round(base.highLineExposure + zm.highLineExposure * 0.65), 15, 98),
+      transitionThreat: clamp(Math.round(base.transitionThreat + zm.transitionThreat * 0.65), 30, 99),
+      boxPresence: clamp(Math.round(base.boxPresence + zm.boxPresence * 0.65), 30, 99),
+      boxCompactness: clamp(Math.round(base.boxCompactness + zm.boxCompactness * 0.65), 30, 99),
+      pressIntensity: clamp(Math.round(base.pressIntensity + zm.pressIntensity * 0.65), 25, 99),
+      pressResistance: clamp(Math.round(base.pressResistance + zm.pressResistance * 0.65), 30, 99),
+    };
+  };
+
+  const my = applyMatchupZones(myBase, myRoleMatchup);
+  const opp = applyMatchupZones(oppBase, oppRoleMatchup);
 
   // 1) Midfield Control Battle
   const midDeltaRaw = my.midfieldControl - opp.midfieldControl;
@@ -774,12 +856,45 @@ export function evaluateUnifiedTacticalMatchup(
   const defSignal =
     midDeltaRaw * 0.32 + boxDeltaRaw * 0.24 + flankDeltaRaw * 0.22 + transitionDeltaRaw * 0.22 + fitDiff * 0.5;
 
-  // Thresholded tactical xG swing: routine balanced matches stay xG-neutral,
-  // while genuine tactical counter-masterpieces unlock decisive chance quality.
-  const xgBonus = Math.round(clamp(Math.max(0, attSignal - 6) * 0.022, 0, 0.32) * 100) / 100;
-  const oppXgPenalty = Math.round(clamp(Math.max(0, defSignal - 6) * 0.015, 0, 0.22) * 100) / 100;
-  const awayXgBonus = Math.round(clamp(Math.max(0, -attSignal - 6) * 0.022, 0, 0.32) * 100) / 100;
-  const awayOppXgPenalty = Math.round(clamp(Math.max(0, -defSignal - 6) * 0.015, 0, 0.22) * 100) / 100;
+  // Thresholded tactical xG swing + calibrated player-role matchup delta (capped cleanly within existing bounds)
+  const myRoleXg = myRoleMatchup?.xgBonusDelta ?? 0;
+  const myRoleDef = myRoleMatchup?.oppXgPenaltyDelta ?? 0;
+  const oppRoleXg = oppRoleMatchup?.xgBonusDelta ?? 0;
+  const oppRoleDef = oppRoleMatchup?.oppXgPenaltyDelta ?? 0;
+
+  // Negative role matchup deltas shift opponent's attack or reduce our bonus cleanly (anti-symmetric)
+  const xgBonus =
+    Math.round(
+      clamp(
+        Math.max(0, attSignal - 6) * 0.022 + Math.max(0, myRoleXg) + Math.max(0, -oppRoleDef),
+        0,
+        0.34,
+      ) * 100,
+    ) / 100;
+  const oppXgPenalty =
+    Math.round(
+      clamp(
+        Math.max(0, defSignal - 6) * 0.015 + Math.max(0, myRoleDef) + Math.max(0, -oppRoleXg),
+        0,
+        0.24,
+      ) * 100,
+    ) / 100;
+  const awayXgBonus =
+    Math.round(
+      clamp(
+        Math.max(0, -attSignal - 6) * 0.022 + Math.max(0, oppRoleXg) + Math.max(0, -myRoleDef),
+        0,
+        0.34,
+      ) * 100,
+    ) / 100;
+  const awayOppXgPenalty =
+    Math.round(
+      clamp(
+        Math.max(0, -defSignal - 6) * 0.015 + Math.max(0, oppRoleDef) + Math.max(0, -myRoleXg),
+        0,
+        0.24,
+      ) * 100,
+    ) / 100;
 
   const possessionDelta =
     Math.round((midDeltaRaw * 0.34 + pressDeltaRaw * 0.14 + fitDiff * 0.09) * 10) / 10;
@@ -800,12 +915,18 @@ export function evaluateUnifiedTacticalMatchup(
   else if (netOvrEquivalent <= -1.3) verdict = 'disadvantage';
   else if (netOvrEquivalent <= -0.45) verdict = 'slight_disadvantage';
 
+  const myRm = myRoleMatchup?.routeModifiers;
+  const oppRm = oppRoleMatchup?.routeModifiers;
   const routeWeightMods: RouteWeightModifiers = {
-    flankMult: clamp(1 + myFlankEdge * 0.012, 0.72, 1.45),
-    centralMult: clamp(1 + midDeltaRaw * 0.012, 0.75, 1.42),
-    counterMult: clamp(1 + myCounterExploit * 0.015, 0.72, 1.55),
-    pressStealMult: clamp(1 + myPressEdge * 0.014, 0.72, 1.50),
-    aerialMult: clamp(1 + myBoxEdge * 0.012, 0.75, 1.42),
+    flankMult: clamp(1 + myFlankEdge * 0.012 + (myRm?.flankMult ?? 0), 0.72, 1.48),
+    centralMult: clamp(1 + midDeltaRaw * 0.012 + (myRm?.centralMult ?? 0), 0.75, 1.45),
+    counterMult: clamp(1 + myCounterExploit * 0.015 + (myRm?.counterMult ?? 0), 0.72, 1.55),
+    pressStealMult: clamp(
+      1 + myPressEdge * 0.014 + (myRm?.pressStealMult ?? 0) + (oppRm?.oppPressStealDelta ?? 0),
+      0.72,
+      1.55,
+    ),
+    aerialMult: clamp(1 + myBoxEdge * 0.012 + (myRm?.aerialMult ?? 0), 0.75, 1.48),
   };
 
   return {
@@ -823,6 +944,8 @@ export function evaluateUnifiedTacticalMatchup(
     netOvrEquivalent,
     verdict,
     routeWeightMods,
+    ...(myRoleMatchup ? { myRoleMatchup } : {}),
+    ...(oppRoleMatchup ? { oppRoleMatchup } : {}),
   };
 }
 

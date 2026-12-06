@@ -11,6 +11,12 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
+import type {
+  FocalPointMode,
+  PlayerRoleId,
+  PlayerTacticsConfig,
+  SetPieceTakersConfig,
+} from '../types/tactics';
 
 export interface SimVec2 {
   x: number;
@@ -118,6 +124,8 @@ export interface TeamTacticalDoctrine {
   tempoMode?: LiveTempoMode;
   /** Live 1v1 man-marking assignment (markerPlayerId shadowing targetPlayerId) */
   manMark?: LiveManMarkAssignment | null;
+  /** Designated set-piece takers (PK / Direct FK / Corner FK) */
+  setPieceTakers?: SetPieceTakersConfig | null;
 }
 
 export interface PlayerAgentProfile {
@@ -153,6 +161,17 @@ export interface PlayerAgentProfile {
   dribbleBias: number;
   shootBias: number;
   sweeperGkBias: number;
+  /** v12.13.0 Player-centric individual role & focal-point overrides */
+  assignedRole?: PlayerRoleId | null;
+  roleSuitability: number;
+  isFocalPoint: boolean;
+  focalMode?: FocalPointMode | null;
+  ballMagnetBias: number;
+  carrierHoldMult: number;
+  returnPassBias: number;
+  crossBias: number;
+  roleMatchupEdge: number;
+  roleStaminaMult: number;
 }
 
 export interface PlayerAgentState {
@@ -315,6 +334,8 @@ export interface PitchSimTeamInput {
   tacticalCounterSeverity?: number;
   /** Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
+  playerTactics?: PlayerTacticsConfig | null;
 }
 
 export interface PitchSimInitConfig {
@@ -410,6 +431,9 @@ export interface PitchSimState {
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */
   localPaceMult: number;
   lastStaminaSyncMinute: number;
+  /** Tracks immediate previous passer in open play for realistic A -> B -> A return-pass tempo */
+  lastPasserIsHome: boolean | null;
+  lastPasserIdx: number | null;
   /** Telemetry counters for verification & testing */
   stats: {
     passesAttempted: number;
@@ -427,5 +451,19 @@ export interface PitchSimState {
     boxFreezeGuardsFired: number;
     openPlayBoxShots: number;
     secondChanceScrambles: number;
+    returnPasses: number;
+    returnPassesHome: number;
+    returnPassesAway: number;
+    crossesAttempted: number;
+    touchesBySlotHome: number[];
+    touchesBySlotAway: number[];
+    passesBySlotHome: number[];
+    passesBySlotAway: number[];
+    switchesBySlotHome: number[];
+    switchesBySlotAway: number[];
+    crossesBySlotHome: number[];
+    crossesBySlotAway: number[];
+    holdTimeSumBySlotHome: number[];
+    holdTimeCountBySlotHome: number[];
   };
 }

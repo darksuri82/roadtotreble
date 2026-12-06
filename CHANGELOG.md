@@ -5,6 +5,27 @@
 
 ---
 
+## v12.13.0 (1차 코어) — 선수 중심 전술 시스템 1차: 세부능력치 2단계 적합도 · 상대 대면 상성 엔진 · 2D 피치 실전 움직임 · 세트피스 전담 키커 · 교체 정책 코어
+
+> 롤백 태그 `stable-before-player-tactics-engine` 원격 푸시 완료 · 기존 세이브(`playerTactics` 미존재) 100% 하위 호환 & 미지정 시 기존 밸런스·테스트 100% 동일 · `rosterIntegrity.ts`/멀티리그/스토리/이적/각성 무변경 보존. (스쿼드 전술 탭 풀 UI 및 유저용 패치노트 통합 노출은 2차 UI 패치에서 연동)
+
+- **1. 타입 & 스토어 스키마 (`src/types/tactics.ts` 신설, `src/types/game.ts`, `src/store/GameContext.tsx`)**:
+  - `PlayerTacticsConfig` 정의: 개별 역할(`individualRoles`, 최대 3명 · 12종 `PlayerRoleId` const union — `regista`, `ball_winner_anchor`, `mezzala`, `free_roam_10`, `overlapping_wb`, `inverted_fb`, `ball_playing_cb`, `covering_stopper`, `touchline_winger`, `inside_forward`, `target_man`, `line_breaker_st`), 에이스 중심축(`focalPoint`, 최대 1명 · `'finish' | 'playmaking' | 'iso_crack'`), 세트피스 전담 키커(`setPieceTakers`: PK/직접 FK/코너킥), 교체 운용 정책(`substitutionPolicy`: `frequency` `'conservative'|'balanced'|'aggressive'` · `priority` `'stamina'|'tactical'|'youth_dev'` · `protectedPlayerIds` 최대 2명, 체력 42% 미만 방전 시 자동 보호 해제).
+  - `sanitizePlayerTactics(config, starters, bench, options?)` 자동 정제 헬퍼 및 리듀서 액션 6종(`SET_PLAYER_TACTICS`, `SET_PLAYER_INDIVIDUAL_ROLE`, `SET_FOCAL_POINT`, `SET_SET_PIECE_TAKER`, `SET_SUBSTITUTION_POLICY`, `RESET_PLAYER_TACTICS`)·전 경기 경로(`UserMatchContext` 17곳)·세이브 백필 연동.
+- **2. 세부능력치 2단계 적합도 & 상대 전술·대면 선수 상성 엔진 (`src/engine/playerRoleTacticsEngine.ts` 신설)**:
+  - **2단계 적합도 + 핵심 결함 페널티(Bottleneck Penalty)**: 핵심 능력치(65%) + 보조 능력치(35%) + 핵심 스탯 `74` 미만 시 `(74 - stat) × 0.9` 강감점 + 플레이스타일 친화(`+5`)/상충(`-3`) + 포지션 적합도 상한 가드(억지 기용 시 역효과).
+  - **조합 시너지 & 공간 공백 경고**: `overlapping_wb` + 같은 측 `inside_forward` 오버로드, `overlapping_wb` + `ball_winner_anchor`/`covering_stopper` 뒷공간 커버(노출 60% 상쇄), 크로스-헤더/후방 롱스루 콤보, 무커버 양측 오버래핑 시 `flankDefense`/`highLineExposure` 페널티 및 경고 생성.
+  - **12종 역할 + 중심축 상대 대면 상성(`evaluatePlayerRoleMatchups`)**: 상대 전술 프로필 + 실제 상대 선발 대면 구역 선수 세부능력치(`phy/def/aer/dri/pas/stamina`) 직접 대조(공짜 버프 0건 — 열세 시 턴오버·실점 리스크 반영).
+- **3. 경기 엔진 · 세트피스 · 교체 정책 통합 (`unifiedTacticsEngine.ts`, `attackChainEngine.ts`, `matchEngine.ts`, `staminaEngine.ts`)**:
+  - `unifiedTacticsEngine.ts` 5구역 매치업 통합, `attackChainEngine.ts`/`matchEngine.ts` 득점·도움·루트·평점 지분 재배분, 전담 PK/직접 FK/코너킥 키커 실전 성공률(`evaluateSetPieceKickOutcome`, `computeSetPieceTakerXgDelta`) 및 승부차기 1번 키커 배치.
+  - `staminaEngine.ts` 역할별 체력 배수(`overlapping_wb` `1.20x` vs `ball_winner_anchor`/`covering_stopper` `0.90x`) 및 `planAutoSubstitutions` 교체 빈도(`conservative` 70'~84' 2~3명 / `balanced` 60'~82' 3~4명 / `aggressive` 52'~76' 4~5명)·우선순위(`youth_dev` 유스/집중육성 우선)·보호 선수(`<42%` 자동 해제) 확장.
+- **4. 2D 피치 시뮬레이션 실전 행동 구현 (`pitchSimTypes.ts`, `pitchTacticalParams.ts`, `pitchSimEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - `regista` 하강 링크·볼 자석(`ballMagnetBias`)·템포 홀딩(`carrierHoldMult` 1.32~1.46×)·A→B→A 리턴패스·대각선 롱스위치·강압박 턴오버 리스크 구현.
+  - `overlapping_wb` 측면 전진(`x += dir * 0.112`)·크로스 빈도 상향(`crossBias`)·역습 전환(`transition_defend`) 복귀 지연 뒷공간 노출 구현 및 전담 세트피스 키커 2D 스테이징 반영.
+  - 신규 단위 테스트 `src/__tests__/playerRoleTactics.test.ts`(11개 케이스) 추가.
+
+---
+
 ## v12.12.3 — 시즌 1 드래프트 출발 전력 1차 미세 조정 (드래프트 예산 소프트 캡 €850M → €800M)
 
 > 롤백 태그 `stable-before-draft-cap-800` 원격 푸시 완료 · 기존 진행 중 세이브 `budgetState.capM` 하위 호환 100% 보존.

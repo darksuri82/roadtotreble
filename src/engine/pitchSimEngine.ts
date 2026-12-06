@@ -679,8 +679,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
   const homeBase = buildBaseFormationCoords(config.home.formation, true);
   const awayBase = buildBaseFormationCoords(config.away.formation, false);
 
-  const homeProfiles = buildTeamAgentProfiles(config.home, config.startMinute);
-  const awayProfiles = buildTeamAgentProfiles(config.away, config.startMinute);
+  const homeProfiles = buildTeamAgentProfiles(config.home, config.startMinute, config.away);
+  const awayProfiles = buildTeamAgentProfiles(config.away, config.startMinute, config.home);
 
   const aggHomeBefore = config.aggHomeBeforeMatch ?? 0;
   const aggAwayBefore = config.aggAwayBeforeMatch ?? 0;
@@ -893,6 +893,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pitchFlashAlpha: 0,
     localPaceMult: 1.0,
     lastStaminaSyncMinute: Math.floor(config.startMinute),
+    lastPasserIsHome: null,
+    lastPasserIdx: null,
     stats: {
       passesAttempted: 0,
       passesCompleted: 0,
@@ -909,6 +911,20 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       boxFreezeGuardsFired: 0,
       openPlayBoxShots: 0,
       secondChanceScrambles: 0,
+      returnPasses: 0,
+      returnPassesHome: 0,
+      returnPassesAway: 0,
+      crossesAttempted: 0,
+      touchesBySlotHome: Array.from({ length: 11 }, () => 0),
+      touchesBySlotAway: Array.from({ length: 11 }, () => 0),
+      passesBySlotHome: Array.from({ length: 11 }, () => 0),
+      passesBySlotAway: Array.from({ length: 11 }, () => 0),
+      switchesBySlotHome: Array.from({ length: 11 }, () => 0),
+      switchesBySlotAway: Array.from({ length: 11 }, () => 0),
+      crossesBySlotHome: Array.from({ length: 11 }, () => 0),
+      crossesBySlotAway: Array.from({ length: 11 }, () => 0),
+      holdTimeSumBySlotHome: Array.from({ length: 11 }, () => 0),
+      holdTimeCountBySlotHome: Array.from({ length: 11 }, () => 0),
     },
   };
 
@@ -1054,8 +1070,8 @@ export function syncPitchSimConfig(
   state.baseAwayDoctrine = adjustedDoctrines.away;
   refreshLiveUrgencyDoctrines(state);
 
-  const nextHomeProfiles = buildTeamAgentProfiles(params.home, curMin);
-  const nextAwayProfiles = buildTeamAgentProfiles(params.away, curMin);
+  const nextHomeProfiles = buildTeamAgentProfiles(params.home, curMin, params.away);
+  const nextAwayProfiles = buildTeamAgentProfiles(params.away, curMin, params.home);
   for (let i = 0; i < 11; i += 1) {
     state.homeAgents[i].profile = nextHomeProfiles[i];
     state.homeAgents[i].staminaPct = computeAgentLiveStamina(
@@ -1647,10 +1663,19 @@ function tryInitiateThirdManRun(params: {
     if (lane < 0.34) continue;
 
     const syn = carrier.profile.synergyWithSlot[i] * 0.10;
+    const roleWallBonus =
+      b.profile.assignedRole === 'target_man'
+        ? 0.34
+        : b.profile.assignedRole === 'free_roam_10'
+          ? 0.26
+          : b.profile.assignedRole === 'regista'
+            ? 0.24
+            : 0;
     const wallAffinity =
       b.profile.dropToLinkBias * 0.45 +
       (b.profile.subPosition === 'CAM' || b.profile.subPosition === 'CM' ? 0.25 : 0) +
-      (b.profile.playstyles.includes('complete_forward') ? 0.28 : 0);
+      (b.profile.playstyles.includes('complete_forward') ? 0.28 : 0) +
+      roleWallBonus;
     const forward = clamp((b.x - carrier.x) * dir * 1.2, -0.1, 0.3);
     const score = lane * 0.48 + wallAffinity + syn + forward;
     if (score > bestBScore) {
@@ -1695,10 +1720,21 @@ function tryInitiateThirdManRun(params: {
     const space = evaluateSpotClearance(target, defenders);
     const synBC = bestB.profile.synergyWithSlot[i] * 0.12;
     const stamOk = c.staminaPct >= 42 ? 0.12 : -0.15;
+    const roleRunnerBonus =
+      c.profile.assignedRole === 'line_breaker_st'
+        ? 0.32
+        : c.profile.assignedRole === 'mezzala'
+          ? 0.28
+          : c.profile.assignedRole === 'overlapping_wb'
+            ? 0.24
+            : c.profile.assignedRole === 'inside_forward'
+              ? 0.22
+              : 0;
     const runnerAffinity =
       c.profile.runBehindBias * 0.48 +
       c.profile.boxCrashBias * 0.22 +
-      c.profile.overlapBias * 0.18;
+      c.profile.overlapBias * 0.18 +
+      roleRunnerBonus;
     const score = space * 0.42 + runnerAffinity + synBC + stamOk;
     if (score > bestCScore) {
       bestCScore = score;
@@ -1723,6 +1759,15 @@ function tryInitiateThirdManRun(params: {
   state.tacticalLabelTeamIsHome = carrier.isHome;
   state.stats.thirdManRuns += 1;
   state.stats.passesAttempted += 1;
+  if (carrier.isHome) {
+    state.stats.passesBySlotHome[carrier.slotIndex] += 1;
+    state.stats.holdTimeSumBySlotHome[carrier.slotIndex] += state.carrierHoldTimer;
+    state.stats.holdTimeCountBySlotHome[carrier.slotIndex] += 1;
+  } else {
+    state.stats.passesBySlotAway[carrier.slotIndex] += 1;
+  }
+  state.lastPasserIsHome = carrier.isHome;
+  state.lastPasserIdx = carrier.slotIndex;
 
   launchBallFlight({
     state,
@@ -1787,6 +1832,8 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
     state.tacticalLabel = '하프스페이스 침투';
     state.tacticalLabelTeamIsHome = isHome;
     state.stats.passesAttempted += 1;
+    state.lastPasserIsHome = isHome;
+    state.lastPasserIdx = carrierIdx;
 
     launchBallFlight({
       state,
@@ -1803,6 +1850,72 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
       arcColor: '#34d399',
     });
     return;
+  }
+
+  // 1b) Authentic A -> B -> A return-pass tempo bounce back to Regista / Free-Roam 10 / Target Man
+  if (
+    !state.thirdMan &&
+    carrierIdx !== 0 &&
+    carrierDepth < BOX_ZONE_MIN_DEPTH &&
+    atkDoctrine.attackUrgency < 0.45 &&
+    state.stallPassCount < 4 &&
+    state.recycleCount < 3 &&
+    state.lastPasserIsHome === isHome &&
+    state.lastPasserIdx !== null &&
+    state.lastPasserIdx !== carrierIdx &&
+    state.lastPasserIdx !== 0
+  ) {
+    const prevPasser = teammates[state.lastPasserIdx];
+    if (prevPasser && prevPasser.profile.returnPassBias > 0.35) {
+      const dist = Math.hypot(prevPasser.x - carrier.x, prevPasser.y - carrier.y);
+      const prevDepth = getAttackDepth(isHome, prevPasser.x);
+      const backDist = Math.max(0, carrierDepth - prevDepth);
+      const withinCap =
+        carrierDepth < FINAL_THIRD_MIN_DEPTH ||
+        (prevDepth >= 0.32 && backDist <= 0.34);
+      if (dist >= 0.055 && dist <= 0.44 && withinCap) {
+        const laneSafety = evaluatePassLaneSafety(
+          { x: carrier.x, y: carrier.y },
+          { x: prevPasser.x, y: prevPasser.y },
+          defenders,
+          defDoctrine,
+          false,
+        );
+        const returnProb = clamp(prevPasser.profile.returnPassBias * 0.72, 0.28, 0.56);
+        if (laneSafety > 0.30 && nextSimRng(state) < returnProb) {
+          state.stats.passesAttempted += 1;
+          state.stats.returnPasses += 1;
+          if (isHome) state.stats.returnPassesHome += 1;
+          else state.stats.returnPassesAway += 1;
+          state.recycleCount += 1;
+          if (isHome) {
+            state.stats.passesBySlotHome[carrierIdx] += 1;
+            state.stats.holdTimeSumBySlotHome[carrierIdx] += state.carrierHoldTimer;
+            state.stats.holdTimeCountBySlotHome[carrierIdx] += 1;
+          } else {
+            state.stats.passesBySlotAway[carrierIdx] += 1;
+          }
+          state.lastPasserIsHome = isHome;
+          state.lastPasserIdx = carrierIdx;
+          state.tacticalLabel = '볼 순환';
+          state.tacticalLabelTeamIsHome = isHome;
+          launchBallFlight({
+            state,
+            flightType: 'ground_pass',
+            fromX: carrier.x,
+            fromY: carrier.y,
+            toX: clamp(prevPasser.x + prevPasser.vx * 0.14, 0.06, 0.94),
+            toY: clamp(prevPasser.y + prevPasser.vy * 0.14, 0.06, 0.94),
+            targetTeamIsHome: isHome,
+            targetIdx: prevPasser.slotIndex,
+            passerIsHome: isHome,
+            passerIdx: carrierIdx,
+            speedOverride: 0.39,
+          });
+          return;
+        }
+      }
+    }
   }
 
   // 2) Try explicit Third-Man Run (A -> B -> C)
@@ -1969,10 +2082,11 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
 
     // Diagonal switch MUST be lateral or progressive (never a deep backward bomb!)
     const isSwitch = lateralDelta > 0.34 && dist > 0.30 && forwardDelta >= -0.10;
+    const wideCrossSpecialist = carrier.profile.crossBias > 0.40;
     const isBoxCross =
-      carrierDepth >= 0.68 &&
-      Math.abs(carrier.y - 0.5) > 0.26 &&
-      mateDepth >= 0.78 &&
+      carrierDepth >= (wideCrossSpecialist ? 0.60 : 0.68) &&
+      Math.abs(carrier.y - 0.5) > (wideCrossSpecialist ? 0.22 : 0.26) &&
+      mateDepth >= (wideCrossSpecialist ? 0.72 : 0.78) &&
       Math.abs(mate.y - 0.5) < 0.26;
     const isCutback =
       inBoxZone &&
@@ -2030,6 +2144,18 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
     const synergyLink = carrier.profile.synergyWithSlot[i]; // 0..4
     const synBonus = synergyLink * 0.11;
     const starBonus = mate.profile.isStar ? atkDoctrine.starFocus * 0.18 : 0;
+    const roleMagnetBonus = mate.profile.ballMagnetBias * 0.62;
+    const isReturnToPreviousPasser =
+      state.lastPasserIsHome === isHome &&
+      state.lastPasserIdx === i &&
+      mate.profile.returnPassBias > 0.30 &&
+      laneSafety > 0.42 &&
+      !inBoxZone &&
+      urgency < 0.45 &&
+      state.stallPassCount < 3;
+    const returnPassBonus = isReturnToPreviousPasser
+      ? mate.profile.returnPassBias * 0.95
+      : 0;
 
     // Distance preference shaped by tactic passLengthBias & PAS/KIC
     const visionRange =
@@ -2042,13 +2168,15 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
       laneSafety * 0.72 +
       spaceFree * 0.38 +
       synBonus +
-      starBonus -
+      starBonus +
+      roleMagnetBonus +
+      returnPassBonus -
       rangePen;
 
     // Karun Singh Expected Threat (xT) progression reward (amplified by stallPressure & urgency!)
     if (deltaXT > 0) {
       utility += deltaXT * (8.5 + urgency * 5.2 + stallPressure * 4.2);
-    } else if (deltaXT < 0) {
+    } else if (deltaXT < 0 && !isReturnToPreviousPasser) {
       utility += deltaXT * (2.6 + stallPressure * 3.0 + urgency * 2.2);
     }
 
@@ -2057,7 +2185,14 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
       utility += 0.54 + urgency * 0.30;
     }
     if (isBoxCross) {
-      utility += 0.38 + croNorm * 0.24 + urgency * 0.50 + stallPressure * 0.24 + (mate.profile.attrs.aer - 75) * 0.008;
+      utility +=
+        0.38 +
+        croNorm * 0.24 +
+        carrier.profile.crossBias * 0.72 +
+        (mate.profile.assignedRole === 'target_man' ? 0.26 : 0) +
+        urgency * 0.50 +
+        stallPressure * 0.24 +
+        (mate.profile.attrs.aer - 75) * 0.008;
     }
     if (isShortLayoff) {
       utility += 0.32 + synBonus * 0.5;
@@ -2131,10 +2266,11 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
       }
     }
 
-    // Diagonal switch bonus for wingplay / wing_bomber / deep_playmaker / ball_playing_cb + breaking stalls!
+    // Diagonal switch bonus for wingplay / wing_bomber / deep_playmaker / regista / ball_playing_cb + breaking stalls!
     if (isSwitch) {
       utility +=
         carrier.profile.longSwitchBias * 0.36 +
+        (carrier.profile.assignedRole === 'regista' ? 0.24 : 0) +
         atkDoctrine.flankBias * 0.32 +
         (state.recycleCount >= 1 ? 0.18 : 0) +
         stallPressure * 0.58;
@@ -2270,9 +2406,14 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
 
   if (chosen.isBoxCross) {
     state.recycleCount = 0;
+    state.stats.crossesAttempted += 1;
+    if (isHome) state.stats.crossesBySlotHome[carrierIdx] += 1;
+    else state.stats.crossesBySlotAway[carrierIdx] += 1;
     state.tacticalLabel = '측면 전환';
   } else if (chosen.isSwitch) {
     state.stats.switches += 1;
+    if (isHome) state.stats.switchesBySlotHome[carrierIdx] += 1;
+    else state.stats.switchesBySlotAway[carrierIdx] += 1;
     state.recycleCount = Math.max(0, state.recycleCount - 1);
     state.tacticalLabel = '측면 전환';
   } else if (chosen.isRecycle) {
@@ -2294,6 +2435,22 @@ function executeCarrierUtilityDecision(state: PitchSimState) {
     }
   }
   state.tacticalLabelTeamIsHome = isHome;
+
+  // Record return pass & per-slot pass / hold-time telemetry
+  if (state.lastPasserIsHome === isHome && state.lastPasserIdx === chosen.idx) {
+    state.stats.returnPasses += 1;
+    if (isHome) state.stats.returnPassesHome += 1;
+    else state.stats.returnPassesAway += 1;
+  }
+  if (isHome) {
+    state.stats.passesBySlotHome[carrierIdx] += 1;
+    state.stats.holdTimeSumBySlotHome[carrierIdx] += state.carrierHoldTimer;
+    state.stats.holdTimeCountBySlotHome[carrierIdx] += 1;
+  } else {
+    state.stats.passesBySlotAway[carrierIdx] += 1;
+  }
+  state.lastPasserIsHome = isHome;
+  state.lastPasserIdx = carrierIdx;
 
   // Check if a low-safety forced pass gets intercepted mid-flight (calibrated by targetHomePossession!)
   const targetPoss = isHome ? state.targetHomePossession / 100 : 1 - state.targetHomePossession / 100;
@@ -2554,19 +2711,35 @@ function activateDirectorCue(
 
   const atkAgents = isHomeAttack ? state.homeAgents : state.awayAgents;
   const defAgents = isHomeAttack ? state.awayAgents : state.homeAgents;
+  const atkDoctrine = isHomeAttack ? state.homeDoctrine : state.awayDoctrine;
+  const takers = atkDoctrine.setPieceTakers;
 
   // On `save` events, matchEngine stores defending GK's id in `scorerId` and attacker's name in `scorerName`!
+  const eventScorerId = ev.type === 'save' ? undefined : ev.scorerId;
+  let preferredScorerId = eventScorerId;
+  if (!preferredScorerId) {
+    if (pattern === 'penalty_kick' && takers?.penaltyPlayerId) {
+      preferredScorerId = takers.penaltyPlayerId;
+    } else if (pattern === 'direct_free_kick' && takers?.directFkPlayerId) {
+      preferredScorerId = takers.directFkPlayerId;
+    }
+  }
   const scorerIdx = findAgentSlotByIdentity(
     atkAgents,
-    ev.type === 'save' ? undefined : ev.scorerId,
+    preferredScorerId,
     ev.scorerName,
     [8, 9, 10],
     nextSimRng(state),
     true,
   );
+
+  let preferredAssistId = ev.assistId;
+  if (pattern === 'corner_kick' && !preferredAssistId && takers?.cornerFkPlayerId) {
+    preferredAssistId = takers.cornerFkPlayerId;
+  }
   let assisterIdx = findAgentSlotByIdentity(
     atkAgents,
-    ev.assistId,
+    preferredAssistId,
     ev.assistName,
     [5, 6, 7, 8],
     nextSimRng(state),
@@ -3924,9 +4097,17 @@ function stepBallPhysics(state: PitchSimState, dt: number) {
       ball.z = 0;
       ball.trail = [];
 
+      if (newTeam) {
+        state.stats.touchesBySlotHome[ball.ownerIdx] += 1;
+      } else {
+        state.stats.touchesBySlotAway[ball.ownerIdx] += 1;
+      }
+
       if (newTeam !== prevTeam) {
         // Turnover / interception!
         state.possessionIsHome = newTeam;
+        state.lastPasserIsHome = null;
+        state.lastPasserIdx = null;
         state.recycleCount = 0;
         state.stallPassCount = 0;
         state.possessionStallTime = 0;
@@ -3956,7 +4137,7 @@ function stepBallPhysics(state: PitchSimState, dt: number) {
         }
       }
 
-      // Compute realistic first-touch hold time (scaled by tempo, urgency, DRI, and chemistry)
+      // Compute realistic first-touch hold time (scaled by tempo, urgency, DRI, chemistry, and role carrierHoldMult!)
       const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.ownerIdx];
       const doc = newTeam ? state.homeDoctrine : state.awayDoctrine;
       if (receiver && receiver.slotIndex !== 0) {
@@ -3971,11 +4152,16 @@ function stepBallPhysics(state: PitchSimState, dt: number) {
           : 0;
       const urgencyQuick = doc.attackUrgency * 0.18;
       const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.34;
+      const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
+      const rawDelay =
+        ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
+          doc.tempo) *
+        holdMult;
       state.carrierHoldTimer = 0;
       state.carrierDecisionDelay = clamp(
-        (0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) / doc.tempo,
+        rawDelay,
         minHold,
-        1.08,
+        holdMult > 1.05 ? 1.55 : 1.08,
       );
       return;
     }
@@ -4140,16 +4326,28 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         : 1 - state.targetHomePossession / 100;
       const defSkill = (closestDef.profile.attrs.def + closestDef.profile.attrs.phy) * 0.5;
       const atkSkill = (carrier.profile.attrs.dri + carrier.profile.attrs.phy) * 0.5;
+      let rolePressDelta = 0;
+      if (carrier.profile.assignedRole || carrier.profile.isFocalPoint) {
+        if (carrier.profile.roleMatchupEdge < 0) {
+          rolePressDelta += Math.abs(carrier.profile.roleMatchupEdge) * 0.36;
+        } else if (carrier.profile.roleMatchupEdge > 0) {
+          rolePressDelta -= carrier.profile.roleMatchupEdge * 0.16;
+        }
+        if (carrier.profile.roleSuitability < 0.68) {
+          rolePressDelta += (0.68 - carrier.profile.roleSuitability) * 0.65;
+        }
+      }
       const stealProbPerSec = clamp(
         0.55 +
           (defSkill - atkSkill) * 0.015 +
           defDoc.zonePressEdge * 0.25 +
           defDoc.attackUrgency * 0.25 +
-          activePressBoost -
+          activePressBoost +
+          rolePressDelta -
           atkDoc.composure * 0.22 +
           (0.55 - targetPoss) * 0.45,
         0.15,
-        1.85,
+        2.15,
       );
       if (nextSimRng(state) < stealProbPerSec * effDt) {
         state.ball.ownerTeamIsHome = !carrierIsHome;
@@ -4158,6 +4356,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         state.ball.lastTouchIdx = closestDef.slotIndex;
         state.ball.trail = [];
         state.possessionIsHome = !carrierIsHome;
+        state.lastPasserIsHome = null;
+        state.lastPasserIdx = null;
         state.carrierHoldTimer = 0;
         state.carrierDecisionDelay = Math.max(0.24, (0.48 - defDoc.attackUrgency * 0.14) / defDoc.tempo);
         state.recycleCount = 0;

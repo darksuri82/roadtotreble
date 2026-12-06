@@ -2526,6 +2526,16 @@ export function LiveMatchBroadcast({
                     override?.awayTouchlineDirectivesOverride ??
                     (!halftime.isUserHome ? currentTouchline : undefined)
                   }
+                  homePlayerTactics={
+                    !override && halftime.isUserHome && 'playerTactics' in state
+                      ? state.playerTactics
+                      : undefined
+                  }
+                  awayPlayerTactics={
+                    !override && !halftime.isUserHome && 'playerTactics' in state
+                      ? state.playerTactics
+                      : undefined
+                  }
                   startMinute={phaseClockBounds.startMinute}
                   endMinute={phaseClockBounds.endMinute}
                   half={phaseClockBounds.half}
