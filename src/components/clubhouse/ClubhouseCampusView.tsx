@@ -57,6 +57,7 @@ import {
   drawOutdoorPitchMarkings,
   drawSeamlessExecutiveCarpet,
 } from '../../engine/clubhousePixelAtlas';
+import { pickDynamicClubhouseConversation } from '../../engine/clubhouseDialogueEngine';
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
 import { getMoraleLabel, getMoraleTier } from '../../engine/conditionEngine';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
@@ -67,6 +68,7 @@ import { getYouthScoutReport } from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import type {
+  ClubhouseConversationScript,
   ClubhouseNpcBadgeIcon,
   ClubhouseNpcEntity,
   ClubhousePendingInteraction,
@@ -107,7 +109,8 @@ type ActiveModalState =
   | {
       kind: 'npc';
       npcId: string;
-      topicIndex: number; // 0 = primary dialogue, 1..N = extraTopics
+      script: ClubhouseConversationScript;
+      selectedChoiceId: string | null;
       justEncouraged: boolean;
       rewardText?: string;
       showProfile: boolean;
@@ -279,6 +282,13 @@ export function ClubhouseCampusView({
   );
 
   const syncedNpcsRef = useRef<ClubhouseNpcEntity[]>(syncedNpcs);
+  const stateRef = useRef(state);
+  const atmosphereRef = useRef(atmosphere);
+  const nextOpponentNameRef = useRef<string | null>(
+    nextMatchSummary?.opponentName ?? null,
+  );
+  const npcTalkCountRef = useRef<Map<string, number>>(new Map());
+  const recentScriptIdsRef = useRef<string[]>([]);
   const trophyCountRef = useRef<number>(trophyCount);
   const magnetCoordsRef = useRef(formationMagnetCoords);
   const clubColorsRef = useRef({
@@ -289,6 +299,9 @@ export function ClubhouseCampusView({
 
   useEffect(() => {
     syncedNpcsRef.current = syncedNpcs;
+    stateRef.current = state;
+    atmosphereRef.current = atmosphere;
+    nextOpponentNameRef.current = nextMatchSummary?.opponentName ?? null;
     trophyCountRef.current = trophyCount;
     magnetCoordsRef.current = formationMagnetCoords;
     clubColorsRef.current = {
@@ -325,8 +338,8 @@ export function ClubhouseCampusView({
     syncedNpcs,
     trophyCount,
     formationMagnetCoords,
-    atmosphere.weather,
-    atmosphere.timeOfDay,
+    atmosphere,
+    nextMatchSummary?.opponentName,
   ]);
 
   useEffect(() => {
@@ -384,15 +397,32 @@ export function ClubhouseCampusView({
         const npc = syncedNpcsRef.current.find(
           (n) => n.id === interaction.npcId,
         );
-        if (npc?.hasExclamation) {
+        if (!npc) return;
+        if (npc.hasExclamation) {
           clubhouseSfx.playBubblePop();
         } else {
           clubhouseSfx.playInteract();
         }
+        const prevTalkCount = npcTalkCountRef.current.get(npc.id) ?? 0;
+        npcTalkCountRef.current.set(npc.id, prevTalkCount + 1);
+        const script = pickDynamicClubhouseConversation({
+          npc,
+          state: stateRef.current,
+          weather: atmosphereRef.current.weather,
+          timeOfDay: atmosphereRef.current.timeOfDay,
+          nextOpponentName: nextOpponentNameRef.current,
+          recentScriptIds: recentScriptIdsRef.current,
+          salt: prevTalkCount,
+        });
+        recentScriptIdsRef.current = [
+          ...recentScriptIdsRef.current.filter((id) => id !== script.id),
+          script.id,
+        ].slice(-8);
         setActiveModal({
           kind: 'npc',
           npcId: interaction.npcId,
-          topicIndex: 0,
+          script,
+          selectedChoiceId: null,
           justEncouraged: false,
           showProfile: false,
         });
@@ -1068,15 +1098,13 @@ export function ClubhouseCampusView({
     });
   };
 
-  const handleCycleNpcTopic = () => {
-    if (!activeNpc || activeModal?.kind !== 'npc') return;
-    const total = 1 + activeNpc.dialogue.extraTopics.length;
-    if (total <= 1) return;
+  const handleSelectDialogueChoice = (choiceId: string) => {
+    if (activeModal?.kind !== 'npc') return;
     clubhouseSfx.playInteract();
     setActiveModal({
       ...activeModal,
+      selectedChoiceId: choiceId,
       justEncouraged: false,
-      topicIndex: (activeModal.topicIndex + 1) % total,
     });
   };
 
@@ -1463,16 +1491,11 @@ export function ClubhouseCampusView({
             style={{ wordBreak: 'keep-all' }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* NPC RPG DIALOGUE POPUP */}
+            {/* NPC RPG INTERACTIVE DIALOGUE POPUP */}
             {activeModal.kind === 'npc' && activeNpc && activeNpcAppearance && (() => {
-              const isPrimary = activeModal.topicIndex === 0;
-              const topic =
-                !isPrimary
-                  ? activeNpc.dialogue.extraTopics[activeModal.topicIndex - 1]
-                  : null;
-              const shownTag = topic?.topicTag ?? activeNpc.dialogue.moodTag;
-              const shownLines = topic?.lines ?? activeNpc.dialogue.lines;
-              const totalTopics = 1 + activeNpc.dialogue.extraTopics.length;
+              const { script, selectedChoiceId } = activeModal;
+              const selectedChoice =
+                script.choices.find((c) => c.id === selectedChoiceId) ?? null;
               const attrs = getPlayerAttributes(activeNpc.player);
               const stat = season?.allPlayerStats?.[activeNpc.player.id];
 
@@ -1504,13 +1527,13 @@ export function ClubhouseCampusView({
                     </button>
                   </div>
 
-                  <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5">
+                  <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
                     <div className="flex items-start gap-3.5">
                       <NpcChibiPortrait appearance={activeNpcAppearance} />
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-bold text-sky-200">
-                            {shownTag}
+                            {script.topicTag}
                           </span>
                           {!activeNpc.isAcademyYouth && (
                             <span
@@ -1547,13 +1570,67 @@ export function ClubhouseCampusView({
                               </p>
                             </>
                           ) : (
-                            shownLines.map((line, i) => (
+                            script.openingLines.map((line, i) => (
                               <p key={i}>“{line}”</p>
                             ))
                           )}
                         </div>
                       </div>
                     </div>
+
+                    {/* Interactive Manager Reply Choices & Branching Player Reaction */}
+                    {!activeModal.justEncouraged && !selectedChoice && script.choices.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
+                          <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>감독의 대답 선택</span>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          {script.choices.map((choice) => (
+                            <button
+                              key={choice.id}
+                              type="button"
+                              onClick={() => handleSelectDialogueChoice(choice.id)}
+                              className="w-full text-left rounded-md border border-line-strong bg-raised/70 hover:border-emerald-400/70 hover:bg-emerald-500/12 px-3 py-2 transition-colors cursor-pointer touch-manipulation flex items-start gap-2"
+                            >
+                              <span className="shrink-0 mt-0.5 rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                                {choice.toneTag}
+                              </span>
+                              <span className="text-xs sm:text-[12.5px] leading-snug text-slate-100 font-medium">
+                                “{choice.label}”
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!activeModal.justEncouraged && selectedChoice && (
+                      <div className="space-y-2">
+                        {/* Manager's Chosen Reply */}
+                        <div className="ml-6 rounded-md border border-emerald-400/40 bg-emerald-500/12 px-3 py-2 text-xs sm:text-[12.5px] leading-relaxed text-emerald-100">
+                          <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-300">
+                            <span>감독</span>
+                            <span className="rounded border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-px">
+                              {selectedChoice.toneTag}
+                            </span>
+                          </div>
+                          <p>“{selectedChoice.label}”</p>
+                        </div>
+
+                        {/* Player's Tailored Reaction */}
+                        <div className="mr-4 rounded-md border border-sky-400/35 bg-sky-500/10 px-3 py-2.5 space-y-1 text-xs sm:text-[13px] leading-relaxed text-slate-100">
+                          <div className="text-[10px] font-extrabold text-sky-300">
+                            {activeNpc.player.name}의 반응
+                          </div>
+                          {selectedChoice.replyLines.map((line, i) => (
+                            <p key={i} className="font-medium text-white">
+                              “{line}”
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Inline Expandable Profile Summary (stays right inside Clubhouse!) */}
                     {activeModal.showProfile && (
@@ -1612,7 +1689,7 @@ export function ClubhouseCampusView({
                                 key={String(lbl)}
                                 className="rounded border border-line bg-panel py-1"
                               >
-                                <div className="text-[9px] text-slate-400">
+                                <div className="text-[9.5px] text-slate-400">
                                   {lbl}
                                 </div>
                                 <div className="font-mono text-[11px] font-extrabold text-white">
@@ -1647,16 +1724,6 @@ export function ClubhouseCampusView({
                           {encourageAvailable
                             ? `1:1 격려 (${activeNpc.dialogue.rewardPreview})`
                             : '이번 라운드 격려 완료'}
-                        </button>
-                      )}
-                      {totalTopics > 1 && (
-                        <button
-                          type="button"
-                          onClick={handleCycleNpcTopic}
-                          className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
-                          다른 이야기 ({activeModal.topicIndex + 1}/{totalTopics})
                         </button>
                       )}
                       <button

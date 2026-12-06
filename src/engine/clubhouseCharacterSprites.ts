@@ -30,6 +30,7 @@ export interface LayeredCharAppearance {
   skinBase: string;
   skinShadow: string;
   skinHighlight: string;
+  skinBlush: string;
   hairBase: string;
   hairShadow: string;
   hairHighlight: string;
@@ -117,6 +118,7 @@ export function resolveManagerAppearance(params: {
     skinBase: pal.skin.base,
     skinShadow: pal.skin.shadow,
     skinHighlight: pal.skin.highlight,
+    skinBlush: pal.skin.blush,
     hairBase: pal.hair.base,
     hairShadow: pal.hair.shadow,
     hairHighlight: pal.hair.highlight,
@@ -220,6 +222,7 @@ export function resolvePlayerNpcAppearance(params: {
     skinBase: skin.base,
     skinShadow: skin.shadow,
     skinHighlight: skin.highlight,
+    skinBlush: skin.blush,
     hairBase: hair.base,
     hairShadow: hair.shadow,
     hairHighlight: hair.highlight,
@@ -240,16 +243,11 @@ export function resolvePlayerNpcAppearance(params: {
   };
 }
 
-/**
- * Overpaints the jersey shorts/socks detail on top of the PixelManagerAvatar base
- * so squad players look unmistakably like footballers in the exact same 28x34 chibi style.
- */
 function paintFootballerKitOverlay(
   ctx: CanvasRenderingContext2D,
   app: LayeredCharAppearance,
   yOff: number,
 ): void {
-  // Subtle training bib or crisp club chest stripe
   if (app.bibAccent) {
     px(ctx, 10, 21 + yOff, 8, 5, app.bibAccent);
     px(ctx, 11, 22 + yOff, 6, 3, shadeHex(app.bibAccent, 1.18));
@@ -257,22 +255,219 @@ function paintFootballerKitOverlay(
   } else {
     px(ctx, 10, 22 + yOff, 8, 2, app.topAccent);
     px(ctx, 11, 22 + yOff, 6, 1, '#ffffff');
-    // Mini club crest pixel on left chest
     px(ctx, 15, 21 + yOff, 2, 2, '#facc15');
   }
-  // Shorts + exposed athletic calves + team socks
   px(ctx, 9, 27 + yOff, 10, 3, app.bottomMain);
-  px(ctx, 13, 28 + yOff, 2, 2, OUTLINE); // shorts leg divider
-  px(ctx, 10, 30 + yOff, 3, 1, app.skinBase); // left knee
-  px(ctx, 15, 30 + yOff, 3, 1, app.skinBase); // right knee
-  px(ctx, 10, 31 + yOff, 3, 1, app.topMain); // left sock
-  px(ctx, 15, 31 + yOff, 3, 1, app.topMain); // right sock
+  px(ctx, 13, 28 + yOff, 2, 2, OUTLINE);
+  px(ctx, 10, 30 + yOff, 3, 1, app.skinBase);
+  px(ctx, 15, 30 + yOff, 3, 1, app.skinBase);
+  px(ctx, 10, 31 + yOff, 3, 1, app.topMain);
+  px(ctx, 15, 31 + yOff, 3, 1, app.topMain);
 }
 
 /**
- * Draws the matching 28x34 chibi BACK view (`up` direction) preserving the exact
- * head silhouette, hair style (long waves, bob, ponytail, bun, twintail, braid, cap, bald),
- * and outfit colors of PixelManagerAvatar.
+ * Draws a TRUE side-profile 28x36 chibi character facing RIGHT (mirrored cleanly for LEFT)
+ * with authentic 4-frame arm & leg walking stride matching PixelManagerAvatar's exact art style!
+ */
+function drawChibiSideView(
+  ctx: CanvasRenderingContext2D,
+  app: LayeredCharAppearance,
+  frameIdx: number,
+): void {
+  const stepA = frameIdx === 1;
+  const stepB = frameIdx === 3;
+  const bob = stepA || stepB ? -1 : 0;
+
+  // 1) Elliptical ground shadow
+  px(ctx, 7, 33, 14, 2, 'rgba(9, 13, 22, 0.36)');
+  px(ctx, 9, 32, 10, 1, 'rgba(9, 13, 22, 0.2)');
+
+  // 2) Striding Legs (clearly animated front & back legs!)
+  const frontLegDx = stepA ? 3 : stepB ? -3 : 0;
+  const backLegDx = -frontLegDx;
+  const frontLegLift = stepA ? -1 : 0;
+  const backLegLift = stepB ? -1 : 0;
+
+  const drawSideLeg = (baseX: number, liftY: number, isBack: boolean) => {
+    const lx = baseX;
+    const ly = 26 + liftY;
+    const pantsColor = isBack ? app.bottomShade : app.bottomMain;
+    px(ctx, lx, ly, 5, 7, OUTLINE);
+    if (app.isPlayerKit) {
+      px(ctx, lx + 1, ly, 3, 3, pantsColor); // shorts
+      px(ctx, lx + 1, ly + 3, 3, 1, isBack ? app.skinShadow : app.skinBase); // calf
+      px(ctx, lx + 1, ly + 4, 3, 1, isBack ? app.topShade : app.topMain); // sock
+      px(ctx, lx + 1, ly + 5, 4, 2, app.shoeMain); // cleat toe facing right
+      px(ctx, lx + 1, ly + 7, 4, 1, OUTLINE);
+    } else {
+      px(ctx, lx + 1, ly, 3, 5, pantsColor);
+      px(ctx, lx + 1, ly + 5, 4, 2, app.shoeMain);
+      px(ctx, lx + 1, ly + 7, 4, 1, OUTLINE);
+    }
+  };
+
+  // Back leg first
+  drawSideLeg(11 + backLegDx, backLegLift, true);
+  // Front leg in foreground
+  drawSideLeg(12 + frontLegDx, frontLegLift, false);
+
+  // 3) Back Arm (swings opposite the front leg!)
+  const armSwing = stepA ? -2 : stepB ? 2 : 0;
+  const by = 19 + bob;
+  px(ctx, 13 - armSwing, by + 1, 4, 7, OUTLINE);
+  px(ctx, 14 - armSwing, by + 2, 2, 4, app.topShade);
+  px(ctx, 14 - armSwing, by + 6, 2, 1, app.skinShadow);
+
+  // 4) Side-Turned Torso (crisp profile width 10px)
+  px(ctx, 9, by, 10, 9, OUTLINE);
+  px(ctx, 10, by + 1, 8, 7, app.topMain);
+  px(ctx, 11, by + 1, 6, 2, app.topHighlight);
+  px(ctx, 10, by + 6, 8, 2, app.topShade);
+  // Front chest accent (collar / tie / jersey trim facing right)
+  if (app.isPlayerKit) {
+    if (app.bibAccent) {
+      px(ctx, 11, by + 2, 6, 4, app.bibAccent);
+    } else {
+      px(ctx, 14, by + 2, 4, 2, app.topAccent);
+      px(ctx, 16, by + 1, 2, 1, '#facc15');
+    }
+  } else {
+    px(ctx, 16, by + 1, 2, 2, '#f8fafc'); // white shirt collar peek
+    px(ctx, 16, by + 3, 2, 3, app.clubPrimary); // club tie / trim
+  }
+
+  // 5) Back Hair Drape behind neck/shoulders (for long/bob/ponytail/braid/twintail/long_tied)
+  const hy = 3 + bob;
+  const hairBounce = stepA || stepB ? 1 : 0;
+  if (app.hairStyle === 'long_wave' || app.hairStyle === 'half_up') {
+    px(ctx, 4, hy + 7, 7, 15, OUTLINE);
+    px(ctx, 5, hy + 8, 6, 13, app.hairBase);
+    px(ctx, 6, hy + 11, 2, 4, app.hairHighlight);
+    px(ctx, 5, hy + 17, 5, 4, app.hairShadow);
+    if (app.hairStyle === 'half_up') {
+      px(ctx, 5, hy + 7, 3, 2, '#f43f5e');
+    }
+  } else if (app.hairStyle === 'bob') {
+    px(ctx, 5, hy + 8, 6, 10, OUTLINE);
+    px(ctx, 6, hy + 9, 5, 8, app.hairBase);
+    px(ctx, 6, hy + 14, 4, 3, app.hairShadow);
+  } else if (app.hairStyle === 'ponytail') {
+    px(ctx, 2, hy + 5 + hairBounce, 6, 12, OUTLINE);
+    px(ctx, 3, hy + 6 + hairBounce, 4, 10, app.hairBase);
+    px(ctx, 4, hy + 7 + hairBounce, 2, 3, app.hairHighlight);
+    px(ctx, 6, hy + 6, 2, 2, '#f43f5e');
+  } else if (app.hairStyle === 'long_tied') {
+    px(ctx, 4, hy + 10 + hairBounce, 5, 8, OUTLINE);
+    px(ctx, 5, hy + 11 + hairBounce, 3, 6, app.hairBase);
+    px(ctx, 7, hy + 10, 2, 2, '#cbd5e1');
+  } else if (app.hairStyle === 'twintail') {
+    px(ctx, 3, hy + 10 + hairBounce, 5, 11, OUTLINE);
+    px(ctx, 4, hy + 11 + hairBounce, 3, 9, app.hairBase);
+    px(ctx, 6, hy + 10, 2, 2, '#f43f5e');
+  } else if (app.hairStyle === 'braid') {
+    px(ctx, 4, hy + 10 + hairBounce, 5, 13, OUTLINE);
+    px(ctx, 5, hy + 11 + hairBounce, 3, 11, app.hairBase);
+    px(ctx, 6, hy + 13 + hairBounce, 1, 2, app.hairHighlight);
+    px(ctx, 6, hy + 17 + hairBounce, 1, 2, app.hairHighlight);
+    px(ctx, 5, hy + 20 + hairBounce, 3, 1, '#fbbf24');
+  }
+
+  // 6) Side-Profile Chibi Head & Expressive Eye (facing RIGHT)
+  px(ctx, 7, hy + 2, 13, 14, OUTLINE);
+  px(ctx, 8, hy + 3, 11, 12, app.skinBase);
+  // Subtle nose profile bump on right edge
+  px(ctx, 19, hy + 10, 1, 2, app.skinBase);
+  px(ctx, 20, hy + 10, 1, 2, OUTLINE);
+  // Forehead highlight & jaw shadow
+  px(ctx, 13, hy + 5, 5, 1, app.skinHighlight);
+  px(ctx, 9, hy + 14, 9, 1, app.skinShadow);
+
+  // Side Ear (visible when hair doesn't cover jaw)
+  if (
+    app.hairStyle !== 'long_wave' &&
+    app.hairStyle !== 'bob' &&
+    app.hairStyle !== 'half_up' &&
+    app.hairStyle !== 'braid'
+  ) {
+    px(ctx, 8, hy + 10, 3, 3, app.skinBase);
+    px(ctx, 9, hy + 12, 1, 1, app.skinShadow);
+    if (app.isFemale) {
+      px(ctx, 9, hy + 12, 1, 1, '#fde68a');
+    }
+  }
+
+  // Crisp Single Side-Profile Anime/Chibi Eye (PixelManagerAvatar eye DNA!)
+  if (app.isFemale) {
+    px(ctx, 15, hy + 8, 3, 1, '#36262c'); // brow
+    px(ctx, 15, hy + 9, 4, 1, OUTLINE); // upper lash
+    px(ctx, 16, hy + 10, 3, 3, '#1a1726'); // iris
+    px(ctx, 16, hy + 10, 1, 1, '#ffffff'); // catchlight
+    px(ctx, 18, hy + 10, 1, 2, '#ffffff'); // sclera front
+    px(ctx, 17, hy + 12, 1, 1, '#4c4668');
+    // Soft rosy cheek blush
+    px(ctx, 14, hy + 12, 2, 1, app.skinBlush);
+    // Warm rose smile
+    px(ctx, 17, hy + 13, 2, 1, '#d87a80');
+  } else {
+    px(ctx, 15, hy + 8, 3, 1, OUTLINE); // male brow
+    px(ctx, 16, hy + 9, 2, 3, '#161822'); // iris
+    px(ctx, 16, hy + 9, 1, 1, '#e2e8f0'); // specular glint
+    px(ctx, 18, hy + 9, 1, 3, '#ffffff'); // sclera
+    px(ctx, 17, hy + 13, 2, 1, '#a97464'); // mouth
+  }
+
+  // 7) Side-Profile Crown Hair & Bangs
+  if (app.hairStyle === 'bald') {
+    px(ctx, 12, hy + 4, 3, 2, app.skinHighlight);
+    px(ctx, 13, hy + 4, 2, 1, '#ffffff');
+  } else if (app.hairStyle === 'cap') {
+    px(ctx, 7, hy + 1, 13, 6, OUTLINE);
+    px(ctx, 8, hy + 2, 11, 4, app.topMain);
+    px(ctx, 10, hy + 2, 7, 2, app.topHighlight);
+    // Cap visor pointing right!
+    px(ctx, 17, hy + 5, 6, 2, OUTLINE);
+    px(ctx, 18, hy + 5, 4, 1, app.topShade);
+    px(ctx, 8, hy + 6, 4, 5, app.hairBase);
+  } else if (app.hairStyle === 'mohawk') {
+    px(ctx, 8, hy - 1, 10, 5, OUTLINE);
+    px(ctx, 9, hy, 8, 4, app.hairBase);
+    px(ctx, 10, hy, 5, 2, app.hairHighlight);
+    px(ctx, 8, hy + 4, 4, 5, app.hairShadow);
+  } else if (app.hairStyle === 'buzz') {
+    px(ctx, 7, hy + 1, 12, 5, OUTLINE);
+    px(ctx, 8, hy + 2, 10, 4, app.hairBase);
+    px(ctx, 10, hy + 2, 6, 1, app.hairHighlight);
+    px(ctx, 8, hy + 5, 4, 5, app.hairShadow);
+  } else {
+    // Rich sculpted crown & bangs for fluffy / parted / slick / curly / female styles
+    px(ctx, 6, hy + 1, 14, 7, OUTLINE);
+    px(ctx, 7, hy + 2, 12, 5, app.hairBase);
+    px(ctx, 9, hy + 2, 8, 2, app.hairHighlight);
+    // Sideburn / temple lock framing face
+    px(ctx, 7, hy + 6, 5, 6, app.hairBase);
+    px(ctx, 7, hy + 9, 4, 3, app.hairShadow);
+    // Swept front bangs over forehead
+    px(ctx, 14, hy + 6, 5, 2, app.hairBase);
+    px(ctx, 17, hy + 7, 2, 1, app.hairShadow);
+    if (app.hairStyle === 'curly') {
+      px(ctx, 7, hy, 12, 2, app.hairBase);
+      px(ctx, 9, hy, 8, 1, app.hairHighlight);
+    } else if (app.hairStyle === 'updo_bun') {
+      px(ctx, 6, hy - 2, 7, 4, OUTLINE);
+      px(ctx, 7, hy - 1, 5, 3, app.hairBase);
+      px(ctx, 8, hy - 1, 3, 1, app.hairHighlight);
+      px(ctx, 11, hy, 2, 1, '#fbbf24');
+    }
+  }
+
+  // 8) Foreground Arm (swings cleanly across torso!)
+  px(ctx, 11 + armSwing, by + 2, 4, 7, OUTLINE);
+  px(ctx, 12 + armSwing, by + 2, 2, 5, app.topHighlight);
+  px(ctx, 12 + armSwing, by + 7, 2, 1, app.skinBase);
+}
+
+/**
+ * Draws the matching 28x36 chibi BACK view (`up` direction) with lively 4-frame walking stride.
  */
 function drawChibiBackView(
   ctx: CanvasRenderingContext2D,
@@ -283,13 +478,12 @@ function drawChibiBackView(
   const stepRight = frameIdx === 3;
   const bob = stepLeft || stepRight ? -1 : 0;
 
-  // Ground shadow
   px(ctx, 7, 33, 14, 2, 'rgba(9, 13, 22, 0.36)');
   px(ctx, 9, 32, 10, 1, 'rgba(9, 13, 22, 0.2)');
 
-  // Legs & Shoes (with stride animation)
-  const lLegY = 27 + (stepLeft ? -1 : 0);
-  const rLegY = 27 + (stepRight ? -1 : 0);
+  // Alternating lifted walking legs (2px clear stride!)
+  const lLegY = 27 + (stepLeft ? -2 : stepRight ? 1 : 0);
+  const rLegY = 27 + (stepRight ? -2 : stepLeft ? 1 : 0);
   px(ctx, 9, lLegY, 4, 5, OUTLINE);
   px(ctx, 10, lLegY, 2, 4, app.bottomMain);
   px(ctx, 10, lLegY + 3, 2, 2, app.shoeMain);
@@ -303,35 +497,31 @@ function drawChibiBackView(
     px(ctx, 16, rLegY + 2, 2, 1, app.topMain);
   }
 
-  // Torso & Arms back
   const by = 19 + bob;
   px(ctx, 7, by, 14, 9, OUTLINE);
   px(ctx, 8, by + 1, 12, 7, app.topMain);
   px(ctx, 9, by + 1, 10, 2, app.topHighlight);
   px(ctx, 8, by + 6, 12, 2, app.topShade);
-  // Arms swing
-  const lArm = stepLeft ? 1 : stepRight ? -1 : 0;
-  px(ctx, 6, by + 2 + lArm, 2, 5, OUTLINE);
-  px(ctx, 7, by + 2 + lArm, 1, 4, app.topShade);
-  px(ctx, 20, by + 2 - lArm, 2, 5, OUTLINE);
-  px(ctx, 20, by + 2 - lArm, 1, 4, app.topShade);
 
-  // Back shoulder trim or jersey number
+  const lArm = stepLeft ? 2 : stepRight ? -1 : 0;
+  const rArm = stepRight ? 2 : stepLeft ? -1 : 0;
+  px(ctx, 6, by + 1 + lArm, 2, 6, OUTLINE);
+  px(ctx, 7, by + 2 + lArm, 1, 4, app.topShade);
+  px(ctx, 20, by + 1 + rArm, 2, 6, OUTLINE);
+  px(ctx, 20, by + 2 + rArm, 1, 4, app.topShade);
+
   if (app.isPlayerKit) {
     if (app.bibAccent) {
       px(ctx, 10, by + 2, 8, 5, app.bibAccent);
     }
-    // Crisp white pixel jersey number silhouette on back
     px(ctx, 12, by + 2, 4, 1, '#f8fafc');
     px(ctx, 14, by + 3, 2, 3, '#f8fafc');
     px(ctx, 12, by + 5, 4, 1, '#f8fafc');
   } else {
-    // Manager jacket back seam & collar
     px(ctx, 11, by + 1, 6, 1, app.topAccent);
     px(ctx, 13, by + 2, 2, 5, app.topShade);
   }
 
-  // Head back (28x34 exact head contour!)
   const hy = 3 + bob;
   if (app.hairStyle === 'bald') {
     px(ctx, 7, hy + 2, 14, 13, OUTLINE);
@@ -339,12 +529,10 @@ function drawChibiBackView(
     px(ctx, 10, hy + 4, 6, 2, app.skinHighlight);
     px(ctx, 8, hy + 12, 12, 2, app.skinShadow);
   } else {
-    // Full rich shaded back hair matching hairstyle
     px(ctx, 6, hy + 1, 16, 14, OUTLINE);
     px(ctx, 7, hy + 2, 14, 12, app.hairBase);
     px(ctx, 9, hy + 3, 10, 3, app.hairHighlight);
     px(ctx, 7, hy + 11, 14, 3, app.hairShadow);
-    // Neck skin peeking cleanly beneath short cuts
     if (
       app.hairStyle !== 'long_wave' &&
       app.hairStyle !== 'half_up' &&
@@ -353,7 +541,6 @@ function drawChibiBackView(
     ) {
       px(ctx, 11, hy + 14, 6, 2, app.skinShadow);
     }
-
     if (app.hairStyle === 'cap') {
       px(ctx, 7, hy + 1, 14, 7, app.topMain);
       px(ctx, 9, hy + 2, 10, 2, app.topHighlight);
@@ -394,7 +581,8 @@ function drawChibiBackView(
 }
 
 /**
- * Bakes one crisp 28x36 frame matching PixelManagerAvatar's exact chibi visual style.
+ * Bakes one crisp 28x36 frame matching PixelManagerAvatar's exact chibi art style
+ * across ALL 4 true directions (`down`, `up`, `left`, `right`) × 4 lively walking frames.
  */
 function bakeChibiFrame(
   app: LayeredCharAppearance,
@@ -415,46 +603,46 @@ function bakeChibiFrame(
     return canvas;
   }
 
+  if (dir === 'right' || dir === 'left') {
+    ctx.save();
+    if (dir === 'left') {
+      ctx.translate(CHAR_SPRITE_W, 0);
+      ctx.scale(-1, 1);
+    }
+    drawChibiSideView(ctx, app, frameIdx);
+    ctx.restore();
+    return canvas;
+  }
+
+  // Front (`down`) view: exact PixelManagerAvatar chibi + unmistakable alternating step stride!
   const stepLeft = frameIdx === 1;
   const stepRight = frameIdx === 3;
   const bob = stepLeft || stepRight ? -1 : 0;
 
-  // 1) Soft elliptical ground shadow
   px(ctx, 7, 33, 14, 2, 'rgba(9, 13, 22, 0.36)');
   px(ctx, 9, 32, 10, 1, 'rgba(9, 13, 22, 0.2)');
 
-  // 2) Rasterize exact PixelManagerAvatar chibi (flipped for left, subtly shifted for right)
-  ctx.save();
-  if (dir === 'left') {
-    ctx.translate(CHAR_SPRITE_W, 0);
-    ctx.scale(-1, 1);
-  }
-  const xShift = dir === 'left' || dir === 'right' ? 1 : 0;
-  drawAvatarRects(ctx, baseRects, xShift, bob);
+  drawAvatarRects(ctx, baseRects, 0, bob);
 
   if (app.isPlayerKit) {
     paintFootballerKitOverlay(ctx, app, bob);
   }
 
-  // 3) Subtle animated walking stride on shoes/legs (frames 1 & 3)
+  // Clear alternating front walking stride (2px lift on active foot + 1px plant on trailing foot)
   if (stepLeft) {
-    // Lift left shoe slightly forward
-    ctx.clearRect(8 + xShift, 31 + bob, 6, 3);
-    px(ctx, 9 + xShift, 30 + bob, 4, 2, app.shoeMain);
-    px(ctx, 9 + xShift, 32 + bob, 4, 1, OUTLINE);
+    ctx.clearRect(8, 30 + bob, 6, 4);
+    px(ctx, 9, 29 + bob, 4, 2, app.shoeMain);
+    px(ctx, 9, 31 + bob, 4, 1, OUTLINE);
+    // Subtle opposite trailing shoe lower
+    px(ctx, 15, 32, 4, 2, app.shoeMain);
+    px(ctx, 15, 34, 4, 1, OUTLINE);
   } else if (stepRight) {
-    // Lift right shoe slightly forward
-    ctx.clearRect(14 + xShift, 31 + bob, 6, 3);
-    px(ctx, 15 + xShift, 30 + bob, 4, 2, app.shoeMain);
-    px(ctx, 15 + xShift, 32 + bob, 4, 1, OUTLINE);
+    ctx.clearRect(14, 30 + bob, 6, 4);
+    px(ctx, 15, 29 + bob, 4, 2, app.shoeMain);
+    px(ctx, 15, 31 + bob, 4, 1, OUTLINE);
+    px(ctx, 9, 32, 4, 2, app.shoeMain);
+    px(ctx, 9, 34, 4, 1, OUTLINE);
   }
-
-  // Side gaze glance polish when walking left/right so eyes clearly look in movement direction
-  if (dir === 'left' || dir === 'right') {
-    px(ctx, 11 + xShift, 13 + bob, 1, 2, '#141016');
-    px(ctx, 17 + xShift, 13 + bob, 1, 2, '#141016');
-  }
-  ctx.restore();
 
   return canvas;
 }
@@ -488,9 +676,6 @@ export function buildCharacterSpriteSheet(
   return { frames };
 }
 
-/**
- * Draws an injured player resting horizontally on a medical bed in matching chibi style + animated blue ice pack!
- */
 export function drawRestingInjuredNpc(
   ctx: CanvasRenderingContext2D,
   app: LayeredCharAppearance,
@@ -502,27 +687,20 @@ export function drawRestingInjuredNpc(
   const y = Math.round(dy);
   const breath = Math.sin(timeSec * 2.4) > 0.3 ? -1 : 0;
 
-  // Chibi head resting peacefully on pillow (with crisp 1px dark outline)
   px(ctx, x + 2, y + 1, 9, 9, OUTLINE);
   px(ctx, x + 3, y + 2, 7, 7, app.skinBase);
   px(ctx, x + 3, y + 2, 3, 7, app.hairBase);
   px(ctx, x + 4, y + 2, 1, 5, app.hairHighlight);
-  px(ctx, x + 7, y + 5, 2, 1, '#1e293b'); // closed eyes resting
-  // Torso tucked under clinical blue blanket
+  px(ctx, x + 7, y + 5, 2, 1, '#1e293b');
   px(ctx, x + 11, y + 2 + breath, 16, 8, OUTLINE);
   px(ctx, x + 11, y + 3 + breath, 5, 6, app.topMain);
   px(ctx, x + 14, y + 3 + breath, 12, 6, '#0ea5e9');
   px(ctx, x + 14, y + 3 + breath, 12, 2, '#7dd3fc');
-  // Blue ice pack over knee/leg
   px(ctx, x + 22, y + 1 + breath, 6, 4, OUTLINE);
   px(ctx, x + 23, y + 2 + breath, 4, 2, '#e0f2fe');
   px(ctx, x + 24, y + 2 + breath, 2, 2, '#38bdf8');
 }
 
-/**
- * Draws a razor-sharp 28x34 PixelManagerAvatar-style chibi portrait into a target canvas
- * for the centered RPG dialogue popup!
- */
 export function drawNpcPortraitCanvas(
   canvas: HTMLCanvasElement,
   app: LayeredCharAppearance,
@@ -541,7 +719,6 @@ export function drawNpcPortraitCanvas(
   });
   const frame = bakeChibiFrame(app, baseRects, 'down', 0);
   if (!frame) return;
-  // Crop cleanly (28x30 bust + jersey) and integer-scale into canvas
   ctx.drawImage(frame, 0, 1, 28, 32, 0, 0, canvas.width, canvas.height);
 }
 

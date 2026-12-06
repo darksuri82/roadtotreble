@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.0 ~ v12.17.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.1 ~ v12.18.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12170' | 'v12160' | 'v12152' | 'v12151' | 'v12150';
+type WhatsNewTabId = 'v12180' | 'v12170' | 'v12160' | 'v12152' | 'v12151';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
   { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
   { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
   { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
   { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
-  { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12170');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12180');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12180' && (
+            <UpdateSheet
+              version="v12.18.0"
+              isLatest
+              headline="클럽하우스 측면 4프레임 보행 · 출입구 겹침 해결 · 인터랙티브 분기 선택지 대화"
+              sections={[
+                {
+                  title: '출입구 겹침 완전 해소 & 진짜 측면 4프레임 보행 모션',
+                  body: (
+                    <>
+                      <p>
+                        • 실내 통로·남쪽 출입구에서 캐릭터를 가리던 <strong className="text-emerald-300">오버헤드 아치 겹침 현상을 완전 제거</strong>했습니다.
+                      </p>
+                      <p>
+                        • 17종 헤어스타일 전부에 대응하는 <strong className="text-white">진짜 좌/우 측면 프로필과 뚜렷한 4프레임 팔다리 보행 모션</strong>을 구현했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '티어·성장 정직 대사 & 매번 달라지는 감독 선택지 대화',
+                  body: (
+                    <>
+                      <p>
+                        • 개막 전·유망주의 과장된 성장/자만 문구를 차단하고, 고정 페이징 대신 <strong className="text-sky-300">말을 걸 때마다 새로운 일상 잡담·개인 서사(25종+)</strong>가 자연스럽게 전개됩니다.
+                      </p>
+                      <p>
+                        • 모든 대화에 <strong className="text-amber-300">감독의 대답 선택지(2~3지선다)</strong>가 제시되며, 선택한 대답에 따라 선수가 서로 다른 맞춤 반응을 보입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12170' && (
             <UpdateSheet
               version="v12.17.0"
-              isLatest
               headline="클럽하우스 캠퍼스 비주얼·UX 대개편 — 28×34 기존 감독 스타일 치비 통일 · 실내/야외 2맵 통로 전환 · 중앙 팝업"
               sections={[
                 {
@@ -338,67 +373,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 각성 후에도 본래 잔여 잠재력만큼 <strong className="text-emerald-300">실전 경기 EXP · 왕조 오프시즌 · 역할 성장</strong>이 그대로 누적되어 본래 한계를 뚫고 최대 99까지 도약합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12150' && (
-            <UpdateSheet
-              version="v12.15.0"
-              headline="시즌 중반 몰입도 강화 & 성골 유스 현실화: 비공개 잠재력 스카우트 리포트 · 빅매치 승부수 · 이달의 선수/감독"
-              sections={[
-                {
-                  title: '성골 유스 3단계 현실 분포 (기수당 88+ 최대 1명)',
-                  body: (
-                    <>
-                      <p>
-                        • 일반 원석(<strong className="text-white">OVR 74~77</strong>) · 1군 유망주(<strong className="text-sky-300">76~78</strong>) · 희귀 초신성(<strong className="text-amber-300">77~80 · 최대 1명</strong>)으로 현실화했습니다.
-                      </p>
-                      <p>
-                        • 오프시즌 보충은 잔류 초신성 보유 시 0%, 미보유 시 슬롯당 제한 확률(최대 1명)로 제한되며 실전·오프시즌 성장 모두 잠재력 상한을 엄격히 지킵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '잠재력 비공개 & 3단계 실전 검증 스카우트 리포트',
-                  body: (
-                    <>
-                      <p>
-                        • 전 화면에서 실제 잠재력 숫자를 비공개 처리하고 <strong className="text-emerald-300">별점(2.5~5.0) · 추정 구간 · 신뢰도 · 스카우트 평</strong>으로 통일했습니다.
-                      </p>
-                      <p>
-                        • 약 20% 착시(거품/흙 속의 진주)가 1군 출전 누적(<strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>)에 따라 수렴하며 정점 도달 시 안내 배지로 전환됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '빅매치 스포트라이트 & 친정팀 복수전 + 1택 승부수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">친정팀 복수전</strong> · <strong className="text-amber-300">6포인트 매치</strong> · <strong className="text-emerald-300">무패 저지전</strong> · <strong className="text-sky-300">토너먼트 빅매치</strong>에서 전술실 상단 스포트라이트 배너가 열립니다.
-                      </p>
-                      <p>
-                        • 팝업 없이 1클릭으로 <strong className="text-white">전반 강압박 · 에이스 대인 마크 · 실리 역습 · 기본 유지</strong> 중 트레이드오프 승부수를 선택합니다(1경기 자동 해제).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '매 6라운드 이달의 선수(POTM) · 감독(MOTM) & 핫스트릭',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-200">6·12·18·24·30·36R</strong>(18팀은 30R까지) 직전 6R 구간 기록만으로 공정 시상합니다.
-                      </p>
-                      <p>
-                        • 유저 POTM 수상 시 3경기 한정 <strong className="text-amber-300">실효 OVR +1 핫스트릭(피치 골드 POTM 배지)</strong>, MOTM 수상 시 <strong className="text-emerald-300">팀 사기 +1</strong>이 적용됩니다.
                       </p>
                     </>
                   ),

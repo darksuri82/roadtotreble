@@ -6,7 +6,6 @@ import {
 } from './conditionEngine';
 import { getYouthScoutReport } from './youthAcademyEngine';
 import type {
-  ClubhouseDialogueTopic,
   ClubhouseDirection,
   ClubhouseDrillBall,
   ClubhouseEncouragementResult,
@@ -456,12 +455,9 @@ function buildIndoorSceneMap(
   addProp('prop_med_bed_2', 'medical_bed', 35, 14, 2, 1, true, 'locker');
   addProp('prop_med_plant', 'potted_plant', 38, 2, 1, 1, true, 'locker');
 
-  const overhead: OverheadPlacement[] = [
-    { id: 'ov_arch_hall', kind: 'door_arch', tx: 20, ty: 8, wTiles: 1, hTiles: 1, zone: 'office' },
-    { id: 'ov_arch_med', kind: 'door_arch', tx: 32, ty: 8, wTiles: 1, hTiles: 1, zone: 'locker' },
-    { id: 'ov_exit_pitch', kind: 'door_arch', tx: 8, ty: 18, wTiles: 4, hTiles: 1, zone: 'office' },
-    { id: 'ov_exit_acad', kind: 'door_arch', tx: 25, ty: 18, wTiles: 4, hTiles: 1, zone: 'locker' },
-  ];
+  // Keep indoor doorway openings completely clear of low-hanging overhead bars
+  // so 28x36 chibi characters never clip behind corridor beams.
+  const overhead: OverheadPlacement[] = [];
 
   const triggers: ClubhouseTrigger[] = [
     {
@@ -1142,243 +1138,41 @@ export function findGridPath(
   return [];
 }
 
-// ── Deeply Personalized Multi-Topic NPC Dialogue Generator ──────────────────
+// ── Tier-Honest & Progress-Honest NPC Dialogue Baseline Metadata ──────────────
+// Full dynamic branching conversations are generated on-demand in
+// `src/engine/clubhouseDialogueEngine.ts` so every interaction feels fresh.
 
-const NATION_FLAVOR_MAP: Record<string, string> = {
-  BR: '삼바 특유의 리듬감과 창의적인 원터치 플레이로 경기장에 활력을 불어넣고 싶습니다.',
-  AR: '아르헨티나 특유의 투지와 근성이라면 어떤 빅매치에서도 절대 밀리지 않습니다.',
-  ES: '스페인 축구에서 익힌 짧은 패스 삼각형과 공간 점유 감각을 팀에 녹여내고 있어요.',
-  FR: '프랑스 대표팀 스타일의 폭발적인 전환 속도와 피지컬 경합은 언제든 자신 있습니다.',
-  GB: '잉글랜드 무대 특유의 높은 템포와 끝까지 뛰는 활동량으로 팬들을 열광시키고 싶어요.',
-  IT: '이탈리아식 전술 조직력과 한 발 앞선 수비 위치선정이 제 가장 큰 무기입니다.',
-  DE: '독일 축구 특유의 흔들리지 않는 멘탈과 90분 내내 이어지는 압박 강도를 유지하겠습니다.',
-  NL: '네덜란드 토탈 풋볼의 유연한 포지션 스위칭이 지금 우리 전술과 아주 잘 맞습니다.',
-  PT: '포르투갈 특유의 정교한 테크닉과 날카로운 침투 패스로 상대 수비를 흔들어 보겠습니다.',
-  KR: '대한민국 선수 특유의 지치지 않는 활동량과 헌신적인 압박으로 팀에 보탬이 되겠습니다!',
-  JP: '정교한 퍼스트 터치와 민첩한 오프더볼 움직임으로 팀 전술의 윤활유 역할을 해내겠습니다.',
-  HR: '크로아티아 특유의 노련한 중원 템포 조절과 침착함으로 큰 경기를 지배해 보이겠습니다.',
-  BE: '벨기에 황금세대처럼 과감한 전진 패스와 폭발적인 공격 전개로 찬스를 만들겠습니다.',
-  UY: '우루과이 특유의 가라 차루아(불굴의 투지)로 마지막 휘슬까지 모든 공에 몸을 던지겠습니다.',
-};
-
-function getTopStrengthSummary(player: Player): {
+function getTopStrengthMeta(player: Player): {
   label: string;
   value: number;
-  line: string;
 } {
   const attrs = getPlayerAttributes(player);
   if (player.position === 'GK' && attrs.gk) {
     const gkEntries = [
-      { key: 'ref', label: '반사신경', val: attrs.gk.ref },
-      { key: 'div', label: '다이빙', val: attrs.gk.div },
-      { key: 'pos', label: '위치선정', val: attrs.gk.pos },
-      { key: 'han', label: '핸들링', val: attrs.gk.han },
-      { key: 'kic', label: '후방 킥 빌드업', val: attrs.gk.kic },
+      { label: '반사신경', val: attrs.gk.ref },
+      { label: '다이빙', val: attrs.gk.div },
+      { label: '위치선정', val: attrs.gk.pos },
+      { label: '핸들링', val: attrs.gk.han },
+      { label: '후방 킥', val: attrs.gk.kic },
     ].sort((a, b) => b.val - a.val);
-    const best = gkEntries[0];
-    return {
-      label: `${best.label} ${best.val}`,
-      value: best.val,
-      line: `골문 앞 ${best.label}(${best.val}) 감각이 요즘 날이 서 있습니다. 어떤 슈팅이 와도 뒷문을 단단히 잠가 보이겠습니다!`,
-    };
+    return { label: `${gkEntries[0].label} ${gkEntries[0].val}`, value: gkEntries[0].val };
   }
 
   const outfield = [
-    {
-      label: '슈팅 결정력',
-      val: attrs.sho,
-      line: `박스 안 슈팅 감각(${attrs.sho})이 물올랐습니다. 찬스가 딱 한 번만 와도 골망을 흔들어 보이겠습니다.`,
-    },
-    {
-      label: '패스 시야',
-      val: attrs.pas,
-      line: `패스 시야(${attrs.pas})만큼은 누구에게도 지지 않습니다. 상대 수비 라인 사이 빈틈을 정확히 찔러 넣겠습니다.`,
-    },
-    {
-      label: '크로스·킥 정밀도',
-      val: attrs.cro,
-      line: `측면 크로스와 킥 궤적(${attrs.cro})을 오늘도 집중 점검했습니다. 동료 머리에 정확히 배달해 드리죠!`,
-    },
-    {
-      label: '드리블 돌파',
-      val: attrs.dri,
-      line: `1대1 드리블 돌파(${attrs.dri})로 상대 수비 밸런스를 무너뜨리는 게 제 장기입니다. 과감하게 흔들어 보겠습니다.`,
-    },
-    {
-      label: '공중볼 장악',
-      val: attrs.aer,
-      line: `공중볼 경합(${attrs.aer})과 세트피스 타점은 확실히 자신 있습니다. 공격이든 수비든 제공권을 장악하겠습니다.`,
-    },
-    {
-      label: '수비·태클',
-      val: attrs.def,
-      line: `대인 수비와 차단 타이밍(${attrs.def})에 온 신경을 집중하고 있습니다. 상대 에이스가 숨 쉴 틈도 주지 않겠습니다.`,
-    },
-    {
-      label: '스피드·피지컬',
-      val: attrs.phy,
-      line: `폭발적인 스피드와 피지컬 경합(${attrs.phy})으로 전환 국면에서 확실한 우위를 만들어 내겠습니다.`,
-    },
+    { label: '슈팅', val: attrs.sho },
+    { label: '패스', val: attrs.pas },
+    { label: '크로스', val: attrs.cro },
+    { label: '드리블', val: attrs.dri },
+    { label: '공중볼', val: attrs.aer },
+    { label: '수비·태클', val: attrs.def },
+    { label: '스피드·피지컬', val: attrs.phy },
   ].sort((a, b) => b.val - a.val);
-  const top = outfield[0];
-  return { label: `${top.label} ${top.val}`, value: top.val, line: top.line };
-}
-
-function buildExtraTopicsForPlayer(params: {
-  player: Player;
-  state: GameState;
-  squad: Player[];
-  isAcademyYouth: boolean;
-  avgRating?: number;
-  appearances: number;
-  goals: number;
-  assists: number;
-  cleanSheets: number;
-  momCount: number;
-}): ClubhouseDialogueTopic[] {
-  const {
-    player,
-    state,
-    squad,
-    isAcademyYouth,
-    avgRating,
-    appearances,
-    goals,
-    assists,
-    cleanSheets,
-    momCount,
-  } = params;
-
-  const topics: ClubhouseDialogueTopic[] = [];
-  const mainPos = player.mainPositions[0] ?? player.position;
-  const strength = getTopStrengthSummary(player);
-
-  // 1) Position & Top Attribute Mastery
-  topics.push({
-    topicTag: `포지션 강점 · ${mainPos} (${strength.label})`,
-    lines: [
-      strength.line,
-      `${mainPos} 자리에서 팀 전술에 필요한 움직임을 매 세션마다 세밀하게 다듬고 있습니다.`,
-    ],
-  });
-
-  // 2) Former Club / Era Classic / Homegrown / Age Lore
-  if (player.isLegend && player.classicEra) {
-    topics.push({
-      topicTag: `${player.classicEra} 클래식 레전드`,
-      lines: [
-        `${player.classicEra} 시절${player.classicSeasonTag ? `(${player.classicSeasonTag})` : ''} 치열했던 유럽 무대의 기억이 지금도 생생합니다.`,
-        `그때 쌓은 빅매치 승부사 기질을 지금 ${state.userClub.name} 라커룸 후배들과 함께 나누고 있어요.`,
-      ],
-    });
-  } else if (player.isHomegrownYouth || isAcademyYouth) {
-    topics.push({
-      topicTag: `${state.userClub.name} 성골 유스`,
-      lines: [
-        `${state.userClub.name} 아카데미 엠블럼을 달고 성장한 성골로서 누구보다 이 구단에 자부심이 큽니다!`,
-        '베테랑 선배들과 호흡을 맞추며 구단의 새로운 프랜차이즈 스타로 꼭 자리 잡겠습니다.',
-      ],
-    });
-  } else if (player.formerClubs && player.formerClubs.length > 0) {
-    const prevClub = player.formerClubs[0];
-    topics.push({
-      topicTag: `전 구단 커리어 · ${prevClub}`,
-      lines: [
-        `예전 ${prevClub}에서 뛰며 쌓았던 실전 경험이 지금 우리 팀 전술을 소화하는 데 큰 자산이 되고 있습니다.`,
-        `${state.userClub.name}의 라커룸 분위기와 훈련 시스템은 정말 최고 수준이네요!`,
-      ],
-    });
-  } else if (player.club && player.club !== state.userClub.name) {
-    topics.push({
-      topicTag: `커리어 배경 · ${player.club} 출신`,
-      lines: [
-        `${player.club}에서 익혔던 경기 템포를 우리 팀 색깔에 맞춰 더 날카롭게 발전시키고 있습니다.`,
-        '감독님과 함께 꼭 우승 트로피를 들어 올리고 싶습니다.',
-      ],
-    });
-  }
-
-  // 3) Nationality & Squad Compatriot Chemistry
-  const compatriot = squad.find(
-    (other) =>
-      other.id !== player.id &&
-      other.nationalityCode === player.nationalityCode,
-  );
-  const nationCode = (player.nationalityCode || '').toUpperCase().slice(0, 2);
-  const nationEthos =
-    NATION_FLAVOR_MAP[nationCode] ??
-    `${player.nationality} 대표 선수로서의 자부심을 안고 매 경기 후회 없이 뛰겠습니다.`;
-  if (compatriot) {
-    topics.push({
-      topicTag: `국적 케미 · ${player.nationality} 동포`,
-      lines: [
-        `같은 ${player.nationality} 출신인 ${compatriot.name}와 훈련장에서 눈빛만 봐도 패스 타이밍이 통합니다!`,
-        nationEthos,
-      ],
-    });
-  } else {
-    topics.push({
-      topicTag: `국적 스타일 · ${player.nationality}`,
-      lines: [
-        nationEthos,
-        '다양한 국적의 동료들과 한 팀으로 뭉쳐 시너지를 만드는 과정이 참 즐겁습니다.',
-      ],
-    });
-  }
-
-  // 4) Season Performance, Awards, Awakening & Premonition
-  const hasPremonition = Boolean(
-    state.season?.awakeningPremonitions?.[player.id],
-  );
-  if (player.awakening) {
-    topics.push({
-      topicTag: `영구 각성 돌파 (OVR +${player.awakening.ovrGain})`,
-      lines: [
-        `한계를 깨고 각성(OVR +${player.awakening.ovrGain})한 뒤로 경기장 시야가 완전히 달라졌습니다!`,
-        '지금 이 기세를 몰아 시즌 끝까지 팀을 정상으로 이끌겠습니다.',
-      ],
-    });
-  } else if (hasPremonition) {
-    topics.push({
-      topicTag: '잠재력 꿈틀 · 각성 전조',
-      lines: [
-        '요즘 훈련할 때 발끝 감각이 유난히 날카롭고 몸이 가볍습니다. 무언가 한 단계 깨어날 것 같은 예감이 들어요!',
-        '몇 경기만 더 집중해서 쏟아부으면 제 한계를 확실히 넘어설 수 있을 것 같습니다.',
-      ],
-    });
-  } else if (appearances > 0) {
-    const statParts: string[] = [`${appearances}경기`];
-    if (player.position === 'GK') {
-      statParts.push(`무실점 ${cleanSheets}회`);
-    } else {
-      if (goals > 0) statParts.push(`${goals}골`);
-      if (assists > 0) statParts.push(`${assists}도움`);
-    }
-    if (momCount > 0) statParts.push(`MOM ${momCount}회`);
-    if (avgRating && avgRating > 0) statParts.push(`평균 평점 ${avgRating.toFixed(1)}`);
-
-    const formNote =
-      (avgRating ?? 6.8) >= 7.2
-        ? '최근 폼이 절정이라 공을 잡을 때마다 자신감이 넘칩니다.'
-        : (avgRating ?? 6.8) >= 6.7
-          ? '꾸준한 경기력을 유지하며 팀 밸런스를 지탱하고 있습니다.'
-          : '조금 더 공격적이고 날카로운 임팩트를 남기기 위해 슈팅·패스 훈련에 매진 중입니다.';
-    topics.push({
-      topicTag: `시즌 기록 · ${statParts.slice(0, 3).join(' ')}`,
-      lines: [
-        `올 시즌 지금까지 ${statParts.join(' · ')}을 기록 중입니다.`,
-        formNote,
-      ],
-    });
-  }
-
-  return topics;
+  return { label: `${outfield[0].label} ${outfield[0].val}`, value: outfield[0].val };
 }
 
 export function generateNpcDialogueForPlayer(params: {
   player: Player;
   state: GameState;
-  squad: Player[];
   roleTag: ClubhouseNpcRoleTag;
   assignedRoleLabel?: string;
   assignedRoleFamiliarity?: number;
@@ -1389,16 +1183,12 @@ export function generateNpcDialogueForPlayer(params: {
   injuryMatchesRemaining?: number;
   consecutiveBenchMatches: number;
   appearances: number;
-  avgRating?: number;
   goals: number;
   assists: number;
-  cleanSheets: number;
-  momCount: number;
 }): ClubhouseNpcDialogue {
   const {
     player,
     state,
-    squad,
     roleTag,
     assignedRoleLabel,
     assignedRoleFamiliarity,
@@ -1409,36 +1199,18 @@ export function generateNpcDialogueForPlayer(params: {
     injuryMatchesRemaining,
     consecutiveBenchMatches,
     appearances,
-    avgRating,
     goals,
     assists,
-    cleanSheets,
-    momCount,
   } = params;
 
+  const currentRound = state.season?.currentRound ?? 0;
   const rewardPreview = isAcademyYouth
     ? '유스 사기 고취 · 훈련 집중도 상승'
     : morale < 5
       ? '선택 선수 사기 +1'
       : '체력·컨디션 회복 (피로 완화)';
 
-  const extraTopics = buildExtraTopicsForPlayer({
-    player,
-    state,
-    squad,
-    isAcademyYouth,
-    avgRating,
-    appearances,
-    goals,
-    assists,
-    cleanSheets,
-    momCount,
-  });
-
-  const roundSeed = hashStr(
-    `${player.id}:dlg:${state.season?.currentRound ?? 0}`,
-  );
-  const strength = getTopStrengthSummary(player);
+  const strength = getTopStrengthMeta(player);
   const mainPos = player.mainPositions[0] ?? player.position;
 
   if (roleTag === 'injured') {
@@ -1450,12 +1222,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: `재활 치료 중 (${rem}경기 남음)`,
       headline: `${player.name} · 메디컬 룸`,
       lines: [
-        `감독님, ${injuryLabel ?? '부상'} 재활 치료가 순조롭게 진행 중입니다. 아이싱과 근력 보강을 꼬박꼬박 하고 있어요.`,
-        `앞으로 ${rem}경기만 더 회복하면 다시 ${mainPos} 자리로 돌아가 제 장기인 ${strength.label}을 보여드리겠습니다!`,
+        `감독님, ${injuryLabel ?? '부상'} 재활 치료를 일정대로 차근차근 밟고 있습니다.`,
+        `앞으로 ${rem}경기만 더 조심해서 회복하면 다시 ${mainPos} 자리로 무사히 복귀하겠습니다.`,
       ],
-      extraTopics,
       encouragedReply:
-        '직접 메디컬 룸까지 찾아와 격려해 주셔서 큰 힘이 됩니다! 완벽한 몸 상태로 복귀하겠습니다.',
+        '직접 메디컬 룸까지 찾아와 격려해 주셔서 큰 힘이 됩니다! 조급해하지 않고 완벽히 나아서 돌아오겠습니다.',
       rewardPreview,
     };
   }
@@ -1469,12 +1240,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: `성골 유스 · ${report.tierLabel}`,
       headline: `${player.name} · 유스 아카데미`,
       lines: [
-        `감독님! ${mainPos} 포지션에서 제 강점인 ${strength.label}을 매일 갈고닦고 있습니다.`,
-        `스카우트 리포트("${report.comment}")에 부응할 수 있게 언제든 1군 콜업되면 바로 증명해 보이겠습니다!`,
+        `감독님, 안녕하세요! ${mainPos} 기본기랑 ${strength.label} 감각을 조금이라도 더 끌어올리려고 매일 반복 훈련 중입니다.`,
+        '아직 부족한 점이 많지만 선배들 플레이 보면서 열심히 배우겠습니다!',
       ],
-      extraTopics,
       encouragedReply:
-        '감독님이 유스 구장까지 직접 와서 봐주시니 가슴이 뜁니다! 오늘 마무리 훈련 한 세트 더 하고 가겠습니다!',
+        '감독님이 유스 구장까지 직접 와서 봐주시니 정말 힘이 납니다! 오늘 마무리 훈련 한 세트 더 하고 가겠습니다!',
       rewardPreview,
     };
   }
@@ -1487,12 +1257,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: '이달의 선수 (POTM 핫스트릭)',
       headline: `${player.name} · 절정의 컨디션`,
       lines: [
-        `이달의 선수(POTM) 수상 이후 발끝 감각이 최고조입니다! ${strength.label}이 경기장에서 그대로 터지고 있어요.`,
-        `${appearances > 0 ? `지금까지 ${goals}골 ${assists}도움` : '최근 상승세'} 기세를 이어 다음 라운드도 확실히 승리를 가져오겠습니다!`,
+        '이달의 선수 수상 덕분인지 요즘 공을 잡을 때 마음이 한결 편하고 감각도 좋습니다.',
+        `${appearances > 0 ? `지금까지 ${goals}골 ${assists}도움` : '최근 좋은 흐름'}을 팀 승리로 계속 이어가 보겠습니다.`,
       ],
-      extraTopics,
       encouragedReply:
-        '믿고 맡겨주신 덕분입니다, 감독님! 핫스트릭 끝까지 팀을 승리로 이끌어 보이겠습니다!',
+        '믿고 맡겨주신 덕분입니다, 감독님! 들뜨지 않고 다음 라운드도 집중하겠습니다!',
       rewardPreview,
     };
   }
@@ -1500,14 +1269,14 @@ export function generateNpcDialogueForPlayer(params: {
   if (roleTag === 'focused' || roleTag === 'role_assigned') {
     const fam = Math.round(assignedRoleFamiliarity ?? ROLE_FAMILIARITY_INITIAL);
     const devProg = player.roleDev?.progress ?? 0;
-    const devPct = Math.min(99, Math.round((devProg / 4.5) * 100));
+    const hasRealGrowth = currentRound >= 3 && devProg >= 1.4;
     const roleText = assignedRoleLabel
-      ? `'${assignedRoleLabel}' 전술 역할 호흡이 ${fam}%까지 올라왔습니다. 제 ${strength.label} 강점이 전술 안에서 살아나는 느낌이에요.`
-      : `집중 육성 세션 덕분에 ${mainPos} 포지션에서의 판단 속도와 ${strength.label} 완성도가 부쩍 높아졌습니다.`;
-    const growthLine =
-      devPct > 15
-        ? `역할 특화 세부 성장도 약 ${devPct}%가량 축적되어 곧 눈에 띄는 발전이 나올 것 같습니다!`
-        : '오늘 야외 훈련에서도 동료들과 패스 템포와 오프더볼 타이밍을 완벽히 맞추고 있습니다!';
+      ? fam >= 75
+        ? `'${assignedRoleLabel}' 전술 역할 호흡이 ${fam}%까지 올라와서 경기 중 위치 잡기가 훨씬 편해졌습니다.`
+        : `'${assignedRoleLabel}' 역할을 새로 익히는 중입니다(익숙도 ${fam}%). 훈련 때 동선부터 차근차근 몸에 붙이고 있어요.`
+      : hasRealGrowth
+        ? `집중 육성을 꾸준히 소화하다 보니 ${mainPos} 자리에서 판단하는 속도가 조금씩 나아지는 느낌입니다.`
+        : `집중 육성 대상으로 뽑아주셔서 감사합니다, 감독님. 이제 막 시작 단계라 ${mainPos} 기본기랑 ${strength.label}부터 하나씩 다져가겠습니다.`;
     return {
       npcId: `npc_${player.id}`,
       playerId: player.id,
@@ -1517,10 +1286,14 @@ export function generateNpcDialogueForPlayer(params: {
           ? '⚡ 집중 육성 중'
           : `전술 역할 · ${assignedRoleLabel ?? '핵심'}`,
       headline: `${player.name} · 야외 훈련 구장`,
-      lines: [roleText, growthLine],
-      extraTopics,
+      lines: [
+        roleText,
+        hasRealGrowth
+          ? '서두르지 않고 매 라운드 조금씩 더 단단해지겠습니다.'
+          : '아직은 적응하고 배우는 중이지만 훈련장에서 누구보다 열심히 뛰겠습니다!',
+      ],
       encouragedReply:
-        '감독님의 원포인트 코칭이 딱 머리에 들어왔습니다! 다음 경기에서 바로 보여드리겠습니다!',
+        '감독님이 직접 짚어주시니 방향이 훨씬 선명해졌습니다! 차근차근 성장해서 보답하겠습니다!',
       rewardPreview,
     };
   }
@@ -1533,12 +1306,11 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: `최근 ${consecutiveBenchMatches}경기 벤치 대기`,
       headline: `${player.name} · 라커룸`,
       lines: [
-        `최근 ${consecutiveBenchMatches}경기 벤치에서 경기를 분석하며 언제든 투입될 몸을 만들어 뒀습니다.`,
-        `${mainPos}에서 제 장점인 ${strength.label}을 살려 흐름을 바꿀 준비가 완벽히 되어 있습니다!`,
+        `최근 ${consecutiveBenchMatches}경기 벤치에서 경기 흐름을 유심히 지켜보고 있었습니다.`,
+        '언제든 교체로 들어가면 팀에 보탬이 될 수 있게 몸 상태는 꾸준히 유지 중입니다.',
       ],
-      extraTopics,
       encouragedReply:
-        '잊지 않고 챙겨주셔서 감사합니다, 감독님. 기회 주실 때 120% 쏟아붓겠습니다!',
+        '잊지 않고 챙겨주셔서 감사합니다, 감독님. 기회 주실 때 후회 없이 뛰겠습니다!',
       rewardPreview,
     };
   }
@@ -1551,30 +1323,25 @@ export function generateNpcDialogueForPlayer(params: {
       moodTag: '사기 침체 · 면담 필요',
       headline: `${player.name} · 라커룸`,
       lines: [
-        '솔직히 최근 경기력이 제 기준에 못 미쳐서 조금 위축돼 있었습니다.',
-        `${player.formerClubs?.[0] ? `예전 ${player.formerClubs[0]}에서 고비를 넘겼던 경험` : '기본기 훈련'}을 되새기며 반드시 반등하겠습니다.`,
+        '솔직히 최근 제 플레이가 마음에 들지 않아서 조금 답답한 마음이 있었습니다.',
+        '기본기부터 다시 점검하면서 차분히 컨디션을 끌어올려 보겠습니다.',
       ],
-      extraTopics,
       encouragedReply:
-        '감독님이 먼저 손을 내밀어 주시니 마음이 한결 가벼워졌습니다. 다음 경기는 달라진 모습 보여드리겠습니다!',
+        '감독님이 먼저 말 걸어주시니 마음이 한결 가벼워졌습니다. 다음 경기는 달라진 모습 보여드리겠습니다!',
       rewardPreview,
     };
   }
 
-  // Rotate primary greeting across personalized topics so players NEVER sound repetitive!
-  const chosenTopic = extraTopics[roundSeed % extraTopics.length];
   return {
     npcId: `npc_${player.id}`,
     playerId: player.id,
     hasExclamation,
-    moodTag:
-      chosenTopic?.topicTag ?? (morale >= 2 ? '사기 좋음' : `${mainPos} 컨디션 양호`),
+    moodTag: morale >= 2 ? '사기 좋음' : `${mainPos} 컨디션 양호`,
     headline: `${player.name} · ${mainPos}`,
-    lines: chosenTopic?.lines ?? [
-      strength.line,
-      '오늘 훈련 분위기가 정말 좋습니다. 다음 라운드도 완벽히 준비하겠습니다!',
+    lines: [
+      `감독님, 오늘도 훈련장 분위기가 괜찮네요. ${mainPos} 자리에서 제 몫을 다할 수 있게 잘 준비하겠습니다.`,
+      '몸 상태도 나쁘지 않아서 다음 경기 준비에 집중하고 있습니다.',
     ],
-    extraTopics: extraTopics.filter((t) => t !== chosenTopic),
     encouragedReply:
       '직접 격려해 주셔서 감사합니다, 감독님! 오늘 훈련 마무리까지 집중해서 해내겠습니다!',
     rewardPreview,
@@ -1633,14 +1400,7 @@ export function buildCampusNpcsFromGameState(
       (a?.appearances ?? 0) + (b?.appearances ?? 0) + (c?.appearances ?? 0);
     const goals = (a?.goals ?? 0) + (b?.goals ?? 0) + (c?.goals ?? 0);
     const assists = (a?.assists ?? 0) + (b?.assists ?? 0) + (c?.assists ?? 0);
-    const cleanSheets =
-      (a?.cleanSheets ?? 0) + (b?.cleanSheets ?? 0) + (c?.cleanSheets ?? 0);
-    const momCount =
-      (a?.momCount ?? 0) + (b?.momCount ?? 0) + (c?.momCount ?? 0);
-    const ratingSum =
-      (a?.ratingSum ?? 0) + (b?.ratingSum ?? 0) + (c?.ratingSum ?? 0);
-    const avgRating = appearances > 0 ? ratingSum / appearances : undefined;
-    return { appearances, goals, assists, cleanSheets, momCount, avgRating };
+    return { appearances, goals, assists };
   };
 
   const createEntity = (
@@ -1686,7 +1446,6 @@ export function buildCampusNpcsFromGameState(
     const dialogue = generateNpcDialogueForPlayer({
       player,
       state,
-      squad: fullSquad,
       roleTag,
       assignedRoleLabel: roleDef?.name,
       assignedRoleFamiliarity: roleFam,
@@ -1697,11 +1456,8 @@ export function buildCampusNpcsFromGameState(
       injuryMatchesRemaining: cond.injury?.matchesRemaining,
       consecutiveBenchMatches: cond.consecutiveBenchMatches,
       appearances: stats.appearances,
-      avgRating: stats.avgRating,
       goals: stats.goals,
       assists: stats.assists,
-      cleanSheets: stats.cleanSheets,
-      momCount: stats.momCount,
     });
 
     return {

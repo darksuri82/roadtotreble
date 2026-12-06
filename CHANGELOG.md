@@ -5,6 +5,18 @@
 
 ---
 
+## v12.18.0 — 클럽하우스 모션·출입구 정합성 & 인터랙티브 분기 대화 엔진: 측면 4프레임 보행 · 출입구 겹침 해결 · 티어/성장 정직 대사 · 감독 응답 선택지
+
+> 롤백 태그 `stable-before-clubhouse-rpg-v1218` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.
+
+- **1. 실내 출입구 오버헤드 겹침 해결 & 진짜 측면 4프레임 걷기 모션 (`src/engine/clubhouseMapEngine.ts`, `src/engine/clubhouseCharacterSprites.ts`)**:
+  - 감독실↔라커룸 통로 및 남쪽 출구 위에서 캐릭터 다리·몸통을 가리던 저고도 `door_arch` 오버헤드를 제거해 통과 시 시각적 겹침을 완전 해소.
+  - 17종 헤어스타일 전부에 대응하는 측면 프로필 렌더러(`drawChibiSideView`)와 팔 스윙·±3px 보폭의 4프레임 좌/우 걷기 모션, 정면/후면 발 교차 보행 모션 추가.
+- **2. 티어·성장 정직 대사 & 매번 달라지는 인터랙티브 분기 대화 (`src/engine/clubhouseDialogueEngine.ts` 신설, `src/types/clubhouse.ts`, `src/components/clubhouse/ClubhouseCampusView.tsx`, `src/__tests__/clubhouseCampus.test.ts`)**:
+  - `0R` 개막 전/성장 누적 전 과장 성장 멘트와 저OVR·유스의 과도한 능력치 자랑을 전면 제거하고 선수 OVR·실제 출전/성장 진도에 맞는 자연스러운 화법으로 교정.
+  - 고정 `[다른 이야기 (1/4)]` 페이징 버튼을 제거하고, 최근 대화 중복 방지 엔진(`pickDynamicClubhouseConversation`)을 통해 말을 걸 때마다 개인 배경(전 구단·국적 동포·시즌 기록·다음 상대) + 구단 일상 잡담(식당·라커룸 선곡·새 축구화·크로스바 내기·커피·우중/야간 훈련 등 25종+)이 자연스럽게 전개되도록 개편.
+  - 모든 대화에 **감독 응답 선택지 2~3개**(`ClubhouseDialogueChoice`)와 선택에 따른 선수 맞춤 반응(`replyLines`)을 추가해 상호작용 몰입도 강화 및 `WhatsNewModal` 최신 5개 롤링(`v12.15.1 ~ v12.18.0`, `v12150` 정리).
+
 ## v12.17.0 — 클럽하우스 캠퍼스 비주얼·UX 대개편: 28×34 기존 감독 스타일 치비 통일 · 실내/야외 2맵 통로 전환 · 네이티브 초선명 이름표 · 인-캠퍼스 중앙 팝업 · 선수별 맞춤 대사 풀
 
 > 롤백 태그 `stable-before-clubhouse-rpg-p15` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.

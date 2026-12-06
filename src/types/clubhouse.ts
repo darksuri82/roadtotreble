@@ -268,9 +268,21 @@ export type ClubhouseNpcRoutine =
 
 export type ClubhouseNpcBadgeIcon = 'talk' | 'focus' | 'injured' | 'star' | null;
 
-export interface ClubhouseDialogueTopic {
+export interface ClubhouseDialogueChoice {
+  id: string;
+  /** Manager's reply button text */
+  label: string;
+  /** Short flavor tone pill e.g. '격려', '농담', '전술 조언', '질문' */
+  toneTag: string;
+  /** Player's tailored follow-up reaction to this choice */
+  replyLines: string[];
+}
+
+export interface ClubhouseConversationScript {
+  id: string;
   topicTag: string;
-  lines: string[];
+  openingLines: string[];
+  choices: ClubhouseDialogueChoice[];
 }
 
 export interface ClubhouseNpcDialogue {
@@ -280,8 +292,6 @@ export interface ClubhouseNpcDialogue {
   moodTag: string;
   headline: string;
   lines: string[];
-  /** Additional personalized dialogue variations user can cycle through inside the popup */
-  extraTopics: ClubhouseDialogueTopic[];
   encouragedReply: string;
   rewardPreview: string;
 }
