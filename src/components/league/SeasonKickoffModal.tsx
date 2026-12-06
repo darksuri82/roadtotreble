@@ -19,7 +19,10 @@ import { getLeagueById } from '../../engine/dataLoader';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import { ensureSeasonOddsHistories } from '../../engine/oddsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
-import { formatYouthAllPositions } from '../../engine/youthAcademyEngine';
+import {
+  formatYouthAllPositions,
+  getYouthScoutReport,
+} from '../../engine/youthAcademyEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import type {
@@ -119,7 +122,9 @@ export function SeasonKickoffModal({
 
   const topYouth = useMemo(() => {
     return [...academyYouth].sort(
-      (a, b) => (b.potentialCap ?? b.ovr) - (a.potentialCap ?? a.ovr) || b.ovr - a.ovr,
+      (a, b) =>
+        getYouthScoutReport(b).estimatedCenter -
+          getYouthScoutReport(a).estimatedCenter || b.ovr - a.ovr,
     )[0] ?? null;
   }, [academyYouth]);
 
@@ -455,8 +460,11 @@ export function SeasonKickoffModal({
                             <div className="mt-0.5 truncate text-xs font-black text-white">
                               {y.name}
                             </div>
-                            <div className="text-[10px] font-bold text-emerald-300">
-                              OVR {y.ovr} · 잠재 ~{y.potentialCap ?? 88}
+                            <div className="text-[10px] font-bold text-emerald-300 tabular-nums">
+                              OVR {y.ovr} · {getYouthScoutReport(y).starsText}{' '}
+                              <span className="text-slate-300">
+                                {getYouthScoutReport(y).rangeShortLabel}
+                              </span>
                             </div>
                           </div>
                         </button>
@@ -466,10 +474,9 @@ export function SeasonKickoffModal({
 
                   {topYouth && (
                     <div className="text-[11px] text-slate-300 border-t border-line/70 pt-2 leading-snug">
-                      <strong className="text-emerald-300">최고 유망주 스카우팅:</strong>{' '}
+                      <strong className="text-emerald-300">주목 유망주 스카우팅:</strong>{' '}
                       {topYouth.name} ({topYouth.mainPositions[0] ?? topYouth.position}) — &ldquo;
-                      {topYouth.academyReportLine ??
-                        '구단 아카데미가 주목하는 차세대 핵심 유망주입니다.'}
+                      {getYouthScoutReport(topYouth).comment}
                       &rdquo;
                     </div>
                   )}
@@ -488,7 +495,7 @@ export function SeasonKickoffModal({
                     성골 유스 아카데미 4대 핵심 특전
                   </h3>
                   <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-                    초기 OVR 75~80 · 언제든 €0 무료 콜업
+                    초기 OVR 74~80 · 언제든 €0 무료 콜업
                   </span>
                 </div>
 
@@ -528,7 +535,7 @@ export function SeasonKickoffModal({
                 <div className="flex items-start gap-2 rounded-md border border-amber-400/25 bg-amber-500/[0.06] px-2.5 py-2 text-[11px] text-amber-100/95 leading-snug">
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                   <span>
-                    <strong>운용 팁:</strong> 아카데미 탭 우측 <strong>? 유스 가이드</strong>에서 상세 조건을 확인할 수 있으며, 잔류시켜도 반환점({winterRound}R)·오프시즌 자체 성장 및 <strong>초신성 급부상(+3~+6 OVR)</strong>이 발동합니다.
+                    <strong>운용 팁:</strong> 진짜 잠재력은 비공개이며 1군 실전 출전(0→5→12경기)이 쌓일수록 스카우트 추정 범위가 정밀해집니다. 잔류시켜도 반환점({winterRound}R)·오프시즌 자체 성장 및 <strong>초신성 급부상(+3~+6 OVR)</strong>이 발동합니다.
                   </span>
                 </div>
               </div>
@@ -542,6 +549,7 @@ export function SeasonKickoffModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {academyYouth.map((youth) => {
                     const posText = formatYouthAllPositions(youth);
+                    const scout = getYouthScoutReport(youth);
                     const mgrMatch = evaluateManagerPlayerSynergy(
                       youth,
                       state.manager.traitId,
@@ -586,8 +594,12 @@ export function SeasonKickoffModal({
                               <div className="mt-0.5 text-sm font-black text-white truncate">
                                 {youth.name}
                               </div>
-                              <div className="text-[10.5px] text-slate-400 tabular-nums">
-                                {getPlayerAge(youth)}세 · 잠재 ~{youth.potentialCap ?? 88}
+                              <div className="text-[10px] text-slate-400 tabular-nums">
+                                {getPlayerAge(youth)}세 ·{' '}
+                                <span className="text-amber-300 font-bold">
+                                  {scout.starsText}
+                                </span>{' '}
+                                · {scout.badgeText}
                               </div>
                             </div>
                           </div>

@@ -63,6 +63,8 @@ export interface PitchMatch2DProps {
   awayTouchlineDirectives?: LiveTouchlineDirectives;
   homePlayerTactics?: PlayerTacticsConfig | null;
   awayPlayerTactics?: PlayerTacticsConfig | null;
+  homePreMatchGambit?: import('../../types/game').PreMatchGambitId | null;
+  awayPreMatchGambit?: import('../../types/game').PreMatchGambitId | null;
   startMinute: number;
   endMinute: number;
   half: 1 | 2;
@@ -238,6 +240,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayTouchlineDirectives,
   homePlayerTactics,
   awayPlayerTactics,
+  homePreMatchGambit,
+  awayPreMatchGambit,
   startMinute,
   endMinute,
   half,
@@ -394,6 +398,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       tacticalCounterSeverity: homeTacticalCounterSeverity,
       touchlineDirectives: homeTouchlineDirectives,
       playerTactics: homePlayerTactics,
+      preMatchGambit: homePreMatchGambit,
     };
     const awayTeamInput: PitchSimTeamInput = {
       formation: awayFormation,
@@ -407,6 +412,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       tacticalCounterSeverity: awayTacticalCounterSeverity,
       touchlineDirectives: awayTouchlineDirectives,
       playerTactics: awayPlayerTactics,
+      preMatchGambit: awayPreMatchGambit,
     };
     const t = targetsRef.current;
 
@@ -483,6 +489,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayTouchlineDirectives,
     homePlayerTactics,
     awayPlayerTactics,
+    homePreMatchGambit,
+    awayPreMatchGambit,
     startMinute,
     endMinute,
     half,

@@ -23,6 +23,7 @@ import {
   ACADEMY_MAX_SLOTS,
   filterInSeasonAcademyEvents,
   formatYouthAllPositions,
+  getYouthScoutReport,
 } from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
@@ -262,8 +263,8 @@ export function AcademyPanel({
                       매 시즌 개막 3명 입단 (17~19세 · FW/MF/DF)
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
-                      일반 유망주 2명 <strong className="text-slate-200">OVR 75~78</strong>(잠재 85~90) + 핵심 원석 1명{' '}
-                      <strong className="text-emerald-300">OVR 78~80</strong>(잠재 88~92) 보장.
+                      초기 <strong className="text-slate-200">OVR 74~80</strong> 원석 입단 · 진짜 잠재력 상한은 비공개이며,{' '}
+                      <strong className="text-emerald-300">1군 실전 출전(0→5→12경기)</strong>이 쌓일수록 스카우트 추정 범위가 정밀해집니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
@@ -535,6 +536,15 @@ export function AcademyPanel({
                 ? (MANAGER_TRAITS[state.manager.traitId]?.name ?? '감독 궁합')
                 : null;
 
+              const scout = getYouthScoutReport(youth);
+              const scoutConfidenceTone = scout.isPeakReached
+                ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
+                : scout.confidence === 'high'
+                  ? 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200'
+                  : scout.confidence === 'medium'
+                    ? 'border-sky-400/40 bg-sky-500/12 text-sky-200'
+                    : 'border-slate-600/60 bg-slate-800/70 text-slate-300';
+
               return (
                 <article
                   key={youth.id}
@@ -624,14 +634,19 @@ export function AcademyPanel({
                               {youth.academyBreakthroughTag}
                             </span>
                           ) : (
-                            <div className="text-[10px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
-                              성골 유스 · 잠재 ~{youth.potentialCap ?? 88}
+                            <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold whitespace-nowrap">
+                              <span className="text-amber-300 tracking-tight">
+                                {scout.starsText}
+                              </span>
+                              <span className="text-slate-400">
+                                {scout.tierLabel}
+                              </span>
                             </div>
                           )}
                         </div>
                       </div>
 
-                      {/* Right: Heavy Current OVR + Growth Delta + Potential */}
+                      {/* Right: Heavy Current OVR + Growth Delta */}
                       <div className="shrink-0 text-right tabular-nums">
                         <div
                           className={`font-display text-2xl font-black leading-none ${
@@ -641,27 +656,34 @@ export function AcademyPanel({
                           {youth.ovr}
                         </div>
                         {totalGrowth > 0 ? (
-                          <div className="mt-1 space-y-0.5">
-                            <div
-                              className={`inline-flex items-center justify-end gap-0.5 text-[10px] font-black whitespace-nowrap ${
-                                isBreakthrough ? 'text-amber-300' : 'text-emerald-300'
-                              }`}
-                            >
-                              <span>{initialOvr}</span>
-                              <ArrowRight className="w-2.5 h-2.5 opacity-70" />
-                              <span>{youth.ovr}</span>
-                              <span>▲+{totalGrowth}</span>
-                            </div>
-                            <div className="text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
-                              잠재 ~{youth.potentialCap ?? 88}
-                            </div>
+                          <div
+                            className={`mt-1 inline-flex items-center justify-end gap-0.5 text-[10px] font-black whitespace-nowrap ${
+                              isBreakthrough ? 'text-amber-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            <span>{initialOvr}</span>
+                            <ArrowRight className="w-2.5 h-2.5 opacity-70" />
+                            <span>{youth.ovr}</span>
+                            <span>▲+{totalGrowth}</span>
                           </div>
                         ) : (
-                          <div className="mt-1 text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                            잠재 ~{youth.potentialCap ?? 88}
+                          <div className="mt-1 text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
+                            OVR
                           </div>
                         )}
                       </div>
+                    </div>
+
+                    {/* Scout Estimate & Confidence Badge Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums whitespace-nowrap ${scoutConfidenceTone}`}
+                      >
+                        {scout.badgeText}
+                      </span>
+                      <span className="text-[9.5px] font-semibold text-slate-500 whitespace-nowrap tabular-nums">
+                        {scout.stageLabel}
+                      </span>
                     </div>
 
                     {/* Card Middle: High-Density 4-Column Compact Stat Chips */}
@@ -686,16 +708,13 @@ export function AcademyPanel({
 
                     {/* 1-Line Scouting / Growth Quote */}
                     <div
-                      className={`rounded border border-line/70 border-l-2 bg-canvas/85 px-2.5 py-1.5 text-[10.5px] leading-snug text-slate-300 ${
+                      className={`rounded border border-line/70 border-l-2 bg-canvas/85 px-2.5 py-1.5 text-[10.5px] leading-snug text-slate-300 break-keep ${
                         isBreakthrough
                           ? 'border-l-amber-400/75'
                           : 'border-l-emerald-500/55'
                       }`}
                     >
-                      &ldquo;
-                      {youth.academyReportLine ??
-                        '아카데미 자체 훈련 및 유스 리그 출전으로 꾸준히 성장 중'}
-                      &rdquo;
+                      &ldquo;{scout.comment}&rdquo;
                     </div>
                   </div>
 

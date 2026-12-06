@@ -14,6 +14,7 @@ import { DreamMatchArena } from './components/dream/DreamMatchArena';
 import { OffseasonWizard } from './components/dynasty/OffseasonWizard';
 import { LeagueSelect } from './components/league/LeagueSelect';
 import { MidSeasonReviewModal } from './components/league/MidSeasonReviewModal';
+import { MonthlyAwardModal } from './components/league/MonthlyAwardModal';
 import { SeasonDashboard } from './components/league/SeasonDashboard';
 import { SeasonKickoffModal } from './components/league/SeasonKickoffModal';
 import { SeasonSummary } from './components/league/SeasonSummary';
@@ -50,6 +51,7 @@ function GameRouter() {
     dismissFfpOpeningNotice,
     dismissKickoffBriefing,
     dismissMidSeasonReview,
+    dismissMonthlyAwardModal,
     dismissAdaptationAlert,
     dismissAwakeningAlert,
     dismissPremonitionAlert,
@@ -94,6 +96,10 @@ function GameRouter() {
     activeBlockingModal === 'injury_alert' && !pendingAwakeningAlert
       ? (state.season?.pendingInjuryAlerts ?? [])
       : [];
+  const pendingMonthlyAward =
+    activeBlockingModal === 'monthly_award'
+      ? (state.season?.monthlyAwards?.pendingAwardModal ?? null)
+      : null;
   const activeManagerEvent =
     activeBlockingModal === 'manager_event'
       ? (state.season?.managerEvents?.activeEvent ?? null)
@@ -197,6 +203,14 @@ function GameRouter() {
           conditionMap={state.season?.playerConditions}
           onSwapSlots={swapSquadPositions}
           onConfirmClose={dismissInjuryAlerts}
+        />
+      )}
+      {pendingMonthlyAward && state.season && (
+        <MonthlyAwardModal
+          key={pendingMonthlyAward.id}
+          award={pendingMonthlyAward}
+          leagueId={state.season.leagueId}
+          onDismiss={dismissMonthlyAwardModal}
         />
       )}
       {(activeManagerEvent || lastManagerResolution) && (

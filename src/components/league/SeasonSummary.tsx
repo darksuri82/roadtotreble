@@ -122,6 +122,7 @@ import {
   getThisSeasonAwakenedPlayers,
   isAwakeningRecordFromSeason,
 } from '../../engine/awakeningEngine';
+import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
 
@@ -2464,6 +2465,15 @@ export function SeasonSummary() {
                 }
               }}
             />
+
+            {isViewingUserLeague &&
+              !state.storyMode &&
+              (season.monthlyAwards?.history?.length ?? 0) > 0 && (
+                <MonthlyAwardsHistoryCard
+                  history={season.monthlyAwards!.history}
+                  onSelectPlayer={(pid) => openPlayerById(pid)}
+                />
+              )}
 
             {/* Concrete Other-4-League Personal Leaderboards (Scorers / Assisters / Ratings) */}
             {!isViewingUserLeague &&

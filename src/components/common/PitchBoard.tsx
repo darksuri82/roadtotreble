@@ -249,6 +249,13 @@ export const PitchBoard = memo(function PitchBoard({
     (isolateFromGameContext
       ? {}
       : (gameState.season?.playerAdaptationMatches ?? {}));
+  const potmHotStreakById = new Map<string, number>(
+    isolateFromGameContext
+      ? []
+      : (gameState.season?.monthlyAwards?.activeHotStreaks ?? [])
+          .filter((h) => h.matchesRemaining > 0)
+          .map((h) => [h.playerId, h.matchesRemaining]),
+  );
   const effectivePlayerTactics =
     playerTacticsProp !== undefined
       ? playerTacticsProp
@@ -1247,7 +1254,16 @@ export const PitchBoard = memo(function PitchBoard({
                     </span>
                   )}
 
-                {player?.isLoanedIn && (
+                {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
+                  <span
+                    title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[7px] font-black text-slate-950 shadow"
+                  >
+                    POTM
+                  </span>
+                )}
+
+                {player?.isLoanedIn && !potmHotStreakById.has(player.id) && (
                   <span
                     title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
                     className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[7px] font-black text-sky-200 shadow"
@@ -1889,6 +1905,14 @@ export const PitchBoard = memo(function PitchBoard({
                     </button>
                   )}
 
+                  {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
+                    <span
+                      title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
+                      className="absolute -bottom-1.5 -right-1 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[7px] font-black text-slate-950 shadow"
+                    >
+                      POTM
+                    </span>
+                  )}
                   {isDisabledBench && (
                     <span className="absolute -top-1.5 -left-1 rounded bg-hover px-1 text-[8px] font-black text-slate-200">
                       OUT

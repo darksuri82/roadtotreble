@@ -255,6 +255,11 @@ export interface MatchResult {
   momRating: number;
   /** v12.14.0: Post-match tactics resonance & age-open role growth report (optional for legacy saves) */
   tacticsGrowthReport?: import('./tactics').PostMatchTacticsGrowthReport;
+  /** v12.15.0: Big-match spotlight tag/badge, applied 1-match gambit, and 1-line post-match outcome note */
+  spotlightTag?: import('./game').BigMatchSpotlightTag;
+  spotlightBadge?: string;
+  appliedGambit?: import('./game').PreMatchGambitId;
+  spotlightOutcomeNote?: string;
 }
 
 export interface LiveSubRecord {
@@ -350,6 +355,9 @@ export interface LiveHalftimeState {
   resumeFromMinute?: number;
   /** Preserved 90-minute result before precomputed ET so mid-2nd-half takeover can play fresh ET/subs. */
   streamResult90?: MatchResult;
+  /** v12.15.0: Pre-match spotlight gambit & metadata locked in at kickoff for this single match */
+  preMatchGambit?: import('./game').PreMatchGambitId | null;
+  spotlightInfo?: import('./game').BigMatchSpotlightInfo | null;
 }
 
 export interface Fixture {

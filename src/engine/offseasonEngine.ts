@@ -1344,7 +1344,7 @@ export function generateYouthAcademyCandidates(params: {
       def: pos === 'DF' || pos === 'GK' ? ovr + 1 : pos === 'MF' ? ovr - 4 : Math.max(40, ovr - 22),
       stamina: clamp(74 + Math.floor(rng() * 13), 72, 88),
       playstyles,
-      scoutNote: `${params.userClubName} 유스 아카데미 ${age}세 성골 원석 (잠재력 최대 ${rolled.potentialCap})`,
+      scoutNote: `${params.userClubName} 유스 아카데미 ${age}세 성골 원석`,
       isLegend: false,
       isGenerated: true,
     };

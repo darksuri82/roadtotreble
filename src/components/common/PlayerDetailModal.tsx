@@ -22,6 +22,11 @@ import {
   formatMainPositions,
 } from '../../engine/positionEngine';
 import { TACTICS } from '../../engine/tacticEngine';
+import {
+  getYouthScoutReport,
+  isHomegrownYouthPlayer,
+  sanitizeYouthScoutNoteText,
+} from '../../engine/youthAcademyEngine';
 import { useGame } from '../../store/GameContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { PlayerConditionState } from '../../types/condition';
@@ -1024,10 +1029,60 @@ export function PlayerDetailModal({
             </div>
           </div>
 
-          {/* Scout Note */}
+          {/* v12.15.0: Homegrown Youth Scout Report (never exposes raw potentialCap) */}
+          {isHomegrownYouthPlayer(player) && (() => {
+            const scout = getYouthScoutReport(player, seasonStats?.appearances);
+            const confBadgeClass = scout.isPeakReached
+              ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+              : scout.confidence === 'high'
+                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
+                : scout.confidence === 'medium'
+                  ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
+                  : 'border-slate-600/60 bg-slate-800/80 text-slate-300';
+            return (
+              <div className="rounded-lg border border-emerald-500/30 bg-canvas p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="hud-title text-xs text-emerald-300">
+                      성골 유스 스카우트 리포트
+                    </span>
+                    <span className="text-xs font-black text-amber-300 tracking-tight whitespace-nowrap">
+                      {scout.starsText}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+                    1군 검증 {scout.seniorMatches}경기 · {scout.stageLabel}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded border px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums whitespace-nowrap ${confBadgeClass}`}
+                  >
+                    {scout.badgeText}
+                  </span>
+                  <span className="rounded border border-line bg-panel px-2 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+                    {scout.tierLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-300 break-keep">
+                  &ldquo;{scout.comment}&rdquo;
+                </p>
+              </div>
+            );
+          })()}
+
+          {/* Scout Note (sanitized so legacy homegrown youth notes never leak raw potentialCap) */}
           {player.scoutNote && (
             <div className="rounded-md bg-canvas px-3 py-2.5 text-[11px] leading-relaxed text-slate-300 break-keep">
-              <span>{player.scoutNote}</span>
+              <span>
+                {isHomegrownYouthPlayer(player)
+                  ? sanitizeYouthScoutNoteText(
+                      player.scoutNote,
+                      player.club,
+                      player.age ?? 18,
+                    )
+                  : player.scoutNote}
+              </span>
             </div>
           )}
         </div>

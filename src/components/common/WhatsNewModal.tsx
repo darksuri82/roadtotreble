@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.2 ~ v12.14.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.3 ~ v12.15.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12140' | 'v12131' | 'v12130' | 'v12123' | 'v12122';
+type WhatsNewTabId = 'v12150' | 'v12140' | 'v12131' | 'v12130' | 'v12123';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
   { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
   { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
   { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
   { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
-  { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12140');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12150');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12150' && (
+            <UpdateSheet
+              version="v12.15.0"
+              isLatest
+              headline="시즌 중반 몰입도 강화 & 성골 유스 현실화: 비공개 잠재력 스카우트 리포트 · 빅매치 승부수 · 이달의 선수/감독"
+              sections={[
+                {
+                  title: '성골 유스 3단계 현실 분포 (기수당 88+ 30% · 최대 1명)',
+                  body: (
+                    <>
+                      <p>
+                        • 일반 원석(<strong className="text-white">OVR 74~77</strong>) · 1군 유망주(<strong className="text-sky-300">76~78</strong>) · 희귀 초신성(<strong className="text-amber-300">77~80 · 개막 30% 최대 1명</strong>)으로 현실화했습니다.
+                      </p>
+                      <p>
+                        • 오프시즌 보충은 잔류 초신성 보유 시 0%, 미보유 시 슬롯당 12%(최대 1명)로 제한되며 실전·오프시즌 성장 모두 잠재력 상한을 엄격히 지킵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '잠재력 비공개 & 3단계 실전 검증 스카우트 리포트',
+                  body: (
+                    <>
+                      <p>
+                        • 전 화면에서 실제 잠재력 숫자를 비공개 처리하고 <strong className="text-emerald-300">별점(2.5~5.0) · 추정 구간 · 신뢰도 · 스카우트 평</strong>으로 통일했습니다.
+                      </p>
+                      <p>
+                        • 약 20% 착시(거품/흙 속의 진주)가 1군 출전 누적(<strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>)에 따라 수렴하며 정점 도달 시 안내 배지로 전환됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '빅매치 스포트라이트 & 친정팀 복수전 + 1택 승부수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">친정팀 복수전</strong> · <strong className="text-amber-300">6포인트 매치</strong> · <strong className="text-emerald-300">무패 저지전</strong> · <strong className="text-sky-300">토너먼트 빅매치</strong>에서 전술실 상단 스포트라이트 배너가 열립니다.
+                      </p>
+                      <p>
+                        • 팝업 없이 1클릭으로 <strong className="text-white">전반 강압박 · 에이스 대인 마크 · 실리 역습 · 기본 유지</strong> 중 트레이드오프 승부수를 선택합니다(1경기 자동 해제).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '매 6라운드 이달의 선수(POTM) · 감독(MOTM) & 핫스트릭',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-200">6·12·18·24·30·36R</strong>(18팀은 30R까지) 직전 6R 구간 기록만으로 공정 시상합니다.
+                      </p>
+                      <p>
+                        • 유저 POTM 수상 시 3경기 한정 <strong className="text-amber-300">실효 OVR +1 핫스트릭(피치 골드 POTM 배지)</strong>, MOTM 수상 시 <strong className="text-emerald-300">팀 사기 +1</strong>이 적용됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12140' && (
             <UpdateSheet
               version="v12.14.0"
-              isLatest
               headline="선수 중심 전술 심화: 3중 공명/불협화음 · 역할 호흡 · 연령 개방형 역할 성장 · 실전 스타일 해금"
               sections={[
                 {
@@ -384,35 +445,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 시대별 클래식 균일가(<strong className="text-amber-200">€130M</strong>)·개막 지원금(<strong className="text-white">€14M</strong>)·잔여 예산 <strong className="text-emerald-300">100% 이월</strong>·FFP 1·2단계 페널티 수치 및 기존 세이브의 예산 캡은 그대로 보존됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12122' && (
-            <UpdateSheet
-              version="v12.12.2"
-              headline="오프시즌 스쿼드 누진 유지비 구간 조정 (12~30% → 16~30%)"
-              sections={[
-                {
-                  title: '구간별 누진 유지비 16~30% 균일화',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">OVR 84 이하 16%</strong> · 85~86 <strong className="text-white">19%</strong> · 87~88 <strong className="text-white">22%</strong> · 89 <strong className="text-amber-300">25%</strong> · 90 <strong className="text-amber-300">28%</strong> · 91+ <strong className="text-rose-300">30%</strong> · 클래식 <strong className="text-amber-200">25%</strong>로 조정했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '하한 긴장감 & 상한 억제 균형',
-                  body: (
-                    <>
-                      <p>
-                        • 일반 구단의 적정 유지비 긴장감(16%)을 유지하면서도 90+ 슈퍼스타 구간의 급등을 30% 상한으로 제어하며, 성골 유스 우대(84↓ 무료 · 85+ 50%) 및 직접 각성 50% 감면은 그대로 유지됩니다.
                       </p>
                     </>
                   ),

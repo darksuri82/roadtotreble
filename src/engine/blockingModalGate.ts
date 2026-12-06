@@ -33,6 +33,7 @@ export type ActiveBlockingModalKey =
   | 'awakening_celebration'
   | 'awakening_premonition'
   | 'injury_alert'
+  | 'monthly_award'
   | 'manager_event'
   | 'tactical_adaptation'
   | 'mid_season_review'
@@ -186,6 +187,16 @@ export function resolveActiveBlockingModal(
     // ── 4) Injury replacement alert ──
     if ((season.pendingInjuryAlerts?.length ?? 0) > 0) {
       return 'injury_alert';
+    }
+
+    // ── 4.5) Monthly POTM / MOTM Award Ceremony (every 6 league rounds, suppressed during fast-sim) ──
+    if (
+      isSeasonPhase &&
+      !state.storyMode &&
+      Boolean(season.monthlyAwards?.pendingAwardModal) &&
+      !flags.leagueFastSimRunning
+    ) {
+      return 'monthly_award';
     }
 
     // ── 5) Manager interview / club commercial event ──

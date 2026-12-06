@@ -224,6 +224,14 @@ import {
   normalizeYouthMatchGrowthEvent,
 } from '../engine/youthAcademyEngine';
 import {
+  applyPotmHotStreakToPlayers,
+  decrementPotmHotStreaks,
+  evaluateMonthlyAwards,
+  isMonthlyAwardRound,
+} from '../engine/monthlyAwardsEngine';
+import { evaluateBigMatchSpotlight } from '../engine/bigMatchSpotlightEngine';
+import type { MonthlyAwardsState, PreMatchGambitId } from '../types/game';
+import {
   computeUclNewsStep,
   createInitialNewsFeedState,
   generateRoundNewsFeed,
@@ -781,6 +789,16 @@ function applyAwakenedPlayersToSlots(
   return changed ? next : slots;
 }
 
+function applyUserMatchEffects(
+  players: Player[],
+  conditionMap: PlayerConditionMap | undefined,
+  teamMorale: number,
+  monthlyAwards: MonthlyAwardsState | undefined,
+): Player[] {
+  const withCond = applyConditionToPlayers(players, conditionMap, teamMorale);
+  return applyPotmHotStreakToPlayers(withCond, monthlyAwards);
+}
+
 function applyYouthMatchGrowthToSlots(
   slots: (Player | null)[],
   youthMap: SeasonState['youthMatchUpdatedById'],
@@ -791,6 +809,10 @@ function applyYouthMatchGrowthToSlots(
     if (!p) return null;
     const patch = youthMap[p.id];
     if (!patch) return p;
+    const sameScout =
+      (p.youthScout?.seniorMatchesScouted ?? 0) ===
+        (patch.youthScout?.seniorMatchesScouted ?? 0) &&
+      p.youthScout?.bias === patch.youthScout?.bias;
     if (
       p.ovr === patch.ovr &&
       p.att === patch.att &&
@@ -798,7 +820,8 @@ function applyYouthMatchGrowthToSlots(
       p.def === patch.def &&
       p.stamina === patch.stamina &&
       p.youthMatchExp === patch.youthMatchExp &&
-      p.youthInSeasonOvrGain === patch.youthInSeasonOvrGain
+      p.youthInSeasonOvrGain === patch.youthInSeasonOvrGain &&
+      sameScout
     ) {
       return p;
     }
@@ -813,6 +836,7 @@ function applyYouthMatchGrowthToSlots(
       attrs: patch.attrs ?? p.attrs,
       youthMatchExp: patch.youthMatchExp,
       youthInSeasonOvrGain: patch.youthInSeasonOvrGain,
+      ...(patch.youthScout ? { youthScout: patch.youthScout } : {}),
     };
   });
   return changed ? next : slots;
@@ -882,6 +906,8 @@ interface PostUserMatchUpdateResult {
   lastPostMatchTacticsReport?: import('../types/tactics').PostMatchTacticsGrowthReport | null;
   newRolePlaystyleUnlocks?: import('../types/tactics').PostMatchPlaystyleUnlockItem[];
   rolePlaystyleUnlockNewsCues?: import('../types/game').RecentMarketNewsCue[];
+  monthlyAwards?: MonthlyAwardsState;
+  extraNewsCues?: import('../types/game').RecentMarketNewsCue[];
 }
 
 function mergePostMatchUpdatesToSeason(
@@ -924,6 +950,7 @@ function mergePostMatchUpdatesToSeason(
       oldOvr: ev.oldOvr,
     }));
   const incomingCues = [
+    ...(postCond.extraNewsCues ?? []),
     ...(postCond.rolePlaystyleUnlockNewsCues ?? []),
     ...youthNewsCues,
   ];
@@ -1021,6 +1048,7 @@ function mergePostMatchUpdatesToSeason(
     ...(mergedPlaystyleToasts.length > 0
       ? { pendingRolePlaystyleToasts: mergedPlaystyleToasts }
       : {}),
+    ...(postCond.monthlyAwards ? { monthlyAwards: postCond.monthlyAwards } : {}),
     ...(mergedCues !== prevCues ? { recentMarketNewsCues: mergedCues } : {}),
   };
 }
@@ -1562,9 +1590,16 @@ function applyPostUserMatchConditionAndEvents(params: {
     season.clubs.find((c) => c.id === lastOppId) ??
     season.ucl?.clubs.find((c) => c.id === lastOppId);
 
+  const isAwardRoundNow =
+    competition === 'league' &&
+    !isActuallyStoryMode &&
+    isMonthlyAwardRound(matchRound, season.totalRounds);
+
   // Trigger a non-repeating press conference / locker room / commercial event if allowed & no higher-priority alert blocks it
+  // v12.15.0: Skip random press/locker events on monthly award rounds (6/12/18/24/30/36R) so modals never stack
   if (
     allowEventTrigger &&
+    !isAwardRoundNow &&
     !nextEventsState.activeEvent &&
     nextPendingAlerts.length === 0 &&
     nextPendingAwakeningAlerts.length === 0 &&
@@ -1657,6 +1692,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         attrs: up.attrs,
         youthMatchExp: up.youthMatchExp,
         youthInSeasonOvrGain: up.youthInSeasonOvrGain,
+        youthScout: up.youthScout,
       };
     }
     youthMatchUpdatedById = map;
@@ -1742,6 +1778,77 @@ function applyPostUserMatchConditionAndEvents(params: {
       };
     });
 
+  // v12.15.0: Decrement active POTM hot streaks by 1 match, then evaluate 6-round Monthly POTM/MOTM (solo career/dynasty)
+  const extraNewsCues: import('../types/game').RecentMarketNewsCue[] = [];
+  if (userMatchResult.spotlightOutcomeNote) {
+    extraNewsCues.push({
+      id: `spotlight-${competition}-r${matchRound}-${lastOppId}`,
+      kind: 'big_match_spotlight',
+      round: matchRound,
+      playerId: userMatchResult.momPlayerId,
+      playerName: userMatchResult.momPlayerName,
+      position: 'FW',
+      ovr: 85,
+      clubName: lastOppClub?.name,
+      reason: userMatchResult.spotlightOutcomeNote,
+    });
+  }
+
+  let nextMonthlyAwards = decrementPotmHotStreaks(season.monthlyAwards);
+  if (isAwardRoundNow) {
+    const awardRes = evaluateMonthlyAwards({
+      prevState: nextMonthlyAwards,
+      round: matchRound,
+      totalRounds: season.totalRounds,
+      allPlayerStats: season.allPlayerStats,
+      standings: season.standings,
+      clubs: season.clubs,
+      userManagerName: managerName ?? '감독',
+      userClubId: USER_CLUB_ID,
+      suppressModal: !allowEventTrigger,
+    });
+    nextMonthlyAwards = awardRes.nextState;
+
+    if (awardRes.award) {
+      const potm = awardRes.award.potm;
+      const motm = awardRes.award.motm;
+      const potmStatSummary =
+        potm.position === 'GK' || potm.position === 'DF'
+          ? `${potm.intervalApps}경기 · 무실점 ${potm.intervalCleanSheets} · 평점 ${potm.intervalAvgRating.toFixed(2)}`
+          : `${potm.intervalApps}경기 · ${potm.intervalGoals}골 ${potm.intervalAssists}도움 · 평점 ${potm.intervalAvgRating.toFixed(2)}`;
+      extraNewsCues.push({
+        id: `monthly-potm-r${matchRound}-${potm.playerId}`,
+        kind: 'monthly_potm',
+        round: matchRound,
+        playerId: potm.playerId,
+        playerName: potm.playerName,
+        position: potm.position,
+        ovr: 85,
+        clubName: potm.teamName,
+        reason: `${awardRes.award.monthLabel}: ${potm.playerName}(${potm.teamName}) ${potmStatSummary}`,
+      });
+
+      if (awardRes.grantUserTeamMoraleBoost) {
+        // User won MOTM: team morale +1 & headline
+        nextEventsState = {
+          ...nextEventsState,
+          teamMorale: Math.max(-2, Math.min(2, (nextEventsState.teamMorale ?? 0) + 1)),
+        };
+        extraNewsCues.push({
+          id: `monthly-motm-r${matchRound}-${motm.teamId}`,
+          kind: 'monthly_motm',
+          round: matchRound,
+          playerId: `motm-${motm.teamId}`,
+          playerName: motm.managerName,
+          position: 'MF',
+          ovr: 88,
+          clubName: motm.teamName,
+          reason: `${awardRes.award.monthLabel}: ${motm.intervalWins}승 ${motm.intervalDraws}무 ${motm.intervalLosses}패 (승점 ${motm.intervalPoints} · 득실 ${motm.intervalGoalDiff >= 0 ? `+${motm.intervalGoalDiff}` : motm.intervalGoalDiff})`,
+        });
+      }
+    }
+  }
+
   return {
     playerConditions: finalConditions,
     managerEvents: nextEventsState,
@@ -1773,6 +1880,8 @@ function applyPostUserMatchConditionAndEvents(params: {
     ...(rolePlaystyleUnlockNewsCues.length > 0
       ? { rolePlaystyleUnlockNewsCues }
       : {}),
+    ...(nextMonthlyAwards ? { monthlyAwards: nextMonthlyAwards } : {}),
+    ...(extraNewsCues.length > 0 ? { extraNewsCues } : {}),
   };
 }
 
@@ -1801,15 +1910,17 @@ function simulateFullSingleRound(
     ...season.playerConditions,
   };
   const teamMorale = season.managerEvents?.teamMorale ?? 0;
-  const effectiveUserStarters = applyConditionToPlayers(
+  const effectiveUserStarters = applyUserMatchEffects(
     starters,
     workingConditions,
     teamMorale,
+    season.monthlyAwards,
   );
-  const effectiveUserBench = applyConditionToPlayers(
+  const effectiveUserBench = applyUserMatchEffects(
     bench,
     workingConditions,
     teamMorale,
+    season.monthlyAwards,
   );
 
   const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
@@ -1878,10 +1989,22 @@ function simulateFullSingleRound(
     const isUserInvolved = homeIsUser || awayIsUser;
 
     let oppRank: number | undefined;
+    let spotlightInfo: import('../types/game').BigMatchSpotlightInfo | null = null;
     if (isUserInvolved) {
       const oppId = homeIsUser ? fixture.awayTeamId : fixture.homeTeamId;
+      const oppClubObj = homeIsUser ? awayClub : homeClub;
+      const oppRosterArr = homeIsUser ? awayRoster : homeRoster;
       const idx = season.standings.findIndex((r) => r.teamId === oppId);
       oppRank = idx === -1 ? undefined : idx + 1;
+      spotlightInfo = evaluateBigMatchSpotlight({
+        season,
+        userSquad: [...starters, ...bench],
+        opponentClub: oppClubObj,
+        opponentRoster: oppRosterArr,
+        competition: 'league',
+        round: nextRound,
+        isStoryMode: Boolean(options?.isStoryMode),
+      });
     }
 
     const result = simulateMatch(
@@ -1909,6 +2032,8 @@ function simulateFullSingleRound(
             playerTactics: options?.playerTactics,
             roleFamiliarity: season.roleFamiliarity,
             focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
+            preMatchGambit: spotlightInfo ? (season.nextMatchGambit ?? null) : null,
+            spotlightInfo,
           }
         : undefined,
     );
@@ -1994,6 +2119,7 @@ function simulateFullSingleRound(
     fixtures: updatedFixtures,
     currentRound: nextRound,
     nextMatchTactic: null,
+    nextMatchGambit: null,
     standings,
     otherLeagues: syncedOtherLeagues,
     lastUserMatch: userMatchResult,
@@ -2131,15 +2257,17 @@ function syncCupAfterRound(params: {
       ...current.playerConditions,
     };
     const teamMorale = current.managerEvents?.teamMorale ?? 0;
-    const effectiveUserStarters = applyConditionToPlayers(
+    const effectiveUserStarters = applyUserMatchEffects(
       starters,
       workingConditions,
       teamMorale,
+      current.monthlyAwards,
     );
-    const effectiveUserBench = applyConditionToPlayers(
+    const effectiveUserBench = applyUserMatchEffects(
       bench,
       workingConditions,
       teamMorale,
+      current.monthlyAwards,
     );
 
     // Either user was already eliminated OR fast-simming -> auto-resolve this cup stage
@@ -2172,6 +2300,27 @@ function syncCupAfterRound(params: {
       ...(current.departedPlayerIds ?? []),
     ]);
 
+    let cupSpotlight: import('../types/game').BigMatchSpotlightInfo | null = null;
+    if (userNode) {
+      const oppId =
+        userNode.homeTeamId === USER_CLUB_ID
+          ? userNode.awayTeamId
+          : userNode.homeTeamId;
+      const oppClub = clubsById[oppId];
+      if (oppClub) {
+        cupSpotlight = evaluateBigMatchSpotlight({
+          season: current,
+          userSquad: [...starters, ...bench],
+          opponentClub: oppClub,
+          opponentRoster: current.aiRosters[oppId] ?? [],
+          competition: 'cup',
+          round: current.currentRound,
+          cupStage: triggered,
+          isStoryMode: Boolean(isStoryMode),
+        });
+      }
+    }
+
     const res = advanceCupStage({
       cup: current.cup,
       stage: triggered,
@@ -2198,6 +2347,8 @@ function syncCupAfterRound(params: {
             playerTactics,
             roleFamiliarity: current.roleFamiliarity,
             focusedDevelopmentPlayerIds: current.focusedDevelopmentPlayerIds,
+            preMatchGambit: cupSpotlight ? (current.nextMatchGambit ?? null) : null,
+            spotlightInfo: cupSpotlight,
           }
         : undefined,
     });
@@ -2206,6 +2357,7 @@ function syncCupAfterRound(params: {
       ...current,
       cup: res.cup,
       cupPlayerStats: res.cupPlayerStats,
+      nextMatchGambit: userNode ? null : current.nextMatchGambit,
       userCupMatchHistory: res.userResult
         ? [...current.userCupMatchHistory, res.userResult]
         : current.userCupMatchHistory,
@@ -2576,6 +2728,7 @@ type GameAction =
     }
   | { type: 'SELECT_LEAGUE'; payload: { leagueId: LeagueId } }
   | { type: 'SET_NEXT_MATCH_TACTIC'; payload: { tactic: TacticId | null } }
+  | { type: 'SET_NEXT_MATCH_GAMBIT'; payload: { gambit: PreMatchGambitId } }
   | { type: 'START_LIVE_MATCH' }
   | { type: 'ENTER_HALFTIME_LOCKER' }
   | {
@@ -2761,6 +2914,7 @@ type GameAction =
   | { type: 'DISMISS_FFP_OPENING_NOTICE' }
   | { type: 'DISMISS_KICKOFF_BRIEFING' }
   | { type: 'DISMISS_MID_SEASON_REVIEW' }
+  | { type: 'DISMISS_MONTHLY_AWARD_MODAL' }
   | { type: 'DISMISS_ADAPTATION_ALERT' }
   | { type: 'OPEN_STORY_HUB' }
   | {
@@ -3075,6 +3229,7 @@ function commitLiveMatchResult(
       lastUserMatch: finalUserCupMatch,
       liveHalftime: null,
       nextMatchTactic: null,
+      nextMatchGambit: null,
       achievementTrackers: updateTrackersForUserMatch(
         season.achievementTrackers,
         finalUserCupMatch,
@@ -3158,6 +3313,7 @@ function commitLiveMatchResult(
       lastUserMatch: finalUserUclMatch,
       liveHalftime: null,
       nextMatchTactic: null,
+      nextMatchGambit: null,
       achievementTrackers: updateTrackersForUserMatch(
         season.achievementTrackers,
         finalUserUclMatch,
@@ -3324,6 +3480,7 @@ function commitLiveMatchResult(
     fixtures: updatedFixtures,
     currentRound: nextRound,
     nextMatchTactic: null,
+    nextMatchGambit: null,
     standings,
     otherLeagues: syncedOtherLeagues,
     lastUserMatch: userMatchResult,
@@ -5123,6 +5280,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'SET_NEXT_MATCH_GAMBIT': {
+      if (!state.season) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          nextMatchGambit:
+            action.payload.gambit === 'none' ? null : action.payload.gambit,
+        },
+      };
+    }
+
     case 'START_LIVE_MATCH': {
       if ((state.phase !== 'season' && state.phase !== 'ucl') || !state.season) {
         return state;
@@ -5137,10 +5306,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.nextMatchTactic ?? state.season.defaultTactic;
       const condMap = state.season.playerConditions;
       const teamMorale = state.season.managerEvents?.teamMorale ?? 0;
-      const effectiveUserStarters = applyConditionToPlayers(
+      const effectiveUserStarters = applyUserMatchEffects(
         filledStarters,
         condMap,
         teamMorale,
+        state.season.monthlyAwards,
       );
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
         formation: state.formation,
@@ -5259,6 +5429,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ? userFixture.awayTeamId
           : userFixture.homeTeamId;
       const oppIdx = activeStandings.findIndex((r) => r.teamId === oppId);
+      const oppClubLive =
+        userFixture.homeTeamId === USER_CLUB_ID ? awayClub : homeClub;
+      const oppRosterLive =
+        userFixture.homeTeamId === USER_CLUB_ID ? awayRoster : homeRoster;
+      const liveSpotlightInfo = evaluateBigMatchSpotlight({
+        season: state.season,
+        dynasty: state.dynasty,
+        userSquad: [...filledStarters, ...filledBench],
+        opponentClub: oppClubLive,
+        opponentRoster: oppRosterLive,
+        competition,
+        round: userFixture.round,
+        cupStage: competition === 'cup' ? (state.season.cup?.pendingStage ?? null) : null,
+        uclStage: competition === 'ucl' ? (state.season.ucl?.stage ?? null) : null,
+        isStoryMode: Boolean(state.storyMode),
+      });
 
       const halftime = simulateFirstHalf({
         fixture: userFixture,
@@ -5285,6 +5471,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           playerTactics: state.playerTactics,
           roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
+          preMatchGambit: liveSpotlightInfo ? (state.season.nextMatchGambit ?? null) : null,
+          spotlightInfo: liveSpotlightInfo,
         },
       });
 
@@ -6887,15 +7075,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...state.season.playerConditions,
         };
         const teamMorale = state.season.managerEvents?.teamMorale ?? 0;
-        const effectiveUserStarters = applyConditionToPlayers(
+        const effectiveUserStarters = applyUserMatchEffects(
           filledStarters,
           workingConditions,
           teamMorale,
+          state.season.monthlyAwards,
         );
-        const effectiveUserBench = applyConditionToPlayers(
+        const effectiveUserBench = applyUserMatchEffects(
           filledBench,
           workingConditions,
           teamMorale,
+          state.season.monthlyAwards,
         );
         const { ownedIds, excludeIds } = buildUserExclusionSets(
           filledStarters,
@@ -6925,6 +7115,31 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               : c,
           ),
         };
+        const nextUclFixture =
+          syncedUcl.stage === 'league_phase'
+            ? findNextUserUclLeaguePhaseFixture(syncedUcl, USER_CLUB_ID)
+            : (getUserKnockoutFixtureInfo(syncedUcl, USER_CLUB_ID)?.fixture ?? null);
+        const uclOppId = nextUclFixture
+          ? nextUclFixture.homeTeamId === USER_CLUB_ID
+            ? nextUclFixture.awayTeamId
+            : nextUclFixture.homeTeamId
+          : null;
+        const uclOppClub = uclOppId
+          ? syncedUcl.clubs.find((c) => c.id === uclOppId) ?? null
+          : null;
+        const uclSpotlight = uclOppClub
+          ? evaluateBigMatchSpotlight({
+              season: state.season,
+              dynasty: state.dynasty,
+              userSquad: [...filledStarters, ...filledBench],
+              opponentClub: uclOppClub,
+              opponentRoster: syncedUcl.aiRosters[uclOppClub.id] ?? [],
+              competition: 'ucl',
+              round: nextUclFixture?.round ?? syncedUcl.leaguePhaseRound + 1,
+              uclStage: syncedUcl.stage,
+              isStoryMode: Boolean(state.storyMode),
+            })
+          : null;
         const userCtx = {
           userClubId: USER_CLUB_ID,
           starters: effectiveUserStarters,
@@ -6942,6 +7157,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           playerTactics: state.playerTactics,
           roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
+          preMatchGambit: uclSpotlight ? (state.season.nextMatchGambit ?? null) : null,
+          spotlightInfo: uclSpotlight,
         };
 
         const res =
@@ -6972,6 +7189,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             : state.season.userUclMatchHistory,
           lastUserMatch: res.userResult ?? state.season.lastUserMatch,
           nextMatchTactic: null,
+          nextMatchGambit: null,
           achievementTrackers: res.userResult
             ? updateTrackersForUserMatch(
                 state.season.achievementTrackers,
@@ -7038,6 +7256,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           season: {
             ...nextSeason,
             nextMatchTactic: null,
+            nextMatchGambit: null,
           },
         };
       }
@@ -9094,6 +9313,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             hijackWorldLog,
             ...(nextSeasonWithRival.worldTransferLogs ?? []),
           ].slice(0, 14),
+          hijackedOutPlayerIds: Array.from(
+            new Set([
+              ...(nextSeasonWithRival.hijackedOutPlayerIds ?? []),
+              hijack.targetPlayer.id,
+            ]),
+          ),
           recentMarketNewsCues: [
             hijackCue,
             ...(nextSeasonWithRival.recentMarketNewsCues ?? []).filter(
@@ -9335,6 +9560,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...state.season,
           pendingMidSeasonReview: false,
           midSeasonReviewShown: true,
+        },
+      };
+    }
+
+    case 'DISMISS_MONTHLY_AWARD_MODAL': {
+      if (!state.season?.monthlyAwards?.pendingAwardModal) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          monthlyAwards: {
+            ...state.season.monthlyAwards,
+            pendingAwardModal: null,
+          },
         },
       };
     }
@@ -12546,9 +12785,31 @@ export function compactGameStateForStorage(
       }
     : season.transferMarket;
 
+  const compactedMonthlyAwards = season.monthlyAwards
+    ? (() => {
+        const ma = season.monthlyAwards;
+        const maxAwardRound = (season.totalRounds >= 36 ? 36 : 30);
+        const stripSnapshots = emergency || season.currentRound >= maxAwardRound;
+        return {
+          ...ma,
+          lastPlayerSnapshot: stripSnapshots ? {} : ma.lastPlayerSnapshot,
+          lastStandingsSnapshot: stripSnapshots ? {} : ma.lastStandingsSnapshot,
+          ...(emergency
+            ? {
+                history: ma.history.map((rec) => ({
+                  ...rec,
+                  potmNominees: rec.potmNominees.slice(0, 1),
+                })),
+              }
+            : {}),
+        };
+      })()
+    : undefined;
+
   const sanitizedSeason: SeasonState = {
     ...season,
     transferMarket: compactedTransferMarket,
+    ...(compactedMonthlyAwards ? { monthlyAwards: compactedMonthlyAwards } : {}),
     youthMatchUpdatedById: undefined,
     roleDevUpdatedById: undefined,
     ...(emergency
@@ -13819,6 +14080,7 @@ interface GameContextValue {
   ) => void;
   selectLeague: (leagueId: LeagueId) => void;
   setNextMatchTactic: (tactic: TacticId | null) => void;
+  setNextMatchGambit: (gambit: PreMatchGambitId) => void;
   startLiveMatch: () => void;
   enterHalftimeLocker: () => void;
   startSecondHalfBroadcast: (params: {
@@ -13895,6 +14157,7 @@ interface GameContextValue {
   dismissFfpOpeningNotice: () => void;
   dismissKickoffBriefing: () => void;
   dismissMidSeasonReview: () => void;
+  dismissMonthlyAwardModal: () => void;
   dismissAdaptationAlert: () => void;
   dismissAwakeningAlert: () => void;
   dismissPremonitionAlert: () => void;
@@ -14934,6 +15197,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       setNextMatchTactic: (tactic) =>
         dispatch({ type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic } }),
+      setNextMatchGambit: (gambit) =>
+        dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
       enterHalftimeLocker: () => dispatch({ type: 'ENTER_HALFTIME_LOCKER' }),
       startSecondHalfBroadcast: (payload) =>
@@ -15001,6 +15266,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'DISMISS_KICKOFF_BRIEFING' }),
       dismissMidSeasonReview: () =>
         dispatch({ type: 'DISMISS_MID_SEASON_REVIEW' }),
+      dismissMonthlyAwardModal: () =>
+        dispatch({ type: 'DISMISS_MONTHLY_AWARD_MODAL' }),
       dismissAdaptationAlert: () =>
         dispatch({ type: 'DISMISS_ADAPTATION_ALERT' }),
       dismissAwakeningAlert: () =>

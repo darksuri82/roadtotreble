@@ -268,6 +268,18 @@ export function MatchDetailModal({
             </div>
           </div>
 
+          {/* v12.15.0: Big-Match Spotlight & Gambit 1-line outcome note */}
+          {activeMatch.spotlightOutcomeNote && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-3 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
+              {activeMatch.spotlightBadge && (
+                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                  {activeMatch.spotlightBadge}
+                </span>
+              )}
+              <span>{activeMatch.spotlightOutcomeNote}</span>
+            </div>
+          )}
+
           {/* v12.14.0: Post-Match Tactical Role Resonance & Growth Report */}
           {activeMatch.tacticsGrowthReport && (
             <PostMatchTacticsReportCard

@@ -596,6 +596,23 @@ export function buildTeamTacticalDoctrine(params: {
     baseAttackUrgency = 0.74;
   }
 
+  // v12.15.0 Single-match pre-match spotlight gambit adjustments on 2D pitch behavior
+  const preMatchGambit = my.preMatchGambit ?? 'none';
+  if (preMatchGambit === 'high_press_h1' && !isSecondHalf) {
+    defensiveLineOffset += 0.04;
+    pressTriggerRadius += 0.06;
+    pressersCount = Math.min(3, pressersCount + 1);
+    tempo += 0.12;
+  } else if (preMatchGambit === 'mark_ace') {
+    lineDiscipline += 0.06;
+    pressTriggerRadius += 0.03;
+  } else if (preMatchGambit === 'pragmatic_counter') {
+    defensiveLineOffset -= 0.06;
+    defensiveCompactness -= 0.08;
+    counterSprintUrgency += 0.18;
+    buildUpPatience -= 0.08;
+  }
+
   const baseDoctrine: TeamTacticalDoctrine = {
     formation: my.formation,
     tactic: my.tactic,

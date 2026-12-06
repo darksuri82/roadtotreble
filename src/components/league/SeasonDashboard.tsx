@@ -100,7 +100,9 @@ import {
 import { MatchDayTacticsRoom } from './MatchDayTacticsRoom';
 import { MatchReportPanel } from './MatchReportPanel';
 import { SquadManagerModal } from './SquadManagerModal';
+import { evaluateBigMatchSpotlight } from '../../engine/bigMatchSpotlightEngine';
 import { StandingsTable } from './StandingsTable';
+import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'standings' | 'transfer';
@@ -144,6 +146,7 @@ export function SeasonDashboard() {
     autoOptimizeLineup,
     swapSquadPositions,
     setNextMatchTactic,
+    setNextMatchGambit,
     startLiveMatch,
     startSoloStreamMatch,
     enterLiveBroadcastFromStream,
@@ -629,6 +632,20 @@ export function SeasonDashboard() {
         userBench: state.bench,
       })
     : [];
+
+  const nextMatchSpotlight = nextOpponent
+    ? evaluateBigMatchSpotlight({
+        season,
+        dynasty: state.dynasty,
+        userSquad: [...state.starters, ...state.bench],
+        opponentClub: nextOpponent,
+        opponentRoster: nextOpponentRoster,
+        competition: isNextCupMatch ? 'cup' : 'league',
+        round: nextRoundNumber,
+        cupStage: isNextCupMatch ? (pendingCupStage ?? null) : null,
+        isStoryMode: Boolean(state.storyMode),
+      })
+    : null;
 
   const nextTransferRound = getNextTransferWindowRound(
     season.currentRound,
@@ -1351,6 +1368,12 @@ export function SeasonDashboard() {
                   resetPlayerTactics();
                   handleIntermissionTacticTouch();
                 }}
+                spotlight={nextMatchSpotlight}
+                selectedGambit={season.nextMatchGambit ?? 'none'}
+                onSelectGambit={(gambit) => {
+                  setNextMatchGambit(gambit);
+                  handleIntermissionTacticTouch();
+                }}
                 onSelectTactic={(tId) => {
                   setNextMatchTactic(tId === season.defaultTactic ? null : tId);
                   handleIntermissionTacticTouch();
@@ -1631,7 +1654,7 @@ export function SeasonDashboard() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 space-y-4">
               <StandingsTable
                 standings={viewedStandings}
                 clubsById={viewedClubsById}
@@ -1644,6 +1667,15 @@ export function SeasonDashboard() {
                   }
                 }}
               />
+              {isViewingUserLeague &&
+                !state.storyMode &&
+                (season.monthlyAwards?.history?.length ?? 0) > 0 && (
+                  <MonthlyAwardsHistoryCard
+                    history={season.monthlyAwards!.history}
+                    activeHotStreaks={season.monthlyAwards!.activeHotStreaks}
+                    onSelectPlayer={(pid) => setInspectedPlayer({ playerId: pid })}
+                  />
+                )}
             </div>
 
             <div className="lg:col-span-5 space-y-4">
@@ -2066,6 +2098,17 @@ export function SeasonDashboard() {
                     </div>
                   </div>
                 </div>
+
+                {m.spotlightOutcomeNote && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/[0.08] px-2.5 py-1.5 text-[11px] font-bold text-amber-100 break-keep">
+                    {m.spotlightBadge && (
+                      <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-px text-[9.5px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                        {m.spotlightBadge}
+                      </span>
+                    )}
+                    <span>{m.spotlightOutcomeNote}</span>
+                  </div>
+                )}
 
                 {(m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport) && (
                   <PostMatchTacticsReportCard

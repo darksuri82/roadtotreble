@@ -2840,7 +2840,7 @@ export function generateRoundNewsFeed(
   }
 
   // Recent Market & Academy Action Cues (Youth Call-Up Debut / 6-Month Loan / Big Cash Sale)
-  for (const cue of recentMarketNewsCues.slice(0, 2)) {
+  for (const cue of recentMarketNewsCues.slice(0, 3)) {
     const topicKey = `market-cue-${cue.id}`;
     if (existingTopicKeys.has(topicKey)) continue;
     const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
@@ -2998,6 +2998,89 @@ export function generateRoundNewsFeed(
             author: ch1,
             text: `${cue.playerName} 진짜 역할 딱 맞게 굴리니까 ${styleLabel} 스타일을 새로 뚫어버리네 ㄷㄷ 감독 육성력 미쳤다`,
             likes: 192 + (stableHash(`${genKey}-rps1`) % 95),
+          },
+        ],
+      });
+    } else if (cue.kind === 'monthly_potm') {
+      const isUserWinner = cue.clubName === userClubName;
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: leagueMedia[0] ?? 'League Official',
+        headline: isUserWinner
+          ? `🏆 [이달의 선수] ${cue.playerName}(${userClubName}), 압도적 활약으로 POTM 수상! 3경기 핫스트릭 점화`
+          : `🏆 [이달의 선수] ${cue.clubName ?? '리그'} ${cue.playerName}, 직전 6라운드 POTM 영예`,
+        body: isUserWinner
+          ? `${cue.reason ?? `${userClubName}의 ${cue.playerName}이(가) 직전 6라운드 최고 활약을 펼치며 이달의 선수(POTM)로 선정됐습니다.`} 수상 효과로 향후 3경기 동안 실효 OVR +1 핫스트릭이 발동합니다.`
+          : `${cue.reason ?? `${cue.clubName ?? '리그'} 소속 ${cue.playerName}이(가) 직전 6라운드 최고의 선수로 꼽혔습니다.`}`,
+        priority: isUserWinner ? 95 : 84,
+        topicKey,
+        visualMeta: {
+          kind: 'awards_gala',
+          playerName: cue.playerName,
+          playerOvr: cue.ovr,
+          playerPosition: cue.position,
+          leftLabel: cue.clubName ?? userClubName,
+          badgeText: isUserWinner ? 'POTM · +1 핫스트릭' : '이달의 선수',
+        },
+        comments: [
+          {
+            author: ch1,
+            text: isUserWinner
+              ? `${cue.playerName} 이번 달 진짜 폼 미쳤었음 ㅋㅋㅋ POTM 3경기 핫스트릭까지 받네`
+              : `${cue.clubName ?? '저 팀'} ${cue.playerName} 최근 6경기 스탯 보면 인정할 수밖에 없네`,
+            likes: 175 + (stableHash(`${genKey}-potm1`) % 90),
+          },
+        ],
+      });
+    } else if (cue.kind === 'monthly_motm') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: leagueMedia[1] ?? leagueMedia[0] ?? 'League Official',
+        headline: `👔 [이달의 감독] ${cue.playerName} 감독(${userClubName}), 6라운드 최다 승점으로 MOTM 수상!`,
+        body: `${cue.reason ?? `${userClubName}을(를) 이끄는 ${cue.playerName} 감독이 직전 6라운드 최고의 지도자로 선정됐습니다.`} 구단 라커룸 분위기가 고조되며 팀 사기가 +1 상승했습니다.`,
+        priority: 93,
+        topicKey,
+        visualMeta: {
+          kind: 'awards_gala',
+          leftLabel: userClubName,
+          badgeText: '이달의 감독 · 사기 +1',
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `우리 감독님 이달의 감독 수상 ㄷㄷ 최근 6경기 경기력 진짜 탄탄했다`,
+            likes: 162 + (stableHash(`${genKey}-motm1`) % 82),
+          },
+        ],
+      });
+    } else if (cue.kind === 'big_match_spotlight') {
+      newItems.push({
+        id: `${genKey}-${topicKey}`,
+        round,
+        competition,
+        category: 'tactics',
+        sourceLabel: leagueMedia[0] ?? 'Matchday Focus',
+        headline: `${cue.reason ?? `${userClubName} 빅매치 스포트라이트 격돌 완료`}`,
+        body: `${userClubName}와 ${cue.clubName ?? '상대 팀'}의 빅매치에서 펼쳐진 전술 승부수와 주요 서사 결과입니다. ${cue.reason ?? ''}`,
+        priority: 90,
+        topicKey,
+        visualMeta: {
+          kind: 'tactical_bigmatch',
+          leftLabel: userClubName,
+          rightLabel: cue.clubName ?? '상대 팀',
+          badgeText: '빅매치 리포트',
+        },
+        comments: [
+          {
+            author: ch1,
+            text: `빅매치 승부수 진짜 쫄깃했다 ㅋㅋㅋ 이런 경기가 시즌 맛이지`,
+            likes: 148 + (stableHash(`${genKey}-bms1`) % 74),
           },
         ],
       });

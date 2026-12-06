@@ -37,10 +37,16 @@ import {
   evaluateTeamTacticalProfile,
   evaluateUnifiedTacticalMatchup,
 } from '../../engine/unifiedTacticsEngine';
+import {
+  PRE_MATCH_GAMBIT_ORDER,
+  PRE_MATCH_GAMBITS,
+} from '../../engine/bigMatchSpotlightEngine';
 import type {
+  BigMatchSpotlightInfo,
   ChemistryResult,
   FormationId,
   ManagerTraitId,
+  PreMatchGambitId,
   StaffCoachId,
   TacticalHistoryEntry,
 } from '../../types/game';
@@ -132,6 +138,10 @@ interface MatchDayTacticsRoomProps {
   onSetSetPieceTaker?: (kind: SetPieceKind, playerId: string | null) => void;
   onSetSubstitutionPolicy?: (patch: Partial<SubstitutionPolicy>) => void;
   onResetPlayerTactics?: () => void;
+  /** v12.15.0 Big-match spotlight banner & 1-click pre-match gambit selector (solo career/dynasty only) */
+  spotlight?: BigMatchSpotlightInfo | null;
+  selectedGambit?: PreMatchGambitId;
+  onSelectGambit?: (gambit: PreMatchGambitId) => void;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -212,6 +222,9 @@ export function MatchDayTacticsRoom({
   onSetSetPieceTaker,
   onSetSubstitutionPolicy,
   onResetPlayerTactics,
+  spotlight = null,
+  selectedGambit = 'none',
+  onSelectGambit,
   children,
 }: MatchDayTacticsRoomProps) {
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -574,6 +587,95 @@ export function MatchDayTacticsRoom({
           </button>
         </div>
       </div>
+
+      {/* v12.15.0: Compact Big-Match Spotlight Banner + 1-Click Pre-Match Gambit Selector (Solo only, zero intrusive popups) */}
+      {!isolateFromGameContext && spotlight && (() => {
+        const activeGambitMeta = PRE_MATCH_GAMBITS[selectedGambit] ?? PRE_MATCH_GAMBITS.none;
+        const toneCls =
+          spotlight.tag === 'revenge'
+            ? 'border-rose-400/45 bg-rose-950/20'
+            : spotlight.tag === 'six_pointer'
+              ? 'border-amber-400/45 bg-amber-950/20'
+              : spotlight.tag === 'unbeaten_clash'
+                ? 'border-emerald-400/45 bg-emerald-950/20'
+                : 'border-sky-400/45 bg-sky-950/25';
+        const badgeCls =
+          spotlight.tag === 'revenge'
+            ? 'border-rose-400/50 bg-rose-500/18 text-rose-200'
+            : spotlight.tag === 'six_pointer'
+              ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
+              : spotlight.tag === 'unbeaten_clash'
+                ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
+                : 'border-sky-400/50 bg-sky-500/18 text-sky-200';
+        return (
+          <div className={`rounded-lg border px-3 py-2.5 space-y-2 ${toneCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap shrink-0 ${badgeCls}`}
+                >
+                  <span>{spotlight.icon}</span>
+                  <span>{spotlight.badgeLabel}</span>
+                </span>
+                <span className="text-xs font-extrabold text-white break-keep">
+                  {spotlight.headline}
+                </span>
+              </div>
+              {spotlight.opponentAce && (
+                <span className="rounded border border-line bg-canvas px-2 py-0.5 text-[10px] font-bold text-slate-300 tabular-nums whitespace-nowrap shrink-0">
+                  상대 에이스: <strong className="text-amber-300">{spotlight.opponentAce.playerName}</strong> ({spotlight.opponentAce.position} · {spotlight.opponentAce.ovr})
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-300 leading-snug break-keep">
+              {spotlight.subtext}
+            </p>
+
+            {onSelectGambit && (
+              <div className="pt-1 border-t border-line/70 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                  <span className="font-extrabold text-slate-200 whitespace-nowrap">
+                    경기 전 1택 승부수 (이번 1경기 한정)
+                  </span>
+                  <span className="text-slate-400 break-keep">
+                    <strong className="text-emerald-300">{activeGambitMeta.benefitText}</strong>
+                    {selectedGambit !== 'none' && (
+                      <>
+                        {' · '}
+                        <span className="text-rose-300">{activeGambitMeta.riskText}</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {PRE_MATCH_GAMBIT_ORDER.map((gid) => {
+                    const meta = PRE_MATCH_GAMBITS[gid];
+                    const isSelected = selectedGambit === gid;
+                    return (
+                      <button
+                        key={gid}
+                        type="button"
+                        disabled={locked}
+                        onClick={() => onSelectGambit(gid)}
+                        className={`min-h-8 rounded-md border px-2 py-1 text-[11px] font-extrabold transition-colors duration-150 whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? gid === 'none'
+                              ? 'border-slate-400/70 bg-slate-700/50 text-white'
+                              : 'border-amber-400/70 bg-amber-500/20 text-amber-100'
+                            : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
+                        }`}
+                      >
+                        <span className="mr-1">{meta.icon}</span>
+                        <span>{meta.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Prominent UCL 2nd-Leg 1st-Leg Score & Required Goals Banner */}
       {firstLegBanner && (() => {

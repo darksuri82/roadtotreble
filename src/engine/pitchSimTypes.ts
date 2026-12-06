@@ -336,6 +336,8 @@ export interface PitchSimTeamInput {
   touchlineDirectives?: LiveTouchlineDirectives;
   /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
   playerTactics?: PlayerTacticsConfig | null;
+  /** v12.15.0 Single-match pre-match spotlight gambit */
+  preMatchGambit?: import('../types/game').PreMatchGambitId | null;
 }
 
 export interface PitchSimInitConfig {

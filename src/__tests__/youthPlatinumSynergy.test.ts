@@ -17,15 +17,10 @@ import {
   simulateTransferSquadPreview,
 } from '../engine/marketPreviewEngine';
 import {
-  ACADEMY_CROWN_MAX_OVR,
   ACADEMY_CROWN_MAX_POTENTIAL,
-  ACADEMY_CROWN_MIN_OVR,
   ACADEMY_CROWN_MIN_POTENTIAL,
   ACADEMY_MAX_OPENING_OVR,
   ACADEMY_MIN_OPENING_OVR,
-  ACADEMY_STANDARD_MAX_OVR,
-  ACADEMY_STANDARD_MAX_POTENTIAL,
-  ACADEMY_STANDARD_MIN_OVR,
   ACADEMY_STANDARD_MIN_POTENTIAL,
   collectGlobalBlockedYouthNames,
   evaluateOffseasonAcademyGrowthAndRefill,
@@ -372,7 +367,7 @@ describe('v12.7.0 Homegrown Youth Platinum Bond, Opening OVR 75~80, Squad Nation
 
       expect(batch.length).toBe(3);
 
-      // Every prospect MUST be OVR 75~80 with clean integer stats
+      // Every prospect MUST be OVR 74~80 with clean integer stats and realistic 80~91 potentialCap
       for (const y of batch) {
         expect(y.ovr).toBeGreaterThanOrEqual(ACADEMY_MIN_OPENING_OVR);
         expect(y.ovr).toBeLessThanOrEqual(ACADEMY_MAX_OPENING_OVR);
@@ -385,25 +380,13 @@ describe('v12.7.0 Homegrown Youth Platinum Bond, Opening OVR 75~80, Squad Nation
         expect(y.potentialCap ?? 0).toBeLessThanOrEqual(ACADEMY_CROWN_MAX_POTENTIAL);
       }
 
-      // At least 1 crown jewel (OVR 78~80, pot 88~92) guaranteed in every 3-man class
+      // v12.15.0: At most 1 crown (88~91) prospect per 3-man class (hard cap: NEVER 2+)
       const crownCandidates = batch.filter(
         (y) =>
-          y.ovr >= ACADEMY_CROWN_MIN_OVR &&
-          y.ovr <= ACADEMY_CROWN_MAX_OVR &&
           (y.potentialCap ?? 0) >= ACADEMY_CROWN_MIN_POTENTIAL &&
           (y.potentialCap ?? 0) <= ACADEMY_CROWN_MAX_POTENTIAL,
       );
-      expect(crownCandidates.length).toBeGreaterThanOrEqual(1);
-
-      // Standard prospects stay within 75~78 & 85~90
-      const standardOnes = batch.filter(
-        (y) =>
-          y.ovr >= ACADEMY_STANDARD_MIN_OVR &&
-          y.ovr <= ACADEMY_STANDARD_MAX_OVR &&
-          (y.potentialCap ?? 0) >= ACADEMY_STANDARD_MIN_POTENTIAL &&
-          (y.potentialCap ?? 0) <= ACADEMY_STANDARD_MAX_POTENTIAL,
-      );
-      expect(standardOnes.length + crownCandidates.length).toBeGreaterThanOrEqual(3);
+      expect(crownCandidates.length).toBeLessThanOrEqual(1);
 
       // At least 1 of 3 MUST match a nationality already present in userSquad
       const squadMatchedInBatch = batch.filter((y) => {
@@ -423,7 +406,7 @@ describe('v12.7.0 Homegrown Youth Platinum Bond, Opening OVR 75~80, Squad Nation
     // Average squad-linked prospects per 3-man class should be in the 1~2 range
     expect(totalSquadMatched / 15).toBeGreaterThanOrEqual(1.2);
 
-    // Offseason refill also respects OVR 75~80 & squad nationality linkage & zero duplicate names
+    // Offseason refill also respects OVR 74~80, max 1 crown hard cap, squad nationality linkage & zero duplicate names
     const offseasonRefill = evaluateOffseasonAcademyGrowthAndRefill({
       academyYouth: [],
       leagueId: 'epl',
@@ -436,10 +419,10 @@ describe('v12.7.0 Homegrown Youth Platinum Bond, Opening OVR 75~80, Squad Nation
     });
     expect(offseasonRefill.newRecruits.length).toBe(3);
     expect(
-      offseasonRefill.newRecruits.some(
-        (y) => y.ovr >= ACADEMY_CROWN_MIN_OVR && y.ovr <= ACADEMY_CROWN_MAX_OVR,
-      ),
-    ).toBe(true);
+      offseasonRefill.newRecruits.filter(
+        (y) => (y.potentialCap ?? 0) >= ACADEMY_CROWN_MIN_POTENTIAL,
+      ).length,
+    ).toBeLessThanOrEqual(1);
     expect(
       offseasonRefill.newRecruits.some((y) => {
         const k = resolveYouthPoolKeyFromPlayer(y);

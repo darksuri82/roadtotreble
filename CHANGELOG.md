@@ -5,6 +5,24 @@
 
 ---
 
+## v12.15.0 — 시즌 중반 몰입도 강화 & 성골 유스 현실화 패치: 성골 유스 3단계 현실 분포 · 비공개 잠재력 3단계 스카우트 리포트 · 빅매치 스포트라이트 & 1택 승부수 · 매 6R 이달의 선수/감독 시상
+
+> 롤백 태그 `stable-before-spotlight-potm-youth-scout` 원격 푸시 완료 · 전 UI `potentialCap` 생숫자 0건 유출 전수 검증 · `blockingModalGate.ts` 단일 모달 게이트 준수 · 구버전 세이브 100% 하위 호환(`player.id` 결정적 해시 폴백) · `v12.14.0` 3중 공명/역할 성장/3중 게이트 스타일 해금 · `rosterIntegrity.ts` · 드래프트 캡(`€800M`) · 스토리 모드 · 멀티리그(`src/components/multiplayer/**`) 무손상 보존.
+
+- **1. 성골 유스 고포텐(88~92) 하향 + 진짜 잠재력 비공개 & 실전 검증 스카우트 리포트 (`src/types/player.ts`, `src/engine/youthAcademyEngine.ts`, `src/engine/offseasonEngine.ts`, `AcademyPanel.tsx`, `PlayerDetailModal.tsx`, `SeasonKickoffModal.tsx`, `OffseasonWizard.tsx`)**:
+  - 3단계 잠재력 분포 현실화(`'standard' | 'promising' | 'crown'`): 일반 원석(`OVR 74~77` · `potentialCap 80~84` · 비초신성 60%), 1군 유망주(`OVR 76~78` · `potentialCap 85~87` · 비초신성 40%), 희귀 초신성(`OVR 77~80` · `potentialCap 88~91` 가중 40/35/18/7%, 92 제거).
+  - 기수당 초신성 하드 캡: 개막 3인(`generateOpeningAcademyYouth`) 초신성 출현율 **30% · 최대 1명(2명+ 0%)**, 오프시즌 보충(`refillAcademyYouthToThree`)은 잔류 `potentialCap >= 88` 보유 시 **0%**, 미보유 시 슬롯당 **12%(최대 1명)**.
+  - 숨은 `86` 바닥선 버그(`evaluateHomegrownYouthMatchExp`) 및 오프시즌 `+1` 초과(`evaluateOffseasonAcademyGrowthAndRefill`) 교정으로 `potentialCap` 상한 엄격 준수.
+  - 전 UI `potentialCap` 생숫자 제거 & 공용 `getYouthScoutReport(player)` 통일: 약 20% 착시(정상 80% `-1..+1` / 거품 10% `+4..+6` / 흙 속의 진주 10% `-4..-6`), 1군 실전 3단계 수렴(`0~4G` 낮음 `±4` → `5~11G` 보통 `±2` 착시 50% 해소 → `12G+` 높음 `±1` 착시 완전 해소), 별점(`2.5~5.0`)·세부능력치 1줄 평·정점 도달(`잠재력 정점 도달 추정`) 배지 지원.
+- **2. 빅매치 스포트라이트 & 친정팀 복수전 + 경기 전 1택 승부수 (`src/engine/bigMatchSpotlightEngine.ts` 신설, `matchEngine.ts`, `pitchTacticalParams.ts`, `staminaEngine.ts`, `newsEngine.ts`, `GameContext.tsx`, `MatchDayTacticsRoom.tsx`, `MatchReportPanel.tsx`, `MatchDetailModal.tsx`, `SeasonDashboard.tsx`, `UclDashboard.tsx`)**:
+  - 솔로 커리어·왕조 전용 4종 판정(우선순위): ① `⚔️ 친정팀 복수전`(매각·방출·하이재킹 이탈 선수가 상대 로스터 소속) ② `🔥 6포인트 매치`(8R+, 양 팀 TOP 4 또는 4점 차 이내 선두권) ③ `🏆 무패 저지전`(6R+, 6연승+ 또는 8경기+ 무패) ④ `✨ 토너먼트 빅매치`(컵 4강/결승 · UCL 16강~결승). 일반 중하위권 경기는 `null`(배너/팝업 없음).
+  - `MatchDayTacticsRoom` 상단 인라인 대치 배너 + 1클릭 4택1 승부수 바(`⚡ 전반 강압박` · `🔒 에이스 대인 마크` · `🛡️ 실리 역습` · `📋 기본 전술 유지`) 탑재. 모든 승부수에 명확한 트레이드오프를 적용하고 단일 경기 완료 후 `nextMatchGambit: null` 자동 초기화 + 경기 후 1줄 요약 및 뉴스 연동.
+- **3. 매 6라운드 이달의 선수(POTM) / 이달의 감독(MOTM) 시상 & 3경기 핫스트릭 (`src/engine/monthlyAwardsEngine.ts` · `MonthlyAwardModal.tsx` · `MonthlyAwardsHistoryCard.tsx` 신설, `blockingModalGate.ts`, `PitchBoard.tsx`, `App.tsx`, `SeasonDashboard.tsx`, `SeasonSummary.tsx`)**:
+  - `6·12·18·24·30·36R`(18팀은 `30R`까지) 직전 6라운드 스냅샷 델타만으로 후보(구간 4경기+)를 포지션 공정 평가해 POTM(TOP 3 후보 포함)과 MOTM을 시상.
+  - 유저 선수 POTM 수상 시 3경기 한정 `🔥 POTM 핫스트릭`(실효 OVR `+1` · `PitchBoard` 골드 `POTM` 배지 · 3경기 후 자동 만료), MOTM 수상 시 `teamMorale +1` 및 헤드라인 뉴스 발행.
+  - `blockingModalGate.ts`에 `'monthly_award'` 순차 큐 통합 + 시상 라운드 일반 기자회견/라커룸 팝업 간격 조율 + 고속 스킵 시 모달 생략/이력·보상 조용 적립.
+  - 신규 테스트 `src/__tests__/spotlightPotmAndYouthScout.test.ts` 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.12.3 ~ v12.15.0`, `v12122` 정리).
+
 ## v12.14.0 — 선수 중심 전술 심화 패치: 포메이션·팀 전술 × 역할 3중 공명/불협화음 · 역할 호흡 · 연령 개방형 역할 특화 성장 · 실전 경기력 3중 게이트 스타일 해금
 
 > 롤백 태그 `stable-before-tactics-resonance-role-growth` 원격 푸시 완료 · 4중 인플레 차단 가드 적용 · 정적 선수 DB 무변조(클론 인스턴스 전용) · 구버전 세이브 100% 하위 호환 · `rosterIntegrity.ts`/드래프트 캡(`€800M`)/각성 3박자/이적시장/멀티리그(`src/components/multiplayer/**`)/스토리 모드 무손상 보존.

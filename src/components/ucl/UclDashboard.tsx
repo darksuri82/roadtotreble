@@ -103,6 +103,7 @@ import {
   LiveMatchBroadcast,
   shouldRenderLiveMatchBroadcast,
 } from '../league/LiveMatchBroadcast';
+import { evaluateBigMatchSpotlight } from '../../engine/bigMatchSpotlightEngine';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -196,6 +197,7 @@ export function UclDashboard() {
     autoOptimizeLineup,
     setDefaultTactic,
     setNextMatchTactic,
+    setNextMatchGambit,
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
     callUpAcademyYouth,
@@ -2306,6 +2308,21 @@ export function UclDashboard() {
                     onSetSetPieceTaker={setSetPieceTaker}
                     onSetSubstitutionPolicy={setSubstitutionPolicy}
                     onResetPlayerTactics={resetPlayerTactics}
+                    spotlight={evaluateBigMatchSpotlight({
+                      season,
+                      dynasty: state.dynasty,
+                      userSquad: [...state.starters, ...state.bench],
+                      opponentClub: uclOpponent,
+                      opponentRoster: uclOppRoster,
+                      competition: 'ucl',
+                      round: nextKnockoutInfo
+                        ? nextKnockoutInfo.fixture.round
+                        : ucl.leaguePhaseRound + 1,
+                      uclStage: ucl.stage,
+                      isStoryMode: Boolean(state.storyMode),
+                    })}
+                    selectedGambit={season.nextMatchGambit ?? 'none'}
+                    onSelectGambit={setNextMatchGambit}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}

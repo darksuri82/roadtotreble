@@ -252,6 +252,15 @@ export interface PlayerRoleDevelopmentState {
   pressureBreakthroughs?: number;
 }
 
+export interface YouthScoutProfile {
+  /** Initial scouting bias (-6..+6; 80% normal -1..+1, 10% over +4..+6, 10% under -4..-6) */
+  bias: number;
+  /** Concise deterministic Korean scouting note */
+  note: string;
+  /** Cumulative 1st-team matches played under user club (drives scout confidence convergence) */
+  seniorMatchesScouted?: number;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -324,6 +333,8 @@ export interface Player {
   acquiredVia?: 'draft' | 'fa' | 'bargain' | 'transfer' | 'bosman' | 'buyout' | 'youth';
   /** v12.14.0: Age-open role-specialized sub-stat development & playstyle mastery state (cloned roster only) */
   roleDev?: PlayerRoleDevelopmentState;
+  /** v12.15.0: Hidden-ceiling homegrown youth scouting profile & 1st-team validation counter */
+  youthScout?: YouthScoutProfile;
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

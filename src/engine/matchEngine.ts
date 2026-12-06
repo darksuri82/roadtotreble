@@ -8,9 +8,11 @@ import {
   JOKER_SCORER_BOOST_SUPER_SUB,
 } from '../data/managerTraits';
 import type {
+  BigMatchSpotlightInfo,
   FormationId,
   ManagerTraitId,
   PlayerSlotSynergy,
+  PreMatchGambitId,
   StaffCoachId,
   TacticalHistoryEntry,
   TeamRatings,
@@ -87,6 +89,11 @@ import {
   evaluateUnifiedTacticalMatchup,
   type UnifiedTacticalMatchup,
 } from './unifiedTacticsEngine';
+import {
+  buildSpotlightPostMatchSummary,
+  computeGambitMatchModifiers,
+  findOpponentAceStarter,
+} from './bigMatchSpotlightEngine';
 
 export const USER_CLUB_ID = 'user-club';
 
@@ -125,6 +132,10 @@ export interface UserMatchContext {
   roleFamiliarity?: RoleFamiliarityMap | null;
   /** Optional focused development player IDs used by `youth_dev` substitution priority */
   focusedDevelopmentPlayerIds?: string[];
+  /** v12.15.0: Single-match pre-match spotlight gambit (auto-cleared after match) */
+  preMatchGambit?: PreMatchGambitId | null;
+  /** v12.15.0: Big-match spotlight context for post-match outcome commentary */
+  spotlightInfo?: BigMatchSpotlightInfo | null;
 }
 
 export interface SetPieceKickEvaluation {
@@ -796,6 +807,10 @@ function resolveMatchStrengths(params: {
   awayShareModifiers?: Record<string, PlayerShareModifier>;
   homeSetPieceTakers?: SetPieceTakersConfig | null;
   awaySetPieceTakers?: SetPieceTakersConfig | null;
+  homeShotVolumeMult: number;
+  awayShotVolumeMult: number;
+  homeYellowCardRiskBonus: number;
+  awayYellowCardRiskBonus: number;
 } {
   const {
     homeClub,
@@ -1219,11 +1234,24 @@ function resolveMatchStrengths(params: {
   const homeIsHist = homeClub.id.startsWith('hist-');
   const awayIsHist = awayClub.id.startsWith('hist-');
 
+  // v12.15.0 Single-match pre-match spotlight gambit modifiers
+  const homeGambitMods = computeGambitMatchModifiers({
+    gambit: homeUserCtx?.preMatchGambit,
+    isSecondHalf,
+    isFullMatchQuickSim,
+  });
+  const awayGambitMods = computeGambitMatchModifiers({
+    gambit: awayUserCtx?.preMatchGambit,
+    isSecondHalf,
+    isFullMatchQuickSim,
+  });
+
   // Stamina impact relative to baseline fatigue (computed symmetrically for both human players in PvP)
   const computeHumanStaminaMod = (
     ctx: UserMatchContext | undefined,
     oppClubForBaseline: Club,
     entryMap: Record<string, number>,
+    extraDrainPct: number,
   ) => {
     if (!ctx || ctx.starters.length === 0) return null;
     const oppRawAvg = (oppClubForBaseline.att + oppClubForBaseline.mid + oppClubForBaseline.def) / 3;
@@ -1244,6 +1272,7 @@ function resolveMatchStrengths(params: {
       staminaSnapshotByPlayerId: ctx.staminaSnapshotByPlayerId,
       staminaSnapshotMinute: ctx.staminaSnapshotMinute,
       roleStaminaMultByPlayerId: roleStaminaMults,
+      extraStaminaDrainPct: extraDrainPct,
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;
@@ -1267,8 +1296,18 @@ function resolveMatchStrengths(params: {
 
   const homeEntryMap = isHomeUser ? enteredAtMinute : opponentEnteredAtMinute;
   const awayEntryMap = isAwayUser ? enteredAtMinute : opponentEnteredAtMinute;
-  const homeStaminaMod = computeHumanStaminaMod(homeUserCtx, awayClub, homeEntryMap);
-  const awayStaminaMod = computeHumanStaminaMod(awayUserCtx, homeClub, awayEntryMap);
+  const homeStaminaMod = computeHumanStaminaMod(
+    homeUserCtx,
+    awayClub,
+    homeEntryMap,
+    homeGambitMods.userExtraStaminaDrainPct,
+  );
+  const awayStaminaMod = computeHumanStaminaMod(
+    awayUserCtx,
+    homeClub,
+    awayEntryMap,
+    awayGambitMods.userExtraStaminaDrainPct,
+  );
 
   // Halftime tactical adaptation boost in 2nd half + v9.0 Tactical Mastery staff coach (+18% tactical zone advantage)
   const homeMasteryMult =
@@ -1411,6 +1450,18 @@ function resolveMatchStrengths(params: {
     evalMinute,
   });
 
+  // v12.15.0: Pre-match `mark_ace` gambit suppresses opponent's highest-OVR starter (-3 effective influence)
+  const homeGambitMarkedAce =
+    homeGambitMods.markOpponentAceOvrPenalty > 0
+      ? findOpponentAceStarter(effectiveAwayRoster)
+      : null;
+  const awayGambitMarkedAce =
+    awayGambitMods.markOpponentAceOvrPenalty > 0
+      ? findOpponentAceStarter(effectiveHomeRoster)
+      : null;
+  const homeGambitAceSuppressAtt = homeGambitMarkedAce ? -0.45 : 0;
+  const awayGambitAceSuppressAtt = awayGambitMarkedAce ? -0.45 : 0;
+
   const home: EffectiveTeamStrength = {
     att:
       homeBase.att +
@@ -1421,7 +1472,9 @@ function resolveMatchStrengths(params: {
       homeAiAttDelta +
       (homeStaminaMod ? homeStaminaMod.attDelta : 0) +
       homeAdaptAttPenalty +
-      homeTouchline.attDelta,
+      homeTouchline.attDelta +
+      homeGambitMods.userAttDelta +
+      awayGambitAceSuppressAtt,
     mid:
       homeBase.mid +
       homeMidTac +
@@ -1430,7 +1483,8 @@ function resolveMatchStrengths(params: {
       homeAiMidDelta +
       (homeStaminaMod ? homeStaminaMod.midDelta : 0) +
       homeAdaptMidPenalty +
-      homeTouchline.midDelta,
+      homeTouchline.midDelta +
+      homeGambitMods.userMidDelta,
     def:
       homeBase.def +
       homeDefTac +
@@ -1440,7 +1494,8 @@ function resolveMatchStrengths(params: {
       homeAiDefDelta +
       (homeStaminaMod ? homeStaminaMod.defDelta : 0) +
       homeAdaptDefPenalty +
-      homeTouchline.defDelta,
+      homeTouchline.defDelta +
+      homeGambitMods.userDefDelta,
     tacticBonus:
       Math.round(
         ((unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) +
@@ -1460,21 +1515,24 @@ function resolveMatchStrengths(params: {
       ) +
       (homePreMatchCounter ? homePreMatchCounter.aiXgBonus : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
-      homeTouchline.xgBonus,
+      homeTouchline.xgBonus +
+      homeGambitMods.userXgBonus,
     oppXgPenalty:
       (homeHumanTraitMod ? homeHumanTraitMod.oppXgPenalty : 0) +
       (!homeIsHuman && homeAiTraitMod ? homeAiTraitMod.oppXgPenalty * homeAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.oppXgPenalty : 0) +
       (homeIndiv ? homeIndiv.gkSaveMod * 0.28 : 0) +
       (homePreMatchCounter ? homePreMatchCounter.aiOppXgPenalty : 0) +
-      homeTouchline.oppXgPenalty,
+      homeTouchline.oppXgPenalty +
+      homeGambitMods.userOppXgPenalty,
     possessionBonus:
       (homeHumanTraitMod ? homeHumanTraitMod.possessionBonus : 0) +
       (!homeIsHuman && homeAiTraitMod ? homeAiTraitMod.possessionBonus * homeAiScale : 0) +
       homeSubMod.possessionDelta +
       (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) +
-      homeTouchline.possessionBonus,
+      homeTouchline.possessionBonus +
+      homeGambitMods.userPossessionDelta,
   };
 
   const away: EffectiveTeamStrength = {
@@ -1487,7 +1545,9 @@ function resolveMatchStrengths(params: {
       awayAiAttDelta +
       (awayStaminaMod ? awayStaminaMod.attDelta : 0) +
       awayAdaptAttPenalty +
-      awayTouchline.attDelta,
+      awayTouchline.attDelta +
+      awayGambitMods.userAttDelta +
+      homeGambitAceSuppressAtt,
     mid:
       awayBase.mid +
       awayMidTac +
@@ -1496,7 +1556,8 @@ function resolveMatchStrengths(params: {
       awayAiMidDelta +
       (awayStaminaMod ? awayStaminaMod.midDelta : 0) +
       awayAdaptMidPenalty +
-      awayTouchline.midDelta,
+      awayTouchline.midDelta +
+      awayGambitMods.userMidDelta,
     def:
       awayBase.def +
       awayDefTac +
@@ -1506,7 +1567,8 @@ function resolveMatchStrengths(params: {
       awayAiDefDelta +
       (awayStaminaMod ? awayStaminaMod.defDelta : 0) +
       awayAdaptDefPenalty +
-      awayTouchline.defDelta,
+      awayTouchline.defDelta +
+      awayGambitMods.userDefDelta,
     tacticBonus:
       Math.round(
         (-(unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) -
@@ -1526,21 +1588,24 @@ function resolveMatchStrengths(params: {
       ) +
       (awayPreMatchCounter ? awayPreMatchCounter.aiXgBonus : 0) -
       (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
-      awayTouchline.xgBonus,
+      awayTouchline.xgBonus +
+      awayGambitMods.userXgBonus,
     oppXgPenalty:
       (awayHumanTraitMod ? awayHumanTraitMod.oppXgPenalty : 0) +
       (!awayIsHuman && awayAiTraitMod ? awayAiTraitMod.oppXgPenalty * awayAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.awayOppXgPenalty : 0) +
       (awayIndiv ? awayIndiv.gkSaveMod * 0.28 : 0) +
       (awayPreMatchCounter ? awayPreMatchCounter.aiOppXgPenalty : 0) +
-      awayTouchline.oppXgPenalty,
+      awayTouchline.oppXgPenalty +
+      awayGambitMods.userOppXgPenalty,
     possessionBonus:
       (awayHumanTraitMod ? awayHumanTraitMod.possessionBonus : 0) +
       (!awayIsHuman && awayAiTraitMod ? awayAiTraitMod.possessionBonus * awayAiScale : 0) +
       awaySubMod.possessionDelta +
       (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) -
       (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) +
-      awayTouchline.possessionBonus,
+      awayTouchline.possessionBonus +
+      awayGambitMods.userPossessionDelta,
   };
 
   const rawPossEdge =
@@ -1655,6 +1720,44 @@ function resolveMatchStrengths(params: {
     unifiedMatchup?.oppRoleMatchup?.playerMatchups,
   );
 
+  // v12.15.0: Apply mark_ace gambit rating/goal-share suppression (-3 effective influence) onto opponent ace
+  const applyAceGambitSuppression = (
+    shares: Record<string, PlayerShareModifier> | undefined,
+    aceId: string | undefined,
+    ovrPenalty: number,
+    shareMult: number,
+  ): Record<string, PlayerShareModifier> | undefined => {
+    if (!aceId || ovrPenalty <= 0) return shares;
+    const next: Record<string, PlayerShareModifier> = { ...shares };
+    const existing = next[aceId] ?? {
+      goalMult: 1,
+      assistMult: 1,
+      ratingMod: 0,
+      routeGoalBonus: {},
+      routeAssistBonus: {},
+    };
+    next[aceId] = {
+      ...existing,
+      goalMult: Math.round(existing.goalMult * shareMult * 100) / 100,
+      assistMult: Math.round(existing.assistMult * Math.min(1, shareMult + 0.14) * 100) / 100,
+      ratingMod: Math.round((existing.ratingMod - ovrPenalty * 0.16) * 100) / 100,
+    };
+    return next;
+  };
+
+  const finalHomeShareModifiers = applyAceGambitSuppression(
+    homeShareModifiers,
+    awayGambitMarkedAce?.playerId,
+    awayGambitMods.markOpponentAceOvrPenalty,
+    awayGambitMods.markOpponentAceShareMult,
+  );
+  const finalAwayShareModifiers = applyAceGambitSuppression(
+    awayShareModifiers,
+    homeGambitMarkedAce?.playerId,
+    homeGambitMods.markOpponentAceOvrPenalty,
+    homeGambitMods.markOpponentAceShareMult,
+  );
+
   return {
     home,
     away,
@@ -1666,14 +1769,28 @@ function resolveMatchStrengths(params: {
     rawPossEdge,
     unifiedMatchup,
     aiPreMatchCounter,
-    awayMarkedTargetId: homeTouchline.markedTargetId,
-    awayMarkedTargetMult: homeTouchline.markedTargetMult,
-    homeMarkedTargetId: awayTouchline.markedTargetId,
-    homeMarkedTargetMult: awayTouchline.markedTargetMult,
-    homeShareModifiers,
-    awayShareModifiers,
+    awayMarkedTargetId:
+      homeTouchline.markedTargetId ?? homeGambitMarkedAce?.playerId ?? null,
+    awayMarkedTargetMult: homeTouchline.markedTargetId
+      ? homeTouchline.markedTargetMult
+      : homeGambitMarkedAce
+        ? homeGambitMods.markOpponentAceShareMult
+        : 1.0,
+    homeMarkedTargetId:
+      awayTouchline.markedTargetId ?? awayGambitMarkedAce?.playerId ?? null,
+    homeMarkedTargetMult: awayTouchline.markedTargetId
+      ? awayTouchline.markedTargetMult
+      : awayGambitMarkedAce
+        ? awayGambitMods.markOpponentAceShareMult
+        : 1.0,
+    homeShareModifiers: finalHomeShareModifiers,
+    awayShareModifiers: finalAwayShareModifiers,
     homeSetPieceTakers: homeUserCtx?.playerTactics?.setPieceTakers ?? null,
     awaySetPieceTakers: awayUserCtx?.playerTactics?.setPieceTakers ?? null,
+    homeShotVolumeMult: homeGambitMods.userShotVolumeMult,
+    awayShotVolumeMult: awayGambitMods.userShotVolumeMult,
+    homeYellowCardRiskBonus: homeGambitMods.userYellowCardRiskBonus,
+    awayYellowCardRiskBonus: awayGambitMods.userYellowCardRiskBonus,
   };
 }
 
@@ -2116,6 +2233,8 @@ function generateHalfFlavorEvents(params: {
   awayShareModifiers?: Record<string, PlayerShareModifier>;
   homeSetPieceTakers?: SetPieceTakersConfig | null;
   awaySetPieceTakers?: SetPieceTakersConfig | null;
+  homeYellowCardRiskBonus?: number;
+  awayYellowCardRiskBonus?: number;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -2147,6 +2266,8 @@ function generateHalfFlavorEvents(params: {
     awayShareModifiers,
     homeSetPieceTakers,
     awaySetPieceTakers,
+    homeYellowCardRiskBonus = 0,
+    awayYellowCardRiskBonus = 0,
     rng,
   } = params;
   const span = Math.max(4, maxMinute - minStart);
@@ -2455,9 +2576,16 @@ function generateHalfFlavorEvents(params: {
     });
   }
 
-  // 3) Occasional yellow card
-  if (rng() < 0.5 && span >= 10) {
-    const cardIsHome = rng() < 0.5;
+  // 3) Occasional yellow card (elevated risk when mark_ace gambit is active)
+  const totalYellowChance = Math.min(
+    0.85,
+    0.5 + homeYellowCardRiskBonus + awayYellowCardRiskBonus,
+  );
+  if (rng() < totalYellowChance && span >= 10) {
+    const homeShare =
+      (0.25 + homeYellowCardRiskBonus) /
+      Math.max(0.01, 0.5 + homeYellowCardRiskBonus + awayYellowCardRiskBonus);
+    const cardIsHome = rng() < homeShare;
     const yClub = cardIsHome ? homeClub : awayClub;
     const yRoster = cardIsHome ? homeRoster : awayRoster;
     const defenders = yRoster.filter(
@@ -2876,11 +3004,11 @@ export function simulateFirstHalf(params: {
 
   const homeShots = Math.max(
     homeGoals + 1,
-    Math.round(h1Xg * 6.5 + rng() * 3),
+    Math.round((h1Xg * 6.5 + rng() * 3) * resolved.homeShotVolumeMult),
   );
   const awayShots = Math.max(
     awayGoals + 1,
-    Math.round(a1Xg * 6.3 + rng() * 3),
+    Math.round((a1Xg * 6.3 + rng() * 3) * resolved.awayShotVolumeMult),
   );
   const homeShotsOnTarget = Math.min(
     homeShots,
@@ -2995,6 +3123,8 @@ export function simulateFirstHalf(params: {
       awayShareModifiers: resolved.awayShareModifiers,
       homeSetPieceTakers: resolved.homeSetPieceTakers,
       awaySetPieceTakers: resolved.awaySetPieceTakers,
+      homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
+      awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
       rng,
     }),
     {
@@ -3076,6 +3206,10 @@ export function simulateFirstHalf(params: {
     ...(resolved.aiPreMatchCounter
       ? { aiPreMatchCounter: resolved.aiPreMatchCounter }
       : {}),
+    ...(userContext.preMatchGambit && userContext.preMatchGambit !== 'none'
+      ? { preMatchGambit: userContext.preMatchGambit }
+      : {}),
+    ...(userContext.spotlightInfo ? { spotlightInfo: userContext.spotlightInfo } : {}),
     phase: 'first_half',
   };
 }
@@ -3276,6 +3410,8 @@ export function simulateSecondHalf(params: {
       starters: effectiveUserEndingRoster,
       halftimeAdjusted,
       halftimeSubsMade: totalSubsMade,
+      preMatchGambit: userContext.preMatchGambit ?? halftime.preMatchGambit ?? null,
+      spotlightInfo: userContext.spotlightInfo ?? halftime.spotlightInfo ?? null,
     },
     opponentUserContext: opponentUserContext
       ? {
@@ -3306,8 +3442,14 @@ export function simulateSecondHalf(params: {
   const h2Goals = samplePoisson(h2Xg, rng);
   const a2Goals = samplePoisson(a2Xg, rng);
 
-  const h2Shots = Math.max(h2Goals + 1, Math.round(h2Xg * 6.5 + rng() * 3));
-  const a2Shots = Math.max(a2Goals + 1, Math.round(a2Xg * 6.3 + rng() * 3));
+  const h2Shots = Math.max(
+    h2Goals + 1,
+    Math.round((h2Xg * 6.5 + rng() * 3) * resolved.homeShotVolumeMult),
+  );
+  const a2Shots = Math.max(
+    a2Goals + 1,
+    Math.round((a2Xg * 6.3 + rng() * 3) * resolved.awayShotVolumeMult),
+  );
   const h2Sot = Math.min(
     h2Shots,
     Math.max(h2Goals, Math.round(h2Shots * (0.36 + rng() * 0.16))),
@@ -3544,6 +3686,8 @@ export function simulateSecondHalf(params: {
       awayShareModifiers: resolved.awayShareModifiers,
       homeSetPieceTakers: resolved.homeSetPieceTakers,
       awaySetPieceTakers: resolved.awaySetPieceTakers,
+      homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
+      awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
       rng,
     }),
     {
@@ -3591,7 +3735,10 @@ export function simulateSecondHalf(params: {
     rng,
   });
 
-  return {
+  const activeSpotlight = userContext.spotlightInfo ?? halftime.spotlightInfo ?? null;
+  const activeGambit = userContext.preMatchGambit ?? halftime.preMatchGambit ?? null;
+
+  const finalResult: MatchResult = {
     fixtureId: halftime.fixtureId,
     round: halftime.round,
     competition: halftime.competition,
@@ -3624,6 +3771,27 @@ export function simulateSecondHalf(params: {
     halftimeAwayGoals: halftime.awayGoals,
     events: allEvents,
     ...ratingsInfo,
+  };
+
+  const spotlightNote = buildSpotlightPostMatchSummary({
+    spotlight: activeSpotlight,
+    gambit: activeGambit,
+    matchResult: finalResult,
+    userClubId: userContext.userClubId,
+  });
+
+  return {
+    ...finalResult,
+    ...(activeSpotlight
+      ? {
+          spotlightTag: activeSpotlight.tag,
+          spotlightBadge: `${activeSpotlight.icon} ${activeSpotlight.badgeLabel}`,
+        }
+      : {}),
+    ...(activeGambit && activeGambit !== 'none'
+      ? { appliedGambit: activeGambit }
+      : {}),
+    ...(spotlightNote ? { spotlightOutcomeNote: spotlightNote } : {}),
   };
 }
 
@@ -4403,11 +4571,11 @@ export function simulateMatch(
 
   const homeShots = Math.max(
     homeGoals + 2,
-    Math.round(lambdaHome * 6.4 + rng() * 5),
+    Math.round((lambdaHome * 6.4 + rng() * 5) * resolved.homeShotVolumeMult),
   );
   const awayShots = Math.max(
     awayGoals + 2,
-    Math.round(lambdaAway * 6.2 + rng() * 5),
+    Math.round((lambdaAway * 6.2 + rng() * 5) * resolved.awayShotVolumeMult),
   );
   const homeShotsOnTarget = Math.min(
     homeShots,
@@ -4570,6 +4738,34 @@ export function simulateMatch(
         description: `🔄 자동 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
       });
     }
+    // v12.15.0: Elevated foul/yellow-card risk when mark_ace pre-match gambit is active
+    const userYellowBonus = isHomeUser
+      ? resolved.homeYellowCardRiskBonus
+      : resolved.awayYellowCardRiskBonus;
+    if (userYellowBonus > 0 && rng() < 0.35 + userYellowBonus) {
+      const uDef = userContext.starters.filter(
+        (p) => p.position === 'DF' || p.position === 'MF',
+      );
+      const booked =
+        uDef.length > 0
+          ? uDef[Math.floor(rng() * uDef.length)]
+          : userContext.starters[0];
+      if (booked) {
+        const bookedName = formatPlayerRecordName(booked);
+        events.push({
+          minute: clamp(22 + Math.floor(rng() * 58), 15, 86),
+          half: 2,
+          type: 'yellow',
+          teamId: userContext.userClubId,
+          teamShortName: uClub.shortName,
+          teamColor: uClub.primaryColor,
+          isUserTeam: true,
+          scorerId: booked.id,
+          scorerName: bookedName,
+          description: `${bookedName}, 상대 에이스 밀착 마크 과정에서 옐로카드를 받습니다.`,
+        });
+      }
+    }
     events.push({
       minute: 90,
       half: 2,
@@ -4611,7 +4807,7 @@ export function simulateMatch(
     rng,
   });
 
-  return {
+  const baseResult: MatchResult = {
     fixtureId: fixture.id,
     round: fixture.round,
     homeTeamId: fixture.homeTeamId,
@@ -4646,6 +4842,32 @@ export function simulateMatch(
     events,
     ...ratingsInfo,
   };
+
+  if (involvesUser && userContext) {
+    const activeSpotlight = userContext.spotlightInfo ?? null;
+    const activeGambit = userContext.preMatchGambit ?? null;
+    const spotlightNote = buildSpotlightPostMatchSummary({
+      spotlight: activeSpotlight,
+      gambit: activeGambit,
+      matchResult: baseResult,
+      userClubId: userContext.userClubId,
+    });
+    return {
+      ...baseResult,
+      ...(activeSpotlight
+        ? {
+            spotlightTag: activeSpotlight.tag,
+            spotlightBadge: `${activeSpotlight.icon} ${activeSpotlight.badgeLabel}`,
+          }
+        : {}),
+      ...(activeGambit && activeGambit !== 'none'
+        ? { appliedGambit: activeGambit }
+        : {}),
+      ...(spotlightNote ? { spotlightOutcomeNote: spotlightNote } : {}),
+    };
+  }
+
+  return baseResult;
 }
 
 /**

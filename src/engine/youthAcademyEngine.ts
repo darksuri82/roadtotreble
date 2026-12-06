@@ -32,16 +32,27 @@ import {
 export const ACADEMY_MAX_SLOTS = 3;
 export const ACADEMY_MIN_OPENING_AGE = 17;
 export const ACADEMY_MAX_OPENING_AGE = 19;
-export const ACADEMY_MIN_OPENING_OVR = 75;
+export const ACADEMY_MIN_OPENING_OVR = 74;
 export const ACADEMY_MAX_OPENING_OVR = 80;
-export const ACADEMY_STANDARD_MIN_OVR = 75;
-export const ACADEMY_STANDARD_MAX_OVR = 78;
-export const ACADEMY_STANDARD_MIN_POTENTIAL = 85;
-export const ACADEMY_STANDARD_MAX_POTENTIAL = 90;
-export const ACADEMY_CROWN_MIN_OVR = 78;
+export const ACADEMY_STANDARD_MIN_OVR = 74;
+export const ACADEMY_STANDARD_MAX_OVR = 77;
+export const ACADEMY_STANDARD_MIN_POTENTIAL = 80;
+export const ACADEMY_STANDARD_MAX_POTENTIAL = 84;
+export const ACADEMY_PROMISING_MIN_OVR = 76;
+export const ACADEMY_PROMISING_MAX_OVR = 78;
+export const ACADEMY_PROMISING_MIN_POTENTIAL = 85;
+export const ACADEMY_PROMISING_MAX_POTENTIAL = 87;
+export const ACADEMY_CROWN_MIN_OVR = 77;
 export const ACADEMY_CROWN_MAX_OVR = 80;
 export const ACADEMY_CROWN_MIN_POTENTIAL = 88;
-export const ACADEMY_CROWN_MAX_POTENTIAL = 92;
+export const ACADEMY_CROWN_MAX_POTENTIAL = 91;
+
+/** v12.15.0: Opening 3-man class chance of containing 1 crown (88~91) prospect (hard-capped at 1) */
+export const ACADEMY_OPENING_CROWN_CLASS_PROB = 0.30;
+/** v12.15.0: Offseason refill per-slot crown chance when academy holds 0 crown prospects (hard-capped at 1) */
+export const ACADEMY_REFILL_CROWN_SLOT_PROB = 0.12;
+/** v12.15.0: Non-crown slot share: 60% standard (80~84) / 40% promising (85~87) */
+export const ACADEMY_STANDARD_NON_CROWN_SHARE = 0.60;
 
 /** Homegrown Youth Perk #2: +30% training & potential cultivation speed */
 export const HOMEGROWN_TRAINING_SPEED_MULT = 1.3;
@@ -763,6 +774,12 @@ export function normalizeHomegrownYouthPlayer(
   const nextPlaystyles: PlaystyleId[] =
     filteredStyles.length > 0 ? filteredStyles : [validPosStyles[0]];
 
+  const sanitizedScoutNote = sanitizeYouthScoutNoteText(
+    player.scoutNote,
+    nextClub,
+    player.age ?? 18,
+  );
+
   const normalized: Player = {
     ...player,
     nationality: nextNat,
@@ -770,6 +787,7 @@ export function normalizeHomegrownYouthPlayer(
     club: nextClub,
     leagueId: nextLeagueId,
     playstyles: nextPlaystyles,
+    scoutNote: sanitizedScoutNote,
     isYouthAcademy: true,
     isHomegrownYouth: true,
     isLegend: false,
@@ -779,6 +797,270 @@ export function normalizeHomegrownYouthPlayer(
   return normalized.attrs
     ? normalized
     : { ...normalized, attrs: getPlayerAttributes(normalized) };
+}
+
+// =============================================================================
+// v12.15.0: Hidden-Ceiling Youth Scout Report (20% Illusion + 3-Stage Convergence)
+// =============================================================================
+
+export type YouthScoutConfidence = 'low' | 'medium' | 'high';
+
+export interface YouthScoutReport {
+  confidence: YouthScoutConfidence;
+  confidenceLabel: '신뢰도 낮음' | '신뢰도 보통' | '신뢰도 높음';
+  stageLabel: '미검증' | '1군 적응' | '1군 검증 완료';
+  seniorMatches: number;
+  effectiveBias: number;
+  spread: number;
+  estimatedMin: number;
+  estimatedMax: number;
+  estimatedCenter: number;
+  isPeakReached: boolean;
+  stars: number;
+  starsText: string;
+  tierLabel: string;
+  rangeShortLabel: string;
+  badgeText: string;
+  comment: string;
+}
+
+function stableYouthScoutHash(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Strips any legacy raw potentialCap numbers from a homegrown youth's `scoutNote`
+ * so the hidden ceiling is never leaked through text fields.
+ */
+export function sanitizeYouthScoutNoteText(
+  note: string | undefined,
+  clubName: string,
+  age: number,
+): string {
+  if (!note || /잠재력\s*(~|최대)\s*\d+/.test(note)) {
+    return `${clubName} 성골 유스 (${age}세 · 아카데미 육성 원석)`;
+  }
+  return note;
+}
+
+/**
+ * Rolls an initial scouting estimation bias:
+ * - 80% normal evaluation: -1, 0, or +1
+ * - 10% overestimation (hype mirage): +4, +5, or +6
+ * - 10% underestimation (hidden gem): -4, -5, or -6
+ */
+export function rollYouthScoutBias(rng: () => number): number {
+  const bucket = rng();
+  if (bucket < 0.8) {
+    return Math.floor(rng() * 3) - 1; // -1, 0, +1
+  }
+  if (bucket < 0.9) {
+    return 4 + Math.floor(rng() * 3); // +4, +5, +6
+  }
+  return -(4 + Math.floor(rng() * 3)); // -4, -5, -6
+}
+
+function resolveDeterministicFallbackScoutBias(playerId: string): number {
+  const h1 = stableYouthScoutHash(`${playerId}:youth-scout-bucket`);
+  const h2 = stableYouthScoutHash(`${playerId}:youth-scout-step`);
+  const bucket = (h1 % 1000) / 1000;
+  const step = h2 % 3;
+  if (bucket < 0.8) return step - 1; // -1, 0, +1
+  if (bucket < 0.9) return 4 + step; // +4, +5, +6
+  return -(4 + step); // -4, -5, -6
+}
+
+function buildYouthScoutTraitComment(
+  player: Pick<Player, 'id' | 'position' | 'ovr' | 'att' | 'mid' | 'def' | 'stamina' | 'mainPositions' | 'secondaryPositions' | 'playstyles' | 'attrs'>,
+  confidence: YouthScoutConfidence,
+): string {
+  const attrs = getPlayerAttributes(player as Player);
+
+  let topKey = 'pas';
+  let topLabel = '패스 시야';
+  if (player.position === 'GK' && attrs.gk) {
+    const gkEntries: [string, number, string][] = [
+      ['ref', attrs.gk.ref, '반사신경'],
+      ['div', attrs.gk.div, '다이빙 반응'],
+      ['kic', attrs.gk.kic, '후방 킥 빌드업'],
+      ['pos', attrs.gk.pos, '수비 위치선정'],
+    ];
+    gkEntries.sort((a, b) => b[1] - a[1]);
+    topKey = gkEntries[0][0];
+    topLabel = gkEntries[0][2];
+  } else {
+    const fieldEntries: [string, number, string][] = [
+      ['sho', attrs.sho, '문전 결정력(SHO)'],
+      ['pas', attrs.pas, '전개 시야(PAS)'],
+      ['cro', attrs.cro, '측면 크로스(CRO)'],
+      ['dri', attrs.dri, '볼 운반·드리블(DRI)'],
+      ['aer', attrs.aer, '공중볼 장악력(AER)'],
+      ['def', attrs.def, '대인 수비력(DEF)'],
+      ['phy', attrs.phy, '스피드·경합(PHY)'],
+    ];
+    fieldEntries.sort((a, b) => b[1] - a[1]);
+    topKey = fieldEntries[0][0];
+    topLabel = fieldEntries[0][2];
+  }
+
+  if (confidence === 'high') {
+    return `${topLabel} 강점이 1군 무대에서 입증되며 실제 잠재력 윤곽이 뚜렷해졌습니다.`;
+  }
+  if (confidence === 'medium') {
+    return `${topLabel}에서 1군 적응 신호가 포착되고 있으며, 스카우트 평가가 점차 정밀해지는 중입니다.`;
+  }
+  // Low confidence (academy / unverified)
+  if (topKey === 'sho' || topKey === 'dri') {
+    return `유스 단계에서 ${topLabel} 감각이 돋보이나 1군 실전 검증이 더 필요합니다.`;
+  }
+  if (topKey === 'def' || topKey === 'aer') {
+    return `수비 상황에서 ${topLabel} 재능이 보이나 1군 템포 적응 여부가 관건입니다.`;
+  }
+  return `아카데미 기준 ${topLabel} 잠재가 눈에 띄며, 1군 출전 누적 시 진짜 천장이 드러납니다.`;
+}
+
+/**
+ * Computes the unified UI-facing Youth Scout Report for any homegrown youth player.
+ * NEVER exposes raw `potentialCap` directly; applies initial scouting bias (20% illusion)
+ * that converges across 3 stages of 1st-team appearances (0~4 / 5~11 / 12+).
+ * Fully deterministic for legacy saves missing `player.youthScout` via `player.id` hash.
+ */
+export function getYouthScoutReport(
+  player: Pick<
+    Player,
+    | 'id'
+    | 'position'
+    | 'ovr'
+    | 'att'
+    | 'mid'
+    | 'def'
+    | 'stamina'
+    | 'mainPositions'
+    | 'secondaryPositions'
+    | 'playstyles'
+    | 'potentialCap'
+    | 'attrs'
+    | 'youthScout'
+  >,
+  seniorMatchesOverride?: number,
+): YouthScoutReport {
+  const trueCap = clamp(
+    Math.round(player.potentialCap ?? Math.max(player.ovr + 4, 84)),
+    player.ovr,
+    94,
+  );
+  const bias =
+    typeof player.youthScout?.bias === 'number' && Number.isFinite(player.youthScout.bias)
+      ? clamp(Math.round(player.youthScout.bias), -6, 6)
+      : resolveDeterministicFallbackScoutBias(player.id);
+
+  const seniorMatches = Math.max(
+    0,
+    Math.floor(
+      seniorMatchesOverride !== undefined
+        ? Math.max(seniorMatchesOverride, player.youthScout?.seniorMatchesScouted ?? 0)
+        : (player.youthScout?.seniorMatchesScouted ?? 0),
+    ),
+  );
+
+  let confidence: YouthScoutConfidence;
+  let confidenceLabel: YouthScoutReport['confidenceLabel'];
+  let stageLabel: YouthScoutReport['stageLabel'];
+  let effectiveBias: number;
+  let spread: number;
+
+  if (seniorMatches >= 12) {
+    confidence = 'high';
+    confidenceLabel = '신뢰도 높음';
+    stageLabel = '1군 검증 완료';
+    effectiveBias = 0;
+    spread = 1;
+  } else if (seniorMatches >= 5) {
+    confidence = 'medium';
+    confidenceLabel = '신뢰도 보통';
+    stageLabel = '1군 적응';
+    effectiveBias = Math.round(bias * 0.5);
+    spread = 2;
+  } else {
+    confidence = 'low';
+    confidenceLabel = '신뢰도 낮음';
+    stageLabel = '미검증';
+    effectiveBias = bias;
+    spread = 4;
+  }
+
+  const isPeakReached =
+    typeof player.potentialCap === 'number' &&
+    Number.isFinite(player.potentialCap) &&
+    player.ovr >= Math.round(player.potentialCap);
+
+  const rawCenter = trueCap + effectiveBias;
+  const estimatedMin = isPeakReached
+    ? player.ovr
+    : clamp(Math.max(player.ovr, rawCenter - spread), player.ovr, 93);
+  const estimatedMax = isPeakReached
+    ? player.ovr
+    : clamp(Math.max(estimatedMin, Math.min(93, rawCenter + spread)), estimatedMin, 93);
+  const estimatedCenter = isPeakReached
+    ? player.ovr
+    : Math.round((estimatedMin + estimatedMax) / 2);
+
+  const tierBasis = isPeakReached ? player.ovr : rawCenter;
+  let stars: number;
+  let starsText: string;
+  let tierLabel: string;
+  if (tierBasis >= 88) {
+    stars = 5.0;
+    starsText = '★★★★★';
+    tierLabel = '특급 잠재력';
+  } else if (tierBasis >= 85) {
+    stars = tierBasis >= 87 ? 4.5 : 4.0;
+    starsText = '★★★★☆';
+    tierLabel = '1군 주전급 기대';
+  } else if (tierBasis >= 82) {
+    stars = tierBasis >= 84 ? 3.5 : 3.0;
+    starsText = '★★★☆☆';
+    tierLabel = '로테이션 유망주';
+  } else {
+    stars = 2.5;
+    starsText = '★★☆☆☆';
+    tierLabel = '육성형 원석';
+  }
+
+  const rangeShortLabel = isPeakReached
+    ? '잠재력 정점 도달 추정'
+    : `추정 ${estimatedMin}~${estimatedMax}`;
+  const badgeText = isPeakReached
+    ? '잠재력 정점 도달 추정'
+    : `${rangeShortLabel} · ${confidenceLabel}`;
+
+  const comment = isPeakReached
+    ? '현재 기량이 잠재력의 정점에 도달한 것으로 보입니다.'
+    : buildYouthScoutTraitComment(player, confidence);
+
+  return {
+    confidence,
+    confidenceLabel,
+    stageLabel,
+    seniorMatches,
+    effectiveBias,
+    spread,
+    estimatedMin,
+    estimatedMax,
+    estimatedCenter,
+    isPeakReached,
+    stars,
+    starsText,
+    tierLabel,
+    rangeShortLabel,
+    badgeText,
+    comment,
+  };
 }
 
 /**
@@ -1076,15 +1358,26 @@ function buildOffseasonReportLine(
   return `아카데미 정규 시즌 마무리(+${ovrDelta}) · 차근차근 1군 승격 준비 중`;
 }
 
-export type YouthProspectArchetype = 'standard' | 'crown';
+export type YouthProspectArchetype = 'standard' | 'promising' | 'crown';
+
+function rollCrownPotentialCap(rng: () => number): number {
+  const r = rng();
+  if (r < 0.4) return 88;
+  if (r < 0.75) return 89;
+  if (r < 0.93) return 90;
+  return 91;
+}
+
+function rollNonCrownArchetype(rng: () => number): 'standard' | 'promising' {
+  return rng() < ACADEMY_STANDARD_NON_CROWN_SHARE ? 'standard' : 'promising';
+}
 
 /**
- * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 75~80).
- * - Standard prospect: OVR 75~78 (potential 85~90)
- * - Crown jewel prospect (`crown`): OVR 78~80 (potential 88~92)
- * When `managerTraitId` is passed, aligns playstyle / versatility / stamina with the manager's
- * philosophy at ~70% probability (or 100% when `forceManagerFit` is true).
- * Natural multi-position (1~2 secondary positions) probability is ~75% (or 100% when `forceMultiPos` is true).
+ * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 74~80).
+ * - `standard` (60% of non-crown): OVR 74~77, true potentialCap 80~84
+ * - `promising` (40% of non-crown): OVR 76~78, true potentialCap 85~87
+ * - `crown` (rare): OVR 77~80, true potentialCap 88~91 weighted (88:40%, 89:35%, 90:18%, 91:7%)
+ * Also stamps a persistent `youthScout` profile (20% scouting illusion) while keeping raw `potentialCap` out of `scoutNote`.
  */
 export function generateHomegrownYouthPlayer(params: {
   leagueId: LeagueId;
@@ -1144,33 +1437,32 @@ export function generateHomegrownYouthPlayer(params: {
     ACADEMY_MIN_OPENING_AGE +
     Math.floor(rng() * (ACADEMY_MAX_OPENING_AGE - ACADEMY_MIN_OPENING_AGE + 1)); // 17..19
 
-  const isCrown = prospectArchetype === 'crown';
-  const ovr = isCrown
-    ? ACADEMY_CROWN_MIN_OVR +
-      Math.floor(rng() * (ACADEMY_CROWN_MAX_OVR - ACADEMY_CROWN_MIN_OVR + 1)) // 78..80
-    : ACADEMY_STANDARD_MIN_OVR +
-      Math.floor(rng() * (ACADEMY_STANDARD_MAX_OVR - ACADEMY_STANDARD_MIN_OVR + 1)); // 75..78
-
-  const potentialCap = isCrown
-    ? clamp(
-        ACADEMY_CROWN_MIN_POTENTIAL +
-          Math.floor(
-            rng() * (ACADEMY_CROWN_MAX_POTENTIAL - ACADEMY_CROWN_MIN_POTENTIAL + 1),
-          ),
-        ACADEMY_CROWN_MIN_POTENTIAL,
-        ACADEMY_CROWN_MAX_POTENTIAL,
-      ) // 88..92
-    : clamp(
-        Math.max(
-          ACADEMY_STANDARD_MIN_POTENTIAL,
-          Math.min(
-            ACADEMY_STANDARD_MAX_POTENTIAL,
-            ovr + 9 + Math.floor(rng() * 5),
-          ),
-        ),
-        ACADEMY_STANDARD_MIN_POTENTIAL,
-        ACADEMY_STANDARD_MAX_POTENTIAL,
-      ); // 85..90
+  let ovr: number;
+  let potentialCap: number;
+  if (prospectArchetype === 'crown') {
+    ovr =
+      ACADEMY_CROWN_MIN_OVR +
+      Math.floor(rng() * (ACADEMY_CROWN_MAX_OVR - ACADEMY_CROWN_MIN_OVR + 1)); // 77..80
+    potentialCap = rollCrownPotentialCap(rng); // 88..91 weighted
+  } else if (prospectArchetype === 'promising') {
+    ovr =
+      ACADEMY_PROMISING_MIN_OVR +
+      Math.floor(rng() * (ACADEMY_PROMISING_MAX_OVR - ACADEMY_PROMISING_MIN_OVR + 1)); // 76..78
+    potentialCap = clamp(
+      ovr + 8 + Math.floor(rng() * 4),
+      ACADEMY_PROMISING_MIN_POTENTIAL,
+      ACADEMY_PROMISING_MAX_POTENTIAL,
+    ); // 85..87
+  } else {
+    ovr =
+      ACADEMY_STANDARD_MIN_OVR +
+      Math.floor(rng() * (ACADEMY_STANDARD_MAX_OVR - ACADEMY_STANDARD_MIN_OVR + 1)); // 74..77
+    potentialCap = clamp(
+      ovr + 5 + Math.floor(rng() * 5),
+      ACADEMY_STANDARD_MIN_POTENTIAL,
+      ACADEMY_STANDARD_MAX_POTENTIAL,
+    ); // 80..84
+  }
 
   const canFitManager = canPositionMatchManagerTrait(position, managerTraitId);
   const wantManagerFit =
@@ -1248,6 +1540,8 @@ export function generateHomegrownYouthPlayer(params: {
         ? clamp(Math.round(ovr - 3), 40, 94)
         : clamp(Math.round(ovr - 20), 42, 80);
 
+  const scoutBias = rollYouthScoutBias(rng);
+
   const base: Player = {
     id,
     name: pickedIdentity.name,
@@ -1274,14 +1568,25 @@ export function generateHomegrownYouthPlayer(params: {
     def,
     stamina,
     playstyles: [primaryStyle],
-    scoutNote: `${userClubName} 성골 유스 (${age}세 · 잠재력 ~${potentialCap})`,
+    scoutNote: `${userClubName} 성골 유스 (${age}세 · 아카데미 육성 원석)`,
     isLegend: false,
     isGenerated: true,
   };
 
-  return {
+  const withAttrs: Player = {
     ...base,
     attrs: getPlayerAttributes(base),
+  };
+
+  const initialScoutNote = buildYouthScoutTraitComment(withAttrs, 'low');
+
+  return {
+    ...withAttrs,
+    youthScout: {
+      bias: scoutBias,
+      note: initialScoutNote,
+      seniorMatchesScouted: 0,
+    },
   };
 }
 
@@ -1289,7 +1594,8 @@ export function generateHomegrownYouthPlayer(params: {
  * Generates the initial 3 Homegrown Youth Academy players for Season opening.
  * Guarantees:
  * - Balanced FW / MF / DF position diversity (zero duplicate position lines)
- * - 2 standard prospects (OVR 75~78, potential 85~90) + 1 guaranteed crown jewel (OVR 78~80, potential 88~92)
+ * - Realistic potential distribution: 30% chance of 1 crown (88~91) prospect in the class (hard-capped at 1, NEVER 2+);
+ *   all non-crown slots roll `standard` (60%, OVR 74~77, pot 80~84) or `promising` (40%, OVR 76~78, pot 85~87).
  * - At least 2 natural multi-position prospects
  * - When `userSquad` is provided: 1~2 of 3 prospects share nationalities already held in `userSquad`
  *   (majority nationality weighted first) while the remaining 1 preserves global diversity;
@@ -1329,8 +1635,9 @@ export function generateOpeningAcademyYouth(params: {
     positions[j] = tmp;
   }
 
-  // Guarantee at least 1 crown jewel (OVR 78~80, pot 88~92) + 2 standard (OVR 75~78, pot 85~90)
-  const crownIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  // v12.15.0: 30% chance across the 3-man class for at most 1 crown (88~91) prospect (0% for 2+)
+  const hasCrownInClass = rng() < ACADEMY_OPENING_CROWN_CLASS_PROB;
+  const crownIdx = hasCrownInClass ? Math.floor(rng() * ACADEMY_MAX_SLOTS) : -1;
 
   // Guarantee at least 2 of 3 opening youth have natural multi-positions
   const multiIndices = new Set<number>([0, 1, 2]);
@@ -1415,13 +1722,15 @@ export function generateOpeningAcademyYouth(params: {
   const created: Player[] = [];
 
   for (let i = 0; i < ACADEMY_MAX_SLOTS; i += 1) {
+    const slotArchetype: YouthProspectArchetype =
+      i === crownIdx ? 'crown' : rollNonCrownArchetype(rng);
     const p = generateHomegrownYouthPlayer({
       leagueId,
       userClubName,
       position: positions[i],
       seasonNumber,
       slotIndex: i,
-      prospectArchetype: i === crownIdx ? 'crown' : 'standard',
+      prospectArchetype: slotArchetype,
       managerTraitId,
       forceManagerFit: forcedFitIndices.has(i),
       forceMultiPos: multiIndices.has(i),
@@ -1441,10 +1750,10 @@ export function generateOpeningAcademyYouth(params: {
 }
 
 /**
- * Refills empty academy slots up to 3 prospects while preserving all existing remaining youth,
- * guaranteeing at least 1 crown-tier prospect (OVR 78~80) in the resulting class,
- * weighting nationalities toward `userSquad` (1~2 of 3 when full refill) while keeping diversity,
- * and enforcing strict global name-uniqueness against `usedYouthNames`, `existingNames`, and all real players.
+ * Refills empty academy slots up to 3 prospects while preserving all existing remaining youth.
+ * - If any kept youth already has `potentialCap >= 88`, new recruits have 0% crown chance.
+ * - Otherwise each empty slot independently rolls 12% for `crown`, hard-capped at max 1 crown total.
+ * - All other slots roll `standard` (60%) / `promising` (40%).
  */
 export function refillAcademyYouthToThree(params: {
   existingYouth: readonly Player[];
@@ -1492,13 +1801,11 @@ export function refillAcademyYouthToThree(params: {
     posCounts[p.position] += 1;
   }
 
-  const hasKeptCrown = kept.some(
-    (p) => (p.academyInitialOvr ?? p.ovr) >= ACADEMY_CROWN_MIN_OVR || p.ovr >= 80,
+  // v12.15.0: If kept academy already has an 88+ ceiling prospect, 0% crown for refills.
+  // Otherwise each empty slot gets 12% chance, hard-capped at 1 crown across the batch.
+  let hasCrownInAcademy = kept.some(
+    (p) => (p.potentialCap ?? 0) >= ACADEMY_CROWN_MIN_POTENTIAL,
   );
-  const crownRecruitIdx =
-    needed === ACADEMY_MAX_SLOTS || !hasKeptCrown
-      ? Math.floor(rng() * needed)
-      : -1;
 
   const squadNatWeights = collectSquadNationalityWeights(userSquad);
   const squadPoolSet = new Set(squadNatWeights.map((w) => w.poolKey));
@@ -1564,13 +1871,21 @@ export function refillAcademyYouthToThree(params: {
       chosenPos = sorted[0];
     }
 
+    let recruitArchetype: YouthProspectArchetype;
+    if (!hasCrownInAcademy && rng() < ACADEMY_REFILL_CROWN_SLOT_PROB) {
+      recruitArchetype = 'crown';
+      hasCrownInAcademy = true;
+    } else {
+      recruitArchetype = rollNonCrownArchetype(rng);
+    }
+
     const recruit = generateHomegrownYouthPlayer({
       leagueId,
       userClubName,
       position: chosenPos,
       seasonNumber,
       slotIndex: kept.length + i,
-      prospectArchetype: i === crownRecruitIdx ? 'crown' : 'standard',
+      prospectArchetype: recruitArchetype,
       managerTraitId,
       preferredPoolKey: recruitPreferredPool[i],
       avoidPoolKeys: recruitDiverseSet.has(i) ? pickedSquadPools : undefined,
@@ -1718,7 +2033,8 @@ export function evaluateHomegrownYouthMatchExp(params: {
 
     let exp = round1((player.youthMatchExp ?? 0) + baseExp + perfBonus + roleBonus);
     let seasonGain = player.youthInSeasonOvrGain ?? 0;
-    const ceiling = clamp(Math.max(player.potentialCap ?? 89, 86), 86, 94);
+    // v12.15.0: Remove hidden 86 floor bug so a potentialCap 82 youth strictly caps at 82
+    const ceiling = clamp(player.potentialCap ?? 84, 78, 94);
 
     let nextPlayer: Player = player;
     const oldOvr = player.ovr;
@@ -1738,10 +2054,26 @@ export function evaluateHomegrownYouthMatchExp(params: {
       exp = Math.min(exp, YOUTH_MATCH_EXP_THRESHOLD - 0.1);
     }
 
+    // v12.15.0: Increment 1st-team validation counter for scout report confidence convergence
+    const prevScout = nextPlayer.youthScout;
+    const nextSeniorMatches = (prevScout?.seniorMatchesScouted ?? 0) + 1;
+    const resolvedBias =
+      typeof prevScout?.bias === 'number' && Number.isFinite(prevScout.bias)
+        ? prevScout.bias
+        : resolveDeterministicFallbackScoutBias(nextPlayer.id);
+    const nextConfidence: YouthScoutConfidence =
+      nextSeniorMatches >= 12 ? 'high' : nextSeniorMatches >= 5 ? 'medium' : 'low';
+    const nextYouthScout = {
+      bias: resolvedBias,
+      note: buildYouthScoutTraitComment(nextPlayer, nextConfidence),
+      seniorMatchesScouted: nextSeniorMatches,
+    };
+
     nextPlayer = {
       ...nextPlayer,
       youthMatchExp: exp,
       youthInSeasonOvrGain: seasonGain,
+      youthScout: nextYouthScout,
     };
 
     changed = true;
@@ -1806,7 +2138,7 @@ export function evaluateMidseasonAcademyGrowth(params: {
       : rng() < 0.55
         ? 1
         : 0; // +0..+1
-    const potCap = Math.min(92, p.potentialCap ?? 88);
+    const potCap = clamp(p.potentialCap ?? 84, 78, 94);
     const clampedDelta = Math.min(rawDelta, Math.max(0, potCap - oldOvr));
     const reportLine = buildMidseasonReportLine(p.position, clampedDelta, isBreakthrough, rng);
     const breakthroughTag = isBreakthrough
@@ -1864,8 +2196,8 @@ export function evaluateMidseasonAcademyGrowth(params: {
 
 /**
  * Offseason (S1->S2, S2->S3) settlement for remaining academy youth + refill to 3 slots:
- * - Each remaining youth ages +1 and grows +1..+2 OVR normally.
- * - Rare (~11%) '아카데미 역대급 잠재력 폭발' grants +4..+6 OVR!
+ * - Each remaining youth ages +1 and grows +1..+2 OVR normally (strictly capped at potentialCap).
+ * - Rare (~11%) '아카데미 역대급 잠재력 폭발' grants +4..+6 OVR (strictly capped at potentialCap).
  * - Events are strictly stamped with the JUST-FINISHED season (`targetSeasonNumber - 1`) and
  *   `phase: 'offseason'` so they NEVER contaminate the next season's MidSeasonReviewModal!
  * - Empty slots left by call-ups are automatically refilled with new 17~19yo recruits.
@@ -1911,16 +2243,19 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     const rawDelta = isBreakthrough
       ? 4 + Math.floor(rng() * 3) // +4..+6
       : 1 + (rng() < 0.5 ? 1 : 0); // +1..+2
-    const potCap = Math.min(93, p.potentialCap ?? 89);
-    const clampedDelta = Math.min(rawDelta, Math.max(1, potCap - oldOvr));
+    const potCap = clamp(p.potentialCap ?? 84, 78, 94);
+    const clampedDelta = Math.min(rawDelta, Math.max(0, potCap - oldOvr));
 
-    const updatedBase = applyOffseasonDeltaToPlayer({
-      player: p,
-      newAge,
-      ovrDelta: clampedDelta,
-      staminaDelta: isBreakthrough ? 3 : 1,
-      phyDelta: clampedDelta,
-    });
+    const updatedBase =
+      clampedDelta > 0
+        ? applyOffseasonDeltaToPlayer({
+            player: p,
+            newAge,
+            ovrDelta: clampedDelta,
+            staminaDelta: isBreakthrough ? 3 : 1,
+            phyDelta: clampedDelta,
+          })
+        : { ...p, age: newAge };
 
     const reportLine = buildOffseasonReportLine(p.position, updatedBase.ovr - oldOvr, isBreakthrough);
     const breakthroughTag = isBreakthrough

@@ -20,7 +20,10 @@ import {
 } from '../../engine/offseasonEngine';
 import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import { getStaffCoachById } from '../../engine/staffCoachEngine';
-import { filterOffseasonAcademyEvents } from '../../engine/youthAcademyEngine';
+import {
+  filterOffseasonAcademyEvents,
+  getYouthScoutReport,
+} from '../../engine/youthAcademyEngine';
 import { useGame } from '../../store/GameContext';
 import type {
   ExpiringContractReasonType,
@@ -1281,19 +1284,22 @@ export function OffseasonWizard() {
                   </div>
                   {(off.academyNewRecruits?.length ?? 0) > 0 ? (
                     <div className="space-y-1">
-                      {off.academyNewRecruits!.map((rec) => (
-                        <div
-                          key={rec.id}
-                          className="flex items-center justify-between gap-2 rounded border border-line bg-panel px-2 py-1 text-[11px] tabular-nums"
-                        >
-                          <span className="truncate font-bold text-white">
-                            {rec.name} ({rec.mainPositions[0] ?? rec.position} · {rec.age}세)
-                          </span>
-                          <span className="shrink-0 font-mono font-bold text-emerald-300">
-                            OVR {rec.ovr} · 잠재 ~{rec.potentialCap ?? 88}
-                          </span>
-                        </div>
-                      ))}
+                      {off.academyNewRecruits!.map((rec) => {
+                        const scout = getYouthScoutReport(rec);
+                        return (
+                          <div
+                            key={rec.id}
+                            className="flex items-center justify-between gap-2 rounded border border-line bg-panel px-2 py-1 text-[11px] tabular-nums"
+                          >
+                            <span className="truncate font-bold text-white">
+                              {rec.name} ({rec.mainPositions[0] ?? rec.position} · {rec.age}세)
+                            </span>
+                            <span className="shrink-0 font-mono font-bold text-emerald-300 whitespace-nowrap">
+                              OVR {rec.ovr} · <span className="text-amber-300">{scout.starsText}</span> {scout.rangeShortLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
@@ -1480,8 +1486,11 @@ export function OffseasonWizard() {
                           <div className="font-display text-2xl font-black text-white leading-none">
                             {cand.player.ovr}
                           </div>
-                          <div className="mt-0.5 text-[10px] font-bold text-emerald-300 whitespace-nowrap">
-                            포텐 ~{cand.player.potentialCap}
+                          <div className="mt-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
+                            {getYouthScoutReport(cand.player).starsText}
+                          </div>
+                          <div className="text-[9.5px] font-bold text-emerald-300 whitespace-nowrap">
+                            {getYouthScoutReport(cand.player).badgeText}
                           </div>
                         </div>
                       </div>

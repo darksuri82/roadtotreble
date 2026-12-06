@@ -914,7 +914,15 @@ export interface SeasonState {
     string,
     Pick<
       Player,
-      'ovr' | 'att' | 'mid' | 'def' | 'stamina' | 'attrs' | 'youthMatchExp' | 'youthInSeasonOvrGain'
+      | 'ovr'
+      | 'att'
+      | 'mid'
+      | 'def'
+      | 'stamina'
+      | 'attrs'
+      | 'youthMatchExp'
+      | 'youthInSeasonOvrGain'
+      | 'youthScout'
     >
   >;
   /** v12.14.0: Tactical role familiarity (0..100%) per player-role/focal pair (defaults to 75% when newly assigned) */
@@ -931,6 +939,132 @@ export interface SeasonState {
   lastPostMatchTacticsReport?: import('./tactics').PostMatchTacticsGrowthReport | null;
   /** v12.14.0: Celebration toast queue for newly unlocked performance-gated playstyles */
   pendingRolePlaystyleToasts?: import('./tactics').PostMatchPlaystyleUnlockItem[];
+  /** v12.15.0: 1-match pre-match spotlight gambit (auto-resets to null after match finishes) */
+  nextMatchGambit?: PreMatchGambitId | null;
+  /** v12.15.0: Player IDs lost via rival transfer hijacking (triggers revenge spotlight when facing their club) */
+  hijackedOutPlayerIds?: string[];
+  /** v12.15.0: Every-6-round Monthly POTM/MOTM award state, interval snapshots, history & 3-match hot streaks */
+  monthlyAwards?: MonthlyAwardsState;
+}
+
+export type BigMatchSpotlightTag =
+  | 'revenge'
+  | 'six_pointer'
+  | 'unbeaten_clash'
+  | 'knockout';
+
+export type PreMatchGambitId =
+  | 'none'
+  | 'high_press_h1'
+  | 'mark_ace'
+  | 'pragmatic_counter';
+
+export interface RevengeTargetPlayerInfo {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  ovr: number;
+  reason: 'sold' | 'released' | 'hijacked';
+}
+
+export interface BigMatchSpotlightInfo {
+  tag: BigMatchSpotlightTag;
+  icon: string;
+  badgeLabel: string;
+  headline: string;
+  subtext: string;
+  opponentClubId: string;
+  opponentClubName: string;
+  competition: 'league' | 'cup' | 'ucl';
+  round: number;
+  revengePlayers?: RevengeTargetPlayerInfo[];
+  opponentAce?: {
+    playerId: string;
+    playerName: string;
+    position: Position;
+    ovr: number;
+  } | null;
+  streakSummary?: string;
+}
+
+export interface MonthlyPlayerStatSnapshot {
+  appearances: number;
+  goals: number;
+  assists: number;
+  cleanSheets: number;
+  momCount: number;
+  ratingSum: number;
+}
+
+export interface MonthlyStandingSnapshot {
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  points: number;
+}
+
+export interface MonthlyPotmCandidate {
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  teamName: string;
+  teamShortName: string;
+  teamPrimaryColor: string;
+  position: Position;
+  isUserPlayer: boolean;
+  intervalApps: number;
+  intervalGoals: number;
+  intervalAssists: number;
+  intervalCleanSheets: number;
+  intervalMom: number;
+  intervalAvgRating: number;
+  score: number;
+}
+
+export interface MonthlyMotmWinner {
+  teamId: string;
+  teamName: string;
+  teamShortName: string;
+  teamPrimaryColor: string;
+  managerName: string;
+  isUserTeam: boolean;
+  intervalPlayed: number;
+  intervalWins: number;
+  intervalDraws: number;
+  intervalLosses: number;
+  intervalPoints: number;
+  intervalGoalDiff: number;
+  intervalGoalsFor: number;
+}
+
+export interface MonthlyAwardRecord {
+  id: string;
+  monthIndex: number;
+  fromRound: number;
+  toRound: number;
+  monthLabel: string;
+  potm: MonthlyPotmCandidate;
+  potmNominees: MonthlyPotmCandidate[];
+  motm: MonthlyMotmWinner;
+}
+
+export interface PotmHotStreakEntry {
+  playerId: string;
+  playerName: string;
+  awardedRound: number;
+  matchesRemaining: number;
+}
+
+export interface MonthlyAwardsState {
+  lastPlayerSnapshot: Record<string, MonthlyPlayerStatSnapshot>;
+  lastStandingsSnapshot: Record<string, MonthlyStandingSnapshot>;
+  lastEvaluatedRound: number;
+  history: MonthlyAwardRecord[];
+  pendingAwardModal: MonthlyAwardRecord | null;
+  activeHotStreaks: PotmHotStreakEntry[];
 }
 
 export interface TitleOddsEntry {
@@ -1043,7 +1177,10 @@ export interface RecentMarketNewsCue {
     | 'youth_match_growth'
     | 'fa_drama_released'
     | 'hijack_stolen'
-    | 'role_playstyle_unlock';
+    | 'role_playstyle_unlock'
+    | 'monthly_potm'
+    | 'monthly_motm'
+    | 'big_match_spotlight';
   round: number;
   playerId: string;
   playerName: string;

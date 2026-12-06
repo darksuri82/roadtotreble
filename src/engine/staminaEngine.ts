@@ -521,6 +521,8 @@ export function computeLineupStaminaImpact(params: {
   staminaSnapshotByPlayerId?: Record<string, number>;
   staminaSnapshotMinute?: number;
   roleStaminaMultByPlayerId?: Record<string, number>;
+  /** v12.15.0: Additional flat stamina drain % applied to 1st-half starters (e.g. +9% from high_press_h1 gambit) */
+  extraStaminaDrainPct?: number;
 }): {
   attDelta: number;
   midDelta: number;
@@ -542,6 +544,7 @@ export function computeLineupStaminaImpact(params: {
     staminaSnapshotByPlayerId,
     staminaSnapshotMinute,
     roleStaminaMultByPlayerId,
+    extraStaminaDrainPct = 0,
   } = params;
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
 
@@ -561,7 +564,7 @@ export function computeLineupStaminaImpact(params: {
     const subPos = slots[idx]?.subPosition ?? getPrimaryPosition(player);
     const entryMin = enteredAtMinute[player.id] ?? 0;
     const minsOnPitch = Math.max(0, minute - entryMin);
-    const pct = computePlayerStaminaPct({
+    const basePct = computePlayerStaminaPct({
       staminaStat: getPlayerStaminaStat(player),
       subPosition: subPos,
       tactic,
@@ -578,6 +581,10 @@ export function computeLineupStaminaImpact(params: {
       frozenAtMinute: staminaSnapshotMinute,
       roleStaminaMult: roleStaminaMultByPlayerId?.[player.id] ?? 1.0,
     });
+    const pct =
+      extraStaminaDrainPct > 0 && entryMin === 0
+        ? Math.max(25, Math.round(basePct - extraStaminaDrainPct))
+        : basePct;
     const penalty = getStaminaPenalty(pct).ovrPenalty;
     totalPct += pct;
 
