@@ -947,13 +947,20 @@ export interface SeasonState {
   monthlyAwards?: MonthlyAwardsState;
   /** v12.16.0: Clubhouse & Training Campus RPG state (1:1 encouragement cap per round, backward compatible) */
   clubhouseState?: import('./clubhouse').ClubhouseState;
+  /** v12.20.0: Spotlight rarity & cap tracking (optional for 100% legacy save compatibility) */
+  spotlightLeagueCount?: number;
+  spotlightTotalCount?: number;
+  lastLeagueSpotlightRound?: number | null;
+  spotlightRevengeTriggeredIds?: string[];
+  spotlightMvpDuelTriggeredClubIds?: string[];
 }
 
 export type BigMatchSpotlightTag =
   | 'revenge'
   | 'six_pointer'
   | 'unbeaten_clash'
-  | 'knockout';
+  | 'knockout'
+  | 'mvp_duel';
 
 export type PreMatchGambitId =
   | 'none'
@@ -969,6 +976,16 @@ export interface RevengeTargetPlayerInfo {
   reason: 'sold' | 'released' | 'hijacked';
 }
 
+export interface BigMatchSpotlightMvpDuelPlayer {
+  playerId: string;
+  playerName: string;
+  position: Position;
+  mvpRank: number;
+  goals: number;
+  assists: number;
+  avgRating: number;
+}
+
 export interface BigMatchSpotlightInfo {
   tag: BigMatchSpotlightTag;
   icon: string;
@@ -979,6 +996,7 @@ export interface BigMatchSpotlightInfo {
   opponentClubName: string;
   competition: 'league' | 'cup' | 'ucl';
   round: number;
+  mandatoryLive2D: boolean;
   revengePlayers?: RevengeTargetPlayerInfo[];
   opponentAce?: {
     playerId: string;
@@ -987,6 +1005,10 @@ export interface BigMatchSpotlightInfo {
     ovr: number;
   } | null;
   streakSummary?: string;
+  mvpDuel?: {
+    userPlayer: BigMatchSpotlightMvpDuelPlayer;
+    opponentPlayer: BigMatchSpotlightMvpDuelPlayer;
+  };
 }
 
 export interface MonthlyPlayerStatSnapshot {

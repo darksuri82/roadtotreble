@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   FastForward,
+  Lock,
   Newspaper,
   Play,
   Radio,
@@ -44,6 +45,7 @@ import { TACTICS } from '../../engine/tacticEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import type { BigMatchSpotlightInfo } from '../../types/game';
 import type {
   Club,
   LeagueId,
@@ -106,7 +108,11 @@ import {
 } from './SquadManagerModal';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { canEncourageThisRound } from '../../engine/clubhouseMapEngine';
-import { evaluateBigMatchSpotlight } from '../../engine/bigMatchSpotlightEngine';
+import {
+  evaluateBigMatchSpotlight,
+  formatSpotlightSkipStopMessage,
+  shouldBlockSkipForSpotlight,
+} from '../../engine/bigMatchSpotlightEngine';
 import { StandingsTable } from './StandingsTable';
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
@@ -259,6 +265,10 @@ export function SeasonDashboard() {
   const [liveAutoIntermissionMs, setLiveAutoIntermissionMs] = useState<
     number | null
   >(null);
+  const [spotlightStopNotice, setSpotlightStopNotice] = useState<{
+    message: string;
+    matchKey: string;
+  } | null>(null);
   const liveAutoNeedsPromptRef = useRef<LiveAutoResumeReason | null>(null);
   const prevTransferOpenRef = useRef<boolean>(false);
 
@@ -320,6 +330,90 @@ export function SeasonDashboard() {
       ? findUserCupMatch(season.cup, pendingCupStage, USER_CLUB_ID)
       : null;
 
+  const nextRoundNumber = (season?.currentRound ?? 0) + 1;
+  const nextLeagueFixture = useMemo(
+    () =>
+      season
+        ? season.fixtures.find(
+            (f) =>
+              f.round === nextRoundNumber &&
+              (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+          ) ?? null
+        : null,
+    [season, nextRoundNumber],
+  );
+  const isNextCupMatch = Boolean(pendingCupNode && season?.cup && pendingCupStage);
+  const nextOpponent = isNextCupMatch && pendingCupNode
+    ? (clubsById[
+        pendingCupNode.homeTeamId === USER_CLUB_ID
+          ? pendingCupNode.awayTeamId
+          : pendingCupNode.homeTeamId
+      ] ?? null)
+    : nextLeagueFixture
+      ? (clubsById[
+          nextLeagueFixture.homeTeamId === USER_CLUB_ID
+            ? nextLeagueFixture.awayTeamId
+            : nextLeagueFixture.homeTeamId
+        ] ?? null)
+      : null;
+  const isNextHome = isNextCupMatch && pendingCupNode
+    ? pendingCupNode.homeTeamId === USER_CLUB_ID
+    : Boolean(nextLeagueFixture?.homeTeamId === USER_CLUB_ID);
+
+  const nextOpponentRoster = useMemo(
+    () =>
+      season && nextOpponent
+        ? resolveClubRoster({
+            clubId: nextOpponent.id,
+            club: nextOpponent,
+            leagueId: season.leagueId,
+            season,
+            userStarters: state.starters,
+            userBench: state.bench,
+          })
+        : [],
+    [season, nextOpponent, state.starters, state.bench],
+  );
+
+  const nextMatchSpotlight = useMemo<BigMatchSpotlightInfo | null>(
+    () =>
+      season && nextOpponent
+        ? evaluateBigMatchSpotlight({
+            season,
+            dynasty: state.dynasty,
+            userSquad: [...state.starters, ...state.bench],
+            opponentClub: nextOpponent,
+            opponentRoster: nextOpponentRoster,
+            competition: isNextCupMatch ? 'cup' : 'league',
+            round: isNextCupMatch ? season.currentRound : nextRoundNumber,
+            cupStage: isNextCupMatch ? (pendingCupStage ?? null) : null,
+            isStoryMode: Boolean(state.storyMode),
+          })
+        : null,
+    [
+      season,
+      nextOpponent,
+      state.dynasty,
+      state.starters,
+      state.bench,
+      nextOpponentRoster,
+      isNextCupMatch,
+      nextRoundNumber,
+      pendingCupStage,
+      state.storyMode,
+    ],
+  );
+
+  const isNextMatchMandatoryLive2D = shouldBlockSkipForSpotlight(
+    nextMatchSpotlight,
+    { isStoryMode: Boolean(state.storyMode) },
+  );
+  const currentMatchKey = `${isNextCupMatch ? `cup:${pendingCupStage}` : `league:${nextRoundNumber}`}:${nextOpponent?.id ?? ''}`;
+  const activeSpotlightStopNotice =
+    spotlightStopNotice && spotlightStopNotice.matchKey === currentMatchKey
+      ? spotlightStopNotice.message
+      : null;
+
   const hasPendingFfpNotice = Boolean(
     season?.pendingFfpOpeningNotice &&
       season.budgetState &&
@@ -372,6 +466,19 @@ export function SeasonDashboard() {
         setLiveAutoActive(false);
         return;
       }
+      if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
+        liveAutoNeedsPromptRef.current = null;
+        setLiveAutoActive(false);
+        setLiveAutoUserPaused(false);
+        setLiveAutoIntermissionMs(null);
+        setLiveAutoCupPromptOpen(false);
+        setActiveTab('match');
+        setSpotlightStopNotice({
+          message: formatSpotlightSkipStopMessage(nextMatchSpotlight),
+          matchKey: currentMatchKey,
+        });
+        return;
+      }
       if (pendingCupNode && !allowCup) {
         setLiveAutoCupPromptOpen(true);
         return;
@@ -382,8 +489,12 @@ export function SeasonDashboard() {
       season,
       state.phase,
       pendingCupNode,
+      isNextMatchMandatoryLive2D,
+      nextMatchSpotlight,
+      currentMatchKey,
       startSoloStreamMatch,
       setLiveAutoCupPromptOpen,
+      setActiveTab,
     ],
   );
 
@@ -536,6 +647,22 @@ export function SeasonDashboard() {
       }, 0);
       return () => window.clearTimeout(stopT);
     }
+    // v12.20.0: Halt live auto-advance immediately before any mandatory Live 2D Big Match Spotlight
+    if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
+      const spotlightStopT = window.setTimeout(() => {
+        liveAutoNeedsPromptRef.current = null;
+        setLiveAutoIntermissionMs(null);
+        setLiveAutoActive(false);
+        setLiveAutoUserPaused(false);
+        setLiveAutoCupPromptOpen(false);
+        setActiveTab('match');
+        setSpotlightStopNotice({
+          message: formatSpotlightSkipStopMessage(nextMatchSpotlight),
+          matchKey: currentMatchKey,
+        });
+      }, 0);
+      return () => window.clearTimeout(spotlightStopT);
+    }
     // After direct cup/2D play, transfer window, or injury handling, ask user whether to continue or stay paused
     if (liveAutoNeedsPromptRef.current !== null) {
       const reason = liveAutoNeedsPromptRef.current;
@@ -581,9 +708,13 @@ export function SeasonDashboard() {
     liveAutoBlockedByEvent,
     liveAutoIntermissionMs,
     pendingCupNode,
+    isNextMatchMandatoryLive2D,
+    nextMatchSpotlight,
+    currentMatchKey,
     launchNextLiveAutoMatch,
     setLiveAutoResumePrompt,
     setLiveAutoCupPromptOpen,
+    setActiveTab,
   ]);
 
   if (!season) return null;
@@ -611,56 +742,6 @@ export function SeasonDashboard() {
   const userRank = getUserRank(displayStandings, USER_CLUB_ID);
   const userRow = displayStandings.find((r) => r.teamId === USER_CLUB_ID);
   const inUclZone = userRank <= 4;
-
-  const nextRoundNumber = season.currentRound + 1;
-  const nextLeagueFixture = season.fixtures.find(
-    (f) =>
-      f.round === nextRoundNumber &&
-      (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
-  );
-
-  const isNextCupMatch = Boolean(pendingCupNode && season.cup && pendingCupStage);
-  const nextOpponent = isNextCupMatch && pendingCupNode
-    ? clubsById[
-        pendingCupNode.homeTeamId === USER_CLUB_ID
-          ? pendingCupNode.awayTeamId
-          : pendingCupNode.homeTeamId
-      ]
-    : nextLeagueFixture
-      ? clubsById[
-          nextLeagueFixture.homeTeamId === USER_CLUB_ID
-            ? nextLeagueFixture.awayTeamId
-            : nextLeagueFixture.homeTeamId
-        ]
-      : null;
-  const isNextHome = isNextCupMatch && pendingCupNode
-    ? pendingCupNode.homeTeamId === USER_CLUB_ID
-    : nextLeagueFixture?.homeTeamId === USER_CLUB_ID;
-
-  const nextOpponentRoster = nextOpponent
-    ? resolveClubRoster({
-        clubId: nextOpponent.id,
-        club: nextOpponent,
-        leagueId: season.leagueId,
-        season,
-        userStarters: state.starters,
-        userBench: state.bench,
-      })
-    : [];
-
-  const nextMatchSpotlight = nextOpponent
-    ? evaluateBigMatchSpotlight({
-        season,
-        dynasty: state.dynasty,
-        userSquad: [...state.starters, ...state.bench],
-        opponentClub: nextOpponent,
-        opponentRoster: nextOpponentRoster,
-        competition: isNextCupMatch ? 'cup' : 'league',
-        round: nextRoundNumber,
-        cupStage: isNextCupMatch ? (pendingCupStage ?? null) : null,
-        isStoryMode: Boolean(state.storyMode),
-      })
-    : null;
 
   const nextTransferRound = getNextTransferWindowRound(
     season.currentRound,
@@ -697,11 +778,25 @@ export function SeasonDashboard() {
     .slice(0, 10);
 
   const handleStartUnifiedSkip = () => {
+    if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
+      setSpotlightStopNotice({
+        message: formatSpotlightSkipStopMessage(nextMatchSpotlight),
+        matchKey: currentMatchKey,
+      });
+      return;
+    }
     stopLiveAuto();
     setSkipFlowState('running');
   };
 
   const handleStartLiveAuto = () => {
+    if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
+      setSpotlightStopNotice({
+        message: formatSpotlightSkipStopMessage(nextMatchSpotlight),
+        matchKey: currentMatchKey,
+      });
+      return;
+    }
     setSkipFlowState('idle');
     setLiveAutoIntermissionMs(null);
     setLiveAutoActive(true);
@@ -716,6 +811,13 @@ export function SeasonDashboard() {
 
   const handleSingleMatchSkip = () => {
     if (activeBlockingModal !== null) return;
+    if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
+      setSpotlightStopNotice({
+        message: formatSpotlightSkipStopMessage(nextMatchSpotlight),
+        matchKey: currentMatchKey,
+      });
+      return;
+    }
     stopLiveAuto();
     setQuickSkipModalOpen(true);
     simulateSingleMatchInstant();
@@ -1285,6 +1387,40 @@ export function SeasonDashboard() {
       {/* TAB 1: 경기장/일정 */}
       {activeTab === 'match' && (
         <div className="relative">
+          {activeSpotlightStopNotice && (
+            <div
+              id="spotlight-skip-stop-banner"
+              role="status"
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/55 bg-amber-950/35 px-3 py-2.5 text-xs font-bold text-amber-100"
+            >
+              <span className="min-w-0 flex-1 break-keep leading-snug">
+                {activeSpotlightStopNotice}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpotlightStopNotice(null);
+                    stopLiveAuto();
+                    startLiveMatch();
+                  }}
+                  disabled={controlsBlocked && !isLiveAutoIntermission}
+                  className="btn-primary whitespace-nowrap min-h-8 px-3 py-1 text-[11px]"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  2D 생중계 입장
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpotlightStopNotice(null)}
+                  aria-label="안내 닫기"
+                  className="btn-ghost min-h-8 px-2 py-1 text-slate-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           {isAutoSimBottomLocked && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-[11px] font-bold text-slate-300">
               <span className="inline-flex min-w-0 items-center gap-1.5 break-keep sm:whitespace-nowrap">
@@ -1437,11 +1573,26 @@ export function SeasonDashboard() {
               >
                 {/* Match Actions */}
                 <div className="space-y-2">
+                  {isNextMatchMandatoryLive2D && (
+                    <div
+                      id="spotlight-mandatory-2d-lock-badge"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/45 bg-amber-950/25 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-200 whitespace-nowrap">
+                        <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                        🔒 빅매치 2D 직접 지휘 필수
+                      </span>
+                      <span className="text-[10.5px] text-slate-300 break-keep">
+                        스킵·자동진행이 잠금되었습니다. 2D 생중계로 직접 지휘해 주세요.
+                      </span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                     <button
                       id="play-next-round-btn"
                       type="button"
                       onClick={() => {
+                        setSpotlightStopNotice(null);
                         if (liveAutoActive && isNextCupMatch && liveAutoUserPaused) {
                           liveAutoNeedsPromptRef.current = 'cup';
                           setLiveAutoIntermissionMs(null);
@@ -1456,18 +1607,29 @@ export function SeasonDashboard() {
                       className="btn-primary whitespace-nowrap sm:col-span-8 w-full gap-2 px-4 py-3 text-sm"
                     >
                       <Play className="w-4 h-4 fill-current" />
-                      경기 진행 (2D 중계 · 하프타임)
+                      {isNextMatchMandatoryLive2D
+                        ? '2D 생중계 입장 · 직접 지휘'
+                        : '경기 진행 (2D 중계 · 하프타임)'}
                     </button>
 
                     <button
                       id="skip-one-match-btn"
                       type="button"
                       onClick={handleSingleMatchSkip}
-                      disabled={controlsBlocked}
+                      disabled={controlsBlocked || isNextMatchMandatoryLive2D}
+                      title={
+                        isNextMatchMandatoryLive2D
+                          ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                          : undefined
+                      }
                       className="btn-ghost whitespace-nowrap sm:col-span-4 w-full border-emerald-500/45 px-3 py-2.5 sm:py-3 text-xs sm:text-sm text-emerald-200 hover:bg-emerald-500/10"
                     >
-                      <FastForward className="w-4 h-4" />
-                      1경기 스킵
+                      {isNextMatchMandatoryLive2D ? (
+                        <Lock className="w-3.5 h-3.5 text-amber-300" />
+                      ) : (
+                        <FastForward className="w-4 h-4" />
+                      )}
+                      {isNextMatchMandatoryLive2D ? '스킵 잠금' : '1경기 스킵'}
                     </button>
                   </div>
 
@@ -1476,26 +1638,51 @@ export function SeasonDashboard() {
                       id="solo-live-auto-btn"
                       type="button"
                       onClick={liveAutoActive ? stopLiveAuto : handleStartLiveAuto}
-                      disabled={!liveAutoActive && controlsBlocked}
+                      disabled={
+                        !liveAutoActive &&
+                        (controlsBlocked || isNextMatchMandatoryLive2D)
+                      }
+                      title={
+                        !liveAutoActive && isNextMatchMandatoryLive2D
+                          ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                          : undefined
+                      }
                       className={`btn-ghost whitespace-nowrap min-h-9 px-2 sm:px-3 py-2 text-xs ${
                         liveAutoActive
                           ? 'border-emerald-400/60 text-emerald-200 hover:bg-emerald-500/10'
                           : 'border-sky-500/40 text-sky-200 hover:bg-sky-500/10'
                       }`}
                     >
-                      <Radio className={`w-3.5 h-3.5 ${liveAutoActive ? 'animate-pulse' : ''}`} />
-                      {liveAutoActive ? '자동진행 중단' : '라이브 자동진행'}
+                      {!liveAutoActive && isNextMatchMandatoryLive2D ? (
+                        <Lock className="w-3.5 h-3.5 text-amber-300" />
+                      ) : (
+                        <Radio className={`w-3.5 h-3.5 ${liveAutoActive ? 'animate-pulse' : ''}`} />
+                      )}
+                      {liveAutoActive
+                        ? '자동진행 중단'
+                        : isNextMatchMandatoryLive2D
+                          ? '자동진행 잠금'
+                          : '라이브 자동진행'}
                     </button>
 
                     <button
                       id="unified-skip-btn"
                       type="button"
                       onClick={handleStartUnifiedSkip}
-                      disabled={controlsBlocked}
+                      disabled={controlsBlocked || isNextMatchMandatoryLive2D}
+                      title={
+                        isNextMatchMandatoryLive2D
+                          ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                          : undefined
+                      }
                       className="btn-ghost whitespace-nowrap min-h-9 border-amber-400/35 px-2 sm:px-3 py-2 text-xs text-amber-200 hover:bg-amber-500/10"
                     >
-                      <SkipForward className="w-3.5 h-3.5" />
-                      경기 스킵
+                      {isNextMatchMandatoryLive2D ? (
+                        <Lock className="w-3.5 h-3.5 text-amber-300" />
+                      ) : (
+                        <SkipForward className="w-3.5 h-3.5" />
+                      )}
+                      {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '경기 스킵'}
                     </button>
                   </div>
                 </div>
@@ -1992,6 +2179,14 @@ export function SeasonDashboard() {
           setSkipFlowState('idle');
           setActiveTab('match');
         }}
+        onStoppedForSpotlight={(sp) => {
+          setSkipFlowState('idle');
+          setActiveTab('match');
+          setSpotlightStopNotice({
+            message: formatSpotlightSkipStopMessage(sp),
+            matchKey: currentMatchKey,
+          });
+        }}
         onClose={() => setSkipFlowState('idle')}
       />
 
@@ -2326,14 +2521,20 @@ export function SeasonDashboard() {
                 </button>
                 <button
                   type="button"
+                  disabled={isNextMatchMandatoryLive2D}
                   onClick={() => {
+                    if (isNextMatchMandatoryLive2D) return;
                     setLiveAutoCupPromptOpen(false);
                     launchNextLiveAutoMatch(true);
                   }}
                   className="btn-ghost whitespace-nowrap min-h-9 border-sky-500/45 px-3 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
                 >
-                  <Radio className="w-3.5 h-3.5" />
-                  스코어보드 진행
+                  {isNextMatchMandatoryLive2D ? (
+                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  ) : (
+                    <Radio className="w-3.5 h-3.5" />
+                  )}
+                  {isNextMatchMandatoryLive2D ? '2D 직접 지휘 필수' : '스코어보드 진행'}
                 </button>
                 <button
                   type="button"

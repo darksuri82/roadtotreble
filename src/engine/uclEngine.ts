@@ -1600,6 +1600,7 @@ export function simulateUclToCompletion(params: {
   ownedIds?: Set<string>;
   humanClubIds?: Set<string>;
   rng?: () => number;
+  shouldStopBeforeMatch?: (ucl: UclTournamentState) => boolean;
   onStepComplete?: (
     ucl: UclTournamentState,
     uclPlayerStats: Record<string, PlayerSeasonStats>,
@@ -1608,6 +1609,7 @@ export function simulateUclToCompletion(params: {
   ucl: UclTournamentState;
   uclPlayerStats: Record<string, PlayerSeasonStats>;
   newUserMatches: MatchResult[];
+  stoppedForSpotlight?: boolean;
 } {
   let curUcl: UclTournamentState =
     params.ucl.stage === 'special_transfer'
@@ -1620,8 +1622,13 @@ export function simulateUclToCompletion(params: {
   const newUserMatches: MatchResult[] = [];
   const rng = params.rng ?? Math.random;
   let guard = 0;
+  let stoppedForSpotlight = false;
 
   while (!curUcl.completed && guard < 30) {
+    if (params.shouldStopBeforeMatch?.(curUcl)) {
+      stoppedForSpotlight = true;
+      break;
+    }
     guard += 1;
     if (curUcl.stage === 'league_phase') {
       const res = simulateUclLeaguePhaseRound({
@@ -1662,6 +1669,7 @@ export function simulateUclToCompletion(params: {
     ucl: curUcl,
     uclPlayerStats: curStats,
     newUserMatches,
+    ...(stoppedForSpotlight ? { stoppedForSpotlight: true } : {}),
   };
 }
 
@@ -1689,6 +1697,7 @@ export function simulateUclLeaguePhaseToEnd(params: {
   excludeIds?: Set<string>;
   ownedIds?: Set<string>;
   rng?: () => number;
+  shouldStopBeforeMatch?: (ucl: UclTournamentState) => boolean;
   onStepComplete?: (
     ucl: UclTournamentState,
     uclPlayerStats: Record<string, PlayerSeasonStats>,
@@ -1698,6 +1707,7 @@ export function simulateUclLeaguePhaseToEnd(params: {
   uclPlayerStats: Record<string, PlayerSeasonStats>;
   newUserMatches: MatchResult[];
   summary: UclLeaguePhaseSummary;
+  stoppedForSpotlight?: boolean;
 } {
   const userClubId = params.userClubId ?? USER_CLUB_ID;
   const rng = params.rng ?? Math.random;
@@ -1707,9 +1717,14 @@ export function simulateUclLeaguePhaseToEnd(params: {
       : params.ucl;
   let curStats = params.uclPlayerStats;
   const newUserMatches: MatchResult[] = [];
+  let stoppedForSpotlight = false;
 
   let guard = 0;
   while (curUcl.stage === 'league_phase' && curUcl.leaguePhaseRound < 8 && guard < 10) {
+    if (params.shouldStopBeforeMatch?.(curUcl)) {
+      stoppedForSpotlight = true;
+      break;
+    }
     guard += 1;
     const res = simulateUclLeaguePhaseRound({
       ucl: curUcl,
@@ -1749,6 +1764,7 @@ export function simulateUclLeaguePhaseToEnd(params: {
       goalsAgainst: userRow?.goalsAgainst ?? 0,
       outcome,
     },
+    ...(stoppedForSpotlight ? { stoppedForSpotlight: true } : {}),
   };
 }
 

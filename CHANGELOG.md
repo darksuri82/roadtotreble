@@ -5,6 +5,22 @@
 
 ---
 
+## v12.20.0 — 빅매치 스포트라이트 희소성 대폭 강화(시즌 6~8경기 엄선 · 월드클래스 복수전 · 리그 MVP 후보 맞대결) & 강제 2D 생중계(스킵 잠금 & 연속 스킵 자동 정지)
+
+> 롤백 태그 `stable-before-spotlight-elite-forced-2d` 원격 푸시 완료 · 솔로 커리어/왕조 전용(스토리 모드·멀티리그 100% 격리) · 구버전 세이브(`SeasonState` 추적 필드 미보유) 100% 하위 호환 보존.
+
+- **1. 빅매치 스포트라이트 5대 조건 재설계 & 6~8경기 상한/쿨다운 (`src/types/game.ts`, `src/engine/bigMatchSpotlightEngine.ts`, `src/engine/awardsEngine.ts`)**:
+  - 시즌 추적 필드(`spotlightLeagueCount` 최대 5회 · `spotlightTotalCount` 상한 8회[컵/UCL 결승 예외] · `lastLeagueSpotlightRound` 3R 쿨다운[33R+ 1v2 승점 3점 차 예외] · `spotlightRevengeTriggeredIds` · `spotlightMvpDuelTriggeredClubIds`)를 `SeasonState`에 선택 필드로 추가하고, 실제 경기 종료 시(`commitLiveMatchResult` · `simulateFullSingleRound` · `syncCupAfterRound` · UCL 단일 완료) 1회만 정확히 기록(`recordCompletedSpotlightMatch`).
+  - ① **토너먼트 빅매치(`knockout`)**: 자국 컵 4강/결승 및 UCL 4강 2차전(결정전)·결승만 엄선(UCL 16강·8강·4강 1차전은 자유 진행/스킵).
+  - ② **월드클래스 친정팀 복수전(`revenge`)**: 매각·방출·하이재킹 선수 중 `OVR 88+` 또는 `isLegend === true`만 허용(선수당 시즌 1회).
+  - ③ **우승 결정전(`six_pointer`)**: 리그 14R+ 1위 vs 2위(승점 6점 차 이내) 또는 22R+ 양 팀 TOP 3(선두 5점 차 이내), 33R+ 1위 vs 2위(3점 차 이내)는 3R 쿨다운 예외.
+  - ④ **리그 MVP 후보 맞대결(`mvp_duel`) 신설**: `awardsEngine.ts` `computeAwardScore`를 공용 export해 14R+ 실시간 MVP TOP 5를 산출, 양 팀에 MVP TOP 5 후보 존재 & 최소 1명 TOP 3일 때 발동(구단당 시즌 1회) + `MatchDayTacticsRoom` MVP 대치 카드 및 `buildSpotlightPostMatchSummary` 판정 요약 연동.
+  - ⑤ **강호 무패 저지전(`unbeaten_clash`)**: 리그 10R+ 상대 5위 이내 또는 선발 평균 OVR 84+ 강호 한정(상대 6연승/8무패 또는 우리 팀 7연승/10무패).
+- **2. 빅매치 강제 2D 생중계(스킵 잠금 & 연속 스킵 자동 정지) (`src/store/GameContext.tsx`, `src/engine/uclEngine.ts`, `src/components/league/SeasonDashboard.tsx`, `src/components/league/FastSimModal.tsx`, `src/components/league/MatchDayTacticsRoom.tsx`, `src/components/league/LiveMatchBroadcast.tsx`, `src/components/ucl/UclDashboard.tsx`, `src/components/guide/SystemGuideModal.tsx`)**:
+  - `shouldBlockSkipForSpotlight` 및 `mandatoryLive2D: true` 도입: 빅매치 스포트라이트 도달 시 대시보드·전술실의 1경기 스킵·연속 스킵·라이브 자동진행 및 2D 중계 내 `즉시 결과 보기`를 잠금(`🔒 빅매치 2D 직접 지휘 필수` 배지 표시, 2D 중계 내부 `1x`/`2x`/`4x` 배속 및 하프타임 지휘는 기존대로 정상 동작).
+  - `FastSimModal`·`SIMULATE_TO_NEXT_TRANSFER`·`SKIP_TO_SEASON_END`·`SeasonDashboard` 라이브 자동진행·`SIMULATE_UCL_TO_END` 등 모든 연속 스킵/자동진행 루프에서 다음 경기가 스포트라이트이면 시뮬레이션 직전에 즉시 루프를 멈추고 상단 안내 배너(`🔥 [배지] [헤드라인] 도착! 이 경기는 2D 생중계로 직접 지휘해야 합니다.`)를 표시.
+  - `spotlightPotmAndYouthScout.test.ts` 정합 갱신 + 5종 핵심 검증 케이스 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.16.0 ~ v12.20.0`, `v12152` 정리).
+
 ## v12.19.0 — 클럽하우스 뒷모습·옆모습 도트 아트워크 고급화 & 대화 선택지 풀 키보드 조작(W/S·↑↓·Space)
 
 > 롤백 태그 `stable-before-clubhouse-rpg-v1219` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.

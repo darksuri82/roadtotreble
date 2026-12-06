@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  evaluateBigMatchSpotlight,
+  shouldBlockSkipForSpotlight,
+} from '../../engine/bigMatchSpotlightEngine';
+import {
   CUP_STAGE_LABELS,
   didUserWinCup,
   findUserCupMatch,
@@ -17,6 +21,7 @@ import { getUserRank } from '../../engine/standingsEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { useGame } from '../../store/GameContext';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import type { BigMatchSpotlightInfo } from '../../types/game';
 import type { Club } from '../../types/league';
 import {
   getDomesticCupTrophyVariant,
@@ -33,6 +38,8 @@ interface FastSimModalProps {
   onPausedForTransfer?: () => void;
   /** Called when the user opts to open the Cup Match Preview before entering 2D simulation. */
   onOpenCupPreview?: () => void;
+  /** v12.20.0: Called when batch skip halts right before a mandatory 2D Big Match Spotlight. */
+  onStoppedForSpotlight?: (spotlight: BigMatchSpotlightInfo) => void;
 }
 
 type FastSimSpeed = 'fast' | 'ultra';
@@ -48,6 +55,7 @@ export function FastSimModal({
   onClose,
   onPausedForTransfer,
   onOpenCupPreview,
+  onStoppedForSpotlight,
 }: FastSimModalProps) {
   if (!mode) return null;
   return (
@@ -58,6 +66,7 @@ export function FastSimModal({
       onClose={onClose}
       onPausedForTransfer={onPausedForTransfer}
       onOpenCupPreview={onOpenCupPreview}
+      onStoppedForSpotlight={onStoppedForSpotlight}
     />
   );
 }
@@ -68,12 +77,14 @@ function FastSimModalInner({
   onClose,
   onPausedForTransfer,
   onOpenCupPreview,
+  onStoppedForSpotlight,
 }: {
   mode: FastSimMode;
   clubsById: Record<string, Club>;
   onClose: () => void;
   onPausedForTransfer?: () => void;
   onOpenCupPreview?: () => void;
+  onStoppedForSpotlight?: (spotlight: BigMatchSpotlightInfo) => void;
 }) {
   const {
     state,
@@ -183,6 +194,94 @@ function FastSimModalInner({
     return false;
   }, [reachedTransferOpen, season, state.phase, pendingCupNode]);
 
+  // v12.20.0: Detect whether the very next match (cup or league) is a mandatory Live 2D Big Match Spotlight
+  const nextUpcomingSpotlight = useMemo<BigMatchSpotlightInfo | null>(() => {
+    if (!season || state.storyMode || isTargetReached) return null;
+    const userSquad = [...state.starters, ...state.bench];
+
+    if (pendingCupNode && pendingCupStage) {
+      const oppId =
+        pendingCupNode.homeTeamId === USER_CLUB_ID
+          ? pendingCupNode.awayTeamId
+          : pendingCupNode.homeTeamId;
+      const oppClub = clubsById[oppId];
+      if (!oppClub) return null;
+      return evaluateBigMatchSpotlight({
+        season,
+        dynasty: state.dynasty,
+        userSquad,
+        opponentClub: oppClub,
+        opponentRoster: season.aiRosters[oppId] ?? [],
+        competition: 'cup',
+        round: season.currentRound,
+        cupStage: pendingCupStage,
+        isStoryMode: Boolean(state.storyMode),
+      });
+    }
+
+    const nextRound = season.currentRound + 1;
+    if (nextRound > season.totalRounds) return null;
+    const nextFix = season.fixtures.find(
+      (f) =>
+        f.round === nextRound &&
+        !f.played &&
+        (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+    );
+    if (!nextFix) return null;
+    const oppId =
+      nextFix.homeTeamId === USER_CLUB_ID
+        ? nextFix.awayTeamId
+        : nextFix.homeTeamId;
+    const oppClub = clubsById[oppId];
+    if (!oppClub) return null;
+    return evaluateBigMatchSpotlight({
+      season,
+      dynasty: state.dynasty,
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: season.aiRosters[oppId] ?? [],
+      competition: 'league',
+      round: nextRound,
+      isStoryMode: Boolean(state.storyMode),
+    });
+  }, [
+    season,
+    state.storyMode,
+    state.starters,
+    state.bench,
+    state.dynasty,
+    isTargetReached,
+    pendingCupNode,
+    pendingCupStage,
+    clubsById,
+  ]);
+
+  const isNextMatchMandatory2D = shouldBlockSkipForSpotlight(
+    nextUpcomingSpotlight,
+    { isStoryMode: Boolean(state.storyMode) },
+  );
+
+  // Immediately halt batch skip right before any mandatory Live 2D Big Match Spotlight
+  useEffect(() => {
+    if (!isNextMatchMandatory2D || !nextUpcomingSpotlight || blockedByPopup) {
+      return;
+    }
+    const t = window.setTimeout(() => {
+      if (onStoppedForSpotlight) {
+        onStoppedForSpotlight(nextUpcomingSpotlight);
+      } else {
+        onClose();
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [
+    isNextMatchMandatory2D,
+    nextUpcomingSpotlight,
+    blockedByPopup,
+    onStoppedForSpotlight,
+    onClose,
+  ]);
+
   // Auto-handoff into Transfer Market once transfer window opens during unified skip (wait for any open interview/injury modal first)
   useEffect(() => {
     if (!reachedTransferOpen || !onPausedForTransfer || blockedByPopup) return;
@@ -192,12 +291,13 @@ function FastSimModalInner({
     return () => window.clearTimeout(t);
   }, [reachedTransferOpen, onPausedForTransfer, blockedByPopup]);
 
-  // Step 1 round at a time with smooth animation interval, auto-pausing for Domestic Cup matches, trophy celebration, events, 2D modals, and user injuries
+  // Step 1 round at a time with smooth animation interval, auto-pausing for Domestic Cup matches, mandatory 2D spotlights, trophy celebration, events, 2D modals, and user injuries
   useEffect(() => {
     if (
       !season ||
       paused ||
       isTargetReached ||
+      isNextMatchMandatory2D ||
       Boolean(pendingCupNode) ||
       uncelebratedCupWin ||
       blockedByPopup
@@ -217,6 +317,7 @@ function FastSimModalInner({
     paused,
     speed,
     isTargetReached,
+    isNextMatchMandatory2D,
     pendingCupNode,
     uncelebratedCupWin,
     blockedByPopup,
@@ -262,7 +363,7 @@ function FastSimModalInner({
     : null;
 
   const handleInstantComplete = () => {
-    if (blockedByPopup) return;
+    if (blockedByPopup || isNextMatchMandatory2D) return;
     const remainingTransfer = stopAtTransfer
       ? getNextTransferWindowRound(
           season.currentRound,
@@ -273,15 +374,9 @@ function FastSimModalInner({
       : null;
     if (remainingTransfer !== null) {
       simulateToNextTransfer();
-      if (onPausedForTransfer) {
-        onPausedForTransfer();
-      } else {
-        onClose();
-      }
       return;
     }
     skipToSeasonEnd();
-    onClose();
   };
 
   const handlePlayCupLive = () => {
@@ -293,7 +388,7 @@ function FastSimModalInner({
   };
 
   const handleSkipCupAndContinue = () => {
-    if (blockedByPopup) return;
+    if (blockedByPopup || isNextMatchMandatory2D) return;
     simulateSingleMatchInstant();
   };
 

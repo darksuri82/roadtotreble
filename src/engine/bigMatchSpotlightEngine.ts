@@ -5,11 +5,26 @@ import type {
   RevengeTargetPlayerInfo,
   SeasonState,
 } from '../types/game';
-import type { Club, Fixture, MatchResult } from '../types/league';
+import type {
+  Club,
+  Fixture,
+  MatchResult,
+  PlayerSeasonStats,
+  StandingRow,
+} from '../types/league';
 import type { Player } from '../types/player';
 import type { CupStageId } from '../types/cup';
 import type { UclPhaseStage } from '../types/ucl';
+import { computeAwardScore } from './awardsEngine';
 import { USER_CLUB_ID } from './matchEngine';
+
+/** v12.20.0 Elite Spotlight Rarity & Cap Constants (targets ~6~8 matches/season) */
+export const SPOTLIGHT_LEAGUE_SEASON_CAP = 5;
+export const SPOTLIGHT_TOTAL_SEASON_CAP = 8;
+export const SPOTLIGHT_LEAGUE_COOLDOWN_ROUNDS = 3;
+export const SPOTLIGHT_REVENGE_MIN_OVR = 88;
+export const SPOTLIGHT_STRONG_OPPONENT_MAX_RANK = 5;
+export const SPOTLIGHT_STRONG_OPPONENT_MIN_AVG_OVR = 84;
 
 export interface PreMatchGambitMeta {
   id: PreMatchGambitId;
@@ -298,16 +313,72 @@ export function collectRevengeTargetIds(params: {
   return map;
 }
 
+export interface LeagueMvpCandidateRank {
+  mvpRank: number;
+  stats: PlayerSeasonStats;
+  score: number;
+}
+
 /**
- * Evaluates whether the upcoming solo match qualifies as a Big Match Spotlight.
- * Returns `null` for ordinary mid/lower-table fixtures (strictly ~4~6 league matches/season
- * plus Cup SF/Final & UCL Knockouts R16~Final).
+ * Computes real-time League MVP TOP 5 candidates using the exact Season MVP formula
+ * (`computeAwardScore` from `awardsEngine.ts`) for League 14R+.
+ */
+export function computeLeagueMvpTop5(params: {
+  allPlayerStats: Record<string, PlayerSeasonStats>;
+  standings: readonly StandingRow[];
+  round: number;
+}): LeagueMvpCandidateRank[] {
+  const { allPlayerStats, standings, round } = params;
+  const minApps = Math.max(8, Math.floor(round * 0.55));
+  const teamRankById = new Map<string, number>();
+  standings.forEach((row, idx) => teamRankById.set(row.teamId, idx + 1));
+
+  const qualified = Object.values(allPlayerStats).filter(
+    (st) => st.appearances >= minApps,
+  );
+  if (qualified.length === 0) return [];
+
+  const scored = qualified
+    .map((stats) => ({
+      stats,
+      score: Math.round(computeAwardScore(stats, teamRankById) * 100) / 100,
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.stats.avgRating - a.stats.avgRating ||
+        b.stats.goals + b.stats.assists - (a.stats.goals + a.stats.assists) ||
+        b.stats.momCount - a.stats.momCount,
+    )
+    .slice(0, 5);
+
+  return scored.map((entry, idx) => ({
+    mvpRank: idx + 1,
+    stats: entry.stats,
+    score: entry.score,
+  }));
+}
+
+function isPlayerUnavailableByInjury(
+  season: SeasonState,
+  playerId: string,
+): boolean {
+  const injury = season.playerConditions?.[playerId]?.injury;
+  return Boolean(injury && injury.matchesRemaining > 0);
+}
+
+/**
+ * Evaluates whether the upcoming solo match qualifies as an Elite Big Match Spotlight.
+ * Strictly curated to ~6~8 matches per season via league cap (5), total cap (8, Finals exempt),
+ * and 3-round league cooldown (33R+ 1st vs 2nd within 3 pts exempt).
  *
  * Priority order:
- * 1) ⚔️ 친정팀 복수전 (former user player / hijacked target on opponent roster)
- * 2) 🔥 6포인트 매치 (League 8R+, both TOP 4 or top-6 title contenders within 4 pts)
- * 3) 🏆 무패 저지전 (League 6R+, either side on 6+ win streak or 8+ unbeaten streak)
- * 4) ✨ 토너먼트 빅매치 (Cup SF/Final, UCL R16~Final)
+ * 1) ✨ 토너먼트 빅매치 (Cup SF/Final · UCL SF Leg 2 or single-leg / Final — Finals exempt from total cap)
+ * [League Common Gate: leagueCount < 5 && totalCount < 8 && (3R cooldown OR 33R+ 1v2 <=3pt)]
+ * 2) ⚔️ 월드클래스 친정팀 복수전 (former/hijacked OVR 88+ or Legend on opponent active roster, 1x/player/season)
+ * 3) 🔥 우승 결정전 (14R+ 1v2 <=6pt, OR 22R+ both TOP 3 within 5pt of leader; 33R+ 1v2 <=3pt bypasses cooldown)
+ * 4) 🌟 리그 MVP 후보 맞대결 (14R+, both clubs have MVP TOP 5 candidate with at least one TOP 3, 1x/club/season)
+ * 5) 🏆 강호 무패 저지전 (10R+, strong opponent rank <= 5 or starter avg OVR >= 84; opp 6W/8U or user 7W/10U)
  */
 export function evaluateBigMatchSpotlight(params: {
   season: SeasonState;
@@ -319,6 +390,7 @@ export function evaluateBigMatchSpotlight(params: {
   round: number;
   cupStage?: CupStageId | null;
   uclStage?: UclPhaseStage | null;
+  uclLeg?: 1 | 2 | null;
   isStoryMode?: boolean;
   isMultiplayer?: boolean;
 }): BigMatchSpotlightInfo | null {
@@ -332,6 +404,7 @@ export function evaluateBigMatchSpotlight(params: {
     round,
     cupStage = null,
     uclStage = null,
+    uclLeg,
     isStoryMode = false,
     isMultiplayer = false,
   } = params;
@@ -340,164 +413,411 @@ export function evaluateBigMatchSpotlight(params: {
     return null;
   }
 
-  const currentSquadIds = new Set(
-    userSquad.filter((p): p is Player => p !== null).map((p) => p.id),
-  );
   const opponentAce = findOpponentAceStarter(opponentRoster);
+  const spotlightTotalCount = season.spotlightTotalCount ?? 0;
 
-  // 1) ⚔️ 친정팀 복수전
-  const revengeMap = collectRevengeTargetIds({
-    season,
-    dynasty,
-    currentSquadIds,
-  });
-  const revengePlayers: RevengeTargetPlayerInfo[] = [];
-  for (const p of opponentRoster) {
-    const reason = revengeMap.get(p.id);
-    if (reason) {
-      revengePlayers.push({
-        playerId: p.id,
-        playerName: p.name,
-        position: p.position,
-        ovr: p.ovr,
-        reason,
-      });
-    }
-  }
-  if (revengePlayers.length > 0) {
-    revengePlayers.sort((a, b) => b.ovr - a.ovr);
-    const primary = revengePlayers[0];
-    const reasonLabel =
-      primary.reason === 'hijacked'
-        ? '하이재킹으로 놓친'
-        : primary.reason === 'released'
-          ? '우리 팀이 방출했던'
-          : '우리 팀이 매각했던';
-    return {
-      tag: 'revenge',
-      icon: '⚔️',
-      badgeLabel: '친정팀 복수전',
-      headline: `${primary.playerName} (${primary.position} · OVR ${primary.ovr}) 친정팀 격돌`,
-      subtext: `${reasonLabel} ${primary.playerName}이(가) ${opponentClub.name} 유니폼을 입고 맞섭니다.`,
-      opponentClubId: opponentClub.id,
-      opponentClubName: opponentClub.name,
-      competition,
-      round,
-      revengePlayers,
-      opponentAce,
-    };
-  }
+  // 1) ✨ 토너먼트 빅매치 — Cup SF/Final & UCL SF Leg 2 (or single-leg) / Final ONLY
+  if (competition === 'cup' || competition === 'ucl') {
+    const isCupFinal = competition === 'cup' && cupStage === 'final';
+    const isCupSf = competition === 'cup' && cupStage === 'sf';
+    const isUclFinal = competition === 'ucl' && uclStage === 'final';
+    const resolvedUclLeg =
+      uclLeg !== undefined
+        ? uclLeg
+        : competition === 'ucl'
+          ? (season.ucl?.knockoutLeg ?? null)
+          : null;
+    const isUclSfDecider =
+      competition === 'ucl' &&
+      uclStage === 'sf' &&
+      (resolvedUclLeg === 2 || resolvedUclLeg === null);
 
-  // 2) 🔥 6포인트 매치 (League 8R+, both TOP 4 or title-race rivals within 4 pts)
-  if (competition === 'league' && round >= 8) {
-    const userIdx = season.standings.findIndex((r) => r.teamId === USER_CLUB_ID);
-    const oppIdx = season.standings.findIndex((r) => r.teamId === opponentClub.id);
-    if (userIdx !== -1 && oppIdx !== -1) {
-      const userRank = userIdx + 1;
-      const oppRank = oppIdx + 1;
-      const userPts = season.standings[userIdx].points;
-      const oppPts = season.standings[oppIdx].points;
-      const leaderPts = season.standings[0]?.points ?? Math.max(userPts, oppPts);
-      const ptsDiff = Math.abs(userPts - oppPts);
-      const bothTop4 = userRank <= 4 && oppRank <= 4;
-      const closeTitleRace =
-        userRank <= 6 &&
-        oppRank <= 6 &&
-        ptsDiff <= 4 &&
-        leaderPts - Math.min(userPts, oppPts) <= 6;
+    const isFinal = isCupFinal || isUclFinal;
+    const isSemiDecider = isCupSf || isUclSfDecider;
 
-      if (bothTop4 || closeTitleRace) {
-        return {
-          tag: 'six_pointer',
-          icon: '🔥',
-          badgeLabel: '6포인트 매치',
-          headline: `${userRank}위 vs ${oppRank}위 · 선두권 정면 충돌`,
-          subtext: `승점 차 ${ptsDiff}점 — 오늘 결과가 우승·챔스 판도를 가릅니다.`,
-          opponentClubId: opponentClub.id,
-          opponentClubName: opponentClub.name,
-          competition,
-          round,
-          opponentAce,
-        };
-      }
-    }
-  }
-
-  // 3) 🏆 무패 저지전 (League 6R+, 6+ win streak or 8+ unbeaten streak)
-  if (competition === 'league' && round >= 6) {
-    const userStreak = computeClubLeagueStreaks(season.fixtures, USER_CLUB_ID);
-    const oppStreak = computeClubLeagueStreaks(season.fixtures, opponentClub.id);
-    const oppHot = oppStreak.winStreak >= 6 || oppStreak.unbeatenStreak >= 8;
-    const userHot = userStreak.winStreak >= 6 || userStreak.unbeatenStreak >= 8;
-
-    if (oppHot || userHot) {
-      const streakSummary = oppHot
-        ? oppStreak.winStreak >= 6
-          ? `${opponentClub.name} ${oppStreak.winStreak}연승 저지 도전`
-          : `${opponentClub.name} ${oppStreak.unbeatenStreak}경기 무패 행진 저지`
-        : userStreak.winStreak >= 6
-          ? `우리 팀 ${userStreak.winStreak}연승 기록 수성전`
-          : `우리 팀 ${userStreak.unbeatenStreak}경기 무패 행진 수성전`;
+    if (
+      isFinal ||
+      (isSemiDecider && spotlightTotalCount < SPOTLIGHT_TOTAL_SEASON_CAP)
+    ) {
+      const stageText = isCupFinal
+        ? '자국 컵 결승전'
+        : isCupSf
+          ? '자국 컵 4강전'
+          : isUclFinal
+            ? 'UCL 결승전'
+            : resolvedUclLeg === 2
+              ? 'UCL 4강 2차전'
+              : 'UCL 4강 결정전';
       return {
-        tag: 'unbeaten_clash',
-        icon: '🏆',
-        badgeLabel: '무패 저지전',
-        headline: streakSummary,
-        subtext: oppHot
-          ? `파죽지세의 ${opponentClub.name}을(를) 꺾고 기세를 꺾을 절호의 기회입니다.`
-          : `거침없는 상승세를 이어갈지, 상대의 총력 저지에 막힐지 결정됩니다.`,
+        tag: 'knockout',
+        icon: '✨',
+        badgeLabel: '토너먼트 빅매치',
+        headline: `${stageText} · ${opponentClub.name}전`,
+        subtext: isFinal
+          ? '트로피의 주인을 가리는 최후의 결전 — 직접 2D 지휘로 우승컵을 들어 올리세요.'
+          : '결승 진출을 가르는 운명의 토너먼트 결정전입니다.',
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
         competition,
         round,
+        mandatoryLive2D: true,
         opponentAce,
-        streakSummary,
+      };
+    }
+
+    // Cup R16/QF, UCL League Phase/Playoff/R16/QF/SF Leg 1 remain normal matches
+    return null;
+  }
+
+  // League Common Gate: strict league cap (5), total cap (8), and 3R cooldown
+  const spotlightLeagueCount = season.spotlightLeagueCount ?? 0;
+  if (
+    spotlightLeagueCount >= SPOTLIGHT_LEAGUE_SEASON_CAP ||
+    spotlightTotalCount >= SPOTLIGHT_TOTAL_SEASON_CAP
+  ) {
+    return null;
+  }
+
+  const lastLeagueRound = season.lastLeagueSpotlightRound ?? null;
+  const cooldownOk =
+    lastLeagueRound === null ||
+    round - lastLeagueRound >= SPOTLIGHT_LEAGUE_COOLDOWN_ROUNDS;
+
+  const userIdx = season.standings.findIndex((r) => r.teamId === USER_CLUB_ID);
+  const oppIdx = season.standings.findIndex((r) => r.teamId === opponentClub.id);
+  const userRank = userIdx !== -1 ? userIdx + 1 : null;
+  const oppRank = oppIdx !== -1 ? oppIdx + 1 : null;
+  const userPts = userIdx !== -1 ? season.standings[userIdx].points : 0;
+  const oppPts = oppIdx !== -1 ? season.standings[oppIdx].points : 0;
+  const leaderPts = season.standings[0]?.points ?? Math.max(userPts, oppPts);
+  const ptsDiff = Math.abs(userPts - oppPts);
+  const isTopTwo =
+    (userRank === 1 && oppRank === 2) || (userRank === 2 && oppRank === 1);
+  const isTitleDeciderCooldownBypass =
+    round >= 33 && isTopTwo && ptsDiff <= 3;
+
+  if (!cooldownOk && !isTitleDeciderCooldownBypass) {
+    return null;
+  }
+
+  // 2) ⚔️ 월드클래스 친정팀 복수전 (OVR >= 88 or Legend only, 1x/player/season)
+  if (cooldownOk) {
+    const currentSquadIds = new Set(
+      userSquad.filter((p): p is Player => p !== null).map((p) => p.id),
+    );
+    const revengeMap = collectRevengeTargetIds({
+      season,
+      dynasty,
+      currentSquadIds,
+    });
+    const triggeredRevengeIds = new Set(season.spotlightRevengeTriggeredIds ?? []);
+    const matchedRevenge: Array<{
+      isStarter: boolean;
+      info: RevengeTargetPlayerInfo;
+    }> = [];
+
+    opponentRoster.forEach((p, idx) => {
+      const reason = revengeMap.get(p.id);
+      if (!reason) return;
+      if (p.ovr < SPOTLIGHT_REVENGE_MIN_OVR && p.isLegend !== true) return;
+      if (triggeredRevengeIds.has(p.id)) return;
+      if (isPlayerUnavailableByInjury(season, p.id)) return;
+      matchedRevenge.push({
+        isStarter: idx < 11,
+        info: {
+          playerId: p.id,
+          playerName: p.name,
+          position: p.position,
+          ovr: p.ovr,
+          reason,
+        },
+      });
+    });
+
+    if (matchedRevenge.length > 0) {
+      matchedRevenge.sort(
+        (a, b) =>
+          (a.isStarter ? 0 : 1) - (b.isStarter ? 0 : 1) ||
+          b.info.ovr - a.info.ovr,
+      );
+      const revengePlayers = matchedRevenge.map((m) => m.info);
+      const primary = revengePlayers[0];
+      const reasonLabel =
+        primary.reason === 'hijacked'
+          ? '하이재킹으로 놓친'
+          : primary.reason === 'released'
+            ? '우리 팀이 방출했던'
+            : '우리 팀이 매각했던';
+      return {
+        tag: 'revenge',
+        icon: '⚔️',
+        badgeLabel: '월드클래스 복수전',
+        headline: `${primary.playerName} (${primary.position} · OVR ${primary.ovr}) 친정팀 격돌`,
+        subtext: `${reasonLabel} 월드클래스 ${primary.playerName}이(가) ${opponentClub.name} 유니폼을 입고 맞섭니다.`,
+        opponentClubId: opponentClub.id,
+        opponentClubName: opponentClub.name,
+        competition,
+        round,
+        mandatoryLive2D: true,
+        revengePlayers,
+        opponentAce,
       };
     }
   }
 
-  // 4) ✨ 토너먼트 빅매치 (Cup SF/Final, UCL R16~Final)
-  const isCupBig =
-    competition === 'cup' && (cupStage === 'sf' || cupStage === 'final');
-  const isUclBig =
-    competition === 'ucl' &&
-    (uclStage === 'r16' ||
-      uclStage === 'qf' ||
-      uclStage === 'sf' ||
-      uclStage === 'final');
+  // 3) 🔥 우승 결정전 (League 14R+ 1v2 within 6pts, OR 22R+ both TOP 3 within 5pts of leader)
+  if (round >= 14 && userRank !== null && oppRank !== null) {
+    const isTopTwoClash = isTopTwo && ptsDiff <= 6;
+    const isLateTop3Clash =
+      round >= 22 &&
+      userRank <= 3 &&
+      oppRank <= 3 &&
+      leaderPts - userPts <= 5 &&
+      leaderPts - oppPts <= 5;
 
-  if (isCupBig || isUclBig) {
-    const stageText = isCupBig
-      ? cupStage === 'final'
-        ? '자국 컵 결승전'
-        : '자국 컵 4강전'
-      : uclStage === 'final'
-        ? 'UCL 결승전'
-        : uclStage === 'sf'
-          ? 'UCL 4강 토너먼트'
-          : uclStage === 'qf'
-            ? 'UCL 8강 토너먼트'
-            : 'UCL 16강 토너먼트';
-    return {
-      tag: 'knockout',
-      icon: '✨',
-      badgeLabel: '토너먼트 빅매치',
-      headline: `${stageText} · ${opponentClub.name}전`,
-      subtext: '단 한 번의 전술적 승부수가 토너먼트의 운명을 바꿀 수 있습니다.',
-      opponentClubId: opponentClub.id,
-      opponentClubName: opponentClub.name,
-      competition,
-      round,
-      opponentAce,
-    };
+    if (
+      isTitleDeciderCooldownBypass ||
+      (cooldownOk && (isTopTwoClash || isLateTop3Clash))
+    ) {
+      return {
+        tag: 'six_pointer',
+        icon: '🔥',
+        badgeLabel: '우승 결정전',
+        headline: isTitleDeciderCooldownBypass
+          ? `1위 vs 2위 · 승점 ${ptsDiff}점 차 우승 결정전`
+          : `${userRank}위 vs ${oppRank}위 · 우승 분수령 정면 충돌`,
+        subtext: `승점 차 ${ptsDiff}점 — 오늘 결과가 시즌 우승 트로피의 향방을 가릅니다.`,
+        opponentClubId: opponentClub.id,
+        opponentClubName: opponentClub.name,
+        competition,
+        round,
+        mandatoryLive2D: true,
+        opponentAce,
+      };
+    }
+  }
+
+  // If cooldown was not met (only reached here if 33R+ bypass didn't trigger), block 4) and 5)
+  if (!cooldownOk) {
+    return null;
+  }
+
+  // 4) 🌟 리그 MVP 후보 맞대결 (League 14R+, both clubs have MVP TOP 5 & at least one TOP 3, 1x/club/season)
+  if (round >= 14) {
+    const triggeredMvpClubIds = new Set(
+      season.spotlightMvpDuelTriggeredClubIds ?? [],
+    );
+    if (!triggeredMvpClubIds.has(opponentClub.id)) {
+      const mvpTop5 = computeLeagueMvpTop5({
+        allPlayerStats: season.allPlayerStats,
+        standings: season.standings,
+        round,
+      });
+      if (mvpTop5.length >= 2) {
+        const availableUserIds = new Set(
+          userSquad
+            .filter(
+              (p): p is Player =>
+                p !== null && !isPlayerUnavailableByInjury(season, p.id),
+            )
+            .map((p) => p.id),
+        );
+        const availableOppIds = new Set(
+          opponentRoster
+            .filter((p) => !isPlayerUnavailableByInjury(season, p.id))
+            .map((p) => p.id),
+        );
+
+        const userMvp = mvpTop5.find((c) =>
+          availableUserIds.has(c.stats.playerId),
+        );
+        const oppMvp = mvpTop5.find((c) =>
+          availableOppIds.has(c.stats.playerId),
+        );
+
+        if (
+          userMvp &&
+          oppMvp &&
+          Math.min(userMvp.mvpRank, oppMvp.mvpRank) <= 3
+        ) {
+          return {
+            tag: 'mvp_duel',
+            icon: '🌟',
+            badgeLabel: 'MVP 맞대결',
+            headline: `리그 MVP ${userMvp.mvpRank}위 ${userMvp.stats.playerName} vs ${oppMvp.mvpRank}위 ${oppMvp.stats.playerName} · MVP 맞대결`,
+            subtext: `시즌 MVP 레이스 최정상 두 에이스가 ${opponentClub.name}전에서 정면 격돌합니다.`,
+            opponentClubId: opponentClub.id,
+            opponentClubName: opponentClub.name,
+            competition,
+            round,
+            mandatoryLive2D: true,
+            opponentAce,
+            mvpDuel: {
+              userPlayer: {
+                playerId: userMvp.stats.playerId,
+                playerName: userMvp.stats.playerName,
+                position: userMvp.stats.position,
+                mvpRank: userMvp.mvpRank,
+                goals: userMvp.stats.goals,
+                assists: userMvp.stats.assists,
+                avgRating: Math.round(userMvp.stats.avgRating * 100) / 100,
+              },
+              opponentPlayer: {
+                playerId: oppMvp.stats.playerId,
+                playerName: oppMvp.stats.playerName,
+                position: oppMvp.stats.position,
+                mvpRank: oppMvp.mvpRank,
+                goals: oppMvp.stats.goals,
+                assists: oppMvp.stats.assists,
+                avgRating: Math.round(oppMvp.stats.avgRating * 100) / 100,
+              },
+            },
+          };
+        }
+      }
+    }
+  }
+
+  // 5) 🏆 강호 무패 저지전 (League 10R+, strong opponent rank <= 5 OR starter avg OVR >= 84)
+  if (round >= 10) {
+    const oppStarters = opponentRoster.slice(0, 11);
+    const oppStarterAvgOvr =
+      oppStarters.length > 0
+        ? Math.round(
+            (oppStarters.reduce((acc, p) => acc + p.ovr, 0) /
+              oppStarters.length) *
+              10,
+          ) / 10
+        : Math.round(
+            ((opponentClub.att + opponentClub.mid + opponentClub.def) / 3) * 10,
+          ) / 10;
+    const isStrongOpponent =
+      (oppRank !== null && oppRank <= SPOTLIGHT_STRONG_OPPONENT_MAX_RANK) ||
+      oppStarterAvgOvr >= SPOTLIGHT_STRONG_OPPONENT_MIN_AVG_OVR;
+
+    if (isStrongOpponent) {
+      const userStreak = computeClubLeagueStreaks(season.fixtures, USER_CLUB_ID);
+      const oppStreak = computeClubLeagueStreaks(season.fixtures, opponentClub.id);
+      const oppHot = oppStreak.winStreak >= 6 || oppStreak.unbeatenStreak >= 8;
+      const userHot = userStreak.winStreak >= 7 || userStreak.unbeatenStreak >= 10;
+
+      if (oppHot || userHot) {
+        const streakSummary = oppHot
+          ? oppStreak.winStreak >= 6
+            ? `강호 ${opponentClub.name} ${oppStreak.winStreak}연승 저지전`
+            : `강호 ${opponentClub.name} ${oppStreak.unbeatenStreak}경기 무패 저지전`
+          : userStreak.winStreak >= 7
+            ? `강호 ${opponentClub.name} 상대 ${userStreak.winStreak}연승 수성전`
+            : `강호 ${opponentClub.name} 상대 ${userStreak.unbeatenStreak}경기 무패 수성전`;
+        return {
+          tag: 'unbeaten_clash',
+          icon: '🏆',
+          badgeLabel: '강호 무패 저지전',
+          headline: streakSummary,
+          subtext: oppHot
+            ? `파죽지세 강호 ${opponentClub.name}의 연승·무패 행진을 정면으로 끊어낼 승부입니다.`
+            : `거침없는 상승세가 진짜 강호 ${opponentClub.name}을(를) 상대로 시험대에 오릅니다.`,
+          opponentClubId: opponentClub.id,
+          opponentClubName: opponentClub.name,
+          competition,
+          round,
+          mandatoryLive2D: true,
+          opponentAce,
+          streakSummary,
+        };
+      }
+    }
   }
 
   return null;
 }
 
 /**
- * Generates a concise 1-line post-match note reporting revenge-player performance
- * and/or whether the chosen pre-match gambit paid off.
+ * Pure helper called ONCE when a user match actually completes.
+ * Updates season spotlight counters/cooldown/dedup records without mutating input.
+ */
+export function recordCompletedSpotlightMatch(
+  season: SeasonState,
+  spotlight: BigMatchSpotlightInfo | null | undefined,
+): Pick<
+  SeasonState,
+  | 'spotlightLeagueCount'
+  | 'spotlightTotalCount'
+  | 'lastLeagueSpotlightRound'
+  | 'spotlightRevengeTriggeredIds'
+  | 'spotlightMvpDuelTriggeredClubIds'
+> {
+  const prevLeagueCount = season.spotlightLeagueCount ?? 0;
+  const prevTotalCount = season.spotlightTotalCount ?? 0;
+  const prevLastLeagueRound = season.lastLeagueSpotlightRound ?? null;
+  const prevRevengeIds = season.spotlightRevengeTriggeredIds ?? [];
+  const prevMvpClubIds = season.spotlightMvpDuelTriggeredClubIds ?? [];
+
+  if (!spotlight) {
+    return {
+      spotlightLeagueCount: prevLeagueCount,
+      spotlightTotalCount: prevTotalCount,
+      lastLeagueSpotlightRound: prevLastLeagueRound,
+      spotlightRevengeTriggeredIds: prevRevengeIds,
+      spotlightMvpDuelTriggeredClubIds: prevMvpClubIds,
+    };
+  }
+
+  const nextTotalCount = prevTotalCount + 1;
+  const isLeague = spotlight.competition === 'league';
+  const nextLeagueCount = isLeague ? prevLeagueCount + 1 : prevLeagueCount;
+  const nextLastLeagueRound = isLeague ? spotlight.round : prevLastLeagueRound;
+
+  let nextRevengeIds = prevRevengeIds;
+  if (spotlight.tag === 'revenge' && spotlight.revengePlayers?.[0]) {
+    const primaryId = spotlight.revengePlayers[0].playerId;
+    if (!prevRevengeIds.includes(primaryId)) {
+      nextRevengeIds = [...prevRevengeIds, primaryId];
+    }
+  }
+
+  let nextMvpClubIds = prevMvpClubIds;
+  if (spotlight.tag === 'mvp_duel') {
+    if (!prevMvpClubIds.includes(spotlight.opponentClubId)) {
+      nextMvpClubIds = [...prevMvpClubIds, spotlight.opponentClubId];
+    }
+  }
+
+  return {
+    spotlightLeagueCount: nextLeagueCount,
+    spotlightTotalCount: nextTotalCount,
+    lastLeagueSpotlightRound: nextLastLeagueRound,
+    spotlightRevengeTriggeredIds: nextRevengeIds,
+    spotlightMvpDuelTriggeredClubIds: nextMvpClubIds,
+  };
+}
+
+/**
+ * Single source of truth for whether skipping / auto-simming must be blocked
+ * because the upcoming match is a mandatory Live 2D Big Match Spotlight.
+ * Strictly isolated to solo career/dynasty (never blocks Story Mode or Multiplayer).
+ */
+export function shouldBlockSkipForSpotlight(
+  spotlight: BigMatchSpotlightInfo | null | undefined,
+  options?: { isStoryMode?: boolean; isMultiplayer?: boolean },
+): boolean {
+  if (options?.isStoryMode || options?.isMultiplayer) return false;
+  return Boolean(spotlight?.mandatoryLive2D);
+}
+
+/**
+ * Formats the prominent toast/banner message shown when batch skip or auto-advance
+ * halts right before a mandatory 2D Big Match Spotlight.
+ */
+export function formatSpotlightSkipStopMessage(
+  spotlight: BigMatchSpotlightInfo,
+): string {
+  return `🔥 [${spotlight.icon} ${spotlight.badgeLabel}] ${spotlight.headline} 도착! 이 경기는 2D 생중계로 직접 지휘해야 합니다.`;
+}
+
+/**
+ * Generates a concise 1-line post-match note reporting revenge-player performance,
+ * MVP duel verdict, and/or whether the chosen pre-match gambit paid off.
  */
 export function buildSpotlightPostMatchSummary(params: {
   spotlight: BigMatchSpotlightInfo | null;
@@ -539,6 +859,48 @@ export function buildSpotlightPostMatchSummary(params: {
     } else {
       parts.push(
         `⚔️ 복수전 완벽 봉쇄: 전 소속 선수 ${rev.playerName}을(를) 무득점으로 침묵시켰습니다.`,
+      );
+    }
+  }
+
+  if (spotlight?.tag === 'mvp_duel' && spotlight.mvpDuel) {
+    const { userPlayer, opponentPlayer } = spotlight.mvpDuel;
+    const uRating = matchResult.playerRatings.find(
+      (r) => r.playerId === userPlayer.playerId,
+    );
+    const oRating = matchResult.playerRatings.find(
+      (r) => r.playerId === opponentPlayer.playerId,
+    );
+    const fmt = (r: NonNullable<typeof uRating>) => {
+      const pts: string[] = [];
+      if (r.goals > 0) pts.push(`${r.goals}골`);
+      if (r.assists > 0) pts.push(`${r.assists}도움`);
+      const extra = pts.length > 0 ? ` · ${pts.join(' ')}` : '';
+      return `★${r.rating.toFixed(1)}${extra}`;
+    };
+    if (uRating && oRating) {
+      const uScore = uRating.rating + (uRating.goals + uRating.assists) * 0.4;
+      const oScore = oRating.rating + (oRating.goals + oRating.assists) * 0.4;
+      if (uScore > oScore + 0.15) {
+        parts.push(
+          `🌟 MVP 맞대결 판정승: ${userPlayer.playerName}(${fmt(uRating)})이(가) ${opponentPlayer.playerName}(${fmt(oRating)})을(를) 제압했습니다.`,
+        );
+      } else if (oScore > uScore + 0.15) {
+        parts.push(
+          `🌟 MVP 맞대결 열세: ${opponentPlayer.playerName}(${fmt(oRating)})이(가) ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
+        );
+      } else {
+        parts.push(
+          `🌟 MVP 맞대결 백중세: ${userPlayer.playerName}(${fmt(uRating)})과 ${opponentPlayer.playerName}(${fmt(oRating)})이(가) 팽팽히 맞섰습니다.`,
+        );
+      }
+    } else if (uRating) {
+      parts.push(
+        `🌟 MVP 맞대결: ${userPlayer.playerName}이(가) ${fmt(uRating)} 활약을 펼쳤습니다.`,
+      );
+    } else {
+      parts.push(
+        `🌟 MVP 맞대결: ${userPlayer.playerName} vs ${opponentPlayer.playerName} 정면 승부가 마무리되었습니다.`,
       );
     }
   }

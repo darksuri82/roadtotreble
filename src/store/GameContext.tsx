@@ -233,8 +233,16 @@ import {
   evaluateMonthlyAwards,
   isMonthlyAwardRound,
 } from '../engine/monthlyAwardsEngine';
-import { evaluateBigMatchSpotlight } from '../engine/bigMatchSpotlightEngine';
-import type { MonthlyAwardsState, PreMatchGambitId } from '../types/game';
+import {
+  evaluateBigMatchSpotlight,
+  recordCompletedSpotlightMatch,
+  shouldBlockSkipForSpotlight,
+} from '../engine/bigMatchSpotlightEngine';
+import type {
+  BigMatchSpotlightInfo,
+  MonthlyAwardsState,
+  PreMatchGambitId,
+} from '../types/game';
 import {
   computeUclNewsStep,
   createInitialNewsFeedState,
@@ -1889,6 +1897,115 @@ function applyPostUserMatchConditionAndEvents(params: {
   };
 }
 
+function evaluateNextUpcomingSpotlightForState(params: {
+  phase: GameState['phase'];
+  season: SeasonState | null;
+  dynasty?: import('../types/dynasty').DynastyCareerState | null;
+  starters: readonly (Player | null)[];
+  bench: readonly (Player | null)[];
+  isStoryMode?: boolean;
+  uclOverride?: import('../types/ucl').UclTournamentState | null;
+}): BigMatchSpotlightInfo | null {
+  const {
+    phase,
+    season,
+    dynasty = null,
+    starters,
+    bench,
+    isStoryMode = false,
+    uclOverride,
+  } = params;
+  if (!season || isStoryMode) return null;
+  const userSquad = [...starters, ...bench];
+
+  if (phase === 'ucl') {
+    const ucl = uclOverride ?? season.ucl;
+    if (!ucl || ucl.completed || ucl.userEliminatedAt) return null;
+    if (ucl.stage === 'special_transfer') return null;
+    const nextFixture =
+      ucl.stage === 'league_phase'
+        ? findNextUserUclLeaguePhaseFixture(ucl, USER_CLUB_ID)
+        : (getUserKnockoutFixtureInfo(ucl, USER_CLUB_ID)?.fixture ?? null);
+    if (!nextFixture) return null;
+    const oppId =
+      nextFixture.homeTeamId === USER_CLUB_ID
+        ? nextFixture.awayTeamId
+        : nextFixture.homeTeamId;
+    const oppClub = ucl.clubs.find((c) => c.id === oppId);
+    if (!oppClub) return null;
+    return evaluateBigMatchSpotlight({
+      season,
+      dynasty,
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: ucl.aiRosters[oppId] ?? [],
+      competition: 'ucl',
+      round: nextFixture.round,
+      uclStage: ucl.stage,
+      uclLeg: ucl.stage === 'final' ? null : ucl.knockoutLeg,
+      isStoryMode,
+    });
+  }
+
+  if (phase !== 'season') return null;
+
+  // Check pending Domestic Cup user match first
+  if (season.cup?.pendingStage) {
+    const cupNode = findUserCupMatch(
+      season.cup,
+      season.cup.pendingStage,
+      USER_CLUB_ID,
+    );
+    if (cupNode) {
+      const oppId =
+        cupNode.homeTeamId === USER_CLUB_ID
+          ? cupNode.awayTeamId
+          : cupNode.homeTeamId;
+      const oppClub = season.clubs.find((c) => c.id === oppId);
+      if (oppClub) {
+        return evaluateBigMatchSpotlight({
+          season,
+          dynasty,
+          userSquad,
+          opponentClub: oppClub,
+          opponentRoster: season.aiRosters[oppId] ?? [],
+          competition: 'cup',
+          round: season.currentRound,
+          cupStage: season.cup.pendingStage,
+          isStoryMode,
+        });
+      }
+    }
+  }
+
+  // Next league round
+  const nextRound = season.currentRound + 1;
+  if (nextRound > season.totalRounds) return null;
+  const nextFix = season.fixtures.find(
+    (f) =>
+      f.round === nextRound &&
+      !f.played &&
+      (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+  );
+  if (!nextFix) return null;
+  const oppId =
+    nextFix.homeTeamId === USER_CLUB_ID
+      ? nextFix.awayTeamId
+      : nextFix.homeTeamId;
+  const oppClub = season.clubs.find((c) => c.id === oppId);
+  if (!oppClub) return null;
+  return evaluateBigMatchSpotlight({
+    season,
+    dynasty,
+    userSquad,
+    opponentClub: oppClub,
+    opponentRoster: season.aiRosters[oppId] ?? [],
+    competition: 'league',
+    round: nextRound,
+    isStoryMode,
+  });
+}
+
 function simulateFullSingleRound(
   season: SeasonState,
   formation: FormationId,
@@ -1903,6 +2020,7 @@ function simulateFullSingleRound(
     managerName?: string;
     allowEventTrigger?: boolean;
     isStoryMode?: boolean;
+    dynasty?: import('../types/dynasty').DynastyCareerState | null;
     dynastyUsedCommercialIds?: string[];
     playerTactics?: PlayerTacticsConfig;
   },
@@ -1958,6 +2076,7 @@ function simulateFullSingleRound(
 
   const roundResults: MatchResult[] = [];
   let userMatchResult = season.lastUserMatch;
+  let completedUserSpotlight: BigMatchSpotlightInfo | null = null;
 
   const updatedFixtures = season.fixtures.map((fixture) => {
     if (fixture.round !== nextRound || fixture.played) return fixture;
@@ -1993,7 +2112,7 @@ function simulateFullSingleRound(
     const isUserInvolved = homeIsUser || awayIsUser;
 
     let oppRank: number | undefined;
-    let spotlightInfo: import('../types/game').BigMatchSpotlightInfo | null = null;
+    let spotlightInfo: BigMatchSpotlightInfo | null = null;
     if (isUserInvolved) {
       const oppId = homeIsUser ? fixture.awayTeamId : fixture.homeTeamId;
       const oppClubObj = homeIsUser ? awayClub : homeClub;
@@ -2002,6 +2121,7 @@ function simulateFullSingleRound(
       oppRank = idx === -1 ? undefined : idx + 1;
       spotlightInfo = evaluateBigMatchSpotlight({
         season,
+        dynasty: options?.dynasty ?? null,
         userSquad: [...starters, ...bench],
         opponentClub: oppClubObj,
         opponentRoster: oppRosterArr,
@@ -2009,6 +2129,7 @@ function simulateFullSingleRound(
         round: nextRound,
         isStoryMode: Boolean(options?.isStoryMode),
       });
+      completedUserSpotlight = spotlightInfo;
     }
 
     const result = simulateMatch(
@@ -2117,8 +2238,14 @@ function simulateFullSingleRound(
     workingConditions,
   );
 
+  const spotlightTrackingPatch = recordCompletedSpotlightMatch(
+    season,
+    completedUserSpotlight,
+  );
+
   const interimSeason: SeasonState = {
     ...season,
+    ...spotlightTrackingPatch,
     clubs: updatedClubs,
     fixtures: updatedFixtures,
     currentRound: nextRound,
@@ -2209,12 +2336,14 @@ function syncCupAfterRound(params: {
   starters: Player[];
   bench: Player[];
   autoResolveUserMatches: boolean;
+  stopBeforeSpotlight?: boolean;
   rawStarters?: (Player | null)[];
   rawBench?: (Player | null)[];
   teamName?: string;
   managerName?: string;
   allowEventTrigger?: boolean;
   isStoryMode?: boolean;
+  dynasty?: import('../types/dynasty').DynastyCareerState | null;
   dynastyUsedCommercialIds?: string[];
   playerTactics?: PlayerTacticsConfig;
 }): SeasonState {
@@ -2226,12 +2355,14 @@ function syncCupAfterRound(params: {
     starters,
     bench,
     autoResolveUserMatches,
+    stopBeforeSpotlight = false,
     rawStarters,
     rawBench,
     teamName,
     managerName,
     allowEventTrigger = false,
     isStoryMode = false,
+    dynasty = null,
     dynastyUsedCommercialIds = [],
     playerTactics,
   } = params;
@@ -2304,7 +2435,7 @@ function syncCupAfterRound(params: {
       ...(current.departedPlayerIds ?? []),
     ]);
 
-    let cupSpotlight: import('../types/game').BigMatchSpotlightInfo | null = null;
+    let cupSpotlight: BigMatchSpotlightInfo | null = null;
     if (userNode) {
       const oppId =
         userNode.homeTeamId === USER_CLUB_ID
@@ -2314,6 +2445,7 @@ function syncCupAfterRound(params: {
       if (oppClub) {
         cupSpotlight = evaluateBigMatchSpotlight({
           season: current,
+          dynasty,
           userSquad: [...starters, ...bench],
           opponentClub: oppClub,
           opponentRoster: current.aiRosters[oppId] ?? [],
@@ -2322,6 +2454,20 @@ function syncCupAfterRound(params: {
           cupStage: triggered,
           isStoryMode: Boolean(isStoryMode),
         });
+      }
+      if (
+        stopBeforeSpotlight &&
+        shouldBlockSkipForSpotlight(cupSpotlight, {
+          isStoryMode: Boolean(isStoryMode),
+        })
+      ) {
+        return {
+          ...current,
+          cup: {
+            ...current.cup,
+            pendingStage: triggered,
+          },
+        };
       }
     }
 
@@ -2357,8 +2503,13 @@ function syncCupAfterRound(params: {
         : undefined,
     });
 
+    const cupSpotlightPatch = res.userResult
+      ? recordCompletedSpotlightMatch(current, cupSpotlight)
+      : {};
+
     const interimCupSeason: SeasonState = {
       ...current,
+      ...cupSpotlightPatch,
       cup: res.cup,
       cupPlayerStats: res.cupPlayerStats,
       nextMatchGambit: userNode ? null : current.nextMatchGambit,
@@ -2788,7 +2939,7 @@ type GameAction =
       type: 'COMMIT_LIVE_MATCH';
       payload?: { secondHalfTactic?: TacticId };
     }
-  | { type: 'START_SOLO_STREAM_MATCH' }
+  | { type: 'START_SOLO_STREAM_MATCH'; payload?: { stopAtSpotlight?: boolean } }
   | {
       type: 'ENTER_LIVE_BROADCAST_FROM_STREAM';
       payload: { minute: number; inPenalties?: boolean };
@@ -2798,13 +2949,26 @@ type GameAction =
       type: 'ABORT_STREAM_AND_START_LIVE_2D';
       payload?: { minute?: number; inPenalties?: boolean };
     }
-  | { type: 'SIMULATE_SINGLE_MATCH_INSTANT' }
+  | {
+      type: 'SIMULATE_SINGLE_MATCH_INSTANT';
+      payload?: { stopAtSpotlight?: boolean };
+    }
   | {
       type: 'SIMULATE_ONE_FAST_ROUND';
-      payload: { stopAtTransfer: boolean; stopAtCup?: boolean };
+      payload: {
+        stopAtTransfer: boolean;
+        stopAtCup?: boolean;
+        stopAtSpotlight?: boolean;
+      };
     }
-  | { type: 'SIMULATE_TO_NEXT_TRANSFER' }
-  | { type: 'SKIP_TO_SEASON_END' }
+  | {
+      type: 'SIMULATE_TO_NEXT_TRANSFER';
+      payload?: { stopAtSpotlight?: boolean };
+    }
+  | {
+      type: 'SKIP_TO_SEASON_END';
+      payload?: { stopAtSpotlight?: boolean };
+    }
   | { type: 'TRANSFER_SPIN_CLUBS' }
   | {
       type: 'TRANSFER_SUBMIT_OFFER';
@@ -2941,9 +3105,15 @@ type GameAction =
   | { type: 'DISMISS_UCL_LP_STANDINGS_NOTICE' }
   | { type: 'DISMISS_UCL_MILESTONE'; payload?: { keepChampion?: boolean } }
   | { type: 'ENTER_UCL_MODE' }
-  | { type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }
+  | {
+      type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END';
+      payload?: { stopAtSpotlight?: boolean };
+    }
   | { type: 'SIMULATE_UCL_PLAYOFF_BYE' }
-  | { type: 'SIMULATE_UCL_TO_END' }
+  | {
+      type: 'SIMULATE_UCL_TO_END';
+      payload?: { stopAtSpotlight?: boolean };
+    }
   | { type: 'SKIP_UCL_TO_FINAL_SUMMARY' }
   | { type: 'FINISH_UCL_TO_SUMMARY' }
   | { type: 'RESOLVE_MANAGER_EVENT'; payload: { choiceId: string } }
@@ -3225,8 +3395,13 @@ function commitLiveMatchResult(
       excludeIds,
     });
     const finalUserCupMatch = cupRes.userResult ?? userMatchResult;
+    const cupSpotlightPatch = recordCompletedSpotlightMatch(
+      season,
+      halftime.spotlightInfo,
+    );
     const interimCupSeason: SeasonState = {
       ...season,
+      ...cupSpotlightPatch,
       clubs: updatedClubs,
       cup: cupRes.cup,
       cupPlayerStats: cupRes.cupPlayerStats,
@@ -3309,8 +3484,13 @@ function commitLiveMatchResult(
             ownedIds,
           });
     const finalUserUclMatch = uclRes.userResult ?? userMatchResult;
+    const uclSpotlightPatch = recordCompletedSpotlightMatch(
+      season,
+      halftime.spotlightInfo,
+    );
     const interimUclSeason: SeasonState = {
       ...season,
+      ...uclSpotlightPatch,
       clubs: updatedClubs,
       ucl: uclRes.ucl,
       uclPlayerStats: uclRes.uclPlayerStats,
@@ -3479,8 +3659,14 @@ function commitLiveMatchResult(
     workingConditions,
   );
 
+  const leagueSpotlightPatch = recordCompletedSpotlightMatch(
+    season,
+    halftime.spotlightInfo,
+  );
+
   let nextSeason: SeasonState = {
     ...season,
+    ...leagueSpotlightPatch,
     clubs: updatedClubs,
     fixtures: updatedFixtures,
     currentRound: nextRound,
@@ -5448,6 +5634,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         round: userFixture.round,
         cupStage: competition === 'cup' ? (state.season.cup?.pendingStage ?? null) : null,
         uclStage: competition === 'ucl' ? (state.season.ucl?.stage ?? null) : null,
+        uclLeg:
+          competition === 'ucl'
+            ? state.season.ucl?.stage === 'final'
+              ? null
+              : (state.season.ucl?.knockoutLeg ?? null)
+            : null,
         isStoryMode: Boolean(state.storyMode),
       });
 
@@ -6871,6 +7063,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      if (
+        action.payload?.stopAtSpotlight &&
+        shouldBlockSkipForSpotlight(
+          evaluateNextUpcomingSpotlightForState({
+            phase: state.phase,
+            season: state.season,
+            dynasty: state.dynasty,
+            starters: state.starters,
+            bench: state.bench,
+            isStoryMode: Boolean(state.storyMode),
+          }),
+          { isStoryMode: Boolean(state.storyMode) },
+        )
+      ) {
+        return state;
+      }
+
       let next = gameReducer(state, { type: 'START_LIVE_MATCH' });
       const ht1 = next.season?.liveHalftime;
       if (next === state || !ht1) return state;
@@ -7066,6 +7275,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      if (
+        action.payload?.stopAtSpotlight &&
+        shouldBlockSkipForSpotlight(
+          evaluateNextUpcomingSpotlightForState({
+            phase: state.phase,
+            season: state.season,
+            dynasty: state.dynasty,
+            starters: state.starters,
+            bench: state.bench,
+            isStoryMode: Boolean(state.storyMode),
+          }),
+          { isStoryMode: Boolean(state.storyMode) },
+        )
+      ) {
+        return state;
+      }
+
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
       const activeTactic =
@@ -7142,6 +7368,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               competition: 'ucl',
               round: nextUclFixture?.round ?? syncedUcl.leaguePhaseRound + 1,
               uclStage: syncedUcl.stage,
+              uclLeg: syncedUcl.stage === 'final' ? null : syncedUcl.knockoutLeg,
               isStoryMode: Boolean(state.storyMode),
             })
           : null;
@@ -7185,8 +7412,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 ownedIds,
               });
 
+        const uclSpotlightPatch = res.userResult
+          ? recordCompletedSpotlightMatch(state.season, uclSpotlight)
+          : {};
+
         const interimSeason: SeasonState = {
           ...state.season,
+          ...uclSpotlightPatch,
           ucl: res.ucl,
           uclPlayerStats: res.uclPlayerStats,
           userUclMatchHistory: res.userResult
@@ -7253,6 +7485,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           managerName: state.manager.name,
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
+          dynasty: state.dynasty,
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
           playerTactics: state.playerTactics,
         });
@@ -7284,6 +7517,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           managerName: state.manager.name,
           allowEventTrigger: true,
           isStoryMode: Boolean(state.storyMode),
+          dynasty: state.dynasty,
           dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
           playerTactics: state.playerTactics,
         },
@@ -7302,6 +7536,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         teamName: state.userClub.name,
         managerName: state.manager.name,
         allowEventTrigger: false,
+        isStoryMode: Boolean(state.storyMode),
+        dynasty: state.dynasty,
         playerTactics: state.playerTactics,
       });
 
@@ -7350,6 +7586,24 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       }
 
       const stopAtCup = Boolean(action.payload.stopAtCup);
+      const stopAtSpotlight = Boolean(action.payload.stopAtSpotlight);
+      if (
+        stopAtSpotlight &&
+        shouldBlockSkipForSpotlight(
+          evaluateNextUpcomingSpotlightForState({
+            phase: state.phase,
+            season: state.season,
+            dynasty: state.dynasty,
+            starters: state.starters,
+            bench: state.bench,
+            isStoryMode: Boolean(state.storyMode),
+          }),
+          { isStoryMode: Boolean(state.storyMode) },
+        )
+      ) {
+        return state;
+      }
+
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
 
@@ -7373,11 +7627,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: filledStarters,
           bench: filledBench,
           autoResolveUserMatches: !stopAtCup,
+          stopBeforeSpotlight: stopAtSpotlight,
           rawStarters: state.starters,
           rawBench: state.bench,
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          isStoryMode: Boolean(state.storyMode),
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         });
       }
@@ -7395,6 +7652,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           teamName: state.userClub.name,
           managerName: state.manager.name,
           allowEventTrigger: false,
+          isStoryMode: Boolean(state.storyMode),
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         },
       );
@@ -7407,11 +7666,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         starters: filledStarters,
         bench: filledBench,
         autoResolveUserMatches: !stopAtCup,
+        stopBeforeSpotlight: stopAtSpotlight,
         rawStarters: state.starters,
         rawBench: state.bench,
         teamName: state.userClub.name,
         managerName: state.manager.name,
         allowEventTrigger: false,
+        isStoryMode: Boolean(state.storyMode),
+        dynasty: state.dynasty,
         playerTactics: state.playerTactics,
       });
 
@@ -7483,11 +7745,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      const stopAtSpotlight = Boolean(action.payload?.stopAtSpotlight);
+      const isStoryMode = Boolean(state.storyMode);
       let workingStartersSlots = state.starters;
       let workingBenchSlots = state.bench;
       let currentSeason = state.season;
 
       if (currentSeason.cup?.pendingStage) {
+        if (
+          stopAtSpotlight &&
+          shouldBlockSkipForSpotlight(
+            evaluateNextUpcomingSpotlightForState({
+              phase: state.phase,
+              season: currentSeason,
+              dynasty: state.dynasty,
+              starters: workingStartersSlots,
+              bench: workingBenchSlots,
+              isStoryMode,
+            }),
+            { isStoryMode },
+          )
+        ) {
+          return state;
+        }
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
@@ -7496,6 +7776,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          stopBeforeSpotlight: stopAtSpotlight,
+          isStoryMode,
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
@@ -7508,7 +7791,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         );
         if (
           (currentSeason.pendingAwakeningAlerts?.length ?? 0) > 0 ||
-          (currentSeason.pendingPremonitionAlerts?.length ?? 0) > 0
+          (currentSeason.pendingPremonitionAlerts?.length ?? 0) > 0 ||
+          (stopAtSpotlight && Boolean(currentSeason.cup?.pendingStage))
         ) {
           return finalizeSeasonIfEnded({
             ...state,
@@ -7520,6 +7804,23 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       }
 
       while (currentSeason.currentRound < currentSeason.totalRounds) {
+        if (
+          stopAtSpotlight &&
+          shouldBlockSkipForSpotlight(
+            evaluateNextUpcomingSpotlightForState({
+              phase: state.phase,
+              season: currentSeason,
+              dynasty: state.dynasty,
+              starters: workingStartersSlots,
+              bench: workingBenchSlots,
+              isStoryMode,
+            }),
+            { isStoryMode },
+          )
+        ) {
+          break;
+        }
+
         const loopStarters = workingStartersSlots.filter(
           (p): p is Player => p !== null,
         );
@@ -7533,7 +7834,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           state.manager.traitId,
           loopStarters,
           loopBench,
-          { playerTactics: state.playerTactics },
+          {
+            isStoryMode,
+            dynasty: state.dynasty,
+            playerTactics: state.playerTactics,
+          },
         );
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7552,6 +7857,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          stopBeforeSpotlight: stopAtSpotlight,
+          isStoryMode,
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
@@ -7600,6 +7908,19 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ) {
           break;
         }
+
+        if (stopAtSpotlight && currentSeason.cup?.pendingStage) {
+          break;
+        }
+      }
+
+      if (stopAtSpotlight && currentSeason.cup?.pendingStage) {
+        return {
+          ...state,
+          starters: workingStartersSlots,
+          bench: workingBenchSlots,
+          season: currentSeason,
+        };
       }
 
       return finalizeSeasonIfEnded({
@@ -7619,19 +7940,39 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      const stopAtSpotlight = Boolean(action.payload?.stopAtSpotlight);
+      const isStoryMode = Boolean(state.storyMode);
       let workingStartersSlots = state.starters;
       let workingBenchSlots = state.bench;
       let currentSeason: SeasonState = {
         ...state.season,
         liveHalftime: null,
-        transferMarket: createClosedTransferState(
-          [1, 2, 3],
-          state.season.transferMarket.history,
-          state.season.transferMarket.tradeHistory ?? [],
-        ),
+        transferMarket: stopAtSpotlight
+          ? state.season.transferMarket
+          : createClosedTransferState(
+              [1, 2, 3],
+              state.season.transferMarket.history,
+              state.season.transferMarket.tradeHistory ?? [],
+            ),
       };
 
       if (currentSeason.cup?.pendingStage) {
+        if (
+          stopAtSpotlight &&
+          shouldBlockSkipForSpotlight(
+            evaluateNextUpcomingSpotlightForState({
+              phase: state.phase,
+              season: currentSeason,
+              dynasty: state.dynasty,
+              starters: workingStartersSlots,
+              bench: workingBenchSlots,
+              isStoryMode,
+            }),
+            { isStoryMode },
+          )
+        ) {
+          return state;
+        }
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
@@ -7640,6 +7981,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          stopBeforeSpotlight: stopAtSpotlight,
+          isStoryMode,
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
@@ -7650,9 +7994,33 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           workingBenchSlots,
           currentSeason.awakenedPlayers,
         );
+        if (stopAtSpotlight && currentSeason.cup?.pendingStage) {
+          return {
+            ...state,
+            starters: workingStartersSlots,
+            bench: workingBenchSlots,
+            season: currentSeason,
+          };
+        }
       }
 
       while (currentSeason.currentRound < currentSeason.totalRounds) {
+        if (
+          stopAtSpotlight &&
+          shouldBlockSkipForSpotlight(
+            evaluateNextUpcomingSpotlightForState({
+              phase: state.phase,
+              season: currentSeason,
+              dynasty: state.dynasty,
+              starters: workingStartersSlots,
+              bench: workingBenchSlots,
+              isStoryMode,
+            }),
+            { isStoryMode },
+          )
+        ) {
+          break;
+        }
         currentSeason = simulateFullSingleRound(
           currentSeason,
           state.formation,
@@ -7660,7 +8028,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           state.manager.traitId,
           workingStartersSlots.filter((p): p is Player => p !== null),
           workingBenchSlots.filter((p): p is Player => p !== null),
-          { playerTactics: state.playerTactics },
+          {
+            isStoryMode,
+            dynasty: state.dynasty,
+            playerTactics: state.playerTactics,
+          },
         );
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
@@ -7678,6 +8050,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
           autoResolveUserMatches: true,
+          stopBeforeSpotlight: stopAtSpotlight,
+          isStoryMode,
+          dynasty: state.dynasty,
           playerTactics: state.playerTactics,
         });
         workingStartersSlots = applyAwakenedPlayersToSlots(
@@ -7698,6 +8073,41 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...currentSeason,
           titleOddsHistory: stepOdds.titleOddsHistory,
           mvpOddsHistory: stepOdds.mvpOddsHistory,
+        };
+
+        if (stopAtSpotlight) {
+          const passedTrigger = checkTransferWindowTrigger(
+            currentSeason.currentRound,
+            currentSeason.transferWindows,
+            currentSeason.transferMarket.completedWindows,
+          );
+          if (passedTrigger) {
+            currentSeason = {
+              ...currentSeason,
+              transferMarket: createClosedTransferState(
+                Array.from(
+                  new Set([
+                    ...currentSeason.transferMarket.completedWindows,
+                    passedTrigger.windowIndex,
+                  ]),
+                ),
+                currentSeason.transferMarket.history,
+                currentSeason.transferMarket.tradeHistory ?? [],
+              ),
+            };
+          }
+          if (currentSeason.cup?.pendingStage) {
+            break;
+          }
+        }
+      }
+
+      if (stopAtSpotlight && currentSeason.cup?.pendingStage) {
+        return {
+          ...state,
+          starters: workingStartersSlots,
+          bench: workingBenchSlots,
+          season: currentSeason,
         };
       }
 
@@ -9918,12 +10328,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         lpBallonOddsHist = initOdds.ballonDorOddsHistory;
       }
 
+      const stopAtSpotlight = Boolean(action.payload?.stopAtSpotlight);
+      const isStoryMode = Boolean(state.storyMode);
       const res = simulateUclLeaguePhaseToEnd({
         ucl: syncedUcl,
         uclPlayerStats: state.season.uclPlayerStats,
         conditionMap: workingConditions,
         excludeIds,
         ownedIds,
+        shouldStopBeforeMatch: stopAtSpotlight
+          ? (stepUcl) =>
+              shouldBlockSkipForSpotlight(
+                evaluateNextUpcomingSpotlightForState({
+                  phase: 'ucl',
+                  season: state.season,
+                  dynasty: state.dynasty,
+                  starters: state.starters,
+                  bench: state.bench,
+                  isStoryMode,
+                  uclOverride: stepUcl,
+                }),
+                { isStoryMode },
+              )
+          : undefined,
         userContext: {
           userClubId: USER_CLUB_ID,
           starters: applyConditionToPlayers(
@@ -10122,12 +10549,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         endBallonOddsHist = initOdds.ballonDorOddsHistory;
       }
 
+      const stopAtSpotlight = Boolean(action.payload?.stopAtSpotlight);
+      const isStoryMode = Boolean(state.storyMode);
       const res = simulateUclToCompletion({
         ucl: syncedUcl,
         uclPlayerStats: state.season.uclPlayerStats,
         conditionMap: workingConditions,
         excludeIds,
         ownedIds,
+        shouldStopBeforeMatch: stopAtSpotlight
+          ? (stepUcl) =>
+              shouldBlockSkipForSpotlight(
+                evaluateNextUpcomingSpotlightForState({
+                  phase: 'ucl',
+                  season: state.season,
+                  dynasty: state.dynasty,
+                  starters: state.starters,
+                  bench: state.bench,
+                  isStoryMode,
+                  uclOverride: stepUcl,
+                }),
+                { isStoryMode },
+              )
+          : undefined,
         userContext: {
           userClubId: USER_CLUB_ID,
           starters: applyConditionToPlayers(
@@ -15228,7 +15672,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
       enterPenaltyShootout: () => dispatch({ type: 'ENTER_PENALTY_SHOOTOUT' }),
       commitLiveMatch: (secondHalfTactic) =>
         dispatch({ type: 'COMMIT_LIVE_MATCH', payload: { secondHalfTactic } }),
-      startSoloStreamMatch: () => dispatch({ type: 'START_SOLO_STREAM_MATCH' }),
+      startSoloStreamMatch: () =>
+        dispatch({
+          type: 'START_SOLO_STREAM_MATCH',
+          payload: { stopAtSpotlight: true },
+        }),
       enterLiveBroadcastFromStream: (minute, inPenalties = false) =>
         dispatch({
           type: 'ENTER_LIVE_BROADCAST_FROM_STREAM',
@@ -15238,15 +15686,25 @@ export function GameProvider({ children }: { children: ReactNode }) {
       abortStreamAndStartLive2D: (opts) =>
         dispatch({ type: 'ABORT_STREAM_AND_START_LIVE_2D', payload: opts }),
       simulateSingleMatchInstant: () =>
-        dispatch({ type: 'SIMULATE_SINGLE_MATCH_INSTANT' }),
+        dispatch({
+          type: 'SIMULATE_SINGLE_MATCH_INSTANT',
+          payload: { stopAtSpotlight: true },
+        }),
       simulateOneFastRound: (stopAtTransfer, stopAtCup = false) =>
         dispatch({
           type: 'SIMULATE_ONE_FAST_ROUND',
-          payload: { stopAtTransfer, stopAtCup },
+          payload: { stopAtTransfer, stopAtCup, stopAtSpotlight: true },
         }),
       simulateToNextTransfer: () =>
-        dispatch({ type: 'SIMULATE_TO_NEXT_TRANSFER' }),
-      skipToSeasonEnd: () => dispatch({ type: 'SKIP_TO_SEASON_END' }),
+        dispatch({
+          type: 'SIMULATE_TO_NEXT_TRANSFER',
+          payload: { stopAtSpotlight: true },
+        }),
+      skipToSeasonEnd: () =>
+        dispatch({
+          type: 'SKIP_TO_SEASON_END',
+          payload: { stopAtSpotlight: true },
+        }),
       transferSpinClubs: () => dispatch({ type: 'TRANSFER_SPIN_CLUBS' }),
       transferSubmitOffer: (target, outSlot, cashOfferM) =>
         dispatch({
@@ -15306,10 +15764,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'ENTER_UCL_MODE' });
       },
       simulateUclLeaguePhaseToEnd: () =>
-        dispatch({ type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END' }),
+        dispatch({
+          type: 'SIMULATE_UCL_LEAGUE_PHASE_TO_END',
+          payload: { stopAtSpotlight: true },
+        }),
       simulateUclPlayoffBye: () =>
         dispatch({ type: 'SIMULATE_UCL_PLAYOFF_BYE' }),
-      simulateUclToEnd: () => dispatch({ type: 'SIMULATE_UCL_TO_END' }),
+      simulateUclToEnd: () =>
+        dispatch({
+          type: 'SIMULATE_UCL_TO_END',
+          payload: { stopAtSpotlight: true },
+        }),
       skipUclToFinalSummary: () => {
         resetBlockingModalFlags();
         dispatch({ type: 'SKIP_UCL_TO_FINAL_SUMMARY' });

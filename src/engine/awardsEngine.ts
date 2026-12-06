@@ -19,7 +19,7 @@ import {
   synthesizeClubStintsFromEntry,
 } from './standingsEngine';
 
-function computeAwardScore(
+export function computeAwardScore(
   st: PlayerSeasonStats,
   teamRankById: Map<string, number>,
 ): number {

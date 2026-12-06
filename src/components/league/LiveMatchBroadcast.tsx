@@ -1483,6 +1483,8 @@ export function LiveMatchBroadcast({
     explicitFinal: override?.isFinalMatch,
   });
   const isFinalShowcase = finalTheme !== 'none';
+  const activeSpotlight = !override ? (halftime.spotlightInfo ?? null) : null;
+  const isSpotlightMandatoryLive2D = Boolean(activeSpotlight?.mandatoryLive2D);
 
   // Full 5-layer inputs for deterministic 2D tactical pitch simulation
   const myManagerOvr = override?.myManagerOvr ?? 86;
@@ -2010,6 +2012,11 @@ export function LiveMatchBroadcast({
                 {finalTheme === 'ucl_final' ? 'UCL FINAL' : 'CUP FINAL'}
               </span>
             )}
+            {activeSpotlight && (
+              <span className="whitespace-nowrap rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                {activeSpotlight.icon} {activeSpotlight.badgeLabel}
+              </span>
+            )}
             <span className="font-display whitespace-nowrap text-sm font-bold text-white tabular-nums">
               {competitionTitle} · {minute}&apos;
             </span>
@@ -2101,17 +2108,27 @@ export function LiveMatchBroadcast({
               </button>
             )}
 
-            {!isSecondHalfDone && phase !== 'penalties' && !override?.disableInstantFinish && (
-              <button
-                id="instant-match-result-btn"
-                type="button"
-                onClick={handleInstantFinish}
-                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-emerald-400/60 hover:text-emerald-300"
-              >
-                <FastForward className="w-3.5 h-3.5" />
-                즉시 결과 보기
-              </button>
-            )}
+            {!isSecondHalfDone &&
+              phase !== 'penalties' &&
+              !override?.disableInstantFinish &&
+              (isSpotlightMandatoryLive2D ? (
+                <span
+                  id="spotlight-broadcast-2d-lock-chip"
+                  className="hud-chip border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap"
+                >
+                  🔒 빅매치 2D 직접 지휘
+                </span>
+              ) : (
+                <button
+                  id="instant-match-result-btn"
+                  type="button"
+                  onClick={handleInstantFinish}
+                  className="btn-ghost min-h-8 px-2.5 text-xs hover:border-emerald-400/60 hover:text-emerald-300"
+                >
+                  <FastForward className="w-3.5 h-3.5" />
+                  즉시 결과 보기
+                </button>
+              ))}
 
             {isSecondHalfDone && (
               <button

@@ -588,7 +588,7 @@ export function MatchDayTacticsRoom({
         </div>
       </div>
 
-      {/* v12.15.0: Compact Big-Match Spotlight Banner + 1-Click Pre-Match Gambit Selector (Solo only, zero intrusive popups) */}
+      {/* v12.15.0 / v12.20.0: Compact Big-Match Spotlight Banner + MVP Duel Card + 1-Click Pre-Match Gambit Selector (Solo only, zero intrusive popups) */}
       {!isolateFromGameContext && spotlight && (() => {
         const activeGambitMeta = PRE_MATCH_GAMBITS[selectedGambit] ?? PRE_MATCH_GAMBITS.none;
         const toneCls =
@@ -596,17 +596,21 @@ export function MatchDayTacticsRoom({
             ? 'border-rose-400/45 bg-rose-950/20'
             : spotlight.tag === 'six_pointer'
               ? 'border-amber-400/45 bg-amber-950/20'
-              : spotlight.tag === 'unbeaten_clash'
-                ? 'border-emerald-400/45 bg-emerald-950/20'
-                : 'border-sky-400/45 bg-sky-950/25';
+              : spotlight.tag === 'mvp_duel'
+                ? 'border-violet-400/45 bg-violet-950/25'
+                : spotlight.tag === 'unbeaten_clash'
+                  ? 'border-emerald-400/45 bg-emerald-950/20'
+                  : 'border-sky-400/45 bg-sky-950/25';
         const badgeCls =
           spotlight.tag === 'revenge'
             ? 'border-rose-400/50 bg-rose-500/18 text-rose-200'
             : spotlight.tag === 'six_pointer'
               ? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
-              : spotlight.tag === 'unbeaten_clash'
-                ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
-                : 'border-sky-400/50 bg-sky-500/18 text-sky-200';
+              : spotlight.tag === 'mvp_duel'
+                ? 'border-violet-400/50 bg-violet-500/18 text-violet-100'
+                : spotlight.tag === 'unbeaten_clash'
+                  ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-200'
+                  : 'border-sky-400/50 bg-sky-500/18 text-sky-200';
         return (
           <div className={`rounded-lg border px-3 py-2.5 space-y-2 ${toneCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -617,6 +621,11 @@ export function MatchDayTacticsRoom({
                   <span>{spotlight.icon}</span>
                   <span>{spotlight.badgeLabel}</span>
                 </span>
+                {spotlight.mandatoryLive2D && (
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                    🔒 2D 직접 지휘 경기
+                  </span>
+                )}
                 <span className="text-xs font-extrabold text-white break-keep">
                   {spotlight.headline}
                 </span>
@@ -630,6 +639,46 @@ export function MatchDayTacticsRoom({
             <p className="text-[11px] text-slate-300 leading-snug break-keep">
               {spotlight.subtext}
             </p>
+
+            {spotlight.tag === 'mvp_duel' && spotlight.mvpDuel && (
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-md border border-violet-400/35 bg-canvas/80 px-2.5 py-2 text-[11px] tabular-nums">
+                <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+                  <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap shrink-0">
+                    MVP #{spotlight.mvpDuel.userPlayer.mvpRank}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-extrabold text-white">
+                      {spotlight.mvpDuel.userPlayer.playerName}{' '}
+                      <span className="text-[10px] font-bold text-slate-400">
+                        ({spotlight.mvpDuel.userPlayer.position})
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-semibold text-emerald-300 whitespace-nowrap">
+                      {spotlight.mvpDuel.userPlayer.goals}골 {spotlight.mvpDuel.userPlayer.assists}도움 · ★{spotlight.mvpDuel.userPlayer.avgRating.toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+                <span className="hidden sm:inline-block font-display text-[11px] font-black text-violet-300 px-1">
+                  VS
+                </span>
+                <div className="flex items-center justify-between sm:justify-end gap-2 min-w-0 border-t border-line/60 pt-1.5 sm:border-t-0 sm:pt-0">
+                  <div className="min-w-0 sm:text-right">
+                    <div className="truncate font-extrabold text-white">
+                      {spotlight.mvpDuel.opponentPlayer.playerName}{' '}
+                      <span className="text-[10px] font-bold text-slate-400">
+                        ({spotlight.mvpDuel.opponentPlayer.position})
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-semibold text-amber-300 whitespace-nowrap">
+                      {spotlight.mvpDuel.opponentPlayer.goals}골 {spotlight.mvpDuel.opponentPlayer.assists}도움 · ★{spotlight.mvpDuel.opponentPlayer.avgRating.toFixed(2)}
+                    </div>
+                  </div>
+                  <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap shrink-0">
+                    MVP #{spotlight.mvpDuel.opponentPlayer.mvpRank}
+                  </span>
+                </div>
+              </div>
+            )}
 
             {onSelectGambit && (
               <div className="pt-1 border-t border-line/70 space-y-1.5">

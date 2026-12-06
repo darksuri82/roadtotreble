@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.2 ~ v12.19.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.16.0 ~ v12.20.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12190' | 'v12180' | 'v12170' | 'v12160' | 'v12152';
+type WhatsNewTabId = 'v12200' | 'v12190' | 'v12180' | 'v12170' | 'v12160';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
   { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
   { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
   { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
   { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
-  { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12190');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12200');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12200' && (
+            <UpdateSheet
+              version="v12.20.0"
+              isLatest
+              headline="빅매치 스포트라이트 6~8경기 엄선 · 리그 MVP 맞대결 신설 & 강제 2D 직접 지휘"
+              sections={[
+                {
+                  title: '시즌 6~8경기 엄선 5대 조건 & 상한·쿨다운 제어',
+                  body: (
+                    <>
+                      <p>
+                        • 리그 최대 <strong className="text-amber-300">5회</strong> · 시즌 전체 <strong className="text-amber-300">8회 상한</strong>(컵/UCL 결승 예외)과 <strong className="text-white">3라운드 쿨다운</strong>으로 평범한 리그전 스포트라이트를 걷어내고 진짜 빅매치만 엄선했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">월드클래스(OVR 88+/레전드) 복수전</strong> · <strong className="text-violet-300">리그 MVP TOP 5 후보 맞대결(신설)</strong> · <strong className="text-emerald-300">강호(5위↓/평균 84+) 한정 무패 저지전</strong> · <strong className="text-sky-300">컵 4강/결승 · UCL 4강 2차전/결승</strong> 5대 기준으로 재편했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '빅매치 강제 2D 생중계 잠금 & 연속 스킵 자동 정지',
+                  body: (
+                    <>
+                      <p>
+                        • 빅매치 스포트라이트 경기에서는 <strong className="text-amber-300">스킵·자동진행이 잠금(🔒 2D 직접 지휘 필수)</strong>되어 반드시 2D 피치 생중계로 직접 지휘하게 됩니다(1x/2x/4x 배속 · 하프타임 지휘 정상 지원).
+                      </p>
+                      <p>
+                        • 연속 스킵·라이브 자동진행 중 빅매치에 도달하면 <strong className="text-emerald-300">경기를 시뮬레이션하지 않고 직전에 즉시 멈춰</strong> 상단 알림 배너로 안내합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12190' && (
             <UpdateSheet
               version="v12.19.0"
-              isLatest
               headline="클럽하우스 뒷모습·옆모습 도트 아트워크 고급화 & 대화 선택지 풀 키보드 조작"
               sections={[
                 {
@@ -344,35 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • PC <strong className="text-white">WASD/방향키 + E</strong> 및 마우스·모바일 탭 <strong className="text-white">A* 길찾기</strong>와 경량 도트 SFX를 지원하며, 라운드당 최대 1회 <strong className="text-amber-300">1:1 격려(사기 +1 / 최고 사기 시 피로 완화)</strong>로 교감할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12152' && (
-            <UpdateSheet
-              version="v12.15.2"
-              headline="성골 유스 자연 초신성(88~95) 출현율 미세 조정 — 각성 한계 돌파 분리에 맞춘 희소성 정교화"
-              sections={[
-                {
-                  title: '개막 기수 30% → 24% · 오프시즌 보충 슬롯당 12% → 9%',
-                  body: (
-                    <>
-                      <p>
-                        • 영구 각성이 잠재력 한계치에서 분리되어 일반·유망주 원석도 각성으로 88~92급에 도달할 수 있게 된 만큼, 자연 초신성(88~95) 출현율을 <strong className="text-amber-300">개막 기수 24%(최대 1명) · 오프시즌 보충 슬롯당 9%</strong>로 소폭 절제했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '야말급 95 피라미드 & 비초신성 60/40 비율 그대로 유지',
-                  body: (
-                    <>
-                      <p>
-                        • 초신성 내부 <strong className="text-white">88~95 가중 분포(야말급 95 포함)</strong>, 오프시즌 잔류 초신성 보유 시 0% 규칙, 비초신성 60/40 비율은 그대로 보존됩니다.
                       </p>
                     </>
                   ),

@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { AcademyPanel } from '../components/common/AcademyPanel';
 import { applyAwakeningToPlayer } from '../engine/awakeningEngine';
 import {
+  buildSpotlightPostMatchSummary,
   computeGambitMatchModifiers,
   evaluateBigMatchSpotlight,
+  recordCompletedSpotlightMatch,
+  shouldBlockSkipForSpotlight,
 } from '../engine/bigMatchSpotlightEngine';
 import { resolveActiveBlockingModal } from '../engine/blockingModalGate';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
@@ -285,19 +288,18 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
     expect(html).toContain('신뢰도 낮음');
   });
 
-  it('3) Big-Match Spotlight detects revenge / 6-pointer / unbeaten / knockout, returns null for normal midtable games, and auto-resets gambit after 1 match', () => {
+  it('3) Big-Match Spotlight detects elite revenge / title-decider / strong-opp unbeaten / knockout with mandatoryLive2D, returns null for normal midtable games, and auto-resets gambit after 1 match', () => {
     const st = buildDraftedCareerState();
     const season = st.season!;
     const userSquad = [...st.starters, ...st.bench];
     const oppClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
-    const oppRoster = season.aiRosters[oppClub.id] ?? ACTIVE_PLAYERS.slice(0, 11);
+    const baseOppRoster = season.aiRosters[oppClub.id] ?? ACTIVE_PLAYERS.slice(0, 11);
 
-    // Ordinary early-season mid-table fixture -> null
+    // Ordinary mid-table fixture -> null
     const normalStandings: StandingRow[] = season.standings.map((r, idx) => ({
       ...r,
       points: 30 - idx,
     }));
-    // Place user at rank 10 and opponent at rank 12
     const userIdx = normalStandings.findIndex((r) => r.teamId === USER_CLUB_ID);
     const oppIdx = normalStandings.findIndex((r) => r.teamId === oppClub.id);
     if (userIdx !== -1 && normalStandings[9]) {
@@ -319,51 +321,65 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       season: { ...season, standings: normalStandings, fixtures: [] },
       userSquad,
       opponentClub: oppClub,
-      opponentRoster: oppRoster,
+      opponentRoster: baseOppRoster,
       competition: 'league',
-      round: 12,
+      round: 14,
     });
     expect(midTableSpotlight).toBeNull();
 
-    // Revenge match takes top priority when opponent has a player we sold/released/lost to hijack
-    const departedTarget = oppRoster[0];
+    // World-class revenge match (OVR 89) triggers with mandatoryLive2D
+    const worldClassTarget: Player = {
+      ...baseOppRoster[0],
+      id: 'wc-revenge-89',
+      ovr: 89,
+      isLegend: false,
+    };
+    const oppRosterWithWc = [worldClassTarget, ...baseOppRoster.slice(1)];
     const revengeSpot = evaluateBigMatchSpotlight({
       season: {
         ...season,
         standings: normalStandings,
-        departedPlayerIds: [departedTarget.id],
+        departedPlayerIds: [worldClassTarget.id],
       },
       userSquad,
       opponentClub: oppClub,
-      opponentRoster: oppRoster,
+      opponentRoster: oppRosterWithWc,
       competition: 'league',
-      round: 12,
+      round: 14,
     });
     expect(revengeSpot?.tag).toBe('revenge');
-    expect(revengeSpot?.badgeLabel).toBe('친정팀 복수전');
-    expect(revengeSpot?.revengePlayers?.[0]?.playerId).toBe(departedTarget.id);
+    expect(revengeSpot?.badgeLabel).toBe('월드클래스 복수전');
+    expect(revengeSpot?.mandatoryLive2D).toBe(true);
+    expect(revengeSpot?.revengePlayers?.[0]?.playerId).toBe(worldClassTarget.id);
 
-    // Top-4 clash at 8R+ -> 6-pointer
-    const top4Standings: StandingRow[] = [...season.standings];
-    const uI = top4Standings.findIndex((r) => r.teamId === USER_CLUB_ID);
-    [top4Standings[0], top4Standings[uI]] = [top4Standings[uI], top4Standings[0]];
-    const oI = top4Standings.findIndex((r) => r.teamId === oppClub.id);
-    [top4Standings[1], top4Standings[oI]] = [top4Standings[oI], top4Standings[1]];
-    top4Standings[0] = { ...top4Standings[0], points: 25 };
-    top4Standings[1] = { ...top4Standings[1], points: 23 };
+    // 1st vs 2nd title clash within 6 pts at 14R+ -> six_pointer
+    const top2Standings: StandingRow[] = [...season.standings];
+    const uI = top2Standings.findIndex((r) => r.teamId === USER_CLUB_ID);
+    [top2Standings[0], top2Standings[uI]] = [top2Standings[uI], top2Standings[0]];
+    const oI = top2Standings.findIndex((r) => r.teamId === oppClub.id);
+    [top2Standings[1], top2Standings[oI]] = [top2Standings[oI], top2Standings[1]];
+    top2Standings[0] = { ...top2Standings[0], points: 36 };
+    top2Standings[1] = { ...top2Standings[1], points: 33 };
 
     const sixPointer = evaluateBigMatchSpotlight({
-      season: { ...season, standings: top4Standings, departedPlayerIds: [] },
+      season: { ...season, standings: top2Standings, departedPlayerIds: [] },
       userSquad,
       opponentClub: oppClub,
-      opponentRoster: oppRoster,
+      opponentRoster: baseOppRoster,
       competition: 'league',
-      round: 10,
+      round: 15,
     });
     expect(sixPointer?.tag).toBe('six_pointer');
-    expect(sixPointer?.badgeLabel).toBe('6포인트 매치');
+    expect(sixPointer?.badgeLabel).toBe('우승 결정전');
+    expect(sixPointer?.mandatoryLive2D).toBe(true);
 
-    // 6-win streak unbeaten clash at 6R+
+    // 6-win streak unbeaten clash at 10R+ against a strong opponent (rank <= 5)
+    const strongOppStandings: StandingRow[] = [...normalStandings];
+    const strongOppIdx = strongOppStandings.findIndex((r) => r.teamId === oppClub.id);
+    [strongOppStandings[2], strongOppStandings[strongOppIdx]] = [
+      strongOppStandings[strongOppIdx],
+      strongOppStandings[2],
+    ];
     const sixWinFixtures: Fixture[] = Array.from({ length: 6 }, (_, idx) => ({
       id: `fx-${idx + 1}`,
       round: idx + 1,
@@ -398,26 +414,28 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       },
     }));
     const unbeatenSpot = evaluateBigMatchSpotlight({
-      season: { ...season, standings: normalStandings, fixtures: sixWinFixtures },
+      season: { ...season, standings: strongOppStandings, fixtures: sixWinFixtures },
       userSquad,
       opponentClub: oppClub,
-      opponentRoster: oppRoster,
+      opponentRoster: baseOppRoster,
       competition: 'league',
-      round: 7,
+      round: 11,
     });
     expect(unbeatenSpot?.tag).toBe('unbeaten_clash');
+    expect(unbeatenSpot?.mandatoryLive2D).toBe(true);
 
-    // Knockout spotlight in Cup SF & UCL R16
+    // Knockout spotlight in Cup SF
     const knockoutSpot = evaluateBigMatchSpotlight({
       season,
       userSquad,
       opponentClub: oppClub,
-      opponentRoster: oppRoster,
+      opponentRoster: baseOppRoster,
       competition: 'cup',
       round: 25,
       cupStage: 'sf',
     });
     expect(knockoutSpot?.tag).toBe('knockout');
+    expect(knockoutSpot?.mandatoryLive2D).toBe(true);
 
     // Every gambit has authentic upside & downside tradeoff
     const pressH1 = computeGambitMatchModifiers({
@@ -856,5 +874,622 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
     expect(yamalReport.estimatedMin).toBe(94);
     expect(yamalReport.estimatedMax).toBe(96);
     expect(yamalReport.isPeakReached).toBe(false);
+  });
+
+  it('6) v12.20.0 World-Class Revenge Cut: OVR 84 sold player returns null; OVR 88+ or Legend triggers revenge once and blocks repeat in same season', () => {
+    const st = buildDraftedCareerState();
+    const season = st.season!;
+    const userSquad = [...st.starters, ...st.bench];
+    const oppClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
+    const baseOppRoster = season.aiRosters[oppClub.id] ?? ACTIVE_PLAYERS.slice(0, 11);
+
+    // Mid-table standings so no six_pointer/unbeaten triggers
+    const midStandings: StandingRow[] = season.standings.map((r, idx) => ({
+      ...r,
+      points: 25 - idx,
+    }));
+    const uIdx = midStandings.findIndex((r) => r.teamId === USER_CLUB_ID);
+    [midStandings[uIdx], midStandings[10]] = [midStandings[10], midStandings[uIdx]];
+    const oIdx = midStandings.findIndex((r) => r.teamId === oppClub.id);
+    [midStandings[oIdx], midStandings[13]] = [midStandings[13], midStandings[oIdx]];
+
+    // Sold OVR 84 non-legend -> strictly null (no spotlight spam!)
+    const soldOvr84: Player = {
+      ...baseOppRoster[0],
+      id: 'sold-normal-84',
+      name: '일반 매각 선수',
+      ovr: 84,
+      isLegend: false,
+    };
+    const res84 = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: midStandings,
+        fixtures: [],
+        departedPlayerIds: [soldOvr84.id],
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: [soldOvr84, ...baseOppRoster.slice(1)],
+      competition: 'league',
+      round: 12,
+    });
+    expect(res84).toBeNull();
+
+    // Sold OVR 88+ world-class -> triggers revenge with mandatoryLive2D
+    const soldOvr88: Player = {
+      ...baseOppRoster[0],
+      id: 'sold-wc-88',
+      name: '월드클래스 88',
+      ovr: 88,
+      isLegend: false,
+    };
+    const res88 = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: midStandings,
+        fixtures: [],
+        departedPlayerIds: [soldOvr88.id],
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: [soldOvr88, ...baseOppRoster.slice(1)],
+      competition: 'league',
+      round: 12,
+    });
+    expect(res88?.tag).toBe('revenge');
+    expect(res88?.mandatoryLive2D).toBe(true);
+    expect(res88?.revengePlayers?.[0]?.playerId).toBe(soldOvr88.id);
+
+    // Record completion once -> re-trigger for the same player in the same season is blocked even after cooldown!
+    const recordedPatch = recordCompletedSpotlightMatch(
+      { ...season, standings: midStandings, fixtures: [], departedPlayerIds: [soldOvr88.id] },
+      res88,
+    );
+    expect(recordedPatch.spotlightLeagueCount).toBe(1);
+    expect(recordedPatch.spotlightTotalCount).toBe(1);
+    expect(recordedPatch.lastLeagueSpotlightRound).toBe(12);
+    expect(recordedPatch.spotlightRevengeTriggeredIds).toContain(soldOvr88.id);
+
+    const repeat88 = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        ...recordedPatch,
+        standings: midStandings,
+        fixtures: [],
+        departedPlayerIds: [soldOvr88.id],
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: [soldOvr88, ...baseOppRoster.slice(1)],
+      competition: 'league',
+      round: 25,
+    });
+    expect(repeat88).toBeNull();
+
+    // Classic legend (isLegend === true) even with OVR 86 triggers revenge!
+    const soldLegend: Player = {
+      ...baseOppRoster[0],
+      id: 'sold-classic-legend',
+      name: '클래식 전설',
+      ovr: 86,
+      isLegend: true,
+    };
+    const resLegend = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: midStandings,
+        fixtures: [],
+        departedPlayerIds: [soldLegend.id],
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: [soldLegend, ...baseOppRoster.slice(1)],
+      competition: 'league',
+      round: 16,
+    });
+    expect(resLegend?.tag).toBe('revenge');
+    expect(resLegend?.mandatoryLive2D).toBe(true);
+  });
+
+  it('7) v12.20.0 Strong-Opponent-Only Unbeaten Clash: User 10-win streak vs rank 14 / avg OVR 78 returns null; triggers only vs rank <= 5 or avg OVR >= 84', () => {
+    const st = buildDraftedCareerState();
+    const season = st.season!;
+    const userSquad = [...st.starters, ...st.bench];
+    const oppClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
+
+    // 10 consecutive wins for user
+    const userTenWins: Fixture[] = Array.from({ length: 10 }, (_, idx) => ({
+      id: `u-win-${idx + 1}`,
+      round: idx + 1,
+      homeTeamId: USER_CLUB_ID,
+      awayTeamId: 'other-club',
+      played: true,
+      result: {
+        fixtureId: `u-win-${idx + 1}`,
+        round: idx + 1,
+        homeTeamId: USER_CLUB_ID,
+        awayTeamId: 'other-club',
+        homeGoals: 3,
+        awayGoals: 0,
+        homeXg: 2.3,
+        awayXg: 0.4,
+        homePossession: 60,
+        homeShots: 16,
+        awayShots: 4,
+        homeShotsOnTarget: 8,
+        awayShotsOnTarget: 1,
+        homeTactic: 'possession',
+        awayTactic: 'balanced',
+        homeFormation: '4-3-3',
+        awayFormation: '4-3-3',
+        homeTacticBonus: 0,
+        awayTacticBonus: 0,
+        events: [],
+        playerRatings: [],
+        momPlayerId: 'u1',
+        momPlayerName: '유저에이스',
+        momRating: 8.4,
+      },
+    }));
+
+    // Weak opponent: rank 14 and starter avg OVR 78 -> MUST return null!
+    const weakStandings: StandingRow[] = season.standings.map((r, idx) => ({
+      ...r,
+      points: 40 - idx * 2,
+    }));
+    const uI = weakStandings.findIndex((r) => r.teamId === USER_CLUB_ID);
+    [weakStandings[0], weakStandings[uI]] = [weakStandings[uI], weakStandings[0]];
+    const oI = weakStandings.findIndex((r) => r.teamId === oppClub.id);
+    [weakStandings[13], weakStandings[oI]] = [weakStandings[oI], weakStandings[13]];
+
+    const weakRoster: Player[] = Array.from({ length: 11 }, (_, idx) => ({
+      ...ACTIVE_PLAYERS[idx],
+      id: `weak-${idx}`,
+      ovr: 78,
+      isLegend: false,
+    }));
+
+    const vsWeak = evaluateBigMatchSpotlight({
+      season: { ...season, standings: weakStandings, fixtures: userTenWins },
+      userSquad,
+      opponentClub: { ...oppClub, att: 78, mid: 78, def: 78 },
+      opponentRoster: weakRoster,
+      competition: 'league',
+      round: 11,
+    });
+    expect(vsWeak).toBeNull();
+
+    // Strong opponent by rank (rank 3, even with modest roster) -> triggers unbeaten_clash!
+    const strongRankStandings = [...weakStandings];
+    const oI2 = strongRankStandings.findIndex((r) => r.teamId === oppClub.id);
+    [strongRankStandings[2], strongRankStandings[oI2]] = [
+      strongRankStandings[oI2],
+      strongRankStandings[2],
+    ];
+    const vsRank3 = evaluateBigMatchSpotlight({
+      season: { ...season, standings: strongRankStandings, fixtures: userTenWins },
+      userSquad,
+      opponentClub: { ...oppClub, att: 79, mid: 79, def: 79 },
+      opponentRoster: weakRoster,
+      competition: 'league',
+      round: 11,
+    });
+    expect(vsRank3?.tag).toBe('unbeaten_clash');
+    expect(vsRank3?.mandatoryLive2D).toBe(true);
+
+    // Strong opponent by starter avg OVR 85 (even if sitting 9th in table) -> triggers unbeaten_clash!
+    const strongOvrStandings = [...weakStandings];
+    const oI3 = strongOvrStandings.findIndex((r) => r.teamId === oppClub.id);
+    [strongOvrStandings[8], strongOvrStandings[oI3]] = [
+      strongOvrStandings[oI3],
+      strongOvrStandings[8],
+    ];
+    const strongRoster: Player[] = Array.from({ length: 11 }, (_, idx) => ({
+      ...ACTIVE_PLAYERS[idx],
+      id: `strong-${idx}`,
+      ovr: 85,
+      isLegend: false,
+    }));
+    const vsStrongOvr = evaluateBigMatchSpotlight({
+      season: { ...season, standings: strongOvrStandings, fixtures: userTenWins },
+      userSquad,
+      opponentClub: { ...oppClub, att: 85, mid: 85, def: 85 },
+      opponentRoster: strongRoster,
+      competition: 'league',
+      round: 11,
+    });
+    expect(vsStrongOvr?.tag).toBe('unbeaten_clash');
+    expect(vsStrongOvr?.mandatoryLive2D).toBe(true);
+  });
+
+  it('8) v12.20.0 League MVP Candidates Duel: triggers at 14R+ when both clubs have MVP TOP 5 (at least one TOP 3), fills mvpDuel & post-match summary, and deduplicates per club', () => {
+    const st = buildDraftedCareerState();
+    const season = st.season!;
+    const userStar = st.starters.find((p): p is Player => p !== null && p.position !== 'GK')!;
+    const oppClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
+    const oppRoster = season.aiRosters[oppClub.id] ?? ACTIVE_PLAYERS.slice(0, 11);
+    const oppStar = oppRoster.find((p) => p.position !== 'GK') ?? oppRoster[0];
+
+    // Standings: User 5th, Opponent 6th (so six_pointer does NOT trigger)
+    const standings: StandingRow[] = season.standings.map((r, idx) => ({
+      ...r,
+      points: 42 - idx * 2,
+    }));
+    const uI = standings.findIndex((r) => r.teamId === USER_CLUB_ID);
+    [standings[4], standings[uI]] = [standings[uI], standings[4]];
+    const oI = standings.findIndex((r) => r.teamId === oppClub.id);
+    [standings[5], standings[oI]] = [standings[oI], standings[5]];
+
+    const makeMvpStats = (
+      p: Player,
+      teamId: string,
+      teamName: string,
+      goals: number,
+      assists: number,
+      mom: number,
+      avgRating: number,
+    ): PlayerSeasonStats => ({
+      playerId: p.id,
+      playerName: p.name,
+      teamId,
+      teamName,
+      teamShortName: teamName.slice(0, 3),
+      teamPrimaryColor: '#38bdf8',
+      teamSecondaryColor: '#0f172a',
+      position: p.position,
+      mainPositions: p.mainPositions,
+      ovr: p.ovr,
+      positionCounts: { [p.mainPositions[0] ?? 'ST']: 15 },
+      isUserTeam: teamId === USER_CLUB_ID,
+      appearances: 15,
+      starts: 15,
+      subAppearances: 0,
+      minutesPlayed: 1350,
+      goals,
+      assists,
+      cleanSheets: 0,
+      momCount: mom,
+      ratingSum: Math.round(avgRating * 15 * 100) / 100,
+      avgRating,
+      xgSum: goals * 0.85,
+      isLegend: Boolean(p.isLegend),
+    });
+
+    const allPlayerStats: Record<string, PlayerSeasonStats> = {
+      [userStar.id]: makeMvpStats(userStar, USER_CLUB_ID, 'FC 유저', 16, 6, 7, 8.2),
+      [oppStar.id]: makeMvpStats(oppStar, oppClub.id, oppClub.name, 14, 5, 5, 7.95),
+    };
+
+    const duel = evaluateBigMatchSpotlight({
+      season: { ...season, standings, fixtures: [], allPlayerStats },
+      userSquad: [...st.starters, ...st.bench],
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 16,
+    });
+    expect(duel?.tag).toBe('mvp_duel');
+    expect(duel?.mandatoryLive2D).toBe(true);
+    expect(duel?.mvpDuel?.userPlayer.playerId).toBe(userStar.id);
+    expect(duel?.mvpDuel?.userPlayer.mvpRank).toBe(1);
+    expect(duel?.mvpDuel?.opponentPlayer.playerId).toBe(oppStar.id);
+    expect(duel?.mvpDuel?.opponentPlayer.mvpRank).toBe(2);
+    expect(duel?.headline).toContain('MVP 맞대결');
+
+    // Post-match summary produces MVP duel verdict line
+    const postNote = buildSpotlightPostMatchSummary({
+      spotlight: duel,
+      gambit: 'none',
+      matchResult: {
+        fixtureId: 'fx-mvp',
+        round: 16,
+        homeTeamId: USER_CLUB_ID,
+        awayTeamId: oppClub.id,
+        homeGoals: 2,
+        awayGoals: 1,
+        homeXg: 1.9,
+        awayXg: 1.1,
+        homePossession: 52,
+        homeShots: 14,
+        awayShots: 9,
+        homeShotsOnTarget: 6,
+        awayShotsOnTarget: 3,
+        homeTactic: 'balanced',
+        awayTactic: 'balanced',
+        homeFormation: '4-3-3',
+        awayFormation: '4-3-3',
+        homeTacticBonus: 0,
+        awayTacticBonus: 0,
+        events: [],
+        playerRatings: [
+          {
+            playerId: userStar.id,
+            playerName: userStar.name,
+            teamId: USER_CLUB_ID,
+            position: userStar.position,
+            subPosition: userStar.mainPositions[0] ?? 'ST',
+            rating: 8.6,
+            goals: 2,
+            assists: 0,
+            xg: 1.4,
+            minutesPlayed: 90,
+          },
+          {
+            playerId: oppStar.id,
+            playerName: oppStar.name,
+            teamId: oppClub.id,
+            position: oppStar.position,
+            subPosition: oppStar.mainPositions[0] ?? 'ST',
+            rating: 6.7,
+            goals: 0,
+            assists: 0,
+            xg: 0.3,
+            minutesPlayed: 90,
+          },
+        ],
+        momPlayerId: userStar.id,
+        momPlayerName: userStar.name,
+        momRating: 8.6,
+      },
+    });
+    expect(postNote).toContain('MVP 맞대결 판정승');
+
+    // Recording completion deduplicates same opponent club for the rest of the season
+    const patch = recordCompletedSpotlightMatch(season, duel);
+    expect(patch.spotlightMvpDuelTriggeredClubIds).toContain(oppClub.id);
+    const repeatDuel = evaluateBigMatchSpotlight({
+      season: { ...season, ...patch, standings, fixtures: [], allPlayerStats },
+      userSquad: [...st.starters, ...st.bench],
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 28,
+    });
+    expect(repeatDuel).toBeNull();
+  });
+
+  it('9) v12.20.0 Season 6~8 Cap, 3R Cooldown (with 33R+ 1v2 <=3pt bypass), and Cup/UCL Knockout Curation (Finals exempt from total cap 8)', () => {
+    const st = buildDraftedCareerState();
+    const season = st.season!;
+    const userSquad = [...st.starters, ...st.bench];
+    const oppClub = season.clubs.find((c) => c.id !== USER_CLUB_ID)!;
+    const oppRoster = season.aiRosters[oppClub.id] ?? ACTIVE_PLAYERS.slice(0, 11);
+
+    const top2Standings: StandingRow[] = [...season.standings];
+    const uI = top2Standings.findIndex((r) => r.teamId === USER_CLUB_ID);
+    [top2Standings[0], top2Standings[uI]] = [top2Standings[uI], top2Standings[0]];
+    const oI = top2Standings.findIndex((r) => r.teamId === oppClub.id);
+    [top2Standings[1], top2Standings[oI]] = [top2Standings[oI], top2Standings[1]];
+    top2Standings[0] = { ...top2Standings[0], points: 72 };
+    top2Standings[1] = { ...top2Standings[1], points: 70 };
+
+    // League cap 5 blocks 6th league spotlight
+    const cappedLeague = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: top2Standings,
+        spotlightLeagueCount: 5,
+        spotlightTotalCount: 5,
+        lastLeagueSpotlightRound: 20,
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 34,
+    });
+    expect(cappedLeague).toBeNull();
+
+    // 3R cooldown blocks round 22 when last league spotlight was round 20
+    const blockedByCooldown = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: top2Standings,
+        spotlightLeagueCount: 2,
+        spotlightTotalCount: 2,
+        lastLeagueSpotlightRound: 20,
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 22,
+    });
+    expect(blockedByCooldown).toBeNull();
+
+    // Round 23 (23 - 20 = 3 >= 3) passes cooldown!
+    const afterCooldown = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: top2Standings,
+        spotlightLeagueCount: 2,
+        spotlightTotalCount: 2,
+        lastLeagueSpotlightRound: 20,
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 23,
+    });
+    expect(afterCooldown?.tag).toBe('six_pointer');
+
+    // 33R+ 1st vs 2nd within 3 pts bypasses 3R cooldown!
+    const titleDeciderBypass = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        standings: top2Standings,
+        spotlightLeagueCount: 3,
+        spotlightTotalCount: 3,
+        lastLeagueSpotlightRound: 33,
+      },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'league',
+      round: 34,
+    });
+    expect(titleDeciderBypass?.tag).toBe('six_pointer');
+    expect(titleDeciderBypass?.mandatoryLive2D).toBe(true);
+
+    // UCL R16, QF, and SF Leg 1 are normal matches (null)
+    expect(
+      evaluateBigMatchSpotlight({
+        season,
+        userSquad,
+        opponentClub: oppClub,
+        opponentRoster: oppRoster,
+        competition: 'ucl',
+        round: 9,
+        uclStage: 'r16',
+        uclLeg: 2,
+      }),
+    ).toBeNull();
+    expect(
+      evaluateBigMatchSpotlight({
+        season,
+        userSquad,
+        opponentClub: oppClub,
+        opponentRoster: oppRoster,
+        competition: 'ucl',
+        round: 11,
+        uclStage: 'qf',
+        uclLeg: 2,
+      }),
+    ).toBeNull();
+    expect(
+      evaluateBigMatchSpotlight({
+        season,
+        userSquad,
+        opponentClub: oppClub,
+        opponentRoster: oppRoster,
+        competition: 'ucl',
+        round: 13,
+        uclStage: 'sf',
+        uclLeg: 1,
+      }),
+    ).toBeNull();
+
+    // UCL SF Leg 2 & Cup SF trigger knockout with mandatoryLive2D: true
+    const uclSf2 = evaluateBigMatchSpotlight({
+      season,
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'ucl',
+      round: 14,
+      uclStage: 'sf',
+      uclLeg: 2,
+    });
+    expect(uclSf2?.tag).toBe('knockout');
+    expect(uclSf2?.mandatoryLive2D).toBe(true);
+
+    const cupSf = evaluateBigMatchSpotlight({
+      season,
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'cup',
+      round: 28,
+      cupStage: 'sf',
+    });
+    expect(cupSf?.tag).toBe('knockout');
+    expect(cupSf?.mandatoryLive2D).toBe(true);
+
+    // Even at total cap 8, Cup Final & UCL Final are ALWAYS guaranteed!
+    const cupFinalAtCap = evaluateBigMatchSpotlight({
+      season: { ...season, spotlightTotalCount: 8, spotlightLeagueCount: 5 },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'cup',
+      round: 36,
+      cupStage: 'final',
+    });
+    expect(cupFinalAtCap?.tag).toBe('knockout');
+    expect(cupFinalAtCap?.mandatoryLive2D).toBe(true);
+
+    const uclFinalAtCap = evaluateBigMatchSpotlight({
+      season: { ...season, spotlightTotalCount: 8, spotlightLeagueCount: 5 },
+      userSquad,
+      opponentClub: oppClub,
+      opponentRoster: oppRoster,
+      competition: 'ucl',
+      round: 15,
+      uclStage: 'final',
+    });
+    expect(uclFinalAtCap?.tag).toBe('knockout');
+    expect(uclFinalAtCap?.mandatoryLive2D).toBe(true);
+  });
+
+  it('10) v12.20.0 Skip Stop Guard: shouldBlockSkipForSpotlight returns true for solo mandatory 2D spotlights, false for null/story/MP, and batch skip halts before spotlight without simulating it', () => {
+    const st = buildDraftedCareerState();
+    const season = st.season!;
+    const nextFix = season.fixtures.find(
+      (f) =>
+        f.round === 1 &&
+        (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+    )!;
+    const r1OppId =
+      nextFix.homeTeamId === USER_CLUB_ID
+        ? nextFix.awayTeamId
+        : nextFix.homeTeamId;
+    const r1OppClub = season.clubs.find((c) => c.id === r1OppId)!;
+    const r1OppRoster = season.aiRosters[r1OppId] ?? ACTIVE_PLAYERS.slice(0, 11);
+
+    // Make R1 opponent hold a sold OVR 90 player so R1 is immediately a mandatory 2D World-Class Revenge match
+    const wcSold: Player = {
+      ...r1OppRoster[0],
+      id: 'skip-guard-wc-90',
+      ovr: 90,
+      isLegend: false,
+    };
+    const spotlightR1 = evaluateBigMatchSpotlight({
+      season: {
+        ...season,
+        departedPlayerIds: [wcSold.id],
+      },
+      userSquad: [...st.starters, ...st.bench],
+      opponentClub: r1OppClub,
+      opponentRoster: [wcSold, ...r1OppRoster.slice(1)],
+      competition: 'league',
+      round: 1,
+    });
+    expect(spotlightR1?.tag).toBe('revenge');
+    expect(shouldBlockSkipForSpotlight(spotlightR1)).toBe(true);
+    expect(shouldBlockSkipForSpotlight(null)).toBe(false);
+    expect(shouldBlockSkipForSpotlight(spotlightR1, { isStoryMode: true })).toBe(false);
+    expect(shouldBlockSkipForSpotlight(spotlightR1, { isMultiplayer: true })).toBe(false);
+
+    // Reducer batch skip & single skip with stopAtSpotlight: true MUST halt right before R1 without simulating it!
+    const stateBeforeR1Spotlight: GameState = {
+      ...st,
+      season: {
+        ...season,
+        departedPlayerIds: [wcSold.id],
+        aiRosters: {
+          ...season.aiRosters,
+          [r1OppId]: [wcSold, ...r1OppRoster.slice(1)],
+        },
+      },
+    };
+    const afterBlockedSingle = gameReducer(stateBeforeR1Spotlight, {
+      type: 'SIMULATE_SINGLE_MATCH_INSTANT',
+      payload: { stopAtSpotlight: true },
+    });
+    expect(afterBlockedSingle.season?.currentRound).toBe(0);
+
+    const afterBlockedFast = gameReducer(stateBeforeR1Spotlight, {
+      type: 'SIMULATE_ONE_FAST_ROUND',
+      payload: { stopAtTransfer: true, stopAtCup: true, stopAtSpotlight: true },
+    });
+    expect(afterBlockedFast.season?.currentRound).toBe(0);
+
+    const afterBlockedBatch = gameReducer(stateBeforeR1Spotlight, {
+      type: 'SIMULATE_TO_NEXT_TRANSFER',
+      payload: { stopAtSpotlight: true },
+    });
+    expect(afterBlockedBatch.season?.currentRound).toBe(0);
   });
 });

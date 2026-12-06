@@ -4,6 +4,7 @@ import {
   GraduationCap,
   ListOrdered,
   Loader2,
+  Lock,
   Newspaper,
   Play,
   Radio,
@@ -49,6 +50,7 @@ import {
   UCL_STAGE_LABELS,
 } from '../../engine/uclEngine';
 import { useGame } from '../../store/GameContext';
+import type { BigMatchSpotlightInfo } from '../../types/game';
 import type {
   Club,
   MatchResult,
@@ -103,7 +105,11 @@ import {
   LiveMatchBroadcast,
   shouldRenderLiveMatchBroadcast,
 } from '../league/LiveMatchBroadcast';
-import { evaluateBigMatchSpotlight } from '../../engine/bigMatchSpotlightEngine';
+import {
+  evaluateBigMatchSpotlight,
+  formatSpotlightSkipStopMessage,
+  shouldBlockSkipForSpotlight,
+} from '../../engine/bigMatchSpotlightEngine';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -544,6 +550,66 @@ export function UclDashboard() {
     setAutoPopupMode,
   ]);
 
+  const [uclSpotlightStopNotice, setUclSpotlightStopNotice] = useState<{
+    message: string;
+    matchKey: string;
+  } | null>(null);
+  const pendingUclSkipCheckRef = useRef(false);
+
+  const currentUclSpotlight = useMemo<BigMatchSpotlightInfo | null>(() => {
+    if (!season || !ucl || ucl.completed || ucl.userEliminatedAt || state.storyMode) {
+      return null;
+    }
+    if (ucl.stage === 'special_transfer') return null;
+    const nextFixture =
+      ucl.stage === 'league_phase'
+        ? findNextUserUclLeaguePhaseFixture(ucl, USER_CLUB_ID)
+        : (getUserKnockoutFixtureInfo(ucl, USER_CLUB_ID)?.fixture ?? null);
+    if (!nextFixture) return null;
+    const oppId =
+      nextFixture.homeTeamId === USER_CLUB_ID
+        ? nextFixture.awayTeamId
+        : nextFixture.homeTeamId;
+    const oppClub = ucl.clubs.find((c) => c.id === oppId);
+    if (!oppClub) return null;
+    return evaluateBigMatchSpotlight({
+      season,
+      dynasty: state.dynasty,
+      userSquad: [...state.starters, ...state.bench],
+      opponentClub: oppClub,
+      opponentRoster: ucl.aiRosters[oppId] ?? [],
+      competition: 'ucl',
+      round: nextFixture.round,
+      uclStage: ucl.stage,
+      uclLeg: ucl.stage === 'final' ? null : ucl.knockoutLeg,
+      isStoryMode: Boolean(state.storyMode),
+    });
+  }, [season, ucl, state.storyMode, state.dynasty, state.starters, state.bench]);
+
+  const isCurrentUclMandatory2D = shouldBlockSkipForSpotlight(
+    currentUclSpotlight,
+    { isStoryMode: Boolean(state.storyMode) },
+  );
+  const currentUclMatchKey = `${ucl?.stage ?? ''}:${ucl?.knockoutLeg ?? 1}:${ucl?.leaguePhaseRound ?? 0}:${currentUclSpotlight?.opponentClubId ?? ''}`;
+  const activeUclSpotlightStopNotice =
+    uclSpotlightStopNotice && uclSpotlightStopNotice.matchKey === currentUclMatchKey
+      ? uclSpotlightStopNotice.message
+      : null;
+
+  useEffect(() => {
+    if (!pendingUclSkipCheckRef.current) return;
+    pendingUclSkipCheckRef.current = false;
+    if (isCurrentUclMandatory2D && currentUclSpotlight) {
+      const t = window.setTimeout(() => {
+        setUclSpotlightStopNotice({
+          message: formatSpotlightSkipStopMessage(currentUclSpotlight),
+          matchKey: currentUclMatchKey,
+        });
+      }, 0);
+      return () => window.clearTimeout(t);
+    }
+  }, [isCurrentUclMandatory2D, currentUclSpotlight, currentUclMatchKey]);
+
   const startLpAutoSim = useCallback(() => {
     if (!canPlayNextUserLpMatch) return;
     setLiveAutoUserPaused(false);
@@ -558,6 +624,14 @@ export function UclDashboard() {
 
   const startKoAutoSimSingleLeg = useCallback(() => {
     if (!ucl || ucl.completed || !isUclKoStage(ucl.stage)) return;
+    if (isCurrentUclMandatory2D && currentUclSpotlight) {
+      stopUclLiveAuto();
+      setUclSpotlightStopNotice({
+        message: formatSpotlightSkipStopMessage(currentUclSpotlight),
+        matchKey: currentUclMatchKey,
+      });
+      return;
+    }
     setLiveAutoUserPaused(false);
     setSettledCastHold(null);
     setLpNextRoundRemainingMs(null);
@@ -581,7 +655,16 @@ export function UclDashboard() {
     setSpectateSettled(false);
     setAutoPopupMode('ko_spectate');
     simulateSingleMatchInstant();
-  }, [ucl, startSoloStreamMatch, simulateSingleMatchInstant, setAutoPopupMode]);
+  }, [
+    ucl,
+    isCurrentUclMandatory2D,
+    currentUclSpotlight,
+    currentUclMatchKey,
+    stopUclLiveAuto,
+    startSoloStreamMatch,
+    simulateSingleMatchInstant,
+    setAutoPopupMode,
+  ]);
 
   const handleCastSettled = useCallback(
     (castKey: string) => {
@@ -1655,10 +1738,16 @@ export function UclDashboard() {
                             stopUclLiveAuto();
                             startLiveMatch();
                           }}
-                          className="btn-ghost border-emerald-400/45 px-3.5 py-2 text-xs text-emerald-200 hover:bg-emerald-500/10 touch-manipulation"
+                          className={
+                            isCurrentUclMandatory2D
+                              ? 'btn-primary px-4 py-2 text-xs touch-manipulation'
+                              : 'btn-ghost border-emerald-400/45 px-3.5 py-2 text-xs text-emerald-200 hover:bg-emerald-500/10 touch-manipulation'
+                          }
                         >
                           <Tv className="h-3.5 w-3.5" />
-                          직접 2D 중계로 치르기
+                          {isCurrentUclMandatory2D
+                            ? '🔒 빅매치 2D 직접 지휘 입장'
+                            : '직접 2D 중계로 치르기'}
                         </button>
                       )}
 
@@ -1692,20 +1781,22 @@ export function UclDashboard() {
                         </button>
                       )}
 
-                      <button
-                        id="solo-ucl-ko-continue-btn"
-                        type="button"
-                        onClick={() => {
-                          dismissUclMilestone(true);
-                          startKoAutoSimSingleLeg();
-                        }}
-                        className="btn-primary px-4 py-2 text-xs touch-manipulation"
-                      >
-                        <Play className="h-3.5 w-3.5 fill-current" />
-                        {userEliminated || isPlayoffByeWaiting
-                          ? `계속 이어서 관전 (${nextStepLabel})`
-                          : `계속 이어서 진행 (${nextStepLabel})`}
-                      </button>
+                      {!isCurrentUclMandatory2D && (
+                        <button
+                          id="solo-ucl-ko-continue-btn"
+                          type="button"
+                          onClick={() => {
+                            dismissUclMilestone(true);
+                            startKoAutoSimSingleLeg();
+                          }}
+                          className="btn-primary px-4 py-2 text-xs touch-manipulation"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                          {userEliminated || isPlayoffByeWaiting
+                            ? `계속 이어서 관전 (${nextStepLabel})`
+                            : `계속 이어서 진행 (${nextStepLabel})`}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2265,10 +2356,44 @@ export function UclDashboard() {
                     aria-disabled={isUclAutoSimLocked}
                     className={
                       isUclAutoSimLocked
-                        ? 'pointer-events-none select-none opacity-55 transition-opacity'
-                        : ''
+                        ? 'pointer-events-none select-none opacity-55 transition-opacity space-y-3'
+                        : 'space-y-3'
                     }
                   >
+                  {activeUclSpotlightStopNotice && (
+                    <div
+                      id="ucl-spotlight-skip-stop-banner"
+                      role="status"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/55 bg-amber-950/35 px-3 py-2.5 text-xs font-bold text-amber-100"
+                    >
+                      <span className="min-w-0 flex-1 break-keep leading-snug">
+                        {activeUclSpotlightStopNotice}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUclSpotlightStopNotice(null);
+                            stopUclLiveAuto();
+                            startLiveMatch();
+                          }}
+                          disabled={isUclAutoSimLocked}
+                          className="btn-primary whitespace-nowrap min-h-8 px-3 py-1 text-[11px]"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          2D 생중계 입장
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUclSpotlightStopNotice(null)}
+                          aria-label="안내 닫기"
+                          className="btn-ghost min-h-8 px-2 py-1 text-slate-300"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <MatchDayTacticsRoom
                     opponent={uclOpponent}
                     opponentRoster={uclOppRoster}
@@ -2308,19 +2433,7 @@ export function UclDashboard() {
                     onSetSetPieceTaker={setSetPieceTaker}
                     onSetSubstitutionPolicy={setSubstitutionPolicy}
                     onResetPlayerTactics={resetPlayerTactics}
-                    spotlight={evaluateBigMatchSpotlight({
-                      season,
-                      dynasty: state.dynasty,
-                      userSquad: [...state.starters, ...state.bench],
-                      opponentClub: uclOpponent,
-                      opponentRoster: uclOppRoster,
-                      competition: 'ucl',
-                      round: nextKnockoutInfo
-                        ? nextKnockoutInfo.fixture.round
-                        : ucl.leaguePhaseRound + 1,
-                      uclStage: ucl.stage,
-                      isStoryMode: Boolean(state.storyMode),
-                    })}
+                    spotlight={currentUclSpotlight}
                     selectedGambit={season.nextMatchGambit ?? 'none'}
                     onSelectGambit={setNextMatchGambit}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
@@ -2343,88 +2456,149 @@ export function UclDashboard() {
                     }}
                   >
                     {/* Action Buttons */}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopUclLiveAuto();
-                          startLiveMatch();
-                        }}
-                        disabled={isUclAutoSimLocked}
-                        className="btn-primary flex-1 min-w-[200px] gap-2 px-5 py-3 text-sm touch-manipulation"
-                      >
-                        <Play className="h-4 w-4 fill-current" />
-                        {isLeg2Prep ? '2차전 시작 (2D 중계)' : '2D 실시간 중계 시작'}
-                      </button>
-                      {ucl.stage === 'league_phase' && ucl.leaguePhaseRound < 8 ? (
-                        <>
+                    <div className="space-y-2">
+                      {isCurrentUclMandatory2D && (
+                        <div
+                          id="ucl-spotlight-mandatory-2d-lock-badge"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/45 bg-amber-950/25 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-200 whitespace-nowrap">
+                            <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                            🔒 빅매치 2D 직접 지휘 필수
+                          </span>
+                          <span className="text-[10.5px] text-slate-300 break-keep">
+                            UCL 핵심 결정전은 2D 생중계로 직접 지휘해야 합니다.
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUclSpotlightStopNotice(null);
+                            stopUclLiveAuto();
+                            startLiveMatch();
+                          }}
+                          disabled={isUclAutoSimLocked}
+                          className="btn-primary flex-1 min-w-[200px] gap-2 px-5 py-3 text-sm touch-manipulation"
+                        >
+                          <Play className="h-4 w-4 fill-current" />
+                          {isCurrentUclMandatory2D
+                            ? isLeg2Prep
+                              ? '2차전 2D 생중계 입장 · 직접 지휘'
+                              : '2D 생중계 입장 · 직접 지휘'
+                            : isLeg2Prep
+                              ? '2차전 시작 (2D 중계)'
+                              : '2D 실시간 중계 시작'}
+                        </button>
+                        {ucl.stage === 'league_phase' && ucl.leaguePhaseRound < 8 ? (
+                          <>
+                            <button
+                              id="ucl-lp-live-auto-btn"
+                              type="button"
+                              onClick={startLpAutoSim}
+                              disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
+                              className="btn-ghost border-sky-400/45 px-4 py-3 text-xs text-sky-100 hover:bg-sky-500/10 touch-manipulation"
+                            >
+                              <Radio className="h-4 w-4 text-sky-300" />
+                              자동진행
+                            </button>
+                            <button
+                              id="ucl-lp-fastsim-btn"
+                              type="button"
+                              onClick={() => {
+                                stopUclLiveAuto();
+                                setLpSummaryDismissed(false);
+                                setLpFastSimOpen(true);
+                              }}
+                              disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
+                              className="btn-ghost px-4 py-3 text-xs touch-manipulation"
+                            >
+                              <FastForward className="h-4 w-4 text-slate-400" />
+                              리그 페이즈 스킵
+                            </button>
+                          </>
+                        ) : (
                           <button
-                            id="ucl-lp-live-auto-btn"
+                            id="ucl-ko-live-auto-btn"
                             type="button"
-                            onClick={startLpAutoSim}
-                            disabled={isUclAutoSimLocked}
+                            onClick={startKoAutoSimSingleLeg}
+                            disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
+                            title={
+                              isCurrentUclMandatory2D
+                                ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                                : undefined
+                            }
                             className="btn-ghost border-sky-400/45 px-4 py-3 text-xs text-sky-100 hover:bg-sky-500/10 touch-manipulation"
                           >
-                            <Radio className="h-4 w-4 text-sky-300" />
-                            자동진행
+                            {isCurrentUclMandatory2D ? (
+                              <Lock className="h-3.5 w-3.5 text-amber-300" />
+                            ) : (
+                              <Radio className="h-4 w-4 text-sky-300" />
+                            )}
+                            {isCurrentUclMandatory2D
+                              ? '자동진행 잠금'
+                              : isLeg2Prep
+                                ? '2차전 자동진행'
+                                : ucl.stage === 'final'
+                                  ? '결승 자동진행'
+                                  : '1경기 자동진행'}
                           </button>
-                          <button
-                            id="ucl-lp-fastsim-btn"
-                            type="button"
-                            onClick={() => {
-                              stopUclLiveAuto();
-                              setLpSummaryDismissed(false);
-                              setLpFastSimOpen(true);
-                            }}
-                            disabled={isUclAutoSimLocked}
-                            className="btn-ghost px-4 py-3 text-xs touch-manipulation"
-                          >
-                            <FastForward className="h-4 w-4 text-slate-400" />
-                            리그 페이즈 스킵
-                          </button>
-                        </>
-                      ) : (
+                        )}
                         <button
-                          id="ucl-ko-live-auto-btn"
+                          id="ucl-skip-single-match-btn"
                           type="button"
-                          onClick={startKoAutoSimSingleLeg}
-                          disabled={isUclAutoSimLocked}
-                          className="btn-ghost border-sky-400/45 px-4 py-3 text-xs text-sky-100 hover:bg-sky-500/10 touch-manipulation"
+                          onClick={() => {
+                            if (activeBlockingModal !== null || isCurrentUclMandatory2D) return;
+                            stopUclLiveAuto();
+                            setSkipResultModalOpen(true);
+                            simulateSingleMatchInstant();
+                          }}
+                          disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
+                          title={
+                            isCurrentUclMandatory2D
+                              ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                              : undefined
+                          }
+                          className="btn-ghost px-4 py-3 text-xs touch-manipulation"
                         >
-                          <Radio className="h-4 w-4 text-sky-300" />
-                          {isLeg2Prep
-                            ? '2차전 자동진행'
-                            : ucl.stage === 'final'
-                              ? '결승 자동진행'
-                              : '1경기 자동진행'}
+                          {isCurrentUclMandatory2D ? (
+                            <Lock className="h-3.5 w-3.5 text-amber-300" />
+                          ) : (
+                            <FastForward className="h-4 w-4 text-slate-400" />
+                          )}
+                          {isCurrentUclMandatory2D
+                            ? '스킵 잠금'
+                            : isLeg2Prep
+                              ? '2차전 스킵'
+                              : '1경기 스킵'}
                         </button>
-                      )}
-                      <button
-                        id="ucl-skip-single-match-btn"
-                        type="button"
-                        onClick={() => {
-                          if (activeBlockingModal !== null) return;
-                          stopUclLiveAuto();
-                          setSkipResultModalOpen(true);
-                          simulateSingleMatchInstant();
-                        }}
-                        disabled={isUclAutoSimLocked}
-                        className="btn-ghost px-4 py-3 text-xs touch-manipulation"
-                      >
-                        <FastForward className="h-4 w-4 text-slate-400" />
-                        {isLeg2Prep ? '2차전 스킵' : '1경기 스킵'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopUclLiveAuto();
-                          simulateUclToEnd();
-                        }}
-                        disabled={isUclAutoSimLocked}
-                        className="btn-ghost px-4 py-3 text-xs text-slate-400 touch-manipulation"
-                      >
-                        대회 끝까지 스킵
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isCurrentUclMandatory2D) return;
+                            stopUclLiveAuto();
+                            pendingUclSkipCheckRef.current = true;
+                            simulateUclToEnd();
+                          }}
+                          disabled={isUclAutoSimLocked || isCurrentUclMandatory2D}
+                          title={
+                            isCurrentUclMandatory2D
+                              ? '빅매치 스포트라이트 경기는 2D 생중계로 직접 지휘해야 합니다.'
+                              : undefined
+                          }
+                          className="btn-ghost px-4 py-3 text-xs text-slate-400 touch-manipulation"
+                        >
+                          {isCurrentUclMandatory2D ? (
+                            <>
+                              <Lock className="h-3.5 w-3.5 text-amber-300" />
+                              스킵 잠금
+                            </>
+                          ) : (
+                            '대회 끝까지 스킵'
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </MatchDayTacticsRoom>
                   </div>
