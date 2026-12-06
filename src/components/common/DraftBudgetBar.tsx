@@ -36,11 +36,11 @@ export function DraftBudgetBar({
     : 0;
   const hasPreview = previewCost > 0;
 
-  const tier1LimitM = summary.capM; // €950M (100%)
+  const tier1LimitM = summary.capM; // €800M (100%)
   const tier2LimitM = Math.floor(
     summary.capM * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
-  ); // €1,092M (+15%)
-  const trackMaxM = Math.round(summary.capM * 1.28); // Visual track max (~€1,216M)
+  ); // €920M (+15%)
+  const trackMaxM = Math.round(summary.capM * 1.28); // Visual track max (~€1,024M)
 
   const baseFillPct = Math.min(100, (summary.spentM / trackMaxM) * 100);
   const projectedFillPct = Math.min(100, (projected.spentM / trackMaxM) * 100);

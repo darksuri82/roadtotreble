@@ -20,6 +20,7 @@ import {
   DRAFT_BUDGET_CAP_M,
   FFP_TIER1_MAX_EXCESS_RATIO,
   LEGEND_FLAT_DRAFT_COST_M,
+  SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
@@ -194,7 +195,7 @@ function Step3Visual() {
   const tier2CapM = Math.floor(
     DRAFT_BUDGET_CAP_M * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
   );
-  const sampleBaseM = 680;
+  const sampleBaseM = 620;
   const sampleProjectedM = sampleBaseM + LEGEND_FLAT_DRAFT_COST_M;
   const sampleLeftTier1M = Math.max(0, DRAFT_BUDGET_CAP_M - sampleProjectedM);
   const sampleLeftTier2M = Math.max(0, tier2CapM - sampleProjectedM);
@@ -557,7 +558,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '3. 예산·FFP',
     headline: `예산 €${DRAFT_BUDGET_CAP_M}M · 클래식 €${LEGEND_FLAT_DRAFT_COST_M}M · 잔액 100% 이월`,
     bullets: [
-      `후보를 클릭해 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산은 기본 개막 지원금 €20M과 합산해 100% 이적 예산으로 이월됩니다.`,
+      `후보를 클릭해 피치에 프리뷰 배치하면 시너지(4선+ 권장)·예산 변화·각성 잠재(포텐↑/육성)가 즉시 계산되며, 아낀 예산은 기본 개막 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M과 합산해 100% 이적 예산으로 이월됩니다.`,
       '시대별 클래식(60s~10s)·슈퍼스타를 과도하게 모아 예산을 초과하면 FFP 1·2단계 제재(겨울 영입 제한·케미/점수 감점)가 적용되니 원석 육성과 균형 있게 구성하세요.',
     ],
     visual: <Step3Visual />,

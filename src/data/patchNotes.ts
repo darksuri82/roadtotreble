@@ -12,14 +12,31 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.12.2';
+export const CURRENT_APP_VERSION = 'v12.12.3';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.12.3',
+    codename: '시즌 1 드래프트 출발 전력 1차 미세 조정 — 드래프트 예산 소프트 캡 €850M → €800M 하향',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '시즌 1 드래프트 출발 전력의 1차 미세 조정으로 16인 드래프트 예산 소프트 캡을 €850M → €800M(-€50M)으로 하향했습니다. 시대별 클래식 균일가(€130M)·개막 기본 지원금(€14M)·잔여 예산 100% 이월·FFP 1·2단계 페널티 수치는 그대로 유지하면서, 개막 초반 주전·원석·예산 이월 간의 스쿼드 빌딩 트레이드오프를 더욱 선명하게 다듬었습니다.',
+    sections: [
+      {
+        category: '1. 드래프트 예산 소프트 캡 하향 & UI/가이드 동기화 (`budgetEngine.ts`, `DraftBudgetBar.tsx`, `SystemGuideModal.tsx`, `SoloVisualTutorialModal.tsx`)',
+        items: [
+          '**드래프트 예산 소프트 캡 `€850M → €800M` (`-€50M`)**: 예산 준수 **`€800M 이하`** · FFP 1단계(`+1~15%`) **`€801M ~ €920M`** · FFP 2단계(`+15% 초과`) **`€921M 이상`**으로 경계를 조정했습니다.',
+          '**핵심 규칙 & 세이브 하위 호환 보존**: 시대별 클래식 균일가(`€130M`), 시즌 1 개막 기본 지원금(`€14M`), 잔여 예산 `100%` 이월, FFP 1·2단계 제재 수치는 그대로 유지되며, 기존 진행 중인 세이브의 `budgetState.capM`도 그대로 보존됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.12.2',
     codename: '오프시즌 스쿼드 누진 유지비 구간 조정 (12~30% → 16~30% · 클래식 25%)',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'BALANCE',
     summary:
       '오프시즌 스쿼드 유지비 하한을 16%로 조정하고 상한 30%까지 매끄럽게 이어지는 누진 곡선(16→19→22→25→28→30% · 시대별 클래식 25%)으로 다듬었습니다. 일반·중위권 스쿼드의 적정 운영 긴장감을 유지하면서도 90+ 슈퍼스타 구간의 과도한 급등은 억제한 균형 구간입니다.',
     sections: [

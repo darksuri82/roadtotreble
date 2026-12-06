@@ -90,7 +90,7 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
       isLegend: false,
     });
 
-    // 1 Legend + smart value core + bench fits comfortably inside €850M
+    // 1 Legend + smart value core + bench fits comfortably inside €800M
     const oneLegendSquad: Player[] = [
       LEGEND_PLAYERS[0], // 130
       makeActive('s1', 87), // 80
@@ -114,7 +114,7 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
     expect(ev1.ffpTier).toBe(0);
     expect(ev1.remainingM).toBeGreaterThan(40);
 
-    // Stacking 3 Legends + same quality core pushes clearly into FFP Tier 1 pressure (€851..977M)
+    // Stacking 3 Legends + same quality core pushes clearly into FFP Tier 1 pressure (€801..920M)
     const threeLegendSquad: Player[] = [
       ...LEGEND_PLAYERS.slice(0, 3), // 390
       makeActive('s1', 86), // 69
@@ -129,7 +129,7 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
       makeActive('b2', 78), // 20
       makeActive('b3', 78), // 20
       makeActive('b4', 77), // 18
-      makeActive('b5', 76), // 16 -> total 890M (+4.7% -> Tier 1)
+      makeActive('b5', 76), // 16 -> total 890M (+11.3% -> Tier 1)
     ];
     const ev3 = evaluateSquadBudget(threeLegendSquad);
     expect(ev3.ffpTier).toBeGreaterThanOrEqual(1);

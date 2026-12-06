@@ -120,8 +120,8 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
     }
   });
 
-  it('allows a realistic title-contender squad (1 Legend + 84~87 core + bench) to fit under €950M cap', () => {
-    const legends = LEGEND_PLAYERS.slice(0, 1); // 1 * 135 = 135
+  it('allows a realistic title-contender squad (1 Legend + 84~87 core + bench) to fit under €800M cap', () => {
+    const legends = LEGEND_PLAYERS.slice(0, 1); // 1 * 130 = 130
     const makeActive = (id: string, ovr: number): Player => ({
       ...ACTIVE_PLAYERS[0],
       id,
@@ -129,7 +129,7 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
       isLegend: false,
     });
     const squad: Player[] = [
-      ...legends, // 135
+      ...legends, // 130
       makeActive('a1', 87), // 80
       makeActive('a2', 85), // 57
       makeActive('a3', 85), // 57
@@ -168,6 +168,9 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
     expect(classifyFfpTier(DRAFT_BUDGET_CAP_M + 1)).toBe(1);
     expect(classifyFfpTier(Math.floor(DRAFT_BUDGET_CAP_M * 1.15))).toBe(1);
     expect(classifyFfpTier(Math.ceil(DRAFT_BUDGET_CAP_M * 1.15) + 1)).toBe(2);
+    expect(classifyFfpTier(800)).toBe(0);
+    expect(classifyFfpTier(920)).toBe(1);
+    expect(classifyFfpTier(921)).toBe(2);
 
     const highSuperstars: Player[] = Array.from({ length: 16 }, (_, i) => ({
       ...ACTIVE_PLAYERS[0],
@@ -187,7 +190,7 @@ describe('v9.0 Budget / FFP Soft Cap & Legend Flat Cost', () => {
     const tier1Squad: Player[] = Array.from({ length: 16 }, (_, i) => ({
       ...ACTIVE_PLAYERS[0],
       id: `t1-${i}`,
-      ovr: 85, // 16*57 = 912M (+7.3% over €850M -> Tier 1)
+      ovr: 85, // 16*57 = 912M (+14.0% over €800M -> Tier 1)
       isLegend: false,
     }));
     const tier1Eval = evaluateSquadBudget(tier1Squad);

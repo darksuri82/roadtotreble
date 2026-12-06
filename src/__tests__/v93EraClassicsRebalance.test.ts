@@ -768,7 +768,7 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
       const benchPositions: ('GK' | 'DF' | 'MF' | 'FW')[] = ['GK', 'DF', 'MF', 'MF', 'FW'];
       const bench = benchPositions.map((pos) => {
         const pick = ACTIVE_PLAYERS.find(
-          (p) => !used.has(p.id) && p.ovr >= 78 && p.ovr <= 80 && p.position === pos,
+          (p) => !used.has(p.id) && p.ovr >= 74 && p.ovr <= 76 && p.position === pos,
         )!;
         used.add(pick.id);
         return pick;
@@ -776,7 +776,7 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
       return { starters, bench };
     };
 
-    // Archetype A: Big-Club Active Core (84..86, fits cleanly inside €950M)
+    // Archetype A: Big-Club Active Core (84..86, fits cleanly inside €800M)
     const archA = buildSquadInOvrBand(84, 86);
     // Archetype B: Mid-Table Aces + 2 Awakened Gems (82..84 base -> 2 players awakened +5 OVR mid-season)
     const archBBase = buildSquadInOvrBand(82, 84);
@@ -785,7 +785,7 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
         ? { ...p, ovr: Math.min(91, p.ovr + 5), att: p.att + 5, mid: p.mid + 5, def: p.def + 3 }
         : p,
     );
-    // Archetype C: 1 Era Classic (€130M) + Smart Value Core (83..85, fits cleanly inside €950M)
+    // Archetype C: 1 Era Classic (€130M) + Smart Value Core (83..85, fits cleanly inside €800M)
     const classicStar = LEGEND_PLAYERS.find((p) => p.name === '티에리 앙리')!;
     const archC = buildSquadInOvrBand(83, 85, classicStar);
 

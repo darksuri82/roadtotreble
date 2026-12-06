@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.4 ~ v12.12.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.11.5 ~ v12.12.3';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12122' | 'v12121' | 'v12120' | 'v12115' | 'v12114';
+type WhatsNewTabId = 'v12123' | 'v12122' | 'v12121' | 'v12120' | 'v12115';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
   { id: 'v12122', label: '오프시즌 누진 유지비 조정 (16~30%)', badge: '12.12.2' },
   { id: 'v12121', label: '오프시즌 누진 유지비 부담 완화 (12~30%)', badge: '12.12.1' },
   { id: 'v12120', label: '3대 코어 밸런스: 각성 감속 · 감독 14인 · 경제 개편', badge: '12.12.0' },
   { id: 'v12115', label: 'TOP 3 도트 수상 배지 · 14종 레전드 헌사', badge: '12.11.5' },
-  { id: 'v12114', label: '베스트 XI 선발·포지션 교정 · 빅매치 클러치', badge: '12.11.4' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12122');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12123');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,42 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12123' && (
+            <UpdateSheet
+              version="v12.12.3"
+              isLatest
+              headline="시즌 1 드래프트 출발 전력 1차 미세 조정: 드래프트 예산 소프트 캡 €850M → €800M"
+              sections={[
+                {
+                  title: '드래프트 예산 소프트 캡 €800M & FFP 경계 조정',
+                  body: (
+                    <>
+                      <p>
+                        • 16인 드래프트 예산 소프트 캡을 <strong className="text-emerald-300">€850M → €800M(-€50M)</strong>으로 하향했습니다.
+                      </p>
+                      <p>
+                        • 예산 준수 <strong className="text-white">€800M 이하</strong> · FFP 1단계(+1~15%) <strong className="text-amber-300">€801~920M</strong> · FFP 2단계(+15% 초과) <strong className="text-rose-300">€921M+</strong>.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '핵심 규칙 & 진행 중 세이브 하위 호환 유지',
+                  body: (
+                    <>
+                      <p>
+                        • 시대별 클래식 균일가(<strong className="text-amber-200">€130M</strong>)·개막 지원금(<strong className="text-white">€14M</strong>)·잔여 예산 <strong className="text-emerald-300">100% 이월</strong>·FFP 1·2단계 페널티 수치 및 기존 세이브의 예산 캡은 그대로 보존됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12122' && (
             <UpdateSheet
               version="v12.12.2"
-              isLatest
               headline="오프시즌 스쿼드 누진 유지비 구간 조정 (12~30% → 16~30%)"
               sections={[
                 {
@@ -349,45 +381,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 성골 발롱도르 신화, 득점왕 3연패 괴물, UCL 결승 역전 멀티골 해결사, 언더독 폭풍 성장, 천재 플레이메이커 등 <strong className="text-emerald-300">14가지 서사 아키타입</strong>으로 1·2·3위 각각에 중복 없는 헌사를 자동 생성합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12114' && (
-            <UpdateSheet
-              version="v12.11.4"
-              headline="왕조 베스트 XI 선발·포지션 정합성 대수술 · 2시즌 주전 공정 경쟁 · 빅매치 클러치 임팩트"
-              sections={[
-                {
-                  title: '선발 중심 평가 & 2시즌 주전 vs 3시즌 벤치 공정화',
-                  body: (
-                    <>
-                      <p>
-                        • 시즌별 <strong className="text-emerald-300">선발 비율 가중 클린시트</strong>와 유효 출전 체감 곡선을 적용해 2년간 벤치 교체로 뛴 선수가 2년 주전 미드필더를 밀어내던 왜곡을 제거했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '주포지션·실기용 슬롯 고정 & 타 라인 밀어내기 차단',
-                  body: (
-                    <>
-                      <p>
-                        • 토탈풋볼에서도 실제 선발 슬롯(<strong className="text-amber-300">LW·CDM 등</strong>)을 강력 고정하고 타 라인 강제 이동을 차단해 주력 윙어가 중원으로 밀리지 않도록 교정했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '빅매치 클러치 임팩트 가산 (딸깍 역전 차단 상한선)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">UCL 토너먼트·컵 결승 역전 멀티골/극장 결승골/무실점</strong> 활약을 자동 기록해 접전에 가산(최대 +18점·9% 상한)하고 선수 카드에 하이라이트 태그를 표시합니다.
                       </p>
                     </>
                   ),

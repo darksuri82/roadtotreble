@@ -595,7 +595,7 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
       expect(loaded.season!.ucl?.stage).toBe('league_phase');
       expect(assertGlobalRosterIntegrity(loaded).duplicates).toEqual([]);
       expect(AI_CLUB_SQUAD_SIZE).toBe(16);
-      expect(DRAFT_BUDGET_CAP_M).toBe(850);
+      expect(DRAFT_BUDGET_CAP_M).toBe(800);
     } finally {
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
