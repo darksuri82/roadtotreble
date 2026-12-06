@@ -123,12 +123,12 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
     // Generational 92~95 prodigies exist but stay strictly rare (< 5% of total prospects)
     expect(countGenerational92Plus).toBeGreaterThanOrEqual(1);
     expect(countGenerational92Plus / totalProspects).toBeLessThan(0.05);
-    expect(crownClassRate).toBeGreaterThanOrEqual(0.2);
-    expect(crownClassRate).toBeLessThanOrEqual(0.42);
+    expect(crownClassRate).toBeGreaterThanOrEqual(0.16);
+    expect(crownClassRate).toBeLessThanOrEqual(0.34);
     expect(standardRate).toBeGreaterThanOrEqual(0.45);
-    expect(standardRate).toBeLessThanOrEqual(0.66);
+    expect(standardRate).toBeLessThanOrEqual(0.68);
     expect(promisingRate).toBeGreaterThanOrEqual(0.25);
-    expect(promisingRate).toBeLessThanOrEqual(0.45);
+    expect(promisingRate).toBeLessThanOrEqual(0.46);
 
     // Offseason refill: 0% crown when kept youth already has potentialCap >= 88
     const keptCrown: Player = {

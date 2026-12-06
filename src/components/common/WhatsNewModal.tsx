@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.13.0 ~ v12.15.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.13.1 ~ v12.15.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12151' | 'v12150' | 'v12140' | 'v12131' | 'v12130';
+type WhatsNewTabId = 'v12152' | 'v12151' | 'v12150' | 'v12140' | 'v12131';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
   { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
   { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
   { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
   { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
-  { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12151');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12152');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,39 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12152' && (
+            <UpdateSheet
+              version="v12.15.2"
+              isLatest
+              headline="성골 유스 자연 초신성(88~95) 출현율 미세 조정 — 각성 한계 돌파 분리에 맞춘 희소성 정교화"
+              sections={[
+                {
+                  title: '개막 기수 30% → 24% · 오프시즌 보충 슬롯당 12% → 9%',
+                  body: (
+                    <>
+                      <p>
+                        • 영구 각성이 잠재력 한계치에서 분리되어 일반·유망주 원석도 각성으로 88~92급에 도달할 수 있게 된 만큼, 자연 초신성(88~95) 출현율을 <strong className="text-amber-300">개막 기수 24%(최대 1명) · 오프시즌 보충 슬롯당 9%</strong>로 소폭 절제했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '야말급 95 피라미드 & 비초신성 60/40 비율 그대로 유지',
+                  body: (
+                    <>
+                      <p>
+                        • 초신성 내부 <strong className="text-white">88~95 가중 분포(야말급 95 포함)</strong>, 오프시즌 잔류 초신성 보유 시 0% 규칙, 비초신성 60/40 비율은 그대로 보존됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12151' && (
             <UpdateSheet
               version="v12.15.1"
-              isLatest
               headline="성골 유스 세대 천재(최대 95 · 야말급) 확장 & 영구 각성 한계 돌파(포텐 한계치 제외)"
               sections={[
                 {
@@ -222,7 +251,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 초신성(개막 기수 30% · 최대 1명) 내부 분포를 <strong className="text-amber-300">88~95</strong>로 확장했습니다(<strong className="text-white">88:32% · 89:26% · 90:18% · 91:10% · 92:6% · 93:4% · 94:2.5% · 95:1.5%</strong>).
+                        • 초신성(개막 기수 최대 1명) 내부 분포를 <strong className="text-amber-300">88~95</strong>로 확장했습니다(<strong className="text-white">88:32% · 89:26% · 90:18% · 91:10% · 92:6% · 93:4% · 94:2.5% · 95:1.5%</strong>).
                       </p>
                       <p>
                         • 야말급 <strong className="text-amber-200">92~95 극희귀 세대 천재</strong> 출현 시 스카우트 리포트에서 <strong className="text-white">★★★★★ 세대급 천재 원석</strong>으로 평가됩니다.
@@ -253,14 +282,14 @@ export function WhatsNewModal({
               headline="시즌 중반 몰입도 강화 & 성골 유스 현실화: 비공개 잠재력 스카우트 리포트 · 빅매치 승부수 · 이달의 선수/감독"
               sections={[
                 {
-                  title: '성골 유스 3단계 현실 분포 (기수당 88+ 30% · 최대 1명)',
+                  title: '성골 유스 3단계 현실 분포 (기수당 88+ 최대 1명)',
                   body: (
                     <>
                       <p>
-                        • 일반 원석(<strong className="text-white">OVR 74~77</strong>) · 1군 유망주(<strong className="text-sky-300">76~78</strong>) · 희귀 초신성(<strong className="text-amber-300">77~80 · 개막 30% 최대 1명</strong>)으로 현실화했습니다.
+                        • 일반 원석(<strong className="text-white">OVR 74~77</strong>) · 1군 유망주(<strong className="text-sky-300">76~78</strong>) · 희귀 초신성(<strong className="text-amber-300">77~80 · 최대 1명</strong>)으로 현실화했습니다.
                       </p>
                       <p>
-                        • 오프시즌 보충은 잔류 초신성 보유 시 0%, 미보유 시 슬롯당 12%(최대 1명)로 제한되며 실전·오프시즌 성장 모두 잠재력 상한을 엄격히 지킵니다.
+                        • 오프시즌 보충은 잔류 초신성 보유 시 0%, 미보유 시 슬롯당 제한 확률(최대 1명)로 제한되며 실전·오프시즌 성장 모두 잠재력 상한을 엄격히 지킵니다.
                       </p>
                     </>
                   ),
@@ -393,61 +422,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 교체 아웃으로 벤치에 내려간 기존 역할·중심축 보유 선수를 <strong className="text-white">[교체 아웃 · 벤치] + [슬롯 해제]</strong>로 표시해 후반 전술 재편이 매끄럽게 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12130' && (
-            <UpdateSheet
-              version="v12.13.0"
-              headline="선수 중심 전술 시스템 완전 개편: 개별 역할 3명 · 공격 중심축 · 세트피스 키커 · 교체 정책 · 대면 매치업"
-              sections={[
-                {
-                  title: '개별 역할 지시 (최대 3명) & 피치 역할 칩',
-                  body: (
-                    <>
-                      <p>
-                        • 스쿼드 전술 탭·전술실에서 12종 개별 역할을 <strong className="text-emerald-300">S~D 적합도 순</strong>으로 배정하고, 핵심 능력치 결함 경고·스타일 친화·IP/OOP 트레이드오프·조합 시너지 진단을 실시간 확인합니다.
-                      </p>
-                      <p>
-                        • 피치 보드 선발 노드 옆에 <strong className="text-sky-300">조율 · 오버랩 · 타겟</strong> 등 컴팩트 역할 칩을 표시합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '공격 중심축 · 세트피스 TOP 3 · 교체 정책',
-                  body: (
-                    <>
-                      <p>
-                        • 선발 1명 <strong className="text-amber-300">공격 중심축</strong>(피니시/플레이메이킹/측면 크랙) 및 <strong className="text-white">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커 1클릭 지정을 지원합니다.
-                      </p>
-                      <p>
-                        • 교체 빈도 3단·우선순위 3단·<strong className="text-emerald-300">교체 보호 잠금(최대 2명 · 42%↓ 해제)</strong>을 설정할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상대 대면 매치업 실시간 브리핑',
-                  body: (
-                    <>
-                      <p>
-                        • 다음 경기 <strong className="text-white">실제 상대 선발 11명·전술</strong>과 내 역할·중심축을 실시간 대조해 우세/호각/경계 판정과 즉각적인 변경·해제 버튼을 제공합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2D 중계 시각화 & 도감 동기화',
-                  body: (
-                    <>
-                      <p>
-                        • 2D 캔버스에서 공격 중심축 발밑 은은한 골드 링과 <strong className="text-amber-200">조율사 반대전환 · 오버래핑 크로스</strong> 등 역할 페이즈 라벨을 자연스럽게 반영했습니다.
                       </p>
                     </>
                   ),

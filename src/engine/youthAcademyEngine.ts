@@ -51,10 +51,10 @@ export const ACADEMY_CROWN_MAX_OVR = 80;
 export const ACADEMY_CROWN_MIN_POTENTIAL = 88;
 export const ACADEMY_CROWN_MAX_POTENTIAL = 95;
 
-/** v12.15.0+: Opening 3-man class chance of containing 1 crown (88~95) prospect (hard-capped at 1) */
-export const ACADEMY_OPENING_CROWN_CLASS_PROB = 0.30;
-/** v12.15.0+: Offseason refill per-slot crown chance when academy holds 0 crown prospects (hard-capped at 1) */
-export const ACADEMY_REFILL_CROWN_SLOT_PROB = 0.12;
+/** v12.15.2: Opening 3-man class chance of containing 1 crown (88~95) prospect (hard-capped at 1) */
+export const ACADEMY_OPENING_CROWN_CLASS_PROB = 0.24;
+/** v12.15.2: Offseason refill per-slot crown chance when academy holds 0 crown prospects (hard-capped at 1) */
+export const ACADEMY_REFILL_CROWN_SLOT_PROB = 0.09;
 /** v12.15.0+: Non-crown slot share: 60% standard (80~84) / 40% promising (85~87) */
 export const ACADEMY_STANDARD_NON_CROWN_SHARE = 0.60;
 

@@ -5,6 +5,13 @@
 
 ---
 
+## v12.15.2 — 성골 유스 초신성 출현율 미세 조정 (각성 한계 돌파 분리에 맞춘 24% / 9% 절제)
+
+- **성골 유스 자연 초신성(88~95) 출현율 미세 조정 (`src/engine/youthAcademyEngine.ts`, `SystemGuideModal.tsx`, `spotlightPotmAndYouthScout.test.ts`, `patchNotes.ts`, `WhatsNewModal.tsx`)**:
+  - `ACADEMY_OPENING_CROWN_CLASS_PROB` `0.30 → 0.24` (개막 3인 기수당 24% · 최대 1명 하드 캡 유지).
+  - `ACADEMY_REFILL_CROWN_SLOT_PROB` `0.12 → 0.09` (오프시즌 보충 잔류 88+ 보유 시 0% · 미보유 시 슬롯당 9% · 최대 1명 유지).
+  - 초신성 내부 88~95 세대 천재 피라미드(`88:32% ~ 95:1.5%`) 및 비초신성 60/40 비율·각성 한계 돌파 규칙 무변경 보존. `WhatsNewModal` 최신 5개 롤링(`v12.13.1 ~ v12.15.2`, `v12130` 정리).
+
 ## v12.15.1 — 성골 유스 세대 천재(최대 95 · 야말급) 포텐 피라미드 확장 & 영구 각성 한계 돌파(포텐 한계치 제외)
 
 > 기존 `v12.15.0` 코어·스카우트 비공개·스포트라이트/승부수·이달의 POTM/MOTM·`AWAKENING_OVR_HARD_CAP(94)`·멀티리그(`src/components/multiplayer/**`)·구버전 세이브 하위 호환 100% 보존.
