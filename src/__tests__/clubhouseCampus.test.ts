@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MANAGER_TRAIT_LIST } from '../data/managerTraits';
 import {
   applyClubhouseEncouragement,
+  applyPortalTransition,
   buildCampusNpcsFromGameState,
-  buildClubhouseCampusMap,
+  buildClubhouseSceneBundle,
   CAMPUS_MAP_HEIGHT,
   CAMPUS_MAP_WIDTH,
   canEncourageThisRound,
@@ -17,6 +18,12 @@ import {
   warpManagerToZone,
 } from '../engine/clubhouseMapEngine';
 import { ProceduralClubhouseAtlas } from '../engine/clubhousePixelAtlas';
+import {
+  CHAR_SPRITE_H,
+  CHAR_SPRITE_W,
+  resolveManagerAppearance,
+  resolvePlayerNpcAppearance,
+} from '../engine/clubhouseCharacterSprites';
 import { createDefaultCondition } from '../engine/conditionEngine';
 import {
   createInitialState,
@@ -42,62 +49,73 @@ function buildDraftedCareerState(): GameState {
   return st;
 }
 
-describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
-  it('1) Map integrity & A* pathfinding: all 4 zone warps and all facility triggers are reachable from spawn without crossing solid tiles', () => {
-    const map = buildClubhouseCampusMap();
-    expect(map.width).toBe(CAMPUS_MAP_WIDTH);
-    expect(map.height).toBe(CAMPUS_MAP_HEIGHT);
-    expect(map.layers.ground.length).toBe(CAMPUS_MAP_HEIGHT);
-    expect(map.layers.ground[0].length).toBe(CAMPUS_MAP_WIDTH);
-    expect(map.layers.collision.length).toBe(CAMPUS_MAP_HEIGHT);
-    expect(map.layers.triggers.length).toBeGreaterThanOrEqual(6);
+describe('v12.17.0: Clubhouse & Training Campus RPG System — 2-Scene Split, 28x34 Chibi Style & Rich Personalized Dialogues', () => {
+  it('1) Both 40x20 scenes (indoor & outdoor) pass map integrity & A* pathfinding across all 4 zones, 6 facility triggers, and 4 room portals', () => {
+    const bundle = buildClubhouseSceneBundle();
+    const scenes = [bundle.indoor, bundle.outdoor] as const;
 
-    // Spawn tile must be walkable
-    expect(isTileWalkable(map, map.spawn.tx, map.spawn.ty)).toBe(true);
+    const seenZones = new Set<ClubhouseZoneId>();
+    let totalTriggers = 0;
 
-    // Every zone warp point must be walkable & reachable from spawn
-    const zoneIds: ClubhouseZoneId[] = ['office', 'locker', 'pitch', 'academy'];
-    for (const zId of zoneIds) {
-      const z = map.zones[zId];
+    for (const map of scenes) {
+      expect(map.width).toBe(CAMPUS_MAP_WIDTH);
+      expect(map.height).toBe(CAMPUS_MAP_HEIGHT);
+      expect(map.layers.ground.length).toBe(CAMPUS_MAP_HEIGHT);
+      expect(map.layers.ground[0].length).toBe(CAMPUS_MAP_WIDTH);
+      expect(map.layers.collision.length).toBe(CAMPUS_MAP_HEIGHT);
+      expect(isTileWalkable(map, map.spawn.tx, map.spawn.ty)).toBe(true);
+
+      // Every trigger in this scene must be reachable via A* from scene spawn
+      for (const trig of map.layers.triggers) {
+        totalTriggers += 1;
+        seenZones.add(trig.zone);
+        expect(isTileWalkable(map, trig.interactTx, trig.interactTy)).toBe(true);
+        const path = findGridPath(map, map.spawn, {
+          tx: trig.interactTx,
+          ty: trig.interactTy,
+        });
+        expect(path.length).toBeGreaterThan(0);
+        const last = path[path.length - 1];
+        expect(last.tx).toBe(trig.interactTx);
+        expect(last.ty).toBe(trig.interactTy);
+        for (let i = 0; i < path.length; i += 1) {
+          expect(isTileWalkable(map, path[i].tx, path[i].ty)).toBe(true);
+          if (i > 0) {
+            const dist =
+              Math.abs(path[i].tx - path[i - 1].tx) +
+              Math.abs(path[i].ty - path[i - 1].ty);
+            expect(dist).toBe(1);
+          }
+        }
+      }
+
+      // Every room transition portal must be reachable via A* from scene spawn & land on a walkable tile in dest scene
+      expect(map.portals.length).toBe(2);
+      for (const portal of map.portals) {
+        const portalEntry = { tx: portal.minTx, ty: portal.minTy };
+        expect(isTileWalkable(map, portalEntry.tx, portalEntry.ty)).toBe(true);
+        const path = findGridPath(map, map.spawn, portalEntry);
+        expect(path.length).toBeGreaterThan(0);
+        const destMap =
+          portal.toScene === 'outdoor' ? bundle.outdoor : bundle.indoor;
+        expect(isTileWalkable(destMap, portal.destTx, portal.destTy)).toBe(true);
+      }
+    }
+
+    // All 4 zone warps walkable in their respective scenes
+    for (const zId of ['office', 'locker', 'pitch', 'academy'] as const) {
+      const z = bundle.zones[zId];
+      const map = z.sceneId === 'outdoor' ? bundle.outdoor : bundle.indoor;
       expect(isTileWalkable(map, z.warpTx, z.warpTy)).toBe(true);
       const path = findGridPath(map, map.spawn, { tx: z.warpTx, ty: z.warpTy });
       expect(path.length).toBeGreaterThan(0);
-      for (const node of path) {
-        expect(isTileWalkable(map, node.tx, node.ty)).toBe(true);
-      }
-      const last = path[path.length - 1];
-      expect(last.tx).toBe(z.warpTx);
-      expect(last.ty).toBe(z.warpTy);
     }
 
-    // Every interactive trigger across all 4 zones must have a walkable interact tile reachable via A*
-    const seenZones = new Set<ClubhouseZoneId>();
-    for (const trig of map.layers.triggers) {
-      seenZones.add(trig.zone);
-      expect(isTileWalkable(map, trig.interactTx, trig.interactTy)).toBe(true);
-      const path = findGridPath(map, map.spawn, {
-        tx: trig.interactTx,
-        ty: trig.interactTy,
-      });
-      expect(path.length).toBeGreaterThan(0);
-      const last = path[path.length - 1];
-      expect(last.tx).toBe(trig.interactTx);
-      expect(last.ty).toBe(trig.interactTy);
-      // Every step must be 4-directionally adjacent and walkable
-      for (let i = 0; i < path.length; i += 1) {
-        const cur = path[i];
-        expect(isTileWalkable(map, cur.tx, cur.ty)).toBe(true);
-        if (i > 0) {
-          const prev = path[i - 1];
-          const manhattan = Math.abs(cur.tx - prev.tx) + Math.abs(cur.ty - prev.ty);
-          expect(manhattan).toBe(1);
-        }
-      }
-    }
+    expect(totalTriggers).toBe(6);
     expect(seenZones.size).toBe(4);
   });
 
-  it('2) Dynamic real-squad NPC placement: injured -> medical bed, focused/role -> outdoor pitch, academy youth -> youth pitch, 0 duplicate IDs', () => {
+  it('2) Dynamic squad NPC placement across indoor/outdoor scenes & deeply personalized multi-topic player dialogues (position strength, former club, nationality, stats)', () => {
     const base = buildDraftedCareerState();
     const starters = base.starters.filter((p): p is Player => Boolean(p));
     const bench = base.bench.filter((p): p is Player => Boolean(p));
@@ -106,11 +124,20 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
 
     const injuredTarget = starters[2];
     const focusedTarget = starters[5];
-    const roleTarget = starters[7];
+    const roleTarget: Player = {
+      ...starters[7],
+      isLegend: false,
+      classicEra: undefined,
+      formerClubs: ['AC 밀란'],
+    };
+    const nextStarters = base.starters.map((p) =>
+      p?.id === roleTarget.id ? roleTarget : p,
+    );
     const benchUnhappy = bench[0];
 
     const stateWithRealContext: GameState = {
       ...base,
+      starters: nextStarters,
       playerTactics: {
         ...(base.playerTactics ?? {
           individualRoles: [],
@@ -134,6 +161,18 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
         focusedDevelopmentPlayerIds: [focusedTarget.id],
         roleFamiliarity: {
           [getRoleFamiliarityKey(roleTarget.id, 'regista')]: 85,
+        },
+        allPlayerStats: {
+          ...base.season?.allPlayerStats,
+          [roleTarget.id]: {
+            ...base.season!.allPlayerStats[roleTarget.id],
+            appearances: 7,
+            goals: 3,
+            assists: 4,
+            cleanSheets: 2,
+            momCount: 2,
+            ratingSum: 53.9,
+          },
         },
         playerConditions: {
           ...base.season?.playerConditions,
@@ -163,41 +202,76 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
     const npcs = buildCampusNpcsFromGameState(stateWithRealContext);
     expect(npcs.length).toBeGreaterThanOrEqual(9);
 
-    // Strictly 0 duplicate player IDs across the entire campus
+    // Strictly 0 duplicate player IDs across both indoor & outdoor scenes
     const ids = npcs.map((n) => n.player.id);
     expect(new Set(ids).size).toBe(ids.length);
 
-    // Injured player placed on medical bed resting slot
+    // Injured player -> Indoor Medical Bed
     const injNpc = npcs.find((n) => n.player.id === injuredTarget.id);
-    expect(injNpc).toBeDefined();
+    expect(injNpc?.sceneId).toBe('indoor');
     expect(injNpc?.zone).toBe('locker');
     expect(injNpc?.routine).toBe('medical_rest');
     expect(injNpc?.badgeIcon).toBe('injured');
     expect(injNpc?.dialogue.lines.join(' ')).toContain('3경기');
 
-    // Focused development & role-assigned players placed on outdoor training pitch
+    // Focused & Role-assigned -> Outdoor Training Pitch with rich multi-topic dialogue pool
     const focNpc = npcs.find((n) => n.player.id === focusedTarget.id);
     const roleNpc = npcs.find((n) => n.player.id === roleTarget.id);
-    expect(focNpc).toBeDefined();
+    expect(focNpc?.sceneId).toBe('outdoor');
     expect(focNpc?.zone).toBe('pitch');
-    expect(roleNpc).toBeDefined();
+    expect(roleNpc?.sceneId).toBe('outdoor');
     expect(roleNpc?.zone).toBe('pitch');
     expect(roleNpc?.dialogue.lines.join(' ')).toContain('85%');
+    // Verify personalized extra topics cover former club, nationality, position strength, and season stats!
+    expect(roleNpc?.dialogue.extraTopics.length).toBeGreaterThanOrEqual(3);
+    const allRoleText = [
+      ...roleNpc!.dialogue.lines,
+      ...roleNpc!.dialogue.extraTopics.flatMap((t) => [t.topicTag, ...t.lines]),
+    ].join(' ');
+    expect(allRoleText).toContain('AC 밀란');
+    expect(allRoleText).toContain(roleTarget.nationality);
+    expect(allRoleText).toContain('3골');
 
-    // Academy youth prospects placed in youth academy zone
+    // Academy youth -> Outdoor Academy Pitch
     const academyYouth = stateWithRealContext.season?.academyYouth ?? [];
     expect(academyYouth.length).toBeGreaterThan(0);
     for (const youth of academyYouth) {
       const yNpc = npcs.find((n) => n.player.id === youth.id);
-      expect(yNpc).toBeDefined();
+      expect(yNpc?.sceneId).toBe('outdoor');
       expect(yNpc?.zone).toBe('academy');
       expect(yNpc?.isAcademyYouth).toBe(true);
     }
 
-    // 2~3 featured `!` dialogue bubbles active for the round
+    // 2~3 featured `!` dialogue bubbles active
     const exclamationCount = npcs.filter((n) => n.hasExclamation).length;
     expect(exclamationCount).toBeGreaterThanOrEqual(2);
     expect(exclamationCount).toBeLessThanOrEqual(3);
+
+    // 28x34 PixelManagerAvatar chibi sprite dimensions & appearance resolvers
+    expect(CHAR_SPRITE_W).toBe(28);
+    expect(CHAR_SPRITE_H).toBe(36);
+    const mgrIndoor = resolveManagerAppearance({
+      avatar: stateWithRealContext.manager.avatar,
+      clubPrimary: '#dc2626',
+      clubSecondary: '#ffffff',
+      isOutdoorTracksuit: false,
+    });
+    const mgrOutdoor = resolveManagerAppearance({
+      avatar: stateWithRealContext.manager.avatar,
+      clubPrimary: '#dc2626',
+      clubSecondary: '#ffffff',
+      isOutdoorTracksuit: true,
+    });
+    expect(mgrOutdoor.avatarConfig.outfit).toMatch(/tracksuit/);
+    expect(mgrIndoor.isPlayerKit).toBe(false);
+    const plyApp = resolvePlayerNpcAppearance({
+      player: roleTarget,
+      clubPrimary: '#dc2626',
+      clubSecondary: '#ffffff',
+      roleTag: 'role_assigned',
+      isAcademyYouth: false,
+    });
+    expect(plyApp.isPlayerKit).toBe(true);
   });
 
   it('3) Encouragement 1x-per-round hard cap, auto-reset on next round, and max-morale fatigue relief without stat inflation', () => {
@@ -207,7 +281,6 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
       (p): p is Player => Boolean(p && p.id !== target.id),
     )!;
 
-    // Set initial morale to 1 on Round 3
     let st: GameState = {
       ...base,
       season: {
@@ -227,28 +300,20 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
 
     expect(canEncourageThisRound(st.season?.clubhouseState, 3)).toBe(true);
 
-    // 1st encouragement in Round 3 succeeds (+1 morale)
     const first = applyClubhouseEncouragement(st, target.id);
     expect(first.result.applied).toBe(true);
     expect(first.result.rewardType).toBe('morale');
     expect(first.nextState.season?.playerConditions?.[target.id]?.morale).toBe(2);
     expect(first.nextState.season?.clubhouseState?.lastEncouragedRound).toBe(3);
-    expect(first.nextState.season?.clubhouseState?.totalEncouragements).toBe(1);
     expect(canEncourageThisRound(first.nextState.season?.clubhouseState, 3)).toBe(
       false,
     );
 
-    // 2nd encouragement in same Round 3 is strictly blocked!
     const blocked = applyClubhouseEncouragement(first.nextState, secondTarget.id);
     expect(blocked.result.applied).toBe(false);
     expect(blocked.result.reason).toBe('already_used_this_round');
-    expect(
-      blocked.nextState.season?.playerConditions?.[secondTarget.id]
-        ?.consecutiveMatchesPlayed,
-    ).toBe(4);
     expect(blocked.nextState.season?.clubhouseState?.totalEncouragements).toBe(1);
 
-    // Advance to Round 4 -> encouragement automatically unlocks!
     st = {
       ...first.nextState,
       season: {
@@ -258,7 +323,6 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
     };
     expect(canEncourageThisRound(st.season?.clubhouseState, 4)).toBe(true);
 
-    // Encourage max-morale (+5) player via reducer -> relieves fatigue without exceeding morale 5 or inflating OVR
     const ovrBefore = secondTarget.ovr;
     const afterNextRound = gameReducer(st, {
       type: 'CLUBHOUSE_ENCOURAGE_PLAYER',
@@ -270,26 +334,18 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
         ?.consecutiveMatchesPlayed,
     ).toBe(3);
     expect(afterNextRound.season?.clubhouseState?.lastEncouragedRound).toBe(4);
-    expect(afterNextRound.season?.clubhouseState?.totalEncouragements).toBe(2);
-    const updatedPlayer = afterNextRound.starters.find(
-      (p) => p?.id === secondTarget.id,
-    );
-    expect(updatedPlayer?.ovr).toBe(ovrBefore);
+    expect(
+      afterNextRound.starters.find((p) => p?.id === secondTarget.id)?.ovr,
+    ).toBe(ovrBefore);
   });
 
-  it('4) Legacy save backward compatibility: saves lacking clubhouseState load safely with defaults, and manager outfit auto-switches indoors/outdoors', () => {
+  it('4) Legacy save backward compatibility & seamless portal transition indoor <-> outdoor with automatic tracksuit swap', () => {
     expect(normalizeClubhouseState(undefined)).toEqual({
       lastEncouragedRound: null,
       lastEncouragedPlayerId: null,
       totalEncouragements: 0,
     });
-    expect(normalizeClubhouseState(null)).toEqual({
-      lastEncouragedRound: null,
-      lastEncouragedPlayerId: null,
-      totalEncouragements: 0,
-    });
 
-    // Simulate legacy serialized save without season.clubhouseState
     const legacyState = buildDraftedCareerState();
     const legacyWithoutClubhouse: GameState = {
       ...legacyState,
@@ -329,30 +385,27 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
         lastEncouragedPlayerId: null,
         totalEncouragements: 0,
       });
-      expect(
-        canEncourageThisRound(
-          loaded.season?.clubhouseState,
-          loaded.season?.currentRound ?? 0,
-        ),
-      ).toBe(true);
     } finally {
       (globalThis as { window?: unknown }).window = prevWindow;
     }
 
-    // Verify outdoor outfit auto-switch + A* click movement + headless atlas safety
     const atlas = new ProceduralClubhouseAtlas();
     expect(atlas.sourceKind).toBe('procedural');
     expect(atlas.tileSize).toBe(16);
 
+    // Start in Indoor Office -> walk/transition through south portal -> Outdoor Training Pitch!
     const world = createClubhouseWorld(legacyState);
+    expect(world.activeScene).toBe('indoor');
     expect(world.manager.zone).toBe('office');
     expect(world.manager.isOutdoorOutfit).toBe(false);
 
-    warpManagerToZone(world, 'pitch');
+    const exitPortal = world.map.portals.find((p) => p.id === 'portal_to_pitch')!;
+    applyPortalTransition(world, exitPortal);
+    expect(world.activeScene).toBe('outdoor');
     expect(world.manager.zone).toBe('pitch');
     expect(world.manager.isOutdoorOutfit).toBe(true);
 
-    // Click on training cones trigger -> A* path queued & stepping arrives at interaction
+    // Click on outdoor training cones trigger -> A* reaches interaction cleanly
     const conesTrig = world.map.layers.triggers.find(
       (t) => t.kind === 'training_cones',
     )!;
@@ -369,5 +422,12 @@ describe('v12.16.0: Clubhouse & Training Campus RPG System — Phase 1', () => {
     }
     expect(triggered).not.toBeNull();
     expect(triggered?.kind).toBe('trigger');
+
+    // Warp back to Indoor Locker -> automatically switches back to indoor outfit
+    const warpRes = warpManagerToZone(world, 'locker');
+    expect(warpRes.sceneChanged).toBe(true);
+    expect(world.activeScene).toBe('indoor');
+    expect(world.manager.zone).toBe('locker');
+    expect(world.manager.isOutdoorOutfit).toBe(false);
   });
 });

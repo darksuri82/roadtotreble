@@ -6,23 +6,26 @@ import {
   ChevronRight,
   CloudRain,
   Compass,
+  DoorOpen,
   Gamepad2,
   Heart,
+  MessageCircle,
   Moon,
   Sun,
   Trophy,
+  User,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
+import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
   CHAR_SPRITE_H,
   CHAR_SPRITE_W,
   buildCharacterSpriteSheet,
   drawNpcPortraitCanvas,
-  drawNpcStatusBadge,
   drawPixelHeartFx,
   drawRestingInjuredNpc,
   resolveManagerAppearance,
@@ -33,7 +36,11 @@ import {
 import {
   CAMPUS_LOGICAL_HEIGHT,
   CAMPUS_LOGICAL_WIDTH,
+  CAMPUS_MAP_HEIGHT,
+  CAMPUS_MAP_WIDTH,
+  applyPortalTransition,
   buildCampusNpcsFromGameState,
+  buildClubhouseSceneBundle,
   canEncourageThisRound,
   commandManagerMoveToPixel,
   createClubhouseWorld,
@@ -47,25 +54,41 @@ import {
 import {
   CLUBHOUSE_TILE_SIZE,
   ProceduralClubhouseAtlas,
+  drawOutdoorPitchMarkings,
+  drawSeamlessExecutiveCarpet,
 } from '../../engine/clubhousePixelAtlas';
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
 import { getMoraleLabel, getMoraleTier } from '../../engine/conditionEngine';
+import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { getUserRank } from '../../engine/standingsEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
+import { getYouthScoutReport } from '../../engine/youthAcademyEngine';
+import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import type {
+  ClubhouseNpcBadgeIcon,
   ClubhouseNpcEntity,
   ClubhousePendingInteraction,
+  ClubhousePortal,
+  ClubhouseSceneId,
   ClubhouseTrigger,
   ClubhouseWorld,
   ClubhouseZoneId,
 } from '../../types/clubhouse';
+import {
+  PLAYER_ROLE_DEFINITIONS,
+  ROLE_FAMILIARITY_INITIAL,
+  getRoleFamiliarityKey,
+} from '../../types/tactics';
+import { formatDecimal1 } from '../../utils/numberFormat';
+import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { PixelTrophySvg } from '../common/PixelTrophySvg';
 
 export interface ClubhouseCampusViewProps {
-  /** Pause keyboard capture while a modal sits above the dashboard */
+  /** Pause keyboard capture while an external modal sits above the dashboard */
   paused?: boolean;
-  /** Next match short briefing shown at Manager Desk */
   nextMatchSummary?: {
     opponentName: string;
     isHome: boolean;
@@ -80,10 +103,37 @@ export interface ClubhouseCampusViewProps {
   onInspectPlayer?: (playerId: string) => void;
 }
 
-type ActivePanelState =
-  | { kind: 'npc'; npcId: string; justEncouraged: boolean; rewardText?: string }
+type ActiveModalState =
+  | {
+      kind: 'npc';
+      npcId: string;
+      topicIndex: number; // 0 = primary dialogue, 1..N = extraTopics
+      justEncouraged: boolean;
+      rewardText?: string;
+      showProfile: boolean;
+    }
   | { kind: 'trigger'; triggerId: string }
   | null;
+
+interface HtmlOverlayNpcTag {
+  id: string;
+  name: string;
+  pos: string;
+  leftPct: number;
+  topPct: number;
+  badgeTopPct: number;
+  badge: ClubhouseNpcBadgeIcon;
+  accentHex: string;
+  showName: boolean;
+  isMedicalRest: boolean;
+}
+
+interface HtmlOverlayTriggerTag {
+  id: string;
+  label: string;
+  leftPct: number;
+  topPct: number;
+}
 
 interface RainDrop {
   x: number;
@@ -94,23 +144,27 @@ interface RainDrop {
 
 function buildRainDrops(): RainDrop[] {
   const drops: RainDrop[] = [];
-  for (let i = 0; i < 64; i += 1) {
+  for (let i = 0; i < 72; i += 1) {
     drops.push({
       x: (i * 53) % CAMPUS_LOGICAL_WIDTH,
-      y: 192 + ((i * 37) % (CAMPUS_LOGICAL_HEIGHT - 192)),
+      y: 64 + ((i * 37) % (CAMPUS_LOGICAL_HEIGHT - 64)),
       len: 4 + (i % 3),
-      speed: 135 + (i % 4) * 18,
+      speed: 145 + (i % 4) * 18,
     });
   }
   return drops;
 }
 
-function NpcPixelPortrait({
+function NpcChibiPortrait({
   appearance,
+  size = 'md',
 }: {
   appearance: LayeredCharAppearance;
+  size?: 'sm' | 'md';
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const w = size === 'sm' ? 42 : 56;
+  const h = size === 'sm' ? 48 : 64;
   useEffect(() => {
     if (!ref.current) return;
     drawNpcPortraitCanvas(ref.current, appearance);
@@ -119,22 +173,23 @@ function NpcPixelPortrait({
   return (
     <canvas
       ref={ref}
-      width={48}
-      height={48}
-      className="h-12 w-12 shrink-0 rounded-md border border-line-strong bg-[#0a1220]"
-      style={{ imageRendering: 'pixelated' }}
+      width={w}
+      height={h}
+      className="shrink-0 rounded-md border border-line-strong bg-[#0a1220]"
+      style={{ imageRendering: 'pixelated', width: w, height: h }}
     />
   );
 }
 
 const ZONE_WARP_BUTTONS: ReadonlyArray<{
   id: ClubhouseZoneId;
+  sceneId: ClubhouseSceneId;
   label: string;
 }> = [
-  { id: 'office', label: '전술실' },
-  { id: 'locker', label: '라커룸' },
-  { id: 'pitch', label: '훈련장' },
-  { id: 'academy', label: '아카데미' },
+  { id: 'office', sceneId: 'indoor', label: '감독실·전술' },
+  { id: 'locker', sceneId: 'indoor', label: '라커룸·의무' },
+  { id: 'pitch', sceneId: 'outdoor', label: '야외 훈련장' },
+  { id: 'academy', sceneId: 'outdoor', label: '유스 구장' },
 ];
 
 export function ClubhouseCampusView({
@@ -151,6 +206,7 @@ export function ClubhouseCampusView({
     state,
     activeTactic,
     chemistry,
+    ratings,
     encourageClubhousePlayer,
   } = useGame();
 
@@ -161,27 +217,40 @@ export function ClubhouseCampusView({
   const dpadRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const hoverWorldRef = useRef<{ x: number; y: number } | null>(null);
   const rainRef = useRef<RainDrop[]>(buildRainDrops());
+  const transitionTimerRef = useRef<number | null>(null);
+  const transitioningRef = useRef<boolean>(false);
 
-  // Sprite caches (built lazily in browser)
   const managerSheetsRef = useRef<{
     key: string;
     indoor: CharacterSpriteSheet | null;
     outdoor: CharacterSpriteSheet | null;
   }>({ key: '', indoor: null, outdoor: null });
+
   const npcSpritesRef = useRef<
     Map<
       string,
-      { key: string; appearance: LayeredCharAppearance; sheet: CharacterSpriteSheet | null }
+      {
+        key: string;
+        appearance: LayeredCharAppearance;
+        sheet: CharacterSpriteSheet | null;
+      }
     >
   >(new Map());
 
+  const [activeScene, setActiveScene] = useState<ClubhouseSceneId>('indoor');
   const [currentZone, setCurrentZone] = useState<ClubhouseZoneId>('office');
-  const [activePanel, setActivePanel] = useState<ActivePanelState>(null);
+  const [fadeOpacity, setFadeOpacity] = useState<number>(0);
+  const [activeModal, setActiveModal] = useState<ActiveModalState>(null);
   const [nearbyHint, setNearbyHint] = useState<{
     interaction: ClubhousePendingInteraction;
     label: string;
   } | null>(null);
-  const [sfxMuted, setSfxMuted] = useState<boolean>(() => clubhouseSfx.isMuted());
+  const [overlayNpcs, setOverlayNpcs] = useState<HtmlOverlayNpcTag[]>([]);
+  const [overlayTrigger, setOverlayTrigger] =
+    useState<HtmlOverlayTriggerTag | null>(null);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() =>
+    clubhouseSfx.isMuted(),
+  );
   const [showDpad, setShowDpad] = useState<boolean>(false);
 
   const season = state.season;
@@ -193,20 +262,21 @@ export function ClubhouseCampusView({
   const liveTrophies = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophyCount = liveTrophies.length;
   const atmosphere = useMemo(() => determineCampusAtmosphere(state), [state]);
+  const sceneBundle = useMemo(() => buildClubhouseSceneBundle(), []);
 
-  // Formation magnet coordinates for the office tactical whiteboard
   const formationMagnetCoords = useMemo(() => {
     const slots = FORMATIONS[state.formation]?.slots ?? [];
     return slots.map((s) => {
-      // Map pitch (x: 0..100, y: 0..100) into whiteboard mini-pitch (x: 8..28, y: 8..20)
       const mx = Math.round(8 + ((100 - s.y) / 100) * 20);
       const my = Math.round(8 + (s.x / 100) * 12);
       return [mx, my] as const;
     });
   }, [state.formation]);
 
-  // Sync world NPCs whenever round / squad / focused / tactics / conditions change
-  const syncedNpcs = useMemo(() => buildCampusNpcsFromGameState(state), [state]);
+  const syncedNpcs = useMemo(
+    () => buildCampusNpcsFromGameState(state, sceneBundle),
+    [state, sceneBundle],
+  );
 
   const syncedNpcsRef = useRef<ClubhouseNpcEntity[]>(syncedNpcs);
   const trophyCountRef = useRef<number>(trophyCount);
@@ -230,9 +300,8 @@ export function ClubhouseCampusView({
     if (!worldRef.current) {
       worldRef.current = createClubhouseWorld(state);
     } else {
-      // Preserve live manager coordinates while updating squad NPCs, dialogue, & atmosphere
       const prevNpcsById = new Map(worldRef.current.npcs.map((n) => [n.id, n]));
-      const mergedNpcs = syncedNpcs.map((fresh) => {
+      worldRef.current.npcs = syncedNpcs.map((fresh) => {
         const old = prevNpcsById.get(fresh.id);
         if (old && old.slotId === fresh.slotId) {
           return {
@@ -248,7 +317,6 @@ export function ClubhouseCampusView({
         }
         return fresh;
       });
-      worldRef.current.npcs = mergedNpcs;
       worldRef.current.weather = atmosphere.weather;
       worldRef.current.timeOfDay = atmosphere.timeOfDay;
     }
@@ -261,26 +329,79 @@ export function ClubhouseCampusView({
     atmosphere.timeOfDay,
   ]);
 
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  /** Smooth 220ms RPG room-fade transition when moving through portals or switching wings */
+  const runSceneFadeTransition = useCallback((onMidpoint: () => void) => {
+    if (transitioningRef.current) return;
+    transitioningRef.current = true;
+    setActiveModal(null);
+    setFadeOpacity(1);
+    clubhouseSfx.playWarp();
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      onMidpoint();
+      transitionTimerRef.current = window.setTimeout(() => {
+        setFadeOpacity(0);
+        transitioningRef.current = false;
+        transitionTimerRef.current = null;
+      }, 60);
+    }, 140);
+  }, []);
+
+  const triggerPortal = useCallback(
+    (portal: ClubhousePortal) => {
+      runSceneFadeTransition(() => {
+        const world = worldRef.current;
+        if (!world) return;
+        const nextScene = applyPortalTransition(world, portal);
+        setActiveScene(nextScene);
+        setCurrentZone(world.manager.zone);
+      });
+    },
+    [runSceneFadeTransition],
+  );
+
   const openInteraction = useCallback(
     (interaction: ClubhousePendingInteraction) => {
+      if (interaction.kind === 'portal') {
+        const world = worldRef.current;
+        const found = world?.map.portals.find(
+          (p) => p.id === interaction.portalId,
+        );
+        if (found) triggerPortal(found);
+        return;
+      }
       if (interaction.kind === 'npc') {
-        const npc = syncedNpcsRef.current.find((n) => n.id === interaction.npcId);
+        const npc = syncedNpcsRef.current.find(
+          (n) => n.id === interaction.npcId,
+        );
         if (npc?.hasExclamation) {
           clubhouseSfx.playBubblePop();
         } else {
           clubhouseSfx.playInteract();
         }
-        setActivePanel({
+        setActiveModal({
           kind: 'npc',
           npcId: interaction.npcId,
+          topicIndex: 0,
           justEncouraged: false,
+          showProfile: false,
         });
       } else {
         clubhouseSfx.playInteract();
-        setActivePanel({ kind: 'trigger', triggerId: interaction.triggerId });
+        setActiveModal({ kind: 'trigger', triggerId: interaction.triggerId });
       }
     },
-    [],
+    [triggerPortal],
   );
 
   const handleToggleMute = useCallback(() => {
@@ -291,18 +412,32 @@ export function ClubhouseCampusView({
     });
   }, []);
 
-  const handleWarpZone = useCallback((zoneId: ClubhouseZoneId) => {
-    if (!worldRef.current) return;
-    warpManagerToZone(worldRef.current, zoneId);
-    setCurrentZone(zoneId);
-    setActivePanel(null);
-    clubhouseSfx.playWarp();
-  }, []);
+  const handleWarpZone = useCallback(
+    (zoneId: ClubhouseZoneId) => {
+      const world = worldRef.current;
+      if (!world) return;
+      const targetScene = sceneBundle.zones[zoneId].sceneId;
+      if (targetScene !== world.activeScene) {
+        runSceneFadeTransition(() => {
+          if (!worldRef.current) return;
+          const res = warpManagerToZone(worldRef.current, zoneId);
+          setActiveScene(res.newScene);
+          setCurrentZone(zoneId);
+        });
+      } else {
+        warpManagerToZone(world, zoneId);
+        setCurrentZone(zoneId);
+        setActiveModal(null);
+        clubhouseSfx.playWarp();
+      }
+    },
+    [sceneBundle, runSceneFadeTransition],
+  );
 
   const handleTriggerNearest = useCallback(() => {
     const world = worldRef.current;
     if (!world) return;
-    const nearest = findNearestInteractable(world, 34);
+    const nearest = findNearestInteractable(world, 38);
     if (nearest) {
       openInteraction(nearest);
     }
@@ -325,6 +460,13 @@ export function ClubhouseCampusView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || isInputFocused()) return;
       const key = e.key.toLowerCase();
+      if (key === 'escape' && activeModal) {
+        e.preventDefault();
+        setActiveModal(null);
+        return;
+      }
+      if (activeModal) return;
+
       if (
         key === 'arrowup' ||
         key === 'arrowdown' ||
@@ -340,24 +482,13 @@ export function ClubhouseCampusView({
         return;
       }
       if (key === 'e' || key === ' ' || key === 'enter') {
-        if (activePanel) {
-          if (key === 'e') {
-            e.preventDefault();
-            setActivePanel(null);
-          }
-          return;
-        }
         const world = worldRef.current;
         if (!world) return;
-        const nearest = findNearestInteractable(world, 34);
+        const nearest = findNearestInteractable(world, 38);
         if (nearest) {
           e.preventDefault();
           openInteraction(nearest);
         }
-        return;
-      }
-      if (key === 'escape' && activePanel) {
-        setActivePanel(null);
       }
     };
 
@@ -378,7 +509,7 @@ export function ClubhouseCampusView({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [paused, activePanel, openInteraction]);
+  }, [paused, activeModal, openInteraction]);
 
   // Main animation & rendering loop
   useEffect(() => {
@@ -391,7 +522,7 @@ export function ClubhouseCampusView({
 
     let rafId = 0;
     let lastTs = performance.now();
-    let hintThrottle = 0;
+    let overlayThrottle = 0;
 
     const ensureManagerSheets = () => {
       const av = managerAvatarRef.current;
@@ -448,10 +579,8 @@ export function ClubhouseCampusView({
       const x = Math.round(bx);
       const y = Math.round(by);
       const z = Math.round(bz);
-      // Shadow on turf
       ctx.fillStyle = 'rgba(8, 20, 12, 0.36)';
       ctx.fillRect(x - 2, y, 5, 2);
-      // 4x4 crisp pixel football lifted by z
       const ly = y - 3 - z;
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(x - 2, ly - 1, 5, 5);
@@ -459,32 +588,6 @@ export function ClubhouseCampusView({
       ctx.fillRect(x - 1, ly, 3, 3);
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(x, ly + 1, 1, 1);
-    };
-
-    const drawNameplate = (
-      ctx: CanvasRenderingContext2D,
-      cx: number,
-      bottomY: number,
-      text: string,
-      accentHex: string,
-    ) => {
-      ctx.save();
-      ctx.font = 'bold 8px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const w = Math.min(84, Math.max(30, Math.ceil(ctx.measureText(text).width) + 8));
-      const x = Math.round(Math.max(4, Math.min(CAMPUS_LOGICAL_WIDTH - w - 4, cx - w / 2)));
-      const y = Math.round(bottomY);
-      ctx.fillStyle = 'rgba(9, 13, 22, 0.88)';
-      ctx.fillRect(x, y, w, 11);
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(x, y, 2, 11);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 10);
-      ctx.fillStyle = '#f1f5f9';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, x + w / 2 + 1, y + 6, w - 6);
-      ctx.restore();
     };
 
     const renderFrame = (ts: number) => {
@@ -499,13 +602,21 @@ export function ClubhouseCampusView({
         return;
       }
 
-      // Compute directional input
-      let moveX = dpadRef.current.x;
-      let moveY = dpadRef.current.y;
-      if (keysRef.current.has('arrowleft') || keysRef.current.has('a')) moveX -= 1;
-      if (keysRef.current.has('arrowright') || keysRef.current.has('d')) moveX += 1;
-      if (keysRef.current.has('arrowup') || keysRef.current.has('w')) moveY -= 1;
-      if (keysRef.current.has('arrowdown') || keysRef.current.has('s')) moveY += 1;
+      // Pause movement while RPG popup modal or room fade is active
+      let moveX = 0;
+      let moveY = 0;
+      if (!transitioningRef.current) {
+        moveX = dpadRef.current.x;
+        moveY = dpadRef.current.y;
+        if (keysRef.current.has('arrowleft') || keysRef.current.has('a'))
+          moveX -= 1;
+        if (keysRef.current.has('arrowright') || keysRef.current.has('d'))
+          moveX += 1;
+        if (keysRef.current.has('arrowup') || keysRef.current.has('w'))
+          moveY -= 1;
+        if (keysRef.current.has('arrowdown') || keysRef.current.has('s'))
+          moveY += 1;
+      }
 
       const stepRes = stepClubhouseWorld(world, { moveX, moveY }, dt);
       if (stepRes.footstepSurface) {
@@ -514,42 +625,100 @@ export function ClubhouseCampusView({
       if (stepRes.zoneChanged) {
         setCurrentZone(stepRes.zoneChanged);
       }
-      if (stepRes.arrivedInteraction) {
+      if (stepRes.portalTriggered) {
+        triggerPortal(stepRes.portalTriggered);
+      } else if (stepRes.arrivedInteraction) {
         openInteraction(stepRes.arrivedInteraction);
       }
 
-      // Update nearest interactable hint cleanly at ~8Hz
-      hintThrottle += dt;
-      if (hintThrottle >= 0.12) {
-        hintThrottle = 0;
-        const near = findNearestInteractable(world, 34);
+      // Sync crisp native-DPI HTML overlays at ~14Hz (zero canvas font blur!)
+      overlayThrottle += dt;
+      if (overlayThrottle >= 0.07) {
+        overlayThrottle = 0;
+        const mgr = world.manager;
+        const activeNpcs = world.npcs.filter(
+          (n) => n.sceneId === world.activeScene,
+        );
+        const nextOverlayNpcs: HtmlOverlayNpcTag[] = activeNpcs.map((npc) => {
+          const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
+          const distToHover = hoverWorldRef.current
+            ? Math.hypot(
+                npc.x - hoverWorldRef.current.x,
+                npc.y - 14 - hoverWorldRef.current.y,
+              )
+            : 999;
+          const isRest = npc.routine === 'medical_rest';
+          const accentHex = npc.isInjured
+            ? '#f43f5e'
+            : npc.isFocused
+              ? '#a855f7'
+              : npc.isAcademyYouth
+                ? '#38bdf8'
+                : npc.isPotm
+                  ? '#f59e0b'
+                  : '#10b981';
+          const headY = isRest ? npc.y - 16 : npc.y - CHAR_SPRITE_H + 3;
+          return {
+            id: npc.id,
+            name: npc.player.name,
+            pos: npc.player.mainPositions[0] ?? npc.player.position,
+            leftPct: (npc.x / CAMPUS_LOGICAL_WIDTH) * 100,
+            topPct: ((npc.y + 4) / CAMPUS_LOGICAL_HEIGHT) * 100,
+            badgeTopPct: (Math.max(4, headY - 4) / CAMPUS_LOGICAL_HEIGHT) * 100,
+            badge: npc.badgeIcon,
+            accentHex,
+            showName: distToMgr <= 85 || distToHover <= 28,
+            isMedicalRest: isRest,
+          };
+        });
+        setOverlayNpcs(nextOverlayNpcs);
+
+        // Nearest trigger crisp HTML tag + idle hint
+        let nearTrig: HtmlOverlayTriggerTag | null = null;
+        let bestTrigDist = 48;
+        for (const trig of world.map.layers.triggers) {
+          const ip = tileToPixelCenter(trig.interactTx, trig.interactTy);
+          const d = Math.hypot(ip.x - mgr.x, ip.y - mgr.y);
+          if (d < bestTrigDist) {
+            bestTrigDist = d;
+            nearTrig = {
+              id: trig.id,
+              label: trig.label,
+              leftPct: ((trig.tx * 16 + 8) / CAMPUS_LOGICAL_WIDTH) * 100,
+              topPct:
+                (Math.max(8, trig.ty * 16 - 6) / CAMPUS_LOGICAL_HEIGHT) * 100,
+            };
+          }
+        }
+        setOverlayTrigger((prev) =>
+          prev?.id === nearTrig?.id ? prev : nearTrig,
+        );
+
+        const near = findNearestInteractable(world, 38);
         if (!near) {
           setNearbyHint((prev) => (prev ? null : prev));
         } else {
           let label = '';
           if (near.kind === 'npc') {
-            const found = world.npcs.find((n) => n.id === near.npcId);
+            const found = activeNpcs.find((n) => n.id === near.npcId);
             label = found
               ? `${found.player.name} (${found.player.mainPositions[0] ?? found.player.position})`
               : '선수 대화';
-          } else {
-            const trig = world.map.layers.triggers.find((t) => t.id === near.triggerId);
-            label = trig ? trig.label : '시설 상호작용';
+          } else if (near.kind === 'trigger') {
+            const trig = world.map.layers.triggers.find(
+              (t) => t.id === near.triggerId,
+            );
+            label = trig ? trig.label : '시설 확인';
           }
-          setNearbyHint((prev) => {
-            if (
-              prev &&
-              prev.interaction.kind === near.kind &&
-              prev.label === label
-            ) {
-              return prev;
-            }
-            return { interaction: near, label };
-          });
+          setNearbyHint((prev) =>
+            prev && prev.interaction.kind === near.kind && prev.label === label
+              ? prev
+              : { interaction: near, label },
+          );
         }
       }
 
-      // Render Canvas
+      // Render Pixel Canvas
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         rafId = window.requestAnimationFrame(renderFrame);
@@ -569,8 +738,8 @@ export function ClubhouseCampusView({
         timeSec: world.timeSec,
       };
 
-      // LAYER 1: Ground tiles
-      const { ground, props, overhead, triggers } = world.map.layers;
+      // LAYER 1: Ground Tiles
+      const { ground, props, overhead } = world.map.layers;
       for (let ty = 0; ty < world.map.height; ty += 1) {
         const row = ground[ty];
         for (let tx = 0; tx < world.map.width; tx += 1) {
@@ -587,18 +756,49 @@ export function ClubhouseCampusView({
         }
       }
 
-      // Subtle sunlit window floor glow in morning mode
-      if (!isNight) {
-        ctx.fillStyle = 'rgba(254, 243, 199, 0.13)';
-        for (const wx of [6, 7, 10, 15, 29, 33]) {
-          ctx.fillRect(wx * 16 + 2, 32, 12, 22);
+      // Seamless executive woven carpet in Indoor Office (ZERO grid tile squares!)
+      if (world.map.carpetRect) {
+        drawSeamlessExecutiveCarpet(
+          ctx,
+          world.map.carpetRect,
+          cc.primary,
+          cc.secondary,
+        );
+      }
+
+      // Clean pixel center circle on Outdoor 1st-team pitch
+      if (world.activeScene === 'outdoor') {
+        drawOutdoorPitchMarkings(ctx, 10 * 16 + 8, 11 * 16 + 8, 24);
+      }
+
+      // Warm architectural sunlight shafts from indoor windows (morning mode)
+      if (world.activeScene === 'indoor' && !isNight) {
+        ctx.fillStyle = 'rgba(254, 243, 199, 0.14)';
+        for (const wx of [7, 8, 15, 16, 33, 36]) {
+          ctx.fillRect(wx * 16 + 1, 32, 14, 28);
         }
       }
 
-      // Subtle A* path breadcrumbs & pulsing destination target ring
+      // Soft pulsing floor highlight on exit portals
+      const portalPulse = 0.22 + (Math.sin(world.timeSec * 4.5) * 0.5 + 0.5) * 0.25;
+      ctx.fillStyle = `rgba(52, 211, 153, ${portalPulse.toFixed(2)})`;
+      for (const p of world.map.portals) {
+        ctx.fillRect(
+          p.minTx * 16,
+          p.minTy * 16,
+          (p.maxTx - p.minTx + 1) * 16,
+          (p.maxTy - p.minTy + 1) * 16,
+        );
+      }
+
+      // A* path breadcrumbs & destination target ring
       if (world.manager.path.length > world.manager.pathIndex) {
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
-        for (let i = world.manager.pathIndex; i < world.manager.path.length; i += 1) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.5)';
+        for (
+          let i = world.manager.pathIndex;
+          i < world.manager.path.length;
+          i += 1
+        ) {
           const pt = world.manager.path[i];
           ctx.fillRect(pt.tx * 16 + 7, pt.ty * 16 + 7, 2, 2);
         }
@@ -619,7 +819,7 @@ export function ClubhouseCampusView({
         ctx.restore();
       }
 
-      // LAYER 2: Y-Sorted Props + Manager + NPCs + Footballs
+      // LAYER 2: Y-Sorted Props + 28x34 Chibi Manager + 28x34 Chibi Player NPCs + Balls
       ensureManagerSheets();
       type Drawable = { footY: number; draw: () => void };
       const drawables: Drawable[] = [];
@@ -639,7 +839,6 @@ export function ClubhouseCampusView({
         });
       }
 
-      // Manager sprite (auto indoor suit vs outdoor club tracksuit)
       const mgr = world.manager;
       const activeMgrSheet = mgr.isOutdoorOutfit
         ? managerSheetsRef.current.outdoor
@@ -650,24 +849,26 @@ export function ClubhouseCampusView({
           if (!activeMgrSheet) return;
           const frameIdx = mgr.isMoving ? Math.floor(mgr.animPhase) % 4 : 0;
           const idleBob =
-            !mgr.isMoving && Math.sin(world.timeSec * 3.1) > 0.6 ? -1 : 0;
+            !mgr.isMoving && Math.sin(world.timeSec * 3.1) > 0.65 ? -1 : 0;
           const sprite = activeMgrSheet.frames[mgr.dir][frameIdx];
           ctx.drawImage(
             sprite,
             Math.round(mgr.x - CHAR_SPRITE_W / 2),
             Math.round(mgr.y - CHAR_SPRITE_H + 3 + idleBob),
           );
-          // Subtle emerald player indicator triangle above manager head
-          const indicatorY = Math.round(mgr.y - CHAR_SPRITE_H - 1 + idleBob);
-          ctx.fillStyle = '#10b981';
-          ctx.fillRect(Math.round(mgr.x - 2), indicatorY, 5, 1);
-          ctx.fillRect(Math.round(mgr.x - 1), indicatorY + 1, 3, 1);
-          ctx.fillRect(Math.round(mgr.x), indicatorY + 2, 1, 1);
+          // Crisp emerald diamond cursor above manager crown
+          const iy = Math.round(mgr.y - CHAR_SPRITE_H - 1 + idleBob);
+          ctx.fillStyle = '#052e16';
+          ctx.fillRect(Math.round(mgr.x - 3), iy - 1, 7, 3);
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(Math.round(mgr.x - 2), iy, 5, 1);
+          ctx.fillRect(Math.round(mgr.x - 1), iy + 1, 3, 1);
+          ctx.fillRect(Math.round(mgr.x), iy + 2, 1, 1);
         },
       });
 
-      // Squad NPCs
       for (const npc of world.npcs) {
+        if (npc.sceneId !== world.activeScene) continue;
         const entry = getNpcSpriteEntry(npc);
         drawables.push({
           footY: npc.y,
@@ -676,7 +877,7 @@ export function ClubhouseCampusView({
               drawRestingInjuredNpc(
                 ctx,
                 entry.appearance,
-                npc.x - 16,
+                npc.x - 15,
                 npc.y - 14,
                 world.timeSec,
               );
@@ -707,8 +908,8 @@ export function ClubhouseCampusView({
         });
       }
 
-      // Training drill footballs
       for (const ball of world.balls) {
+        if (ball.sceneId !== world.activeScene) continue;
         drawables.push({
           footY: ball.y + 1,
           draw: () => drawPixelFootball(ctx, ball.x, ball.y, ball.z),
@@ -731,94 +932,46 @@ export function ClubhouseCampusView({
         );
       }
 
-      // LAYER 4: Atmosphere Lighting & Weather (Morning sun / UCL-Cup Night + Searchlights / Rain)
+      // LAYER 4: Atmosphere Lighting & Weather
       if (isNight) {
-        // Outdoor deep navy night shroud (ty >= 12 -> y >= 192)
-        ctx.fillStyle = 'rgba(7, 15, 34, 0.36)';
-        ctx.fillRect(0, 192, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT - 192);
-        // Subtle indoor cozy evening tint
-        ctx.fillStyle = 'rgba(12, 20, 42, 0.14)';
-        ctx.fillRect(0, 0, CAMPUS_LOGICAL_WIDTH, 192);
-        // Floodlight searchlight cones on outdoor training pitch & youth pitch
-        const beamPositions = [24, 296, 540];
-        for (const bx of beamPositions) {
-          const grad = ctx.createRadialGradient(bx, 224, 6, bx, 286, 128);
-          grad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
-          grad.addColorStop(0.55, 'rgba(186, 230, 253, 0.08)');
-          grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-          ctx.fillStyle = grad;
-          ctx.fillRect(Math.max(0, bx - 128), 192, 256, 192);
+        if (world.activeScene === 'outdoor') {
+          ctx.fillStyle = 'rgba(7, 15, 34, 0.34)';
+          ctx.fillRect(0, 0, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT);
+          for (const bx of [24, 328, 614]) {
+            const grad = ctx.createRadialGradient(bx, 90, 8, bx, 170, 145);
+            grad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+            grad.addColorStop(0.55, 'rgba(186, 230, 253, 0.08)');
+            grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(Math.max(0, bx - 145), 48, 290, 272);
+          }
+        } else {
+          // Warm evening indoor ambience
+          ctx.fillStyle = 'rgba(12, 18, 36, 0.14)';
+          ctx.fillRect(0, 0, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT);
         }
-      } else {
-        // Warm morning sunlight shimmer across outdoor turf
+      } else if (world.activeScene === 'outdoor') {
         ctx.fillStyle = 'rgba(254, 249, 195, 0.04)';
-        ctx.fillRect(0, 192, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT - 192);
+        ctx.fillRect(0, 64, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT - 64);
       }
 
-      // Outdoor-only crisp pixel rain particles
-      if (world.weather === 'rain') {
+      // Outdoor-only crisp rain particles
+      if (world.weather === 'rain' && world.activeScene === 'outdoor') {
         ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
         for (const drop of rainRef.current) {
           drop.y += drop.speed * dt;
           drop.x -= drop.speed * 0.22 * dt;
           if (drop.y >= CAMPUS_LOGICAL_HEIGHT - 4) {
-            drop.y = 192 + (drop.y % 16);
+            drop.y = 64 + (drop.y % 16);
           }
           if (drop.x < 0) drop.x += CAMPUS_LOGICAL_WIDTH;
           ctx.fillRect(Math.round(drop.x), Math.round(drop.y), 1, drop.len);
         }
       }
 
-      // LAYER 5: Overhead Status Icons, Floating Hearts, & Proximity Nameplates
-      for (const npc of world.npcs) {
-        const headTopY =
-          npc.routine === 'medical_rest' ? npc.y - 14 : npc.y - CHAR_SPRITE_H + 4;
-        if (npc.badgeIcon) {
-          drawNpcStatusBadge(ctx, npc.badgeIcon, npc.x, headTopY, world.timeSec);
-        }
-        // Proximity or hover pixel nameplate
-        const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
-        const distToHover = hoverWorldRef.current
-          ? Math.hypot(npc.x - hoverWorldRef.current.x, npc.y - 8 - hoverWorldRef.current.y)
-          : 999;
-        if (distToMgr <= 58 || distToHover <= 20) {
-          const shortName =
-            npc.player.name.length > 8
-              ? `${npc.player.name.slice(0, 7)}…`
-              : npc.player.name;
-          const plateAccent = npc.isInjured
-            ? '#f43f5e'
-            : npc.isFocused
-              ? '#a855f7'
-              : npc.isAcademyYouth
-                ? '#38bdf8'
-                : '#10b981';
-          drawNameplate(ctx, npc.x, npc.y + 4, shortName, plateAccent);
-        }
-      }
-
-      // Trigger subtle highlight diamond when manager is close
-      for (const trig of triggers) {
-        const ip = tileToPixelCenter(trig.interactTx, trig.interactTy);
-        const dist = Math.hypot(ip.x - mgr.x, ip.y - mgr.y);
-        if (dist <= 40) {
-          const bob = Math.round(Math.sin(world.timeSec * 5) * 1.5);
-          const cx = Math.round(trig.tx * 16 + 8);
-          const cy = Math.round(trig.ty * 16 - 4 + bob);
-          ctx.fillStyle = '#090d16';
-          ctx.fillRect(cx - 5, cy - 5, 11, 10);
-          ctx.fillStyle = '#34d399';
-          ctx.fillRect(cx - 4, cy - 4, 9, 8);
-          ctx.fillStyle = '#052e16';
-          ctx.font = 'bold 7px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('E', cx + 0.5, cy + 0.5);
-        }
-      }
-
       // Floating pixel hearts
       for (const fx of world.floatingFx) {
+        if (fx.sceneId !== world.activeScene) continue;
         if (fx.kind === 'heart') {
           drawPixelHeartFx(ctx, fx.x, fx.y, fx.life / fx.maxLife);
         }
@@ -831,9 +984,8 @@ export function ClubhouseCampusView({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [state, openInteraction]);
+  }, [state, openInteraction, triggerPortal]);
 
-  // Canvas pointer click / tap -> A* pathfinding + auto-interact
   const getWorldCoordsFromPointer = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -848,6 +1000,7 @@ export function ClubhouseCampusView({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (transitioningRef.current || activeModal) return;
     const pt = getWorldCoordsFromPointer(e.clientX, e.clientY);
     const world = worldRef.current;
     if (!pt || !world) return;
@@ -855,7 +1008,6 @@ export function ClubhouseCampusView({
     if (res.instantInteraction) {
       openInteraction(res.instantInteraction);
     } else if (res.startedPath) {
-      setActivePanel(null);
       clubhouseSfx.playStep(world.manager.isOutdoorOutfit ? 'grass' : 'indoor');
     }
   };
@@ -868,11 +1020,11 @@ export function ClubhouseCampusView({
     hoverWorldRef.current = null;
   };
 
-  // Resolve currently active NPC or Trigger for the RPG dialogue box
+  // Resolve active modal NPC or Trigger
   const activeNpc: ClubhouseNpcEntity | null = useMemo(() => {
-    if (!activePanel || activePanel.kind !== 'npc') return null;
-    return syncedNpcs.find((n) => n.id === activePanel.npcId) ?? null;
-  }, [activePanel, syncedNpcs]);
+    if (!activeModal || activeModal.kind !== 'npc') return null;
+    return syncedNpcs.find((n) => n.id === activeModal.npcId) ?? null;
+  }, [activeModal, syncedNpcs]);
 
   const activeNpcAppearance = useMemo(() => {
     if (!activeNpc) return null;
@@ -886,26 +1038,45 @@ export function ClubhouseCampusView({
   }, [activeNpc, state.userClub.primaryColor, state.userClub.secondaryColor]);
 
   const activeTrigger: ClubhouseTrigger | null = useMemo(() => {
-    if (!activePanel || activePanel.kind !== 'trigger') return null;
-    const world = createClubhouseWorld(state);
-    return (
-      world.map.layers.triggers.find((t) => t.id === activePanel.triggerId) ??
-      null
-    );
-  }, [activePanel, state]);
+    if (!activeModal || activeModal.kind !== 'trigger') return null;
+    const allTriggers = [
+      ...sceneBundle.indoor.layers.triggers,
+      ...sceneBundle.outdoor.layers.triggers,
+    ];
+    return allTriggers.find((t) => t.id === activeModal.triggerId) ?? null;
+  }, [activeModal, sceneBundle]);
+
+  const activePortals = useMemo(
+    () =>
+      activeScene === 'indoor'
+        ? sceneBundle.indoor.portals
+        : sceneBundle.outdoor.portals,
+    [activeScene, sceneBundle],
+  );
 
   const handleEncourageActiveNpc = () => {
-    if (!activeNpc || !encourageAvailable) return;
+    if (!activeNpc || !encourageAvailable || activeModal?.kind !== 'npc') return;
     encourageClubhousePlayer(activeNpc.player.id);
     if (worldRef.current) {
       spawnEncouragementHearts(worldRef.current, activeNpc.id);
     }
     clubhouseSfx.playEncourageFanfare();
-    setActivePanel({
-      kind: 'npc',
-      npcId: activeNpc.id,
+    setActiveModal({
+      ...activeModal,
       justEncouraged: true,
       rewardText: activeNpc.dialogue.rewardPreview,
+    });
+  };
+
+  const handleCycleNpcTopic = () => {
+    if (!activeNpc || activeModal?.kind !== 'npc') return;
+    const total = 1 + activeNpc.dialogue.extraTopics.length;
+    if (total <= 1) return;
+    clubhouseSfx.playInteract();
+    setActiveModal({
+      ...activeModal,
+      justEncouraged: false,
+      topicIndex: (activeModal.topicIndex + 1) % total,
     });
   };
 
@@ -924,21 +1095,35 @@ export function ClubhouseCampusView({
     () => syncedNpcs.filter((n) => n.isFocused || Boolean(n.assignedRoleId)),
     [syncedNpcs],
   );
-  const academyCount = season?.academyYouth?.length ?? 0;
+  const academyProspects = useMemo(
+    () => season?.academyYouth ?? [],
+    [season?.academyYouth],
+  );
+  const userRank = season ? getUserRank(season.standings, USER_CLUB_ID) : 1;
+  const userStandingRow = season?.standings.find(
+    (r) => r.teamId === USER_CLUB_ID,
+  );
+  const startersById = useMemo(() => {
+    const map = new Map<string, (typeof state.starters)[number]>();
+    for (const p of [...state.starters, ...state.bench]) {
+      if (p) map.set(p.id, p);
+    }
+    return map;
+  }, [state.starters, state.bench]);
 
-  // D-Pad hold helpers for one-handed 360px mobile play
   const setDpad = (x: number, y: number) => {
     dpadRef.current = { x, y };
   };
 
   return (
-    <div className="space-y-2.5 sm:space-y-3">
-      {/* Top Campus HUD Bar */}
-      <div className="rounded-lg border border-line bg-panel px-2.5 py-2 sm:px-3.5 sm:py-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+    <div className="space-y-2">
+      {/* Compact Single-Screen Top Campus HUD Bar */}
+      <div className="rounded-lg border border-line bg-panel px-2.5 py-2 sm:px-3 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
               <Compass className="h-3 w-3 shrink-0 text-emerald-300" />
+              {activeScene === 'indoor' ? '본관 실내' : '야외 캠퍼스'} ·{' '}
               {zoneLabelMap[currentZone]}
             </span>
             <span
@@ -951,17 +1136,17 @@ export function ClubhouseCampusView({
               {atmosphere.weather === 'rain' ? (
                 <>
                   <CloudRain className="h-3 w-3 shrink-0" />
-                  우중 훈련
+                  우중
                 </>
               ) : atmosphere.timeOfDay === 'night' ? (
                 <>
                   <Moon className="h-3 w-3 shrink-0" />
-                  야간전 대비
+                  야간전
                 </>
               ) : (
                 <>
                   <Sun className="h-3 w-3 shrink-0" />
-                  오전 훈련
+                  오전
                 </>
               )}
             </span>
@@ -974,26 +1159,45 @@ export function ClubhouseCampusView({
             >
               <Heart
                 className={`h-3 w-3 shrink-0 ${
-                  encourageAvailable ? 'text-rose-400 fill-rose-400' : 'text-slate-500'
+                  encourageAvailable
+                    ? 'text-rose-400 fill-rose-400'
+                    : 'text-slate-500'
                 }`}
               />
-              {encourageAvailable ? '격려 가능 1/1' : '격려 완료 0/1'}
+              {encourageAvailable ? '격려 1/1' : '격려 0/1'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
+          {/* 4-Zone Instant Warp + Controls */}
+          <div className="flex flex-wrap items-center gap-1">
+            {ZONE_WARP_BUTTONS.map((btn) => {
+              const active = currentZone === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => handleWarpZone(btn.id)}
+                  className={`inline-flex h-7 items-center justify-center rounded border px-2 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                    active
+                      ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
+                      : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => setShowDpad((v) => !v)}
               title="모바일 방향 패드 표시 전환"
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+              className={`inline-flex h-7 items-center gap-1 rounded border px-1.5 text-[10.5px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 showDpad
                   ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-100'
                   : 'border-line bg-canvas text-slate-300 hover:text-white'
               }`}
             >
               <Gamepad2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">패드</span>
             </button>
             <button
               type="button"
@@ -1010,54 +1214,145 @@ export function ClubhouseCampusView({
             </button>
           </div>
         </div>
-
-        {/* 1-Click 4-Zone Instant Warp Bar (Zero Walking Fatigue) */}
-        <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
-          {ZONE_WARP_BUTTONS.map((btn) => {
-            const active = currentZone === btn.id;
-            return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => handleWarpZone(btn.id)}
-                className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-md border px-1.5 py-1 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
-                  active
-                    ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
-                    : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
-                }`}
-              >
-                <span className="truncate">{btn.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
-      {/* Seamless 36x24 Pixel Campus Canvas */}
-      <div className="relative overflow-hidden rounded-lg border border-line-strong bg-[#070c14]">
-        <canvas
-          ref={canvasRef}
-          width={CAMPUS_LOGICAL_WIDTH}
-          height={CAMPUS_LOGICAL_HEIGHT}
-          onClick={handleCanvasClick}
-          onMouseMove={handleCanvasMouseMove}
-          onMouseLeave={handleCanvasMouseLeave}
-          className="block w-full aspect-[3/2] cursor-pointer select-none touch-manipulation"
-          style={{ imageRendering: 'pixelated' }}
-        />
+      {/* Single-Viewport Fit 2:1 Widescreen Campus Frame (Zero Vertical Scrolling!) */}
+      <div className="relative mx-auto w-full rounded-lg border border-line-strong bg-[#070c14] overflow-hidden">
+        <div
+          className="relative mx-auto w-full"
+          style={{
+            aspectRatio: '2 / 1',
+            maxHeight: 'calc(100dvh - 235px)',
+            maxWidth: 'calc((100dvh - 235px) * 2)',
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            width={CAMPUS_LOGICAL_WIDTH}
+            height={CAMPUS_LOGICAL_HEIGHT}
+            onClick={handleCanvasClick}
+            onMouseMove={handleCanvasMouseMove}
+            onMouseLeave={handleCanvasMouseLeave}
+            className="block h-full w-full cursor-pointer select-none touch-manipulation"
+            style={{ imageRendering: 'pixelated' }}
+          />
 
-        {/* Subtle corner keybind hint (desktop only, ultra-clean) */}
-        <div className="pointer-events-none hidden sm:flex items-center gap-2 absolute bottom-2 right-2 rounded border border-line bg-[#090d16]/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-          <span>WASD / 방향키 · 클릭 이동</span>
-          <span className="text-slate-500">|</span>
-          <span>E 상호작용</span>
+          {/* Razor-Sharp Native-DPI HTML Overlay Layer (ZERO blurred Korean canvas text!) */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {/* Room Transition Portal Signs */}
+            {activePortals.map((portal) => (
+              <button
+                key={portal.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerPortal(portal);
+                }}
+                style={{
+                  left: `${(portal.centerTx / CAMPUS_MAP_WIDTH) * 100}%`,
+                  top: `${((portal.centerTy + (portal.arrow === 'down' ? -0.9 : 1.1)) / CAMPUS_MAP_HEIGHT) * 100}%`,
+                }}
+                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[9.5px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+              >
+                <DoorOpen className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-emerald-300" />
+                <span>
+                  {portal.arrow === 'down' ? '▼ ' : '▲ '}
+                  {portal.label}
+                </span>
+              </button>
+            ))}
+
+            {/* Crisp NPC Status Icons & Native-DPI Korean Nameplates */}
+            {overlayNpcs.map((tag) => (
+              <div key={tag.id}>
+                {tag.badge && (
+                  <div
+                    style={{
+                      left: `${tag.leftPct}%`,
+                      top: `${tag.badgeTopPct}%`,
+                    }}
+                    className={`absolute -translate-x-1/2 -translate-y-full px-1 py-px rounded text-[9px] sm:text-[10px] font-black leading-none shadow-sm ${
+                      tag.badge === 'talk'
+                        ? 'border border-amber-300/80 bg-amber-400 text-slate-950 animate-bounce'
+                        : tag.badge === 'focus'
+                          ? 'border border-violet-300/80 bg-violet-950/95 text-cyan-200'
+                          : tag.badge === 'injured'
+                            ? 'border border-rose-400/80 bg-rose-950/95 text-rose-200'
+                            : 'border border-amber-400/80 bg-amber-950/95 text-amber-200'
+                    }`}
+                  >
+                    {tag.badge === 'talk'
+                      ? '!'
+                      : tag.badge === 'focus'
+                        ? '⚡'
+                        : tag.badge === 'injured'
+                          ? '+'
+                          : '★'}
+                  </div>
+                )}
+
+                {tag.showName && (
+                  <div
+                    style={{
+                      left: `${tag.leftPct}%`,
+                      top: `${tag.topPct}%`,
+                      borderLeftColor: tag.accentHex,
+                    }}
+                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-[#080d16]/92 px-1.5 py-0.5 text-[9.5px] sm:text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
+                  >
+                    <span className="text-slate-400 font-mono text-[8.5px] sm:text-[9.5px] mr-1">
+                      {tag.pos}
+                    </span>
+                    <span>{tag.name}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Crisp Nearby Facility Prompt */}
+            {overlayTrigger && !activeModal && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openInteraction({
+                    kind: 'trigger',
+                    triggerId: overlayTrigger.id,
+                  });
+                }}
+                style={{
+                  left: `${overlayTrigger.leftPct}%`,
+                  top: `${overlayTrigger.topPct}%`,
+                }}
+                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full inline-flex items-center gap-1 rounded border border-emerald-400/80 bg-[#071520]/95 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer whitespace-nowrap"
+              >
+                <span className="rounded bg-emerald-400 px-1 text-[9px] font-black text-slate-950">
+                  E
+                </span>
+                <span>{overlayTrigger.label}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Smooth Classic RPG Room Transition Black Fade */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-[#050810] transition-opacity duration-150"
+            style={{ opacity: fadeOpacity }}
+          />
+
+          {/* Compact Corner Hint (Desktop) */}
+          <div className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-[#080d16]/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+            <span>WASD · 클릭 이동</span>
+            <span className="text-slate-500">|</span>
+            <span>E 확인</span>
+          </div>
         </div>
       </div>
 
       {/* Optional Compact Mobile One-Handed D-Pad */}
       {showDpad && (
-        <div className="rounded-lg border border-line bg-panel px-3 py-2.5 flex items-center justify-between gap-3">
-          <div className="grid grid-cols-3 gap-1 w-[124px] shrink-0">
+        <div className="rounded-lg border border-line bg-panel px-3 py-2 flex items-center justify-between gap-3">
+          <div className="grid grid-cols-3 gap-1 w-[120px] shrink-0">
             <div />
             <button
               type="button"
@@ -1105,16 +1400,15 @@ export function ClubhouseCampusView({
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
-
-          <div className="flex flex-col items-end gap-1.5 min-w-0">
+          <div className="flex flex-col items-end gap-1 min-w-0">
             <span className="text-[11px] text-slate-400 truncate max-w-full">
-              {nearbyHint ? nearbyHint.label : '바닥을 탭해 바로 이동'}
+              {nearbyHint ? nearbyHint.label : '바닥/출구 탭으로 이동'}
             </span>
             <button
               type="button"
               disabled={!nearbyHint}
               onClick={handleTriggerNearest}
-              className="btn-primary h-10 px-4 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+              className="btn-primary h-9 px-3.5 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
             >
               확인 / 대화
             </button>
@@ -1122,374 +1416,676 @@ export function ClubhouseCampusView({
         </div>
       )}
 
-      {/* Bottom RPG Dialogue & Facility Interaction Box */}
-      {activePanel && activePanel.kind === 'npc' && activeNpc && activeNpcAppearance ? (
-        <div
-          className="rounded-lg border border-emerald-400/45 bg-[#0b1220] p-3 sm:p-4 space-y-3"
-          style={{ wordBreak: 'keep-all' }}
+      {/* Slim Single-Line Footer Bar (Proximity Action + Wing Toggle) */}
+      <div className="rounded-lg border border-line bg-panel px-2.5 py-1.5 sm:px-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {nearbyHint ? (
+            <button
+              type="button"
+              onClick={handleTriggerNearest}
+              className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/14 px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
+            >
+              <span className="truncate max-w-[180px] sm:max-w-[280px]">
+                {nearbyHint.label}
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          ) : (
+            <span className="text-[11px] text-slate-400 truncate">
+              선수·시설을 클릭하면 팝업으로 확인 · 남쪽/북쪽 출구로 실내↔야외 이동
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            handleWarpZone(activeScene === 'indoor' ? 'pitch' : 'office')
+          }
+          className="btn-ghost h-7 px-2.5 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
         >
-          <div className="flex items-start gap-3">
-            <NpcPixelPortrait appearance={activeNpcAppearance} />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="text-sm sm:text-[15px] font-extrabold text-white truncate">
-                    {activeNpc.player.name}
-                  </span>
-                  <span className="rounded border border-line-strong bg-raised px-1.5 py-px font-display text-[10px] font-extrabold text-slate-200">
-                    {activeNpc.player.mainPositions[0] ?? activeNpc.player.position} · OVR{' '}
-                    {activeNpc.player.ovr}
-                  </span>
-                  {!activeNpc.isAcademyYouth && (
-                    <span
-                      className={`rounded border px-1.5 py-px text-[10px] font-bold ${
-                        getMoraleTier(activeNpc.morale) === 'ecstatic' ||
-                        getMoraleTier(activeNpc.morale) === 'high'
-                          ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200'
-                          : getMoraleTier(activeNpc.morale) === 'low' ||
-                              getMoraleTier(activeNpc.morale) === 'frozen'
-                            ? 'border-rose-500/40 bg-rose-500/12 text-rose-200'
-                            : 'border-line bg-panel text-slate-300'
-                      }`}
-                    >
-                      사기 {getMoraleLabel(activeNpc.morale)}
-                    </span>
-                  )}
-                  <span className="rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-px text-[10px] font-bold text-sky-200">
-                    {activeNpc.dialogue.moodTag}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActivePanel(null)}
-                  aria-label="대화창 닫기"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-panel text-slate-400 hover:text-white cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+          <DoorOpen className="h-3.5 w-3.5 text-emerald-300" />
+          {activeScene === 'indoor' ? '야외 훈련장 나가기' : '본관 실내 들어가기'}
+        </button>
+      </div>
 
-              <div className="space-y-1 pt-0.5 text-xs sm:text-[13px] leading-relaxed text-slate-200">
-                {activePanel.justEncouraged ? (
-                  <>
-                    <p className="text-emerald-200 font-semibold">
-                      “{activeNpc.dialogue.encouragedReply}”
-                    </p>
-                    <p className="text-[11px] font-bold text-rose-300">
-                      ♥ 1:1 격려 완료 · {activePanel.rewardText ?? activeNpc.dialogue.rewardPreview}
-                    </p>
-                  </>
-                ) : (
-                  activeNpc.dialogue.lines.map((line, i) => (
-                    <p key={i}>“{line}”</p>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+      {/* =====================================================================
+          CENTERED IN-CLUBHOUSE RPG POPUP MODAL (NEVER SCROLLS OFF-SCREEN!)
+         ===================================================================== */}
+      {activeModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#04070c]/75"
+          onClick={() => setActiveModal(null)}
+        >
+          <ModalBodyLock active />
+          <div
+            className="modal-panel w-full max-w-lg max-h-[84dvh] flex flex-col overflow-hidden"
+            style={{ wordBreak: 'keep-all' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* NPC RPG DIALOGUE POPUP */}
+            {activeModal.kind === 'npc' && activeNpc && activeNpcAppearance && (() => {
+              const isPrimary = activeModal.topicIndex === 0;
+              const topic =
+                !isPrimary
+                  ? activeNpc.dialogue.extraTopics[activeModal.topicIndex - 1]
+                  : null;
+              const shownTag = topic?.topicTag ?? activeNpc.dialogue.moodTag;
+              const shownLines = topic?.lines ?? activeNpc.dialogue.lines;
+              const totalTopics = 1 + activeNpc.dialogue.extraTopics.length;
+              const attrs = getPlayerAttributes(activeNpc.player);
+              const stat = season?.allPlayerStats?.[activeNpc.player.id];
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {!activePanel.justEncouraged && (
-                <button
-                  type="button"
-                  disabled={!encourageAvailable}
-                  onClick={handleEncourageActiveNpc}
-                  className="btn-primary inline-flex min-h-8 items-center gap-1.5 px-3 py-1 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
-                >
-                  <Heart className="h-3.5 w-3.5 shrink-0" />
-                  {encourageAvailable
-                    ? `1:1 격려하기 (${activeNpc.dialogue.rewardPreview})`
-                    : '이번 라운드 격려 사용 완료'}
-                </button>
-              )}
-              {activeNpc.isAcademyYouth ? (
-                <button
-                  type="button"
-                  onClick={onOpenAcademyTab}
-                  className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-                >
-                  아카데미 열기
-                </button>
-              ) : (
+              return (
                 <>
-                  {onInspectPlayer && (
+                  <div className="modal-header">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CountryFlagSvg
+                        code={activeNpc.player.nationalityCode}
+                        nationality={activeNpc.player.nationality}
+                        size="sm"
+                      />
+                      <span className="modal-title truncate">
+                        {activeNpc.player.name}
+                      </span>
+                      <span className="rounded border border-line-strong bg-raised px-1.5 py-px font-display text-[10.5px] font-extrabold text-slate-200 whitespace-nowrap">
+                        {activeNpc.player.mainPositions[0] ??
+                          activeNpc.player.position}{' '}
+                        · OVR {activeNpc.player.ovr}
+                      </span>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onInspectPlayer(activeNpc.player.id)}
-                      className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      onClick={() => setActiveModal(null)}
+                      aria-label="닫기"
+                      className="modal-close"
                     >
-                      선수 상세
+                      <X className="h-4 w-4" />
                     </button>
-                  )}
+                  </div>
+
+                  <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5">
+                    <div className="flex items-start gap-3.5">
+                      <NpcChibiPortrait appearance={activeNpcAppearance} />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10.5px] font-bold text-sky-200">
+                            {shownTag}
+                          </span>
+                          {!activeNpc.isAcademyYouth && (
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10.5px] font-bold ${
+                                getMoraleTier(activeNpc.morale) === 'ecstatic' ||
+                                getMoraleTier(activeNpc.morale) === 'high'
+                                  ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200'
+                                  : getMoraleTier(activeNpc.morale) === 'low' ||
+                                      getMoraleTier(activeNpc.morale) === 'frozen'
+                                    ? 'border-rose-500/40 bg-rose-500/12 text-rose-200'
+                                    : 'border-line bg-canvas text-slate-300'
+                              }`}
+                            >
+                              사기 {getMoraleLabel(activeNpc.morale)}
+                            </span>
+                          )}
+                          {activeNpc.assignedRoleLabel && (
+                            <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-200">
+                              역할: {activeNpc.assignedRoleLabel}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="rounded-md border border-line bg-canvas p-3 space-y-1.5 text-xs sm:text-[13px] leading-relaxed text-slate-100">
+                          {activeModal.justEncouraged ? (
+                            <>
+                              <p className="font-semibold text-emerald-200">
+                                “{activeNpc.dialogue.encouragedReply}”
+                              </p>
+                              <p className="text-[11px] font-bold text-rose-300">
+                                ♥ 1:1 격려 완료 ·{' '}
+                                {activeModal.rewardText ??
+                                  activeNpc.dialogue.rewardPreview}
+                              </p>
+                            </>
+                          ) : (
+                            shownLines.map((line, i) => (
+                              <p key={i}>“{line}”</p>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Inline Expandable Profile Summary (stays right inside Clubhouse!) */}
+                    {activeModal.showProfile && (
+                      <div className="rounded-md border border-line bg-canvas p-3 space-y-2 text-[11.5px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5">
+                          <span className="font-bold text-slate-200">
+                            {activeNpc.player.nationality} ·{' '}
+                            {activeNpc.player.age
+                              ? `만 ${activeNpc.player.age}세`
+                              : '현역'}
+                            {activeNpc.player.formerClubs?.[0]
+                              ? ` · 전 구단 ${activeNpc.player.formerClubs[0]}`
+                              : activeNpc.player.classicEra
+                                ? ` · ${activeNpc.player.classicEra} 클래식`
+                                : ''}
+                          </span>
+                          <span className="font-mono text-slate-400 tabular-nums">
+                            ATT {activeNpc.player.att} / MID {activeNpc.player.mid} / DEF{' '}
+                            {activeNpc.player.def}
+                          </span>
+                        </div>
+                        {activeNpc.player.position === 'GK' && attrs.gk ? (
+                          <div className="grid grid-cols-5 gap-1.5 text-center tabular-nums">
+                            {[
+                              ['다이빙', attrs.gk.div],
+                              ['핸들링', attrs.gk.han],
+                              ['반사', attrs.gk.ref],
+                              ['킥', attrs.gk.kic],
+                              ['위치', attrs.gk.pos],
+                            ].map(([lbl, v]) => (
+                              <div
+                                key={String(lbl)}
+                                className="rounded border border-line bg-panel py-1"
+                              >
+                                <div className="text-[9.5px] text-slate-400">
+                                  {lbl}
+                                </div>
+                                <div className="font-mono font-extrabold text-white">
+                                  {v}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-7 gap-1 text-center tabular-nums">
+                            {[
+                              ['슈팅', attrs.sho],
+                              ['패스', attrs.pas],
+                              ['크로스', attrs.cro],
+                              ['드리블', attrs.dri],
+                              ['공중', attrs.aer],
+                              ['수비', attrs.def],
+                              ['피지컬', attrs.phy],
+                            ].map(([lbl, v]) => (
+                              <div
+                                key={String(lbl)}
+                                className="rounded border border-line bg-panel py-1"
+                              >
+                                <div className="text-[9px] text-slate-400">
+                                  {lbl}
+                                </div>
+                                <div className="font-mono text-[11px] font-extrabold text-white">
+                                  {v}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {stat && stat.appearances > 0 && (
+                          <div className="text-[11px] text-slate-300 tabular-nums">
+                            리그 기록: {stat.appearances}경기 · {stat.goals}골{' '}
+                            {stat.assists}도움 · 평균 평점{' '}
+                            {(stat.ratingSum / stat.appearances).toFixed(1)}
+                            {stat.momCount > 0 ? ` · MOM ${stat.momCount}` : ''}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="modal-footer flex-wrap justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!activeModal.justEncouraged && (
+                        <button
+                          type="button"
+                          disabled={!encourageAvailable}
+                          onClick={handleEncourageActiveNpc}
+                          className="btn-primary inline-flex min-h-8 items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+                        >
+                          <Heart className="h-3.5 w-3.5 shrink-0" />
+                          {encourageAvailable
+                            ? `1:1 격려 (${activeNpc.dialogue.rewardPreview})`
+                            : '이번 라운드 격려 완료'}
+                        </button>
+                      )}
+                      {totalTopics > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleCycleNpcTopic}
+                          className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
+                          다른 이야기 ({activeModal.topicIndex + 1}/{totalTopics})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveModal({
+                            ...activeModal,
+                            showProfile: !activeModal.showProfile,
+                          })
+                        }
+                        className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        <User className="h-3.5 w-3.5 text-emerald-300" />
+                        {activeModal.showProfile ? '프로필 접기' : '프로필 요약'}
+                      </button>
+                      {!activeNpc.isAcademyYouth && onInspectPlayer && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveModal(null);
+                            onInspectPlayer(activeNpc.player.id);
+                          }}
+                          className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        >
+                          상세 모달
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(null)}
+                      className="btn-ghost min-h-8 px-3 py-1 text-xs font-bold whitespace-nowrap"
+                    >
+                      닫기
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+
+            {/* IN-CLUBHOUSE RICH FACILITY POPUPS (NEVER LEAVES CLUBHOUSE UNLESS DESIRED!) */}
+            {activeModal.kind === 'trigger' && activeTrigger && (
+              <>
+                <div className="modal-header">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="shrink-0 rounded border border-line-strong bg-canvas p-0.5">
+                      <PixelManagerAvatar
+                        avatar={state.manager.avatar}
+                        clubPrimaryColor={state.userClub.primaryColor}
+                        clubSecondaryColor={state.userClub.secondaryColor}
+                        size={30}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="modal-title truncate">
+                        {activeTrigger.label}
+                      </div>
+                      <div className="text-[10.5px] text-slate-400 truncate">
+                        {zoneLabelMap[activeTrigger.zone]} · {activeTrigger.subtitle}
+                      </div>
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={onOpenTrainingTab}
-                    className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                    onClick={() => setActiveModal(null)}
+                    aria-label="닫기"
+                    className="modal-close"
                   >
-                    훈련장 열기
+                    <X className="h-4 w-4" />
                   </button>
-                </>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setActivePanel(null)}
-              className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-            >
-              닫기
-            </button>
-          </div>
-        </div>
-      ) : activePanel && activePanel.kind === 'trigger' && activeTrigger ? (
-        <div
-          className="rounded-lg border border-sky-400/45 bg-[#0b1220] p-3 sm:p-4 space-y-3"
-          style={{ wordBreak: 'keep-all' }}
-        >
-          <div className="flex items-start gap-3">
-            <div className="shrink-0 rounded-md border border-line-strong bg-canvas p-1">
-              <PixelManagerAvatar
-                avatar={state.manager.avatar}
-                clubPrimaryColor={state.userClub.primaryColor}
-                clubSecondaryColor={state.userClub.secondaryColor}
-                size={40}
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm sm:text-[15px] font-extrabold text-white truncate">
-                    {activeTrigger.label}
-                  </span>
-                  <span className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-bold text-slate-300 whitespace-nowrap">
-                    {zoneLabelMap[activeTrigger.zone]}
-                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActivePanel(null)}
-                  aria-label="창 닫기"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-panel text-slate-400 hover:text-white cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
 
-              {activeTrigger.kind === 'whiteboard' && (
-                <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  현재 포메이션 <strong className="text-emerald-300">{state.formation}</strong> ·{' '}
-                  팀 전술 <strong className="text-sky-300">{TACTICS[activeTactic].name}</strong> ·{' '}
-                  조직력 <strong className="text-white">{chemistry.total}</strong> · 개별 역할{' '}
-                  <strong className="text-amber-300">
-                    {state.playerTactics?.individualRoles.length ?? 0}/3명
-                  </strong>
-                  이 배치되어 있습니다.
-                </p>
-              )}
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs sm:text-[13px] text-slate-200">
+                  {/* 1) TACTICAL WHITEBOARD IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'whiteboard' && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                        <div className="rounded-md border border-line bg-canvas p-2">
+                          <div className="text-[10px] text-slate-400">포메이션</div>
+                          <div className="font-display text-sm font-black text-emerald-300">
+                            {state.formation}
+                          </div>
+                        </div>
+                        <div className="rounded-md border border-line bg-canvas p-2">
+                          <div className="text-[10px] text-slate-400">팀 전술</div>
+                          <div className="text-sm font-extrabold text-sky-300">
+                            {TACTICS[activeTactic].name}
+                          </div>
+                        </div>
+                        <div className="rounded-md border border-line bg-canvas p-2">
+                          <div className="text-[10px] text-slate-400">조직력</div>
+                          <div className="font-display text-sm font-black text-white">
+                            {chemistry.total}
+                          </div>
+                        </div>
+                      </div>
 
-              {activeTrigger.kind === 'trophy_cabinet' && (
-                <div className="space-y-1 text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  <p>
-                    진열장에 전시된 구단 공식 트로피:{' '}
-                    <strong className="text-amber-300">{trophyCount}개</strong>
-                  </p>
-                  {trophyCount > 0 ? (
-                    <p className="text-[11px] text-slate-400">
-                      최근 트로피:{' '}
-                      {liveTrophies
-                        .slice(-3)
-                        .map((t) => t.title)
-                        .join(' · ')}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-slate-400">
-                      리그·자국 컵·챔피언스리그 우승을 달성하면 황금 트로피가 진열장에 1개씩 채워집니다.
-                    </p>
+                      <div className="rounded-md border border-line bg-canvas p-2.5 flex items-center justify-between text-xs tabular-nums">
+                        <span className="text-slate-400 font-semibold">실효 전력</span>
+                        <span>
+                          ATT <strong className="text-white">{formatDecimal1(ratings.effectiveAtt)}</strong> · MID{' '}
+                          <strong className="text-white">{formatDecimal1(ratings.effectiveMid)}</strong> · DEF{' '}
+                          <strong className="text-white">{formatDecimal1(ratings.effectiveDef)}</strong>
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold text-slate-400">
+                          배정된 선수 개별 역할 ({state.playerTactics?.individualRoles.length ?? 0}/3)
+                        </div>
+                        {(state.playerTactics?.individualRoles.length ?? 0) > 0 ? (
+                          <div className="space-y-1">
+                            {state.playerTactics!.individualRoles.map((r) => {
+                              const p = startersById.get(r.playerId);
+                              const def = PLAYER_ROLE_DEFINITIONS[r.roleId];
+                              const fam =
+                                season?.roleFamiliarity?.[
+                                  getRoleFamiliarityKey(r.playerId, r.roleId)
+                                ] ?? ROLE_FAMILIARITY_INITIAL;
+                              return (
+                                <div
+                                  key={r.playerId}
+                                  className="flex items-center justify-between rounded border border-line bg-canvas px-2.5 py-1.5 text-xs"
+                                >
+                                  <span className="font-bold text-white">
+                                    {p?.name ?? r.playerId}{' '}
+                                    <span className="text-sky-300 font-semibold">
+                                      · {def.name}
+                                    </span>
+                                  </span>
+                                  <span className="font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
+                                    호흡 {Math.round(fam)}%
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded border border-line bg-canvas px-3 py-2 text-[11.5px] text-slate-400">
+                            아직 개별 역할이 지정되지 않았습니다.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2) TROPHY CABINET IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'trophy_cabinet' && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2">
+                        <span className="font-bold text-amber-200">
+                          구단 공식 진열 트로피
+                        </span>
+                        <span className="font-display text-sm font-black text-amber-300 tabular-nums">
+                          {trophyCount}개
+                        </span>
+                      </div>
+                      {trophyCount > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {liveTrophies.map((t) => (
+                            <div
+                              key={t.id}
+                              className="flex items-center gap-2.5 rounded-md border border-line bg-canvas p-2.5"
+                            >
+                              <PixelTrophySvg variant={t.variant} size={32} />
+                              <div className="min-w-0">
+                                <div className="text-xs font-extrabold text-amber-200 truncate">
+                                  {t.title}
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 truncate">
+                                  {t.recordSummary}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-md border border-line bg-canvas p-4 text-center text-xs text-slate-400">
+                          아직 진열된 우승 트로피가 없습니다. 리그·컵·UCL 우승 시 황금 트로피가 진열장에 전시됩니다.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3) MANAGER DESK BRIEFING IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'manager_desk' && (
+                    <div className="space-y-2.5">
+                      <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3">
+                        <div className="text-[10.5px] font-bold text-emerald-300">
+                          다음 경기 브리핑
+                        </div>
+                        <div className="mt-1 text-sm font-extrabold text-white">
+                          {nextMatchSummary
+                            ? `${nextMatchSummary.competitionLabel} ${nextMatchSummary.roundLabel} vs ${nextMatchSummary.opponentName} (${nextMatchSummary.isHome ? '홈' : '원정'})`
+                            : '시즌 마무리 정산 단계'}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 tabular-nums">
+                        <div className="rounded-md border border-line bg-canvas p-2.5">
+                          <div className="text-[10px] text-slate-400">리그 순위</div>
+                          <div className="text-sm font-extrabold text-white">
+                            {userRank}위 · {userStandingRow?.points ?? 0}점
+                          </div>
+                          <div className="text-[10.5px] text-slate-400">
+                            {userStandingRow?.won ?? 0}승{' '}
+                            {userStandingRow?.drawn ?? 0}무{' '}
+                            {userStandingRow?.lost ?? 0}패
+                          </div>
+                        </div>
+                        <div className="rounded-md border border-line bg-canvas p-2.5">
+                          <div className="text-[10px] text-slate-400">보유 이적 자금</div>
+                          <div className="text-sm font-extrabold text-emerald-300">
+                            €{season?.budgetState?.transferCashM ?? 0}M
+                          </div>
+                          <div className="text-[10.5px] text-slate-400">
+                            부상 {injuredNpcs.length}명 · 유스 {academyProspects.length}명
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4) MEDICAL STATION IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'medical_station' && (
+                    <div className="space-y-2">
+                      {injuredNpcs.length > 0 ? (
+                        injuredNpcs.map((n) => (
+                          <div
+                            key={n.id}
+                            className="flex items-center justify-between rounded-md border border-rose-400/35 bg-rose-500/10 px-3 py-2"
+                          >
+                            <div>
+                              <div className="text-xs font-extrabold text-white">
+                                {n.player.name}{' '}
+                                <span className="text-rose-300">
+                                  ({n.player.mainPositions[0] ?? n.player.position})
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-rose-200">
+                                {n.injuryLabel ?? '부상 치료 중'}
+                              </div>
+                            </div>
+                            <span className="rounded border border-rose-400/40 bg-rose-950/80 px-2 py-0.5 font-mono text-[11px] font-bold text-rose-200 tabular-nums">
+                              복귀 {n.injuryMatchesRemaining ?? 1}경기
+                            </span>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-center font-bold text-emerald-200">
+                          현재 부상자 0명 — 스쿼드 전원 출격 가능합니다!
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 5) TRAINING CONES IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'training_cones' && (
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-bold text-slate-400">
+                        야외 훈련장 핵심 집중 대상 ({focusedNpcs.length}명)
+                      </div>
+                      {focusedNpcs.length > 0 ? (
+                        <div className="space-y-1.5">
+                          {focusedNpcs.map((n) => {
+                            const prog = Math.min(
+                              100,
+                              Math.round(((n.player.roleDev?.progress ?? 0) / 4.5) * 100),
+                            );
+                            return (
+                              <div
+                                key={n.id}
+                                className="rounded-md border border-line bg-canvas px-3 py-2 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-extrabold text-white truncate">
+                                    {n.player.name}{' '}
+                                    <span className="text-slate-400 font-mono">
+                                      OVR {n.player.ovr}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10.5px] text-sky-300">
+                                    {n.isFocused ? '⚡ 집중 육성' : ''}
+                                    {n.isFocused && n.assignedRoleLabel ? ' · ' : ''}
+                                    {n.assignedRoleLabel
+                                      ? `역할: ${n.assignedRoleLabel}`
+                                      : ''}
+                                  </div>
+                                </div>
+                                {n.assignedRoleLabel && (
+                                  <span className="font-mono text-[10.5px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+                                    성장 {prog}%
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="rounded-md border border-line bg-canvas p-3 text-xs text-slate-400">
+                          현재 지정된 집중 육성·개별 역할 선수가 없습니다.
+                        </div>
+                      )}
+                      <div className="rounded border border-line bg-canvas px-3 py-2 text-[11px] text-slate-400">
+                        직접 조작하는 패스·슈팅 미니 훈련 드릴은 Phase 2 업데이트에서 열릴 예정입니다.
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 6) YOUTH SCOUT DESK IN-POPUP VIEW */}
+                  {activeTrigger.kind === 'scout_desk' && (
+                    <div className="space-y-2">
+                      {academyProspects.length > 0 ? (
+                        academyProspects.map((y) => {
+                          const rep = getYouthScoutReport(y);
+                          const app = resolvePlayerNpcAppearance({
+                            player: y,
+                            clubPrimary: state.userClub.primaryColor,
+                            clubSecondary: state.userClub.secondaryColor,
+                            roleTag: 'academy',
+                            isAcademyYouth: true,
+                          });
+                          return (
+                            <div
+                              key={y.id}
+                              className="flex items-center gap-3 rounded-md border border-line bg-canvas p-2.5"
+                            >
+                              <NpcChibiPortrait appearance={app} size="sm" />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs font-extrabold text-white truncate">
+                                    {y.name}{' '}
+                                    <span className="text-sky-300 font-mono">
+                                      {y.mainPositions[0] ?? y.position} · OVR {y.ovr}
+                                    </span>
+                                  </span>
+                                  <span className="text-[10.5px] font-bold text-amber-300 whitespace-nowrap">
+                                    {rep.starsText}
+                                  </span>
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 truncate">
+                                  {rep.tierLabel} · {rep.comment}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="rounded-md border border-line bg-canvas p-3 text-center text-xs text-slate-400">
+                          현재 아카데미에 육성 중인 유스 원석이 없습니다.
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
 
-              {activeTrigger.kind === 'manager_desk' && (
-                <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  {nextMatchSummary ? (
-                    <>
-                      다음 일정:{' '}
-                      <strong className="text-emerald-300">
-                        {nextMatchSummary.competitionLabel} {nextMatchSummary.roundLabel}
-                      </strong>{' '}
-                      vs <strong className="text-white">{nextMatchSummary.opponentName}</strong> (
-                      {nextMatchSummary.isHome ? '홈' : '원정'}). 부상자 {injuredNpcs.length}명 ·
-                      집중 육성/역할 선수 {focusedNpcs.length}명이 훈련 중입니다.
-                    </>
-                  ) : (
-                    <>
-                      시즌 막바지 정산 단계입니다. 경기장/일정 탭에서 다음 스텝을 진행할 수 있습니다.
-                    </>
-                  )}
-                </p>
-              )}
-
-              {activeTrigger.kind === 'medical_station' && (
-                <div className="space-y-1 text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  {injuredNpcs.length > 0 ? (
-                    <p>
-                      현재 재활 치료 중:{' '}
-                      {injuredNpcs
-                        .map(
-                          (n) =>
-                            `${n.player.name}(${n.injuryLabel ?? '부상'} · ${n.injuryMatchesRemaining ?? 1}경기 남음)`,
-                        )
-                        .join(', ')}
-                    </p>
-                  ) : (
-                    <p className="text-emerald-300 font-semibold">
-                      현재 메디컬 룸 부상자가 없습니다. 스쿼드 전원 출격 가능한 상태입니다!
-                    </p>
-                  )}
+                <div className="modal-footer justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {activeTrigger.kind === 'whiteboard' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onOpenTacticsTab();
+                        }}
+                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        전술 탭에서 편집
+                      </button>
+                    )}
+                    {activeTrigger.kind === 'trophy_cabinet' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onOpenTrophyCabinet();
+                        }}
+                        className="btn-ghost inline-flex min-h-8 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                        전체 보관함 보기
+                      </button>
+                    )}
+                    {activeTrigger.kind === 'manager_desk' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onOpenMatchTab();
+                        }}
+                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        경기장/일정 이동
+                      </button>
+                    )}
+                    {activeTrigger.kind === 'training_cones' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onOpenTrainingTab();
+                        }}
+                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        훈련장 탭에서 설정
+                      </button>
+                    )}
+                    {activeTrigger.kind === 'scout_desk' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModal(null);
+                          onOpenAcademyTab();
+                        }}
+                        className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      >
+                        아카데미 콜업 관리
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal(null)}
+                    className="btn-primary min-h-8 px-4 py-1 text-xs font-extrabold whitespace-nowrap"
+                  >
+                    확인
+                  </button>
                 </div>
-              )}
-
-              {activeTrigger.kind === 'training_cones' && (
-                <div className="space-y-1 text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  <p>
-                    야외 잔디 구장에서 집중 육성·핵심 역할 선수{' '}
-                    <strong className="text-emerald-300">{focusedNpcs.length}명</strong>이 패스·드리블
-                    세션을 소화 중입니다.
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    직접 조작하는 패스·슈팅 미니 드릴은 Phase 2 업데이트에서 열릴 예정입니다.
-                  </p>
-                </div>
-              )}
-
-              {activeTrigger.kind === 'scout_desk' && (
-                <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                  현재 유스 아카데미에 성골 원석{' '}
-                  <strong className="text-sky-300">{academyCount}명</strong>이 육성 중입니다.
-                  아카데미 탭에서 스카우트 리포트 확인 및 무료 1군 콜업이 가능합니다.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeTrigger.kind === 'whiteboard' && (
-                <button
-                  type="button"
-                  onClick={onOpenTacticsTab}
-                  className="btn-primary min-h-8 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  전술실 열기
-                </button>
-              )}
-              {activeTrigger.kind === 'trophy_cabinet' && (
-                <button
-                  type="button"
-                  onClick={onOpenTrophyCabinet}
-                  className="btn-primary inline-flex min-h-8 items-center gap-1.5 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  <Trophy className="h-3.5 w-3.5" />
-                  트로피 보관함 열기
-                </button>
-              )}
-              {activeTrigger.kind === 'manager_desk' && (
-                <button
-                  type="button"
-                  onClick={onOpenMatchTab}
-                  className="btn-primary min-h-8 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  경기장/일정 이동
-                </button>
-              )}
-              {activeTrigger.kind === 'medical_station' && (
-                <button
-                  type="button"
-                  onClick={onOpenTacticsTab}
-                  className="btn-primary min-h-8 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  스쿼드 점검
-                </button>
-              )}
-              {activeTrigger.kind === 'training_cones' && (
-                <button
-                  type="button"
-                  onClick={onOpenTrainingTab}
-                  className="btn-primary min-h-8 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  훈련장 탭 열기
-                </button>
-              )}
-              {activeTrigger.kind === 'scout_desk' && (
-                <button
-                  type="button"
-                  onClick={onOpenAcademyTab}
-                  className="btn-primary min-h-8 px-3 py-1 text-xs font-extrabold whitespace-nowrap"
-                >
-                  아카데미 열기
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setActivePanel(null)}
-              className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-            >
-              닫기
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* Compact Idle Footer Bar (Direct Shortcuts + Proximity Prompt) */
-        <div className="rounded-lg border border-line bg-panel px-2.5 py-2 sm:px-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {nearbyHint ? (
-              <button
-                type="button"
-                onClick={handleTriggerNearest}
-                className="inline-flex items-center gap-1.5 rounded border border-emerald-400/50 bg-emerald-500/14 px-2.5 py-1 text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/24 cursor-pointer touch-manipulation whitespace-nowrap"
-              >
-                <span className="truncate max-w-[170px] sm:max-w-[260px]">
-                  {nearbyHint.label}
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-              </button>
-            ) : (
-              <span className="text-[11px] sm:text-xs text-slate-400 truncate">
-                선수나 시설을 클릭·탭하면 자동으로 걸어가 상호작용합니다.
-              </span>
+              </>
             )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onClick={onOpenTacticsTab}
-              className="btn-ghost h-7 px-2 text-[11px] font-bold whitespace-nowrap"
-            >
-              전술실
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTrainingTab}
-              className="btn-ghost h-7 px-2 text-[11px] font-bold whitespace-nowrap"
-            >
-              훈련장
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAcademyTab}
-              className="btn-ghost h-7 px-2 text-[11px] font-bold whitespace-nowrap"
-            >
-              아카데미
-            </button>
-            <button
-              type="button"
-              onClick={onOpenTrophyCabinet}
-              className="btn-ghost h-7 px-2 text-[11px] font-bold whitespace-nowrap"
-            >
-              트로피 {trophyCount}
-            </button>
           </div>
         </div>
       )}

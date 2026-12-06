@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.14.0 ~ v12.16.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.15.0 ~ v12.17.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12160' | 'v12152' | 'v12151' | 'v12150' | 'v12140';
+type WhatsNewTabId = 'v12170' | 'v12160' | 'v12152' | 'v12151' | 'v12150';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
   { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
   { id: 'v12152', label: '유스 자연 초신성 출현율 미세 조정 (24% / 9%)', badge: '12.15.2' },
   { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
   { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
-  { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12160');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12170');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12170' && (
+            <UpdateSheet
+              version="v12.17.0"
+              isLatest
+              headline="클럽하우스 캠퍼스 비주얼·UX 대개편 — 28×34 기존 감독 스타일 치비 통일 · 실내/야외 2맵 통로 전환 · 중앙 팝업"
+              sections={[
+                {
+                  title: '기존 감독 스타일 28×34 치비 통일 & 고급 도트 배경',
+                  body: (
+                    <>
+                      <p>
+                        • 감독과 모든 선수·유스 NPC를 기존 <strong className="text-emerald-300">PixelManagerAvatar와 동일한 28×34 치비 화풍</strong>으로 통일했습니다.
+                      </p>
+                      <p>
+                        • 격자 이음새 없는 <strong className="text-white">일체형 금테 우븐 카펫 · 고급 원목 · LED 라커 · 아이스 배스 · 야외 본관 파사드</strong>로 배경 퀄리티를 끌어올렸습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '원스크린 2맵 통로 전환 · 초선명 이름표 · 중앙 팝업 & 맞춤 대사',
+                  body: (
+                    <>
+                      <p>
+                        • 위아래 스크롤 없이 한 화면에 들어오는 <strong className="text-sky-300">실내(본관) ↔ 야외(훈련장) 2맵 페이드 전환</strong>과 흐림 없는 <strong className="text-white">네이티브 HTML 이름표</strong>를 적용했습니다.
+                      </p>
+                      <p>
+                        • 선수·시설 상호작용을 화면 이탈 없는 <strong className="text-amber-300">클럽하우스 중앙 팝업</strong>으로 개편하고, 전 구단·국적 동포·포지션 최고 능력치·시즌 기록을 반영한 다중 맞춤 대사(<strong className="text-white">다른 이야기</strong>)를 추가했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12160' && (
             <UpdateSheet
               version="v12.16.0"
-              isLatest
               headline="구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1) — 심리스 4구역 도트 캠퍼스 · A* 길찾기 · 실제 스쿼드 NPC 생활 루틴"
               sections={[
                 {
@@ -364,64 +399,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 유저 POTM 수상 시 3경기 한정 <strong className="text-amber-300">실효 OVR +1 핫스트릭(피치 골드 POTM 배지)</strong>, MOTM 수상 시 <strong className="text-emerald-300">팀 사기 +1</strong>이 적용됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12140' && (
-            <UpdateSheet
-              version="v12.14.0"
-              headline="선수 중심 전술 심화: 3중 공명/불협화음 · 역할 호흡 · 연령 개방형 역할 성장 · 실전 스타일 해금"
-              sections={[
-                {
-                  title: '포메이션·팀 전술 × 역할 3중 공명 & 역할 호흡',
-                  body: (
-                    <>
-                      <p>
-                        • 팀 전술(점유/측면/역습/압박)·포메이션 구조(3백/2미들/3미들/투톱)와 역할이 맞물리면 <strong className="text-emerald-300">공명 우위</strong>가, 어긋나면 대칭 <strong className="text-rose-300">불협화음 페널티</strong>가 작동합니다.
-                      </p>
-                      <p>
-                        • 새 역할·중심축은 <strong className="text-sky-300">호흡 75%</strong>로 시작해 선발 3경기 만에 100%에 도달합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '연령 개방형 역할 성장 & 4중 인플레 차단',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">유망주(21↓)</strong> · <strong className="text-sky-300">전성기 도약(22~26세)</strong> · <strong className="text-amber-300">늦게 핀 꽃(27~29세 OVR 84↓, 만개 폼 가속)</strong>의 역할 핵심 세부능력치가 실전으로 성장합니다.
-                      </p>
-                      <p>
-                        • 시즌 +3(단일 +2)·왕조 통산 +6·비유스 OVR 시즌 +1 상한 및 <strong className="text-white">OVR 88+/30세+ 제외</strong>로 인플레를 원천 차단했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '중압감 성장통 & 3중 게이트 스타일 해금',
-                  body: (
-                    <>
-                      <p>
-                        • 강팀전 핵심 역할 돌파(평점 7.0+) 시 <strong className="text-emerald-300">경험치 +45%</strong>, 부진(6.0↓) 시 사기 -1(베테랑/앵커 동반 시 리스크 50% 완화).
-                      </p>
-                      <p>
-                        • <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 스타일 1개를 영구 해금합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전술 진단 배너 & 경기 후 전술·육성 성적표',
-                  body: (
-                    <>
-                      <p>
-                        • 전술 탭·전술실에서 3중 공명 진단·호흡 %·성장 구간·스타일 해금 현황을 확인하고, 경기 결과 모달에서 <strong className="text-white">전술 역할 &amp; 육성 리포트</strong>를 바로 확인합니다.
                       </p>
                     </>
                   ),

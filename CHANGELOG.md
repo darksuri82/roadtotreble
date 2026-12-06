@@ -5,6 +5,20 @@
 
 ---
 
+## v12.17.0 — 클럽하우스 캠퍼스 비주얼·UX 대개편: 28×34 기존 감독 스타일 치비 통일 · 실내/야외 2맵 통로 전환 · 네이티브 초선명 이름표 · 인-캠퍼스 중앙 팝업 · 선수별 맞춤 대사 풀
+
+> 롤백 태그 `stable-before-clubhouse-rpg-p15` 원격 푸시 완료 · 기존 코어/세이브 100% 하위 호환 보존.
+
+- **1. 28×34 기존 감독(`PixelManagerAvatar`) 치비 스타일 통일 & 고급 도트 배경 (`src/engine/clubhouseCharacterSprites.ts`, `src/engine/clubhousePixelAtlas.ts`)**:
+  - 감독과 모든 스쿼드·아카데미 유스 NPC를 `getManagerAvatarRects` 기반 **28×34 4방향 치비 도트 스타일**로 통일(야외 진출 시 트레이닝복 자동 전환, 부상자 치비 아이싱 휴식).
+  - 격자 이음새가 없어진 일체형 금테 우븐 카펫(`drawSeamlessExecutiveCarpet`), 부드러운 저대비 오크 원목 바닥, 라운지 소파·커피 테이블·LED 오픈 라커·아이스 배스·본관 외벽 파사드·실키한 잔디·센터 서클(`drawOutdoorPitchMarkings`) 적용.
+- **2. 실내(본관) ↔ 야외(훈련장) 2맵 통로 페이드 전환 · 원스크린 2:1 비율 · 네이티브 초선명 HTML 이름표 (`src/engine/clubhouseMapEngine.ts`, `src/components/clubhouse/ClubhouseCampusView.tsx`)**:
+  - 4구역 동시 출력으로 생기던 세로 스크롤을 해소하기 위해 실내(감독실·라커룸/메디컬)와 야외(1군 훈련장·유스 구장)를 `40×20`(`640×320`, 2:1) 2개 맵으로 분리하고 출입구 통과·워프 시 클래식 RPG 페이드 전환 연출 도입.
+  - 선수 이름표·포지션·상태 아이콘(`!`/`⚡`/`+`/`★`)·출입구 표지·시설 `[E]` 안내를 네이티브 DPI HTML 오버레이로 분리해 텍스트 흐림 완전 해소.
+- **3. 인-캠퍼스 중앙 RPG 팝업 & 선수별 다중 맞춤 대사 풀 (`src/components/clubhouse/ClubhouseCampusView.tsx`, `src/engine/clubhouseMapEngine.ts`, `src/__tests__/clubhouseCampus.test.ts`)**:
+  - 선수 대화 및 6종 시설(화이트보드·트로피 진열장·감독 책상·메디컬·훈련 콘·스카우트 데스크) 모두 클럽하우스 중앙 팝업에서 화면 이탈 없이 즉시 확인 가능(인라인 `[프로필 요약]` 및 `[다른 이야기]` 전환 포함).
+  - 포지션 최고 능력치(`getPlayerAttributes`)·전 구단(`formerClubs`)·클래식 시대(`60s~10s`)·성골 유스·국적 & 동포 동료 실명 케미·시즌 기록/MOM/POTM/각성 전조를 반영한 4~5종 맞춤 대사 풀 구축 및 `WhatsNewModal` 최신 5개 롤링(`v12.15.0 ~ v12.17.0`, `v12140` 정리).
+
 ## v12.16.0 — 구단 클럽하우스 & 훈련장 캠퍼스 RPG 시스템 (Phase 1): 심리스 4구역 도트 캠퍼스 · A* 길찾기 · 실제 스쿼드 NPC 루틴 · 라운드당 1회 격려
 
 > 롤백 태그 `stable-before-clubhouse-rpg-p1` 원격 푸시 완료 · 기존 상단 메뉴·즉시 경기 진행 100% 공존 · 5레이어 맵 스키마 & 외부 PNG 타일셋 어댑터 호환 · 구버전 세이브(`clubhouseState` 미보유) 100% 하위 호환 · `rosterIntegrity.ts`/멀티리그(`src/components/multiplayer/**`)/스토리 모드/경기·각성 엔진 무손상 보존.

@@ -1,6 +1,8 @@
 import type { Player } from './player';
 import type { PlayerRoleId } from './tactics';
 
+export type ClubhouseSceneId = 'indoor' | 'outdoor';
+
 export type ClubhouseZoneId = 'office' | 'locker' | 'pitch' | 'academy';
 
 export type ClubhouseDirection = 'down' | 'up' | 'left' | 'right';
@@ -22,11 +24,17 @@ export type GroundTileId =
   | 'wall_face'
   | 'wall_window'
   | 'wall_door'
+  | 'exterior_roof'
+  | 'exterior_wall'
+  | 'exterior_window'
+  | 'exterior_door'
   | 'oak_floor'
   | 'oak_rug'
   | 'corridor_stone'
   | 'locker_rubber'
+  | 'locker_runner'
   | 'medical_tile'
+  | 'glass_partition'
   | 'gravel_path'
   | 'grass_light'
   | 'grass_dark'
@@ -47,6 +55,8 @@ export type PropKind =
   | 'manager_desk'
   | 'trophy_cabinet'
   | 'bookshelf'
+  | 'lounge_sofa'
+  | 'coffee_table'
   | 'potted_plant'
   | 'club_banner'
   | 'locker_bank'
@@ -54,8 +64,10 @@ export type PropKind =
   | 'tactics_tv'
   | 'water_cooler'
   | 'medical_bed'
+  | 'ice_bath_tub'
   | 'first_aid_cabinet'
   | 'training_cones'
+  | 'training_mannequin'
   | 'mini_goal_left'
   | 'mini_goal_right'
   | 'ball_rack'
@@ -82,13 +94,10 @@ export type ClubhouseTriggerKind =
 export interface PropPlacement {
   id: string;
   kind: PropKind;
-  /** Top-left tile X */
   tx: number;
-  /** Top-left tile Y */
   ty: number;
   wTiles: number;
   hTiles: number;
-  /** Pixel foot Y used for Y-sorting against characters */
   footY: number;
   solid: boolean;
   zone: ClubhouseZoneId;
@@ -107,19 +116,39 @@ export interface OverheadPlacement {
 export interface ClubhouseTrigger {
   id: string;
   kind: ClubhouseTriggerKind;
+  sceneId: ClubhouseSceneId;
   zone: ClubhouseZoneId;
-  /** Prop tile center */
   tx: number;
   ty: number;
-  /** Guaranteed walkable tile where manager stands to interact */
   interactTx: number;
   interactTy: number;
   label: string;
   subtitle: string;
 }
 
+export interface ClubhousePortal {
+  id: string;
+  fromScene: ClubhouseSceneId;
+  toScene: ClubhouseSceneId;
+  /** Inclusive tile rectangle that triggers transition when stepped on */
+  minTx: number;
+  maxTx: number;
+  minTy: number;
+  maxTy: number;
+  /** Tile center for signage & A* clicking */
+  centerTx: number;
+  centerTy: number;
+  /** Target spawn tile in destination scene */
+  destTx: number;
+  destTy: number;
+  destDir: ClubhouseDirection;
+  label: string;
+  arrow: 'down' | 'up';
+}
+
 export interface ClubhouseZoneRect {
   id: ClubhouseZoneId;
+  sceneId: ClubhouseSceneId;
   name: string;
   shortName: string;
   minTx: number;
@@ -138,24 +167,27 @@ export interface GridPoint {
 
 export interface NpcSlotSpec {
   id: string;
+  sceneId: ClubhouseSceneId;
   zone: ClubhouseZoneId;
   tx: number;
   ty: number;
   dir: ClubhouseDirection;
   routine: ClubhouseNpcRoutine;
-  /** Optional paired slot ID for 2-player passing drills */
   partnerSlotId?: string;
-  /** Optional wander / dribble patrol bounds in tiles */
   patrolBounds?: { minTx: number; maxTx: number; minTy: number; maxTy: number };
 }
 
-/** 5-layer JSON-friendly map schema (drop-in ready for external tilesets) */
+/** 5-layer JSON-friendly single-scene map schema (40x20 tiles, 640x320 logical px) */
 export interface ClubhouseMapData {
+  sceneId: ClubhouseSceneId;
   width: number;
   height: number;
   tileSize: number;
   spawn: GridPoint;
   zones: Record<ClubhouseZoneId, ClubhouseZoneRect>;
+  portals: ClubhousePortal[];
+  /** Unified woven carpet rectangle (rendered seamlessly without grid seams) */
+  carpetRect?: { minTx: number; maxTx: number; minTy: number; maxTy: number };
   layers: {
     ground: GroundTileId[][];
     props: PropPlacement[];
@@ -169,6 +201,12 @@ export interface ClubhouseMapData {
     locker: NpcSlotSpec[];
     academy: NpcSlotSpec[];
   };
+}
+
+export interface ClubhouseSceneBundle {
+  indoor: ClubhouseMapData;
+  outdoor: ClubhouseMapData;
+  zones: Record<ClubhouseZoneId, ClubhouseZoneRect>;
 }
 
 export interface PropRenderOptions {
@@ -230,6 +268,11 @@ export type ClubhouseNpcRoutine =
 
 export type ClubhouseNpcBadgeIcon = 'talk' | 'focus' | 'injured' | 'star' | null;
 
+export interface ClubhouseDialogueTopic {
+  topicTag: string;
+  lines: string[];
+}
+
 export interface ClubhouseNpcDialogue {
   npcId: string;
   playerId: string;
@@ -237,6 +280,8 @@ export interface ClubhouseNpcDialogue {
   moodTag: string;
   headline: string;
   lines: string[];
+  /** Additional personalized dialogue variations user can cycle through inside the popup */
+  extraTopics: ClubhouseDialogueTopic[];
   encouragedReply: string;
   rewardPreview: string;
 }
@@ -244,9 +289,9 @@ export interface ClubhouseNpcDialogue {
 export interface ClubhouseNpcEntity {
   id: string;
   player: Player;
+  sceneId: ClubhouseSceneId;
   zone: ClubhouseZoneId;
   slotId: string;
-  /** Pixel position (foot center) */
   x: number;
   y: number;
   homeX: number;
@@ -278,6 +323,7 @@ export interface ClubhouseNpcEntity {
 
 export interface ClubhouseDrillBall {
   id: string;
+  sceneId: ClubhouseSceneId;
   ownerNpcId: string;
   partnerNpcId?: string;
   x: number;
@@ -287,7 +333,7 @@ export interface ClubhouseDrillBall {
   startY: number;
   targetX: number;
   targetY: number;
-  progress: number; // 0..1
+  progress: number;
   duration: number;
   mode: 'pass' | 'dribble';
   spinAngle: number;
@@ -295,6 +341,7 @@ export interface ClubhouseDrillBall {
 
 export interface ClubhouseFloatingFx {
   id: string;
+  sceneId: ClubhouseSceneId;
   kind: 'heart' | 'sparkle' | 'zzz';
   x: number;
   y: number;
@@ -302,8 +349,13 @@ export interface ClubhouseFloatingFx {
   maxLife: number;
 }
 
+export type ClubhousePendingInteraction =
+  | { kind: 'trigger'; triggerId: string }
+  | { kind: 'npc'; npcId: string }
+  | { kind: 'portal'; portalId: string };
+
 export interface ClubhouseManagerActor {
-  /** Pixel position (foot center) */
+  sceneId: ClubhouseSceneId;
   x: number;
   y: number;
   dir: ClubhouseDirection;
@@ -317,14 +369,14 @@ export interface ClubhouseManagerActor {
   targetRingTile: GridPoint | null;
   targetRingTimer: number;
   pendingInteraction: ClubhousePendingInteraction | null;
+  portalCooldown: number;
 }
 
-export type ClubhousePendingInteraction =
-  | { kind: 'trigger'; triggerId: string }
-  | { kind: 'npc'; npcId: string };
-
 export interface ClubhouseWorld {
+  scenes: ClubhouseSceneBundle;
+  /** Active map matching manager.sceneId */
   map: ClubhouseMapData;
+  activeScene: ClubhouseSceneId;
   manager: ClubhouseManagerActor;
   npcs: ClubhouseNpcEntity[];
   balls: ClubhouseDrillBall[];
