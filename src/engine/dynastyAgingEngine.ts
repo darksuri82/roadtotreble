@@ -40,16 +40,51 @@ export function getPlayerAge(player: Pick<Player, 'age' | 'ovr' | 'position'>): 
   return player.position === 'GK' ? 27 : 25;
 }
 
-export function getPlayerPotentialCap(player: Pick<Player, 'age' | 'ovr' | 'potentialCap'>): number {
+/**
+ * Returns the permanent Awakening OVR bonus carried by a player (0 if unawakened).
+ * v12.15.1: Awakening is a true limit-break (한계 돌파) and is EXCLUDED from consuming
+ * the player's natural `potentialCap` headroom.
+ */
+export function getPlayerAwakeningOvrBonus(
+  player: Pick<Player, 'awakening'> | null | undefined,
+): number {
+  const gain = player?.awakening?.ovrGain;
+  return typeof gain === 'number' && Number.isFinite(gain) && gain > 0
+    ? Math.round(gain)
+    : 0;
+}
+
+/**
+ * Natural potential ceiling BEFORE permanent Awakening breakthrough bonus.
+ */
+export function getPlayerBasePotentialCap(
+  player: Pick<Player, 'age' | 'ovr' | 'potentialCap' | 'awakening'>,
+): number {
+  const awkBonus = getPlayerAwakeningOvrBonus(player);
+  const nonAwakeningOvr = Math.max(50, player.ovr - awkBonus);
   if (typeof player.potentialCap === 'number' && Number.isFinite(player.potentialCap)) {
-    return clamp(Math.round(player.potentialCap), player.ovr, 95);
+    return clamp(Math.round(player.potentialCap), nonAwakeningOvr, 95);
   }
   const age = typeof player.age === 'number' ? player.age : 25;
-  if (age <= 19) return Math.min(92, player.ovr + 9);
-  if (age <= 21) return Math.min(91, player.ovr + 7);
-  if (age <= 23) return Math.min(90, player.ovr + 4);
-  if (age <= 26) return Math.min(91, player.ovr + 2);
-  return player.ovr;
+  if (age <= 19) return Math.min(92, nonAwakeningOvr + 9);
+  if (age <= 21) return Math.min(91, nonAwakeningOvr + 7);
+  if (age <= 23) return Math.min(90, nonAwakeningOvr + 4);
+  if (age <= 26) return Math.min(91, nonAwakeningOvr + 2);
+  return nonAwakeningOvr;
+}
+
+/**
+ * Effective OVR ceiling for natural/match/offseason growth.
+ * v12.15.1: Permanent Awakening (`awakening.ovrGain`) is excluded from `potentialCap`
+ * consumption — an awakened player retains their full natural growth headroom PLUS
+ * their awakening bonus (up to absolute OVR ceiling 99).
+ */
+export function getPlayerPotentialCap(
+  player: Pick<Player, 'age' | 'ovr' | 'potentialCap' | 'awakening'>,
+): number {
+  const awkBonus = getPlayerAwakeningOvrBonus(player);
+  const baseCap = getPlayerBasePotentialCap(player);
+  return clamp(baseCap + awkBonus, player.ovr, awkBonus > 0 ? 99 : 95);
 }
 
 /**
@@ -140,7 +175,10 @@ export function applyOffseasonDeltaToPlayer(params: {
     markRetiringNextSeason = false,
   } = params;
 
-  const newOvr = clamp(Math.round(player.ovr + ovrDelta), 58, 95);
+  const awkBonus = getPlayerAwakeningOvrBonus(player);
+  const maxOvrClamp = awkBonus > 0 ? 99 : 95;
+  const maxLineClamp = awkBonus > 0 ? 99 : 97;
+  const newOvr = clamp(Math.round(player.ovr + ovrDelta), 58, maxOvrClamp);
   const actualOvrDelta = newOvr - player.ovr;
   const newStamina = clamp(Math.round(player.stamina + staminaDelta), 55, 99);
 
@@ -190,9 +228,9 @@ export function applyOffseasonDeltaToPlayer(params: {
     ...player,
     age: newAge,
     ovr: newOvr,
-    att: clamp(player.att + attDelta, 30, 97),
-    mid: clamp(player.mid + midDelta, 35, 97),
-    def: clamp(player.def + defDelta, 30, 97),
+    att: clamp(player.att + attDelta, 30, maxLineClamp),
+    mid: clamp(player.mid + midDelta, 35, maxLineClamp),
+    def: clamp(player.def + defDelta, 30, maxLineClamp),
     stamina: newStamina,
     attrs: nextAttrs,
     isRetiringThisSeason: markRetiringNextSeason ? true : undefined,
@@ -309,7 +347,8 @@ export function evaluatePlayerOffseasonEvolution(params: {
       growthReason = `성골 유스 1군 동행 성장`;
     }
 
-    const ceiling = Math.min(94, Math.max(potCap, 90));
+    // v12.15.1: Respect true potentialCap (up to 95 Yamal tier) AND exclude Awakening gain (limit-break up to 99)
+    const ceiling = potCap;
     const cappedDelta = Math.max(
       Math.min(2, Math.max(0, ceiling - oldOvr)),
       Math.min(rawGain, Math.max(0, ceiling - oldOvr)),

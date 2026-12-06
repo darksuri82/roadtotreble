@@ -5,6 +5,18 @@
 
 ---
 
+## v12.15.1 — 성골 유스 세대 천재(최대 95 · 야말급) 포텐 피라미드 확장 & 영구 각성 한계 돌파(포텐 한계치 제외)
+
+> 기존 `v12.15.0` 코어·스카우트 비공개·스포트라이트/승부수·이달의 POTM/MOTM·`AWAKENING_OVR_HARD_CAP(94)`·멀티리그(`src/components/multiplayer/**`)·구버전 세이브 하위 호환 100% 보존.
+
+- **1. 성골 유스 초신성 잠재력 88~95 피라미드 확장 (`src/engine/youthAcademyEngine.ts`, `AcademyPanel.tsx`)**:
+  - `ACADEMY_CROWN_MAX_POTENTIAL`을 `91 → 95`로 확장하고, 초신성(`crown`, 개막 기수 30% · 최대 1명 / 오프시즌 보충 잔류 88+ 보유 시 0% · 미보유 시 슬롯당 12%) 내부 가중 분포를 **`88`(32%) · `89`(26%) · `90`(18%) · `91`(10%) · `92`(6%) · `93`(4%) · `94`(2.5%) · `95`(1.5% · 야말급 세대 천재)**로 재조정했습니다.
+  - `getYouthScoutReport` 추정 상한을 `96`(각성 시 `99`)으로 확장하고, 추정 중심 `92+` 구간에 `★★★★★ 세대급 천재 원석` 티어를 신설했습니다.
+- **2. 영구 각성 = 진정한 한계 돌파: 포텐 한계치에서 각성 상승분 제외 (`src/engine/dynastyAgingEngine.ts`, `src/engine/youthAcademyEngine.ts`, `src/engine/roleDevelopmentEngine.ts`, `TrainingGroundTab.tsx`)**:
+  - `getPlayerAwakeningOvrBonus` / `getPlayerBasePotentialCap` 신설 및 `getPlayerPotentialCap` 개편: 자연 잠재력 상한은 각성 제외 OVR 기준으로 판정하고 각성 보너스(`awakening.ovrGain`)를 상한에 순수 가산(`clamp(baseCap + awkBonus, ovr, 99)`).
+  - 유스 실전 경기 EXP(`evaluateHomegrownYouthMatchExp`·`applyYouthMatchOvrStepUp`), 왕조 오프시즌 성장(`applyOffseasonDeltaToPlayer`·`evaluatePlayerOffseasonEvolution`의 숨은 `90` 바닥선/`94` 캡 정리), 역할 성장(`roleDevelopmentEngine.ts`), 스카우트 리포트 정점 도달 판정(`isPeakReached`) 전 경로에 일괄 반영해 각성 선수가 본래 잠재력을 넘어 최대 `99`까지 한계 돌파 성장할 수 있도록 통합했습니다.
+  - `spotlightPotmAndYouthScout.test.ts`에 각성 한계 돌파 통합 테스트 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.13.0 ~ v12.15.1`, `v12123` 정리).
+
 ## v12.15.0 — 시즌 중반 몰입도 강화 & 성골 유스 현실화 패치: 성골 유스 3단계 현실 분포 · 비공개 잠재력 3단계 스카우트 리포트 · 빅매치 스포트라이트 & 1택 승부수 · 매 6R 이달의 선수/감독 시상
 
 > 롤백 태그 `stable-before-spotlight-potm-youth-scout` 원격 푸시 완료 · 전 UI `potentialCap` 생숫자 0건 유출 전수 검증 · `blockingModalGate.ts` 단일 모달 게이트 준수 · 구버전 세이브 100% 하위 호환(`player.id` 결정적 해시 폴백) · `v12.14.0` 3중 공명/역할 성장/3중 게이트 스타일 해금 · `rosterIntegrity.ts` · 드래프트 캡(`€800M`) · 스토리 모드 · 멀티리그(`src/components/multiplayer/**`) 무손상 보존.

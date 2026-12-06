@@ -18,7 +18,11 @@ import type {
 import { round1 } from '../utils/numberFormat';
 import { getPlayerAttributes } from './attributeEngine';
 import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from './dataLoader';
-import { applyOffseasonDeltaToPlayer, getPlayerAge } from './dynastyAgingEngine';
+import {
+  applyOffseasonDeltaToPlayer,
+  getPlayerAge,
+  getPlayerAwakeningOvrBonus,
+} from './dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
   addPlayerToFreeAgentPool,
@@ -45,13 +49,13 @@ export const ACADEMY_PROMISING_MAX_POTENTIAL = 87;
 export const ACADEMY_CROWN_MIN_OVR = 77;
 export const ACADEMY_CROWN_MAX_OVR = 80;
 export const ACADEMY_CROWN_MIN_POTENTIAL = 88;
-export const ACADEMY_CROWN_MAX_POTENTIAL = 91;
+export const ACADEMY_CROWN_MAX_POTENTIAL = 95;
 
-/** v12.15.0: Opening 3-man class chance of containing 1 crown (88~91) prospect (hard-capped at 1) */
+/** v12.15.0+: Opening 3-man class chance of containing 1 crown (88~95) prospect (hard-capped at 1) */
 export const ACADEMY_OPENING_CROWN_CLASS_PROB = 0.30;
-/** v12.15.0: Offseason refill per-slot crown chance when academy holds 0 crown prospects (hard-capped at 1) */
+/** v12.15.0+: Offseason refill per-slot crown chance when academy holds 0 crown prospects (hard-capped at 1) */
 export const ACADEMY_REFILL_CROWN_SLOT_PROB = 0.12;
-/** v12.15.0: Non-crown slot share: 60% standard (80~84) / 40% promising (85~87) */
+/** v12.15.0+: Non-crown slot share: 60% standard (80~84) / 40% promising (85~87) */
 export const ACADEMY_STANDARD_NON_CROWN_SHARE = 0.60;
 
 /** Homegrown Youth Perk #2: +30% training & potential cultivation speed */
@@ -946,14 +950,19 @@ export function getYouthScoutReport(
     | 'potentialCap'
     | 'attrs'
     | 'youthScout'
+    | 'awakening'
   >,
   seniorMatchesOverride?: number,
 ): YouthScoutReport {
-  const trueCap = clamp(
-    Math.round(player.potentialCap ?? Math.max(player.ovr + 4, 84)),
-    player.ovr,
-    94,
+  const awkBonus = getPlayerAwakeningOvrBonus(player);
+  const nonAwakeningOvr = Math.max(50, player.ovr - awkBonus);
+  const baseCap = clamp(
+    Math.round(player.potentialCap ?? Math.max(nonAwakeningOvr + 4, 84)),
+    nonAwakeningOvr,
+    95,
   );
+  const trueCap = clamp(baseCap + awkBonus, player.ovr, awkBonus > 0 ? 99 : 95);
+  const displayMaxBound = awkBonus > 0 ? 99 : 96;
   const bias =
     typeof player.youthScout?.bias === 'number' && Number.isFinite(player.youthScout.bias)
       ? clamp(Math.round(player.youthScout.bias), -6, 6)
@@ -997,15 +1006,19 @@ export function getYouthScoutReport(
   const isPeakReached =
     typeof player.potentialCap === 'number' &&
     Number.isFinite(player.potentialCap) &&
-    player.ovr >= Math.round(player.potentialCap);
+    player.ovr >= trueCap;
 
   const rawCenter = trueCap + effectiveBias;
   const estimatedMin = isPeakReached
     ? player.ovr
-    : clamp(Math.max(player.ovr, rawCenter - spread), player.ovr, 93);
+    : clamp(Math.max(player.ovr, rawCenter - spread), player.ovr, displayMaxBound);
   const estimatedMax = isPeakReached
     ? player.ovr
-    : clamp(Math.max(estimatedMin, Math.min(93, rawCenter + spread)), estimatedMin, 93);
+    : clamp(
+        Math.max(estimatedMin, Math.min(displayMaxBound, rawCenter + spread)),
+        estimatedMin,
+        displayMaxBound,
+      );
   const estimatedCenter = isPeakReached
     ? player.ovr
     : Math.round((estimatedMin + estimatedMax) / 2);
@@ -1014,7 +1027,11 @@ export function getYouthScoutReport(
   let stars: number;
   let starsText: string;
   let tierLabel: string;
-  if (tierBasis >= 88) {
+  if (tierBasis >= 92) {
+    stars = 5.0;
+    starsText = '★★★★★';
+    tierLabel = '세대급 천재 원석';
+  } else if (tierBasis >= 88) {
     stars = 5.0;
     starsText = '★★★★★';
     tierLabel = '특급 잠재력';
@@ -1039,9 +1056,14 @@ export function getYouthScoutReport(
     ? '잠재력 정점 도달 추정'
     : `${rangeShortLabel} · ${confidenceLabel}`;
 
+  const baseComment = buildYouthScoutTraitComment(player, confidence);
   const comment = isPeakReached
-    ? '현재 기량이 잠재력의 정점에 도달한 것으로 보입니다.'
-    : buildYouthScoutTraitComment(player, confidence);
+    ? awkBonus > 0
+      ? `각성 한계 돌파(+${awkBonus})를 포함한 잠재력의 정점에 도달한 것으로 보입니다.`
+      : '현재 기량이 잠재력의 정점에 도달한 것으로 보입니다.'
+    : awkBonus > 0
+      ? `각성(+${awkBonus})으로 원래 잠재력 한계를 돌파했으며, ${baseComment}`
+      : baseComment;
 
   return {
     confidence,
@@ -1362,10 +1384,14 @@ export type YouthProspectArchetype = 'standard' | 'promising' | 'crown';
 
 function rollCrownPotentialCap(rng: () => number): number {
   const r = rng();
-  if (r < 0.4) return 88;
-  if (r < 0.75) return 89;
-  if (r < 0.93) return 90;
-  return 91;
+  if (r < 0.32) return 88; // 32.0%
+  if (r < 0.58) return 89; // 26.0%
+  if (r < 0.76) return 90; // 18.0%
+  if (r < 0.86) return 91; // 10.0%
+  if (r < 0.92) return 92; // 6.0% (월드클래스급 초신성)
+  if (r < 0.96) return 93; // 4.0% (발롱도르급 천재)
+  if (r < 0.985) return 94; // 2.5% (역대급 세대 천재)
+  return 95; // 1.5% (야말급 전설의 세대 천재)
 }
 
 function rollNonCrownArchetype(rng: () => number): 'standard' | 'promising' {
@@ -1376,7 +1402,8 @@ function rollNonCrownArchetype(rng: () => number): 'standard' | 'promising' {
  * Generates a single Homegrown Youth Academy prospect (17~19yo, OVR 74~80).
  * - `standard` (60% of non-crown): OVR 74~77, true potentialCap 80~84
  * - `promising` (40% of non-crown): OVR 76~78, true potentialCap 85~87
- * - `crown` (rare): OVR 77~80, true potentialCap 88~91 weighted (88:40%, 89:35%, 90:18%, 91:7%)
+ * - `crown` (rare): OVR 77~80, true potentialCap 88~95 weighted
+ *   (88:32%, 89:26%, 90:18%, 91:10%, 92:6%, 93:4%, 94:2.5%, 95:1.5%)
  * Also stamps a persistent `youthScout` profile (20% scouting illusion) while keeping raw `potentialCap` out of `scoutNote`.
  */
 export function generateHomegrownYouthPlayer(params: {
@@ -1913,7 +1940,10 @@ function applyYouthMatchOvrStepUp(
   player: Player,
   preferredRoleStats?: readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[],
 ): Player {
-  const nextOvr = clamp(player.ovr + 1, 58, 94);
+  const awkBonus = getPlayerAwakeningOvrBonus(player);
+  const maxOvrClamp = awkBonus > 0 ? 99 : 95;
+  const maxLineClamp = awkBonus > 0 ? 99 : 97;
+  const nextOvr = clamp(player.ovr + 1, 58, maxOvrClamp);
   const actualDelta = nextOvr - player.ovr;
   if (actualDelta <= 0) return player;
 
@@ -1952,9 +1982,9 @@ function applyYouthMatchOvrStepUp(
   return {
     ...player,
     ovr: nextOvr,
-    att: clamp(player.att + (isFw ? 2 : isMf ? 1 : 0), 30, 97),
-    mid: clamp(player.mid + (isMf ? 2 : 1), 35, 97),
-    def: clamp(player.def + (isDf || isGk ? 2 : isMf ? 1 : 0), 30, 97),
+    att: clamp(player.att + (isFw ? 2 : isMf ? 1 : 0), 30, maxLineClamp),
+    mid: clamp(player.mid + (isMf ? 2 : 1), 35, maxLineClamp),
+    def: clamp(player.def + (isDf || isGk ? 2 : isMf ? 1 : 0), 30, maxLineClamp),
     stamina: clamp(player.stamina + 1, 55, 99),
     attrs: nextAttrs,
   };
@@ -2033,8 +2063,11 @@ export function evaluateHomegrownYouthMatchExp(params: {
 
     let exp = round1((player.youthMatchExp ?? 0) + baseExp + perfBonus + roleBonus);
     let seasonGain = player.youthInSeasonOvrGain ?? 0;
-    // v12.15.0: Remove hidden 86 floor bug so a potentialCap 82 youth strictly caps at 82
-    const ceiling = clamp(player.potentialCap ?? 84, 78, 94);
+    // v12.15.1: Exclude permanent Awakening OVR gain from consuming potentialCap (true limit-break)
+    // and support Yamal-tier natural potentialCap up to 95 (awakened up to 99).
+    const awkBonus = getPlayerAwakeningOvrBonus(player);
+    const baseCap = clamp(player.potentialCap ?? 84, 78, 95);
+    const ceiling = clamp(baseCap + awkBonus, 78, awkBonus > 0 ? 99 : 95);
 
     let nextPlayer: Player = player;
     const oldOvr = player.ovr;
@@ -2138,7 +2171,7 @@ export function evaluateMidseasonAcademyGrowth(params: {
       : rng() < 0.55
         ? 1
         : 0; // +0..+1
-    const potCap = clamp(p.potentialCap ?? 84, 78, 94);
+    const potCap = clamp(p.potentialCap ?? 84, 78, 95);
     const clampedDelta = Math.min(rawDelta, Math.max(0, potCap - oldOvr));
     const reportLine = buildMidseasonReportLine(p.position, clampedDelta, isBreakthrough, rng);
     const breakthroughTag = isBreakthrough
@@ -2243,7 +2276,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
     const rawDelta = isBreakthrough
       ? 4 + Math.floor(rng() * 3) // +4..+6
       : 1 + (rng() < 0.5 ? 1 : 0); // +1..+2
-    const potCap = clamp(p.potentialCap ?? 84, 78, 94);
+    const potCap = clamp(p.potentialCap ?? 84, 78, 95);
     const clampedDelta = Math.min(rawDelta, Math.max(0, potCap - oldOvr));
 
     const updatedBase =

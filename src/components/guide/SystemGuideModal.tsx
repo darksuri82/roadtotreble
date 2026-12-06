@@ -1366,9 +1366,9 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 &amp; 스카우트 리포트 (`? 유스 가이드` 탑재)</div>
                   <div className="text-slate-300">
-                    시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 74~80</strong> 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(일반 원석 74~77 · 1군 유망주 76~78 · <strong className="text-amber-300">희귀 초신성 77~80, 기수당 30% 최대 1명</strong> · 유일 GK 방출 금지).
+                    시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 74~80</strong> 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(일반 원석 74~77 · 1군 유망주 76~78 · <strong className="text-amber-300">희귀 초신성 77~80, 기수당 30% 최대 1명 · 극희귀 최대 95 세대급 천재 포함</strong> · 유일 GK 방출 금지).
                     실제 잠재력 수치는 비공개이며 <strong className="text-sky-200">별점(2.5~5.0)·추정 구간·신뢰도</strong> 스카우트 리포트로 표시됩니다(약 20% 과대/과소 착시 포함 · 1군 실전 <strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>으로 수렴 · 정점 도달 시 안내 배지 전환).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 16~21경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(5.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원합니다.
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 16~21경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(5.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원하며, <strong className="text-rose-300">영구 각성 상승분은 잠재력 한계치에서 제외(한계 돌파)</strong>되어 각성 후에도 본래 잠재력만큼 추가 성장합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

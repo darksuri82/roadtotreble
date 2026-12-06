@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.12.3 ~ v12.15.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.13.0 ~ v12.15.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12150' | 'v12140' | 'v12131' | 'v12130' | 'v12123';
+type WhatsNewTabId = 'v12151' | 'v12150' | 'v12140' | 'v12131' | 'v12130';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12151', label: '유스 세대 천재(최대 95) · 각성 한계 돌파(포텐 제외)', badge: '12.15.1' },
   { id: 'v12150', label: '성골 유스 스카우트 리포트 · 빅매치 승부수 · 이달의 POTM', badge: '12.15.0' },
   { id: 'v12140', label: '3중 전술 공명 · 역할 호흡 · 역할 성장 & 스타일 해금', badge: '12.14.0' },
   { id: 'v12131', label: '하프타임·연장 라커룸 [선수 전술] 탭 추가', badge: '12.13.1' },
   { id: 'v12130', label: '선수 중심 전술 · 대면 매치업 · 2D 역할 시각화', badge: '12.13.0' },
-  { id: 'v12123', label: '드래프트 예산 소프트 캡 하향 (€800M)', badge: '12.12.3' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12150');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12151');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12151' && (
+            <UpdateSheet
+              version="v12.15.1"
+              isLatest
+              headline="성골 유스 세대 천재(최대 95 · 야말급) 확장 & 영구 각성 한계 돌파(포텐 한계치 제외)"
+              sections={[
+                {
+                  title: '성골 유스 초신성 잠재력 88~95 세대 천재 피라미드',
+                  body: (
+                    <>
+                      <p>
+                        • 초신성(개막 기수 30% · 최대 1명) 내부 분포를 <strong className="text-amber-300">88~95</strong>로 확장했습니다(<strong className="text-white">88:32% · 89:26% · 90:18% · 91:10% · 92:6% · 93:4% · 94:2.5% · 95:1.5%</strong>).
+                      </p>
+                      <p>
+                        • 야말급 <strong className="text-amber-200">92~95 극희귀 세대 천재</strong> 출현 시 스카우트 리포트에서 <strong className="text-white">★★★★★ 세대급 천재 원석</strong>으로 평가됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '영구 각성 = 진정한 한계 돌파 (포텐 한계치 제외)',
+                  body: (
+                    <>
+                      <p>
+                        • 영구 각성으로 오른 OVR(<strong className="text-rose-300">awakening</strong>)은 자연 잠재력 한계치(<strong className="text-white">potentialCap</strong>) 계산에서 완전히 제외됩니다.
+                      </p>
+                      <p>
+                        • 각성 후에도 본래 잔여 잠재력만큼 <strong className="text-emerald-300">실전 경기 EXP · 왕조 오프시즌 · 역할 성장</strong>이 그대로 누적되어 본래 한계를 뚫고 최대 99까지 도약합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12150' && (
             <UpdateSheet
               version="v12.15.0"
-              isLatest
               headline="시즌 중반 몰입도 강화 & 성골 유스 현실화: 비공개 잠재력 스카우트 리포트 · 빅매치 승부수 · 이달의 선수/감독"
               sections={[
                 {
@@ -413,38 +448,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 2D 캔버스에서 공격 중심축 발밑 은은한 골드 링과 <strong className="text-amber-200">조율사 반대전환 · 오버래핑 크로스</strong> 등 역할 페이즈 라벨을 자연스럽게 반영했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12123' && (
-            <UpdateSheet
-              version="v12.12.3"
-              headline="시즌 1 드래프트 출발 전력 1차 미세 조정: 드래프트 예산 소프트 캡 €850M → €800M"
-              sections={[
-                {
-                  title: '드래프트 예산 소프트 캡 €800M & FFP 경계 조정',
-                  body: (
-                    <>
-                      <p>
-                        • 16인 드래프트 예산 소프트 캡을 <strong className="text-emerald-300">€850M → €800M(-€50M)</strong>으로 하향했습니다.
-                      </p>
-                      <p>
-                        • 예산 준수 <strong className="text-white">€800M 이하</strong> · FFP 1단계(+1~15%) <strong className="text-amber-300">€801~920M</strong> · FFP 2단계(+15% 초과) <strong className="text-rose-300">€921M+</strong>.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '핵심 규칙 & 진행 중 세이브 하위 호환 유지',
-                  body: (
-                    <>
-                      <p>
-                        • 시대별 클래식 균일가(<strong className="text-amber-200">€130M</strong>)·개막 지원금(<strong className="text-white">€14M</strong>)·잔여 예산 <strong className="text-emerald-300">100% 이월</strong>·FFP 1·2단계 페널티 수치 및 기존 세이브의 예산 캡은 그대로 보존됩니다.
                       </p>
                     </>
                   ),

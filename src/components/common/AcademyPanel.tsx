@@ -263,8 +263,8 @@ export function AcademyPanel({
                       매 시즌 개막 3명 입단 (17~19세 · FW/MF/DF)
                     </div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400">
-                      초기 <strong className="text-slate-200">OVR 74~80</strong> 원석 입단 · 진짜 잠재력 상한은 비공개이며,{' '}
-                      <strong className="text-emerald-300">1군 실전 출전(0→5→12경기)</strong>이 쌓일수록 스카우트 추정 범위가 정밀해집니다.
+                      초기 <strong className="text-slate-200">OVR 74~80</strong> 원석 입단(극희귀 세대급 천재 포함) · 진짜 잠재력 상한은 비공개이며,{' '}
+                      <strong className="text-emerald-300">1군 실전 출전(0→5→12경기)</strong>이 쌓일수록 스카우트 추정 범위가 정밀해집니다. 영구 각성은 잠재력 한계치에서 제외되어 <strong className="text-rose-300">한계 돌파</strong>로 누적됩니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas px-2.5 py-2">

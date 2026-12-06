@@ -2,12 +2,18 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AcademyPanel } from '../components/common/AcademyPanel';
+import { applyAwakeningToPlayer } from '../engine/awakeningEngine';
 import {
   computeGambitMatchModifiers,
   evaluateBigMatchSpotlight,
 } from '../engine/bigMatchSpotlightEngine';
 import { resolveActiveBlockingModal } from '../engine/blockingModalGate';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
+import {
+  evaluatePlayerOffseasonEvolution,
+  getPlayerBasePotentialCap,
+  getPlayerPotentialCap,
+} from '../engine/dynastyAgingEngine';
 import { USER_CLUB_ID } from '../engine/matchEngine';
 import {
   applyPotmHotStreakToPlayers,
@@ -58,16 +64,17 @@ function buildDraftedCareerState(): GameState {
   return st;
 }
 
-describe('v12.15.0: Youth Scout Realism, Big-Match Spotlight & Gambits, Monthly POTM/MOTM', () => {
-  it('1) Youth opening 300-class distribution enforces 0 multi-crown classes, 20~42% crown class rate, no 92 cap, and realistic standard/promising spread', () => {
+describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening Limit-Break, Big-Match Spotlight & Gambits, Monthly POTM/MOTM', () => {
+  it('1) Youth opening 300-class distribution enforces 0 multi-crown classes, 20~42% crown class rate, 88~95 generational pyramid (max 95), and realistic standard/promising spread', () => {
     const rng = makeSeededRng(20261215);
     const totalClasses = 300;
     let classesWithOneCrown = 0;
     let classesWithMultiCrown = 0;
     let countStandard = 0; // <= 84
     let countPromising = 0; // 85..87
-    let countCrown = 0; // 88..91
-    let countOver91 = 0;
+    let countCrown = 0; // 88..95
+    let countGenerational92Plus = 0; // 92..95 (Yamal tier)
+    let countOver95 = 0;
 
     for (let i = 0; i < totalClasses; i += 1) {
       const batch = generateOpeningAcademyYouth({
@@ -88,7 +95,8 @@ describe('v12.15.0: Youth Scout Realism, Big-Match Spotlight & Gambits, Monthly 
         expect(y.scoutNote).not.toMatch(/잠재력\s*(~|최대)\s*\d+/);
         expect(y.youthScout).toBeDefined();
 
-        if (cap > 91) countOver91 += 1;
+        if (cap > 95) countOver95 += 1;
+        if (cap >= 92) countGenerational92Plus += 1;
         if (cap >= ACADEMY_CROWN_MIN_POTENTIAL) {
           crownInBatch += 1;
           countCrown += 1;
@@ -108,8 +116,13 @@ describe('v12.15.0: Youth Scout Realism, Big-Match Spotlight & Gambits, Monthly 
     const standardRate = countStandard / totalProspects;
     const promisingRate = countPromising / totalProspects;
 
+    expect(ACADEMY_CROWN_MAX_POTENTIAL).toBe(95);
     expect(classesWithMultiCrown).toBe(0);
-    expect(countOver91).toBe(0);
+    expect(countOver95).toBe(0);
+    expect(countCrown).toBeGreaterThan(0);
+    // Generational 92~95 prodigies exist but stay strictly rare (< 5% of total prospects)
+    expect(countGenerational92Plus).toBeGreaterThanOrEqual(1);
+    expect(countGenerational92Plus / totalProspects).toBeLessThan(0.05);
     expect(crownClassRate).toBeGreaterThanOrEqual(0.2);
     expect(crownClassRate).toBeLessThanOrEqual(0.42);
     expect(standardRate).toBeGreaterThanOrEqual(0.45);
@@ -676,5 +689,172 @@ describe('v12.15.0: Youth Scout Realism, Big-Match Spotlight & Gambits, Monthly 
     expect(
       resolveActiveBlockingModal(stateWithAward, { leagueFastSimRunning: true }),
     ).toBeNull();
+  });
+
+  it('5) v12.15.1: Permanent Awakening is excluded from potentialCap (true limit-break) across youth match EXP, offseason growth, scout report, and Yamal 95 tier', () => {
+    const baseYouth: Player = {
+      ...ACTIVE_PLAYERS[0],
+      id: 'hg-limit-break-youth',
+      name: '한계돌파 유스',
+      position: 'FW',
+      mainPositions: ['RW'],
+      age: 18,
+      ovr: 78,
+      potentialCap: 82,
+      isHomegrownYouth: true,
+      isYouthAcademy: true,
+      youthMatchExp: 0,
+      youthInSeasonOvrGain: 0,
+      youthScout: { bias: 0, note: '테스트', seniorMatchesScouted: 14 },
+      isLegend: false,
+    };
+
+    // Unawakened youth with potentialCap 82 -> natural cap is 82
+    expect(getPlayerBasePotentialCap(baseYouth)).toBe(82);
+    expect(getPlayerPotentialCap(baseYouth)).toBe(82);
+
+    // Apply permanent Awakening +5 OVR (78 -> 83): exceeds natural 82 AND preserves remaining +4 natural headroom up to 87!
+    const awakenedYouth = applyAwakeningToPlayer(baseYouth, {
+      originalOvr: 78,
+      ovrGain: 5,
+      round: 14,
+      competition: 'league',
+      awakenedSeasonNumber: 1,
+      statDeltas: [],
+    });
+    expect(awakenedYouth.ovr).toBe(83);
+    expect(getPlayerBasePotentialCap(awakenedYouth)).toBe(82);
+    expect(getPlayerPotentialCap(awakenedYouth)).toBe(87); // 82 + 5 = 87!
+
+    // Scout report MUST NOT falsely report peak reached at OVR 83 (still has 83 -> 87 natural growth left!)
+    const awakenedReport = getYouthScoutReport(awakenedYouth);
+    expect(awakenedReport.isPeakReached).toBe(false);
+    expect(awakenedReport.estimatedMin).toBeGreaterThanOrEqual(86);
+    expect(awakenedReport.estimatedMax).toBeLessThanOrEqual(88);
+
+    // Match EXP continues growing awakenedYouth past 83 all the way to 87, then stops cleanly at 87!
+    let curAwk = awakenedYouth;
+    for (let m = 1; m <= 40; m += 1) {
+      if (m % 15 === 0) curAwk = { ...curAwk, youthInSeasonOvrGain: 0 };
+      const res = evaluateHomegrownYouthMatchExp({
+        starters: [curAwk],
+        bench: [],
+        starterIds: new Set([curAwk.id]),
+        minutesByPlayerId: { [curAwk.id]: 90 },
+        ratingsByPlayerId: { [curAwk.id]: 7.6 },
+        goalsByPlayerId: { [curAwk.id]: 1 },
+        assistsByPlayerId: { [curAwk.id]: 0 },
+        round: m,
+        competition: 'league',
+        seasonNumber: 1,
+      });
+      curAwk = res.starters[0]!;
+    }
+    expect(curAwk.ovr).toBe(87);
+    expect(getYouthScoutReport(curAwk).isPeakReached).toBe(true);
+
+    // Offseason growth: identical unawakened cap-84 youth stops at 84, while +5 awakened cap-84 youth breaks through up to 89!
+    const unawakenedCap84: Player = {
+      ...baseYouth,
+      id: 'hg-unawk-84',
+      ovr: 81,
+      potentialCap: 84,
+      youthInSeasonOvrGain: 0,
+    };
+    const awakenedCap84 = applyAwakeningToPlayer(
+      { ...unawakenedCap84, id: 'hg-awk-84', ovr: 78 },
+      {
+        originalOvr: 78,
+        ovrGain: 5,
+        round: 15,
+        competition: 'league',
+        awakenedSeasonNumber: 1,
+        statDeltas: [],
+      },
+    ); // ovr 83, effective cap = 84 + 5 = 89
+
+    const strongStats: PlayerSeasonStats = {
+      playerId: unawakenedCap84.id,
+      playerName: unawakenedCap84.name,
+      teamId: USER_CLUB_ID,
+      teamName: 'FC 유저',
+      teamShortName: 'USR',
+      teamPrimaryColor: '#ef4444',
+      teamSecondaryColor: '#ffffff',
+      isUserTeam: true,
+      position: 'FW',
+      mainPositions: ['RW'],
+      ovr: 81,
+      appearances: 30,
+      starts: 28,
+      subAppearances: 2,
+      minutesPlayed: 2500,
+      goals: 16,
+      assists: 10,
+      xgSum: 14.5,
+      cleanSheets: 0,
+      momCount: 6,
+      ratingSum: 228,
+      avgRating: 7.6,
+      positionCounts: { RW: 30 },
+      isLegend: false,
+    };
+
+    const unawkOff = evaluatePlayerOffseasonEvolution({
+      player: unawakenedCap84,
+      clubId: USER_CLUB_ID,
+      clubName: 'FC 유저',
+      seasonStats: strongStats,
+      wasFocusedInTraining: true,
+      rng: () => 0.9,
+    });
+    const awkOff = evaluatePlayerOffseasonEvolution({
+      player: awakenedCap84,
+      clubId: USER_CLUB_ID,
+      clubName: 'FC 유저',
+      seasonStats: { ...strongStats, playerId: awakenedCap84.id, ovr: awakenedCap84.ovr },
+      wasFocusedInTraining: true,
+      rng: () => 0.9,
+    });
+
+    expect(unawkOff.updatedPlayer?.ovr).toBe(84); // strictly capped at 84 (no hidden 90 floor!)
+    expect(awkOff.updatedPlayer?.ovr).toBeGreaterThan(84);
+    expect(awkOff.updatedPlayer?.ovr).toBeLessThanOrEqual(89);
+
+    // Non-youth 20yo star with explicit potentialCap 86 who awakens +4 (83 -> 87) keeps +3 headroom up to 90!
+    const star20: Player = {
+      ...ACTIVE_PLAYERS[0],
+      id: 'star-20-limit-break',
+      age: 20,
+      ovr: 83,
+      potentialCap: 86,
+      isHomegrownYouth: false,
+      isYouthAcademy: false,
+      isLegend: false,
+    };
+    const awakenedStar20 = applyAwakeningToPlayer(star20, {
+      originalOvr: 83,
+      ovrGain: 4,
+      round: 20,
+      competition: 'league',
+      awakenedSeasonNumber: 1,
+      statDeltas: [],
+    });
+    expect(awakenedStar20.ovr).toBe(87);
+    expect(getPlayerPotentialCap(awakenedStar20)).toBe(90);
+
+    // Yamal-tier youth (potentialCap 95): scout report recognizes 95 without clipping at 93 & assigns 세대급 천재 원석
+    const yamalYouth: Player = {
+      ...baseYouth,
+      id: 'yamal-tier-95',
+      ovr: 80,
+      potentialCap: 95,
+      youthScout: { bias: 0, note: '테스트', seniorMatchesScouted: 14 },
+    };
+    const yamalReport = getYouthScoutReport(yamalYouth);
+    expect(yamalReport.tierLabel).toBe('세대급 천재 원석');
+    expect(yamalReport.estimatedMin).toBe(94);
+    expect(yamalReport.estimatedMax).toBe(96);
+    expect(yamalReport.isPeakReached).toBe(false);
   });
 });
