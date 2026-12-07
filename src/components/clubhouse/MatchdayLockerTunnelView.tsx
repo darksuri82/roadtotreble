@@ -39,6 +39,7 @@ import {
   MATCHDAY_LOGICAL_WIDTH,
   commandMatchdayManagerMoveToPixel,
   commandMatchdayManagerMoveToTrigger,
+  computeMatchdayTriggerTagAnchor,
   createMatchdayRoomWorld,
   findNearestMatchdayInteractable,
   resolveMatchdayKeyAction,
@@ -69,6 +70,12 @@ import type {
   MatchdayZoneId,
 } from '../../types/matchdayRoom';
 import { guardClubKitContrast } from '../common/PixelManagerAvatar';
+import {
+  PixelTrophySvg,
+  getDomesticCupTrophyVariant,
+  getLeagueTrophyVariant,
+  type PixelTrophyVariant,
+} from '../common/PixelTrophySvg';
 import type {
   FocalPointMode,
   PlayerRoleId,
@@ -148,6 +155,7 @@ interface ProjectedTriggerTag {
   leftPct: number;
   topPct: number;
   visible: boolean;
+  anchorBelow: boolean;
 }
 
 const WALKIN_MODES: ReadonlyArray<{ id: MatchdayWalkinMode; label: string }> = [
@@ -279,6 +287,14 @@ export function MatchdayLockerTunnelView({
   };
 
   const trophyCount = useMemo(() => buildLiveTrophyCabinet(state).length, [state]);
+
+  const finalTrophyVariant: PixelTrophyVariant = useMemo(() => {
+    if (headerAccent === 'ucl') return 'ucl';
+    const lid = state.season?.leagueId ?? 'epl';
+    return headerAccent === 'cup'
+      ? getDomesticCupTrophyVariant(lid)
+      : getLeagueTrophyVariant(lid);
+  }, [headerAccent, state.season?.leagueId]);
 
   const managerSheet = useMemo(() => {
     const app = resolveManagerAppearance({
@@ -671,15 +687,15 @@ export function MatchdayLockerTunnelView({
         );
         setTriggerTags(
           world.map.layers.triggers.map((t) => {
-            const px = (t.tx + 0.5) * CLUBHOUSE_TILE_SIZE;
-            const py = t.ty * CLUBHOUSE_TILE_SIZE;
-            const p = worldToViewportPct(px, py - 4, vp);
+            const anchor = computeMatchdayTriggerTagAnchor(world.map, t);
+            const p = worldToViewportPct(anchor.worldX, anchor.worldY, vp);
             return {
               id: t.id,
               label: t.label,
               leftPct: p.leftPct,
               topPct: p.topPct,
               visible: p.visible,
+              anchorBelow: anchor.anchorBelow,
             };
           }),
         );
@@ -801,7 +817,8 @@ export function MatchdayLockerTunnelView({
           draw: () => {
             const isFinalBanner = prop.kind === 'split_final_banner';
             const isMediaBoard = prop.kind === 'tunnel_media_board';
-            const pri = isFinalBanner
+            const isTrophyPlinth = prop.kind === 'trophy_plinth';
+            const pri = isFinalBanner || isTrophyPlinth
               ? map.lockerPrimary
               : isMediaBoard
                 ? map.venueTheme === 'away'
@@ -812,13 +829,15 @@ export function MatchdayLockerTunnelView({
                   : map.tunnelPrimary;
             const sec = isFinalBanner
               ? map.tunnelPrimary
-              : isMediaBoard
-                ? map.venueTheme === 'away'
-                  ? map.tunnelSecondary
-                  : map.lockerSecondary
-                : prop.tx < 20
-                  ? map.lockerSecondary
-                  : map.tunnelSecondary;
+              : isTrophyPlinth
+                ? map.lockerSecondary
+                : isMediaBoard
+                  ? map.venueTheme === 'away'
+                    ? map.tunnelSecondary
+                    : map.lockerSecondary
+                  : prop.tx < 20
+                    ? map.lockerSecondary
+                    : map.tunnelSecondary;
             const oppPri = isMediaBoard
               ? map.venueTheme === 'away'
                 ? map.lockerPrimary
@@ -837,6 +856,7 @@ export function MatchdayLockerTunnelView({
               opponentSecondary: oppSec,
               formationMagnetCoords: formationMagnetCoordsRef.current,
               trophyCount,
+              trophyStyle: headerAccent,
               isNight: map.venueTheme === 'neutral_final' || headerAccent === 'ucl',
               timeSec: world.timeSec,
             });
@@ -1208,11 +1228,13 @@ export function MatchdayLockerTunnelView({
                         left: `${trig.leftPct}%`,
                         top: `${trig.topPct}%`,
                       }}
-                      className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-full rounded border px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
+                      className={`pointer-events-auto absolute -translate-x-1/2 ${
+                        trig.anchorBelow ? 'translate-y-0' : '-translate-y-full'
+                      } rounded border px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
                         trig.id === 'pitch_exit'
                           ? 'border-emerald-300/80 bg-[#052e16]/90 text-emerald-200'
                           : trig.id === 'trophy_plinth'
-                            ? 'border-amber-300/80 bg-[#251a05]/90 text-amber-200'
+                            ? 'border-amber-300/80 bg-[#251a05]/92 text-amber-200'
                             : 'border-sky-400/75 bg-[#08192c]/90 text-sky-200'
                       }`}
                     >
@@ -1445,6 +1467,28 @@ export function MatchdayLockerTunnelView({
             <div className="flex items-center gap-2 text-amber-300 font-black text-sm">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span>{competitionLabel} 우승 트로피 단상</span>
+            </div>
+            <div className="rounded-lg border border-amber-400/30 bg-canvas py-4 px-3 flex flex-col items-center gap-2.5">
+              <PixelTrophySvg variant={finalTrophyVariant} size={96} animate />
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1.5 text-white">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-white/30 shrink-0"
+                    style={{ backgroundColor: userKit.primary }}
+                  />
+                  {state.userClub.name}
+                </span>
+                <span className="font-mono text-[10px] text-amber-300/80">
+                  VS
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-slate-200">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-white/30 shrink-0"
+                    style={{ backgroundColor: oppKit.primary }}
+                  />
+                  {opponent.name}
+                </span>
+              </div>
             </div>
             <p className="text-xs text-slate-200 leading-relaxed break-keep">
               양 팀 선수단이 입장하는 터널 한가운데에 영광의 우승 트로피가 놓여 있습니다.

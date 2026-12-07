@@ -11,11 +11,14 @@ import {
   getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
   pixelToTile,
+  tileToPixelCenter,
 } from '../engine/clubhouseMapEngine';
 import { hexToRgba, mixHex } from '../engine/clubhousePixelAtlas';
 import { resolvePlayerNpcAppearance } from '../engine/clubhouseCharacterSprites';
 import {
   buildMatchdayRoomMap,
+  commandMatchdayManagerMoveToPixel,
+  computeMatchdayTriggerTagAnchor,
   createMatchdayRoomWorld,
   findMatchdayGridPath,
   isConfirmOrInteractKey,
@@ -465,6 +468,49 @@ describe('v12.22.0 Mobile Follow-Zoom Camera, UCL Unified Round, Gambit Removal,
     expect(mediaBoards.length).toBe(1);
     expect(ledPylons.length).toBe(4);
     expect(kitTrunks.length).toBe(1);
+
+    // Final championship trophy plinth is enlarged to 3x3 (48x48) with collision-free approach
+    const trophyPlinth = world.map.layers.props.find(
+      (p) => p.id === 'md_trophy_plinth',
+    );
+    const trophyTrig = world.map.layers.triggers.find(
+      (t) => t.id === 'trophy_plinth',
+    );
+    const whiteboardTrig = world.map.layers.triggers.find(
+      (t) => t.id === 'matchday_whiteboard',
+    );
+    expect(trophyPlinth).toBeDefined();
+    expect(trophyPlinth?.tx).toBe(27);
+    expect(trophyPlinth?.ty).toBe(4);
+    expect(trophyPlinth?.wTiles).toBe(3);
+    expect(trophyPlinth?.hTiles).toBe(3);
+    expect(trophyPlinth?.footY).toBe(112);
+    expect(trophyTrig?.interactTx).toBe(28);
+    expect(trophyTrig?.interactTy).toBe(7);
+    expect(world.map.layers.collision[7][28]).toBe(false);
+    expect(
+      findMatchdayGridPath(world.map, world.map.spawn, { tx: 28, ty: 7 }).length,
+    ).toBeGreaterThan(0);
+
+    // Floating trigger labels must anchor strictly outside the trophy & whiteboard visuals (0px overlap)
+    const trophyAnchor = computeMatchdayTriggerTagAnchor(world.map, trophyTrig!);
+    expect(trophyAnchor.worldX).toBe(28.5 * 16);
+    expect(trophyAnchor.worldY).toBeLessThanOrEqual(4 * 16 - 4);
+    expect(trophyAnchor.anchorBelow).toBe(false);
+
+    const boardAnchor = computeMatchdayTriggerTagAnchor(world.map, whiteboardTrig!);
+    expect(boardAnchor.worldY).toBeGreaterThanOrEqual((1 + 2) * 16 + 2);
+    expect(boardAnchor.anchorBelow).toBe(true);
+
+    // Clicking anywhere on the enlarged 3x3 trophy podium navigates to trophy_plinth trigger
+    const upperLeftCorner = tileToPixelCenter(27, 4);
+    expect(
+      commandMatchdayManagerMoveToPixel(world, upperLeftCorner.x, upperLeftCorner.y),
+    ).toBe(true);
+    expect(world.manager.pendingInteraction).toEqual({
+      kind: 'trigger',
+      triggerId: 'trophy_plinth',
+    });
 
     // Every NPC must stand on a valid collision-free walkable tile and be reachable from spawn
     for (const npc of world.npcs) {

@@ -12,9 +12,29 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.22.1';
+export const CURRENT_APP_VERSION = 'v12.22.2';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.22.2',
+    codename:
+      '결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 완전 해소',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '결승 중립 스타디움 터널의 우승 트로피 단상을 기존 32×32에서 3×3(48×48) 대형 대리석·황동 포디움으로 대폭 확대하고, 대회별 실버 빅이어(UCL)/황금 왕관 컵 도트 아트워크·양 팀 결승 리본·전용 스포트라이트·96px 트로피 검사 쇼케이스 팝업을 추가했으며, 라벨 배지를 단상 상단 바깥으로 분리해 트로피가 가려지던 문제를 100% 해결했습니다.',
+    sections: [
+      {
+        category:
+          '1. 결승 챔피언 트로피 3×3(48×48) 대형 리뉴얼 & 라벨 무가림 배치 (`clubhousePixelAtlas.ts`, `matchdayRoomEngine.ts`, `MatchdayLockerTunnelView.tsx`)',
+        items: [
+          '**48×48 대형 2단 대리석·황동 포디움 & 대회별 도트 아트워크**: `trophy_plinth`를 `3×3` 타일로 키우고, 챔피언스리그(실버 빅이어 앰포라 + 별 공 인그레이빙)와 자국 컵·리그 결승(황금 왕관 컵 + 루비 메달리온)을 구분해 1px 외곽선·사선 광택 스윕·반짝이 스파클로 한눈에 웅장하게 보이도록 개편했습니다.',
+          '**양 팀 결승 컬러 띠 · 리본 & 전용 스포트라이트**: 단상 전면 벨벳 띠와 트로피 손잡이 리본에 양 결승 팀의 구단 컬러를 함께 수놓고, 천장 황금 스포트라이트 광선과 바닥 후광(`drawMatchdayAmbientLighting`)을 추가했습니다.',
+          '**트리거 배지 무가림 위치 보정 & 96px 트로피 쇼케이스 팝업**: `computeMatchdayTriggerTagAnchor`로 `[🏆 결승 챔피언 트로피]`와 `[작전 전술 보드]` 배지가 오브젝트 본체를 절대 가리지 않게 분리했으며, 트로피 단상 확인 모달에 `96px` 도트 `PixelTrophySvg` 쇼케이스 무대를 추가했습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.22.1',
     codename:

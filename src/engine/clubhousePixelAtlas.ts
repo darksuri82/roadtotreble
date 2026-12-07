@@ -359,6 +359,23 @@ export function drawMatchdayAmbientLighting(
 
   // 4) Bright stadium floodlight & pitch glare spilling into tunnel exit
   const pulse = 0.65 + Math.sin(opts.timeSec * 3.8) * 0.2;
+  if (opts.venueTheme === 'neutral_final') {
+    // Ceremonial overhead spotlight shaft + warm golden halo around the 48x48 trophy podium (cx=456)
+    const shaft = ctx.createLinearGradient(456, 20, 456, 112);
+    shaft.addColorStop(0, `rgba(254, 249, 195, ${(0.18 * pulse).toFixed(2)})`);
+    shaft.addColorStop(0.55, `rgba(253, 224, 71, ${(0.12 * pulse).toFixed(2)})`);
+    shaft.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = shaft;
+    ctx.fillRect(426, 20, 60, 92);
+
+    const halo = ctx.createRadialGradient(456, 102, 4, 456, 102, 34);
+    halo.addColorStop(0, 'rgba(253, 224, 71, 0.22)');
+    halo.addColorStop(0.55, 'rgba(251, 191, 36, 0.09)');
+    halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(422, 68, 68, 68);
+  }
+
   const pitchGlow = ctx.createLinearGradient(
     33 * CLUBHOUSE_TILE_SIZE,
     0,
@@ -1455,33 +1472,235 @@ function drawStaticPropToCtx(
     }
 
     case 'trophy_plinth': {
-      // 32x32 illuminated velvet championship trophy pedestal (Cup / Big Ears style)
-      px(ctx, 5, 28, w - 10, 3, 'rgba(5, 10, 18, 0.48)');
-      // Brass & mahogany pedestal
-      px(ctx, 7, 17, w - 14, 12, '#1e293b');
-      px(ctx, 8, 18, w - 16, 10, '#334155');
-      px(ctx, 6, 15, w - 12, 3, '#b45309');
-      px(ctx, 6, 15, w - 12, 1, '#fde047');
-      px(ctx, 9, 19, w - 18, 7, kit.primary);
-      px(ctx, 11, 21, w - 22, 3, '#f59e0b');
-      px(ctx, 13, 22, w - 26, 1, '#fef08a');
-      // Silver-gold trophy silhouette with Big Ears handles
+      // 48x48 grand ceremonial championship trophy podium (3x3 tiles)
       const cx = Math.floor(w / 2);
-      px(ctx, cx - 4, 13, 8, 2, '#92400e');
-      px(ctx, cx - 2, 11, 4, 2, '#d97706');
-      px(ctx, cx - 5, 4, 10, 7, '#f59e0b');
-      px(ctx, cx - 4, 3, 8, 7, '#fde047');
-      px(ctx, cx - 2, 4, 4, 4, '#fef9c3');
-      // Side handles
-      px(ctx, cx - 7, 4, 2, 5, '#eab308');
-      px(ctx, cx + 5, 4, 2, 5, '#eab308');
-      px(ctx, cx - 6, 4, 1, 4, '#fef08a');
-      px(ctx, cx + 5, 4, 1, 4, '#fef08a');
-      // Subtle animated specular glint
-      const glint = Math.floor(opts.timeSec * 3) % 4;
-      if (glint === 0 || glint === 1) {
-        px(ctx, cx - 3 + glint * 3, 4, 2, 2, '#ffffff');
+      const isGrand = w >= 40 && h >= 40;
+      const oppKit = guardClubKitContrast(
+        opts.opponentPrimary ?? opts.clubSecondary,
+        opts.opponentSecondary ?? opts.clubPrimary,
+      );
+      const isUcl = opts.trophyStyle === 'ucl';
+
+      if (!isGrand) {
+        // Compact fallback if rendered inside a smaller 32x32 prop slot
+        px(ctx, 5, 28, w - 10, 3, 'rgba(5, 10, 18, 0.48)');
+        px(ctx, 7, 17, w - 14, 12, '#1e293b');
+        px(ctx, 6, 15, w - 12, 3, '#b45309');
+        px(ctx, 6, 15, w - 12, 1, '#fde047');
+        px(ctx, 9, 19, w - 18, 7, kit.primary);
+        px(ctx, cx - 5, 4, 10, 7, isUcl ? '#e2e8f0' : '#f59e0b');
+        px(ctx, cx - 4, 3, 8, 7, isUcl ? '#ffffff' : '#fde047');
+        break;
       }
+
+      // 1) Radiant ceremonial floor halo & crisp shadow beneath stepped podium
+      px(ctx, cx - 19, h - 10, 38, 9, 'rgba(251, 191, 36, 0.14)');
+      px(ctx, cx - 16, h - 8, 32, 7, 'rgba(254, 240, 138, 0.16)');
+      px(ctx, cx - 18, h - 5, 36, 4, 'rgba(4, 7, 14, 0.62)');
+
+      // 2) Two-tier obsidian marble & brushed-brass pedestal (y = h - 22 .. h - 3)
+      // Lower plinth step
+      px(ctx, cx - 16, h - 7, 32, 5, '#0b1220');
+      px(ctx, cx - 15, h - 6, 30, 3, '#1e293b');
+      px(ctx, cx - 15, h - 7, 30, 1, '#475569');
+      px(ctx, cx - 13, h - 5, 26, 1, '#d97706');
+
+      // Main pedestal column
+      px(ctx, cx - 13, h - 19, 26, 12, '#0b1220');
+      px(ctx, cx - 12, h - 18, 24, 11, '#1e293b');
+      px(ctx, cx - 12, h - 18, 2, 11, '#334155');
+      px(ctx, cx + 10, h - 18, 2, 11, '#334155');
+
+      // Dual-finalist velvet sash front drape (left: user club, right: opponent)
+      px(ctx, cx - 10, h - 17, 10, 9, kit.primary);
+      px(ctx, cx - 10, h - 17, 10, 1, mixHex(kit.primary, '#ffffff', 0.28));
+      px(ctx, cx, h - 17, 10, 9, oppKit.primary);
+      px(ctx, cx, h - 17, 10, 1, mixHex(oppKit.primary, '#ffffff', 0.28));
+      px(ctx, cx - 1, h - 17, 2, 9, '#eab308');
+      px(ctx, cx, h - 17, 1, 9, '#fef08a');
+
+      // Embossed brass championship plaque on pedestal
+      px(ctx, cx - 6, h - 14, 12, 4, '#78350f');
+      px(ctx, cx - 5, h - 13, 10, 2, '#f59e0b');
+      px(ctx, cx - 4, h - 13, 8, 1, '#fef08a');
+
+      // Top gold cornice deck & royal velvet display cushion
+      px(ctx, cx - 14, h - 20, 28, 3, '#92400e');
+      px(ctx, cx - 14, h - 21, 28, 2, '#f59e0b');
+      px(ctx, cx - 13, h - 21, 26, 1, '#fef08a');
+      const cushionMain = isUcl ? '#1e3a8a' : '#881337';
+      const cushionHi = isUcl ? '#3b82f6' : '#e11d48';
+      px(ctx, cx - 9, h - 22, 18, 2, '#0b101b');
+      px(ctx, cx - 8, h - 22, 16, 1, cushionMain);
+      px(ctx, cx - 6, h - 22, 12, 1, cushionHi);
+
+      // 3) Giant gleaming championship cup (sitting atop cushion at baseY = h - 22 = 26)
+      const baseY = h - 22;
+      if (isUcl) {
+        // --- UEFA Champions League Silver "Big Ears" Trophy ---
+        // Stepped silver & slate marble foot + fluted stem
+        px(ctx, cx - 6, baseY - 3, 12, 3, '#0b101b');
+        px(ctx, cx - 5, baseY - 3, 10, 2, '#94a3b8');
+        px(ctx, cx - 4, baseY - 3, 6, 1, '#f8fafc');
+        px(ctx, cx - 4, baseY - 5, 8, 2, '#d97706');
+        px(ctx, cx - 3, baseY - 5, 6, 1, '#fef08a');
+        px(ctx, cx - 3, baseY - 8, 6, 3, '#0b101b');
+        px(ctx, cx - 2, baseY - 8, 4, 3, '#cbd5e1');
+        px(ctx, cx - 2, baseY - 8, 2, 3, '#ffffff');
+
+        // Sculpted amphora bowl with crisp 1px dark silhouette outline
+        const uclRows: ReadonlyArray<readonly [number, number]> = [
+          [4, 8],
+          [5, 8],
+          [6, 8],
+          [7, 7],
+          [8, 7],
+          [9, 7],
+          [10, 6],
+          [11, 6],
+          [12, 6],
+          [13, 5],
+          [14, 5],
+          [15, 5],
+          [16, 4],
+          [17, 4],
+        ];
+        // Top rim border
+        px(ctx, cx - 8, 3, 16, 1, '#0b101b');
+        px(ctx, cx - 5, 18, 10, 1, '#0b101b');
+        for (const [ry, hw] of uclRows) {
+          px(ctx, cx - hw - 1, ry, hw * 2 + 2, 1, '#0b101b');
+          px(ctx, cx - hw, ry, hw * 2, 1, '#e2e8f0');
+          // Left specular edge & highlight band
+          px(ctx, cx - hw, ry, 1, 1, '#94a3b8');
+          px(ctx, cx - hw + 1, ry, Math.max(2, Math.floor(hw * 0.45)), 1, '#ffffff');
+          // Cool sky chrome reflection strip
+          px(ctx, cx, ry, Math.max(1, Math.floor(hw * 0.35)), 1, '#bae6fd');
+          // Right shadow curve
+          px(ctx, cx + Math.max(1, hw - 2), ry, 2, 1, '#64748b');
+        }
+        // Dark hollow inner rim & gleaming front lip
+        px(ctx, cx - 7, 4, 14, 2, '#0f172a');
+        px(ctx, cx - 6, 4, 12, 1, '#334155');
+        px(ctx, cx - 7, 6, 14, 1, '#ffffff');
+
+        // Center star-ball engraving
+        px(ctx, cx - 1, 9, 3, 3, '#cbd5e1');
+        px(ctx, cx, 9, 1, 3, '#ffffff');
+        px(ctx, cx - 1, 10, 3, 1, '#fef08a');
+
+        // Signature Giant Sweeping "Big Ears" Wings (hollow inner arch without erasing background)
+        // Left Ear
+        px(ctx, cx - 14, 4, 6, 3, '#0b101b');
+        px(ctx, cx - 16, 6, 1, 8, '#0b101b');
+        px(ctx, cx - 15, 6, 2, 8, '#e2e8f0');
+        px(ctx, cx - 13, 7, 1, 6, '#0b101b');
+        px(ctx, cx - 14, 13, 8, 4, '#0b101b');
+        px(ctx, cx - 13, 5, 5, 2, '#e2e8f0');
+        px(ctx, cx - 15, 6, 1, 7, '#ffffff');
+        px(ctx, cx - 13, 14, 7, 2, '#cbd5e1');
+
+        // Right Ear
+        px(ctx, cx + 8, 4, 6, 3, '#0b101b');
+        px(ctx, cx + 12, 7, 1, 6, '#0b101b');
+        px(ctx, cx + 13, 6, 2, 8, '#94a3b8');
+        px(ctx, cx + 15, 6, 1, 8, '#0b101b');
+        px(ctx, cx + 6, 13, 8, 4, '#0b101b');
+        px(ctx, cx + 8, 5, 5, 2, '#e2e8f0');
+        px(ctx, cx + 14, 6, 1, 7, '#ffffff');
+        px(ctx, cx + 6, 14, 7, 2, '#94a3b8');
+
+        // Draped finalist ribbons hanging from handle joins
+        px(ctx, cx - 12, 16, 3, 7, '#0b101b');
+        px(ctx, cx - 11, 16, 2, 6, kit.primary);
+        px(ctx, cx - 11, 16, 1, 5, mixHex(kit.primary, '#ffffff', 0.32));
+        px(ctx, cx + 9, 16, 3, 7, '#0b101b');
+        px(ctx, cx + 9, 16, 2, 6, oppKit.primary);
+        px(ctx, cx + 10, 16, 1, 5, mixHex(oppKit.primary, '#ffffff', 0.32));
+      } else {
+        // --- Imperial Gold Championship Cup Trophy (Domestic Cup / League Final) ---
+        px(ctx, cx - 6, baseY - 3, 12, 3, '#141016');
+        px(ctx, cx - 5, baseY - 3, 10, 2, '#b45309');
+        px(ctx, cx - 4, baseY - 3, 6, 1, '#fde047');
+        px(ctx, cx - 3, baseY - 8, 6, 5, '#141016');
+        px(ctx, cx - 2, baseY - 8, 4, 5, '#d97706');
+        px(ctx, cx - 2, baseY - 8, 2, 5, '#fde047');
+        px(ctx, cx - 3, baseY - 6, 6, 2, '#f59e0b');
+
+        // Royal crown finial spire & domed lid (y = 1..6)
+        px(ctx, cx - 2, 1, 4, 4, '#141016');
+        px(ctx, cx - 1, 1, 2, 3, '#fde047');
+        px(ctx, cx, 1, 1, 2, '#ffffff');
+        px(ctx, cx - 6, 4, 12, 3, '#141016');
+        px(ctx, cx - 5, 5, 10, 2, '#f59e0b');
+        px(ctx, cx - 4, 5, 6, 1, '#fef08a');
+
+        // Sculpted golden chalice body (y = 7..18)
+        const goldRows: ReadonlyArray<readonly [number, number]> = [
+          [7, 8],
+          [8, 8],
+          [9, 7],
+          [10, 7],
+          [11, 7],
+          [12, 6],
+          [13, 6],
+          [14, 5],
+          [15, 5],
+          [16, 4],
+          [17, 4],
+        ];
+        px(ctx, cx - 5, 18, 10, 1, '#141016');
+        for (const [ry, hw] of goldRows) {
+          px(ctx, cx - hw - 1, ry, hw * 2 + 2, 1, '#141016');
+          px(ctx, cx - hw, ry, hw * 2, 1, '#f59e0b');
+          px(ctx, cx - hw, ry, 1, 1, '#d97706');
+          px(ctx, cx - hw + 1, ry, Math.max(2, Math.floor(hw * 0.45)), 1, '#fef08a');
+          px(ctx, cx - hw + 2, ry, 2, 1, '#fef9c3');
+          px(ctx, cx + Math.max(1, hw - 2), ry, 2, 1, '#92400e');
+        }
+
+        // Embossed jewel medallion on chalice center
+        px(ctx, cx - 2, 10, 4, 4, '#92400e');
+        px(ctx, cx - 1, 11, 2, 2, '#ef4444');
+        px(ctx, cx - 1, 11, 1, 1, '#ffffff');
+
+        // Grand ornate scroll handles (open inner loops without clearRect)
+        px(ctx, cx - 14, 7, 6, 3, '#141016');
+        px(ctx, cx - 14, 9, 4, 5, '#141016');
+        px(ctx, cx - 14, 14, 8, 3, '#141016');
+        px(ctx, cx - 13, 8, 5, 2, '#fde047');
+        px(ctx, cx - 13, 10, 2, 4, '#f59e0b');
+        px(ctx, cx - 13, 14, 7, 2, '#d97706');
+
+        px(ctx, cx + 8, 7, 6, 3, '#141016');
+        px(ctx, cx + 10, 9, 4, 5, '#141016');
+        px(ctx, cx + 6, 14, 8, 3, '#141016');
+        px(ctx, cx + 8, 8, 5, 2, '#fde047');
+        px(ctx, cx + 11, 10, 2, 4, '#d97706');
+        px(ctx, cx + 6, 14, 7, 2, '#d97706');
+
+        // Finalist ribbons draped down from handle base
+        px(ctx, cx - 11, 16, 3, 7, '#141016');
+        px(ctx, cx - 10, 16, 2, 6, kit.primary);
+        px(ctx, cx - 10, 16, 1, 5, mixHex(kit.primary, '#ffffff', 0.32));
+        px(ctx, cx + 8, 16, 3, 7, '#141016');
+        px(ctx, cx + 8, 16, 2, 6, oppKit.primary);
+        px(ctx, cx + 9, 16, 1, 5, mixHex(oppKit.primary, '#ffffff', 0.32));
+      }
+
+      // 4) Smooth animated specular sheen & twinkling cross sparkles
+      const sweepStep = Math.floor((opts.timeSec * 4) % 10);
+      if (sweepStep < 5) {
+        const sx = cx - 4 + sweepStep * 2;
+        px(ctx, sx, 8, 1, 4, 'rgba(255, 255, 255, 0.72)');
+        px(ctx, sx - 1, 12, 1, 3, 'rgba(255, 255, 255, 0.45)');
+      }
+      const spPhase = Math.floor(opts.timeSec * 2.8) % 3;
+      const spX = spPhase === 0 ? cx - 6 : spPhase === 1 ? cx + 12 : cx - 12;
+      const spY = spPhase === 0 ? 3 : spPhase === 1 ? 6 : 9;
+      px(ctx, spX, spY - 1, 1, 3, '#ffffff');
+      px(ctx, spX - 1, spY, 3, 1, isUcl ? '#bae6fd' : '#fef08a');
+      px(ctx, spX, spY, 1, 1, '#ffffff');
       break;
     }
 

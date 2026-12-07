@@ -264,6 +264,7 @@ export interface PropRenderOptions {
   opponentPrimary?: string;
   opponentSecondary?: string;
   trophyCount: number;
+  trophyStyle?: 'ucl' | 'cup' | 'league';
   formationMagnetCoords?: ReadonlyArray<readonly [number, number]>;
   isNight: boolean;
   timeSec: number;

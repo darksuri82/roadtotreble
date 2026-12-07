@@ -410,10 +410,10 @@ export function buildMatchdayRoomMap(
     props.push({
       id: 'md_trophy_plinth',
       kind: 'trophy_plinth',
-      tx: 28,
-      ty: 5,
-      wTiles: 2,
-      hTiles: 2,
+      tx: 27,
+      ty: 4,
+      wTiles: 3,
+      hTiles: 3,
       footY: 112,
       solid: true,
       zone: 'pitch',
@@ -482,9 +482,9 @@ export function buildMatchdayRoomMap(
     triggers.push({
       id: 'trophy_plinth',
       zone: 'stadium_tunnel',
-      tx: 29,
-      ty: 6,
-      interactTx: 29,
+      tx: 28,
+      ty: 5,
+      interactTx: 28,
       interactTy: 7,
       label: '🏆 결승 챔피언 트로피',
       subtitle: `${opts.competitionLabel ?? '결승'} 우승 트로피 앞에서 각오 다지기`,
@@ -958,6 +958,42 @@ export function findNearestMatchdayInteractable(
   }
 
   return best?.item ?? null;
+}
+
+/**
+ * Computes unobstructed world-pixel anchor coordinates for a matchday trigger's
+ * floating HTML badge so large showcase props (e.g. 48x48 trophy plinth, 4x2 tactical board)
+ * remain 100% visible beneath their label.
+ */
+export function computeMatchdayTriggerTagAnchor(
+  map: MatchdayMapData,
+  trigger: MatchdayTrigger,
+): { worldX: number; worldY: number; anchorBelow: boolean } {
+  if (trigger.id === 'trophy_plinth') {
+    const prop = map.layers.props.find((p) => p.kind === 'trophy_plinth');
+    if (prop) {
+      return {
+        worldX: (prop.tx + prop.wTiles / 2) * CLUBHOUSE_TILE_SIZE,
+        worldY: prop.ty * CLUBHOUSE_TILE_SIZE - 4,
+        anchorBelow: false,
+      };
+    }
+  }
+  if (trigger.id === 'matchday_whiteboard') {
+    const prop = map.layers.props.find((p) => p.id === 'md_whiteboard');
+    if (prop) {
+      return {
+        worldX: (prop.tx + prop.wTiles / 2) * CLUBHOUSE_TILE_SIZE,
+        worldY: (prop.ty + prop.hTiles) * CLUBHOUSE_TILE_SIZE + 2,
+        anchorBelow: true,
+      };
+    }
+  }
+  return {
+    worldX: (trigger.tx + 0.5) * CLUBHOUSE_TILE_SIZE,
+    worldY: trigger.ty * CLUBHOUSE_TILE_SIZE - 4,
+    anchorBelow: false,
+  };
 }
 
 export type MatchdayKeyAction =

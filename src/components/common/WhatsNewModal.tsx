@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.19.0 ~ v12.22.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.20.0 ~ v12.22.2';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12221' | 'v12220' | 'v12210' | 'v12200' | 'v12190';
+type WhatsNewTabId = 'v12222' | 'v12221' | 'v12220' | 'v12210' | 'v12200';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
   { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
   { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
   { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
   { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
-  { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12221');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12222');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12222' && (
+            <UpdateSheet
+              version="v12.22.2"
+              isLatest
+              headline="결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 해소"
+              sections={[
+                {
+                  title: '3×3(48×48) 대형 포디움 & 대회별 챔피언 트로피',
+                  body: (
+                    <>
+                      <p>
+                        • 결승 터널 중앙의 우승 트로피 단상을 <strong className="text-amber-300">3×3(48×48) 2단 대리석·황동 포디움</strong>으로 대폭 확대하고, UCL(<strong className="text-sky-300">실버 빅이어</strong>)과 자국 컵·리그(<strong className="text-amber-300">황금 왕관 컵</strong>)를 구분해 광택 스윕·별빛 스파클로 웅장하게 렌더링합니다.
+                      </p>
+                      <p>
+                        • 단상 전면 벨벳 띠와 트로피 리본에 <strong className="text-white">양 결승 팀의 구단 컬러</strong>를 함께 담고 전용 황금 스포트라이트를 비춥니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '라벨 배지 무가림 배치 & 96px 트로피 쇼케이스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">[🏆 결승 챔피언 트로피]</strong> 배지가 트로피 본체를 가리지 않도록 단상 상단 바깥으로 정확히 분리했고, 3×3 단상 어디를 클릭해도 바로 다가갑니다.
+                      </p>
+                      <p>
+                        • 트로피 앞에서 <strong className="text-white">Space/클릭</strong> 시 <strong className="text-amber-300">96px 대형 도트 트로피 쇼케이스</strong>가 열립니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12221' && (
             <UpdateSheet
               version="v12.22.1"
-              isLatest
               headline="구단 컬러 맞춤형 고급 매치데이 라커룸·터널 비주얼 대개편 & 스페이스바 대화 확인·넘기기"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 연속 스킵·라이브 자동진행 중 빅매치에 도달하면 <strong className="text-emerald-300">경기를 시뮬레이션하지 않고 직전에 즉시 멈춰</strong> 상단 알림 배너로 안내합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12190' && (
-            <UpdateSheet
-              version="v12.19.0"
-              headline="클럽하우스 뒷모습·옆모습 도트 아트워크 고급화 & 대화 선택지 풀 키보드 조작"
-              sections={[
-                {
-                  title: '정면과 1:1 통일된 둥근 치비 뒷모습·옆모습 아트워크',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">1px 자동 외곽선 &amp; 곡선 치비 스팬 조각</strong>으로 각진 느낌을 없애고, 정면과 동일한 두상 비율·눈동자·볼터치·헤어 광택을 측면과 후면에 구현했습니다.
-                      </p>
-                      <p>
-                        • 웨이브 롱헤어 3가닥 음영·포니테일 리본·모히칸 페이드 등 <strong className="text-white">17종 헤어와 여성 플리츠 스커트·머플러 디테일</strong>을 모든 방향에서 유지합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '마우스 없이 즐기는 대화 선택지 풀 키보드 조작',
-                  body: (
-                    <>
-                      <p>
-                        • 선수 대화 중 <strong className="text-sky-300">W/S 또는 ↑/↓</strong>로 대답 선택지(<strong className="text-white">▶ 커서</strong>)를 이동하고 <strong className="text-amber-300">Space/Enter</strong>(또는 <strong className="text-white">1·2·3</strong>)로 바로 확정할 수 있습니다.
-                      </p>
-                      <p>
-                        • 선수 반응을 읽은 뒤 다시 <strong className="text-emerald-300">Space</strong>를 누르면 대화창이 즉시 닫혀 키보드만으로 쾌적하게 캠퍼스를 탐험합니다.
                       </p>
                     </>
                   ),
