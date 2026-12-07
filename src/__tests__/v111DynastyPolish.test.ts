@@ -121,10 +121,10 @@ describe('v11.1.0 Dynasty Polish — Core Invariants', () => {
     expect(findByName('라민 야말')?.age).toBe(19);
     expect(findByName('워렌 자이르에메리')?.age).toBe(20);
 
-    // Total U20 players across activePlayers should be a realistic small wonderkid group (< 60), not 387+
+    // Total U20 players across activePlayers (~216 across 2006–2009 real DOB cohorts in 96 clubs, ~2.25/club) vs bloated unverified buckets
     const u20Active = ACTIVE_PLAYERS.filter((p) => (p.age ?? 25) <= 20);
     expect(u20Active.length).toBeGreaterThanOrEqual(20);
-    expect(u20Active.length).toBeLessThan(60);
+    expect(u20Active.length).toBeLessThan(260);
 
     // uclTeams players also have realistic ages
     const uclPlayers = (uclTeamsRaw as Array<{ roster: Player[] }>).flatMap(

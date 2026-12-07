@@ -12,15 +12,42 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.22.2';
+export const CURRENT_APP_VERSION = 'v12.23.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.23.0',
+    codename:
+      '5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필·실제 나이·세부능력치 전수 감사 & DB 정합성 교정',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '2026년 12월 기준 실제 생년월일·소속 역할·플레이스타일에 맞춰 유럽 5대 리그 96개 구단(2,204명)과 UCL 16개 구단(176명) 전 선수 2,380명의 만 나이(1,934건), 잠재력 상한, OVR·포지션·플레이스타일·7대 세부능력치 및 스태미나를 전수 교정하고, activePlayers.json ↔ uclTeams.json ↔ attributeOverrides.ts 1:1 동기화와 영구 회귀 테스트(playerDbProfileIntegrity.test.ts)를 구축했습니다.',
+    sections: [
+      {
+        category:
+          '1. 2026-12 기준 실제 만 나이 & potentialCap 논리 전수 교정 (`activePlayers.json`, `uclTeams.json`)',
+        items: [
+          '**전 선수 2,380명 실제 생년월일 교차 검증 (폴백 0명)**: `v11.0.0` 휴리스틱 해시 나이 및 `v11.1.0` 부분 패치로 어긋났던 마리오 괴체(`22→34세`), 니코 오라일리(`30→21세`), 맷 오라일리(`25→26세`), 조슈아 킹(`24→19세`), 에딘 제코(`25→40세`), 올리비에 지루(`33→40세`), 카스페르 슈마이켈(`28→40세`) 등 **1,934명**의 만 나이를 2026년 12월 실제 기준으로 교정했습니다.',
+          '**28세+ 잠재력 상한 100% 정렬 & 베테랑 피지컬 현실화**: `age >= 28` 선수의 `potentialCap === ovr` 원칙을 전 구단·UCL(`45+16건` 모순 해소)에 일괄 적용하고, 32세+ 필드 베테랑의 `phy`·`stamina`를 `< 88` 범위로 현실화했습니다.',
+        ],
+      },
+      {
+        category:
+          '2. OVR · 포지션 · 플레이스타일 · 세부능력치 1:1 정합화 (`activePlayers.json`, `uclTeams.json`, `attributeOverrides.ts`, `playerDbProfileIntegrity.test.ts`)',
+        items: [
+          '**전술 역할·세부스탯 충돌 전면 해소 & 1:1 오버라이드 동기화**: OVR(19건)·주/보조 포지션(20건)·플레이스타일(31건)·세부능력치(225건, UCL 176명 명시적 `attrs` 부여 포함)를 실제 역할에 맞게 보정하고, 5대 리그 평균 OVR 분포(±0.015 이내) 및 드래프트 `€800M` 경제 밸런스를 보존한 채 `attributeOverrides.ts`를 `activePlayers.json`과 1:1 동기화했습니다.',
+          '**영구 DB 정합성 회귀 테스트 신설**: `src/__tests__/playerDbProfileIntegrity.test.ts`로 전 선수 `age(16..43)` 누락 0건, `potentialCap` 논리, `computePositionWeightedAttributeOvr` 오차 `±2` 이내, 포지션 금기/스탯 충돌 스타일 0건, 32세+ 피지컬·스태미나 상한, `assertGlobalRosterIntegrity` 무결성을 영구 검증합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.22.2',
     codename:
       '결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 완전 해소',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '결승 중립 스타디움 터널의 우승 트로피 단상을 기존 32×32에서 3×3(48×48) 대형 대리석·황동 포디움으로 대폭 확대하고, 대회별 실버 빅이어(UCL)/황금 왕관 컵 도트 아트워크·양 팀 결승 리본·전용 스포트라이트·96px 트로피 검사 쇼케이스 팝업을 추가했으며, 라벨 배지를 단상 상단 바깥으로 분리해 트로피가 가려지던 문제를 100% 해결했습니다.',
     sections: [

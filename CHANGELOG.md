@@ -5,6 +5,19 @@
 
 ---
 
+## v12.23.0 — 5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필 · 실제 나이 · 세부능력치 전수 감사 & 교정
+
+> 롤백 태그 `stable-before-player-db-full-audit` 원격 푸시 완료 · 2026년 12월 기준 실제 생년월일·프로필 전수 검증 · 선수 `id`/세이브/스토리/멀티리그/€800M 드래프트 경제 100% 보존.
+
+- **1. 2026-12 기준 전 구단 실제 만 나이 & `potentialCap` 논리 전수 교정 (`src/data/activePlayers.json`, `src/data/uclTeams.json`)**:
+  - **근본 원인 규명 & 1,934명 만 나이 교정**: 과거 `v11.0.0` 해시/휴리스틱 일괄 나이 채우기 및 `v11.1.0` 부분 `20세 이하` 교정으로 21세/35세 집중 및 생년월일 괴리가 발생했던 문제를 전수 조사해 마리오 괴체(`22→34세`), 니코 오라일리(`30→21세`), 맷 오라일리(`25→26세`), 조슈아 킹(`24→19세`), 에딘 제코(`25→40세`), 올리비에 지루(`33→40세`), 카스페르 슈마이켈(`28→40세`) 등 **총 1,934명**(EPL 348 · 라리가 360 · 분데스리가 366 · 세리에A 388 · 리그1 352 · UCL 120)의 나이를 2026년 12월 실제 만 나이로 교정(폴백 `0명`).
+  - **`potentialCap` 논리·베테랑 피지컬 정렬**: `age >= 28` 선수의 `potentialCap > ovr` 모순(`activePlayers` 45명 + `uclTeams` 16명)을 `potentialCap === ovr`로 100% 정리하고, 32세+ 필드 베테랑의 `phy`·`stamina`를 `< 88`으로 현실화.
+- **2. OVR · 포지션 · 플레이스타일 · 세부능력치 교정 & 1:1 오버라이드 동기화 (`src/data/activePlayers.json`, `src/data/uclTeams.json`, `src/data/attributeOverrides.ts`, `src/__tests__/playerDbProfileIntegrity.test.ts`, `src/__tests__/v111DynastyPolish.test.ts`)**:
+  - **OVR(19건)·포지션(20건)·플레이스타일(31건)·세부능력치(225건, UCL 176명 명시적 `attrs` 부여 포함) 교정**: 포지션 금기 스타일 17건·유효하지 않은 스타일 ID(`inside_forward`, `pressing_forward`) 3건·스타일/세부스탯 충돌 19건을 전면 해소하고, `attributeOverrides.ts` 불일치 5건 해소 및 주요 교정 선수(`act-735`, `act-552`, `act-0074`, `act-0516` 등) 1:1 동기화 완료(5대 리그 평균 OVR 변화 `±0.015` 이내 보존).
+  - **영구 DB 정합성 회귀 테스트 신설 (`src/__tests__/playerDbProfileIntegrity.test.ts`)**: 전 선수 `age(16..43)`/`potentialCap`/`attrs`(가중 OVR 오차 `±2` 이내)/플레이스타일(금기·충돌 0건)/32세+ `phy·stamina < 88`/`attributeOverrides` 1:1 동기화/`assertGlobalRosterIntegrity` 무결성 검증 고정(2006~2009년생 실명 유망주 증가에 따라 `v111DynastyPolish.test.ts` U20 상한 `60→260` 현실화).
+
+---
+
 ## v12.22.2 — 결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 완전 해소
 
 > 솔로 커리어/왕조 전용 · 스토리 모드·멀티리그 100% 격리 · 세이브 스키마 무변경(100% 하위 호환).

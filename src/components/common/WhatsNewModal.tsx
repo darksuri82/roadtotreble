@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.20.0 ~ v12.22.2';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.21.0 ~ v12.23.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12222' | 'v12221' | 'v12220' | 'v12210' | 'v12200';
+type WhatsNewTabId = 'v12230' | 'v12222' | 'v12221' | 'v12220' | 'v12210';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
   { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
   { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
   { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
   { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
-  { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12222');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12230');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12230' && (
+            <UpdateSheet
+              version="v12.23.0"
+              isLatest
+              headline="5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필·실제 나이·세부능력치 전수 교정"
+              sections={[
+                {
+                  title: '2026-12 실제 만 나이 1,934명 전수 교정 & 잠재력·베테랑 피지컬 정렬',
+                  body: (
+                    <>
+                      <p>
+                        • 마리오 괴체(<strong className="text-emerald-300">34세</strong>), 니코 오라일리(<strong className="text-emerald-300">21세</strong>), 맷 오라일리(<strong className="text-emerald-300">26세</strong>), 조슈아 킹(<strong className="text-emerald-300">19세</strong>), 에딘 제코(<strong className="text-amber-300">40세</strong>), 올리비에 지루(<strong className="text-amber-300">40세</strong>) 등 <strong className="text-white">전 구단·UCL 1,934명</strong>의 만 나이를 2026년 12월 실제 생년월일로 교정했습니다(폴백 0명).
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">28세+ 잠재력 상한 === OVR</strong> 원칙을 100% 정렬하고, <strong className="text-white">32세+ 필드 베테랑</strong>의 <code className="text-amber-300">phy</code>·<code className="text-amber-300">stamina</code>를 88 미만으로 현실화했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'OVR·포지션·플레이스타일·세부능력치 1:1 정합화 & 영구 회귀 테스트',
+                  body: (
+                    <>
+                      <p>
+                        • OVR(<strong className="text-white">19건</strong>)·포지션(<strong className="text-white">20건</strong>)·플레이스타일(<strong className="text-white">31건</strong>)·세부능력치(<strong className="text-emerald-300">225건</strong>, UCL 176명 포함)를 실제 역할에 맞게 교정하고 <code className="text-sky-300">attributeOverrides.ts</code>와 1:1 동기화했습니다(5대 리그 평균 OVR 분포 ±0.015 보존).
+                      </p>
+                      <p>
+                        • <code className="text-emerald-300">playerDbProfileIntegrity.test.ts</code> 신설로 전 선수 나이·잠재력·가중 OVR(±2)·포지션 금기/스탯 충돌 0건을 영구 검증합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12222' && (
             <UpdateSheet
               version="v12.22.2"
-              isLatest
               headline="결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 해소"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • OVR·능력치·포텐 한계치는 일절 건드리지 않고 <strong className="text-amber-300">역할 호흡(+4~8%) · 집중 육성(+3~5%) · 연전 피로 완화 · S등급 팀 사기 +1</strong>만 절제 지급합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12200' && (
-            <UpdateSheet
-              version="v12.20.0"
-              headline="빅매치 스포트라이트 6~8경기 엄선 · 리그 MVP 맞대결 신설 & 강제 2D 직접 지휘"
-              sections={[
-                {
-                  title: '시즌 6~8경기 엄선 5대 조건 & 상한·쿨다운 제어',
-                  body: (
-                    <>
-                      <p>
-                        • 리그 최대 <strong className="text-amber-300">5회</strong> · 시즌 전체 <strong className="text-amber-300">8회 상한</strong>(컵/UCL 결승 예외)과 <strong className="text-white">3라운드 쿨다운</strong>으로 평범한 리그전 스포트라이트를 걷어내고 진짜 빅매치만 엄선했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">월드클래스(OVR 88+/레전드) 복수전</strong> · <strong className="text-violet-300">리그 MVP TOP 5 후보 맞대결(신설)</strong> · <strong className="text-emerald-300">강호(5위↓/평균 84+) 한정 무패 저지전</strong> · <strong className="text-sky-300">컵 4강/결승 · UCL 4강 2차전/결승</strong> 5대 기준으로 재편했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '빅매치 강제 2D 생중계 잠금 & 연속 스킵 자동 정지',
-                  body: (
-                    <>
-                      <p>
-                        • 빅매치 스포트라이트 경기에서는 <strong className="text-amber-300">스킵·자동진행이 잠금(🔒 2D 직접 지휘 필수)</strong>되어 반드시 2D 피치 생중계로 직접 지휘하게 됩니다(1x/2x/4x 배속 · 하프타임 지휘 정상 지원).
-                      </p>
-                      <p>
-                        • 연속 스킵·라이브 자동진행 중 빅매치에 도달하면 <strong className="text-emerald-300">경기를 시뮬레이션하지 않고 직전에 즉시 멈춰</strong> 상단 알림 배너로 안내합니다.
                       </p>
                     </>
                   ),

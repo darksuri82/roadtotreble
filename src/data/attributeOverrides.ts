@@ -29,7 +29,7 @@ export const CURATED_ATTRIBUTE_OVERRIDES: Record<string, PlayerAttributes> = {
   // 주드 벨링엄 (CAM/CM, OVR 90) - 박스 침투 클러치 미드필더·강한 피지컬
   'act-008': { sho: 89, pas: 90, cro: 82, dri: 91, aer: 85, def: 80, phy: 92 },
   // 비티냐 (CM/CDM, OVR 90) - 후방 빌드업·전진 드리블·템포 조절 (피지컬 현실화)
-  'act-007': { sho: 82, pas: 96, cro: 87, dri: 93, aer: 59, def: 81, phy: 78 },
+  'act-007': { sho: 85, pas: 97, cro: 90, dri: 96, aer: 59, def: 84, phy: 81 },
   // 우스만 뎀벨레 (RW/ST, OVR 90) - 양발 크랙 드리블러 & 크로스·슈팅
   'act-005': { sho: 85, pas: 87, cro: 90, dri: 95, aer: 58, def: 48, phy: 90 },
   // 데클런 라이스 (CDM/CM, OVR 90) - 중원 장악·세트피스 킥·압도적 활동량·피지컬
@@ -70,8 +70,8 @@ export const CURATED_ATTRIBUTE_OVERRIDES: Record<string, PlayerAttributes> = {
   'act-020': { sho: 84, pas: 92, cro: 86, dri: 92, aer: 58, def: 64, phy: 77 },
   // 알렉산데르 이사크 (ST, OVR 87) - 유연한 드리블과 정교한 피니시
   'act-0018': { sho: 91, pas: 80, cro: 72, dri: 89, aer: 84, def: 49, phy: 88 },
-  // 버질 판 다이크 (CB, OVR 87) - 공중볼 절대 지배자·대각선 롱패스·압도적 피지컬
-  'act-025': { sho: 62, pas: 85, cro: 64, dri: 74, aer: 93, def: 90, phy: 91 },
+  // 버질 판 다이크 (CB, OVR 87) - 공중볼 지배자·대각선 롱패스 (35세 베테랑 피지컬 현실화)
+  'act-025': { sho: 62, pas: 83, cro: 64, dri: 74, aer: 92, def: 89, phy: 82 },
   // 모이세스 카이세도 (CDM, OVR 87) - 강력한 대인 압박·태클·피지컬 볼위너
   'act-057': { sho: 71, pas: 84, cro: 76, dri: 79, aer: 82, def: 91, phy: 92 },
   // 알레산드로 바스토니 (CB, OVR 87) - 왼발 전진 빌드업 & 오버래핑 크로스 센터백
@@ -83,27 +83,36 @@ export const CURATED_ATTRIBUTE_OVERRIDES: Record<string, PlayerAttributes> = {
   // 마르틴 외데고르 (CM/CAM, OVR 86) - 하프스페이스 스루패스·찬스메이킹 (피지컬 현실화)
   'act-024': { sho: 82, pas: 94, cro: 91, dri: 90, aer: 56, def: 73, phy: 75 },
   // 알렉시스 맥 알리스터 (CDM/CM, OVR 86) - 탈압박·패스·중거리·수비 지능 (피지컬 현실화)
-  'act-042': { sho: 79, pas: 90, cro: 82, dri: 86, aer: 72, def: 84, phy: 79 },
+  'act-042': { sho: 79, pas: 93, cro: 82, dri: 89, aer: 75, def: 87, phy: 82 },
   // 필 포든 (CAM/RW, OVR 86) - 퍼스트 터치·컷인 중거리 슛·하프스페이스 연계
   'act-048': { sho: 86, pas: 87, cro: 83, dri: 90, aer: 56, def: 58, phy: 76 },
-  // 케빈 더 브라위너 (CAM/CM, OVR 86) - 패스 마스터: 택배 크로스·킬패스·중거리 (노쇠 스피드 반영)
-  'act-050': { sho: 85, pas: 95, cro: 94, dri: 84, aer: 65, def: 64, phy: 73 },
+  // 케빈 더 브라위너 (CAM/CM, OVR 85) - 패스 마스터: 택배 크로스·킬패스·중거리 (노쇠 스피드 반영)
+  'act-050': { sho: 82, pas: 92, cro: 91, dri: 81, aer: 65, def: 64, phy: 72 },
   // 트렌트 알렉산더아놀드 (RB, OVR 85) - 택배 얼리 크로스·대각선 전환·프리킥
-  'act-0269': { sho: 79, pas: 93, cro: 95, dri: 81, aer: 68, def: 77, phy: 79 },
+  'act-0269': { sho: 79, pas: 93, cro: 95, dri: 81, aer: 68, def: 77, phy: 83 },
   // 페데리코 디마르코 (LM/LW, OVR 86) - 명품 왼발 얼리 크로스 & 세트피스
   'act-047': { sho: 81, pas: 87, cro: 94, dri: 83, aer: 67, def: 79, phy: 83 },
-  // 제레미 도쿠 (LW/CAM, OVR 85) - 폭발적 1대1 크랙 드리블러
-  'act-120': { sho: 78, pas: 82, cro: 84, dri: 95, aer: 54, def: 47, phy: 92 },
+  // 제레미 도쿠 (LW/CAM, OVR 84) - 폭발적 1대1 크랙 드리블러
+  'act-120': { sho: 76, pas: 80, cro: 82, dri: 94, aer: 54, def: 47, phy: 91 },
   // 알폰소 데이비스 (LB/LW, OVR 86) - 초음속 오버래핑 & 드리블 돌파
   'act-085': { sho: 72, pas: 81, cro: 85, dri: 89, aer: 74, def: 82, phy: 95 },
   // 도미니크 소보슬라이 (CDM/CAM, OVR 86) - 레이저 중거리 슛·프리킥·강한 활동량
-  'act-0013': { sho: 88, pas: 89, cro: 90, dri: 86, aer: 78, def: 81, phy: 89 },
+  'act-0013': { sho: 81, pas: 89, cro: 82, dri: 90, aer: 65, def: 78, phy: 79 },
   // 알레한드로 그리말도 (LWB/LB, OVR 85) - 프리킥·크로스·인사이드 연계
-  'act-046': { sho: 81, pas: 88, cro: 93, dri: 85, aer: 65, def: 79, phy: 81 },
+  'act-046': { sho: 81, pas: 88, cro: 92, dri: 84, aer: 65, def: 79, phy: 83 },
   // 마르쿠스 튀람 (ST, OVR 86) - 피지컬·스피드·헤더 겸비 스트라이커
   'act-0518': { sho: 87, pas: 78, cro: 73, dri: 84, aer: 87, def: 55, phy: 92 },
   // 세루 기라시 (ST, OVR 86) - 타겟형 피니셔 & 제공권
   'act-102': { sho: 90, pas: 76, cro: 62, dri: 80, aer: 90, def: 50, phy: 89 },
+
+  // 마리오 괴체 (CAM/CM, OVR 76) - 2026-27 프로필 감사·교정 동기화
+  'act-735': { sho: 71, pas: 81, cro: 75, dri: 77, aer: 52, def: 52, phy: 66 },
+  // 니코 오라일리 (LB/LWB/CDM, OVR 83) - 2026-27 프로필 감사·교정 동기화
+  'act-552': { sho: 70, pas: 79, cro: 82, dri: 81, aer: 72, def: 84, phy: 87 },
+  // 매트 오라일리 (CM/CAM, OVR 79) - 2026-27 프로필 감사·교정 동기화
+  'act-0074': { sho: 76, pas: 83, cro: 77, dri: 79, aer: 66, def: 76, phy: 76 },
+  // 하칸 찰하놀루 (CDM/CM, OVR 85) - 2026-27 프로필 감사·교정 동기화
+  'act-0516': { sho: 82, pas: 89, cro: 87, dri: 84, aer: 70, def: 81, phy: 76 },
 
   // Active Elite Goalkeepers
   'act-019': {
