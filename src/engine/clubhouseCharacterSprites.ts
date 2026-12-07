@@ -79,7 +79,7 @@ export interface CharacterSpriteSheet {
 }
 
 const DIRECTIONS: readonly ClubhouseDirection[] = ['down', 'up', 'left', 'right'];
-const OUTLINE = '#141016';
+export const OUTLINE = '#141016';
 
 const SKIRT_OUTFITS = new Set<ManagerOutfitId>([
   'female_blazer',
@@ -133,7 +133,7 @@ function drawAvatarRects(
  * 1px silhouette outlining — guarantees smooth rounded chibi contours with
  * ZERO boxy corners or muddy double borders!
  */
-class PixelGrid {
+export class PixelGrid {
   public readonly w: number;
   public readonly h: number;
   private readonly cells: (string | null)[];

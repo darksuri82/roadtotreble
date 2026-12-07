@@ -1438,6 +1438,14 @@ export function launchBallFlight(params: {
   }
 }
 
+export const SIGNATURE_SHOT_CALLOUT_LABELS: Partial<Record<PitchShotStyleId, string>> = {
+  trivela_curler: '트리벨라!',
+  knuckleball: '무회전 너클!',
+  chip_lob: '칩슛!',
+  first_time_volley: '논스톱 발리!',
+  finesse_curler: '감아차기!',
+};
+
 /**
  * Launches a 2.5D Magnus + gravity + knuckleball guided shot synced cleanly to endpoint.
  */
@@ -1540,6 +1548,18 @@ export function launchBallisticShot(params: {
     shooter.facingRight = Math.cos(aim) > 0;
   }
   setAgentPose(shooter, spec.spritePose, 0.38, spec.fxCue);
+  const calloutLabel = SIGNATURE_SHOT_CALLOUT_LABELS[shotStyle];
+  if (calloutLabel) {
+    triggerPitchCallout(
+      state,
+      calloutLabel,
+      fromX,
+      fromY,
+      shooter.isHome,
+      spec.fxCue,
+      1.15,
+    );
+  }
 
   if (arcColor) {
     state.passArc = {
