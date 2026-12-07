@@ -1234,14 +1234,14 @@ function resolveMatchStrengths(params: {
   const homeIsHist = homeClub.id.startsWith('hist-');
   const awayIsHist = awayClub.id.startsWith('hist-');
 
-  // v12.15.0 Single-match pre-match spotlight gambit modifiers
+  // Legacy pre-match gambits removed in v12.22.0 (always zero modifiers)
   const homeGambitMods = computeGambitMatchModifiers({
-    gambit: homeUserCtx?.preMatchGambit,
+    gambit: null,
     isSecondHalf,
     isFullMatchQuickSim,
   });
   const awayGambitMods = computeGambitMatchModifiers({
-    gambit: awayUserCtx?.preMatchGambit,
+    gambit: null,
     isSecondHalf,
     isFullMatchQuickSim,
   });
@@ -3206,9 +3206,6 @@ export function simulateFirstHalf(params: {
     ...(resolved.aiPreMatchCounter
       ? { aiPreMatchCounter: resolved.aiPreMatchCounter }
       : {}),
-    ...(userContext.preMatchGambit && userContext.preMatchGambit !== 'none'
-      ? { preMatchGambit: userContext.preMatchGambit }
-      : {}),
     ...(userContext.spotlightInfo ? { spotlightInfo: userContext.spotlightInfo } : {}),
     phase: 'first_half',
   };
@@ -3410,7 +3407,7 @@ export function simulateSecondHalf(params: {
       starters: effectiveUserEndingRoster,
       halftimeAdjusted,
       halftimeSubsMade: totalSubsMade,
-      preMatchGambit: userContext.preMatchGambit ?? halftime.preMatchGambit ?? null,
+      preMatchGambit: null,
       spotlightInfo: userContext.spotlightInfo ?? halftime.spotlightInfo ?? null,
     },
     opponentUserContext: opponentUserContext
@@ -3736,7 +3733,6 @@ export function simulateSecondHalf(params: {
   });
 
   const activeSpotlight = userContext.spotlightInfo ?? halftime.spotlightInfo ?? null;
-  const activeGambit = userContext.preMatchGambit ?? halftime.preMatchGambit ?? null;
 
   const finalResult: MatchResult = {
     fixtureId: halftime.fixtureId,
@@ -3775,7 +3771,7 @@ export function simulateSecondHalf(params: {
 
   const spotlightNote = buildSpotlightPostMatchSummary({
     spotlight: activeSpotlight,
-    gambit: activeGambit,
+    gambit: null,
     matchResult: finalResult,
     userClubId: userContext.userClubId,
   });
@@ -3787,9 +3783,6 @@ export function simulateSecondHalf(params: {
           spotlightTag: activeSpotlight.tag,
           spotlightBadge: `${activeSpotlight.icon} ${activeSpotlight.badgeLabel}`,
         }
-      : {}),
-    ...(activeGambit && activeGambit !== 'none'
-      ? { appliedGambit: activeGambit }
       : {}),
     ...(spotlightNote ? { spotlightOutcomeNote: spotlightNote } : {}),
   };
@@ -4845,10 +4838,9 @@ export function simulateMatch(
 
   if (involvesUser && userContext) {
     const activeSpotlight = userContext.spotlightInfo ?? null;
-    const activeGambit = userContext.preMatchGambit ?? null;
     const spotlightNote = buildSpotlightPostMatchSummary({
       spotlight: activeSpotlight,
-      gambit: activeGambit,
+      gambit: null,
       matchResult: baseResult,
       userClubId: userContext.userClubId,
     });
@@ -4859,9 +4851,6 @@ export function simulateMatch(
             spotlightTag: activeSpotlight.tag,
             spotlightBadge: `${activeSpotlight.icon} ${activeSpotlight.badgeLabel}`,
           }
-        : {}),
-      ...(activeGambit && activeGambit !== 'none'
-        ? { appliedGambit: activeGambit }
         : {}),
       ...(spotlightNote ? { spotlightOutcomeNote: spotlightNote } : {}),
     };

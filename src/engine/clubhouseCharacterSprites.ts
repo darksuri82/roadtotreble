@@ -307,8 +307,16 @@ export function resolvePlayerNpcAppearance(params: {
   clubSecondary: string;
   roleTag: ClubhouseNpcRoleTag;
   isAcademyYouth: boolean;
+  matchdayKit?: boolean;
 }): LayeredCharAppearance {
-  const { player, clubPrimary, clubSecondary, roleTag, isAcademyYouth } = params;
+  const {
+    player,
+    clubPrimary,
+    clubSecondary,
+    roleTag,
+    isAcademyYouth,
+    matchdayKit = false,
+  } = params;
   const h = hashString(`${player.id}:${player.nationalityCode}`);
   const kit = guardClubKitContrast(clubPrimary, clubSecondary);
 
@@ -347,8 +355,9 @@ export function resolvePlayerNpcAppearance(params: {
       : kit.primary;
   const kitSecondary = isGk ? '#1e293b' : isAcademyYouth ? '#38bdf8' : kit.trim;
 
-  const bibAccent =
-    roleTag === 'focused'
+  const bibAccent = matchdayKit
+    ? null
+    : roleTag === 'focused'
       ? '#a855f7'
       : roleTag === 'role_assigned'
         ? '#38bdf8'
@@ -395,6 +404,52 @@ export function resolvePlayerNpcAppearance(params: {
     bibAccent,
     jerseyNumberSeed: (h % 29) + 1,
   };
+}
+
+const OPPONENT_COACH_HAIRS: readonly ManagerHairStyleId[] = [
+  'parted',
+  'slick',
+  'fluffy',
+  'curly',
+  'buzz',
+  'bald',
+];
+
+const OPPONENT_COACH_HAIR_COLORS: readonly ManagerHairColorId[] = [
+  'black',
+  'brown',
+  'silver',
+  'auburn',
+  'blonde',
+];
+
+/**
+ * Deterministic 28x36 chibi formal coach appearance for opponent managers in the stadium tunnel.
+ */
+export function resolveAiManagerAppearance(params: {
+  name: string;
+  clubPrimary: string;
+  clubSecondary: string;
+}): LayeredCharAppearance {
+  const h = hashString(`coach:${params.name}`);
+  const skinOptions = SKIN_TONE_OPTIONS;
+  const skin = skinOptions[(h >> 2) % Math.min(3, skinOptions.length)] ?? skinOptions[1];
+  const hairStyle = OPPONENT_COACH_HAIRS[(h >> 4) % OPPONENT_COACH_HAIRS.length];
+  const hairColor =
+    OPPONENT_COACH_HAIR_COLORS[(h >> 7) % OPPONENT_COACH_HAIR_COLORS.length];
+  const outfit: ManagerOutfitId = h % 2 === 0 ? 'classic_suit' : 'navy_coat';
+  return resolveManagerAppearance({
+    avatar: {
+      gender: 'male',
+      skinTone: skin.id,
+      hairStyle,
+      hairColor,
+      outfit,
+    },
+    clubPrimary: params.clubPrimary,
+    clubSecondary: params.clubSecondary,
+    isOutdoorTracksuit: false,
+  });
 }
 
 function paintFootballerKitOverlay(

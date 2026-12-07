@@ -2571,16 +2571,8 @@ export function LiveMatchBroadcast({
                       ? state.playerTactics
                       : undefined
                   }
-                  homePreMatchGambit={
-                    !override && halftime.isUserHome
-                      ? (halftime.preMatchGambit ?? null)
-                      : null
-                  }
-                  awayPreMatchGambit={
-                    !override && !halftime.isUserHome
-                      ? (halftime.preMatchGambit ?? null)
-                      : null
-                  }
+                  homePreMatchGambit={null}
+                  awayPreMatchGambit={null}
                   startMinute={phaseClockBounds.startMinute}
                   endMinute={phaseClockBounds.endMinute}
                   half={phaseClockBounds.half}

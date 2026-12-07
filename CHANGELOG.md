@@ -5,6 +5,23 @@
 
 ---
 
+## v12.22.0 — 클럽하우스·매치데이 모바일 2.2배 확대 추적 카메라 · 야외 드릴 자력/에임 & 대형 조이스틱 · UCL 클럽하우스 & Phase 3 매치데이 대기실/스타디움 터널 입장
+
+> 롤백 태그 `stable-before-clubhouse-p3-mobile-polish` 원격 푸시 완료 · 솔로 커리어/왕조 전용(스토리 모드·멀티리그 100% 격리) · 구버전 세이브(`nextMatchGambit` 등 잔존 필드) 100% 하위 호환 보존.
+
+- **1. 클럽하우스·매치데이 모바일 2.2배 확대 추적 카메라 & 풀블리드 뷰 (`src/engine/rpgCameraEngine.ts` 신설, `ClubhouseCampusView.tsx`, `MatchdayLockerTunnelView.tsx`)**:
+  - 공용 카메라 뷰포트 헬퍼(`computeRpgCameraViewport`, `screenToWorld`, `worldToViewportPct`) 도입: 모바일 `< 768px` 기본 `follow_zoom`(`320×240`, 4:3, 약 2~2.2배 확대) ↔ PC 기본 `full_map`(`640×320`) 지원 + 상단 HUD `[🔍 확대 추적]` / `[🗺️ 전체 보기]` 1클릭 전환, 경계 클램프·정수 스냅·풀블리드 `aspect-[4/3]` 캔버스·줌 상태 1:1 A* 터치 좌표 역투영 적용.
+- **2. 야외 훈련 드릴 조작감·난이도 대개선 (`src/engine/clubhouseDrillEngine.ts`, `src/components/clubhouse/ClubhouseDrillModal.tsx`, `src/__tests__/clubhouseDrill.test.ts`)**:
+  - **공 자력 포획 & 발밑 부착 드리블**: `34px` 자력 포획 반경(`ball.z < 26`, 킥 직후 `0.18s` 제외) → 감독 앞발 앵커로 자연 흡입 후 `20px` 이내 스프링 부착 드리블 유지, 킥 사거리 `46px` 및 원터치 윈도우 `0.75s` 확장.
+  - **론도/타깃 스마트 에임 보정 & 압박 밸런스 완화**: 론도 광각(`dot >= 0.25`)·정지 킥 `92%` 활성 타깃 자동 보정 + 반구 동료 폴백 + 수신 반경 `24→32px` + 수비 속도 `78/68→62/54`·가로채기 `14.5→11.5px`; 타깃 크로스 속도 `152~176→116~136` + 상하 입력 골문 범위 매핑(+35% 골드 스냅) + 마네킹 속도 `58/48→44/36`·차단 반경 `13.5→10.5px`.
+  - **모바일 100dvh 1.25배 확대 캔버스 & 대형 게임패드 데크**: `384×208` 액션 포커스 줌, `min-h-[156px] touch-none select-none` 하단 데크 좌측 `152×152` 플로팅 아날로그 조이스틱(`116px` 링 · `48px` 노브 · 10% 데드존) + 우측 `96×96` 사거리 점등 `PASS/SHOOT` 버튼(`pointerId` 분리 멀티터치 완벽 지원).
+- **3. UCL 클럽하우스 탭 · 통합 라운드 쿨다운 & 프리매치 4택 승부수 제거 (`UclDashboard.tsx`, `SeasonDashboard.tsx`, `clubhouseMapEngine.ts`, `clubhouseDialogueEngine.ts`, `bigMatchSpotlightEngine.ts`, `matchEngine.ts`, `pitchTacticalParams.ts`, `MatchDayTacticsRoom.tsx`, `LiveMatchBroadcast.tsx`, `GameContext.tsx`, `spotlightPotmAndYouthScout.test.ts`)**:
+  - `getClubhouseEffectiveRound(state)`로 리그 라운드+UCL 스테이지를 단일 연속 카운터로 통합해 UCL 중에도 격려·3R 드릴 쿨다운·대사/분위기(야간 서치라이트) 연동, `UclDashboard`에 솔로 전용 `클럽하우스` 탭 추가(스쿼드 전술/훈련/아카데미 연동).
+  - 4택 프리매치 승부수 UI/효과 전면 제거(기존 타입·세이브 필드 `nextMatchGambit` 등은 100% 하위 호환 노옵으로 유지).
+- **4. Phase 3 홈·원정·결승 매치데이 대기실 & 스타디움 터널 RPG (`src/types/matchdayRoom.ts` · `src/engine/matchdayRoomEngine.ts` · `src/components/clubhouse/MatchdayLockerTunnelView.tsx` · `src/__tests__/matchdayLockerTunnelAndFixes.test.ts` 신설, `types/clubhouse.ts`, `clubhousePixelAtlas.ts`, `clubhouseCharacterSprites.ts`, `clubhouseSfx.ts`, `SeasonDashboard.tsx`, `UclDashboard.tsx`)**:
+  - 홈/원정(실제 상대 구단 컬러·구장명)/결승(중립 양팀 반반 배너 `split_final_banner` & 반짝이는 우승 트로피 단상 `trophy_plinth`) 3테마 40×20 맵, 우리 선발 6~8인 + 상대 선발 3~4인 + `aiManagers.ts` 상대 감독·스포트라이트 라이벌, `playTunnelAmbienceStep`·`playStadiumRoar`·`playRivalTension` 효과음 및 220ms 페이드 킥오프 연출.
+  - 상단 `[전술실 열기]`·`[⚽ 바로 2D 킥오프]` 1클릭 숏컷과 `localStorage` 영구 저장 입장 모드(`모든 2D 경기 | 빅매치·토너먼트만 | 끄기`), `WhatsNewModal` 최신 5개 롤링(`v12.18.0 ~ v12.22.0`, `v12170` 정리).
+
 ## v12.21.0 — 구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 2): 야외 훈련장 20초 아케이드 미니 드릴(원터치 론도 패스 · 타깃 크로스 & 피니시) & 3라운드 쿨다운 절제 보상
 
 > 롤백 태그 `stable-before-clubhouse-drill-p2` 원격 푸시 완료 · 스탯/OVR/잠재력 한계치 인플레 원천 차단 · 구버전 세이브(`lastDrillRewardRound`/`drillBestScores`/`totalDrillsCompleted` 미보유) 100% 하위 호환 보존.

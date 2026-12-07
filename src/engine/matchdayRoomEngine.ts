@@ -1,0 +1,1022 @@
+import { getClubManager } from '../data/aiManagers';
+import type { BigMatchSpotlightInfo, GameState } from '../types/game';
+import type { Club } from '../types/league';
+import type { Player } from '../types/player';
+import type {
+  ClubhouseDirection,
+  GroundTileId,
+  GridPoint,
+  OverheadPlacement,
+  PropPlacement,
+} from '../types/clubhouse';
+import type {
+  MatchdayMapData,
+  MatchdayNpcEntity,
+  MatchdayPendingInteraction,
+  MatchdayRoomWorld,
+  MatchdayTrigger,
+  MatchdayTriggerId,
+  MatchdayVenueTheme,
+  MatchdayWalkinMode,
+  MatchdayZoneId,
+} from '../types/matchdayRoom';
+import {
+  CAMPUS_LOGICAL_HEIGHT,
+  CAMPUS_LOGICAL_WIDTH,
+  CAMPUS_MAP_HEIGHT,
+  CAMPUS_MAP_WIDTH,
+  findGridPath,
+  findNearestWalkableTile,
+  pixelToTile,
+  tileToPixelCenter,
+} from './clubhouseMapEngine';
+import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
+import { getMoraleTier } from './conditionEngine';
+
+export const MATCHDAY_WALKIN_STORAGE_KEY = 'rtt_matchday_walkin_mode_v1';
+
+export const MATCHDAY_MAP_WIDTH = CAMPUS_MAP_WIDTH; // 40
+export const MATCHDAY_MAP_HEIGHT = CAMPUS_MAP_HEIGHT; // 20
+export const MATCHDAY_LOGICAL_WIDTH = CAMPUS_LOGICAL_WIDTH; // 640
+export const MATCHDAY_LOGICAL_HEIGHT = CAMPUS_LOGICAL_HEIGHT; // 320
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function hashStr(input: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function facingToDir(dx: number, dy: number): ClubhouseDirection {
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? 'right' : 'left';
+  }
+  return dy >= 0 ? 'down' : 'up';
+}
+
+export function loadMatchdayWalkinMode(): MatchdayWalkinMode {
+  if (typeof window === 'undefined') return 'all';
+  try {
+    const raw = window.localStorage.getItem(MATCHDAY_WALKIN_STORAGE_KEY);
+    if (raw === 'all' || raw === 'spotlight_only' || raw === 'off') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'all';
+}
+
+export function saveMatchdayWalkinMode(mode: MatchdayWalkinMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(MATCHDAY_WALKIN_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function shouldUseMatchdayWalkin(params: {
+  mode: MatchdayWalkinMode;
+  isSpotlight?: boolean;
+  isKnockoutOrCup?: boolean;
+  isStoryMode?: boolean;
+  isMultiplayer?: boolean;
+}): boolean {
+  if (params.isStoryMode || params.isMultiplayer || params.mode === 'off') {
+    return false;
+  }
+  if (params.mode === 'spotlight_only') {
+    return Boolean(params.isSpotlight || params.isKnockoutOrCup);
+  }
+  return true;
+}
+
+export function resolveMatchdayVenueTheme(params: {
+  isHome: boolean;
+  isFinal?: boolean;
+}): MatchdayVenueTheme {
+  if (params.isFinal) return 'neutral_final';
+  return params.isHome ? 'home' : 'away';
+}
+
+export function buildMatchdayRoomMap(
+  venueTheme: MatchdayVenueTheme,
+  opts: {
+    userClub: { name: string; primaryColor: string; secondaryColor: string };
+    opponentClub: Club;
+    competitionLabel?: string;
+  },
+): MatchdayMapData {
+  const W = MATCHDAY_MAP_WIDTH;
+  const H = MATCHDAY_MAP_HEIGHT;
+  const ground: GroundTileId[][] = Array.from({ length: H }, () =>
+    Array.from({ length: W }, (): GroundTileId => 'locker_rubber'),
+  );
+  const collision: boolean[][] = Array.from({ length: H }, () =>
+    Array.from({ length: W }, () => false),
+  );
+
+  // Fill left locker room (0..19) & right stadium tunnel (21..39)
+  for (let ty = 0; ty < H; ty += 1) {
+    for (let tx = 0; tx < W; tx += 1) {
+      if (tx < 20) {
+        ground[ty][tx] =
+          ty >= 9 && ty <= 11 && tx >= 3 && tx <= 18
+            ? 'locker_runner'
+            : 'locker_rubber';
+      } else if (tx === 20) {
+        if (ty >= 8 && ty <= 11) {
+          ground[ty][tx] = 'corridor_stone';
+        } else {
+          ground[ty][tx] = ty === 0 || ty === 12 ? 'wall_top' : 'wall_face';
+          collision[ty][tx] = true;
+        }
+      } else if (tx >= 36 && tx <= 38 && ty >= 7 && ty <= 12) {
+        ground[ty][tx] =
+          tx === 36
+            ? 'grass_line_v'
+            : (tx + ty) % 2 === 0
+              ? 'grass_light'
+              : 'grass_dark';
+      } else {
+        ground[ty][tx] =
+          ty >= 8 && ty <= 11 && tx >= 21 && tx <= 35
+            ? 'oak_rug'
+            : 'corridor_stone';
+      }
+    }
+  }
+
+  // Outer perimeter walls
+  for (let tx = 0; tx < W; tx += 1) {
+    ground[0][tx] = 'wall_top';
+    collision[0][tx] = true;
+    ground[1][tx] =
+      tx === 9 || tx === 23 || tx === 33 ? 'wall_window' : 'wall_face';
+    collision[1][tx] = true;
+    ground[2][tx] = 'wall_face';
+    collision[2][tx] = true;
+
+    ground[H - 1][tx] = 'wall_top';
+    collision[H - 1][tx] = true;
+  }
+
+  for (let ty = 0; ty < H; ty += 1) {
+    collision[ty][0] = true;
+    if (ty >= 3 && ty < H - 1) {
+      ground[ty][0] = 'wall_top';
+    }
+    collision[ty][W - 1] = true;
+    if (ty >= 3 && ty < H - 1) {
+      ground[ty][W - 1] =
+        ty >= 7 && ty <= 12
+          ? (W - 1 + ty) % 2 === 0
+            ? 'grass_light'
+            : 'grass_dark'
+          : 'wall_top';
+    }
+  }
+
+  const props: PropPlacement[] = [
+    // Locker room props (left wing)
+    {
+      id: 'md_locker_banner_1',
+      kind: 'club_banner',
+      tx: 6,
+      ty: 1,
+      wTiles: 1,
+      hTiles: 1,
+      footY: 32,
+      solid: false,
+      zone: 'locker',
+    },
+    {
+      id: 'md_locker_banner_2',
+      kind: 'club_banner',
+      tx: 16,
+      ty: 1,
+      wTiles: 1,
+      hTiles: 1,
+      footY: 32,
+      solid: false,
+      zone: 'locker',
+    },
+    {
+      id: 'md_locker_bank',
+      kind: 'locker_bank',
+      tx: 3,
+      ty: 2,
+      wTiles: 3,
+      hTiles: 2,
+      footY: 64,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_whiteboard',
+      kind: 'tactical_whiteboard',
+      tx: 12,
+      ty: 2,
+      wTiles: 2,
+      hTiles: 2,
+      footY: 64,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_bench_top',
+      kind: 'locker_bench',
+      tx: 4,
+      ty: 6,
+      wTiles: 3,
+      hTiles: 1,
+      footY: 112,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_bench_bot_l',
+      kind: 'locker_bench',
+      tx: 4,
+      ty: 15,
+      wTiles: 3,
+      hTiles: 1,
+      footY: 256,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_bench_bot_r',
+      kind: 'locker_bench',
+      tx: 13,
+      ty: 15,
+      wTiles: 3,
+      hTiles: 1,
+      footY: 256,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_cooler',
+      kind: 'water_cooler',
+      tx: 17,
+      ty: 4,
+      wTiles: 1,
+      hTiles: 2,
+      footY: 96,
+      solid: true,
+      zone: 'locker',
+    },
+    // Tunnel props (right wing)
+    {
+      id: 'md_tunnel_banner_1',
+      kind: venueTheme === 'neutral_final' ? 'split_final_banner' : 'club_banner',
+      tx: 26,
+      ty: 1,
+      wTiles: 1,
+      hTiles: 1,
+      footY: 32,
+      solid: false,
+      zone: 'pitch',
+    },
+    {
+      id: 'md_tunnel_banner_2',
+      kind: venueTheme === 'neutral_final' ? 'split_final_banner' : 'club_banner',
+      tx: 31,
+      ty: 1,
+      wTiles: 1,
+      hTiles: 1,
+      footY: 32,
+      solid: false,
+      zone: 'pitch',
+    },
+    {
+      id: 'md_tunnel_light_1',
+      kind: 'floodlight_base',
+      tx: 24,
+      ty: 3,
+      wTiles: 1,
+      hTiles: 2,
+      footY: 80,
+      solid: true,
+      zone: 'pitch',
+    },
+    {
+      id: 'md_tunnel_light_2',
+      kind: 'floodlight_base',
+      tx: 34,
+      ty: 3,
+      wTiles: 1,
+      hTiles: 2,
+      footY: 80,
+      solid: true,
+      zone: 'pitch',
+    },
+  ];
+
+  if (venueTheme === 'neutral_final') {
+    props.push({
+      id: 'md_trophy_plinth',
+      kind: 'trophy_plinth',
+      tx: 28,
+      ty: 5,
+      wTiles: 2,
+      hTiles: 2,
+      footY: 112,
+      solid: true,
+      zone: 'pitch',
+    });
+  }
+
+  for (const prop of props) {
+    if (!prop.solid) continue;
+    for (let dy = 0; dy < prop.hTiles; dy += 1) {
+      for (let dx = 0; dx < prop.wTiles; dx += 1) {
+        const tx = prop.tx + dx;
+        const ty = prop.ty + dy;
+        // Top row of 2-tile tall lockers/whiteboard overlaps wall face; keep footprint clean
+        if (ty >= 3 && ty < H - 1 && tx >= 1 && tx < W - 1) {
+          collision[ty][tx] = true;
+        }
+      }
+    }
+  }
+
+  const overhead: OverheadPlacement[] = [
+    {
+      id: 'md_tunnel_arch',
+      kind: 'door_arch',
+      tx: 20,
+      ty: 7,
+      wTiles: 1,
+      hTiles: 1,
+      zone: 'locker',
+    },
+    {
+      id: 'md_exit_arch',
+      kind: 'door_arch',
+      tx: 36,
+      ty: 6,
+      wTiles: 3,
+      hTiles: 1,
+      zone: 'pitch',
+    },
+  ];
+
+  const triggers: MatchdayTrigger[] = [
+    {
+      id: 'matchday_whiteboard',
+      zone: 'locker_room',
+      tx: 12,
+      ty: 3,
+      interactTx: 12,
+      interactTy: 5,
+      label: '작전 전술 보드',
+      subtitle: '클릭하거나 다가가서 전술실 열기',
+    },
+    {
+      id: 'pitch_exit',
+      zone: 'stadium_tunnel',
+      tx: 37,
+      ty: 10,
+      interactTx: 37,
+      interactTy: 10,
+      label: '⚽ 경기장 피치 입장',
+      subtitle: '터널 출구로 걸어가 2D 킥오프 시작',
+    },
+  ];
+
+  if (venueTheme === 'neutral_final') {
+    triggers.push({
+      id: 'trophy_plinth',
+      zone: 'stadium_tunnel',
+      tx: 29,
+      ty: 6,
+      interactTx: 29,
+      interactTy: 7,
+      label: '🏆 결승 챔피언 트로피',
+      subtitle: `${opts.competitionLabel ?? '결승'} 우승 트로피 앞에서 각오 다지기`,
+    });
+  }
+
+  const lockerPrimary = opts.userClub.primaryColor;
+  const lockerSecondary = opts.userClub.secondaryColor;
+  const tunnelPrimary =
+    venueTheme === 'home'
+      ? opts.userClub.primaryColor
+      : opts.opponentClub.primaryColor;
+  const tunnelSecondary =
+    venueTheme === 'home'
+      ? opts.userClub.secondaryColor
+      : opts.opponentClub.secondaryColor;
+
+  const stadiumBannerTitle =
+    venueTheme === 'neutral_final'
+      ? `${opts.competitionLabel ?? '결승전'} 중립 결승 스타디움`
+      : venueTheme === 'away'
+        ? `${opts.opponentClub.name} 원정 스타디움 터널`
+        : `${opts.userClub.name} 홈 스타디움 터널`;
+
+  return {
+    venueTheme,
+    width: W,
+    height: H,
+    tileSize: CLUBHOUSE_TILE_SIZE,
+    spawn: { tx: 6, ty: 10 },
+    lockerPrimary,
+    lockerSecondary,
+    tunnelPrimary,
+    tunnelSecondary,
+    stadiumBannerTitle,
+    layers: {
+      ground,
+      props,
+      overhead,
+      collision,
+      triggers,
+    },
+  };
+}
+
+function buildStarterPreMatchQuote(params: {
+  player: Player;
+  slotIdx: number;
+  isFinal: boolean;
+  isHome: boolean;
+  opponentName: string;
+  spotlight: BigMatchSpotlightInfo | null;
+  season: GameState['season'];
+}): string {
+  const { player, slotIdx, isFinal, isHome, opponentName, spotlight, season } =
+    params;
+  if (isFinal) {
+    return slotIdx % 2 === 0
+      ? '감독님, 90분 뒤에 저 트로피를 우리 라커룸으로 가져옵시다!'
+      : '결승전 특유의 긴장감이 최고조입니다. 모든 걸 쏟아붓겠습니다.';
+  }
+  if (spotlight?.mvpDuel?.userPlayer.playerId === player.id) {
+    return `오늘 ${opponentName} 에이스와의 정면 승부, 절대 밀리지 않겠습니다.`;
+  }
+  if (spotlight && slotIdx === 0) {
+    return `${spotlight.badgeLabel}답게 경기 초반부터 분위기를 쥐겠습니다.`;
+  }
+  const cond = season?.playerConditions?.[player.id];
+  if (cond && getMoraleTier(cond.morale) === 'ecstatic') {
+    return '몸 상태가 최상입니다. 오늘 골 찬스 놓치지 않겠습니다!';
+  }
+  if (!isHome && slotIdx === 1) {
+    return `${opponentName} 원정 분위기라도 우리 전술대로 가면 이깁니다.`;
+  }
+  const pool = [
+    '워밍업 완료했습니다. 킥오프 휘슬만 기다리고 있습니다.',
+    '전술 보드 위치 다시 체크했습니다. 호흡 완벽합니다.',
+    '오늘은 반드시 승점 3점을 챙겨서 팬들에게 보답하겠습니다.',
+    '벤치와 선발 모두 하나로 뭉쳤습니다. 가시죠, 감독님!',
+  ];
+  return pool[hashStr(player.id) % pool.length];
+}
+
+function buildOpponentStarterQuote(params: {
+  player: Player;
+  isSpotlightRival: boolean;
+  isFinal: boolean;
+  isHome: boolean;
+  userClubName: string;
+  spotlight: BigMatchSpotlightInfo | null;
+}): string {
+  const {
+    player,
+    isSpotlightRival,
+    isFinal,
+    isHome,
+    userClubName,
+    spotlight,
+  } = params;
+  if (isSpotlightRival && spotlight?.tag === 'revenge') {
+    return `친정팀 ${userClubName}을(를) 상대로 오늘 내 가치를 증명해 보이겠어.`;
+  }
+  if (isSpotlightRival && spotlight?.tag === 'mvp_duel') {
+    return '이번 라운드 최고 선수 타이틀은 오늘 피치 위에서 결정될 겁니다.';
+  }
+  if (isFinal) {
+    return '우승 트로피 앞까지 와서 물러설 생각은 없습니다.';
+  }
+  if (isHome) {
+    return `${userClubName} 원정이라도 쉽게 승점을 내줄 생각은 없습니다.`;
+  }
+  const pool = [
+    '90분 동안 숨 쉴 틈 없는 압박을 보여드리겠습니다.',
+    '지난 경기 비디오 분석은 끝났습니다. 준비는 충분합니다.',
+    '피치 위에서 실력으로 겨뤄보죠.',
+  ];
+  return pool[hashStr(`opp:${player.id}`) % pool.length];
+}
+
+export function createMatchdayRoomWorld(params: {
+  state: GameState;
+  opponentClub: Club;
+  opponentRoster: Player[];
+  isHome: boolean;
+  isFinal?: boolean;
+  competitionLabel: string;
+  roundLabel: string;
+  spotlight?: BigMatchSpotlightInfo | null;
+}): MatchdayRoomWorld {
+  const {
+    state,
+    opponentClub,
+    opponentRoster,
+    isHome,
+    isFinal = false,
+    competitionLabel,
+    roundLabel,
+    spotlight = null,
+  } = params;
+
+  const venueTheme = resolveMatchdayVenueTheme({ isHome, isFinal });
+  const map = buildMatchdayRoomMap(venueTheme, {
+    userClub: state.userClub,
+    opponentClub,
+    competitionLabel,
+  });
+
+  const npcs: MatchdayNpcEntity[] = [];
+
+  // 1) Left Locker Room: 6~8 real user starters in matchday kit (outside main ty=9..11 walkway)
+  const userStarters = state.starters
+    .filter((p): p is Player => Boolean(p))
+    .slice(0, 8);
+  const starterSlots: ReadonlyArray<{
+    tx: number;
+    ty: number;
+    dir: ClubhouseDirection;
+  }> = [
+    { tx: 4, ty: 8, dir: 'right' },
+    { tx: 8, ty: 6, dir: 'down' },
+    { tx: 9, ty: 13, dir: 'up' },
+    { tx: 14, ty: 7, dir: 'left' },
+    { tx: 15, ty: 13, dir: 'up' },
+    { tx: 6, ty: 14, dir: 'up' },
+    { tx: 11, ty: 14, dir: 'up' },
+    { tx: 16, ty: 8, dir: 'down' },
+  ];
+
+  for (let i = 0; i < Math.min(userStarters.length, starterSlots.length); i += 1) {
+    const p = userStarters[i];
+    const slot = starterSlots[i];
+    const center = tileToPixelCenter(slot.tx, slot.ty);
+    npcs.push({
+      id: `md_user_${p.id}`,
+      role: 'user_starter',
+      name: p.name,
+      positionLabel: p.position,
+      player: p,
+      clubPrimary: state.userClub.primaryColor,
+      clubSecondary: state.userClub.secondaryColor,
+      zone: 'locker_room',
+      x: center.x,
+      y: center.y,
+      homeX: center.x,
+      homeY: center.y,
+      dir: slot.dir,
+      animPhase: (i * 1.1) % (Math.PI * 2),
+      isSpotlightRival: false,
+      isMvpDuelTarget: spotlight?.mvpDuel?.userPlayer.playerId === p.id,
+      quote: buildStarterPreMatchQuote({
+        player: p,
+        slotIdx: i,
+        isFinal,
+        isHome,
+        opponentName: opponentClub.shortName,
+        spotlight,
+        season: state.season,
+      }),
+    });
+  }
+
+  // 2) Right Stadium Tunnel: Opponent Manager (from aiManagers.ts) + 3~4 real Opponent Starters
+  const oppManager = getClubManager(opponentClub);
+  const coachPos = tileToPixelCenter(26, 7);
+  npcs.push({
+    id: `md_opp_coach_${opponentClub.id}`,
+    role: 'opponent_manager',
+    name: `${oppManager.name} 감독`,
+    positionLabel: `${opponentClub.shortName} 감독`,
+    player: null,
+    coachProfile: oppManager,
+    clubPrimary: opponentClub.primaryColor,
+    clubSecondary: opponentClub.secondaryColor,
+    zone: 'stadium_tunnel',
+    x: coachPos.x,
+    y: coachPos.y,
+    homeX: coachPos.x,
+    homeY: coachPos.y,
+    dir: 'left',
+    animPhase: 0.4,
+    isSpotlightRival: Boolean(spotlight),
+    isMvpDuelTarget: false,
+    quote: isFinal
+      ? `결승 무대에서 다시 만났군요. 멋진 승부를 기대하겠습니다.`
+      : isHome
+        ? `홈 어드밴티지가 있겠지만 ${opponentClub.shortName}의 흐름은 꺾이지 않을 겁니다.`
+        : `우리 안방에 온 걸 환영합니다. ${opponentClub.shortName} 팬들 앞에서 쉽게 물러서지 않죠.`,
+  });
+
+  const spotlightRivalId =
+    spotlight?.revengePlayers?.[0]?.playerId ??
+    spotlight?.mvpDuel?.opponentPlayer.playerId ??
+    spotlight?.opponentAce?.playerId ??
+    null;
+
+  const sortedOppStarters = [...opponentRoster].sort((a, b) => {
+    if (spotlightRivalId) {
+      if (a.id === spotlightRivalId && b.id !== spotlightRivalId) return -1;
+      if (b.id === spotlightRivalId && a.id !== spotlightRivalId) return 1;
+    }
+    return b.ovr - a.ovr;
+  });
+
+  const tunnelSlots: ReadonlyArray<{
+    tx: number;
+    ty: number;
+    dir: ClubhouseDirection;
+  }> = [
+    { tx: 24, ty: 13, dir: 'left' }, // Front spotlight / rival showcase position
+    { tx: 27, ty: 14, dir: 'up' },
+    { tx: 31, ty: 13, dir: 'up' },
+    { tx: 33, ty: 7, dir: 'down' },
+  ];
+
+  const pickedOpps = sortedOppStarters.slice(0, Math.min(4, tunnelSlots.length));
+  for (let i = 0; i < pickedOpps.length; i += 1) {
+    const p = pickedOpps[i];
+    const slot = tunnelSlots[i];
+    const center = tileToPixelCenter(slot.tx, slot.ty);
+    const isRival =
+      Boolean(spotlightRivalId && p.id === spotlightRivalId) ||
+      Boolean(spotlight && i === 0);
+    npcs.push({
+      id: `md_opp_${p.id}`,
+      role: 'opponent_starter',
+      name: p.name,
+      positionLabel: `${opponentClub.shortName} ${p.position}`,
+      player: p,
+      clubPrimary: opponentClub.primaryColor,
+      clubSecondary: opponentClub.secondaryColor,
+      zone: 'stadium_tunnel',
+      x: center.x,
+      y: center.y,
+      homeX: center.x,
+      homeY: center.y,
+      dir: slot.dir,
+      animPhase: (i * 0.9) % (Math.PI * 2),
+      isSpotlightRival: isRival,
+      isMvpDuelTarget: spotlight?.mvpDuel?.opponentPlayer.playerId === p.id,
+      quote: buildOpponentStarterQuote({
+        player: p,
+        isSpotlightRival: isRival,
+        isFinal,
+        isHome,
+        userClubName: state.userClub.shortName,
+        spotlight,
+      }),
+    });
+  }
+
+  const spawnPx = tileToPixelCenter(map.spawn.tx, map.spawn.ty);
+
+  return {
+    map,
+    context: {
+      venueTheme,
+      isHome,
+      isFinal,
+      competitionLabel,
+      roundLabel,
+      userClubName: state.userClub.name,
+      opponentClubName: opponentClub.name,
+      opponentShortName: opponentClub.shortName,
+      stadiumTitle: map.stadiumBannerTitle,
+      spotlightTitle: spotlight?.headline ?? null,
+      spotlightBadge: spotlight
+        ? `${spotlight.icon} ${spotlight.badgeLabel}`
+        : null,
+    },
+    manager: {
+      x: spawnPx.x,
+      y: spawnPx.y,
+      dir: 'right',
+      animPhase: 0,
+      isMoving: false,
+      stepSfxTimer: 0,
+      zone: 'locker_room',
+      path: [],
+      pathIndex: 0,
+      targetRingTile: null,
+      targetRingTimer: 0,
+      pendingInteraction: null,
+    },
+    npcs,
+    spotlight,
+    timeSec: 0,
+  };
+}
+
+function isPointWalkable(map: MatchdayMapData, px: number, py: number): boolean {
+  const { tx, ty } = pixelToTile(px, py);
+  if (tx < 0 || tx >= map.width || ty < 0 || ty >= map.height) return false;
+  return !map.layers.collision[ty][tx];
+}
+
+export function findMatchdayGridPath(
+  map: MatchdayMapData,
+  start: GridPoint,
+  goal: GridPoint,
+): GridPoint[] {
+  return findGridPath(map, start, goal);
+}
+
+export function commandMatchdayManagerMoveToPixel(
+  world: MatchdayRoomWorld,
+  worldX: number,
+  worldY: number,
+): boolean {
+  const map = world.map;
+  const start = pixelToTile(world.manager.x, world.manager.y);
+
+  // 1) Clicking near an NPC walks beside them and opens dialogue
+  let clickedNpc: MatchdayNpcEntity | null = null;
+  let bestNpcD = 20;
+  for (const npc of world.npcs) {
+    const d = Math.hypot(npc.x - worldX, npc.y - 8 - worldY);
+    if (d <= bestNpcD) {
+      bestNpcD = d;
+      clickedNpc = npc;
+    }
+  }
+  if (clickedNpc) {
+    const nt = pixelToTile(clickedNpc.x, clickedNpc.y);
+    const goal = findNearestWalkableTile(map, nt, start);
+    if (goal) {
+      const path = findGridPath(map, start, goal);
+      if (path.length > 0 || (start.tx === goal.tx && start.ty === goal.ty)) {
+        world.manager.path = path;
+        world.manager.pathIndex = 0;
+        world.manager.targetRingTile = goal;
+        world.manager.targetRingTimer = 0.55;
+        world.manager.pendingInteraction = { kind: 'npc', npcId: clickedNpc.id };
+        return true;
+      }
+    }
+  }
+
+  // 2) Clicking near a trigger walks to its interaction tile
+  const clickTile = pixelToTile(worldX, worldY);
+  let clickedTrigger: MatchdayTrigger | null = null;
+  for (const trig of map.layers.triggers) {
+    const td = Math.hypot(trig.tx - clickTile.tx, trig.ty - clickTile.ty);
+    const idist = Math.hypot(
+      trig.interactTx - clickTile.tx,
+      trig.interactTy - clickTile.ty,
+    );
+    if (td <= 1.8 || idist <= 1.3) {
+      clickedTrigger = trig;
+      break;
+    }
+  }
+  if (clickedTrigger) {
+    const goal = {
+      tx: clickedTrigger.interactTx,
+      ty: clickedTrigger.interactTy,
+    };
+    const path = findGridPath(map, start, goal);
+    if (path.length > 0 || (start.tx === goal.tx && start.ty === goal.ty)) {
+      world.manager.path = path;
+      world.manager.pathIndex = 0;
+      world.manager.targetRingTile = goal;
+      world.manager.targetRingTimer = 0.55;
+      world.manager.pendingInteraction = {
+        kind: 'trigger',
+        triggerId: clickedTrigger.id,
+      };
+      return true;
+    }
+  }
+
+  // 3) Free A* walk to clicked floor tile
+  const goal = findNearestWalkableTile(map, clickTile, start);
+  if (!goal) return false;
+  const path = findGridPath(map, start, goal);
+  world.manager.path = path;
+  world.manager.pathIndex = 0;
+  world.manager.targetRingTile = goal;
+  world.manager.targetRingTimer = 0.5;
+  world.manager.pendingInteraction = null;
+  return true;
+}
+
+export function commandMatchdayManagerMoveToTrigger(
+  world: MatchdayRoomWorld,
+  triggerId: MatchdayTriggerId,
+): boolean {
+  const trig = world.map.layers.triggers.find((t) => t.id === triggerId);
+  if (!trig) return false;
+  const px = tileToPixelCenter(trig.interactTx, trig.interactTy);
+  const start = pixelToTile(world.manager.x, world.manager.y);
+  const goal = { tx: trig.interactTx, ty: trig.interactTy };
+  const path = findGridPath(world.map, start, goal);
+  if (path.length === 0 && (start.tx !== goal.tx || start.ty !== goal.ty)) {
+    return false;
+  }
+  world.manager.path = path;
+  world.manager.pathIndex = 0;
+  world.manager.targetRingTile = tileToPixelCenter(trig.interactTx, trig.interactTy)
+    ? goal
+    : null;
+  world.manager.targetRingTimer = 0.55;
+  world.manager.pendingInteraction = { kind: 'trigger', triggerId };
+  if (Math.hypot(px.x - world.manager.x, px.y - world.manager.y) < 3) {
+    world.manager.path = [];
+    world.manager.pathIndex = 0;
+  }
+  return true;
+}
+
+export function findNearestMatchdayInteractable(
+  world: MatchdayRoomWorld,
+): MatchdayPendingInteraction | null {
+  const mx = world.manager.x;
+  const my = world.manager.y;
+
+  let best: { dist: number; item: MatchdayPendingInteraction } | null = null;
+
+  for (const trig of world.map.layers.triggers) {
+    const center = tileToPixelCenter(trig.interactTx, trig.interactTy);
+    const d = Math.hypot(center.x - mx, center.y - my);
+    if (d <= 26 && (!best || d < best.dist)) {
+      best = { dist: d, item: { kind: 'trigger', triggerId: trig.id } };
+    }
+  }
+
+  for (const npc of world.npcs) {
+    const d = Math.hypot(npc.x - mx, npc.y - my);
+    if (d <= 28 && (!best || d < best.dist)) {
+      best = { dist: d, item: { kind: 'npc', npcId: npc.id } };
+    }
+  }
+
+  return best?.item ?? null;
+}
+
+export interface StepMatchdayResult {
+  arrivedInteraction: MatchdayPendingInteraction | null;
+  pitchExitTriggered: boolean;
+  footstepSurface: 'locker' | 'tunnel' | null;
+  zoneChanged: MatchdayZoneId | null;
+}
+
+export function stepMatchdayRoomWorld(
+  world: MatchdayRoomWorld,
+  input: { moveX: number; moveY: number },
+  dtRaw: number,
+): StepMatchdayResult {
+  const dt = Math.min(0.05, Math.max(0, dtRaw));
+  world.timeSec += dt;
+
+  const mgr = world.manager;
+  const map = world.map;
+  const speed = 88;
+  let arrivedInteraction: MatchdayPendingInteraction | null = null;
+  let pitchExitTriggered = false;
+  let footstepSurface: 'locker' | 'tunnel' | null = null;
+
+  if (mgr.targetRingTimer > 0) {
+    mgr.targetRingTimer = Math.max(0, mgr.targetRingTimer - dt);
+    if (mgr.targetRingTimer <= 0) {
+      mgr.targetRingTile = null;
+    }
+  }
+
+  // Subtle idle breathing / stance animation for tunnel & locker NPCs
+  for (const npc of world.npcs) {
+    npc.animPhase = (npc.animPhase + dt * 2.2) % (Math.PI * 2);
+  }
+
+  const hasManual =
+    Math.abs(input.moveX) > 0.08 || Math.abs(input.moveY) > 0.08;
+  let vx = 0;
+  let vy = 0;
+
+  if (hasManual) {
+    mgr.path = [];
+    mgr.pathIndex = 0;
+    mgr.pendingInteraction = null;
+    const len = Math.hypot(input.moveX, input.moveY) || 1;
+    vx = (input.moveX / len) * speed;
+    vy = (input.moveY / len) * speed;
+  } else if (mgr.path.length > 0 && mgr.pathIndex < mgr.path.length) {
+    const node = mgr.path[mgr.pathIndex];
+    const targetPx = tileToPixelCenter(node.tx, node.ty);
+    const dx = targetPx.x - mgr.x;
+    const dy = targetPx.y - mgr.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 2.6) {
+      mgr.x = targetPx.x;
+      mgr.y = targetPx.y;
+      mgr.pathIndex += 1;
+      if (mgr.pathIndex >= mgr.path.length) {
+        mgr.path = [];
+        mgr.pathIndex = 0;
+        if (mgr.pendingInteraction) {
+          arrivedInteraction = mgr.pendingInteraction;
+          mgr.pendingInteraction = null;
+          if (
+            arrivedInteraction.kind === 'trigger' &&
+            arrivedInteraction.triggerId === 'pitch_exit'
+          ) {
+            pitchExitTriggered = true;
+          }
+        }
+      }
+    } else {
+      vx = (dx / dist) * speed;
+      vy = (dy / dist) * speed;
+    }
+  } else if (mgr.pendingInteraction) {
+    arrivedInteraction = mgr.pendingInteraction;
+    mgr.pendingInteraction = null;
+    if (
+      arrivedInteraction.kind === 'trigger' &&
+      arrivedInteraction.triggerId === 'pitch_exit'
+    ) {
+      pitchExitTriggered = true;
+    }
+  }
+
+  const moving = Math.hypot(vx, vy) > 1;
+  mgr.isMoving = moving;
+
+  if (moving) {
+    mgr.dir = facingToDir(vx, vy);
+    mgr.animPhase = (mgr.animPhase + dt * 9.5) % (Math.PI * 2);
+
+    const nextX = clamp(
+      mgr.x + vx * dt,
+      CLUBHOUSE_TILE_SIZE,
+      MATCHDAY_LOGICAL_WIDTH - CLUBHOUSE_TILE_SIZE,
+    );
+    const nextY = clamp(
+      mgr.y + vy * dt,
+      CLUBHOUSE_TILE_SIZE * 3,
+      MATCHDAY_LOGICAL_HEIGHT - CLUBHOUSE_TILE_SIZE,
+    );
+
+    if (isPointWalkable(map, nextX, mgr.y)) {
+      mgr.x = nextX;
+    }
+    if (isPointWalkable(map, mgr.x, nextY)) {
+      mgr.y = nextY;
+    }
+
+    mgr.stepSfxTimer -= dt;
+    if (mgr.stepSfxTimer <= 0) {
+      mgr.stepSfxTimer = 0.25;
+      footstepSurface = mgr.zone === 'stadium_tunnel' ? 'tunnel' : 'locker';
+    }
+  } else {
+    mgr.stepSfxTimer = 0.04;
+  }
+
+  // Zone tracking & automatic pitch exit detection upon stepping onto green pitch threshold
+  const curTile = pixelToTile(mgr.x, mgr.y);
+  const nextZone: MatchdayZoneId =
+    curTile.tx >= 20 ? 'stadium_tunnel' : 'locker_room';
+  let zoneChanged: MatchdayZoneId | null = null;
+  if (nextZone !== mgr.zone) {
+    mgr.zone = nextZone;
+    zoneChanged = nextZone;
+  }
+
+  if (
+    !pitchExitTriggered &&
+    curTile.tx >= 36 &&
+    curTile.ty >= 7 &&
+    curTile.ty <= 12
+  ) {
+    pitchExitTriggered = true;
+  }
+
+  return {
+    arrivedInteraction,
+    pitchExitTriggered,
+    footstepSurface,
+    zoneChanged,
+  };
+}

@@ -1,4 +1,5 @@
 import { getPlayerAttributes } from './attributeEngine';
+import { getClubhouseEffectiveRound } from './clubhouseMapEngine';
 import { getYouthScoutReport } from './youthAcademyEngine';
 import type {
   ClubhouseConversationScript,
@@ -85,7 +86,7 @@ export function buildClubhouseConversationPool(
   const { npc, state, weather, timeOfDay, nextOpponentName } = input;
   const player = npc.player;
   const season = state.season;
-  const currentRound = season?.currentRound ?? 0;
+  const currentRound = getClubhouseEffectiveRound(state);
   const clubName = state.userClub.name;
   const mainPos = player.mainPositions[0] ?? player.position;
   const topStat = getTopStatMeta(player);
@@ -1006,7 +1007,7 @@ export function pickDynamicClubhouseConversation(
 
   const idx =
     hashSeed(
-      `${input.npc.player.id}:r${input.state.season?.currentRound ?? 0}:s${salt}:${candidates.length}`,
+      `${input.npc.player.id}:r${getClubhouseEffectiveRound(input.state)}:s${salt}:${candidates.length}`,
     ) % candidates.length;
   return candidates[idx];
 }

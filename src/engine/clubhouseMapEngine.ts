@@ -46,6 +46,25 @@ import {
   ROLE_FAMILIARITY_MAX,
 } from '../types/tactics';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
+import {
+  RPG_FOLLOW_VIEW_H,
+  RPG_FOLLOW_VIEW_W,
+  computeRpgCameraViewport,
+  screenToWorld,
+  worldToViewportPct,
+  type RpgCameraMode,
+  type RpgCameraViewport,
+} from './rpgCameraEngine';
+
+export {
+  RPG_FOLLOW_VIEW_H,
+  RPG_FOLLOW_VIEW_W,
+  computeRpgCameraViewport,
+  screenToWorld,
+  worldToViewportPct,
+  type RpgCameraMode,
+  type RpgCameraViewport,
+};
 
 export const CAMPUS_MAP_WIDTH = 40;
 export const CAMPUS_MAP_HEIGHT = 20;
@@ -53,6 +72,56 @@ export const CAMPUS_LOGICAL_WIDTH = CAMPUS_MAP_WIDTH * CLUBHOUSE_TILE_SIZE; // 6
 export const CAMPUS_LOGICAL_HEIGHT = CAMPUS_MAP_HEIGHT * CLUBHOUSE_TILE_SIZE; // 320
 
 export const DRILL_REWARD_COOLDOWN_ROUNDS = 3;
+
+/**
+ * Monotonically increasing effective round counter across League + UCL phases so
+ * Clubhouse encouragement (1x/round) and 3-round drill cooldown keep progressing
+ * smoothly during Champions League matches when league `currentRound` is fixed.
+ */
+export function getClubhouseEffectiveRound(state: GameState): number {
+  const season = state.season;
+  if (!season) return 0;
+  const leagueRound = Math.max(0, Math.round(season.currentRound ?? 0));
+  const ucl = season.ucl;
+  if (!ucl || ucl.userParticipated === false) {
+    return leagueRound;
+  }
+
+  let uclSteps = 0;
+  if (ucl.isDirectR16) {
+    if (ucl.completed || ucl.stage === 'completed') {
+      uclSteps = 7;
+    } else if (ucl.stage === 'final') {
+      uclSteps = 6;
+    } else if (ucl.stage === 'sf') {
+      uclSteps = ucl.knockoutLeg === 2 ? 5 : 4;
+    } else if (ucl.stage === 'qf') {
+      uclSteps = ucl.knockoutLeg === 2 ? 3 : 2;
+    } else if (ucl.stage === 'r16') {
+      uclSteps = ucl.knockoutLeg === 2 ? 1 : 0;
+    }
+  } else {
+    if (ucl.completed || ucl.stage === 'completed') {
+      uclSteps = 17;
+    } else if (ucl.stage === 'special_transfer') {
+      uclSteps = 0;
+    } else if (ucl.stage === 'league_phase') {
+      uclSteps = Math.max(0, Math.min(8, Math.floor(ucl.leaguePhaseRound ?? 0)));
+    } else if (ucl.stage === 'playoff') {
+      uclSteps = ucl.knockoutLeg === 2 ? 9 : 8;
+    } else if (ucl.stage === 'r16') {
+      uclSteps = ucl.knockoutLeg === 2 ? 11 : 10;
+    } else if (ucl.stage === 'qf') {
+      uclSteps = ucl.knockoutLeg === 2 ? 13 : 12;
+    } else if (ucl.stage === 'sf') {
+      uclSteps = ucl.knockoutLeg === 2 ? 15 : 14;
+    } else if (ucl.stage === 'final') {
+      uclSteps = 16;
+    }
+  }
+
+  return leagueRound + uclSteps;
+}
 
 export const DEFAULT_CLUBHOUSE_STATE: ClubhouseState = {
   lastEncouragedRound: null,
@@ -172,7 +241,7 @@ export function applyClubhouseEncouragement(
   if (!season) {
     return { nextState: state, result: { applied: false, reason: 'no_season' } };
   }
-  const currentRound = season.currentRound;
+  const currentRound = getClubhouseEffectiveRound(state);
   const prevClubhouse = normalizeClubhouseState(season.clubhouseState);
   if (!canEncourageThisRound(prevClubhouse, currentRound)) {
     return {
@@ -343,7 +412,7 @@ export function applyClubhouseDrillResult(
     };
   }
 
-  const currentRound = season.currentRound;
+  const currentRound = getClubhouseEffectiveRound(state);
   const prevClubhouse = normalizeClubhouseState(season.clubhouseState);
   const previousBest = prevClubhouse.drillBestScores[drillKind];
   const isNewBest = safeScore > previousBest;
@@ -1418,8 +1487,14 @@ export function getZoneAtTile(
   return tx <= 21 ? 'pitch' : 'academy';
 }
 
+type WalkableGridMap = {
+  width: number;
+  height: number;
+  layers: { collision: boolean[][] };
+};
+
 export function isTileWalkable(
-  map: ClubhouseMapData,
+  map: WalkableGridMap,
   tx: number,
   ty: number,
 ): boolean {
@@ -1428,7 +1503,7 @@ export function isTileWalkable(
 }
 
 export function findNearestWalkableTile(
-  map: ClubhouseMapData,
+  map: WalkableGridMap,
   target: GridPoint,
   from?: GridPoint,
 ): GridPoint | null {
@@ -1468,7 +1543,7 @@ export function findNearestWalkableTile(
  * 4-directional A* Grid Pathfinding with Manhattan heuristic & straight-line tie-breaking.
  */
 export function findGridPath(
-  map: ClubhouseMapData,
+  map: WalkableGridMap,
   start: GridPoint,
   goal: GridPoint,
 ): GridPoint[] {
@@ -1621,7 +1696,7 @@ export function generateNpcDialogueForPlayer(params: {
     assists,
   } = params;
 
-  const currentRound = state.season?.currentRound ?? 0;
+  const currentRound = getClubhouseEffectiveRound(state);
   const rewardPreview = isAcademyYouth
     ? '유스 사기 고취 · 훈련 집중도 상승'
     : morale < 5
@@ -1793,7 +1868,7 @@ export function buildCampusNpcsFromGameState(
   const allStats = season?.allPlayerStats ?? {};
   const cupStats = season?.cupPlayerStats ?? {};
   const uclStats = season?.uclPlayerStats ?? {};
-  const currentRound = season?.currentRound ?? 0;
+  const currentRound = getClubhouseEffectiveRound(state);
 
   const starters = state.starters.filter((p): p is Player => Boolean(p));
   const bench = state.bench.filter((p): p is Player => Boolean(p));
@@ -2066,7 +2141,7 @@ export function determineCampusAtmosphere(state: GameState): {
   weather: ClubhouseWeather;
 } {
   const season = state.season;
-  const round = season?.currentRound ?? 0;
+  const round = getClubhouseEffectiveRound(state);
   const isCupPending = Boolean(season?.cup?.pendingStage);
   const isUclPhase =
     state.phase === 'ucl' || Boolean(season?.ucl && !season.ucl.completed);

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MANAGER_TRAIT_LIST } from '../data/managerTraits';
 import {
+  DRILL_DRIBBLE_ATTACH_RADIUS,
   DRILL_DURATION_SECONDS,
   DRILL_HITSTOP_SECONDS,
+  TARGET_GOAL_BOTTOM,
+  TARGET_GOAL_TOP,
   TARGET_GOAL_X,
   createClubhouseDrillWorld,
   evaluateDrillGrade,
@@ -547,5 +550,115 @@ describe('v12.21.0: Clubhouse Phase 2 — 20s Outdoor Mini Drills (Rondo & Targe
     } finally {
       (globalThis as { window?: unknown }).window = prevWindow;
     }
+  });
+
+  it('5) v12.22.0 Magnetic ball capture/attach dribble, rondo wide-cone/stationary pass assist, and target smart goal aiming', () => {
+    const state = buildCareerState();
+
+    // (a) Magnet capture within 34px & attach within 20px without bouncing away
+    const magWorld = createClubhouseDrillWorld('rondo', state, 123);
+    magWorld.elapsed = 1.0;
+    magWorld.manager.facingX = 1;
+    magWorld.manager.facingY = 0;
+    magWorld.ball.owner = 'loose';
+    magWorld.ball.lastKickedAt = -10;
+    magWorld.ball.attachedToManager = false;
+    magWorld.ball.receivedByManagerAt = null;
+    magWorld.ball.z = 4;
+    magWorld.ball.vx = 0;
+    magWorld.ball.vy = 0;
+    magWorld.ball.x = magWorld.manager.x + 28; // inside 34px magnet zone
+    magWorld.ball.y = magWorld.manager.y + 4;
+
+    for (let i = 0; i < 20; i += 1) {
+      stepClubhouseDrillWorld(
+        magWorld,
+        { moveX: 0, moveY: 0, kickPressed: false },
+        1 / 60,
+      );
+    }
+    const attachedDist = Math.hypot(
+      magWorld.ball.x - magWorld.manager.x,
+      magWorld.ball.y - magWorld.manager.y,
+    );
+    expect(attachedDist).toBeLessThanOrEqual(DRILL_DRIBBLE_ATTACH_RADIUS);
+    expect(magWorld.ball.attachedToManager).toBe(true);
+    expect(magWorld.ball.receivedByManagerAt).not.toBeNull();
+
+    // While turning/dribbling vertically, ball stays attached at front foot
+    for (let i = 0; i < 10; i += 1) {
+      stepClubhouseDrillWorld(
+        magWorld,
+        { moveX: 0, moveY: -1, kickPressed: false },
+        1 / 60,
+      );
+    }
+    expect(magWorld.ball.attachedToManager).toBe(true);
+
+    // (b) Rondo wide-cone (~60 deg, dot >= 0.25) and stationary kick auto-aim toward active target
+    const rondoWorld = createClubhouseDrillWorld('rondo', state, 456);
+    const activeTarget = rondoWorld.npcs.find(
+      (n) => n.id === rondoWorld.activeTargetNpcId,
+    )!;
+    const dxT = activeTarget.x - rondoWorld.manager.x;
+    const dyT = activeTarget.y - rondoWorld.manager.y;
+    const tLen = Math.hypot(dxT, dyT) || 1;
+    const tx = dxT / tLen;
+    const ty = dyT / tLen;
+    // Rotate target direction by ~57 deg (cos 1.0rad ≈ 0.54 >= 0.25)
+    const ang = 1.0;
+    rondoWorld.manager.facingX = tx * Math.cos(ang) - ty * Math.sin(ang);
+    rondoWorld.manager.facingY = tx * Math.sin(ang) + ty * Math.cos(ang);
+    rondoWorld.ball.x = rondoWorld.manager.x + rondoWorld.manager.facingX * 10;
+    rondoWorld.ball.y = rondoWorld.manager.y + rondoWorld.manager.facingY * 10;
+    rondoWorld.ball.z = 2;
+
+    const kickWide = stepClubhouseDrillWorld(
+      rondoWorld,
+      { moveX: 0, moveY: 0, kickPressed: true },
+      1 / 60,
+    );
+    expect(kickWide.hitBall).toBe(true);
+    const bLen = Math.hypot(rondoWorld.ball.vx, rondoWorld.ball.vy) || 1;
+    const bx = rondoWorld.ball.vx / bLen;
+    const by = rondoWorld.ball.vy / bLen;
+    const toTargetDot = bx * tx + by * ty;
+    expect(toTargetDot).toBeGreaterThan(0.9);
+
+    // (c) Target smart goal aiming for up/down inputs, while strict backward facing does not flip forward
+    const aimUp = createClubhouseDrillWorld('target', state, 789);
+    aimUp.ball.x = aimUp.manager.x + 12;
+    aimUp.ball.y = aimUp.manager.y;
+    aimUp.ball.z = 4;
+    aimUp.ball.vx = 0;
+    aimUp.ball.vy = 0;
+    const resUp = stepClubhouseDrillWorld(
+      aimUp,
+      { moveX: 0, moveY: -1, kickPressed: true },
+      1 / 60,
+    );
+    expect(resUp.hitBall).toBe(true);
+    expect(aimUp.ball.vx).toBeGreaterThan(0);
+    expect(aimUp.ball.vy).toBeLessThan(0);
+    const tGoal = (TARGET_GOAL_X + 10 - aimUp.ball.x) / aimUp.ball.vx;
+    const predYUp = aimUp.ball.y + aimUp.ball.vy * tGoal;
+    expect(predYUp).toBeGreaterThanOrEqual(TARGET_GOAL_TOP);
+    expect(predYUp).toBeLessThanOrEqual(TARGET_GOAL_BOTTOM);
+
+    const aimBack = createClubhouseDrillWorld('target', state, 987);
+    aimBack.manager.facingX = -1;
+    aimBack.manager.facingY = 0;
+    aimBack.ball.x = aimBack.manager.x - 12;
+    aimBack.ball.y = aimBack.manager.y;
+    aimBack.ball.z = 4;
+    aimBack.ball.vx = 0;
+    aimBack.ball.vy = 0;
+    const resBack = stepClubhouseDrillWorld(
+      aimBack,
+      { moveX: -1, moveY: 0, kickPressed: true },
+      1 / 60,
+    );
+    expect(resBack.hitBall).toBe(true);
+    expect(aimBack.ball.vx).toBeLessThan(0);
   });
 });

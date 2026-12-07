@@ -106,70 +106,15 @@ const ZERO_GAMBIT_MODS: GambitMatchModifiers = {
 };
 
 /**
- * Pure, balanced 1-match tradeoff modifiers for the 4 pre-match gambits.
- * Every active gambit carries both a clear tactical upside and an authentic downside.
+ * Legacy pre-match gambit modifier helper (v12.22.0 removed 4-choice gambits;
+ * preserved as a safe zero-effect no-op for legacy saves).
  */
-export function computeGambitMatchModifiers(params: {
+export function computeGambitMatchModifiers(_params: {
   gambit?: PreMatchGambitId | null;
   isSecondHalf: boolean;
   isFullMatchQuickSim: boolean;
 }): GambitMatchModifiers {
-  const { gambit, isSecondHalf, isFullMatchQuickSim } = params;
-  if (!gambit || gambit === 'none') {
-    return ZERO_GAMBIT_MODS;
-  }
-
-  if (gambit === 'high_press_h1') {
-    if (isFullMatchQuickSim) {
-      // Quick full-match sim blends 1st-half pressing burst with 2nd-half stamina drain tradeoff
-      return {
-        ...ZERO_GAMBIT_MODS,
-        userXgBonus: 0.16,
-        userOppXgPenalty: -0.08,
-        userAttDelta: 0.9,
-        userMidDelta: 0.5,
-        userDefDelta: -0.5,
-        userExtraStaminaDrainPct: 9,
-      };
-    }
-    if (!isSecondHalf) {
-      return {
-        ...ZERO_GAMBIT_MODS,
-        userXgBonus: 0.26,
-        userAttDelta: 1.3,
-        userMidDelta: 0.9,
-        userPossessionDelta: 2,
-        userExtraStaminaDrainPct: 0,
-      };
-    }
-    // 2nd half: all 1st-half starters pay +9% extra stamina drain
-    return {
-      ...ZERO_GAMBIT_MODS,
-      userDefDelta: -0.4,
-      userExtraStaminaDrainPct: 9,
-    };
-  }
-
-  if (gambit === 'mark_ace') {
-    return {
-      ...ZERO_GAMBIT_MODS,
-      userOppXgPenalty: 0.14,
-      userYellowCardRiskBonus: 0.24,
-      markOpponentAceOvrPenalty: 3,
-      markOpponentAceShareMult: 0.58,
-    };
-  }
-
-  // pragmatic_counter
-  return {
-    ...ZERO_GAMBIT_MODS,
-    userXgBonus: -0.05,
-    userOppXgPenalty: 0.22,
-    userDefDelta: 1.15,
-    userMidDelta: -0.3,
-    userPossessionDelta: -4.5,
-    userShotVolumeMult: 0.86,
-  };
+  return { ...ZERO_GAMBIT_MODS };
 }
 
 /**
@@ -825,23 +770,13 @@ export function buildSpotlightPostMatchSummary(params: {
   matchResult: MatchResult;
   userClubId?: string;
 }): string | null {
-  const { spotlight, gambit, matchResult, userClubId = USER_CLUB_ID } = params;
-  if (!spotlight && (!gambit || gambit === 'none')) return null;
+  const { spotlight } = params;
+  if (!spotlight) return null;
 
-  const isUserHome = matchResult.homeTeamId === userClubId;
-  const userGoals = isUserHome ? matchResult.homeGoals : matchResult.awayGoals;
-  const oppGoals = isUserHome ? matchResult.awayGoals : matchResult.homeGoals;
-  const htUserGoals = isUserHome
-    ? (matchResult.halftimeHomeGoals ?? Math.floor(userGoals / 2))
-    : (matchResult.halftimeAwayGoals ?? Math.floor(userGoals / 2));
-  const userWon = matchResult.extraTime
-    ? matchResult.extraTime.winnerTeamId === userClubId
-    : userGoals > oppGoals;
-  const userNotLost = userWon || userGoals === oppGoals;
-
+  const { matchResult } = params;
   const parts: string[] = [];
 
-  if (spotlight?.tag === 'revenge' && spotlight.revengePlayers?.[0]) {
+  if (spotlight.tag === 'revenge' && spotlight.revengePlayers?.[0]) {
     const rev = spotlight.revengePlayers[0];
     const revRating = matchResult.playerRatings.find(
       (r) => r.playerId === rev.playerId,
@@ -863,7 +798,7 @@ export function buildSpotlightPostMatchSummary(params: {
     }
   }
 
-  if (spotlight?.tag === 'mvp_duel' && spotlight.mvpDuel) {
+  if (spotlight.tag === 'mvp_duel' && spotlight.mvpDuel) {
     const { userPlayer, opponentPlayer } = spotlight.mvpDuel;
     const uRating = matchResult.playerRatings.find(
       (r) => r.playerId === userPlayer.playerId,
@@ -902,42 +837,6 @@ export function buildSpotlightPostMatchSummary(params: {
       parts.push(
         `🌟 MVP 맞대결: ${userPlayer.playerName} vs ${opponentPlayer.playerName} 정면 승부가 마무리되었습니다.`,
       );
-    }
-  }
-
-  if (gambit && gambit !== 'none') {
-    if (gambit === 'high_press_h1') {
-      if (htUserGoals >= 1 && userNotLost) {
-        parts.push('⚡ 전반 강압박 적중! 초반 공세로 기선을 제압했습니다.');
-      } else if (!userNotLost) {
-        parts.push('⚡ 전반 강압박 역풍: 후반 체력 저하 여파를 넘지 못했습니다.');
-      } else {
-        parts.push('⚡ 전반 강압박 가동: 후반 체력 부담을 버텨내며 승부를 마쳤습니다.');
-      }
-    } else if (gambit === 'mark_ace') {
-      const ace = spotlight?.opponentAce;
-      const aceRating = ace
-        ? matchResult.playerRatings.find((r) => r.playerId === ace.playerId)
-        : undefined;
-      if (ace && aceRating && aceRating.goals === 0 && aceRating.rating <= 6.8) {
-        parts.push(
-          `🔒 에이스 마크 적중! ${ace.playerName}을(를) 평점 ${aceRating.rating.toFixed(1)}으로 묶었습니다.`,
-        );
-      } else if (ace && aceRating && aceRating.goals > 0) {
-        parts.push(
-          `🔒 에이스 마크 고전: 집중 견제 속에서도 ${ace.playerName}이(가) 득점을 올렸습니다.`,
-        );
-      } else {
-        parts.push('🔒 에이스 대인 마크 가동: 상대 핵심 공격 루트를 집중 견제했습니다.');
-      }
-    } else if (gambit === 'pragmatic_counter') {
-      if (oppGoals <= 1 && userNotLost) {
-        parts.push(
-          `🛡️ 실리 역습 적중! ${oppGoals === 0 ? '무실점 수비' : '최소 실점'}로 실리를 챙겼습니다.`,
-        );
-      } else {
-        parts.push('🛡️ 실리 역습 가동: 수비 블록이 뚫리며 역습 시나리오가 흔들렸습니다.');
-      }
     }
   }
 

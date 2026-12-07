@@ -21,6 +21,7 @@ import {
   DRILL_DURATION_SECONDS,
   DRILL_GRADE_THRESHOLDS,
   DRILL_HEIGHT,
+  DRILL_KICK_REACH,
   DRILL_PITCH_BOTTOM,
   DRILL_PITCH_LEFT,
   DRILL_PITCH_RIGHT,
@@ -45,6 +46,7 @@ import {
 import {
   applyClubhouseDrillResult,
   canClaimDrillReward,
+  getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
 } from '../../engine/clubhouseMapEngine';
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
@@ -66,6 +68,31 @@ export interface ClubhouseDrillModalProps {
   onClose: () => void;
 }
 
+const DRILL_MOBILE_VIEW_W = 384;
+const DRILL_MOBILE_VIEW_H = 208;
+
+function computeDrillViewport(
+  world: ClubhouseDrillWorld,
+  mobile: boolean,
+): { sx: number; sy: number; sw: number; sh: number } {
+  if (!mobile) {
+    return { sx: 0, sy: 0, sw: DRILL_WIDTH, sh: DRILL_HEIGHT };
+  }
+  const sw = DRILL_MOBILE_VIEW_W;
+  const sh = DRILL_MOBILE_VIEW_H;
+  const focusX = world.kind === 'rondo' ? RONDO_CENTER_X : 282;
+  const focusY = world.kind === 'rondo' ? RONDO_CENTER_Y : 144;
+  const targetX = focusX + (world.manager.x - focusX) * 0.28;
+  const targetY = focusY + (world.manager.y - focusY) * 0.28;
+  const sx = Math.round(
+    Math.max(0, Math.min(DRILL_WIDTH - sw, targetX - sw / 2)),
+  );
+  const sy = Math.round(
+    Math.max(0, Math.min(DRILL_HEIGHT - sh, targetY - sh / 2)),
+  );
+  return { sx, sy, sw, sh };
+}
+
 interface HudSnapshot {
   timeRemaining: number;
   score: number;
@@ -73,6 +100,7 @@ interface HudSnapshot {
   grade: ClubhouseDrillGrade;
   finished: boolean;
   startBannerActive: boolean;
+  ballInKickRange: boolean;
 }
 
 interface OverlayNpcTag {
@@ -592,6 +620,8 @@ export function ClubhouseDrillModal({
   const kickQueuedRef = useRef<boolean>(false);
   const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const padPointerIdRef = useRef<number | null>(null);
+  const padOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const kickPointerIdRef = useRef<number | null>(null);
   const canvasDragRef = useRef<{
     pointerId: number;
     originX: number;
@@ -603,8 +633,29 @@ export function ClubhouseDrillModal({
     (Date.now() ^ (drillKind === 'rondo' ? 0x1357 : 0x2468)) >>> 0,
   );
 
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
+  const isMobileRef = useRef<boolean>(isMobile);
+  isMobileRef.current = isMobile;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      const mobile = window.innerWidth < 768;
+      isMobileRef.current = mobile;
+      setIsMobile(mobile);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   const [sessionIndex, setSessionIndex] = useState<number>(0);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => clubhouseSfx.isMuted());
+  const [padBaseOffset, setPadBaseOffset] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
   const [padThumb, setPadThumb] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [resultSummary, setResultSummary] =
     useState<ClubhouseDrillRewardSummary | null>(null);
@@ -615,6 +666,7 @@ export function ClubhouseDrillModal({
     grade: 'C',
     finished: false,
     startBannerActive: true,
+    ballInKickRange: false,
   });
   const [npcTags, setNpcTags] = useState<OverlayNpcTag[]>([]);
   const [floatingTags, setFloatingTags] = useState<OverlayFloatingTag[]>([]);
@@ -624,7 +676,7 @@ export function ClubhouseDrillModal({
   const completeDrillRef = useRef(completeClubhouseDrill);
   completeDrillRef.current = completeClubhouseDrill;
 
-  const currentRound = state.season?.currentRound ?? 0;
+  const currentRound = getClubhouseEffectiveRound(state);
   const rewardReadyNow = canClaimDrillReward(
     state.season?.clubhouseState,
     currentRound,
@@ -705,6 +757,7 @@ export function ClubhouseDrillModal({
       grade: 'C',
       finished: false,
       startBannerActive: true,
+      ballInKickRange: false,
     });
     clubhouseSfx.playWhistle();
   }, [drillKind]);
@@ -748,7 +801,11 @@ export function ClubhouseDrillModal({
     };
     const onBlur = () => {
       keysRef.current.clear();
+      padPointerIdRef.current = null;
+      padOriginRef.current = null;
+      kickPointerIdRef.current = null;
       touchMoveRef.current = { x: 0, y: 0 };
+      setPadBaseOffset({ x: 0, y: 0 });
       setPadThumb({ x: 0, y: 0 });
     };
     window.addEventListener('keydown', onKeyDown);
@@ -825,10 +882,21 @@ export function ClubhouseDrillModal({
         }
       }
 
+      const vp = computeDrillViewport(world, isMobileRef.current);
+
       // Sync lightweight HUD & native-DPI overlays (~16Hz or on finish)
       uiSyncAccum += dt;
       if (uiSyncAccum >= 0.06 || world.finished) {
         uiSyncAccum = 0;
+        const ballDist = Math.hypot(
+          world.ball.x - world.manager.x,
+          world.ball.y - world.manager.y,
+        );
+        const ballInKickRange =
+          !world.finished &&
+          world.respawnTimer <= 0 &&
+          (world.ball.attachedToManager ||
+            (ballDist <= DRILL_KICK_REACH && world.ball.z < 26));
         setHud({
           timeRemaining: world.timeRemaining,
           score: world.score,
@@ -836,6 +904,7 @@ export function ClubhouseDrillModal({
           grade: world.grade,
           finished: world.finished,
           startBannerActive: world.elapsed < 0.72 && !world.finished,
+          ballInKickRange,
         });
         setNpcTags(
           world.npcs
@@ -843,8 +912,8 @@ export function ClubhouseDrillModal({
             .map((n) => ({
               id: n.id,
               name: n.displayName,
-              leftPct: (n.x / DRILL_WIDTH) * 100,
-              topPct: ((n.y + 6) / DRILL_HEIGHT) * 100,
+              leftPct: ((n.x - vp.sx) / vp.sw) * 100,
+              topPct: ((n.y + 6 - vp.sy) / vp.sh) * 100,
               isTarget: n.id === world.activeTargetNpcId,
               isDefender: n.role === 'defender',
             })),
@@ -853,22 +922,24 @@ export function ClubhouseDrillModal({
           world.floatingTexts.map((ft) => ({
             id: ft.id,
             text: ft.text,
-            leftPct: (ft.x / DRILL_WIDTH) * 100,
-            topPct: (ft.y / DRILL_HEIGHT) * 100,
+            leftPct: ((ft.x - vp.sx) / vp.sw) * 100,
+            topPct: ((ft.y - vp.sy) / vp.sh) * 100,
             color: ft.color,
             opacity: Math.max(0, Math.min(1, ft.life / Math.min(0.35, ft.maxLife))),
           })),
         );
       }
 
-      // ── Render 480x260 Crisp Pixel Canvas ──
+      // ── Render Crisp Pixel Canvas (480x260 desktop / 384x208 mobile zoom) ──
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         rafId = window.requestAnimationFrame(frame);
         return;
       }
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, DRILL_WIDTH, DRILL_HEIGHT);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(-vp.sx, -vp.sy);
 
       // 1) Static silky training pitch
       if (staticPitchCanvas) {
@@ -1075,6 +1146,7 @@ export function ClubhouseDrillModal({
         }
       }
 
+      ctx.restore();
       rafId = window.requestAnimationFrame(frame);
     };
 
@@ -1084,22 +1156,24 @@ export function ClubhouseDrillModal({
     };
   }, [staticPitchCanvas, managerSheet, ensureNpcSheet, timeOfDay, weather]);
 
-  const updateThumbstick = (clientX: number, clientY: number, rect: DOMRect) => {
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
+  const updateThumbstick = (clientX: number, clientY: number) => {
+    const origin = padOriginRef.current;
+    if (!origin) return;
+    const maxR = 44;
+    const deadzone = maxR * 0.1;
+    const dx = clientX - origin.x;
+    const dy = clientY - origin.y;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const ang = Math.atan2(dy, dx);
-    const tx = dist > 2 ? Math.cos(ang) * clamped : 0;
-    const ty = dist > 2 ? Math.sin(ang) * clamped : 0;
+    const tx = dist > 1 ? Math.cos(ang) * clamped : 0;
+    const ty = dist > 1 ? Math.sin(ang) * clamped : 0;
     setPadThumb({ x: Math.round(tx), y: Math.round(ty) });
-    if (dist > 4) {
+    if (dist > deadzone) {
+      const mag = Math.min(1, (dist - deadzone) / (maxR - deadzone));
       touchMoveRef.current = {
-        x: Math.cos(ang) * Math.min(1, dist / maxR),
-        y: Math.sin(ang) * Math.min(1, dist / maxR),
+        x: Math.cos(ang) * mag,
+        y: Math.sin(ang) * mag,
       };
     } else {
       touchMoveRef.current = { x: 0, y: 0 };
@@ -1108,7 +1182,9 @@ export function ClubhouseDrillModal({
 
   const clearThumbstick = () => {
     padPointerIdRef.current = null;
+    padOriginRef.current = null;
     touchMoveRef.current = { x: 0, y: 0 };
+    setPadBaseOffset({ x: 0, y: 0 });
     setPadThumb({ x: 0, y: 0 });
   };
 
@@ -1130,10 +1206,12 @@ export function ClubhouseDrillModal({
   );
   const comboMult = getDrillComboMultiplier(drillKind, hud.combo);
   const finalStats = worldRef.current?.stats;
+  const canvasW = isMobile ? DRILL_MOBILE_VIEW_W : DRILL_WIDTH;
+  const canvasH = isMobile ? DRILL_MOBILE_VIEW_H : DRILL_HEIGHT;
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center p-2 sm:p-4 bg-[#04070c]/82"
+      className="fixed inset-0 z-[65] flex items-center justify-center p-0 sm:p-4 bg-[#04070c]/86"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -1145,12 +1223,12 @@ export function ClubhouseDrillModal({
     >
       <ModalBodyLock active />
       <div
-        className="modal-panel w-full max-w-2xl max-h-[96dvh] flex flex-col overflow-hidden"
+        className="modal-panel w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[96dvh] rounded-none sm:rounded-xl flex flex-col overflow-hidden"
         style={{ wordBreak: 'keep-all' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Compact Drill HUD */}
-        <div className="modal-header px-3 py-2 sm:px-4 gap-2">
+        <div className="modal-header px-3 py-1.5 sm:py-2 sm:px-4 gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center gap-1 rounded border border-emerald-400/45 bg-emerald-500/14 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
               {drillKind === 'rondo' ? (
@@ -1196,7 +1274,7 @@ export function ClubhouseDrillModal({
         </div>
 
         {/* Live Score / Timer / Combo / Grade Gauge Strip */}
-        <div className="border-b border-line bg-canvas px-3 py-1.5 sm:px-4 flex flex-col gap-1.5">
+        <div className="border-b border-line bg-canvas px-3 py-1 sm:py-1.5 sm:px-4 flex flex-col gap-1 shrink-0">
           <div className="flex items-center justify-between gap-2 tabular-nums">
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="flex items-baseline gap-1">
@@ -1276,14 +1354,17 @@ export function ClubhouseDrillModal({
           </div>
         </div>
 
-        {/* Main Scroll-Safe Body: 2.5D Pixel Canvas + Result Overlay */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 space-y-2.5 bg-[#070b12]">
-          <div className="relative mx-auto w-full overflow-hidden rounded-lg border border-line-strong bg-[#0a130e]">
-            <div className="relative w-full" style={{ aspectRatio: '480 / 260' }}>
+        {/* Main 100dvh Flex Body: Full-bleed Pixel Canvas on Mobile + Gamepad Deck */}
+        <div className="flex-1 min-h-0 flex flex-col justify-between sm:block overflow-y-auto p-0 sm:p-3 space-y-1 sm:space-y-2.5 bg-[#070b12]">
+          <div className="relative mx-auto w-full overflow-hidden rounded-none sm:rounded-lg border-y sm:border border-line-strong bg-[#0a130e]">
+            <div
+              className="relative w-full"
+              style={{ aspectRatio: `${canvasW} / ${canvasH}` }}
+            >
               <canvas
                 ref={canvasRef}
-                width={DRILL_WIDTH}
-                height={DRILL_HEIGHT}
+                width={canvasW}
+                height={canvasH}
                 onPointerDown={(e) => {
                   if (hud.finished) return;
                   canvasDragRef.current = {
@@ -1516,31 +1597,33 @@ export function ClubhouseDrillModal({
             </div>
           </div>
 
-          {/* Responsive Dual Controls Deck: Desktop keybar + 360px Mobile Thumbstick & Big Kick Button */}
+          {/* Dedicated Large Gamepad Deck: Floating Analog Thumbstick + Oversized Pulsing PASS/SHOOT */}
           {!hud.finished && (
-            <div className="rounded-lg border border-line bg-panel px-3 py-2 flex items-center justify-between gap-2">
-              {/* Left: Sculpted Tactile 8-Way Thumbstick (always ready for mobile/touch/mouse) */}
+            <div className="shrink-0 border-t sm:border sm:rounded-lg border-line bg-panel px-2.5 py-2 sm:px-4 min-h-[156px] flex items-center justify-between gap-2 touch-none select-none">
+              {/* Left: 152x152 Floating Analog Joystick Capture Area (116px Base Ring + 48px Knob) */}
               <div
                 role="application"
                 aria-label="이동 조이스틱"
                 onPointerDown={(e) => {
                   e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const cx = rect.left + rect.width / 2;
+                  const cy = rect.top + rect.height / 2;
+                  const baseDx = Math.max(-16, Math.min(16, e.clientX - cx));
+                  const baseDy = Math.max(-16, Math.min(16, e.clientY - cy));
                   padPointerIdRef.current = e.pointerId;
+                  padOriginRef.current = { x: cx + baseDx, y: cy + baseDy };
+                  setPadBaseOffset({
+                    x: Math.round(baseDx),
+                    y: Math.round(baseDy),
+                  });
                   e.currentTarget.setPointerCapture(e.pointerId);
-                  updateThumbstick(
-                    e.clientX,
-                    e.clientY,
-                    e.currentTarget.getBoundingClientRect(),
-                  );
+                  updateThumbstick(e.clientX, e.clientY);
                 }}
                 onPointerMove={(e) => {
                   if (padPointerIdRef.current !== e.pointerId) return;
                   e.preventDefault();
-                  updateThumbstick(
-                    e.clientX,
-                    e.clientY,
-                    e.currentTarget.getBoundingClientRect(),
-                  );
+                  updateThumbstick(e.clientX, e.clientY);
                 }}
                 onPointerUp={(e) => {
                   if (padPointerIdRef.current !== e.pointerId) return;
@@ -1550,91 +1633,136 @@ export function ClubhouseDrillModal({
                   if (padPointerIdRef.current !== e.pointerId) return;
                   clearThumbstick();
                 }}
-                className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-[#060a12] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] touch-none select-none"
+                className="relative flex h-[152px] w-[152px] shrink-0 items-center justify-center touch-none select-none"
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-white/[0.06]"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-white/[0.06]"
-                />
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute top-1 text-[7px] leading-none ${
-                    padThumb.y < -5 ? 'text-emerald-300' : 'text-slate-600'
-                  }`}
-                >
-                  ▲
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute bottom-1 text-[7px] leading-none ${
-                    padThumb.y > 5 ? 'text-emerald-300' : 'text-slate-600'
-                  }`}
-                >
-                  ▼
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute left-1 text-[7px] leading-none ${
-                    padThumb.x < -5 ? 'text-emerald-300' : 'text-slate-600'
-                  }`}
-                >
-                  ◀
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute right-1 text-[7px] leading-none ${
-                    padThumb.x > 5 ? 'text-emerald-300' : 'text-slate-600'
-                  }`}
-                >
-                  ▶
-                </span>
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/55 bg-gradient-to-b from-[#1a293d] to-[#0e1726]"
+                  className="relative flex h-[116px] w-[116px] items-center justify-center rounded-full border border-line-strong bg-[#060a12] shadow-[inset_0_2px_8px_rgba(0,0,0,0.88)]"
                   style={{
-                    transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
+                    transform: `translate(${padBaseOffset.x}px, ${padBaseOffset.y}px)`,
                   }}
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-white/[0.06]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-white/[0.06]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-1.5 text-[8px] leading-none ${
+                      padThumb.y < -6 ? 'text-emerald-300' : 'text-slate-600'
+                    }`}
+                  >
+                    ▲
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-1.5 text-[8px] leading-none ${
+                      padThumb.y > 6 ? 'text-emerald-300' : 'text-slate-600'
+                    }`}
+                  >
+                    ▼
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute left-1.5 text-[8px] leading-none ${
+                      padThumb.x < -6 ? 'text-emerald-300' : 'text-slate-600'
+                    }`}
+                  >
+                    ◀
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute right-1.5 text-[8px] leading-none ${
+                      padThumb.x > 6 ? 'text-emerald-300' : 'text-slate-600'
+                    }`}
+                  >
+                    ▶
+                  </span>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400/70 bg-gradient-to-b from-[#1e314a] to-[#0e1726] shadow-md"
+                    style={{
+                      transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
+                    }}
+                  >
+                    <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
+                  </div>
                 </div>
               </div>
 
-              {/* Center: Concise Control Guide */}
-              <div className="flex min-w-0 flex-1 flex-col items-center justify-center text-center gap-1 px-1">
-                <div className="text-[10.5px] sm:text-xs font-bold text-slate-200 leading-tight">
+              {/* Center: Concise Control Guide (desktop/tablet) */}
+              <div className="hidden sm:flex min-w-0 flex-1 flex-col items-center justify-center text-center gap-1 px-1">
+                <div className="text-xs font-bold text-slate-200 leading-tight">
                   {drillKind === 'rondo'
                     ? '초록 타깃 동료에게 원터치 패스'
                     : '크로스를 받아 구석 골드 타깃 슈팅'}
                 </div>
-                <div className="text-[9.5px] sm:text-[10.5px] text-slate-400 font-mono">
-                  <span className="hidden sm:inline">
-                    WASD / 방향키 이동 · Space / E 킥
-                  </span>
-                  <span className="sm:hidden">조이스틱 · 화면 드래그 + 킥</span>
+                <div className="text-[10.5px] text-slate-400 font-mono">
+                  WASD / 방향키 이동 · Space / E 킥
                 </div>
               </div>
 
-              {/* Right: Big Thumb-Friendly Circular PASS / SHOOT Button */}
-              <div className="flex h-[70px] w-[70px] shrink-0 items-center justify-center rounded-full border border-line bg-[#060a12] p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]">
+              {/* Mobile Compact Action Hint between Stick & Kick */}
+              <div className="flex sm:hidden min-w-0 flex-1 flex-col items-center justify-center text-center gap-1 px-0.5">
+                <span
+                  className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap ${
+                    hud.ballInKickRange
+                      ? 'border-emerald-300/80 bg-emerald-500/20 text-emerald-200'
+                      : 'border-line bg-canvas text-slate-400'
+                  }`}
+                >
+                  {hud.ballInKickRange
+                    ? drillKind === 'rondo'
+                      ? '⚡ 패스 찬스!'
+                      : '🎯 슈팅 찬스!'
+                    : '드리블 추격'}
+                </span>
+                <span className="text-[9px] text-slate-400 leading-tight break-keep">
+                  {drillKind === 'rondo' ? '방향 맞추고 킥' : '상하 조준 킥'}
+                </span>
+              </div>
+
+              {/* Right: Oversized 96x96 Circular PASS / SHOOT Button with Independent Multi-Touch pointerId */}
+              <div
+                className={`flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 bg-[#060a12] p-1.5 transition-colors touch-none select-none ${
+                  hud.ballInKickRange
+                    ? 'border-emerald-300 shadow-[0_0_16px_rgba(52,211,153,0.55)]'
+                    : 'border-line-strong shadow-[inset_0_2px_8px_rgba(0,0,0,0.88)]'
+                }`}
+              >
                 <button
                   type="button"
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    kickPointerIdRef.current = e.pointerId;
                     kickQueuedRef.current = true;
+                  }}
+                  onPointerUp={(e) => {
+                    if (kickPointerIdRef.current === e.pointerId) {
+                      kickPointerIdRef.current = null;
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    if (kickPointerIdRef.current === e.pointerId) {
+                      kickPointerIdRef.current = null;
+                    }
                   }}
                   onClick={(e) => {
                     e.currentTarget.blur();
                   }}
-                  className="flex h-full w-full flex-col items-center justify-center rounded-full border border-emerald-400/65 bg-gradient-to-b from-emerald-500/30 to-emerald-700/20 active:translate-y-px active:from-emerald-500/50 active:to-emerald-600/35 cursor-pointer touch-none select-none whitespace-nowrap"
+                  className={`flex h-full w-full flex-col items-center justify-center rounded-full border bg-gradient-to-b active:translate-y-px cursor-pointer touch-none select-none whitespace-nowrap ${
+                    hud.ballInKickRange
+                      ? 'border-amber-300/90 from-emerald-500/45 to-emerald-700/35 animate-pulse'
+                      : 'border-emerald-400/65 from-emerald-500/28 to-emerald-700/18 active:from-emerald-500/50 active:to-emerald-600/35'
+                  }`}
                 >
-                  <span className="font-display text-[13px] font-black leading-none tracking-[0.12em] text-emerald-100">
+                  <span className="font-display text-[15px] font-black leading-none tracking-[0.1em] text-emerald-100">
                     {drillKind === 'rondo' ? 'PASS' : 'SHOOT'}
                   </span>
-                  <span className="mt-0.5 font-mono text-[7.5px] font-bold leading-none tracking-[0.14em] text-emerald-300/75">
+                  <span className="mt-1 font-mono text-[8.5px] font-bold leading-none tracking-[0.14em] text-emerald-200/85">
                     KICK
                   </span>
                 </button>

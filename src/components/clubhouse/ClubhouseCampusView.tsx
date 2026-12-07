@@ -38,23 +38,29 @@ import {
 import {
   CAMPUS_LOGICAL_HEIGHT,
   CAMPUS_LOGICAL_WIDTH,
-  CAMPUS_MAP_HEIGHT,
-  CAMPUS_MAP_WIDTH,
+  RPG_FOLLOW_VIEW_H,
+  RPG_FOLLOW_VIEW_W,
   applyPortalTransition,
   buildCampusNpcsFromGameState,
   buildClubhouseSceneBundle,
   canClaimDrillReward,
   canEncourageThisRound,
   commandManagerMoveToPixel,
+  computeRpgCameraViewport,
   createClubhouseWorld,
   determineCampusAtmosphere,
   findNearestInteractable,
+  getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
   normalizeClubhouseState,
+  screenToWorld,
   spawnEncouragementHearts,
   stepClubhouseWorld,
   tileToPixelCenter,
   warpManagerToZone,
+  worldToViewportPct,
+  type RpgCameraMode,
+  type RpgCameraViewport,
 } from '../../engine/clubhouseMapEngine';
 import {
   CLUBHOUSE_TILE_SIZE,
@@ -142,6 +148,13 @@ interface HtmlOverlayNpcTag {
 interface HtmlOverlayTriggerTag {
   id: string;
   label: string;
+  leftPct: number;
+  topPct: number;
+}
+
+interface HtmlOverlayPortalTag {
+  id: string;
+  portal: ClubhousePortal;
   leftPct: number;
   topPct: number;
 }
@@ -260,13 +273,37 @@ export function ClubhouseCampusView({
   const [overlayNpcs, setOverlayNpcs] = useState<HtmlOverlayNpcTag[]>([]);
   const [overlayTrigger, setOverlayTrigger] =
     useState<HtmlOverlayTriggerTag | null>(null);
+  const [overlayPortals, setOverlayPortals] = useState<HtmlOverlayPortalTag[]>([]);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() =>
     clubhouseSfx.isMuted(),
   );
   const [showDpad, setShowDpad] = useState<boolean>(false);
+  const [cameraMode, setCameraMode] = useState<RpgCameraMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768
+      ? 'follow_zoom'
+      : 'full_map',
+  );
+  const cameraModeRef = useRef<RpgCameraMode>(cameraMode);
+  cameraModeRef.current = cameraMode;
+  const smoothCamTargetRef = useRef<{
+    x: number;
+    y: number;
+    initialized: boolean;
+  }>({ x: 160, y: 200, initialized: false });
+  const viewportRef = useRef<RpgCameraViewport>(
+    computeRpgCameraViewport(
+      CAMPUS_LOGICAL_WIDTH,
+      CAMPUS_LOGICAL_HEIGHT,
+      RPG_FOLLOW_VIEW_W,
+      RPG_FOLLOW_VIEW_H,
+      160,
+      200,
+      cameraMode,
+    ),
+  );
 
   const season = state.season;
-  const currentRound = season?.currentRound ?? 0;
+  const currentRound = getClubhouseEffectiveRound(state);
   const normalizedClubhouse = useMemo(
     () => normalizeClubhouseState(season?.clubhouseState),
     [season?.clubhouseState],
@@ -397,6 +434,7 @@ export function ClubhouseCampusView({
         const world = worldRef.current;
         if (!world) return;
         const nextScene = applyPortalTransition(world, portal);
+        smoothCamTargetRef.current.initialized = false;
         setActiveScene(nextScene);
         setCurrentZone(world.manager.zone);
       });
@@ -475,11 +513,13 @@ export function ClubhouseCampusView({
         runSceneFadeTransition(() => {
           if (!worldRef.current) return;
           const res = warpManagerToZone(worldRef.current, zoneId);
+          smoothCamTargetRef.current.initialized = false;
           setActiveScene(res.newScene);
           setCurrentZone(zoneId);
         });
       } else {
         warpManagerToZone(world, zoneId);
+        smoothCamTargetRef.current.initialized = false;
         setCurrentZone(zoneId);
         setActiveModal(null);
         clubhouseSfx.playWarp();
@@ -780,6 +820,31 @@ export function ClubhouseCampusView({
         openInteraction(stepRes.arrivedInteraction);
       }
 
+      // Smooth follow-zoom camera update (snaps immediately on scene/warp transitions)
+      const camTarget = smoothCamTargetRef.current;
+      const desiredX = world.manager.x;
+      const desiredY = world.manager.y - 8;
+      if (!camTarget.initialized) {
+        camTarget.x = desiredX;
+        camTarget.y = desiredY;
+        camTarget.initialized = true;
+      } else {
+        const camAlpha = 1 - Math.exp(-10 * Math.max(dt, 0.008));
+        camTarget.x += (desiredX - camTarget.x) * camAlpha;
+        camTarget.y += (desiredY - camTarget.y) * camAlpha;
+      }
+
+      const vp = computeRpgCameraViewport(
+        CAMPUS_LOGICAL_WIDTH,
+        CAMPUS_LOGICAL_HEIGHT,
+        RPG_FOLLOW_VIEW_W,
+        RPG_FOLLOW_VIEW_H,
+        camTarget.x,
+        camTarget.y,
+        cameraModeRef.current,
+      );
+      viewportRef.current = vp;
+
       // Sync crisp native-DPI HTML overlays at ~14Hz (zero canvas font blur!)
       overlayThrottle += dt;
       if (overlayThrottle >= 0.07) {
@@ -788,7 +853,8 @@ export function ClubhouseCampusView({
         const activeNpcs = world.npcs.filter(
           (n) => n.sceneId === world.activeScene,
         );
-        const nextOverlayNpcs: HtmlOverlayNpcTag[] = activeNpcs.map((npc) => {
+        const nextOverlayNpcs: HtmlOverlayNpcTag[] = [];
+        for (const npc of activeNpcs) {
           const distToMgr = Math.hypot(npc.x - mgr.x, npc.y - mgr.y);
           const distToHover = hoverWorldRef.current
             ? Math.hypot(
@@ -807,20 +873,45 @@ export function ClubhouseCampusView({
                   ? '#f59e0b'
                   : '#10b981';
           const headY = isRest ? npc.y - 16 : npc.y - CHAR_SPRITE_H + 3;
-          return {
+          const feetProj = worldToViewportPct(npc.x, npc.y + 4, vp);
+          if (!feetProj.visible) continue;
+          const badgeProj = worldToViewportPct(
+            npc.x,
+            Math.max(4, headY - 4),
+            vp,
+          );
+          nextOverlayNpcs.push({
             id: npc.id,
             name: npc.player.name,
             pos: npc.player.mainPositions[0] ?? npc.player.position,
-            leftPct: (npc.x / CAMPUS_LOGICAL_WIDTH) * 100,
-            topPct: ((npc.y + 4) / CAMPUS_LOGICAL_HEIGHT) * 100,
-            badgeTopPct: (Math.max(4, headY - 4) / CAMPUS_LOGICAL_HEIGHT) * 100,
+            leftPct: feetProj.leftPct,
+            topPct: feetProj.topPct,
+            badgeTopPct: badgeProj.topPct,
             badge: npc.badgeIcon,
             accentHex,
             showName: distToMgr <= 85 || distToHover <= 28,
             isMedicalRest: isRest,
-          };
-        });
+          });
+        }
         setOverlayNpcs(nextOverlayNpcs);
+
+        // Portal labels projected inside active camera viewport
+        const nextOverlayPortals: HtmlOverlayPortalTag[] = [];
+        for (const portal of world.map.portals) {
+          const pWorldX = portal.centerTx * CLUBHOUSE_TILE_SIZE;
+          const pWorldY =
+            (portal.centerTy + (portal.arrow === 'down' ? -0.9 : 1.1)) *
+            CLUBHOUSE_TILE_SIZE;
+          const pProj = worldToViewportPct(pWorldX, pWorldY, vp);
+          if (!pProj.visible) continue;
+          nextOverlayPortals.push({
+            id: portal.id,
+            portal,
+            leftPct: pProj.leftPct,
+            topPct: pProj.topPct,
+          });
+        }
+        setOverlayPortals(nextOverlayPortals);
 
         // Nearest trigger crisp HTML tag + idle hint
         let nearTrig: HtmlOverlayTriggerTag | null = null;
@@ -830,17 +921,27 @@ export function ClubhouseCampusView({
           const d = Math.hypot(ip.x - mgr.x, ip.y - mgr.y);
           if (d < bestTrigDist) {
             bestTrigDist = d;
-            nearTrig = {
-              id: trig.id,
-              label: trig.label,
-              leftPct: ((trig.tx * 16 + 8) / CAMPUS_LOGICAL_WIDTH) * 100,
-              topPct:
-                (Math.max(8, trig.ty * 16 - 6) / CAMPUS_LOGICAL_HEIGHT) * 100,
-            };
+            const tProj = worldToViewportPct(
+              trig.tx * 16 + 8,
+              Math.max(8, trig.ty * 16 - 6),
+              vp,
+            );
+            if (tProj.visible) {
+              nearTrig = {
+                id: trig.id,
+                label: trig.label,
+                leftPct: tProj.leftPct,
+                topPct: tProj.topPct,
+              };
+            }
           }
         }
         setOverlayTrigger((prev) =>
-          prev?.id === nearTrig?.id ? prev : nearTrig,
+          prev?.id === nearTrig?.id &&
+          prev?.leftPct === nearTrig?.leftPct &&
+          prev?.topPct === nearTrig?.topPct
+            ? prev
+            : nearTrig,
         );
 
         const near = findNearestInteractable(world, 38);
@@ -867,14 +968,18 @@ export function ClubhouseCampusView({
         }
       }
 
-      // Render Pixel Canvas
+      // Render Pixel Canvas at crisp integer viewport resolution (640x320 or 320x240)
+      if (canvas.width !== vp.viewW) canvas.width = vp.viewW;
+      if (canvas.height !== vp.viewH) canvas.height = vp.viewH;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         rafId = window.requestAnimationFrame(renderFrame);
         return;
       }
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT);
+      ctx.clearRect(0, 0, vp.viewW, vp.viewH);
+      ctx.save();
+      ctx.translate(-vp.camX, -vp.camY);
 
       const cc = clubColorsRef.current;
       const isNight = world.timeOfDay === 'night';
@@ -887,11 +992,21 @@ export function ClubhouseCampusView({
         timeSec: world.timeSec,
       };
 
-      // LAYER 1: Ground Tiles
+      // LAYER 1: Ground Tiles (culled to visible viewport bounds)
       const { ground, props, overhead } = world.map.layers;
-      for (let ty = 0; ty < world.map.height; ty += 1) {
+      const minTx = Math.max(0, Math.floor(vp.camX / CLUBHOUSE_TILE_SIZE));
+      const maxTx = Math.min(
+        world.map.width - 1,
+        Math.ceil((vp.camX + vp.viewW) / CLUBHOUSE_TILE_SIZE),
+      );
+      const minTy = Math.max(0, Math.floor(vp.camY / CLUBHOUSE_TILE_SIZE));
+      const maxTy = Math.min(
+        world.map.height - 1,
+        Math.ceil((vp.camY + vp.viewH) / CLUBHOUSE_TILE_SIZE),
+      );
+      for (let ty = minTy; ty <= maxTy; ty += 1) {
         const row = ground[ty];
-        for (let tx = 0; tx < world.map.width; tx += 1) {
+        for (let tx = minTx; tx <= maxTx; tx += 1) {
           atlas.drawGroundTile(
             ctx,
             row[tx],
@@ -1126,6 +1241,7 @@ export function ClubhouseCampusView({
         }
       }
 
+      ctx.restore();
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -1139,13 +1255,7 @@ export function ClubhouseCampusView({
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    const wx = ((clientX - rect.left) / rect.width) * CAMPUS_LOGICAL_WIDTH;
-    const wy = ((clientY - rect.top) / rect.height) * CAMPUS_LOGICAL_HEIGHT;
-    return {
-      x: Math.max(0, Math.min(CAMPUS_LOGICAL_WIDTH - 1, wx)),
-      y: Math.max(0, Math.min(CAMPUS_LOGICAL_HEIGHT - 1, wy)),
-    };
+    return screenToWorld(clientX, clientY, rect, viewportRef.current);
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1194,14 +1304,6 @@ export function ClubhouseCampusView({
     ];
     return allTriggers.find((t) => t.id === activeModal.triggerId) ?? null;
   }, [activeModal, sceneBundle]);
-
-  const activePortals = useMemo(
-    () =>
-      activeScene === 'indoor'
-        ? sceneBundle.indoor.portals
-        : sceneBundle.outdoor.portals,
-    [activeScene, sceneBundle],
-  );
 
   const handleEncourageActiveNpc = () => {
     if (!activeNpc || !encourageAvailable || activeModal?.kind !== 'npc') return;
@@ -1265,12 +1367,14 @@ export function ClubhouseCampusView({
   return (
     <div className="space-y-2">
       {/* Compact Single-Screen Top Campus HUD Bar */}
-      <div className="rounded-lg border border-line bg-panel px-2.5 py-2 sm:px-3 flex flex-col gap-1.5">
+      <div className="rounded-lg border border-line bg-panel px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-1.5 sm:px-2 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold text-emerald-200 whitespace-nowrap">
               <Compass className="h-3 w-3 shrink-0 text-emerald-300" />
-              {activeScene === 'indoor' ? '본관 실내' : '야외 캠퍼스'} ·{' '}
+              <span className="hidden sm:inline">
+                {activeScene === 'indoor' ? '본관 실내' : '야외 캠퍼스'} ·{' '}
+              </span>
               {zoneLabelMap[currentZone]}
             </span>
             <span
@@ -1315,25 +1419,29 @@ export function ClubhouseCampusView({
             </span>
           </div>
 
-          {/* 4-Zone Instant Warp + Controls */}
-          <div className="flex flex-wrap items-center gap-1">
-            {ZONE_WARP_BUTTONS.map((btn) => {
-              const active = currentZone === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => handleWarpZone(btn.id)}
-                  className={`inline-flex h-7 items-center justify-center rounded border px-2 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
-                    active
-                      ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
-                      : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              );
-            })}
+          {/* Camera Zoom Toggle + D-pad + Mute */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              id="clubhouse-camera-toggle-btn"
+              onClick={() =>
+                setCameraMode((prev) =>
+                  prev === 'follow_zoom' ? 'full_map' : 'follow_zoom',
+                )
+              }
+              title={
+                cameraMode === 'follow_zoom'
+                  ? '전체 맵(640×320) 한눈에 보기'
+                  : '2.2배 확대 추적 카메라로 전환'
+              }
+              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                cameraMode === 'follow_zoom'
+                  ? 'border-sky-400/65 bg-sky-500/16 text-sky-100'
+                  : 'border-line bg-canvas text-slate-200 hover:border-line-strong hover:text-white'
+              }`}
+            >
+              {cameraMode === 'follow_zoom' ? '🗺️ 전체 보기' : '🔍 확대 추적'}
+            </button>
             <button
               type="button"
               onClick={() => setShowDpad((v) => !v)}
@@ -1361,22 +1469,63 @@ export function ClubhouseCampusView({
             </button>
           </div>
         </div>
+
+        {/* 4-Zone Instant Warp Bar (Compact 4-col on Mobile, Inline on Desktop) */}
+        <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1">
+          {ZONE_WARP_BUTTONS.map((btn) => {
+            const active = currentZone === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => handleWarpZone(btn.id)}
+                className={`inline-flex h-7 items-center justify-center rounded border px-1 sm:px-2.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer touch-manipulation whitespace-nowrap min-w-0 truncate ${
+                  active
+                    ? 'border-emerald-400/70 bg-emerald-500/18 text-emerald-100'
+                    : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Single-Viewport Fit 2:1 Widescreen Campus Frame (Zero Vertical Scrolling!) */}
-      <div className="relative mx-auto w-full rounded-lg border border-line-strong bg-[#070c14] overflow-hidden">
+      {/* Full-Bleed Mobile 4:3 Follow-Zoom / Desktop 2:1 Widescreen Campus Frame */}
+      <div className="relative -mx-2.5 sm:mx-0 w-auto sm:w-full rounded-none sm:rounded-lg border-y sm:border border-line-strong bg-[#070c14] overflow-hidden">
         <div
-          className="relative mx-auto w-full"
-          style={{
-            aspectRatio: '2 / 1',
-            maxHeight: 'calc(100dvh - 235px)',
-            maxWidth: 'calc((100dvh - 235px) * 2)',
-          }}
+          className={
+            cameraMode === 'follow_zoom'
+              ? 'relative mx-auto w-full min-h-[270px]'
+              : 'relative mx-auto w-full'
+          }
+          style={
+            cameraMode === 'follow_zoom'
+              ? {
+                  aspectRatio: '4 / 3',
+                  maxHeight: 'calc(100dvh - 215px)',
+                  maxWidth: 'calc((100dvh - 215px) * 4 / 3)',
+                }
+              : {
+                  aspectRatio: '2 / 1',
+                  maxHeight: 'calc(100dvh - 235px)',
+                  maxWidth: 'calc((100dvh - 235px) * 2)',
+                }
+          }
         >
           <canvas
             ref={canvasRef}
-            width={CAMPUS_LOGICAL_WIDTH}
-            height={CAMPUS_LOGICAL_HEIGHT}
+            width={
+              cameraMode === 'follow_zoom'
+                ? RPG_FOLLOW_VIEW_W
+                : CAMPUS_LOGICAL_WIDTH
+            }
+            height={
+              cameraMode === 'follow_zoom'
+                ? RPG_FOLLOW_VIEW_H
+                : CAMPUS_LOGICAL_HEIGHT
+            }
             onClick={handleCanvasClick}
             onMouseMove={handleCanvasMouseMove}
             onMouseLeave={handleCanvasMouseLeave}
@@ -1386,20 +1535,20 @@ export function ClubhouseCampusView({
 
           {/* Razor-Sharp Native-DPI HTML Overlay Layer (ZERO blurred Korean canvas text!) */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            {/* Room Transition Portal Signs */}
-            {activePortals.map((portal) => (
+            {/* Room Transition Portal Signs (Viewport-Projected) */}
+            {overlayPortals.map(({ id, portal, leftPct, topPct }) => (
               <button
-                key={portal.id}
+                key={id}
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   triggerPortal(portal);
                 }}
                 style={{
-                  left: `${(portal.centerTx / CAMPUS_MAP_WIDTH) * 100}%`,
-                  top: `${((portal.centerTy + (portal.arrow === 'down' ? -0.9 : 1.1)) / CAMPUS_MAP_HEIGHT) * 100}%`,
+                  left: `${leftPct}%`,
+                  top: `${topPct}%`,
                 }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[9.5px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded border border-emerald-400/65 bg-[#09121e]/92 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap shadow-sm"
               >
                 <DoorOpen className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-emerald-300" />
                 <span>
@@ -1445,7 +1594,7 @@ export function ClubhouseCampusView({
                       top: `${tag.topPct}%`,
                       borderLeftColor: tag.accentHex,
                     }}
-                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-[#080d16]/92 px-1.5 py-0.5 text-[9.5px] sm:text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
+                    className="absolute -translate-x-1/2 rounded border border-slate-400/30 border-l-2 bg-[#080d16]/92 px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold leading-none text-slate-100 whitespace-nowrap"
                   >
                     <span className="text-slate-400 font-mono text-[8.5px] sm:text-[9.5px] mr-1">
                       {tag.pos}
@@ -1496,10 +1645,10 @@ export function ClubhouseCampusView({
         </div>
       </div>
 
-      {/* Optional Compact Mobile One-Handed D-Pad */}
+      {/* Optional Ergonomic Mobile One-Handed D-Pad */}
       {showDpad && (
         <div className="rounded-lg border border-line bg-panel px-3 py-2 flex items-center justify-between gap-3">
-          <div className="grid grid-cols-3 gap-1 w-[120px] shrink-0">
+          <div className="grid grid-cols-3 gap-1.5 w-[144px] shrink-0 touch-none select-none">
             <div />
             <button
               type="button"
@@ -1508,9 +1657,9 @@ export function ClubhouseCampusView({
               onPointerLeave={() => setDpad(0, 0)}
               onPointerCancel={() => setDpad(0, 0)}
               aria-label="위로 이동"
-              className="flex h-9 w-9 items-center justify-center rounded border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-manipulation select-none"
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-none select-none"
             >
-              <ArrowUp className="h-4 w-4" />
+              <ArrowUp className="h-5 w-5" />
             </button>
             <div />
             <button
@@ -1520,9 +1669,9 @@ export function ClubhouseCampusView({
               onPointerLeave={() => setDpad(0, 0)}
               onPointerCancel={() => setDpad(0, 0)}
               aria-label="왼쪽 이동"
-              className="flex h-9 w-9 items-center justify-center rounded border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-manipulation select-none"
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-none select-none"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5" />
             </button>
             <button
               type="button"
@@ -1531,9 +1680,9 @@ export function ClubhouseCampusView({
               onPointerLeave={() => setDpad(0, 0)}
               onPointerCancel={() => setDpad(0, 0)}
               aria-label="아래로 이동"
-              className="flex h-9 w-9 items-center justify-center rounded border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-manipulation select-none"
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-none select-none"
             >
-              <ArrowDown className="h-4 w-4" />
+              <ArrowDown className="h-5 w-5" />
             </button>
             <button
               type="button"
@@ -1542,12 +1691,12 @@ export function ClubhouseCampusView({
               onPointerLeave={() => setDpad(0, 0)}
               onPointerCancel={() => setDpad(0, 0)}
               aria-label="오른쪽 이동"
-              className="flex h-9 w-9 items-center justify-center rounded border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-manipulation select-none"
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-raised text-slate-100 active:bg-emerald-500/25 touch-none select-none"
             >
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-5 w-5" />
             </button>
           </div>
-          <div className="flex flex-col items-end gap-1 min-w-0">
+          <div className="flex flex-col items-end gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-400 truncate max-w-full">
               {nearbyHint ? nearbyHint.label : '바닥/출구 탭으로 이동'}
             </span>
@@ -1555,7 +1704,7 @@ export function ClubhouseCampusView({
               type="button"
               disabled={!nearbyHint}
               onClick={handleTriggerNearest}
-              className="btn-primary h-9 px-3.5 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
+              className="btn-primary h-10 px-4 text-xs font-extrabold disabled:opacity-40 whitespace-nowrap"
             >
               확인 / 대화
             </button>

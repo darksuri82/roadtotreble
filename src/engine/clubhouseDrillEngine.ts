@@ -17,9 +17,13 @@ export const DRILL_PITCH_BOTTOM = 246;
 
 export const DRILL_DURATION_SECONDS = 20;
 export const DRILL_HITSTOP_SECONDS = 0.025;
-export const DRILL_ONE_TOUCH_WINDOW_SECONDS = 0.55;
+export const DRILL_ONE_TOUCH_WINDOW_SECONDS = 0.75;
 export const RONDO_RESPAWN_DELAY_SECONDS = 0.35;
 export const TARGET_RESPAWN_DELAY_SECONDS = 0.4;
+export const DRILL_KICK_REACH = 46;
+export const DRILL_MAGNET_CAPTURE_RADIUS = 34;
+export const DRILL_DRIBBLE_ATTACH_RADIUS = 20;
+export const DRILL_POST_KICK_MAGNET_GRACE = 0.18;
 
 export const DRILL_ACTOR_RADIUS = 10;
 export const DRILL_BALL_RADIUS = 4.5;
@@ -126,6 +130,7 @@ export interface DrillBall {
   vz: number;
   spinAngle: number;
   owner: 'manager' | 'teammate_return' | 'crosser' | 'loose';
+  attachedToManager: boolean;
   receivedByManagerAt: number | null;
   wasOneTouch: boolean;
   lastKickedAt: number;
@@ -519,7 +524,7 @@ function launchTargetCross(world: ClubhouseDrillWorld): void {
   const dx = aimX - crosser.x;
   const dy = aimY - crosser.y;
   const dist = Math.hypot(dx, dy) || 1;
-  const speed = 152 + nextRand(world) * 24;
+  const speed = 116 + nextRand(world) * 20;
 
   world.ball.x = crosser.x + (dx / dist) * 10;
   world.ball.y = crosser.y + (dy / dist) * 10;
@@ -528,6 +533,7 @@ function launchTargetCross(world: ClubhouseDrillWorld): void {
   world.ball.vy = (dy / dist) * speed;
   world.ball.vz = 48 + nextRand(world) * 18;
   world.ball.owner = 'crosser';
+  world.ball.attachedToManager = false;
   world.ball.receivedByManagerAt = null;
   world.ball.wasOneTouch = false;
   world.ball.shotResolved = false;
@@ -558,6 +564,7 @@ function respawnRondoBall(world: ClubhouseDrillWorld): void {
   world.ball.vy = 0;
   world.ball.vz = 18;
   world.ball.owner = 'manager';
+  world.ball.attachedToManager = false;
   world.ball.receivedByManagerAt = world.elapsed;
   world.ball.wasOneTouch = false;
   world.ball.shotResolved = false;
@@ -724,7 +731,7 @@ export function createClubhouseDrillWorld(
         y: 124,
         minY: 96,
         maxY: 192,
-        speed: 58,
+        speed: 44,
         direction: 1,
         active: true,
         hitFlashTimer: 0,
@@ -735,7 +742,7 @@ export function createClubhouseDrillWorld(
         y: 174,
         minY: 102,
         maxY: 186,
-        speed: 48,
+        speed: 36,
         direction: -1,
         active: false,
         hitFlashTimer: 0,
@@ -790,6 +797,7 @@ export function createClubhouseDrillWorld(
       vz: 12,
       spinAngle: 0,
       owner: kind === 'rondo' ? 'manager' : 'crosser',
+      attachedToManager: false,
       receivedByManagerAt: kind === 'rondo' ? 0 : null,
       wasOneTouch: false,
       lastKickedAt: -10,
@@ -916,6 +924,7 @@ function updateManager(
 
 function tryManagerKick(
   world: ClubhouseDrillWorld,
+  hasMoveInput: boolean,
 ): { kicked: boolean; hitBall: boolean } {
   const m = world.manager;
   if (m.kickCooldown > 0 || m.kickBufferTimer <= 0) {
@@ -926,10 +935,12 @@ function tryManagerKick(
   const dx = ball.x - m.x;
   const dy = ball.y - m.y;
   const dist = Math.hypot(dx, dy);
-  const kickReach = DRILL_ACTOR_RADIUS + DRILL_BALL_RADIUS + 20;
+  const kickReach = DRILL_KICK_REACH;
 
   // If ball is not yet in reach and kick was only buffered, allow waiting a moment
-  const canHitBall = world.respawnTimer <= 0 && dist <= kickReach && ball.z < 24;
+  const canHitBall =
+    world.respawnTimer <= 0 &&
+    (ball.attachedToManager || (dist <= kickReach && ball.z < 26));
   if (!canHitBall && m.kickBufferTimer > 0.04) {
     return { kicked: false, hitBall: false };
   }
@@ -941,16 +952,37 @@ function tryManagerKick(
   const faceLen = Math.hypot(m.facingX, m.facingY) || 1;
   let fx = m.facingX / faceLen;
   let fy = m.facingY / faceLen;
+  let smartAimApplied = false;
 
-  if (world.kind === 'target') {
-    // In target shooting, pressing up/down angles smoothly into the right goal corners
-    if (fx < 0.2) {
-      fx = 0.85;
-      fy = clamp(fy * 0.65, -0.58, 0.58);
-      const nl = Math.hypot(fx, fy) || 1;
-      fx /= nl;
-      fy /= nl;
+  if (world.kind === 'target' && fx >= -0.55) {
+    const goalMinY = TARGET_GOAL_TOP + 8;
+    const goalMaxY = TARGET_GOAL_BOTTOM - 8;
+    const goalMidY = (goalMinY + goalMaxY) * 0.5;
+    const goalHalf = (goalMaxY - goalMinY) * 0.5;
+    const goldCenterY =
+      (world.targetZones.goldTop + world.targetZones.goldBottom) * 0.5;
+
+    let mappedY: number;
+    if (!hasMoveInput || Math.abs(fy) < 0.15) {
+      mappedY = goalMidY + (goldCenterY - goalMidY) * 0.72;
+    } else {
+      mappedY = clamp(goalMidY + clamp(fy, -1, 1) * goalHalf, goalMinY, goalMaxY);
+      const aimedGoldHalf =
+        (world.targetZones.goldIsTop && fy < -0.1) ||
+        (!world.targetZones.goldIsTop && fy > 0.1);
+      if (aimedGoldHalf) {
+        mappedY = mappedY * 0.65 + goldCenterY * 0.35;
+      }
     }
+
+    const originX = canHitBall ? ball.x : m.x;
+    const originY = canHitBall ? ball.y : m.y;
+    const gx = TARGET_GOAL_X + 10 - originX;
+    const gy = mappedY - originY;
+    const gLen = Math.hypot(gx, gy) || 1;
+    fx = gx / gLen;
+    fy = gy / gLen;
+    smartAimApplied = true;
   }
 
   m.kickDirX = fx;
@@ -977,8 +1009,13 @@ function tryManagerKick(
   let shotY = fy;
 
   if (world.kind === 'rondo') {
-    // Gentle arcade aim assist toward the active target when manager aims within ~30 degrees
-    const targetNpc = world.npcs.find((n) => n.id === world.activeTargetNpcId);
+    // Wide-cone auto-aim toward active target (dot >= 0.25 or stationary kick),
+    // plus hemisphere fallback toward the nearest open teammate in the aimed half
+    const targetNpc = world.npcs.find(
+      (n) =>
+        n.id === world.activeTargetNpcId && n.role === 'teammate' && n.active,
+    );
+    let assisted = false;
     if (targetNpc) {
       const tx = targetNpc.x - ball.x;
       const ty = targetNpc.y - ball.y;
@@ -986,9 +1023,36 @@ function tryManagerKick(
       const ux = tx / tLen;
       const uy = ty / tLen;
       const dot = fx * ux + fy * uy;
-      if (dot >= 0.84) {
-        shotX = ux * 0.82 + fx * 0.18;
-        shotY = uy * 0.82 + fy * 0.18;
+      if (!hasMoveInput || dot >= 0.25) {
+        shotX = ux * 0.92 + fx * 0.08;
+        shotY = uy * 0.92 + fy * 0.08;
+        const sl = Math.hypot(shotX, shotY) || 1;
+        shotX /= sl;
+        shotY /= sl;
+        assisted = true;
+      }
+    }
+
+    if (!assisted && hasMoveInput) {
+      let bestMate: DrillNpcActor | null = null;
+      let bestDot = 0.05;
+      for (const mate of world.npcs) {
+        if (mate.role !== 'teammate' || !mate.active) continue;
+        const mx = mate.x - ball.x;
+        const my = mate.y - ball.y;
+        const mLen = Math.hypot(mx, my) || 1;
+        const mDot = (fx * mx + fy * my) / mLen;
+        if (mDot > bestDot) {
+          bestDot = mDot;
+          bestMate = mate;
+        }
+      }
+      if (bestMate) {
+        const mx = bestMate.x - ball.x;
+        const my = bestMate.y - ball.y;
+        const mLen = Math.hypot(mx, my) || 1;
+        shotX = (mx / mLen) * 0.78 + fx * 0.22;
+        shotY = (my / mLen) * 0.78 + fy * 0.22;
         const sl = Math.hypot(shotX, shotY) || 1;
         shotX /= sl;
         shotY /= sl;
@@ -1006,18 +1070,21 @@ function tryManagerKick(
     ball.vz = 48 + nextRand(world) * 16;
     ball.z = Math.max(ball.z, 2);
     ball.owner = 'manager';
+    ball.attachedToManager = false;
     ball.wasOneTouch = isOneTouch;
     ball.lastKickedAt = world.elapsed;
     ball.receivedByManagerAt = null;
   } else {
-    // Target Cross & Finish: crisp volley / inside-foot shot toward right goal
-    const bx = dist > 0.001 ? dx / dist : fx;
-    const by = dist > 0.001 ? dy / dist : fy;
-    shotX = fx * 0.8 + Math.max(0.25, bx) * 0.2;
-    shotY = fy * 0.84 + by * 0.16;
-    const sl = Math.hypot(shotX, shotY) || 1;
-    shotX /= sl;
-    shotY /= sl;
+    // Target Cross & Finish: smart goal-mouth shot (unless aiming cleanly backwards)
+    if (!smartAimApplied) {
+      const bx = dist > 0.001 ? dx / dist : fx;
+      const by = dist > 0.001 ? dy / dist : fy;
+      shotX = fx * 0.8 + bx * 0.2;
+      shotY = fy * 0.84 + by * 0.16;
+      const sl = Math.hypot(shotX, shotY) || 1;
+      shotX /= sl;
+      shotY /= sl;
+    }
 
     const shotSpeed = 358;
     ball.vx = shotX * shotSpeed;
@@ -1025,6 +1092,7 @@ function tryManagerKick(
     ball.vz = 72 + nextRand(world) * 24;
     ball.z = Math.max(ball.z, 3);
     ball.owner = 'manager';
+    ball.attachedToManager = false;
     ball.shotResolved = false;
     ball.lastKickedAt = world.elapsed;
     ball.receivedByManagerAt = null;
@@ -1035,28 +1103,35 @@ function tryManagerKick(
   return { kicked: true, hitBall: true };
 }
 
-function resolveManagerBallDribble(world: ClubhouseDrillWorld): void {
-  if (world.respawnTimer > 0) return;
+function resolveManagerBallDribble(world: ClubhouseDrillWorld, dt: number): void {
+  if (world.respawnTimer > 0) {
+    world.ball.attachedToManager = false;
+    return;
+  }
   const m = world.manager;
   const ball = world.ball;
   // Don't re-stick right after manager kicks it
-  if (ball.owner === 'manager' && world.elapsed - ball.lastKickedAt < 0.14) {
+  if (
+    ball.owner === 'manager' &&
+    world.elapsed - ball.lastKickedAt < DRILL_POST_KICK_MAGNET_GRACE
+  ) {
+    ball.attachedToManager = false;
     return;
   }
-  if (ball.z > 14) return;
+  if (ball.z >= 26) {
+    ball.attachedToManager = false;
+    return;
+  }
 
-  const dx = ball.x - m.x;
-  const dy = ball.y - m.y;
-  const dist = Math.hypot(dx, dy);
-  const minDist = DRILL_ACTOR_RADIUS + DRILL_BALL_RADIUS + 1.2;
+  const faceLen = Math.hypot(m.facingX, m.facingY) || 1;
+  const fx = m.facingX / faceLen;
+  const fy = m.facingY / faceLen;
+  const anchorX = m.x + fx * 11;
+  const anchorY = m.y + fy * 8;
 
-  if (dist < minDist) {
-    const nx = dist > 0.001 ? dx / dist : m.facingX;
-    const ny = dist > 0.001 ? dy / dist : m.facingY;
-
-    ball.x = m.x + nx * (minDist + 0.4);
-    ball.y = m.y + ny * (minDist + 0.4);
-
+  const dist = Math.hypot(ball.x - m.x, ball.y - m.y);
+  if (dist <= DRILL_DRIBBLE_ATTACH_RADIUS) {
+    ball.attachedToManager = true;
     if (ball.receivedByManagerAt === null) {
       ball.receivedByManagerAt = world.elapsed;
     }
@@ -1064,22 +1139,55 @@ function resolveManagerBallDribble(world: ClubhouseDrillWorld): void {
       ball.owner = 'manager';
     }
 
-    const mSpeed = Math.hypot(m.vx, m.vy);
-    if (mSpeed > 12) {
-      const carrySpeed = Math.max(mSpeed * 1.14, 40);
-      const ax = m.vx / mSpeed;
-      const ay = m.vy / mSpeed;
-      const dirX = ax * 0.72 + nx * 0.28;
-      const dirY = ay * 0.72 + ny * 0.28;
-      const dLen = Math.hypot(dirX, dirY) || 1;
-      ball.vx = (dirX / dLen) * carrySpeed;
-      ball.vy = (dirY / dLen) * carrySpeed;
-    } else {
-      // Cushion nicely at manager's feet for clean setup
-      ball.vx *= 0.25;
-      ball.vy *= 0.25;
+    const stepScale = Math.max(dt, 0.008);
+    const attachAlpha = 1 - Math.exp(-26 * stepScale);
+    ball.x += (anchorX - ball.x) * attachAlpha;
+    ball.y += (anchorY - ball.y) * attachAlpha;
+    ball.vx = m.vx * 0.94;
+    ball.vy = m.vy * 0.94;
+    if (ball.z > 2) {
+      ball.z = Math.max(1.5, ball.z * Math.max(0, 1 - 12 * stepScale));
     }
+    if (ball.vz > 0) {
+      ball.vz *= Math.max(0, 1 - 14 * stepScale);
+    }
+    return;
   }
+
+  if (dist <= DRILL_MAGNET_CAPTURE_RADIUS) {
+    ball.attachedToManager = false;
+    const adx = anchorX - ball.x;
+    const ady = anchorY - ball.y;
+    const aDist = Math.hypot(adx, ady) || 1;
+    const ux = adx / aDist;
+    const uy = ady / aDist;
+    const closeness = clamp(
+      1 -
+        (dist - DRILL_DRIBBLE_ATTACH_RADIUS) /
+          Math.max(1, DRILL_MAGNET_CAPTURE_RADIUS - DRILL_DRIBBLE_ATTACH_RADIUS),
+      0,
+      1,
+    );
+
+    const stepScale = Math.max(dt, 0.008);
+    const nudgeDist = Math.min(aDist, (55 + closeness * 85) * stepScale);
+    ball.x += ux * nudgeDist;
+    ball.y += uy * nudgeDist;
+
+    const pullAccel = 520 + closeness * 460;
+    ball.vx += ux * pullAccel * stepScale;
+    ball.vy += uy * pullAccel * stepScale;
+
+    const radialVel = ball.vx * ux + ball.vy * uy;
+    const tanVx = ball.vx - ux * radialVel;
+    const tanVy = ball.vy - uy * radialVel;
+    const tanDamp = Math.max(0, 1 - (7 + closeness * 5) * stepScale);
+    ball.vx = ux * radialVel + tanVx * tanDamp;
+    ball.vy = uy * radialVel + tanVy * tanDamp;
+    return;
+  }
+
+  ball.attachedToManager = false;
 }
 
 function updateFx(world: ClubhouseDrillWorld, dt: number): void {
@@ -1181,7 +1289,7 @@ function updateRondoNpcs(
         world.elapsed - ball.lastKickedAt > 0.04
       ) {
         const d = Math.hypot(ball.x - npc.x, ball.y - npc.y);
-        if (d <= 24) {
+        if (d <= 32) {
           npc.kickAnimTimer = 0.22;
           if (npc.id === world.activeTargetNpcId) {
             // Scored target pass!
@@ -1249,6 +1357,7 @@ function updateRondoNpcs(
           ball.vz = 30;
           ball.z = 2;
           ball.owner = 'teammate_return';
+          ball.attachedToManager = false;
           ball.wasOneTouch = false;
           ball.receivedByManagerAt = null;
         }
@@ -1271,7 +1380,7 @@ function updateRondoNpcs(
       const dx = goalX - npc.x;
       const dy = goalY - npc.y;
       const dist = Math.hypot(dx, dy);
-      const speed = npc.slotIndex === 0 ? 78 : 68;
+      const speed = npc.slotIndex === 0 ? 62 : 54;
       if (dist > 3) {
         npc.vx = (dx / dist) * speed;
         npc.vy = (dy / dist) * speed;
@@ -1300,7 +1409,7 @@ function updateRondoNpcs(
         world.elapsed - ball.lastKickedAt > 0.06
       ) {
         const dBall = Math.hypot(ball.x - npc.x, ball.y - npc.y);
-        if (dBall <= 14.5) {
+        if (dBall <= 11.5) {
           intercepted = true;
           npc.kickAnimTimer = 0.2;
           world.combo = 0;
@@ -1310,6 +1419,7 @@ function updateRondoNpcs(
           ball.vy = -ball.vy * 0.35 + (nextRand(world) - 0.5) * 60;
           ball.vz = 54;
           ball.owner = 'loose';
+          ball.attachedToManager = false;
           spawnSparks(world, ball.x, ball.y, ball.z, 0, -1, '#fb7185', 10);
           pushFloatingText(
             world,
@@ -1374,9 +1484,10 @@ function updateTargetDrillEntities(
       ball.z < 24
     ) {
       const d = Math.hypot(ball.x - mq.x, ball.y - mq.y);
-      if (d < 13.5) {
+      if (d < 10.5) {
         mq.hitFlashTimer = 0.28;
         ball.shotResolved = true;
+        ball.attachedToManager = false;
         ball.vx = -Math.abs(ball.vx) * 0.45;
         ball.vy += (ball.y - mq.y) * 5;
         ball.vz = Math.max(ball.vz, 58);
@@ -1396,6 +1507,7 @@ function updateTargetDrillEntities(
       ball.y >= TARGET_GOAL_TOP + 2 && ball.y <= TARGET_GOAL_BOTTOM - 2;
     if (ball.x > TARGET_GOAL_X + 2 && inGoalMouthY) {
       ball.shotResolved = true;
+      ball.attachedToManager = false;
       const isGold =
         ball.y >= world.targetZones.goldTop &&
         ball.y <= world.targetZones.goldBottom;
@@ -1461,7 +1573,8 @@ function updateTargetDrillEntities(
 
       const staleCross =
         ball.owner === 'crosser' &&
-        (ball.crossAge > 2.8 ||
+        !ball.attachedToManager &&
+        (ball.crossAge > 3.6 ||
           (ball.crossAge > 0.7 && Math.hypot(ball.vx, ball.vy) < 16));
       const staleShot =
         ball.owner === 'manager' &&
@@ -1470,6 +1583,7 @@ function updateTargetDrillEntities(
 
       if (outRight || outLeft || outTopBot || staleCross || staleShot) {
         ball.shotResolved = true;
+        ball.attachedToManager = false;
         world.combo = 0;
         world.respawnTimer = TARGET_RESPAWN_DELAY_SECONDS;
         missedOrBlocked = true;
@@ -1574,7 +1688,8 @@ export function stepClubhouseDrillWorld(
 
   // 1) Manager inertial movement & kick
   updateManager(world, input, dt);
-  const kickRes = tryManagerKick(world);
+  const hasMoveInput = Math.hypot(input.moveX, input.moveY) > 0.12;
+  const kickRes = tryManagerKick(world, hasMoveInput);
 
   // 2) 2.5D Ball kinematics
   const ball = world.ball;
@@ -1617,8 +1732,8 @@ export function stepClubhouseDrillWorld(
     ball.trailTimer = 0.02;
   }
 
-  // 3) Soft dribble / first-touch control
-  resolveManagerBallDribble(world);
+  // 3) Magnetic first-touch trap & attached front-foot dribble
+  resolveManagerBallDribble(world, dt);
 
   // 4) Drill-specific interactions & scoring
   let targetHit: DrillStepResult['targetHit'] = 'none';

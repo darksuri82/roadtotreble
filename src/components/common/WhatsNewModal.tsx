@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.17.0 ~ v12.21.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.18.0 ~ v12.22.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12210' | 'v12200' | 'v12190' | 'v12180' | 'v12170';
+type WhatsNewTabId = 'v12220' | 'v12210' | 'v12200' | 'v12190' | 'v12180';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
   { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
   { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
   { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
   { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
-  { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12210');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12220');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12220' && (
+            <UpdateSheet
+              version="v12.22.0"
+              isLatest
+              headline="모바일 2.2배 추적 카메라 · 야외 드릴 자력/대형 조이스틱 · UCL 클럽하우스 & 매치데이 터널 RPG"
+              sections={[
+                {
+                  title: '모바일 2.2배 확대 추적 카메라 & 야외 드릴 자력·스마트 보정',
+                  body: (
+                    <>
+                      <p>
+                        • 모바일에서 <strong className="text-emerald-300">320×240 2.2배 확대 추적 &amp; 풀블리드 뷰</strong>(<code>[확대/전체]</code> 전환)로 캐릭터·말풍선을 시원하게 확대했습니다.
+                      </p>
+                      <p>
+                        • 야외 드릴에 <strong className="text-white">34px 공 자력 포획 · 20px 발밑 부착 드리블 · 광각 패스/골대 조준 보정</strong> 및 <strong className="text-amber-300">152px 플로팅 조이스틱 + 96px 점등 킥 버튼</strong>을 탑재했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'UCL 클럽하우스 탭 & Phase 3 매치데이 대기실/터널 RPG',
+                  body: (
+                    <>
+                      <p>
+                        • 챔스(UCL)에도 <strong className="text-sky-300">클럽하우스 탭과 통합 라운드 3R 쿨다운</strong>이 이어지며, 전술실 프리매치 4택 승부수를 제거해 2D 터치라인 지휘에 집중합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">홈·원정·결승 3테마 대기실·스타디움 터널</strong>에서 선발·상대 감독을 만나 2D 피치로 입장하거나(입장 모드 선택), <strong className="text-emerald-200">[바로 2D 킥오프]</strong>로 즉시 시작합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12210' && (
             <UpdateSheet
               version="v12.21.0"
-              isLatest
               headline="클럽하우스 야외 훈련장 20초 미니 드릴 (원터치 론도 패스 · 타깃 크로스 & 피니시) & 3라운드 절제 보상"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 모든 대화에 <strong className="text-amber-300">감독의 대답 선택지(2~3지선다)</strong>가 제시되며, 선택한 대답에 따라 선수가 서로 다른 맞춤 반응을 보입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12170' && (
-            <UpdateSheet
-              version="v12.17.0"
-              headline="클럽하우스 캠퍼스 비주얼·UX 대개편 — 28×34 기존 감독 스타일 치비 통일 · 실내/야외 2맵 통로 전환 · 중앙 팝업"
-              sections={[
-                {
-                  title: '기존 감독 스타일 28×34 치비 통일 & 고급 도트 배경',
-                  body: (
-                    <>
-                      <p>
-                        • 감독과 모든 선수·유스 NPC를 기존 <strong className="text-emerald-300">PixelManagerAvatar와 동일한 28×34 치비 화풍</strong>으로 통일했습니다.
-                      </p>
-                      <p>
-                        • 격자 이음새 없는 <strong className="text-white">일체형 금테 우븐 카펫 · 고급 원목 · LED 라커 · 아이스 배스 · 야외 본관 파사드</strong>로 배경 퀄리티를 끌어올렸습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '원스크린 2맵 통로 전환 · 초선명 이름표 · 중앙 팝업 & 맞춤 대사',
-                  body: (
-                    <>
-                      <p>
-                        • 위아래 스크롤 없이 한 화면에 들어오는 <strong className="text-sky-300">실내(본관) ↔ 야외(훈련장) 2맵 페이드 전환</strong>과 흐림 없는 <strong className="text-white">네이티브 HTML 이름표</strong>를 적용했습니다.
-                      </p>
-                      <p>
-                        • 선수·시설 상호작용을 화면 이탈 없는 <strong className="text-amber-300">클럽하우스 중앙 팝업</strong>으로 개편하고, 전 구단·국적 동포·포지션 최고 능력치·시즌 기록을 반영한 다중 맞춤 대사(<strong className="text-white">다른 이야기</strong>)를 추가했습니다.
                       </p>
                     </>
                   ),

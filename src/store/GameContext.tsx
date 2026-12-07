@@ -2159,7 +2159,7 @@ function simulateFullSingleRound(
             playerTactics: options?.playerTactics,
             roleFamiliarity: season.roleFamiliarity,
             focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
-            preMatchGambit: spotlightInfo ? (season.nextMatchGambit ?? null) : null,
+            preMatchGambit: null,
             spotlightInfo,
           }
         : undefined,
@@ -2499,7 +2499,7 @@ function syncCupAfterRound(params: {
             playerTactics,
             roleFamiliarity: current.roleFamiliarity,
             focusedDevelopmentPlayerIds: current.focusedDevelopmentPlayerIds,
-            preMatchGambit: cupSpotlight ? (current.nextMatchGambit ?? null) : null,
+            preMatchGambit: null,
             spotlightInfo: cupSpotlight,
           }
         : undefined,
@@ -5480,8 +5480,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         season: {
           ...state.season,
-          nextMatchGambit:
-            action.payload.gambit === 'none' ? null : action.payload.gambit,
+          nextMatchGambit: null,
         },
       };
     }
@@ -5671,7 +5670,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           playerTactics: state.playerTactics,
           roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
-          preMatchGambit: liveSpotlightInfo ? (state.season.nextMatchGambit ?? null) : null,
+          preMatchGambit: null,
           spotlightInfo: liveSpotlightInfo,
         },
       });
@@ -7392,7 +7391,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           playerTactics: state.playerTactics,
           roleFamiliarity: state.season.roleFamiliarity,
           focusedDevelopmentPlayerIds: state.season.focusedDevelopmentPlayerIds,
-          preMatchGambit: uclSpotlight ? (state.season.nextMatchGambit ?? null) : null,
+          preMatchGambit: null,
           spotlightInfo: uclSpotlight,
         };
 

@@ -171,6 +171,57 @@ class ClubhouseSfxPlayer {
     this.playTone(392, 0.11, 'triangle', 0.042, 0);
     this.playTone(329.63, 0.16, 'sine', 0.04, 0.1);
   }
+
+  /** Resonant concrete stadium tunnel footstep with soft corridor echo */
+  public playTunnelAmbienceStep(): void {
+    this.playTone(138, 0.055, 'triangle', 0.036, 0, 88);
+    this.playTone(112, 0.045, 'sine', 0.014, 0.075, 72);
+  }
+
+  /** Stadium pitch exit crowd roar (filtered noise swell + celebratory triad) */
+  public playStadiumRoar(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const durSec = 0.56;
+      const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * durSec));
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(420, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(1350, ctx.currentTime + 0.35);
+      filter.Q.setValueAtTime(0.95, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.085, ctx.currentTime + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + durSec);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      src.stop(ctx.currentTime + durSec + 0.02);
+    } catch {
+      // Ignore Web Audio buffer errors on restricted devices
+    }
+    this.playTone(392, 0.16, 'triangle', 0.04, 0.04);
+    this.playTone(587.33, 0.24, 'triangle', 0.044, 0.1);
+  }
+
+  /** Taut RPG rival tension cue when speaking with an opponent star or manager in the tunnel */
+  public playRivalTension(): void {
+    this.playTone(196, 0.085, 'triangle', 0.048, 0, 185);
+    this.playTone(293.66, 0.12, 'triangle', 0.036, 0.075, 277.18);
+  }
 }
 
 export const clubhouseSfx = new ClubhouseSfxPlayer();

@@ -437,7 +437,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
     expect(knockoutSpot?.tag).toBe('knockout');
     expect(knockoutSpot?.mandatoryLive2D).toBe(true);
 
-    // Every gambit has authentic upside & downside tradeoff
+    // Legacy gambit modifier API remains exported for backward compatibility and returns zero effects
     const pressH1 = computeGambitMatchModifiers({
       gambit: 'high_press_h1',
       isSecondHalf: false,
@@ -448,37 +448,47 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       isSecondHalf: true,
       isFullMatchQuickSim: false,
     });
-    expect(pressH1.userXgBonus).toBeGreaterThan(0);
-    expect(pressH2.userExtraStaminaDrainPct).toBeGreaterThanOrEqual(8);
-
     const markAce = computeGambitMatchModifiers({
       gambit: 'mark_ace',
       isSecondHalf: false,
       isFullMatchQuickSim: true,
     });
-    expect(markAce.markOpponentAceOvrPenalty).toBe(3);
-    expect(markAce.userYellowCardRiskBonus).toBeGreaterThan(0);
-
     const counter = computeGambitMatchModifiers({
       gambit: 'pragmatic_counter',
       isSecondHalf: false,
       isFullMatchQuickSim: true,
     });
-    expect(counter.userOppXgPenalty).toBeGreaterThan(0);
-    expect(counter.userPossessionDelta).toBeLessThan(0);
-    expect(counter.userShotVolumeMult).toBeLessThan(1);
+    for (const mod of [pressH1, pressH2, markAce, counter]) {
+      expect(mod.userXgBonus).toBe(0);
+      expect(mod.userOppXgPenalty).toBe(0);
+      expect(mod.userExtraStaminaDrainPct).toBe(0);
+      expect(mod.markOpponentAceOvrPenalty).toBe(0);
+      expect(mod.userShotVolumeMult).toBe(1);
+    }
 
-    // Reducer sets nextMatchGambit and strictly auto-resets it to null after 1 match
+    // Reducer normalizes SET_NEXT_MATCH_GAMBIT to null, and legacy saves containing nextMatchGambit simulate cleanly
     const withGambit = gameReducer(st, {
       type: 'SET_NEXT_MATCH_GAMBIT',
       payload: { gambit: 'high_press_h1' },
     });
-    expect(withGambit.season?.nextMatchGambit).toBe('high_press_h1');
+    expect(withGambit.season?.nextMatchGambit).toBeNull();
 
-    const afterOneMatch = gameReducer(withGambit, {
+    const legacyStateWithGambit = {
+      ...st,
+      season: {
+        ...st.season!,
+        nextMatchGambit: 'high_press_h1' as const,
+      },
+    };
+    const afterOneMatch = gameReducer(legacyStateWithGambit, {
       type: 'SIMULATE_SINGLE_MATCH_INSTANT',
     });
     expect(afterOneMatch.season?.nextMatchGambit).toBeNull();
+    const lastRes =
+      afterOneMatch.season?.userMatchHistory[
+        afterOneMatch.season.userMatchHistory.length - 1
+      ];
+    expect(lastRes?.appliedGambit).toBeUndefined();
   });
 
   it('4) Monthly POTM/MOTM strictly uses 6-round interval deltas (early burst fails in 12R if slumping) + +1 effective OVR hot streak expires after 3 matches + single modal gate', () => {

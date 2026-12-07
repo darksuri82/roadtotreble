@@ -110,6 +110,18 @@ import {
   formatSpotlightSkipStopMessage,
   shouldBlockSkipForSpotlight,
 } from '../../engine/bigMatchSpotlightEngine';
+import {
+  canEncourageThisRound,
+  getClubhouseEffectiveRound,
+} from '../../engine/clubhouseMapEngine';
+import {
+  loadMatchdayWalkinMode,
+  saveMatchdayWalkinMode,
+  shouldUseMatchdayWalkin,
+} from '../../engine/matchdayRoomEngine';
+import type { MatchdayWalkinMode } from '../../types/matchdayRoom';
+import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
+import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
@@ -124,7 +136,7 @@ import {
   type SoloUclCastProgress,
 } from './UclMulticastPopupBoard';
 
-type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad';
+type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse';
 type SoloUclAutoMode = 'lp' | 'ko_user' | 'ko_spectate';
 
 interface SettledCastHold {
@@ -203,7 +215,6 @@ export function UclDashboard() {
     autoOptimizeLineup,
     setDefaultTactic,
     setNextMatchTactic,
-    setNextMatchGambit,
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
     callUpAcademyYouth,
@@ -225,6 +236,10 @@ export function UclDashboard() {
   } = useGame();
 
   const [tab, setTab] = useState<UclTab>('match');
+  const [walkinMode, setWalkinMode] = useState<MatchdayWalkinMode>(() =>
+    loadMatchdayWalkinMode(),
+  );
+  const [matchdayRoomOpen, setMatchdayRoomOpen] = useState<boolean>(false);
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
   const [uclOddsOpen, setUclOddsOpen] = useState(false);
@@ -293,6 +308,7 @@ export function UclDashboard() {
     enabled:
       tab === 'squad' &&
       activeBlockingModal === null &&
+      !matchdayRoomOpen &&
       !newsModalOpen &&
       !alwaysFaOpen &&
       !uclOddsOpen &&
@@ -880,6 +896,57 @@ export function UclDashboard() {
   const nextHome = nextFixture ? clubsById[nextFixture.homeTeamId] : null;
   const nextAway = nextFixture ? clubsById[nextFixture.awayTeamId] : null;
   const isUserNextMatch = Boolean(nextFixture && !userEliminated && !ucl.completed);
+  const isUserHomeUclNext = Boolean(nextHome && nextHome.id === USER_CLUB_ID);
+  const uclNextOpponent =
+    isUserNextMatch && nextHome && nextAway
+      ? isUserHomeUclNext
+        ? nextAway
+        : nextHome
+      : null;
+  const uclNextOppEntry = uclNextOpponent
+    ? teamEntryById[uclNextOpponent.id]
+    : undefined;
+  const uclNextOppRoster = uclNextOpponent
+    ? resolveClubRoster({
+        clubId: uclNextOpponent.id,
+        club: uclNextOpponent,
+        season,
+        userStarters: state.starters,
+        userBench: state.bench,
+      })
+    : [];
+  const uclFirstLegBanner =
+    nextKnockoutInfo &&
+    nextHome &&
+    nextAway &&
+    nextKnockoutInfo.aggHomeBeforeMatch !== undefined &&
+    nextKnockoutInfo.aggAwayBeforeMatch !== undefined
+      ? {
+          stageLabel: UCL_STAGE_LABELS[nextKnockoutInfo.tie.stage],
+          homeName: nextHome.shortName,
+          awayName: nextAway.shortName,
+          homeLeg1Goals: nextKnockoutInfo.aggHomeBeforeMatch,
+          awayLeg1Goals: nextKnockoutInfo.aggAwayBeforeMatch,
+          isUserHomeLeg2: isUserHomeUclNext,
+        }
+      : null;
+
+  const handleEnterUcl2DMatch = () => {
+    if (
+      uclNextOpponent &&
+      shouldUseMatchdayWalkin({
+        mode: walkinMode,
+        isSpotlight: Boolean(currentUclSpotlight),
+        isKnockoutOrCup: ucl.stage !== 'league_phase',
+        isStoryMode: Boolean(state.storyMode),
+        isMultiplayer: false,
+      })
+    ) {
+      setMatchdayRoomOpen(true);
+      return;
+    }
+    startLiveMatch();
+  };
 
   const handleSquadSlotClick = (area: 'starter' | 'bench', index: number) => {
     if (!swapPick) {
@@ -1182,6 +1249,13 @@ export function UclDashboard() {
           ).length;
           const unreadNewsCount = season.newsFeed?.unreadCount ?? 0;
           const showNewsTab = !state.storyMode;
+          const showClubhouseTab = !state.storyMode;
+          const clubhouseEncourageReady =
+            showClubhouseTab &&
+            canEncourageThisRound(
+              season.clubhouseState,
+              getClubhouseEffectiveRound(state),
+            );
           const uclNavTabs: { id: UclTab; label: string; mobileLabel?: string }[] =
             ucl.isDirectR16
               ? [
@@ -1189,6 +1263,9 @@ export function UclDashboard() {
                   { id: 'bracket', label: '대진표' },
                   { id: 'stats', label: '개인기록' },
                   { id: 'squad', label: '스쿼드' },
+                  ...(showClubhouseTab
+                    ? [{ id: 'clubhouse' as const, label: '클럽하우스', mobileLabel: '하우스' }]
+                    : []),
                 ]
               : [
                   { id: 'match', label: '경기' },
@@ -1196,8 +1273,17 @@ export function UclDashboard() {
                   { id: 'bracket', label: '대진표' },
                   { id: 'stats', label: '개인기록' },
                   { id: 'squad', label: '스쿼드' },
+                  ...(showClubhouseTab
+                    ? [{ id: 'clubhouse' as const, label: '클럽하우스', mobileLabel: '하우스' }]
+                    : []),
                 ];
-          const gridColsCls = ucl.isDirectR16 ? 'grid-cols-4' : 'grid-cols-5';
+          const gridColsCls = ucl.isDirectR16
+            ? showClubhouseTab
+              ? 'grid-cols-5'
+              : 'grid-cols-4'
+            : showClubhouseTab
+              ? 'grid-cols-6'
+              : 'grid-cols-5';
           return (
             <div className="mt-3.5 space-y-2.5">
               <div
@@ -1208,7 +1294,7 @@ export function UclDashboard() {
                     key={id}
                     type="button"
                     onClick={() => setTab(id)}
-                    className={`-mb-px inline-flex items-center justify-center gap-1 border-b-2 px-1 sm:px-2 py-2.5 text-[11px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                    className={`-mb-px inline-flex items-center justify-center gap-0.5 sm:gap-1 border-b-2 px-0.5 sm:px-2 py-2.5 text-[10.5px] sm:text-xs font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                       tab === id
                         ? 'border-sky-400 text-white'
                         : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1230,6 +1316,11 @@ export function UclDashboard() {
                     {id === 'squad' && hasAcademyBreakthrough && (
                       <span className="rounded bg-amber-400/25 border border-amber-400/45 px-1 py-px text-[9px] font-black text-amber-200 leading-none shrink-0">
                         ★
+                      </span>
+                    )}
+                    {id === 'clubhouse' && clubhouseEncourageReady && (
+                      <span className="rounded bg-emerald-500/25 border border-emerald-400/50 px-1 py-px text-[9px] font-black text-emerald-200 leading-none shrink-0">
+                        !
                       </span>
                     )}
                   </button>
@@ -1736,7 +1827,7 @@ export function UclDashboard() {
                           onClick={() => {
                             dismissUclMilestone(true);
                             stopUclLiveAuto();
-                            startLiveMatch();
+                            handleEnterUcl2DMatch();
                           }}
                           className={
                             isCurrentUclMandatory2D
@@ -2375,7 +2466,7 @@ export function UclDashboard() {
                           onClick={() => {
                             setUclSpotlightStopNotice(null);
                             stopUclLiveAuto();
-                            startLiveMatch();
+                            handleEnterUcl2DMatch();
                           }}
                           disabled={isUclAutoSimLocked}
                           className="btn-primary whitespace-nowrap min-h-8 px-3 py-1 text-[11px]"
@@ -2434,8 +2525,6 @@ export function UclDashboard() {
                     onSetSubstitutionPolicy={setSubstitutionPolicy}
                     onResetPlayerTactics={resetPlayerTactics}
                     spotlight={currentUclSpotlight}
-                    selectedGambit={season.nextMatchGambit ?? 'none'}
-                    onSelectGambit={setNextMatchGambit}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
                     onSwapSquad={swapSquadPositions}
@@ -2471,13 +2560,45 @@ export function UclDashboard() {
                           </span>
                         </div>
                       )}
+                      {!state.storyMode && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-line bg-canvas/80 px-2.5 py-1.5 text-[10.5px]">
+                          <span className="font-bold text-slate-400 whitespace-nowrap">
+                            라커룸·터널 입장:
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {(
+                              [
+                                { id: 'all', label: '모든 2D 경기' },
+                                { id: 'spotlight_only', label: '빅매치·토너먼트만' },
+                                { id: 'off', label: '끄기' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  saveMatchdayWalkinMode(opt.id);
+                                  setWalkinMode(opt.id);
+                                }}
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                                  walkinMode === opt.id
+                                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                                    : 'border-line bg-panel text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             setUclSpotlightStopNotice(null);
                             stopUclLiveAuto();
-                            startLiveMatch();
+                            handleEnterUcl2DMatch();
                           }}
                           disabled={isUclAutoSimLocked}
                           className="btn-primary flex-1 min-w-[200px] gap-2 px-5 py-3 text-sm touch-manipulation"
@@ -3525,6 +3646,58 @@ export function UclDashboard() {
         );
       })()}
 
+      {tab === 'clubhouse' && !state.storyMode && (
+        <ClubhouseCampusView
+          paused={
+            activeBlockingModal !== null ||
+            autoPopupMode !== null ||
+            lpFastSimOpen ||
+            matchdayRoomOpen ||
+            newsModalOpen ||
+            alwaysFaOpen ||
+            uclOddsOpen ||
+            trophyCabinetOpen ||
+            Boolean(inspected) ||
+            Boolean(inspectedMatch) ||
+            Boolean(inspectedTie) ||
+            Boolean(inspectedClub)
+          }
+          nextMatchSummary={
+            uclNextOpponent
+              ? {
+                  opponentName: uclNextOpponent.name,
+                  isHome: isUserHomeUclNext,
+                  competitionLabel: nextKnockoutInfo
+                    ? nextKnockoutInfo.competitionLabel
+                    : (ucl.seasonLabel ?? 'UEFA 챔피언스리그'),
+                  roundLabel: nextKnockoutInfo
+                    ? `${UCL_STAGE_LABELS[nextKnockoutInfo.tie.stage]}${
+                        nextKnockoutInfo.tie.stage === 'final'
+                          ? ''
+                          : ` ${ucl.knockoutLeg}차전`
+                      }`
+                    : `리그 페이즈 ${ucl.leaguePhaseRound + 1}/8R`,
+                }
+              : null
+          }
+          onOpenTacticsTab={() => {
+            setTab('squad');
+            setSquadRightTab('tactics');
+          }}
+          onOpenTrainingTab={() => {
+            setTab('squad');
+            setSquadRightTab('training');
+          }}
+          onOpenAcademyTab={() => {
+            setTab('squad');
+            setSquadRightTab('academy');
+          }}
+          onOpenMatchTab={() => setTab('match')}
+          onOpenTrophyCabinet={handleOpenTrophyCabinet}
+          onInspectPlayer={(playerId) => openPlayerById(playerId)}
+        />
+      )}
+
       {!state.storyMode && (
         <NewsFeedModal
           open={newsModalOpen}
@@ -3576,6 +3749,79 @@ export function UclDashboard() {
             | 3
         }
       />
+
+      {matchdayRoomOpen && !state.storyMode && uclNextOpponent && (
+        <MatchdayLockerTunnelView
+          opponent={uclNextOpponent}
+          opponentRoster={uclNextOppRoster}
+          opponentSubtitle={
+            uclNextOppEntry
+              ? `Pot ${uclNextOppEntry.pot} · ${uclNextOppEntry.originLabel}`
+              : undefined
+          }
+          isHome={isUserHomeUclNext}
+          isFinal={ucl.stage === 'final'}
+          competitionLabel={
+            nextKnockoutInfo
+              ? nextKnockoutInfo.competitionLabel
+              : (ucl.seasonLabel ?? 'UEFA 챔피언스리그')
+          }
+          roundLabel={
+            nextKnockoutInfo
+              ? `${UCL_STAGE_LABELS[nextKnockoutInfo.tie.stage]}${
+                  nextKnockoutInfo.tie.stage === 'final'
+                    ? ''
+                    : ` ${ucl.knockoutLeg}차전`
+                }`
+              : `리그 페이즈 ${ucl.leaguePhaseRound + 1}/8R`
+          }
+          headerAccent="ucl"
+          firstLegBanner={uclFirstLegBanner}
+          spotlight={currentUclSpotlight}
+          walkinMode={walkinMode}
+          onWalkinModeChange={setWalkinMode}
+          onEnterLive2D={() => {
+            setMatchdayRoomOpen(false);
+            startLiveMatch();
+          }}
+          onClose={() => setMatchdayRoomOpen(false)}
+          activeTactic={activeTactic}
+          defaultTactic={season.defaultTactic}
+          formation={state.formation}
+          starters={state.starters}
+          bench={state.bench}
+          chemistry={chemistry}
+          managerTraitId={state.manager.traitId}
+          tacticalHistory={season.tacticalAdaptation?.history}
+          staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+          playerTactics={state.playerTactics}
+          roleFamiliarity={season.roleFamiliarity}
+          focusedPlayerIds={season.focusedDevelopmentPlayerIds}
+          onSelectTactic={(tId) => setNextMatchTactic(tId)}
+          onChangeFormation={changeFormation}
+          onSwapSquad={swapSquadPositions}
+          onAutoOptimize={autoOptimizeLineup}
+          onInspectPlayer={(player, slotSubPosition) =>
+            setInspected({ player, slotSubPosition })
+          }
+          onClickOpponentPlayerName={(pid, ctx) => {
+            if (ctx) {
+              setInspected({
+                player: ctx.player,
+                slotSubPosition: ctx.slotSubPosition,
+                overrideContext: ctx,
+              });
+            } else {
+              openPlayerById(pid);
+            }
+          }}
+          onSetPlayerIndividualRole={setPlayerIndividualRole}
+          onSetFocalPoint={setFocalPoint}
+          onSetSetPieceTaker={setSetPieceTaker}
+          onSetSubstitutionPolicy={setSubstitutionPolicy}
+          onResetPlayerTactics={resetPlayerTactics}
+        />
+      )}
     </div>
   );
 }

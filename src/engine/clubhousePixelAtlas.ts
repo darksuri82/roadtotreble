@@ -954,6 +954,48 @@ function drawStaticPropToCtx(
       px(ctx, 2, 7, w - 4, 2, '#805535');
       break;
     }
+
+    case 'trophy_plinth': {
+      // 32x32 illuminated velvet championship trophy pedestal (Cup / Big Ears style)
+      px(ctx, 5, 28, w - 10, 3, 'rgba(5, 10, 18, 0.48)');
+      // Brass & mahogany pedestal
+      px(ctx, 7, 17, w - 14, 12, '#1e293b');
+      px(ctx, 8, 18, w - 16, 10, '#334155');
+      px(ctx, 6, 15, w - 12, 3, '#b45309');
+      px(ctx, 6, 15, w - 12, 1, '#fde047');
+      px(ctx, 9, 19, w - 18, 7, kit.primary);
+      px(ctx, 11, 21, w - 22, 3, '#f59e0b');
+      px(ctx, 13, 22, w - 26, 1, '#fef08a');
+      // Silver-gold trophy silhouette with Big Ears handles
+      const cx = Math.floor(w / 2);
+      px(ctx, cx - 4, 13, 8, 2, '#92400e');
+      px(ctx, cx - 2, 11, 4, 2, '#d97706');
+      px(ctx, cx - 5, 4, 10, 7, '#f59e0b');
+      px(ctx, cx - 4, 3, 8, 7, '#fde047');
+      px(ctx, cx - 2, 4, 4, 4, '#fef9c3');
+      // Side handles
+      px(ctx, cx - 7, 4, 2, 5, '#eab308');
+      px(ctx, cx + 5, 4, 2, 5, '#eab308');
+      px(ctx, cx - 6, 4, 1, 4, '#fef08a');
+      px(ctx, cx + 5, 4, 1, 4, '#fef08a');
+      // Subtle animated specular glint
+      const glint = Math.floor(opts.timeSec * 3) % 4;
+      if (glint === 0 || glint === 1) {
+        px(ctx, cx - 3 + glint * 3, 4, 2, 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'split_final_banner': {
+      // Half-and-half duel banner using clubPrimary (left) and clubSecondary (right)
+      px(ctx, 1, 1, 14, 2, '#eab308');
+      px(ctx, 2, 3, 6, 9, opts.clubPrimary);
+      px(ctx, 8, 3, 6, 9, opts.clubSecondary);
+      px(ctx, 7, 3, 2, 9, '#fef08a');
+      px(ctx, 4, 12, 4, 2, shadeHex(opts.clubPrimary, 0.72));
+      px(ctx, 8, 12, 4, 2, shadeHex(opts.clubSecondary, 0.72));
+      break;
+    }
   }
 }
 
@@ -1066,6 +1108,8 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
 
     if (
       prop.kind === 'trophy_cabinet' ||
+      prop.kind === 'trophy_plinth' ||
+      prop.kind === 'split_final_banner' ||
       prop.kind === 'tactics_tv' ||
       prop.kind === 'tactical_whiteboard' ||
       prop.kind === 'ice_bath_tub'

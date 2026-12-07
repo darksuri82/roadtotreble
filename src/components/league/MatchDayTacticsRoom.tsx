@@ -37,16 +37,11 @@ import {
   evaluateTeamTacticalProfile,
   evaluateUnifiedTacticalMatchup,
 } from '../../engine/unifiedTacticsEngine';
-import {
-  PRE_MATCH_GAMBIT_ORDER,
-  PRE_MATCH_GAMBITS,
-} from '../../engine/bigMatchSpotlightEngine';
 import type {
   BigMatchSpotlightInfo,
   ChemistryResult,
   FormationId,
   ManagerTraitId,
-  PreMatchGambitId,
   StaffCoachId,
   TacticalHistoryEntry,
 } from '../../types/game';
@@ -138,10 +133,8 @@ interface MatchDayTacticsRoomProps {
   onSetSetPieceTaker?: (kind: SetPieceKind, playerId: string | null) => void;
   onSetSubstitutionPolicy?: (patch: Partial<SubstitutionPolicy>) => void;
   onResetPlayerTactics?: () => void;
-  /** v12.15.0 Big-match spotlight banner & 1-click pre-match gambit selector (solo career/dynasty only) */
+  /** v12.15.0 / v12.22.0 Big-match spotlight banner (solo career/dynasty only) */
   spotlight?: BigMatchSpotlightInfo | null;
-  selectedGambit?: PreMatchGambitId;
-  onSelectGambit?: (gambit: PreMatchGambitId) => void;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -223,8 +216,6 @@ export function MatchDayTacticsRoom({
   onSetSubstitutionPolicy,
   onResetPlayerTactics,
   spotlight = null,
-  selectedGambit = 'none',
-  onSelectGambit,
   children,
 }: MatchDayTacticsRoomProps) {
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
@@ -588,9 +579,8 @@ export function MatchDayTacticsRoom({
         </div>
       </div>
 
-      {/* v12.15.0 / v12.20.0: Compact Big-Match Spotlight Banner + MVP Duel Card + 1-Click Pre-Match Gambit Selector (Solo only, zero intrusive popups) */}
+      {/* v12.15.0 / v12.22.0: Compact Big-Match Spotlight Banner + MVP Duel Card (Solo only, zero intrusive popups) */}
       {!isolateFromGameContext && spotlight && (() => {
-        const activeGambitMeta = PRE_MATCH_GAMBITS[selectedGambit] ?? PRE_MATCH_GAMBITS.none;
         const toneCls =
           spotlight.tag === 'revenge'
             ? 'border-rose-400/45 bg-rose-950/20'
@@ -680,48 +670,9 @@ export function MatchDayTacticsRoom({
               </div>
             )}
 
-            {onSelectGambit && (
-              <div className="pt-1 border-t border-line/70 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                  <span className="font-extrabold text-slate-200 whitespace-nowrap">
-                    경기 전 1택 승부수 (이번 1경기 한정)
-                  </span>
-                  <span className="text-slate-400 break-keep">
-                    <strong className="text-emerald-300">{activeGambitMeta.benefitText}</strong>
-                    {selectedGambit !== 'none' && (
-                      <>
-                        {' · '}
-                        <span className="text-rose-300">{activeGambitMeta.riskText}</span>
-                      </>
-                    )}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {PRE_MATCH_GAMBIT_ORDER.map((gid) => {
-                    const meta = PRE_MATCH_GAMBITS[gid];
-                    const isSelected = selectedGambit === gid;
-                    return (
-                      <button
-                        key={gid}
-                        type="button"
-                        disabled={locked}
-                        onClick={() => onSelectGambit(gid)}
-                        className={`min-h-8 rounded-md border px-2 py-1 text-[11px] font-extrabold transition-colors duration-150 whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                          isSelected
-                            ? gid === 'none'
-                              ? 'border-slate-400/70 bg-slate-700/50 text-white'
-                              : 'border-amber-400/70 bg-amber-500/20 text-amber-100'
-                            : 'border-line bg-canvas text-slate-300 hover:border-line-strong hover:text-white'
-                        }`}
-                      >
-                        <span className="mr-1">{meta.icon}</span>
-                        <span>{meta.shortLabel}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <div className="pt-1 border-t border-line/70 text-[10.5px] font-semibold text-amber-200/90 break-keep">
+              🔒 2D 직접 지휘 · 경기 중 터치라인에서 템포와 1:1 전담 마크를 직접 지시하세요
+            </div>
           </div>
         );
       })()}

@@ -107,7 +107,17 @@ import {
   type SquadRightPanelTab,
 } from './SquadManagerModal';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
-import { canEncourageThisRound } from '../../engine/clubhouseMapEngine';
+import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
+import {
+  canEncourageThisRound,
+  getClubhouseEffectiveRound,
+} from '../../engine/clubhouseMapEngine';
+import {
+  loadMatchdayWalkinMode,
+  saveMatchdayWalkinMode,
+  shouldUseMatchdayWalkin,
+} from '../../engine/matchdayRoomEngine';
+import type { MatchdayWalkinMode } from '../../types/matchdayRoom';
 import {
   evaluateBigMatchSpotlight,
   formatSpotlightSkipStopMessage,
@@ -158,7 +168,6 @@ export function SeasonDashboard() {
     autoOptimizeLineup,
     swapSquadPositions,
     setNextMatchTactic,
-    setNextMatchGambit,
     startLiveMatch,
     startSoloStreamMatch,
     enterLiveBroadcastFromStream,
@@ -174,6 +183,10 @@ export function SeasonDashboard() {
     resetPlayerTactics,
   } = useGame();
 
+  const [walkinMode, setWalkinMode] = useState<MatchdayWalkinMode>(() =>
+    loadMatchdayWalkinMode(),
+  );
+  const [matchdayRoomOpen, setMatchdayRoomOpen] = useState<boolean>(false);
   const [activeTab, setActiveTabRaw] = useState<SeasonTab>('match');
   const [squadInitialTab, setSquadInitialTab] =
     useState<SquadRightPanelTab>('tactics');
@@ -408,6 +421,22 @@ export function SeasonDashboard() {
     nextMatchSpotlight,
     { isStoryMode: Boolean(state.storyMode) },
   );
+  const handleEnterSeason2DMatch = () => {
+    if (
+      nextOpponent &&
+      shouldUseMatchdayWalkin({
+        mode: walkinMode,
+        isSpotlight: Boolean(nextMatchSpotlight),
+        isKnockoutOrCup: isNextCupMatch,
+        isStoryMode: Boolean(state.storyMode),
+        isMultiplayer: false,
+      })
+    ) {
+      setMatchdayRoomOpen(true);
+      return;
+    }
+    startLiveMatch();
+  };
   const currentMatchKey = `${isNextCupMatch ? `cup:${pendingCupStage}` : `league:${nextRoundNumber}`}:${nextOpponent?.id ?? ''}`;
   const activeSpotlightStopNotice =
     spotlightStopNotice && spotlightStopNotice.matchKey === currentMatchKey
@@ -919,7 +948,7 @@ export function SeasonDashboard() {
   const showClubhouseTab = !state.storyMode;
   const clubhouseEncourageReady = canEncourageThisRound(
     season.clubhouseState,
-    season.currentRound,
+    getClubhouseEffectiveRound(state),
   );
 
   const navTabs: {
@@ -1402,7 +1431,7 @@ export function SeasonDashboard() {
                   onClick={() => {
                     setSpotlightStopNotice(null);
                     stopLiveAuto();
-                    startLiveMatch();
+                    handleEnterSeason2DMatch();
                   }}
                   disabled={controlsBlocked && !isLiveAutoIntermission}
                   className="btn-primary whitespace-nowrap min-h-8 px-3 py-1 text-[11px]"
@@ -1540,11 +1569,6 @@ export function SeasonDashboard() {
                   handleIntermissionTacticTouch();
                 }}
                 spotlight={nextMatchSpotlight}
-                selectedGambit={season.nextMatchGambit ?? 'none'}
-                onSelectGambit={(gambit) => {
-                  setNextMatchGambit(gambit);
-                  handleIntermissionTacticTouch();
-                }}
                 onSelectTactic={(tId) => {
                   setNextMatchTactic(tId === season.defaultTactic ? null : tId);
                   handleIntermissionTacticTouch();
@@ -1597,10 +1621,10 @@ export function SeasonDashboard() {
                           liveAutoNeedsPromptRef.current = 'cup';
                           setLiveAutoIntermissionMs(null);
                           setLiveAutoUserPaused(false);
-                          startLiveMatch();
+                          handleEnterSeason2DMatch();
                         } else {
                           stopLiveAuto();
-                          startLiveMatch();
+                          handleEnterSeason2DMatch();
                         }
                       }}
                       disabled={controlsBlocked && !isLiveAutoIntermission}
@@ -1685,6 +1709,39 @@ export function SeasonDashboard() {
                       {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '경기 스킵'}
                     </button>
                   </div>
+
+                  {!state.storyMode && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-line bg-canvas/80 px-2.5 py-1.5 text-[10.5px]">
+                      <span className="font-bold text-slate-400 whitespace-nowrap">
+                        라커룸·터널 입장:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {(
+                          [
+                            { id: 'all', label: '모든 2D 경기' },
+                            { id: 'spotlight_only', label: '빅매치·토너먼트만' },
+                            { id: 'off', label: '끄기' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              saveMatchdayWalkinMode(opt.id);
+                              setWalkinMode(opt.id);
+                            }}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                              walkinMode === opt.id
+                                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                                : 'border-line bg-panel text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </MatchDayTacticsRoom>
             )}
@@ -2752,6 +2809,64 @@ export function SeasonDashboard() {
             | 3
         }
       />
+
+      {matchdayRoomOpen && !state.storyMode && nextOpponent && (
+        <MatchdayLockerTunnelView
+          opponent={nextOpponent}
+          opponentRoster={nextOpponentRoster}
+          isHome={isNextHome}
+          isFinal={Boolean(isNextCupMatch && pendingCupStage === 'final')}
+          competitionLabel={
+            isNextCupMatch && season.cup
+              ? season.cup.meta.koreanName
+              : league.koreanName
+          }
+          roundLabel={
+            isNextCupMatch && pendingCupStage
+              ? CUP_STAGE_LABELS[pendingCupStage]
+              : `ROUND ${nextRoundNumber}`
+          }
+          headerAccent={isNextCupMatch ? 'cup' : 'league'}
+          spotlight={nextMatchSpotlight}
+          walkinMode={walkinMode}
+          onWalkinModeChange={setWalkinMode}
+          onEnterLive2D={() => {
+            setMatchdayRoomOpen(false);
+            startLiveMatch();
+          }}
+          onClose={() => setMatchdayRoomOpen(false)}
+          activeTactic={activeTactic}
+          defaultTactic={season.defaultTactic}
+          formation={state.formation}
+          starters={state.starters}
+          bench={state.bench}
+          chemistry={chemistry}
+          managerTraitId={state.manager.traitId}
+          tacticalHistory={season.tacticalAdaptation?.history}
+          staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+          playerTactics={state.playerTactics}
+          roleFamiliarity={season.roleFamiliarity}
+          focusedPlayerIds={season.focusedDevelopmentPlayerIds}
+          onSelectTactic={(tId) =>
+            setNextMatchTactic(tId === season.defaultTactic ? null : tId)
+          }
+          onChangeFormation={changeFormation}
+          onSwapSquad={swapSquadPositions}
+          onAutoOptimize={autoOptimizeLineup}
+          onInspectPlayer={(p) => setInspectedPlayer({ playerId: p.id })}
+          onClickOpponentPlayerName={(pid, ctx) =>
+            setInspectedPlayer({
+              playerId: pid,
+              overrideContext: ctx ?? null,
+            })
+          }
+          onSetPlayerIndividualRole={setPlayerIndividualRole}
+          onSetFocalPoint={setFocalPoint}
+          onSetSetPieceTaker={setSetPieceTaker}
+          onSetSubstitutionPolicy={setSubstitutionPolicy}
+          onResetPlayerTactics={resetPlayerTactics}
+        />
+      )}
     </div>
   );
 }

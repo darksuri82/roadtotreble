@@ -114,7 +114,9 @@ export type PropKind =
   | 'tree_trunk'
   | 'scout_desk'
   | 'notice_board'
-  | 'outdoor_bench';
+  | 'outdoor_bench'
+  | 'trophy_plinth'
+  | 'split_final_banner';
 
 export type OverheadKind =
   | 'door_arch'
