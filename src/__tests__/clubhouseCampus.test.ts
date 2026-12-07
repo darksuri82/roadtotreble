@@ -470,6 +470,9 @@ describe('v12.18.0: Clubhouse & Training Campus RPG System — Side-View Walking
       lastEncouragedRound: null,
       lastEncouragedPlayerId: null,
       totalEncouragements: 0,
+      lastDrillRewardRound: null,
+      drillBestScores: { rondo: 0, target: 0 },
+      totalDrillsCompleted: 0,
     });
 
     const legacyState = buildDraftedCareerState();
@@ -510,6 +513,9 @@ describe('v12.18.0: Clubhouse & Training Campus RPG System — Side-View Walking
         lastEncouragedRound: null,
         lastEncouragedPlayerId: null,
         totalEncouragements: 0,
+        lastDrillRewardRound: null,
+        drillBestScores: { rondo: 0, target: 0 },
+        totalDrillsCompleted: 0,
       });
     } finally {
       (globalThis as { window?: unknown }).window = prevWindow;

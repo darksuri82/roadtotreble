@@ -53,8 +53,10 @@ import {
 } from '../engine/chemistryEngine';
 import { generateSoloSeasonTeamStory } from '../engine/teamStoryEngine';
 import {
+  applyClubhouseDrillResult,
   applyClubhouseEncouragement,
   normalizeClubhouseState,
+  type ClubhouseDrillCompletionPayload,
 } from '../engine/clubhouseMapEngine';
 import {
   applyConditionToPlayers,
@@ -3213,6 +3215,7 @@ type GameAction =
   | { type: 'SET_SUBSTITUTION_POLICY'; payload: Partial<SubstitutionPolicy> }
   | { type: 'RESET_PLAYER_TACTICS' }
   | { type: 'CLUBHOUSE_ENCOURAGE_PLAYER'; payload: { playerId: string } }
+  | { type: 'COMPLETE_CLUBHOUSE_DRILL'; payload: ClubhouseDrillCompletionPayload }
   | { type: 'RESET_GAME' };
 
 function buildUserExclusionSets(
@@ -12189,6 +12192,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       return applyClubhouseEncouragement(state, action.payload.playerId).nextState;
     }
 
+    case 'COMPLETE_CLUBHOUSE_DRILL': {
+      return applyClubhouseDrillResult(state, action.payload).nextState;
+    }
+
     case 'RESET_GAME': {
       if (state.storyMode) {
         clearActiveStorySave();
@@ -14739,8 +14746,9 @@ interface GameContextValue {
   ) => void;
   setSubstitutionPolicy: (patch: Partial<SubstitutionPolicy>) => void;
   resetPlayerTactics: () => void;
-  // v12.16.0 Clubhouse & Training Campus RPG Phase 1
+  // v12.16.0 Clubhouse & Training Campus RPG Phase 1 & Phase 2 Drills
   encourageClubhousePlayer: (playerId: string) => void;
+  completeClubhouseDrill: (payload: ClubhouseDrillCompletionPayload) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -15951,6 +15959,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       resetPlayerTactics: () => dispatch({ type: 'RESET_PLAYER_TACTICS' }),
       encourageClubhousePlayer: (playerId) =>
         dispatch({ type: 'CLUBHOUSE_ENCOURAGE_PLAYER', payload: { playerId } }),
+      completeClubhouseDrill: (payload) =>
+        dispatch({ type: 'COMPLETE_CLUBHOUSE_DRILL', payload }),
     }),
     [
       state,

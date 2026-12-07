@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.16.0 ~ v12.20.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.17.0 ~ v12.21.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12200' | 'v12190' | 'v12180' | 'v12170' | 'v12160';
+type WhatsNewTabId = 'v12210' | 'v12200' | 'v12190' | 'v12180' | 'v12170';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
   { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
   { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
   { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
   { id: 'v12170', label: '클럽하우스 28×34 치비 통일 · 실내/야외 2맵 · 중앙 팝업', badge: '12.17.0' },
-  { id: 'v12160', label: '구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1)', badge: '12.16.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12200');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12210');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12210' && (
+            <UpdateSheet
+              version="v12.21.0"
+              isLatest
+              headline="클럽하우스 야외 훈련장 20초 미니 드릴 (원터치 론도 패스 · 타깃 크로스 & 피니시) & 3라운드 절제 보상"
+              sections={[
+                {
+                  title: '28×36 치비 2.5D 야외 20초 아케이드 드릴 2종',
+                  body: (
+                    <>
+                      <p>
+                        • 야외 훈련장 <strong className="text-emerald-300">코치 콘</strong>에서 실제 우리 팀 선수와 함께 <strong className="text-white">원터치 론도 패스</strong>(0.55초 원터치 퍼펙트 +50 · 최대 2.5x)와 <strong className="text-amber-300">타깃 크로스 &amp; 피니시</strong>(구석 골드 타깃 +200 · 골망 출렁임)를 바로 즐길 수 있습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">25ms 히트스톱 · 스파크 · 날씨/야간전 동기화 · 도트 효과음 5종</strong>과 PC 키보드·<strong className="text-white">360px 모바일 원형 조이스틱 &amp; 큰 킥 버튼</strong>을 완비했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '무제한 자유 연습 & 3라운드 쿨다운 절제 보상',
+                  body: (
+                    <>
+                      <p>
+                        • 연습 플레이와 최고 기록 갱신은 무제한 자유이며, 시즌 보상은 <strong className="text-emerald-300">B등급 이상 · 3라운드마다 1회</strong>만 적용됩니다(<strong className="text-white">C등급은 쿨다운 미소모</strong>로 즉시 재도전 가능).
+                      </p>
+                      <p>
+                        • OVR·능력치·포텐 한계치는 일절 건드리지 않고 <strong className="text-amber-300">역할 호흡(+4~8%) · 집중 육성(+3~5%) · 연전 피로 완화 · S등급 팀 사기 +1</strong>만 절제 지급합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12200' && (
             <UpdateSheet
               version="v12.20.0"
-              isLatest
               headline="빅매치 스포트라이트 6~8경기 엄선 · 리그 MVP 맞대결 신설 & 강제 2D 직접 지휘"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 선수·시설 상호작용을 화면 이탈 없는 <strong className="text-amber-300">클럽하우스 중앙 팝업</strong>으로 개편하고, 전 구단·국적 동포·포지션 최고 능력치·시즌 기록을 반영한 다중 맞춤 대사(<strong className="text-white">다른 이야기</strong>)를 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12160' && (
-            <UpdateSheet
-              version="v12.16.0"
-              headline="구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 1) — 심리스 4구역 도트 캠퍼스 · A* 길찾기 · 실제 스쿼드 NPC 생활 루틴"
-              sections={[
-                {
-                  title: '4구역 심리스 도트 캠퍼스 & 1클릭 워프(이동 피로도 0)',
-                  body: (
-                    <>
-                      <p>
-                        • 솔로 커리어·왕조 대시보드에 전용 <strong className="text-emerald-300">[클럽하우스]</strong> 탭을 추가했습니다. <strong className="text-white">감독실 · 라커룸/메디컬 · 야외 훈련장 · 유스 구장</strong> 4구역을 직접 걷거나 상단 1클릭 워프로 즉시 오갈 수 있으며, 기존 상단 메뉴·즉시 경기 진행은 그대로 유지됩니다.
-                      </p>
-                      <p>
-                        • 유저 커스텀 감독 아바타가 야외 구장 진입 시 <strong className="text-sky-300">구단 컬러 트레이닝복</strong>으로 자동 전환되며, 유리 트로피 진열장에 실제 획득한 황금 트로피가 진열됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실제 스쿼드 NPC 루틴 · A* 클릭 이동 · 라운드당 1회 격려',
-                  body: (
-                    <>
-                      <p>
-                        • 부상 선수는 <strong className="text-rose-300">메디컬 베드 아이싱</strong>, 집중 육성·역할 선수는 <strong className="text-emerald-300">야외 잔디 패스·드리블 훈련</strong>, 성골 유스는 유스 구장에 실시간 배치됩니다.
-                      </p>
-                      <p>
-                        • PC <strong className="text-white">WASD/방향키 + E</strong> 및 마우스·모바일 탭 <strong className="text-white">A* 길찾기</strong>와 경량 도트 SFX를 지원하며, 라운드당 최대 1회 <strong className="text-amber-300">1:1 격려(사기 +1 / 최고 사기 시 피로 완화)</strong>로 교감할 수 있습니다.
                       </p>
                     </>
                   ),

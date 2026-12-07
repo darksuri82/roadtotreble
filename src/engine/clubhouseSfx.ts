@@ -4,6 +4,8 @@
  * and safely no-ops in headless/Vitest environments.
  */
 
+import type { ClubhouseDrillGrade } from '../types/clubhouse';
+
 export type FootstepSurface = 'indoor' | 'grass' | 'gravel';
 
 class ClubhouseSfxPlayer {
@@ -106,6 +108,68 @@ class ClubhouseSfxPlayer {
 
   public playWarp(): void {
     this.playTone(392, 0.08, 'sine', 0.038, 0, 659.25);
+  }
+
+  /** Crisp retro coach whistle for drill kickoff & full-time */
+  public playWhistle(): void {
+    this.playTone(2580, 0.085, 'sine', 0.042, 0, 2720);
+    this.playTone(2680, 0.09, 'triangle', 0.032, 0.07, 2460);
+    this.playTone(2620, 0.13, 'sine', 0.038, 0.14, 2380);
+  }
+
+  /** Tactile 2.5D football kick punch (low leather thump + high crisp snap) */
+  public playBallKick(): void {
+    this.playTone(165, 0.07, 'triangle', 0.075, 0, 52);
+    this.playTone(390, 0.038, 'square', 0.022, 0, 170);
+  }
+
+  /** Target pass / goal hit chime (sparkling gold triad on corner bullseye) */
+  public playTargetHit(isGold = false): void {
+    if (isGold) {
+      this.playTone(783.99, 0.08, 'triangle', 0.055, 0);
+      this.playTone(1046.5, 0.09, 'triangle', 0.058, 0.055);
+      this.playTone(1567.98, 0.17, 'sine', 0.052, 0.11);
+      return;
+    }
+    this.playTone(659.25, 0.075, 'triangle', 0.052, 0);
+    this.playTone(987.77, 0.11, 'triangle', 0.048, 0.05);
+  }
+
+  /** Ascending combo pitch step (scales smoothly with combo streak) */
+  public playComboUp(combo: number): void {
+    const steps = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+    const idx = Math.max(0, Math.min(steps.length - 1, Math.round(combo) - 1));
+    const freq = steps[idx];
+    this.playTone(freq, 0.075, 'square', 0.025, 0, freq * 1.12);
+    this.playTone(freq * 1.5, 0.09, 'triangle', 0.032, 0.045);
+  }
+
+  /** End-of-drill grade fanfare (S/A/B/C) */
+  public playDrillGrade(grade: ClubhouseDrillGrade): void {
+    if (grade === 'S') {
+      this.playTone(523.25, 0.09, 'triangle', 0.056, 0);
+      this.playTone(659.25, 0.09, 'triangle', 0.056, 0.07);
+      this.playTone(783.99, 0.09, 'triangle', 0.058, 0.14);
+      this.playTone(987.77, 0.1, 'triangle', 0.06, 0.21);
+      this.playTone(1046.5, 0.26, 'sine', 0.065, 0.28);
+      return;
+    }
+    if (grade === 'A') {
+      this.playTone(523.25, 0.09, 'triangle', 0.052, 0);
+      this.playTone(659.25, 0.09, 'triangle', 0.054, 0.075);
+      this.playTone(783.99, 0.1, 'triangle', 0.056, 0.15);
+      this.playTone(1046.5, 0.2, 'triangle', 0.058, 0.225);
+      return;
+    }
+    if (grade === 'B') {
+      this.playTone(440, 0.09, 'triangle', 0.048, 0);
+      this.playTone(554.37, 0.09, 'triangle', 0.05, 0.08);
+      this.playTone(659.25, 0.16, 'triangle', 0.052, 0.16);
+      return;
+    }
+    // C grade: gentle encouraging cadence
+    this.playTone(392, 0.11, 'triangle', 0.042, 0);
+    this.playTone(329.63, 0.16, 'sine', 0.04, 0.1);
   }
 }
 

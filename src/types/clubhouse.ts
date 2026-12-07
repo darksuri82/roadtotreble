@@ -11,11 +11,50 @@ export type ClubhouseWeather = 'clear' | 'rain';
 
 export type ClubhouseTimeOfDay = 'morning' | 'night';
 
+export type ClubhouseDrillKind = 'rondo' | 'target';
+
+export type ClubhouseDrillGrade = 'S' | 'A' | 'B' | 'C';
+
+export interface ClubhouseDrillBestScores {
+  rondo: number;
+  target: number;
+}
+
 /** Persisted minimal state stored on SeasonState (backward-compatible optional field) */
 export interface ClubhouseState {
   lastEncouragedRound: number | null;
   lastEncouragedPlayerId: string | null;
   totalEncouragements: number;
+  lastDrillRewardRound: number | null;
+  drillBestScores: ClubhouseDrillBestScores;
+  totalDrillsCompleted: number;
+}
+
+export interface ClubhouseDrillRewardSummary {
+  applied: boolean;
+  reason?: 'cooldown' | 'grade_too_low' | 'no_season';
+  drillKind: ClubhouseDrillKind;
+  grade: ClubhouseDrillGrade;
+  score: number;
+  previousBest: number;
+  isNewBest: boolean;
+  cooldownRemainingAfter: number;
+  rewardLines: string[];
+  roleFamiliarityGained?: {
+    playerId: string;
+    playerName: string;
+    roleLabel: string;
+    delta: number;
+    after: number;
+  } | null;
+  focusedProgressGained?: {
+    playerId: string;
+    playerName: string;
+    delta: number;
+    after: number;
+  } | null;
+  fatigueRelievedPlayerNames?: string[];
+  teamMoraleDelta?: number;
 }
 
 export type GroundTileId =

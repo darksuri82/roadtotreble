@@ -5,6 +5,21 @@
 
 ---
 
+## v12.21.0 — 구단 클럽하우스 & 훈련장 캠퍼스 RPG (Phase 2): 야외 훈련장 20초 아케이드 미니 드릴(원터치 론도 패스 · 타깃 크로스 & 피니시) & 3라운드 쿨다운 절제 보상
+
+> 롤백 태그 `stable-before-clubhouse-drill-p2` 원격 푸시 완료 · 스탯/OVR/잠재력 한계치 인플레 원천 차단 · 구버전 세이브(`lastDrillRewardRound`/`drillBestScores`/`totalDrillsCompleted` 미보유) 100% 하위 호환 보존.
+
+- **1. 순수 TS 20초 야외 훈련 드릴 엔진 신설 (`src/engine/clubhouseDrillEngine.ts`)**:
+  - `titleMinigameEngine.ts`의 관성 이동·2.5D 공 포물선(`z, vz`)·25ms 히트스톱·스파크·임팩트 링·스윙 아크·골망 흔들림(`netRipple`) 감각을 계승해 논리 해상도 `480×260`의 20초 드릴 2종을 DOM 무의존 순수 엔진으로 구현.
+  - **드릴 A — 원터치 론도 패스 (`rondo`)**: 실제 우리 팀 선수 4명(집중 육성·개별 역할·주전 우선, 부상자 제외)과 형광 조끼 압박 수비수(후반 10초 2인 투입) 사이에서 초록 타깃 동료에게 패스 연결(`+100 × 콤보 최대 2.5x`, 0.55초 이내 원터치 퍼펙트 `+50` 보너스, 가로채기/아웃 시 콤보 리셋 및 0.35초 즉시 리스폰, `S`: 1350+ / `A`: 900+ / `B`: 500+).
+  - **드릴 B — 타깃 크로스 & 피니시 (`target`)**: 측면 윙어/풀백의 컷백/크로스를 원터치 슈팅으로 골대 구석 골드 타깃(`+200` + 골망 흔들림 + 불꽃)과 일반 타깃(`+100`)에 명중시키며 왕복 마네킹(후반 10초 2기)을 돌파(최대 `2.0x` 콤보, 0.40초 즉시 다음 크로스 투입, `S`: 1200+ / `A`: 800+ / `B`: 450+).
+- **2. 3라운드 쿨다운 절제 보상 & 인플레 차단 (`src/types/clubhouse.ts`, `src/engine/clubhouseMapEngine.ts`, `src/store/GameContext.tsx`)**:
+  - 연습 및 최고 기록(`drillBestScores`)·완료 횟수(`totalDrillsCompleted`)는 무제한 자유 갱신, 시즌 보상은 `B`등급 이상 & 3라운드 쿨다운(`canClaimDrillReward`) 시에만 1회 적용(`C`등급은 쿨다운 미소모로 재도전 가능).
+  - `B`(역할 호흡 `+4%` · 집중 육성 `+3%`), `A`(역할 호흡 `+6%` · 집중 육성 `+4%` · 참여 선수 최대 2명 연전 피로 완화), `S`(역할 호흡 `+8%` · 집중 육성 `+5%` · 연전 피로 완화 최대 2명 · 팀 사기 `+1`, 상한 5)만 절제 적용하며 선수의 `ovr`·`attrs`·`potentialCap`은 일절 변경하지 않음.
+- **3. 인-캠퍼스 28×36 치비 드릴 UI · 모바일 조작 · 도트 SFX (`src/components/clubhouse/ClubhouseDrillModal.tsx` 신설, `ClubhouseCampusView.tsx`, `clubhouseSfx.ts`, `clubhouseDrill.test.ts`)**:
+  - `trig_training_cones` 팝업에 보상 가능 배지·종목별 최고 기록·즉시 시작 버튼을 추가하고, 캠퍼스 날씨/시간대(`weather`/`timeOfDay`) 동기화 28×36 치비 2.5D 캔버스·네이티브 HTML 미니 이름표·실시간 등급 게이지·PC `WASD`/`Space`/`E` & 360px 모바일 원형 조이스틱/화면 드래그/큰 `PASS/SHOOT` 버튼·Web Audio 도트 SFX 5종(`playWhistle`/`playBallKick`/`playTargetHit`/`playComboUp`/`playDrillGrade`)을 탑재.
+  - 신규 단위 테스트 `src/__tests__/clubhouseDrill.test.ts` 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.17.0 ~ v12.21.0`, `v12160` 정리).
+
 ## v12.20.0 — 빅매치 스포트라이트 희소성 대폭 강화(시즌 6~8경기 엄선 · 월드클래스 복수전 · 리그 MVP 후보 맞대결) & 강제 2D 생중계(스킵 잠금 & 연속 스킵 자동 정지)
 
 > 롤백 태그 `stable-before-spotlight-elite-forced-2d` 원격 푸시 완료 · 솔로 커리어/왕조 전용(스토리 모드·멀티리그 100% 격리) · 구버전 세이브(`SeasonState` 추적 필드 미보유) 100% 하위 호환 보존.

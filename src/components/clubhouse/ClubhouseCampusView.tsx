@@ -12,11 +12,13 @@ import {
   MessageCircle,
   Moon,
   Sun,
+  Target,
   Trophy,
   User,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
@@ -41,11 +43,14 @@ import {
   applyPortalTransition,
   buildCampusNpcsFromGameState,
   buildClubhouseSceneBundle,
+  canClaimDrillReward,
   canEncourageThisRound,
   commandManagerMoveToPixel,
   createClubhouseWorld,
   determineCampusAtmosphere,
   findNearestInteractable,
+  getDrillCooldownRemaining,
+  normalizeClubhouseState,
   spawnEncouragementHearts,
   stepClubhouseWorld,
   tileToPixelCenter,
@@ -69,6 +74,7 @@ import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
 import type {
   ClubhouseConversationScript,
+  ClubhouseDrillKind,
   ClubhouseNpcBadgeIcon,
   ClubhouseNpcEntity,
   ClubhousePendingInteraction,
@@ -87,6 +93,7 @@ import { formatDecimal1 } from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
+import { ClubhouseDrillModal } from './ClubhouseDrillModal';
 
 export interface ClubhouseCampusViewProps {
   /** Pause keyboard capture while an external modal sits above the dashboard */
@@ -245,6 +252,7 @@ export function ClubhouseCampusView({
   const [currentZone, setCurrentZone] = useState<ClubhouseZoneId>('office');
   const [fadeOpacity, setFadeOpacity] = useState<number>(0);
   const [activeModal, setActiveModal] = useState<ActiveModalState>(null);
+  const [activeDrill, setActiveDrill] = useState<ClubhouseDrillKind | null>(null);
   const [nearbyHint, setNearbyHint] = useState<{
     interaction: ClubhousePendingInteraction;
     label: string;
@@ -259,8 +267,20 @@ export function ClubhouseCampusView({
 
   const season = state.season;
   const currentRound = season?.currentRound ?? 0;
+  const normalizedClubhouse = useMemo(
+    () => normalizeClubhouseState(season?.clubhouseState),
+    [season?.clubhouseState],
+  );
   const encourageAvailable = canEncourageThisRound(
-    season?.clubhouseState,
+    normalizedClubhouse,
+    currentRound,
+  );
+  const drillRewardAvailable = canClaimDrillReward(
+    normalizedClubhouse,
+    currentRound,
+  );
+  const drillCooldownRemaining = getDrillCooldownRemaining(
+    normalizedClubhouse,
     currentRound,
   );
   const liveTrophies = useMemo(() => buildLiveTrophyCabinet(state), [state]);
@@ -492,7 +512,7 @@ export function ClubhouseCampusView({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (paused || isInputFocused()) return;
+      if (paused || activeDrill !== null || isInputFocused()) return;
       const key = e.key.toLowerCase();
 
       if (activeModal) {
@@ -638,7 +658,7 @@ export function ClubhouseCampusView({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [paused, activeModal, openInteraction]);
+  }, [paused, activeModal, activeDrill, openInteraction]);
 
   // Main animation & rendering loop
   useEffect(() => {
@@ -2114,55 +2134,135 @@ export function ClubhouseCampusView({
                     </div>
                   )}
 
-                  {/* 5) TRAINING CONES IN-POPUP VIEW */}
+                  {/* 5) TRAINING CONES IN-POPUP VIEW (Phase 2: 20s Outdoor Mini Drills + Focus List) */}
                   {activeTrigger.kind === 'training_cones' && (
-                    <div className="space-y-2.5">
-                      <div className="text-[11px] font-bold text-slate-400">
-                        야외 훈련장 핵심 집중 대상 ({focusedNpcs.length}명)
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-slate-200">
+                          야외 20초 아케이드 미니 드릴
+                        </span>
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap tabular-nums ${
+                            drillRewardAvailable
+                              ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                              : 'border-line bg-canvas text-slate-400'
+                          }`}
+                        >
+                          {drillRewardAvailable
+                            ? '보상 가능'
+                            : `다음 보상까지 ${drillCooldownRemaining}R · 연습 자유`}
+                        </span>
                       </div>
-                      {focusedNpcs.length > 0 ? (
-                        <div className="space-y-1.5">
-                          {focusedNpcs.map((n) => {
-                            const prog = Math.min(
-                              100,
-                              Math.round(((n.player.roleDev?.progress ?? 0) / 4.5) * 100),
-                            );
-                            return (
-                              <div
-                                key={n.id}
-                                className="rounded-md border border-line bg-canvas px-3 py-2 flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-extrabold text-white truncate">
-                                    {n.player.name}{' '}
-                                    <span className="text-slate-400 font-mono">
-                                      OVR {n.player.ovr}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            keysRef.current.clear();
+                            setActiveModal(null);
+                            setActiveDrill('rondo');
+                          }}
+                          className="group rounded-md border border-emerald-400/45 bg-canvas hover:bg-emerald-500/12 p-2.5 text-left transition-colors cursor-pointer touch-manipulation flex flex-col justify-between gap-2"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-white whitespace-nowrap">
+                                <Zap className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                                원터치 론도 패스 (20초)
+                              </span>
+                              <span className="font-mono text-[10px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+                                최고 {normalizedClubhouse.drillBestScores.rondo}
+                              </span>
+                            </div>
+                            <p className="text-[10.5px] leading-snug text-slate-400">
+                              압박 수비를 피해 타깃 동료에게 원터치 패스 연결
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-300 group-hover:text-emerald-200 whitespace-nowrap">
+                            ⚡ 바로 시작
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            keysRef.current.clear();
+                            setActiveModal(null);
+                            setActiveDrill('target');
+                          }}
+                          className="group rounded-md border border-amber-400/45 bg-canvas hover:bg-amber-500/12 p-2.5 text-left transition-colors cursor-pointer touch-manipulation flex flex-col justify-between gap-2"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-white whitespace-nowrap">
+                                <Target className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                                타깃 크로스 &amp; 피니시 (20초)
+                              </span>
+                              <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums whitespace-nowrap">
+                                최고 {normalizedClubhouse.drillBestScores.target}
+                              </span>
+                            </div>
+                            <p className="text-[10.5px] leading-snug text-slate-400">
+                              측면 크로스를 원터치 슈팅으로 구석 골드 타깃 명중
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300 group-hover:text-amber-200 whitespace-nowrap">
+                            🎯 바로 시작
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="rounded border border-line bg-canvas px-2.5 py-1.5 text-[10.5px] text-slate-400 leading-relaxed">
+                        연습은 무제한 자유 · 시즌 보상(역할 호흡·집중 육성·피로 완화·S 사기)은 B등급 이상 3라운드마다 1회 적용됩니다.
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold text-slate-400">
+                          야외 훈련장 핵심 집중 대상 ({focusedNpcs.length}명)
+                        </div>
+                        {focusedNpcs.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {focusedNpcs.map((n) => {
+                              const prog = Math.min(
+                                100,
+                                Math.round(((n.player.roleDev?.progress ?? 0) / 4.5) * 100),
+                              );
+                              return (
+                                <div
+                                  key={n.id}
+                                  className="rounded-md border border-line bg-canvas px-3 py-2 flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-extrabold text-white truncate">
+                                      {n.player.name}{' '}
+                                      <span className="text-slate-400 font-mono">
+                                        OVR {n.player.ovr}
+                                      </span>
+                                    </div>
+                                    <div className="text-[10.5px] text-sky-300">
+                                      {n.isFocused ? '⚡ 집중 육성' : ''}
+                                      {n.isFocused && n.assignedRoleLabel ? ' · ' : ''}
+                                      {n.assignedRoleLabel
+                                        ? `역할: ${n.assignedRoleLabel}`
+                                        : ''}
+                                    </div>
+                                  </div>
+                                  {n.assignedRoleLabel && (
+                                    <span className="font-mono text-[10.5px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+                                      성장 {prog}%
                                     </span>
-                                  </div>
-                                  <div className="text-[10.5px] text-sky-300">
-                                    {n.isFocused ? '⚡ 집중 육성' : ''}
-                                    {n.isFocused && n.assignedRoleLabel ? ' · ' : ''}
-                                    {n.assignedRoleLabel
-                                      ? `역할: ${n.assignedRoleLabel}`
-                                      : ''}
-                                  </div>
+                                  )}
                                 </div>
-                                {n.assignedRoleLabel && (
-                                  <span className="font-mono text-[10.5px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
-                                    성장 {prog}%
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="rounded-md border border-line bg-canvas p-3 text-xs text-slate-400">
-                          현재 지정된 집중 육성·개별 역할 선수가 없습니다.
-                        </div>
-                      )}
-                      <div className="rounded border border-line bg-canvas px-3 py-2 text-[11px] text-slate-400">
-                        직접 조작하는 패스·슈팅 미니 훈련 드릴은 Phase 2 업데이트에서 열릴 예정입니다.
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-md border border-line bg-canvas p-3 text-xs text-slate-400">
+                            현재 지정된 집중 육성·개별 역할 선수가 없습니다.
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -2290,6 +2390,15 @@ export function ClubhouseCampusView({
             )}
           </div>
         </div>
+      )}
+
+      {activeDrill && (
+        <ClubhouseDrillModal
+          drillKind={activeDrill}
+          weather={atmosphere.weather}
+          timeOfDay={atmosphere.timeOfDay}
+          onClose={() => setActiveDrill(null)}
+        />
       )}
     </div>
   );

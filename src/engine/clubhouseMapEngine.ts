@@ -1,13 +1,18 @@
 import { getPlayerAttributes } from './attributeEngine';
+import { PREMONITION_PROGRESS_THRESHOLD } from './awakeningEngine';
 import {
   clampMorale,
   createDefaultCondition,
+  createDefaultManagerEventsState,
   isPlayerActivelyInjured,
 } from './conditionEngine';
 import { getYouthScoutReport } from './youthAcademyEngine';
 import type {
   ClubhouseDirection,
   ClubhouseDrillBall,
+  ClubhouseDrillGrade,
+  ClubhouseDrillKind,
+  ClubhouseDrillRewardSummary,
   ClubhouseEncouragementResult,
   ClubhouseMapData,
   ClubhouseNpcBadgeIcon,
@@ -34,9 +39,11 @@ import type {
 import type { GameState } from '../types/game';
 import type { Player } from '../types/player';
 import {
+  getFocalFamiliarityKey,
   getRoleFamiliarityKey,
   PLAYER_ROLE_DEFINITIONS,
   ROLE_FAMILIARITY_INITIAL,
+  ROLE_FAMILIARITY_MAX,
 } from '../types/tactics';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
 
@@ -45,19 +52,46 @@ export const CAMPUS_MAP_HEIGHT = 20;
 export const CAMPUS_LOGICAL_WIDTH = CAMPUS_MAP_WIDTH * CLUBHOUSE_TILE_SIZE; // 640 (2:1 widescreen)
 export const CAMPUS_LOGICAL_HEIGHT = CAMPUS_MAP_HEIGHT * CLUBHOUSE_TILE_SIZE; // 320
 
+export const DRILL_REWARD_COOLDOWN_ROUNDS = 3;
+
 export const DEFAULT_CLUBHOUSE_STATE: ClubhouseState = {
   lastEncouragedRound: null,
   lastEncouragedPlayerId: null,
   totalEncouragements: 0,
+  lastDrillRewardRound: null,
+  drillBestScores: { rondo: 0, target: 0 },
+  totalDrillsCompleted: 0,
 };
 
-/** Safe backward-compatible normalizer for old saves without `clubhouseState`. */
+/** Safe backward-compatible normalizer for old saves without `clubhouseState` or Phase 2 drill fields. */
 export function normalizeClubhouseState(
   raw?: Partial<ClubhouseState> | null,
 ): ClubhouseState {
   if (!raw || typeof raw !== 'object') {
-    return { ...DEFAULT_CLUBHOUSE_STATE };
+    return {
+      ...DEFAULT_CLUBHOUSE_STATE,
+      drillBestScores: { ...DEFAULT_CLUBHOUSE_STATE.drillBestScores },
+    };
   }
+  const rawBest =
+    raw.drillBestScores && typeof raw.drillBestScores === 'object'
+      ? raw.drillBestScores
+      : null;
+  const rondoBest =
+    rawBest &&
+    typeof rawBest.rondo === 'number' &&
+    Number.isFinite(rawBest.rondo) &&
+    rawBest.rondo >= 0
+      ? Math.round(rawBest.rondo)
+      : 0;
+  const targetBest =
+    rawBest &&
+    typeof rawBest.target === 'number' &&
+    Number.isFinite(rawBest.target) &&
+    rawBest.target >= 0
+      ? Math.round(rawBest.target)
+      : 0;
+
   return {
     lastEncouragedRound:
       typeof raw.lastEncouragedRound === 'number' &&
@@ -75,6 +109,21 @@ export function normalizeClubhouseState(
       raw.totalEncouragements >= 0
         ? Math.round(raw.totalEncouragements)
         : 0,
+    lastDrillRewardRound:
+      typeof raw.lastDrillRewardRound === 'number' &&
+      Number.isFinite(raw.lastDrillRewardRound)
+        ? Math.round(raw.lastDrillRewardRound)
+        : null,
+    drillBestScores: {
+      rondo: rondoBest,
+      target: targetBest,
+    },
+    totalDrillsCompleted:
+      typeof raw.totalDrillsCompleted === 'number' &&
+      Number.isFinite(raw.totalDrillsCompleted) &&
+      raw.totalDrillsCompleted >= 0
+        ? Math.round(raw.totalDrillsCompleted)
+        : 0,
   };
 }
 
@@ -84,6 +133,29 @@ export function canEncourageThisRound(
 ): boolean {
   const norm = normalizeClubhouseState(clubhouseState);
   return norm.lastEncouragedRound !== currentRound;
+}
+
+export function canClaimDrillReward(
+  clubhouseState: Partial<ClubhouseState> | undefined | null,
+  currentRound: number,
+): boolean {
+  const norm = normalizeClubhouseState(clubhouseState);
+  return (
+    norm.lastDrillRewardRound === null ||
+    currentRound - norm.lastDrillRewardRound >= DRILL_REWARD_COOLDOWN_ROUNDS
+  );
+}
+
+export function getDrillCooldownRemaining(
+  clubhouseState: Partial<ClubhouseState> | undefined | null,
+  currentRound: number,
+): number {
+  const norm = normalizeClubhouseState(clubhouseState);
+  if (norm.lastDrillRewardRound === null) return 0;
+  return Math.max(
+    0,
+    DRILL_REWARD_COOLDOWN_ROUNDS - (currentRound - norm.lastDrillRewardRound),
+  );
 }
 
 /**
@@ -125,6 +197,7 @@ export function applyClubhouseEncouragement(
   }
 
   const nextClubhouse: ClubhouseState = {
+    ...prevClubhouse,
     lastEncouragedRound: currentRound,
     lastEncouragedPlayerId: playerId,
     totalEncouragements: prevClubhouse.totalEncouragements + 1,
@@ -224,6 +297,351 @@ export function applyClubhouseEncouragement(
       rewardLabel,
       moraleBefore,
       moraleAfter: moraleBefore,
+    },
+  };
+}
+
+export interface ClubhouseDrillCompletionPayload {
+  drillKind: ClubhouseDrillKind;
+  score: number;
+  grade: ClubhouseDrillGrade;
+  participantIds?: string[];
+}
+
+/**
+ * Applies Phase 2 outdoor 20-second drill completion cleanly:
+ * - Always updates `drillBestScores` and `totalDrillsCompleted` (unlimited free practice).
+ * - Strictly enforces 3-round reward cooldown (`lastDrillRewardRound === null || currentRound - lastDrillRewardRound >= 3`).
+ * - C grade NEVER consumes cooldown so players can retry for B/A/S.
+ * - NEVER mutates or inflates `ovr`, `attrs`, or `potentialCap` (starters & bench references stay untouched).
+ */
+export function applyClubhouseDrillResult(
+  state: GameState,
+  payload: ClubhouseDrillCompletionPayload,
+): { nextState: GameState; result: ClubhouseDrillRewardSummary } {
+  const season = state.season;
+  const safeScore = Math.max(
+    0,
+    Math.round(Number.isFinite(payload.score) ? payload.score : 0),
+  );
+  const { drillKind, grade } = payload;
+
+  if (!season) {
+    return {
+      nextState: state,
+      result: {
+        applied: false,
+        reason: 'no_season',
+        drillKind,
+        grade,
+        score: safeScore,
+        previousBest: 0,
+        isNewBest: false,
+        cooldownRemainingAfter: 0,
+        rewardLines: [],
+      },
+    };
+  }
+
+  const currentRound = season.currentRound;
+  const prevClubhouse = normalizeClubhouseState(season.clubhouseState);
+  const previousBest = prevClubhouse.drillBestScores[drillKind];
+  const isNewBest = safeScore > previousBest;
+  const nextBestScores = {
+    ...prevClubhouse.drillBestScores,
+    [drillKind]: Math.max(previousBest, safeScore),
+  };
+
+  const rewardEligible = canClaimDrillReward(prevClubhouse, currentRound);
+  const baseUpdatedClubhouse: ClubhouseState = {
+    ...prevClubhouse,
+    drillBestScores: nextBestScores,
+    totalDrillsCompleted: prevClubhouse.totalDrillsCompleted + 1,
+  };
+
+  if (!rewardEligible) {
+    const rem = getDrillCooldownRemaining(prevClubhouse, currentRound);
+    return {
+      nextState: {
+        ...state,
+        season: {
+          ...season,
+          clubhouseState: baseUpdatedClubhouse,
+        },
+      },
+      result: {
+        applied: false,
+        reason: 'cooldown',
+        drillKind,
+        grade,
+        score: safeScore,
+        previousBest,
+        isNewBest,
+        cooldownRemainingAfter: rem,
+        rewardLines: [
+          isNewBest
+            ? `연습 세션 완료 · 최고 기록 갱신 (${safeScore}점)`
+            : '연습 세션 완료 (보상 쿨다운 중)',
+        ],
+      },
+    };
+  }
+
+  if (grade === 'C') {
+    return {
+      nextState: {
+        ...state,
+        season: {
+          ...season,
+          clubhouseState: baseUpdatedClubhouse,
+        },
+      },
+      result: {
+        applied: false,
+        reason: 'grade_too_low',
+        drillKind,
+        grade,
+        score: safeScore,
+        previousBest,
+        isNewBest,
+        cooldownRemainingAfter: 0,
+        rewardLines: [
+          'C등급 연습 완료 · 보상 쿨다운 미소모 (B등급 이상 재도전 가능)',
+        ],
+      },
+    };
+  }
+
+  // B / A / S grade reward table (strictly bounded, zero OVR/attr/potentialCap inflation)
+  const roleDelta = grade === 'S' ? 8 : grade === 'A' ? 6 : 4;
+  const focusDelta = grade === 'S' ? 5 : grade === 'A' ? 4 : 3;
+  const fatigueSlots = grade === 'S' || grade === 'A' ? 2 : 0;
+  const allowTeamMorale = grade === 'S';
+
+  const allSquad = [...state.starters, ...state.bench].filter(
+    (p): p is Player => Boolean(p),
+  );
+  const squadById = new Map<string, Player>(allSquad.map((p) => [p.id, p]));
+  const participantIds = (payload.participantIds ?? []).filter((id) =>
+    squadById.has(id),
+  );
+  const participantSet = new Set(participantIds);
+
+  const rewardLines: string[] = [];
+
+  // 1) Role Familiarity (+4% / +6% / +8%, max 100%)
+  const nextRoleFamiliarity = { ...season.roleFamiliarity };
+  let roleFamiliarityGained: ClubhouseDrillRewardSummary['roleFamiliarityGained'] =
+    null;
+  {
+    type RoleCandidate = {
+      playerId: string;
+      playerName: string;
+      key: string;
+      roleLabel: string;
+      isParticipant: boolean;
+      current: number;
+    };
+    const candidates: RoleCandidate[] = [];
+    for (const r of state.playerTactics?.individualRoles ?? []) {
+      const p = squadById.get(r.playerId);
+      if (!p) continue;
+      const key = getRoleFamiliarityKey(r.playerId, r.roleId);
+      const current = Math.round(
+        nextRoleFamiliarity[key] ?? ROLE_FAMILIARITY_INITIAL,
+      );
+      if (current < ROLE_FAMILIARITY_MAX) {
+        candidates.push({
+          playerId: p.id,
+          playerName: p.name,
+          key,
+          roleLabel: PLAYER_ROLE_DEFINITIONS[r.roleId].name,
+          isParticipant: participantSet.has(p.id),
+          current,
+        });
+      }
+    }
+    const fp = state.playerTactics?.focalPoint;
+    if (fp) {
+      const p = squadById.get(fp.playerId);
+      if (p) {
+        const key = getFocalFamiliarityKey(fp.playerId, fp.mode);
+        const current = Math.round(
+          nextRoleFamiliarity[key] ?? ROLE_FAMILIARITY_INITIAL,
+        );
+        if (current < ROLE_FAMILIARITY_MAX) {
+          candidates.push({
+            playerId: p.id,
+            playerName: p.name,
+            key,
+            roleLabel: '공격 중심축',
+            isParticipant: participantSet.has(p.id),
+            current,
+          });
+        }
+      }
+    }
+    candidates.sort((a, b) => {
+      if (a.isParticipant !== b.isParticipant) return a.isParticipant ? -1 : 1;
+      return a.current - b.current;
+    });
+    const picked = candidates[0];
+    if (picked) {
+      const after = Math.min(ROLE_FAMILIARITY_MAX, picked.current + roleDelta);
+      const actualDelta = after - picked.current;
+      if (actualDelta > 0) {
+        nextRoleFamiliarity[picked.key] = after;
+        roleFamiliarityGained = {
+          playerId: picked.playerId,
+          playerName: picked.playerName,
+          roleLabel: picked.roleLabel,
+          delta: actualDelta,
+          after,
+        };
+        rewardLines.push(
+          `${picked.playerName} (${picked.roleLabel}) 역할 호흡 +${actualDelta}% (${after}%)`,
+        );
+      }
+    }
+  }
+
+  // 2) Focused Development Awakening Gauge (+3% / +4% / +5%, capped at 100%, skip if awakened/maxed)
+  const nextAwakeningProgress = { ...season.awakeningProgressByPlayerId };
+  let focusedProgressGained: ClubhouseDrillRewardSummary['focusedProgressGained'] =
+    null;
+  {
+    const focusedIds = [...(season.focusedDevelopmentPlayerIds ?? [])];
+    focusedIds.sort((a, b) => {
+      const aIn = participantSet.has(a) ? 0 : 1;
+      const bIn = participantSet.has(b) ? 0 : 1;
+      return aIn - bIn;
+    });
+    for (const pid of focusedIds) {
+      const p = squadById.get(pid);
+      if (!p) continue;
+      if (p.awakening || p.awakeningSpent || season.awakenedPlayers?.[pid]) {
+        continue;
+      }
+      const prevProg = Math.max(
+        0,
+        Math.round(nextAwakeningProgress[pid] ?? 0),
+      );
+      if (prevProg >= PREMONITION_PROGRESS_THRESHOLD) continue;
+      const after = Math.min(
+        PREMONITION_PROGRESS_THRESHOLD,
+        prevProg + focusDelta,
+      );
+      const actualDelta = after - prevProg;
+      if (actualDelta > 0) {
+        nextAwakeningProgress[pid] = after;
+        focusedProgressGained = {
+          playerId: p.id,
+          playerName: p.name,
+          delta: actualDelta,
+          after,
+        };
+        rewardLines.push(
+          `${p.name} 집중 육성 게이지 +${actualDelta}% (${after}%)`,
+        );
+        break;
+      }
+    }
+  }
+
+  // 3) Consecutive-Match Fatigue Relief (A & S grades, up to 2 fatigued participants)
+  const nextConditions = { ...season.playerConditions };
+  const fatigueRelievedPlayerNames: string[] = [];
+  if (fatigueSlots > 0) {
+    const pool =
+      participantIds.length > 0
+        ? participantIds
+            .map((id) => squadById.get(id))
+            .filter((p): p is Player => Boolean(p))
+        : allSquad.filter(
+            (p) => !isPlayerActivelyInjured(nextConditions[p.id]),
+          );
+
+    const fatigued = pool
+      .map((p) => ({
+        player: p,
+        cond: nextConditions[p.id] ?? createDefaultCondition(),
+      }))
+      .filter((item) => item.cond.consecutiveMatchesPlayed > 0)
+      .sort(
+        (a, b) =>
+          b.cond.consecutiveMatchesPlayed - a.cond.consecutiveMatchesPlayed,
+      )
+      .slice(0, fatigueSlots);
+
+    for (const item of fatigued) {
+      nextConditions[item.player.id] = {
+        ...item.cond,
+        consecutiveMatchesPlayed: Math.max(
+          0,
+          item.cond.consecutiveMatchesPlayed - 1,
+        ),
+      };
+      fatigueRelievedPlayerNames.push(item.player.name);
+    }
+    if (fatigueRelievedPlayerNames.length > 0) {
+      rewardLines.push(
+        `연전 피로 완화 (-1경기): ${fatigueRelievedPlayerNames.join(', ')}`,
+      );
+    }
+  }
+
+  // 4) Team Morale +1 on S grade (strict cap at +5)
+  let nextManagerEvents = season.managerEvents;
+  let teamMoraleDelta = 0;
+  if (allowTeamMorale) {
+    const prevEvents = season.managerEvents ?? createDefaultManagerEventsState();
+    if (prevEvents.teamMorale < 5) {
+      const nextMorale = clampMorale(prevEvents.teamMorale + 1);
+      teamMoraleDelta = nextMorale - prevEvents.teamMorale;
+      nextManagerEvents = {
+        ...prevEvents,
+        teamMorale: nextMorale,
+      };
+      rewardLines.push(`팀 사기 +${teamMoraleDelta} (현재 ${nextMorale > 0 ? `+${nextMorale}` : nextMorale})`);
+    } else {
+      rewardLines.push('팀 사기 최고치(+5) 유지');
+    }
+  }
+
+  if (rewardLines.length === 0) {
+    rewardLines.push('훈련 세션 완료 · 팀 컨디션 및 훈련 리듬 점검');
+  }
+
+  const nextClubhouse: ClubhouseState = {
+    ...baseUpdatedClubhouse,
+    lastDrillRewardRound: currentRound,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      season: {
+        ...season,
+        roleFamiliarity: nextRoleFamiliarity,
+        awakeningProgressByPlayerId: nextAwakeningProgress,
+        playerConditions: nextConditions,
+        managerEvents: nextManagerEvents,
+        clubhouseState: nextClubhouse,
+      },
+    },
+    result: {
+      applied: true,
+      drillKind,
+      grade,
+      score: safeScore,
+      previousBest,
+      isNewBest,
+      cooldownRemainingAfter: DRILL_REWARD_COOLDOWN_ROUNDS,
+      rewardLines,
+      roleFamiliarityGained,
+      focusedProgressGained,
+      fatigueRelievedPlayerNames,
+      teamMoraleDelta,
     },
   };
 }
@@ -789,7 +1207,7 @@ function buildOutdoorSceneMap(
       interactTx: 8,
       interactTy: 8,
       label: '야외 훈련 코치 콘',
-      subtitle: '집중 육성 · 역할 훈련 현황 (Phase 2 드릴 예정)',
+      subtitle: '20초 미니 드릴 · 집중 육성 · 역할 훈련',
     },
     {
       id: 'trig_scout_desk',
