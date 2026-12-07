@@ -13342,7 +13342,7 @@ export function compactGameStateForStorage(
     uclPlayerStats: compactPlayerStatsMapForStorage(
       season.uclPlayerStats,
       true,
-      emergency ? 35 : aggressive ? 100 : undefined,
+      emergency ? 35 : aggressive ? 100 : season.ucl?.completed ? 160 : 220,
     ),
     userMatchHistory: compactUserHistory(season.userMatchHistory),
     userCupMatchHistory: compactUserHistory(season.userCupMatchHistory),

@@ -12,15 +12,43 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.22.0';
+export const CURRENT_APP_VERSION = 'v12.22.1';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.22.1',
+    codename:
+      '구단 컬러 맞춤형 고급 매치데이 라커룸·스타디움 터널 비주얼 대개편 & 스페이스바 대화 확인·넘기기 완벽 지원',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '매치데이 라커룸·스타디움 터널(및 클럽하우스 라커룸)을 실제 유럽 명문 구단 스타일의 다크 슬레이트·팀 컬러 LED 코브·앰비라이트 전술 TV·4×2 작전 보드·듀얼 5베이 라커·구단 엠블럼 카펫·미디어 월 백드롭으로 전면 리디자인하고, 대화 시작 후 스페이스바(한글 IME 호환)로 즉시 확인·넘기기가 가능하도록 조작감을 완성했습니다.',
+    sections: [
+      {
+        category:
+          '1. 구단 컬러 조화 고급 매치데이 라커룸 · 스타디움 터널 비주얼 (`clubhousePixelAtlas.ts`, `matchdayRoomEngine.ts`, `clubhouseMapEngine.ts`)',
+        items: [
+          '**건축적 다크 슬레이트 벽면 & 팀 컬러 LED 코브 조명**: 낮 시간 창문·이중 벽면·줄무늬 격벽을 걷어내고 다크 아쿠스틱 슬레이트(`stadium_wall_upper`/`lower`)와 브러시드 스틸 터널 기둥(`tunnel_pillar`), 매트 현무암 터널 바닥(`tunnel_floor`) 및 구단 컬러 간접 조명으로 전면 교체했습니다.',
+          '**4×2 구단 프레임 전술 보드 · 3×2 앰비라이트 전술 TV · 듀얼 5베이 오픈 라커**: 실제 선발 포메이션 자석이 배치된 `4×2` 작전판, 양 팀 실시간 2D 전술 레이더와 볼 궤적이 도는 `3×2` 앰비라이트 4K 모니터(클럽하우스 라커 `2×2` 동반 상향), 좌우 10칸 매치데이 유니폼·축구화 수납 라커, 퀼팅 가죽 벤치, 킷 트렁크(`kit_trunk`)를 배치했습니다.',
+          '**구단 엠블럼 중앙 카펫 · 터널 미디어 백드롭 · LED 파일런**: `drawSeamlessLockerClubRug`(클럽하우스 라커룸 공용)와 `drawSeamlessStadiumTunnelCarpet`(홈/원정 팀 컬러 및 결승 골드 별 메달리온·방향 셰브론 라이트), 터널 프레스 미디어 월(`tunnel_media_board`) & LED 파일런(`tunnel_led_pylon`), 천장 스포트라이트·피치 출구 서치라이트(`drawMatchdayAmbientLighting`)로 현장감을 극대화했습니다.',
+        ],
+      },
+      {
+        category:
+          '2. 스페이스바 대화 확인 · 넘기기 & 한글 IME 호환 UX (`matchdayRoomEngine.ts`, `MatchdayLockerTunnelView.tsx`, `ClubhouseCampusView.tsx`)',
+        items: [
+          '**스페이스바(`Space`) · `Enter` · `E` 즉시 확인·넘기기**: 매치데이 라커룸·터널 대화창·우승 트로피 단상 팝업이 열리면 보행을 즉시 정지하고 포커스된 버튼을 자동 해제해 `Space` 한 번으로 깔끔하게 확인·닫기(긴 누름 `repeat` 방지)가 동작하며, 한글 입력기(IME) 상태에서도 `e.code` 기반으로 WASD와 확인 키를 100% 인식합니다.',
+          '**근접 상호작용 프롬프트 & 키캡 안내**: 상호작용 반경을 `36px`로 넓히고 캔버스 우측 하단에 클릭 가능한 `[💬 선수 대화 · Space]` 프롬프트를 표시해 키보드·터치 모두 직관적으로 대화를 오갈 수 있습니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.22.0',
     codename:
       '클럽하우스·매치데이 모바일 2.2배 확대 추적 카메라 · 야외 드릴 자력/에임 대개선 & 대형 컨트롤러 · UCL 클럽하우스 & Phase 3 매치데이 대기실/스타디움 터널 입장',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'MAJOR',
     summary:
       '모바일 클럽하우스·매치데이에 320×240 2.2배 확대 추적 카메라와 풀블리드 캔버스를 적용하고, 야외 훈련 드릴을 공 자력 포획·발밑 부착 드리블·광각 패스/골대 스마트 보정·모바일 대형 조이스틱/PASS-SHOOT 버튼으로 전면 개선했습니다. 또한 챔스(UCL) 클럽하우스 탭 & 통합 라운드 쿨다운 연동, 빅매치 프리매치 4택 승부수 제거, 홈·원정·결승 매치데이 대기실 & 스타디움 터널 2D 킥오프 입장(Phase 3)을 한 번에 완성했습니다.',
     sections: [

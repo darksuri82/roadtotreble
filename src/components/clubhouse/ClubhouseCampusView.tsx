@@ -67,6 +67,7 @@ import {
   ProceduralClubhouseAtlas,
   drawOutdoorPitchMarkings,
   drawSeamlessExecutiveCarpet,
+  drawSeamlessLockerClubRug,
 } from '../../engine/clubhousePixelAtlas';
 import { pickDynamicClubhouseConversation } from '../../engine/clubhouseDialogueEngine';
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
@@ -265,6 +266,8 @@ export function ClubhouseCampusView({
   const [currentZone, setCurrentZone] = useState<ClubhouseZoneId>('office');
   const [fadeOpacity, setFadeOpacity] = useState<number>(0);
   const [activeModal, setActiveModal] = useState<ActiveModalState>(null);
+  const activeModalRef = useRef<ActiveModalState>(activeModal);
+  activeModalRef.current = activeModal;
   const [activeDrill, setActiveDrill] = useState<ClubhouseDrillKind | null>(null);
   const [nearbyHint, setNearbyHint] = useState<{
     interaction: ClubhousePendingInteraction;
@@ -478,6 +481,10 @@ export function ClubhouseCampusView({
           script.id,
         ].slice(-8);
         keysRef.current.clear();
+        dpadRef.current = { x: 0, y: 0 };
+        if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         setActiveModal({
           kind: 'npc',
           npcId: interaction.npcId,
@@ -489,6 +496,10 @@ export function ClubhouseCampusView({
         });
       } else {
         keysRef.current.clear();
+        dpadRef.current = { x: 0, y: 0 };
+        if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         clubhouseSfx.playInteract();
         setActiveModal({ kind: 'trigger', triggerId: interaction.triggerId });
       }
@@ -551,12 +562,38 @@ export function ClubhouseCampusView({
       );
     };
 
+    const normalizeDirKey = (key: string, code: string): string | null => {
+      const k = key.toLowerCase();
+      if (k === 'arrowup' || code === 'ArrowUp') return 'arrowup';
+      if (k === 'arrowdown' || code === 'ArrowDown') return 'arrowdown';
+      if (k === 'arrowleft' || code === 'ArrowLeft') return 'arrowleft';
+      if (k === 'arrowright' || code === 'ArrowRight') return 'arrowright';
+      if (k === 'w' || code === 'KeyW') return 'w';
+      if (k === 'a' || code === 'KeyA') return 'a';
+      if (k === 's' || code === 'KeyS') return 's';
+      if (k === 'd' || code === 'KeyD') return 'd';
+      return null;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || activeDrill !== null || isInputFocused()) return;
       const key = e.key.toLowerCase();
+      const code = e.code;
+      const isEsc = key === 'escape' || code === 'Escape';
+      const isConfirm =
+        code === 'Space' ||
+        key === ' ' ||
+        key === 'spacebar' ||
+        code === 'Enter' ||
+        code === 'NumpadEnter' ||
+        key === 'enter' ||
+        code === 'KeyE' ||
+        key === 'e';
+      const isDown = key === 's' || key === 'arrowdown' || code === 'KeyS' || code === 'ArrowDown';
+      const isUp = key === 'w' || key === 'arrowup' || code === 'KeyW' || code === 'ArrowUp';
 
       if (activeModal) {
-        if (key === 'escape') {
+        if (isEsc) {
           e.preventDefault();
           setActiveModal(null);
           return;
@@ -570,7 +607,7 @@ export function ClubhouseCampusView({
             choices.length > 0;
 
           if (isChoosing) {
-            if (key === 's' || key === 'arrowdown') {
+            if (isDown) {
               e.preventDefault();
               clubhouseSfx.playStep('indoor');
               setActiveModal((prev) =>
@@ -584,7 +621,7 @@ export function ClubhouseCampusView({
               );
               return;
             }
-            if (key === 'w' || key === 'arrowup') {
+            if (isUp) {
               e.preventDefault();
               clubhouseSfx.playStep('indoor');
               setActiveModal((prev) =>
@@ -599,7 +636,7 @@ export function ClubhouseCampusView({
               );
               return;
             }
-            if (key === ' ' || key === 'enter' || key === 'e') {
+            if (isConfirm) {
               e.preventDefault();
               if (e.repeat) return;
               const picked =
@@ -614,8 +651,16 @@ export function ClubhouseCampusView({
               }
               return;
             }
-            if (key === '1' || key === '2' || key === '3') {
-              const numIdx = Number(key) - 1;
+            const numPick =
+              key === '1' || code === 'Digit1'
+                ? 1
+                : key === '2' || code === 'Digit2'
+                  ? 2
+                  : key === '3' || code === 'Digit3'
+                    ? 3
+                    : null;
+            if (numPick !== null) {
+              const numIdx = numPick - 1;
               const picked = choices[numIdx];
               if (picked) {
                 e.preventDefault();
@@ -637,7 +682,7 @@ export function ClubhouseCampusView({
           }
 
           // After reading the player's reaction or encouragement reply, Space/Enter/E closes cleanly!
-          if (key === ' ' || key === 'enter' || key === 'e') {
+          if (isConfirm) {
             e.preventDefault();
             if (e.repeat) return;
             setActiveModal(null);
@@ -647,7 +692,7 @@ export function ClubhouseCampusView({
         }
 
         // Facility trigger popup: Space/Enter/E closes cleanly
-        if (key === ' ' || key === 'enter' || key === 'e') {
+        if (isConfirm) {
           e.preventDefault();
           if (e.repeat) return;
           setActiveModal(null);
@@ -655,21 +700,13 @@ export function ClubhouseCampusView({
         return;
       }
 
-      if (
-        key === 'arrowup' ||
-        key === 'arrowdown' ||
-        key === 'arrowleft' ||
-        key === 'arrowright' ||
-        key === 'w' ||
-        key === 'a' ||
-        key === 's' ||
-        key === 'd'
-      ) {
+      const dirKey = normalizeDirKey(e.key, code);
+      if (dirKey) {
         e.preventDefault();
-        keysRef.current.add(key);
+        keysRef.current.add(dirKey);
         return;
       }
-      if (key === 'e' || key === ' ' || key === 'enter') {
+      if (isConfirm) {
         if (e.repeat) return;
         const world = worldRef.current;
         if (!world) return;
@@ -682,7 +719,12 @@ export function ClubhouseCampusView({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase());
+      const dirKey = normalizeDirKey(e.key, e.code);
+      if (dirKey) {
+        keysRef.current.delete(dirKey);
+      } else {
+        keysRef.current.delete(e.key.toLowerCase());
+      }
     };
 
     const onBlur = () => {
@@ -794,7 +836,7 @@ export function ClubhouseCampusView({
       // Pause movement while RPG popup modal or room fade is active
       let moveX = 0;
       let moveY = 0;
-      if (!transitioningRef.current) {
+      if (!transitioningRef.current && !activeModalRef.current) {
         moveX = dpadRef.current.x;
         moveY = dpadRef.current.y;
         if (keysRef.current.has('arrowleft') || keysRef.current.has('a'))
@@ -1025,6 +1067,16 @@ export function ClubhouseCampusView({
         drawSeamlessExecutiveCarpet(
           ctx,
           world.map.carpetRect,
+          cc.primary,
+          cc.secondary,
+        );
+      }
+
+      // Seamless club-crest locker carpet in Indoor Locker Wing
+      if (world.activeScene === 'indoor') {
+        drawSeamlessLockerClubRug(
+          ctx,
+          { minTx: 22, maxTx: 30, minTy: 10, maxTy: 12 },
           cc.primary,
           cc.secondary,
         );
@@ -2533,6 +2585,9 @@ export function ClubhouseCampusView({
                     className="btn-primary min-h-8 px-4 py-1 text-xs font-extrabold whitespace-nowrap"
                   >
                     확인
+                    <span className="hidden sm:inline ml-1 font-mono text-[10px] opacity-80">
+                      (Space)
+                    </span>
                   </button>
                 </div>
               </>

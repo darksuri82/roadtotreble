@@ -87,7 +87,12 @@ export type GroundTileId =
   | 'academy_light'
   | 'academy_dark'
   | 'fence_h'
-  | 'hedge';
+  | 'hedge'
+  | 'stadium_wall_upper'
+  | 'stadium_wall_lower'
+  | 'tunnel_pillar'
+  | 'tunnel_floor'
+  | 'tunnel_carpet';
 
 export type PropKind =
   | 'tactical_whiteboard'
@@ -116,7 +121,10 @@ export type PropKind =
   | 'notice_board'
   | 'outdoor_bench'
   | 'trophy_plinth'
-  | 'split_final_banner';
+  | 'split_final_banner'
+  | 'tunnel_led_pylon'
+  | 'tunnel_media_board'
+  | 'kit_trunk';
 
 export type OverheadKind =
   | 'door_arch'
@@ -253,6 +261,8 @@ export interface ClubhouseSceneBundle {
 export interface PropRenderOptions {
   clubPrimary: string;
   clubSecondary: string;
+  opponentPrimary?: string;
+  opponentSecondary?: string;
   trophyCount: number;
   formationMagnetCoords?: ReadonlyArray<readonly [number, number]>;
   isNight: boolean;

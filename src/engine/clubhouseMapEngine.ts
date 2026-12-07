@@ -932,7 +932,7 @@ function buildIndoorSceneMap(
   // Locker & Medical furnishings
   addProp('prop_locker_1', 'locker_bank', 22, 1, 3, 2, true, 'locker');
   addProp('prop_locker_2', 'locker_bank', 26, 1, 3, 2, true, 'locker');
-  addProp('prop_tactics_tv', 'tactics_tv', 30, 1, 2, 1, true, 'locker');
+  addProp('prop_tactics_tv', 'tactics_tv', 30, 1, 2, 2, true, 'locker');
   addProp('prop_water_cooler', 'water_cooler', 21, 3, 1, 1, true, 'locker');
   addProp('prop_locker_bench_1', 'locker_bench', 22, 8, 3, 1, true, 'locker');
   addProp('prop_locker_bench_2', 'locker_bench', 27, 8, 3, 1, true, 'locker');

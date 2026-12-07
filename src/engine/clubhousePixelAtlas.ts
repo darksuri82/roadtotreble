@@ -37,8 +37,7 @@ function hashTile(tx: number, ty: number, salt = 0): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** Mixes a hex color darker (<1) or lighter (>1) for crisp 3-tone shading */
-export function shadeHex(hex: string, factor: number): string {
+function parseHexRgb(hex: string): readonly [number, number, number] | null {
   const clean = hex.trim().replace('#', '');
   const full =
     clean.length === 3
@@ -47,20 +46,42 @@ export function shadeHex(hex: string, factor: number): string {
           .map((c) => c + c)
           .join('')
       : clean.padEnd(6, '0').slice(0, 6);
-  if (!/^[0-9a-f]{6}$/i.test(full)) return hex;
-  const r = Math.max(
-    0,
-    Math.min(255, Math.round(Number.parseInt(full.slice(0, 2), 16) * factor)),
-  );
-  const g = Math.max(
-    0,
-    Math.min(255, Math.round(Number.parseInt(full.slice(2, 4), 16) * factor)),
-  );
-  const b = Math.max(
-    0,
-    Math.min(255, Math.round(Number.parseInt(full.slice(4, 6), 16) * factor)),
-  );
+  if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+  return [
+    Number.parseInt(full.slice(0, 2), 16),
+    Number.parseInt(full.slice(2, 4), 16),
+    Number.parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+/** Mixes a hex color darker (<1) or lighter (>1) for crisp 3-tone shading */
+export function shadeHex(hex: string, factor: number): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return hex;
+  const r = Math.max(0, Math.min(255, Math.round(rgb[0] * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(rgb[1] * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(rgb[2] * factor)));
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+/** Smoothly blends two hex colors (`t = 0` -> `hexA`, `t = 1` -> `hexB`). */
+export function mixHex(hexA: string, hexB: string, t: number): string {
+  const a = parseHexRgb(hexA);
+  const b = parseHexRgb(hexB);
+  if (!a || !b) return hexA;
+  const clamped = Math.max(0, Math.min(1, t));
+  const r = Math.round(a[0] + (b[0] - a[0]) * clamped);
+  const g = Math.round(a[1] + (b[1] - a[1]) * clamped);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * clamped);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
+}
+
+/** Converts a hex color into an `rgba(r, g, b, alpha)` string for canvas lighting fills. */
+export function hexToRgba(hex: string, alpha: number): string {
+  const rgb = parseHexRgb(hex);
+  const clamped = Math.max(0, Math.min(1, alpha)).toFixed(2);
+  if (!rgb) return `rgba(255, 255, 255, ${clamped})`;
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${clamped})`;
 }
 
 /**
@@ -119,6 +140,243 @@ export function drawSeamlessExecutiveCarpet(
     px(ctx, x - 1, fy, 1, 2, '#d8ccb8');
     px(ctx, x + w, fy, 1, 2, '#d8ccb8');
   }
+}
+
+/**
+ * Renders ONE seamless pro-club dressing room centerpiece carpet with trimmed club piping,
+ * delicate woven velvet pile, and an illuminated center Club Crest medallion.
+ */
+export function drawSeamlessLockerClubRug(
+  ctx: CanvasRenderingContext2D,
+  rect: { minTx: number; maxTx: number; minTy: number; maxTy: number },
+  clubPrimary: string,
+  clubSecondary: string,
+): void {
+  const x = rect.minTx * CLUBHOUSE_TILE_SIZE + 2;
+  const y = rect.minTy * CLUBHOUSE_TILE_SIZE + 2;
+  const w = (rect.maxTx - rect.minTx + 1) * CLUBHOUSE_TILE_SIZE - 4;
+  const h = (rect.maxTy - rect.minTy + 1) * CLUBHOUSE_TILE_SIZE - 4;
+
+  const kit = guardClubKitContrast(clubPrimary, clubSecondary);
+  const outerRim = '#090d16';
+  const baseDeep = mixHex('#0d1322', kit.primary, 0.36);
+  const fieldMid = mixHex('#141c30', kit.primary, 0.52);
+  const pileSheen = mixHex('#1c2740', kit.primary, 0.62);
+  const accentFrame = mixHex(kit.primary, '#ffffff', 0.18);
+
+  // Grounded contact shadow & dark stitched edge
+  px(ctx, x + 1, y + 2, w, h, 'rgba(4, 7, 14, 0.45)');
+  px(ctx, x, y, w, h, outerRim);
+  px(ctx, x + 1, y + 1, w - 2, h - 2, baseDeep);
+
+  // Double club accent border frame
+  px(ctx, x + 3, y + 3, w - 6, h - 6, kit.trim);
+  px(ctx, x + 4, y + 4, w - 8, h - 8, fieldMid);
+  px(ctx, x + 6, y + 6, w - 12, h - 12, accentFrame);
+  px(ctx, x + 7, y + 7, w - 14, h - 14, fieldMid);
+
+  // Soft velvet micro-pile weave (ultra low-contrast so NPCs stand out clearly)
+  for (let py = y + 10; py < y + h - 10; py += 6) {
+    for (let pxX = x + 10 + (((py - y) / 6) % 2) * 3; pxX < x + w - 10; pxX += 6) {
+      px(ctx, pxX, py, 2, 1, pileSheen);
+    }
+  }
+
+  // Geometric L-brackets in the 4 inner corners
+  px(ctx, x + 9, y + 9, 8, 1, kit.trim);
+  px(ctx, x + 9, y + 9, 1, 7, kit.trim);
+  px(ctx, x + w - 17, y + 9, 8, 1, kit.trim);
+  px(ctx, x + w - 10, y + 9, 1, 7, kit.trim);
+  px(ctx, x + 9, y + h - 10, 8, 1, kit.trim);
+  px(ctx, x + 9, y + h - 16, 1, 7, kit.trim);
+  px(ctx, x + w - 17, y + h - 10, 8, 1, kit.trim);
+  px(ctx, x + w - 10, y + h - 16, 1, 7, kit.trim);
+
+  // Subtle horizontal wing lines leading to center crest
+  const cx = Math.round(x + w / 2);
+  const cy = Math.round(y + h / 2);
+  const wingLen = Math.max(8, Math.floor((w - 56) / 2));
+  if (w >= 90) {
+    px(ctx, cx - 14 - wingLen, cy, wingLen, 1, hexToRgba(kit.trim, 0.45));
+    px(ctx, cx + 14, cy, wingLen, 1, hexToRgba(kit.trim, 0.45));
+  }
+
+  // Pixel Club Crest Shield centered inside the rug
+  if (h >= 36) {
+    // Soft halo backing
+    px(ctx, cx - 9, cy - 9, 18, 18, baseDeep);
+    // Shield silhouette (14x15)
+    px(ctx, cx - 7, cy - 6, 14, 9, outerRim);
+    px(ctx, cx - 6, cy + 3, 12, 3, outerRim);
+    px(ctx, cx - 4, cy + 6, 8, 2, outerRim);
+    px(ctx, cx - 2, cy + 8, 4, 1, outerRim);
+    // Shield gold/trim border
+    px(ctx, cx - 6, cy - 5, 12, 8, kit.trim);
+    px(ctx, cx - 5, cy + 3, 10, 2, kit.trim);
+    px(ctx, cx - 3, cy + 5, 6, 2, kit.trim);
+    px(ctx, cx - 1, cy + 7, 2, 1, kit.trim);
+    // Split interior crest colors
+    px(ctx, cx - 5, cy - 4, 5, 7, kit.primary);
+    px(ctx, cx, cy - 4, 5, 7, kit.secondary);
+    px(ctx, cx - 4, cy + 3, 4, 2, kit.primary);
+    px(ctx, cx, cy + 3, 4, 2, kit.secondary);
+    px(ctx, cx - 2, cy + 5, 2, 2, kit.primary);
+    px(ctx, cx, cy + 5, 2, 2, kit.secondary);
+    // Crisp crown star pixels atop crest
+    px(ctx, cx - 3, cy - 8, 1, 2, '#fde047');
+    px(ctx, cx, cy - 9, 1, 3, '#fde047');
+    px(ctx, cx + 2, cy - 8, 1, 2, '#fde047');
+    px(ctx, cx - 2, cy - 7, 5, 1, '#eab308');
+  }
+}
+
+/**
+ * Renders ONE seamless stadium tunnel walk-out runner with metallic guide channels,
+ * recessed side LED guide strips, and animated chevron guide markers toward the pitch.
+ */
+export function drawSeamlessStadiumTunnelCarpet(
+  ctx: CanvasRenderingContext2D,
+  rect: { minTx: number; maxTx: number; minTy: number; maxTy: number },
+  venueTheme: 'home' | 'away' | 'neutral_final',
+  lockerPrimary: string,
+  lockerSecondary: string,
+  tunnelPrimary: string,
+  tunnelSecondary: string,
+  timeSec: number,
+): void {
+  const x = rect.minTx * CLUBHOUSE_TILE_SIZE;
+  const y = rect.minTy * CLUBHOUSE_TILE_SIZE + 2;
+  const w = (rect.maxTx - rect.minTx + 1) * CLUBHOUSE_TILE_SIZE;
+  const h = (rect.maxTy - rect.minTy + 1) * CLUBHOUSE_TILE_SIZE - 4;
+
+  const homeKit = guardClubKitContrast(lockerPrimary, lockerSecondary);
+  const tunnelKit = guardClubKitContrast(tunnelPrimary, tunnelSecondary);
+  const isFinal = venueTheme === 'neutral_final';
+
+  // Dark brushed-steel floor border rails along top & bottom edges
+  px(ctx, x, y, w, h, '#0b101b');
+  px(ctx, x, y + 1, w, 1, '#263246');
+  px(ctx, x, y + h - 2, w, 1, '#263246');
+
+  // Side LED strip channels
+  const topLed = isFinal ? homeKit.primary : mixHex(tunnelKit.primary, '#ffffff', 0.35);
+  const botLed = isFinal ? tunnelKit.primary : mixHex(tunnelKit.primary, '#ffffff', 0.35);
+  px(ctx, x + 1, y + 2, w - 2, 1, topLed);
+  px(ctx, x + 1, y + h - 3, w - 2, 1, botLed);
+
+  // Main woven tunnel runner carpet
+  const runnerDeep = isFinal
+    ? '#0e1730'
+    : mixHex('#101727', tunnelKit.primary, 0.44);
+  const runnerMid = isFinal
+    ? '#162447'
+    : mixHex('#162035', tunnelKit.primary, 0.56);
+  const innerRail = isFinal ? '#eab308' : tunnelKit.trim;
+
+  px(ctx, x, y + 4, w, h - 8, runnerDeep);
+  px(ctx, x, y + 6, w, h - 12, runnerMid);
+  px(ctx, x, y + 7, w, 1, innerRail);
+  px(ctx, x, y + h - 8, w, 1, innerRail);
+  if (isFinal) {
+    px(ctx, x, y + 8, w, 1, '#fef08a');
+    px(ctx, x, y + h - 9, w, 1, '#fef08a');
+  }
+
+  // Animated progressive floor chevron lights pointing east toward stadium pitch
+  const cy = Math.round(y + h / 2);
+  const stepSpacing = 36;
+  const activeIdx = Math.floor(timeSec * 3.5) % Math.max(1, Math.floor(w / stepSpacing));
+  let idx = 0;
+  for (let pxX = x + 18; pxX < x + w - 18; pxX += stepSpacing) {
+    const lit = idx === activeIdx;
+    const chevColor = lit
+      ? isFinal
+        ? '#fef08a'
+        : mixHex(tunnelKit.trim, '#ffffff', 0.5)
+      : hexToRgba(innerRail, 0.28);
+    px(ctx, pxX, cy - 3, 2, 1, chevColor);
+    px(ctx, pxX + 2, cy - 2, 2, 1, chevColor);
+    px(ctx, pxX + 4, cy - 1, 2, 2, chevColor);
+    px(ctx, pxX + 2, cy + 1, 2, 1, chevColor);
+    px(ctx, pxX, cy + 2, 2, 1, chevColor);
+    idx += 1;
+  }
+
+  // Prestige gold star medallions along neutral final carpet
+  if (isFinal) {
+    for (let sx = x + 36; sx < x + w - 20; sx += 72) {
+      px(ctx, sx - 2, cy - 2, 5, 5, '#0b101b');
+      px(ctx, sx - 1, cy - 1, 3, 3, '#f59e0b');
+      px(ctx, sx, cy - 2, 1, 5, '#fef08a');
+      px(ctx, sx - 2, cy, 5, 1, '#fef08a');
+    }
+  }
+}
+
+/**
+ * Draws crisp non-blur architectural ambient ceiling spotlights, wall LED coves,
+ * and dramatic pitch-entrance floodlight shafts on the Matchday scene.
+ */
+export function drawMatchdayAmbientLighting(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    lockerPrimary: string;
+    tunnelPrimary: string;
+    venueTheme: 'home' | 'away' | 'neutral_final';
+    timeSec: number;
+  },
+): void {
+  ctx.save();
+
+  // 1) Soft club-colored architectural cove wash along locker back wall
+  const lockerWash = ctx.createLinearGradient(0, 20, 0, 68);
+  lockerWash.addColorStop(0, hexToRgba(opts.lockerPrimary, 0.22));
+  lockerWash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = lockerWash;
+  ctx.fillRect(16, 20, 19 * CLUBHOUSE_TILE_SIZE, 48);
+
+  // 2) Ceiling recessed downlight cones onto locker stations
+  for (const lx of [72, 144, 200, 264]) {
+    const spot = ctx.createRadialGradient(lx, 44, 4, lx, 68, 44);
+    spot.addColorStop(0, 'rgba(254, 249, 195, 0.11)');
+    spot.addColorStop(1, 'rgba(254, 249, 195, 0)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(lx - 44, 24, 88, 88);
+  }
+
+  // 3) Stadium tunnel overhead prestige spotlights
+  const tunnelTint =
+    opts.venueTheme === 'neutral_final'
+      ? 'rgba(253, 224, 71, 0.08)'
+      : hexToRgba(opts.tunnelPrimary, 0.11);
+  for (const tx of [372, 436, 500]) {
+    const pool = ctx.createRadialGradient(tx, 158, 6, tx, 158, 48);
+    pool.addColorStop(0, tunnelTint);
+    pool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(tx - 48, 110, 96, 96);
+  }
+
+  // 4) Bright stadium floodlight & pitch glare spilling into tunnel exit
+  const pulse = 0.65 + Math.sin(opts.timeSec * 3.8) * 0.2;
+  const pitchGlow = ctx.createLinearGradient(
+    33 * CLUBHOUSE_TILE_SIZE,
+    0,
+    39 * CLUBHOUSE_TILE_SIZE,
+    0,
+  );
+  pitchGlow.addColorStop(0, 'rgba(110, 231, 183, 0)');
+  pitchGlow.addColorStop(0.55, `rgba(110, 231, 183, ${(0.16 * pulse).toFixed(2)})`);
+  pitchGlow.addColorStop(1, `rgba(254, 249, 195, ${(0.34 * pulse).toFixed(2)})`);
+  ctx.fillStyle = pitchGlow;
+  ctx.fillRect(
+    33 * CLUBHOUSE_TILE_SIZE,
+    6 * CLUBHOUSE_TILE_SIZE,
+    6 * CLUBHOUSE_TILE_SIZE,
+    8 * CLUBHOUSE_TILE_SIZE,
+  );
+
+  ctx.restore();
 }
 
 /** Draws clean crisp pixel center circle on outdoor pitches */
@@ -330,19 +588,20 @@ function bakeGroundTile(
       break;
     }
     case 'locker_rubber': {
-      // Sleek matte pro-club athletic slate flooring (calm, low noise)
-      px(ctx, 0, 0, 16, 16, '#26303f');
-      px(ctx, 0, 0, 16, 1, '#2e3a4c');
-      px(ctx, 0, 15, 16, 1, '#1f2734');
-      // Subtle diagonal micro texture
-      px(ctx, (variant * 4 + 2) % 14, 4, 1, 1, '#364357');
-      px(ctx, (variant * 6 + 7) % 14, 11, 1, 1, '#364357');
+      // Calm matte pro-club athletic slate flooring (rich low-noise base so rugs & players pop)
+      px(ctx, 0, 0, 16, 16, '#1a2231');
+      px(ctx, 0, 0, 16, 1, '#202a3c');
+      px(ctx, 0, 15, 16, 1, '#141b27');
+      px(ctx, (variant * 5 + 3) % 13 + 1, 5, 1, 1, '#242f42');
+      if (variant % 2 === 0) {
+        px(ctx, (variant * 3 + 9) % 13 + 1, 11, 1, 1, '#242f42');
+      }
       break;
     }
     case 'locker_runner': {
-      // Club-colored locker room runner carpet stripe
-      px(ctx, 0, 0, 16, 16, clubDark);
-      px(ctx, 0, 1, 16, 14, shadeHex(kit.primary, 0.78));
+      // Refined club-woven locker runner stripe
+      px(ctx, 0, 0, 16, 16, mixHex('#101726', kit.primary, 0.42));
+      px(ctx, 0, 1, 16, 14, mixHex('#151f33', kit.primary, 0.56));
       px(ctx, 0, 2, 16, 1, kit.trim);
       px(ctx, 0, 13, 16, 1, kit.trim);
       break;
@@ -481,6 +740,75 @@ function bakeGroundTile(
       }
       break;
     }
+    case 'stadium_wall_upper': {
+      // Modern European stadium upper acoustic slate wall with club-color recessed LED light cove
+      const wallTint = mixHex('#111724', kit.primary, 0.14);
+      const ribShade = mixHex('#0a0e17', kit.primary, 0.08);
+      const ledCore = mixHex(kit.primary, '#ffffff', 0.45);
+      px(ctx, 0, 0, 16, 16, wallTint);
+      px(ctx, 0, 0, 16, 1, '#090c14');
+      px(ctx, 0, 1, 16, 1, '#253046');
+      // Subtle vertical architectural acoustic ribbing
+      for (let rx = 1; rx < 16; rx += 4) {
+        px(ctx, rx, 2, 1, 14, ribShade);
+      }
+      // Continuous glowing club-color horizontal LED light cove
+      px(ctx, 0, 4, 16, 1, '#080b12');
+      px(ctx, 0, 5, 16, 2, kit.primary);
+      px(ctx, 0, 5, 16, 1, ledCore);
+      px(ctx, 0, 7, 16, 1, kit.trim);
+      // Recessed warm ceiling downlight lens on alternating bays
+      if (variant % 2 === 0) {
+        px(ctx, 6, 11, 4, 2, '#334155');
+        px(ctx, 7, 11, 2, 1, '#fef08a');
+      }
+      break;
+    }
+    case 'stadium_wall_lower': {
+      // Lower brushed-slate dressing/tunnel paneling + metallic chair rail + dark plinth
+      const panelBase = mixHex('#151d2d', kit.primary, 0.10);
+      const panelFace = mixHex('#1c263b', kit.primary, 0.13);
+      px(ctx, 0, 0, 16, 16, panelBase);
+      px(ctx, 1, 1, 14, 10, panelFace);
+      px(ctx, 1, 1, 14, 1, '#27344f');
+      px(ctx, 1, 10, 14, 1, '#0d131f');
+      // Club accent hairline & brushed steel trim rail
+      px(ctx, 0, 11, 16, 1, kit.primary);
+      px(ctx, 0, 12, 16, 1, '#475569');
+      // Dark architectural baseboard & grounded floor contact shadow
+      px(ctx, 0, 13, 16, 2, '#0c101a');
+      px(ctx, 0, 15, 16, 1, '#06090f');
+      break;
+    }
+    case 'tunnel_pillar': {
+      // Heavy brushed-steel structural stadium partition column with vertical club LED inlay
+      px(ctx, 0, 0, 16, 16, '#101724');
+      px(ctx, 0, 0, 2, 16, '#1c273b');
+      px(ctx, 14, 0, 2, 16, '#090d16');
+      px(ctx, 6, 0, 4, 16, '#0b0f18');
+      px(ctx, 7, 0, 2, 16, variant % 2 === 0 ? kit.primary : mixHex('#1a2335', kit.primary, 0.45));
+      px(ctx, 7, 0, 1, 16, variant % 2 === 0 ? mixHex(kit.primary, '#ffffff', 0.35) : '#1e293b');
+      break;
+    }
+    case 'tunnel_floor': {
+      // Matte dark stadium basalt architectural floor slabs (low-noise, premium finish)
+      const slab = variant % 2 === 0 ? '#18202e' : '#1b2433';
+      px(ctx, 0, 0, 16, 16, slab);
+      px(ctx, 0, 0, 16, 1, '#222d40');
+      px(ctx, 0, 0, 1, 16, '#212b3d');
+      px(ctx, 15, 1, 1, 15, '#121824');
+      px(ctx, 1, 15, 15, 1, '#121824');
+      if (variant % 3 === 0) {
+        px(ctx, 5, 6, 2, 1, '#263347');
+        px(ctx, 10, 11, 1, 1, '#263347');
+      }
+      break;
+    }
+    case 'tunnel_carpet': {
+      // Clean dark matte base beneath the seamless tunnel carpet overlay
+      px(ctx, 0, 0, 16, 16, '#131a27');
+      break;
+    }
   }
 
   return canvas;
@@ -499,20 +827,54 @@ function drawStaticPropToCtx(
 
   switch (kind) {
     case 'tactical_whiteboard': {
-      // 64x32 deluxe glass tactical board with mini pitch & formation magnets
-      px(ctx, 3, 28, w - 6, 3, 'rgba(15, 20, 30, 0.35)');
-      px(ctx, 2, 2, w - 4, 26, '#334155');
-      px(ctx, 3, 3, w - 6, 24, '#cbd5e1');
-      px(ctx, 4, 4, w - 8, 21, '#f8fafc');
-      // Lush mini pitch
-      px(ctx, 6, 6, 34, 17, '#1d6b3c');
-      px(ctx, 7, 7, 32, 15, '#2a854e');
-      px(ctx, 7, 7, 32, 1, '#dcfce7');
-      px(ctx, 7, 21, 32, 1, '#dcfce7');
-      px(ctx, 7, 7, 1, 15, '#dcfce7');
-      px(ctx, 38, 7, 1, 15, '#dcfce7');
-      px(ctx, 22, 7, 1, 15, '#a7f3d0');
-      // Formation magnets
+      // Adaptive pro brushed-titanium tactical board (default 64x32) with glowing club LED bar
+      const innerX = 3;
+      const innerY = 4;
+      const innerW = Math.max(20, w - 6);
+      const innerH = Math.max(18, h - 8);
+      const pitchW = Math.max(16, Math.floor(innerW * 0.63));
+      const pitchH = Math.max(12, innerH - 3);
+      const pitchX = innerX + 2;
+      const pitchY = innerY + 2;
+      const noteX = pitchX + pitchW + 2;
+      const noteW = Math.max(0, innerX + innerW - noteX - 2);
+      const oppColor = opts.opponentPrimary ?? '#f43f5e';
+
+      px(ctx, 2, h - 4, w - 4, 3, 'rgba(6, 10, 18, 0.44)');
+      // Brushed obsidian-titanium frame + top glowing club LED strip
+      px(ctx, 1, 1, w - 2, h - 5, '#0b101a');
+      px(ctx, 2, 2, w - 4, h - 7, '#334155');
+      px(ctx, 2, 2, w - 4, 1, mixHex(kit.primary, '#ffffff', 0.35));
+      px(ctx, 2, 3, w - 4, 1, kit.primary);
+      // Inner slate/glass backing
+      px(ctx, innerX, innerY, innerW, innerH, '#0f172a');
+      // Corner metallic trim ticks
+      px(ctx, 2, 2, 2, 2, kit.trim);
+      px(ctx, w - 4, 2, 2, 2, kit.trim);
+
+      // Mowed two-tone emerald tactical pitch
+      px(ctx, pitchX, pitchY, pitchW, pitchH, '#166534');
+      for (let sy = pitchY + 1; sy < pitchY + pitchH - 1; sy += 4) {
+        px(ctx, pitchX + 1, sy, pitchW - 2, 2, '#1a7a42');
+      }
+      // Crisp white pitch markings
+      px(ctx, pitchX, pitchY, pitchW, 1, '#dcfce7');
+      px(ctx, pitchX, pitchY + pitchH - 1, pitchW, 1, '#dcfce7');
+      px(ctx, pitchX, pitchY, 1, pitchH, '#dcfce7');
+      px(ctx, pitchX + pitchW - 1, pitchY, 1, pitchH, '#dcfce7');
+      const midPitchX = pitchX + Math.floor(pitchW / 2);
+      px(ctx, midPitchX, pitchY + 1, 1, pitchH - 2, '#bbf7d0');
+      px(ctx, pitchX + 1, pitchY + 4, 4, Math.max(4, pitchH - 8), '#bbf7d0');
+      px(ctx, pitchX + 1, pitchY + 5, 3, Math.max(2, pitchH - 10), '#166534');
+      px(ctx, pitchX + pitchW - 5, pitchY + 4, 4, Math.max(4, pitchH - 8), '#bbf7d0');
+      px(ctx, pitchX + pitchW - 4, pitchY + 5, 3, Math.max(2, pitchH - 10), '#166534');
+
+      // Subtle tactical passing arrow vectors
+      px(ctx, pitchX + 9, pitchY + 4, 7, 1, '#fef08a');
+      px(ctx, pitchX + 14, pitchY + 3, 2, 3, '#f59e0b');
+      px(ctx, midPitchX - 2, pitchY + pitchH - 5, 8, 1, '#7dd3fc');
+
+      // Live formation magnets mapped cleanly within the tactical pitch
       const magnets = opts.formationMagnetCoords ?? [
         [10, 14],
         [15, 9],
@@ -526,21 +888,46 @@ function drawStaticPropToCtx(
         [31, 19],
       ];
       for (const [mx, my] of magnets) {
-        const sx = Math.round(7 + ((mx - 8) / 20) * 28);
-        px(ctx, sx, my, 2, 2, kit.primary);
-        px(ctx, sx, my, 1, 1, '#ffffff');
+        const normX = Math.max(0, Math.min(1, (mx - 8) / 22));
+        const normY = Math.max(0, Math.min(1, (my - 7) / 14));
+        const sx = Math.min(
+          pitchX + pitchW - 4,
+          Math.max(pitchX + 2, Math.round(pitchX + 2 + normX * (pitchW - 6))),
+        );
+        const sy = Math.min(
+          pitchY + pitchH - 4,
+          Math.max(pitchY + 2, Math.round(pitchY + 2 + normY * (pitchH - 6))),
+        );
+        px(ctx, sx, sy + 1, 2, 2, '#090d16');
+        px(ctx, sx, sy, 2, 2, kit.primary);
+        px(ctx, sx, sy, 1, 1, '#ffffff');
       }
-      // Side tactical notes & arrows
-      px(ctx, 43, 7, 13, 1, '#1e293b');
-      px(ctx, 43, 10, 11, 1, '#ef4444');
-      px(ctx, 43, 13, 13, 1, '#2563eb');
-      px(ctx, 43, 16, 9, 1, '#475569');
-      px(ctx, 43, 19, 12, 1, '#10b981');
-      // Marker tray
-      px(ctx, 6, 25, w - 12, 2, '#64748b');
-      px(ctx, 12, 24, 5, 2, '#ef4444');
-      px(ctx, 20, 24, 5, 2, '#2563eb');
-      px(ctx, 28, 24, 5, 2, '#10b981');
+
+      // Opposing shape markers on right flank
+      px(ctx, pitchX + pitchW - 7, pitchY + 4, 2, 2, oppColor);
+      px(ctx, pitchX + pitchW - 9, pitchY + Math.floor(pitchH / 2), 2, 2, oppColor);
+      px(ctx, pitchX + pitchW - 7, pitchY + pitchH - 6, 2, 2, oppColor);
+
+      // Right dark-glass tactical strategy readout card (strictly clipped inside noteW!)
+      if (noteW >= 8) {
+        px(ctx, noteX, pitchY, noteW, pitchH, '#162033');
+        px(ctx, noteX, pitchY, noteW, 2, kit.primary);
+        const lineW = Math.max(4, noteW - 4);
+        px(ctx, noteX + 2, pitchY + 4, lineW, 1, '#e2e8f0');
+        px(ctx, noteX + 2, pitchY + 7, Math.max(3, lineW - 2), 1, '#38bdf8');
+        px(ctx, noteX + 2, pitchY + 10, Math.max(3, lineW - 1), 1, '#fbbf24');
+        px(ctx, noteX + 2, pitchY + 13, Math.max(3, lineW - 3), 1, '#34d399');
+        px(ctx, noteX + 2, pitchY + 16, Math.max(3, lineW - 2), 1, oppColor);
+      }
+
+      // Metallic marker tray & club dry-erase pens
+      px(ctx, 5, h - 5, w - 10, 2, '#64748b');
+      px(ctx, 8, h - 6, 5, 2, kit.primary);
+      px(ctx, 15, h - 6, 5, 2, '#38bdf8');
+      px(ctx, 22, h - 6, 5, 2, '#f59e0b');
+      if (w >= 48) {
+        px(ctx, w - 14, h - 6, 6, 2, '#e2e8f0');
+      }
       break;
     }
 
@@ -715,77 +1102,189 @@ function drawStaticPropToCtx(
     }
 
     case 'club_banner': {
+      // Backlit architectural club crest plaque on brushed brass mount
+      px(ctx, 2, 14, 12, 2, 'rgba(6, 10, 18, 0.35)');
       px(ctx, 2, 1, 12, 2, '#eab308');
-      px(ctx, 3, 3, 10, 9, kit.primary);
-      px(ctx, 4, 3, 8, 8, clubLight);
-      px(ctx, 5, 4, 6, 7, kit.primary);
+      px(ctx, 3, 1, 10, 1, '#fef08a');
+      px(ctx, 3, 3, 10, 10, '#0f172a');
+      px(ctx, 4, 3, 8, 9, kit.primary);
+      px(ctx, 5, 4, 6, 7, clubLight);
+      px(ctx, 5, 4, 3, 7, kit.primary);
       px(ctx, 6, 5, 4, 4, kit.trim);
+      px(ctx, 7, 6, 2, 2, kit.secondary);
       px(ctx, 4, 12, 8, 2, clubDark);
       px(ctx, 6, 14, 4, 1, clubDark);
       break;
     }
 
     case 'locker_bank': {
-      // 48x32 pro illuminated 4-bay club locker unit with LED strip, hanging jerseys & boot rack
-      px(ctx, 1, 29, w - 2, 2, 'rgba(10, 14, 22, 0.35)');
-      px(ctx, 1, 2, w - 2, 28, '#17202e');
-      const bayCount = Math.max(2, Math.floor((w - 4) / 11));
-      const bayW = Math.floor((w - 4) / bayCount);
+      // Pro illuminated 3-bay (48x32) or 5-bay (80x32) superclub locker bank with glowing club LED crown
+      px(ctx, 1, 29, w - 2, 2, 'rgba(5, 8, 15, 0.45)');
+      px(ctx, 1, 1, w - 2, 29, '#0d131f');
+      // Continuous glowing club-color overhead LED crown rail
+      px(ctx, 1, 2, w - 2, 1, mixHex(kit.primary, '#ffffff', 0.4));
+      px(ctx, 1, 3, w - 2, 1, kit.primary);
+
+      const bayCount = Math.max(2, Math.floor((w - 2) / 14));
+      const bayW = Math.floor((w - 2) / bayCount);
+      const cleatColors = ['#38bdf8', '#facc15', '#f43f5e', '#34d399', '#e2e8f0'];
+
       for (let i = 0; i < bayCount; i += 1) {
         const lx = 2 + i * bayW;
-        px(ctx, lx, 3, bayW - 1, 25, '#283447');
-        px(ctx, lx + 1, 4, bayW - 3, 23, '#111824');
-        // Warm overhead LED bar inside each open locker cubby!
-        px(ctx, lx + 2, 4, bayW - 5, 1, '#fef08a');
-        // Nameplate header
-        px(ctx, lx + 2, 6, bayW - 5, 2, kit.primary);
-        // Hanging matchday jersey
-        px(ctx, lx + 2, 10, bayW - 5, 7, kit.primary);
-        px(ctx, lx + 3, 10, bayW - 7, 6, clubLight);
-        px(ctx, lx + 4, 11, Math.max(1, bayW - 9), 4, kit.trim);
-        // Wooden seat lip & boots below
-        px(ctx, lx + 1, 20, bayW - 3, 2, '#8f623c');
-        px(ctx, lx + 2, 23, 2, 2, '#e2e8f0');
-        px(ctx, lx + 5, 23, 2, 2, '#e2e8f0');
+        const innerW = Math.max(8, bayW - 3);
+        // Walnut architectural divider bay housing
+        px(ctx, lx, 4, bayW - 1, 25, '#3b2619');
+        px(ctx, lx + 1, 5, innerW, 23, '#101724');
+        // Warm overhead spotlight inside cubby
+        px(ctx, lx + 2, 5, Math.max(2, innerW - 2), 1, '#fef08a');
+        // Player nameplate header with club trim bar
+        px(ctx, lx + 2, 7, Math.max(2, innerW - 2), 2, kit.primary);
+        px(ctx, lx + 3, 7, Math.max(1, innerW - 5), 1, kit.trim);
+
+        // Coat hanger + sculpted hanging matchday jersey
+        const cx = lx + 1 + Math.floor(innerW / 2);
+        px(ctx, cx, 9, 1, 1, '#94a3b8');
+        // Left & right sleeves
+        px(ctx, cx - 4, 10, 2, 4, clubDark);
+        px(ctx, cx + 3, 10, 2, 4, clubDark);
+        // Torso & crisp collar/chest sash
+        px(ctx, cx - 2, 10, 5, 7, kit.primary);
+        px(ctx, cx - 1, 10, 3, 6, clubLight);
+        px(ctx, cx - 1, 10, 3, 1, kit.trim);
+        px(ctx, cx - 2, 13, 5, 1, kit.trim);
+
+        // Integrated walnut/leather seat cubby & folded shorts
+        px(ctx, lx + 1, 19, innerW, 3, '#8f613d');
+        px(ctx, lx + 1, 19, innerW, 1, '#b88256');
+        px(ctx, lx + 2, 17, 4, 2, kit.secondary);
+
+        // Lower ventilated cleat rack with distinctive football boots
+        px(ctx, lx + 1, 22, innerW, 5, '#0b1019');
+        const cleatCol = cleatColors[i % cleatColors.length];
+        px(ctx, lx + 2, 24, 3, 2, cleatCol);
+        px(ctx, lx + 6, 24, 3, 2, '#f8fafc');
+        px(ctx, lx + 2, 26, 3, 1, '#334155');
+        px(ctx, lx + 6, 26, 3, 1, '#334155');
       }
       break;
     }
 
     case 'locker_bench': {
-      px(ctx, 2, 13, w - 4, 3, 'rgba(10, 14, 22, 0.35)');
-      px(ctx, 4, 10, 2, 4, '#475569');
-      px(ctx, w - 6, 10, 2, 4, '#475569');
-      px(ctx, 2, 5, w - 4, 6, '#7a5230');
-      px(ctx, 2, 5, w - 4, 2, '#b88558');
-      px(ctx, 2, 8, w - 4, 2, '#9c6c42');
-      // Folded club towel & bottles
-      px(ctx, 6, 3, 7, 3, kit.trim);
-      px(ctx, 7, 3, 5, 2, kit.primary);
-      px(ctx, w - 11, 2, 3, 4, '#38bdf8');
-      px(ctx, w - 11, 1, 3, 1, '#e2e8f0');
+      // Tufted obsidian leather & walnut pro dressing bench with club stitched runner
+      px(ctx, 2, 13, w - 4, 3, 'rgba(6, 9, 16, 0.42)');
+      // Angled brushed steel legs
+      px(ctx, 4, 10, 2, 4, '#64748b');
+      px(ctx, w - 6, 10, 2, 4, '#64748b');
+      // Walnut under-rail
+      px(ctx, 2, 9, w - 4, 2, '#694327');
+      // Dark quilted leather cushion with club center upholstery stripe
+      px(ctx, 2, 5, w - 4, 5, '#192130');
+      px(ctx, 3, 5, w - 6, 3, '#273349');
+      const midX = Math.floor(w / 2);
+      px(ctx, midX - 4, 5, 8, 4, kit.primary);
+      px(ctx, midX - 4, 6, 8, 1, kit.trim);
+      // Tuft stitch dimples
+      for (let tx = 6; tx < w - 6; tx += 7) {
+        px(ctx, tx, 6, 1, 2, '#131924');
+      }
+      // Folded club towel, tactical tablet & isotonic sports drinks
+      px(ctx, 5, 3, 6, 3, kit.trim);
+      px(ctx, 6, 3, 4, 2, kit.primary);
+      px(ctx, w - 16, 3, 5, 3, '#0f172a');
+      px(ctx, w - 15, 4, 3, 1, '#38bdf8');
+      px(ctx, w - 9, 2, 2, 4, '#38bdf8');
+      px(ctx, w - 6, 2, 2, 4, '#10b981');
+      px(ctx, w - 9, 1, 2, 1, '#e2e8f0');
+      px(ctx, w - 6, 1, 2, 1, '#e2e8f0');
       break;
     }
 
     case 'tactics_tv': {
-      px(ctx, 2, 2, w - 4, 13, '#0f172a');
-      px(ctx, 3, 3, w - 6, 11, '#1e293b');
-      px(ctx, 4, 4, w - 8, 9, '#166534');
-      px(ctx, Math.floor(w / 2), 4, 1, 9, '#bbf7d0');
-      const bx = 9 + Math.round((Math.sin(opts.timeSec * 2) * 0.5 + 0.5) * (w - 20));
-      px(ctx, bx, 8, 2, 2, '#facc15');
-      px(ctx, 8, 6, 2, 2, kit.primary);
-      px(ctx, w - 10, 9, 2, 2, '#f87171');
+      // Ambilight 4K tactical broadcast monitor (scales across 32x16, 32x32, 48x32)
+      const oppColor = opts.opponentPrimary ?? '#38bdf8';
+      const tall = h >= 24;
+      const frameH = tall ? h - 5 : 13;
+      const frameY = tall ? 2 : 2;
+      // Soft Ambilight club LED glow halo around screen edges
+      px(ctx, 0, frameY - 1, w, frameH + 2, hexToRgba(kit.primary, 0.24));
+      px(ctx, 1, frameY, w - 2, frameH, '#0b101b');
+      px(ctx, 2, frameY + 1, w - 4, frameH - 2, '#2b3648');
+      // Bottom titanium chin & blinking emerald standby LED
+      px(ctx, 3, frameY + frameH - 2, w - 6, 1, '#64748b');
+      px(ctx, w - 5, frameY + frameH - 2, 2, 1, '#34d399');
+
+      const sx = 3;
+      const sy = frameY + 2;
+      const sw = Math.max(12, w - 6);
+      const sh = Math.max(8, frameH - 5);
+
+      if (tall) {
+        // Broadcast header strip: Home color vs Opponent color + pulsing LIVE dot
+        px(ctx, sx, sy, sw, 4, '#0f172a');
+        px(ctx, sx + 1, sy + 1, 7, 2, kit.primary);
+        px(ctx, sx + sw - 8, sy + 1, 7, 2, oppColor);
+        const liveOn = Math.floor(opts.timeSec * 2) % 2 === 0;
+        px(ctx, Math.floor(w / 2) - 1, sy + 1, 2, 2, liveOn ? '#ef4444' : '#7f1d1d');
+
+        // Live 2D tactical pitch radar
+        const py = sy + 4;
+        const ph = Math.max(8, sh - 7);
+        px(ctx, sx, py, sw, ph, '#14532d');
+        for (let row = py + 2; row < py + ph - 1; row += 4) {
+          px(ctx, sx + 1, row, sw - 2, 2, '#166534');
+        }
+        px(ctx, sx, py, sw, 1, '#bbf7d0');
+        px(ctx, sx, py + ph - 1, sw, 1, '#bbf7d0');
+        px(ctx, Math.floor(w / 2), py + 1, 1, ph - 2, '#86efac');
+
+        const wave = Math.sin(opts.timeSec * 2.2);
+        const bx = sx + 5 + Math.round((wave * 0.5 + 0.5) * Math.max(4, sw - 12));
+        const by = py + Math.floor(ph / 2) + Math.round(Math.cos(opts.timeSec * 3.1) * 2);
+        // Home dots
+        px(ctx, sx + 4, py + 3, 2, 2, kit.primary);
+        px(ctx, sx + 9 + Math.round(wave * 2), py + ph - 5, 2, 2, kit.primary);
+        px(ctx, Math.floor(w / 2) - 3, py + Math.floor(ph / 2) - 2, 2, 2, kit.primary);
+        // Away dots
+        px(ctx, sx + sw - 6, py + 3, 2, 2, oppColor);
+        px(ctx, sx + sw - 11 - Math.round(wave * 2), py + ph - 5, 2, 2, oppColor);
+        px(ctx, Math.floor(w / 2) + 3, py + Math.floor(ph / 2), 2, 2, oppColor);
+        // Animated passing ball
+        px(ctx, bx, by, 2, 2, '#fde047');
+
+        // Bottom tactical possession telemetry bar
+        const ty = py + ph;
+        px(ctx, sx, ty, sw, 3, '#0b101b');
+        const splitW = Math.round(sw * (0.52 + wave * 0.08));
+        px(ctx, sx + 1, ty + 1, splitW, 1, kit.primary);
+        px(ctx, sx + 1 + splitW, ty + 1, Math.max(1, sw - 2 - splitW), 1, oppColor);
+
+        // Subtle diagonal OLED screen reflection
+        px(ctx, sx + 3, py + 2, 2, 1, 'rgba(255, 255, 255, 0.22)');
+        px(ctx, sx + 4, py + 3, 2, 1, 'rgba(255, 255, 255, 0.16)');
+      } else {
+        px(ctx, sx, sy, sw, sh, '#166534');
+        px(ctx, Math.floor(w / 2), sy, 1, sh, '#bbf7d0');
+        const bx = 9 + Math.round((Math.sin(opts.timeSec * 2) * 0.5 + 0.5) * Math.max(4, w - 20));
+        px(ctx, bx, sy + 4, 2, 2, '#facc15');
+        px(ctx, 8, sy + 2, 2, 2, kit.primary);
+        px(ctx, w - 10, sy + 5, 2, 2, oppColor);
+      }
       break;
     }
 
     case 'water_cooler': {
-      px(ctx, 4, 13, 8, 2, 'rgba(10, 14, 22, 0.3)');
-      px(ctx, 4, 7, 8, 7, '#e2e8f0');
-      px(ctx, 5, 8, 6, 5, '#cbd5e1');
-      px(ctx, 6, 9, 2, 1, '#ef4444');
-      px(ctx, 9, 9, 2, 1, '#3b82f6');
-      px(ctx, 5, 1, 6, 6, '#38bdf8');
-      px(ctx, 6, 2, 2, 4, '#bae6fd');
+      // Pro club stainless & obsidian hydration station with club crest front
+      px(ctx, 3, 13, 10, 2, 'rgba(6, 10, 18, 0.38)');
+      px(ctx, 4, 7, 8, 7, '#1e293b');
+      px(ctx, 5, 7, 6, 6, '#334155');
+      px(ctx, 5, 10, 6, 3, kit.primary);
+      px(ctx, 6, 11, 4, 1, kit.trim);
+      px(ctx, 6, 8, 2, 1, '#ef4444');
+      px(ctx, 9, 8, 2, 1, '#38bdf8');
+      // Chilled crystal water reservoir
+      px(ctx, 5, 1, 6, 6, '#0284c7');
+      px(ctx, 5, 2, 5, 4, '#38bdf8');
+      px(ctx, 6, 2, 2, 3, '#bae6fd');
       break;
     }
 
@@ -987,13 +1486,113 @@ function drawStaticPropToCtx(
     }
 
     case 'split_final_banner': {
-      // Half-and-half duel banner using clubPrimary (left) and clubSecondary (right)
+      // Championship half-and-half illuminated crest plaque using clubPrimary (left) and clubSecondary (right)
+      px(ctx, 2, 14, 12, 2, 'rgba(5, 8, 16, 0.4)');
       px(ctx, 1, 1, 14, 2, '#eab308');
-      px(ctx, 2, 3, 6, 9, opts.clubPrimary);
-      px(ctx, 8, 3, 6, 9, opts.clubSecondary);
+      px(ctx, 2, 1, 12, 1, '#fef08a');
+      px(ctx, 2, 3, 12, 10, '#0b101b');
+      px(ctx, 3, 3, 5, 9, opts.clubPrimary);
+      px(ctx, 8, 3, 5, 9, opts.clubSecondary);
       px(ctx, 7, 3, 2, 9, '#fef08a');
+      px(ctx, 6, 5, 4, 4, '#eab308');
+      px(ctx, 7, 6, 2, 2, '#ffffff');
       px(ctx, 4, 12, 4, 2, shadeHex(opts.clubPrimary, 0.72));
       px(ctx, 8, 12, 4, 2, shadeHex(opts.clubSecondary, 0.72));
+      break;
+    }
+
+    case 'tunnel_led_pylon': {
+      // 16x32 brushed-steel stadium tunnel vertical light column with luminous club LED diffuser
+      px(ctx, 3, 29, 10, 3, 'rgba(5, 8, 15, 0.45)');
+      // Soft colored light aura cast beside pylon
+      px(ctx, 2, 6, 12, 20, hexToRgba(kit.primary, 0.16));
+      // Brushed dark steel housing & top ceiling collar
+      px(ctx, 4, 1, 8, 29, '#111826');
+      px(ctx, 5, 2, 6, 27, '#273247');
+      px(ctx, 2, 28, 12, 2, '#334155');
+      // Top warm emitter bar
+      px(ctx, 5, 2, 6, 2, '#fef08a');
+      // Tall continuous vertical club-color LED light diffuser
+      px(ctx, 6, 5, 4, 22, kit.primary);
+      px(ctx, 7, 5, 2, 22, mixHex(kit.primary, '#ffffff', 0.48));
+      px(ctx, 6, 27, 4, 1, kit.trim);
+      break;
+    }
+
+    case 'tunnel_media_board': {
+      // 64x32 European stadium tunnel press & broadcast matchday backdrop wall
+      const oppPrimary = opts.opponentPrimary ?? kit.secondary;
+      const oppSecondary = opts.opponentSecondary ?? kit.trim;
+      const oppKit = guardClubKitContrast(oppPrimary, oppSecondary);
+      const isFinalMatch =
+        opts.clubPrimary.toLowerCase() !== oppPrimary.toLowerCase() && opts.isNight;
+
+      // Dark carbon backing & outer recessed shadow
+      px(ctx, 1, 2, w - 2, h - 4, '#080c14');
+      px(ctx, 2, 3, w - 4, h - 6, '#111929');
+      // Glowing perimeter LED bezel
+      px(ctx, 2, 3, w - 4, 1, isFinalMatch ? '#fde047' : mixHex(kit.primary, '#ffffff', 0.35));
+      px(ctx, 2, h - 4, w - 4, 1, isFinalMatch ? '#eab308' : kit.primary);
+      px(ctx, 2, 3, 1, h - 6, kit.primary);
+      px(ctx, w - 3, 3, 1, h - 6, oppKit.primary);
+
+      // Subtle repeating step-and-repeat sponsor/club crest tiles
+      const tileColA = hexToRgba(kit.primary, 0.22);
+      const tileColB = '#1e293b';
+      for (let py = 6; py < h - 6; py += 6) {
+        const shift = ((py - 6) / 6) % 2 === 0 ? 0 : 5;
+        for (let pxX = 5 + shift; pxX < w - 8; pxX += 10) {
+          px(ctx, pxX, py, 6, 3, tileColB);
+          px(ctx, pxX + 1, py + 1, 4, 1, tileColA);
+        }
+      }
+
+      // Central illuminated competition & matchup crest plaque
+      const cw = Math.min(28, w - 12);
+      const ch = Math.min(16, h - 10);
+      const cx = Math.floor((w - cw) / 2);
+      const cy = Math.floor((h - ch) / 2);
+      px(ctx, cx - 1, cy - 1, cw + 2, ch + 2, '#070a12');
+      px(ctx, cx, cy, cw, ch, '#182235');
+      // Dual club stripes inside center plaque
+      const half = Math.floor(cw / 2);
+      px(ctx, cx + 1, cy + 1, half - 1, ch - 2, shadeHex(kit.primary, 0.72));
+      px(ctx, cx + half, cy + 1, cw - half - 1, ch - 2, shadeHex(oppKit.primary, 0.72));
+      // Gold or trim center crest jewel
+      px(ctx, cx, cy, cw, 1, isFinalMatch ? '#fde047' : kit.trim);
+      px(ctx, cx, cy + ch - 1, cw, 1, isFinalMatch ? '#fde047' : kit.trim);
+      const midX = cx + half;
+      const midY = cy + Math.floor(ch / 2);
+      px(ctx, midX - 2, midY - 2, 4, 4, '#f59e0b');
+      px(ctx, midX - 1, midY - 1, 2, 2, '#fef9c3');
+      // Twinkling broadcast rim pinlights
+      if (Math.floor(opts.timeSec * 3) % 2 === 0) {
+        px(ctx, cx + 2, cy + 2, 1, 1, '#ffffff');
+        px(ctx, cx + cw - 3, cy + ch - 3, 1, 1, '#ffffff');
+      }
+      break;
+    }
+
+    case 'kit_trunk': {
+      // 32x16 pro club anodized aluminum flight trunk + spare matchday balls
+      px(ctx, 2, 13, w - 4, 2, 'rgba(6, 10, 18, 0.42)');
+      // Flight case body (x=2..22)
+      px(ctx, 2, 4, 20, 10, '#0f172a');
+      px(ctx, 3, 5, 18, 8, kit.primary);
+      px(ctx, 4, 5, 16, 2, clubLight);
+      px(ctx, 3, 8, 18, 2, kit.trim);
+      // Brushed silver reinforced corner brackets & latches
+      px(ctx, 2, 4, 3, 3, '#cbd5e1');
+      px(ctx, 19, 4, 3, 3, '#cbd5e1');
+      px(ctx, 2, 11, 3, 3, '#94a3b8');
+      px(ctx, 19, 11, 3, 3, '#94a3b8');
+      px(ctx, 7, 4, 2, 3, '#e2e8f0');
+      px(ctx, 15, 4, 2, 3, '#e2e8f0');
+      // Two matchday footballs resting beside trunk
+      px(ctx, 24, 9, 4, 4, '#0f172a');
+      px(ctx, 25, 10, 2, 2, '#f8fafc');
+      px(ctx, 28, 7, 3, 3, '#0f172a');
+      px(ctx, 29, 8, 1, 1, '#f8fafc');
       break;
     }
   }
@@ -1011,8 +1610,16 @@ function drawOverheadToCtx(
   const kit = guardClubKitContrast(opts.clubPrimary, opts.clubSecondary);
   switch (kind) {
     case 'door_arch': {
-      px(ctx, dx, dy, w, 4, '#172030');
+      // Brushed-steel stadium archway lintel with club-color LED soffit strip & rivets
+      px(ctx, dx, dy, w, 5, '#0f1624');
+      px(ctx, dx, dy + 1, w, 3, '#253147');
+      px(ctx, dx + 2, dy + 2, 1, 1, '#94a3b8');
+      if (w >= 24) {
+        px(ctx, dx + Math.floor(w / 2), dy + 2, 1, 1, '#94a3b8');
+      }
+      px(ctx, dx + w - 3, dy + 2, 1, 1, '#94a3b8');
       px(ctx, dx, dy + 4, w, 2, kit.primary);
+      px(ctx, dx, dy + 4, w, 1, mixHex(kit.primary, '#ffffff', 0.4));
       px(ctx, dx, dy + 6, w, 1, kit.trim);
       break;
     }
@@ -1061,16 +1668,6 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
 
   private groundCache = new Map<string, HTMLCanvasElement>();
   private propCache = new Map<string, HTMLCanvasElement>();
-  private lastClubKey = '';
-
-  private ensureClubPalette(clubPrimary: string, clubSecondary: string): void {
-    const key = `${clubPrimary}|${clubSecondary}`;
-    if (key !== this.lastClubKey) {
-      this.groundCache.clear();
-      this.propCache.clear();
-      this.lastClubKey = key;
-    }
-  }
 
   public drawGroundTile(
     ctx: CanvasRenderingContext2D,
@@ -1082,11 +1679,13 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
     clubPrimary: string,
     clubSecondary: string,
   ): void {
-    this.ensureClubPalette(clubPrimary, clubSecondary);
     const variant = hashTile(tx, ty) % 4;
-    const cacheKey = `${tileId}:${variant}`;
+    const cacheKey = `${clubPrimary}|${clubSecondary}|${tileId}:${variant}`;
     let baked = this.groundCache.get(cacheKey);
     if (!baked) {
+      if (this.groundCache.size > 400) {
+        this.groundCache.clear();
+      }
       const created = bakeGroundTile(tileId, variant, clubPrimary, clubSecondary);
       if (!created) return;
       this.groundCache.set(cacheKey, created);
@@ -1102,7 +1701,6 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
     dy: number,
     opts: PropRenderOptions,
   ): void {
-    this.ensureClubPalette(opts.clubPrimary, opts.clubSecondary);
     const w = prop.wTiles * this.tileSize;
     const h = prop.hTiles * this.tileSize;
 
@@ -1112,7 +1710,8 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
       prop.kind === 'split_final_banner' ||
       prop.kind === 'tactics_tv' ||
       prop.kind === 'tactical_whiteboard' ||
-      prop.kind === 'ice_bath_tub'
+      prop.kind === 'ice_bath_tub' ||
+      prop.kind === 'tunnel_media_board'
     ) {
       ctx.save();
       ctx.translate(Math.round(dx), Math.round(dy));
@@ -1121,9 +1720,12 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
       return;
     }
 
-    const cacheKey = `${prop.kind}:${w}x${h}`;
+    const cacheKey = `${opts.clubPrimary}|${opts.clubSecondary}|${prop.kind}:${w}x${h}`;
     let baked = this.propCache.get(cacheKey);
     if (!baked) {
+      if (this.propCache.size > 400) {
+        this.propCache.clear();
+      }
       const created = createOffscreen(w, h);
       if (!created) return;
       const bctx = created.getContext('2d');

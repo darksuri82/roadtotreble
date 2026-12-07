@@ -127,15 +127,12 @@ export function buildMatchdayRoomMap(
   for (let ty = 0; ty < H; ty += 1) {
     for (let tx = 0; tx < W; tx += 1) {
       if (tx < 20) {
-        ground[ty][tx] =
-          ty >= 9 && ty <= 11 && tx >= 3 && tx <= 18
-            ? 'locker_runner'
-            : 'locker_rubber';
+        ground[ty][tx] = 'locker_rubber';
       } else if (tx === 20) {
         if (ty >= 8 && ty <= 11) {
-          ground[ty][tx] = 'corridor_stone';
+          ground[ty][tx] = 'tunnel_carpet';
         } else {
-          ground[ty][tx] = ty === 0 || ty === 12 ? 'wall_top' : 'wall_face';
+          ground[ty][tx] = ty === 0 || ty === H - 1 ? 'wall_top' : 'tunnel_pillar';
           collision[ty][tx] = true;
         }
       } else if (tx >= 36 && tx <= 38 && ty >= 7 && ty <= 12) {
@@ -148,20 +145,19 @@ export function buildMatchdayRoomMap(
       } else {
         ground[ty][tx] =
           ty >= 8 && ty <= 11 && tx >= 21 && tx <= 35
-            ? 'oak_rug'
-            : 'corridor_stone';
+            ? 'tunnel_carpet'
+            : 'tunnel_floor';
       }
     }
   }
 
-  // Outer perimeter walls
+  // Outer perimeter architectural stadium slate walls & glowing club LED coves (zero daytime windows)
   for (let tx = 0; tx < W; tx += 1) {
     ground[0][tx] = 'wall_top';
     collision[0][tx] = true;
-    ground[1][tx] =
-      tx === 9 || tx === 23 || tx === 33 ? 'wall_window' : 'wall_face';
+    ground[1][tx] = tx === 20 ? 'tunnel_pillar' : 'stadium_wall_upper';
     collision[1][tx] = true;
-    ground[2][tx] = 'wall_face';
+    ground[2][tx] = tx === 20 ? 'tunnel_pillar' : 'stadium_wall_lower';
     collision[2][tx] = true;
 
     ground[H - 1][tx] = 'wall_top';
@@ -185,11 +181,11 @@ export function buildMatchdayRoomMap(
   }
 
   const props: PropPlacement[] = [
-    // Locker room props (left wing)
+    // Locker room back wall luxury architectural furnishings
     {
       id: 'md_locker_banner_1',
       kind: 'club_banner',
-      tx: 6,
+      tx: 4,
       ty: 1,
       wTiles: 1,
       hTiles: 1,
@@ -209,11 +205,11 @@ export function buildMatchdayRoomMap(
       zone: 'locker',
     },
     {
-      id: 'md_locker_bank',
+      id: 'md_locker_bank_1',
       kind: 'locker_bank',
-      tx: 3,
+      tx: 2,
       ty: 2,
-      wTiles: 3,
+      wTiles: 5,
       hTiles: 2,
       footY: 64,
       solid: true,
@@ -222,18 +218,52 @@ export function buildMatchdayRoomMap(
     {
       id: 'md_whiteboard',
       kind: 'tactical_whiteboard',
-      tx: 12,
+      tx: 7,
       ty: 2,
-      wTiles: 2,
+      wTiles: 4,
       hTiles: 2,
       footY: 64,
       solid: true,
       zone: 'locker',
     },
     {
-      id: 'md_bench_top',
+      id: 'md_tactics_tv',
+      kind: 'tactics_tv',
+      tx: 11,
+      ty: 2,
+      wTiles: 3,
+      hTiles: 2,
+      footY: 64,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_locker_bank_2',
+      kind: 'locker_bank',
+      tx: 14,
+      ty: 2,
+      wTiles: 5,
+      hTiles: 2,
+      footY: 64,
+      solid: true,
+      zone: 'locker',
+    },
+    // Locker dressing benches, hydration station & equipment trunk
+    {
+      id: 'md_bench_top_l',
       kind: 'locker_bench',
-      tx: 4,
+      tx: 3,
+      ty: 6,
+      wTiles: 3,
+      hTiles: 1,
+      footY: 112,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_bench_top_r',
+      kind: 'locker_bench',
+      tx: 13,
       ty: 6,
       wTiles: 3,
       hTiles: 1,
@@ -244,7 +274,7 @@ export function buildMatchdayRoomMap(
     {
       id: 'md_bench_bot_l',
       kind: 'locker_bench',
-      tx: 4,
+      tx: 3,
       ty: 15,
       wTiles: 3,
       hTiles: 1,
@@ -266,19 +296,52 @@ export function buildMatchdayRoomMap(
     {
       id: 'md_cooler',
       kind: 'water_cooler',
-      tx: 17,
-      ty: 4,
+      tx: 18,
+      ty: 5,
       wTiles: 1,
-      hTiles: 2,
+      hTiles: 1,
       footY: 96,
       solid: true,
       zone: 'locker',
     },
-    // Tunnel props (right wing)
+    {
+      id: 'md_kit_trunk',
+      kind: 'kit_trunk',
+      tx: 1,
+      ty: 16,
+      wTiles: 2,
+      hTiles: 1,
+      footY: 272,
+      solid: true,
+      zone: 'locker',
+    },
+    {
+      id: 'md_ball_rack',
+      kind: 'ball_rack',
+      tx: 18,
+      ty: 16,
+      wTiles: 1,
+      hTiles: 1,
+      footY: 272,
+      solid: true,
+      zone: 'locker',
+    },
+    // Stadium tunnel architectural LED pylons & press/broadcast media backdrop
+    {
+      id: 'md_tunnel_media',
+      kind: 'tunnel_media_board',
+      tx: 26,
+      ty: 1,
+      wTiles: 4,
+      hTiles: 2,
+      footY: 48,
+      solid: false,
+      zone: 'pitch',
+    },
     {
       id: 'md_tunnel_banner_1',
       kind: venueTheme === 'neutral_final' ? 'split_final_banner' : 'club_banner',
-      tx: 26,
+      tx: 24,
       ty: 1,
       wTiles: 1,
       hTiles: 1,
@@ -298,24 +361,46 @@ export function buildMatchdayRoomMap(
       zone: 'pitch',
     },
     {
-      id: 'md_tunnel_light_1',
-      kind: 'floodlight_base',
-      tx: 24,
-      ty: 3,
+      id: 'md_tunnel_pylon_1',
+      kind: 'tunnel_led_pylon',
+      tx: 22,
+      ty: 2,
       wTiles: 1,
       hTiles: 2,
-      footY: 80,
+      footY: 64,
       solid: true,
       zone: 'pitch',
     },
     {
-      id: 'md_tunnel_light_2',
-      kind: 'floodlight_base',
+      id: 'md_tunnel_pylon_2',
+      kind: 'tunnel_led_pylon',
       tx: 34,
-      ty: 3,
+      ty: 2,
       wTiles: 1,
       hTiles: 2,
-      footY: 80,
+      footY: 64,
+      solid: true,
+      zone: 'pitch',
+    },
+    {
+      id: 'md_tunnel_pylon_3',
+      kind: 'tunnel_led_pylon',
+      tx: 22,
+      ty: 16,
+      wTiles: 1,
+      hTiles: 2,
+      footY: 288,
+      solid: true,
+      zone: 'pitch',
+    },
+    {
+      id: 'md_tunnel_pylon_4',
+      kind: 'tunnel_led_pylon',
+      tx: 34,
+      ty: 16,
+      wTiles: 1,
+      hTiles: 2,
+      footY: 288,
       solid: true,
       zone: 'pitch',
     },
@@ -374,9 +459,9 @@ export function buildMatchdayRoomMap(
     {
       id: 'matchday_whiteboard',
       zone: 'locker_room',
-      tx: 12,
+      tx: 9,
       ty: 3,
-      interactTx: 12,
+      interactTx: 9,
       interactTy: 5,
       label: '작전 전술 보드',
       subtitle: '클릭하거나 다가가서 전술실 열기',
@@ -558,14 +643,14 @@ export function createMatchdayRoomWorld(params: {
     ty: number;
     dir: ClubhouseDirection;
   }> = [
-    { tx: 4, ty: 8, dir: 'right' },
-    { tx: 8, ty: 6, dir: 'down' },
-    { tx: 9, ty: 13, dir: 'up' },
-    { tx: 14, ty: 7, dir: 'left' },
+    { tx: 3, ty: 8, dir: 'right' },
+    { tx: 11, ty: 6, dir: 'down' },
+    { tx: 8, ty: 13, dir: 'up' },
+    { tx: 15, ty: 8, dir: 'left' },
     { tx: 15, ty: 13, dir: 'up' },
-    { tx: 6, ty: 14, dir: 'up' },
+    { tx: 5, ty: 14, dir: 'up' },
     { tx: 11, ty: 14, dir: 'up' },
-    { tx: 16, ty: 8, dir: 'down' },
+    { tx: 17, ty: 7, dir: 'down' },
   ];
 
   for (let i = 0; i < Math.min(userStarters.length, starterSlots.length); i += 1) {
@@ -603,7 +688,7 @@ export function createMatchdayRoomWorld(params: {
 
   // 2) Right Stadium Tunnel: Opponent Manager (from aiManagers.ts) + 3~4 real Opponent Starters
   const oppManager = getClubManager(opponentClub);
-  const coachPos = tileToPixelCenter(26, 7);
+  const coachPos = tileToPixelCenter(25, 7);
   npcs.push({
     id: `md_opp_coach_${opponentClub.id}`,
     role: 'opponent_manager',
@@ -860,19 +945,89 @@ export function findNearestMatchdayInteractable(
   for (const trig of world.map.layers.triggers) {
     const center = tileToPixelCenter(trig.interactTx, trig.interactTy);
     const d = Math.hypot(center.x - mx, center.y - my);
-    if (d <= 26 && (!best || d < best.dist)) {
+    if (d <= 36 && (!best || d < best.dist)) {
       best = { dist: d, item: { kind: 'trigger', triggerId: trig.id } };
     }
   }
 
   for (const npc of world.npcs) {
     const d = Math.hypot(npc.x - mx, npc.y - my);
-    if (d <= 28 && (!best || d < best.dist)) {
+    if (d <= 36 && (!best || d < best.dist)) {
       best = { dist: d, item: { kind: 'npc', npcId: npc.id } };
     }
   }
 
   return best?.item ?? null;
+}
+
+export type MatchdayKeyAction =
+  | { kind: 'close_trophy_notice' }
+  | { kind: 'close_tactics' }
+  | { kind: 'confirm_bubble' }
+  | { kind: 'close_room' }
+  | { kind: 'interact_nearest' }
+  | { kind: 'none' };
+
+export interface ResolveMatchdayKeyInput {
+  key: string;
+  code?: string;
+  repeat?: boolean;
+  enteringFade: boolean;
+  tacticsOpen: boolean;
+  trophyNoticeOpen: boolean;
+  hasActiveBubble: boolean;
+}
+
+/** Recognizes Space / Enter / E reliably even when Korean IME sets `key === 'Process'`. */
+export function isConfirmOrInteractKey(key: string, code?: string): boolean {
+  const k = key.toLowerCase();
+  const c = code ?? '';
+  return (
+    c === 'Space' ||
+    k === ' ' ||
+    k === 'spacebar' ||
+    c === 'Enter' ||
+    c === 'NumpadEnter' ||
+    k === 'enter' ||
+    c === 'KeyE' ||
+    k === 'e'
+  );
+}
+
+/** Pure keyboard action resolver for Matchday Locker Room & Tunnel dialogues and overlays. */
+export function resolveMatchdayKeyAction(
+  input: ResolveMatchdayKeyInput,
+): MatchdayKeyAction {
+  const k = input.key.toLowerCase();
+  const isEsc = k === 'escape' || input.code === 'Escape';
+  const isConfirm = isConfirmOrInteractKey(input.key, input.code);
+
+  if (input.enteringFade) return { kind: 'none' };
+
+  if (input.trophyNoticeOpen) {
+    if (isEsc || (isConfirm && !input.repeat)) {
+      return { kind: 'close_trophy_notice' };
+    }
+    return { kind: 'none' };
+  }
+
+  if (input.tacticsOpen) {
+    if (isEsc) {
+      return { kind: 'close_tactics' };
+    }
+    return { kind: 'none' };
+  }
+
+  if (input.hasActiveBubble) {
+    if (isEsc || (isConfirm && !input.repeat)) {
+      return { kind: 'confirm_bubble' };
+    }
+    return { kind: 'none' };
+  }
+
+  if (isEsc) return { kind: 'close_room' };
+  if (isConfirm && !input.repeat) return { kind: 'interact_nearest' };
+  return { kind: 'none' };
 }
 
 export interface StepMatchdayResult {

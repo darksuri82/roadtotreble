@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Gamepad2,
   Map as MapIcon,
+  MessageCircle,
   Play,
   Sparkles,
   Volume2,
@@ -14,6 +15,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { FORMATIONS } from '../../data/formations';
 import {
   CHAR_SPRITE_H,
   CHAR_SPRITE_W,
@@ -27,6 +29,9 @@ import {
 import {
   CLUBHOUSE_TILE_SIZE,
   ProceduralClubhouseAtlas,
+  drawMatchdayAmbientLighting,
+  drawSeamlessLockerClubRug,
+  drawSeamlessStadiumTunnelCarpet,
 } from '../../engine/clubhousePixelAtlas';
 import { clubhouseSfx } from '../../engine/clubhouseSfx';
 import {
@@ -36,6 +41,7 @@ import {
   commandMatchdayManagerMoveToTrigger,
   createMatchdayRoomWorld,
   findNearestMatchdayInteractable,
+  resolveMatchdayKeyAction,
   saveMatchdayWalkinMode,
   stepMatchdayRoomWorld,
 } from '../../engine/matchdayRoomEngine';
@@ -56,11 +62,13 @@ import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
 import type {
   MatchdayNpcEntity,
+  MatchdayPendingInteraction,
   MatchdayRoomWorld,
   MatchdayTriggerId,
   MatchdayWalkinMode,
   MatchdayZoneId,
 } from '../../types/matchdayRoom';
+import { guardClubKitContrast } from '../common/PixelManagerAvatar';
 import type {
   FocalPointMode,
   PlayerRoleId,
@@ -225,10 +233,50 @@ export function MatchdayLockerTunnelView({
   const [trophyNoticeOpen, setTrophyNoticeOpen] = useState<boolean>(false);
   const [npcTags, setNpcTags] = useState<ProjectedNpcTag[]>([]);
   const [triggerTags, setTriggerTags] = useState<ProjectedTriggerTag[]>([]);
+  const [nearbyPrompt, setNearbyPrompt] = useState<{
+    label: string;
+    interaction: MatchdayPendingInteraction;
+  } | null>(null);
 
-  const paused = tacticsOpen || enteringFade || trophyNoticeOpen;
+  const paused =
+    tacticsOpen || enteringFade || trophyNoticeOpen || Boolean(activeBubble);
   const pausedRef = useRef<boolean>(paused);
   pausedRef.current = paused;
+
+  const userKit = useMemo(
+    () =>
+      guardClubKitContrast(
+        state.userClub.primaryColor,
+        state.userClub.secondaryColor,
+      ),
+    [state.userClub.primaryColor, state.userClub.secondaryColor],
+  );
+  const oppKit = useMemo(
+    () => guardClubKitContrast(opponent.primaryColor, opponent.secondaryColor),
+    [opponent.primaryColor, opponent.secondaryColor],
+  );
+
+  const formationMagnetCoords = useMemo(() => {
+    const slots = FORMATIONS[formation]?.slots ?? [];
+    return slots.map((s) => {
+      const mx = Math.round(8 + ((100 - s.y) / 100) * 20);
+      const my = Math.round(8 + (s.x / 100) * 12);
+      return [mx, my] as const;
+    });
+  }, [formation]);
+  const formationMagnetCoordsRef = useRef<
+    ReadonlyArray<readonly [number, number]>
+  >(formationMagnetCoords);
+  formationMagnetCoordsRef.current = formationMagnetCoords;
+
+  const opponentColorsRef = useRef({
+    primary: opponent.primaryColor,
+    secondary: opponent.secondaryColor,
+  });
+  opponentColorsRef.current = {
+    primary: opponent.primaryColor,
+    secondary: opponent.secondaryColor,
+  };
 
   const trophyCount = useMemo(() => buildLiveTrophyCabinet(state).length, [state]);
 
@@ -297,16 +345,34 @@ export function MatchdayLockerTunnelView({
     };
   }, []);
 
+  const clearMovementAndBlur = useCallback(() => {
+    keysRef.current.clear();
+    dpadVectorRef.current = { x: 0, y: 0 };
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      document.activeElement.blur();
+    }
+  }, []);
+
+  const openTacticsOverlay = useCallback(() => {
+    clearMovementAndBlur();
+    clubhouseSfx.playInteract();
+    setTacticsOpen(true);
+  }, [clearMovementAndBlur]);
+
   const triggerKickoffWalkIn = useCallback(() => {
     if (enteringPitchRef.current) return;
     enteringPitchRef.current = true;
+    clearMovementAndBlur();
     clubhouseSfx.playStadiumRoar();
     setTacticsOpen(false);
     setEnteringFade(true);
     enterTimerRef.current = window.setTimeout(() => {
       onEnterLive2D();
     }, 220);
-  }, [onEnterLive2D]);
+  }, [clearMovementAndBlur, onEnterLive2D]);
 
   const triggerKickoffRef = useRef(triggerKickoffWalkIn);
   triggerKickoffRef.current = triggerKickoffWalkIn;
@@ -314,26 +380,32 @@ export function MatchdayLockerTunnelView({
   const handleTrigger = useCallback(
     (triggerId: MatchdayTriggerId) => {
       if (triggerId === 'matchday_whiteboard') {
+        clearMovementAndBlur();
         clubhouseSfx.playInteract();
         setTacticsOpen(true);
       } else if (triggerId === 'trophy_plinth') {
+        clearMovementAndBlur();
         clubhouseSfx.playInteract();
         setTrophyNoticeOpen(true);
       } else if (triggerId === 'pitch_exit') {
         triggerKickoffRef.current();
       }
     },
-    [],
+    [clearMovementAndBlur],
   );
 
-  const handleNpcInteract = useCallback((npc: MatchdayNpcEntity) => {
-    if (npc.role === 'opponent_starter' || npc.role === 'opponent_manager') {
-      clubhouseSfx.playRivalTension();
-    } else {
-      clubhouseSfx.playInteract();
-    }
-    setActiveBubble({ npc, text: npc.quote });
-  }, []);
+  const handleNpcInteract = useCallback(
+    (npc: MatchdayNpcEntity) => {
+      clearMovementAndBlur();
+      if (npc.role === 'opponent_starter' || npc.role === 'opponent_manager') {
+        clubhouseSfx.playRivalTension();
+      } else {
+        clubhouseSfx.playInteract();
+      }
+      setActiveBubble({ npc, text: npc.quote });
+    },
+    [clearMovementAndBlur],
+  );
 
   const handleInteractionRef = useRef({
     onTrigger: handleTrigger,
@@ -370,43 +442,68 @@ export function MatchdayLockerTunnelView({
     }
   }, [activeBubble]);
 
-  // Keyboard navigation
+  // Keyboard navigation (WASD / Arrows / Space / Enter / E / Escape + Korean IME safe)
   useEffect(() => {
+    const isInputFocused = () => {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName.toLowerCase();
+      return (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        (el as HTMLElement).isContentEditable
+      );
+    };
+
+    const normalizeDirKey = (key: string, code: string): string | null => {
+      const k = key.toLowerCase();
+      if (k === 'arrowup' || code === 'ArrowUp') return 'arrowup';
+      if (k === 'arrowdown' || code === 'ArrowDown') return 'arrowdown';
+      if (k === 'arrowleft' || code === 'ArrowLeft') return 'arrowleft';
+      if (k === 'arrowright' || code === 'ArrowRight') return 'arrowright';
+      if (k === 'w' || code === 'KeyW') return 'w';
+      if (k === 'a' || code === 'KeyA') return 'a';
+      if (k === 's' || code === 'KeyS') return 's';
+      if (k === 'd' || code === 'KeyD') return 'd';
+      return null;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (pausedRef.current) {
-        if (e.key === 'Escape') {
-          if (trophyNoticeOpen) {
-            setTrophyNoticeOpen(false);
-          } else if (tacticsOpen) {
-            setTacticsOpen(false);
-          }
-        }
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if (key === 'escape') {
-        if (activeBubble) {
-          setActiveBubble(null);
-        } else {
-          onClose();
-        }
-        return;
-      }
-      if (
-        key === 'w' ||
-        key === 'a' ||
-        key === 's' ||
-        key === 'd' ||
-        key === 'arrowup' ||
-        key === 'arrowdown' ||
-        key === 'arrowleft' ||
-        key === 'arrowright'
-      ) {
+      if (isInputFocused()) return;
+      const action = resolveMatchdayKeyAction({
+        key: e.key,
+        code: e.code,
+        repeat: e.repeat,
+        enteringFade,
+        tacticsOpen,
+        trophyNoticeOpen,
+        hasActiveBubble: Boolean(activeBubble),
+      });
+
+      if (action.kind === 'close_trophy_notice') {
         e.preventDefault();
-        keysRef.current.add(key);
+        clubhouseSfx.playInteract();
+        setTrophyNoticeOpen(false);
         return;
       }
-      if (key === ' ' || key === 'e' || key === 'enter') {
+      if (action.kind === 'close_tactics') {
+        e.preventDefault();
+        setTacticsOpen(false);
+        return;
+      }
+      if (action.kind === 'confirm_bubble') {
+        e.preventDefault();
+        clubhouseSfx.playInteract();
+        setActiveBubble(null);
+        return;
+      }
+      if (action.kind === 'close_room') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (action.kind === 'interact_nearest') {
         const w = worldRef.current;
         if (!w) return;
         const near = findNearestMatchdayInteractable(w);
@@ -419,10 +516,23 @@ export function MatchdayLockerTunnelView({
             if (npc) handleInteractionRef.current.onNpc(npc);
           }
         }
+        return;
+      }
+
+      if (pausedRef.current) return;
+      const dirKey = normalizeDirKey(e.key, e.code);
+      if (dirKey) {
+        e.preventDefault();
+        keysRef.current.add(dirKey);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase());
+      const dirKey = normalizeDirKey(e.key, e.code);
+      if (dirKey) {
+        keysRef.current.delete(dirKey);
+      } else {
+        keysRef.current.delete(e.key.toLowerCase());
+      }
     };
     const onBlur = () => {
       keysRef.current.clear();
@@ -436,7 +546,7 @@ export function MatchdayLockerTunnelView({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [activeBubble, onClose, tacticsOpen, trophyNoticeOpen]);
+  }, [activeBubble, enteringFade, onClose, tacticsOpen, trophyNoticeOpen]);
 
   // Main 60fps simulation + crisp pixel renderer with follow-zoom viewport
   useEffect(() => {
@@ -573,6 +683,28 @@ export function MatchdayLockerTunnelView({
             };
           }),
         );
+        const near = findNearestMatchdayInteractable(world);
+        if (!near) {
+          setNearbyPrompt((prev) => (prev ? null : prev));
+        } else {
+          let label = '';
+          if (near.kind === 'trigger') {
+            const trig = world.map.layers.triggers.find(
+              (t) => t.id === near.triggerId,
+            );
+            label = trig ? trig.label : '시설 상호작용';
+          } else {
+            const npc = world.npcs.find((n) => n.id === near.npcId);
+            label = npc ? `💬 ${npc.name} 대화` : '대화하기';
+          }
+          setNearbyPrompt((prev) =>
+            prev &&
+            prev.label === label &&
+            prev.interaction.kind === near.kind
+              ? prev
+              : { label, interaction: near },
+          );
+        }
       }
 
       // Draw crisp pixel world inside active camera viewport
@@ -619,26 +751,29 @@ export function MatchdayLockerTunnelView({
         }
       }
 
-      // 2) Bright stadium pitch light spill & animated green arrow at tunnel exit (tx >= 35)
-      {
-        const pulse = 0.55 + Math.sin(world.timeSec * 5.2) * 0.25;
-        const grad = ctx.createLinearGradient(
-          34 * CLUBHOUSE_TILE_SIZE,
-          0,
-          39 * CLUBHOUSE_TILE_SIZE,
-          0,
-        );
-        grad.addColorStop(0, 'rgba(52, 211, 153, 0)');
-        grad.addColorStop(0.65, `rgba(110, 231, 183, ${(0.18 * pulse).toFixed(2)})`);
-        grad.addColorStop(1, `rgba(254, 240, 138, ${(0.34 * pulse).toFixed(2)})`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(
-          34 * CLUBHOUSE_TILE_SIZE,
-          7 * CLUBHOUSE_TILE_SIZE,
-          5 * CLUBHOUSE_TILE_SIZE,
-          6 * CLUBHOUSE_TILE_SIZE,
-        );
-      }
+      // 2) Seamless bespoke club crest rug + stadium tunnel walk-out runner + warm architectural spotlights
+      drawSeamlessLockerClubRug(
+        ctx,
+        { minTx: 3, maxTx: 16, minTy: 9, maxTy: 11 },
+        map.lockerPrimary,
+        map.lockerSecondary,
+      );
+      drawSeamlessStadiumTunnelCarpet(
+        ctx,
+        { minTx: 20, maxTx: 35, minTy: 8, maxTy: 11 },
+        map.venueTheme,
+        map.lockerPrimary,
+        map.lockerSecondary,
+        map.tunnelPrimary,
+        map.tunnelSecondary,
+        world.timeSec,
+      );
+      drawMatchdayAmbientLighting(ctx, {
+        lockerPrimary: map.lockerPrimary,
+        tunnelPrimary: map.tunnelPrimary,
+        venueTheme: map.venueTheme,
+        timeSec: world.timeSec,
+      });
 
       // 3) Click target ring
       if (world.manager.targetRingTile && world.manager.targetRingTimer > 0) {
@@ -656,6 +791,7 @@ export function MatchdayLockerTunnelView({
       // 4) Y-sorted props + NPCs + Manager
       type Drawable = { footY: number; draw: () => void };
       const drawables: Drawable[] = [];
+      const oppPalette = opponentColorsRef.current;
 
       for (const prop of map.layers.props) {
         const px = prop.tx * CLUBHOUSE_TILE_SIZE;
@@ -664,19 +800,42 @@ export function MatchdayLockerTunnelView({
           footY: prop.footY,
           draw: () => {
             const isFinalBanner = prop.kind === 'split_final_banner';
+            const isMediaBoard = prop.kind === 'tunnel_media_board';
             const pri = isFinalBanner
               ? map.lockerPrimary
-              : prop.tx < 20
-                ? map.lockerPrimary
-                : map.tunnelPrimary;
+              : isMediaBoard
+                ? map.venueTheme === 'away'
+                  ? map.tunnelPrimary
+                  : map.lockerPrimary
+                : prop.tx < 20
+                  ? map.lockerPrimary
+                  : map.tunnelPrimary;
             const sec = isFinalBanner
               ? map.tunnelPrimary
-              : prop.tx < 20
+              : isMediaBoard
+                ? map.venueTheme === 'away'
+                  ? map.tunnelSecondary
+                  : map.lockerSecondary
+                : prop.tx < 20
+                  ? map.lockerSecondary
+                  : map.tunnelSecondary;
+            const oppPri = isMediaBoard
+              ? map.venueTheme === 'away'
+                ? map.lockerPrimary
+                : oppPalette.primary
+              : oppPalette.primary;
+            const oppSec = isMediaBoard
+              ? map.venueTheme === 'away'
                 ? map.lockerSecondary
-                : map.tunnelSecondary;
+                : oppPalette.secondary
+              : oppPalette.secondary;
+
             atlas.drawProp(ctx, prop, px, py, {
               clubPrimary: pri,
               clubSecondary: sec,
+              opponentPrimary: oppPri,
+              opponentSecondary: oppSec,
+              formationMagnetCoords: formationMagnetCoordsRef.current,
               trophyCount,
               isNight: map.venueTheme === 'neutral_final' || headerAccent === 'ucl',
               timeSec: world.timeSec,
@@ -846,6 +1005,12 @@ export function MatchdayLockerTunnelView({
       ? '홈 스타디움 대기실'
       : '원정 스타디움 터널';
 
+  const headerTrimGradient = isFinal
+    ? `linear-gradient(90deg, ${userKit.primary}, #eab308, ${oppKit.primary})`
+    : isHome
+      ? `linear-gradient(90deg, ${userKit.primary}, ${userKit.trim}, ${userKit.primary})`
+      : `linear-gradient(90deg, ${userKit.primary}, ${oppKit.primary})`;
+
   return (
     <div
       id="matchday-locker-tunnel-overlay"
@@ -857,6 +1022,13 @@ export function MatchdayLockerTunnelView({
     >
       <ModalBodyLock active />
 
+      {/* Top 2px Team-Color Identity Accent Bar */}
+      <div
+        aria-hidden="true"
+        className="h-0.5 w-full shrink-0"
+        style={{ background: headerTrimGradient }}
+      />
+
       {/* Top Sticky Action Bar: Always offers 1-click Tactics & Instant 2D Kickoff + Walk-in Mode */}
       <div className="shrink-0 border-b border-line bg-panel px-2.5 sm:px-4 py-2 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -864,7 +1036,12 @@ export function MatchdayLockerTunnelView({
             <span className="rounded border border-sky-400/45 bg-sky-500/15 px-2 py-0.5 text-[10.5px] font-extrabold text-sky-200 whitespace-nowrap">
               {competitionLabel} · {roundLabel}
             </span>
-            <span className="rounded border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-200 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-400/40 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-200 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full border border-white/40 shrink-0"
+                style={{ backgroundColor: userKit.primary }}
+              />
               {venueBadgeLabel}
             </span>
             {spotlight && (
@@ -872,7 +1049,12 @@ export function MatchdayLockerTunnelView({
                 {spotlight.icon} {spotlight.badgeLabel}
               </span>
             )}
-            <span className="hidden md:inline text-xs font-bold text-slate-300 truncate">
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 truncate">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full border border-white/40 shrink-0"
+                style={{ backgroundColor: oppKit.primary }}
+              />
               vs {opponent.name}
             </span>
           </div>
@@ -881,7 +1063,7 @@ export function MatchdayLockerTunnelView({
             <button
               id="matchday-open-tactics-btn"
               type="button"
-              onClick={() => setTacticsOpen(true)}
+              onClick={openTacticsOverlay}
               className="btn-ghost min-h-8 gap-1 border-sky-400/45 px-2.5 py-1 text-[11px] font-extrabold text-sky-100 hover:bg-sky-500/15 whitespace-nowrap cursor-pointer"
             >
               <ClipboardList className="h-3.5 w-3.5 text-sky-300 shrink-0" />
@@ -1077,7 +1259,7 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="rounded border border-sky-400/55 bg-[#071422]/90 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer"
+                className="rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer"
               >
                 📋 전술 보드로
               </button>
@@ -1091,11 +1273,38 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="rounded border border-emerald-400/60 bg-[#052618]/90 px-2 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
+                className="rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
               >
                 🏟️ 터널 출구로 걸어가기 →
               </button>
             </div>
+
+            {/* Bottom-Right RPG Nearby Interact Prompt (Space / Tap) */}
+            {nearbyPrompt && !activeBubble && !tacticsOpen && !trophyNoticeOpen && (
+              <button
+                id="matchday-nearby-prompt-btn"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const w = worldRef.current;
+                  if (!w) return;
+                  const inter = nearbyPrompt.interaction;
+                  if (inter.kind === 'trigger') {
+                    handleTrigger(inter.triggerId);
+                  } else {
+                    const npc = w.npcs.find((n) => n.id === inter.npcId);
+                    if (npc) handleNpcInteract(npc);
+                  }
+                }}
+                className="pointer-events-auto absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-400/75 bg-[#061812]/95 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-100 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                <span>{nearbyPrompt.label}</span>
+                <kbd className="hidden sm:inline-flex items-center rounded border border-emerald-400/45 bg-black/50 px-1 py-px font-mono text-[9px] font-bold text-emerald-200">
+                  Space
+                </kbd>
+              </button>
+            )}
           </div>
 
           {/* Optional Mobile / On-Screen D-Pad */}
@@ -1143,54 +1352,85 @@ export function MatchdayLockerTunnelView({
       </div>
 
       {/* NPC Speech Bubble Popup */}
-      {activeBubble && (
-        <div
-          className="fixed inset-0 z-[63] flex items-end sm:items-center justify-center bg-[#04070c]/65 p-3"
-          onClick={() => setActiveBubble(null)}
-        >
+      {activeBubble && (() => {
+        const npcKit = guardClubKitContrast(
+          activeBubble.npc.clubPrimary,
+          activeBubble.npc.clubSecondary,
+        );
+        return (
           <div
-            className="modal-panel w-full max-w-md p-3.5 space-y-2.5"
-            onClick={(e) => e.stopPropagation()}
+            id="matchday-npc-bubble-modal"
+            className="fixed inset-0 z-[63] flex items-end sm:items-center justify-center bg-[#04070c]/65 p-3"
+            onClick={() => setActiveBubble(null)}
           >
-            <div className="flex items-start gap-3">
-              <canvas
-                ref={portraitCanvasRef}
-                width={56}
-                height={56}
-                className="h-14 w-14 shrink-0 rounded-lg border border-line-strong bg-canvas"
-                style={{ imageRendering: 'pixelated' }}
+            <div
+              className="modal-panel w-full max-w-md overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                aria-hidden="true"
+                className="h-0.5 w-full"
+                style={{
+                  background: `linear-gradient(90deg, ${npcKit.primary}, ${npcKit.trim})`,
+                }}
               />
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-black text-white">
-                    {activeBubble.npc.name}
-                  </span>
-                  <span className="rounded border border-line bg-canvas px-1.5 py-px text-[10px] font-bold text-slate-300">
-                    {activeBubble.npc.positionLabel}
-                  </span>
-                  {activeBubble.npc.isSpotlightRival && (
-                    <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-px text-[10px] font-extrabold text-amber-200">
-                      ★ 주목 선수
-                    </span>
-                  )}
+              <div className="p-3.5 space-y-2.5">
+                <div className="flex items-start gap-3">
+                  <canvas
+                    ref={portraitCanvasRef}
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 shrink-0 rounded-lg border border-line-strong bg-canvas"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full border border-white/40 shrink-0"
+                        style={{ backgroundColor: npcKit.primary }}
+                      />
+                      <span className="text-sm font-black text-white">
+                        {activeBubble.npc.name}
+                      </span>
+                      <span className="rounded border border-line bg-canvas px-1.5 py-px text-[10px] font-bold text-slate-300">
+                        {activeBubble.npc.positionLabel}
+                      </span>
+                      {activeBubble.npc.isSpotlightRival && (
+                        <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-px text-[10px] font-extrabold text-amber-200">
+                          ★ 주목 선수
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs sm:text-sm leading-relaxed text-slate-100 break-keep">
+                      “{activeBubble.text}”
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs sm:text-sm leading-relaxed text-slate-200 break-keep">
-                  “{activeBubble.text}”
-                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-line/60">
+                  <span className="hidden sm:inline font-mono text-[10px] font-semibold text-slate-400">
+                    Space / Enter로 확인하고 넘기기
+                  </span>
+                  <button
+                    id="matchday-bubble-confirm-btn"
+                    type="button"
+                    onClick={() => {
+                      clubhouseSfx.playInteract();
+                      setActiveBubble(null);
+                    }}
+                    className="btn-primary ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+                  >
+                    확인
+                    <kbd className="hidden sm:inline-flex items-center rounded border border-white/25 bg-black/30 px-1 py-px font-mono text-[9.5px]">
+                      Space
+                    </kbd>
+                  </button>
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveBubble(null)}
-                className="btn-ghost px-3 py-1.5 text-xs cursor-pointer"
-              >
-                확인
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Final Trophy Plinth Inspection Popup */}
       {trophyNoticeOpen && (
@@ -1217,6 +1457,9 @@ export function MatchdayLockerTunnelView({
                 className="btn-ghost px-3 py-1.5 text-xs cursor-pointer"
               >
                 닫기
+                <span className="hidden sm:inline ml-1 font-mono text-[10px] text-slate-400">
+                  (Space)
+                </span>
               </button>
               <button
                 type="button"

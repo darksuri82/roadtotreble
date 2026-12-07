@@ -5,6 +5,18 @@
 
 ---
 
+## v12.22.1 — 구단 컬러 맞춤형 고급 매치데이 라커룸·터널 비주얼 대개편 & 스페이스바 대화 확인·넘기기
+
+> 솔로 커리어/왕조 전용 · 스토리 모드·멀티리그 100% 격리 · 세이브 스키마 무변경(100% 하위 호환).
+
+- **1. 구단 컬러 조화 고급 매치데이 라커룸 · 스타디움 터널 & 클럽하우스 라커 비주얼 (`types/clubhouse.ts`, `clubhousePixelAtlas.ts`, `matchdayRoomEngine.ts`, `clubhouseMapEngine.ts`, `MatchdayLockerTunnelView.tsx`, `ClubhouseCampusView.tsx`)**:
+  - 다크 아쿠스틱 슬레이트 벽면 + 구단 컬러 LED 코브 조명(`stadium_wall_upper`/`lower`), 브러시드 스틸 터널 기둥(`tunnel_pillar`), 매트 현무암 터널 바닥(`tunnel_floor`), 천장·피치 출구 스포트라이트(`drawMatchdayAmbientLighting`)로 전면 교체해 현실감 있는 명문 구단 라커룸/터널 분위기를 구현.
+  - 듀얼 5베이 LED 오픈 라커(`5×2` × 2기), 실제 포메이션 자석이 배치된 브러시드 티타늄 `4×2` 전술 보드, 앰비라이트 `3×2` 4K 전술 브로드캐스트 TV(클럽하우스 라커 `2×2` 동반 상향), 퀼팅 가죽 벤치, 킷 트렁크(`kit_trunk`), 구단 엠블럼 중앙 카펫(`drawSeamlessLockerClubRug`), 홈/원정/결승 셰브론 라이트 터널 러너(`drawSeamlessStadiumTunnelCarpet`), 터널 프레스 미디어 월(`tunnel_media_board`) & LED 파일런(`tunnel_led_pylon`) 신설 및 듀얼 팔레트 타일 캐시 스래싱 해소.
+- **2. 스페이스바(`Space`) 대화 확인·넘기기 & 한글 IME 호환 (`matchdayRoomEngine.ts`, `MatchdayLockerTunnelView.tsx`, `ClubhouseCampusView.tsx`, `src/__tests__/matchdayLockerTunnelAndFixes.test.ts`)**:
+  - `resolveMatchdayKeyAction` 및 `isConfirmOrInteractKey`를 통해 한글 IME(`key: 'Process'`, `code: 'Space'`) 상태에서도 WASD 이동과 `Space`/`Enter`/`E` 확인·넘기기를 100% 지원하며, 대화창/트로피 팝업 오픈 시 보행 정지 및 포커스 해제·근접 프롬프트(`[💬 선수 대화 · Space]`)·`WhatsNewModal` 최신 5개 롤링(`v12.19.0 ~ v12.22.1`, `v12180` 정리)을 반영.
+
+---
+
 ## v12.22.0 — 클럽하우스·매치데이 모바일 2.2배 확대 추적 카메라 · 야외 드릴 자력/에임 & 대형 조이스틱 · UCL 클럽하우스 & Phase 3 매치데이 대기실/스타디움 터널 입장
 
 > 롤백 태그 `stable-before-clubhouse-p3-mobile-polish` 원격 푸시 완료 · 솔로 커리어/왕조 전용(스토리 모드·멀티리그 100% 격리) · 구버전 세이브(`nextMatchGambit` 등 잔존 필드) 100% 하위 호환 보존.

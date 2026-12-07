@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.18.0 ~ v12.22.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.19.0 ~ v12.22.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12220' | 'v12210' | 'v12200' | 'v12190' | 'v12180';
+type WhatsNewTabId = 'v12221' | 'v12220' | 'v12210' | 'v12200' | 'v12190';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
   { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
   { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
   { id: 'v12200', label: '빅매치 6~8경기 엄선 · MVP 맞대결 · 강제 2D 지휘', badge: '12.20.0' },
   { id: 'v12190', label: '클럽하우스 뒷·옆모습 도트 고급화 · 선택지 키보드 조작', badge: '12.19.0' },
-  { id: 'v12180', label: '클럽하우스 측면 보행 · 출입구 정합성 · 분기 선택지 대화', badge: '12.18.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12220');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12221');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12221' && (
+            <UpdateSheet
+              version="v12.22.1"
+              isLatest
+              headline="구단 컬러 맞춤형 고급 매치데이 라커룸·터널 비주얼 대개편 & 스페이스바 대화 확인·넘기기"
+              sections={[
+                {
+                  title: '유럽 명문 구단 스타일 라커룸 · 스타디움 터널 리디자인',
+                  body: (
+                    <>
+                      <p>
+                        • 다크 슬레이트 벽면과 <strong className="text-emerald-300">팀 컬러 LED 코브 · 천장/피치 스포트라이트</strong>, <strong className="text-white">듀얼 5베이 오픈 라커(10칸) · 4×2 작전판 · 3×2 앰비라이트 전술 TV · 킷 트렁크</strong>로 현장감을 극대화했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">구단 엠블럼 중앙 카펫</strong>과 방향 셰브론 라이트가 흐르는 <strong className="text-amber-300">홈·원정·결승 터널 러너 및 프레스 미디어 월</strong>을 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '스페이스바(Space) 대화 확인·넘기기 & 한글 IME 지원',
+                  body: (
+                    <>
+                      <p>
+                        • 대화창과 트로피 단상 팝업이 열리면 보행을 멈추고 <strong className="text-emerald-300">Space · Enter · E</strong>(한글 입력 상태 포함)로 바로 확인·넘기기를 지원합니다.
+                      </p>
+                      <p>
+                        • 상호작용 거리를 넓히고 캔버스 우측 하단에 <strong className="text-white">근접 대화 프롬프트 &amp; Space 키캡 안내</strong>를 추가했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12220' && (
             <UpdateSheet
               version="v12.22.0"
-              isLatest
               headline="모바일 2.2배 추적 카메라 · 야외 드릴 자력/대형 조이스틱 · UCL 클럽하우스 & 매치데이 터널 RPG"
               sections={[
                 {
@@ -327,7 +362,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">1px 자동 외곽선 & 곡선 치비 스팬 조각</strong>으로 각진 느낌을 없애고, 정면과 동일한 두상 비율·눈동자·볼터치·헤어 광택을 측면과 후면에 구현했습니다.
+                        • <strong className="text-emerald-300">1px 자동 외곽선 &amp; 곡선 치비 스팬 조각</strong>으로 각진 느낌을 없애고, 정면과 동일한 두상 비율·눈동자·볼터치·헤어 광택을 측면과 후면에 구현했습니다.
                       </p>
                       <p>
                         • 웨이브 롱헤어 3가닥 음영·포니테일 리본·모히칸 페이드 등 <strong className="text-white">17종 헤어와 여성 플리츠 스커트·머플러 디테일</strong>을 모든 방향에서 유지합니다.
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 선수 반응을 읽은 뒤 다시 <strong className="text-emerald-300">Space</strong>를 누르면 대화창이 즉시 닫혀 키보드만으로 쾌적하게 캠퍼스를 탐험합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12180' && (
-            <UpdateSheet
-              version="v12.18.0"
-              headline="클럽하우스 측면 4프레임 보행 · 출입구 겹침 해결 · 인터랙티브 분기 선택지 대화"
-              sections={[
-                {
-                  title: '출입구 겹침 완전 해소 & 진짜 측면 4프레임 보행 모션',
-                  body: (
-                    <>
-                      <p>
-                        • 실내 통로·남쪽 출입구에서 캐릭터를 가리던 <strong className="text-emerald-300">오버헤드 아치 겹침 현상을 완전 제거</strong>했습니다.
-                      </p>
-                      <p>
-                        • 17종 헤어스타일 전부에 대응하는 <strong className="text-white">진짜 좌/우 측면 프로필과 뚜렷한 4프레임 팔다리 보행 모션</strong>을 구현했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '티어·성장 정직 대사 & 매번 달라지는 감독 선택지 대화',
-                  body: (
-                    <>
-                      <p>
-                        • 개막 전·유망주의 과장된 성장/자만 문구를 차단하고, 고정 페이징 대신 <strong className="text-sky-300">말을 걸 때마다 새로운 일상 잡담·개인 서사(25종+)</strong>가 자연스럽게 전개됩니다.
-                      </p>
-                      <p>
-                        • 모든 대화에 <strong className="text-amber-300">감독의 대답 선택지(2~3지선다)</strong>가 제시되며, 선택한 대답에 따라 선수가 서로 다른 맞춤 반응을 보입니다.
                       </p>
                     </>
                   ),

@@ -10,16 +10,20 @@ import {
   determineCampusAtmosphere,
   getClubhouseEffectiveRound,
   getDrillCooldownRemaining,
+  pixelToTile,
 } from '../engine/clubhouseMapEngine';
+import { hexToRgba, mixHex } from '../engine/clubhousePixelAtlas';
 import { resolvePlayerNpcAppearance } from '../engine/clubhouseCharacterSprites';
 import {
   buildMatchdayRoomMap,
   createMatchdayRoomWorld,
   findMatchdayGridPath,
+  isConfirmOrInteractKey,
   loadMatchdayWalkinMode,
   MATCHDAY_LOGICAL_HEIGHT,
   MATCHDAY_LOGICAL_WIDTH,
   MATCHDAY_WALKIN_STORAGE_KEY,
+  resolveMatchdayKeyAction,
   resolveMatchdayVenueTheme,
   saveMatchdayWalkinMode,
   shouldUseMatchdayWalkin,
@@ -408,5 +412,137 @@ describe('v12.22.0 Mobile Follow-Zoom Camera, UCL Unified Round, Gambit Removal,
     } finally {
       (globalThis as { window?: unknown }).window = prevWin;
     }
+  });
+
+  it('5) Luxury dressing room/tunnel layout places non-overlapping props & walkable NPCs, resolves Korean-IME Spacebar dialogue confirmation, and mixes club colors safely', () => {
+    const st = buildCareerState();
+    const opponent: Club =
+      st.season!.clubs.find((c) => !c.isUser) ?? st.season!.clubs[0];
+    const oppRoster = resolveClubRoster({
+      clubId: opponent.id,
+      club: opponent,
+      leagueId: st.season!.leagueId,
+      season: st.season!,
+      userStarters: st.starters,
+      userBench: st.bench,
+    });
+
+    const world = createMatchdayRoomWorld({
+      state: st,
+      opponentClub: opponent,
+      opponentRoster: oppRoster,
+      isHome: true,
+      isFinal: true,
+      competitionLabel: 'UEFA 챔피언스리그 결승',
+      roundLabel: '결승',
+      spotlight: null,
+    });
+
+    const whiteboard = world.map.layers.props.find(
+      (p) => p.id === 'md_whiteboard',
+    );
+    const tacticsTv = world.map.layers.props.find(
+      (p) => p.id === 'md_tactics_tv',
+    );
+    const lockerBanks = world.map.layers.props.filter(
+      (p) => p.kind === 'locker_bank',
+    );
+    const mediaBoards = world.map.layers.props.filter(
+      (p) => p.kind === 'tunnel_media_board',
+    );
+    const ledPylons = world.map.layers.props.filter(
+      (p) => p.kind === 'tunnel_led_pylon',
+    );
+    const kitTrunks = world.map.layers.props.filter(
+      (p) => p.kind === 'kit_trunk',
+    );
+
+    expect(whiteboard?.wTiles).toBe(4);
+    expect(whiteboard?.hTiles).toBe(2);
+    expect(tacticsTv?.wTiles).toBe(3);
+    expect(tacticsTv?.hTiles).toBe(2);
+    expect(lockerBanks.length).toBe(2);
+    expect(mediaBoards.length).toBe(1);
+    expect(ledPylons.length).toBe(4);
+    expect(kitTrunks.length).toBe(1);
+
+    // Every NPC must stand on a valid collision-free walkable tile and be reachable from spawn
+    for (const npc of world.npcs) {
+      const tile = pixelToTile(npc.x, npc.y);
+      expect(world.map.layers.collision[tile.ty][tile.tx]).toBe(false);
+      const path = findMatchdayGridPath(world.map, world.map.spawn, tile);
+      expect(path.length).toBeGreaterThan(0);
+    }
+
+    // Korean-IME-safe Spacebar confirmation & free-roam interaction
+    expect(isConfirmOrInteractKey('Process', 'Space')).toBe(true);
+    expect(isConfirmOrInteractKey(' ', 'Space')).toBe(true);
+    expect(isConfirmOrInteractKey('Enter', 'Enter')).toBe(true);
+    expect(isConfirmOrInteractKey('e', 'KeyE')).toBe(true);
+
+    expect(
+      resolveMatchdayKeyAction({
+        key: 'Process',
+        code: 'Space',
+        repeat: false,
+        enteringFade: false,
+        tacticsOpen: false,
+        trophyNoticeOpen: false,
+        hasActiveBubble: true,
+      }),
+    ).toEqual({ kind: 'confirm_bubble' });
+
+    expect(
+      resolveMatchdayKeyAction({
+        key: ' ',
+        code: 'Space',
+        repeat: true,
+        enteringFade: false,
+        tacticsOpen: false,
+        trophyNoticeOpen: false,
+        hasActiveBubble: true,
+      }),
+    ).toEqual({ kind: 'none' });
+
+    expect(
+      resolveMatchdayKeyAction({
+        key: ' ',
+        code: 'Space',
+        repeat: false,
+        enteringFade: false,
+        tacticsOpen: false,
+        trophyNoticeOpen: true,
+        hasActiveBubble: false,
+      }),
+    ).toEqual({ kind: 'close_trophy_notice' });
+
+    expect(
+      resolveMatchdayKeyAction({
+        key: 'Escape',
+        code: 'Escape',
+        repeat: false,
+        enteringFade: false,
+        tacticsOpen: true,
+        trophyNoticeOpen: false,
+        hasActiveBubble: false,
+      }),
+    ).toEqual({ kind: 'close_tactics' });
+
+    expect(
+      resolveMatchdayKeyAction({
+        key: 'Process',
+        code: 'Space',
+        repeat: false,
+        enteringFade: false,
+        tacticsOpen: false,
+        trophyNoticeOpen: false,
+        hasActiveBubble: false,
+      }),
+    ).toEqual({ kind: 'interact_nearest' });
+
+    // Color mixing & rgba helpers remain valid and clamped
+    expect(mixHex('#000000', '#ffffff', 0.5)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(mixHex('#123456', '#abcdef', -1)).toBe('#123456');
+    expect(hexToRgba('#38bdf8', 0.25)).toBe('rgba(56, 189, 248, 0.25)');
   });
 });
