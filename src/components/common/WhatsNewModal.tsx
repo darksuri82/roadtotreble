@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.0 ~ v12.24.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.1 ~ v12.25.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12240' | 'v12230' | 'v12222' | 'v12221' | 'v12220';
+type WhatsNewTabId = 'v12250' | 'v12240' | 'v12230' | 'v12222' | 'v12221';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
   { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
   { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
   { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
   { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
-  { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12240');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12250');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12250' && (
+            <UpdateSheet
+              version="v12.25.0"
+              isLatest
+              headline="전 선수 고유 외형 2차 확장 (분데스 · 세리에 · 리그1 849명 → 총 1,775명) & 신장 경계값 교정"
+              sections={[
+                {
+                  title: '분데스리가 · 세리에A · 리그1 849명 추가 & 5대 리그 1,775명 완성',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">분데스리가(270) · 세리에A(332) · 리그1(247)</strong> 56개 구단 <strong className="text-white">849명</strong>의 실물 기반 외형을 추가해, 1차(EPL·라리가·UCL·레전드) 포함 <strong className="text-amber-300">총 1,775명</strong>(5대 리그 OVR 78+ 100%)을 완성했습니다.
+                      </p>
+                      <p>
+                        • <code className="text-emerald-300">activePlayers.json</code> DB 기준 6개 파일 중복·고아 0건·리그 100% 일치 검증을 완료했으며 미등록 유스·로테이션은 결정적 폴백을 유지합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '1차 신장 경계값 3건 정밀 교정 & 치비 즉시 반영',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-white">라민 야말</strong>(<code className="text-emerald-300">S→M</code> · 180cm), <strong className="text-white">루니 바르다지</strong>(<code className="text-amber-300">M→S</code> · 173cm), <strong className="text-white">아유브 부아디</strong>(<code className="text-sky-300">M→L</code> · 186cm) 신장 구분을 실제 프로필에 맞춰 교정했습니다.
+                      </p>
+                      <p>
+                        • 5대 리그 대표 스타와 클럽하우스·20초 드릴·매치데이 터널 치비 높이가 즉시 정합화되었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12240' && (
             <UpdateSheet
               version="v12.24.0"
-              isLatest
               headline="전 선수 고유 외형 시스템 (신장 S/M/L · 피부 · 헤어 14종 · 눈매 5종) & 1차 926명 실물 큐레이션"
               sections={[
                 {
@@ -235,7 +270,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 발밑 접지점(<code className="text-emerald-300">footY</code>) 고정 + 정수 픽셀 스냅으로 <strong className="text-white">홀란·판 다이크(L)</strong>와 <strong className="text-amber-300">페드리·야말(S)</strong>, 14종 4방향 헤어·5종 눈매가 도트 흐림 없이 뚜렷이 구분됩니다.
+                        • 발밑 접지점(<code className="text-emerald-300">footY</code>) 고정 + 정수 픽셀 스냅으로 <strong className="text-white">홀란·판 다이크(L)</strong>와 <strong className="text-amber-300">페드리·미토마(S)</strong>, 14종 4방향 헤어·5종 눈매가 도트 흐림 없이 뚜렷이 구분됩니다.
                       </p>
                       <p>
                         • 캠퍼스·20초 드릴·라커룸/터널·유스 스카우트 데스크·대화창 도트 초상화 전체에 동일 외형이 적용됩니다.
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 상호작용 거리를 넓히고 캔버스 우측 하단에 <strong className="text-white">근접 대화 프롬프트 &amp; Space 키캡 안내</strong>를 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12220' && (
-            <UpdateSheet
-              version="v12.22.0"
-              headline="모바일 2.2배 추적 카메라 · 야외 드릴 자력/대형 조이스틱 · UCL 클럽하우스 & 매치데이 터널 RPG"
-              sections={[
-                {
-                  title: '모바일 2.2배 확대 추적 카메라 & 야외 드릴 자력·스마트 보정',
-                  body: (
-                    <>
-                      <p>
-                        • 모바일에서 <strong className="text-emerald-300">320×240 2.2배 확대 추적 &amp; 풀블리드 뷰</strong>(<code>[확대/전체]</code> 전환)로 캐릭터·말풍선을 시원하게 확대했습니다.
-                      </p>
-                      <p>
-                        • 야외 드릴에 <strong className="text-white">34px 공 자력 포획 · 20px 발밑 부착 드리블 · 광각 패스/골대 조준 보정</strong> 및 <strong className="text-amber-300">152px 플로팅 조이스틱 + 96px 점등 킥 버튼</strong>을 탑재했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'UCL 클럽하우스 탭 & Phase 3 매치데이 대기실/터널 RPG',
-                  body: (
-                    <>
-                      <p>
-                        • 챔스(UCL)에도 <strong className="text-sky-300">클럽하우스 탭과 통합 라운드 3R 쿨다운</strong>이 이어지며, 전술실 프리매치 4택 승부수를 제거해 2D 터치라인 지휘에 집중합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">홈·원정·결승 3테마 대기실·스타디움 터널</strong>에서 선발·상대 감독을 만나 2D 피치로 입장하거나(입장 모드 선택), <strong className="text-emerald-200">[바로 2D 킥오프]</strong>로 즉시 시작합니다.
                       </p>
                     </>
                   ),

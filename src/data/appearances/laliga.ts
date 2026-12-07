@@ -34,7 +34,7 @@ export const LALIGA_APPEARANCES: Readonly<Record<string, PlayerAppearance>> = {
   'act-364': a('L', 1, 'short_neat', 'light_brown', 'sharp'), // 안드리 루닌 (191cm)
 
   // FC 바르셀로나
-  'act-004': a('S', 3, 'curly', 'black', 'wide'), // 라민 야말 (S 단신 지정)
+  'act-004': a('M', 3, 'curly', 'black', 'wide'), // 라민 야말 (180cm)
   'act-003': a('L', 2, 'short_neat', 'dark_brown', 'sharp'), // 로드리 (191cm)
   'act-022': a('S', 2, 'short_neat', 'dark_brown', 'gentle'), // 페드리 (174cm)
   'act-028': a('M', 3, 'fade_top', 'dyed_highlight', 'sharp'), // 하피냐 (176cm)
@@ -54,7 +54,7 @@ export const LALIGA_APPEARANCES: Readonly<Record<string, PlayerAppearance>> = {
   'act-178': a('S', 3, 'buzz', 'black', 'gentle'), // 가브리엘 제주스 (175cm)
   'act-0266': a('M', 2, 'parted', 'dark_brown', 'normal'), // 사비 에스파르트 (178cm)
   'act-147': a('M', 2, 'short_neat', 'dark_brown', 'sharp'), // 주앙 칸셀루 (182cm)
-  'act-0268': a('M', 2, 'curly', 'dark_brown', 'wide'), // 루니 바르다지 (173cm/M)
+  'act-0268': a('S', 2, 'curly', 'dark_brown', 'wide'), // 루니 바르다지 (173cm)
   'act-224': a('L', 1, 'short_neat', 'blonde', 'gentle'), // 안드레아스 크리스텐센 (187cm)
   'act-503': a('L', 1, 'short_neat', 'dark_brown', 'sharp'), // 도미니크 리바코비치 (188cm)
   'act-363': a('L', 1, 'swept_back', 'dark_brown', 'sharp'), // 보이치에흐 슈체스니 (196cm)

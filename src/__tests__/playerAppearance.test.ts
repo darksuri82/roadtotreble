@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import activePlayersData from '../data/activePlayers.json';
 import {
+  BUNDESLIGA_APPEARANCES,
   EPL_APPEARANCES,
   LALIGA_APPEARANCES,
+  LIGUE1_APPEARANCES,
   PLAYER_APPEARANCE_MAP,
+  SERIEA_APPEARANCES,
   UCL_AND_LEGENDS_APPEARANCES,
 } from '../data/appearances';
 import legendPlayersData from '../data/legendPlayers.json';
@@ -40,6 +43,14 @@ const legendPlayers = legendPlayersData as Player[];
 const uclTeams = uclTeamsData as UclTeamJsonEntry[];
 const uclPlayers = uclTeams.flatMap((t) => t.roster);
 
+const activePlayerById = new Map<string, Player>(
+  activePlayers.map((p) => [p.id, p]),
+);
+const legendAndUclIdSet = new Set<string>([
+  ...legendPlayers.map((p) => p.id),
+  ...uclPlayers.map((p) => p.id),
+]);
+
 const allDbPlayers = [...activePlayers, ...legendPlayers, ...uclPlayers];
 const allDbPlayerById = new Map<string, Player>(
   allDbPlayers.map((p) => [p.id, p]),
@@ -51,8 +62,8 @@ const validHairStyles = new Set<string>(PLAYER_HAIR_STYLE_IDS);
 const validHairColors = new Set<string>(PLAYER_HAIR_COLOR_IDS);
 const validEyeStyles = new Set<string>(PLAYER_EYE_STYLE_IDS);
 
-describe('Player Unique Appearance System (v12.24.0)', () => {
-  it('1) All PLAYER_APPEARANCE_MAP keys exist in activePlayers, legendPlayers, or uclTeams with zero orphans or cross-file duplicates', () => {
+describe('Player Unique Appearance System (v12.25.0)', () => {
+  it('1) All PLAYER_APPEARANCE_MAP keys exist in activePlayers, legendPlayers, or uclTeams with zero orphans, zero cross-file duplicates, and 100% league alignment across all 6 files', () => {
     const mapKeys = Object.keys(PLAYER_APPEARANCE_MAP);
     expect(mapKeys.length).toBeGreaterThan(0);
 
@@ -60,36 +71,67 @@ describe('Player Unique Appearance System (v12.24.0)', () => {
       expect(allDbPlayerById.has(id)).toBe(true);
     }
 
-    const eplKeys = new Set(Object.keys(EPL_APPEARANCES));
-    const laKeys = new Set(Object.keys(LALIGA_APPEARANCES));
-    const uclLegKeys = new Set(Object.keys(UCL_AND_LEGENDS_APPEARANCES));
+    const leagueFiles = [
+      { leagueId: 'epl', map: EPL_APPEARANCES },
+      { leagueId: 'laliga', map: LALIGA_APPEARANCES },
+      { leagueId: 'bundesliga', map: BUNDESLIGA_APPEARANCES },
+      { leagueId: 'seriea', map: SERIEA_APPEARANCES },
+      { leagueId: 'ligue1', map: LIGUE1_APPEARANCES },
+    ] as const;
 
-    for (const id of eplKeys) {
-      expect(laKeys.has(id)).toBe(false);
-      expect(uclLegKeys.has(id)).toBe(false);
-      expect(allDbPlayerById.get(id)?.leagueId).toBe('epl');
+    const seen = new Set<string>();
+    let sumCount = 0;
+
+    for (const { leagueId, map } of leagueFiles) {
+      const keys = Object.keys(map);
+      sumCount += keys.length;
+      for (const id of keys) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+        expect(activePlayerById.get(id)?.leagueId).toBe(leagueId);
+      }
     }
-    for (const id of laKeys) {
-      expect(uclLegKeys.has(id)).toBe(false);
-      expect(allDbPlayerById.get(id)?.leagueId).toBe('laliga');
+
+    const uclLegKeys = Object.keys(UCL_AND_LEGENDS_APPEARANCES);
+    sumCount += uclLegKeys.length;
+    for (const id of uclLegKeys) {
+      expect(seen.has(id)).toBe(false);
+      seen.add(id);
+      expect(activePlayerById.has(id)).toBe(false);
+      expect(legendAndUclIdSet.has(id)).toBe(true);
     }
-    expect(mapKeys.length).toBe(eplKeys.size + laKeys.size + uclLegKeys.size);
+
+    expect(mapKeys.length).toBe(sumCount);
+    expect(seen.size).toBe(mapKeys.length);
   });
 
-  it('2) Curated count is >= 550 across EPL / LaLiga / UCL+Legends, covers all targets, and all entries use valid schema values', () => {
+  it('2) Curated count is >= 1,300 across all 5 major leagues + UCL + Legends, covers 100% of OVR 78+ across all 5 leagues, and all entries use valid schema values', () => {
     const eplCount = Object.keys(EPL_APPEARANCES).length;
     const laCount = Object.keys(LALIGA_APPEARANCES).length;
+    const buliCount = Object.keys(BUNDESLIGA_APPEARANCES).length;
+    const serieACount = Object.keys(SERIEA_APPEARANCES).length;
+    const ligue1Count = Object.keys(LIGUE1_APPEARANCES).length;
     const uclLegCount = Object.keys(UCL_AND_LEGENDS_APPEARANCES).length;
     const totalCount = Object.keys(PLAYER_APPEARANCE_MAP).length;
 
-    expect(eplCount).toBeGreaterThanOrEqual(260);
-    expect(laCount).toBeGreaterThanOrEqual(220);
-    expect(uclLegCount).toBeGreaterThanOrEqual(200);
-    expect(totalCount).toBeGreaterThanOrEqual(550);
+    expect(eplCount).toBeGreaterThanOrEqual(350);
+    expect(laCount).toBeGreaterThanOrEqual(260);
+    expect(buliCount).toBeGreaterThanOrEqual(220);
+    expect(serieACount).toBeGreaterThanOrEqual(260);
+    expect(ligue1Count).toBeGreaterThanOrEqual(200);
+    expect(uclLegCount).toBeGreaterThanOrEqual(270);
+    expect(totalCount).toBeGreaterThanOrEqual(1300);
 
-    // 100% coverage of EPL OVR >= 78, LaLiga OVR >= 78, all Legends, and all UCL 16-club players
+    // 100% coverage of all 5 major leagues OVR >= 78, all Legends, and all UCL 16-club players
+    const targetLeagues = new Set([
+      'epl',
+      'laliga',
+      'bundesliga',
+      'seriea',
+      'ligue1',
+    ]);
     for (const p of activePlayers) {
-      if ((p.leagueId === 'epl' || p.leagueId === 'laliga') && p.ovr >= 78) {
+      if (targetLeagues.has(p.leagueId) && p.ovr >= 78) {
         expect(hasCuratedPlayerAppearance(p.id)).toBe(true);
       }
     }
@@ -112,13 +154,19 @@ describe('Player Unique Appearance System (v12.24.0)', () => {
     }
   });
 
-  it('3) Deterministic fallback engine generates valid, repeatable, position- & region-aware appearances for unregistered & youth players', () => {
-    const unregisteredBundesliga = activePlayers.filter(
-      (p) => p.leagueId === 'bundesliga' && !hasCuratedPlayerAppearance(p.id),
+  it('3) Deterministic fallback engine generates valid, repeatable, position- & region-aware appearances for unregistered lower-rotation & youth players', () => {
+    const unregisteredActive = activePlayers.filter(
+      (p) => !hasCuratedPlayerAppearance(p.id),
     );
-    expect(unregisteredBundesliga.length).toBeGreaterThan(300);
+    expect(unregisteredActive.length).toBeGreaterThan(400);
 
-    for (const p of unregisteredBundesliga.slice(0, 60)) {
+    for (const p of unregisteredActive) {
+      expect(p.ovr).toBeLessThan(78);
+    }
+
+    const stride = Math.max(1, Math.floor(unregisteredActive.length / 60));
+    const sample = unregisteredActive.filter((_, idx) => idx % stride === 0).slice(0, 60);
+    for (const p of sample) {
       const a1 = resolvePlayerAppearance(p);
       const a2 = resolvePlayerAppearance(p);
       expect(a1).toEqual(a2);
@@ -180,7 +228,7 @@ describe('Player Unique Appearance System (v12.24.0)', () => {
     expect(wingerShort).toBeGreaterThan(gkCbShort);
   });
 
-  it('4) Representative star spot checks reflect real-world physical & hairstyle traits', () => {
+  it('4) Representative star spot checks reflect real-world physical & hairstyle traits across all 5 leagues + Phase 1 height fixes', () => {
     const haaland = resolvePlayerAppearance(allDbPlayerById.get('act-006')!);
     expect(haaland.height).toBe('L');
     expect(haaland.hairColor).toBe('blonde');
@@ -211,9 +259,16 @@ describe('Player Unique Appearance System (v12.24.0)', () => {
     const pedri = resolvePlayerAppearance(allDbPlayerById.get('act-022')!);
     expect(pedri.height).toBe('S');
 
+    // Phase 1 height boundary calibrations
     const yamal = resolvePlayerAppearance(allDbPlayerById.get('act-004')!);
-    expect(yamal.height).toBe('S');
+    expect(yamal.height).toBe('M');
     expect(yamal.hairStyle).toBe('curly');
+
+    const bardghji = resolvePlayerAppearance(allDbPlayerById.get('act-0268')!);
+    expect(bardghji.height).toBe('S');
+
+    const bouaddi = resolvePlayerAppearance(allDbPlayerById.get('act-507')!);
+    expect(bouaddi.height).toBe('L');
 
     const mitoma = resolvePlayerAppearance(allDbPlayerById.get('act-243')!);
     expect(mitoma.height).toBe('S');
@@ -251,6 +306,90 @@ describe('Player Unique Appearance System (v12.24.0)', () => {
     expect(leeKangIn.height).toBe('S');
     expect(leeKangIn.hairStyle).toBe('two_block');
     expect(leeKangIn.eyeStyle).toBe('narrow');
+
+    // Bundesliga spot checks
+    const kane = resolvePlayerAppearance(allDbPlayerById.get('act-002')!);
+    expect(kane.height).toBe('L');
+    expect(kane.hairColor).toBe('blonde');
+
+    const olise = resolvePlayerAppearance(allDbPlayerById.get('act-017')!);
+    expect(olise.height).toBe('M');
+    expect(olise.skin).toBeGreaterThanOrEqual(4);
+    expect(olise.hairStyle).toBe('braids');
+
+    const kimMinJae = resolvePlayerAppearance(allDbPlayerById.get('act-096')!);
+    expect(kimMinJae.height).toBe('L');
+    expect(kimMinJae.hairStyle).toBe('two_block');
+    expect(kimMinJae.eyeStyle).toBe('narrow');
+
+    const neuer = resolvePlayerAppearance(allDbPlayerById.get('act-134')!);
+    const neuerLegend = resolvePlayerAppearance(allDbPlayerById.get('cls-10s-gk-01')!);
+    expect(neuer.height).toBe('L');
+    expect(neuer.hairColor).toBe('blonde');
+    expect(neuer.height).toBe(neuerLegend.height);
+    expect(neuer.hairColor).toBe(neuerLegend.hairColor);
+
+    // Serie A spot checks
+    const lautaro = resolvePlayerAppearance(allDbPlayerById.get('act-018')!);
+    expect(lautaro.height).toBe('S');
+
+    const bastoni = resolvePlayerAppearance(allDbPlayerById.get('act-026')!);
+    expect(bastoni.height).toBe('L');
+
+    const barella = resolvePlayerAppearance(allDbPlayerById.get('act-032')!);
+    expect(barella.height).toBe('S');
+
+    const maignan = resolvePlayerAppearance(allDbPlayerById.get('act-074')!);
+    expect(maignan.height).toBe('L');
+    expect(maignan.skin).toBeGreaterThanOrEqual(5);
+    expect(maignan.hairStyle).toBe('buzz');
+
+    const rabiot = resolvePlayerAppearance(allDbPlayerById.get('act-0537')!);
+    expect(rabiot.height).toBe('L');
+    expect(rabiot.hairStyle).toBe('long_flow');
+
+    const modric = resolvePlayerAppearance(allDbPlayerById.get('act-106')!);
+    const modricLegend = resolvePlayerAppearance(allDbPlayerById.get('cls-10s-cm-01')!);
+    expect(modric.height).toBe('S');
+    expect(modric.hairStyle).toBe('long_flow');
+    expect(modric).toEqual(modricLegend);
+
+    const kdb = resolvePlayerAppearance(allDbPlayerById.get('act-050')!);
+    const kdbLegend = resolvePlayerAppearance(allDbPlayerById.get('cls-10s-cam-01')!);
+    expect(kdb.height).toBe('M');
+    expect(kdb.hairColor).toBe('ginger');
+    expect(kdb).toEqual(kdbLegend);
+
+    const vanja = resolvePlayerAppearance(allDbPlayerById.get('act-0520')!);
+    expect(vanja.height).toBe('L');
+    expect(vanja.hairStyle).toBe('bald');
+
+    // Ligue 1 spot checks
+    const vitinha = resolvePlayerAppearance(allDbPlayerById.get('act-007')!);
+    expect(vitinha.height).toBe('S');
+
+    const dembele = resolvePlayerAppearance(allDbPlayerById.get('act-005')!);
+    expect(dembele.height).toBe('M');
+    expect(dembele.skin).toBeGreaterThanOrEqual(5);
+
+    const kvara = resolvePlayerAppearance(allDbPlayerById.get('act-009')!);
+    expect(kvara.height).toBe('M');
+    expect(kvara.hairStyle).toBe('curly');
+
+    const joaoNeves = resolvePlayerAppearance(allDbPlayerById.get('act-044')!);
+    expect(joaoNeves.height).toBe('S');
+
+    const giroud = resolvePlayerAppearance(allDbPlayerById.get('act-492')!);
+    expect(giroud.height).toBe('L');
+    expect(giroud.hairStyle).toBe('swept_back');
+
+    const minamino = resolvePlayerAppearance(allDbPlayerById.get('act-1159')!);
+    expect(minamino.height).toBe('S');
+    expect(minamino.eyeStyle).toBe('narrow');
+
+    const ueda = resolvePlayerAppearance(allDbPlayerById.get('act-493')!);
+    expect(ueda.height).toBe('M');
+    expect(ueda.eyeStyle).toBe('narrow');
   });
 
   it('5) Chibi sprite appearance resolver integrates height S/M/L metrics, palettes, matchdayKit, and manager compatibility', () => {

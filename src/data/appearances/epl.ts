@@ -21,7 +21,7 @@ export const EPL_APPEARANCES: Readonly<Record<string, PlayerAppearance>> = {
   'act-120': a('S', 5, 'braids', 'black', 'wide'), // 제레미 도쿠 (173cm)
   'act-183': a('M', 1, 'short_neat', 'dark_brown', 'sharp'), // 마테오 코바치치 (177cm)
   'act-241': a('M', 5, 'braids', 'black', 'wide'), // 일리만 은디아예 (180cm)
-  'act-507': a('M', 3, 'curly', 'black', 'gentle'), // 아유브 부아디 (186cm->M/L)
+  'act-507': a('L', 3, 'curly', 'black', 'gentle'), // 아유브 부아디 (186cm)
   'act-552': a('L', 1, 'fade_top', 'dark_brown', 'normal'), // 니코 오라일리 (188cm)
   'act-583': a('L', 2, 'buzz', 'black', 'sharp'), // 압두코디르 후사노프 (186cm)
   'act-0003': a('M', 3, 'fade_top', 'black', 'sharp'), // 라얀 아이트누리 (180cm)

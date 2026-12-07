@@ -1,20 +1,30 @@
 import type { PlayerAppearance } from '../../types/appearance';
+import { BUNDESLIGA_APPEARANCES } from './bundesliga';
 import { EPL_APPEARANCES } from './epl';
 import { LALIGA_APPEARANCES } from './laliga';
+import { LIGUE1_APPEARANCES } from './ligue1';
+import { SERIEA_APPEARANCES } from './seriea';
 import { UCL_AND_LEGENDS_APPEARANCES } from './uclAndLegends';
 
-export { EPL_APPEARANCES, LALIGA_APPEARANCES, UCL_AND_LEGENDS_APPEARANCES };
+export {
+  BUNDESLIGA_APPEARANCES,
+  EPL_APPEARANCES,
+  LALIGA_APPEARANCES,
+  LIGUE1_APPEARANCES,
+  SERIEA_APPEARANCES,
+  UCL_AND_LEGENDS_APPEARANCES,
+};
 
 /**
  * Curated appearance lookup map keyed by exact `player.id`.
- * Phase 1: EPL + LaLiga + UCL 16 Clubs + All Legends.
- * Phase 2 extension points:
- *   ...BUNDESLIGA_APPEARANCES,
- *   ...SERIEA_APPEARANCES,
- *   ...LIGUE1_APPEARANCES,
+ * Phase 1 + Phase 2: All 5 Major Leagues (EPL, LaLiga, Bundesliga, Serie A, Ligue 1)
+ * + UCL 16 Clubs + All Classic Legends.
  */
 export const PLAYER_APPEARANCE_MAP: Readonly<Record<string, PlayerAppearance>> = {
   ...EPL_APPEARANCES,
   ...LALIGA_APPEARANCES,
+  ...BUNDESLIGA_APPEARANCES,
+  ...SERIEA_APPEARANCES,
+  ...LIGUE1_APPEARANCES,
   ...UCL_AND_LEGENDS_APPEARANCES,
 };
