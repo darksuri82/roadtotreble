@@ -1,0 +1,2071 @@
+import type { PlaystyleId } from '../types/player';
+import type {
+  BallFlightType,
+  BallState,
+  OffBallIntentId,
+  PitchFxCueId,
+  PitchPassPatternId,
+  PitchShotStyleId,
+  PitchSimState,
+  PitchSkillMoveId,
+  PitchSpriteAction,
+  PlayerAgentState,
+  SimVec2,
+  TeamTacticalDoctrine,
+} from './pitchSimTypes';
+import { getStaminaKinematicFactor } from './pitchTacticalParams';
+
+export const SUBSTEP_DT = 1 / 60;
+export const BALL_GRAVITY = 2.6;
+export const AIR_DRAG = 0.18;
+export const GRASS_DRAG = 1.35;
+export const LOW_DRIVEN_GRASS_DRAG = 0.36;
+export const MAGNUS_LAT_COEFF = 0.25;
+export const MAGNUS_LIFT_COEFF = 0.075;
+export const BALL_RESTITUTION = 0.52;
+export const MAX_SPIN_Z = 7.0;
+export const MAX_SPIN_Y = 5.0;
+
+export function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+export function quadBezier(p0: SimVec2, p1: SimVec2, p2: SimVec2, t: number): SimVec2 {
+  const u = 1 - t;
+  return {
+    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+  };
+}
+
+export function atkX(isHome: boolean, homeX: number): number {
+  return isHome ? homeX : 1 - homeX;
+}
+
+export function getAttackDepth(isHome: boolean, x: number): number {
+  return isHome ? x : 1 - x;
+}
+
+/** Deterministic FNV-1a 32-bit string hash for PRNG seeding */
+export function hashSeedString(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) || 1337;
+}
+
+/** Deterministic Mulberry32 PRNG step (zero Math.random calls!) */
+export function nextSimRng(state: PitchSimState): number {
+  let t = (state.rngState + 0x6d2b79f5) >>> 0;
+  state.rngState = t;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Perpendicular distance from point P to line segment A-B */
+export function pointToSegmentDistance(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): { dist: number; proj: number } {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-6) {
+    return { dist: Math.hypot(px - ax, py - ay), proj: 0 };
+  }
+  const proj = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
+  const cx = ax + proj * dx;
+  const cy = ay + proj * dy;
+  return { dist: Math.hypot(px - cx, py - cy), proj };
+}
+
+export function createEmptySkillRecord(): Record<PitchSkillMoveId, number> {
+  return {
+    marseille_turn: 0,
+    phantom_dribble: 0,
+    elastico: 0,
+    stepover_burst: 0,
+    body_feint_drop: 0,
+    cruyff_turn: 0,
+    nutmeg_poke: 0,
+    sombrero_flick: 0,
+  };
+}
+
+export function createEmptyShotStyleRecord(): Record<PitchShotStyleId, number> {
+  return {
+    finesse_curler: 0,
+    trivela_curler: 0,
+    power_drive: 0,
+    knuckleball: 0,
+    chip_lob: 0,
+    low_driven: 0,
+    first_time_volley: 0,
+    power_header: 0,
+    gk_round_dribble: 0,
+  };
+}
+
+export function createEmptyPassPatternRecord(): Record<PitchPassPatternId, number> {
+  return {
+    one_two_wall: 0,
+    third_man_run: 0,
+    la_pausa: 0,
+    rondo_triangle: 0,
+    diagonal_switch: 0,
+    through_ball_lead: 0,
+    cutback_and_early_cross: 0,
+  };
+}
+
+export function createEmptyOffBallIntentRecord(): Record<OffBallIntentId, number> {
+  return {
+    hold_shape: 0,
+    support_spot: 0,
+    overlap_run: 0,
+    underlap_run: 0,
+    dummy_run: 0,
+    late_box_crash: 0,
+    lavolpiana_drop: 0,
+    gegenpress_swarm: 0,
+    cover_shadow: 0,
+    flank_double_team: 0,
+    offside_trap_step: 0,
+  };
+}
+
+/**
+ * Sets agent sprite pose & optional FX cue with a lock timer so 1-tick highlights never vanish before draw.
+ */
+export function setAgentPose(
+  agent: PlayerAgentState,
+  pose: PitchSpriteAction,
+  lockSeconds: number,
+  fxCue: PitchFxCueId = 'none',
+) {
+  agent.spriteAction = pose;
+  agent.spriteActionLockTimer = Math.max(agent.spriteActionLockTimer, lockSeconds);
+  agent.fxCue = fxCue;
+  if (pose === 'kick' || pose === 'header_jump' || pose === 'gk_dive' || pose === 'celebrate') {
+    agent.spriteAnimTimer = 0;
+  }
+}
+
+export function triggerPitchCallout(
+  state: PitchSimState,
+  label: string,
+  x: number,
+  y: number,
+  isHome: boolean,
+  fxCue: PitchFxCueId,
+  duration = 1.25,
+) {
+  state.activeCallout = {
+    label,
+    x,
+    y,
+    isHome,
+    fxCue,
+    ttl: duration,
+    maxTtl: duration,
+  };
+}
+
+// ============================================================================
+// Data-Driven Registry #1: 8-Move Skill Catalog (Strict Gating & Cooldowns)
+// ============================================================================
+
+export interface SkillMoveSpec {
+  id: PitchSkillMoveId;
+  labelKo: string;
+  minDri: number;
+  minPhy: number;
+  minPas: number;
+  minDepth: number;
+  maxDepth: number;
+  wideBandOnly: boolean; // cruyff_turn near touchline/box corner
+  maxDefenderDist: number;
+  preferredPlaystyles: readonly PlaystyleId[];
+  rarityWeight: number;
+  duration: number;
+  advanceX: number;
+  lateralDelta: number;
+  burstSpeedMult: number;
+  spritePose: PitchSpriteAction; // restricted to 9-pose contract: skill_spin | skill_feint
+  fxCue: PitchFxCueId;
+  ballLiftZ: number;
+  successBase: number;
+  personalCooldown: number;
+  teamCooldown: number;
+}
+
+export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
+  marseille_turn: {
+    id: 'marseille_turn',
+    labelKo: '마르세유 턴',
+    minDri: 84,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.34,
+    maxDepth: 0.90,
+    wideBandOnly: false,
+    maxDefenderDist: 0.088,
+    preferredPlaystyles: ['playmaker_10', 'box_to_box', 'complete_forward'],
+    rarityWeight: 1.0,
+    duration: 0.44,
+    advanceX: 0.048,
+    lateralDelta: 0.036,
+    burstSpeedMult: 1.12,
+    spritePose: 'skill_spin',
+    fxCue: 'spin_dust',
+    ballLiftZ: 0,
+    successBase: 0.56,
+    personalCooldown: 7.0,
+    teamCooldown: 3.0,
+  },
+  phantom_dribble: {
+    id: 'phantom_dribble',
+    labelKo: '라 크로케타',
+    minDri: 83,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.44,
+    maxDepth: 0.92,
+    wideBandOnly: false,
+    maxDefenderDist: 0.085,
+    preferredPlaystyles: ['inverted_winger', 'playmaker_10', 'classic_winger'],
+    rarityWeight: 0.95,
+    duration: 0.38,
+    advanceX: 0.046,
+    lateralDelta: 0.052,
+    burstSpeedMult: 1.16,
+    spritePose: 'skill_feint',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.58,
+    personalCooldown: 7.0,
+    teamCooldown: 2.8,
+  },
+  elastico: {
+    id: 'elastico',
+    labelKo: '엘라스티코',
+    minDri: 87,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.56,
+    maxDepth: 0.92,
+    wideBandOnly: false,
+    maxDefenderDist: 0.082,
+    preferredPlaystyles: ['inverted_winger', 'playmaker_10'],
+    rarityWeight: 0.58,
+    duration: 0.36,
+    advanceX: 0.052,
+    lateralDelta: 0.056,
+    burstSpeedMult: 1.20,
+    spritePose: 'skill_feint',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.60,
+    personalCooldown: 9.0,
+    teamCooldown: 3.8,
+  },
+  stepover_burst: {
+    id: 'stepover_burst',
+    labelKo: '헛다리 폭발 돌파',
+    minDri: 80,
+    minPhy: 78,
+    minPas: 0,
+    minDepth: 0.40,
+    maxDepth: 0.90,
+    wideBandOnly: false,
+    maxDefenderDist: 0.092,
+    preferredPlaystyles: ['classic_winger', 'line_breaker', 'attacking_wingback'],
+    rarityWeight: 1.05,
+    duration: 0.40,
+    advanceX: 0.068,
+    lateralDelta: 0.034,
+    burstSpeedMult: 1.28,
+    spritePose: 'skill_feint',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.55,
+    personalCooldown: 6.5,
+    teamCooldown: 2.6,
+  },
+  body_feint_drop: {
+    id: 'body_feint_drop',
+    labelKo: '바디 페인트',
+    minDri: 82,
+    minPhy: 0,
+    minPas: 80,
+    minDepth: 0.36,
+    maxDepth: 0.90,
+    wideBandOnly: false,
+    maxDefenderDist: 0.086,
+    preferredPlaystyles: ['playmaker_10', 'deep_playmaker', 'inverted_winger'],
+    rarityWeight: 0.95,
+    duration: 0.35,
+    advanceX: 0.044,
+    lateralDelta: 0.048,
+    burstSpeedMult: 1.15,
+    spritePose: 'skill_feint',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.57,
+    personalCooldown: 6.5,
+    teamCooldown: 2.8,
+  },
+  cruyff_turn: {
+    id: 'cruyff_turn',
+    labelKo: '크루이프 턴',
+    minDri: 82,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.58,
+    maxDepth: 0.94,
+    wideBandOnly: true,
+    maxDefenderDist: 0.090,
+    preferredPlaystyles: ['inverted_winger', 'classic_winger', 'complete_forward'],
+    rarityWeight: 0.85,
+    duration: 0.42,
+    advanceX: -0.014,
+    lateralDelta: 0.056,
+    burstSpeedMult: 1.14,
+    spritePose: 'skill_spin',
+    fxCue: 'spin_dust',
+    ballLiftZ: 0,
+    successBase: 0.60,
+    personalCooldown: 7.5,
+    teamCooldown: 3.0,
+  },
+  nutmeg_poke: {
+    id: 'nutmeg_poke',
+    labelKo: '알까기 돌파',
+    minDri: 85,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.48,
+    maxDepth: 0.90,
+    wideBandOnly: false,
+    maxDefenderDist: 0.062,
+    preferredPlaystyles: ['line_breaker', 'inverted_winger', 'poacher'],
+    rarityWeight: 0.42,
+    duration: 0.34,
+    advanceX: 0.064,
+    lateralDelta: 0.012,
+    burstSpeedMult: 1.24,
+    spritePose: 'skill_feint',
+    fxCue: 'nutmeg_flash',
+    ballLiftZ: 0,
+    successBase: 0.52,
+    personalCooldown: 10.5,
+    teamCooldown: 4.5,
+  },
+  sombrero_flick: {
+    id: 'sombrero_flick',
+    labelKo: '솜브레로 플릭',
+    minDri: 88,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.55,
+    maxDepth: 0.89,
+    wideBandOnly: false,
+    maxDefenderDist: 0.072,
+    preferredPlaystyles: ['playmaker_10', 'complete_forward', 'inverted_winger'],
+    rarityWeight: 0.25,
+    duration: 0.48,
+    advanceX: 0.058,
+    lateralDelta: 0.018,
+    burstSpeedMult: 1.16,
+    spritePose: 'skill_spin',
+    fxCue: 'flick_arc',
+    ballLiftZ: 0.46,
+    successBase: 0.49,
+    personalCooldown: 12.0,
+    teamCooldown: 5.0,
+  },
+};
+
+const SKILL_MOVE_LIST: readonly SkillMoveSpec[] = Object.values(SKILL_MOVE_CATALOG);
+
+export function isEligibleForSkillMove(
+  carrier: PlayerAgentState,
+  spec: SkillMoveSpec,
+  carrierDepth: number,
+  nearestDefDist: number,
+): boolean {
+  const a = carrier.profile.attrs;
+  if (a.dri < spec.minDri) return false;
+  if (a.phy < spec.minPhy) return false;
+  if (a.pas < spec.minPas) return false;
+  if (carrierDepth < spec.minDepth || carrierDepth > spec.maxDepth) return false;
+  if (nearestDefDist > spec.maxDefenderDist) return false;
+  if (spec.wideBandOnly && Math.abs(carrier.y - 0.5) < 0.14) return false;
+  return true;
+}
+
+export function selectAndTrySkillMove(params: {
+  state: PitchSimState;
+  carrier: PlayerAgentState;
+  defenders: PlayerAgentState[];
+  atkDoctrine: TeamTacticalDoctrine;
+  stallPressure: number;
+}): boolean {
+  const { state, carrier, defenders, atkDoctrine, stallPressure } = params;
+  if (state.director || state.activeSkillMove || carrier.slotIndex === 0) return false;
+  if (carrier.skillCooldown > 0) return false;
+  const teamCooldown = carrier.isHome
+    ? state.homeSkillTeamCooldown
+    : state.awaySkillTeamCooldown;
+  if (teamCooldown > 0) return false;
+  if (carrier.staminaPct < 30) return false;
+
+  const isHome = carrier.isHome;
+  const dir = isHome ? 1 : -1;
+  const carrierDepth = getAttackDepth(isHome, carrier.x);
+
+  // Locate closest engaging defender ahead or close beside carrier
+  let closestDef: PlayerAgentState | null = null;
+  let closestDist = 999;
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = Math.hypot(defenders[i].x - carrier.x, defenders[i].y - carrier.y);
+    if (d < closestDist) {
+      closestDist = d;
+      closestDef = defenders[i];
+    }
+  }
+  if (!closestDef || closestDist > 0.095) return false;
+
+  const eligible: { spec: SkillMoveSpec; weight: number }[] = [];
+  let weightSum = 0;
+  for (let i = 0; i < SKILL_MOVE_LIST.length; i += 1) {
+    const spec = SKILL_MOVE_LIST[i];
+    if (!isEligibleForSkillMove(carrier, spec, carrierDepth, closestDist)) continue;
+    const styleHit = spec.preferredPlaystyles.some((ps) =>
+      carrier.profile.playstyles.includes(ps),
+    )
+      ? 1.65
+      : 1.0;
+    const focalBoost =
+      carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 1.45 : 1.0;
+    const w = spec.rarityWeight * styleHit * focalBoost;
+    eligible.push({ spec, weight: w });
+    weightSum += w;
+  }
+
+  if (eligible.length === 0 || weightSum <= 0) return false;
+
+  const driFactor = clamp((carrier.profile.attrs.dri - 78) / 20, 0, 1);
+  const doctrineFreedom =
+    (carrier.profile.isStar ? atkDoctrine.starFocus * 0.08 : 0) +
+    (atkDoctrine.composure - 0.5) * 0.08;
+  const triggerProb = clamp(
+    0.26 +
+      driFactor * 0.24 +
+      carrier.profile.dribbleBias * 0.14 +
+      doctrineFreedom +
+      (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
+      stallPressure * 0.06,
+    0.16,
+    0.66,
+  );
+  if (nextSimRng(state) > triggerProb) return false;
+
+  let pickRoll = nextSimRng(state) * weightSum;
+  let chosen = eligible[0].spec;
+  for (let i = 0; i < eligible.length; i += 1) {
+    pickRoll -= eligible[i].weight;
+    if (pickRoll <= 0) {
+      chosen = eligible[i].spec;
+      break;
+    }
+  }
+
+  // Contested duel resolution vs defender DEF & PHY
+  const atkScore = carrier.profile.attrs.dri * 0.65 + carrier.profile.attrs.phy * 0.35;
+  const defScore = closestDef.profile.attrs.def * 0.58 + closestDef.profile.attrs.phy * 0.42;
+  const duelProb = clamp(
+    chosen.successBase + (atkScore - defScore) * 0.016 - (1 - getStaminaKinematicFactor(carrier.staminaPct)) * 0.18,
+    0.26,
+    0.88,
+  );
+  const beatDefender = nextSimRng(state) < duelProb;
+
+  // cruyff_turn always cuts inside toward y=0.5; other moves evade away from defender Y
+  const lateralSign: -1 | 1 =
+    chosen.id === 'cruyff_turn'
+      ? carrier.y > 0.5
+        ? -1
+        : 1
+      : closestDef.y >= carrier.y
+        ? -1
+        : 1;
+
+  const endX = clamp(
+    carrier.x + dir * chosen.advanceX,
+    0.05,
+    0.94,
+  );
+  const endY = clamp(
+    carrier.y + lateralSign * chosen.lateralDelta,
+    0.07,
+    0.93,
+  );
+
+  carrier.skillCooldown = chosen.personalCooldown;
+  if (isHome) state.homeSkillTeamCooldown = chosen.teamCooldown;
+  else state.awaySkillTeamCooldown = chosen.teamCooldown;
+
+  state.stats.skillMoveAttemptsById[chosen.id] += 1;
+  state.activeSkillMove = {
+    id: chosen.id,
+    isHome,
+    actorIdx: carrier.slotIndex,
+    defenderIdx: closestDef.slotIndex,
+    progress: 0,
+    duration: chosen.duration,
+    lateralSign,
+    beatDefender,
+    startX: carrier.x,
+    startY: carrier.y,
+    endX,
+    endY,
+    spritePose: chosen.spritePose,
+    fxCue: chosen.fxCue,
+  };
+  setAgentPose(carrier, chosen.spritePose, chosen.duration + 0.05, chosen.fxCue);
+  triggerPitchCallout(
+    state,
+    chosen.labelKo,
+    carrier.x,
+    carrier.y,
+    isHome,
+    chosen.fxCue,
+    1.15,
+  );
+  state.carrierHoldTimer = 0;
+  state.carrierDecisionDelay = chosen.duration + 0.14;
+  return true;
+}
+
+export function stepActiveSkillMove(state: PitchSimState, dt: number) {
+  const move = state.activeSkillMove;
+  if (!move) return;
+
+  const teamAgents = move.isHome ? state.homeAgents : state.awayAgents;
+  const oppAgents = move.isHome ? state.awayAgents : state.homeAgents;
+  const actor = teamAgents[move.actorIdx];
+  if (!actor || state.director) {
+    state.activeSkillMove = null;
+    return;
+  }
+
+  const spec = SKILL_MOVE_CATALOG[move.id];
+  move.progress = Math.min(1, move.progress + dt / Math.max(0.18, move.duration));
+  const p = move.progress;
+  const dir = move.isHome ? 1 : -1;
+
+  // Smooth procedural carrier + ball kinematics keyed strictly to move type
+  const smoothP = p * p * (3 - 2 * p);
+  let offsetX = 0;
+  let offsetY = 0;
+  if (move.id === 'elastico') {
+    // Rapid outside -> inside S-bend
+    offsetY = Math.sin(p * Math.PI * 2) * 0.022 * -move.lateralSign;
+  } else if (move.id === 'marseille_turn' || move.id === 'cruyff_turn') {
+    offsetX = -dir * Math.sin(p * Math.PI) * 0.012;
+  } else if (move.id === 'body_feint_drop') {
+    offsetY = Math.sin(p * Math.PI * 2) * 0.018 * -move.lateralSign;
+  }
+
+  actor.prevX = actor.x;
+  actor.prevY = actor.y;
+  actor.x = clamp(lerp(move.startX, move.endX, smoothP) + offsetX, 0.04, 0.96);
+  actor.y = clamp(lerp(move.startY, move.endY, smoothP) + offsetY, 0.05, 0.95);
+  actor.vx = (actor.x - actor.prevX) / Math.max(1e-4, dt);
+  actor.vy = (actor.y - actor.prevY) / Math.max(1e-4, dt);
+  actor.heading = Math.atan2(move.endY - move.startY, move.endX - move.startX);
+  actor.facingAngle = actor.heading;
+  if (Math.abs(Math.cos(actor.facingAngle)) > 0.309) {
+    actor.facingRight = Math.cos(actor.facingAngle) > 0;
+  }
+  setAgentPose(actor, move.spritePose, 0.08, move.fxCue);
+
+  // Sync ball tightly with the skill animation (nutmeg poke ahead / sombrero z loft)
+  const b = state.ball;
+  b.prevX = b.x;
+  b.prevY = b.y;
+  b.prevZ = b.z;
+  const ballLead =
+    move.id === 'nutmeg_poke'
+      ? 0.014 + Math.sin(p * Math.PI) * 0.032
+      : 0.015;
+  b.x = clamp(actor.x + Math.cos(actor.heading) * ballLead, 0.025, 0.975);
+  b.y = clamp(actor.y + Math.sin(actor.heading) * ballLead, 0.035, 0.965);
+  b.z = spec.ballLiftZ > 0 ? Math.sin(p * Math.PI) * spec.ballLiftZ : 0;
+  b.fxCue = move.fxCue;
+  b.trail = [];
+
+  if (move.progress >= 1) {
+    const defender =
+      move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
+    b.z = 0;
+    b.fxCue = 'none';
+
+    if (move.beatDefender) {
+      state.stats.skillMoveSuccessById[move.id] += 1;
+      state.stats.dribbles += 1;
+      state.stallPassCount = 0;
+      state.possessionStallTime = 0;
+      actor.targetX = clamp(actor.x + dir * 0.045, 0.06, 0.94);
+      actor.targetY = clamp(actor.y, 0.08, 0.92);
+      if (defender) {
+        defender.touchCooldown = 0.72;
+        defender.vx *= 0.25;
+        defender.vy *= 0.25;
+      }
+      state.tacticalLabel = '하프스페이스 침투';
+      state.tacticalLabelTeamIsHome = move.isHome;
+    } else if (defender) {
+      // Failed skill duel -> defender wins tackle cleanly!
+      setAgentPose(defender, 'slide_tackle', 0.32, 'none');
+      b.ownerTeamIsHome = !move.isHome;
+      b.ownerIdx = defender.slotIndex;
+      b.lastTouchTeamIsHome = !move.isHome;
+      b.lastTouchIdx = defender.slotIndex;
+      state.possessionIsHome = !move.isHome;
+      state.lastPasserIsHome = null;
+      state.lastPasserIdx = null;
+      state.carrierHoldTimer = 0;
+      state.carrierDecisionDelay = 0.28;
+      state.stats.interceptions += 1;
+      if (move.isHome) {
+        state.homeGegenpressTimer = 3.0;
+      } else {
+        state.awayGegenpressTimer = 3.0;
+      }
+    }
+    state.activeSkillMove = null;
+  }
+}
+
+// ============================================================================
+// Data-Driven Registry #2: 8+1 Shot Style Catalog + 2.5D Ballistic Solver
+// ============================================================================
+
+export interface ShotStyleSpec {
+  id: PitchShotStyleId;
+  minSho: number;
+  minPas: number;
+  minAer: number;
+  minDri: number;
+  minDepth: number;
+  maxDepth: number;
+  spritePose: PitchSpriteAction;
+  fxCue: PitchFxCueId;
+  spinZMag: number;
+  spinY: number;
+  wobbleAmp: number;
+  preferredMaxArcZ: number;
+  baseSpeed: number;
+  grassDragOverride?: number;
+}
+
+export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
+  finesse_curler: {
+    id: 'finesse_curler',
+    minSho: 60,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.66,
+    maxDepth: 0.97,
+    spritePose: 'kick',
+    fxCue: 'curve_ribbon',
+    spinZMag: 5.8,
+    spinY: 1.4,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.42,
+    baseSpeed: 0.72,
+  },
+  trivela_curler: {
+    id: 'trivela_curler',
+    minSho: 82,
+    minPas: 82,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.68,
+    maxDepth: 0.93,
+    spritePose: 'kick',
+    fxCue: 'curve_ribbon',
+    spinZMag: -6.2,
+    spinY: 1.1,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.44,
+    baseSpeed: 0.75,
+  },
+  power_drive: {
+    id: 'power_drive',
+    minSho: 58,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.64,
+    maxDepth: 0.97,
+    spritePose: 'kick',
+    fxCue: 'power_streak',
+    spinZMag: 0.4,
+    spinY: -2.2,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.22,
+    baseSpeed: 0.90,
+  },
+  knuckleball: {
+    id: 'knuckleball',
+    minSho: 85,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.66,
+    maxDepth: 0.80,
+    spritePose: 'kick',
+    fxCue: 'knuckle_wake',
+    spinZMag: 0,
+    spinY: -3.4,
+    wobbleAmp: 0.022,
+    preferredMaxArcZ: 0.56,
+    baseSpeed: 0.86,
+  },
+  chip_lob: {
+    id: 'chip_lob',
+    minSho: 72,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.74,
+    maxDepth: 0.94,
+    spritePose: 'kick',
+    fxCue: 'flick_arc',
+    spinZMag: 0,
+    spinY: 4.2,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.76,
+    baseSpeed: 0.48,
+  },
+  low_driven: {
+    id: 'low_driven',
+    minSho: 62,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.74,
+    maxDepth: 0.98,
+    spritePose: 'kick',
+    fxCue: 'power_streak',
+    spinZMag: 0.6,
+    spinY: -1.6,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.045,
+    baseSpeed: 0.95,
+    grassDragOverride: LOW_DRIVEN_GRASS_DRAG,
+  },
+  first_time_volley: {
+    id: 'first_time_volley',
+    minSho: 72,
+    minPas: 0,
+    minAer: 0,
+    minDri: 0,
+    minDepth: 0.76,
+    maxDepth: 0.97,
+    spritePose: 'kick',
+    fxCue: 'volley_spark',
+    spinZMag: 1.4,
+    spinY: -2.6,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.26,
+    baseSpeed: 0.90,
+  },
+  power_header: {
+    id: 'power_header',
+    minSho: 50,
+    minPas: 0,
+    minAer: 82,
+    minDri: 0,
+    minDepth: 0.78,
+    maxDepth: 0.98,
+    spritePose: 'header_jump',
+    fxCue: 'header_shock',
+    spinZMag: 0.5,
+    spinY: -2.8,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.28,
+    baseSpeed: 0.78,
+  },
+  gk_round_dribble: {
+    id: 'gk_round_dribble',
+    minSho: 65,
+    minPas: 0,
+    minAer: 0,
+    minDri: 85,
+    minDepth: 0.80,
+    maxDepth: 0.97,
+    spritePose: 'skill_feint',
+    fxCue: 'feint_ghost',
+    spinZMag: 0,
+    spinY: 0,
+    wobbleAmp: 0,
+    preferredMaxArcZ: 0.05,
+    baseSpeed: 0.84,
+    grassDragOverride: LOW_DRIVEN_GRASS_DRAG,
+  },
+};
+
+export function selectShotStyle(params: {
+  state: PitchSimState;
+  shooter: PlayerAgentState;
+  origin: SimVec2;
+  defGk?: PlayerAgentState;
+  isAerialCross?: boolean;
+  isCutback?: boolean;
+  isDirectFk?: boolean;
+  isBreakaway1v1?: boolean;
+  allowGkRound?: boolean;
+}): PitchShotStyleId {
+  const {
+    state,
+    shooter,
+    origin,
+    defGk,
+    isAerialCross = false,
+    isCutback = false,
+    isDirectFk = false,
+    isBreakaway1v1 = false,
+    allowGkRound = false,
+  } = params;
+
+  const a = shooter.profile.attrs;
+  const depth = getAttackDepth(shooter.isHome, origin.x);
+  const lateral = Math.abs(origin.y - 0.5);
+  const distToGk = defGk
+    ? Math.hypot(defGk.x - origin.x, defGk.y - origin.y)
+    : 0.22;
+
+  if (isAerialCross) {
+    if (a.aer >= SHOT_STYLE_CATALOG.power_header.minAer && nextSimRng(state) < 0.72) {
+      return 'power_header';
+    }
+    if (a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho) {
+      return 'first_time_volley';
+    }
+  }
+
+  if (isCutback && a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho && nextSimRng(state) < 0.45) {
+    return 'first_time_volley';
+  }
+
+  if (
+    allowGkRound &&
+    isBreakaway1v1 &&
+    a.dri >= SHOT_STYLE_CATALOG.gk_round_dribble.minDri &&
+    nextSimRng(state) < 0.42
+  ) {
+    return 'gk_round_dribble';
+  }
+
+  // Long-range specialty selection (22m+: depth 0.66..0.79)
+  if ((isDirectFk || depth <= 0.79) && depth >= 0.66) {
+    if (a.sho >= SHOT_STYLE_CATALOG.knuckleball.minSho && nextSimRng(state) < 0.36) {
+      return 'knuckleball';
+    }
+    if (
+      a.sho >= SHOT_STYLE_CATALOG.trivela_curler.minSho &&
+      a.pas >= SHOT_STYLE_CATALOG.trivela_curler.minPas &&
+      lateral > 0.10 &&
+      nextSimRng(state) < 0.34
+    ) {
+      return 'trivela_curler';
+    }
+    if (lateral > 0.12 && nextSimRng(state) < 0.55) {
+      return 'finesse_curler';
+    }
+    return 'power_drive';
+  }
+
+  // Advancing GK check -> chip lob
+  if (distToGk > 0.095 && distToGk < 0.20 && depth >= 0.75 && depth <= 0.90 && a.sho >= 74) {
+    const gkDepthFromGoal = shooter.isHome ? 1 - (defGk?.x ?? 0.96) : defGk?.x ?? 0.04;
+    if (gkDepthFromGoal > 0.065 && nextSimRng(state) < 0.42) {
+      return 'chip_lob';
+    }
+  }
+
+  // Poacher / line-breaker crisp low driven finish inside box
+  if (
+    depth >= 0.80 &&
+    (shooter.profile.assignedRole === 'line_breaker_st' ||
+      shooter.profile.playstyles.includes('poacher')) &&
+    nextSimRng(state) < 0.52
+  ) {
+    return 'low_driven';
+  }
+
+  // Wide edge / half-space trivela or finesse curler
+  if (lateral > 0.11 && depth >= 0.70) {
+    if (
+      a.sho >= 82 &&
+      a.pas >= 82 &&
+      nextSimRng(state) < 0.32
+    ) {
+      return 'trivela_curler';
+    }
+    if (nextSimRng(state) < 0.62) {
+      return 'finesse_curler';
+    }
+  }
+
+  return nextSimRng(state) < 0.35 ? 'low_driven' : 'power_drive';
+}
+
+interface BallStepKinematics {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
+function knuckleWaveDeriv(progress: number, amp: number, duration: number): number {
+  if (amp <= 0 || duration <= 0) return 0;
+  // W(u) = amp * sin(pi*u) * sin(5*pi*u) vanishes cleanly at u=0 and u=1 -> zero net endpoint error!
+  const u = clamp(progress, 0, 1);
+  const dWdu =
+    Math.PI * Math.cos(Math.PI * u) * Math.sin(5 * Math.PI * u) +
+    5 * Math.PI * Math.sin(Math.PI * u) * Math.cos(5 * Math.PI * u);
+  return (amp * dWdu) / duration;
+}
+
+function stepShotKinematicsSubstep(
+  k: BallStepKinematics,
+  h: number,
+  tNormalized: number,
+  duration: number,
+  spinZ: number,
+  spinY: number,
+  wobbleAmp: number,
+  shotStyle: PitchShotStyleId | null,
+  perpX: number,
+  perpY: number,
+) {
+  const dragCoeff =
+    k.z <= 0.002
+      ? shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
+        ? LOW_DRIVEN_GRASS_DRAG
+        : GRASS_DRAG
+      : AIR_DRAG;
+
+  const drag = Math.exp(-dragCoeff * h);
+  const k1ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
+  const k1ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
+  const midVx = k.vx + 0.5 * k1ax * h;
+  const midVy = k.vy + 0.5 * k1ay * h;
+  const k2ax = -MAGNUS_LAT_COEFF * spinZ * midVy;
+  const k2ay = MAGNUS_LAT_COEFF * spinZ * midVx;
+
+  const prevVx = k.vx;
+  const prevVy = k.vy;
+  k.vx = (k.vx + k2ax * h) * drag;
+  k.vy = (k.vy + k2ay * h) * drag;
+  const speedXY = Math.hypot((prevVx + k.vx) * 0.5, (prevVy + k.vy) * 0.5);
+  const azMagnus = MAGNUS_LIFT_COEFF * spinY * speedXY;
+
+  const prevVz = k.vz;
+  if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
+    k.vz += (-BALL_GRAVITY * 1.45 + azMagnus) * h;
+  } else if (shotStyle === 'knuckleball' && tNormalized > 0.55) {
+    // Late aerodynamic drop after boundary-layer drag transition
+    k.vz += (-BALL_GRAVITY - 2.4 + azMagnus) * h;
+  } else {
+    k.vz += (-BALL_GRAVITY + azMagnus) * h;
+  }
+
+  const wobVel = knuckleWaveDeriv(tNormalized, wobbleAmp, duration);
+  k.x += ((prevVx + k.vx) * 0.5 + wobVel * perpX) * h;
+  k.y += ((prevVy + k.vy) * 0.5 + wobVel * perpY) * h;
+  k.z += (prevVz + k.vz) * 0.5 * h;
+
+  if (k.z < 0) {
+    k.z = -k.z * BALL_RESTITUTION;
+    if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
+      k.vz = Math.abs(k.vz) * 0.22;
+      if (k.z < 0.006) k.z = 0;
+    } else {
+      k.vz = Math.abs(k.vz) * BALL_RESTITUTION;
+      if (k.vz < 0.08 && k.z < 0.01) {
+        k.z = 0;
+        k.vz = 0;
+      }
+    }
+  }
+}
+
+export interface GuidedBallisticsSolution {
+  vx0: number;
+  vy0: number;
+  vz0: number;
+  z0: number;
+  spinZ: number;
+  spinY: number;
+  wobbleAmp: number;
+  duration: number;
+  maxArcZ: number;
+  ctrlX: number;
+  ctrlY: number;
+}
+
+function rolloutShotTrajectory(
+  originX: number,
+  originY: number,
+  z0: number,
+  vx0: number,
+  vy0: number,
+  vz0: number,
+  steps: number,
+  alignedDur: number,
+  spinZ: number,
+  spinY: number,
+  wobbleAmp: number,
+  shotStyle: PitchShotStyleId,
+  perpX: number,
+  perpY: number,
+): { endX: number; endY: number; peakZ: number; midX: number; midY: number } {
+  const sim: BallStepKinematics = {
+    x: originX,
+    y: originY,
+    z: z0,
+    vx: vx0,
+    vy: vy0,
+    vz: vz0,
+  };
+  let peakZ = z0;
+  let midX = originX;
+  let midY = originY;
+  const midStep = Math.floor(steps * 0.5);
+  for (let s = 0; s < steps; s += 1) {
+    const u = (s + 0.5) / steps;
+    stepShotKinematicsSubstep(
+      sim,
+      SUBSTEP_DT,
+      u,
+      alignedDur,
+      spinZ,
+      spinY,
+      wobbleAmp,
+      shotStyle,
+      perpX,
+      perpY,
+    );
+    if (sim.z > peakZ) peakZ = sim.z;
+    if (s === midStep) {
+      midX = sim.x;
+      midY = sim.y;
+    }
+  }
+  return { endX: sim.x, endY: sim.y, peakZ, midX, midY };
+}
+
+/**
+ * Computes exact initial 2.5D velocity (vx0, vy0, vz0) under gravity + Magnus + drag
+ * via 2D Newton-Raphson shooting iterations over exact SUBSTEP_DT slices so any shot
+ * arrives within < 0.0005 (strictly < 0.002) of `end` regardless of caller dt (1/60, 0.05, 0.25).
+ */
+export function solveGuidedShotBallistics(params: {
+  origin: SimVec2;
+  end: SimVec2;
+  duration: number;
+  spinZ: number;
+  spinY: number;
+  wobbleAmp: number;
+  shotStyle: PitchShotStyleId;
+  maxArcZHint: number;
+}): GuidedBallisticsSolution {
+  const { origin, end, duration, shotStyle, maxArcZHint } = params;
+  const spinZ = clamp(params.spinZ, -MAX_SPIN_Z, MAX_SPIN_Z);
+  const spinY = clamp(params.spinY, -MAX_SPIN_Y, MAX_SPIN_Y);
+  const wobbleAmp = clamp(params.wobbleAmp, 0, 0.032);
+  const steps = Math.max(4, Math.round(duration / SUBSTEP_DT));
+  const alignedDur = steps * SUBSTEP_DT;
+
+  const dx = end.x - origin.x;
+  const dy = end.y - origin.y;
+  const dist = Math.max(1e-4, Math.hypot(dx, dy));
+  const perpX = -dy / dist;
+  const perpY = dx / dist;
+
+  const z0 =
+    shotStyle === 'power_header'
+      ? 0.20
+      : shotStyle === 'first_time_volley'
+        ? 0.14
+        : 0;
+  let vx0 = dx / alignedDur;
+  let vy0 = dy / alignedDur;
+  const baseVz =
+    shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
+      ? 0.10
+      : shotStyle === 'chip_lob'
+        ? Math.max(1.65, 0.5 * BALL_GRAVITY * alignedDur + 0.72)
+        : Math.max(
+            0.28,
+            0.5 * BALL_GRAVITY * alignedDur +
+              clamp(maxArcZHint, 0.12, 0.65) * 0.45 -
+              z0 / alignedDur,
+          );
+
+  let peakZ = z0;
+  let midX = lerp(origin.x, end.x, 0.5);
+  let midY = lerp(origin.y, end.y, 0.5);
+  const eps = 1e-3;
+
+  for (let iter = 0; iter < 5; iter += 1) {
+    const baseRes = rolloutShotTrajectory(
+      origin.x,
+      origin.y,
+      z0,
+      vx0,
+      vy0,
+      baseVz,
+      steps,
+      alignedDur,
+      spinZ,
+      spinY,
+      wobbleAmp,
+      shotStyle,
+      perpX,
+      perpY,
+    );
+    peakZ = baseRes.peakZ;
+    midX = baseRes.midX;
+    midY = baseRes.midY;
+
+    const errX = end.x - baseRes.endX;
+    const errY = end.y - baseRes.endY;
+    if (Math.hypot(errX, errY) < 1e-5) break;
+
+    const pxRes = rolloutShotTrajectory(
+      origin.x,
+      origin.y,
+      z0,
+      vx0 + eps,
+      vy0,
+      baseVz,
+      steps,
+      alignedDur,
+      spinZ,
+      spinY,
+      wobbleAmp,
+      shotStyle,
+      perpX,
+      perpY,
+    );
+    const pyRes = rolloutShotTrajectory(
+      origin.x,
+      origin.y,
+      z0,
+      vx0,
+      vy0 + eps,
+      baseVz,
+      steps,
+      alignedDur,
+      spinZ,
+      spinY,
+      wobbleAmp,
+      shotStyle,
+      perpX,
+      perpY,
+    );
+
+    const j00 = (pxRes.endX - baseRes.endX) / eps;
+    const j10 = (pxRes.endY - baseRes.endY) / eps;
+    const j01 = (pyRes.endX - baseRes.endX) / eps;
+    const j11 = (pyRes.endY - baseRes.endY) / eps;
+    const det = j00 * j11 - j01 * j10;
+
+    if (Math.abs(det) > 1e-8) {
+      vx0 += (errX * j11 - errY * j01) / det;
+      vy0 += (-errX * j10 + errY * j00) / det;
+    } else {
+      vx0 += errX / alignedDur;
+      vy0 += errY / alignedDur;
+    }
+  }
+
+  return {
+    vx0,
+    vy0,
+    vz0: baseVz,
+    z0,
+    spinZ,
+    spinY,
+    wobbleAmp,
+    duration: alignedDur,
+    maxArcZ: peakZ,
+    ctrlX: clamp(2 * midX - 0.5 * (origin.x + end.x), 0.02, 0.98),
+    ctrlY: clamp(2 * midY - 0.5 * (origin.y + end.y), 0.02, 0.98),
+  };
+}
+
+/**
+ * Atomically resets the single ball entity to an exact coordinate, wiping interpolation & trail buffers
+ * so set-pieces, kickoffs, restarts, and scene cuts NEVER leave a ghost/duplicate ball behind.
+ */
+export function resetBallToSpot(
+  state: PitchSimState,
+  x: number,
+  y: number,
+  ownerTeamIsHome: boolean | null = null,
+  ownerIdx: number | null = null,
+) {
+  const b = state.ball;
+  b.x = x;
+  b.y = y;
+  b.z = 0;
+  b.prevX = x;
+  b.prevY = y;
+  b.prevZ = 0;
+  b.vx = 0;
+  b.vy = 0;
+  b.vz = 0;
+  b.spinZ = 0;
+  b.spinY = 0;
+  b.wobbleAmp = 0;
+  b.wobblePhase = 0;
+  b.flightType = ownerIdx !== null ? 'carry' : 'loose';
+  b.shotStyle = null;
+  b.passPattern = null;
+  b.fxCue = 'none';
+  b.ownerTeamIsHome = ownerTeamIsHome;
+  b.ownerIdx = ownerIdx;
+  b.passTargetTeamIsHome = null;
+  b.passTargetIdx = null;
+  b.originX = x;
+  b.originY = y;
+  b.destX = x;
+  b.destY = y;
+  b.ctrlX = x;
+  b.ctrlY = y;
+  b.flightProgress = 1;
+  b.flightDuration = 0.3;
+  b.maxArcZ = 0;
+  b.trail = [];
+  state.passArc = null;
+}
+
+/**
+ * Cleanly positions an agent during a whistle/broadcast set-piece cut with synchronized prevX/prevY.
+ */
+export function placeAgentForSetPiece(
+  agent: PlayerAgentState,
+  x: number,
+  y: number,
+  heading: number,
+) {
+  const cx = clamp(x, 0.025, 0.975);
+  const cy = clamp(y, 0.03, 0.97);
+  agent.x = cx;
+  agent.y = cy;
+  agent.prevX = cx;
+  agent.prevY = cy;
+  agent.vx = 0;
+  agent.vy = 0;
+  agent.targetX = cx;
+  agent.targetY = cy;
+  agent.heading = heading;
+  agent.facingAngle = heading;
+  if (Math.abs(Math.cos(heading)) > 0.309) {
+    agent.facingRight = Math.cos(heading) > 0;
+  }
+  agent.roleAction = agent.slotIndex === 0 ? 'keeper' : 'set_piece';
+  agent.spriteAction = 'idle';
+  agent.spriteActionLockTimer = 0;
+}
+
+/**
+ * Launches a physical pass/cross/switch/clearance ball flight (Quadratic Bezier aerial/ground pass).
+ */
+export function launchBallFlight(params: {
+  state: PitchSimState;
+  flightType: BallFlightType;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  ctrlX?: number;
+  ctrlY?: number;
+  targetTeamIsHome: boolean | null;
+  targetIdx: number | null;
+  passerIsHome: boolean;
+  passerIdx: number;
+  speedOverride?: number;
+  maxArcZ?: number;
+  arcColor?: string;
+  passPattern?: PitchPassPatternId | null;
+}) {
+  const {
+    state,
+    flightType,
+    fromX,
+    fromY,
+    toX,
+    toY,
+    targetTeamIsHome,
+    targetIdx,
+    passerIsHome,
+    passerIdx,
+    speedOverride,
+    maxArcZ,
+    arcColor,
+    passPattern = null,
+  } = params;
+
+  const dist = Math.hypot(toX - fromX, toY - fromY);
+  const baseSpeed =
+    speedOverride ??
+    (flightType === 'shot'
+      ? 0.58
+      : flightType === 'through_ball'
+        ? 0.44
+        : flightType === 'long_switch'
+          ? 0.39
+          : flightType === 'cross'
+            ? 0.37
+            : 0.36);
+  const duration = clamp(dist / Math.max(0.18, baseSpeed), 0.24, 1.35);
+
+  const midX = params.ctrlX ?? (fromX + toX) * 0.5;
+  const midY = params.ctrlY ?? (fromY + toY) * 0.5;
+  const arcZ =
+    maxArcZ ??
+    (flightType === 'long_switch'
+      ? clamp(dist * 1.35, 0.40, 1.0)
+      : flightType === 'cross'
+        ? clamp(dist * 1.4, 0.40, 0.95)
+        : flightType === 'shot'
+          ? 0.24
+          : 0);
+
+  const ball = state.ball;
+  if (Math.hypot(ball.x - fromX, ball.y - fromY) > 0.035) {
+    ball.x = fromX;
+    ball.y = fromY;
+    ball.z = 0;
+    ball.prevX = fromX;
+    ball.prevY = fromY;
+    ball.prevZ = 0;
+  }
+  ball.trail = [];
+  ball.vz = 0;
+  ball.spinZ = 0;
+  ball.spinY = 0;
+  ball.wobbleAmp = 0;
+  ball.wobblePhase = 0;
+  ball.shotStyle = null;
+  ball.passPattern = passPattern;
+  ball.fxCue =
+    passPattern === 'one_two_wall'
+      ? 'wall_pass_pulse'
+      : passPattern === 'la_pausa'
+        ? 'pausa_halo'
+        : 'none';
+
+  ball.flightType = flightType;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.lastTouchTeamIsHome = passerIsHome;
+  ball.lastTouchIdx = passerIdx;
+  ball.passTargetTeamIsHome = targetTeamIsHome;
+  ball.passTargetIdx = targetIdx;
+  ball.originX = fromX;
+  ball.originY = fromY;
+  ball.destX = toX;
+  ball.destY = toY;
+  ball.ctrlX = midX;
+  ball.ctrlY = midY;
+  ball.flightProgress = 0;
+  ball.flightDuration = duration;
+  ball.maxArcZ = arcZ;
+
+  // Set passer kick pose
+  const passerTeam = passerIsHome ? state.homeAgents : state.awayAgents;
+  const passer = passerTeam[passerIdx];
+  if (passer) {
+    const aim = Math.atan2(toY - fromY, toX - fromX);
+    passer.heading = aim;
+    passer.facingAngle = aim;
+    if (Math.abs(Math.cos(aim)) > 0.309) {
+      passer.facingRight = Math.cos(aim) > 0;
+    }
+    setAgentPose(passer, 'kick', 0.24, ball.fxCue);
+  }
+
+  if (
+    arcColor &&
+    (flightType === 'long_switch' ||
+      flightType === 'cross' ||
+      flightType === 'through_ball' ||
+      flightType === 'shot')
+  ) {
+    state.passArc = {
+      p0: { x: fromX, y: fromY },
+      p1: { x: midX, y: midY },
+      p2: { x: toX, y: toY },
+      color: arcColor,
+      alpha: flightType === 'shot' ? 0.65 : 0.42,
+      ttl: duration + 0.22,
+      maxTtl: duration + 0.22,
+    };
+  }
+}
+
+/**
+ * Launches a 2.5D Magnus + gravity + knuckleball guided shot synced cleanly to endpoint.
+ */
+export function launchBallisticShot(params: {
+  state: PitchSimState;
+  shotStyle: PitchShotStyleId;
+  shooter: PlayerAgentState;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  targetTeamIsHome: boolean | null;
+  targetIdx: number | null;
+  duration?: number;
+  flankSide?: -1 | 1;
+  arcColor?: string;
+}): GuidedBallisticsSolution {
+  const {
+    state,
+    shotStyle,
+    shooter,
+    fromX,
+    fromY,
+    toX,
+    toY,
+    targetTeamIsHome,
+    targetIdx,
+    flankSide,
+    arcColor,
+  } = params;
+
+  const spec = SHOT_STYLE_CATALOG[shotStyle];
+  const dist = Math.hypot(toX - fromX, toY - fromY);
+  const rawDur =
+    params.duration ?? clamp(dist / Math.max(0.28, spec.baseSpeed), 0.34, 0.96);
+
+  // Determine signed spinZ so finesse_curler bends INWARD toward far post and trivela bends OPPOSITE!
+  const effectiveFlank: -1 | 1 =
+    flankSide ?? (fromY < 0.5 ? -1 : 1);
+  // Cross-product sign for attacking right vs left so finesse curls around GK back toward center/far post
+  const dir = shooter.isHome ? 1 : -1;
+  const signedSpinZ =
+    shotStyle === 'finesse_curler' || shotStyle === 'trivela_curler'
+      ? spec.spinZMag * effectiveFlank * dir * -1
+      : spec.spinZMag * (fromY < 0.5 ? 1 : -1);
+
+  const solved = solveGuidedShotBallistics({
+    origin: { x: fromX, y: fromY },
+    end: { x: toX, y: toY },
+    duration: rawDur,
+    spinZ: signedSpinZ,
+    spinY: spec.spinY,
+    wobbleAmp: spec.wobbleAmp,
+    shotStyle,
+    maxArcZHint: spec.preferredMaxArcZ,
+  });
+
+  const ball = state.ball;
+  ball.x = fromX;
+  ball.y = fromY;
+  ball.z = solved.z0;
+  ball.prevX = fromX;
+  ball.prevY = fromY;
+  ball.prevZ = solved.z0;
+  ball.vx = solved.vx0;
+  ball.vy = solved.vy0;
+  ball.vz = solved.vz0;
+  ball.spinZ = solved.spinZ;
+  ball.spinY = solved.spinY;
+  ball.wobbleAmp = solved.wobbleAmp;
+  ball.wobblePhase = 0;
+  ball.flightType = 'shot';
+  ball.shotStyle = shotStyle;
+  ball.passPattern = null;
+  ball.fxCue = spec.fxCue;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.lastTouchTeamIsHome = shooter.isHome;
+  ball.lastTouchIdx = shooter.slotIndex;
+  ball.passTargetTeamIsHome = targetTeamIsHome;
+  ball.passTargetIdx = targetIdx;
+  ball.originX = fromX;
+  ball.originY = fromY;
+  ball.destX = toX;
+  ball.destY = toY;
+  ball.ctrlX = solved.ctrlX;
+  ball.ctrlY = solved.ctrlY;
+  ball.flightProgress = 0;
+  ball.flightDuration = solved.duration;
+  ball.maxArcZ = solved.maxArcZ;
+  ball.trail = [];
+
+  state.stats.shotStyleCountsById[shotStyle] += 1;
+
+  // Set shooter sprite pose (`kick` / `header_jump` / `skill_feint` for gk_round_dribble)
+  const aim = Math.atan2(toY - fromY, toX - fromX);
+  shooter.heading = aim;
+  shooter.facingAngle = aim;
+  if (Math.abs(Math.cos(aim)) > 0.309) {
+    shooter.facingRight = Math.cos(aim) > 0;
+  }
+  setAgentPose(shooter, spec.spritePose, 0.38, spec.fxCue);
+
+  if (arcColor) {
+    state.passArc = {
+      p0: { x: fromX, y: fromY },
+      p1: { x: solved.ctrlX, y: solved.ctrlY },
+      p2: { x: toX, y: toY },
+      color: arcColor,
+      alpha: 0.65,
+      ttl: solved.duration + 0.22,
+      maxTtl: solved.duration + 0.22,
+    };
+  }
+
+  return solved;
+}
+
+/**
+ * Advances Ball physics by one step (uses fixed 1/60 micro-substeps for 2.5D Magnus shots).
+ */
+export function stepBallPhysics(
+  state: PitchSimState,
+  dt: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+) {
+  const ball: BallState = state.ball;
+
+  // Hard single-ball lock during set-piece spot staging & PK/FK run-up
+  if (
+    state.director?.setPieceSpot &&
+    (state.director.stage === 'set_piece_setup' ||
+      (state.director.stage === 'execute_route' &&
+        (state.director.pattern === 'penalty_kick' ||
+          state.director.pattern === 'direct_free_kick')))
+  ) {
+    const spot = state.director.setPieceSpot;
+    ball.x = spot.x;
+    ball.y = spot.y;
+    ball.z = 0;
+    ball.prevX = spot.x;
+    ball.prevY = spot.y;
+    ball.prevZ = 0;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.vz = 0;
+    ball.trail = [];
+    return;
+  }
+
+  ball.prevX = ball.x;
+  ball.prevY = ball.y;
+  ball.prevZ = ball.z;
+
+  if (ball.ownerTeamIsHome !== null && ball.ownerIdx !== null) {
+    // Active skill move owns ball kinematics cleanly while executing
+    if (
+      state.activeSkillMove &&
+      state.activeSkillMove.isHome === ball.ownerTeamIsHome &&
+      state.activeSkillMove.actorIdx === ball.ownerIdx
+    ) {
+      if (ball.trail.length > 0) ball.trail = [];
+      return;
+    }
+
+    const owner = (ball.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[
+      ball.ownerIdx
+    ];
+    if (owner) {
+      const leadDist = 0.015;
+      const targetX = clamp(owner.x + Math.cos(owner.heading) * leadDist, 0.025, 0.975);
+      const targetY = clamp(owner.y + Math.sin(owner.heading) * leadDist, 0.035, 0.965);
+      const smooth = clamp(dt * 18, 0, 1);
+      ball.x = lerp(ball.x, targetX, smooth);
+      ball.y = lerp(ball.y, targetY, smooth);
+      ball.z = lerp(ball.z, 0, smooth);
+      ball.vx = owner.vx;
+      ball.vy = owner.vy;
+      ball.vz = 0;
+    }
+    if (ball.trail.length > 0) {
+      ball.trail = [];
+    }
+    return;
+  }
+
+  if (ball.flightProgress < 1) {
+    if (ball.flightType === 'shot' && ball.shotStyle !== null) {
+      // Micro-substepped 2.5D Magnus + gravity + knuckleball integration matching solveGuidedShotBallistics
+      const dur = Math.max(SUBSTEP_DT, ball.flightDuration);
+      const tStart = ball.flightProgress * dur;
+      const tEnd = Math.min(dur, tStart + dt);
+      const dx = ball.destX - ball.originX;
+      const dy = ball.destY - ball.originY;
+      const dist = Math.max(1e-4, Math.hypot(dx, dy));
+      const perpX = -dy / dist;
+      const perpY = dx / dist;
+
+      const k: BallStepKinematics = {
+        x: ball.x,
+        y: ball.y,
+        z: ball.z,
+        vx: ball.vx,
+        vy: ball.vy,
+        vz: ball.vz,
+      };
+      let cursor = tStart;
+      while (cursor < tEnd - 1e-9) {
+        const nextBoundary = (Math.floor(cursor / SUBSTEP_DT + 1e-7) + 1) * SUBSTEP_DT;
+        const h = Math.min(tEnd, nextBoundary) - cursor;
+        if (h <= 1e-9) break;
+        const u = clamp((cursor + h * 0.5) / dur, 0, 1);
+        stepShotKinematicsSubstep(
+          k,
+          h,
+          u,
+          dur,
+          ball.spinZ,
+          ball.spinY,
+          ball.wobbleAmp,
+          ball.shotStyle,
+          perpX,
+          perpY,
+        );
+        cursor += h;
+      }
+
+      ball.x = k.x;
+      ball.y = k.y;
+      ball.z = k.z;
+      ball.vx = k.vx;
+      ball.vy = k.vy;
+      ball.vz = k.vz;
+      ball.wobblePhase = (tEnd / dur) * Math.PI * 5;
+      ball.flightProgress = tEnd >= dur - 1e-6 ? 1 : clamp(tEnd / dur, 0, 1);
+    } else {
+      ball.flightProgress = Math.min(
+        1,
+        ball.flightProgress + dt / Math.max(0.15, ball.flightDuration),
+      );
+      const easedT =
+        ball.flightType === 'ground_pass' || ball.flightType === 'through_ball'
+          ? 1 - Math.pow(1 - ball.flightProgress, 1.38)
+          : ball.flightProgress;
+
+      const pt = quadBezier(
+        { x: ball.originX, y: ball.originY },
+        { x: ball.ctrlX, y: ball.ctrlY },
+        { x: ball.destX, y: ball.destY },
+        easedT,
+      );
+      ball.vx = (pt.x - ball.x) / Math.max(1e-4, dt);
+      ball.vy = (pt.y - ball.y) / Math.max(1e-4, dt);
+      ball.x = pt.x;
+      ball.y = pt.y;
+      ball.z = Math.sin(ball.flightProgress * Math.PI) * ball.maxArcZ;
+    }
+
+    // Arrival handler: transfer possession cleanly to receiver (or intercepting defender / GK save)
+    if (
+      ball.flightProgress >= 1 &&
+      ball.passTargetTeamIsHome !== null &&
+      ball.passTargetIdx !== null
+    ) {
+      const prevTeam = ball.lastTouchTeamIsHome;
+      const newTeam = ball.passTargetTeamIsHome;
+      const arrivingPattern = ball.passPattern;
+      ball.ownerTeamIsHome = newTeam;
+      ball.ownerIdx = ball.passTargetIdx;
+      ball.flightType = 'carry';
+      ball.shotStyle = null;
+      ball.passPattern = null;
+      ball.fxCue = 'none';
+      ball.z = 0;
+      ball.vz = 0;
+      ball.spinZ = 0;
+      ball.spinY = 0;
+      ball.wobbleAmp = 0;
+      ball.trail = [];
+
+      if (newTeam) {
+        state.stats.touchesBySlotHome[ball.ownerIdx] += 1;
+      } else {
+        state.stats.touchesBySlotAway[ball.ownerIdx] += 1;
+      }
+
+      const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.ownerIdx];
+
+      if (newTeam !== prevTeam) {
+        // Turnover / interception / GK parry-catch!
+        state.possessionIsHome = newTeam;
+        state.lastPasserIsHome = null;
+        state.lastPasserIdx = null;
+        state.recycleCount = 0;
+        state.stallPassCount = 0;
+        state.possessionStallTime = 0;
+        state.pressTriggerTimer = 0;
+        state.thirdMan = null;
+        state.oneTwoWall.active = false;
+        state.laPausaActive = false;
+        state.transitionTimer = 3.2;
+        state.transitionTeamIsHome = newTeam;
+        // Start 3-second Gegenpressing counterpress on the team that just lost the ball!
+        if (prevTeam) state.homeGegenpressTimer = 3.0;
+        else state.awayGegenpressTimer = 3.0;
+        const newDoc = newTeam ? state.homeDoctrine : state.awayDoctrine;
+        state.tacticalLabel =
+          newDoc.tactic === 'gegenpressing' || newDoc.managerTraitId === 'gegenpress_guru'
+            ? '전방 압박'
+            : '역습 전환';
+        state.tacticalLabelTeamIsHome = newTeam;
+      } else {
+        state.stats.passesCompleted += 1;
+        // Advance Third-Man Run state machine on B or C reception
+        if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === newTeam) {
+          if (state.thirdMan.stage === 'a_to_b' && ball.ownerIdx === state.thirdMan.bIdx) {
+            state.thirdMan.stage = 'b_hold';
+            state.carrierHoldTimer = 0;
+            state.carrierDecisionDelay = 0.18;
+            return;
+          }
+          if (state.thirdMan.stage === 'b_to_c' && ball.ownerIdx === state.thirdMan.cIdx) {
+            state.thirdMan = null;
+          }
+        }
+        // Advance 2-on-1 Wall Pass (one_two_wall) cleanly with 1-touch release delay
+        if (
+          state.oneTwoWall.active &&
+          state.oneTwoWall.isHome === newTeam &&
+          ball.ownerIdx === state.oneTwoWall.wallIdx
+        ) {
+          state.carrierHoldTimer = 0;
+          state.carrierDecisionDelay = 0.20;
+          return;
+        }
+        // Track rondo_triangle natural passing intervals [0.22, 0.38]s when applicable
+        if (arrivingPattern === 'rondo_triangle') {
+          const rondoDelay = clamp(
+            0.22 + nextSimRng(state) * 0.16,
+            0.22,
+            0.38,
+          );
+          state.carrierHoldTimer = 0;
+          state.carrierDecisionDelay = rondoDelay;
+          if (state.stats.rondoPassIntervals.length < 160) {
+            state.stats.rondoPassIntervals.push(rondoDelay);
+          }
+          return;
+        }
+      }
+
+      if (resolveReceiverDelay) {
+        resolveReceiverDelay(state, newTeam, prevTeam, receiver);
+      } else {
+        const doc = newTeam ? state.homeDoctrine : state.awayDoctrine;
+        if (receiver && receiver.slotIndex !== 0) {
+          const recDir = newTeam ? 1 : -1;
+          receiver.targetX = clamp(receiver.x + recDir * 0.036, 0.06, 0.94);
+          receiver.targetY = clamp(lerp(receiver.y, 0.5, 0.16), 0.10, 0.90);
+        }
+        const driQuick = receiver
+          ? clamp((receiver.profile.attrs.dri - 65) / 35, 0, 1) * 0.14
+          : 0;
+        const synQuick =
+          receiver && newTeam === prevTeam
+            ? receiver.profile.synergyWithSlot[ball.lastTouchIdx] * 0.035
+            : 0;
+        const urgencyQuick = doc.attackUrgency * 0.18;
+        const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.34;
+        const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
+        const rawDelay =
+          ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
+            doc.tempo) *
+          holdMult;
+        state.carrierHoldTimer = 0;
+        state.carrierDecisionDelay = clamp(
+          rawDelay,
+          minHold,
+          holdMult > 1.05 ? 1.55 : 1.08,
+        );
+      }
+      return;
+    }
+
+    // Record motion trail ONLY while ball is genuinely moving in flight
+    if (Math.hypot(ball.x - ball.prevX, ball.y - ball.prevY) > 0.0015) {
+      ball.trail.push({ x: ball.x, y: ball.y, z: ball.z, flightType: ball.flightType });
+      const maxTrail = state.director?.stage === 'shot_flight' ? 10 : 7;
+      while (ball.trail.length > maxTrail) {
+        ball.trail.shift();
+      }
+    }
+  } else {
+    // Unowned post-flight loose ball natural rolling friction + gravity bounce
+    if (ball.ownerIdx === null && (Math.hypot(ball.vx, ball.vy) > 0.004 || ball.z > 0.001 || Math.abs(ball.vz) > 0.01)) {
+      const drag = ball.z > 0.002 ? AIR_DRAG : GRASS_DRAG;
+      const damp = Math.max(0, 1 - drag * dt);
+      ball.vx *= damp;
+      ball.vy *= damp;
+      ball.vz -= BALL_GRAVITY * dt;
+      ball.x = clamp(ball.x + ball.vx * dt, 0.02, 0.98);
+      ball.y = clamp(ball.y + ball.vy * dt, 0.025, 0.975);
+      ball.z += ball.vz * dt;
+      if (ball.z < 0) {
+        ball.z = -ball.z * BALL_RESTITUTION;
+        ball.vz = Math.abs(ball.vz) * BALL_RESTITUTION;
+        if (ball.vz < 0.08 && ball.z < 0.01) {
+          ball.z = 0;
+          ball.vz = 0;
+        }
+      }
+    }
+    if (ball.trail.length > 0) {
+      ball.trail = [];
+    }
+  }
+}
+
+// ============================================================================
+// Craig Reynolds Steering v2: 22-Player Separation + Anti-Moonwalk + Facing
+// ============================================================================
+
+export function applyAgentSteering(params: {
+  agent: PlayerAgentState;
+  targetX: number;
+  targetY: number;
+  sprintDemand: number; // 0..1
+  teammates: PlayerAgentState[];
+  opponents?: PlayerAgentState[];
+  jockeyBallPos?: SimVec2 | null;
+  doctrine: TeamTacticalDoctrine;
+  dt: number;
+  skipSeparation?: boolean;
+  speedBoost?: number;
+}) {
+  const {
+    agent,
+    targetX,
+    targetY,
+    sprintDemand,
+    teammates,
+    opponents,
+    jockeyBallPos = null,
+    doctrine,
+    dt,
+    skipSeparation = false,
+    speedBoost = 1.0,
+  } = params;
+
+  agent.prevX = agent.x;
+  agent.prevY = agent.y;
+  agent.targetX = targetX;
+  agent.targetY = targetY;
+  agent.sprintFactor = sprintDemand;
+
+  if (agent.spriteActionLockTimer > 0) {
+    agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
+    if (agent.spriteActionLockTimer === 0) {
+      agent.fxCue = 'none';
+    }
+  }
+
+  const stamFactor = getStaminaKinematicFactor(agent.staminaPct);
+  const freshMult = agent.profile.isFreshSub
+    ? 1.04 + doctrine.freshSubBoost * 0.10
+    : 1.0;
+  const maxSpeed =
+    agent.profile.baseMaxSpeed *
+    stamFactor *
+    freshMult *
+    (0.76 + 0.34 * sprintDemand) *
+    speedBoost;
+  const maxAccel =
+    agent.profile.baseMaxAccel *
+    stamFactor *
+    freshMult *
+    (0.80 + 0.30 * sprintDemand) *
+    (0.5 + 0.5 * speedBoost);
+
+  // 1) Arrive steering vector
+  const toX = targetX - agent.x;
+  const toY = targetY - agent.y;
+  const dist = Math.hypot(toX, toY);
+  const slowRadius = 0.06;
+
+  let desVx = 0;
+  let desVy = 0;
+  if (dist > 0.0025) {
+    const speedMag = dist < slowRadius ? maxSpeed * (dist / slowRadius) : maxSpeed;
+    desVx = (toX / dist) * speedMag;
+    desVy = (toY / dist) * speedMag;
+  }
+
+  // 2) 22-Player Separation: Teammate triangle spacing + Opponent soft body-block (weighted by PHY)
+  if (!skipSeparation && agent.slotIndex !== 0) {
+    const teamSepRadius = 0.062;
+    let sepX = 0;
+    let sepY = 0;
+    for (let i = 1; i < teammates.length; i += 1) {
+      if (i === agent.slotIndex) continue;
+      const other = teammates[i];
+      const dx = agent.x - other.x;
+      const dy = agent.y - other.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.0005 && d < teamSepRadius) {
+        const push = ((teamSepRadius - d) / teamSepRadius) * 0.095;
+        sepX += (dx / d) * push;
+        sepY += (dy / d) * push;
+      }
+    }
+
+    if (opponents) {
+      // Relax slightly if actively pressing/tackling so defenders can challenge ball carrier
+      const oppSepRadius = agent.roleAction === 'press' ? 0.028 : 0.036;
+      const myPhy = agent.profile.attrs.phy;
+      for (let i = 1; i < opponents.length; i += 1) {
+        const other = opponents[i];
+        const dx = agent.x - other.x;
+        const dy = agent.y - other.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.0005 && d < oppSepRadius) {
+          const phyRatio = clamp(other.profile.attrs.phy / Math.max(55, myPhy), 0.72, 1.35);
+          const push = ((oppSepRadius - d) / oppSepRadius) * 0.072 * phyRatio;
+          sepX += (dx / d) * push;
+          sepY += (dy / d) * push;
+        }
+      }
+    }
+
+    desVx += sepX;
+    desVy += sepY;
+  }
+
+  // 3) Smooth steering acceleration clamp
+  let steerX = (desVx - agent.vx) * 6.0;
+  let steerY = (desVy - agent.vy) * 6.0;
+  const steerMag = Math.hypot(steerX, steerY);
+  if (steerMag > maxAccel) {
+    steerX = (steerX / steerMag) * maxAccel;
+    steerY = (steerY / steerMag) * maxAccel;
+  }
+
+  agent.vx += steerX * dt;
+  agent.vy += steerY * dt;
+
+  // 4) Anti-Moonwalk Rotational Alignment + Velocity Projection
+  const curSpeed = Math.hypot(agent.vx, agent.vy);
+  if (curSpeed > 0.006) {
+    const targetHeading = Math.atan2(agent.vy, agent.vx);
+    let diff = targetHeading - agent.heading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const maxTurn = agent.profile.baseTurnRate * stamFactor * dt;
+    agent.heading += clamp(diff, -maxTurn, maxTurn);
+
+    // Compute remaining heading offset after turn; strongly prevent backward moonwalk!
+    let remDiff = targetHeading - agent.heading;
+    while (remDiff > Math.PI) remDiff -= Math.PI * 2;
+    while (remDiff < -Math.PI) remDiff += Math.PI * 2;
+    const cosRem = Math.cos(remDiff);
+    const absRem = Math.abs(remDiff);
+
+    if (absRem > 0.25) {
+      // Project speed onto current facing heading while turning cleanly around corners
+      const hx = Math.cos(agent.heading);
+      const hy = Math.sin(agent.heading);
+      const projectedMag = clamp(
+        cosRem > 0 ? curSpeed * Math.max(0.28, cosRem) : curSpeed * 0.14,
+        0,
+        maxSpeed * 1.04,
+      );
+      const projVx = hx * projectedMag;
+      const projVy = hy * projectedMag;
+      const alignBlend = cosRem < 0 ? 0.78 : clamp(0.32 + (1 - cosRem) * 0.55, 0.25, 0.75);
+      agent.vx = lerp(agent.vx, projVx, alignBlend);
+      agent.vy = lerp(agent.vy, projVy, alignBlend);
+    } else {
+      const clampedSpeed = Math.min(curSpeed, maxSpeed * 1.05);
+      if (curSpeed > clampedSpeed) {
+        const s = clampedSpeed / curSpeed;
+        agent.vx *= s;
+        agent.vy *= s;
+      }
+    }
+  } else {
+    agent.vx *= 0.85;
+    agent.vy *= 0.85;
+  }
+
+  agent.x = clamp(agent.x + agent.vx * dt, 0.032, 0.968);
+  agent.y = clamp(agent.y + agent.vy * dt, 0.04, 0.96);
+
+  // 5) Decoupled Facing Angle (Jockey toward ball when defending close) + +-18deg Flip Deadband
+  const postSpeed = Math.hypot(agent.vx, agent.vy);
+  const shouldJockeyBall =
+    jockeyBallPos !== null &&
+    (agent.roleAction === 'mark' ||
+      agent.roleAction === 'cover' ||
+      agent.roleAction === 'keeper' ||
+      agent.roleAction === 'press') &&
+    Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) < 0.14;
+
+  const desiredFacing = shouldJockeyBall && jockeyBallPos
+    ? Math.atan2(jockeyBallPos.y - agent.y, jockeyBallPos.x - agent.x)
+    : postSpeed > 0.008
+      ? agent.heading
+      : agent.facingAngle;
+
+  let faceDiff = desiredFacing - agent.facingAngle;
+  while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
+  while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
+  agent.facingAngle += clamp(faceDiff, -dt * 12.0, dt * 12.0);
+
+  // cos(72 deg) = 0.309 -> enforces +-18 deg hysteresis deadband around +-pi/2
+  const cosFace = Math.cos(agent.facingAngle);
+  if (cosFace > 0.309) agent.facingRight = true;
+  else if (cosFace < -0.309) agent.facingRight = false;
+
+  // 6) Base run/idle pose selection when no action lock is active
+  if (agent.spriteActionLockTimer <= 0) {
+    agent.spriteAction = postSpeed > 0.025 ? 'run' : 'idle';
+  }
+  agent.spriteAnimTimer += dt * (postSpeed > 0.025 ? 2.4 + postSpeed * 11 : 1.0);
+
+  if (agent.touchCooldown > 0) {
+    agent.touchCooldown = Math.max(0, agent.touchCooldown - dt);
+  }
+  if (agent.skillCooldown > 0) {
+    agent.skillCooldown = Math.max(0, agent.skillCooldown - dt);
+  }
+}

@@ -1326,7 +1326,7 @@ export function computeDynamicFormationTarget(params: {
     if (profile.runBehindBias > 0.72 && (isST || isWinger)) {
       x += dir * (isDeep ? 0.03 : 0.065);
     }
-    if (profile.boxCrashBias > 0.68 && (isCM || isST) && !isDeep) {
+    if (profile.boxCrashBias > 0.68 && (isCM || isST || (isWinger && profile.cutInsideBias > 0.55)) && !isDeep) {
       x += dir * 0.055;
       y += (0.5 - y) * 0.22;
     }

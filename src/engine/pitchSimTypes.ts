@@ -174,6 +174,123 @@ export interface PlayerAgentProfile {
   roleStaminaMult: number;
 }
 
+export const PITCH_SPRITE_ACTIONS = [
+  'idle',
+  'run',
+  'kick',
+  'slide_tackle',
+  'header_jump',
+  'gk_dive',
+  'skill_spin',
+  'skill_feint',
+  'celebrate',
+] as const;
+export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
+
+export const PITCH_FX_CUE_IDS = [
+  'none',
+  'spin_dust',
+  'feint_ghost',
+  'flick_arc',
+  'nutmeg_flash',
+  'curve_ribbon',
+  'knuckle_wake',
+  'power_streak',
+  'volley_spark',
+  'header_shock',
+  'wall_pass_pulse',
+  'pausa_halo',
+] as const;
+export type PitchFxCueId = (typeof PITCH_FX_CUE_IDS)[number];
+
+export const SKILL_MOVE_IDS = [
+  'marseille_turn',
+  'phantom_dribble',
+  'elastico',
+  'stepover_burst',
+  'body_feint_drop',
+  'cruyff_turn',
+  'nutmeg_poke',
+  'sombrero_flick',
+] as const;
+export type PitchSkillMoveId = (typeof SKILL_MOVE_IDS)[number];
+
+export const SHOT_STYLE_IDS = [
+  'finesse_curler',
+  'trivela_curler',
+  'power_drive',
+  'knuckleball',
+  'chip_lob',
+  'low_driven',
+  'first_time_volley',
+  'power_header',
+  'gk_round_dribble',
+] as const;
+export type PitchShotStyleId = (typeof SHOT_STYLE_IDS)[number];
+
+export const PASS_PATTERN_IDS = [
+  'one_two_wall',
+  'third_man_run',
+  'la_pausa',
+  'rondo_triangle',
+  'diagonal_switch',
+  'through_ball_lead',
+  'cutback_and_early_cross',
+] as const;
+export type PitchPassPatternId = (typeof PASS_PATTERN_IDS)[number];
+
+export const OFF_BALL_INTENT_IDS = [
+  'hold_shape',
+  'support_spot',
+  'overlap_run',
+  'underlap_run',
+  'dummy_run',
+  'late_box_crash',
+  'lavolpiana_drop',
+  'gegenpress_swarm',
+  'cover_shadow',
+  'flank_double_team',
+  'offside_trap_step',
+] as const;
+export type OffBallIntentId = (typeof OFF_BALL_INTENT_IDS)[number];
+
+export interface ActiveSkillMoveState {
+  id: PitchSkillMoveId;
+  isHome: boolean;
+  actorIdx: number;
+  defenderIdx: number | null;
+  progress: number; // 0..1
+  duration: number; // seconds
+  lateralSign: -1 | 1;
+  beatDefender: boolean;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  spritePose: PitchSpriteAction;
+  fxCue: PitchFxCueId;
+}
+
+export interface OneTwoWallState {
+  active: boolean;
+  isHome: boolean;
+  passerIdx: number;
+  wallIdx: number;
+  returnTargetX: number;
+  returnTargetY: number;
+  expiresAt: number;
+}
+
+export interface ActivePitchCallout {
+  label: string;
+  x: number;
+  y: number;
+  isHome: boolean;
+  fxCue: PitchFxCueId;
+  ttl: number;
+  maxTtl: number;
+}
+
 export interface PlayerAgentState {
   slotIndex: number;
   isHome: boolean;
@@ -184,10 +301,22 @@ export interface PlayerAgentState {
   vx: number;
   vy: number;
   heading: number; // radians
+  facingAngle: number; // decoupled jockey/visual facing angle (radians)
+  facingRight: boolean; // sprite facing direction with +-18deg hysteresis deadband
   targetX: number;
   targetY: number;
   staminaPct: number; // 15..100
   roleAction: AgentRoleAction;
+  spriteAction: PitchSpriteAction;
+  spriteAnimTimer: number;
+  spriteActionLockTimer: number;
+  fxCue: PitchFxCueId;
+  offBallIntent: OffBallIntentId;
+  supportSpotX: number;
+  supportSpotY: number;
+  supportSpotScore: number;
+  lastActionId: string;
+  skillCooldown: number;
   sprintFactor: number; // 0..1
   touchCooldown: number; // seconds
   profile: PlayerAgentProfile;
@@ -209,7 +338,15 @@ export interface BallState {
   prevZ: number;
   vx: number;
   vy: number;
+  vz: number;
+  spinZ: number; // side-spin rad/s (Magnus lateral curve)
+  spinY: number; // top/back-spin rad/s (Magnus lift/dip)
+  wobbleAmp: number; // knuckleball air wake oscillation amplitude
+  wobblePhase: number;
   flightType: BallFlightType;
+  shotStyle: PitchShotStyleId | null;
+  passPattern: PitchPassPatternId | null;
+  fxCue: PitchFxCueId;
   ownerTeamIsHome: boolean | null;
   ownerIdx: number | null;
   lastTouchTeamIsHome: boolean;
@@ -301,6 +438,8 @@ export interface DirectorCueState {
   minShotDepth: number;
   /** True once set-piece players have been smoothly staged around the ball */
   staged: boolean;
+  /** Selected Shot Style from SHOT_STYLE_CATALOG for Phase B/C VFX and 2.5D flight */
+  shotStyle?: PitchShotStyleId | null;
 }
 
 export interface PassArcVisual {
@@ -436,6 +575,26 @@ export interface PitchSimState {
   /** Tracks immediate previous passer in open play for realistic A -> B -> A return-pass tempo */
   lastPasserIsHome: boolean | null;
   lastPasserIdx: number | null;
+  /** Cached base formation coordinates rebuilt only when formationId changes */
+  homeFormationCache: { formationId: FormationId; coords: SimVec2[] };
+  awayFormationCache: { formationId: FormationId; coords: SimVec2[] };
+  /** Active 1v1 skill move interpolation & animation lock */
+  activeSkillMove: ActiveSkillMoveState | null;
+  /** Active 2-on-1 wall-pass (one_two_wall) coordination state */
+  oneTwoWall: OneTwoWallState;
+  /** Per-team skill move cooldowns preventing arcade spam (seconds) */
+  homeSkillTeamCooldown: number;
+  awaySkillTeamCooldown: number;
+  /** 3-second high-press window triggered immediately upon losing possession */
+  homeGegenpressTimer: number;
+  awayGegenpressTimer: number;
+  /** True while an elite playmaker holds the ball for a timed la_pausa beat */
+  laPausaActive: boolean;
+  /** Active transient callout banner metadata for Phase B/C renderer */
+  activeCallout: ActivePitchCallout | null;
+  /** Last shared non-gk defensive line X for offside_trap_step synchronization */
+  lastTeamBacklineXHome: number;
+  lastTeamBacklineXAway: number;
   /** Telemetry counters for verification & testing */
   stats: {
     passesAttempted: number;
@@ -467,5 +626,15 @@ export interface PitchSimState {
     crossesBySlotAway: number[];
     holdTimeSumBySlotHome: number[];
     holdTimeCountBySlotHome: number[];
+    skillMoveAttemptsById: Record<PitchSkillMoveId, number>;
+    skillMoveSuccessById: Record<PitchSkillMoveId, number>;
+    shotStyleCountsById: Record<PitchShotStyleId, number>;
+    passPatternCountsById: Record<PitchPassPatternId, number>;
+    offBallIntentTicksById: Record<OffBallIntentId, number>;
+    rondoPassIntervals: number[];
+    laPausaDurations: number[];
+    oneTwoWallCompleted: number;
+    offsideTrapSteps: number;
+    maxDirectorShotArrivalError: number;
   };
 }

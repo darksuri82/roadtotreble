@@ -1,0 +1,2475 @@
+import type {
+  BallFlightType,
+  OffBallIntentId,
+  PitchPassPatternId,
+  PitchSimState,
+  PlayerAgentState,
+  SimVec2,
+  TeamTacticalDoctrine,
+} from './pitchSimTypes';
+import {
+  buildBaseFormationCoords,
+  computeDynamicFormationTarget,
+  sampleExpectedThreat,
+} from './pitchTacticalParams';
+import {
+  applyAgentSteering,
+  atkX,
+  clamp,
+  getAttackDepth,
+  launchBallFlight,
+  launchBallisticShot,
+  lerp,
+  nextSimRng,
+  pointToSegmentDistance,
+  selectAndTrySkillMove,
+  selectShotStyle,
+  setAgentPose,
+  triggerPitchCallout,
+} from './pitchSkillBallPhysics';
+
+/** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
+export const MIN_OPEN_PLAY_SHOT_DEPTH = 0.72;
+export const MIN_LONG_RANGE_SHOT_DEPTH = 0.68;
+export const MIN_DIRECT_FK_SHOT_DEPTH = 0.66;
+export const MIN_BOX_FINISH_SHOT_DEPTH = 0.78;
+
+/** Zone-based backpass caps (prevent absurd box -> own-half 50m backpasses) */
+export const BOX_ZONE_MIN_DEPTH = 0.78;
+export const FINAL_THIRD_MIN_DEPTH = 0.66;
+export const MAX_BOX_BACKPASS_DIST = 0.18;
+export const MAX_FINAL_THIRD_BACKPASS_DIST = 0.22;
+
+// ============================================================================
+// Dave Mark Utility AI Toolkit (Normalized [0, 1] Curves + Compensation + Softmax)
+// ============================================================================
+
+export const Curves = {
+  linear(x: number, lo: number, hi: number): number {
+    if (Math.abs(hi - lo) < 1e-6) return x >= hi ? 1 : 0;
+    return clamp((x - lo) / (hi - lo), 0, 1);
+  },
+  quadratic(x: number, lo: number, hi: number, exp = 2): number {
+    return Math.pow(Curves.linear(x, lo, hi), exp);
+  },
+  sigmoid(x: number, mid: number, steep = 6): number {
+    return clamp(1 / (1 + Math.exp(-(x - mid) * steep)), 0, 1);
+  },
+  smoothstep(x: number, lo: number, hi: number): number {
+    const t = Curves.linear(x, lo, hi);
+    return t * t * (3 - 2 * t);
+  },
+  inverseLerp01(x: number, lo: number, hi: number): number {
+    return 1 - Curves.linear(x, lo, hi);
+  },
+} as const;
+
+export function compensateUtilityProduct(product: number, factorCount: number): number {
+  if (product <= 0) return 0;
+  const modFactor = 1 - 1 / Math.max(1, factorCount);
+  const makeupValue = (1 - product) * modFactor;
+  return clamp(product + makeupValue * product, 0, 1);
+}
+
+export function selectSoftmax<T extends { id: string; rawScore: number }>(
+  candidates: readonly T[],
+  prevActionId: string,
+  rngVal: number,
+  temperature = 0.16,
+  hysteresisBonus = 0.05,
+): T | null {
+  const valid: { item: T; score: number }[] = [];
+  let maxScore = -Infinity;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const item = candidates[i];
+    if (item.rawScore <= 0) continue; // exact zero vetoes; hysteresis NEVER revives a vetoed option
+    const boosted =
+      item.id === prevActionId ? item.rawScore + hysteresisBonus : item.rawScore;
+    valid.push({ item, score: boosted });
+    if (boosted > maxScore) maxScore = boosted;
+  }
+
+  if (valid.length === 0) return null;
+  const temp = Math.max(0.04, temperature);
+
+  const weights: number[] = [];
+  let sumWeights = 0;
+  for (let i = 0; i < valid.length; i += 1) {
+    // Subtract maxScore to prevent floating-point exp overflow
+    const w = Math.exp((valid[i].score - maxScore) / temp);
+    weights.push(w);
+    sumWeights += w;
+  }
+
+  if (sumWeights <= 0) return valid[0].item;
+  let roll = clamp(rngVal, 0, 0.999999) * sumWeights;
+  for (let i = 0; i < valid.length; i += 1) {
+    roll -= weights[i];
+    if (roll <= 0) return valid[i].item;
+  }
+  return valid[valid.length - 1].item;
+}
+
+// ============================================================================
+// Data-Driven Registry #3: 7 Tiki-Taka & Build-Up Pass Patterns
+// ============================================================================
+
+export interface PassPatternSpec {
+  id: PitchPassPatternId;
+  labelKo: string;
+  preferredTactics: readonly import('../types/league').TacticId[];
+  minCarrierPas: number;
+  arcColor?: string;
+}
+
+export const PASS_PATTERN_CATALOG: Record<PitchPassPatternId, PassPatternSpec> = {
+  one_two_wall: {
+    id: 'one_two_wall',
+    labelKo: '원투 월패스',
+    preferredTactics: ['possession', 'gegenpressing', 'balanced'],
+    minCarrierPas: 72,
+    arcColor: '#34d399',
+  },
+  third_man_run: {
+    id: 'third_man_run',
+    labelKo: '삼자 연계',
+    preferredTactics: ['possession', 'balanced'],
+    minCarrierPas: 68,
+    arcColor: '#34d399',
+  },
+  la_pausa: {
+    id: 'la_pausa',
+    labelKo: '라 파우사',
+    preferredTactics: ['possession', 'balanced'],
+    minCarrierPas: 85,
+  },
+  rondo_triangle: {
+    id: 'rondo_triangle',
+    labelKo: '론도 삼각패스',
+    preferredTactics: ['possession', 'balanced'],
+    minCarrierPas: 70,
+  },
+  diagonal_switch: {
+    id: 'diagonal_switch',
+    labelKo: '측면 전환',
+    preferredTactics: ['wingplay', 'possession'],
+    minCarrierPas: 72,
+    arcColor: '#38bdf8',
+  },
+  through_ball_lead: {
+    id: 'through_ball_lead',
+    labelKo: '스루 패스',
+    preferredTactics: ['counter', 'gegenpressing', 'balanced'],
+    minCarrierPas: 70,
+    arcColor: '#34d399',
+  },
+  cutback_and_early_cross: {
+    id: 'cutback_and_early_cross',
+    labelKo: '컷백 · 얼리 크로스',
+    preferredTactics: ['wingplay', 'gegenpressing', 'counter'],
+    minCarrierPas: 62,
+  },
+};
+
+export interface LiveShotRecordInput {
+  onTarget: boolean;
+  isSave: boolean;
+  isGoal: boolean;
+  xgDelta: number;
+}
+
+export type RecordLiveShotFn = (
+  state: PitchSimState,
+  isHome: boolean,
+  opts: LiveShotRecordInput,
+) => void;
+
+// ============================================================================
+// Pitch Control & Lane Evaluation
+// ============================================================================
+
+export function evaluatePassLaneSafety(
+  from: SimVec2,
+  to: SimVec2,
+  defenders: PlayerAgentState[],
+  defDoctrine: TeamTacticalDoctrine,
+  isAerial = false,
+): number {
+  const passDist = Math.hypot(to.x - from.x, to.y - from.y);
+  if (passDist < 0.025) return 0.95;
+
+  let minSafety = 1.0;
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = defenders[i];
+    const { dist, proj } = pointToSegmentDistance(
+      d.x,
+      d.y,
+      from.x,
+      from.y,
+      to.x,
+      to.y,
+    );
+    if (proj < 0.08 || proj > 0.96) continue;
+    if (isAerial && proj > 0.22 && proj < 0.78) continue;
+
+    const defFactor = clamp((d.profile.attrs.def - 60) / 38, 0, 1);
+    const interceptRadius =
+      (0.042 + defFactor * 0.022 + defDoctrine.lineDiscipline * 0.014) *
+      (0.82 + 0.32 * proj);
+    const safety = clamp((dist - interceptRadius * 0.45) / (interceptRadius * 1.15), 0, 1);
+    if (safety < minSafety) minSafety = safety;
+  }
+  return minSafety;
+}
+
+export function evaluateSpotClearance(
+  spot: SimVec2,
+  defenders: PlayerAgentState[],
+): number {
+  let minDist = 1.0;
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = Math.hypot(defenders[i].x - spot.x, defenders[i].y - spot.y);
+    if (d < minDist) minDist = d;
+  }
+  return clamp((minDist - 0.03) / 0.14, 0, 1);
+}
+
+/**
+ * Computes opposing outfield last defensive line X (closest outfield defender to own goal).
+ */
+export function getDefensiveBacklineX(
+  defenders: PlayerAgentState[],
+  defIsHome: boolean,
+): number {
+  let backX = defIsHome ? 0.32 : 0.68;
+  for (let i = 1; i < defenders.length; i += 1) {
+    const x = defenders[i].x;
+    if (defIsHome) {
+      if (x < backX) backX = x;
+    } else if (x > backX) {
+      backX = x;
+    }
+  }
+  return backX;
+}
+
+/**
+ * Computes aligned CB line X for offside_trap_step synchronization across non-pressing CBs.
+ */
+function getTeamCbLineX(agents: PlayerAgentState[], isHome: boolean): number {
+  let sumX = 0;
+  let count = 0;
+  for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].profile.subPosition === 'CB' && agents[i].roleAction !== 'press') {
+      sumX += agents[i].x;
+      count += 1;
+    }
+  }
+  if (count > 0) return sumX / count;
+  return isHome ? 0.25 : 0.75;
+}
+
+export function computeCarrierDecisionDelay(
+  state: PitchSimState,
+  newTeam: boolean,
+  prevTeam: boolean,
+  receiver: PlayerAgentState | undefined,
+): void {
+  const doc = newTeam ? state.homeDoctrine : state.awayDoctrine;
+  if (receiver && receiver.slotIndex !== 0) {
+    const recDir = newTeam ? 1 : -1;
+    receiver.targetX = clamp(receiver.x + recDir * 0.036, 0.06, 0.94);
+    receiver.targetY = clamp(lerp(receiver.y, 0.5, 0.16), 0.10, 0.90);
+  }
+  const driQuick = receiver ? clamp((receiver.profile.attrs.dri - 65) / 35, 0, 1) * 0.14 : 0;
+  const synQuick =
+    receiver && newTeam === prevTeam
+      ? receiver.profile.synergyWithSlot[state.ball.lastTouchIdx] * 0.035
+      : 0;
+  const urgencyQuick = doc.attackUrgency * 0.18;
+  const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.34;
+  const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
+  const rawDelay =
+    ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
+      doc.tempo) *
+    holdMult;
+  state.carrierHoldTimer = 0;
+  state.carrierDecisionDelay = clamp(
+    rawDelay,
+    minHold,
+    holdMult > 1.05 ? 1.55 : 1.08,
+  );
+}
+
+// ============================================================================
+// Open-Play Box Finish & Clearance
+// ============================================================================
+
+export function triggerOpenPlayBoxAction(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  isHome: boolean,
+  recordLiveShot: RecordLiveShotFn,
+) {
+  const dir = isHome ? 1 : -1;
+  const teammates = isHome ? state.homeAgents : state.awayAgents;
+  const defenders = isHome ? state.awayAgents : state.homeAgents;
+  const depth = getAttackDepth(isHome, carrier.x);
+
+  // Case 1: Defending team trapped inside own penalty box -> immediate clearance / GK punt upfield!
+  if (depth <= 0.22) {
+    const targetMate =
+      teammates
+        .slice(1)
+        .filter((t) => t.slotIndex !== carrier.slotIndex)
+        .sort((a, b) => getAttackDepth(isHome, b.x) - getAttackDepth(isHome, a.x))[0] ??
+      teammates[6];
+    const clearX = clamp(carrier.x + dir * 0.28, 0.24, 0.76);
+    const clearY = clamp(
+      targetMate ? targetMate.y : carrier.y < 0.5 ? 0.24 : 0.76,
+      0.14,
+      0.86,
+    );
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = 0.36;
+    state.boxStallTimer = 0;
+    state.stats.passesAttempted += 1;
+    launchBallFlight({
+      state,
+      flightType: 'long_switch',
+      fromX: carrier.x,
+      fromY: carrier.y,
+      toX: clearX,
+      toY: clearY,
+      targetTeamIsHome: isHome,
+      targetIdx: targetMate ? targetMate.slotIndex : 6,
+      passerIsHome: isHome,
+      passerIdx: carrier.slotIndex,
+      speedOverride: 0.48,
+      maxArcZ: 0.65,
+    });
+    return;
+  }
+
+  // Case 2: Attacking team deep in opponent box -> crisp cutback to open box teammate, else 2.5D shot!
+  const openBoxMate = teammates.find(
+    (m) =>
+      m.slotIndex !== 0 &&
+      m.slotIndex !== carrier.slotIndex &&
+      getAttackDepth(isHome, m.x) >= 0.76 &&
+      Math.hypot(m.x - carrier.x, m.y - carrier.y) >= 0.05 &&
+      Math.hypot(m.x - carrier.x, m.y - carrier.y) <= 0.36 &&
+      Math.abs(m.y - 0.5) < Math.abs(carrier.y - 0.5) - 0.04,
+  );
+  if (openBoxMate && Math.abs(carrier.y - 0.5) > 0.16 && nextSimRng(state) < 0.48) {
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = 0.28;
+    state.boxStallTimer = 0;
+    state.stats.passesAttempted += 1;
+    state.stats.passPatternCountsById.cutback_and_early_cross += 1;
+    launchBallFlight({
+      state,
+      flightType: 'ground_pass',
+      fromX: carrier.x,
+      fromY: carrier.y,
+      toX: clamp(openBoxMate.x + dir * 0.015, 0.08, 0.92),
+      toY: clamp(openBoxMate.y, 0.24, 0.76),
+      targetTeamIsHome: isHome,
+      targetIdx: openBoxMate.slotIndex,
+      passerIsHome: isHome,
+      passerIdx: carrier.slotIndex,
+      speedOverride: 0.50,
+      passPattern: 'cutback_and_early_cross',
+    });
+    return;
+  }
+
+  // Open-play shot -> always resolves with isGoal: false (GK parry/catch or defender block)
+  const roll = nextSimRng(state);
+  const isGkSave = roll < 0.62;
+  const shotTargetX = isGkSave ? atkX(isHome, 0.955) : atkX(isHome, 0.895);
+  const shotTargetY = clamp(0.42 + nextSimRng(state) * 0.16, 0.38, 0.62);
+  const defGk = defenders[0];
+  const receiverDefIdx = isGkSave
+    ? 0
+    : defenders
+        .slice(1)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - carrier.x, a.y - carrier.y) -
+            Math.hypot(b.x - carrier.x, b.y - carrier.y),
+        )[0]?.slotIndex ?? 1;
+
+  const isBreakaway1v1 =
+    defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < depth - 0.02);
+  const shotStyle = selectShotStyle({
+    state,
+    shooter: carrier,
+    origin: { x: carrier.x, y: carrier.y },
+    defGk,
+    isCutback: state.ball.passPattern === 'cutback_and_early_cross',
+    isBreakaway1v1,
+    allowGkRound: true,
+  });
+
+  state.stats.openPlayBoxShots += 1;
+  state.carrierHoldTimer = 0;
+  state.carrierDecisionDelay = 0.34;
+  state.boxStallTimer = 0;
+  state.impactRing = {
+    x: shotTargetX,
+    y: shotTargetY,
+    alpha: 0.72,
+    color: isGkSave ? '#38bdf8' : '#fbbf24',
+  };
+  recordLiveShot(state, isHome, {
+    onTarget: isGkSave,
+    isSave: isGkSave,
+    isGoal: false,
+    xgDelta: isGkSave ? 0.09 : 0.05,
+  });
+  if (isGkSave && defGk) {
+    setAgentPose(defGk, 'gk_dive', 0.42, 'none');
+  }
+  launchBallisticShot({
+    state,
+    shotStyle,
+    shooter: carrier,
+    fromX: carrier.x,
+    fromY: carrier.y,
+    toX: shotTargetX,
+    toY: shotTargetY,
+    targetTeamIsHome: !isHome,
+    targetIdx: receiverDefIdx,
+  });
+}
+
+// ============================================================================
+// Buckland Support Spot v2 (Scored + Stored Hysteresis — No Collapse to Anchor)
+// ============================================================================
+
+export function pickBestSupportSpot(params: {
+  agent: PlayerAgentState;
+  anchor: SimVec2;
+  carrier: PlayerAgentState;
+  teammates: PlayerAgentState[];
+  defenders: PlayerAgentState[];
+  atkDoctrine: TeamTacticalDoctrine;
+  defDoctrine: TeamTacticalDoctrine;
+  oppBacklineX: number;
+}): { spot: SimVec2; score: number } {
+  const {
+    agent,
+    anchor,
+    carrier,
+    teammates,
+    defenders,
+    atkDoctrine,
+    defDoctrine,
+    oppBacklineX,
+  } = params;
+  const dir = agent.isHome ? 1 : -1;
+  const sideSign = anchor.y < 0.42 ? -1 : anchor.y > 0.58 ? 1 : 0;
+  const p = agent.profile;
+
+  const candidates: SimVec2[] = [
+    anchor,
+    { x: clamp(anchor.x + dir * 0.085, 0.07, 0.93), y: anchor.y },
+    { x: clamp(anchor.x - dir * 0.065, 0.07, 0.93), y: anchor.y },
+    {
+      x: clamp(anchor.x + dir * 0.035, 0.07, 0.93),
+      y: clamp(
+        anchor.y + (sideSign !== 0 ? -sideSign * 0.09 : carrier.y < 0.5 ? 0.08 : -0.08),
+        0.08,
+        0.92,
+      ),
+    },
+    {
+      x: clamp(anchor.x + dir * 0.03, 0.07, 0.93),
+      y: clamp(
+        anchor.y + (sideSign !== 0 ? sideSign * 0.085 : carrier.y < 0.5 ? -0.10 : 0.10),
+        0.06,
+        0.94,
+      ),
+    },
+    {
+      x: clamp(oppBacklineX + dir * 0.03, 0.08, 0.92),
+      y: clamp(anchor.y * 0.72 + 0.5 * 0.28, 0.12, 0.88),
+    },
+    {
+      x: clamp(carrier.x - dir * 0.09, 0.08, 0.92),
+      y: clamp(carrier.y + (carrier.y < 0.5 ? 0.14 : -0.14), 0.10, 0.90),
+    },
+  ];
+
+  const synergyBonus = p.synergyWithSlot[carrier.slotIndex] * 0.08;
+  let bestSpot = anchor;
+  let bestScore = -999;
+
+  for (let c = 0; c < candidates.length; c += 1) {
+    const spot = candidates[c];
+    const anchorDist = Math.hypot(spot.x - anchor.x, spot.y - anchor.y);
+    const maxRoam = 0.15 + atkDoctrine.positionSwitching * 0.09;
+    if (anchorDist > maxRoam) continue;
+
+    const laneOpen = evaluatePassLaneSafety(
+      { x: carrier.x, y: carrier.y },
+      spot,
+      defenders,
+      defDoctrine,
+      false,
+    );
+    const spaceFree = evaluateSpotClearance(spot, defenders);
+    const distFromCarrier = Math.hypot(spot.x - carrier.x, spot.y - carrier.y);
+    const idealDist = 0.17 + atkDoctrine.passLengthBias * 0.07;
+    const distFit = 1 - clamp(Math.abs(distFromCarrier - idealDist) / 0.26, 0, 1);
+
+    const forwardGain = (spot.x - carrier.x) * dir;
+    let roleFit = 0;
+    if (c === 1 || c === 5) {
+      roleFit += p.runBehindBias * 0.45 + (forwardGain > 0 ? 0.18 : -0.10);
+      if (p.boxCrashBias > 0.65 && Math.abs(spot.y - 0.5) < 0.24) roleFit += 0.22;
+    } else if (c === 2 || c === 6) {
+      roleFit += p.dropToLinkBias * 0.42 + atkDoctrine.buildUpPatience * 0.22;
+    } else if (c === 3) {
+      roleFit += p.cutInsideBias * 0.42 + atkDoctrine.centralBias * 0.25;
+      if (p.focalMode === 'playmaking') roleFit += 0.12;
+    } else if (c === 4) {
+      roleFit +=
+        p.hugTouchlineBias * 0.42 + p.overlapBias * 0.30 + atkDoctrine.flankBias * 0.25;
+    } else {
+      roleFit += p.holdPositionBias * 0.28;
+    }
+
+    let crowdPen = 0;
+    for (let t = 1; t < teammates.length; t += 1) {
+      if (t === agent.slotIndex || t === carrier.slotIndex) continue;
+      const td = Math.hypot(teammates[t].targetX - spot.x, teammates[t].targetY - spot.y);
+      if (td < 0.095) crowdPen += (0.095 - td) * 3.8;
+    }
+
+    const score =
+      laneOpen * (0.42 + synergyBonus) +
+      spaceFree * 0.36 +
+      distFit * 0.22 +
+      roleFit -
+      anchorDist * 0.75 -
+      crowdPen;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestSpot = spot;
+    }
+  }
+
+  return { spot: bestSpot, score: bestScore };
+}
+
+// ============================================================================
+// Third-Man Run (A -> B -> C) & 2-on-1 Wall Pass (A -> B -> A into space)
+// ============================================================================
+
+export function tryInitiateThirdManRun(params: {
+  state: PitchSimState;
+  carrier: PlayerAgentState;
+  teammates: PlayerAgentState[];
+  defenders: PlayerAgentState[];
+  atkDoctrine: TeamTacticalDoctrine;
+  defDoctrine: TeamTacticalDoctrine;
+  oppBacklineX: number;
+}): boolean {
+  const {
+    state,
+    carrier,
+    teammates,
+    defenders,
+    atkDoctrine,
+    defDoctrine,
+    oppBacklineX,
+  } = params;
+  const dir = carrier.isHome ? 1 : -1;
+
+  const pasNorm = clamp((carrier.profile.attrs.pas - 65) / 32, 0, 1);
+  const stallThirdManBoost =
+    state.stallPassCount >= 1 && atkDoctrine.thirdManFreq > 0.55
+      ? Math.min(0.18, state.stallPassCount * 0.06 * atkDoctrine.thirdManFreq)
+      : 0;
+  const triggerProb = clamp(
+    Math.pow(atkDoctrine.thirdManFreq, 1.65) * 0.62 + pasNorm * 0.06 + stallThirdManBoost,
+    0.04,
+    0.72,
+  );
+  if (nextSimRng(state) > triggerProb) return false;
+
+  const carrierDepth = getAttackDepth(carrier.isHome, carrier.x);
+  if (carrierDepth < 0.22 || carrierDepth > 0.80) return false;
+  const inBox = carrierDepth >= BOX_ZONE_MIN_DEPTH;
+  const inFinal3rd = carrierDepth >= FINAL_THIRD_MIN_DEPTH && !inBox;
+
+  let bestB: PlayerAgentState | null = null;
+  let bestBScore = 0.35;
+  for (let i = 1; i < teammates.length; i += 1) {
+    if (i === carrier.slotIndex) continue;
+    const b = teammates[i];
+    const dist = Math.hypot(b.x - carrier.x, b.y - carrier.y);
+    if (dist < 0.09 || dist > 0.34) continue;
+    const bDepth = getAttackDepth(carrier.isHome, b.x);
+    const backDist = Math.max(0, carrierDepth - bDepth);
+    if (inBox && (bDepth < 0.50 || backDist > MAX_BOX_BACKPASS_DIST)) continue;
+    if (inFinal3rd && (bDepth < 0.48 || backDist > MAX_FINAL_THIRD_BACKPASS_DIST)) continue;
+    const lane = evaluatePassLaneSafety(
+      { x: carrier.x, y: carrier.y },
+      { x: b.x, y: b.y },
+      defenders,
+      defDoctrine,
+    );
+    if (lane < 0.34) continue;
+
+    const syn = carrier.profile.synergyWithSlot[i] * 0.10;
+    const roleWallBonus =
+      b.profile.assignedRole === 'target_man'
+        ? 0.34
+        : b.profile.assignedRole === 'free_roam_10'
+          ? 0.26
+          : b.profile.assignedRole === 'regista'
+            ? 0.24
+            : 0;
+    const wallAffinity =
+      b.profile.dropToLinkBias * 0.45 +
+      (b.profile.subPosition === 'CAM' || b.profile.subPosition === 'CM' ? 0.25 : 0) +
+      (b.profile.playstyles.includes('complete_forward') ? 0.28 : 0) +
+      roleWallBonus;
+    const forward = clamp((b.x - carrier.x) * dir * 1.2, -0.1, 0.3);
+    const score = lane * 0.48 + wallAffinity + syn + forward;
+    if (score > bestBScore) {
+      bestBScore = score;
+      bestB = b;
+    }
+  }
+  if (!bestB) return false;
+
+  let bestC: PlayerAgentState | null = null;
+  let bestCScore = 0.34;
+  let bestTarget: SimVec2 = { x: 0.5, y: 0.5 };
+
+  for (let i = 1; i < teammates.length; i += 1) {
+    if (i === carrier.slotIndex || i === bestB.slotIndex) continue;
+    const c = teammates[i];
+    if (c.profile.subPosition === 'CB') continue;
+
+    const channelY = clamp(
+      c.y * 0.68 + (bestB.y < 0.5 ? 0.66 : 0.34) * 0.32,
+      0.14,
+      0.86,
+    );
+    const cDepth = getAttackDepth(c.isHome, c.x);
+    const oppLineDepth = c.isHome ? oppBacklineX : 1 - oppBacklineX;
+    const runX = clamp(
+      cDepth + 0.16 >= oppLineDepth - 0.06
+        ? Math.max(cDepth + 0.12, oppLineDepth + 0.04)
+        : cDepth + 0.15,
+      0.30,
+      0.89,
+    );
+    const target: SimVec2 = {
+      x: atkX(c.isHome, runX),
+      y: channelY,
+    };
+    const bToTargetDist = Math.hypot(target.x - bestB.x, target.y - bestB.y);
+    if (bToTargetDist < 0.08 || bToTargetDist > 0.44) continue;
+
+    const space = evaluateSpotClearance(target, defenders);
+    const synBC = bestB.profile.synergyWithSlot[i] * 0.12;
+    const stamOk = c.staminaPct >= 42 ? 0.12 : -0.15;
+    const roleRunnerBonus =
+      c.profile.assignedRole === 'line_breaker_st'
+        ? 0.32
+        : c.profile.assignedRole === 'mezzala'
+          ? 0.28
+          : c.profile.assignedRole === 'overlapping_wb'
+            ? 0.24
+            : c.profile.assignedRole === 'inside_forward'
+              ? 0.22
+              : 0;
+    const runnerAffinity =
+      c.profile.runBehindBias * 0.48 +
+      c.profile.boxCrashBias * 0.22 +
+      c.profile.overlapBias * 0.18 +
+      roleRunnerBonus;
+    const score = space * 0.42 + runnerAffinity + synBC + stamOk;
+    if (score > bestCScore) {
+      bestCScore = score;
+      bestC = c;
+      bestTarget = target;
+    }
+  }
+  if (!bestC) return false;
+
+  state.thirdMan = {
+    active: true,
+    teamIsHome: carrier.isHome,
+    aIdx: carrier.slotIndex,
+    bIdx: bestB.slotIndex,
+    cIdx: bestC.slotIndex,
+    stage: 'a_to_b',
+    wallSpot: { x: bestB.x, y: bestB.y },
+    runTarget: bestTarget,
+    timer: 0,
+  };
+  state.tacticalLabel = '삼자 연계';
+  state.tacticalLabelTeamIsHome = carrier.isHome;
+  state.stats.thirdManRuns += 1;
+  state.stats.passPatternCountsById.third_man_run += 1;
+  state.stats.passesAttempted += 1;
+  if (carrier.isHome) {
+    state.stats.passesBySlotHome[carrier.slotIndex] += 1;
+    state.stats.holdTimeSumBySlotHome[carrier.slotIndex] += state.carrierHoldTimer;
+    state.stats.holdTimeCountBySlotHome[carrier.slotIndex] += 1;
+  } else {
+    state.stats.passesBySlotAway[carrier.slotIndex] += 1;
+  }
+  state.lastPasserIsHome = carrier.isHome;
+  state.lastPasserIdx = carrier.slotIndex;
+
+  launchBallFlight({
+    state,
+    flightType: 'ground_pass',
+    fromX: carrier.x,
+    fromY: carrier.y,
+    toX: bestB.x,
+    toY: bestB.y,
+    targetTeamIsHome: carrier.isHome,
+    targetIdx: bestB.slotIndex,
+    passerIsHome: carrier.isHome,
+    passerIdx: carrier.slotIndex,
+    speedOverride: 0.40,
+    passPattern: 'third_man_run',
+  });
+
+  return true;
+}
+
+function tryInitiateOneTwoWall(params: {
+  state: PitchSimState;
+  carrier: PlayerAgentState;
+  teammates: PlayerAgentState[];
+  defenders: PlayerAgentState[];
+  atkDoctrine: TeamTacticalDoctrine;
+  defDoctrine: TeamTacticalDoctrine;
+}): boolean {
+  const { state, carrier, teammates, defenders, atkDoctrine, defDoctrine } = params;
+  if (
+    state.oneTwoWall.active ||
+    carrier.slotIndex === 0 ||
+    carrier.profile.attrs.pas < PASS_PATTERN_CATALOG.one_two_wall.minCarrierPas
+  ) {
+    return false;
+  }
+  const carrierDepth = getAttackDepth(carrier.isHome, carrier.x);
+  if (carrierDepth < 0.30 || carrierDepth > 0.82) return false;
+
+  const prob = clamp(
+    0.16 + atkDoctrine.thirdManFreq * 0.24 + (carrier.profile.returnPassBias - 0.3) * 0.14,
+    0.08,
+    0.44,
+  );
+  if (nextSimRng(state) > prob) return false;
+
+  const dir = carrier.isHome ? 1 : -1;
+  let bestWall: PlayerAgentState | null = null;
+  let bestScore = 0.25;
+  for (let i = 1; i < teammates.length; i += 1) {
+    if (i === carrier.slotIndex) continue;
+    const m = teammates[i];
+    const dist = Math.hypot(m.x - carrier.x, m.y - carrier.y);
+    if (dist < 0.055 || dist > 0.28) continue;
+    const fwd = (m.x - carrier.x) * dir;
+    if (fwd < -0.05 || fwd > 0.22) continue;
+    const lane = evaluatePassLaneSafety(
+      { x: carrier.x, y: carrier.y },
+      { x: m.x, y: m.y },
+      defenders,
+      defDoctrine,
+      false,
+    );
+    if (lane < 0.32) continue;
+    const syn = carrier.profile.synergyWithSlot[i] * 0.12;
+    const sc = lane * 0.55 + syn + m.profile.dropToLinkBias * 0.25;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestWall = m;
+    }
+  }
+  if (!bestWall) return false;
+
+  const returnTarget: SimVec2 = {
+    x: clamp(bestWall.x + dir * 0.085, 0.08, 0.92),
+    y: clamp(
+      carrier.y + (bestWall.y > carrier.y ? -0.06 : 0.06),
+      0.10,
+      0.90,
+    ),
+  };
+  if (evaluateSpotClearance(returnTarget, defenders) < 0.14) return false;
+
+  state.oneTwoWall = {
+    active: true,
+    isHome: carrier.isHome,
+    passerIdx: carrier.slotIndex,
+    wallIdx: bestWall.slotIndex,
+    returnTargetX: returnTarget.x,
+    returnTargetY: returnTarget.y,
+    expiresAt: state.simTime + 2.4,
+  };
+  state.stats.passPatternCountsById.one_two_wall += 1;
+  state.stats.passesAttempted += 1;
+  if (carrier.isHome) {
+    state.stats.passesBySlotHome[carrier.slotIndex] += 1;
+    state.stats.holdTimeSumBySlotHome[carrier.slotIndex] += state.carrierHoldTimer;
+    state.stats.holdTimeCountBySlotHome[carrier.slotIndex] += 1;
+  } else {
+    state.stats.passesBySlotAway[carrier.slotIndex] += 1;
+  }
+  state.lastPasserIsHome = carrier.isHome;
+  state.lastPasserIdx = carrier.slotIndex;
+  state.tacticalLabel = '삼자 연계';
+  state.tacticalLabelTeamIsHome = carrier.isHome;
+
+  launchBallFlight({
+    state,
+    flightType: 'ground_pass',
+    fromX: carrier.x,
+    fromY: carrier.y,
+    toX: bestWall.x,
+    toY: bestWall.y,
+    targetTeamIsHome: carrier.isHome,
+    targetIdx: bestWall.slotIndex,
+    passerIsHome: carrier.isHome,
+    passerIdx: carrier.slotIndex,
+    speedOverride: 0.44,
+    arcColor: PASS_PATTERN_CATALOG.one_two_wall.arcColor,
+    passPattern: 'one_two_wall',
+  });
+  return true;
+}
+
+// ============================================================================
+// Utility AI Carrier Decision Maker
+// ============================================================================
+
+export function executeCarrierUtilityDecision(
+  state: PitchSimState,
+  recordLiveShot: RecordLiveShotFn,
+) {
+  const isHome = state.possessionIsHome;
+  const teammates = isHome ? state.homeAgents : state.awayAgents;
+  const defenders = isHome ? state.awayAgents : state.homeAgents;
+  const atkDoctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+  const defDoctrine = isHome ? state.awayDoctrine : state.homeDoctrine;
+  const carrierIdx = state.ball.ownerIdx;
+  if (carrierIdx === null) return;
+  const carrier = teammates[carrierIdx];
+  if (!carrier) return;
+
+  const dir = isHome ? 1 : -1;
+  const carrierDepth = getAttackDepth(isHome, carrier.x);
+  const oppBacklineX = getDefensiveBacklineX(defenders, !isHome);
+
+  // 1a) Complete active 2-on-1 Wall Pass (one_two_wall) if we are the wall!
+  if (
+    state.oneTwoWall.active &&
+    state.oneTwoWall.isHome === isHome &&
+    state.oneTwoWall.wallIdx === carrierIdx
+  ) {
+    const runner = teammates[state.oneTwoWall.passerIdx];
+    state.oneTwoWall.active = false;
+    if (runner) {
+      let leadX = clamp(
+        lerp(runner.x + runner.vx * 0.25, state.oneTwoWall.returnTargetX, 0.55),
+        0.07,
+        0.93,
+      );
+      const leadY = clamp(state.oneTwoWall.returnTargetY, 0.08, 0.92);
+      if (carrierDepth >= FINAL_THIRD_MIN_DEPTH) {
+        const minD = Math.max(
+          carrierDepth >= BOX_ZONE_MIN_DEPTH ? 0.52 : 0.50,
+          carrierDepth - (carrierDepth >= BOX_ZONE_MIN_DEPTH ? MAX_BOX_BACKPASS_DIST : MAX_FINAL_THIRD_BACKPASS_DIST),
+        );
+        if (getAttackDepth(isHome, leadX) < minD) {
+          leadX = atkX(isHome, minD);
+        }
+      }
+      state.stats.oneTwoWallCompleted += 1;
+      state.stats.passesAttempted += 1;
+      state.lastPasserIsHome = isHome;
+      state.lastPasserIdx = carrierIdx;
+      state.tacticalLabel = '삼자 연계';
+      state.tacticalLabelTeamIsHome = isHome;
+      launchBallFlight({
+        state,
+        flightType: 'through_ball',
+        fromX: carrier.x,
+        fromY: carrier.y,
+        toX: leadX,
+        toY: leadY,
+        targetTeamIsHome: isHome,
+        targetIdx: runner.slotIndex,
+        passerIsHome: isHome,
+        passerIdx: carrierIdx,
+        speedOverride: 0.48,
+        arcColor: '#34d399',
+        passPattern: 'one_two_wall',
+      });
+      return;
+    }
+  }
+
+  // 1b) If we are B inside an active Third-Man Run, release through-ball to C!
+  if (
+    state.thirdMan &&
+    state.thirdMan.active &&
+    state.thirdMan.teamIsHome === isHome &&
+    state.thirdMan.bIdx === carrierIdx &&
+    state.thirdMan.stage === 'b_hold'
+  ) {
+    const runner = teammates[state.thirdMan.cIdx];
+    const blendedX = lerp(runner.x + runner.vx * 0.45, state.thirdMan.runTarget.x, 0.55);
+    const blendedY = lerp(runner.y + runner.vy * 0.45, state.thirdMan.runTarget.y, 0.45);
+    let leadX = clamp(blendedX + dir * 0.035, 0.08, 0.92);
+    const leadY = clamp(blendedY, 0.08, 0.92);
+    if (carrierDepth >= FINAL_THIRD_MIN_DEPTH) {
+      const minDepth = Math.max(
+        carrierDepth >= BOX_ZONE_MIN_DEPTH ? 0.52 : 0.50,
+        carrierDepth -
+          (carrierDepth >= BOX_ZONE_MIN_DEPTH
+            ? MAX_BOX_BACKPASS_DIST
+            : MAX_FINAL_THIRD_BACKPASS_DIST),
+      );
+      if (getAttackDepth(isHome, leadX) < minDepth) {
+        leadX = isHome ? minDepth : 1 - minDepth;
+      }
+    }
+    state.thirdMan.stage = 'b_to_c';
+    state.tacticalLabel = '하프스페이스 침투';
+    state.tacticalLabelTeamIsHome = isHome;
+    state.stats.passesAttempted += 1;
+    state.stats.passPatternCountsById.through_ball_lead += 1;
+    state.lastPasserIsHome = isHome;
+    state.lastPasserIdx = carrierIdx;
+
+    launchBallFlight({
+      state,
+      flightType: 'through_ball',
+      fromX: carrier.x,
+      fromY: carrier.y,
+      toX: leadX,
+      toY: leadY,
+      targetTeamIsHome: isHome,
+      targetIdx: runner.slotIndex,
+      passerIsHome: isHome,
+      passerIdx: carrierIdx,
+      speedOverride: 0.45 + ((carrier.profile.attrs.pas - 75) / 100) * 0.12,
+      arcColor: '#34d399',
+      passPattern: 'through_ball_lead',
+    });
+    return;
+  }
+
+  // 1c) Authentic A -> B -> A return-pass tempo bounce back to Regista / Free-Roam 10 / Target Man
+  if (
+    !state.thirdMan &&
+    !state.laPausaActive &&
+    carrierIdx !== 0 &&
+    carrierDepth < BOX_ZONE_MIN_DEPTH &&
+    atkDoctrine.attackUrgency < 0.45 &&
+    state.stallPassCount < 4 &&
+    state.recycleCount < 3 &&
+    state.lastPasserIsHome === isHome &&
+    state.lastPasserIdx !== null &&
+    state.lastPasserIdx !== carrierIdx &&
+    state.lastPasserIdx !== 0
+  ) {
+    const prevPasser = teammates[state.lastPasserIdx];
+    if (prevPasser && prevPasser.profile.returnPassBias > 0.35) {
+      const dist = Math.hypot(prevPasser.x - carrier.x, prevPasser.y - carrier.y);
+      const prevDepth = getAttackDepth(isHome, prevPasser.x);
+      const backDist = Math.max(0, carrierDepth - prevDepth);
+      const withinCap =
+        carrierDepth < FINAL_THIRD_MIN_DEPTH ||
+        (prevDepth >= 0.32 && backDist <= 0.34);
+      if (dist >= 0.055 && dist <= 0.44 && withinCap) {
+        const laneSafety = evaluatePassLaneSafety(
+          { x: carrier.x, y: carrier.y },
+          { x: prevPasser.x, y: prevPasser.y },
+          defenders,
+          defDoctrine,
+          false,
+        );
+        const returnProb = clamp(prevPasser.profile.returnPassBias * 0.72, 0.28, 0.56);
+        if (laneSafety > 0.30 && nextSimRng(state) < returnProb) {
+          state.stats.passesAttempted += 1;
+          state.stats.returnPasses += 1;
+          if (isHome) state.stats.returnPassesHome += 1;
+          else state.stats.returnPassesAway += 1;
+          state.recycleCount += 1;
+          if (isHome) {
+            state.stats.passesBySlotHome[carrierIdx] += 1;
+            state.stats.holdTimeSumBySlotHome[carrierIdx] += state.carrierHoldTimer;
+            state.stats.holdTimeCountBySlotHome[carrierIdx] += 1;
+          } else {
+            state.stats.passesBySlotAway[carrierIdx] += 1;
+          }
+          state.lastPasserIsHome = isHome;
+          state.lastPasserIdx = carrierIdx;
+          state.tacticalLabel = '볼 순환';
+          state.tacticalLabelTeamIsHome = isHome;
+          launchBallFlight({
+            state,
+            flightType: 'ground_pass',
+            fromX: carrier.x,
+            fromY: carrier.y,
+            toX: clamp(prevPasser.x + prevPasser.vx * 0.14, 0.06, 0.94),
+            toY: clamp(prevPasser.y + prevPasser.vy * 0.14, 0.06, 0.94),
+            targetTeamIsHome: isHome,
+            targetIdx: prevPasser.slotIndex,
+            passerIsHome: isHome,
+            passerIdx: carrierIdx,
+            speedOverride: 0.39,
+          });
+          return;
+        }
+      }
+    }
+  }
+
+  // 1d) La Pausa (PAS 85+ or Regista/Free-Roam 10 freezes tempo 0.50..0.90s before killer release)
+  const wasPausaActive = state.laPausaActive;
+  state.laPausaActive = false;
+  if (
+    !wasPausaActive &&
+    !state.thirdMan &&
+    carrierIdx !== 0 &&
+    carrierDepth >= 0.42 &&
+    carrierDepth <= 0.78 &&
+    atkDoctrine.attackUrgency < 0.45 &&
+    (carrier.profile.attrs.pas >= PASS_PATTERN_CATALOG.la_pausa.minCarrierPas ||
+      carrier.profile.assignedRole === 'regista' ||
+      carrier.profile.assignedRole === 'free_roam_10') &&
+    nextSimRng(state) < (carrier.profile.assignedRole === 'regista' ? 0.22 : 0.14)
+  ) {
+    const holdDur = clamp(0.50 + nextSimRng(state) * 0.40, 0.50, 0.90);
+    state.laPausaActive = true;
+    state.carrierDecisionDelay = state.carrierHoldTimer + holdDur;
+    state.stats.passPatternCountsById.la_pausa += 1;
+    if (state.stats.laPausaDurations.length < 120) {
+      state.stats.laPausaDurations.push(holdDur);
+    }
+    triggerPitchCallout(state, '라 파우사', carrier.x, carrier.y, isHome, 'pausa_halo', 0.9);
+    return;
+  }
+
+  // 2) Try 2-on-1 One-Two Wall Pass OR Third-Man Run (A -> B -> C), unless wide crosser holds early-cross spot
+  const inEarlyCrossSpot =
+    carrierDepth >= 0.62 &&
+    Math.abs(carrier.y - 0.5) > 0.20 &&
+    (carrier.profile.crossBias > 0.35 || atkDoctrine.flankBias >= 0.62);
+  const preferOneTwoFirst = nextSimRng(state) < 0.40;
+  if (
+    !inEarlyCrossSpot &&
+    preferOneTwoFirst &&
+    !state.thirdMan &&
+    !wasPausaActive &&
+    tryInitiateOneTwoWall({
+      state,
+      carrier,
+      teammates,
+      defenders,
+      atkDoctrine,
+      defDoctrine,
+    })
+  ) {
+    return;
+  }
+
+  if (
+    !inEarlyCrossSpot &&
+    !state.thirdMan &&
+    !wasPausaActive &&
+    carrierIdx !== 0 &&
+    tryInitiateThirdManRun({
+      state,
+      carrier,
+      teammates,
+      defenders,
+      atkDoctrine,
+      defDoctrine,
+      oppBacklineX,
+    })
+  ) {
+    return;
+  }
+
+  if (
+    !inEarlyCrossSpot &&
+    !preferOneTwoFirst &&
+    !state.thirdMan &&
+    !wasPausaActive &&
+    tryInitiateOneTwoWall({
+      state,
+      carrier,
+      teammates,
+      defenders,
+      atkDoctrine,
+      defDoctrine,
+    })
+  ) {
+    return;
+  }
+
+  // 3) Evaluate local pressure on carrier
+  let nearestDefDist = 1.0;
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = Math.hypot(defenders[i].x - carrier.x, defenders[i].y - carrier.y);
+    if (d < nearestDefDist) nearestDefDist = d;
+  }
+  const underHeavyPress = nearestDefDist < 0.075;
+
+  const urgency = atkDoctrine.attackUrgency;
+  const protect = atkDoctrine.protectUrgency;
+  const inBoxZone = carrierDepth >= BOX_ZONE_MIN_DEPTH;
+  const inFinalThird = carrierDepth >= FINAL_THIRD_MIN_DEPTH && !inBoxZone;
+
+  const originXT = sampleExpectedThreat(isHome, carrier.x, carrier.y);
+  const stallPassThreshold = atkDoctrine.buildUpPatience > 0.65 ? 3 : 2;
+  const stallTimeThreshold =
+    (atkDoctrine.buildUpPatience > 0.65 ? 3.4 : 2.2) /
+    clamp(atkDoctrine.tempo, 0.78, 1.32);
+  const stallPressure = clamp(
+    Math.max(0, state.stallPassCount - stallPassThreshold) * 0.34 +
+      Math.max(0, state.possessionStallTime - stallTimeThreshold) * 0.16,
+    0,
+    1.55,
+  );
+
+  // Deep inside opponent penalty / 6-yard box: cutback or open-play shot!
+  if (inBoxZone && carrierDepth >= 0.875 && carrierIdx !== 0) {
+    triggerOpenPlayBoxAction(state, carrier, isHome, recordLiveShot);
+    return;
+  }
+
+  // Open-play speculative shot from edge / box (always isGoal: false -> GK save / def block!)
+  if (
+    carrierIdx !== 0 &&
+    carrierDepth >= MIN_LONG_RANGE_SHOT_DEPTH &&
+    !wasPausaActive &&
+    state.carrierHoldTimer >= 0.28
+  ) {
+    const shoScore = Curves.linear(carrier.profile.attrs.sho, 58, 95);
+    const depthScore = Curves.smoothstep(carrierDepth, MIN_LONG_RANGE_SHOT_DEPTH, 0.90);
+    const sightScore = evaluatePassLaneSafety(
+      { x: carrier.x, y: carrier.y },
+      { x: atkX(isHome, 0.96), y: 0.5 },
+      defenders,
+      defDoctrine,
+      false,
+    );
+    const shotUtility = compensateUtilityProduct(
+      shoScore * depthScore * clamp(0.42 + sightScore * 0.58, 0.25, 1),
+      3,
+    );
+    const openPlayShotProb = clamp(
+      shotUtility * 0.16 * (inBoxZone ? 1.45 : 0.72) + urgency * 0.06,
+      0.01,
+      0.24,
+    );
+    if (sightScore > 0.32 && shotUtility > 0.42 && nextSimRng(state) < openPlayShotProb) {
+      const defGk = defenders[0];
+      const isGkSave = nextSimRng(state) < 0.66;
+      const targetX = isGkSave ? atkX(isHome, 0.955) : atkX(isHome, 0.905);
+      const targetY = clamp(0.41 + nextSimRng(state) * 0.18, 0.37, 0.63);
+      const receiverIdx = isGkSave
+        ? 0
+        : defenders
+            .slice(1)
+            .sort(
+              (a, b) =>
+                Math.hypot(a.x - carrier.x, a.y - carrier.y) -
+                Math.hypot(b.x - carrier.x, b.y - carrier.y),
+            )[0]?.slotIndex ?? 1;
+      const style = selectShotStyle({
+        state,
+        shooter: carrier,
+        origin: { x: carrier.x, y: carrier.y },
+        defGk,
+        allowGkRound: inBoxZone,
+        isBreakaway1v1:
+          inBoxZone &&
+          defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < carrierDepth - 0.01),
+      });
+      state.stats.openPlayBoxShots += 1;
+      state.carrierHoldTimer = 0;
+      state.carrierDecisionDelay = 0.36;
+      recordLiveShot(state, isHome, {
+        onTarget: isGkSave,
+        isSave: isGkSave,
+        isGoal: false,
+        xgDelta: inBoxZone ? 0.09 : 0.04,
+      });
+      if (isGkSave && defGk) setAgentPose(defGk, 'gk_dive', 0.40, 'none');
+      launchBallisticShot({
+        state,
+        shotStyle: style,
+        shooter: carrier,
+        fromX: carrier.x,
+        fromY: carrier.y,
+        toX: targetX,
+        toY: targetY,
+        targetTeamIsHome: !isHome,
+        targetIdx: receiverIdx,
+      });
+      return;
+    }
+  }
+
+  // 4) Try gated 1v1 Skill Move when engaged by defender, else regular Dribble/Carry
+  if (
+    selectAndTrySkillMove({
+      state,
+      carrier,
+      defenders,
+      atkDoctrine,
+      stallPressure,
+    })
+  ) {
+    return;
+  }
+
+  const aheadSpot: SimVec2 = inBoxZone
+    ? {
+        x: clamp(carrier.x + dir * 0.055, 0.06, 0.94),
+        y: clamp(lerp(carrier.y, 0.5, 0.34), 0.16, 0.84),
+      }
+    : {
+        x: clamp(carrier.x + dir * 0.095, 0.07, 0.93),
+        y: clamp(
+          carrier.y +
+            (carrier.profile.cutInsideBias > 0.6
+              ? carrier.y < 0.5
+                ? 0.055
+                : -0.055
+              : 0),
+          0.08,
+          0.92,
+        ),
+      };
+  const aheadSpace = evaluateSpotClearance(aheadSpot, defenders);
+  const aheadXTDelta = sampleExpectedThreat(isHome, aheadSpot.x, aheadSpot.y) - originXT;
+  const isoCrackDribbleBoost =
+    carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.18 : 0;
+  const dribbleScore =
+    carrierIdx === 0
+      ? -1
+      : carrier.profile.dribbleBias * 0.55 +
+        aheadSpace * 0.45 +
+        aheadXTDelta * 4.5 +
+        (carrier.profile.isStar ? atkDoctrine.starFocus * 0.20 : 0) +
+        isoCrackDribbleBoost +
+        (inBoxZone ? 0.22 + carrier.profile.shootBias * 0.16 : 0) +
+        (inFinalThird ? 0.08 : 0) +
+        urgency * 0.20 +
+        stallPressure * 0.26 -
+        (underHeavyPress ? 0.18 : 0);
+
+  const hasBoxCrossTarget =
+    inEarlyCrossSpot &&
+    teammates.some(
+      (m) =>
+        m.slotIndex !== 0 &&
+        m.slotIndex !== carrierIdx &&
+        getAttackDepth(isHome, m.x) >= 0.68 &&
+        Math.abs(m.y - 0.5) < 0.26,
+    );
+  const dribbleProb =
+    clamp(
+      (inBoxZone ? 0.44 + urgency * 0.14 : 0.34 + urgency * 0.10) + stallPressure * 0.14,
+      0.20,
+      0.78,
+    ) * (hasBoxCrossTarget ? 0.45 : 1);
+  if (dribbleScore > (inBoxZone ? 0.62 : 0.70) && nextSimRng(state) < dribbleProb) {
+    carrier.targetX = aheadSpot.x;
+    carrier.targetY = aheadSpot.y;
+    carrier.lastActionId = 'dribble_carry';
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = clamp(
+      (0.60 * (1 - 0.24 * urgency)) / atkDoctrine.tempo,
+      0.26,
+      0.82,
+    );
+    if (aheadXTDelta >= 0.004) {
+      state.stallPassCount = Math.max(0, state.stallPassCount - 1);
+      state.possessionStallTime = Math.max(0, state.possessionStallTime - 1.2);
+    }
+    state.stats.dribbles += 1;
+    if (carrierDepth > 0.58) {
+      state.tacticalLabel = '하프스페이스 침투';
+      state.tacticalLabelTeamIsHome = isHome;
+    }
+    return;
+  }
+
+  // 5) Evaluate every teammate passing option (including all 7 Pass Patterns + Zone Backpass Caps!)
+  type PassCandidate = {
+    id: string;
+    idx: number;
+    score: number;
+    rawScore: number;
+    flightType: BallFlightType;
+    passPattern: PitchPassPatternId | null;
+    destX: number;
+    destY: number;
+    isRecycle: boolean;
+    isSwitch: boolean;
+    isBoxCross: boolean;
+    forwardDelta: number;
+    deltaXT: number;
+    laneSafety: number;
+  };
+
+  // Detect same-flank crowding for diagonal_switch incentive
+  const sameSideSign = carrier.y < 0.44 ? -1 : carrier.y > 0.56 ? 1 : 0;
+  let sameSideDefenders = 0;
+  if (sameSideSign !== 0) {
+    for (let d = 1; d < defenders.length; d += 1) {
+      if (
+        (defenders[d].y - 0.5) * sameSideSign > 0.02 &&
+        Math.hypot(defenders[d].x - carrier.x, defenders[d].y - carrier.y) < 0.26
+      ) {
+        sameSideDefenders += 1;
+      }
+    }
+  }
+  const flankOverloaded = sameSideDefenders >= 2;
+
+  const options: PassCandidate[] = [];
+  const pasNorm = Curves.linear(carrier.profile.attrs.pas, 58, 98);
+  const croNorm = Curves.linear(carrier.profile.attrs.cro, 58, 98);
+  const kicNorm = Curves.linear(carrier.profile.attrs.gk?.kic ?? 74, 58, 98);
+
+  let maxForwardSafety = 0;
+
+  for (let i = 0; i < teammates.length; i += 1) {
+    if (i === carrierIdx) continue;
+    if (
+      i === 0 &&
+      (carrierDepth > 0.44 ||
+        urgency >= 0.40 ||
+        state.stallPassCount >= 3 ||
+        (atkDoctrine.gkBuildupSupport < 0.35 && !underHeavyPress))
+    ) {
+      continue;
+    }
+
+    const mate = teammates[i];
+    const dist = Math.hypot(mate.x - carrier.x, mate.y - carrier.y);
+    if (dist < 0.052) continue;
+
+    const mateDepth = getAttackDepth(isHome, mate.x);
+    const forwardDelta = (mate.x - carrier.x) * dir;
+    const backwardDist = Math.max(0, -forwardDelta);
+    const lateralDelta = Math.abs(mate.y - carrier.y);
+
+    // Zone-based Hard Backpass Filter
+    if (inBoxZone) {
+      if (mateDepth < 0.50 || backwardDist > MAX_BOX_BACKPASS_DIST) {
+        state.stats.longRangeBackpassesBlocked += 1;
+        continue;
+      }
+    } else if (inFinalThird) {
+      if (mateDepth < 0.48 || backwardDist > MAX_FINAL_THIRD_BACKPASS_DIST) {
+        state.stats.longRangeBackpassesBlocked += 1;
+        continue;
+      }
+    } else if (backwardDist > 0.32 && !(i === 0 && carrierDepth <= 0.36)) {
+      state.stats.longRangeBackpassesBlocked += 1;
+      continue;
+    }
+
+    const isSwitch = lateralDelta > 0.34 && dist > 0.30 && forwardDelta >= -0.10;
+    const wideCrossSpecialist =
+      carrier.profile.crossBias > 0.40 ||
+      (atkDoctrine.flankBias >= 0.62 && carrier.profile.attrs.cro >= 78);
+    const isBoxCross =
+      carrierDepth >= (wideCrossSpecialist ? 0.58 : 0.68) &&
+      Math.abs(carrier.y - 0.5) > (wideCrossSpecialist ? 0.18 : 0.26) &&
+      mateDepth >= (wideCrossSpecialist ? 0.66 : 0.78) &&
+      Math.abs(mate.y - 0.5) < 0.26;
+    const isCutback =
+      inBoxZone &&
+      Math.abs(carrier.y - 0.5) > 0.20 &&
+      mateDepth >= 0.75 &&
+      Math.abs(mate.y - 0.5) < 0.24;
+    const isShortLayoff = inBoxZone && dist <= 0.18 && mateDepth >= 0.72;
+    const isThrough =
+      forwardDelta > 0.12 &&
+      (mate.profile.runBehindBias > 0.52 ||
+        urgency >= 0.40 ||
+        stallPressure >= 0.55 ||
+        wasPausaActive) &&
+      mateDepth > 0.54;
+    const isRecycle = forwardDelta <= 0.025 && !isCutback && !isBoxCross;
+
+    const flightType: BallFlightType = isBoxCross
+      ? 'cross'
+      : isSwitch
+        ? 'long_switch'
+        : isThrough
+          ? 'through_ball'
+          : 'ground_pass';
+
+    const leadScale = isThrough ? 0.44 : isBoxCross ? 0.28 : 0.16;
+    let destX = clamp(
+      mate.x + mate.vx * leadScale + (isThrough ? dir * 0.035 : 0),
+      0.05,
+      0.95,
+    );
+    const destY = clamp(mate.y + mate.vy * leadScale, 0.05, 0.95);
+    if (inBoxZone || inFinalThird) {
+      const minAllowedDepth = Math.max(
+        inBoxZone ? 0.50 : 0.48,
+        carrierDepth -
+          (inBoxZone ? MAX_BOX_BACKPASS_DIST : MAX_FINAL_THIRD_BACKPASS_DIST),
+      );
+      if (getAttackDepth(isHome, destX) < minAllowedDepth) {
+        destX = isHome ? minAllowedDepth : 1 - minAllowedDepth;
+      }
+    }
+
+    const destXT = sampleExpectedThreat(isHome, destX, destY);
+    const deltaXT = destXT - originXT;
+
+    const laneSafety = evaluatePassLaneSafety(
+      { x: carrier.x, y: carrier.y },
+      { x: destX, y: destY },
+      defenders,
+      defDoctrine,
+      isSwitch || isBoxCross,
+    );
+    if (forwardDelta > 0.06 && laneSafety > maxForwardSafety) {
+      maxForwardSafety = laneSafety;
+    }
+
+    const spaceFree = evaluateSpotClearance({ x: destX, y: destY }, defenders);
+    const synergyLink = carrier.profile.synergyWithSlot[i];
+    const synBonus = synergyLink * 0.11;
+    const starBonus = mate.profile.isStar ? atkDoctrine.starFocus * 0.18 : 0;
+    const focalPlaymakeBonus =
+      mate.profile.focalMode === 'playmaking' && mate.profile.isFocalPoint
+        ? 0.22
+        : 0;
+    const roleMagnetBonus = mate.profile.ballMagnetBias * 0.62;
+    const isReturnToPreviousPasser =
+      state.lastPasserIsHome === isHome &&
+      state.lastPasserIdx === i &&
+      mate.profile.returnPassBias > 0.30 &&
+      laneSafety > 0.42 &&
+      !inBoxZone &&
+      urgency < 0.45 &&
+      state.stallPassCount < 3;
+    const returnPassBonus = isReturnToPreviousPasser
+      ? mate.profile.returnPassBias * 0.95
+      : 0;
+
+    // Detect rondo_triangle short circulation between non-holding triangle midfielders/wingbacks
+    const isRondoTriangle =
+      !isSwitch &&
+      !isBoxCross &&
+      !isThrough &&
+      !inBoxZone &&
+      dist <= 0.22 &&
+      laneSafety > 0.48 &&
+      carrier.profile.carrierHoldMult <= 1.05 &&
+      mate.profile.carrierHoldMult <= 1.05 &&
+      (atkDoctrine.thirdManFreq > 0.50 ||
+        atkDoctrine.managerTraitId === 'tiki_taka' ||
+        atkDoctrine.managerTraitId === 'total_football' ||
+        atkDoctrine.tactic === 'possession') &&
+      carrier.profile.attrs.pas >= PASS_PATTERN_CATALOG.rondo_triangle.minCarrierPas;
+
+    const passPattern: PitchPassPatternId | null = isBoxCross || isCutback
+      ? 'cutback_and_early_cross'
+      : isSwitch
+        ? 'diagonal_switch'
+        : isThrough
+          ? 'through_ball_lead'
+          : isRondoTriangle
+            ? 'rondo_triangle'
+            : null;
+
+    const visionRange =
+      carrierIdx === 0
+        ? 0.28 + kicNorm * 0.32
+        : 0.28 + pasNorm * 0.28 + (isSwitch || isBoxCross ? croNorm * 0.14 : 0);
+    const rangePen = dist > visionRange ? (dist - visionRange) * 1.9 : 0;
+
+    let utility =
+      laneSafety * 0.72 +
+      spaceFree * 0.38 +
+      synBonus +
+      starBonus +
+      focalPlaymakeBonus +
+      roleMagnetBonus +
+      returnPassBonus -
+      rangePen;
+
+    if (deltaXT > 0) {
+      utility += deltaXT * (8.5 + urgency * 5.2 + stallPressure * 4.2);
+    } else if (deltaXT < 0 && !isReturnToPreviousPasser) {
+      utility += deltaXT * (2.6 + stallPressure * 3.0 + urgency * 2.2);
+    }
+
+    if (isCutback) {
+      utility += 0.54 + urgency * 0.30;
+    }
+    if (isBoxCross) {
+      utility +=
+        0.38 +
+        croNorm * 0.24 +
+        carrier.profile.crossBias * 0.72 +
+        Math.max(0, atkDoctrine.flankBias - 0.45) * 0.50 +
+        (mate.profile.assignedRole === 'target_man' ? 0.26 : 0) +
+        urgency * 0.50 +
+        stallPressure * 0.24 +
+        (mate.profile.attrs.aer - 75) * 0.008;
+    }
+    if (isShortLayoff) {
+      utility += 0.32 + synBonus * 0.5;
+    }
+    if (isRondoTriangle) {
+      utility += atkDoctrine.thirdManFreq * 0.22 + (synBonus > 0 ? 0.10 : 0);
+    }
+    if (wasPausaActive && isThrough) {
+      utility += 0.65;
+    }
+
+    if (forwardDelta > 0.03) {
+      const progReward =
+        forwardDelta *
+        (1.18 +
+          atkDoctrine.passLengthBias * 0.72 +
+          (state.transitionTimer > 0 ? 0.78 : 0) +
+          urgency * 1.25 +
+          stallPressure * 0.72);
+      utility += progReward;
+      if (atkDoctrine.passLengthBias > 0.15) {
+        utility += atkDoctrine.passLengthBias * 0.34;
+      }
+      if (forwardDelta >= 0.08 || deltaXT >= 0.008) {
+        utility += stallPressure * 0.48;
+      }
+      if (isThrough) {
+        utility +=
+          pasNorm * 0.32 +
+          atkDoctrine.counterSprintUrgency * 0.26 +
+          mate.profile.runBehindBias * 0.24 +
+          urgency * 0.55 +
+          stallPressure * 0.38;
+      }
+      if (mateDepth >= 0.76) {
+        utility += urgency * 0.45 + stallPressure * 0.22;
+      }
+      if (laneSafety < 0.45) {
+        const blockCaution = Math.max(
+          0.18,
+          0.9 +
+            atkDoctrine.buildUpPatience * 0.85 -
+            urgency * 0.85 -
+            stallPressure * 0.45 +
+            protect * 0.45,
+        );
+        utility -= (0.45 - laneSafety) * blockCaution;
+      }
+      if (protect > 0.25 && laneSafety < 0.55) {
+        utility -= protect * 0.36;
+      }
+    } else {
+      const patienceBonus =
+        state.stallPassCount >= stallPassThreshold
+          ? Math.min(0, (atkDoctrine.buildUpPatience - 0.48) * 1.1)
+          : (atkDoctrine.buildUpPatience - 0.46) * 1.38;
+      utility += patienceBonus;
+      if (underHeavyPress && stallPressure < 0.65) utility += 0.24;
+      if (mate.profile.dropToLinkBias > 0.65 && state.stallPassCount < stallPassThreshold) {
+        utility += 0.14;
+      }
+      if (state.recycleCount >= stallPassThreshold) utility -= 0.34;
+      utility -= stallPressure * 1.15;
+      if (inBoxZone && backwardDist > 0.06) {
+        utility -= (backwardDist - 0.06) * 2.6;
+      } else if (inFinalThird && backwardDist > 0.14) {
+        utility -= (backwardDist - 0.14) * 1.6;
+      }
+      utility -= urgency * 1.05;
+      if (protect > 0.25 && !inBoxZone && laneSafety > 0.62 && state.stallPassCount < 4) {
+        utility += protect * 0.26;
+      }
+    }
+
+    if (isSwitch) {
+      utility +=
+        carrier.profile.longSwitchBias * 0.36 +
+        (carrier.profile.assignedRole === 'regista' ? 0.24 : 0) +
+        atkDoctrine.flankBias * 0.32 +
+        (state.recycleCount >= 1 ? 0.18 : 0) +
+        (flankOverloaded && spaceFree > 0.42 ? 0.46 : 0) +
+        stallPressure * 0.58;
+    }
+
+    if (Math.abs(mate.y - 0.5) > 0.28) {
+      utility += (atkDoctrine.flankBias - 0.5) * 0.36;
+    } else {
+      utility += (atkDoctrine.centralBias - 0.5) * 0.32;
+    }
+
+    utility += (nextSimRng(state) - 0.5) * 0.14;
+
+    options.push({
+      id: `pass_${i}`,
+      idx: i,
+      score: utility,
+      rawScore: utility,
+      flightType,
+      passPattern,
+      destX,
+      destY,
+      isRecycle,
+      isSwitch,
+      isBoxCross,
+      forwardDelta,
+      deltaXT,
+      laneSafety,
+    });
+  }
+
+  if (options.length === 0) {
+    if (inBoxZone) {
+      triggerOpenPlayBoxAction(state, carrier, isHome, recordLiveShot);
+      return;
+    }
+    if (inFinalThird) {
+      carrier.targetX = clamp(carrier.x + dir * 0.045, 0.08, 0.92);
+      carrier.targetY = clamp(lerp(carrier.y, 0.5, 0.42), 0.14, 0.86);
+      state.carrierHoldTimer = 0;
+      state.carrierDecisionDelay = 0.28;
+      state.stats.dribbles += 1;
+      return;
+    }
+    let bestMateIdx = -1;
+    let bestMateDist = 999;
+    for (let i = 1; i < teammates.length; i += 1) {
+      if (i === carrierIdx) continue;
+      const d = Math.hypot(teammates[i].x - carrier.x, teammates[i].y - carrier.y);
+      if (d < bestMateDist) {
+        bestMateDist = d;
+        bestMateIdx = i;
+      }
+    }
+    if (bestMateIdx >= 0) {
+      const m = teammates[bestMateIdx];
+      const fbForward = (m.x - carrier.x) * dir;
+      const fbDeltaXT = sampleExpectedThreat(isHome, m.x, m.y) - originXT;
+      options.push({
+        id: `pass_${bestMateIdx}`,
+        idx: bestMateIdx,
+        score: 0.1,
+        rawScore: 0.1,
+        flightType: 'ground_pass',
+        passPattern: null,
+        destX: m.x,
+        destY: m.y,
+        isRecycle: fbForward <= 0.025,
+        isSwitch: false,
+        isBoxCross: false,
+        forwardDelta: fbForward,
+        deltaXT: fbDeltaXT,
+        laneSafety: 0.65,
+      });
+    }
+  }
+
+  options.sort((a, b) => b.score - a.score);
+
+  let chosen = options[0];
+  if (
+    chosen &&
+    !chosen.isRecycle &&
+    !inBoxZone &&
+    urgency < 0.35 &&
+    stallPressure < 0.45 &&
+    state.stallPassCount < 3 &&
+    maxForwardSafety < 0.44 &&
+    atkDoctrine.buildUpPatience > 0.55 &&
+    state.recycleCount < 3
+  ) {
+    const safeRecycle = options.find((o) => (o.isRecycle || o.isSwitch) && o.laneSafety > 0.58);
+    if (safeRecycle) {
+      chosen = safeRecycle;
+    }
+  }
+
+  if (!chosen) return;
+  carrier.lastActionId = chosen.id;
+
+  if (chosen.passPattern) {
+    state.stats.passPatternCountsById[chosen.passPattern] += 1;
+  }
+
+  if (
+    urgency >= 0.35 &&
+    (chosen.forwardDelta > 0.03 || chosen.isBoxCross || chosen.deltaXT >= 0.008)
+  ) {
+    state.stats.lateUrgentForwardPasses += 1;
+  }
+
+  const isMeaningfulProgression =
+    chosen.isBoxCross || chosen.deltaXT >= 0.008 || chosen.forwardDelta >= 0.08;
+
+  if (isMeaningfulProgression) {
+    state.stallPassCount = 0;
+    state.possessionStallTime = 0;
+    if (chosen.deltaXT > 0.002) {
+      state.stats.positiveXtPasses += 1;
+    }
+  } else if (chosen.isSwitch) {
+    state.stallPassCount = Math.max(0, state.stallPassCount - 1);
+    state.possessionStallTime *= 0.5;
+  } else {
+    state.stallPassCount += 1;
+    if (state.stallPassCount > state.stats.maxConsecutiveStallPasses) {
+      state.stats.maxConsecutiveStallPasses = state.stallPassCount;
+    }
+    const isBackPass = chosen.forwardDelta < -0.02;
+    const isTouchlineTrap = Math.abs(chosen.destY - 0.5) > 0.34;
+    if (isBackPass || isTouchlineTrap || state.stallPassCount >= 2) {
+      if (state.pressTriggerTimer <= 0.15) {
+        state.stats.pressingTriggersFired += 1;
+      }
+      state.pressTriggerTimer = Math.max(
+        state.pressTriggerTimer,
+        state.stallPassCount >= 3 ? 2.8 : 2.1,
+      );
+    }
+  }
+
+  if (chosen.isBoxCross) {
+    state.recycleCount = 0;
+    state.stats.crossesAttempted += 1;
+    if (isHome) state.stats.crossesBySlotHome[carrierIdx] += 1;
+    else state.stats.crossesBySlotAway[carrierIdx] += 1;
+    state.tacticalLabel = '측면 전환';
+  } else if (chosen.isSwitch) {
+    state.stats.switches += 1;
+    if (isHome) state.stats.switchesBySlotHome[carrierIdx] += 1;
+    else state.stats.switchesBySlotAway[carrierIdx] += 1;
+    state.recycleCount = Math.max(0, state.recycleCount - 1);
+    state.tacticalLabel = '측면 전환';
+  } else if (chosen.isRecycle) {
+    state.recycleCount += 1;
+    state.stats.recycles += 1;
+    state.tacticalLabel = carrierDepth < 0.38 ? '후방 빌드업' : '볼 순환';
+  } else {
+    if (isMeaningfulProgression) {
+      state.recycleCount = 0;
+    }
+    if (state.transitionTimer > 0 && state.transitionTeamIsHome === isHome) {
+      state.tacticalLabel = '역습 전환';
+    } else if (chosen.flightType === 'through_ball') {
+      state.tacticalLabel = '하프스페이스 침투';
+    } else if (carrierDepth < 0.40) {
+      state.tacticalLabel = '후방 빌드업';
+    } else {
+      state.tacticalLabel =
+        Math.abs(chosen.destY - 0.5) > 0.30
+          ? '측면 전환'
+          : '볼 순환';
+    }
+  }
+  state.tacticalLabelTeamIsHome = isHome;
+
+  if (state.lastPasserIsHome === isHome && state.lastPasserIdx === chosen.idx) {
+    state.stats.returnPasses += 1;
+    if (isHome) state.stats.returnPassesHome += 1;
+    else state.stats.returnPassesAway += 1;
+  }
+  if (isHome) {
+    state.stats.passesBySlotHome[carrierIdx] += 1;
+    state.stats.holdTimeSumBySlotHome[carrierIdx] += state.carrierHoldTimer;
+    state.stats.holdTimeCountBySlotHome[carrierIdx] += 1;
+  } else {
+    state.stats.passesBySlotAway[carrierIdx] += 1;
+  }
+  state.lastPasserIsHome = isHome;
+  state.lastPasserIdx = carrierIdx;
+
+  const targetPoss = isHome
+    ? state.targetHomePossession / 100
+    : 1 - state.targetHomePossession / 100;
+  const possBias = clamp((0.55 - targetPoss) * 0.25, -0.08, 0.10);
+  const interceptProb = clamp(
+    (1 - chosen.laneSafety) * 0.34 -
+      pasNorm * 0.08 -
+      atkDoctrine.composure * 0.07 +
+      defDoctrine.lineDiscipline * 0.06 +
+      possBias,
+    0.01,
+    0.42,
+  );
+
+  let passDestX = chosen.destX;
+  let passDestY = chosen.destY;
+  let targetTeamIsHome: boolean = isHome;
+  let targetIdx: number = chosen.idx;
+
+  if (nextSimRng(state) < interceptProb && !state.director) {
+    let bestDef: PlayerAgentState | null = null;
+    let bestDist = 999;
+    let bestProj = 0.5;
+    for (let d = 1; d < defenders.length; d += 1) {
+      const { dist, proj } = pointToSegmentDistance(
+        defenders[d].x,
+        defenders[d].y,
+        carrier.x,
+        carrier.y,
+        chosen.destX,
+        chosen.destY,
+      );
+      if (proj > 0.15 && proj < 0.90 && dist < bestDist) {
+        bestDist = dist;
+        bestDef = defenders[d];
+        bestProj = proj;
+      }
+    }
+    if (bestDef && bestDist < 0.22) {
+      const segX = lerp(carrier.x, chosen.destX, bestProj);
+      const segY = lerp(carrier.y, chosen.destY, bestProj);
+      passDestX = lerp(segX, bestDef.x, 0.25);
+      passDestY = lerp(segY, bestDef.y, 0.25);
+      targetTeamIsHome = !isHome;
+      targetIdx = bestDef.slotIndex;
+      state.stats.interceptions += 1;
+    }
+  }
+
+  state.stats.passesAttempted += 1;
+  launchBallFlight({
+    state,
+    flightType: chosen.flightType,
+    fromX: carrier.x,
+    fromY: carrier.y,
+    toX: passDestX,
+    toY: passDestY,
+    ctrlX: chosen.isSwitch ? (carrier.x + passDestX) * 0.5 + dir * 0.04 : undefined,
+    ctrlY: chosen.isSwitch ? 0.5 : undefined,
+    targetTeamIsHome,
+    targetIdx,
+    passerIsHome: isHome,
+    passerIdx: carrierIdx,
+    arcColor:
+      chosen.flightType === 'long_switch'
+        ? '#38bdf8'
+        : chosen.flightType === 'through_ball'
+          ? '#34d399'
+          : undefined,
+    passPattern: chosen.passPattern,
+  });
+}
+
+// ============================================================================
+// Expanded 22-Player Off-Ball Positioning & Pressing AI
+// ============================================================================
+
+export function updateTeamAgentsTactical(params: {
+  state: PitchSimState;
+  isHome: boolean;
+  effDt: number;
+  territorialShiftX: number;
+}) {
+  const { state, isHome, effDt, territorialShiftX } = params;
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const oppAgents = isHome ? state.awayAgents : state.homeAgents;
+  const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+  const oppDoctrine = isHome ? state.awayDoctrine : state.homeDoctrine;
+
+  // Use cached formation coordinates, rebuilding ONLY when formationId changes
+  const cache = isHome ? state.homeFormationCache : state.awayFormationCache;
+  if (cache.formationId !== doctrine.formation) {
+    cache.formationId = doctrine.formation;
+    cache.coords = buildBaseFormationCoords(doctrine.formation, isHome);
+  }
+  const base = cache.coords;
+
+  const hasBall = state.possessionIsHome === isHome;
+  const dir = isHome ? 1 : -1;
+  const ballDepth = isHome ? state.ball.x : 1 - state.ball.x;
+  const oppBacklineX = getDefensiveBacklineX(oppAgents, !isHome);
+  const myGegenpressActive = isHome
+    ? state.homeGegenpressTimer > 0
+    : state.awayGegenpressTimer > 0;
+
+  let mode: 'buildup' | 'progression' | 'defend' | 'transition_attack' | 'transition_defend';
+  if (hasBall) {
+    if (state.transitionTimer > 0 && state.transitionTeamIsHome === isHome) {
+      mode = 'transition_attack';
+    } else {
+      mode = ballDepth < 0.44 ? 'buildup' : 'progression';
+    }
+  } else if (state.transitionTimer > 0 && state.transitionTeamIsHome !== isHome) {
+    mode = 'transition_defend';
+  } else {
+    mode = 'defend';
+  }
+
+  const pressTriggered =
+    !hasBall &&
+    !state.director &&
+    (myGegenpressActive ||
+      state.pressTriggerTimer > 0 ||
+      state.stallPassCount >= 2 ||
+      state.possessionStallTime >= 2.8 ||
+      Math.abs(state.ball.y - 0.5) > 0.34);
+
+  const effectivePressRadius = pressTriggered
+    ? clamp(
+        doctrine.pressTriggerRadius +
+          (myGegenpressActive ? 0.14 : state.stallPassCount >= 3 ? 0.16 : 0.10),
+        0.22,
+        0.56,
+      )
+    : doctrine.pressTriggerRadius;
+  const effectivePressersCount = pressTriggered
+    ? Math.min(4, doctrine.pressersCount + (myGegenpressActive ? 2 : 1))
+    : doctrine.pressersCount;
+
+  const presserIndices = new Set<number>();
+  let primaryPresserIdx = -1;
+  let secondaryPresserIdx = -1;
+  let coverShadowOutlet: SimVec2 | null = null;
+  let flankDoubleTeamNeeded = false;
+
+  if (!hasBall && !state.director) {
+    const pressScores: { idx: number; score: number }[] = [];
+    for (let i = 1; i < 11; i += 1) {
+      const d = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
+      if (d <= effectivePressRadius) {
+        const score =
+          (effectivePressRadius - d) * 3.0 +
+          agents[i].profile.pressEagerness * 0.45 +
+          doctrine.attackUrgency * 0.35 +
+          (myGegenpressActive ? 0.32 : pressTriggered ? 0.25 : 0) -
+          (agents[i].profile.subPosition === 'CB' ? 0.35 : 0);
+        pressScores.push({ idx: i, score });
+      }
+    }
+    pressScores.sort((a, b) => b.score - a.score);
+    for (let k = 0; k < Math.min(effectivePressersCount, pressScores.length); k += 1) {
+      presserIndices.add(pressScores[k].idx);
+    }
+    if (pressScores.length > 0) primaryPresserIdx = pressScores[0].idx;
+    if (pressScores.length > 1) secondaryPresserIdx = pressScores[1].idx;
+
+    flankDoubleTeamNeeded =
+      Math.abs(state.ball.y - 0.5) > 0.34 &&
+      pressScores.length >= 2 &&
+      state.ball.ownerTeamIsHome === !isHome;
+
+    if (
+      primaryPresserIdx >= 0 &&
+      state.ball.ownerTeamIsHome === !isHome &&
+      state.ball.ownerIdx !== null
+    ) {
+      const oppCarrierIdx = state.ball.ownerIdx;
+      const oppCarrier = oppAgents[oppCarrierIdx];
+      const oppDir = !isHome ? 1 : -1;
+      let bestOutletDist = 999;
+      for (let j = 1; j < oppAgents.length; j += 1) {
+        if (j === oppCarrierIdx) continue;
+        const m = oppAgents[j];
+        const fwd = (m.x - oppCarrier.x) * oppDir;
+        if (fwd > 0.06) continue;
+        const d = Math.hypot(m.x - oppCarrier.x, m.y - oppCarrier.y);
+        if (d > 0.06 && d < 0.32 && d < bestOutletDist) {
+          bestOutletDist = d;
+          coverShadowOutlet = { x: m.x, y: m.y };
+        }
+      }
+    }
+  }
+
+  const carrier =
+    hasBall && state.ball.ownerTeamIsHome === isHome && state.ball.ownerIdx !== null
+      ? agents[state.ball.ownerIdx]
+      : null;
+
+  // Detect Lavolpiana 3-2 / 2-3 buildup drop & synchronized CB offside trap step
+  let lavolpianaSlot = -1;
+  if (hasBall && mode === 'buildup' && !state.director) {
+    for (let i = 1; i < 11; i += 1) {
+      const p = agents[i].profile;
+      if (
+        (p.assignedRole === 'ball_winner_anchor' ||
+          p.assignedRole === 'regista' ||
+          p.subPosition === 'CDM') &&
+        i !== carrier?.slotIndex
+      ) {
+        lavolpianaSlot = i;
+        break;
+      }
+    }
+  }
+
+  const teamCbLineX = getTeamCbLineX(agents, isHome);
+  const prevTeamLine = isHome ? state.lastTeamBacklineXHome : state.lastTeamBacklineXAway;
+  const ballRetreating = state.ball.vx * dir > 0.025; // ball traveling away from my goal toward opp
+  const offsideTrapActive =
+    !hasBall &&
+    !state.director &&
+    doctrine.lineDiscipline >= 0.62 &&
+    (ballRetreating || state.ball.ownerTeamIsHome !== isHome) &&
+    getAttackDepth(isHome, teamCbLineX) >= 0.24;
+  const steppedBacklineX = offsideTrapActive
+    ? clamp(teamCbLineX + dir * 0.012, 0.16, 0.84)
+    : teamCbLineX;
+  if (offsideTrapActive && Math.abs(steppedBacklineX - prevTeamLine) > 0.002) {
+    state.stats.offsideTrapSteps += 1;
+  }
+  if (isHome) state.lastTeamBacklineXHome = steppedBacklineX;
+  else state.lastTeamBacklineXAway = steppedBacklineX;
+
+  const tickIdx = Math.floor(state.simTime * 60);
+
+  for (let i = 0; i < 11; i += 1) {
+    const agent = agents[i];
+
+    // Skip Director-controlled actors so highlights play cleanly
+    if (state.director) {
+      const dStage = state.director.stage;
+      const dPat = state.director.pattern;
+      const isSetPieceCue =
+        dPat === 'penalty_kick' ||
+        dPat === 'corner_kick' ||
+        dPat === 'direct_free_kick';
+
+      if (isSetPieceCue && (dStage === 'set_piece_setup' || dStage === 'execute_route')) {
+        continue;
+      }
+      if (dStage === 'execute_route' || dStage === 'shot_flight') {
+        const isDirAtk = state.director.isHomeAttack === isHome;
+        if (
+          (isDirAtk &&
+            (i === state.director.scorerIdx ||
+              i === state.director.assisterIdx ||
+              dPat === 'penalty_kick')) ||
+          (!isDirAtk &&
+            (i === 0 ||
+              i === state.director.defenderIdx ||
+              dPat === 'penalty_kick' ||
+              (dPat === 'direct_free_kick' && i >= 4 && i <= 7)))
+        ) {
+          continue;
+        }
+      }
+    }
+
+    // Active skill move owns actor coordinates cleanly
+    if (
+      state.activeSkillMove &&
+      state.activeSkillMove.isHome === isHome &&
+      state.activeSkillMove.actorIdx === i
+    ) {
+      continue;
+    }
+
+    // Active 2-on-1 wall passer sprints into return space!
+    if (
+      state.oneTwoWall.active &&
+      state.oneTwoWall.isHome === isHome &&
+      state.oneTwoWall.passerIdx === i
+    ) {
+      agent.roleAction = 'support';
+      agent.offBallIntent = 'overlap_run';
+      state.stats.offBallIntentTicksById.overlap_run += 1;
+      applyAgentSteering({
+        agent,
+        targetX: state.oneTwoWall.returnTargetX,
+        targetY: state.oneTwoWall.returnTargetY,
+        sprintDemand: 0.98,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+      });
+      continue;
+    }
+
+    // Active Third-Man Run actor overrides (A -> B -> C)
+    if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === isHome) {
+      if (i === state.thirdMan.cIdx) {
+        agent.roleAction = 'third_man_runner';
+        agent.offBallIntent = 'overlap_run';
+        state.stats.offBallIntentTicksById.overlap_run += 1;
+        applyAgentSteering({
+          agent,
+          targetX: state.thirdMan.runTarget.x,
+          targetY: state.thirdMan.runTarget.y,
+          sprintDemand: 1.0,
+          teammates: agents,
+          opponents: oppAgents,
+          doctrine,
+          dt: effDt,
+        });
+        state.runIndicators.push({
+          from: { x: agent.x, y: agent.y },
+          to: state.thirdMan.runTarget,
+          color: '#34d399',
+          alpha: 0.65,
+          isThirdMan: true,
+        });
+        continue;
+      }
+      if (i === state.thirdMan.bIdx) {
+        agent.roleAction = 'third_man_wall';
+        agent.offBallIntent = 'support_spot';
+        state.stats.offBallIntentTicksById.support_spot += 1;
+        applyAgentSteering({
+          agent,
+          targetX: state.thirdMan.wallSpot.x,
+          targetY: state.thirdMan.wallSpot.y,
+          sprintDemand: 0.65,
+          teammates: agents,
+          opponents: oppAgents,
+          doctrine,
+          dt: effDt,
+        });
+        continue;
+      }
+    }
+
+    // Incoming pass receiver moves smoothly to meet the pass (Pursuit!)
+    if (
+      state.ball.ownerTeamIsHome === null &&
+      state.ball.passTargetTeamIsHome === isHome &&
+      state.ball.passTargetIdx === i
+    ) {
+      agent.roleAction = 'support';
+      agent.offBallIntent = 'support_spot';
+      state.stats.offBallIntentTicksById.support_spot += 1;
+      applyAgentSteering({
+        agent,
+        targetX: state.ball.destX,
+        targetY: state.ball.destY,
+        sprintDemand: state.ball.flightType === 'through_ball' ? 1.0 : 0.82,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+        skipSeparation: true,
+      });
+      continue;
+    }
+
+    // Ball carrier gently dribbles toward space ahead
+    if (carrier && i === carrier.slotIndex) {
+      agent.roleAction = 'carrier';
+      agent.offBallIntent = 'hold_shape';
+      state.stats.offBallIntentTicksById.hold_shape += 1;
+      applyAgentSteering({
+        agent,
+        targetX: agent.targetX,
+        targetY: agent.targetY,
+        sprintDemand: 0.62,
+        teammates: agents,
+        opponents: oppAgents,
+        doctrine,
+        dt: effDt,
+        skipSeparation: true,
+      });
+      continue;
+    }
+
+    // Dedicated 1v1 Man-Marking
+    if (
+      state.possessionIsHome !== isHome &&
+      doctrine.manMark &&
+      agent.profile.playerId === doctrine.manMark.markerPlayerId
+    ) {
+      const markedTarget = oppAgents.find(
+        (opp) => opp.profile.playerId === doctrine.manMark!.targetPlayerId,
+      );
+      if (markedTarget) {
+        agent.roleAction = 'mark';
+        agent.offBallIntent = 'cover_shadow';
+        state.stats.offBallIntentTicksById.cover_shadow += 1;
+        const goalSideOffset = isHome ? -0.026 : 0.026;
+        applyAgentSteering({
+          agent,
+          targetX: clamp(markedTarget.x + goalSideOffset, 0.05, 0.95),
+          targetY: clamp(lerp(markedTarget.y, 0.5, 0.06), 0.06, 0.94),
+          sprintDemand: 0.94,
+          teammates: agents,
+          opponents: oppAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+          doctrine,
+          dt: effDt,
+        });
+        continue;
+      }
+    }
+
+    // Defending presser pursues ball carrier with Cover Shadow / Flank Double-Team / Gegenpress
+    if (presserIndices.has(i)) {
+      agent.roleAction = 'press';
+      const leadT = 0.22;
+      let pursueX = clamp(state.ball.x + state.ball.vx * leadT, 0.05, 0.95);
+      let pursueY = clamp(state.ball.y + state.ball.vy * leadT, 0.06, 0.94);
+
+      if (flankDoubleTeamNeeded && i === secondaryPresserIdx) {
+        // Second defender clamps the inside half-space channel to trap winger against touchline!
+        agent.offBallIntent = 'flank_double_team';
+        state.stats.offBallIntentTicksById.flank_double_team += 1;
+        const inwardY = state.ball.y < 0.5 ? state.ball.y + 0.065 : state.ball.y - 0.065;
+        pursueX = clamp(state.ball.x - dir * 0.018, 0.05, 0.95);
+        pursueY = clamp(inwardY, 0.08, 0.92);
+      } else if (i === primaryPresserIdx && coverShadowOutlet) {
+        agent.offBallIntent = myGegenpressActive ? 'gegenpress_swarm' : 'cover_shadow';
+        state.stats.offBallIntentTicksById[agent.offBallIntent] += 1;
+        const shadowBias = pressTriggered ? 0.24 : 0.16;
+        pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, shadowBias), 0.05, 0.95);
+        pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, shadowBias), 0.06, 0.94);
+      } else if (coverShadowOutlet && pressTriggered) {
+        agent.offBallIntent = myGegenpressActive ? 'gegenpress_swarm' : 'cover_shadow';
+        state.stats.offBallIntentTicksById[agent.offBallIntent] += 1;
+        pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, 0.40), 0.05, 0.95);
+        pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, 0.40), 0.06, 0.94);
+      } else {
+        agent.offBallIntent = 'gegenpress_swarm';
+        state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
+      }
+
+      applyAgentSteering({
+        agent,
+        targetX: pursueX,
+        targetY: pursueY,
+        sprintDemand: myGegenpressActive || pressTriggered ? 1.0 : 0.92,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+      });
+      continue;
+    }
+
+    // Compute Base Formation Anchor
+    const anchor = computeDynamicFormationTarget({
+      slotIndex: i,
+      base: base[i],
+      isHome,
+      mode,
+      ball: { x: state.ball.x, y: state.ball.y },
+      doctrine,
+      profile: agent.profile,
+      territorialShiftX,
+      simTime: state.simTime,
+    });
+
+    let targetX = anchor.x;
+    let targetY = anchor.y;
+    let sprintDemand =
+      mode === 'transition_attack' || mode === 'transition_defend' ? 0.85 : 0.56;
+    let intent: OffBallIntentId = 'hold_shape';
+
+    if (i === 0) {
+      agent.roleAction = 'keeper';
+      // Explicit sweeperGkBias: push out further when opponent striker threatens space behind backline
+      if (!hasBall && agent.profile.sweeperGkBias > 0.55) {
+        const oppNearestAtk = oppAgents
+          .slice(1)
+          .sort(
+            (a, b) =>
+              (isHome ? a.x - b.x : b.x - a.x),
+          )[0];
+        if (oppNearestAtk) {
+          const behindGap = (oppNearestAtk.x - teamCbLineX) * -dir;
+          if (behindGap > 0.01) {
+            const sweepAdvance = agent.profile.sweeperGkBias * 0.045;
+            targetX = clamp(targetX + dir * sweepAdvance, 0.035, 0.965);
+          }
+        }
+      }
+      agent.offBallIntent = 'hold_shape';
+      state.stats.offBallIntentTicksById.hold_shape += 1;
+    } else if (hasBall && carrier) {
+      agent.roleAction = 'support';
+      const carrierDepth = getAttackDepth(isHome, carrier.x);
+      const sameFlankAsCarrier =
+        Math.abs(carrier.y - 0.5) > 0.14 &&
+        Math.sign(agent.y - 0.5) === Math.sign(carrier.y - 0.5);
+
+      // 1) Lavolpiana drop (CDM drops between splitting CBs during buildup)
+      if (i === lavolpianaSlot) {
+        targetX = clamp(teamCbLineX - dir * 0.015, 0.09, 0.91);
+        targetY = 0.5;
+        intent = 'lavolpiana_drop';
+      } else if (
+        sameFlankAsCarrier &&
+        carrierDepth >= 0.45 &&
+        (agent.profile.assignedRole === 'overlapping_wb' ||
+          agent.profile.assignedRole === 'touchline_winger' ||
+          (agent.profile.overlapBias > 0.72 && Math.abs(carrier.y - 0.5) < 0.36))
+      ) {
+        // 2) Overlap run outside the ball carrier down the touchline
+        const touchY = carrier.y < 0.5 ? 0.09 : 0.91;
+        targetX = clamp(carrier.x + dir * 0.095, 0.12, 0.90);
+        targetY = touchY;
+        sprintDemand = 0.92;
+        intent = 'overlap_run';
+      } else if (
+        sameFlankAsCarrier &&
+        carrierDepth >= 0.46 &&
+        Math.abs(carrier.y - 0.5) >= 0.24 &&
+        (agent.profile.assignedRole === 'inverted_fb' ||
+          agent.profile.assignedRole === 'mezzala' ||
+          agent.profile.assignedRole === 'inside_forward' ||
+          agent.profile.cutInsideBias > 0.62)
+      ) {
+        // 3) Underlap run inside half-space channel when wide man holds width
+        const halfSpaceY = carrier.y < 0.5 ? 0.28 : 0.72;
+        targetX = clamp(carrier.x + dir * 0.085, 0.14, 0.90);
+        targetY = halfSpaceY;
+        sprintDemand = 0.90;
+        intent = 'underlap_run';
+      } else if (
+        ballDepth >= 0.62 &&
+        Math.abs(state.ball.y - 0.5) > 0.18 &&
+        (agent.profile.boxCrashBias > 0.65 ||
+          agent.profile.assignedRole === 'mezzala' ||
+          agent.profile.playstyles.includes('poacher') ||
+          agent.profile.assignedRole === 'target_man' ||
+          (agent.profile.assignedRole === 'inside_forward' && !sameFlankAsCarrier))
+      ) {
+        // 4) Late Box Crash into penalty spot / far post corridor
+        targetX = atkX(isHome, 0.855);
+        targetY = sameFlankAsCarrier ? 0.50 : clamp(lerp(anchor.y, 0.50, 0.55), 0.36, 0.64);
+        sprintDemand = 0.94;
+        intent = 'late_box_crash';
+      } else if (
+        ballDepth >= 0.62 &&
+        (agent.profile.assignedRole === 'line_breaker_st' ||
+          (agent.profile.runBehindBias > 0.72 && Math.abs(agent.y - 0.5) < 0.18))
+      ) {
+        // 5) Dummy run pulling central marker laterally to unlock inside lane for carrier/runner
+        const pullSign = carrier.y < 0.5 ? 1 : -1;
+        targetX = clamp(oppBacklineX + dir * 0.025, 0.12, 0.91);
+        targetY = clamp(0.5 + pullSign * 0.18, 0.20, 0.80);
+        sprintDemand = 0.92;
+        intent = 'dummy_run';
+      } else {
+        // 6) Buckland Support Spot v2 with stored supportSpotX/Y & +0.08 score hysteresis!
+        const anchorDrift = Math.hypot(
+          agent.supportSpotX - anchor.x,
+          agent.supportSpotY - anchor.y,
+        );
+        const shouldReeval =
+          (tickIdx + i * 3) % 16 === 0 ||
+          anchorDrift > 0.16 ||
+          agent.supportSpotScore < -100;
+
+        if (shouldReeval) {
+          const evalRes = pickBestSupportSpot({
+            agent,
+            anchor,
+            carrier,
+            teammates: agents,
+            defenders: oppAgents,
+            atkDoctrine: doctrine,
+            defDoctrine: oppDoctrine,
+            oppBacklineX,
+          });
+          // Hysteresis: switch spot only if strictly better by +0.08 or previous drifted
+          if (evalRes.score > agent.supportSpotScore + 0.08 || anchorDrift > 0.16) {
+            agent.supportSpotX = evalRes.spot.x;
+            agent.supportSpotY = evalRes.spot.y;
+            agent.supportSpotScore = evalRes.score;
+          }
+        }
+        targetX = agent.supportSpotX;
+        targetY = agent.supportSpotY;
+        intent = 'support_spot';
+      }
+
+      // Role-specific focal finish magnet inside final third
+      if (
+        agent.profile.focalMode === 'finish' &&
+        agent.profile.isFocalPoint &&
+        ballDepth >= 0.58 &&
+        intent === 'support_spot'
+      ) {
+        targetX = lerp(targetX, atkX(isHome, 0.85), 0.32);
+        targetY = lerp(targetY, 0.5, 0.25);
+      }
+
+      if (
+        agent.profile.runBehindBias > 0.78 &&
+        Math.hypot(targetX - agent.x, targetY - agent.y) > 0.10 &&
+        (isHome ? targetX > oppBacklineX - 0.02 : targetX < oppBacklineX + 0.02)
+      ) {
+        sprintDemand = 0.95;
+        state.runIndicators.push({
+          from: { x: agent.x, y: agent.y },
+          to: { x: targetX, y: targetY },
+          color: '#38bdf8',
+          alpha: 0.45,
+          isThirdMan: false,
+        });
+      }
+
+      agent.offBallIntent = intent;
+      state.stats.offBallIntentTicksById[intent] += 1;
+    } else {
+      // Out of Possession: Backline alignment & role-specific defensive screen
+      agent.roleAction = agent.profile.subPosition === 'CB' ? 'mark' : 'cover';
+
+      if (agent.profile.subPosition === 'CB' && doctrine.lineDiscipline > 0.62) {
+        // Real synchronized team backline alignment (replaces no-op anchor->anchor lerp!)
+        targetX = lerp(targetX, steppedBacklineX, doctrine.lineDiscipline * 0.65);
+        intent = 'offside_trap_step';
+      } else if (
+        agent.profile.assignedRole === 'ball_winner_anchor' ||
+        agent.profile.assignedRole === 'covering_stopper'
+      ) {
+        // Screen central Zone 14 pocket in front of CBs
+        targetX = lerp(targetX, teamCbLineX + dir * 0.085, 0.35);
+        targetY = lerp(targetY, clamp(state.ball.y, 0.34, 0.66), 0.35);
+        intent = 'cover_shadow';
+      } else {
+        intent = 'hold_shape';
+      }
+      agent.offBallIntent = intent;
+      state.stats.offBallIntentTicksById[intent] += 1;
+    }
+
+    applyAgentSteering({
+      agent,
+      targetX,
+      targetY,
+      sprintDemand,
+      teammates: agents,
+      opponents: oppAgents,
+      jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+      doctrine,
+      dt: effDt,
+    });
+  }
+}

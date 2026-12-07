@@ -1,0 +1,739 @@
+import { describe, expect, it } from 'vitest';
+import { FORMATIONS } from '../data/formations';
+import { getPlayerAttributes } from '../engine/attributeEngine';
+import { calculateChemistry } from '../engine/chemistryEngine';
+import { ALL_PLAYERS } from '../engine/dataLoader';
+import {
+  applyAgentSteering,
+  createEmptyOffBallIntentRecord,
+  createEmptyPassPatternRecord,
+  createEmptyShotStyleRecord,
+  createEmptySkillRecord,
+  launchBallisticShot,
+  selectAndTrySkillMove,
+  SHOT_STYLE_CATALOG,
+  SKILL_MOVE_CATALOG,
+  stepActiveSkillMove,
+  stepBallPhysics,
+} from '../engine/pitchSkillBallPhysics';
+import {
+  createPitchSimState,
+  FIXED_DT,
+  indexMatchEventsWithStableKeys,
+  stepPitchSim,
+} from '../engine/pitchSimEngine';
+import {
+  OFF_BALL_INTENT_IDS,
+  PASS_PATTERN_IDS,
+  PITCH_FX_CUE_IDS,
+  PITCH_SPRITE_ACTIONS,
+  SHOT_STYLE_IDS,
+  SKILL_MOVE_IDS,
+  type PitchSimTeamInput,
+} from '../engine/pitchSimTypes';
+import {
+  PASS_PATTERN_CATALOG,
+  updateTeamAgentsTactical,
+} from '../engine/pitchTacticalAiEngine';
+import type { FormationId, ManagerTraitId } from '../types/game';
+import type { MatchEvent, TacticId } from '../types/league';
+import type { Player, PlayerAttributes } from '../types/player';
+
+function makeSquadForFormation(
+  formation: FormationId,
+  offset = 0,
+): Player[] {
+  const pool = ALL_PLAYERS;
+  const slots = FORMATIONS[formation].slots;
+  const used = new Set<string>();
+  return slots.map((slot, idx) => {
+    const exact = pool.find(
+      (p) => !used.has(p.id) && p.mainPositions.includes(slot.subPosition),
+    );
+    const byPos = pool.find(
+      (p) => !used.has(p.id) && p.position === slot.position,
+    );
+    const pick = exact ?? byPos ?? pool[(idx + offset * 11) % pool.length];
+    used.add(pick.id);
+    return pick;
+  });
+}
+
+function cloneWithRatings(
+  p: Player,
+  attrsOverride: Partial<PlayerAttributes>,
+): Player {
+  const baseAttrs = getPlayerAttributes(p);
+  return {
+    ...p,
+    attrs: {
+      ...baseAttrs,
+      ...attrsOverride,
+    },
+  };
+}
+
+function makeTeamInput(
+  formation: FormationId,
+  tactic: TacticId,
+  managerTraitId: ManagerTraitId | null,
+  starters: Player[],
+  extra?: Partial<PitchSimTeamInput>,
+): PitchSimTeamInput {
+  return {
+    formation,
+    tactic,
+    starters,
+    chemistry: calculateChemistry(formation, starters, tactic, managerTraitId),
+    managerTraitId,
+    managerOvr: 88,
+    ...extra,
+  };
+}
+
+function buildTestSimState(params: {
+  seed?: string;
+  homeFormation?: FormationId;
+  awayFormation?: FormationId;
+  homeTactic?: TacticId;
+  awayTactic?: TacticId;
+  homeTrait?: ManagerTraitId | null;
+  awayTrait?: ManagerTraitId | null;
+  homePlayers?: Player[];
+  awayPlayers?: Player[];
+  homeExtra?: Partial<PitchSimTeamInput>;
+  awayExtra?: Partial<PitchSimTeamInput>;
+  events?: MatchEvent[];
+}) {
+  const hf = params.homeFormation ?? '4-3-3';
+  const af = params.awayFormation ?? '4-2-3-1';
+  const homePlayers = params.homePlayers ?? makeSquadForFormation(hf, 0);
+  const awayPlayers = params.awayPlayers ?? makeSquadForFormation(af, 1);
+  return createPitchSimState({
+    seed: params.seed ?? 'phase-a-seed-1',
+    homeTeamId: 'home-club',
+    awayTeamId: 'away-club',
+    home: makeTeamInput(
+      hf,
+      params.homeTactic ?? 'possession',
+      params.homeTrait ?? 'tiki_taka',
+      homePlayers,
+      params.homeExtra,
+    ),
+    away: makeTeamInput(
+      af,
+      params.awayTactic ?? 'gegenpressing',
+      params.awayTrait ?? 'gegenpress_guru',
+      awayPlayers,
+      params.awayExtra,
+    ),
+    targetHomePossession: 56,
+    homeShotsTarget: 14,
+    awayShotsTarget: 10,
+    homeXgTarget: 1.9,
+    awayXgTarget: 1.1,
+    events: indexMatchEventsWithStableKeys(params.events ?? []).map(
+      ({ key, ev }) => ({ key, event: ev }),
+    ),
+    half: 1,
+    startMinute: 1,
+    endMinute: 45,
+    homeGoalsSoFar: 0,
+    awayGoalsSoFar: 0,
+  });
+}
+
+describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
+  it('1. Catalog & 9-Pose / FX Contract Completeness', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(9);
+    expect(SKILL_MOVE_IDS).toHaveLength(8);
+    expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
+    expect(PASS_PATTERN_IDS).toHaveLength(7);
+    expect(OFF_BALL_INTENT_IDS.length).toBeGreaterThanOrEqual(10);
+
+    const validPoses = new Set<string>(PITCH_SPRITE_ACTIONS);
+    const validFx = new Set<string>(PITCH_FX_CUE_IDS);
+
+    for (const id of SKILL_MOVE_IDS) {
+      const spec = SKILL_MOVE_CATALOG[id];
+      expect(spec).toBeDefined();
+      expect(spec.id).toBe(id);
+      expect(validPoses.has(spec.spritePose)).toBe(true);
+      expect(['skill_spin', 'skill_feint']).toContain(spec.spritePose);
+      expect(validFx.has(spec.fxCue)).toBe(true);
+    }
+
+    for (const id of SHOT_STYLE_IDS) {
+      const spec = SHOT_STYLE_CATALOG[id];
+      expect(spec).toBeDefined();
+      expect(spec.id).toBe(id);
+      expect(validPoses.has(spec.spritePose)).toBe(true);
+      expect(validFx.has(spec.fxCue)).toBe(true);
+    }
+
+    for (const id of PASS_PATTERN_IDS) {
+      expect(PASS_PATTERN_CATALOG[id]).toBeDefined();
+      expect(PASS_PATTERN_CATALOG[id].id).toBe(id);
+    }
+
+    expect(Object.keys(createEmptySkillRecord())).toHaveLength(8);
+    expect(Object.keys(createEmptyShotStyleRecord())).toHaveLength(9);
+    expect(Object.keys(createEmptyPassPatternRecord())).toHaveLength(7);
+    expect(Object.keys(createEmptyOffBallIntentRecord())).toHaveLength(
+      OFF_BALL_INTENT_IDS.length,
+    );
+  });
+
+  it('2. Strict Skill Gating (Low-DRI Rejected, Crack Triggers & Cooldowns, Def/Phy Duel)', () => {
+    // 2a) Low-DRI player must NEVER trigger elite skills even under ideal position/defender proximity
+    const baseHome = makeSquadForFormation('4-3-3', 0).map((p) =>
+      cloneWithRatings(p, { dri: 72, phy: 72, pas: 72 }),
+    );
+    const stateLow = buildTestSimState({
+      seed: 'low-dri-gate',
+      homePlayers: baseHome,
+    });
+    const lowCarrier = stateLow.homeAgents[8];
+    lowCarrier.x = 0.65;
+    lowCarrier.y = 0.72;
+    stateLow.awayAgents[2].x = 0.69;
+    stateLow.awayAgents[2].y = 0.72;
+
+    for (let k = 0; k < 50; k += 1) {
+      const fired = selectAndTrySkillMove({
+        state: stateLow,
+        carrier: lowCarrier,
+        defenders: stateLow.awayAgents,
+        atkDoctrine: stateLow.homeDoctrine,
+        stallPressure: 0.4,
+      });
+      expect(fired).toBe(false);
+    }
+    const lowAttempts = Object.values(stateLow.stats.skillMoveAttemptsById).reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(lowAttempts).toBe(0);
+
+    // 2b) Elite crack triggers gated skill move, respects personal/team cooldowns, and duels vs def/phy
+    const crackHome = makeSquadForFormation('4-3-3', 0).map((p) =>
+      cloneWithRatings(p, { dri: 92, phy: 85, pas: 88 }),
+    );
+    const strongAway = makeSquadForFormation('4-2-3-1', 1).map((p) =>
+      cloneWithRatings(p, { def: 96, phy: 95 }),
+    );
+    let sawWin = false;
+    let sawLossTackle = false;
+
+    for (let s = 0; s < 40 && (!sawWin || !sawLossTackle); s += 1) {
+      const st = buildTestSimState({
+        seed: `skill-duel-${s}`,
+        homePlayers: crackHome,
+        awayPlayers: strongAway,
+      });
+      const carrier = st.homeAgents[8];
+      const def = st.awayAgents[2];
+      carrier.x = 0.66;
+      carrier.y = 0.72;
+      def.x = 0.705;
+      def.y = 0.72;
+      st.ball.ownerTeamIsHome = true;
+      st.ball.ownerIdx = 8;
+
+      const fired = selectAndTrySkillMove({
+        state: st,
+        carrier,
+        defenders: st.awayAgents,
+        atkDoctrine: st.homeDoctrine,
+        stallPressure: 0.5,
+      });
+      if (!fired) continue;
+
+      expect(st.activeSkillMove).not.toBeNull();
+      expect(carrier.skillCooldown).toBeGreaterThanOrEqual(6.5);
+      expect(st.homeSkillTeamCooldown).toBeGreaterThanOrEqual(2.6);
+      expect(['skill_spin', 'skill_feint']).toContain(carrier.spriteAction);
+      expect(st.activeCallout).not.toBeNull();
+
+      // Immediate second call while active or on cooldown must return false
+      expect(
+        selectAndTrySkillMove({
+          state: st,
+          carrier,
+          defenders: st.awayAgents,
+          atkDoctrine: st.homeDoctrine,
+          stallPressure: 0.5,
+        }),
+      ).toBe(false);
+
+      const moveId = st.activeSkillMove!.id;
+      const expectedWin = st.activeSkillMove!.beatDefender;
+      while (st.activeSkillMove) {
+        stepActiveSkillMove(st, FIXED_DT);
+      }
+
+      if (expectedWin) {
+        sawWin = true;
+        expect(st.stats.skillMoveSuccessById[moveId]).toBeGreaterThanOrEqual(1);
+        expect(st.ball.ownerTeamIsHome).toBe(true);
+      } else {
+        sawLossTackle = true;
+        expect(st.ball.ownerTeamIsHome).toBe(false);
+        expect(st.ball.ownerIdx).toBe(def.slotIndex);
+        expect(def.spriteAction).toBe('slide_tackle');
+        expect(st.homeGegenpressTimer).toBe(3.0);
+      }
+    }
+
+    expect(sawWin).toBe(true);
+    expect(sawLossTackle).toBe(true);
+  });
+
+  it('3. 2.5D Magnus Opposite Spin, Knuckleball Wobble, Chip/Low Arcs, Guided Arrival < 0.002 & Director Goal Sync', () => {
+    // 3a) finesse_curler vs trivela_curler opposite spinZ and lateral curve
+    const baseState = buildTestSimState({ seed: 'ballistics-spin' });
+    const shooter = baseState.homeAgents[9];
+    shooter.x = 0.74;
+    shooter.y = 0.28;
+
+    const solFinesse = launchBallisticShot({
+      state: baseState,
+      shotStyle: 'finesse_curler',
+      shooter,
+      fromX: 0.74,
+      fromY: 0.28,
+      toX: 0.99,
+      toY: 0.50,
+      targetTeamIsHome: null,
+      targetIdx: null,
+      duration: 0.84,
+      flankSide: -1,
+    });
+    const stTrivela = buildTestSimState({ seed: 'ballistics-spin-2' });
+    const shooterT = stTrivela.homeAgents[9];
+    shooterT.x = 0.74;
+    shooterT.y = 0.28;
+    const solTrivela = launchBallisticShot({
+      state: stTrivela,
+      shotStyle: 'trivela_curler',
+      shooter: shooterT,
+      fromX: 0.74,
+      fromY: 0.28,
+      toX: 0.99,
+      toY: 0.50,
+      targetTeamIsHome: null,
+      targetIdx: null,
+      duration: 0.84,
+      flankSide: -1,
+    });
+
+    expect(Math.sign(solFinesse.spinZ)).toBe(-Math.sign(solTrivela.spinZ));
+    expect((solFinesse.ctrlY - 0.39) * (solTrivela.ctrlY - 0.39)).toBeLessThan(0);
+
+    // 3b) chip_lob > power_drive > low_driven apex Z; knuckleball wobble & pose checks
+    const stChip = buildTestSimState({ seed: 'arc-chip' });
+    const chipSol = launchBallisticShot({
+      state: stChip,
+      shotStyle: 'chip_lob',
+      shooter: stChip.homeAgents[9],
+      fromX: 0.78,
+      fromY: 0.48,
+      toX: 0.99,
+      toY: 0.50,
+      targetTeamIsHome: null,
+      targetIdx: null,
+      duration: 0.84,
+    });
+    const stPower = buildTestSimState({ seed: 'arc-power' });
+    const powerSol = launchBallisticShot({
+      state: stPower,
+      shotStyle: 'power_drive',
+      shooter: stPower.homeAgents[9],
+      fromX: 0.78,
+      fromY: 0.48,
+      toX: 0.99,
+      toY: 0.50,
+      targetTeamIsHome: null,
+      targetIdx: null,
+      duration: 0.54,
+    });
+    const stLow = buildTestSimState({ seed: 'arc-low' });
+    const lowSol = launchBallisticShot({
+      state: stLow,
+      shotStyle: 'low_driven',
+      shooter: stLow.homeAgents[9],
+      fromX: 0.78,
+      fromY: 0.48,
+      toX: 0.99,
+      toY: 0.50,
+      targetTeamIsHome: null,
+      targetIdx: null,
+      duration: 0.54,
+    });
+
+    expect(chipSol.maxArcZ).toBeGreaterThan(powerSol.maxArcZ);
+    expect(powerSol.maxArcZ).toBeGreaterThan(lowSol.maxArcZ);
+    expect(lowSol.maxArcZ).toBeLessThan(0.08);
+
+    const stHeader = buildTestSimState({ seed: 'pose-header' });
+    launchBallisticShot({
+      state: stHeader,
+      shotStyle: 'power_header',
+      shooter: stHeader.homeAgents[9],
+      fromX: 0.88,
+      fromY: 0.50,
+      toX: 0.99,
+      toY: 0.46,
+      targetTeamIsHome: null,
+      targetIdx: null,
+    });
+    expect(stHeader.homeAgents[9].spriteAction).toBe('header_jump');
+
+    const stRound = buildTestSimState({ seed: 'pose-round' });
+    launchBallisticShot({
+      state: stRound,
+      shotStyle: 'gk_round_dribble',
+      shooter: stRound.homeAgents[9],
+      fromX: 0.88,
+      fromY: 0.48,
+      toX: 0.99,
+      toY: 0.54,
+      targetTeamIsHome: null,
+      targetIdx: null,
+    });
+    expect(stRound.homeAgents[9].spriteAction).toBe('skill_feint');
+
+    // 3c) Knuckleball wobble & ALL 9 shot styles converge < 0.002 at dt=1/60 AND dt=0.05
+    for (const style of SHOT_STYLE_IDS) {
+      for (const stepDt of [FIXED_DT, 0.05]) {
+        const stShot = buildTestSimState({ seed: `guided-${style}-${stepDt}` });
+        const sh = stShot.homeAgents[9];
+        const originX = style === 'knuckleball' ? 0.69 : 0.77;
+        const originY = 0.34;
+        const targetX = 0.988;
+        const targetY = 0.545;
+        launchBallisticShot({
+          state: stShot,
+          shotStyle: style,
+          shooter: sh,
+          fromX: originX,
+          fromY: originY,
+          toX: targetX,
+          toY: targetY,
+          targetTeamIsHome: null,
+          targetIdx: null,
+          duration: 0.84,
+          flankSide: -1,
+        });
+
+        let maxKnuckleWaveDev = 0;
+        for (let tick = 0; tick < 120 && stShot.ball.flightProgress < 1; tick += 1) {
+          stepBallPhysics(stShot, stepDt);
+          if (style === 'knuckleball') {
+            const u = stShot.ball.flightProgress;
+            const straightY = originY + (targetY - originY) * u;
+            maxKnuckleWaveDev = Math.max(
+              maxKnuckleWaveDev,
+              Math.abs(stShot.ball.y - straightY),
+            );
+          }
+        }
+        expect(stShot.ball.flightProgress).toBe(1);
+        const err = Math.hypot(stShot.ball.x - targetX, stShot.ball.y - targetY);
+        expect(err).toBeLessThan(0.002);
+        if (style === 'knuckleball') {
+          expect(stShot.ball.wobbleAmp).toBeGreaterThan(0.01);
+          expect(maxKnuckleWaveDev).toBeGreaterThan(0.008);
+        }
+      }
+    }
+
+    // 3d) Full Director Goal Reveal Sync: maxDirectorShotArrivalError < 0.002 + celebrate pose
+    const homeSq = makeSquadForFormation('4-3-3', 0);
+    const goalEv: MatchEvent = {
+      minute: 12,
+      half: 1,
+      type: 'goal',
+      teamId: 'home-club',
+      teamShortName: 'HOM',
+      teamColor: '#10b981',
+      isUserTeam: true,
+      scorerId: homeSq[9].id,
+      scorerName: homeSq[9].name,
+      assistId: homeSq[7].id,
+      assistName: homeSq[7].name,
+      highlightPattern: 'cut_inside_curler',
+      highlightOutcome: 'goal',
+      description: '골!',
+    };
+    const stDir = buildTestSimState({
+      seed: 'director-goal-sync',
+      homePlayers: homeSq,
+      events: [goalEv],
+    });
+    let sawCelebrate = false;
+    for (let t = 0; t < 1600; t += 1) {
+      stepPitchSim(stDir, FIXED_DT);
+      if (stDir.homeAgents[9].spriteAction === 'celebrate') {
+        sawCelebrate = true;
+      }
+      if (stDir.homeGoalsLive === 1 && !stDir.director) break;
+    }
+    expect(stDir.homeGoalsLive).toBe(1);
+    expect(stDir.stats.maxDirectorShotArrivalError).toBeLessThan(0.002);
+    expect(sawCelebrate).toBe(true);
+  });
+
+  it('4. 7 Passing Patterns, Natural Rondo [0.22, 0.38]s & La Pausa [0.50, 0.90]s Tempo', () => {
+    const elitePassers = makeSquadForFormation('4-3-3', 0).map((p, idx) =>
+      cloneWithRatings(p, {
+        pas: idx === 4 || idx === 6 || idx === 7 ? 94 : 84,
+        cro: 86,
+        dri: 85,
+      }),
+    );
+
+    const stTiki = buildTestSimState({
+      seed: 'tiki-taka-rondo-pausa',
+      homeFormation: '4-3-3',
+      homeTactic: 'possession',
+      homeTrait: 'tiki_taka',
+      homePlayers: elitePassers,
+      homeExtra: {
+        playerTactics: {
+          individualRoles: [
+            { playerId: elitePassers[4].id, roleId: 'regista' },
+            { playerId: elitePassers[6].id, roleId: 'mezzala' },
+          ],
+          focalPoint: { playerId: elitePassers[4].id, mode: 'playmaking' },
+          setPieceTakers: {
+            penaltyPlayerId: null,
+            directFkPlayerId: null,
+            cornerFkPlayerId: null,
+          },
+          substitutionPolicy: {
+            frequency: 'balanced',
+            priority: 'stamina',
+            protectedPlayerIds: [],
+          },
+        },
+      },
+      awayTactic: 'balanced',
+      awayTrait: null,
+    });
+
+    for (let t = 0; t < 3600; t += 1) {
+      stepPitchSim(stTiki, FIXED_DT);
+    }
+
+    // Rondo intervals strictly inside [0.22, 0.38]s (anti-ping-pong)
+    expect(stTiki.stats.passPatternCountsById.rondo_triangle).toBeGreaterThan(0);
+    expect(stTiki.stats.rondoPassIntervals.length).toBeGreaterThan(0);
+    for (const iv of stTiki.stats.rondoPassIntervals) {
+      expect(iv).toBeGreaterThanOrEqual(0.22 - 1e-6);
+      expect(iv).toBeLessThanOrEqual(0.38 + 1e-6);
+    }
+
+    // La Pausa durations strictly inside [0.50, 0.90]s
+    expect(stTiki.stats.passPatternCountsById.la_pausa).toBeGreaterThan(0);
+    for (const dur of stTiki.stats.laPausaDurations) {
+      expect(dur).toBeGreaterThanOrEqual(0.50 - 1e-6);
+      expect(dur).toBeLessThanOrEqual(0.90 + 1e-6);
+    }
+
+    expect(stTiki.stats.passPatternCountsById.third_man_run).toBeGreaterThan(0);
+    expect(stTiki.stats.passPatternCountsById.one_two_wall).toBeGreaterThan(0);
+    expect(stTiki.stats.passPatternCountsById.through_ball_lead).toBeGreaterThan(0);
+
+    // Wingplay run exercises diagonal_switch & cutback_and_early_cross
+    const wingPlayers = makeSquadForFormation('4-3-3', 0).map((p) =>
+      cloneWithRatings(p, { cro: 91, pas: 86, phy: 84, aer: 85 }),
+    );
+    const stWing = buildTestSimState({
+      seed: 'wingplay-switch-cross',
+      homeFormation: '4-3-3',
+      homeTactic: 'wingplay',
+      homeTrait: 'wing_bomber',
+      homePlayers: wingPlayers,
+      homeExtra: {
+        playerTactics: {
+          individualRoles: [
+            { playerId: wingPlayers[1].id, roleId: 'overlapping_wb' },
+            { playerId: wingPlayers[8].id, roleId: 'touchline_winger' },
+            { playerId: wingPlayers[9].id, roleId: 'target_man' },
+          ],
+          focalPoint: null,
+          setPieceTakers: {
+            penaltyPlayerId: null,
+            directFkPlayerId: null,
+            cornerFkPlayerId: null,
+          },
+          substitutionPolicy: {
+            frequency: 'balanced',
+            priority: 'stamina',
+            protectedPlayerIds: [],
+          },
+        },
+      },
+      awayTactic: 'balanced',
+      awayTrait: null,
+    });
+    for (let t = 0; t < 3000; t += 1) {
+      stepPitchSim(stWing, FIXED_DT);
+    }
+    expect(stWing.stats.passPatternCountsById.diagonal_switch).toBeGreaterThan(0);
+    expect(
+      stWing.stats.passPatternCountsById.cutback_and_early_cross,
+    ).toBeGreaterThan(0);
+  });
+
+  it('5. Expanded IP/OOP Intents, CB Backline Sync, Support Persistence, Separation & Anti-Moonwalk', () => {
+    const st = buildTestSimState({
+      seed: 'tactical-intents-v2',
+      homeFormation: '4-3-3',
+      homeTactic: 'possession',
+      homeTrait: 'total_football',
+    });
+    // Configure distinct roles so all IP & OOP behaviors appear over 45s
+    const hAgents = st.homeAgents;
+    hAgents[1].profile.overlapBias = 0.85;
+    hAgents[1].profile.assignedRole = 'overlapping_wb';
+    hAgents[3].profile.assignedRole = 'inverted_fb';
+    hAgents[3].profile.cutInsideBias = 0.80;
+    hAgents[4].profile.assignedRole = 'ball_winner_anchor';
+    hAgents[6].profile.assignedRole = 'mezzala';
+    hAgents[6].profile.boxCrashBias = 0.82;
+    hAgents[9].profile.assignedRole = 'line_breaker_st';
+    hAgents[9].profile.runBehindBias = 0.85;
+
+    for (let t = 0; t < 2700; t += 1) {
+      stepPitchSim(st, FIXED_DT);
+    }
+
+    const intents = st.stats.offBallIntentTicksById;
+    expect(intents.overlap_run + intents.underlap_run).toBeGreaterThan(0);
+    expect(intents.lavolpiana_drop + intents.late_box_crash + intents.dummy_run).toBeGreaterThan(0);
+    expect(intents.gegenpress_swarm + intents.cover_shadow + intents.offside_trap_step).toBeGreaterThan(0);
+    expect(st.stats.offsideTrapSteps).toBeGreaterThan(0);
+
+    // Support Spot Persistence: off-eval frames must NOT collapse agent.supportSpotX toward anchor
+    const stPers = buildTestSimState({ seed: 'support-persist' });
+    stPers.ball.ownerTeamIsHome = true;
+    stPers.ball.ownerIdx = 6;
+    // First evaluate on slot 7's eval tick (tickIdx = 11 -> (11 + 7*3) % 16 === 0)
+    stPers.simTime = FIXED_DT * 11;
+    updateTeamAgentsTactical({
+      state: stPers,
+      isHome: true,
+      effDt: FIXED_DT,
+      territorialShiftX: 0,
+    });
+    const baseSpotX = stPers.homeAgents[7].supportSpotX;
+    const baseSpotY = stPers.homeAgents[7].supportSpotY;
+    const offsetSpotX = baseSpotX + 0.03;
+    const offsetSpotY = baseSpotY + 0.02;
+    stPers.homeAgents[7].supportSpotX = offsetSpotX;
+    stPers.homeAgents[7].supportSpotY = offsetSpotY;
+    stPers.homeAgents[7].supportSpotScore = 0.99; // High score preserves stored spot
+    // Now step on an off-eval tick (tickIdx = 12 -> (12 + 7*3) % 16 !== 0)
+    stPers.simTime = FIXED_DT * 12;
+    updateTeamAgentsTactical({
+      state: stPers,
+      isHome: true,
+      effDt: FIXED_DT,
+      territorialShiftX: 0,
+    });
+    expect(stPers.homeAgents[7].offBallIntent).toBe('support_spot');
+    expect(stPers.homeAgents[7].supportSpotX).toBeCloseTo(offsetSpotX, 5);
+    expect(stPers.homeAgents[7].supportSpotY).toBeCloseTo(offsetSpotY, 5);
+    expect(stPers.homeAgents[7].targetX).toBeCloseTo(offsetSpotX, 5);
+    expect(stPers.homeAgents[7].targetY).toBeCloseTo(offsetSpotY, 5);
+
+    // 22-Player Opponent Separation: overlapping opp agents repel each other cleanly
+    const stSep = buildTestSimState({ seed: 'opp-sep' });
+    const a = stSep.homeAgents[6];
+    const o = stSep.awayAgents[6];
+    a.x = 0.50;
+    a.y = 0.50;
+    a.vx = 0;
+    a.vy = 0;
+    o.x = 0.515; // within opponent sepRadius = 0.036
+    o.y = 0.50;
+    a.roleAction = 'support';
+    applyAgentSteering({
+      agent: a,
+      targetX: 0.50,
+      targetY: 0.50,
+      sprintDemand: 0.4,
+      teammates: stSep.homeAgents,
+      opponents: stSep.awayAgents,
+      doctrine: stSep.homeDoctrine,
+      dt: FIXED_DT,
+    });
+    expect(a.vx).toBeLessThan(0); // Pushed away (-x) from opponent at +0.015
+
+    // Anti-Moonwalk & +-18deg Flip Deadband
+    const stMoon = buildTestSimState({ seed: 'anti-moonwalk' });
+    const m = stMoon.homeAgents[7];
+    m.x = 0.5;
+    m.y = 0.5;
+    m.vx = 0.25;
+    m.vy = 0;
+    m.heading = 0; // facing right
+    m.facingAngle = 0;
+    m.facingRight = true;
+    applyAgentSteering({
+      agent: m,
+      targetX: 0.15, // suddenly behind agent
+      targetY: 0.5,
+      sprintDemand: 1.0,
+      teammates: stMoon.homeAgents,
+      opponents: stMoon.awayAgents,
+      doctrine: stMoon.homeDoctrine,
+      dt: FIXED_DT,
+    });
+    // Must not slide backward at full 84%+ negative speed while heading still faces +x!
+    expect(m.vx).toBeGreaterThan(-0.12);
+
+    // Within +-18deg deadband around pi/2 (cos = 0.15 < 0.309), facingRight stays true
+    m.vx = 0;
+    m.vy = 0.05;
+    m.heading = Math.PI * 0.53;
+    m.facingAngle = Math.PI * 0.53;
+    m.facingRight = true;
+    applyAgentSteering({
+      agent: m,
+      targetX: m.x,
+      targetY: m.y + 0.1,
+      sprintDemand: 0.3,
+      teammates: stMoon.homeAgents,
+      opponents: stMoon.awayAgents,
+      doctrine: stMoon.homeDoctrine,
+      dt: FIXED_DT,
+    });
+    expect(m.facingRight).toBe(true);
+  });
+
+  it('6. Determinism & Zero Unscheduled Open-Play Official Goals', () => {
+    const s1 = buildTestSimState({ seed: 'det-phase-a' });
+    const s2 = buildTestSimState({ seed: 'det-phase-a' });
+
+    for (let t = 0; t < 1800; t += 1) {
+      stepPitchSim(s1, FIXED_DT);
+      stepPitchSim(s2, FIXED_DT);
+    }
+
+    expect(s1.ball.x).toBe(s2.ball.x);
+    expect(s1.ball.y).toBe(s2.ball.y);
+    expect(s1.ball.z).toBe(s2.ball.z);
+    expect(s1.rngState).toBe(s2.rngState);
+    expect(s1.stats).toEqual(s2.stats);
+
+    // 90 seconds of autonomous open-play simulation with 0 scheduled goals must never alter official score
+    for (let t = 0; t < 3600; t += 1) {
+      stepPitchSim(s1, FIXED_DT);
+    }
+    expect(s1.homeGoalsLive).toBe(0);
+    expect(s1.awayGoalsLive).toBe(0);
+  });
+});
