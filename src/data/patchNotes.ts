@@ -12,15 +12,42 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.23.0';
+export const CURRENT_APP_VERSION = 'v12.24.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.24.0',
+    codename:
+      '전 선수 고유 외형 시스템 (신장 S/M/L · 피부 6단계 · 헤어 14종 · 머리색 8종 · 눈매 5종) & 1차 926명 실물 기반 큐레이션',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '실제 선수의 키·피부톤·헤어스타일·머리색·눈매를 표현하는 순수 외형 코어(PlayerAppearance)와 국적·포지션 기반 결정적 폴백 엔진을 구축하고, EPL(370명)·라리가(279명)·UCL 16개 구단(176명)·레전드 전원(101명) 총 926명의 1차 실물 기반 외형을 클럽하우스·야외 드릴·매치데이 대기실/터널 치비와 대화창 도트 초상화에 즉시 반영했습니다.',
+    sections: [
+      {
+        category:
+          '1. 전 선수 5종 고유 외형 코어 & 결정적 폴백 엔진 (`types/appearance.ts`, `playerAppearanceEngine.ts`)',
+        items: [
+          '**5종 고유 외형 규격 & 향후 2D 피치 도트 스프라이트 공용 구조**: 신장 체격(`S` ~0.93x / `M` 1.00x / `L` ~1.08x), 3톤 명암 6단계 피부 팔레트, 14종 픽셀 헤어스타일(`bald`~`swept_back`), 8종 머리색 팔레트(`dyed_highlight` 투톤 염색 포함), 5종 눈매(`normal`/`sharp`/`gentle`/`narrow`/`wide`)를 순수 TS 데이터로 정의했습니다.',
+          '**국적·포지션 기반 결정적 폴백 & 로스터 100% 보존**: `activePlayers.json`을 건드리지 않고 `src/data/appearances/` 모듈로 분리했으며, 미등록 유스·2차 대기 리그 선수는 `player.id` 해시 + 포지션 신장 가중치 + 국적 권역 분포로 언제나 동일한 외형을 생성합니다.',
+        ],
+      },
+      {
+        category:
+          '2. 1차 926명 리그별 외형 큐레이션 & 3대 공간 치비 렌더러 즉시 반영 (`clubhouseCharacterSprites.ts`, `ClubhouseCampusView.tsx`, `ClubhouseDrillModal.tsx`, `MatchdayLockerTunnelView.tsx`)',
+        items: [
+          '**1차 총 926명 실물 기반 외형 큐레이션**: EPL 20구단 OVR 78+ 주전·핵심 유망주 **370명**, 라리가 20구단 OVR 78+ 주전·핵심 유망주 **279명**, UCL 16구단 주전 **176명** + 클래식 레전드 전원 **101명**(고아 ID·중복 0건)을 구축했으며, 향후 2차 패치(분데스리가·세리에A·리그1) 확장을 위한 리그별 분할 구조를 완비했습니다.',
+          '**클럽하우스 · 20초 드릴 · 매치데이 대기실/터널·초상화 일괄 반영**: 발밑 접지점(`footY`) 고정 + 정수 픽셀 스냅(`imageSmoothingEnabled = false`)으로 홀란드·판 다이크(`L`)와 페드리·야말(`S`), 14종 4방향 헤어, 5종 눈매가 도트 흐림 없이 한눈에 구분됩니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.23.0',
     codename:
       '5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필·실제 나이·세부능력치 전수 감사 & DB 정합성 교정',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '2026년 12월 기준 실제 생년월일·소속 역할·플레이스타일에 맞춰 유럽 5대 리그 96개 구단(2,204명)과 UCL 16개 구단(176명) 전 선수 2,380명의 만 나이(1,934건), 잠재력 상한, OVR·포지션·플레이스타일·7대 세부능력치 및 스태미나를 전수 교정하고, activePlayers.json ↔ uclTeams.json ↔ attributeOverrides.ts 1:1 동기화와 영구 회귀 테스트(playerDbProfileIntegrity.test.ts)를 구축했습니다.',
     sections: [

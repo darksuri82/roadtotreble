@@ -30,6 +30,7 @@ import {
   drawNpcPortraitCanvas,
   drawPixelHeartFx,
   drawRestingInjuredNpc,
+  getCharacterHeadTopOffset,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
@@ -914,7 +915,10 @@ export function ClubhouseCampusView({
                 : npc.isPotm
                   ? '#f59e0b'
                   : '#10b981';
-          const headY = isRest ? npc.y - 16 : npc.y - CHAR_SPRITE_H + 3;
+          const headOffset = getCharacterHeadTopOffset(
+            getNpcSpriteEntry(npc).appearance.heightTier,
+          );
+          const headY = isRest ? npc.y - 16 : npc.y - headOffset;
           const feetProj = worldToViewportPct(npc.x, npc.y + 4, vp);
           if (!feetProj.visible) continue;
           const badgeProj = worldToViewportPct(
@@ -1173,7 +1177,9 @@ export function ClubhouseCampusView({
             Math.round(mgr.y - CHAR_SPRITE_H + 3 + idleBob),
           );
           // Crisp emerald diamond cursor above manager crown
-          const iy = Math.round(mgr.y - CHAR_SPRITE_H - 1 + idleBob);
+          const iy = Math.round(
+            mgr.y - getCharacterHeadTopOffset('M') - 3 + idleBob,
+          );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(mgr.x - 3), iy - 1, 7, 3);
           ctx.fillStyle = '#34d399';

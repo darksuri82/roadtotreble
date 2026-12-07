@@ -13,10 +13,12 @@ import {
   CHAR_SPRITE_H,
   CHAR_SPRITE_W,
   buildCharacterSpriteSheet,
+  getCharacterHeadTopOffset,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
 } from '../../engine/clubhouseCharacterSprites';
+import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
 import {
   DRILL_DURATION_SECONDS,
   DRILL_GRADE_THRESHOLDS,
@@ -974,7 +976,10 @@ export function ClubhouseDrillModal({
 
           // Bouncing emerald chevron above target teammate head
           const bob = Math.round(Math.sin(world.elapsed * 11) * 2);
-          const ay = Math.round(tgt.y - CHAR_SPRITE_H - 4 + bob);
+          const tgtHeadOffset = getCharacterHeadTopOffset(
+            tgt.player ? resolvePlayerAppearance(tgt.player).height : 'M',
+          );
+          const ay = Math.round(tgt.y - tgtHeadOffset - 6 + bob);
           const ax = Math.round(tgt.x);
           ctx.fillStyle = '#052e16';
           ctx.fillRect(ax - 4, ay - 1, 9, 4);
@@ -1041,7 +1046,9 @@ export function ClubhouseDrillModal({
             Math.round(m.y - CHAR_SPRITE_H + 3 - bounceY + lungeY),
           );
           // Emerald diamond above manager
-          const iy = Math.round(m.y - CHAR_SPRITE_H - 1 - bounceY);
+          const iy = Math.round(
+            m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
+          );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(m.x - 3), iy - 1, 7, 3);
           ctx.fillStyle = '#34d399';

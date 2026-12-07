@@ -21,11 +21,13 @@ import {
   CHAR_SPRITE_W,
   buildCharacterSpriteSheet,
   drawNpcPortraitCanvas,
+  getCharacterHeadTopOffset,
   resolveAiManagerAppearance,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
   type CharacterSpriteSheet,
 } from '../../engine/clubhouseCharacterSprites';
+import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
 import {
   CLUBHOUSE_TILE_SIZE,
   ProceduralClubhouseAtlas,
@@ -673,7 +675,10 @@ export function MatchdayLockerTunnelView({
         tagSyncAccum = 0;
         setNpcTags(
           world.npcs.map((n) => {
-            const p = worldToViewportPct(n.x, n.y - CHAR_SPRITE_H - 3, vp);
+            const headOffset = getCharacterHeadTopOffset(
+              n.player ? resolvePlayerAppearance(n.player).height : 'M',
+            );
+            const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
             return {
               id: n.id,
               name: n.name,
@@ -913,7 +918,9 @@ export function MatchdayLockerTunnelView({
             Math.round(m.x - CHAR_SPRITE_W / 2),
             Math.round(m.y - CHAR_SPRITE_H + 3 - bounceY),
           );
-          const iy = Math.round(m.y - CHAR_SPRITE_H - 1 - bounceY);
+          const iy = Math.round(
+            m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
+          );
           ctx.fillStyle = '#052e16';
           ctx.fillRect(Math.round(m.x - 3), iy - 1, 7, 3);
           ctx.fillStyle = '#34d399';

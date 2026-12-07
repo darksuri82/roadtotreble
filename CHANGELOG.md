@@ -5,6 +5,23 @@
 
 ---
 
+## v12.24.0 — 전 선수 고유 외형 시스템 (신장 S/M/L · 피부 6단계 · 헤어 14종 · 머리색 8종 · 눈매 5종) & 1차 926명 실물 기반 큐레이션
+
+> 롤백 태그 `stable-before-player-appearance-p1` 원격 푸시 완료 · `activePlayers.json`/`legendPlayers.json`/`uclTeams.json` 무변경 분리 구조(`src/data/appearances/`) · 향후 2D 경기장 도트 스프라이트 렌더러(루트 B) 100% 재사용 호환.
+
+- **1. 순수 TS 고유 외형 스키마 & 결정적 폴백 엔진 (`src/types/appearance.ts` · `src/engine/playerAppearanceEngine.ts` 신설)**:
+  - **5종 고유 외형 규격**: 신장 `height`(`S` ~0.93x / `M` 1.00x / `L` ~1.08x), 3톤 명암 6단계 피부 팔레트(`skin` 1~6), 14종 픽셀 헤어스타일(`bald` · `buzz` · `short_neat` · `two_block` · `parted` · `spiky` · `curly` · `afro` · `braids` · `dreads` · `long_flow` · `ponytail` · `fade_top` · `swept_back`), 8종 머리색(`black` · `dark_brown` · `light_brown` · `blonde` · `platinum` · `ginger` · `gray` · `dyed_highlight`), 5종 눈매(`normal` · `sharp` · `gentle` · `narrow` · `wide`) 정의.
+  - **`resolvePlayerAppearance(player)` 결정적 폴백**: 큐레이션 맵 우선 조회 후 미등록 성골 유스·로테이션·2차 예정 리그(분데스리가·세리에A·리그1) 선수는 `player.id` 해시 + 포지션 신장 가중치(`GK/CB/ST` 장신 우대 vs `LW/RW/CAM/FB` 단신·표준 우대) + 국적 권역 분포로 100% 결정적 생성.
+- **2. 1차 리그별 외형 데이터 큐레이션 총 926명 (`src/data/appearances/epl.ts` · `laliga.ts` · `uclAndLegends.ts` · `index.ts` 신설)**:
+  - **EPL 20구단 (`epl.ts`)**: OVR 78+ 전원 + 구단별 주전·핵심 유망주 **370명** (홀란 `L` 금발 포니테일, 판 다이크 `L`, 살리바 `L`, 미토마 `S`, 콜 팔머 `L`, 필 포든 `S` 등).
+  - **라리가 20구단 (`laliga.ts`)**: OVR 78+ 전원 + 구단별 주전 12인·핵심 유망주 **279명** (야말 `S` 컬리, 페드리 `S`, 비니시우스 `M` 브레이드, 쿠르투아 `L`, 음바페 `M` 스포츠컷, 벨링엄 `L` 등).
+  - **UCL 16구단 & 레전드 전원 (`uclAndLegends.ts`)**: UCL 16구단 **176명** + 60s~10s 클래식 레전드 전원 **101명** = **277명** (레반도프스키 `L`, 메시 `S`, 지단·로번 대머리, 굴리트·다비즈 드레드, 손흥민 투블럭 등). 2차 패치(`bundesliga.ts`/`seriea.ts`/`ligue1.ts`)를 한 줄씩 병합할 수 있는 모듈 구조 완비.
+- **3. 클럽하우스 · 훈련 드릴 · 매치데이 대기실/터널 치비 & 초상화 일괄 반영 (`src/engine/clubhouseCharacterSprites.ts`, `ClubhouseCampusView.tsx`, `ClubhouseDrillModal.tsx`, `MatchdayLockerTunnelView.tsx`, `src/__tests__/playerAppearance.test.ts`, `src/__tests__/clubhouseCampus.test.ts`)**:
+  - `28×40` 정수 픽셀 스냅 치비 버퍼(`footY` 고정, `S/M/L` 체격 차등, 4방향×4프레임, 14종 헤어, 5종 눈매, 3톤 피부/머리색, `imageSmoothingEnabled = false`)로 캠퍼스·20초 드릴·대기실/터널 및 대화창 초상화(유스 스카우트 데스크 포함)를 통일하고 신장별 머리 위 이름표·배지·화살표 오프셋(`getCharacterHeadTopOffset`)을 동기화.
+  - 신규 단위 테스트 `src/__tests__/playerAppearance.test.ts` (고아 ID·중복 0건, 926명 스키마·폴백 결정성·대표 스타 스팟·치비 연동 검증) 추가 및 `WhatsNewModal` 최신 5개 롤링(`v12.22.0 ~ v12.24.0`, `v12210` 정리).
+
+---
+
 ## v12.23.0 — 5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필 · 실제 나이 · 세부능력치 전수 감사 & 교정
 
 > 롤백 태그 `stable-before-player-db-full-audit` 원격 푸시 완료 · 2026년 12월 기준 실제 생년월일·프로필 전수 검증 · 선수 `id`/세이브/스토리/멀티리그/€800M 드래프트 경제 100% 보존.

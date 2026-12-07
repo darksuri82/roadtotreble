@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.21.0 ~ v12.23.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.0 ~ v12.24.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12230' | 'v12222' | 'v12221' | 'v12220' | 'v12210';
+type WhatsNewTabId = 'v12240' | 'v12230' | 'v12222' | 'v12221' | 'v12220';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
   { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
   { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
   { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
   { id: 'v12220', label: '모바일 2.2배 추적 · 드릴 자력/대형패드 · UCL & 터널 RPG', badge: '12.22.0' },
-  { id: 'v12210', label: '클럽하우스 야외 20초 미니 드릴 · 3R 절제 보상', badge: '12.21.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12230');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12240');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12240' && (
+            <UpdateSheet
+              version="v12.24.0"
+              isLatest
+              headline="전 선수 고유 외형 시스템 (신장 S/M/L · 피부 · 헤어 14종 · 눈매 5종) & 1차 926명 실물 큐레이션"
+              sections={[
+                {
+                  title: '5종 고유 외형 코어 & 1차 EPL · 라리가 · UCL · 레전드 926명 큐레이션',
+                  body: (
+                    <>
+                      <p>
+                        • 신장(<strong className="text-emerald-300">S/M/L</strong>)·6단계 피부·<strong className="text-white">14종 헤어</strong>·8종 머리색·5종 눈매 코어 및 <strong className="text-sky-300">EPL(370) · 라리가(279) · UCL 16구단(176) · 레전드 전원(101)</strong> 총 <strong className="text-amber-300">926명</strong> 실물 외형을 구축했습니다.
+                      </p>
+                      <p>
+                        • 기존 <code className="text-sky-300">activePlayers.json</code>은 100% 보존하며, 미등록·유스 선수는 국적·포지션·ID 해시로 항상 동일한 외형이 생성됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '클럽하우스 · 야외 드릴 · 매치데이 터널 치비 & 대화창 초상화 즉시 반영',
+                  body: (
+                    <>
+                      <p>
+                        • 발밑 접지점(<code className="text-emerald-300">footY</code>) 고정 + 정수 픽셀 스냅으로 <strong className="text-white">홀란·판 다이크(L)</strong>와 <strong className="text-amber-300">페드리·야말(S)</strong>, 14종 4방향 헤어·5종 눈매가 도트 흐림 없이 뚜렷이 구분됩니다.
+                      </p>
+                      <p>
+                        • 캠퍼스·20초 드릴·라커룸/터널·유스 스카우트 데스크·대화창 도트 초상화 전체에 동일 외형이 적용됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12230' && (
             <UpdateSheet
               version="v12.23.0"
-              isLatest
               headline="5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필·실제 나이·세부능력치 전수 교정"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-white">홈·원정·결승 3테마 대기실·스타디움 터널</strong>에서 선발·상대 감독을 만나 2D 피치로 입장하거나(입장 모드 선택), <strong className="text-emerald-200">[바로 2D 킥오프]</strong>로 즉시 시작합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12210' && (
-            <UpdateSheet
-              version="v12.21.0"
-              headline="클럽하우스 야외 훈련장 20초 미니 드릴 (원터치 론도 패스 · 타깃 크로스 & 피니시) & 3라운드 절제 보상"
-              sections={[
-                {
-                  title: '28×36 치비 2.5D 야외 20초 아케이드 드릴 2종',
-                  body: (
-                    <>
-                      <p>
-                        • 야외 훈련장 <strong className="text-emerald-300">코치 콘</strong>에서 실제 우리 팀 선수와 함께 <strong className="text-white">원터치 론도 패스</strong>(0.55초 원터치 퍼펙트 +50 · 최대 2.5x)와 <strong className="text-amber-300">타깃 크로스 &amp; 피니시</strong>(구석 골드 타깃 +200 · 골망 출렁임)를 바로 즐길 수 있습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">25ms 히트스톱 · 스파크 · 날씨/야간전 동기화 · 도트 효과음 5종</strong>과 PC 키보드·<strong className="text-white">360px 모바일 원형 조이스틱 &amp; 큰 킥 버튼</strong>을 완비했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '무제한 자유 연습 & 3라운드 쿨다운 절제 보상',
-                  body: (
-                    <>
-                      <p>
-                        • 연습 플레이와 최고 기록 갱신은 무제한 자유이며, 시즌 보상은 <strong className="text-emerald-300">B등급 이상 · 3라운드마다 1회</strong>만 적용됩니다(<strong className="text-white">C등급은 쿨다운 미소모</strong>로 즉시 재도전 가능).
-                      </p>
-                      <p>
-                        • OVR·능력치·포텐 한계치는 일절 건드리지 않고 <strong className="text-amber-300">역할 호흡(+4~8%) · 집중 육성(+3~5%) · 연전 피로 완화 · S등급 팀 사기 +1</strong>만 절제 지급합니다.
                       </p>
                     </>
                   ),

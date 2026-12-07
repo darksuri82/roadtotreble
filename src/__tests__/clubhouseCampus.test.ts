@@ -344,9 +344,9 @@ describe('v12.18.0: Clubhouse & Training Campus RPG System — Side-View Walking
     expect(exclamationCount).toBeGreaterThanOrEqual(2);
     expect(exclamationCount).toBeLessThanOrEqual(3);
 
-    // 28x36 PixelManagerAvatar chibi sprite dimensions & appearance resolvers
+    // 28x40 height-aware chibi sprite dimensions & appearance resolvers
     expect(CHAR_SPRITE_W).toBe(28);
-    expect(CHAR_SPRITE_H).toBe(36);
+    expect(CHAR_SPRITE_H).toBe(40);
     const mgrIndoor = resolveManagerAppearance({
       avatar: stateWithRealContext.manager.avatar,
       clubPrimary: '#dc2626',
