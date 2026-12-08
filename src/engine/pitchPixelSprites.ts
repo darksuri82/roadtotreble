@@ -1,5 +1,5 @@
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
-import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier } from '../types/appearance';
+import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier, PlayerSkinTone } from '../types/appearance';
 import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './clubhouseCharacterSprites';
@@ -658,6 +658,32 @@ const PITCH_HAIR_CONTRAST: Readonly<
   dyed_highlight: { highlight: '#fde047', base: '#201e28', shadow: '#111017', tip: '#fde047' },
 };
 
+/**
+ * v12.37 pitch-only warm 4-tone skin ramps (peach / amber / brown, zero chalky white): lit cheek
+ * `hi`, lively `base`, a clearly warm `sh` for the jaw / right cheek / under the fringe and a deep
+ * edge tone. The shared appearance palette (clubhouse chibi) stays untouched.
+ */
+export const PITCH_SKIN_RAMPS: Readonly<Record<PlayerSkinTone, SdRamp>> = {
+  1: { hi: '#ffeeda', base: '#f9d0aa', sh: '#de9c78', deep: '#ae664e' },
+  2: { hi: '#ffe0bd', base: '#f0b98b', sh: '#cd855e', deep: '#98543d' },
+  3: { hi: '#f4c798', base: '#dc9e6a', sh: '#b47044', deep: '#82462b' },
+  4: { hi: '#dc9c68', base: '#bd7848', sh: '#93522d', deep: '#64321b' },
+  5: { hi: '#ae6e46', base: '#88502f', sh: '#62341c', deep: '#3f1f0f' },
+  6: { hi: '#82502f', base: '#603822', sh: '#422314', deep: '#29140a' },
+};
+
+/** v12.37 natural footballer iris tones keyed by hair colour (deep navy / espresso / charcoal brown). */
+const PITCH_IRIS_TONES: Readonly<Record<PlayerHairColorId, { readonly iris: string; readonly gleam: string }>> = {
+  black: { iris: '#3a2c2a', gleam: '#7a5c4c' },
+  dark_brown: { iris: '#4e3324', gleam: '#93684a' },
+  light_brown: { iris: '#5a3d28', gleam: '#a47a54' },
+  blonde: { iris: '#2c4368', gleam: '#6f93c4' },
+  platinum: { iris: '#31496b', gleam: '#7da0c9' },
+  ginger: { iris: '#3d5440', gleam: '#86a37c' },
+  gray: { iris: '#3a4353', gleam: '#8391a6' },
+  dyed_highlight: { iris: '#3a2c2a', gleam: '#7a5c4c' },
+};
+
 function resolvePitchHairTokens(tokens: PlayerAppearanceVisualTokens) {
   const tuned = PITCH_HAIR_CONTRAST[tokens.appearance.hairColor];
   if (!tuned) return tokens.hair;
@@ -674,12 +700,8 @@ export function buildSdPaintPalette(
   kit: PitchKitPalette,
 ): SdPaintPalette {
   const hairTok = resolvePitchHairTokens(tokens);
-  const skin = makeRamp(
-    tokens.skin.highlight,
-    tokens.skin.base,
-    mixHex(tokens.skin.shadow, '#6b3446', 0.14),
-    hueShiftDeepShade(tokens.skin.shadow, 0.28),
-  );
+  const skin = PITCH_SKIN_RAMPS[tokens.appearance.skin];
+  const irisTone = PITCH_IRIS_TONES[tokens.appearance.hairColor];
   const hairHi = hairTok.isDyedTips
     ? hueShiftHighlight(hairTok.base, 0.24)
     : hairTok.highlight;
@@ -698,17 +720,18 @@ export function buildSdPaintPalette(
       )
     : null;
   const stubble = makeRamp(
-    mixHex(hairTok.base, tokens.skin.highlight, 0.6),
-    mixHex(hairTok.base, tokens.skin.base, 0.52),
-    mixHex(hairTok.shadow, tokens.skin.shadow, 0.46),
+    mixHex(hairTok.base, skin.hi, 0.6),
+    mixHex(hairTok.base, skin.base, 0.52),
+    mixHex(hairTok.shadow, skin.sh, 0.46),
     skin.deep,
   );
   const brow =
     computeHexLuminance(hairTok.base) > 0.55
       ? shadeHex(hairTok.shadow, 0.72)
       : mixHex(hairTok.shadow, '#1e1a26', 0.35);
-  const darkSkin = computeHexLuminance(tokens.skin.base) < 0.22;
-  const lipTone = mixHex(tokens.skin.shadow, darkSkin ? '#a34946' : '#9c4544', 0.56);
+  const darkSkin = computeHexLuminance(skin.base) < 0.22;
+  // warm rose-terracotta lips that sit on the skin tone instead of reading as a dark dot
+  const lipTone = mixHex(skin.sh, darkSkin ? '#b0504a' : '#c2574f', 0.6);
   return {
     skin,
     hair,
@@ -723,14 +746,14 @@ export function buildSdPaintPalette(
     sockBand: kit.sockBand,
     numberColor: kit.jerseyNumberColor,
     gloveTrim: kit.gloveTrim,
-    pupil: '#241c1a',
+    pupil: '#1f1820',
     catchlight: '#ffffff',
-    iris: '#5d4037',
-    eyeGleam: '#8d6b56',
+    iris: irisTone.iris,
+    eyeGleam: irisTone.gleam,
     lash: '#1b1620',
     lipTone,
-    mouthInside: '#7e2a34',
-    teeth: '#fff9f2',
+    mouthInside: '#7a2a30',
+    teeth: '#f6e2cc',
     brow,
     hairTie: '#2d2a3e',
     isGk: kit.isGk,

@@ -23,8 +23,8 @@ export const SD_SPRITE_CELL = 52;
 export const SD_SPRITE_CENTER_X = 26;
 export const SD_SPRITE_FOOT_Y = 47;
 export const SD_SPRITE_OUTLINE = '#1e1a26';
-export const SD_HEAD_W = 20;
-export const SD_HEAD_H = 17;
+export const SD_HEAD_W = 18;
+export const SD_HEAD_H = 15;
 
 const DEG = Math.PI / 180;
 const BUF_BASE_Y = 58; // pelvis row inside the working buffer before grounding
@@ -131,6 +131,9 @@ export interface SdTierMetrics {
   readonly hipHalf: number;
   readonly upperArm: number;
   readonly foreArm: number;
+  /** v12.37 front-view waist / hip widths in whole pixels (the torso is as wide as the head). */
+  readonly waistW: number;
+  readonly hipW: number;
   readonly chestA: number;
   readonly chestB: number;
   readonly waistA: number;
@@ -142,66 +145,76 @@ export interface SdTierMetrics {
   readonly headRy: number;
 }
 
+/**
+ * v12.37 sturdy A-frame SD body: an 18x15 head on shoulders that are nearly as wide, a broad
+ * waist / hip block and hips set wide enough (`hipHalf >= 3.6`) that both legs read apart.
+ */
 export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> = {
   S: {
     tier: 'S',
-    thigh: 4.3,
-    shin: 4.2,
-    spine: 8.1,
-    headOffset: 7.4,
-    shoulderHalf: 6.0,
-    hipHalf: 2.7,
-    upperArm: 3.4,
-    foreArm: 3.2,
-    chestA: 6.3,
-    chestB: 4.0,
-    waistA: 5.4,
-    shortsA: 5.7,
-    armR: 1.65,
-    thighR: 2.2,
-    shinR: 1.85,
-    headRx: 9.5,
-    headRy: 8.5,
+    thigh: 4.7,
+    shin: 4.5,
+    spine: 8.8,
+    headOffset: 6.4,
+    shoulderHalf: 7.0,
+    hipHalf: 3.8,
+    upperArm: 3.5,
+    foreArm: 3.3,
+    waistW: 11,
+    hipW: 12,
+    chestA: 7.0,
+    chestB: 4.2,
+    waistA: 5.5,
+    shortsA: 6.0,
+    armR: 1.75,
+    thighR: 2.4,
+    shinR: 2.0,
+    headRx: 8.5,
+    headRy: 7.5,
   },
   M: {
     tier: 'M',
-    thigh: 5.1,
-    shin: 4.9,
-    spine: 9.3,
-    headOffset: 7.4,
-    shoulderHalf: 6.3,
-    hipHalf: 2.85,
-    upperArm: 3.7,
-    foreArm: 3.5,
-    chestA: 6.7,
-    chestB: 4.2,
-    waistA: 5.7,
-    shortsA: 6.0,
-    armR: 1.75,
-    thighR: 2.3,
-    shinR: 1.9,
-    headRx: 9.5,
-    headRy: 8.5,
+    thigh: 5.5,
+    shin: 5.3,
+    spine: 10.0,
+    headOffset: 6.4,
+    shoulderHalf: 7.3,
+    hipHalf: 3.9,
+    upperArm: 3.8,
+    foreArm: 3.6,
+    waistW: 11.8,
+    hipW: 12.8,
+    chestA: 7.3,
+    chestB: 4.4,
+    waistA: 5.9,
+    shortsA: 6.4,
+    armR: 1.85,
+    thighR: 2.5,
+    shinR: 2.1,
+    headRx: 8.5,
+    headRy: 7.5,
   },
   L: {
     tier: 'L',
-    thigh: 6.0,
-    shin: 5.8,
-    spine: 10.8,
-    headOffset: 7.4,
-    shoulderHalf: 6.6,
-    hipHalf: 3.0,
-    upperArm: 4.0,
-    foreArm: 3.8,
-    chestA: 7.1,
-    chestB: 4.4,
-    waistA: 6.0,
-    shortsA: 6.3,
-    armR: 1.85,
-    thighR: 2.45,
-    shinR: 2.0,
-    headRx: 9.5,
-    headRy: 8.5,
+    thigh: 6.4,
+    shin: 6.2,
+    spine: 11.4,
+    headOffset: 6.4,
+    shoulderHalf: 7.6,
+    hipHalf: 4.0,
+    upperArm: 4.1,
+    foreArm: 3.9,
+    waistW: 12.5,
+    hipW: 13.5,
+    chestA: 7.6,
+    chestB: 4.6,
+    waistA: 6.25,
+    shortsA: 6.75,
+    armR: 1.95,
+    thighR: 2.6,
+    shinR: 2.2,
+    headRx: 8.5,
+    headRy: 7.5,
   },
 };
 
@@ -406,7 +419,7 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const shoulderL = add3(shoulderBase, shoulderLateral, -m.shoulderHalf);
 
   const arm = (s: V3, a: SdArmPose, side: 1 | -1) => {
-    const ab = a.ab ?? 10;
+    const ab = a.ab ?? 14;
     const elbow = add3(s, limbDir(a.sh, ab, side), m.upperArm);
     const hand = add3(elbow, limbDir(a.sh + a.el, ab * 0.7, side), m.foreArm);
     return { elbow, hand };
@@ -565,7 +578,12 @@ function castLayerShadows(B: SdLayerBuffer): void {
           if (la === L_HEAD && lb === L_NECK && j === below) marks[j] = 2;
           continue;
         }
-        marks[j] = 1;
+        // v12.37 structure line 1: the jaw drops a deep 1px line on the collar / shoulders below it
+        if (la === L_HEAD && j === below && (lb === L_TORSO || lb === L_FAR_ARM)) {
+          marks[j] = 2;
+          continue;
+        }
+        if (marks[j] === 0) marks[j] = 1;
       }
     }
   }
@@ -601,12 +619,17 @@ function drawTaperedPixelLimb(
   wa: number,
   wb: number,
   zone: LimbZone,
+  collect?: number[],
 ): void {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.hypot(dx, dy);
   const paint = (x: number, y: number, t: number, shadowEdge: boolean) => {
     const z = zone(t);
+    if (collect) {
+      const ci = B.index(x, y);
+      if (ci >= 0) collect.push(ci);
+    }
     if (z.detail) {
       B.detail(x, y, z.detail, layer);
       return;
@@ -678,162 +701,271 @@ const K_BEARD = 4;
 
 type RowSpan = readonly [number, number];
 
-/** Skull silhouettes (20 x 17) as inclusive row spans; right-facing for q / side / bq (with 1px side nose). */
+/** v12.37 skull silhouettes (18 x 15) as inclusive row spans; right-facing for q / side / bq (side keeps a 1px nose). */
 const SKULL_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
   front: [
-    [5, 14], [3, 16], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
-    [0, 19], [0, 19], [0, 19], [0, 19], [1, 18], [2, 17], [3, 16], [5, 14], [7, 12],
+    [5, 12], [3, 14], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [4, 13], [6, 11],
   ],
   q: [
-    [5, 13], [3, 15], [2, 17], [1, 18], [0, 18], [0, 19], [0, 19], [0, 19],
-    [0, 19], [0, 19], [0, 19], [0, 19], [1, 19], [2, 18], [3, 17], [5, 15], [7, 14],
+    [5, 12], [3, 14], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [4, 15], [6, 13],
   ],
   side: [
-    [4, 13], [2, 15], [1, 16], [0, 17], [0, 18], [0, 18], [0, 18], [0, 18],
-    [0, 18], [0, 18], [0, 19], [0, 18], [1, 18], [2, 17], [3, 17], [5, 15], [8, 13],
+    [4, 12], [2, 14], [1, 15], [0, 16], [0, 16], [0, 16], [0, 16], [0, 16],
+    [0, 16], [0, 17], [0, 16], [1, 16], [2, 15], [4, 14], [7, 12],
   ],
   bq: [
-    [5, 13], [3, 15], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
-    [0, 19], [0, 19], [0, 19], [0, 19], [1, 19], [2, 18], [3, 16], [5, 14], [7, 13],
+    [5, 12], [3, 14], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [4, 14], [6, 12],
   ],
   back: [
-    [5, 14], [3, 16], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
-    [0, 19], [0, 19], [0, 19], [0, 19], [1, 18], [2, 17], [3, 16], [5, 14], [7, 12],
+    [5, 12], [3, 14], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [4, 13], [6, 11],
   ],
 };
 
 export interface EyeBitmap {
-  /** Skull row of the top eye row. */
+  /** Skull row of the top eye row (the lid); every style ends on skull row 9. */
   readonly top: number;
-  /** Near / left eye rows, outer side first: W white, w soft white, P pupil, C catchlight, I iris, G lower gleam, L lash. */
+  /** Near / left eye rows, outer side first: L lid, W white, w soft white, P pupil, C catchlight, I iris, G lower gleam. */
   readonly rows: readonly string[];
-  /** Brow rows above the eye (row offsets relative to `top`), B = brow pixel. */
+  /** Front-view right eye when its lid shape is not symmetric (the catchlight stays top-left on both eyes). */
+  readonly rowsRight?: readonly string[];
+  /** Brow rows (row offsets relative to `top`), B = brow pixel. Only drawn on focused moods unless `browAlways`. */
   readonly brow: readonly (readonly [number, string])[];
+  /** `sharp` keeps its brow on every mood; the other styles are framed by the fringe instead. */
+  readonly browAlways?: boolean;
   readonly blush?: boolean;
+  /** Closed happy eye, two rows ending on skull row 9 (outer side first): every style smiles its own way. */
+  readonly joy: readonly [string, string];
 }
 
-/** v12.36 bright 16-bit JRPG footballer eyes: tight 2px front gap, crisp sclera + deep pupil + top-left catchlight + lower gleam. */
+/**
+ * v12.37 low-set 16-bit eyes: a dark upper lid instead of a floating brow, a tall dark pupil with a
+ * pure-white top-left catchlight and a soft lower gleam. All five styles sit on skull rows 6..9.
+ */
 export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
-  normal: { top: 6, rows: ['WCP', 'WPP', 'WPI', 'wIG'], brow: [[-1, 'BBB']] },
-  wide: { top: 6, rows: ['WCPP', 'WPPP', 'WPIG', 'wIIw'], brow: [[-1, '.BBB']] },
-  gentle: { top: 6, rows: ['WCP', 'WPP', 'WPI', 'wIG'], brow: [[-2, '..B'], [-1, 'BB.']], blush: true },
-  sharp: { top: 7, rows: ['WCPP', 'WPPI', 'wIGw'], brow: [[-2, 'B...'], [-1, '.BBB']] },
-  narrow: { top: 8, rows: ['WCPP', 'wPIG'], brow: [[-1, 'BBBB']] },
+  normal: { top: 6, rows: ['LLL', 'WCP', 'WPP', 'wIG'], brow: [[-1, 'BB.']], joy: ['.L.', 'L.L'] },
+  wide: { top: 6, rows: ['LLLL', 'WCPP', 'WPPP', 'wIGw'], brow: [[-1, 'BBB.']], joy: ['.LL.', 'L..L'] },
+  gentle: {
+    top: 6,
+    rows: ['.LL', 'LCP', 'WPP', 'wIG'],
+    rowsRight: ['LL.', 'WCL', 'WPP', 'wIG'],
+    brow: [[-1, '.BB']],
+    blush: true,
+    joy: ['L.L', '.L.'],
+  },
+  sharp: {
+    top: 7,
+    rows: ['LLLL', 'WCPP', '.wIG'],
+    rowsRight: ['LLLL', 'WCPP', 'wIG.'],
+    brow: [[-1, 'BB..']],
+    browAlways: true,
+    joy: ['LLLL', '....'],
+  },
+  narrow: { top: 8, rows: ['LLLL', 'wCPP'], brow: [[-1, 'BBB.']], joy: ['....', 'LLLL'] },
 };
 
-interface HairDef {
-  readonly top: number;
-  readonly side: number;
-  readonly back: number;
-  readonly front?: number;
-  readonly flat?: boolean;
-  /** First skin row per skull column (front view, 20 columns). */
-  readonly F: readonly number[];
-  /** First skin row for the face columns 8..19 of the three-quarter view (12 columns). */
-  readonly Q: readonly number[];
-  /** First skin row for the face columns 11..19 of the side view (9 columns). */
-  readonly S: readonly number[];
-  readonly sb: number;
+/** One hair-map row: [skull row, first skull column, tone pattern]. */
+type HairRow = readonly [number, number, string];
+
+/**
+ * v12.37 hand-drawn hair. Pattern letters: h / b / s / d = hair highlight / base / shade / deep gap,
+ * k / u / v = cropped stubble highlight / base / shade (fades, undercuts, buzz), c = curl cluster,
+ * r = cornrow ridge, '.' = no hair. Clusters are 2-3px wide with 1px deep gaps between the strands.
+ */
+interface HairArtDef {
+  readonly front: readonly HairRow[];
+  readonly q: readonly HairRow[];
+  /** Lowest skull row of the back hair and of the sideburn (side / back views). */
   readonly nape: number;
+  readonly sb: number;
+  /** From this skull row down the back and sides are cropped stubble (fade / undercut). */
+  readonly fadeRow?: number;
   readonly coverEar?: boolean;
-  readonly bumpy?: boolean;
-  readonly spikes?: readonly number[];
 }
 
-/** v12.36 authentic 14 hairstyles on the 20x17 skull — strictly differentiated (zero spiky homogenization on short/flat/bald cuts). */
-const HAIR_DEFS: Readonly<Record<PlayerHairStyleId, HairDef | null>> = {
+const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
   bald: null,
   buzz: {
-    top: 0, side: 0, back: 0,
-    F: [7, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
-    sb: 7, nape: 11,
-  },
-  fade_top: {
-    top: 2, side: 0, back: 0, flat: true,
-    F: [6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
-    sb: 7, nape: 10,
-  },
-  two_block: {
-    top: 1, side: 1, back: 1,
-    F: [7, 7, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7],
-    Q: [7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6],
-    S: [7, 6, 5, 5, 5, 5, 5, 6, 6],
-    sb: 8, nape: 8,
+    nape: 9, sb: 6,
+    front: [
+      [0, 5, 'kkkkuuuu'], [1, 3, 'ukkkkuuuuuuv'], [2, 2, 'uukkuuuuuuuuuv'], [3, 1, 'uuu.uuuuuuuu.uuv'],
+      [4, 0, 'uu'], [4, 16, 'uv'], [5, 0, 'u'], [5, 17, 'v'], [6, 0, 'u'], [6, 17, 'v'],
+    ],
+    q: [
+      [0, 5, 'kkkkuuuu'], [1, 3, 'ukkkkuuuuuuu'], [2, 2, 'uukkuuuuuuuuuu'], [3, 1, 'uuuuuuuuuuu.uuuu'],
+      [4, 0, 'vuuuuuuu'], [5, 0, 'vuuuuuuu'], [6, 0, 'vvuuuuu'], [7, 0, 'vvuuu'], [7, 7, 'u'],
+      [8, 0, 'vvuuu'], [9, 1, 'vvuu'],
+    ],
   },
   short_neat: {
-    top: 1, side: 1, back: 1,
-    F: [7, 6, 5, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 4, 4, 5, 6, 7],
-    Q: [6, 5, 4, 4, 5, 4, 4, 4, 4, 5, 4, 5],
-    S: [6, 5, 4, 4, 5, 4, 4, 5, 5],
-    sb: 8, nape: 12,
+    nape: 10, sb: 7,
+    front: [
+      [-2, 6, 'bh....bb'], [-1, 3, 'bbhhhbbhhbbbs'], [0, 2, 'bbhhbbdbbhbbdbs'], [1, 1, 'bbhbbbdbbbbbdbbss'],
+      [2, 0, 'bbbbbbdbbbbbdbbbbs'], [3, 0, 'bbbbbdbbbbbdbbbdbs'], [4, 0, 'bbbbb..bbb..bb..bs'],
+      [5, 0, 'b..b....b........s'], [6, 0, 'b................s'],
+    ],
+    q: [
+      [-2, 6, 'bh...bb'], [-1, 4, 'bhhhbbhhbbs'], [0, 2, 'bbhhhbbdbhbbdbs'], [1, 1, 'bbhhbbbdbbbbdbbbs'],
+      [2, 0, 'bbbbbbbdbbbbdbbbdbs'], [3, -1, 'sbbbbbbbbbbbdbbbdbbs'], [4, -1, 'sbbbbbbbbbbb.bbb.bb'],
+      [5, -1, 'sbbbbbbbb.b...b'], [6, -1, 'ssbbbbbbb'], [7, -1, 'ssbbbb..b'], [8, 0, 'sbbbb'],
+      [9, 0, 'ssbbb'], [10, 1, 'sss'],
+    ],
+  },
+  two_block: {
+    nape: 9, sb: 8, fadeRow: 6,
+    front: [
+      [-2, 5, 'bbhhbbbb'], [-1, 3, 'bbhhhbbhhbbs'], [0, 1, 'bbhhhbbbbhbbbbss'], [1, 0, 'bbhhbbbdbbbbbdbbss'],
+      [2, -1, 'bbbbbbbdbbbbbdbbbbss'], [3, -1, 'bbbbbbdbbbbbdbbbdbbs'], [4, -1, 'bbbbbbdbbbbdbbbbdbbs'],
+      [5, -1, 'sbbb.bb.bbbb.bb..bs'], [6, 0, 'u'], [6, 17, 'v'], [7, 0, 'u'], [7, 17, 'v'],
+      [8, 0, 'u'], [8, 17, 'v'],
+    ],
+    q: [
+      [-2, 5, 'bbhhbbbb'], [-1, 3, 'bbhhhbbhhbbbs'], [0, 1, 'bbhhhbbbbhbbbbbs'], [1, 0, 'bbhhbbbdbbbbbdbbbs'],
+      [2, -1, 'bbbbbbbdbbbbbdbbbbbs'], [3, -1, 'bbbbbbdbbbbbdbbbdbbs'], [4, -1, 'sbbbbbbbbbbbbdbbbdbs'],
+      [5, -1, 'ssbbbbbbbbb.bbb.bb'], [6, 0, 'uuuuuuu'], [7, 0, 'vuuuu'], [7, 7, 'u'], [8, 0, 'vuuuu'],
+      [9, 1, 'vuu'],
+    ],
   },
   parted: {
-    top: 1, side: 1, back: 1,
-    F: [7, 6, 6, 5, 5, 5, 5, 4, 4, 4, 4, 3, 3, 5, 6, 6, 6, 6, 6, 7],
-    Q: [6, 6, 5, 5, 4, 4, 3, 3, 5, 6, 5, 5],
-    S: [6, 5, 5, 4, 3, 3, 5, 5, 5],
-    sb: 8, nape: 12,
-  },
-  swept_back: {
-    top: 2, side: 0, back: 2,
-    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
-    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4],
-    S: [5, 4, 3, 3, 3, 3, 3, 4, 4],
-    sb: 7, nape: 13,
+    nape: 10, sb: 7,
+    front: [
+      [-2, 4, 'bhhhbbb.b'], [-1, 2, 'bbhhhhbbbbdbbs'], [0, 1, 'bbhhhbbbbbbdbbbs'], [1, 0, 'bbhhbbbbdbbbdbbbss'],
+      [2, -1, 'bbbbbbbdbbbbbdbbbbs'], [3, -1, 'bbbbbbdbbbbb.dbbbbs'], [4, -1, 'sbbbbdbbbb.....bbss'],
+      [5, 0, 'bbbbbbb.........bs'], [6, 0, 'bb'], [6, 17, 's'], [7, 0, 'b'],
+    ],
+    q: [
+      [-2, 4, 'bhhhbbbb.b'], [-1, 3, 'bbhhhhbbbbbdbs'], [0, 1, 'bbbhhhbbbbbbbdbs'], [1, 0, 'bbbhhbbbbdbbbbdbbs'],
+      [2, -1, 'bbbbbbbbdbbbbbbdbbbs'], [3, -1, 'sbbbbbbdbbbbbb.dbbbs'], [4, -1, 'sbbbbbbbbbb......bb'],
+      [5, -1, 'sbbbbbbbb'], [6, -1, 'ssbbbbbbb'], [7, -1, 'ssbbbb..b'], [8, 0, 'sbbbb'], [9, 0, 'ssbbb'],
+      [10, 1, 'sss'],
+    ],
   },
   spiky: {
-    top: 1, side: 1, back: 1,
-    F: [7, 5, 6, 4, 5, 3, 5, 4, 5, 3, 4, 5, 3, 5, 4, 5, 4, 6, 5, 7],
-    Q: [6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5, 5],
-    S: [6, 4, 5, 3, 5, 4, 5, 4, 5],
-    sb: 8, nape: 12,
-    spikes: [0, 1, 2, 2, 0, 1, 2, 0, 2, 3, 2, 0, 1, 2, 0, 2, 1, 0, 1, 0],
+    nape: 10, sb: 7,
+    front: [
+      [-4, 7, 'b....b'], [-3, 3, 'b..bh..bbh..b'], [-2, 2, 'bb.bhhb.bhhb.bb'], [-1, 1, 'bbbbhhbbbbhhbbbbs'],
+      [0, 0, 'bbbhhbdbbhhbdbbbbs'], [1, -1, 'bbbbhbbdbbbbbdbbbdbs'], [2, -1, 'bbbbbbdbbbbbdbbbbdbs'],
+      [3, -1, 'sbbbbdbbbbbdbbbbdbbs'], [4, -1, 'sbbb.bbbb.bbbb.bbbs'], [5, 0, 'b....bb...bb....bs'],
+      [6, 0, 'b'], [6, 17, 's'],
+    ],
+    q: [
+      [-4, 6, 'b....b'], [-3, 3, 'b..bh..bhh..b'], [-2, 1, 'b.bb.bhhb.bhhb.bb'], [-1, 0, 'bbbbbbhhbbbbhhbbbbs'],
+      [0, -1, 'bbbbbhhbdbbhhbdbbbbs'], [1, -2, 'bbbbbbhbbdbbbbbdbbbds'], [2, -2, 'sbbbbbbbdbbbbbdbbbbds'],
+      [2, -3, 'b'], [3, -2, 'sbbbbbbbbbbbbdbbbbdbs'], [4, -2, 'ssbbbbbbbbbb.bbb.bbs'], [4, -3, 'b'],
+      [5, -1, 'sbbbbbbbb.b....b'], [6, -1, 'ssbbbbbbb'], [7, -1, 'ssbbbb..b'], [8, 0, 'sbbbb'], [9, 0, 'ssbb'],
+      [10, 1, 'ss'],
+    ],
   },
   curly: {
-    top: 2, side: 2, back: 2, bumpy: true,
-    F: [8, 7, 5, 5, 6, 5, 5, 6, 5, 5, 5, 6, 5, 5, 6, 5, 5, 5, 7, 8],
-    Q: [7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 6, 6],
-    S: [7, 5, 6, 5, 5, 6, 5, 6, 6],
-    sb: 9, nape: 12,
+    nape: 10, sb: 8,
+    front: [
+      [-3, 4, 'cc.ccc.cc.c'], [-2, 2, 'cccccccccccccc'], [-1, 0, 'cccccccccccccccccc'], [0, -1, 'cccccccccccccccccccc'],
+      [1, -2, 'cccccccccccccccccccccc'], [2, -2, 'cccccccccccccccccccccc'], [3, -2, 'cccccccccccccccccccccc'],
+      [4, -2, 'cccccc.ccc..ccc.cccccc'], [5, -2, 'cccc....c....c....cccc'], [6, -1, 'cc................cc'],
+      [7, -1, 'c..................c'],
+    ],
+    q: [
+      [-3, 4, 'cc.ccc.cc.c'], [-2, 2, 'ccccccccccccccc'], [-1, 0, 'ccccccccccccccccccc'], [0, -1, 'cccccccccccccccccccc'],
+      [1, -2, 'cccccccccccccccccccccc'], [2, -2, 'cccccccccccccccccccccc'], [3, -3, 'ccccccccccccccccccccccc'],
+      [4, -3, 'ccccccccccccc.ccc.cccc'], [5, -3, 'cccccccccccc...c....c'], [6, -3, 'cccccccccc'],
+      [7, -2, 'cccccc...c'], [8, -2, 'cccccc'], [9, -1, 'ccccc'], [10, 0, 'cccc'], [11, 1, 'cc'],
+    ],
   },
   afro: {
-    top: 3, side: 4, back: 4, front: 1, bumpy: true, coverEar: true,
-    F: [9, 8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 8, 9],
-    Q: [8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6],
-    S: [8, 6, 5, 5, 5, 5, 5, 6, 6],
-    sb: 11, nape: 12,
+    nape: 11, sb: 9, coverEar: true,
+    front: [
+      [-3, 4, 'ccc.cccc.c'], [-2, 1, 'cccccccccccccccc'], [-1, -1, 'cccccccccccccccccccc'],
+      [0, -2, 'cccccccccccccccccccccc'], [1, -3, 'cccccccccccccccccccccccc'], [2, -3, 'cccccccccccccccccccccccc'],
+      [3, -3, 'cccccccccccccccccccccccc'], [4, -3, 'cccccccc........cccccccc'], [5, -3, 'cccccc............cccccc'],
+      [6, -3, 'cccc................cccc'], [7, -3, 'ccc..................ccc'], [8, -2, 'cc..................cc'],
+      [9, -2, 'c....................c'],
+    ],
+    q: [
+      [-3, 3, 'ccc.cccc.cc'], [-2, 0, 'ccccccccccccccccc'], [-1, -2, 'ccccccccccccccccccccc'],
+      [0, -3, 'ccccccccccccccccccccccc'], [1, -4, 'cccccccccccccccccccccccc'], [2, -4, 'ccccccccccccccccccccccccc'],
+      [3, -4, 'ccccccccccccccccccccccccc'], [4, -4, 'ccccccccccccc......cccccc'], [5, -4, 'cccccccccccc.........cc'],
+      [6, -4, 'ccccccccccc'], [7, -4, 'ccccccccccc'], [8, -3, 'cccccccccc'], [9, -3, 'ccccccccc'],
+      [10, -2, 'ccccccc'], [11, -1, 'ccccc'],
+    ],
   },
   braids: {
-    top: 0, side: 0, back: 0,
-    F: [7, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 7],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
-    sb: 7, nape: 12,
+    nape: 10, sb: 6,
+    front: [
+      [0, 5, 'rrrrrrrr'], [1, 3, 'rrrrrrrrrrrr'], [2, 2, 'rrrrrrrrrrrrrr'], [3, 1, 'rrrrrrrrrrrrrrrr'],
+      [4, 0, 'rr'], [4, 16, 'rr'], [5, 0, 'r'], [5, 17, 'r'], [6, 0, 'r'], [6, 17, 'r'],
+    ],
+    q: [
+      [0, 5, 'rrrrrrrr'], [1, 3, 'rrrrrrrrrrrr'], [2, 2, 'rrrrrrrrrrrrrr'], [3, 1, 'rrrrrrrrrrrrrrrr'],
+      [4, 0, 'rrrrrrrr'], [5, 0, 'rrrrrrrr'], [6, 0, 'rrrrrrr'], [7, 0, 'rrrrr'], [7, 7, 'r'], [8, 0, 'rrrrr'],
+      [9, 0, 'rrrrr'], [10, 1, 'rrr'],
+    ],
   },
   dreads: {
-    top: 1, side: 2, back: 2, coverEar: true,
-    F: [8, 7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 7, 8],
-    Q: [7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    S: [7, 5, 4, 4, 4, 4, 4, 5, 5],
-    sb: 10, nape: 13,
+    nape: 11, sb: 9, coverEar: true,
+    front: [
+      [-1, 4, 'bbhbbhbbhb'], [0, 2, 'bbhbdbhbdbhbdb'], [1, 1, 'bhbdbhbdbhbdbhbs'], [2, 0, 'bbdbbbdbbbdbbbdbbs'],
+      [3, -1, 'bbdbbbdbbbdbbbdbbbds'], [4, -1, 'bbdbbd.bbd..bd.bbdbs'], [5, -1, 'bbdb...b........bdbs'],
+      [6, -1, 'bbd..............dbs'],
+    ],
+    q: [
+      [-1, 4, 'bbhbbhbbhb'], [0, 2, 'bbhbdbhbdbhbdb'], [1, 1, 'bhbdbhbdbhbdbhbs'], [2, 0, 'bbdbbbdbbbdbbbdbbs'],
+      [3, -1, 'bbbdbbbdbbbdbbbdbbbs'], [4, -1, 'sbbdbbbdbbbdb.bd.bd'], [5, -1, 'sbbdbbbdbbb...b'],
+      [6, -1, 'sbbdbbbdbb'], [7, -1, 'sbbdbbbdb'], [8, -1, 'sbbdbbbd'], [9, -1, 'sbbdbbb'], [10, 0, 'sbdbb'],
+    ],
   },
   long_flow: {
-    top: 1, side: 1, back: 2, coverEar: true,
-    F: [12, 10, 8, 6, 5, 5, 4, 4, 3, 3, 3, 3, 4, 4, 5, 5, 6, 8, 10, 12],
-    Q: [9, 7, 6, 5, 4, 4, 3, 4, 4, 5, 6, 6],
-    S: [9, 7, 5, 4, 4, 4, 4, 5, 5],
-    sb: 11, nape: 13,
+    nape: 12, sb: 9, coverEar: true,
+    front: [
+      [-1, 4, 'bbhhbbbbbb'], [0, 2, 'bbhhhbbdbbbbbs'], [1, 0, 'bbbhhbbbdbbbbbbbss'], [2, -1, 'bbbbhbbbbdbbbbbbbbss'],
+      [3, -1, 'bbbbdbbbb.bbbbbdbbbs'], [4, -1, 'bbbdbbb....bbbbbdbbs'], [5, -1, 'bbdbb........bbbdbs'],
+      [6, -1, 'bbdb...........bdbs'],
+    ],
+    q: [
+      [-1, 4, 'bbhhbbbbbb'], [0, 2, 'bbbhhhbbbbdbbs'], [1, 0, 'bbbbhhbbbbbbdbbbbs'], [2, -1, 'bbbbbbhbbbbbbbdbbbbs'],
+      [3, -2, 'sbbbbbbbbdbbbbbb.dbbs'], [4, -2, 'sbbbbbbdbbbbbb....bbs'], [5, -2, 'sbbbbbdbbbbbb'],
+      [6, -2, 'sbbbbdbbbbbb'], [7, -2, 'sbbbbdbbbbb'], [8, -2, 'sbbbdbbbbb'], [9, -2, 'sbbbdbbbb'], [10, -1, 'sbbdbbb'],
+    ],
   },
   ponytail: {
-    top: 1, side: 0, back: 1,
-    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
-    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4],
-    S: [5, 4, 3, 3, 3, 3, 3, 4, 4],
-    sb: 7, nape: 12,
+    nape: 9, sb: 6,
+    front: [
+      [-1, 4, 'bbhbbhbbhb'], [0, 2, 'bbbhbdhbbdhbbs'], [1, 1, 'bbbdhbbdhbbdhbbs'], [2, 0, 'bbbdbbbbdbbbbdbbss'],
+      [3, 0, 'bb.....bb.....bbbs'], [4, 0, 'b'], [4, 17, 's'], [5, 0, 'b'], [5, 17, 's'],
+    ],
+    q: [
+      [-1, 3, 'bbhhhbbhhbb'], [0, 1, 'bbbhhhbbbhhbbbbs'], [1, 0, 'bbbbbdddbbbdddbbbs'], [2, -1, 'sbbbhhhbbbhhhbbbbbs'],
+      [3, -1, 'sbbbbdddbbb'], [4, -1, 'sbbbbbbbb'], [5, -1, 'ssbbbbbbb'], [6, 0, 'sbbbbbb'], [7, 0, 'sbbbb..b'],
+      [8, 0, 'ssbbb'], [9, 1, 'ssb'],
+    ],
+  },
+  fade_top: {
+    nape: 9, sb: 5, fadeRow: 2,
+    front: [
+      [-3, 6, 'bhhb.bb'], [-2, 4, 'bbhhhbbhbbs'], [-1, 3, 'bbhhbbdbbhbbs'], [0, 3, 'bbhbbdbbbbdbs'],
+      [1, 3, 'bbbbbdbbbbds'], [2, 2, 'kubbbbbbbbbbuv'], [3, 1, 'ku.bbb.bb.bb..uv'], [4, 0, 'ku'], [4, 16, 'uv'],
+      [5, 0, 'k'], [5, 17, 'v'],
+    ],
+    q: [
+      [-3, 7, 'bhhb.bbb'], [-2, 4, 'bbhhhbbhbbbs'], [-1, 3, 'bbhhbbdbbhbbbs'], [0, 3, 'bbhbbdbbbbdbbs'],
+      [1, 3, 'bbbbbdbbbbdbbs'], [2, 2, 'uubbbbbbbbbbbb'], [3, 1, 'uuubbbbbb.bb.bb'], [4, 0, 'vuuuuuk'],
+      [5, 0, 'vuuuuk'], [6, 0, 'vvuuk'], [7, 0, 'vvuk'], [8, 1, 'vuk'], [9, 1, 'vk'],
+    ],
+  },
+  swept_back: {
+    nape: 11, sb: 7,
+    front: [
+      [-2, 4, 'bbhbbhbbhb'], [-1, 2, 'bbbhbdhbbdhbbs'], [0, 1, 'bbbdhbbdhbbdhbbs'], [1, 0, 'bbbdhbbbdhbbbdbbss'],
+      [2, 0, 'bbdbbbbbdbbbbdbbbs'], [3, 0, 'bb'], [3, 8, 'bb'], [3, 16, 'bs'], [4, 0, 'b'], [4, 17, 's'],
+      [5, 0, 'b'], [5, 17, 's'], [6, 0, 'b'], [6, 17, 's'],
+    ],
+    q: [
+      [-2, 3, 'bbbhhhbbbb'], [-1, 1, 'bbbhhhhbbbdbbbbs'], [0, 0, 'bbbhhbbbbdbbbdbbbs'], [1, -1, 'bbbbbbbdbbbdbbbdbbbs'],
+      [2, -1, 'sbbbbdbbbdbbbdbbhhbs'], [3, -1, 'sbbdbbbdbbb'], [4, -1, 'sbdbbbdbbb'], [5, -1, 'sdbbbdbbb'],
+      [6, -1, 'ssbbdbbbb'], [7, -1, 'ssbdbb..b'], [8, -1, 'ssdbbb'], [9, 0, 'ssbbb'], [10, 0, 'sssb'], [11, 1, 'ss'],
+    ],
   },
 };
 
@@ -889,12 +1021,12 @@ class SdHeadArt {
 function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
   const rows = SKULL_SPANS[view].map((s) => [s[0], s[1]] as [number, number]);
   if (shape === 'oval_soft') {
-    for (const r of [14, 15, 16]) {
+    for (const r of [12, 13, 14]) {
       rows[r][0] += 1;
       rows[r][1] -= 1;
     }
   } else if (shape === 'strong_jaw') {
-    for (const r of [14, 15, 16]) {
+    for (const r of [12, 13, 14]) {
       rows[r][0] = Math.max(rows[r - 1][0], rows[r][0] - 1);
       rows[r][1] = Math.min(rows[r - 1][1], rows[r][1] + 1);
     }
@@ -902,211 +1034,208 @@ function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
   return rows;
 }
 
-function hairlineRow(def: HairDef, view: HeadBaseView, x: number): number {
-  if (view === 'front') return def.F[clamp(x, 0, HEAD_W - 1)];
-  if (view === 'q') return x <= 5 ? def.nape : x <= 7 ? def.sb : def.Q[clamp(x - 8, 0, 11)];
-  if (view === 'side') return x <= 8 ? def.nape : x <= 10 ? def.sb : def.S[clamp(x - 11, 0, 8)];
-  if (view === 'bq') return x <= 15 ? def.nape : Math.min(def.nape, def.sb);
-  return def.nape;
+/** Hair cells of one view: the pattern letter per head-grid cell (0 = no hair). */
+type HairCells = Uint8Array;
+
+const CH = (c: string): number => c.charCodeAt(0);
+const C_H = CH('h');
+const C_B = CH('b');
+const C_S = CH('s');
+const C_D = CH('d');
+const C_K = CH('k');
+const C_U = CH('u');
+const C_V = CH('v');
+const C_C = CH('c');
+const C_R = CH('r');
+
+function hgIndex(x: number, y: number): number {
+  const gx = x + HG_OX;
+  const gy = y + HG_OY;
+  if (gx < 0 || gx >= HG_W || gy < 0 || gy >= HG_H) return -1;
+  return gy * HG_W + gx;
 }
 
-const HAIR_HIGHLIGHT_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
-  front: [[4, 8], [11, 13]],
-  q: [[5, 10], [13, 15]],
-  side: [[5, 9], [12, 14]],
-  bq: [[4, 8], [11, 13]],
-  back: [[4, 8], [11, 13]],
-};
+function hairCellsFromRows(rows: readonly HairRow[]): HairCells {
+  const cells = new Uint8Array(HG_W * HG_H);
+  for (const [y, x0, pattern] of rows) {
+    for (let k = 0; k < pattern.length; k += 1) {
+      const c = pattern.charCodeAt(k);
+      if (c === 46) continue;
+      const i = hgIndex(x0 + k, y);
+      if (i >= 0) cells[i] = c;
+    }
+  }
+  return cells;
+}
+
+/** Family of a pattern letter, used when a derived view fills the back of the head. */
+function hairFillLetter(c: number): number {
+  if (c === C_C || c === C_R) return c;
+  if (c === C_K || c === C_U || c === C_V) return C_U;
+  return C_B;
+}
+
+/**
+ * Side / back three-quarter / back views are derived from the two drawn maps: the outer silhouette
+ * is kept, the skull is filled down to the nape and strand gaps are cut into the lower edge.
+ */
+function deriveHairCells(
+  def: HairArtDef,
+  view: HeadBaseView,
+  skull: readonly RowSpan[],
+): HairCells {
+  if (view === 'front') return hairCellsFromRows(def.front);
+  if (view === 'q') return hairCellsFromRows(def.q);
+  const src = hairCellsFromRows(view === 'back' ? def.front : def.q);
+  const out = new Uint8Array(HG_W * HG_H);
+  const inSkull = (x: number, y: number) => y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
+  let family = C_B;
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] !== 0) {
+      family = hairFillLetter(src[i]);
+      if (family !== C_B) break;
+    }
+  }
+  const at = (x: number, y: number): number => {
+    const i = hgIndex(x, y);
+    return i < 0 ? 0 : src[i];
+  };
+  for (let y = -HG_OY; y < HEAD_H; y += 1) {
+    for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
+      const i = hgIndex(x, y);
+      if (i < 0) continue;
+      const inside = inSkull(x, y);
+      let c = 0;
+      if (view === 'side') {
+        if (y <= 3 || x <= 10) {
+          const s = at(x, y);
+          if (!inside) {
+            if (s !== 0 && (y < 0 || x <= skull[Math.min(HEAD_H - 1, Math.max(0, y))][1] + 1)) c = s;
+          } else if (x <= 8) {
+            c = y <= def.nape ? (s !== 0 ? s : family) : 0;
+          } else if (x <= 10) {
+            c = y <= def.sb ? (s !== 0 ? s : family) : 0;
+          } else {
+            c = s;
+          }
+        } else {
+          c = inside ? at(x - 3, y) : 0;
+        }
+      } else if (!inside) {
+        const s = at(x, y);
+        if (s !== 0 && (y <= 6 || def.coverEar === true)) c = s;
+      } else {
+        const limit = view === 'bq' && x >= 14 ? def.sb : def.nape;
+        const rounded = y === limit && (x <= skull[y][0] || x >= skull[y][1]);
+        if (y <= limit && !rounded) {
+          const s = at(x, y);
+          c = y <= 1 && s !== 0 ? s : family;
+        }
+      }
+      if (c === 0) continue;
+      // cropped back and sides under a fade / undercut
+      if (def.fadeRow !== undefined && inside && y >= def.fadeRow + 1 && (c === C_B || c === C_H || c === C_S || c === C_D)) {
+        c = C_U;
+      }
+      out[i] = c;
+    }
+  }
+  // lighting for the filled part: shaded right edge and nape, deep strand gaps on the lower rows
+  for (let y = 2; y < HEAD_H; y += 1) {
+    for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+      const i = hgIndex(x, y);
+      if (i < 0 || (out[i] !== C_B && out[i] !== C_U)) continue;
+      const stubble = out[i] === C_U;
+      const below = hgIndex(x, y + 1);
+      const right = hgIndex(x + 1, y);
+      const right2 = hgIndex(x + 2, y);
+      const edgeRight = right < 0 || out[right] === 0 || right2 < 0 || out[right2] === 0;
+      const edgeBelow = below < 0 || out[below] === 0;
+      if (edgeRight || edgeBelow) {
+        out[i] = stubble ? C_V : C_S;
+      } else if (!stubble && y >= 4 && ((x % 3) + 3) % 3 === 1 && y >= 5 + (Math.floor(x / 3) % 2)) {
+        out[i] = C_D;
+      }
+    }
+  }
+  return out;
+}
+
+/** 4x2 curl lump: lit top-left, deep notch bottom-right, brick-offset every second row pair. */
+function curlTone(x: number, y: number): number {
+  const ry = (((y + 40) % 2) + 2) % 2;
+  const band = Math.floor((y + 40) / 2);
+  const rx = (((x + 40 + (band % 2) * 2) % 4) + 4) % 4;
+  if (ry === 0) return rx <= 1 ? TONE_HI : TONE_BASE;
+  return rx === 2 ? TONE_DEEP : rx === 3 ? TONE_SH : TONE_BASE;
+}
 
 function paintHairCap(
   art: SdHeadArt,
   view: HeadBaseView,
-  style: PlayerHairStyleId,
-  def: HairDef,
+  def: HairArtDef,
   skull: readonly RowSpan[],
   pal: SdPaintPalette,
 ): void {
-  const inSkull = (x: number, y: number) => y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
-  // 1) hair that sits on the skull (above the hairline of each column)
-  const seeds: [number, number][] = [];
-  for (let y = 0; y < HEAD_H; y += 1) {
-    for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
-      if (y < hairlineRow(def, view, x)) seeds.push([x, y]);
-    }
-  }
-  const profile = view === 'front' || view === 'back';
-  const volLeft = profile ? def.side : def.back;
-  const volRight = profile ? def.side : view === 'bq' ? def.side : def.front ?? 0;
-  const isHair = new Uint8Array(HG_W * HG_H);
-  for (const [x, y] of seeds) isHair[art.idx(x, y)] = 1;
-  // 2) volume outside the skull: upward / sideways growth with a rounded (or flat-top) profile
-  if (def.top > 0 || volLeft > 0 || volRight > 0) {
-    for (let y = -def.top - 1; y < HEAD_H; y += 1) {
-      for (let x = -volLeft - 1; x <= HEAD_W + volRight; x += 1) {
-        if (inSkull(x, y)) continue;
-        let hit = false;
-        for (let k = 0; k < seeds.length && !hit; k += 1) {
-          const sx = seeds[k][0];
-          const sy = seeds[k][1];
-          const dy = sy - y;
-          if (dy < 0 || dy > def.top) continue;
-          const dx = x - sx;
-          const ax = dx < 0 ? volLeft : volRight;
-          if (Math.abs(dx) > ax) continue;
-          if (def.flat) {
-            hit = true;
-          } else {
-            const ex = ax > 0 ? (dx / (ax + 0.35)) ** 2 : 0;
-            const ey = def.top > 0 ? (dy / (def.top + 0.35)) ** 2 : 0;
-            hit = ex + ey <= 1;
-          }
-        }
-        if (hit) isHair[art.idx(x, y)] = 1;
-      }
-    }
-  }
-  // 3) spikes: extra tufts above the crown, 2px wide (only on `spiky`)
-  if (def.spikes) {
-    for (let x = 0; x < HEAD_W; x += 1) {
-      const sx = view === 'front' || view === 'back' ? x : Math.min(HEAD_W - 1, x + 1);
-      const extra = def.spikes[sx];
-      if (extra <= 0) continue;
-      let topY = -1;
-      for (let y = -def.top - 1; y < HEAD_H; y += 1) {
-        if (isHair[art.idx(x, y)]) {
-          topY = y;
-          break;
-        }
-      }
-      if (topY === -1 && !inSkull(x, 0) && !isHair[art.idx(x, 0)]) continue;
-      for (let k = 1; k <= extra; k += 1) isHair[art.idx(x, topY - k)] = 1;
-    }
-  }
-  // 4) scalloped outline for curly / afro volume (2px bumps)
-  if (def.bumpy) {
-    const add: number[] = [];
-    const minBumpY = style === 'afro' ? -def.top - 1 : -def.top - 2;
-    for (let y = minBumpY; y < HEAD_H; y += 1) {
-      for (let x = -volLeft - 2; x <= HEAD_W + volRight + 1; x += 1) {
-        const i = art.idx(x, y);
-        if (i < 0 || isHair[i] || inSkull(x, y)) continue;
-        const below = art.idx(x, y + 1);
-        const left = art.idx(x - 1, y);
-        const right = art.idx(x + 1, y);
-        const touches =
-          (below >= 0 && isHair[below] === 1) || (left >= 0 && isHair[left] === 1) || (right >= 0 && isHair[right] === 1);
-        if (touches && ((x >> 1) + (y >> 1) * 2) % 3 === 0) add.push(i);
-      }
-    }
-    for (const i of add) isHair[i] = 1;
-  }
-
+  const cells = deriveHairCells(def, view, skull);
   const tip = pal.hairTip;
-  const fadeStyle = style === 'fade_top';
+  const profile = view === 'front' || view === 'back';
+  // extents of the hair mass (for the curl / cornrow light falloff)
+  let minX = 99;
+  let maxX = -99;
+  let minY = 99;
   for (let y = -HG_OY; y < HG_H - HG_OY; y += 1) {
     for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
-      const i = art.idx(x, y);
-      if (i < 0 || !isHair[i]) continue;
+      const i = hgIndex(x, y);
+      if (i < 0 || cells[i] === 0) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+    }
+  }
+  const has = (x: number, y: number): boolean => {
+    const i = hgIndex(x, y);
+    return i >= 0 && cells[i] !== 0;
+  };
+  for (let y = -HG_OY; y < HG_H - HG_OY; y += 1) {
+    for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
+      const i = hgIndex(x, y);
+      if (i < 0) continue;
+      const c = cells[i];
+      if (c === 0) continue;
       let ramp = pal.hair;
       let tone = TONE_BASE;
-      if (style === 'buzz') ramp = pal.stubble;
-      // skin-fade temples / undercut: the lower side rows blend into the skin
-      if (fadeStyle && y >= 4) ramp = pal.stubble;
-      if (style === 'two_block' && y >= 7) ramp = pal.stubble;
+      if (c === C_H) tone = TONE_HI;
+      else if (c === C_S) tone = TONE_SH;
+      else if (c === C_D) tone = has(x, y + 2) && has(x, y + 1) ? TONE_SH : TONE_DEEP;
+      else if (c === C_K || c === C_U || c === C_V) {
+        ramp = pal.stubble;
+        tone = c === C_K ? TONE_HI : c === C_V ? TONE_SH : TONE_BASE;
+      } else if (c === C_C) {
+        tone = curlTone(x, y);
+        // light falls off toward the right and the lower rows of the cloud
+        const farRight = x >= maxX - 2 || !has(x + 1, y) || !has(x + 2, y);
+        const low = y >= 4;
+        if (!has(x, y - 1) && tone > TONE_HI) tone = x <= (minX + maxX) / 2 ? TONE_HI : TONE_BASE;
+        if ((farRight || low) && tone === TONE_HI) tone = TONE_BASE;
+        if (farRight && tone === TONE_BASE) tone = TONE_SH;
+        if (!has(x, y + 1) && tone < TONE_SH) tone = TONE_SH;
+      } else if (c === C_R) {
+        const ridge = profile ? (((x % 3) + 3) % 3) === 1 : (((y % 2) + 2) % 2) === 1;
+        tone = ridge ? TONE_DEEP : TONE_BASE;
+        if (!ridge && y <= minY + 1 && x <= (minX + maxX) / 2) tone = TONE_HI;
+        if (!ridge && (x >= maxX - 1 || !has(x + 1, y))) tone = TONE_SH;
+      }
       if (tip && ramp === pal.hair) {
-        const up = art.idx(x, y - 1);
-        const up2 = art.idx(x, y - 2);
-        const isTopTip = y <= 0 && (up < 0 || !isHair[up] || up2 < 0 || !isHair[up2]);
-        if (isTopTip || y < -def.top) ramp = tip;
-      }
-      art.put(x, y, ramp, tone, K_HAIR);
-      // right / back-lower form shadow
-      if (profile) {
-        const next = art.idx(x + 1, y);
-        const next2 = art.idx(x + 2, y);
-        const edge = next < 0 || !isHair[next];
-        const nearEdge = next2 < 0 || !isHair[next2];
-        if (y >= 1 && (edge || (nearEdge && def.side >= 2))) tone = TONE_SH;
-      } else if (x <= 6 && y >= def.nape - 3 && y >= 5) {
-        tone = TONE_SH;
-      }
-      if (tone !== TONE_BASE) art.setTone(x, y, tone);
-    }
-  }
-  // 5) undercut band under the two-block bowl and the swept nape (stubble tone on the skull)
-  if (style === 'two_block') {
-    for (let y = def.nape; y <= def.nape + 2; y += 1) {
-      for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
-        const covered =
-          view === 'back' || (view === 'bq' && x <= 15) || (view === 'q' && x <= 6) || (view === 'side' && x <= 9);
-        const sideCol = view === 'front' && (x <= 1 || x >= 18);
-        if (covered || sideCol) art.put(x, y, pal.stubble, TONE_BASE, K_HAIR);
-      }
-    }
-  }
-  // 6) highlight clusters (two crisp glossy ovals, never a flat line)
-  const hiRow = 1 - def.top + (def.top >= 3 ? 1 : 0);
-  if (style !== 'buzz') {
-    for (const [x0, x1] of HAIR_HIGHLIGHT_SPANS[view]) {
-      for (let x = x0; x <= x1; x += 1) {
-        const i = art.idx(x, hiRow);
-        const above = art.idx(x, hiRow - 1);
-        if (i >= 0 && isHair[i] && above >= 0 && isHair[above] && art.ramp[i] !== pal.stubble) art.setTone(x, hiRow, TONE_HI);
-      }
-    }
-  }
-  // 7) per-style texture marks
-  if (style === 'swept_back' || style === 'ponytail') {
-    for (const [x0, x1] of HAIR_HIGHLIGHT_SPANS[view]) {
-      for (let x = x0 + 1; x <= x1 + 1; x += 1) {
-        const i = art.idx(x, hiRow + 2);
-        if (i >= 0 && isHair[i] && y2IsInterior(art, isHair, x, hiRow + 2)) art.setTone(x, hiRow + 2, TONE_HI);
-      }
-    }
-  }
-  if (style === 'curly' || style === 'afro') {
-    for (let y = -def.top; y < HEAD_H; y += 1) {
-      for (let x = -volLeft; x <= HEAD_W + volRight; x += 1) {
-        const i = art.idx(x, y);
-        if (i < 0 || !isHair[i] || !y2IsInterior(art, isHair, x, y)) continue;
-        const k = (((x + y * 3) % 6) + 6) % 6;
-        if (k === 0 || k === 1) art.setTone(x, y, y <= hiRow + 1 ? TONE_HI : TONE_SH);
-      }
-    }
-  }
-  if (style === 'braids') {
-    for (let y = -def.top; y < HEAD_H; y += 1) {
-      for (let x = 0; x < HEAD_W; x += 1) {
-        const i = art.idx(x, y);
-        if (i < 0 || !isHair[i]) continue;
-        const ridge = profile ? x % 3 === 1 : y % 2 === 1;
-        if (ridge) art.setTone(x, y, TONE_SH);
-      }
-    }
-  }
-  if (def.spikes) {
-    for (let x = 0; x < HEAD_W; x += 1) {
-      for (let y = -def.top - 4; y < 0 - def.top; y += 1) {
-        const i = art.idx(x, y);
-        if (i >= 0 && isHair[i]) {
-          art.setTone(x, y, TONE_HI);
-          break;
+        const topEdge = !has(x, y - 1) || !has(x, y - 2);
+        if (y <= 1 && (tone === TONE_HI || topEdge)) {
+          ramp = tip;
+          tone = tone === TONE_DEEP ? TONE_SH : tone === TONE_SH ? TONE_BASE : tone;
         }
       }
+      art.put(x, y, ramp, tone, K_HAIR);
     }
   }
-  if (style === 'parted') {
-    const px = view === 'front' ? 12 : view === 'q' ? 14 : view === 'side' ? 14 : view === 'back' ? 7 : 10;
-    for (let y = -def.top; y <= 2; y += 1) {
-      const i = art.idx(px, y);
-      if (i >= 0 && isHair[i]) art.setTone(px, y, TONE_SH);
-    }
-  }
-}
-
-function y2IsInterior(art: SdHeadArt, isHair: Uint8Array, x: number, y: number): boolean {
-  const n = [art.idx(x - 1, y), art.idx(x + 1, y), art.idx(x, y - 1), art.idx(x, y + 1)];
-  return n.every((i) => i >= 0 && isHair[i] === 1);
 }
 
 /** Loose hair that hangs off the cap (lags one pixel behind the body in motion). */
@@ -1117,97 +1246,111 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
   };
   if (style === 'long_flow') {
     if (view === 'front') {
-      block(-2, 0, 5, 17);
-      block(19, 21, 5, 17, TONE_SH);
-      art.put(-1, 18, H, TONE_SH, K_HAIR, 1);
-      art.put(0, 18, H, TONE_SH, K_HAIR, 1);
-      art.put(19, 18, H, TONE_DEEP, K_HAIR, 1);
-      art.put(20, 18, H, TONE_DEEP, K_HAIR, 1);
-      art.put(-1, 19, H, TONE_SH, K_HAIR, 1);
-      art.put(19, 19, H, TONE_DEEP, K_HAIR, 1);
-      for (let y = 7; y <= 15; y += 1) art.setTone(-1, y, TONE_HI);
+      block(-2, 0, 5, 15);
+      block(17, 19, 5, 15, TONE_SH);
+      art.put(-1, 16, H, TONE_SH, K_HAIR, 1);
+      art.put(0, 16, H, TONE_SH, K_HAIR, 1);
+      art.put(17, 16, H, TONE_DEEP, K_HAIR, 1);
+      art.put(18, 16, H, TONE_DEEP, K_HAIR, 1);
+      art.put(-1, 17, H, TONE_SH, K_HAIR, 1);
+      art.put(17, 17, H, TONE_DEEP, K_HAIR, 1);
+      for (let y = 6; y <= 13; y += 1) {
+        art.setTone(-1, y, TONE_HI);
+        art.setTone(0, y, y % 3 === 0 ? TONE_DEEP : TONE_BASE);
+        art.setTone(17, y, y % 3 === 1 ? TONE_DEEP : TONE_SH);
+      }
     } else if (view === 'back') {
-      block(-2, 21, 4, 17);
-      block(-1, 20, 18, 18, TONE_SH);
-      art.span(19, 1, 5, H, TONE_SH, K_HAIR, 1);
-      art.span(19, 8, 12, H, TONE_SH, K_HAIR, 1);
-      art.span(19, 15, 18, H, TONE_SH, K_HAIR, 1);
-      for (let y = 6; y <= 16; y += 1) {
-        art.setTone(4, y, TONE_HI);
-        art.setTone(14, y, TONE_SH);
-        art.setTone(21, y, TONE_SH);
+      block(-2, 19, 4, 15);
+      block(-1, 18, 16, 16, TONE_SH);
+      art.span(17, 1, 4, H, TONE_SH, K_HAIR, 1);
+      art.span(17, 7, 10, H, TONE_SH, K_HAIR, 1);
+      art.span(17, 13, 16, H, TONE_SH, K_HAIR, 1);
+      for (let y = 5; y <= 15; y += 1) {
+        art.setTone(3, y, TONE_HI);
+        art.setTone(6, y, TONE_DEEP);
+        art.setTone(12, y, TONE_DEEP);
+        art.setTone(19, y, TONE_SH);
+        art.setTone(18, y, TONE_SH);
       }
     } else {
-      const x1 = view === 'bq' ? 14 : view === 'q' ? 4 : 6;
-      block(-3, x1, 5, 17);
-      block(-2, x1 - 1, 18, 18, TONE_SH);
-      art.span(19, -1, Math.max(0, x1 - 2), H, TONE_SH, K_HAIR, 1);
-      for (let y = 7; y <= 16; y += 1) {
+      const x1 = view === 'bq' ? 12 : view === 'q' ? 3 : 5;
+      block(-3, x1, 5, 15);
+      block(-2, x1 - 1, 16, 16, TONE_SH);
+      art.span(17, -1, Math.max(0, x1 - 2), H, TONE_SH, K_HAIR, 1);
+      for (let y = 6; y <= 14; y += 1) {
         art.setTone(-1, y, TONE_HI);
+        art.setTone(-3, y, TONE_SH);
+        art.setTone(1, y, TONE_DEEP);
         art.setTone(x1, y, TONE_SH);
       }
     }
   } else if (style === 'dreads') {
     const bundle = (x0: number, x1: number, y0: number, y1: number) => {
       for (let x = x0; x <= x1; x += 1) {
+        const k = (((x - x0) % 3) + 3) % 3;
         const startY = x === x0 || x === x1 ? y0 + 2 : y0;
-        const len = y1 - ((x - x0) % 2 === 0 ? 0 : 2);
-        for (let y = startY; y <= len; y += 1) art.put(x, y, H, (x - x0) % 2 === 1 ? TONE_SH : TONE_BASE, K_HAIR, 1);
-        art.setTone(x, len, (x - x0) % 2 === 1 ? TONE_DEEP : TONE_HI);
+        const endY = y1 - (k === 0 ? 0 : k === 1 ? 2 : 1);
+        for (let y = startY; y <= endY; y += 1) art.put(x, y, H, k === 2 ? TONE_DEEP : TONE_BASE, K_HAIR, 1);
+        if (k !== 2) art.setTone(x, endY, TONE_SH);
+        if (k === 0) art.setTone(x, startY + 1, TONE_HI);
       }
     };
     if (view === 'front') {
-      bundle(-3, 0, 3, 18);
-      bundle(19, 22, 3, 18);
+      bundle(-3, 0, 3, 16);
+      bundle(17, 20, 3, 16);
     } else if (view === 'back') {
-      bundle(-3, 22, 3, 18);
+      bundle(-3, 20, 3, 16);
     } else {
-      bundle(-4, view === 'bq' ? 14 : view === 'q' ? 4 : 6, 4, 18);
+      bundle(-4, view === 'bq' ? 12 : view === 'q' ? 3 : 5, 4, 16);
     }
   } else if (style === 'braids') {
     const braid = (x: number, y0: number, y1: number) => {
       for (let y = y0; y <= y1; y += 1) {
-        art.put(x, y, H, (y - y0) % 2 === 0 ? TONE_BASE : TONE_SH, K_HAIR, 1);
+        art.put(x, y, H, (y - y0) % 2 === 0 ? TONE_BASE : TONE_DEEP, K_HAIR, 1);
         art.put(x + 1, y, H, (y - y0) % 2 === 0 ? TONE_SH : TONE_BASE, K_HAIR, 1);
       }
       art.put(x, y1, H, TONE_HI, K_HAIR, 1);
       art.put(x + 1, y1, H, TONE_HI, K_HAIR, 1);
     };
     if (view === 'front') {
-      braid(-2, 5, 16);
-      braid(20, 5, 16);
+      braid(-2, 5, 14);
+      braid(18, 5, 14);
     } else if (view === 'back') {
-      braid(0, 8, 17);
-      braid(5, 9, 18);
-      braid(9, 9, 19);
-      braid(13, 9, 18);
-      braid(18, 8, 17);
+      braid(0, 7, 15);
+      braid(4, 8, 16);
+      braid(8, 8, 17);
+      braid(12, 8, 16);
+      braid(16, 7, 15);
     } else {
-      const shift = view === 'bq' ? 7 : 0;
-      braid(-1 + shift, 8, 17);
-      braid(2 + shift, 9, 18);
-      if (view === 'bq') braid(-1, 8, 17);
+      const shift = view === 'bq' ? 6 : 0;
+      braid(-1 + shift, 7, 15);
+      braid(2 + shift, 8, 16);
+      if (view === 'bq') braid(-1, 7, 15);
     }
   } else if (style === 'ponytail') {
     if (view === 'front') {
-      block(19, 21, 5, 13);
-      block(20, 21, 14, 15, TONE_SH);
-      art.put(19, 5, H, TONE_SH, K_HAIR, 1);
-      art.detail(19, 4, pal.hairTie);
+      block(17, 19, 5, 12);
+      block(18, 19, 13, 14, TONE_SH);
+      art.put(17, 5, H, TONE_SH, K_HAIR, 1);
+      for (let y = 6; y <= 11; y += 1) art.setTone(18, y, TONE_DEEP);
+      art.detail(17, 4, pal.hairTie);
     } else if (view === 'back') {
-      block(8, 11, 3, 17);
-      block(9, 10, 18, 19, TONE_SH);
-      for (let y = 6; y <= 15; y += 1) art.setTone(9, y, TONE_HI);
-      art.span(3, 8, 11, H, TONE_SH, K_HAIR, 1);
+      block(7, 10, 3, 15);
+      block(8, 9, 16, 17, TONE_SH);
+      for (let y = 5; y <= 13; y += 1) {
+        art.setTone(8, y, TONE_HI);
+        art.setTone(10, y, TONE_DEEP);
+      }
+      art.span(3, 7, 10, H, TONE_SH, K_HAIR, 1);
+      art.detail(8, 4, pal.hairTie);
       art.detail(9, 4, pal.hairTie);
-      art.detail(10, 4, pal.hairTie);
     } else {
       // tail swings out of the back of the crown, down past the nape
       block(-3, -1, 3, 5);
-      block(-5, -2, 6, 14);
-      block(-5, -3, 15, 16, TONE_SH);
-      for (let y = 7; y <= 13; y += 1) art.setTone(-4, y, TONE_HI);
-      for (let y = 6; y <= 14; y += 1) art.setTone(-2, y, TONE_SH);
+      block(-5, -2, 6, 13);
+      block(-5, -3, 14, 15, TONE_SH);
+      for (let y = 7; y <= 12; y += 1) art.setTone(-4, y, TONE_HI);
+      for (let y = 6; y <= 13; y += 1) art.setTone(-2, y, TONE_DEEP);
       art.detail(-1, 4, pal.hairTie);
       art.detail(0, 4, pal.hairTie);
     }
@@ -1227,6 +1370,7 @@ function paintEye(
   const top = bitmap.top + nod;
   const w = bitmap.rows[0].length;
   const gleam = pal.eyeGleam ?? pal.iris ?? pal.pupil;
+  const lash = pal.lash ?? pal.pupil;
   const colorOf = (ch: string): string | null => {
     switch (ch) {
       case 'W':
@@ -1242,7 +1386,7 @@ function paintEye(
       case 'G':
         return gleam;
       case 'L':
-        return pal.lash ?? pal.pupil;
+        return lash;
       default:
         return null;
     }
@@ -1254,39 +1398,38 @@ function paintEye(
     return mirror ? x0 + (cols - 1 - kk) : x0 + kk;
   };
   if (mood === 'joy') {
-    // closed happy crescent
-    const lash = pal.lash ?? pal.pupil;
-    const baseRow = top + (bitmap.rows.length > 2 ? 2 : 1);
-    for (let k = 0; k < cols; k += 1) {
-      const arch = k > 0 && k < cols - 1 ? -1 : 0;
-      art.detail(x0 + k, baseRow + arch, lash);
+    // closed happy eye on the two lowest eye rows, each style with its own curve
+    const baseRow = bitmap.top + bitmap.rows.length - 2 + nod;
+    for (let r = 0; r < 2; r += 1) {
+      for (let k = dropOuter; k < w; k += 1) {
+        if (bitmap.joy[r][k] === 'L') art.detail(place(k), baseRow + r, lash);
+      }
     }
   } else {
-    for (let r = 0; r < bitmap.rows.length; r += 1) {
-      const row = bitmap.rows[r];
+    // the eye itself is never mirrored: white + catchlight stay on the lit (left) side of both eyes
+    const eyeRows = mirror ? bitmap.rowsRight ?? bitmap.rows : bitmap.rows;
+    for (let r = 0; r < eyeRows.length; r += 1) {
+      const row = eyeRows[r];
       for (let k = dropOuter; k < w; k += 1) {
         const c = colorOf(row[k]);
-        if (c) art.detail(place(k), top + r, c);
+        if (c) art.detail(x0 + (k - dropOuter), top + r, c);
       }
     }
   }
+  // no floating brow on a relaxed face: only a focused / shouting mood (or the sharp style) draws it,
+  // snug on the row right above the lid
+  if (bitmap.browAlways !== true && mood !== 'focus') return;
   for (const [dy, row] of bitmap.brow) {
-    const focusDrop = mood === 'focus' && dy <= -2 ? 1 : 0;
     for (let k = dropOuter; k < w; k += 1) {
       if (row[k] !== 'B') continue;
       const bx = place(k);
-      const by = top + dy + focusDrop;
+      const by = top + dy;
       if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
     }
   }
-  if (mood === 'focus' && bitmap.rows.length >= 3) {
-    // inner brow edge angles cleanly down for a focused gaze without burying narrow eyes
-    const inner = place(w - 1);
-    art.detail(inner, top, pal.brow);
-  }
 }
 
-/** v12.36 sculpted 3-angle nose and 4-mood expression mouth — strictly zero #1e1a26 outline on facial features. */
+/** v12.37 clean 1px nose and compact mouths (zero #1e1a26 outline on facial features). */
 function paintSdNoseAndMouth(
   art: SdHeadArt,
   skull: readonly RowSpan[],
@@ -1297,99 +1440,47 @@ function paintSdNoseAndMouth(
 ): void {
   const lip = pal.lipTone ?? mixTone(pal.skin.sh, '#b85c58');
   const inside = pal.mouthInside ?? '#7c2b33';
-  const teeth = pal.teeth ?? '#fff8f0';
+  const teeth = pal.teeth ?? '#fff4e6';
   const safeDetail = (x: number, y: number, color: string): void => {
     if (y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1]) {
       art.detail(x, y, color);
     }
   };
   const ny = 10 + nod;
-  const my = 12 + nod;
-
-  if (view === 'front') {
-    // subtle 3D nose bridge: top-left hi glint + warm center-right sh shadow
-    safeDetail(9, ny, pal.skin.hi);
-    safeDetail(10, ny, pal.skin.sh);
-    safeDetail(10, ny + 1, pal.skin.sh);
-
-    if (faceMood === 'confident') {
-      safeDetail(8, my + 1, lip);
-      safeDetail(9, my + 1, lip);
-      safeDetail(10, my, lip);
-    } else if (faceMood === 'determined') {
-      safeDetail(8, my + 1, lip);
-      safeDetail(9, my + 1, lip);
-      safeDetail(10, my + 1, lip);
-      safeDetail(9, my + 2, pal.skin.sh);
-    } else if (faceMood === 'shout') {
-      for (let x = 8; x <= 10; x += 1) {
-        safeDetail(x, my, teeth);
-        safeDetail(x, my + 1, inside);
-      }
-    } else {
-      safeDetail(8, my, lip);
-      safeDetail(9, my, teeth);
-      safeDetail(10, my, teeth);
-      safeDetail(11, my, lip);
-      safeDetail(9, my + 1, inside);
-      safeDetail(10, my + 1, inside);
-    }
-  } else if (view === 'q') {
-    // 3/4 view mini L-nose shifted toward gaze
-    safeDetail(13, ny, pal.skin.hi);
-    safeDetail(14, ny, pal.skin.sh);
-    safeDetail(13, ny + 1, pal.skin.sh);
-    safeDetail(14, ny + 1, pal.skin.sh);
-
-    if (faceMood === 'confident') {
-      safeDetail(12, my + 1, lip);
-      safeDetail(13, my + 1, lip);
-      safeDetail(14, my, lip);
-    } else if (faceMood === 'determined') {
-      safeDetail(12, my + 1, lip);
-      safeDetail(13, my + 1, lip);
-      safeDetail(14, my + 1, lip);
-      safeDetail(13, my + 2, pal.skin.sh);
-    } else if (faceMood === 'shout') {
-      for (let x = 12; x <= 14; x += 1) {
-        safeDetail(x, my, teeth);
-        safeDetail(x, my + 1, inside);
-      }
-    } else {
-      safeDetail(12, my, lip);
-      safeDetail(13, my, teeth);
-      safeDetail(14, my, teeth);
-      safeDetail(15, my, lip);
-      safeDetail(13, my + 1, inside);
-      safeDetail(14, my + 1, inside);
-    }
+  const my = 11 + nod;
+  // mouth columns: the two pixels under the middle of the eyes
+  const mx = view === 'front' ? 8 : view === 'q' ? 11 : 15;
+  if (view === 'front' || view === 'q') {
+    // one warm shade pixel under the eye line and one light pixel up-left of it
+    safeDetail(mx + 1, ny, pal.skin.sh);
+    safeDetail(mx, ny - 1, pal.skin.hi);
   } else if (view === 'side') {
-    // Sculpted side-profile protruding nose at skull ridge (19, 10)
-    safeDetail(18, 9, pal.skin.hi);
-    safeDetail(19, 10, pal.skin.base);
-    safeDetail(18, 11, pal.skin.sh);
-
-    const mx = nod > 0 ? -1 : 0;
-    if (faceMood === 'confident') {
-      safeDetail(16 + mx, my + 1, lip);
-      safeDetail(17 + mx, my + 1, lip);
-      safeDetail(18 + mx, my, lip);
-    } else if (faceMood === 'determined') {
-      safeDetail(16 + mx, my + 1, lip);
-      safeDetail(17 + mx, my + 1, lip);
-      safeDetail(17 + mx, my + 2, pal.skin.sh);
-    } else if (faceMood === 'shout') {
-      safeDetail(17 + mx, my, teeth);
-      safeDetail(18 + mx, my, teeth);
-      safeDetail(17 + mx, my + 1, inside);
-      safeDetail(18 + mx, my + 1, inside);
-    } else {
-      safeDetail(16 + mx, my, lip);
-      safeDetail(17 + mx, my, teeth);
-      safeDetail(18 + mx, my, teeth);
-      safeDetail(17 + mx, my + 1, inside);
-      safeDetail(18 + mx, my + 1, inside);
-    }
+    // profile: the 1px nose tip of the skull silhouette with a shade pixel under it
+    safeDetail(17, 9, pal.skin.base);
+    safeDetail(16, 10, pal.skin.sh);
+  } else {
+    return;
+  }
+  if (faceMood === 'confident') {
+    safeDetail(mx, my, lip);
+    safeDetail(mx + 1, my, lip);
+  } else if (faceMood === 'determined') {
+    safeDetail(mx, my, pal.skin.deep);
+    safeDetail(mx + 1, my, pal.skin.deep);
+  } else if (faceMood === 'shout') {
+    // compact 2x2 open mouth with a single soft tooth pixel (never a white teeth bar)
+    safeDetail(mx, my, teeth);
+    safeDetail(mx + 1, my, inside);
+    safeDetail(mx, my + 1, inside);
+    safeDetail(mx + 1, my + 1, inside);
+  } else {
+    // half-moon grin
+    safeDetail(mx - 1, my, lip);
+    safeDetail(mx, my, teeth);
+    safeDetail(mx + 1, my, teeth);
+    if (view !== 'side') safeDetail(mx + 2, my, lip);
+    safeDetail(mx, my + 1, inside);
+    safeDetail(mx + 1, my + 1, inside);
   }
 }
 
@@ -1409,24 +1500,26 @@ function paintFace(
   const cheekTone = mixTone(pal.skin.base, '#e47a78');
 
   if (view === 'front') {
-    paintEye(art, bitmap, 9 - w, false, w, eyeMood, nod, pal);
+    // 4px between the eyes: left eye ends on column 6, right eye starts on column 11
+    paintEye(art, bitmap, 7 - w, false, w, eyeMood, nod, pal);
     paintEye(art, bitmap, 11, true, w, eyeMood, nod, pal);
     if (bitmap.blush) {
-      art.detail(2, 11 + nod, cheekTone);
-      art.detail(3, 11 + nod, cheekTone);
-      art.detail(16, 11 + nod, cheekTone);
-      art.detail(17, 11 + nod, cheekTone);
+      art.detail(2, 10 + nod, cheekTone);
+      art.detail(3, 10 + nod, cheekTone);
+      art.detail(14, 10 + nod, cheekTone);
+      art.detail(15, 10 + nod, cheekTone);
     }
   } else if (view === 'q') {
-    paintEye(art, bitmap, 12 - w, false, w, eyeMood, nod, pal);
-    paintEye(art, bitmap, 15, false, w === 4 ? 3 : 2, eyeMood, nod, pal);
+    // three-quarter: near eye ends on column 10, a 2px bridge, far eye from column 13
+    paintEye(art, bitmap, 11 - w, false, w, eyeMood, nod, pal);
+    paintEye(art, bitmap, 13, false, w === 4 ? 3 : 2, eyeMood, nod, pal);
     if (bitmap.blush) {
-      art.detail(7, 11 + nod, cheekTone);
-      art.detail(8, 11 + nod, cheekTone);
+      art.detail(7, 10 + nod, cheekTone);
+      art.detail(8, 10 + nod, cheekTone);
     }
   } else {
     paintEye(art, bitmap, 15 - w, false, w, eyeMood, nod, pal);
-    if (bitmap.blush) art.detail(10, 11 + nod, cheekTone);
+    if (bitmap.blush) art.detail(10, 10 + nod, cheekTone);
   }
   paintSdNoseAndMouth(art, skull, view, faceMood, nod, pal);
 }
@@ -1440,49 +1533,47 @@ function mixTone(a: string, b: string): string {
 
 type BeardRow = readonly [number, number, number, number?]; // [row, x0, x1, tone]
 
+/** Beards on the 18x15 skull: they frame the jaw and leave the mouth columns clean. */
 const BEARD_ROWS: Readonly<
   Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly BeardRow[]>>>>
 > = {
   stubble: {
     front: [
-      [11, 7, 8], [11, 11, 12], [12, 1, 4], [12, 15, 18], [13, 2, 7], [13, 12, 17],
-      [14, 3, 16], [15, 5, 14, TONE_SH],
+      [10, 6, 7], [10, 10, 11], [11, 1, 4], [11, 13, 16], [12, 2, 7], [12, 10, 15],
+      [13, 4, 13], [14, 6, 11, TONE_SH],
     ],
     q: [
-      [11, 11, 12], [11, 15, 16], [12, 5, 8], [12, 17, 19], [13, 4, 11], [13, 16, 18],
-      [14, 5, 17], [15, 6, 15, TONE_SH],
+      [10, 9, 10], [10, 13, 14], [11, 5, 8], [11, 15, 17], [12, 4, 10], [12, 13, 16],
+      [13, 4, 15], [14, 6, 13, TONE_SH],
     ],
-    side: [[11, 15, 16], [12, 9, 13], [13, 8, 15], [14, 7, 15], [15, 8, 14, TONE_SH]],
-    bq: [[12, 16, 19], [13, 16, 18]],
+    side: [[10, 13, 14], [11, 9, 12], [12, 8, 14], [13, 7, 14], [14, 8, 12, TONE_SH]],
+    bq: [[11, 14, 17], [12, 14, 16]],
   },
   goatee: {
     front: [
-      [11, 7, 8, TONE_SH], [11, 11, 12, TONE_SH], [12, 7, 7], [12, 12, 12],
-      [13, 7, 7], [13, 12, 12], [14, 7, 12], [15, 7, 12], [16, 8, 11, TONE_SH],
+      [10, 7, 7, TONE_SH], [10, 10, 10, TONE_SH], [11, 7, 7], [11, 10, 10],
+      [12, 7, 10], [13, 7, 10], [14, 7, 10, TONE_SH],
     ],
     q: [
-      [11, 11, 12, TONE_SH], [11, 15, 16, TONE_SH], [12, 11, 11], [12, 16, 16],
-      [13, 11, 11], [13, 16, 16], [14, 11, 16], [15, 11, 15], [16, 12, 14, TONE_SH],
+      [11, 10, 10], [11, 13, 13], [12, 10, 13], [13, 10, 13], [14, 10, 12, TONE_SH],
     ],
-    side: [[11, 14, 16, TONE_SH], [12, 15, 15], [13, 14, 15], [14, 12, 16], [15, 11, 15, TONE_SH]],
+    side: [[10, 13, 14, TONE_SH], [11, 13, 14], [12, 13, 15], [13, 11, 14], [14, 10, 12, TONE_SH]],
   },
   full_beard: {
     front: [
-      [9, 0, 1], [9, 18, 19], [10, 0, 1], [10, 18, 19], [11, 0, 2], [11, 17, 19],
-      [11, 7, 8, TONE_SH], [11, 11, 12, TONE_SH],
-      [12, 1, 7], [12, 12, 18], [13, 2, 7], [13, 12, 17],
-      [14, 3, 16], [15, 4, 15], [16, 6, 13], [17, 8, 11, TONE_SH],
+      [8, 0, 0], [8, 17, 17], [9, 0, 1], [9, 16, 17], [10, 0, 2], [10, 15, 17],
+      [10, 6, 7, TONE_SH], [10, 10, 11, TONE_SH],
+      [11, 1, 7], [11, 10, 16], [12, 2, 15], [13, 4, 13], [14, 6, 11], [15, 7, 10, TONE_SH],
     ],
     q: [
-      [9, 5, 6], [10, 5, 6], [11, 5, 7], [11, 11, 12, TONE_SH], [11, 15, 17, TONE_SH], [11, 18, 19],
-      [12, 5, 11], [12, 16, 19], [13, 4, 11], [13, 16, 18],
-      [14, 4, 17], [15, 5, 15], [16, 7, 14], [17, 9, 13, TONE_SH],
+      [8, 7, 7], [9, 7, 8], [10, 7, 10], [10, 13, 14, TONE_SH], [10, 15, 17],
+      [11, 5, 10], [11, 13, 17], [12, 4, 16], [13, 4, 15], [14, 6, 13], [15, 8, 12, TONE_SH],
     ],
     side: [
-      [9, 8, 9], [10, 8, 9], [11, 8, 10], [11, 14, 16, TONE_SH],
-      [12, 8, 15], [13, 7, 15], [14, 6, 16], [15, 6, 15], [16, 8, 13], [17, 9, 12, TONE_SH],
+      [8, 9, 9], [9, 9, 10], [10, 9, 11], [10, 13, 14, TONE_SH],
+      [11, 9, 14], [12, 8, 15], [13, 7, 14], [14, 7, 12], [15, 8, 11, TONE_SH],
     ],
-    bq: [[11, 16, 19], [12, 16, 19], [13, 16, 18], [14, 15, 17]],
+    bq: [[10, 14, 17], [11, 14, 17], [12, 14, 16], [13, 13, 15]],
   },
 };
 
@@ -1507,15 +1598,19 @@ function paintBeard(
       art.put(x, row, ramp, tone ?? TONE_BASE, K_BEARD);
     }
   }
-  // right edge of a full beard picks up the form shadow
+  // the right edge of a full beard picks up the form shadow, the chin a deep under-row
   if (beard === 'full_beard') {
-    for (let y = 9; y <= 16; y += 1) {
+    for (let y = 8; y <= 14; y += 1) {
       for (let x = HEAD_W; x >= 0; x -= 1) {
         if (art.kindAt(x, y) === K_BEARD) {
           art.setTone(x, y, TONE_SH);
+          if (art.kindAt(x - 1, y) === K_BEARD && y >= 11) art.setTone(x - 1, y, TONE_SH);
           break;
         }
       }
+    }
+    for (let x = 0; x < HEAD_W; x += 1) {
+      if (art.kindAt(x, 14) === K_BEARD && art.kindAt(x, 15) !== K_BEARD) art.setTone(x, 14, TONE_SH);
     }
   }
 }
@@ -1536,63 +1631,69 @@ function buildHeadArt(
   const art = new SdHeadArt();
   const pal = spec.palette;
   const skull = skullSpans(view, spec.faceShape ?? 'athletic');
-  const def = HAIR_DEFS[spec.hairStyle];
-  // 1) skull + skin form tones (light from the top-left)
+  const def = HAIR_ART[spec.hairStyle];
+  const faceView = view === 'front' || view === 'q' || view === 'side';
+  // 1) skull + warm skin form tones (light from the top-left): right cheek, jaw and chin in shade
   for (let y = 0; y < HEAD_H; y += 1) {
     const [x0, x1] = skull[y];
     for (let x = x0; x <= x1; x += 1) {
       let tone = TONE_BASE;
-      if (y === HEAD_H - 1 || (x === x1 && y >= 4 && y <= 15) || (y === HEAD_H - 2 && x >= x1 - 1)) tone = TONE_SH;
+      const rightEdge = x === x1 && y >= 3;
+      const rightCheek = x >= x1 - 1 && y >= 8;
+      const jaw = y === HEAD_H - 1 || (y === HEAD_H - 2 && x >= x1 - 2);
+      if (rightEdge || rightCheek || jaw) tone = TONE_SH;
       art.put(x, y, pal.skin, tone, K_SKIN);
     }
   }
-  // cheek / brow-bone light cluster
-  const cheekX = view === 'front' ? 3 : view === 'q' ? 7 : view === 'side' ? 10 : -1;
+  // lit cheek cluster on the near side of the face
+  const cheekX = view === 'front' ? 2 : view === 'q' ? 7 : view === 'side' ? 10 : -1;
   if (cheekX >= 0) {
     art.setTone(cheekX, 10, TONE_HI);
     art.setTone(cheekX + 1, 10, TONE_HI);
-    art.setTone(cheekX, 9, TONE_HI);
+    art.setTone(cheekX, 11, TONE_HI);
   }
   if (spec.hairStyle === 'bald') {
-    const sx = view === 'front' || view === 'back' ? 6 : 7;
+    const sx = view === 'front' || view === 'back' ? 5 : 6;
     art.span(1, sx, sx + 3, pal.skin, TONE_HI, K_SKIN);
     art.span(2, sx - 1, sx + 1, pal.skin, TONE_HI, K_SKIN);
   }
-  // 2) hair cap + volume, then the loose drapes
+  // 2) hair cap (hand-drawn clusters), then the loose drapes
   if (def) {
-    paintHairCap(art, view, spec.hairStyle, def, skull, pal);
+    paintHairCap(art, view, def, skull, pal);
     paintHairDrapes(art, view, spec.hairStyle, pal);
   }
   // 3) ears (skin) on top of short side hair
   if (!def?.coverEar) {
-    const ear = (x: number, shadowLeft: boolean) => {
+    const ear = (x: number) => {
+      art.put(x, 7, pal.skin, TONE_BASE, K_SKIN);
       art.put(x, 8, pal.skin, TONE_BASE, K_SKIN);
-      art.put(x, 9, pal.skin, TONE_BASE, K_SKIN);
-      art.put(x, 10, pal.skin, TONE_SH, K_SKIN);
-      art.put(x + 1, 8, pal.skin, shadowLeft ? TONE_BASE : TONE_SH, K_SKIN);
+      art.put(x, 9, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 7, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 8, pal.skin, TONE_DEEP, K_SKIN);
       art.put(x + 1, 9, pal.skin, TONE_SH, K_SKIN);
-      art.put(x + 1, 10, pal.skin, TONE_SH, K_SKIN);
     };
     if (view === 'front' || view === 'back') {
-      for (let y = 8; y <= 10; y += 1) {
-        art.put(-1, y, pal.skin, y === 10 ? TONE_SH : TONE_BASE, K_SKIN);
+      for (let y = 7; y <= 9; y += 1) {
+        art.put(-1, y, pal.skin, y === 9 ? TONE_SH : TONE_BASE, K_SKIN);
         art.put(HEAD_W, y, pal.skin, TONE_SH, K_SKIN);
       }
     } else if (view === 'q') {
-      ear(5, true);
+      ear(5);
     } else if (view === 'side') {
-      ear(8, true);
+      ear(7);
     } else {
-      ear(13, false);
+      ear(12);
     }
   }
-  // 4) forehead shadow under the fringe
-  for (let y = 1; y < HEAD_H - 4; y += 1) {
-    for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
-      if (art.kindAt(x, y) === K_SKIN && art.kindAt(x, y - 1) === K_HAIR) art.setTone(x, y, TONE_SH);
+  // 4) the fringe drops a warm 1px shadow on the forehead
+  if (faceView) {
+    for (let y = 1; y <= 8; y += 1) {
+      for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+        if (art.kindAt(x, y) === K_SKIN && art.kindAt(x, y - 1) === K_HAIR) art.setTone(x, y, TONE_SH);
+      }
     }
   }
-  // 5) facial hair frames the jaw cleanly, then sculpted eyes/nose/mouth paint over top
+  // 5) facial hair frames the jaw cleanly, then eyes / nose / mouth paint over the top
   paintBeard(art, view, spec.beardStyle ?? 'none', skull, pal);
   const eyeMood = eyeMoodOverride ?? resolveEyeMoodFromFaceMood(faceMood);
   paintFace(art, skull, view, spec.eyeStyle, eyeMood, faceMood, nod, pal);
@@ -1670,7 +1771,7 @@ function stampHead(
         // loose hair first (behind the cap), then the head itself
         if ((pass === 0) !== loose) continue;
         const x = gx - HG_OX;
-        const rowShift = Math.round((8 - clamp(y, 0, HEAD_H - 1)) * shear);
+        const rowShift = Math.round((7 - clamp(y, 0, HEAD_H - 1)) * shear);
         const lx = flip ? HEAD_W - 1 - x : x;
         const tx = ox + lx + rowShift + (loose ? (flip ? -cLagX : cLagX) : 0);
         const ty = oy + y + (loose ? cLagY : 0);
@@ -1723,16 +1824,17 @@ function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec):
   const nx = -uy;
   const ny = ux;
   const front = Math.abs(Math.sin(an.yawRad));
-  const shoulderW = Math.round(lerp(9, m.shoulderHalf * 2 + 1.4, front));
-  const waistW = Math.round(lerp(8, 10.4, front));
-  const hipW = Math.round(lerp(9, 11.2, front));
+  // v12.37 sturdy torso: shoulders close to the head width, a broad waist and a wider hip block
+  const shoulderW = Math.round(lerp(12.6, m.shoulderHalf * 2 + 1, front));
+  const waistW = Math.round(lerp(10.6, m.waistW, front));
+  const hipW = Math.round(lerp(11.4, m.hipW, front));
   const tHem = -2.4 / len;
   const tShorts = 0.27;
   const halfAt = (t: number): number => {
     if (t <= 0) return hipW / 2;
     if (t < 0.3) return lerp(hipW, waistW, t / 0.3) / 2;
     if (t < 0.78) return lerp(waistW, shoulderW, (t - 0.3) / 0.48) / 2;
-    return lerp(shoulderW, shoulderW - 2, (t - 0.78) / 0.22) / 2;
+    return lerp(shoulderW, shoulderW - 3, (t - 0.78) / 0.22) / 2;
   };
   // screen-right is the shaded side; on a leaning torso the normal picks the lower-right edge
   const shadowPositive = nx * 0.6 + ny * 0.8 > 0;
@@ -1753,8 +1855,9 @@ function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec):
         const split = front > 0.55 && t < tHem + 1.6 / len && Math.abs(s + 0.5) < 0.6;
         B.put(x, y, pal.shorts, split ? TONE_DEEP : shadowSide ? TONE_SH : TONE_BASE, L_TORSO);
       } else {
+        // v12.37 structure line 2: a crisp deep 1px shirt hem over the shorts waist
         const hem = t < tShorts + 1 / len;
-        const tone = hem || shadowSide ? TONE_SH : litSide && t > 0.56 && t < 0.88 ? TONE_HI : TONE_BASE;
+        const tone = hem ? TONE_DEEP : shadowSide ? TONE_SH : litSide && t > 0.5 && t < 0.9 ? TONE_HI : TONE_BASE;
         B.put(x, y, pal.shirt, tone, L_TORSO);
       }
     }
@@ -1808,27 +1911,57 @@ function paintLeg(
   const sock = tone(pal.sock);
   const thighLen = Math.max(1, Math.hypot(knee.x - hip.x, knee.y - hip.y));
   const shinLen = Math.max(1, Math.hypot(ankle.x - knee.x, ankle.y - knee.y));
-  // thigh: shorts leg, then a hem shadow and the bare knee
-  drawTaperedPixelLimb(B, layer, hip.x, hip.y, knee.x, knee.y, 6, 5, (t) => {
+  // thigh: shorts leg, a deep 1px hem line, then the bare knee
+  drawTaperedPixelLimb(B, layer, hip.x, hip.y, knee.x, knee.y, 5.4, 5, (t) => {
     const d = t * thighLen;
-    if (d < thighLen * 0.62) return { ramp: shorts };
-    if (d < thighLen * 0.62 + 1) return { ramp: skin, tone: TONE_SH };
+    const hemAt = Math.max(1.6, thighLen * 0.55);
+    if (d < hemAt - 1) return { ramp: shorts };
+    if (d < hemAt) return { ramp: shorts, tone: TONE_DEEP };
     return { ramp: skin };
   });
-  // shin: knee, sock band, sock
-  drawTaperedPixelLimb(B, layer, knee.x, knee.y, ankle.x, ankle.y, 5, 4, (t) => {
+  // shin: knee skin, coloured sock band, sock
+  drawTaperedPixelLimb(B, layer, knee.x, knee.y, ankle.x, ankle.y, 5, 4.2, (t) => {
     const d = t * shinLen;
     if (d < 1) return { ramp: skin };
-    if (d < 2) return { ramp: sock, detail: far ? undefined : pal.sockBand };
+    if (d < 2) return far ? { ramp: sock, tone: TONE_SH } : { ramp: sock, detail: pal.sockBand };
     return { ramp: sock };
   });
-  // boot: chunky grounded JRPG silhouette (heel -> rounded toe-cap, sole depth, crisp toe highlight)
-  const boot = tone(pal.boot);
-  const flat = Math.abs(toe.x - heel.x) >= Math.abs(toe.y - heel.y);
-  drawTaperedPixelLimb(B, layer, heel.x, heel.y, toe.x, toe.y, 4.6, 4.8, () => ({ ramp: boot }));
-  B.put(heel.x, heel.y + 1, boot, TONE_DEEP, layer);
-  B.put(toe.x, toe.y + 1, boot, TONE_DEEP, layer);
-  if (!far) B.put(toe.x, toe.y - (flat ? 1 : 0), pal.boot, TONE_HI, layer);
+  paintBoot(B, layer, heel, toe, tone(pal.boot), far);
+}
+
+/**
+ * v12.37 chunky 16-bit boot: a rounded toe box with a dark sole row, a shaded ankle collar on the
+ * heel side (structure line 3) and a 2px toe-cap highlight.
+ */
+function paintBoot(B: SdLayerBuffer, layer: number, heel: IPoint, toe: IPoint, boot: SdRamp, far: boolean): void {
+  const cells: number[] = [];
+  drawTaperedPixelLimb(B, layer, heel.x, heel.y, toe.x, toe.y, 5, 5.2, () => ({ ramp: boot }), cells);
+  if (cells.length === 0) return;
+  const top = new Map<number, number>();
+  const bottom = new Map<number, number>();
+  for (const i of cells) {
+    const bx = i % BUF_W;
+    const y = (i - bx) / BUF_W;
+    const t0 = top.get(bx);
+    const b0 = bottom.get(bx);
+    if (t0 === undefined || y < t0) top.set(bx, y);
+    if (b0 === undefined || y > b0) bottom.set(bx, y);
+  }
+  const dir = Math.sign(toe.x - heel.x);
+  const toeBx = toe.x + BUF_PAD;
+  for (const [bx, yTop] of top) {
+    const yBottom = bottom.get(bx) ?? yTop;
+    const height = yBottom - yTop + 1;
+    B.tone[yBottom * BUF_W + bx] = TONE_DEEP;
+    if (height < 3) continue;
+    const ahead = dir === 0 ? bx <= toeBx : (bx - toeBx) * dir >= -1;
+    const i = yTop * BUF_W + bx;
+    if (ahead) {
+      if (!far) B.tone[i + BUF_W] = TONE_HI;
+    } else {
+      B.tone[i] = TONE_SH;
+    }
+  }
 }
 
 function paintArm(
@@ -1847,7 +1980,7 @@ function paintArm(
   const shirt = tone(pal.shirt);
   const skin = tone(pal.skin);
   const upperLen = Math.max(1, Math.hypot(el.x - sh.x, el.y - sh.y));
-  drawTaperedPixelLimb(B, layer, sh.x, sh.y, el.x, el.y, 4, 3, (t) => {
+  drawTaperedPixelLimb(B, layer, sh.x, sh.y, el.x, el.y, 4.4, 3.4, (t) => {
     if (pal.isGk) return { ramp: shirt };
     const d = t * upperLen;
     if (d < upperLen * 0.7 - 1) return { ramp: shirt };
@@ -1861,7 +1994,7 @@ function paintArm(
     B.detail(hand.x, hand.y, pal.gloveTrim, layer);
     B.put(hand.x - 1, hand.y - 1, pal.glove, TONE_HI, layer);
   } else {
-    drawTaperedPixelLimb(B, layer, hand.x, hand.y, hand.x, hand.y, 3.4, 3.4, () => ({ ramp: skin }));
+    drawTaperedPixelLimb(B, layer, hand.x, hand.y, hand.x, hand.y, 3.6, 3.6, () => ({ ramp: skin }));
   }
 }
 
@@ -2228,9 +2361,9 @@ function spinFrames(): SdPose[] {
 }
 
 function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[]>> {
-  const loco = { yaw: 20, headYaw: 56 };
+  const loco = { yaw: 28, headYaw: 56 };
   const idle: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
-    yaw: 28,
+    yaw: 40,
     headYaw: [56, 60, 64, 62, 58, 52][k],
     headTilt: [0, 4, 8, 2, -4, -2][k],
     pitch: [3, 3, 4, 3, 2, 3][k],
@@ -2238,10 +2371,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     roll: [0, 2, 3, 1, -2, -3][k],
     faceMood: 'confident' as const,
     hairLag: { x: 0, y: k === 2 ? 1 : 0 },
-    legR: { hip: 5, knee: [6, 14, 22, 18, 10, 4][k], ab: 6 },
-    legL: { hip: -5, knee: [10, 14, 18, 14, 10, 8][k], ab: 6 },
-    armR: { sh: [8, 2, -6, -12, -4, 14][k], el: [14, 24, 30, 20, 10, 26][k], ab: 12 },
-    armL: { sh: [-4, 4, 10, 6, -8, -2][k], el: [12, 20, 26, 16, 8, 22][k], ab: 12 },
+    // A-frame stance: near leg back, far leg forward, both abducted so the boots stand apart
+    legR: { hip: -6, knee: [6, 12, 18, 14, 9, 4][k], ab: 18 },
+    legL: { hip: 7, knee: [9, 13, 16, 13, 9, 7][k], ab: 18 },
+    armR: { sh: [8, 2, -6, -12, -4, 14][k], el: [14, 24, 30, 20, 10, 26][k], ab: 24 },
+    armL: { sh: [-4, 4, 10, 6, -8, -2][k], el: [12, 20, 26, 16, 8, 22][k], ab: 22 },
   }));
 
   // v12.33 bob per half-cycle: [foot strike squash, load, push-off, flight lift]
@@ -2250,25 +2384,25 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     pitch: 8,
     armGain: 0.85,
     elbow: 78,
-    armAb: 10,
+    armAb: 16,
     faceMood: 'confident',
     bob: [-0.6, 0, 0.4, 1.2],
     torsoGain: 0.26,
   });
   const sprint = gaitFrames(SPRINT_KEYS, 8, {
-    yaw: 16,
+    yaw: 24,
     headYaw: 52,
     pitch: 15,
     armGain: 1.0,
     elbow: 92,
-    armAb: 8,
+    armAb: 14,
     faceMood: 'determined',
     headTilt: () => -4,
     bob: [-0.8, -0.2, 0.6, 1.8],
     torsoGain: 0.32,
   });
   const dribbleRun = gaitFrames(DRIBBLE_KEYS, 8, {
-    yaw: 22,
+    yaw: 30,
     headYaw: 54,
     pitch: 12,
     armGain: 0.7,
@@ -2290,8 +2424,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     dx: [0, 0.4, 0.8, 0.4, -0.4, -0.6][k],
     faceMood: 'determined' as const,
     hairLag: { x: k <= 2 ? -1 : 1, y: 0 },
-    legR: { hip: 14, knee: [34, 38, 42, 38, 34, 30][k], ab: 12 },
-    legL: { hip: -14, knee: [30, 32, 36, 38, 34, 32][k], ab: 12 },
+    legR: { hip: -12, knee: [30, 34, 38, 34, 30, 26][k], ab: 16 },
+    legL: { hip: 16, knee: [30, 32, 36, 38, 34, 32][k], ab: 16 },
     armR: { sh: [-58, -62, -66, -62, -56, -54][k], el: 14, ab: 32 },
     armL: { sh: [24, 28, 30, 22, 20, 26][k], el: 52, ab: 22 },
   }));
@@ -2310,8 +2444,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       torsoYaw: s * 8,
       faceMood: 'determined' as const,
       hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
-      legR: { hip: 16 + s * 6, knee: 46 + c * 6, ab: 13 + s * 5 },
-      legL: { hip: -12 + s * 5, knee: 40 - c * 6, ab: 13 - s * 5 },
+      legR: { hip: -10 + s * 5, knee: 40 + c * 6, ab: 16 + s * 4 },
+      legL: { hip: 18 + s * 6, knee: 42 - c * 6, ab: 16 - s * 4 },
       armR: { sh: 14 + c * 6, el: 36, ab: 36 },
       armL: { sh: 20 - c * 6, el: 34, ab: 34 },
     };
@@ -2325,11 +2459,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     pitch: 2,
     faceMood: k >= 1 && k <= 4 ? ('shout' as const) : ('confident' as const),
     hairLag: { x: 0, y: k === 2 || k === 3 ? -1 : 0 },
-    legR: { hip: 6, knee: 10, ab: 6 },
-    legL: { hip: -6, knee: 12, ab: 6 },
+    legR: { hip: -5, knee: 10, ab: 17 },
+    legL: { hip: 6, knee: 12, ab: 17 },
     roll: [-2, 0, 3, 2, 0, -1][k],
     armR: { sh: [120, 148, 174, 170, 152, 134][k], el: [50, 26, 6, 14, 24, 38][k], ab: [24, 38, 46, 36, 26, 20][k] },
-    armL: { sh: [4, 10, 16, 6, 12, 6][k], el: [16, 22, 26, 18, 22, 18][k], ab: [10, 14, 18, 14, 16, 12][k] },
+    armL: { sh: [4, 10, 16, 6, 12, 6][k], el: [16, 22, 26, 18, 22, 18][k], ab: [20, 22, 26, 22, 24, 20][k] },
   }));
 
   // 6f crisp pass kick: anticipation -> whip load -> smear strike (f=2) -> extension -> follow -> recover
@@ -2659,8 +2793,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     roll: [0, 2, 4, 1, -3, -5][k],
     bob: [0, -0.3, 0.3, 0, -0.3, 0.3][k],
     faceMood: 'confident' as const,
-    legR: { hip: 16, knee: [32, 42, 50, 38, 28, 46][k], ab: 16 },
-    legL: { hip: 10, knee: [30, 38, 48, 42, 34, 44][k], ab: 16 },
+    legR: { hip: 12, knee: [32, 42, 50, 38, 28, 46][k], ab: 20 },
+    legL: { hip: 14, knee: [30, 38, 48, 42, 34, 44][k], ab: 20 },
     armR: { sh: [38, 48, 58, 44, 32, 52][k], el: 64, ab: 38 },
     armL: { sh: [52, 42, 34, 48, 60, 40][k], el: 66, ab: 38 },
   }));

@@ -107,8 +107,8 @@ function getBounds(grid: { w: number; h: number; get: (x: number, y: number) => 
 
 describe('v12.36.0 — 16-bit JRPG SD craft, 146-frame ultra-smooth motion, and key-moment VFX', () => {
   it('1. locks 20 actions into 146 total frames (7592x104 strip) with 1-connected pixel integrity across S/M/L', () => {
-    expect(SD_HEAD_W).toBe(20);
-    expect(SD_HEAD_H).toBe(17);
+    expect(SD_HEAD_W).toBe(18);
+    expect(SD_HEAD_H).toBe(15);
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
     expect(PITCH_SPRITE_STRIP_W).toBe(146 * SD_SPRITE_CELL);
     expect(PITCH_SPRITE_STRIP_W).toBe(7592);
